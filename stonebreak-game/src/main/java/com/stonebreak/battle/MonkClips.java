@@ -17,7 +17,7 @@ final class MonkClips {
 
     // ---- legacy states (pre-combat asset; not in clips.json, checked against the SBE manifest) -----
     /** Rest pose: what the monk plays while the intro camera runs. */
-    static final BattleClip IDLE = new BattleClip("idle", 3.20f, true);
+    static final BattleClip IDLE = new BattleClip("idle", 4.00f, true);   // the rebuilt body's relaxed idle (2026-11-28)
 
     // ---- stance ---------------------------------------------------------------------------------
     static final BattleClip COMBAT_ENTER = new BattleClip("deprecated_combat_enter", 0.72f, false);

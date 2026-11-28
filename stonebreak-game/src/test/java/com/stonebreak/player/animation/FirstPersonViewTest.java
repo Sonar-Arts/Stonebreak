@@ -103,7 +103,7 @@ class FirstPersonViewTest {
 
     /**
      * A held punch alternates fists (user 2026-11-28): repeated 0.25 s swings, each ended and restarted by the attack
-     * timer, keep one loop running (actionHold), so the second swing is the LEFT jab - with empty hands and with an item
+     * timer, keep one loop running (the animator's actionHold), so the second swing is the LEFT jab - with empty hands and with an item
      * held alike (user: "the 2nd punch does not play when holding other items"); letting go returns to the ready fist.
      */
     @Test
@@ -125,7 +125,6 @@ class FirstPersonViewTest {
                 // one loop (0.96 s: right jab out by 0.16 s, left punch by 0.66 s).
                 for (int i = 0; i < 72; i++) {
                     in.attacking = i % 16 != 15;
-                    in.actionHold = true;
                     body.update(DT, in, PlayerBodyAnimator.Events.NONE);
                     body.instance().composeView(AnimGraphInstance.VIEW_FIRST_PERSON, new Matrix4f(), fp);
                     set.character().eyesPoint(rig, fp, eye);
@@ -138,7 +137,6 @@ class FirstPersonViewTest {
                 assertTrue(leftSeen, "heldKind " + heldKind + ": the second swing of a held attack is the left jab, in view");
                 // Let go: the hold runs out and the loop gives way to the ready pose.
                 in.attacking = false;
-                in.actionHold = false;
                 for (int i = 0; i < 40; i++) body.update(DT, in, PlayerBodyAnimator.Events.NONE);
                 body.instance().composeView(AnimGraphInstance.VIEW_FIRST_PERSON, new Matrix4f(), fp);
                 JointPalette idle = firstPersonPose(0, false, 0f, 40, new JointPalette());
@@ -152,7 +150,7 @@ class FirstPersonViewTest {
 
     /**
      * One press and release (user: "pressing and letting go of the punch shouldnt slightly trigger the 2nd punch
-     * animation"): a single 0.25 s swing, then the actionHold the game adds, then nothing - the right jab plays,
+     * animation"): a single 0.25 s swing, then the animator's actionHold, then nothing - the right jab plays,
      * and the left fist never comes into view while the loop blends back to the ready fist.
      */
     @Test
@@ -168,10 +166,8 @@ class FirstPersonViewTest {
             in.firstPerson = 1f;
             for (int i = 0; i < 30; i++) body.update(DT, in, PlayerBodyAnimator.Events.NONE);
             in.action = PlayerStateFlags.ACTION_SWING;
-            int hold = Math.round(PlayerPoseInputs.ACTION_HOLD_SECONDS / DT);
             for (int i = 0; i < 90; i++) {
                 in.attacking = i < 15;
-                in.actionHold = i < 15 + hold;
                 body.update(DT, in, PlayerBodyAnimator.Events.NONE);
                 body.instance().composeView(AnimGraphInstance.VIEW_FIRST_PERSON, new Matrix4f(), fp);
                 set.character().eyesPoint(rig, fp, eye);
@@ -179,6 +175,43 @@ class FirstPersonViewTest {
                 double depth = -hand.z;
                 boolean inView = depth > 0.1 && Math.abs(hand.y) / depth < tanY && Math.abs(hand.x) / depth < tanX;
                 assertFalse(inView, "frame " + i + ": the left fist stays out of view after one press: " + hand);
+            }
+        }
+    }
+
+    /**
+     * The second arm stays out of the first-person view while jumping, falling or swimming (user 2026-11-28): every
+     * first-person clip but the punch and the bow holds the left arm on its guard below the frame, so the body's own
+     * jump / swim arms never rise into the lens; the right fist stays in view.
+     */
+    @Test
+    void theLeftArmStaysOutOfViewWhileJumpingFallingAndSwimming() {
+        PlayerAnimationSet set = PlayerAnimationSet.player();
+        var rig = set.rig();
+        int handL = rig.find("hand_l"), handR = rig.find("hand_r");
+        double tanY = Math.tan(Math.toRadians(FirstPersonView.FOV_DEGREES / 2.0)), tanX = tanY * 16.0 / 9.0;
+        record Case(String name, boolean grounded, boolean inWater, float seconds) {}
+        for (Case c : List.of(new Case("jump", false, false, 0.15f), new Case("fall", false, false, 1.2f),
+                new Case("swim", false, true, 1.0f))) {
+            try (PlayerBodyAnimator body = PlayerBodyAnimator.player()) {
+                PlayerPoseInputs in = new PlayerPoseInputs().standing();
+                in.firstPerson = 1f;
+                for (int i = 0; i < 30; i++) body.update(DT, in, PlayerBodyAnimator.Events.NONE);
+                in.grounded = c.grounded;
+                in.inWater = c.inWater;
+                JointPalette fp = new JointPalette();
+                Vector3f eye = new Vector3f(), hand = new Vector3f();
+                for (int i = 0; i < Math.round(c.seconds / DT); i++) {
+                    body.update(DT, in, PlayerBodyAnimator.Events.NONE);
+                    body.instance().composeView(AnimGraphInstance.VIEW_FIRST_PERSON, new Matrix4f(), fp);
+                    set.character().eyesPoint(rig, fp, eye);
+                    fp.worldMatrix(handL, new Matrix4f()).getTranslation(hand).sub(eye);
+                    double depth = -hand.z;
+                    boolean inView = depth > 0.05 && Math.abs(hand.y) / depth < tanY && Math.abs(hand.x) / depth < tanX;
+                    assertFalse(inView, c.name() + " frame " + i + ": the left hand is in view at " + hand);
+                }
+                fp.worldMatrix(handR, new Matrix4f()).getTranslation(hand).sub(eye);
+                assertTrue(-hand.z > 0.1 && Math.abs(hand.y) / -hand.z < tanY, c.name() + ": the right fist stays in view");
             }
         }
     }

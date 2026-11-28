@@ -65,6 +65,18 @@ public final class PlayerBodyAnimator implements AutoCloseable {
     private float pendingDt;
     private int framesSince;
     private boolean attackLatch;
+    /** Seconds the punch loop still holds after the last swing ({@link #ACTION_HOLD_SECONDS}). */
+    private float holdLeft;
+    private boolean holdLatch;
+
+    /**
+     * How long the punch loops (third-person {@code attacking}, first-person {@code fp_swing}) keep playing after a swing
+     * ends, seconds: a held attack / mining run restarts its swing timer, and the one-frame gap between two swings must
+     * not drop a loop back to its right jab (0.08 s covers a frame down to ~12 fps). Short enough that a single press
+     * (0.25 s) has let go and blended back (0.12 s) by 0.45 s, before the loops' second punch comes into view (0.46 s).
+     * Every body - local and remote - holds alike, from its own {@code attacking} input.
+     */
+    public static final float ACTION_HOLD_SECONDS = 0.08f;
     private boolean posed;
     private boolean inGait;
     private double gaitProgress;
@@ -85,7 +97,9 @@ public final class PlayerBodyAnimator implements AutoCloseable {
 
     /** The player character's body. */
     public static PlayerBodyAnimator player() {
-        return new PlayerBodyAnimator(PlayerAnimationSet.player());
+        PlayerBodyAnimator body = new PlayerBodyAnimator(PlayerAnimationSet.player());
+        body.setHiddenGroups(com.stonebreak.player.appearance.CoveredSkin.wornGroups(null));   // the base outfit
+        return body;
     }
 
     /** Update interval for a body {@code distanceSq} blocks² from the camera: 1 near, up to 4 far. */
@@ -108,6 +122,12 @@ public final class PlayerBodyAnimator implements AutoCloseable {
     public boolean update(float dt, PlayerPoseInputs in, int interval, Events events) {
         if (Float.isFinite(dt) && dt > 0f) pendingDt += dt;
         attackLatch |= in.attacking;
+        if (in.attacking) {
+            holdLeft = ACTION_HOLD_SECONDS;
+        } else if (Float.isFinite(dt) && dt > 0f) {
+            holdLeft = Math.max(0f, holdLeft - dt);
+        }
+        holdLatch |= in.attacking || holdLeft > 0f;
         if (posed && ++framesSince < Math.max(1, interval)) return false;
         evaluate(in, events);
         return true;
@@ -127,13 +147,14 @@ public final class PlayerBodyAnimator implements AutoCloseable {
         if (set.bowDraw >= 0) g.setFloat(set.bowDraw, in.bowDraw);
         if (set.gaitRate >= 0) g.setFloat(set.gaitRate, in.gaitRate);
         if (set.firstPerson >= 0) g.setFloat(set.firstPerson, in.firstPerson);
-        if (set.actionHold >= 0) g.setBool(set.actionHold, in.actionHold || attackLatch);
+        if (set.actionHold >= 0) g.setBool(set.actionHold, holdLatch);
         aimHead(g, in);
         g.evaluate(pendingDt, null, palette);
         if (morphWeights != null) g.morphWeights(AnimGraphInstance.VIEW_BODY, morphWeights);
         pendingDt = 0f;
         framesSince = 0;
         attackLatch = false;
+        holdLatch = false;
         posed = true;
 
         boolean feet = in.grounded && !in.inWater;

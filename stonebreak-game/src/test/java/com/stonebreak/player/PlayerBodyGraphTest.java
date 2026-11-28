@@ -172,22 +172,59 @@ class PlayerBodyGraphTest {
     }
 
     @Test
-    void aShortAttackPulsePlaysTheWholePunch() {
+    void aJumpRisesFallsLandsAndStandsAgain() {
+        // The rebuilt jump (user 2026-11-28): jump (0.25 s, the rise to the apex) -> falling (loop) -> landing (0.30 s
+        // absorb) -> ground; landing while moving hands straight back to the gait (no planted-foot slide).
+        try (PlayerBodyAnimator body = PlayerBodyAnimator.player()) {
+            PlayerAnimationSet set = body.set();
+            int machine = set.graph().node("body");
+            List<String> states = set.graph().states(machine);
+            PlayerPoseInputs in = new PlayerPoseInputs().standing();
+            for (int i = 0; i < 30; i++) body.update(DT, in, PlayerBodyAnimator.Events.NONE);
+            in.grounded = false;
+            for (int i = 0; i < 6; i++) body.update(DT, in, PlayerBodyAnimator.Events.NONE);
+            assertEquals("jump", states.get(body.instance().state(machine)), "rising");
+            for (int i = 0; i < 24; i++) body.update(DT, in, PlayerBodyAnimator.Events.NONE);
+            assertEquals("fall", states.get(body.instance().state(machine)), "past the apex: falling");
+            in.grounded = true;
+            for (int i = 0; i < 3; i++) body.update(DT, in, PlayerBodyAnimator.Events.NONE);
+            assertEquals("landing", states.get(body.instance().state(machine)), "touchdown: landing");
+            for (int i = 0; i < 30; i++) body.update(DT, in, PlayerBodyAnimator.Events.NONE);
+            assertEquals("ground", states.get(body.instance().state(machine)), "stood up after the landing");
+
+            in.grounded = false;
+            for (int i = 0; i < 20; i++) body.update(DT, in, PlayerBodyAnimator.Events.NONE);
+            in.grounded = true;
+            in.speed = 4f;
+            for (int i = 0; i < 3; i++) body.update(DT, in, PlayerBodyAnimator.Events.NONE);
+            assertEquals("ground", states.get(body.instance().state(machine)), "landing on the run goes straight back to the gait");
+        }
+    }
+
+    @Test
+    void aPressPunchesUntilItsHoldEndsAndAHeldAttackKeepsTheLoop() {
+        // The punch is the alternating loop (user 2026-11-28, = the first-person one): it plays while the attack - plus
+        // the animator's ACTION_HOLD_SECONDS - lasts, so repeated swings keep one loop going and one press lets go.
         try (PlayerBodyAnimator body = PlayerBodyAnimator.player()) {
             PlayerAnimationSet set = body.set();
             int upper = set.graph().node("upper");
             int punch = set.graph().states(upper).indexOf("punch");
             PlayerPoseInputs in = new PlayerPoseInputs().standing();
+            int hold = Math.round(PlayerBodyAnimator.ACTION_HOLD_SECONDS / DT);
             in.attacking = true;
-            body.update(DT, in, PlayerBodyAnimator.Events.NONE);
+            for (int i = 0; i < 15; i++) body.update(DT, in, PlayerBodyAnimator.Events.NONE);   // one 0.25 s swing
             in.attacking = false;
-            // The punch machine leaves at exit time 0.846 of the clip: still punching just before it, ready after.
-            float exit = 0.846154f * set.asset().clipFor("attacking").duration();
-            int before = (int) (exit / DT) - 3;
-            for (int i = 0; i < before; i++) body.update(DT, in, PlayerBodyAnimator.Events.NONE);
-            assertEquals(punch, body.instance().state(upper), "still punching just before the clip's exit time");
+            for (int i = 0; i < hold - 1; i++) body.update(DT, in, PlayerBodyAnimator.Events.NONE);
+            assertEquals(punch, body.instance().state(upper), "still punching inside the hold");
             for (int i = 0; i < 30; i++) body.update(DT, in, PlayerBodyAnimator.Events.NONE);
-            assertTrue(body.instance().state(upper) != punch, "back to ready after the punch");
+            assertTrue(body.instance().state(upper) != punch, "back to ready once the hold ran out");
+
+            // A held attack: 15-frame swings with the attack timer's one-frame gap between them.
+            for (int i = 0; i < 90; i++) {
+                in.attacking = i % 16 != 15;
+                body.update(DT, in, PlayerBodyAnimator.Events.NONE);
+                if (i >= 5) assertEquals(punch, body.instance().state(upper), "frame " + i + ": the loop keeps going");
+            }
         }
     }
 

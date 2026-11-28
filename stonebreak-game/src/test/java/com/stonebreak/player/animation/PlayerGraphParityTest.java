@@ -57,8 +57,9 @@ class PlayerGraphParityTest {
                 new Case("idle", ground, 0f, false, 1.0f, "idle", "idle"),
                 new Case("walk", ground, 4f, false, 0.7f, "walk", "walking"),
                 new Case("sprint", (short) (ground | PlayerStateFlags.SPRINTING), 6f, false, 0.9f, "sprint", "sprinting"),
-                new Case("jump", air, 0f, false, 0.4f, "jump", "jumping"),
-                new Case("fall", air, 0f, false, 1.6f, "fall", "jumping"),
+                // The rebuilt jump (2026-11-28) is 0.25 s - the rise to the apex - then the falling loop.
+                new Case("jump", air, 0f, false, 0.2f, "jump", "jumping"),
+                new Case("fall", air, 0f, false, 1.6f, "fall", "falling"),
                 new Case("sit", ground, 0f, true, 0.8f, "sit", "sitting"));
         List<String> report = new ArrayList<>();
         for (Case c : cases) {
@@ -82,9 +83,7 @@ class PlayerGraphParityTest {
                 PlayerPoseInputs in = new PlayerPoseInputs().set((short) PlayerStateFlags.ON_GROUND, speed, false,
                         HEAD_YAW, HEAD_PITCH);
                 run(body, in, 0.8f);
-                in.attacking = true;  // a two-frame pulse: the whole punch still plays
-                run(body, in, 2 * DT);
-                in.attacking = false;
+                in.attacking = true;  // a held attack: the punch loop plays (a press only lasts its swing + hold)
                 run(body, in, 0.3f);
                 String base = speed == 0f ? "idle" : "walk";
                 float punch = time(body, "punch");

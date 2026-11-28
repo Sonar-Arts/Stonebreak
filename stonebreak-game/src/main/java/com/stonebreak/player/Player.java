@@ -443,12 +443,13 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
     }
 
     /**
-     * Hides the skin the given garments cover on this player's body (OpenMason #172): the vertex groups
+     * Hides the skin the given garments cover on this player's body (OpenMason #172), ON TOP of the always-worn base
+     * outfit ({@link com.stonebreak.player.appearance.CoveredSkin#BASE_OUTFIT}, hidden by default): the vertex groups
      * {@link com.stonebreak.player.appearance.CoveredSkin#groupsFor covered_<garment>} drop out of every pass (figure,
      * shadows, wireframe). The hook #462 wires to equipped items; a body without such groups is unchanged.
      */
     public void coverSkin(java.util.Collection<String> garments) {
-        bodyAnimation.setHiddenGroups(com.stonebreak.player.appearance.CoveredSkin.groupsFor(garments));
+        bodyAnimation.setHiddenGroups(com.stonebreak.player.appearance.CoveredSkin.wornGroups(garments));
     }
 
     /** The vertex groups {@link #coverSkin} hides right now. */

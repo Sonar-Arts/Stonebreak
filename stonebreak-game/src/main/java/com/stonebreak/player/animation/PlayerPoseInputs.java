@@ -38,20 +38,6 @@ public final class PlayerPoseInputs {
      * only the first-person view ({@code composeView(VIEW_FIRST_PERSON)}), never the body pose.
      */
     public float firstPerson;
-    /**
-     * How long the first-person swing loop keeps playing after a swing ends (seconds): a held attack / mining run restarts
-     * its swing timer, and the one-frame gap between two swings must not drop the loop back to its right jab (0.08 s
-     * covers a frame down to ~12 fps). Short enough that a single press (0.25 s) has let go and blended back to idle
-     * (0.12 s) by 0.45 s, before the loop's second punch comes into view (0.46 s).
-     */
-    public static final float ACTION_HOLD_SECONDS = 0.08f;
-
-    /**
-     * True while the swing loop should keep playing: attacking, or within {@link #ACTION_HOLD_SECONDS} of the
-     * last swing (repeated swings end and restart the attack timer; the first-person loop alternates fists across
-     * them instead of restarting on the right jab). Local body only.
-     */
-    public boolean actionHold;
     /** Play rate of the gait clips (#460); 1 = as authored (the player). */
     public float gaitRate = 1f;
 

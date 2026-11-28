@@ -66,9 +66,9 @@ class BattlePoseTest {
         assertEquals("idle", d.sim.monk().pose().sbeState());
         assertEquals(1f, d.sim.monk().pose().clipTime(), 1.0e-4f);
         assertEquals(1f, d.sim.archon().pose().clipTime(), 1.0e-4f);
-        d.run(3f); // the monk's idle loop is 3.2 s, the Archon's 6.0 s
-        assertEquals(0.8f, d.sim.monk().pose().clipTime(), 1.0e-3f);
-        assertEquals(4f, d.sim.archon().pose().clipTime(), 1.0e-3f);
+        d.run(3.5f); // the monk's idle loop is 4.0 s (the rebuilt body's idle), the Archon's 6.0 s
+        assertEquals(0.5f, d.sim.monk().pose().clipTime(), 1.0e-3f);
+        assertEquals(4.5f, d.sim.archon().pose().clipTime(), 1.0e-3f);
     }
 
     @Test

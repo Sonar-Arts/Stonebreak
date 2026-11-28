@@ -42,6 +42,28 @@ class PlayerBodyCoverSkinTest {
     }
 
     @Test
+    void everyPlayerBodyHidesTheBaseOutfitsCoveredSkin() {
+        // User 2026-11-28 ("in third person, back clips with back of the player's jacket"): the always-worn outfit's
+        // covered skin is hidden by default - on a new body, on the local player's lazily created body, and on top of
+        // any garment coverSkin adds - so no pose pushes skin through the jacket.
+        Set<String> base = Set.of("covered_jacket", "covered_undershirt", "covered_trousers");
+        assertEquals(base, CoveredSkin.wornGroups(null));
+        try (PlayerBodyAnimator body = PlayerBodyAnimator.player()) {
+            assertEquals(base, body.appearance().hiddenGroups());
+            org.junit.jupiter.api.Assertions.assertNotNull(body.appearance().groupMask(),
+                    "SB_Player carries the base outfit's covered_* groups");
+        }
+        PlayerBodyAnimation animation = new PlayerBodyAnimation();
+        animation.animate(1 / 30f, (short) 0, 0f, false, 0f, 0f, 0, 0f, PlayerBodyAnimator.Events.NONE);
+        try (PlayerBodyAnimator body = animation.animator()) {
+            assertEquals(base, body.appearance().hiddenGroups());
+        }
+        Set<String> withHat = CoveredSkin.wornGroups(List.of("hood"));
+        assertEquals(4, withHat.size());
+        assertEquals(true, withHat.containsAll(base) && withHat.contains("covered_hood"), "garments add to the outfit");
+    }
+
+    @Test
     void aBodyWithoutShapeKeysCarriesNoWeights() {
         try (PlayerBodyAnimator body = PlayerBodyAnimator.player()) {
             body.update(1 / 30f, new PlayerPoseInputs().standing(), PlayerBodyAnimator.Events.NONE);

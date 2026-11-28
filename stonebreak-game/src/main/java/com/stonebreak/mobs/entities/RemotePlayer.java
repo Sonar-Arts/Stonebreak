@@ -187,11 +187,12 @@ public class RemotePlayer extends LivingEntity {
     public com.stonebreak.player.animation.PlayerBodyAnimator bodyAnimator() { return bodyAnimator; }
 
     /** Vertex groups the body hides (covered skin, OpenMason #172); kept across body re-creation. */
-    private java.util.Set<String> hiddenBodyGroups = java.util.Set.of();
+    private java.util.Set<String> hiddenBodyGroups =
+            java.util.Set.copyOf(com.stonebreak.player.appearance.CoveredSkin.wornGroups(null));
 
     /** Hides the skin the given garments cover on this body (see {@code Player.coverSkin}). */
     public void coverSkin(java.util.Collection<String> garments) {
-        hiddenBodyGroups = java.util.Set.copyOf(com.stonebreak.player.appearance.CoveredSkin.groupsFor(garments));
+        hiddenBodyGroups = java.util.Set.copyOf(com.stonebreak.player.appearance.CoveredSkin.wornGroups(garments));
         if (bodyAnimator != null) bodyAnimator.setHiddenGroups(hiddenBodyGroups);
     }
 

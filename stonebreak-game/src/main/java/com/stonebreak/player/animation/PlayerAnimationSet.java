@@ -52,7 +52,7 @@ public final class PlayerAnimationSet {
     public static final String BOW_DRAW = "bowDraw";
     /** The first-person view layer's weight ({@link PlayerPoseInputs#firstPerson}, #462). */
     public static final String FIRST_PERSON = "firstPerson";
-    /** Keeps the first-person swing loop playing across repeated swings ({@link PlayerPoseInputs#actionHold}). */
+    /** Keeps the punch loops playing across repeated swings ({@link PlayerBodyAnimator#ACTION_HOLD_SECONDS}). */
     public static final String ACTION_HOLD = "actionHold";
     /** The walk/run blend whose phase is the gait (footsteps, first-person bob) while clips carry no notifies. */
     public static final String GAIT_NODE = "gait";
