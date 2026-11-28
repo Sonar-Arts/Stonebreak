@@ -898,7 +898,7 @@ public class WorldRenderer {
                 || currentState == GameState.WORKBENCH_UI
                 || currentState == GameState.FURNACE_UI
                 || currentState == GameState.CHEST_UI;
-        if (currentState == GameState.MAIN_MENU && com.stonebreak.network.MultiplayerSession.isPreview()) {
+        if (isMenuPreview()) {
             renderPreviewBody(player);
             return;
         }
@@ -923,7 +923,7 @@ public class WorldRenderer {
         if (player == null) return;
         com.stonebreak.player.animation.FirstPersonPose pose = player.firstPersonPose();
         if (pose == null) return;
-        if (player.isThirdPerson() || player.isDead()) {
+        if (player.isThirdPerson() || player.isDead() || isMenuPreview()) {
             pose.invalidate();
             return;
         }
@@ -960,18 +960,27 @@ public class WorldRenderer {
      * body is drawn, until Resume brings the camera into the eye.
      */
     private void renderPreviewBody(Player player) {
-        if (entityRenderer == null) {
+        if (entityRenderer == null || !previewBodyVisible(player)) {
             return;
         }
+        org.joml.Vector3d cameraPos = player.getCamera().getPosition();
+        entityRenderer.renderLocalPlayer(player, player.getViewMatrix(), projectionMatrix, Game.getWorld(), cameraPos);
+    }
+
+    /** The main menu shows the last-played world's preview (its player's body is drawn whatever the perspective). */
+    private static boolean isMenuPreview() {
+        return Game.getInstance().getState() == GameState.MAIN_MENU
+                && com.stonebreak.network.MultiplayerSession.isPreview();
+    }
+
+    /** The preview's camera is clear of the player's head (Resume flies it into the eye). */
+    private static boolean previewBodyVisible(Player player) {
         org.joml.Vector3d cameraPos = player.getCamera().getPosition();
         org.joml.Vector3d feet = player.getPosition();
         float dx = (float) (cameraPos.x - feet.x);
         float dy = (float) (cameraPos.y - (feet.y + com.stonebreak.player.PlayerCharacter.get().eyeHeight()));
         float dz = (float) (cameraPos.z - feet.z);
-        if (dx * dx + dy * dy + dz * dz < PREVIEW_BODY_MIN_EYE_DISTANCE * PREVIEW_BODY_MIN_EYE_DISTANCE) {
-            return;
-        }
-        entityRenderer.renderLocalPlayer(player, player.getViewMatrix(), projectionMatrix, Game.getWorld(), cameraPos);
+        return dx * dx + dy * dy + dz * dz >= PREVIEW_BODY_MIN_EYE_DISTANCE * PREVIEW_BODY_MIN_EYE_DISTANCE;
     }
 
     /**
@@ -1007,7 +1016,8 @@ public class WorldRenderer {
 
     /**
      * The held objects drawn on grip sockets this frame (#458): other players' and decoys', and the local player's in
-     * third person (in first person its held object is drawn with the first-person arms, #462).
+     * third person and on the main menu's preview body (in first person its held object is drawn with the
+     * first-person arms, #462).
      */
     private static java.util.List<DropRenderer.HeldDraw> heldDraws(Player player,
             java.util.List<com.stonebreak.mobs.entities.RemotePlayer> remotePlayers) {
@@ -1017,7 +1027,9 @@ public class WorldRenderer {
                     new org.joml.Matrix4f());
             if (frame != null) draws.add(new DropRenderer.HeldDraw(rp.getHeldItem(), rp.heldItemState(), frame));
         }
-        if (player != null && player.isThirdPerson() && !player.isDead()) {
+        boolean bodyDrawn = player != null && (isMenuPreview() ? previewBodyVisible(player)
+                : player.isThirdPerson() && !player.isDead());
+        if (bodyDrawn) {
             org.joml.Matrix4f frame = com.stonebreak.rendering.models.entities.HeldItemFrames.of(player,
                     new org.joml.Matrix4f());
             if (frame != null) {

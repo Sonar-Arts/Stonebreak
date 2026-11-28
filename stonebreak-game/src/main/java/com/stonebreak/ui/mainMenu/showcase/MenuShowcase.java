@@ -187,6 +187,7 @@ public final class MenuShowcase {
         }
         if (resume != null) {
             resume.tick(dt);
+            animatePreviewBody(dt);
             applyFrame(resume.frame());
             if (resume.finished()) {
                 finishResume();
@@ -207,7 +208,21 @@ public final class MenuShowcase {
             }
         }
         director.tick(dt * TIME_SCALE);
+        if (MultiplayerSession.isPreview()) {
+            animatePreviewBody(dt);
+        }
         return true;
+    }
+
+    /**
+     * The preview's player is drawn while nothing simulates it (MAIN_MENU never runs {@code player.update()}): its
+     * body graph is posed here instead, standing idle where they saved, or there would be no body to draw.
+     */
+    private static void animatePreviewBody(float dt) {
+        Player player = Game.getPlayer();
+        if (player != null) {
+            player.animateStandingBody(dt);
+        }
     }
 
     private ShowcaseDirector showcaseDirector() {

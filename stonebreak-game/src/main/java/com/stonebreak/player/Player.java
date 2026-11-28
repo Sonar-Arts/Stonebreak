@@ -413,6 +413,28 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
      */
     public com.stonebreak.player.animation.PlayerBodyAnimator getBodyAnimator() { return bodyAnimation.animator(); }
 
+    private static final Vector3f STANDING_STILL = new Vector3f();
+
+    /**
+     * Poses the body without the player update: the main menu's preview of the last-played world, where nothing
+     * simulates (no {@link #update}), shows the player standing (or flying) where they saved, idle, holding their
+     * item and looking where they looked. The look is the camera's own yaw/pitch, never the orbiting shot's view.
+     */
+    public void animateStandingBody(float dt) {
+        Vector3f look = camera.getLookFront();
+        bodyAnimation.orient(dt, STANDING_STILL, look, false, 0f);
+        PlayerBodyOrientation orientation = bodyAnimation.getBodyOrientation();
+        short flags = isFlying()
+                ? (short) (com.stonebreak.network.packet.player.PlayerStateFlags.FLYING
+                        | com.stonebreak.network.packet.player.PlayerStateFlags.AIRBORNE)
+                : (short) com.stonebreak.network.packet.player.PlayerStateFlags.ON_GROUND;
+        bodyAnimation.animate(dt, flags, 0f, false,
+                orientation.getHeadYaw(PlayerBodyOrientation.modelYawFromDirection(look.x, look.z)),
+                orientation.getHeadPitch(camera.getPitch()),
+                com.stonebreak.items.held.HeldKind.of(getHeldItem()).graphValue(), 0f,
+                com.stonebreak.player.animation.PlayerBodyAnimator.Events.NONE);
+    }
+
     private com.stonebreak.player.animation.FirstPersonPose firstPersonPose;
     private boolean firstPersonChecked;
 

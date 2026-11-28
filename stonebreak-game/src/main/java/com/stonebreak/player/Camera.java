@@ -190,6 +190,11 @@ public class Camera {
     public Vector3f getFront() {
         return cinematicActive ? cinematicFront : front;
     }
+
+    /** Where the player looks (from the yaw/pitch), even while a scripted shot owns the view. */
+    public Vector3f getLookFront() {
+        return front;
+    }
     
     /**
      * Gets the camera's up vector.
