@@ -54,6 +54,21 @@ final class PlayerFigureRenderer {
     }
 
     /**
+     * The local player's body seen in first person (#462): its first-person draw palette (arms only, through the
+     * first-person lens and pull; the palette carries the placement) with the first-person projection. Its sockets'
+     * attachments are not drawn (they sit on the hidden head).
+     */
+    void renderFirstPerson(com.stonebreak.player.animation.FirstPersonPose pose, Matrix4f viewMatrix,
+                           com.stonebreak.world.World world, Vector3dc cameraPos) {
+        com.stonebreak.player.animation.PlayerBodyAnimator body = pose.body();
+        if (body == null) return;
+        draw(new PosedPlayerBody(pose.set().asset(), pose.drawPalette(), IDENTITY, body.appearance()),
+                ensureLocalPlayerColor(), viewMatrix, pose.projection(), world, cameraPos, null);
+    }
+
+    private static final Matrix4f IDENTITY = new Matrix4f();
+
+    /**
      * A {@link com.stonebreak.mobs.entities.RemotePlayer} or its {@code IllusionDecoy} subclass, posed by its own
      * body ({@link com.stonebreak.mobs.entities.RemotePlayer#bodyAnimator()}); the cylinder until that body exists.
      */

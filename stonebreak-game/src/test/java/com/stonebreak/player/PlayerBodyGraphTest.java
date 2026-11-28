@@ -117,29 +117,42 @@ class PlayerBodyGraphTest {
     }
 
     @Test
-    void footstepsLandWhereTheOldGaitClockPutThem() {
-        // Walk 1.5 s, sprint 1.5 s (phase carried across the change of pace), stop, walk again.
-        List<float[]> legs = List.of(new float[]{4f, 90}, new float[]{6f, 90}, new float[]{0f, 20}, new float[]{4f, 60});
-        List<Integer> graph = new ArrayList<>();
-        List<Integer> old = new ArrayList<>();
-        OldGaitClock clock = new OldGaitClock();
-        int frame = 0;
+    void footstepsComeFromTheClipsFootstepNotifies() {
+        // The rebuilt player's walk / sprint clips carry a footstep notify per contact (#462): one step every half
+        // cycle, the phase carried across the change of pace by the gait sync group, none while standing.
         try (PlayerBodyAnimator body = PlayerBodyAnimator.player()) {
+            assertTrue(body.set().footstepNotifies(), "the gait clips carry footstep notifies");
+            float walkHalf = body.set().asset().clipFor("walking").duration() / 2f;
+            float sprintHalf = body.set().asset().clipFor("sprinting").duration() / 2f;
             PlayerPoseInputs in = new PlayerPoseInputs();
+            List<Integer> steps = new ArrayList<>();
             int[] at = {0};
-            PlayerBodyAnimator.Events events = () -> graph.add(at[0]);
-            for (float[] leg : legs) {
-                for (int i = 0; i < (int) leg[1]; i++, frame++) {
+            PlayerBodyAnimator.Events events = () -> steps.add(at[0]);
+            int frame = 0;
+            // walk 3 s, sprint 3 s, stand 1 s
+            float[][] legs = {{4f, 180}, {6f, 180}, {0f, 60}};
+            int[] firstOf = new int[legs.length + 1];
+            for (int l = 0; l < legs.length; l++) {
+                firstOf[l] = steps.size();
+                for (int i = 0; i < (int) legs[l][1]; i++, frame++) {
                     at[0] = frame;
-                    body.update(DT, in.set((short) PlayerStateFlags.ON_GROUND, leg[0], false, 0f, 0f), events);
-                    // Old: the walking clip (0.96 s) or the sprinting clip (0.68 s) while moving, else no gait.
-                    float duration = leg[0] == 0f ? 0f : leg[0] >= 6f ? 0.68f : 0.96f;
-                    if (clock.update(DT, duration)) old.add(frame);
+                    body.update(DT, in.set((short) PlayerStateFlags.ON_GROUND, legs[l][0], false, 0f, 0f), events);
                 }
             }
+            firstOf[legs.length] = steps.size();
+            assertSteady(steps.subList(firstOf[0] + 1, firstOf[1]), walkHalf, "walking");
+            assertSteady(steps.subList(firstOf[1] + 1, firstOf[2]), sprintHalf, "sprinting");
+            assertTrue(firstOf[3] - firstOf[2] <= 1, "no steps standing still (one may land as the gait fades)");
         }
-        assertFalse(old.isEmpty());
-        assertEquals(old, graph, "foot contacts (frame indices)");
+    }
+
+    /** Consecutive steps one half cycle apart (within a frame and a half) and enough of them. */
+    private static void assertSteady(List<Integer> frames, float half, String what) {
+        assertTrue(frames.size() >= 4, what + ": too few steps " + frames);
+        for (int i = 1; i < frames.size(); i++) {
+            float gap = (frames.get(i) - frames.get(i - 1)) * DT;
+            assertEquals(half, gap, 1.5f * DT, what + " step gap, steps " + frames);
+        }
     }
 
     @Test
@@ -168,8 +181,11 @@ class PlayerBodyGraphTest {
             in.attacking = true;
             body.update(DT, in, PlayerBodyAnimator.Events.NONE);
             in.attacking = false;
-            for (int i = 0; i < 30; i++) body.update(DT, in, PlayerBodyAnimator.Events.NONE);
-            assertEquals(punch, body.instance().state(upper), "still punching half a second after the pulse");
+            // The punch machine leaves at exit time 0.846 of the clip: still punching just before it, ready after.
+            float exit = 0.846154f * set.asset().clipFor("attacking").duration();
+            int before = (int) (exit / DT) - 3;
+            for (int i = 0; i < before; i++) body.update(DT, in, PlayerBodyAnimator.Events.NONE);
+            assertEquals(punch, body.instance().state(upper), "still punching just before the clip's exit time");
             for (int i = 0; i < 30; i++) body.update(DT, in, PlayerBodyAnimator.Events.NONE);
             assertTrue(body.instance().state(upper) != punch, "back to ready after the punch");
         }
@@ -207,28 +223,5 @@ class PlayerBodyGraphTest {
         body.orient(0.5f, new Vector3f(3, 0, 0), new Vector3f(0, 0, -1), true, 42f);
         assertEquals(42f, body.getBodyOrientation().getBodyYaw(), 1e-4f);
         assertTrue(moving != 42f);
-    }
-
-    /** Frozen copy of the deleted {@code mobs/sbe/PlayerGaitClock} (git b30c71fe): the contact rule ported from. */
-    private static final class OldGaitClock {
-        private double phase;
-        private float duration;
-        private boolean active;
-
-        boolean update(float dt, float cycleDuration) {
-            if (!Float.isFinite(cycleDuration) || cycleDuration <= 0f) {
-                phase = 0;
-                duration = 0;
-                active = false;
-                return false;
-            }
-            duration = cycleDuration;
-            if (!Float.isFinite(dt) || dt <= 0f) return false;
-            double next = phase + (double) dt / duration;
-            boolean contact = !active || Math.floor(next * 2 + 1e-7) > Math.floor(phase * 2 + 1e-7);
-            phase = next - Math.floor(next);
-            active = true;
-            return contact;
-        }
     }
 }

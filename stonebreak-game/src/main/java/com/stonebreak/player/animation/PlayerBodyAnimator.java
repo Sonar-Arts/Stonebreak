@@ -119,12 +119,15 @@ public final class PlayerBodyAnimator implements AutoCloseable {
         if (set.grounded >= 0) g.setBool(set.grounded, in.grounded);
         if (set.inWater >= 0) g.setBool(set.inWater, in.inWater);
         if (set.seated >= 0) g.setBool(set.seated, in.seated);
+        if (set.flying >= 0) g.setBool(set.flying, in.flying);
         if (set.crouched >= 0) g.setBool(set.crouched, in.crouched);
         if (set.attacking >= 0) g.setBool(set.attacking, attackLatch);
         if (set.action >= 0) g.setInt(set.action, in.action);
         if (set.heldKind >= 0) g.setInt(set.heldKind, in.heldKind);
         if (set.bowDraw >= 0) g.setFloat(set.bowDraw, in.bowDraw);
         if (set.gaitRate >= 0) g.setFloat(set.gaitRate, in.gaitRate);
+        if (set.firstPerson >= 0) g.setFloat(set.firstPerson, in.firstPerson);
+        if (set.actionHold >= 0) g.setBool(set.actionHold, in.actionHold || attackLatch);
         aimHead(g, in);
         g.evaluate(pendingDt, null, palette);
         if (morphWeights != null) g.morphWeights(AnimGraphInstance.VIEW_BODY, morphWeights);

@@ -34,8 +34,8 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  *   <li><b>Old vs new</b>: over the rest pose (no clip moves the head chain) the aimed head's whole rotation equals the
  *   old pipeline's (old clamps, then the old pre-rotation) for looks inside and past the limits.</li>
  *   <li><b>Local and remote bodies</b> (the real input paths, walking one way and looking another, clips bound): the
- *   head looks exactly along the look inside the limits; past a limit, the look seen from the torso (the head's
- *   parent) stops at 70 / 45 on that axis and keeps the other. What differs from the old path here on purpose: the old pre-rotation rode the
+ *   head looks exactly along the look inside the limits; past a limit, the look seen from the head's reference frame under its
+ *   parent stops at 70 / 45 on that axis and keeps the other. What differs from the old path here on purpose: the old pre-rotation rode the
  *   clip's own head-chain motion (the walk sways the torso ~1 degree); the aim holds the look direction.</li>
  * </ul>
  */
@@ -43,8 +43,6 @@ class PlayerHeadLookTest {
 
     private static final float DT = 1f / 60f;
     private static final float WALK = 4f;
-    /** Head rotation, largest matrix-entry difference (aim: 4 passes; target 64 units out). */
-    private static final float ROT_EPS = 2e-4f;
     /** Head forward vs the expected look, degrees (the target's origin is the head one frame old). */
     private static final double LOOK_EPS_DEG = 0.02;
 
@@ -59,9 +57,6 @@ class PlayerHeadLookTest {
             return new Look(yaw, pitch, Math.clamp(yaw, -70f, 70f), Math.clamp(pitch, -45f, 45f));
         }
 
-        boolean inside() {
-            return yaw == limitedYaw && pitch == limitedPitch;
-        }
 
         @Override
         public String toString() {
@@ -77,7 +72,11 @@ class PlayerHeadLookTest {
             Look.of(-150f, -70f));
 
     @Test
-    void overTheRestPoseTheLookIsTheOldPreRotation() {
+    void overTheRestPoseTheHeadLooksAlongTheLook() {
+        // #460 proved this equal to the old pre-rotation on the old model, whose head sat axis-aligned under its
+        // parent. The rebuilt player (#462) has a real neck with the head 7 degrees off it at rest, where the
+        // pre-rotation (in the parent's frame) and the aim (limits from the head's reference pose) part by design; what
+        // stays is the contract: the head looks along the look, limited from its reference pose.
         PlayerAnimationSet set = PlayerAnimationSet.player();
         int head = set.rig().headJoint();
         List<String> report = new ArrayList<>();
@@ -86,19 +85,15 @@ class PlayerHeadLookTest {
                 PlayerPoseInputs in = new PlayerPoseInputs().set((short) PlayerStateFlags.ON_GROUND, 0f, false,
                         look.yaw(), look.pitch());
                 for (int f = 0; f < 3; f++) body.update(DT, in, PlayerBodyAnimator.Events.NONE);
-                JointPalette old = SbePoseSolver.pose(set.geometry(), set.asset(), AnimState.single("(rest)", 0f),
-                        new Matrix4f(), look.limitedYaw(), look.limitedPitch(), null, new JointPalette());
                 JointPalette rest = SbePoseSolver.pose(set.geometry(), set.asset(), AnimState.single("(rest)", 0f),
                         new Matrix4f(), 0f, 0f, null, new JointPalette());
-                // The chain above the head really is at rest in both.
-                int torso = set.rig().joints().get(head).parent();
-                assertTrue(rotationDiff(body.palette(), rest, torso) < 1e-6f, "torso at rest");
-                float worst = rotationDiff(body.palette(), old, head);
-                report.add(look + " " + String.format("%.2g", worst));
-                assertTrue(worst <= ROT_EPS, "rest pose, look " + look + ": head rotation differs by " + worst);
+                // The chain above the head really is at rest.
+                int parent = set.rig().joints().get(head).parent();
+                assertTrue(rotationDiff(body.palette(), rest, parent) < 1e-6f, "neck at rest");
+                report.add(checkLook("rest", set, body.palette(), look));
             }
         }
-        System.out.println("[PlayerHeadLookTest] rest pose, old vs new head rotation " + report);
+        System.out.println("[PlayerHeadLookTest] rest pose " + report);
     }
 
     @Test
@@ -160,8 +155,10 @@ class PlayerHeadLookTest {
                 .transform(new Vector3f(0, 0, -1)).normalize();
         Vector3f lookDir = new Vector3f(0, 0, -1).rotateX((float) Math.toRadians(look.pitch()))
                 .rotateY((float) Math.toRadians(look.yaw()));
+        // The limit frame: the head's reference-pose orientation under its posed parent (the old model's head
+        // sat axis-aligned under its parent with a zero reference, so this was the parent's frame there).
         Quaternionf torso = palette.worldMatrix(set.rig().joints().get(head).parent(), new Matrix4f())
-                .getNormalizedRotation(new Quaternionf());
+                .getNormalizedRotation(new Quaternionf()).mul(referenceLocal(set, head));
         Vector3f local = new Quaternionf(torso).conjugate().transform(new Vector3f(lookDir));
         double pitch = Math.toDegrees(Math.asin(Math.clamp(local.y, -1f, 1f)));
         double yaw = Math.toDegrees(Math.atan2(-local.x, -local.z));
@@ -172,8 +169,32 @@ class PlayerHeadLookTest {
         double offLook = Math.toDegrees(forward.angle(lookDir));
         String line = look + String.format(" %.3g deg (torso-frame look %.1f,%.1f)", degrees, yaw, pitch);
         assertTrue(degrees <= LOOK_EPS_DEG, who + " look " + line);
-        if (look.inside()) assertTrue(offLook <= LOOK_EPS_DEG, who + " look " + look + " off the look by " + offLook);
+        // Inside the limits as the head sees it (its reference frame; the corner looks of the old rectangle can sit
+        // just past it on the rebuilt neck): exactly the look.
+        if (Math.abs(yaw) <= 70.0 && Math.abs(pitch) <= 45.0) {
+            assertTrue(offLook <= LOOK_EPS_DEG, who + " look " + look + " off the look by " + offLook);
+        }
         return line;
+    }
+
+    /**
+     * The joint's REFERENCE-pose rotation relative to its parent: the graph's aim limits are degrees from the
+     * character's reference pose (anim_graph.cpp, #460). A joint the reference leaves out is at rest.
+     */
+    private static Quaternionf referenceLocal(PlayerAnimationSet set, int joint) {
+        var rig = set.rig();
+        for (var r : set.character().referencePose()) {
+            if (rig.find(r.jointId()) == joint) {
+                return new Quaternionf().rotateX((float) Math.toRadians(r.rotDeg().x()))
+                        .rotateY((float) Math.toRadians(r.rotDeg().y())).rotateZ((float) Math.toRadians(r.rotDeg().z()));
+            }
+        }
+        Matrix4f[] world = new Matrix4f[rig.jointCount()];
+        for (int i = 0; i < world.length; i++) world[i] = new Matrix4f();
+        rig.restWorld(world, null);
+        int parent = rig.joints().get(joint).parent();
+        Quaternionf w = world[joint].getNormalizedRotation(new Quaternionf());
+        return parent < 0 ? w : world[parent].getNormalizedRotation(new Quaternionf()).conjugate().mul(w);
     }
 
     private static float rotationDiff(JointPalette a, JointPalette b, int joint) {

@@ -35,16 +35,13 @@ public final class PlayerAnimationSet {
 
     private static final Logger LOG = LoggerFactory.getLogger(PlayerAnimationSet.class);
 
-    /** The first-person arm model, until #458 draws first person from the player character itself. */
-    public static final String FP_ARM_ASSET = "/sbe/Player/SB_FPArm.sbe";
-    /** Its graph (the arm model carries no character definition to reference one). */
-    public static final String FP_ARM_GRAPH = "animgraphs/SB_FPArm.omanimgraph";
-
     /** Parameter names the game sets (a graph may leave any out). */
     public static final String SPEED = "speed";
     public static final String GROUNDED = "grounded";
     public static final String IN_WATER = "inWater";
     public static final String SEATED = "seated";
+    /** Flying (#462): the graph's {@code fly} state hovers on the {@code floating} clip. */
+    public static final String FLYING = "flying";
     public static final String CROUCHED = "crouched";
     public static final String ATTACKING = "attacking";
     /** What the hand holds ({@link com.stonebreak.items.held.HeldKind#graphValue()}, #458). */
@@ -53,8 +50,10 @@ public final class PlayerAnimationSet {
     public static final String ACTION = "action";
     /** Bow draw 0..1 (#458). */
     public static final String BOW_DRAW = "bowDraw";
-    /** The first-person view layer's weight: 0 until the rebuilt player brings first-person clips (#462). */
+    /** The first-person view layer's weight ({@link PlayerPoseInputs#firstPerson}, #462). */
     public static final String FIRST_PERSON = "firstPerson";
+    /** Keeps the first-person swing loop playing across repeated swings ({@link PlayerPoseInputs#actionHold}). */
+    public static final String ACTION_HOLD = "actionHold";
     /** The walk/run blend whose phase is the gait (footsteps, first-person bob) while clips carry no notifies. */
     public static final String GAIT_NODE = "gait";
     /** The notify that plants a foot; every other notify name plays the asset's FX/sound event of that name. */
@@ -68,7 +67,6 @@ public final class PlayerAnimationSet {
     public static final String GAIT_RATE = "gaitRate";
 
     private static volatile PlayerAnimationSet player;
-    private static volatile PlayerAnimationSet firstPersonArm;
 
     private final EntityAsset asset;
     private final EntityGeometry geometry;
@@ -77,11 +75,11 @@ public final class PlayerAnimationSet {
     private final AnimGraph graph;
     private final AnimClipDocument[] slotClips;
     private final boolean footstepNotifies;
-    final int speed, grounded, inWater, seated, crouched, attacking;
+    final int speed, grounded, inWater, seated, flying, crouched, attacking;
     final int heldKind, action, bowDraw;
     final int gaitNode;
     final int headJoint;
-    final int lookAt, gaitRate;
+    final int lookAt, gaitRate, firstPerson, actionHold;
     /** The head joint's rest position, model space (the look origin before the first pose). */
     final Vector3f headRest = new Vector3f();
 
@@ -99,20 +97,6 @@ public final class PlayerAnimationSet {
                                 + ": its character names no animation graph (.omchar animGraph)");
                     }
                     s = player = new PlayerAnimationSet(c.asset(), c.definition(), graph);
-                }
-            }
-        }
-        return s;
-    }
-
-    /** The first-person arm's set. Any thread. */
-    public static PlayerAnimationSet firstPersonArm() {
-        PlayerAnimationSet s = firstPersonArm;
-        if (s == null) {
-            synchronized (PlayerAnimationSet.class) {
-                s = firstPersonArm;
-                if (s == null) {
-                    s = firstPersonArm = new PlayerAnimationSet(GameSbeAssets.load(FP_ARM_ASSET), null, FP_ARM_GRAPH);
                 }
             }
         }
@@ -159,6 +143,7 @@ public final class PlayerAnimationSet {
         this.grounded = graph.param(GROUNDED);
         this.inWater = graph.param(IN_WATER);
         this.seated = graph.param(SEATED);
+        this.flying = graph.param(FLYING);
         this.crouched = graph.param(CROUCHED);
         this.attacking = graph.param(ATTACKING);
         this.heldKind = graph.param(HELD_KIND);
@@ -168,6 +153,8 @@ public final class PlayerAnimationSet {
         this.headJoint = rig.headJoint();
         this.lookAt = graph.target(LOOK_AT);
         this.gaitRate = graph.param(GAIT_RATE);
+        this.firstPerson = graph.param(FIRST_PERSON);
+        this.actionHold = graph.param(ACTION_HOLD);
         if (headJoint >= 0) {
             Matrix4f[] world = new Matrix4f[rig.jointCount()];
             for (int i = 0; i < world.length; i++) world[i] = new Matrix4f();

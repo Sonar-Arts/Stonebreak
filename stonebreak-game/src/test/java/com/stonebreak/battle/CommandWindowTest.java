@@ -132,7 +132,7 @@ class CommandWindowTest {
         assertEquals(1.58f, d.sim.currentAction().duration());
         assertEquals(1f, d.sim.monk().atb(), "a free action never spends the gauge");
         assertFalse(d.sim.commandWindowOpen(), "but nothing can be picked while it plays");
-        assertEquals("martial_surge", d.sim.monk().pose().sbeState());
+        assertEquals("deprecated_martial_surge", d.sim.monk().pose().sbeState());
         assertEquals(0, d.sim.queuedSurgeHits(), "the surge is queued on the clip's effect cue");
 
         d.runActionTo(0.84f);
@@ -151,7 +151,7 @@ class CommandWindowTest {
         assertEquals(1f, d.sim.monk().atb());
         assertTrue(d.sim.commandWindowOpen(), "the command window reopens the moment it ends");
         assertEquals(0, d.sim.stats().turnsTaken());
-        assertEquals("combat_idle", d.sim.monk().pose().sbeState());
+        assertEquals("deprecated_combat_idle", d.sim.monk().pose().sbeState());
 
         assertRejected(d, BattleCommand.MARTIAL_SURGE, "Surge already queued");
         assertEquals(2, d.sim.qi());

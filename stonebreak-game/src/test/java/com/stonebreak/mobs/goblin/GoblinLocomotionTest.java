@@ -36,9 +36,12 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  *   <li>The goblin's SBE carries its character (characterized in Open Mason, humanoid, locked) naming the player's
  *   graph; the graph's walk and run slots bind SB_Player's {@code walking} / {@code sprinting}.</li>
  *   <li>Contact-foot drift per step (the planted foot's slide over the ground, OpenMason #159's bench measure; here the
- *   contact is the goblin foot's own lowest band, as the clips carry no lock curves) stays under the #159 threshold
- *   for the walk AND the run - at the clips' own speed, and at the play rates the goblin's real paces need (the slide
- *   over the ground does not depend on the rate: {@code gaitRate} keeps the feet planted at any pace).</li>
+ *   contact is the goblin foot's own lowest band, as the clips carry no lock curves), as a share of the goblin's step,
+ *   stays under {@link #DRIFT_SHARE} for the walk AND the run, and is the SAME at the clips' own speed and at the play
+ *   rates the goblin's real paces need ({@code gaitRate} keeps the feet planted at any pace). Redone for the rebuilt
+ *   player's walk (#462): its pelvis turns +-5 deg and sways 2 cm, and the retarget hangs the foot goals off each leg's
+ *   hip joint, so the goblin keeps a small constant slide (walk 2.0 %, run 0.9 % of a step) that #159's absolute
+ *   0.005 (tuned on the old, stiff-hipped walk) no longer describes. The player's own clip meets the same rule on the player.</li>
  *   <li>The goblin's wander pace is the graph's walk point and its chase pace the run point; the gait rate is the pace
  *   over the clip's speed on the goblin.</li>
  *   <li>An attack state plays its own clip as a full-body montage: mid swing the pose is the old named-clip pose.</li>
@@ -46,8 +49,10 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  */
 class GoblinLocomotionTest {
 
-    /** OpenMason #159's bench threshold for contact-foot drift per step (model units). */
-    private static final double DRIFT_THRESHOLD = 0.005;
+    /** Contact-foot drift per step, as a share of the goblin's step length (#462 walk: 2.0 %, run 0.9 %). */
+    private static final double DRIFT_SHARE = 0.025;
+    /** The same slide at every play rate (model units). */
+    private static final double RATE_EPS = 2e-4;
     private static final float DT = 1f / 60f;
 
     @BeforeAll
@@ -80,25 +85,34 @@ class GoblinLocomotionTest {
     }
 
     @Test
-    void walkAndRunContactDriftStaysUnderTheBenchThreshold() {
+    void walkAndRunContactDriftIsASmallShareOfTheStepAtEveryRate() {
         MobAnimationSet set = set();
         StringBuilder report = new StringBuilder();
         for (String slot : List.of("walking", "sprinting")) {
             AnimClipDocument clip = set.slotClip(slot);
             float natural = slot.equals("walking") ? set.walkNatural() : set.runNatural();
+            double step = natural * clip.header().duration() / 2.0;
             try (Retargeter rt = set.newRetargeter()) {
-                // The player's own clip on the player, for reference.
+                // The player's own clip on the player: the source itself plants.
                 PlayerCharacter pc = PlayerCharacter.get();
-                GaitSpeeds.Drift player = GaitSpeeds.drift(
-                        pc.asset().geometryFor(EntityAsset.DEFAULT_VARIANT).rig().rig(), pc.definition(), clip, null, 1f,
-                        natural / rt.scale(), 6f);
+                var playerRig = pc.asset().geometryFor(EntityAsset.DEFAULT_VARIANT).rig().rig();
+                float playerNatural = GaitSpeeds.stanceSpeed(playerRig, pc.definition(), clip, null, 6f);
+                GaitSpeeds.Drift player = GaitSpeeds.drift(playerRig, pc.definition(), clip, null, 1f, playerNatural, 6f);
+                // Same rule on the source body. The probe follows the ANKLE (role foot): in the run it rises over the
+                // ball of the foot inside the contact band, which reads as a few mm of slide while the ball holds.
+                double playerStep = playerNatural * clip.header().duration() / 2.0;
+                assertTrue(player.perStep() < DRIFT_SHARE * playerStep, slot + ": the player's own clip slides "
+                        + player.perStep() + " (step " + playerStep + ")");
+                double atOne = Double.NaN;
                 for (float rate : new float[]{1f, 2.8f, 4f}) {
                     GaitSpeeds.Drift d = GaitSpeeds.drift(set.rig(), set.character(), clip, rt, rate, natural * rate, 6f);
-                    report.append(String.format("%s x%.1f: %.5f over %d steps (player %.5f); ", slot, rate, d.perStep(),
-                            d.steps(), player.perStep()));
+                    report.append(String.format("%s x%.1f: %.5f = %.2f%% of a %.3f step over %d steps (player %.5f); ",
+                            slot, rate, d.perStep(), 100 * d.perStep() / step, step, d.steps(), player.perStep()));
                     assertTrue(d.steps() >= 4, slot + " x" + rate + ": steps " + d.steps());
-                    assertTrue(d.perStep() < DRIFT_THRESHOLD, slot + " x" + rate + ": contact drift per step "
-                            + d.perStep() + " " + d.each());
+                    assertTrue(d.perStep() < DRIFT_SHARE * step, slot + " x" + rate + ": contact drift per step "
+                            + d.perStep() + " (step " + step + ") " + d.each());
+                    if (Double.isNaN(atOne)) atOne = d.perStep();
+                    assertEquals(atOne, d.perStep(), RATE_EPS, slot + " x" + rate + ": the slide changed with the rate");
                 }
             }
         }

@@ -99,37 +99,12 @@ class PlayerGraphParityTest {
     }
 
     @Test
-    void theFirstPersonArmPunchMatchesItsOldOverlay() {
-        PlayerAnimationSet arm = PlayerAnimationSet.firstPersonArm();
-        try (PlayerBodyAnimator body = new PlayerBodyAnimator(arm)) {
-            PlayerPoseInputs in = new PlayerPoseInputs().standing();
-            run(body, in, 0.5f);
-            assertEquals(0f, compare(arm, body.palette(), AnimState.single("idle", time(arm, body, "idle")), 0f, 0f,
-                    true, false));
-            in.attacking = true;
-            run(body, in, DT);
-            in.attacking = false;
-            run(body, in, 0.3f);
-            AnimState old = new AnimState("idle", time(arm, body, "idle"),
-                    List.of(new AnimState.Overlay("attacking", time(arm, body, "punch"), 1f)));
-            // Joints that draw: the arm's three bones bind no geometry (parallel to its parts, unweighted), and the
-            // graph's part-addressed mask leaves them at the idle pose where the old name mask also moved them.
-            float worst = compare(arm, body.palette(), old, 0f, 0f, true, false);
-            assertTrue(worst <= EPS, "first-person punch differs from the old overlay by " + worst);
-        }
-    }
-
-    @Test
     void theShippedCharacterNamesItsGraphAndEverySlotHasAClip() {
         assertEquals("animgraphs/SB_Player.omanimgraph",
                 com.stonebreak.player.PlayerCharacter.get().definition().animGraph());
-        for (PlayerAnimationSet s : List.of(set, PlayerAnimationSet.firstPersonArm())) {
-            for (String slot : s.graph().slots()) {
-                // The first-person view layer's slots (#458) wait for the rebuilt player's clips (#462); nothing
-                // draws that view until then (its weight param stays 0) and the body pose never reads it.
-                if (slot.startsWith("fp_")) continue;
-                assertTrue(s.asset().clipBytesFor(slot) != null, s.asset().objectId() + " has no clip for " + slot);
-            }
+        // Every slot, the first-person view layer's fp_* included (#462: first person is drawn from the body).
+        for (String slot : set.graph().slots()) {
+            assertTrue(set.asset().clipBytesFor(slot) != null, set.asset().objectId() + " has no clip for " + slot);
         }
     }
 

@@ -191,6 +191,13 @@ public class EntityRenderer {
         playerFigureRenderer.renderLocalPlayer(player, viewMatrix, projectionMatrix, world, cameraPos);
     }
 
+    /** The local player's arms in first person (#462), from its first-person pose this frame. */
+    public void renderFirstPersonBody(com.stonebreak.player.animation.FirstPersonPose pose, Matrix4f viewMatrix,
+                                      com.stonebreak.world.World world, org.joml.Vector3dc cameraPos) {
+        if (!initialized || pose == null || !pose.valid()) return;
+        playerFigureRenderer.renderFirstPerson(pose, viewMatrix, world, cameraPos);
+    }
+
     /**
      * Renders a glossary/preview pose of an SBE-driven entity into whatever
      * viewport/scissor the caller has set up, using a caller-supplied camera.

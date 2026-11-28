@@ -413,6 +413,35 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
      */
     public com.stonebreak.player.animation.PlayerBodyAnimator getBodyAnimator() { return bodyAnimation.animator(); }
 
+    private com.stonebreak.player.animation.FirstPersonPose firstPersonPose;
+    private boolean firstPersonChecked;
+
+    /**
+     * The first-person pose of this player's body (#462: arms from the body's {@code fp_*} clips), or null while the
+     * body is not posed yet or its character has no first-person clips (then nothing is drawn in first person; the
+     * shipped SB_Player carries them, pinned by FirstPersonViewTest).
+     */
+    public com.stonebreak.player.animation.FirstPersonPose firstPersonPose() {
+        com.stonebreak.player.animation.PlayerBodyAnimator body = getBodyAnimator();
+        if (body == null) return null;
+        if (!firstPersonChecked) {
+            firstPersonChecked = true;
+            if (com.stonebreak.player.animation.FirstPersonPose.available(body.set())) {
+                firstPersonPose = new com.stonebreak.player.animation.FirstPersonPose(body.set());
+            } else {
+                org.slf4j.LoggerFactory.getLogger(Player.class).warn(
+                        "The player character has no first-person clips (fp_*): first person draws no arms");
+            }
+        }
+        return firstPersonPose;
+    }
+
+    /** {@link #firstPersonPose()} when it holds this frame's pose (first person, body posed), else null. */
+    public com.stonebreak.player.animation.FirstPersonPose activeFirstPersonPose() {
+        com.stonebreak.player.animation.FirstPersonPose pose = isThirdPerson() ? null : firstPersonPose;
+        return pose != null && pose.valid() ? pose : null;
+    }
+
     /**
      * Hides the skin the given garments cover on this player's body (OpenMason #172): the vertex groups
      * {@link com.stonebreak.player.appearance.CoveredSkin#groupsFor covered_<garment>} drop out of every pass (figure,

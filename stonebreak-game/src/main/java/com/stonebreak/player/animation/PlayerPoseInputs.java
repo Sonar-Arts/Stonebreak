@@ -16,6 +16,8 @@ public final class PlayerPoseInputs {
     /** Body touching water ({@code PARTIALLY_IN_WATER}, or eyes under: {@code SWIMMING}). */
     public boolean inWater;
     public boolean seated;
+    /** Flying ({@code FLYING}, #462): the body hovers (graph state {@code fly}, clip slot {@code floating}). */
+    public boolean flying;
     /** Sneaking: stealth is the sneak mechanic ({@code STEALTHED}). */
     public boolean crouched;
     public boolean attacking;
@@ -31,6 +33,25 @@ public final class PlayerPoseInputs {
      */
     public float headYaw;
     public float headPitch;
+    /**
+     * Weight of the graph's first-person view layer (#462): 1 while the owner sees the body in first person. It shapes
+     * only the first-person view ({@code composeView(VIEW_FIRST_PERSON)}), never the body pose.
+     */
+    public float firstPerson;
+    /**
+     * How long the first-person swing loop keeps playing after a swing ends (seconds): a held attack / mining run restarts
+     * its swing timer, and the one-frame gap between two swings must not drop the loop back to its right jab (0.08 s
+     * covers a frame down to ~12 fps). Short enough that a single press (0.25 s) has let go and blended back to idle
+     * (0.12 s) by 0.45 s, before the loop's second punch comes into view (0.46 s).
+     */
+    public static final float ACTION_HOLD_SECONDS = 0.08f;
+
+    /**
+     * True while the swing loop should keep playing: attacking, or within {@link #ACTION_HOLD_SECONDS} of the
+     * last swing (repeated swings end and restart the attack timer; the first-person loop alternates fists across
+     * them instead of restarting on the right jab). Local body only.
+     */
+    public boolean actionHold;
     /** Play rate of the gait clips (#460); 1 = as authored (the player). */
     public float gaitRate = 1f;
 
@@ -41,6 +62,7 @@ public final class PlayerPoseInputs {
         this.inWater = PlayerStateFlags.has(flags, PlayerStateFlags.PARTIALLY_IN_WATER)
                 || PlayerStateFlags.has(flags, PlayerStateFlags.SWIMMING);
         this.seated = seated;
+        this.flying = PlayerStateFlags.has(flags, PlayerStateFlags.FLYING);
         this.crouched = PlayerStateFlags.has(flags, PlayerStateFlags.STEALTHED);
         this.attacking = PlayerStateFlags.has(flags, PlayerStateFlags.ATTACKING);
         this.action = PlayerStateFlags.action(flags);

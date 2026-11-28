@@ -24,25 +24,23 @@ public final class StaffHead {
     }
 
     /**
-     * The staff head in world space for how {@code player} is viewed, or null when the
-     * staff's geometry (or the renderer) isn't available.
+     * The staff head in world space for how {@code player} is viewed, or null when it isn't available (no posed body /
+     * first-person pose).
      */
     public static org.joml.Vector3d world(Player player) {
         if (player.isThirdPerson()) {
             // The staff on the body's grip socket (#458); the eye-height fallback is RaycastEngine's.
             return HeldItemFrames.point(player, HeldItemFrames.HEAD, new org.joml.Vector3d());
         }
-        Vector3f head = meshPoint();
-        if (head == null) {
-            return null;
-        }
-        com.stonebreak.rendering.Renderer renderer = com.stonebreak.core.Game.getRenderer();
-        return renderer != null ? renderer.getPlayerArmRenderer().heldPointWorld(player, head) : null;
+        // First person from the body (#462): the staff in the first-person hand, where it really is; null (the eye-height
+        // fallback) while no first-person pose is drawn.
+        return player.activeFirstPersonPose() != null
+                ? HeldItemFrames.firstPersonPoint(player, HeldItemFrames.HEAD, new org.joml.Vector3d()) : null;
     }
 
     /**
-     * The head in the staff's voxel-mesh space (what the first-person arm draws), from its {@code head} held point in
-     * the canonical held frame. Computed once; null when the staff authors no head.
+     * The head in the staff's voxel-mesh space, from its {@code head} held point in the canonical held frame (the
+     * reference the tests check the authored point against). Computed once; null when the staff authors no head.
      */
     static Vector3f meshPoint() {
         if (located) {

@@ -102,7 +102,7 @@ class ArchonAttackTest {
             assertNull(d.sim.prompt());
             assertFalse(d.sim.monk().has(BattleStatus.GUARDING));
             assertTrue(d.runUntil(s -> s.telegraph() == null, 1f));
-            assertEquals("block", d.sim.monk().pose().sbeState());
+            assertEquals("deprecated_block", d.sim.monk().pose().sbeState());
             d.finishAction();
             float damage = switch (action) {
                 case SLASH -> 19f;

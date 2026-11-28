@@ -1,945 +1,1022 @@
 {
-  "format": "omanimgraph",
-  "version": "1.1",
-  "name": "SB_Player",
-  "profile": "humanoid",
-  "parameters": [
-    {
-      "name": "speed",
-      "type": "float"
-    },
-    {
-      "name": "grounded",
-      "type": "bool",
-      "default": true
-    },
-    {
-      "name": "inWater",
-      "type": "bool"
-    },
-    {
-      "name": "seated",
-      "type": "bool"
-    },
-    {
-      "name": "crouched",
-      "type": "bool"
-    },
-    {
-      "name": "attacking",
-      "type": "bool"
-    },
-    {
-      "name": "heldKind",
-      "type": "int"
-    },
-    {
-      "name": "action",
-      "type": "int"
-    },
-    {
-      "name": "bowDraw",
-      "type": "float"
-    },
-    {
-      "name": "firstPerson",
-      "type": "float"
-    },
-    {
-      "name": "gaitRate",
-      "type": "float",
-      "default": 1
-    }
-  ],
-  "slots": [
-    "idle",
-    "walking",
-    "sprinting",
-    "jumping",
-    "sitting",
-    "attacking",
-    "fp_idle",
-    "fp_swing",
-    "fp_use",
-    "fp_place",
-    "fp_eat",
-    "fp_bow_draw"
-  ],
-  "masks": [
-    {
-      "name": "upperBody",
-      "entries": [
-        {
-          "role": "spine"
-        }
-      ]
-    }
-  ],
-  "root": "view",
-  "nodes": [
-    {
-      "id": "out",
-      "type": "slot",
-      "name": "fullBody",
-      "source": "layered"
-    },
-    {
-      "id": "idle",
-      "type": "clip",
-      "slot": "idle"
-    },
-    {
-      "id": "walk",
-      "type": "clip",
-      "slot": "walking",
-      "rateParam": "gaitRate",
-      "sync": "gait"
-    },
-    {
-      "id": "sprint",
-      "type": "clip",
-      "slot": "sprinting",
-      "rateParam": "gaitRate",
-      "sync": "gait"
-    },
-    {
-      "id": "gait",
-      "type": "blend1d",
-      "param": "speed",
-      "samples": [
-        {
-          "node": "walk",
-          "value": 4.0
-        },
-        {
-          "node": "sprint",
-          "value": 6.0
-        }
-      ]
-    },
-    {
-      "id": "jump",
-      "type": "clip",
-      "slot": "jumping"
-    },
-    {
-      "id": "fall",
-      "type": "clip",
-      "slot": "jumping",
-      "start": 1.0
-    },
-    {
-      "id": "sit",
-      "type": "clip",
-      "slot": "sitting"
-    },
-    {
-      "id": "swimTread",
-      "type": "clip",
-      "slot": "idle"
-    },
-    {
-      "id": "swimStroke",
-      "type": "clip",
-      "slot": "walking"
-    },
-    {
-      "id": "punch",
-      "type": "clip",
-      "slot": "attacking"
-    },
-    {
-      "id": "ground",
-      "type": "stateMachine",
-      "entry": "stand",
-      "states": [
-        {
-          "name": "stand",
-          "node": "idle"
-        },
-        {
-          "name": "move",
-          "node": "gait"
-        }
-      ],
-      "transitions": [
-        {
-          "from": "stand",
-          "to": "move",
-          "conditions": [
-            {
-              "param": "speed",
-              "op": ">",
-              "value": 0.5
-            }
-          ],
-          "blend": 0.15,
-          "mode": "inertialize"
-        },
-        {
-          "from": "move",
-          "to": "stand",
-          "conditions": [
-            {
-              "param": "speed",
-              "op": "<=",
-              "value": 0.5
-            }
-          ],
-          "blend": 0.15,
-          "mode": "inertialize"
-        }
-      ]
-    },
-    {
-      "id": "swim",
-      "type": "stateMachine",
-      "entry": "tread",
-      "states": [
-        {
-          "name": "tread",
-          "node": "swimTread"
-        },
-        {
-          "name": "stroke",
-          "node": "swimStroke"
-        }
-      ],
-      "transitions": [
-        {
-          "from": "tread",
-          "to": "stroke",
-          "conditions": [
-            {
-              "param": "speed",
-              "op": ">",
-              "value": 0.5
-            }
-          ],
-          "blend": 0.2,
-          "mode": "inertialize"
-        },
-        {
-          "from": "stroke",
-          "to": "tread",
-          "conditions": [
-            {
-              "param": "speed",
-              "op": "<=",
-              "value": 0.5
-            }
-          ],
-          "blend": 0.2,
-          "mode": "inertialize"
-        }
-      ]
-    },
-    {
-      "id": "body",
-      "type": "stateMachine",
-      "entry": "ground",
-      "states": [
-        {
-          "name": "ground",
-          "node": "ground"
-        },
-        {
-          "name": "crouch",
-          "node": "ground"
-        },
-        {
-          "name": "jump",
-          "node": "jump"
-        },
-        {
-          "name": "fall",
-          "node": "fall"
-        },
-        {
-          "name": "land",
-          "conduit": true
-        },
-        {
-          "name": "swim",
-          "node": "swim"
-        },
-        {
-          "name": "sit",
-          "node": "sit"
-        }
-      ],
-      "transitions": [
-        {
-          "from": "*",
-          "to": "sit",
-          "conditions": [
-            {
-              "param": "seated"
-            }
-          ],
-          "priority": 10,
-          "blend": 0.2,
-          "mode": "inertialize"
-        },
-        {
-          "from": "sit",
-          "to": "land",
-          "conditions": [
-            {
-              "param": "seated",
-              "op": "==",
-              "value": 0
-            }
-          ],
-          "priority": 10,
-          "blend": 0.2,
-          "mode": "inertialize"
-        },
-        {
-          "from": "*",
-          "to": "swim",
-          "conditions": [
-            {
-              "param": "inWater"
-            },
-            {
-              "param": "grounded",
-              "op": "==",
-              "value": 0
-            }
-          ],
-          "priority": 5,
-          "blend": 0.2,
-          "mode": "inertialize"
-        },
-        {
-          "from": "swim",
-          "to": "land",
-          "conditions": [
-            {
-              "param": "grounded"
-            }
-          ],
-          "priority": 4,
-          "blend": 0.2,
-          "mode": "inertialize"
-        },
-        {
-          "from": "swim",
-          "to": "jump",
-          "conditions": [
-            {
-              "param": "inWater",
-              "op": "==",
-              "value": 0
-            }
-          ],
-          "priority": 3,
-          "blend": 0.1,
-          "mode": "inertialize"
-        },
-        {
-          "from": "ground",
-          "to": "jump",
-          "conditions": [
-            {
-              "param": "grounded",
-              "op": "==",
-              "value": 0
-            }
-          ],
-          "priority": 3,
-          "blend": 0.1,
-          "mode": "inertialize"
-        },
-        {
-          "from": "crouch",
-          "to": "jump",
-          "conditions": [
-            {
-              "param": "grounded",
-              "op": "==",
-              "value": 0
-            }
-          ],
-          "priority": 3,
-          "blend": 0.1,
-          "mode": "inertialize"
-        },
-        {
-          "from": "ground",
-          "to": "crouch",
-          "conditions": [
-            {
-              "param": "crouched"
-            }
-          ],
-          "priority": 1,
-          "blend": 0.2,
-          "mode": "inertialize"
-        },
-        {
-          "from": "crouch",
-          "to": "ground",
-          "conditions": [
-            {
-              "param": "crouched",
-              "op": "==",
-              "value": 0
-            }
-          ],
-          "priority": 1,
-          "blend": 0.2,
-          "mode": "inertialize"
-        },
-        {
-          "from": "jump",
-          "to": "land",
-          "conditions": [
-            {
-              "param": "grounded"
-            }
-          ],
-          "priority": 2,
-          "blend": 0.1,
-          "mode": "inertialize"
-        },
-        {
-          "from": "fall",
-          "to": "land",
-          "conditions": [
-            {
-              "param": "grounded"
-            }
-          ],
-          "priority": 2,
-          "blend": 0.1,
-          "mode": "inertialize"
-        },
-        {
-          "from": "jump",
-          "to": "fall",
-          "priority": 1,
-          "blend": 0.0,
-          "mode": "inertialize",
-          "exitTime": 1.0
-        },
-        {
-          "from": "land",
-          "to": "crouch",
-          "conditions": [
-            {
-              "param": "crouched"
-            }
-          ],
-          "priority": 2,
-          "blend": 0.1,
-          "mode": "inertialize"
-        },
-        {
-          "from": "land",
-          "to": "ground",
-          "priority": 1,
-          "blend": 0.1,
-          "mode": "inertialize"
-        }
-      ]
-    },
-    {
-      "id": "upper",
-      "type": "stateMachine",
-      "entry": "ready",
-      "states": [
-        {
-          "name": "ready",
-          "node": "body"
-        },
-        {
-          "name": "punch",
-          "node": "punch"
-        }
-      ],
-      "transitions": [
-        {
-          "from": "ready",
-          "to": "punch",
-          "conditions": [
-            {
-              "param": "attacking"
-            }
-          ],
-          "blend": 0.08,
-          "mode": "crossfade"
-        },
-        {
-          "from": "punch",
-          "to": "ready",
-          "blend": 0.12,
-          "mode": "crossfade",
-          "exitTime": 0.846154
-        }
-      ]
-    },
-    {
-      "id": "layered",
-      "type": "layer",
-      "base": "body",
-      "layers": [
-        {
-          "node": "upper",
-          "mode": "override",
-          "mask": "upperBody"
-        }
-      ]
-    },
-    {
-      "id": "fpIdle",
-      "type": "clip",
-      "slot": "fp_idle"
-    },
-    {
-      "id": "fpSwing",
-      "type": "clip",
-      "slot": "fp_swing"
-    },
-    {
-      "id": "fpUse",
-      "type": "clip",
-      "slot": "fp_use"
-    },
-    {
-      "id": "fpPlace",
-      "type": "clip",
-      "slot": "fp_place"
-    },
-    {
-      "id": "fpEat",
-      "type": "clip",
-      "slot": "fp_eat"
-    },
-    {
-      "id": "fpBowDraw",
-      "type": "clip",
-      "slot": "fp_bow_draw"
-    },
-    {
-      "id": "fp",
-      "type": "stateMachine",
-      "entry": "idle",
-      "states": [
-        {
-          "name": "idle",
-          "node": "fpIdle"
-        },
-        {
-          "name": "swing",
-          "node": "fpSwing"
-        },
-        {
-          "name": "use",
-          "node": "fpUse"
-        },
-        {
-          "name": "place",
-          "node": "fpPlace"
-        },
-        {
-          "name": "eat",
-          "node": "fpEat"
-        },
-        {
-          "name": "bow",
-          "node": "fpBowDraw"
-        }
-      ],
-      "transitions": [
-        {
-          "from": "*",
-          "to": "bow",
-          "conditions": [
-            {
-              "param": "bowDraw",
-              "op": ">",
-              "value": 0
-            }
-          ],
-          "priority": 2,
-          "blend": 0.1,
-          "mode": "crossfade"
-        },
-        {
-          "from": "bow",
-          "to": "idle",
-          "conditions": [
-            {
-              "param": "bowDraw",
-              "op": "<=",
-              "value": 0
-            }
-          ],
-          "blend": 0.15,
-          "mode": "crossfade"
-        },
-        {
-          "from": "idle",
-          "to": "swing",
-          "conditions": [
-            {
-              "param": "attacking"
-            },
-            {
-              "param": "action",
-              "op": "==",
-              "value": 0
-            }
-          ],
-          "priority": 1,
-          "blend": 0.08,
-          "mode": "crossfade"
-        },
-        {
-          "from": "idle",
-          "to": "use",
-          "conditions": [
-            {
-              "param": "attacking"
-            },
-            {
-              "param": "action",
-              "op": "==",
-              "value": 1
-            }
-          ],
-          "priority": 1,
-          "blend": 0.08,
-          "mode": "crossfade"
-        },
-        {
-          "from": "idle",
-          "to": "place",
-          "conditions": [
-            {
-              "param": "attacking"
-            },
-            {
-              "param": "action",
-              "op": "==",
-              "value": 2
-            }
-          ],
-          "priority": 1,
-          "blend": 0.08,
-          "mode": "crossfade"
-        },
-        {
-          "from": "idle",
-          "to": "eat",
-          "conditions": [
-            {
-              "param": "attacking"
-            },
-            {
-              "param": "action",
-              "op": "==",
-              "value": 3
-            }
-          ],
-          "priority": 1,
-          "blend": 0.08,
-          "mode": "crossfade"
-        },
-        {
-          "from": "swing",
-          "to": "idle",
-          "conditions": [
-            {
-              "param": "attacking",
-              "op": "==",
-              "value": 0
-            }
-          ],
-          "blend": 0.12,
-          "mode": "crossfade"
-        },
-        {
-          "from": "use",
-          "to": "idle",
-          "conditions": [
-            {
-              "param": "attacking",
-              "op": "==",
-              "value": 0
-            }
-          ],
-          "blend": 0.12,
-          "mode": "crossfade"
-        },
-        {
-          "from": "place",
-          "to": "idle",
-          "conditions": [
-            {
-              "param": "attacking",
-              "op": "==",
-              "value": 0
-            }
-          ],
-          "blend": 0.12,
-          "mode": "crossfade"
-        },
-        {
-          "from": "eat",
-          "to": "idle",
-          "conditions": [
-            {
-              "param": "attacking",
-              "op": "==",
-              "value": 0
-            }
-          ],
-          "blend": 0.12,
-          "mode": "crossfade"
-        }
-      ]
-    },
-    {
-      "id": "view",
-      "type": "layer",
-      "base": "out",
-      "layers": [
-        {
-          "node": "fp",
-          "mode": "override",
-          "weightParam": "firstPerson",
-          "view": "firstPerson"
-        }
-      ]
-    }
-  ],
-  "targets": [
-    "lookAt"
-  ],
-  "modifiers": [
-    {
-      "type": "aim",
-      "joints": [
-        {
-          "joint": "role:head",
-          "limit": {
-            "min": [
-              -45.0,
-              -70.0,
-              0.0
-            ],
-            "max": [
-              45.0,
-              70.0,
-              0.0
-            ],
-            "order": "yxz"
-          }
-        }
-      ],
-      "target": "lookAt"
-    }
-  ],
-  "editor": {
-    "nodes": {
-      "body": [
-        -840.0,
-        -60.0
-      ],
-      "fall": [
-        -1120.0,
-        0.0
-      ],
-      "gait": [
-        -1400.0,
-        -60.0
-      ],
-      "ground": [
-        -1120.0,
-        -240.0
-      ],
-      "idle": [
-        -1400.0,
-        -180.0
-      ],
-      "jump": [
-        -1120.0,
-        -120.0
-      ],
-      "layered": [
-        -280.0,
-        0.0
-      ],
-      "out": [
-        0.0,
-        0.0
-      ],
-      "punch": [
-        -840.0,
-        60.0
-      ],
-      "sit": [
-        -1120.0,
-        240.0
-      ],
-      "sprint": [
-        -1680.0,
-        60.0
-      ],
-      "swim": [
-        -1120.0,
-        120.0
-      ],
-      "swimStroke": [
-        -1400.0,
-        180.0
-      ],
-      "swimTread": [
-        -1400.0,
-        60.0
-      ],
-      "upper": [
-        -560.0,
-        0.0
-      ],
-      "walk": [
-        -1680.0,
-        -60.0
-      ],
-      "view": [
-        280.0,
-        0.0
-      ],
-      "fp": [
-        0.0,
-        240.0
-      ],
-      "fpIdle": [
-        -280.0,
-        120.0
-      ],
-      "fpSwing": [
-        -280.0,
-        240.0
-      ],
-      "fpUse": [
-        -280.0,
-        360.0
-      ],
-      "fpPlace": [
-        -280.0,
-        480.0
-      ],
-      "fpEat": [
-        -280.0,
-        600.0
-      ],
-      "fpBowDraw": [
-        -280.0,
-        720.0
-      ]
-    },
-    "states": {
-      "body": {
-        "crouch": [
-          -99.8,
-          -125.1
-        ],
-        "fall": [
-          144.2,
-          -69.4
-        ],
-        "ground": [
-          -160.0,
-          0.0
-        ],
-        "jump": [
-          35.6,
-          -156.0
-        ],
-        "land": [
-          144.2,
-          69.4
-        ],
-        "sit": [
-          -99.8,
-          125.1
-        ],
-        "swim": [
-          35.6,
-          156.0
-        ]
-      },
-      "ground": {
-        "move": [
-          160.0,
-          0.0
-        ],
-        "stand": [
-          -160.0,
-          0.0
-        ]
-      },
-      "swim": {
-        "stroke": [
-          160.0,
-          0.0
-        ],
-        "tread": [
-          -160.0,
-          0.0
-        ]
-      },
-      "upper": {
-        "punch": [
-          160.0,
-          0.0
-        ],
-        "ready": [
-          -160.0,
-          0.0
-        ]
-      },
-      "fp": {
-        "idle": [
-          -160.0,
-          0.0
-        ],
-        "swing": [
-          60.0,
-          -150.0
-        ],
-        "use": [
-          160.0,
-          -50.0
-        ],
-        "place": [
-          160.0,
-          50.0
-        ],
-        "eat": [
-          60.0,
-          150.0
-        ],
-        "bow": [
-          -60.0,
-          -150.0
-        ]
-      }
-    },
-    "preview": {
-      "character": "/mnt/extrastorage/Projects/Projects/SB - Project - IntelliJ/stonebreak-game/src/main/resources/sbe/Mobs/SB_Player.sbe",
-      "slots": {
-        "attacking": "model:attacking",
-        "idle": "model:idle",
-        "jumping": "model:jumping",
-        "sitting": "model:sitting",
-        "sprinting": "model:sprinting",
-        "walking": "model:walking"
-      }
-    }
+ "format": "omanimgraph",
+ "version": "1.1",
+ "name": "SB_Player",
+ "profile": "humanoid",
+ "parameters": [
+  {
+   "name": "speed",
+   "type": "float"
+  },
+  {
+   "name": "grounded",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "name": "inWater",
+   "type": "bool"
+  },
+  {
+   "name": "seated",
+   "type": "bool"
+  },
+  {
+   "name": "crouched",
+   "type": "bool"
+  },
+  {
+   "name": "attacking",
+   "type": "bool"
+  },
+  {
+   "name": "heldKind",
+   "type": "int"
+  },
+  {
+   "name": "action",
+   "type": "int"
+  },
+  {
+   "name": "bowDraw",
+   "type": "float"
+  },
+  {
+   "name": "firstPerson",
+   "type": "float"
+  },
+  {
+   "name": "gaitRate",
+   "type": "float",
+   "default": 1
+  },
+  {
+   "name": "flying",
+   "type": "bool"
+  },
+  {
+   "name": "actionHold",
+   "type": "bool"
   }
+ ],
+ "slots": [
+  "idle",
+  "walking",
+  "sprinting",
+  "jumping",
+  "sitting",
+  "attacking",
+  "fp_idle",
+  "fp_swing",
+  "fp_use",
+  "fp_place",
+  "fp_eat",
+  "fp_bow_draw",
+  "swimming",
+  "floating"
+ ],
+ "masks": [
+  {
+   "name": "upperBody",
+   "entries": [
+    {
+     "role": "spine"
+    }
+   ]
+  }
+ ],
+ "root": "view",
+ "nodes": [
+  {
+   "id": "out",
+   "type": "slot",
+   "name": "fullBody",
+   "source": "layered"
+  },
+  {
+   "id": "idle",
+   "type": "clip",
+   "slot": "idle"
+  },
+  {
+   "id": "walk",
+   "type": "clip",
+   "slot": "walking",
+   "rateParam": "gaitRate",
+   "sync": "gait"
+  },
+  {
+   "id": "sprint",
+   "type": "clip",
+   "slot": "sprinting",
+   "rateParam": "gaitRate",
+   "sync": "gait"
+  },
+  {
+   "id": "gait",
+   "type": "blend1d",
+   "param": "speed",
+   "samples": [
+    {
+     "node": "walk",
+     "value": 4.0
+    },
+    {
+     "node": "sprint",
+     "value": 6.0
+    }
+   ]
+  },
+  {
+   "id": "jump",
+   "type": "clip",
+   "slot": "jumping"
+  },
+  {
+   "id": "fall",
+   "type": "clip",
+   "slot": "jumping",
+   "start": 1.0
+  },
+  {
+   "id": "sit",
+   "type": "clip",
+   "slot": "sitting"
+  },
+  {
+   "id": "swimTread",
+   "type": "clip",
+   "slot": "floating"
+  },
+  {
+   "id": "swimStroke",
+   "type": "clip",
+   "slot": "swimming"
+  },
+  {
+   "id": "punch",
+   "type": "clip",
+   "slot": "attacking"
+  },
+  {
+   "id": "ground",
+   "type": "stateMachine",
+   "entry": "stand",
+   "states": [
+    {
+     "name": "stand",
+     "node": "idle"
+    },
+    {
+     "name": "move",
+     "node": "gait"
+    }
+   ],
+   "transitions": [
+    {
+     "from": "stand",
+     "to": "move",
+     "conditions": [
+      {
+       "param": "speed",
+       "op": ">",
+       "value": 0.5
+      }
+     ],
+     "blend": 0.15,
+     "mode": "inertialize"
+    },
+    {
+     "from": "move",
+     "to": "stand",
+     "conditions": [
+      {
+       "param": "speed",
+       "op": "<=",
+       "value": 0.5
+      }
+     ],
+     "blend": 0.15,
+     "mode": "inertialize"
+    }
+   ]
+  },
+  {
+   "id": "swim",
+   "type": "stateMachine",
+   "entry": "tread",
+   "states": [
+    {
+     "name": "tread",
+     "node": "swimTread"
+    },
+    {
+     "name": "stroke",
+     "node": "swimStroke"
+    }
+   ],
+   "transitions": [
+    {
+     "from": "tread",
+     "to": "stroke",
+     "conditions": [
+      {
+       "param": "speed",
+       "op": ">",
+       "value": 0.5
+      }
+     ],
+     "blend": 0.2,
+     "mode": "inertialize"
+    },
+    {
+     "from": "stroke",
+     "to": "tread",
+     "conditions": [
+      {
+       "param": "speed",
+       "op": "<=",
+       "value": 0.5
+      }
+     ],
+     "blend": 0.2,
+     "mode": "inertialize"
+    }
+   ]
+  },
+  {
+   "id": "body",
+   "type": "stateMachine",
+   "entry": "ground",
+   "states": [
+    {
+     "name": "ground",
+     "node": "ground"
+    },
+    {
+     "name": "crouch",
+     "node": "ground"
+    },
+    {
+     "name": "jump",
+     "node": "jump"
+    },
+    {
+     "name": "fall",
+     "node": "fall"
+    },
+    {
+     "name": "land",
+     "conduit": true
+    },
+    {
+     "name": "swim",
+     "node": "swim"
+    },
+    {
+     "name": "sit",
+     "node": "sit"
+    },
+    {
+     "name": "fly",
+     "node": "hover"
+    }
+   ],
+   "transitions": [
+    {
+     "from": "*",
+     "to": "sit",
+     "conditions": [
+      {
+       "param": "seated"
+      }
+     ],
+     "priority": 10,
+     "blend": 0.2,
+     "mode": "inertialize"
+    },
+    {
+     "from": "sit",
+     "to": "land",
+     "conditions": [
+      {
+       "param": "seated",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "priority": 10,
+     "blend": 0.2,
+     "mode": "inertialize"
+    },
+    {
+     "from": "*",
+     "to": "swim",
+     "conditions": [
+      {
+       "param": "inWater"
+      },
+      {
+       "param": "grounded",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "priority": 5,
+     "blend": 0.2,
+     "mode": "inertialize"
+    },
+    {
+     "from": "swim",
+     "to": "land",
+     "conditions": [
+      {
+       "param": "grounded"
+      }
+     ],
+     "priority": 4,
+     "blend": 0.2,
+     "mode": "inertialize"
+    },
+    {
+     "from": "swim",
+     "to": "jump",
+     "conditions": [
+      {
+       "param": "inWater",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "priority": 3,
+     "blend": 0.1,
+     "mode": "inertialize"
+    },
+    {
+     "from": "ground",
+     "to": "jump",
+     "conditions": [
+      {
+       "param": "grounded",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "priority": 3,
+     "blend": 0.1,
+     "mode": "inertialize"
+    },
+    {
+     "from": "crouch",
+     "to": "jump",
+     "conditions": [
+      {
+       "param": "grounded",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "priority": 3,
+     "blend": 0.1,
+     "mode": "inertialize"
+    },
+    {
+     "from": "ground",
+     "to": "crouch",
+     "conditions": [
+      {
+       "param": "crouched"
+      }
+     ],
+     "priority": 1,
+     "blend": 0.2,
+     "mode": "inertialize"
+    },
+    {
+     "from": "crouch",
+     "to": "ground",
+     "conditions": [
+      {
+       "param": "crouched",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "priority": 1,
+     "blend": 0.2,
+     "mode": "inertialize"
+    },
+    {
+     "from": "jump",
+     "to": "land",
+     "conditions": [
+      {
+       "param": "grounded"
+      }
+     ],
+     "priority": 2,
+     "blend": 0.1,
+     "mode": "inertialize"
+    },
+    {
+     "from": "fall",
+     "to": "land",
+     "conditions": [
+      {
+       "param": "grounded"
+      }
+     ],
+     "priority": 2,
+     "blend": 0.1,
+     "mode": "inertialize"
+    },
+    {
+     "from": "jump",
+     "to": "fall",
+     "priority": 1,
+     "blend": 0.0,
+     "mode": "inertialize",
+     "exitTime": 1.0
+    },
+    {
+     "from": "land",
+     "to": "crouch",
+     "conditions": [
+      {
+       "param": "crouched"
+      }
+     ],
+     "priority": 2,
+     "blend": 0.1,
+     "mode": "inertialize"
+    },
+    {
+     "from": "land",
+     "to": "ground",
+     "priority": 1,
+     "blend": 0.1,
+     "mode": "inertialize"
+    },
+    {
+     "from": "*",
+     "to": "fly",
+     "conditions": [
+      {
+       "param": "flying"
+      }
+     ],
+     "priority": 8,
+     "blend": 0.3,
+     "mode": "inertialize"
+    },
+    {
+     "from": "fly",
+     "to": "land",
+     "conditions": [
+      {
+       "param": "flying",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "param": "grounded"
+      }
+     ],
+     "priority": 8,
+     "blend": 0.2,
+     "mode": "inertialize"
+    },
+    {
+     "from": "fly",
+     "to": "fall",
+     "conditions": [
+      {
+       "param": "flying",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "param": "grounded",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "priority": 8,
+     "blend": 0.25,
+     "mode": "inertialize"
+    }
+   ]
+  },
+  {
+   "id": "upper",
+   "type": "stateMachine",
+   "entry": "ready",
+   "states": [
+    {
+     "name": "ready",
+     "node": "body"
+    },
+    {
+     "name": "punch",
+     "node": "punch"
+    }
+   ],
+   "transitions": [
+    {
+     "from": "ready",
+     "to": "punch",
+     "conditions": [
+      {
+       "param": "attacking"
+      }
+     ],
+     "blend": 0.08,
+     "mode": "crossfade"
+    },
+    {
+     "from": "punch",
+     "to": "ready",
+     "blend": 0.12,
+     "mode": "crossfade",
+     "exitTime": 0.846154
+    }
+   ]
+  },
+  {
+   "id": "layered",
+   "type": "layer",
+   "base": "body",
+   "layers": [
+    {
+     "node": "upper",
+     "mode": "override",
+     "mask": "upperBody"
+    }
+   ]
+  },
+  {
+   "id": "fpIdle",
+   "type": "clip",
+   "slot": "fp_idle"
+  },
+  {
+   "id": "fpSwing",
+   "type": "clip",
+   "slot": "fp_swing"
+  },
+  {
+   "id": "fpUse",
+   "type": "clip",
+   "slot": "fp_use"
+  },
+  {
+   "id": "fpPlace",
+   "type": "clip",
+   "slot": "fp_place"
+  },
+  {
+   "id": "fpEat",
+   "type": "clip",
+   "slot": "fp_eat"
+  },
+  {
+   "id": "fpBowDraw",
+   "type": "clip",
+   "slot": "fp_bow_draw"
+  },
+  {
+   "id": "fp",
+   "type": "stateMachine",
+   "entry": "idle",
+   "states": [
+    {
+     "name": "idle",
+     "node": "fpIdle"
+    },
+    {
+     "name": "swing",
+     "node": "fpSwing"
+    },
+    {
+     "name": "use",
+     "node": "fpUse"
+    },
+    {
+     "name": "place",
+     "node": "fpPlace"
+    },
+    {
+     "name": "eat",
+     "node": "fpEat"
+    },
+    {
+     "name": "bow",
+     "node": "fpBowDraw"
+    }
+   ],
+   "transitions": [
+    {
+     "from": "*",
+     "to": "bow",
+     "conditions": [
+      {
+       "param": "bowDraw",
+       "op": ">",
+       "value": 0
+      }
+     ],
+     "priority": 2,
+     "blend": 0.1,
+     "mode": "crossfade"
+    },
+    {
+     "from": "bow",
+     "to": "idle",
+     "conditions": [
+      {
+       "param": "bowDraw",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "blend": 0.15,
+     "mode": "crossfade"
+    },
+    {
+     "from": "idle",
+     "to": "swing",
+     "conditions": [
+      {
+       "param": "attacking"
+      },
+      {
+       "param": "action",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "priority": 1,
+     "blend": 0.08,
+     "mode": "crossfade"
+    },
+    {
+     "from": "idle",
+     "to": "use",
+     "conditions": [
+      {
+       "param": "attacking"
+      },
+      {
+       "param": "action",
+       "op": "==",
+       "value": 1
+      }
+     ],
+     "priority": 1,
+     "blend": 0.08,
+     "mode": "crossfade"
+    },
+    {
+     "from": "idle",
+     "to": "place",
+     "conditions": [
+      {
+       "param": "attacking"
+      },
+      {
+       "param": "action",
+       "op": "==",
+       "value": 2
+      }
+     ],
+     "priority": 1,
+     "blend": 0.08,
+     "mode": "crossfade"
+    },
+    {
+     "from": "idle",
+     "to": "eat",
+     "conditions": [
+      {
+       "param": "attacking"
+      },
+      {
+       "param": "action",
+       "op": "==",
+       "value": 3
+      }
+     ],
+     "priority": 1,
+     "blend": 0.08,
+     "mode": "crossfade"
+    },
+    {
+     "from": "swing",
+     "to": "idle",
+     "conditions": [
+      {
+       "param": "actionHold",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "blend": 0.12,
+     "mode": "crossfade"
+    },
+    {
+     "from": "use",
+     "to": "idle",
+     "conditions": [
+      {
+       "param": "attacking",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "blend": 0.12,
+     "mode": "crossfade"
+    },
+    {
+     "from": "place",
+     "to": "idle",
+     "conditions": [
+      {
+       "param": "attacking",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "blend": 0.12,
+     "mode": "crossfade"
+    },
+    {
+     "from": "eat",
+     "to": "idle",
+     "conditions": [
+      {
+       "param": "attacking",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "blend": 0.12,
+     "mode": "crossfade"
+    }
+   ]
+  },
+  {
+   "id": "view",
+   "type": "layer",
+   "base": "out",
+   "layers": [
+    {
+     "node": "fp",
+     "mode": "override",
+     "weightParam": "firstPerson",
+     "view": "firstPerson"
+    }
+   ]
+  },
+  {
+   "id": "hover",
+   "type": "clip",
+   "slot": "floating"
+  }
+ ],
+ "targets": [
+  "lookAt"
+ ],
+ "modifiers": [
+  {
+   "type": "aim",
+   "joints": [
+    {
+     "joint": "role:head",
+     "limit": {
+      "min": [
+       -45.0,
+       -70.0,
+       0.0
+      ],
+      "max": [
+       45.0,
+       70.0,
+       0.0
+      ],
+      "order": "yxz"
+     }
+    }
+   ],
+   "target": "lookAt"
+  }
+ ],
+ "editor": {
+  "nodes": {
+   "body": [
+    -840.0,
+    -60.0
+   ],
+   "fall": [
+    -1120.0,
+    0.0
+   ],
+   "fp": [
+    0.0,
+    240.0
+   ],
+   "fpBowDraw": [
+    -280.0,
+    720.0
+   ],
+   "fpEat": [
+    -280.0,
+    600.0
+   ],
+   "fpIdle": [
+    -280.0,
+    120.0
+   ],
+   "fpPlace": [
+    -280.0,
+    480.0
+   ],
+   "fpSwing": [
+    -280.0,
+    240.0
+   ],
+   "fpUse": [
+    -280.0,
+    360.0
+   ],
+   "gait": [
+    -1400.0,
+    -60.0
+   ],
+   "ground": [
+    -1120.0,
+    -240.0
+   ],
+   "hover": [
+    -1400.0,
+    300.0
+   ],
+   "idle": [
+    -1400.0,
+    -180.0
+   ],
+   "jump": [
+    -1120.0,
+    -120.0
+   ],
+   "layered": [
+    -280.0,
+    0.0
+   ],
+   "out": [
+    0.0,
+    0.0
+   ],
+   "punch": [
+    -840.0,
+    60.0
+   ],
+   "sit": [
+    -1120.0,
+    240.0
+   ],
+   "sprint": [
+    -1680.0,
+    60.0
+   ],
+   "swim": [
+    -1120.0,
+    120.0
+   ],
+   "swimStroke": [
+    -1400.0,
+    180.0
+   ],
+   "swimTread": [
+    -1400.0,
+    60.0
+   ],
+   "upper": [
+    -560.0,
+    0.0
+   ],
+   "view": [
+    280.0,
+    0.0
+   ],
+   "walk": [
+    -1680.0,
+    -60.0
+   ]
+  },
+  "states": {
+   "body": {
+    "crouch": [
+     -99.8,
+     -125.1
+    ],
+    "fall": [
+     144.2,
+     -69.4
+    ],
+    "fly": [
+     -126.0,
+     126.0
+    ],
+    "ground": [
+     -160.0,
+     0.0
+    ],
+    "jump": [
+     35.6,
+     -156.0
+    ],
+    "land": [
+     144.2,
+     69.4
+    ],
+    "sit": [
+     -99.8,
+     125.1
+    ],
+    "swim": [
+     35.6,
+     156.0
+    ]
+   },
+   "fp": {
+    "bow": [
+     -60.0,
+     -150.0
+    ],
+    "eat": [
+     60.0,
+     150.0
+    ],
+    "idle": [
+     -160.0,
+     0.0
+    ],
+    "place": [
+     160.0,
+     50.0
+    ],
+    "swing": [
+     60.0,
+     -150.0
+    ],
+    "use": [
+     160.0,
+     -50.0
+    ]
+   },
+   "ground": {
+    "move": [
+     160.0,
+     0.0
+    ],
+    "stand": [
+     -160.0,
+     0.0
+    ]
+   },
+   "swim": {
+    "stroke": [
+     160.0,
+     0.0
+    ],
+    "tread": [
+     -160.0,
+     0.0
+    ]
+   },
+   "upper": {
+    "punch": [
+     160.0,
+     0.0
+    ],
+    "ready": [
+     -160.0,
+     0.0
+    ]
+   }
+  },
+  "preview": {
+   "character": "Characters/SB_Player.omchar",
+   "slots": {
+    "attacking": "file:Animations/SB_Player - attacking.omanim",
+    "floating": "file:Animations/SB_Player - floating.omanim",
+    "idle": "file:Animations/SB_Player - idle.omanim",
+    "jumping": "file:Animations/SB_Player - jumping.omanim",
+    "sitting": "file:Animations/SB_Player - sitting.omanim",
+    "sprinting": "file:Animations/SB_Player - sprinting.omanim",
+    "swimming": "file:Animations/SB_Player - swimming.omanim",
+    "walking": "file:Animations/SB_Player - walking.omanim"
+   }
+  }
+ }
 }

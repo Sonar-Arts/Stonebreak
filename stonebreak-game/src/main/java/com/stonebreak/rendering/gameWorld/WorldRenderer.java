@@ -23,7 +23,6 @@ import com.stonebreak.rendering.models.blocks.AnimatedBlockRenderer;
 import com.stonebreak.rendering.models.blocks.BlockRenderer;
 import com.stonebreak.rendering.models.entities.EntityRenderer;
 import com.stonebreak.rendering.models.entities.DropRenderer;
-import com.stonebreak.rendering.player.PlayerArmRenderer;
 import com.stonebreak.rendering.textures.BlockTextureArray;
 import com.openmason.engine.rendering.sky.SkyParams;
 import com.openmason.engine.rendering.sky.SkyRenderer;
@@ -53,7 +52,6 @@ public class WorldRenderer {
     private final BlockTextureArray blockTextureArray;
     private final Matrix4f projectionMatrix;
     private final BlockRenderer blockRenderer;
-    private final PlayerArmRenderer playerArmRenderer;
     private final EntityRenderer entityRenderer;
     private final DropRenderer dropRenderer;
     private final AnimatedBlockRenderer animatedBlockRenderer;
@@ -110,13 +108,12 @@ public class WorldRenderer {
      */
     public WorldRenderer(ShaderProgram shaderProgram, BlockTextureArray blockTextureArray,
                         Matrix4f projectionMatrix,
-                        BlockRenderer blockRenderer, PlayerArmRenderer playerArmRenderer, EntityRenderer entityRenderer,
+                        BlockRenderer blockRenderer, EntityRenderer entityRenderer,
                         DropRenderer dropRenderer, AnimatedBlockRenderer animatedBlockRenderer) {
         this.shaderProgram = shaderProgram;
         this.blockTextureArray = blockTextureArray;
         this.projectionMatrix = projectionMatrix;
         this.blockRenderer = blockRenderer;
-        this.playerArmRenderer = playerArmRenderer;
         this.entityRenderer = entityRenderer;
         this.dropRenderer = dropRenderer;
         this.animatedBlockRenderer = animatedBlockRenderer;
@@ -178,6 +175,8 @@ public class WorldRenderer {
     }
 
     public void renderWorld(World world, Player player, float totalTime) {
+        // First person (#462): the arms' pose for this frame, before the lights, the rod line and the staff read it.
+        updateFirstPersonPose(player);
         var battle = com.stonebreak.battletest.BattleTestSession.current();
         if (battle != null) {
             shadowMapRenderer.suspend();
@@ -913,7 +912,43 @@ public class WorldRenderer {
                 entityRenderer.renderLocalPlayer(player, player.getViewMatrix(), projectionMatrix, world, cameraPos);
             }
         } else if (!armHiddenWithHud(currentState)) {
-            playerArmRenderer.renderPlayerArm(player);
+            renderFirstPersonBody(player);
+        }
+    }
+
+    /**
+     * Poses the local player's first person for this frame (#462), or marks it stale (third person, dead).
+     */
+    private void updateFirstPersonPose(Player player) {
+        if (player == null) return;
+        com.stonebreak.player.animation.FirstPersonPose pose = player.firstPersonPose();
+        if (pose == null) return;
+        if (player.isThirdPerson() || player.isDead()) {
+            pose.invalidate();
+            return;
+        }
+        pose.update(player.getBodyAnimator(), player.getViewMatrix(), projectionMatrix);
+    }
+
+    /**
+     * First person from the player's own body (#462): its arms (the body's {@code fp_*} view layer) and the held
+     * object on the first-person grip, both through the first-person lens. Nothing when there is no first-person pose
+     * this frame.
+     */
+    private void renderFirstPersonBody(Player player) {
+        com.stonebreak.player.animation.FirstPersonPose pose = player.activeFirstPersonPose();
+        if (pose == null || entityRenderer == null) return;
+        World world = Game.getWorld();
+        org.joml.Vector3d cameraPos = player.getCamera().getPosition();
+        entityRenderer.renderFirstPersonBody(pose, player.getViewMatrix(), world, cameraPos);
+        org.joml.Matrix4f frame = com.stonebreak.rendering.models.entities.HeldItemFrames.firstPerson(player,
+                new org.joml.Matrix4f());
+        if (frame != null && dropRenderer != null) {
+            com.stonebreak.items.ItemStack stack = player.getHeldStack();
+            String state = player.getHeldItem() == com.stonebreak.items.ItemType.BOW
+                    ? player.getBowSboState() : stack != null ? stack.getState() : null;
+            dropRenderer.renderHeldItems(java.util.List.of(new DropRenderer.HeldDraw(player.getHeldItem(), state, frame)),
+                    shaderProgram, pose.projection(), player.getViewMatrix(), cameraPos);
         }
     }
 
@@ -972,7 +1007,7 @@ public class WorldRenderer {
 
     /**
      * The held objects drawn on grip sockets this frame (#458): other players' and decoys', and the local player's in
-     * third person (in first person its hand is the first-person arm until #462).
+     * third person (in first person its held object is drawn with the first-person arms, #462).
      */
     private static java.util.List<DropRenderer.HeldDraw> heldDraws(Player player,
             java.util.List<com.stonebreak.mobs.entities.RemotePlayer> remotePlayers) {
@@ -1081,8 +1116,7 @@ public class WorldRenderer {
         // stays physically attached to the rod.
         com.stonebreak.mobs.entities.FishingBobber bobber = player.getActiveBobber();
         if (bobber != null && bobber.isAlive()) {
-            org.joml.Vector3f rodTip = player.isThirdPerson()
-                    ? thirdPersonRodTip(player) : playerArmRenderer.getHeldRodTipWorld(player);
+            org.joml.Vector3f rodTip = bodyRodTip(player);
             if (rodTip != null) {
                 org.joml.Vector3f bobberTop = new org.joml.Vector3f(bobber.getPosition())
                         .add(0, 0.1f + bobber.getBobOffset(), 0);
@@ -1091,9 +1125,12 @@ public class WorldRenderer {
         }
     }
     
-    /** The rod's {@code tip} point on the body's grip socket (#458/#459), or null before the body is posed. */
-    private static org.joml.Vector3f thirdPersonRodTip(Player player) {
-        org.joml.Vector3d world = com.stonebreak.rendering.models.entities.HeldItemFrames.point(player,
+    /**
+     * The rod's {@code tip} point on the body's grip socket (#458/#459) - in first person on the first-person hand
+     * (#462) - or null before the body is posed.
+     */
+    private static org.joml.Vector3f bodyRodTip(Player player) {
+        org.joml.Vector3d world = com.stonebreak.rendering.models.entities.HeldItemFrames.viewedPoint(player,
                 com.stonebreak.rendering.models.entities.HeldItemFrames.TIP, new org.joml.Vector3d());
         return world == null ? null : new org.joml.Vector3f((float) world.x, (float) world.y, (float) world.z);
     }

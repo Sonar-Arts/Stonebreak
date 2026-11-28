@@ -76,19 +76,19 @@ class BattlePoseTest {
         BattleDriver d = new BattleDriver(BattleDriver.passiveArchon(BattleDriver.baseline(200f, 10)), 1);
         d.run(2f);
         d.sim.introFinished();
-        assertEquals("combat_enter", d.sim.monk().pose().sbeState());
+        assertEquals("deprecated_combat_enter", d.sim.monk().pose().sbeState());
         assertEquals(0f, d.sim.monk().pose().clipTime());
         assertEquals("combat_idle", d.sim.archon().pose().sbeState());
 
         d.run(0.5f);
-        assertEquals("combat_enter", d.sim.monk().pose().sbeState());
+        assertEquals("deprecated_combat_enter", d.sim.monk().pose().sbeState());
         assertEquals(0.5f, d.sim.monk().pose().clipTime(), 1.0e-4f);
         assertTrue(d.sim.monk().atb() > 0.5f, "the gauges do not wait for the entrance");
         d.run(0.3f);
-        assertEquals("combat_idle", d.sim.monk().pose().sbeState());
+        assertEquals("deprecated_combat_idle", d.sim.monk().pose().sbeState());
         assertEquals(0.8f - 0.72f, d.sim.monk().pose().clipTime(), 0.02f, "the loop picks up where the entrance ended");
         d.run(4f);
-        assertEquals("combat_idle", d.sim.monk().pose().sbeState());
+        assertEquals("deprecated_combat_idle", d.sim.monk().pose().sbeState());
         assertTrue(d.sim.monk().pose().clipTime() < MonkClips.COMBAT_IDLE.duration());
     }
 
@@ -102,7 +102,7 @@ class BattlePoseTest {
         assertTrue(d.sim.monk().has(BattleStatus.GUARDING));
 
         List<String> seen = statesOver(d, CombatantViewPick.MONK, 3.2f);
-        assertEquals(List.of("guard_enter", "guard", "block", "guard_exit", "combat_idle"), seen);
+        assertEquals(List.of("deprecated_guard_enter", "deprecated_guard", "deprecated_block", "deprecated_guard_exit", "deprecated_combat_idle"), seen);
         assertEquals(1, d.sim.stats().blocks());
     }
 
@@ -110,15 +110,15 @@ class BattlePoseTest {
     void theBlockClipStartsOnTheImpact() {
         BattleDriver d = guardedAgainst(EnemyAction.OVERHEAD);
         telegraphTo(d, 1.03f - 0.01f);
-        assertEquals("guard", d.sim.monk().pose().sbeState());
+        assertEquals("deprecated_guard", d.sim.monk().pose().sbeState());
         telegraphTo(d, 1.03f + 0.1f);
-        assertEquals("block", d.sim.monk().pose().sbeState());
+        assertEquals("deprecated_block", d.sim.monk().pose().sbeState());
         assertEquals(0.1f, d.sim.monk().pose().clipTime(), 1.0e-4f);
         telegraphTo(d, 1.03f + 0.58f + 0.1f);
-        assertEquals("guard_exit", d.sim.monk().pose().sbeState());
+        assertEquals("deprecated_guard_exit", d.sim.monk().pose().sbeState());
         assertEquals(0.1f, d.sim.monk().pose().clipTime(), 1.0e-4f);
         telegraphTo(d, 1.03f + 0.58f + 0.38f + 0.02f);
-        assertEquals("combat_idle", d.sim.monk().pose().sbeState());
+        assertEquals("deprecated_combat_idle", d.sim.monk().pose().sbeState());
     }
 
     @Test
@@ -131,24 +131,24 @@ class BattlePoseTest {
             telegraphTo(d, pressAt);
             d.sim.pressConfirm();
             if (pressAt < impact - contact - 1.0e-3f) {
-                assertEquals("guard", d.sim.monk().pose().sbeState(), "pressed early: the clip waits for its moment");
+                assertEquals("deprecated_guard", d.sim.monk().pose().sbeState(), "pressed early: the clip waits for its moment");
                 telegraphTo(d, impact - contact - 0.005f);
-                assertEquals("guard", d.sim.monk().pose().sbeState());
+                assertEquals("deprecated_guard", d.sim.monk().pose().sbeState());
             } else {
-                assertEquals("parry", d.sim.monk().pose().sbeState(), "pressed late: the clip starts at once, part-way in");
+                assertEquals("deprecated_parry", d.sim.monk().pose().sbeState(), "pressed late: the clip starts at once, part-way in");
                 assertEquals(pressAt - (impact - contact), d.sim.monk().pose().clipTime(), 1.0e-3f);
             }
 
             telegraphTo(d, impact); // one update that ends exactly on the blow
             assertEquals(1, d.sim.stats().parries(), "press at " + pressAt);
-            assertEquals("parry", d.sim.monk().pose().sbeState());
+            assertEquals("deprecated_parry", d.sim.monk().pose().sbeState());
             assertEquals(contact, d.sim.monk().pose().clipTime(), 1.0e-4f, "press at " + pressAt);
             assertEquals(impact, d.sim.archon().pose().clipTime(), 1.0e-4f, "both clips are on their contact frames");
 
             telegraphTo(d, impact + (MonkClips.PARRY.duration() - contact) + 0.05f);
-            assertEquals("guard_exit", d.sim.monk().pose().sbeState());
+            assertEquals("deprecated_guard_exit", d.sim.monk().pose().sbeState());
             d.finishAction();
-            assertEquals("combat_idle", d.sim.monk().pose().sbeState());
+            assertEquals("deprecated_combat_idle", d.sim.monk().pose().sbeState());
             assertEquals(200f, d.sim.monk().hp());
         }
     }
@@ -158,9 +158,9 @@ class BattlePoseTest {
         BattleDriver d = guardedAgainst(EnemyAction.SLASH);
         telegraphTo(d, 0.2f);
         d.sim.pressConfirm(); // far too early
-        assertEquals("guard", d.sim.monk().pose().sbeState());
+        assertEquals("deprecated_guard", d.sim.monk().pose().sbeState());
         telegraphTo(d, 0.66f + 0.05f);
-        assertEquals("block", d.sim.monk().pose().sbeState());
+        assertEquals("deprecated_block", d.sim.monk().pose().sbeState());
     }
 
     @Test
@@ -169,8 +169,8 @@ class BattlePoseTest {
         d.awaitTelegraph();
         assertTrue(d.sim.submit(BattleCommand.GUARD));
         assertEquals(EnemyAction.OVERHEAD, d.sim.currentAction().enemyAction(), "no action lock");
-        assertEquals("guard_enter", d.sim.monk().pose().sbeState());
-        assertEquals(List.of("guard_enter", "guard", "block", "guard_exit", "combat_idle"),
+        assertEquals("deprecated_guard_enter", d.sim.monk().pose().sbeState());
+        assertEquals(List.of("deprecated_guard_enter", "deprecated_guard", "deprecated_block", "deprecated_guard_exit", "deprecated_combat_idle"),
                 statesOver(d, CombatantViewPick.MONK, 2.5f));
     }
 
@@ -179,12 +179,12 @@ class BattlePoseTest {
         BattleDriver d = new BattleDriver(BattleDriver.passiveArchon(BattleDriver.exact()), 1).start();
         d.command(BattleCommand.GUARD);
         d.finishAction();
-        assertEquals("guard", d.sim.monk().pose().sbeState());
+        assertEquals("deprecated_guard", d.sim.monk().pose().sbeState());
         d.awaitWindow();
-        assertEquals("guard", d.sim.monk().pose().sbeState(), "held for as long as the status lasts");
+        assertEquals("deprecated_guard", d.sim.monk().pose().sbeState(), "held for as long as the status lasts");
         assertTrue(d.sim.submit(BattleCommand.STRIKE));
         List<String> seen = statesOver(d, CombatantViewPick.MONK, 2.2f);
-        assertEquals(List.of("combat_dash", "strike", "combat_dash", "combat_idle"), seen);
+        assertEquals(List.of("deprecated_combat_dash", "deprecated_strike", "deprecated_combat_dash", "deprecated_combat_idle"), seen);
     }
 
     @Test
@@ -194,7 +194,7 @@ class BattlePoseTest {
         d.finishAction();
         d.awaitWindow();
         assertTrue(d.sim.submit(BattleCommand.MARTIAL_SURGE));
-        assertEquals(List.of("martial_surge", "guard_enter", "guard"), statesOver(d, CombatantViewPick.MONK, 2.5f));
+        assertEquals(List.of("deprecated_martial_surge", "deprecated_guard_enter", "deprecated_guard"), statesOver(d, CombatantViewPick.MONK, 2.5f));
         assertTrue(d.sim.monk().has(BattleStatus.GUARDING));
     }
 
@@ -205,14 +205,14 @@ class BattlePoseTest {
         BattleDriver d = new BattleDriver(BattleDriver.duel(EnemyAction.SLASH), 1).start();
         d.awaitTelegraph();
         telegraphTo(d, 0.66f - 0.01f);
-        assertEquals("combat_idle", d.sim.monk().pose().sbeState());
+        assertEquals("deprecated_combat_idle", d.sim.monk().pose().sbeState());
         telegraphTo(d, 0.66f + 0.2f);
-        assertEquals("hurt", d.sim.monk().pose().sbeState());
+        assertEquals("deprecated_hurt", d.sim.monk().pose().sbeState());
         assertEquals(0.2f, d.sim.monk().pose().clipTime(), 1.0e-4f);
         d.step(BattleDriver.DT);
         assertTrue(d.sim.monk().pose().recoil() > 0f, "the knock-back is kept");
         telegraphTo(d, 0.66f + 0.72f + 0.05f);
-        assertEquals("combat_idle", d.sim.monk().pose().sbeState());
+        assertEquals("deprecated_combat_idle", d.sim.monk().pose().sbeState());
         assertEquals(0f, d.sim.monk().pose().recoil());
     }
 

@@ -62,10 +62,14 @@ public final class StonebreakPlugin implements OpenMasonPlugin {
         ViewportController viewport = services.find(ViewportController.class).orElse(null);
         StonebreakItemContent items = new StonebreakItemContent(() -> viewport);
         context.viewportContent().register(items);
+        // Held items in the Animation / Animation Graph previews, on the game's own grips (#462).
+        com.stonebreak.openmason.item.StonebreakHeldItems heldItems = new com.stonebreak.openmason.item.StonebreakHeldItems();
+        context.heldItems().register(heldItems);
         context.lifecycle().register(new LifecycleListener() {
             @Override
             public void shuttingDown() {
                 items.close();
+                heldItems.close();
             }
         });
         // The checkout the target reads and writes (Preferences > Stonebreak), applied before anything

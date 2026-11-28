@@ -56,20 +56,20 @@ class BattleEndTest {
         assertEquals(1, d.count(BattleEvent.Ended.class));
         assertEquals(0, d.count(BattleEvent.ActionFinished.class), "the killing action is simply over");
         assertEquals("death", d.sim.archon().pose().sbeState(), "not a flinch: the killing blow goes straight to the collapse");
-        assertEquals("strike", d.sim.monk().pose().sbeState(), "the killing blow follows through");
+        assertEquals("deprecated_strike", d.sim.monk().pose().sbeState(), "the killing blow follows through");
         assertEquals(1f, d.sim.monk().pose().dashProgress());
 
         float frozenClock = d.sim.elapsedSeconds();
         d.forget();
         // The strike clip has 0.58 s left after its contact, then the 0.45 s dash home.
         d.run(0.4f);
-        assertEquals("strike", d.sim.monk().pose().sbeState());
+        assertEquals("deprecated_strike", d.sim.monk().pose().sbeState());
         d.run(0.4f);
-        assertEquals("combat_dash", d.sim.monk().pose().sbeState());
+        assertEquals("deprecated_combat_dash", d.sim.monk().pose().sbeState());
         float dash = d.sim.monk().pose().dashProgress();
         assertTrue(dash > 0f && dash < 1f);
         d.run(0.4f);
-        assertEquals("victory", d.sim.monk().pose().sbeState(), "only once the monk is back home");
+        assertEquals("deprecated_victory", d.sim.monk().pose().sbeState(), "only once the monk is back home");
         assertEquals(0f, d.sim.monk().pose().dashProgress());
         assertEquals(0f, d.sim.archon().pose().recoil(), "cosmetic timers keep running in RESULT");
         assertEquals("death", d.sim.archon().pose().sbeState());
@@ -77,12 +77,12 @@ class BattleEndTest {
 
         d.run(2.5f); // 3.7 s after the blow
         assertEquals("defeated", d.sim.archon().pose().sbeState(), "death is clamped, then the fallen loop");
-        assertEquals("victory", d.sim.monk().pose().sbeState());
+        assertEquals("deprecated_victory", d.sim.monk().pose().sbeState());
         d.run(1.0f); // victory ran 0.58 + 0.45 .. + 3.2
-        assertEquals("victory_loop", d.sim.monk().pose().sbeState());
+        assertEquals("deprecated_victory_loop", d.sim.monk().pose().sbeState());
         float loopTime = d.sim.monk().pose().clipTime();
         d.run(5f);
-        assertEquals("victory_loop", d.sim.monk().pose().sbeState());
+        assertEquals("deprecated_victory_loop", d.sim.monk().pose().sbeState());
         assertTrue(d.sim.monk().pose().clipTime() <= MonkClips.VICTORY_LOOP.duration());
         assertTrue(d.sim.monk().pose().clipTime() != loopTime, "the loops keep animating in RESULT");
         assertEquals("defeated", d.sim.archon().pose().sbeState());
@@ -147,10 +147,10 @@ class BattleEndTest {
         assertNull(d.sim.prompt());
         assertNull(d.sim.currentAction());
         assertEquals(new BattleEvent.Ended(BattleOutcome.DEFEAT), d.log.get(d.log.size() - 1));
-        assertEquals("defeat", d.sim.monk().pose().sbeState(), "not the hurt flinch: straight into the collapse");
+        assertEquals("deprecated_defeat", d.sim.monk().pose().sbeState(), "not the hurt flinch: straight into the collapse");
         assertEquals("attack_slash", d.sim.archon().pose().sbeState(), "the Archon finishes its swing");
         d.run(1.0f);
-        assertEquals("defeat", d.sim.monk().pose().sbeState());
+        assertEquals("deprecated_defeat", d.sim.monk().pose().sbeState());
         assertEquals(1.0f, d.sim.monk().pose().clipTime(), 0.05f);
 
         d.forget();
@@ -159,7 +159,7 @@ class BattleEndTest {
         assertEquals(1f, d.sim.archon().pose().presence());
         assertEquals(0f, d.sim.archon().pose().dashProgress(), "the Archon glided home");
         assertEquals("combat_idle", d.sim.archon().pose().sbeState());
-        assertEquals("defeated", d.sim.monk().pose().sbeState());
+        assertEquals("deprecated_defeated", d.sim.monk().pose().sbeState());
         assertEquals(1f, d.sim.monk().pose().presence(), "the defeat clip contains its own collapse");
         assertEquals(0, d.sim.stats().turnsTaken(), "the queued Strike never started");
     }

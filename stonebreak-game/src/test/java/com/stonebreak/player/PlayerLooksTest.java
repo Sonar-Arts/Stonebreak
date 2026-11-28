@@ -1,12 +1,10 @@
 package com.stonebreak.player;
 
 import com.stonebreak.mobs.sbe.GameSbeAssets;
-import com.openmason.engine.entity.model.EntityAttachmentPoint;
 import com.stonebreak.mobs.sbe.BodyMounts;
 import java.util.List;
 import java.util.stream.Stream;
 import com.openmason.engine.entity.model.EntityAsset;
-import com.openmason.engine.entity.model.EntityGeometry;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;
@@ -67,11 +65,14 @@ class PlayerLooksTest {
     @Test
     void playerModelHasEverySocketOptionsMountTo() {
         EntityAsset player = GameSbeAssets.loadAttachableResource("/sbe/Mobs/SB_Player.sbe");
-        EntityGeometry geometry = player.geometryFor(EntityAsset.DEFAULT_VARIANT);
-        assertNotNull(geometry);
+        assertNotNull(player.geometryFor(EntityAsset.DEFAULT_VARIANT));
+        // The body's sockets as cosmetics mount on them (#459): the OMO points + the character's (the rebuilt player,
+        // #462, carries all of its sockets in its .omchar).
+        com.openmason.engine.rig.SocketSet sockets =
+                com.stonebreak.mobs.sbe.HostSockets.of(player, EntityAsset.DEFAULT_VARIANT);
         Set<String> playerSockets = new HashSet<>();
-        for (EntityAttachmentPoint point : geometry.attachmentPoints()) {
-            playerSockets.add(point.name().toUpperCase());
+        for (int i = 0; i < sockets.count(); i++) {
+            playerSockets.add(sockets.info(i).name().toUpperCase());
         }
         for (PlayerLooks.CosmeticOption option : allOptions()) {
             if (option.socket() == null) continue;

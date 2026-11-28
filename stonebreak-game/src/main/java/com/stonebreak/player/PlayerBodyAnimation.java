@@ -27,6 +27,9 @@ final class PlayerBodyAnimation {
         if (seated) bodyOrientation.seat(seatYaw);
     }
 
+    /** Seconds left of the swing loop's hold after the last swing ({@link PlayerPoseInputs#ACTION_HOLD_SECONDS}). */
+    private float holdLeft;
+
     /** Poses the body for this tick from the player's replicated-style state. */
     void animate(float dt, short stateFlags, float horizontalSpeed, boolean seated, float headYaw, float headPitch,
                  int heldKind, float bowDraw, PlayerBodyAnimator.Events events) {
@@ -34,8 +37,16 @@ final class PlayerBodyAnimation {
             animator = PlayerBodyAnimator.player();
             animator.setHiddenGroups(hiddenGroups);
         }
-        animator.update(dt, inputs.set(stateFlags, horizontalSpeed, seated, headYaw, headPitch)
-                .held(heldKind, bowDraw), events);
+        inputs.set(stateFlags, horizontalSpeed, seated, headYaw, headPitch).held(heldKind, bowDraw);
+        // The owner may see this body in first person (#462): the view layer only shapes that view, never the body.
+        inputs.firstPerson = 1f;
+        if (inputs.attacking) {
+            holdLeft = PlayerPoseInputs.ACTION_HOLD_SECONDS;
+        } else if (Float.isFinite(dt) && dt > 0f) {
+            holdLeft = Math.max(0f, holdLeft - dt);
+        }
+        inputs.actionHold = inputs.attacking || holdLeft > 0f;
+        animator.update(dt, inputs, events);
     }
 
     PlayerBodyOrientation getBodyOrientation() { return bodyOrientation; }

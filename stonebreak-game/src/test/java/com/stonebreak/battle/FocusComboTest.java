@@ -61,7 +61,7 @@ class FocusComboTest {
 
     private static float clipTime(BattleDriver d) {
         ActorPose pose = d.sim.monk().pose();
-        assertEquals("focus_combo", pose.sbeState());
+        assertEquals("deprecated_focus_combo", pose.sbeState());
         return pose.clipTime();
     }
 
@@ -99,7 +99,7 @@ class FocusComboTest {
         assertEquals(DASH + CLIP.duration() + DASH, d.sim.currentAction().duration(), 1.0e-5f);
 
         d.runActionTo(DASH - 0.01f);
-        assertEquals("combat_dash", d.sim.monk().pose().sbeState());
+        assertEquals("deprecated_combat_dash", d.sim.monk().pose().sbeState());
         d.runActionTo(DASH + CLIP.cue(0) - LEAD - 0.01f);
         assertNull(d.sim.prompt(), "the clip has started, the first prompt has not");
         assertEquals(1f, d.sim.monk().pose().dashProgress());
@@ -194,7 +194,7 @@ class FocusComboTest {
         d.step(0.1f);
         d.sim.pressDirection(wrong(sequence.get(2)));
         assertNull(d.sim.prompt());
-        assertEquals("combat_idle", d.sim.monk().pose().sbeState(), "breaks off at once");
+        assertEquals("deprecated_combat_idle", d.sim.monk().pose().sbeState(), "breaks off at once");
         assertEquals(1f, d.sim.monk().pose().dashProgress());
         d.sim.pressDirection(sequence.get(2)); // too late, the string is over
         d.step(BattleDriver.DT);
@@ -214,12 +214,12 @@ class FocusComboTest {
 
         // Break-off: 0.3 s in the ready stance, then the dash home.
         d.run(0.4f);
-        assertEquals("combat_dash", d.sim.monk().pose().sbeState());
+        assertEquals("deprecated_combat_dash", d.sim.monk().pose().sbeState());
         assertEquals(BattlePhase.ACTION, d.sim.phase());
         d.run(0.5f);
         assertEquals(BattlePhase.RUNNING, d.sim.phase());
         assertEquals(0f, d.sim.monk().pose().dashProgress());
-        assertEquals("combat_idle", d.sim.monk().pose().sbeState());
+        assertEquals("deprecated_combat_idle", d.sim.monk().pose().sbeState());
         assertEquals(1, d.count(BattleEvent.ComboFinished.class));
     }
 
@@ -235,7 +235,7 @@ class FocusComboTest {
         assertEquals(new BattleEvent.ComboFinished(0, false), d.last(BattleEvent.ComboFinished.class));
         assertEquals(900f, d.sim.archon().hp());
         assertEquals(0, d.count(BattleEvent.Impact.class));
-        assertEquals("combat_idle", d.sim.monk().pose().sbeState());
+        assertEquals("deprecated_combat_idle", d.sim.monk().pose().sbeState());
     }
 
     @Test
@@ -276,7 +276,7 @@ class FocusComboTest {
         d.runActionTo(DASH + CLIP.duration() - 0.05f);
         assertEquals(CLIP.duration() - 0.05f, clipTime(d), 1.0e-3f);
         d.runActionTo(DASH + CLIP.duration() + 0.05f);
-        assertEquals("combat_dash", d.sim.monk().pose().sbeState());
+        assertEquals("deprecated_combat_dash", d.sim.monk().pose().sbeState());
         assertEquals(BattlePhase.ACTION, d.sim.phase());
         d.step(DASH);
         assertEquals(BattlePhase.RUNNING, d.sim.phase());

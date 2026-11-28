@@ -2,20 +2,27 @@ package com.stonebreak.player.animation;
 
 import com.openmason.engine.cenda.CendaKernels;
 import com.openmason.engine.rig.JointPalette;
+import com.openmason.engine.animgraph.AnimGraphInstance;
+import com.stonebreak.network.packet.player.PlayerStateFlags;
 import com.stonebreak.player.PlayerCharacter;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
- * #458 plumbing for #462: the first-person view of the shipped player character - the camera on its eyes, the
- * first-person palette showing only the arm branches. Not drawn until the character has its first-person clips.
+ * The first-person view of the shipped player character (#458 plumbing, #462 clips): the camera on its eyes, the
+ * first-person palette showing only the arm branches, and the {@code fp_*} clips framing the hands in the 70 degree
+ * first-person lens. The clips key the torso at rest, so the view is fixed to the eyes (the renderer anchors it to
+ * the camera and turns it with the look pitch).
  */
 class FirstPersonViewTest {
 
@@ -27,11 +34,153 @@ class FirstPersonViewTest {
     }
 
     @Test
-    void theGraphHasTheViewLayerButTheCharacterHasNoFirstPersonClipsYet() {
+    void theGraphHasTheViewLayerAndTheCharacterEveryFirstPersonClip() {
         PlayerAnimationSet set = PlayerAnimationSet.player();
         assertEquals(1, set.graph().firstPersonLayerCount(), "the player graph's root carries the first-person layer");
-        assertTrue(set.graph().slots().stream().anyMatch(s -> s.startsWith("fp_")));
-        assertFalse(FirstPersonView.ready(set), "SB_Player has no fp_* clips: first person stays the old arm (#462)");
+        for (String slot : List.of("fp_idle", "fp_swing", "fp_use", "fp_place", "fp_eat", "fp_bow_draw")) {
+            assertTrue(set.graph().slots().contains(slot), slot);
+            assertNotNull(set.asset().clipBytesFor(slot), "SB_Player carries " + slot);
+        }
+        assertTrue(FirstPersonView.ready(set), "first person can be drawn from the body (#462)");
+        assertTrue(set.asset().clipFor("fp_idle").loop());
+        assertTrue(set.asset().clipFor("fp_swing").loop(), "alternating right / left jabs, looped");
+        assertFalse(set.asset().clipFor("fp_use").loop());
+        assertEquals(com.stonebreak.player.combat.BowController.DRAW_DURATION,
+                set.asset().clipFor("fp_bow_draw").duration(), 1e-4f, "the draw clip lasts the bow's draw");
+    }
+
+    /** One action's first-person pose: {@code frames} after it starts, composed in the first-person view. */
+    private static JointPalette firstPersonPose(int action, boolean attacking, float bowDraw, int frames,
+                                                JointPalette dest) {
+        try (PlayerBodyAnimator body = PlayerBodyAnimator.player()) {
+            PlayerPoseInputs in = new PlayerPoseInputs().standing();
+            in.firstPerson = 1f;
+            for (int i = 0; i < 30; i++) body.update(DT, in, PlayerBodyAnimator.Events.NONE);
+            in.attacking = attacking;
+            in.action = action;
+            in.held(0, bowDraw);
+            for (int i = 0; i < frames; i++) body.update(DT, in, PlayerBodyAnimator.Events.NONE);
+            return body.instance().composeView(AnimGraphInstance.VIEW_FIRST_PERSON, new Matrix4f(), dest);
+        }
+    }
+
+    @Test
+    void everyFirstPersonClipFramesItsHandInTheFirstPersonLens() {
+        PlayerAnimationSet set = PlayerAnimationSet.player();
+        var rig = set.rig();
+        int handR = rig.find("hand_r"), handL = rig.find("hand_l");
+        double tanY = Math.tan(Math.toRadians(FirstPersonView.FOV_DEGREES / 2.0)), tanX = tanY * 16.0 / 9.0;
+        record Case(String name, int action, boolean attacking, float bow, int frames, boolean leftToo) {}
+        List<Case> cases = List.of(new Case("idle", 0, false, 0f, 10, false),
+                new Case("swing", PlayerStateFlags.ACTION_SWING, true, 0f, 7, false),
+                new Case("use", PlayerStateFlags.ACTION_USE, true, 0f, 6, false),
+                new Case("place", PlayerStateFlags.ACTION_PLACE, true, 0f, 6, false),
+                new Case("eat", PlayerStateFlags.ACTION_EAT, true, 0f, 7, false),
+                new Case("bow", 0, false, 1f, 60, true));
+        JointPalette fp = new JointPalette();
+        Vector3f eye = new Vector3f(), hand = new Vector3f();
+        for (Case c : cases) {
+            firstPersonPose(c.action(), c.attacking(), c.bow(), c.frames(), fp);
+            set.character().eyesPoint(rig, fp, eye);
+            assertEquals(PlayerCharacter.get().eyeHeight(), eye.y, 1e-3f, c.name() + ": the torso is at rest");
+            for (int h : c.leftToo() ? new int[]{handR, handL} : new int[]{handR}) {
+                fp.worldMatrix(h, new Matrix4f()).getTranslation(hand).sub(eye);
+                double depth = -hand.z;
+                assertTrue(depth > 0.1, c.name() + " " + rig.joints().get(h).name() + " in front of the eyes: " + hand);
+                assertTrue(Math.abs(hand.y) / depth < tanY && Math.abs(hand.x) / depth < tanX,
+                        c.name() + " " + rig.joints().get(h).name() + " inside the 70 deg lens: " + hand);
+            }
+        }
+        // The body view keeps the body's own arms: the first-person layer never reaches the world pose.
+        try (PlayerBodyAnimator body = PlayerBodyAnimator.player()) {
+            PlayerPoseInputs in = new PlayerPoseInputs().standing();
+            in.firstPerson = 1f;
+            for (int i = 0; i < 10; i++) body.update(DT, in, PlayerBodyAnimator.Events.NONE);
+            float bodyHand = body.palette().worldMatrix(handR, new Matrix4f()).getTranslation(new Vector3f()).y;
+            assertTrue(bodyHand < 1.1f, "the body's hand hangs at its side: " + bodyHand);
+        }
+    }
+
+    /**
+     * A held punch alternates fists (user 2026-11-28): repeated 0.25 s swings, each ended and restarted by the attack
+     * timer, keep one loop running (actionHold), so the second swing is the LEFT jab - with empty hands and with an item
+     * held alike (user: "the 2nd punch does not play when holding other items"); letting go returns to the ready fist.
+     */
+    @Test
+    void repeatedSwingsAlternateFistsWithOrWithoutAnItem() {
+        PlayerAnimationSet set = PlayerAnimationSet.player();
+        var rig = set.rig();
+        int handL = rig.find("hand_l");
+        double tanY = Math.tan(Math.toRadians(FirstPersonView.FOV_DEGREES / 2.0)), tanX = tanY * 16.0 / 9.0;
+        for (int heldKind : new int[]{0, com.stonebreak.items.held.HeldKind.TOOL.graphValue()}) {
+            boolean leftSeen = false;
+            JointPalette fp = new JointPalette();
+            Vector3f eye = new Vector3f(), hand = new Vector3f();
+            try (PlayerBodyAnimator body = PlayerBodyAnimator.player()) {
+                PlayerPoseInputs in = new PlayerPoseInputs().standing().held(heldKind, 0f);
+                in.firstPerson = 1f;
+                for (int i = 0; i < 30; i++) body.update(DT, in, PlayerBodyAnimator.Events.NONE);
+                in.action = PlayerStateFlags.ACTION_SWING;
+                // A held attack: 15-frame swings with a one-frame gap between them, as the attack timer runs them, for
+                // one loop (0.96 s: right jab out by 0.16 s, left punch by 0.66 s).
+                for (int i = 0; i < 72; i++) {
+                    in.attacking = i % 16 != 15;
+                    in.actionHold = true;
+                    body.update(DT, in, PlayerBodyAnimator.Events.NONE);
+                    body.instance().composeView(AnimGraphInstance.VIEW_FIRST_PERSON, new Matrix4f(), fp);
+                    set.character().eyesPoint(rig, fp, eye);
+                    fp.worldMatrix(handL, new Matrix4f()).getTranslation(hand).sub(eye);
+                    double depth = -hand.z;
+                    if (i >= 30 && depth > 0.3 && Math.abs(hand.y) / depth < tanY && Math.abs(hand.x) / depth < tanX) {
+                        leftSeen = true;
+                    }
+                }
+                assertTrue(leftSeen, "heldKind " + heldKind + ": the second swing of a held attack is the left jab, in view");
+                // Let go: the hold runs out and the loop gives way to the ready pose.
+                in.attacking = false;
+                in.actionHold = false;
+                for (int i = 0; i < 40; i++) body.update(DT, in, PlayerBodyAnimator.Events.NONE);
+                body.instance().composeView(AnimGraphInstance.VIEW_FIRST_PERSON, new Matrix4f(), fp);
+                JointPalette idle = firstPersonPose(0, false, 0f, 40, new JointPalette());
+                int handR = rig.find("hand_r");
+                Vector3f a = fp.worldMatrix(handR, new Matrix4f()).getTranslation(new Vector3f());
+                Vector3f b = idle.worldMatrix(handR, new Matrix4f()).getTranslation(new Vector3f());
+                assertTrue(a.distance(b) < 0.01f, "back at the ready fist after letting go: " + a + " vs " + b);
+            }
+        }
+    }
+
+    /**
+     * One press and release (user: "pressing and letting go of the punch shouldnt slightly trigger the 2nd punch
+     * animation"): a single 0.25 s swing, then the actionHold the game adds, then nothing - the right jab plays,
+     * and the left fist never comes into view while the loop blends back to the ready fist.
+     */
+    @Test
+    void aSinglePressNeverShowsTheSecondPunch() {
+        PlayerAnimationSet set = PlayerAnimationSet.player();
+        var rig = set.rig();
+        int handL = rig.find("hand_l");
+        double tanY = Math.tan(Math.toRadians(FirstPersonView.FOV_DEGREES / 2.0)), tanX = tanY * 16.0 / 9.0;
+        JointPalette fp = new JointPalette();
+        Vector3f eye = new Vector3f(), hand = new Vector3f();
+        try (PlayerBodyAnimator body = PlayerBodyAnimator.player()) {
+            PlayerPoseInputs in = new PlayerPoseInputs().standing();
+            in.firstPerson = 1f;
+            for (int i = 0; i < 30; i++) body.update(DT, in, PlayerBodyAnimator.Events.NONE);
+            in.action = PlayerStateFlags.ACTION_SWING;
+            int hold = Math.round(PlayerPoseInputs.ACTION_HOLD_SECONDS / DT);
+            for (int i = 0; i < 90; i++) {
+                in.attacking = i < 15;
+                in.actionHold = i < 15 + hold;
+                body.update(DT, in, PlayerBodyAnimator.Events.NONE);
+                body.instance().composeView(AnimGraphInstance.VIEW_FIRST_PERSON, new Matrix4f(), fp);
+                set.character().eyesPoint(rig, fp, eye);
+                fp.worldMatrix(handL, new Matrix4f()).getTranslation(hand).sub(eye);
+                double depth = -hand.z;
+                boolean inView = depth > 0.1 && Math.abs(hand.y) / depth < tanY && Math.abs(hand.x) / depth < tanX;
+                assertFalse(inView, "frame " + i + ": the left fist stays out of view after one press: " + hand);
+            }
+        }
     }
 
     @Test
@@ -67,6 +216,39 @@ class FirstPersonViewTest {
             assertTrue(visible >= 6, "both arms (upper, lower, hand + fingers): " + visible);
             assertTrue(hidden > visible, "the rest of the body is hidden: " + hidden);
             assertTrue(shown[set.headJoint] < 0.001f, "the head never draws in first person");
+        }
+    }
+
+    @Test
+    void theFirstPersonPoseFollowsTheCameraAndDrawsTheSameImagePulledTowardTheEye() {
+        PlayerAnimationSet set = PlayerAnimationSet.player();
+        int handR = set.rig().find("hand_r");
+        Matrix4f projection = new Matrix4f().perspective((float) Math.toRadians(70), 16f / 9f, 0.1f, 1000f);
+        Vector3f reference = null;
+        try (PlayerBodyAnimator body = PlayerBodyAnimator.player(); FirstPersonPose pose = new FirstPersonPose(set)) {
+            PlayerPoseInputs in = new PlayerPoseInputs().standing();
+            in.firstPerson = 1f;
+            for (int i = 0; i < 10; i++) body.update(DT, in, PlayerBodyAnimator.Events.NONE);
+            assertEquals(PlayerCharacter.get().eyeHeight(), pose.eyeRest().y(), 1e-3f, "authored around the eyes");
+            for (float[] look : new float[][]{{0f, 0f}, {30f, -60f}, {-75f, 45f}, {160f, 10f}}) {
+                // A camera somewhere in render space, turned (yaw) and pitched (+ = up) like the game's.
+                Matrix4f view = new Matrix4f().rotateX((float) Math.toRadians(-look[1]))
+                        .rotateY((float) Math.toRadians(look[0])).translate(-3f, -65.6f, 7f);
+                pose.update(body, view, projection);
+                assertTrue(pose.valid());
+                Vector3f hand = pose.truePalette().worldMatrix(handR, new Matrix4f()).getTranslation(new Vector3f());
+                Vector3f inCamera = view.transformPosition(new Vector3f(hand));
+                if (reference == null) reference = new Vector3f(inCamera);
+                assertTrue(inCamera.distance(reference) < 1e-3f, "the hand rides the camera at look "
+                        + look[0] + "/" + look[1] + ": " + inCamera + " vs " + reference);
+                // The drawn image: the same point pulled toward the eye (screen position unchanged).
+                Vector3f drawn = view.transformPosition(
+                        pose.drawPalette().worldMatrix(handR, new Matrix4f()).getTranslation(new Vector3f()));
+                assertEquals(inCamera.x / inCamera.z, drawn.x / drawn.z, 1e-3f, "same screen x");
+                assertEquals(inCamera.y / inCamera.z, drawn.y / drawn.z, 1e-3f, "same screen y");
+                assertTrue(drawn.length() < inCamera.length(), "pulled toward the eye");
+            }
+            assertTrue(-reference.z > 0.1f, "in front of the camera: " + reference);
         }
     }
 }

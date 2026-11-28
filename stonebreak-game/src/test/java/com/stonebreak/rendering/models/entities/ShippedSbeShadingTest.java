@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -29,6 +30,8 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 class ShippedSbeShadingTest {
 
     private static final Path SBE = Path.of("src/main/resources/sbe");
+    /** Models that ship a shading section (smooth normals); every other one keeps its exact flat look. */
+    private static final java.util.Set<String> SMOOTH = java.util.Set.of("/sbe/Mobs/SB_Player.sbe");
 
     private static List<String> shippedSbes() throws IOException {
         try (Stream<Path> files = Files.walk(SBE)) {
@@ -39,7 +42,7 @@ class ShippedSbeShadingTest {
     }
 
     @Test
-    void everyShippedModelStaysFlatAndPacksWellFormedSkins() throws IOException {
+    void everyShippedModelKeepsItsShadingAndPacksWellFormedSkins() throws IOException {
         assumeTrue(CendaOmo.isAvailable(), () -> "native model module: " + CendaOmo.unavailableReason());
         assumeTrue(CendaRig.isAvailable(), () -> "native rig: " + CendaRig.unavailableReason());
         List<String> assets = shippedSbes();
@@ -50,7 +53,13 @@ class ShippedSbeShadingTest {
             for (Map.Entry<String, EntityGeometry> e : asset.variants().entrySet()) {
                 String where = resource + " / " + e.getKey();
                 EntityGeometry g = e.getValue();
-                assertEquals(null, g.normals(), where + ": no shading section = every corner flat (no normals)");
+                if (SMOOTH.contains(resource)) {
+                    // Authored smooth (OMO 1.9 shading section): one oct-encoded normal per vertex.
+                    assertNotNull(g.normals(), where + ": the smooth model lost its normals");
+                    assertEquals(g.vertices().length / 3 * 2, g.normals().length, where + ": one normal per vertex");
+                } else {
+                    assertEquals(null, g.normals(), where + ": no shading section = every corner flat (no normals)");
+                }
                 PackedSkin packed = g.rig().packed();
                 int n = g.vertices().length / 3;
                 assertEquals(n, packed.vertexCount(), where);

@@ -22,7 +22,7 @@ class PlayerCharacterTest {
         CharacterDefinition def = pc.definition();
         assertEquals("humanoid", def.profile());
         assertTrue(def.locked(), "the role map is locked");
-        assertEquals(33, def.roles().size());
+        assertEquals(54, def.roles().size()); // 24 body + 30 finger roles (#462)
         var rig = pc.asset().geometryFor(EntityAsset.DEFAULT_VARIANT).rig().rig();
         List<CharacterDefinition.Issue> issues = def.check(rig);
         assertTrue(issues.stream().noneMatch(i -> i.severity() == CharacterDefinition.Severity.ERROR), issues.toString());
@@ -38,8 +38,8 @@ class PlayerCharacterTest {
     void proportionsComeFromTheAsset() {
         PlayerCharacter pc = PlayerCharacter.get();
         assertEquals(1.628f, pc.eyeHeight(), 1e-3f);
-        assertEquals(1.787f, pc.height(), 1e-3f);
-        assertEquals(0.958f, pc.hipHeight(), 1e-3f);
+        assertEquals(1.766f, pc.height(), 1e-3f);
+        assertEquals(0.944f, pc.hipHeight(), 1e-3f);
         // The model fits its gameplay collision box (0.6 x 1.8) and the eyes are inside it.
         assertTrue(pc.height() <= PlayerConstants.PLAYER_HEIGHT);
         assertTrue(pc.eyeHeight() < pc.height());

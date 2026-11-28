@@ -237,6 +237,14 @@ public final class DynamicLights {
         }
         Camera camera = player.getCamera();
         Vector3d eye = camera.getPosition();
+        // First person from the body (#462): the flame of the torch in the first-person hand, where it really is.
+        Vector3d flame = com.stonebreak.rendering.models.entities.HeldItemFrames.firstPersonPoint(player,
+                com.stonebreak.rendering.models.entities.HeldItemFrames.FLAME, new Vector3d());
+        if (flame != null) {
+            out.set(flame);
+            out.y += FLAME_ABOVE_TIP;
+            if (!isSolidAt(world, out)) return;
+        }
         for (float scale = 1f; scale >= 0.5f; scale *= 0.5f) {
             out.set(eye)
                     .fma(HELD_FORWARD * scale, camera.getFront())

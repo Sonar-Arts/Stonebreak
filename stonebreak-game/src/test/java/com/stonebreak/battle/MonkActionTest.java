@@ -80,17 +80,17 @@ class MonkActionTest {
         d.awaitWindow();
         d.forget();
         assertTrue(d.sim.submit(BattleCommand.STRIKE));
-        assertEquals("combat_dash", d.sim.monk().pose().sbeState());
+        assertEquals("deprecated_combat_dash", d.sim.monk().pose().sbeState());
 
         d.step(0.2f);
         ActorPose dashing = d.sim.monk().pose();
-        assertEquals("combat_dash", dashing.sbeState());
+        assertEquals("deprecated_combat_dash", dashing.sbeState());
         assertEquals(0.2f, dashing.clipTime(), 1.0e-5f);
         assertTrue(dashing.dashProgress() > 0f && dashing.dashProgress() < 1f);
 
         d.step(0.3f); // t = 0.5: the strike clip started as the dash ended
         ActorPose punching = d.sim.monk().pose();
-        assertEquals("strike", punching.sbeState());
+        assertEquals("deprecated_strike", punching.sbeState());
         assertEquals(0.05f, punching.clipTime(), 1.0e-5f);
         assertEquals(1f, punching.dashProgress(), "the gait is only played while the monk is moving");
         assertEquals(0f, punching.recoil());
@@ -105,12 +105,12 @@ class MonkActionTest {
         assertEquals(858f, d.sim.archon().hp());
 
         d.runActionTo(1.3f);
-        assertEquals("strike", d.sim.monk().pose().sbeState(), "the clip plays out before the monk turns back");
+        assertEquals("deprecated_strike", d.sim.monk().pose().sbeState(), "the clip plays out before the monk turns back");
         assertEquals(1f, d.sim.monk().pose().dashProgress());
 
         d.runActionTo(1.6f); // dashing home since 0.45 + 0.96
         ActorPose returning = d.sim.monk().pose();
-        assertEquals("combat_dash", returning.sbeState());
+        assertEquals("deprecated_combat_dash", returning.sbeState());
         assertEquals(1.6f - (DASH + 0.96f), returning.clipTime(), 1.0e-4f);
         assertTrue(returning.dashProgress() > 0f && returning.dashProgress() < 1f);
         assertEquals(BattlePhase.ACTION, d.sim.phase());
@@ -118,7 +118,7 @@ class MonkActionTest {
         d.step(0.4f); // over at 1.86
         assertEquals(BattlePhase.RUNNING, d.sim.phase());
         assertNull(d.sim.currentAction());
-        assertEquals("combat_idle", d.sim.monk().pose().sbeState());
+        assertEquals("deprecated_combat_idle", d.sim.monk().pose().sbeState());
         assertEquals(0f, d.sim.monk().pose().dashProgress());
         assertEquals(new BattleEvent.ActionFinished(CombatantId.MONK), d.last(BattleEvent.ActionFinished.class));
         BattleEvent.ActionStarted started = d.all(BattleEvent.ActionStarted.class).get(0);
@@ -143,12 +143,12 @@ class MonkActionTest {
         float kickStart = DASH + 0.96f;
         d.runActionTo(kickStart + 0.06f);
         ActorPose steppingOut = d.sim.monk().pose();
-        assertEquals("kick", steppingOut.sbeState());
+        assertEquals("deprecated_kick", steppingOut.sbeState());
         assertTrue(steppingOut.recoil() > 0f && steppingOut.recoil() < KICK_STANDOFF, "eases out to kicking distance");
 
         d.assertImpactAt(kickStart + 0.60f);
         ActorPose kicking = d.sim.monk().pose();
-        assertEquals("kick", kicking.sbeState());
+        assertEquals("deprecated_kick", kicking.sbeState());
         assertEquals(0.60f, kicking.clipTime(), 2f * BattleDriver.EPS);
         assertEquals(KICK_STANDOFF, kicking.recoil(), "a kick reaches farther than a punch");
         assertEquals(1f, kicking.dashProgress());
@@ -157,7 +157,7 @@ class MonkActionTest {
         d.runActionTo(kickStart + 1.42f - 0.06f);
         assertTrue(d.sim.monk().pose().recoil() < KICK_STANDOFF, "and steps back in before the clip ends");
         d.runActionTo(kickStart + 1.42f + 0.1f);
-        assertEquals("combat_dash", d.sim.monk().pose().sbeState());
+        assertEquals("deprecated_combat_dash", d.sim.monk().pose().sbeState());
         assertEquals(0f, d.sim.monk().pose().recoil());
         d.finishAction();
         assertEquals(900f - 84f, d.sim.archon().hp());
@@ -215,7 +215,7 @@ class MonkActionTest {
             for (int hit = 0; hit < 3; hit++) {
                 d.assertImpactAt(flurryContact(hit, speed));
                 ActorPose pose = d.sim.monk().pose();
-                assertEquals("flurry", pose.sbeState());
+                assertEquals("deprecated_flurry", pose.sbeState());
                 assertEquals(MonkClips.FLURRY.cue(hit), pose.clipTime(), 3f * BattleDriver.EPS,
                         "the clip is never restarted: its own contact frame is showing");
                 assertEquals(new BattleEvent.Impact(CombatantId.MONK, CombatantId.ARCHON, hit, 3),
@@ -223,9 +223,9 @@ class MonkActionTest {
             }
             float clipEnd = DASH + MonkClips.FLURRY.duration() / speed;
             d.runActionTo(clipEnd - 0.05f);
-            assertEquals("flurry", d.sim.monk().pose().sbeState());
+            assertEquals("deprecated_flurry", d.sim.monk().pose().sbeState());
             d.runActionTo(clipEnd + 0.05f);
-            assertEquals("combat_dash", d.sim.monk().pose().sbeState());
+            assertEquals("deprecated_combat_dash", d.sim.monk().pose().sbeState());
             assertEquals(clipEnd + DASH, d.all(BattleEvent.ActionStarted.class).get(0).duration(), 1.0e-4f);
             d.finishAction();
             assertEquals(3, d.count(BattleEvent.Impact.class));
@@ -350,7 +350,7 @@ class MonkActionTest {
         assertEquals(5, kickRing.hitCount());
         pressAt(d, kickContact - 0.02f);
         d.assertImpactAt(kickContact);
-        assertEquals("kick", d.sim.monk().pose().sbeState());
+        assertEquals("deprecated_kick", d.sim.monk().pose().sbeState());
         assertEquals(KICK_STANDOFF, d.sim.monk().pose().recoil());
 
         d.runActionTo(strikeStart + 0.01f);
@@ -359,7 +359,7 @@ class MonkActionTest {
         assertEquals(0.38f + 0.13f, strikeRing.duration(), 1.0e-4f, "a ring never opens before its clip does");
         assertEquals(0.38f, (strikeRing.perfectStart() + strikeRing.perfectEnd()) * 0.5f, 1.0e-4f);
         d.assertImpactAt(strikeContact);
-        assertEquals("strike", d.sim.monk().pose().sbeState());
+        assertEquals("deprecated_strike", d.sim.monk().pose().sbeState());
         assertEquals(0f, d.sim.monk().pose().recoil());
         d.finishAction();
 
@@ -416,7 +416,7 @@ class MonkActionTest {
         assertTrue(d.command(BattleCommand.STUNNING_STRIKE));
         d.forget();
         d.assertImpactAt(DASH + 0.62f);
-        assertEquals("stunning_strike", d.sim.monk().pose().sbeState());
+        assertEquals("deprecated_stunning_strike", d.sim.monk().pose().sbeState());
         assertEquals(870f, d.sim.archon().hp());
         assertTrue(d.sim.archon().has(BattleStatus.STUNNED));
         assertTrue(d.log.contains(new BattleEvent.StatusApplied(CombatantId.ARCHON, BattleStatus.STUNNED, 6.5f)));
@@ -496,7 +496,7 @@ class MonkActionTest {
         assertEquals(1.32f, d.sim.currentAction().duration());
         d.runActionTo(0.6f);
         assertFalse(d.sim.monk().has(BattleStatus.HASTE));
-        assertEquals("swift_step", d.sim.monk().pose().sbeState());
+        assertEquals("deprecated_swift_step", d.sim.monk().pose().sbeState());
         assertEquals(0.6f, d.sim.monk().pose().clipTime(), 1.0e-5f);
         assertEquals(0f, d.sim.monk().pose().dashProgress(), "no dash: the clip is played on the home mark");
         d.runActionTo(0.64f);
@@ -524,7 +524,7 @@ class MonkActionTest {
         assertEquals(100f, d.sim.monk().hp());
         d.runActionTo(1.82f);
         assertEquals(160f, d.sim.monk().hp());
-        assertEquals("meditate", d.sim.monk().pose().sbeState());
+        assertEquals("deprecated_meditate", d.sim.monk().pose().sbeState());
         assertEquals(new BattleEvent.Healed(CombatantId.MONK, 60f), d.last(BattleEvent.Healed.class));
         assertEquals(BattlePhase.ACTION, d.sim.phase());
         d.finishAction();

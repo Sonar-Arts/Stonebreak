@@ -10,7 +10,6 @@ import com.stonebreak.rendering.models.blocks.BlockRenderer;
 import com.stonebreak.rendering.models.entities.EntityRenderer;
 import com.stonebreak.rendering.models.entities.DropRenderer;
 import com.openmason.engine.rendering.blockdisplay.BlockDisplayMeshes;
-import com.stonebreak.rendering.player.PlayerArmRenderer;
 import com.stonebreak.rendering.gameWorld.WorldRenderer;
 import com.stonebreak.rendering.UI.rendering.DebugRenderer;
 import com.stonebreak.rendering.UI.UIRenderer;
@@ -71,7 +70,6 @@ public class Renderer {
 
     // Specialized renderers
     private final BlockRenderer blockRenderer;
-    private final PlayerArmRenderer playerArmRenderer;
     private final UIRenderer uiRenderer;
     private final SkijaUIBackend skijaBackend;
     private final DebugRenderer debugRenderer;
@@ -113,12 +111,6 @@ public class Renderer {
             logger.debug("[Renderer] SBO hand-mesh registry: built {} flower meshes", built);
         }
 
-        playerArmRenderer = new PlayerArmRenderer(resourceManager.getShaderProgram(),
-                                                 blockTextureArray,
-                                                 configManager.getProjectionMatrix(),
-                                                 displayMeshes,
-                                                 sboHandMeshRegistry);
-        
         uiRenderer = new UIRenderer();
         uiRenderer.init();
         uiRenderer.initializeDepthCurtainRenderer(resourceManager.getShaderProgram(), 
@@ -155,7 +147,7 @@ public class Renderer {
         worldRenderer = new WorldRenderer(resourceManager.getShaderProgram(),
                                          blockTextureArray,
                                          configManager.getProjectionMatrix(),
-                                         blockRenderer, playerArmRenderer, entityRenderer, dropRenderer,
+                                         blockRenderer, entityRenderer, dropRenderer,
                                          animatedBlockRenderer);
         
         overlayRenderer = new OverlayRenderer();
@@ -399,14 +391,6 @@ public class Renderer {
         return dropRenderer;
     }
 
-    /**
-     * Get the first-person arm renderer sub-component.
-     * @return PlayerArmRenderer instance
-     */
-    public PlayerArmRenderer getPlayerArmRenderer() {
-        return playerArmRenderer;
-    }
-    
     // ============ UI RENDERER PROXY METHODS ============
     
     /**
@@ -571,9 +555,6 @@ public class Renderer {
         }
 
         // Cleanup specialized renderers
-        if (playerArmRenderer != null) {
-            playerArmRenderer.cleanup();
-        }
         if (uiRenderer != null) {
             uiRenderer.cleanup();
         }

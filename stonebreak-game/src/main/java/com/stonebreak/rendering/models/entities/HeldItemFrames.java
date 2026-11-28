@@ -86,6 +86,39 @@ public final class HeldItemFrames {
         return player == null ? null : point(PosedPlayerBody.of(player), player.mounts(), player.getHeldItem(), name, dest);
     }
 
+    /**
+     * The local player's held object frame in FIRST PERSON (#462): on the first-person draw palette (through the
+     * first-person lens and pull, render space), drawn with {@code pose.projection()}. Null: empty hand, no pose.
+     */
+    public static Matrix4f firstPerson(Player player, Matrix4f dest) {
+        com.stonebreak.player.animation.FirstPersonPose pose = player == null ? null : player.activeFirstPersonPose();
+        if (pose == null) return null;
+        return of(firstPersonBody(pose, pose.drawPalette()), pose.mounts(), player.getHeldItem(), dest);
+    }
+
+    /**
+     * The world position of the held object's point {@code name} in FIRST PERSON: on the TRUE first-person pose (where
+     * the hand really is, not its lens-pulled image) - the torch light, the fishing line, staff bolts. Null: nothing
+     * held, no pose, no such point.
+     */
+    public static Vector3d firstPersonPoint(Player player, String name, Vector3d dest) {
+        com.stonebreak.player.animation.FirstPersonPose pose = player == null ? null : player.activeFirstPersonPose();
+        if (pose == null) return null;
+        return point(firstPersonBody(pose, pose.truePalette()), pose.mounts(), player.getHeldItem(), name, dest);
+    }
+
+    /** The point {@code name} the way {@code player} is seen: first person when active, else on the body. */
+    public static Vector3d viewedPoint(Player player, String name, Vector3d dest) {
+        if (player != null && player.activeFirstPersonPose() != null) return firstPersonPoint(player, name, dest);
+        return point(player, name, dest);
+    }
+
+    /** A first-person palette as a posed body: the palette carries the placement, so the base is identity. */
+    private static PosedPlayerBody firstPersonBody(com.stonebreak.player.animation.FirstPersonPose pose,
+                                                  com.openmason.engine.rig.JointPalette palette) {
+        return new PosedPlayerBody(pose.set().asset(), palette, new Matrix4f(), null);
+    }
+
     /** {@link #point(Player, String, Vector3d)} for a remote player or decoy. */
     public static Vector3d point(RemotePlayer rp, String name, Vector3d dest) {
         return rp == null ? null : point(PosedPlayerBody.of(rp), rp.mounts(), rp.getHeldItem(), name, dest);

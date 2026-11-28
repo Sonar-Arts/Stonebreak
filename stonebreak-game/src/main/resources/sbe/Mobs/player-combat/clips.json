@@ -9,7 +9,6 @@
   ],
   "units": "blocks",
   "layer": "BASE",
-  "trackCount": 33,
   "rootMotion": "In-place X/Z; vertical crouch/collapse is baked. Stage owns dashes.",
   "suggestedBlendSeconds": 0.12,
   "legacyStatesPreserved": [
@@ -25,55 +24,55 @@
     "kick_left",
     "kick_right"
   ],
-  "rigNaming": "Legacy *_left parts are +X (anatomical right when facing -Z); labels retained for compatibility.",
+  "rigNaming": "Rebuilt player (#462): bones *_l / *_r are the character's own sides (left = -X facing -Z). Sockets punch_left / kick_left keep the old labels and sit on the +X (anatomical right) side.",
   "clips": [
     {
-      "state": "combat_enter",
+      "state": "deprecated_combat_enter",
       "durationSeconds": 0.72,
       "loop": false,
       "fps": 60,
       "startPose": "rest",
-      "endPose": "combat_idle",
+      "endPose": "deprecated_combat_idle",
       "cues": [],
       "note": ""
     },
     {
-      "state": "combat_exit",
+      "state": "deprecated_combat_exit",
       "durationSeconds": 0.76,
       "loop": false,
       "fps": 60,
-      "startPose": "combat_idle",
+      "startPose": "deprecated_combat_idle",
       "endPose": "rest",
       "cues": [],
       "note": ""
     },
     {
-      "state": "combat_idle",
+      "state": "deprecated_combat_idle",
       "durationSeconds": 3.2,
       "loop": true,
       "fps": 60,
-      "startPose": "combat_idle",
-      "endPose": "combat_idle",
+      "startPose": "deprecated_combat_idle",
+      "endPose": "deprecated_combat_idle",
       "cues": [],
       "note": ""
     },
     {
-      "state": "combat_dash",
+      "state": "deprecated_combat_dash",
       "durationSeconds": 0.64,
       "loop": true,
       "fps": 60,
-      "startPose": "combat_dash",
-      "endPose": "combat_dash",
+      "startPose": "deprecated_combat_dash",
+      "endPose": "deprecated_combat_dash",
       "cues": [],
       "note": "In-place; stage owns world movement. Use only while moving."
     },
     {
-      "state": "strike",
+      "state": "deprecated_strike",
       "durationSeconds": 0.96,
       "loop": false,
       "fps": 60,
-      "startPose": "combat_idle",
-      "endPose": "combat_idle",
+      "startPose": "deprecated_combat_idle",
+      "endPose": "deprecated_combat_idle",
       "cues": [
         {
           "timeSeconds": 0.38,
@@ -84,12 +83,12 @@
       "note": ""
     },
     {
-      "state": "flurry",
+      "state": "deprecated_flurry",
       "durationSeconds": 2.08,
       "loop": false,
       "fps": 60,
-      "startPose": "combat_idle",
-      "endPose": "combat_idle",
+      "startPose": "deprecated_combat_idle",
+      "endPose": "deprecated_combat_idle",
       "cues": [
         {
           "timeSeconds": 0.43,
@@ -110,12 +109,12 @@
       "note": "Three hits: lead jab, rear cross, lead hook."
     },
     {
-      "state": "stunning_strike",
+      "state": "deprecated_stunning_strike",
       "durationSeconds": 1.38,
       "loop": false,
       "fps": 60,
-      "startPose": "combat_idle",
-      "endPose": "combat_idle",
+      "startPose": "deprecated_combat_idle",
+      "endPose": "deprecated_combat_idle",
       "cues": [
         {
           "timeSeconds": 0.62,
@@ -126,12 +125,12 @@
       "note": "Open-palm strike. Hold the contact beat for optional cinematic slow motion."
     },
     {
-      "state": "kick",
+      "state": "deprecated_kick",
       "durationSeconds": 1.42,
       "loop": false,
       "fps": 60,
-      "startPose": "combat_idle",
-      "endPose": "combat_idle",
+      "startPose": "deprecated_combat_idle",
+      "endPose": "deprecated_combat_idle",
       "cues": [
         {
           "timeSeconds": 0.6,
@@ -142,42 +141,42 @@
       "note": ""
     },
     {
-      "state": "guard_enter",
+      "state": "deprecated_guard_enter",
       "durationSeconds": 0.32,
       "loop": false,
       "fps": 60,
-      "startPose": "combat_idle",
-      "endPose": "guard",
+      "startPose": "deprecated_combat_idle",
+      "endPose": "deprecated_guard",
       "cues": [],
       "note": ""
     },
     {
-      "state": "guard",
+      "state": "deprecated_guard",
       "durationSeconds": 2.4,
       "loop": true,
       "fps": 60,
-      "startPose": "guard",
-      "endPose": "guard",
+      "startPose": "deprecated_guard",
+      "endPose": "deprecated_guard",
       "cues": [],
       "note": ""
     },
     {
-      "state": "guard_exit",
+      "state": "deprecated_guard_exit",
       "durationSeconds": 0.38,
       "loop": false,
       "fps": 60,
-      "startPose": "guard",
-      "endPose": "combat_idle",
+      "startPose": "deprecated_guard",
+      "endPose": "deprecated_combat_idle",
       "cues": [],
       "note": ""
     },
     {
-      "state": "parry",
+      "state": "deprecated_parry",
       "durationSeconds": 0.78,
       "loop": false,
       "fps": 60,
-      "startPose": "guard",
-      "endPose": "guard",
+      "startPose": "deprecated_guard",
+      "endPose": "deprecated_guard",
       "cues": [
         {
           "timeSeconds": 0.2,
@@ -188,52 +187,52 @@
       "note": "Deflect, then return to Guard. Runtime selects reaction when parry succeeds."
     },
     {
-      "state": "block",
+      "state": "deprecated_block",
       "durationSeconds": 0.58,
       "loop": false,
       "fps": 60,
-      "startPose": "guard",
-      "endPose": "guard",
+      "startPose": "deprecated_guard",
+      "endPose": "deprecated_guard",
       "cues": [],
       "note": ""
     },
     {
-      "state": "meditate_enter",
+      "state": "deprecated_meditate_enter",
       "durationSeconds": 0.84,
       "loop": false,
       "fps": 60,
-      "startPose": "combat_idle",
-      "endPose": "meditate_loop",
+      "startPose": "deprecated_combat_idle",
+      "endPose": "deprecated_meditate_loop",
       "cues": [],
       "note": ""
     },
     {
-      "state": "meditate_loop",
+      "state": "deprecated_meditate_loop",
       "durationSeconds": 3.2,
       "loop": true,
       "fps": 60,
-      "startPose": "meditate_loop",
-      "endPose": "meditate_loop",
+      "startPose": "deprecated_meditate_loop",
+      "endPose": "deprecated_meditate_loop",
       "cues": [],
       "note": ""
     },
     {
-      "state": "meditate_exit",
+      "state": "deprecated_meditate_exit",
       "durationSeconds": 0.8,
       "loop": false,
       "fps": 60,
-      "startPose": "meditate_loop",
-      "endPose": "combat_idle",
+      "startPose": "deprecated_meditate_loop",
+      "endPose": "deprecated_combat_idle",
       "cues": [],
       "note": ""
     },
     {
-      "state": "meditate",
+      "state": "deprecated_meditate",
       "durationSeconds": 3.6,
       "loop": false,
       "fps": 60,
-      "startPose": "combat_idle",
-      "endPose": "combat_idle",
+      "startPose": "deprecated_combat_idle",
+      "endPose": "deprecated_combat_idle",
       "cues": [
         {
           "timeSeconds": 1.8,
@@ -244,12 +243,12 @@
       "note": "Complete standing meditation; heal cue at 1.8 s. Enter/loop/exit also supplied."
     },
     {
-      "state": "swift_step",
+      "state": "deprecated_swift_step",
       "durationSeconds": 1.32,
       "loop": false,
       "fps": 60,
-      "startPose": "combat_idle",
-      "endPose": "combat_idle",
+      "startPose": "deprecated_combat_idle",
+      "endPose": "deprecated_combat_idle",
       "cues": [
         {
           "timeSeconds": 0.62,
@@ -260,12 +259,12 @@
       "note": ""
     },
     {
-      "state": "martial_surge",
+      "state": "deprecated_martial_surge",
       "durationSeconds": 1.58,
       "loop": false,
       "fps": 60,
-      "startPose": "combat_idle",
-      "endPose": "combat_idle",
+      "startPose": "deprecated_combat_idle",
+      "endPose": "deprecated_combat_idle",
       "cues": [
         {
           "timeSeconds": 0.86,
@@ -276,12 +275,12 @@
       "note": ""
     },
     {
-      "state": "focus_combo",
+      "state": "deprecated_focus_combo",
       "durationSeconds": 4.9,
       "loop": false,
       "fps": 60,
-      "startPose": "combat_idle",
-      "endPose": "combat_idle",
+      "startPose": "deprecated_combat_idle",
+      "endPose": "deprecated_combat_idle",
       "cues": [
         {
           "timeSeconds": 0.6,
@@ -317,94 +316,95 @@
       "note": "Six contacts: jab, cross, two hooks, front kick, palm finisher. Freeze/retime before each contact for input; do not restart clip per prompt."
     },
     {
-      "state": "hurt",
+      "state": "deprecated_hurt",
       "durationSeconds": 0.72,
       "loop": false,
       "fps": 60,
-      "startPose": "combat_idle",
-      "endPose": "combat_idle",
+      "startPose": "deprecated_combat_idle",
+      "endPose": "deprecated_combat_idle",
       "cues": [],
       "note": ""
     },
     {
-      "state": "stunned_enter",
+      "state": "deprecated_stunned_enter",
       "durationSeconds": 0.4,
       "loop": false,
       "fps": 60,
-      "startPose": "combat_idle",
-      "endPose": "stunned",
+      "startPose": "deprecated_combat_idle",
+      "endPose": "deprecated_stunned",
       "cues": [],
       "note": ""
     },
     {
-      "state": "stunned",
+      "state": "deprecated_stunned",
       "durationSeconds": 2.4,
       "loop": true,
       "fps": 60,
-      "startPose": "stunned",
-      "endPose": "stunned",
+      "startPose": "deprecated_stunned",
+      "endPose": "deprecated_stunned",
       "cues": [],
       "note": ""
     },
     {
-      "state": "stunned_exit",
+      "state": "deprecated_stunned_exit",
       "durationSeconds": 0.68,
       "loop": false,
       "fps": 60,
-      "startPose": "stunned",
-      "endPose": "combat_idle",
+      "startPose": "deprecated_stunned",
+      "endPose": "deprecated_combat_idle",
       "cues": [],
       "note": ""
     },
     {
-      "state": "victory",
+      "state": "deprecated_victory",
       "durationSeconds": 3.2,
       "loop": false,
       "fps": 60,
-      "startPose": "combat_idle",
-      "endPose": "victory_loop",
+      "startPose": "deprecated_combat_idle",
+      "endPose": "deprecated_victory_loop",
       "cues": [],
       "note": ""
     },
     {
-      "state": "victory_loop",
+      "state": "deprecated_victory_loop",
       "durationSeconds": 2.8,
       "loop": true,
       "fps": 60,
-      "startPose": "victory_loop",
-      "endPose": "victory_loop",
+      "startPose": "deprecated_victory_loop",
+      "endPose": "deprecated_victory_loop",
       "cues": [],
       "note": ""
     },
     {
-      "state": "victory_exit",
+      "state": "deprecated_victory_exit",
       "durationSeconds": 0.9,
       "loop": false,
       "fps": 60,
-      "startPose": "victory_loop",
-      "endPose": "combat_idle",
+      "startPose": "deprecated_victory_loop",
+      "endPose": "deprecated_combat_idle",
       "cues": [],
       "note": ""
     },
     {
-      "state": "defeat",
+      "state": "deprecated_defeat",
       "durationSeconds": 2.6,
       "loop": false,
       "fps": 60,
-      "startPose": "combat_idle",
-      "endPose": "defeated",
+      "startPose": "deprecated_combat_idle",
+      "endPose": "deprecated_defeated",
       "cues": [],
       "note": "Sideways collapse, settles on the floor; follow with defeated loop. No root X/Z travel."
     },
     {
-      "state": "defeated",
+      "state": "deprecated_defeated",
       "durationSeconds": 3.2,
       "loop": true,
       "fps": 60,
-      "startPose": "defeated",
-      "endPose": "defeated",
+      "startPose": "deprecated_defeated",
+      "endPose": "deprecated_defeated",
       "cues": [],
       "note": ""
     }
-  ]
+  ],
+  "deprecated": "The Monk Focus combat clips (states deprecated_*) are the old player's clips retargeted onto the rebuilt body (#462); they will be replaced by clips authored for it."
 }

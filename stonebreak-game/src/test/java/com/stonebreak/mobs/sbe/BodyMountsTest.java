@@ -2,7 +2,6 @@ package com.stonebreak.mobs.sbe;
 
 import com.openmason.engine.cenda.CendaKernels;
 import com.openmason.engine.entity.model.EntityAsset;
-import com.openmason.engine.entity.model.EntityAttachmentPoint;
 import com.openmason.engine.entity.model.EntityGeometry;
 import com.openmason.engine.rig.JointPalette;
 import com.openmason.engine.rig.RigPoser;
@@ -35,21 +34,20 @@ class BodyMountsTest {
         assumeTrue(CendaKernels.isAvailable(), "Cenda native kernels unavailable");
     }
 
-    static Matrix4f legacy(EntityGeometry g, JointPalette modelSpace, Matrix4f base, String name) {
-        for (EntityAttachmentPoint p : g.attachmentPoints()) {
-            if (!p.name().equalsIgnoreCase(name)) continue;
-            int host = g.rig().jointOf(p.parentPartId());
-            Matrix4f k = modelSpace.skinMatrix(host, new Matrix4f());
-            return new Matrix4f(base).mul(k).translate(p.localPos())
-                    .rotateXYZ((float) Math.toRadians(p.localRotDeg().x), (float) Math.toRadians(p.localRotDeg().y),
-                            (float) Math.toRadians(p.localRotDeg().z))
-                    .scale(p.localScale());
-        }
-        throw new AssertionError("no " + name);
+    /**
+     * The socket frame computed by hand: base . skin(host joint) . its rest-model-space T.R.S. The player's sockets
+     * live in its character (#462: skinned parts cannot host OMO points); for an OMO point this is also what the old
+     * part-hosted lookup gave (#459 parity).
+     */
+    static Matrix4f expected(SocketSet sockets, JointPalette modelSpace, Matrix4f base, String name) {
+        int i = sockets.find(name);
+        if (i < 0) throw new AssertionError("no " + name);
+        SocketSet.Info info = sockets.info(i);
+        return new Matrix4f(base).mul(modelSpace.skinMatrix(info.joint(), new Matrix4f())).mul(info.local());
     }
 
     @Test
-    void aHatSitsWhereTheOldLookupPutIt() {
+    void aHatSitsOnItsSocketFrame() {
         EntityAsset player = PlayerCharacter.get().asset();
         EntityGeometry g = player.geometryFor(EntityAsset.DEFAULT_VARIANT);
         SocketSet sockets = HostSockets.of(player, null);
@@ -73,7 +71,7 @@ class BodyMountsTest {
         assertEquals(2, resolved.size());
         Matrix4f hat = mounts.frame(mounts.indexOf("hat"), new Matrix4f());
         assertNotNull(hat);
-        assertTrue(hat.equals(legacy(g, posed, base, "Hatzone"), 2e-5f), "hat frame == the old lookup");
+        assertTrue(hat.equals(expected(sockets, posed, base, "Hatzone"), 2e-5f), "hat frame == base . skin . socket");
         assertNull(mounts.frame(mounts.indexOf("nothing"), new Matrix4f()), "a missing socket never resolves");
 
         // Worn by its own attach point: that point lands on the socket.
@@ -81,7 +79,7 @@ class BodyMountsTest {
         mounts.put(new BodyMounts.Mount("hat", "Hatzone", null, null, attach, null));
         mounts.resolve(sockets, posed, base, base);
         Matrix4f worn = mounts.frame(mounts.indexOf("hat"), new Matrix4f());
-        assertTrue(worn.mul(attach, new Matrix4f()).equals(legacy(g, posed, base, "Hatzone"), 2e-5f));
+        assertTrue(worn.mul(attach, new Matrix4f()).equals(expected(sockets, posed, base, "Hatzone"), 2e-5f));
         Vector3f unused = new Vector3f();
         assertNull(mounts.pointPosition(mounts.indexOf("hat"), "tip", unused), "no such point");
     }

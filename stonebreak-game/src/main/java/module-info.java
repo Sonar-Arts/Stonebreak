@@ -59,6 +59,8 @@ module stonebreak.game{
     exports com.stonebreak.fx.sbfx;            // shipped FX container (#435): the OM plugin exports it
     exports com.stonebreak.gameplay;           // SBO game data (stonebreak:gameplay extension, #383)
     exports com.stonebreak.items.registry;
+    exports com.stonebreak.items.held;          // held grips (#458): the OM plugin's held-item previews (#462)
+    exports com.stonebreak.rendering.models.entities; // HeldItemFrames.SPRITE, the canonical held frame (#462)
 
     // Export rendering packages for OpenMason
     exports com.stonebreak.rendering.textures;
