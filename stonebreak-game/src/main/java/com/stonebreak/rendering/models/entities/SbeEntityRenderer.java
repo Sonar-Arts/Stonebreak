@@ -9,10 +9,14 @@ import com.openmason.engine.entity.model.EntityAsset;
 import com.openmason.engine.entity.model.EntityGeometry;
 import com.openmason.engine.entity.model.EntityPart;
 import com.openmason.engine.rendering.model.draw.JointPaletteTexture;
+import com.openmason.engine.rendering.model.draw.ModelAppearance;
+import com.openmason.engine.rendering.model.draw.ModelGpuMesh;
+import com.openmason.engine.rendering.model.draw.ModelMorphGlsl;
+import com.openmason.engine.rendering.model.draw.ModelPoseSolver;
+import com.openmason.engine.rendering.model.draw.ModelNormalGlsl;
 import com.openmason.engine.rendering.model.draw.ModelSkinGlsl;
 import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.openmason.engine.rig.JointPalette;
-import com.openmason.engine.rig.PackedSkin;
 import com.stonebreak.rendering.gameWorld.fog.GroundFog;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -20,22 +24,15 @@ import org.joml.Vector4f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
-import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
 
 import java.nio.ByteBuffer;
-import java.nio.FloatBuffer;
-import java.nio.IntBuffer;
-import java.nio.ShortBuffer;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Map;
 
-import static org.lwjgl.system.MemoryUtil.memAllocFloat;
-import static org.lwjgl.system.MemoryUtil.memAllocInt;
 import static org.lwjgl.system.MemoryUtil.memAlloc;
-import static org.lwjgl.system.MemoryUtil.memAllocShort;
 import static org.lwjgl.system.MemoryUtil.memFree;
 import com.stonebreak.rendering.gameWorld.UnderwaterFog;
 import com.stonebreak.rendering.gameWorld.weather.WeatherFog;
@@ -52,9 +49,19 @@ import com.stonebreak.rendering.gameWorld.weather.WeatherFog;
  * <p>Posing is the engine's native rig ({@link SbePoseSolver#pose}): each draw poses the model once
  * into a {@link JointPalette}, uploads it as a buffer texture ({@link JointPaletteTexture}, unit
  * {@link JointPaletteTexture#DEFAULT_UNIT}) and the vertex shaders skin every vertex on the GPU
- * ({@link ModelSkinGlsl}: per-vertex joints/weights on attributes 2/3; a rigid part's vertices carry
- * its one joint at weight 1). Parts still draw in their own batches (per-part {@link Look} uniforms,
- * material textures) with an identity {@code model} matrix.
+ * ({@link ModelSkinGlsl}, rig ABI 3: a per-vertex influence range on attribute 2 into the mesh's influence
+ * buffer texture on {@link ModelSkinGlsl#INFLUENCES_UNIT}, any number of influences; a rigid part's vertices carry
+ * its one joint at weight 1). The lit pass lights with the model's corner normals ({@link ModelNormalGlsl},
+ * attribute 4: smooth where the OMO 1.9 shading says so, the drawn face's exact normal on flat corners - every
+ * asset without a shading section keeps its flat look) and multiplies each material's OMO 1.9 base colour into its
+ * texture. Parts still draw in their own batches (per-part {@link Look} uniforms, material textures) with an
+ * identity {@code model} matrix. The per-variant GPU mesh is the engine's {@link ModelGpuMesh}.
+ *
+ * <p>Shape keys (OpenMason #171, {@link ModelMorphGlsl}): a model with morph targets uploads them once; every draw
+ * uploads its weights (the posed body's {@link ModelAppearance#morphWeights()} from its animation graph, else the
+ * named clips' morph tracks, else the defaults) and the vertex shaders morph the rest position and normal before
+ * skinning - in the lit, flat (shadow caster) and wireframe passes alike. Vertex-group masks (#172): an appearance's
+ * hidden / kept groups cut the batches down to the visible ranges ({@link SbeDrawPlan#forAppearance}), every pass.
  *
  * <p>GPU resources are uploaded lazily, per asset, on first render (on the GL
  * thread). Owned and driven by {@link EntityRenderer}.
@@ -64,7 +71,6 @@ public final class SbeEntityRenderer {
     private ShaderProgram shader;
     private ShaderProgram wireShader;
     private boolean initialized;
-    private long trackedMeshBytes;
     private long trackedTextureBytes;
 
     /** Sun-shadow state provider; null outside the world pipeline (UI previews). */
@@ -140,17 +146,17 @@ public final class SbeEntityRenderer {
     /** GPU copy of {@link #palette}, re-filled per draw. */
     private final JointPaletteTexture paletteTexture = new JointPaletteTexture();
     private static final Matrix4f IDENTITY = new Matrix4f();
+    private static final Vector4f WHITE = new Vector4f(1f);
+    private final Vector4f materialColor = new Vector4f(1f);
 
     /** GPU resources for one variant of one asset. */
     private static final class VariantGpu {
-        int vao;
-        int vbo;
-        int uvVbo;
-        int jointVbo;
-        int weightVbo;
-        int ebo;
+        /** Positions, UVs, indices, skin (ranges + influence buffer texture) and corner normals. */
+        ModelGpuMesh mesh;
         SbeDrawPlan drawPlan;
         final Map<Integer, Integer> materialTextures = new HashMap<>();
+        /** OMO 1.9 material base colours (multiply the texture); absent = white. */
+        final Map<Integer, float[]> materialColors = new HashMap<>();
     }
 
     /** Per-asset GPU resources, keyed by asset identity (assets are cached singletons). */
@@ -169,7 +175,7 @@ public final class SbeEntityRenderer {
             #version 330 core
             layout (location = 0) in vec3 aPos;
             layout (location = 1) in vec2 aTexCoord;
-            """ + ModelSkinGlsl.VERTEX + """
+            """ + ModelSkinGlsl.VERTEX + ModelNormalGlsl.VERTEX + """
 
             uniform mat4 model;
             uniform mat4 view;
@@ -180,11 +186,14 @@ public final class SbeEntityRenderer {
             out float ViewDepth;
 
             void main() {
-                vec4 worldPos = model * skinPosition(aPos);
+                mat4 skin = skinMatrix();
+                vec4 worldPos = model * skinPosition(skin, morphPosition(aPos));
                 FragWorldPos = worldPos.xyz;
                 ViewDepth = -(view * worldPos).z;
                 gl_Position = projection * view * worldPos;
                 TexCoord = aTexCoord;
+                vSmooth = modelNormalSmooth();
+                vNormal = modelWorldNormal(model, skin);
             }
             """;
 
@@ -208,7 +217,9 @@ public final class SbeEntityRenderer {
             uniform float u_emissive; // 0 lit as usual, 1 glowing by its own light
             uniform float u_shimmer;  // 0..1 heat-haze flicker on a veiled body seen up close
             uniform float u_time;
+            uniform vec4 u_materialColor; // OMO 1.9 base colour: multiplies the texture (white = none)
             """
+            + ModelNormalGlsl.FRAGMENT
             + com.openmason.engine.rendering.shadow.ShadowGlsl.UNIFORMS
             + com.openmason.engine.rendering.shadow.ShadowGlsl.FUNCTIONS
             + com.stonebreak.rendering.lighting.PointLightGlsl.UNIFORMS
@@ -216,13 +227,12 @@ public final class SbeEntityRenderer {
             + GroundFog.glsl()
             + """
             void main() {
-                vec4 texColor = texture(textureSampler, TexCoord);
+                vec4 texColor = texture(textureSampler, TexCoord) * u_materialColor;
                 if (texColor.a < 0.01) discard;
 
-                // SBE meshes carry no normals — derive the flat face normal from
-                // screen-space derivatives. For visible fragments this is the
-                // outward (viewer-side) normal, which is what lighting needs.
-                vec3 normal = normalize(cross(dFdx(FragWorldPos), dFdy(FragWorldPos)));
+                // Smooth corners: the interpolated corner normal; flat corners (every asset without an OMO 1.9
+                // shading section): the drawn triangle's face normal from screen-space derivatives. Viewer-side.
+                vec3 normal = modelShadingNormal(vNormal, vSmooth, FragWorldPos);
                 vec3 sunDir = normalize(u_sunDirection);
                 float diff = max(dot(normal, sunDir), 0.0);
                 float shadowFactor = csmShadowFactor(FragWorldPos, normal, ViewDepth);
@@ -278,6 +288,7 @@ public final class SbeEntityRenderer {
             shader.createUniform("underwaterFogColor");
             shader.createUniform("u_jointPalette");
             shader.createUniform("u_skinned");
+            shader.createUniform("u_skinInfluences");
             // Lighting defaults: fully lit until the first draw sets the real
             // environment (or the UI preview rig, see applyUiPreviewLighting).
             shader.bind();
@@ -286,6 +297,10 @@ public final class SbeEntityRenderer {
             shader.setFloat("u_entityLight", 1.0f);
             shader.setUniform("u_jointPalette", JointPaletteTexture.DEFAULT_UNIT);
             shader.setUniform("u_skinned", false);
+            shader.setUniform("u_skinInfluences", ModelSkinGlsl.INFLUENCES_UNIT);
+            ModelMorphGlsl.bindSamplerUnits(shader);
+            shader.setBool("u_hasNormals", false);
+            shader.setVec4("u_materialColor", WHITE);
             GroundFog.applyDisabled(shader);
             // The shadow sampler must live on its own unit even while disabled —
             // sharing unit 0 with the 2D textureSampler is a GL error on strict drivers.
@@ -309,7 +324,7 @@ public final class SbeEntityRenderer {
             uniform mat4 projection;
 
             void main() {
-                gl_Position = projection * view * model * skinPosition(aPos);
+                gl_Position = projection * view * model * skinPosition(morphPosition(aPos));
             }
             """;
 
@@ -335,9 +350,12 @@ public final class SbeEntityRenderer {
             wireShader.createUniform("color");
             wireShader.createUniform("u_jointPalette");
             wireShader.createUniform("u_skinned");
+            wireShader.createUniform("u_skinInfluences");
             wireShader.bind();
             wireShader.setUniform("u_jointPalette", JointPaletteTexture.DEFAULT_UNIT);
             wireShader.setUniform("u_skinned", false);
+            wireShader.setUniform("u_skinInfluences", ModelSkinGlsl.INFLUENCES_UNIT);
+            ModelMorphGlsl.bindSamplerUnits(wireShader);
             wireShader.unbind();
         } catch (Exception e) {
             System.err.println("Failed to create SBE wireframe shader: " + e.getMessage());
@@ -424,7 +442,7 @@ public final class SbeEntityRenderer {
                        float headYawDeg, float headPitchDeg,
                        SbePoseSolver.PartOverrides overrides) {
         drawTextured(asset, variantName, anim, null, baseMatrix, viewMatrix, projectionMatrix, world, cameraPos,
-                headYawDeg, headPitchDeg, overrides);
+                headYawDeg, headPitchDeg, overrides, null);
     }
 
     /**
@@ -435,16 +453,27 @@ public final class SbeEntityRenderer {
     public void renderPosed(EntityAsset asset, String variantName, JointPalette posed,
                             Matrix4f baseMatrix, Matrix4f viewMatrix, Matrix4f projectionMatrix,
                             com.stonebreak.world.World world, org.joml.Vector3dc cameraPos) {
+        renderPosed(asset, variantName, posed, baseMatrix, viewMatrix, projectionMatrix, world, cameraPos, null);
+    }
+
+    /**
+     * {@link #renderPosed} with the body's {@link ModelAppearance}: its morph weights (the graph's read-back; null =
+     * defaults), hidden parts and hidden / kept vertex groups. Null = the plain draw.
+     */
+    public void renderPosed(EntityAsset asset, String variantName, JointPalette posed,
+                            Matrix4f baseMatrix, Matrix4f viewMatrix, Matrix4f projectionMatrix,
+                            com.stonebreak.world.World world, org.joml.Vector3dc cameraPos,
+                            ModelAppearance appearance) {
         if (posed == null) return;
         drawTextured(asset, variantName, null, posed, baseMatrix, viewMatrix, projectionMatrix, world, cameraPos,
-                0f, 0f, null);
+                0f, 0f, null, appearance);
     }
 
     private void drawTextured(EntityAsset asset, String variantName, AnimState anim, JointPalette posed,
                               Matrix4f baseMatrix, Matrix4f viewMatrix, Matrix4f projectionMatrix,
                               com.stonebreak.world.World world, org.joml.Vector3dc cameraPos,
                               float headYawDeg, float headPitchDeg,
-                              SbePoseSolver.PartOverrides overrides) {
+                              SbePoseSolver.PartOverrides overrides, ModelAppearance appearance) {
         if (!initialized || asset == null) return;
 
         EntityGeometry geometry = asset.geometryFor(variantName);
@@ -503,7 +532,10 @@ public final class SbeEntityRenderer {
         }
 
         GL13.glActiveTexture(GL13.GL_TEXTURE0);
-        GL30.glBindVertexArray(gpu.vao);
+        GL30.glBindVertexArray(gpu.mesh.vao());
+        shader.setBool("u_hasNormals", gpu.mesh.hasNormals());
+        float[] currentColor = null;
+        shader.setVec4("u_materialColor", WHITE);
 
         Look look = this.look;
         boolean translucent = look.isTranslucent();
@@ -520,22 +552,32 @@ public final class SbeEntityRenderer {
             GL11.glDepthMask(false);
         }
 
-        beginSkin(shader, geometry, asset, anim, posed, baseMatrix, headYawDeg, headPitchDeg, overrides);
+        beginSkin(shader, gpu, geometry, asset, anim, posed, baseMatrix, headYawDeg, headPitchDeg, overrides);
+        boolean morphed = beginMorphs(shader, gpu, geometry, asset, anim, appearance);
+        SbeDrawPlan plan = gpu.drawPlan.forAppearance(appearance);
         java.util.List<EntityPart> parts = geometry.parts();
         for (int i = 0; i < parts.size(); i++) {
             EntityPart part = parts.get(i);
+            if (appearance != null && !appearance.partVisible(i)) continue;
             if (look != Look.NONE) {
                 boolean glows = look.glowParts().contains(part.name());
                 shader.setFloat("u_alpha", glows ? look.glowAlpha() : look.bodyAlpha());
                 shader.setFloat("u_emissive", glows ? 1f : 0f);
                 shader.setFloat("u_shimmer", glows ? 0f : look.shimmer());
             }
-            for (IndexedDrawBatch batch : gpu.drawPlan.forPart(part).textured()) {
+            for (IndexedDrawBatch batch : plan.forPart(part).textured()) {
+                float[] color = gpu.materialColors.get(batch.materialId());
+                if (color != currentColor) {
+                    currentColor = color;
+                    shader.setVec4("u_materialColor", color == null ? WHITE
+                            : materialColor.set(color[0], color[1], color[2], color[3]));
+                }
                 GL11.glBindTexture(GL11.GL_TEXTURE_2D, gpu.materialTextures.get(batch.materialId()));
                 GL11.glDrawElements(GL11.GL_TRIANGLES, batch.indexCount(),
                         GL11.GL_UNSIGNED_INT, batch.byteOffset());
             }
         }
+        if (morphed) ModelGpuMesh.endMorphs(shader);
         endSkin(shader);
 
         if (translucent) {
@@ -634,18 +676,26 @@ public final class SbeEntityRenderer {
                                  float animationTime, Matrix4f base, Matrix4f viewMatrix,
                                  Matrix4f projectionMatrix, Vector4f color) {
         drawWireframe(asset, variantName, AnimState.single(stateName, animationTime), null, base, viewMatrix,
-                projectionMatrix, color);
+                projectionMatrix, color, null);
     }
 
     /** Debug wireframe of a body already posed in MODEL space (see {@link #renderPosed}). */
     public void renderWireframePosed(EntityAsset asset, String variantName, JointPalette posed, Matrix4f base,
                                      Matrix4f viewMatrix, Matrix4f projectionMatrix, Vector4f color) {
+        renderWireframePosed(asset, variantName, posed, base, viewMatrix, projectionMatrix, color, null);
+    }
+
+    /** {@link #renderWireframePosed} with the body's appearance (morph weights, hidden parts / groups). */
+    public void renderWireframePosed(EntityAsset asset, String variantName, JointPalette posed, Matrix4f base,
+                                     Matrix4f viewMatrix, Matrix4f projectionMatrix, Vector4f color,
+                                     ModelAppearance appearance) {
         if (posed == null) return;
-        drawWireframe(asset, variantName, null, posed, base, viewMatrix, projectionMatrix, color);
+        drawWireframe(asset, variantName, null, posed, base, viewMatrix, projectionMatrix, color, appearance);
     }
 
     private void drawWireframe(EntityAsset asset, String variantName, AnimState anim, JointPalette posed,
-                               Matrix4f base, Matrix4f viewMatrix, Matrix4f projectionMatrix, Vector4f color) {
+                               Matrix4f base, Matrix4f viewMatrix, Matrix4f projectionMatrix, Vector4f color,
+                               ModelAppearance appearance) {
         if (!initialized || asset == null || wireShader == null) return;
 
         EntityGeometry geometry = asset.geometryFor(variantName);
@@ -673,11 +723,13 @@ public final class SbeEntityRenderer {
 
         // Same base transform as render(): no re-anchoring of the model origin.
 
-        GL30.glBindVertexArray(gpu.vao);
+        GL30.glBindVertexArray(gpu.mesh.vao());
 
         int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-        beginSkin(wireShader, geometry, asset, anim, posed, base, 0f, 0f, null);
-        drawUntexturedParts(geometry, gpu);
+        beginSkin(wireShader, gpu, geometry, asset, anim, posed, base, 0f, 0f, null);
+        boolean morphed = beginMorphs(wireShader, gpu, geometry, asset, anim, appearance);
+        drawUntexturedParts(geometry, gpu.drawPlan.forAppearance(appearance), appearance);
+        if (morphed) ModelGpuMesh.endMorphs(wireShader);
         endSkin(wireShader);
         GL13.glActiveTexture(previousActiveTexture);
 
@@ -744,7 +796,7 @@ public final class SbeEntityRenderer {
                               Matrix4f baseMatrix, Matrix4f viewMatrix, Matrix4f projectionMatrix,
                               Vector4f color, float headYawDeg, float headPitchDeg) {
         drawColored(asset, variantName, anim, null, baseMatrix, viewMatrix, projectionMatrix, color,
-                headYawDeg, headPitchDeg);
+                headYawDeg, headPitchDeg, null);
     }
 
     /**
@@ -754,13 +806,24 @@ public final class SbeEntityRenderer {
     public void renderColoredPosed(EntityAsset asset, String variantName, JointPalette posed,
                                    Matrix4f baseMatrix, Matrix4f viewMatrix, Matrix4f projectionMatrix,
                                    Vector4f color) {
+        renderColoredPosed(asset, variantName, posed, baseMatrix, viewMatrix, projectionMatrix, color, null);
+    }
+
+    /**
+     * {@link #renderColoredPosed} with the body's appearance: the shadow casters draw the same morphed, masked
+     * silhouette as the figure.
+     */
+    public void renderColoredPosed(EntityAsset asset, String variantName, JointPalette posed,
+                                   Matrix4f baseMatrix, Matrix4f viewMatrix, Matrix4f projectionMatrix,
+                                   Vector4f color, ModelAppearance appearance) {
         if (posed == null) return;
-        drawColored(asset, variantName, null, posed, baseMatrix, viewMatrix, projectionMatrix, color, 0f, 0f);
+        drawColored(asset, variantName, null, posed, baseMatrix, viewMatrix, projectionMatrix, color, 0f, 0f,
+                appearance);
     }
 
     private void drawColored(EntityAsset asset, String variantName, AnimState anim, JointPalette posed,
                              Matrix4f baseMatrix, Matrix4f viewMatrix, Matrix4f projectionMatrix,
-                             Vector4f color, float headYawDeg, float headPitchDeg) {
+                             Vector4f color, float headYawDeg, float headPitchDeg, ModelAppearance appearance) {
         if (!initialized || asset == null || wireShader == null) return;
 
         EntityGeometry geometry = asset.geometryFor(variantName);
@@ -781,11 +844,13 @@ public final class SbeEntityRenderer {
         wireShader.setUniform("projection", projectionMatrix);
         wireShader.setUniform("color", color);
 
-        GL30.glBindVertexArray(gpu.vao);
+        GL30.glBindVertexArray(gpu.mesh.vao());
 
         int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-        beginSkin(wireShader, geometry, asset, anim, posed, baseMatrix, headYawDeg, headPitchDeg, null);
-        drawUntexturedParts(geometry, gpu);
+        beginSkin(wireShader, gpu, geometry, asset, anim, posed, baseMatrix, headYawDeg, headPitchDeg, null);
+        boolean morphed = beginMorphs(wireShader, gpu, geometry, asset, anim, appearance);
+        drawUntexturedParts(geometry, gpu.drawPlan.forAppearance(appearance), appearance);
+        if (morphed) ModelGpuMesh.endMorphs(wireShader);
         endSkin(wireShader);
         GL13.glActiveTexture(previousActiveTexture);
 
@@ -801,12 +866,14 @@ public final class SbeEntityRenderer {
 
     /**
      * Poses the model once (native rig), uploads the palette to its buffer texture on
-     * {@link JointPaletteTexture#DEFAULT_UNIT} and switches the bound {@code program} to GPU skinning
+     * {@link JointPaletteTexture#DEFAULT_UNIT}, binds the mesh's influence buffer texture on
+     * {@link ModelSkinGlsl#INFLUENCES_UNIT} and switches the bound {@code program} to GPU skinning
      * with an identity {@code model}: every part then draws straight from the shared VAO.
      */
-    private void beginSkin(ShaderProgram program, EntityGeometry geometry, EntityAsset asset, AnimState anim,
-                           JointPalette posed, Matrix4f baseMatrix, float headYawDeg, float headPitchDeg,
-                           SbePoseSolver.PartOverrides overrides) {
+    private void beginSkin(ShaderProgram program, VariantGpu gpu, EntityGeometry geometry, EntityAsset asset,
+                           AnimState anim, JointPalette posed, Matrix4f baseMatrix, float headYawDeg,
+                           float headPitchDeg, SbePoseSolver.PartOverrides overrides) {
+        gpu.mesh.bindSkinInfluences(ModelSkinGlsl.INFLUENCES_UNIT);
         if (posed != null) {
             // Posed in model space by its animation graph: the base matrix is the draw's model transform.
             paletteTexture.upload(posed);
@@ -822,16 +889,40 @@ public final class SbeEntityRenderer {
         program.setUniform("model", IDENTITY);
     }
 
-    /** Back to rigid (unskinned) draws; unbinds the palette from its unit (active unit 0 after). */
+    /** Back to rigid (unskinned) draws; unbinds the palette and the influences (active unit 0 after). */
     private static void endSkin(ShaderProgram program) {
         program.setUniform("u_skinned", false);
         JointPaletteTexture.unbind(JointPaletteTexture.DEFAULT_UNIT);
+        JointPaletteTexture.unbind(ModelSkinGlsl.INFLUENCES_UNIT);
+    }
+
+    /** Morph weights of a clip-posed draw (one per target), reused (GL thread only). */
+    private float[] clipMorphWeights;
+
+    /**
+     * Uploads this draw's shape-key weights and switches the bound {@code program}'s morphing on (OpenMason #171);
+     * false (nothing done) for a model without morph targets. Weights: the appearance's (a graph body's read-back),
+     * else - for a clip-posed draw - the named clips' morph tracks at the clip time ({@link ModelPoseSolver#morphWeights},
+     * the same fold as the joints), else the targets' defaults.
+     */
+    private boolean beginMorphs(ShaderProgram program, VariantGpu gpu, EntityGeometry geometry, EntityAsset asset,
+                                AnimState anim, ModelAppearance appearance) {
+        if (!gpu.mesh.hasMorphs()) return false;
+        float[] weights = appearance != null ? appearance.morphWeights() : null;
+        if (weights == null && anim != null) {
+            clipMorphWeights = ModelPoseSolver.morphWeights(geometry, SbePoseSolver.clipLayers(asset, anim),
+                    clipMorphWeights);
+            weights = clipMorphWeights;
+        }
+        return gpu.mesh.beginMorphs(program, weights);
     }
 
     /** Every part's untextured batches (flat / wireframe passes; skinning already bound). */
-    private static void drawUntexturedParts(EntityGeometry geometry, VariantGpu gpu) {
-        for (EntityPart part : geometry.parts()) {
-            for (IndexedDrawBatch batch : gpu.drawPlan.forPart(part).untextured()) {
+    private static void drawUntexturedParts(EntityGeometry geometry, SbeDrawPlan plan, ModelAppearance appearance) {
+        java.util.List<EntityPart> parts = geometry.parts();
+        for (int i = 0; i < parts.size(); i++) {
+            if (appearance != null && !appearance.partVisible(i)) continue;
+            for (IndexedDrawBatch batch : plan.forPart(parts.get(i)).untextured()) {
                 GL11.glDrawElements(GL11.GL_TRIANGLES, batch.indexCount(),
                         GL11.GL_UNSIGNED_INT, batch.byteOffset());
             }
@@ -935,71 +1026,22 @@ public final class SbeEntityRenderer {
         VariantGpu gpu = new VariantGpu();
         gpu.drawPlan = new SbeDrawPlan(geometry);
 
-        gpu.vao = GL30.glGenVertexArrays();
-        gpu.vbo = GL15.glGenBuffers();
-        gpu.uvVbo = GL15.glGenBuffers();
-        gpu.ebo = GL15.glGenBuffers();
-
-        GL30.glBindVertexArray(gpu.vao);
-
-        FloatBuffer vertexBuffer = memAllocFloat(geometry.vertices().length);
-        vertexBuffer.put(geometry.vertices()).flip();
-        GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, gpu.vbo);
-        GL15.glBufferData(GL15.GL_ARRAY_BUFFER, vertexBuffer, GL15.GL_STATIC_DRAW);
-        GL20.glVertexAttribPointer(0, 3, GL11.GL_FLOAT, false, 3 * Float.BYTES, 0);
-        GL20.glEnableVertexAttribArray(0);
-
-        FloatBuffer uvBuffer = memAllocFloat(geometry.texCoords().length);
-        uvBuffer.put(geometry.texCoords()).flip();
-        GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, gpu.uvVbo);
-        GL15.glBufferData(GL15.GL_ARRAY_BUFFER, uvBuffer, GL15.GL_STATIC_DRAW);
-        GL20.glVertexAttribPointer(1, 2, GL11.GL_FLOAT, false, 2 * Float.BYTES, 0);
-        GL20.glEnableVertexAttribArray(1);
-
-        // Skin attributes (ModelSkinGlsl, same layout as the engine ModelGpuMesh): 4 x uint16 joints
-        // on attribute 2, 4 x unorm8 weights on attribute 3. Rigid parts: their joint at weight 1.
-        PackedSkin skin = geometry.rig().packed();
-        int skinVertices = skin.vertexCount();
-        ShortBuffer jointBuffer = memAllocShort(Math.max(1, skin.joints().length));
-        jointBuffer.put(skin.joints()).flip();
-        gpu.jointVbo = GL15.glGenBuffers();
-        GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, gpu.jointVbo);
-        GL15.glBufferData(GL15.GL_ARRAY_BUFFER, jointBuffer, GL15.GL_STATIC_DRAW);
-        GL30.glVertexAttribIPointer(ModelSkinGlsl.JOINTS_LOCATION, 4, GL11.GL_UNSIGNED_SHORT, 8, 0L);
-        GL20.glEnableVertexAttribArray(ModelSkinGlsl.JOINTS_LOCATION);
-        memFree(jointBuffer);
-
-        ByteBuffer weightBuffer = memAlloc(Math.max(1, skin.weights().length));
-        weightBuffer.put(skin.weights()).flip();
-        gpu.weightVbo = GL15.glGenBuffers();
-        GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, gpu.weightVbo);
-        GL15.glBufferData(GL15.GL_ARRAY_BUFFER, weightBuffer, GL15.GL_STATIC_DRAW);
-        GL20.glVertexAttribPointer(ModelSkinGlsl.WEIGHTS_LOCATION, 4, GL11.GL_UNSIGNED_BYTE, true, 4, 0L);
-        GL20.glEnableVertexAttribArray(ModelSkinGlsl.WEIGHTS_LOCATION);
-        memFree(weightBuffer);
-
-        IntBuffer indexBuffer = memAllocInt(geometry.indices().length);
-        indexBuffer.put(geometry.indices()).flip();
-        GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, gpu.ebo);
-        GL15.glBufferData(GL15.GL_ELEMENT_ARRAY_BUFFER, indexBuffer, GL15.GL_STATIC_DRAW);
-
-        GL30.glBindVertexArray(0);
-
-        long meshBytes = (long) geometry.vertices().length * Float.BYTES
-                + (long) geometry.texCoords().length * Float.BYTES
-                + (long) geometry.indices().length * Integer.BYTES
-                + (long) skinVertices * 12L;
-        GpuMemoryTracker.getInstance().track(GpuMemoryTracker.Category.ENTITY_MESH, meshBytes);
-        trackedMeshBytes += meshBytes;
-
-        memFree(vertexBuffer);
-        memFree(uvBuffer);
-        memFree(indexBuffer);
+        // The engine mesh (tracked under ENTITY_MESH): positions on attribute 0, UVs on 1, the skin's per-vertex
+        // influence ranges on 2 + its influence buffer texture (rig ABI 3, any number of influences; rigid parts:
+        // their joint at weight 1), and the corner normals on 4 (none = every corner flat).
+        gpu.mesh = new ModelGpuMesh(false, GpuMemoryTracker.Category.ENTITY_MESH);
+        gpu.mesh.upload(geometry.vertices(), geometry.texCoords(), geometry.indices());
+        gpu.mesh.updateSkin(geometry.rig().packed());
+        gpu.mesh.updateNormals(geometry.normals());
+        // Shape keys (#171): record ranges on attribute 3 + delta / normal / weight buffer textures (none = absent).
+        gpu.mesh.updateMorphs(geometry.morphs());
 
         // OMO files can retain many unused editor materials. Only upload the
         // textures actually referenced by this geometry's textured batches.
         for (int materialId : gpu.drawPlan.materialIds()) {
-            gpu.materialTextures.put(materialId, uploadTexture(geometry.materials().get(materialId)));
+            MaterialImage image = geometry.materials().get(materialId);
+            gpu.materialTextures.put(materialId, uploadTexture(image));
+            if (image.baseColor() != null) gpu.materialColors.put(materialId, image.baseColor());
         }
         return gpu;
     }
@@ -1038,12 +1080,7 @@ public final class SbeEntityRenderer {
         }
         for (Map<String, VariantGpu> variants : assetGpu.values()) {
             for (VariantGpu gpu : variants.values()) {
-                GL30.glDeleteVertexArrays(gpu.vao);
-                GL15.glDeleteBuffers(gpu.vbo);
-                GL15.glDeleteBuffers(gpu.uvVbo);
-                GL15.glDeleteBuffers(gpu.jointVbo);
-                GL15.glDeleteBuffers(gpu.weightVbo);
-                GL15.glDeleteBuffers(gpu.ebo);
+                gpu.mesh.close();
                 for (int textureId : gpu.materialTextures.values()) {
                     GL11.glDeleteTextures(textureId);
                 }
@@ -1052,11 +1089,6 @@ public final class SbeEntityRenderer {
         assetGpu.clear();
         paletteTexture.close();
 
-        if (trackedMeshBytes > 0) {
-            GpuMemoryTracker.getInstance()
-                    .untrack(GpuMemoryTracker.Category.ENTITY_MESH, trackedMeshBytes);
-            trackedMeshBytes = 0;
-        }
         if (trackedTextureBytes > 0) {
             GpuMemoryTracker.getInstance()
                     .untrack(GpuMemoryTracker.Category.TEXTURE_ATLAS, trackedTextureBytes);

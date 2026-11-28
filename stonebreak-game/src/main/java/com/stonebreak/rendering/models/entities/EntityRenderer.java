@@ -374,7 +374,7 @@ public class EntityRenderer {
             if (body != null) {
                 sbeEntityRenderer.renderWireframePosed(body.asset(),
                         com.openmason.engine.entity.model.EntityAsset.DEFAULT_VARIANT, body.palette(), body.base(),
-                        viewMatrix, projectionMatrix, color);
+                        viewMatrix, projectionMatrix, color, body.appearance());
             }
         }
     }

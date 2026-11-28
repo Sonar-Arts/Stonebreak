@@ -186,6 +186,17 @@ public class RemotePlayer extends LivingEntity {
      */
     public com.stonebreak.player.animation.PlayerBodyAnimator bodyAnimator() { return bodyAnimator; }
 
+    /** Vertex groups the body hides (covered skin, OpenMason #172); kept across body re-creation. */
+    private java.util.Set<String> hiddenBodyGroups = java.util.Set.of();
+
+    /** Hides the skin the given garments cover on this body (see {@code Player.coverSkin}). */
+    public void coverSkin(java.util.Collection<String> garments) {
+        hiddenBodyGroups = java.util.Set.copyOf(com.stonebreak.player.appearance.CoveredSkin.groupsFor(garments));
+        if (bodyAnimator != null) bodyAnimator.setHiddenGroups(hiddenBodyGroups);
+    }
+
+    public java.util.Set<String> hiddenBodyGroups() { return hiddenBodyGroups; }
+
     /** Horizontal speed from the last displacement, blocks/second (the body graph's {@code speed}). */
     public float getHorizontalSpeed() { return horizontalSpeed; }
 
@@ -258,7 +269,10 @@ public class RemotePlayer extends LivingEntity {
      * to the camera allows. Returns whether a foot landed (grounded, out of water).
      */
     protected boolean animateBody(float deltaTime) {
-        if (bodyAnimator == null) bodyAnimator = com.stonebreak.player.animation.PlayerBodyAnimator.player();
+        if (bodyAnimator == null) {
+            bodyAnimator = com.stonebreak.player.animation.PlayerBodyAnimator.player();
+            bodyAnimator.setHiddenGroups(hiddenBodyGroups);
+        }
         // The bow draw is timed from the replicated flag's rise at the base draw speed (the owner's proficiency
         // speeds its own draw; the estimate only shapes this body's pose).
         bowDrawSeconds = com.stonebreak.network.packet.player.PlayerStateFlags.has(stateFlags,

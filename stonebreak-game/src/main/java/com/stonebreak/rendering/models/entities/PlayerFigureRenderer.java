@@ -79,7 +79,8 @@ final class PlayerFigureRenderer {
         previewTime = time;
         if (dt > 0f || !previewBody.posed()) previewBody.update(dt, previewInputs, PlayerBodyAnimator.Events.NONE);
         draw(new PosedPlayerBody(previewBody.set().asset(), previewBody.palette(),
-                        SbePoseSolver.baseMatrix(position, yawDegrees, scale)), ensureLocalPlayerColor(),
+                        SbePoseSolver.baseMatrix(position, yawDegrees, scale), previewBody.appearance()),
+                ensureLocalPlayerColor(),
                 viewMatrix, projectionMatrix, null, null, mounts);
     }
 
@@ -115,10 +116,10 @@ final class PlayerFigureRenderer {
         Matrix4f base = body.base();
         if (SbeRenderSupport.isTextured(asset)) {
             sbeEntityRenderer.renderPosed(asset, EntityAsset.DEFAULT_VARIANT, posed, base,
-                    viewMatrix, projectionMatrix, world, cameraPos);
+                    viewMatrix, projectionMatrix, world, cameraPos, body.appearance());
         } else {
             sbeEntityRenderer.renderColoredPosed(asset, EntityAsset.DEFAULT_VARIANT, posed, base,
-                    viewMatrix, projectionMatrix, tint);
+                    viewMatrix, projectionMatrix, tint, body.appearance());
         }
         if (mounts != null) {
             attachmentRenderer.renderPosed(mounts, asset, EntityAsset.DEFAULT_VARIANT, posed, base,

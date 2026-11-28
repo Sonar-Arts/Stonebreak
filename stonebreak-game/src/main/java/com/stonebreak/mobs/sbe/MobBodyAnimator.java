@@ -37,6 +37,10 @@ public final class MobBodyAnimator implements AutoCloseable {
     private final AnimGraphInstance instance;
     private final Map<MobBehaviorState, Integer> montageIds = new EnumMap<>(MobBehaviorState.class);
     private final JointPalette palette = new JointPalette();
+    /** Morph weights (shape keys, OpenMason #171) read back after each evaluate, and hidden groups; every pass. */
+    private final com.openmason.engine.rendering.model.draw.ModelAppearance appearance =
+            new com.openmason.engine.rendering.model.draw.ModelAppearance();
+    private final float[] morphWeights;
 
     private MobBehaviorState state;
     private boolean montagePlaying;
@@ -47,6 +51,9 @@ public final class MobBodyAnimator implements AutoCloseable {
         this.set = set;
         this.retargeter = set.newRetargeter();
         this.instance = set.newInstance(retargeter, montageIds);
+        int channels = instance.morphWeights(AnimGraphInstance.VIEW_BODY, null);
+        this.morphWeights = channels > 0 ? new float[channels] : null;
+        appearance.setMorphWeights(morphWeights);
     }
 
     /**
@@ -68,6 +75,7 @@ public final class MobBodyAnimator implements AutoCloseable {
         lastSpeedParam = param;
         montage(behavior);
         g.evaluate(Float.isFinite(dt) && dt > 0f ? dt : 0f, null, palette);
+        if (morphWeights != null) g.morphWeights(AnimGraphInstance.VIEW_BODY, morphWeights);
         posed = true;
     }
 
@@ -108,6 +116,9 @@ public final class MobBodyAnimator implements AutoCloseable {
 
     /** The last evaluated pose, model space (draws supply the base matrix). */
     public JointPalette palette() { return palette; }
+
+    /** The body's per-draw appearance (morph weights of the last evaluate, hidden vertex groups). */
+    public com.openmason.engine.rendering.model.draw.ModelAppearance appearance() { return appearance; }
 
     /** Whether the body has been posed at least once. */
     public boolean posed() { return posed; }

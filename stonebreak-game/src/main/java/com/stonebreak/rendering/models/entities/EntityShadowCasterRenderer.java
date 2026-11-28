@@ -96,7 +96,7 @@ final class EntityShadowCasterRenderer {
         if (body == null) return;
         sbeEntityRenderer.renderColoredPosed(body.asset(),
                 com.openmason.engine.entity.model.EntityAsset.DEFAULT_VARIANT, body.palette(), body.base(),
-                lightView, lightProj, SHADOW_CASTER_COLOR);
+                lightView, lightProj, SHADOW_CASTER_COLOR, body.appearance());
     }
 
     /** Depth-only draw of one entity, mirroring {@link EntityRenderer#renderEntity}'s SBE bindings. */

@@ -1,6 +1,7 @@
 package com.stonebreak.player.animation;
 
 import com.openmason.engine.animgraph.AnimGraphInstance;
+import com.openmason.engine.rendering.model.draw.ModelAppearance;
 import com.openmason.engine.rig.JointPalette;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -46,6 +47,14 @@ public final class PlayerBodyAnimator implements AutoCloseable {
     private final PlayerAnimationSet set;
     private final AnimGraphInstance instance;
     private final JointPalette palette = new JointPalette();
+    /**
+     * What every pass draws the body with besides its palette (engine {@code ModelAppearance}): the graph's MORPH
+     * weights (shape keys, OpenMason #171; read back after each evaluate when the model has any) and the HIDDEN
+     * vertex groups (OpenMason #172: the skin a worn garment covers, {@link #setHiddenGroups}).
+     */
+    private final ModelAppearance appearance = new ModelAppearance();
+    /** One weight per morph channel of the body's rig; null when it has none. */
+    private final float[] morphWeights;
     private final float[] node = new float[3];
     private final Matrix4f scratch = new Matrix4f();
     private final Vector3f origin = new Vector3f();
@@ -69,6 +78,9 @@ public final class PlayerBodyAnimator implements AutoCloseable {
     public PlayerBodyAnimator(PlayerAnimationSet set, boolean bindClips) {
         this.set = set;
         this.instance = set.newInstance(bindClips);
+        int channels = instance.morphWeights(AnimGraphInstance.VIEW_BODY, null);
+        this.morphWeights = channels > 0 ? new float[channels] : null;
+        appearance.setMorphWeights(morphWeights);
     }
 
     /** The player character's body. */
@@ -115,6 +127,7 @@ public final class PlayerBodyAnimator implements AutoCloseable {
         if (set.gaitRate >= 0) g.setFloat(set.gaitRate, in.gaitRate);
         aimHead(g, in);
         g.evaluate(pendingDt, null, palette);
+        if (morphWeights != null) g.morphWeights(AnimGraphInstance.VIEW_BODY, morphWeights);
         pendingDt = 0f;
         framesSince = 0;
         attackLatch = false;
@@ -175,6 +188,22 @@ public final class PlayerBodyAnimator implements AutoCloseable {
 
     /** The last evaluated pose, model space (draws supply the base matrix). */
     public JointPalette palette() { return palette; }
+
+    /**
+     * The body's per-draw appearance: morph weights of the last evaluate (null array = the model's defaults) and the
+     * hidden vertex groups. Every pass that draws {@link #palette()} passes it on, so shadows and wireframes match.
+     */
+    public ModelAppearance appearance() { return appearance; }
+
+    /** The last evaluate's morph weights (one per channel; do not modify), or null when the body has no shape keys. */
+    public float[] morphWeights() { return morphWeights; }
+
+    /**
+     * Hides the triangles wholly inside these vertex groups in every pass (OpenMason #172; e.g.
+     * {@link com.stonebreak.player.appearance.CoveredSkin#groupsFor} of the worn garments). Unknown groups (a model
+     * without them) change nothing; null / empty shows everything. Resolved to draw ranges once per change.
+     */
+    public void setHiddenGroups(java.util.Collection<String> groups) { appearance.setHiddenGroups(groups); }
 
     /** Whether the body has been posed at least once. */
     public boolean posed() { return posed; }

@@ -62,7 +62,7 @@ final class FirstPersonArmRenderer {
                 glDepthRange(0.0, 0.05);
                 glDepthMask(true);
                 renderer.renderPosed(asset, EntityAsset.DEFAULT_VARIANT, arm.palette(), worldTransform, view,
-                        handProjection, Game.getWorld(), player.getCamera().getPosition());
+                        handProjection, Game.getWorld(), player.getCamera().getPosition(), arm.appearance());
             } finally {
                 glDepthRange(depthRange.get(0), depthRange.get(1));
                 glDepthFunc(depthFunc);

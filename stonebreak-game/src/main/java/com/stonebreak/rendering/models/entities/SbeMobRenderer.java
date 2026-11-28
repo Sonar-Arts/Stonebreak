@@ -65,7 +65,7 @@ final class SbeMobRenderer {
             com.openmason.engine.rig.JointPalette posed = mob.graphBody().palette();
             sbeEntityRenderer.setLook(lookOf(mob, cameraPos));
             sbeEntityRenderer.renderPosed(asset, mob.getTextureVariant(), posed, base, viewMatrix, projectionMatrix,
-                    world, cameraPos);
+                    world, cameraPos, mob.graphBody().appearance());
             sbeEntityRenderer.setLook(SbeEntityRenderer.Look.NONE);
             attachmentRenderer.renderPosed(mob.mountsIfAny(), asset, mob.getTextureVariant(), posed, base,
                     viewMatrix, projectionMatrix, world, cameraPos);
@@ -128,7 +128,7 @@ final class SbeMobRenderer {
         Matrix4f base = graphBase(mob, asset);
         if (base != null) {
             sbeEntityRenderer.renderColoredPosed(asset, mob.getTextureVariant(), mob.graphBody().palette(), base,
-                    viewMatrix, projectionMatrix, color);
+                    viewMatrix, projectionMatrix, color, mob.graphBody().appearance());
             return;
         }
         sbeEntityRenderer.renderColored(
@@ -147,7 +147,7 @@ final class SbeMobRenderer {
         Matrix4f base = graphBase(mob, asset);
         if (base != null) {
             sbeEntityRenderer.renderWireframePosed(asset, mob.getTextureVariant(), mob.graphBody().palette(), base,
-                    viewMatrix, projectionMatrix, color);
+                    viewMatrix, projectionMatrix, color, mob.graphBody().appearance());
             return;
         }
         sbeEntityRenderer.renderWireframe(

@@ -179,3 +179,10 @@ crash_log.txt
 
 # Python bytecode (Testing/harness.py)
 __pycache__/
+
+# Source art: third-party bundles are fetched, not committed (each vendor/SOURCE.txt says from where)
+/art/**/vendor/*
+!/art/**/vendor/SOURCE.txt
+
+# Source art build products (e.g. the glTF export of a design .blend)
+/art/**/export/
