@@ -49,6 +49,12 @@ public final class PlayerStateFlags {
     public static final int ACTION_USE = 1;
     public static final int ACTION_PLACE = 2;
     public static final int ACTION_EAT = 3;
+    /**
+     * Flips at every new swing / action start (bit 15): an attack held across chained swings (mining, repeated
+     * clicks) keeps {@link #ATTACKING} set between them, so this is how a body counts its swings - one punch each,
+     * the second with the other fist (the player graph's {@code punchLeft}). Old clients ignore it.
+     */
+    public static final int SWING = 1 << 15;
 
     private PlayerStateFlags() {}
 

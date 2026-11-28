@@ -57,6 +57,10 @@
   {
    "name": "actionHold",
    "type": "bool"
+  },
+  {
+   "name": "punchLeft",
+   "type": "bool"
   }
  ],
  "slots": [
@@ -163,6 +167,12 @@
    "id": "punch",
    "type": "clip",
    "slot": "attacking"
+  },
+  {
+   "id": "punchLeft",
+   "type": "clip",
+   "slot": "attacking",
+   "start": 0.455
   },
   {
    "id": "ground",
@@ -577,6 +587,10 @@
     {
      "name": "punch",
      "node": "punch"
+    },
+    {
+     "name": "punchLeft",
+     "node": "punchLeft"
     }
    ],
    "transitions": [
@@ -586,6 +600,25 @@
      "conditions": [
       {
        "param": "attacking"
+      },
+      {
+       "param": "punchLeft",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "blend": 0.08,
+     "mode": "crossfade"
+    },
+    {
+     "from": "ready",
+     "to": "punchLeft",
+     "conditions": [
+      {
+       "param": "attacking"
+      },
+      {
+       "param": "punchLeft"
       }
      ],
      "blend": 0.08,
@@ -593,6 +626,19 @@
     },
     {
      "from": "punch",
+     "to": "ready",
+     "blend": 0.12,
+     "mode": "crossfade",
+     "conditions": [
+      {
+       "param": "actionHold",
+       "op": "==",
+       "value": 0
+      }
+     ]
+    },
+    {
+     "from": "punchLeft",
      "to": "ready",
      "blend": 0.12,
      "mode": "crossfade",
@@ -629,6 +675,12 @@
    "slot": "fp_swing"
   },
   {
+   "id": "fpSwingLeft",
+   "type": "clip",
+   "slot": "fp_swing",
+   "start": 0.455
+  },
+  {
    "id": "fpUse",
    "type": "clip",
    "slot": "fp_use"
@@ -660,6 +712,10 @@
     {
      "name": "swing",
      "node": "fpSwing"
+    },
+    {
+     "name": "swingLeft",
+     "node": "fpSwingLeft"
     },
     {
      "name": "use",
@@ -717,6 +773,31 @@
        "param": "action",
        "op": "==",
        "value": 0
+      },
+      {
+       "param": "punchLeft",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "priority": 1,
+     "blend": 0.08,
+     "mode": "crossfade"
+    },
+    {
+     "from": "idle",
+     "to": "swingLeft",
+     "conditions": [
+      {
+       "param": "attacking"
+      },
+      {
+       "param": "action",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "param": "punchLeft"
       }
      ],
      "priority": 1,
@@ -776,6 +857,19 @@
     },
     {
      "from": "swing",
+     "to": "idle",
+     "conditions": [
+      {
+       "param": "actionHold",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "blend": 0.12,
+     "mode": "crossfade"
+    },
+    {
+     "from": "swingLeft",
      "to": "idle",
      "conditions": [
       {
@@ -975,6 +1069,14 @@
    "walk": [
     -1680.0,
     -60.0
+   ],
+   "punchLeft": [
+    -840.0,
+    120.0
+   ],
+   "fpSwingLeft": [
+    -560.0,
+    240.0
    ]
   },
   "states": {

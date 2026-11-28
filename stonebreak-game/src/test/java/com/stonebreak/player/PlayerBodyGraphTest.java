@@ -219,12 +219,54 @@ class PlayerBodyGraphTest {
             for (int i = 0; i < 30; i++) body.update(DT, in, PlayerBodyAnimator.Events.NONE);
             assertTrue(body.instance().state(upper) != punch, "back to ready once the hold ran out");
 
-            // A held attack: 15-frame swings with the attack timer's one-frame gap between them.
+            // A held attack: 15-frame swings with the attack timer's one-frame gap between them. It follows the press
+            // inside COMBO_SECONDS, so it is the combo's second swing and enters the loop at its left punch.
+            int punchLeft = set.graph().states(upper).indexOf("punchLeft");
             for (int i = 0; i < 90; i++) {
                 in.attacking = i % 16 != 15;
                 body.update(DT, in, PlayerBodyAnimator.Events.NONE);
-                if (i >= 5) assertEquals(punch, body.instance().state(upper), "frame " + i + ": the loop keeps going");
+                if (i >= 5) assertEquals(punchLeft, body.instance().state(upper), "frame " + i + ": the loop keeps going");
             }
+        }
+    }
+
+    /**
+     * One swing shows one punch, however long the weapon's swing lasts (user 2026-11-28: a single punch brought the
+     * left arm up): a 0.40 s untrained unarmed swing lets go of the loop like a 0.25 s press; the next swing - chained
+     * on with the attack still set, told apart by the SWING flag's flip - punches with the other fist even though the
+     * loop went back to ready in between; a pause starts the next combo on the right again.
+     */
+    @Test
+    void eachSwingIsOnePunchAndTheNextSwingUsesTheOtherFist() {
+        try (PlayerBodyAnimator body = PlayerBodyAnimator.player()) {
+            PlayerAnimationSet set = body.set();
+            int upper = set.graph().node("upper");
+            int ready = set.graph().states(upper).indexOf("ready");
+            int punch = set.graph().states(upper).indexOf("punch");
+            int punchLeft = set.graph().states(upper).indexOf("punchLeft");
+            PlayerPoseInputs in = new PlayerPoseInputs().standing();
+            short swinging = (short) (PlayerStateFlags.ON_GROUND | PlayerStateFlags.ATTACKING);
+            java.util.function.IntConsumer swing = parity -> in.set(
+                    (short) (swinging | (parity != 0 ? PlayerStateFlags.SWING : 0)), 0f, false, 0f, 0f);
+            int slow = Math.round(0.40f / DT);
+            for (int n = 0; n < 3; n++) {
+                swing.accept(n & 1);
+                java.util.List<Integer> seen = new java.util.ArrayList<>();
+                for (int i = 0; i < slow; i++) {
+                    body.update(DT, in, PlayerBodyAnimator.Events.NONE);
+                    seen.add(body.instance().state(upper));
+                }
+                int expected = n % 2 == 0 ? punch : punchLeft;
+                assertEquals(expected, seen.get(2), "swing " + n + " punches with the " + (n % 2 == 0 ? "right" : "left"));
+                assertEquals(ready, seen.get(slow - 1), "swing " + n + ": one punch, then the loop lets go");
+            }
+            in.set((short) PlayerStateFlags.ON_GROUND, 0f, false, 0f, 0f);
+            for (int i = 0; i < Math.round((PlayerBodyAnimator.COMBO_SECONDS + 0.1f) / DT); i++) {
+                body.update(DT, in, PlayerBodyAnimator.Events.NONE);
+            }
+            swing.accept(1);
+            for (int i = 0; i < 3; i++) body.update(DT, in, PlayerBodyAnimator.Events.NONE);
+            assertEquals(punch, body.instance().state(upper), "after a pause the combo starts on the right again");
         }
     }
 

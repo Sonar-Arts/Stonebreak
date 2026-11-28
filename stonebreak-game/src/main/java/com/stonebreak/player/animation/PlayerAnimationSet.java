@@ -52,6 +52,11 @@ public final class PlayerAnimationSet {
     public static final String BOW_DRAW = "bowDraw";
     /** The first-person view layer's weight ({@link PlayerPoseInputs#firstPerson}, #462). */
     public static final String FIRST_PERSON = "firstPerson";
+    /**
+     * The swing that starts is the combo's second, fourth... ({@link PlayerBodyAnimator}): the punch loops are entered
+     * at their left punch ({@code start} 0.455), so fists alternate even when the loop went idle between swings.
+     */
+    public static final String PUNCH_LEFT = "punchLeft";
     /** Keeps the punch loops playing across repeated swings ({@link PlayerBodyAnimator#ACTION_HOLD_SECONDS}). */
     public static final String ACTION_HOLD = "actionHold";
     /** The walk/run blend whose phase is the gait (footsteps, first-person bob) while clips carry no notifies. */
@@ -79,7 +84,7 @@ public final class PlayerAnimationSet {
     final int heldKind, action, bowDraw;
     final int gaitNode;
     final int headJoint;
-    final int lookAt, gaitRate, firstPerson, actionHold;
+    final int lookAt, gaitRate, firstPerson, actionHold, punchLeft;
     /** The head joint's rest position, model space (the look origin before the first pose). */
     final Vector3f headRest = new Vector3f();
 
@@ -155,6 +160,7 @@ public final class PlayerAnimationSet {
         this.gaitRate = graph.param(GAIT_RATE);
         this.firstPerson = graph.param(FIRST_PERSON);
         this.actionHold = graph.param(ACTION_HOLD);
+        this.punchLeft = graph.param(PUNCH_LEFT);
         if (headJoint >= 0) {
             Matrix4f[] world = new Matrix4f[rig.jointCount()];
             for (int i = 0; i < world.length; i++) world[i] = new Matrix4f();

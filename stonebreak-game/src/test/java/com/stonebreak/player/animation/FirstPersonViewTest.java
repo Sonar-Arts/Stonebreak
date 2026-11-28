@@ -216,6 +216,65 @@ class FirstPersonViewTest {
         }
     }
 
+    /** The left fist (hand + fingertips) is inside a 16:9 first-person frame this frame (camera space, eye at 0). */
+    private static boolean leftFistInView(FirstPersonPose pose, int[] joints) {
+        double tanY = Math.tan(Math.toRadians(FirstPersonView.FOV_DEGREES / 2.0)), tanX = tanY * 16.0 / 9.0;
+        Vector3f p = new Vector3f();
+        for (int j : joints) {
+            pose.truePalette().worldMatrix(j, new Matrix4f()).getTranslation(p);
+            double depth = -p.z;
+            if (depth > 0.05 && Math.abs(p.y) / depth < tanY && Math.abs(p.x) / depth < tanX) return true;
+        }
+        return false;
+    }
+
+    /**
+     * One punch per swing in first person, sprinting or not (user 2026-11-28: one punch while sprinting brought the left
+     * arm up): a single slow swing (0.40 s, untrained unarmed) never shows the left fist; the next swing, chained on
+     * (the SWING flag flips), is the left punch.
+     */
+    @Test
+    void aSingleSlowSwingNeverShowsTheLeftFistButTheNextSwingDoes() {
+        PlayerAnimationSet set = PlayerAnimationSet.player();
+        var rig = set.rig();
+        int[] left = {rig.find("hand_l"), rig.find("lower_arm_l"), rig.find("index_distal_l"), rig.find("middle_distal_l"),
+                rig.find("thumb_distal_l"), rig.find("little_distal_l")};
+        Matrix4f view = new Matrix4f();
+        Matrix4f projection = new Matrix4f().perspective((float) Math.toRadians(70), 16f / 9f, 0.05f, 1000f);
+        int slow = Math.round(0.40f / DT);
+        for (boolean sprinting : new boolean[] {false, true}) {
+            short ground = (short) (PlayerStateFlags.ON_GROUND | (sprinting ? PlayerStateFlags.SPRINTING : 0));
+            float speed = sprinting ? 5.6f : 0f;
+            try (PlayerBodyAnimator body = PlayerBodyAnimator.player(); FirstPersonPose pose = new FirstPersonPose(set)) {
+                PlayerPoseInputs in = new PlayerPoseInputs().set(ground, speed, false, 0f, 0f);
+                in.firstPerson = 1f;
+                for (int i = 0; i < 30; i++) body.update(DT, in, PlayerBodyAnimator.Events.NONE);
+                in.set((short) (ground | PlayerStateFlags.ATTACKING), speed, false, 0f, 0f);
+                for (int i = 0; i < 90; i++) {
+                    if (i == slow) in.set(ground, speed, false, 0f, 0f);
+                    body.update(DT, in, PlayerBodyAnimator.Events.NONE);
+                    pose.update(body, view, projection);
+                    assertFalse(leftFistInView(pose, left), "sprinting " + sprinting + ", one swing, frame " + i
+                            + ": the left fist is in view");
+                }
+
+                // Two chained slow swings: the second one is the left punch.
+                in.set((short) (ground | PlayerStateFlags.ATTACKING), speed, false, 0f, 0f);
+                int shown = 0;
+                for (int i = 0; i < 2 * slow; i++) {
+                    if (i == slow) in.set((short) (ground | PlayerStateFlags.ATTACKING | PlayerStateFlags.SWING), speed,
+                            false, 0f, 0f);
+                    body.update(DT, in, PlayerBodyAnimator.Events.NONE);
+                    pose.update(body, view, projection);
+                    boolean inView = leftFistInView(pose, left);
+                    if (i < slow) assertFalse(inView, "sprinting " + sprinting + ", first swing frame " + i);
+                    else if (inView) shown++;
+                }
+                assertTrue(shown > 0, "sprinting " + sprinting + ": the second swing punches with the left");
+            }
+        }
+    }
+
     @Test
     void theFirstPersonPaletteShowsOnlyTheArms() {
         PlayerAnimationSet set = PlayerAnimationSet.player();

@@ -21,6 +21,8 @@ public final class PlayerPoseInputs {
     /** Sneaking: stealth is the sneak mechanic ({@code STEALTHED}). */
     public boolean crouched;
     public boolean attacking;
+    /** Parity of the swings started so far ({@code SWING}): a flip is a new swing even while {@link #attacking} stays set. */
+    public boolean swingParity;
     /** What the current attacking action is ({@code PlayerStateFlags.ACTION_*}, #458). */
     public int action;
     /** What the hand holds ({@code HeldKind.graphValue()}, #458). */
@@ -51,6 +53,7 @@ public final class PlayerPoseInputs {
         this.flying = PlayerStateFlags.has(flags, PlayerStateFlags.FLYING);
         this.crouched = PlayerStateFlags.has(flags, PlayerStateFlags.STEALTHED);
         this.attacking = PlayerStateFlags.has(flags, PlayerStateFlags.ATTACKING);
+        this.swingParity = PlayerStateFlags.has(flags, PlayerStateFlags.SWING);
         this.action = PlayerStateFlags.action(flags);
         this.headYaw = headYaw;
         this.headPitch = headPitch;

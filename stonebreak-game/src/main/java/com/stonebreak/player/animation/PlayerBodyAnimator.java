@@ -77,6 +77,21 @@ public final class PlayerBodyAnimator implements AutoCloseable {
      * Every body - local and remote - holds alike, from its own {@code attacking} input.
      */
     public static final float ACTION_HOLD_SECONDS = 0.08f;
+    /**
+     * One swing / action drives the graph's {@code attacking} for at most this long, seconds: one punch of the loops
+     * (a single press shows the right jab and lets go before the left punch comes into view, see
+     * {@link #ACTION_HOLD_SECONDS}), however long the weapon's swing lasts (unarmed: 0.30 s trained, 0.40 s untrained).
+     * The next punch needs the next swing.
+     */
+    public static final float PUNCH_SECONDS = 0.25f;
+    /** A swing started within this many seconds of the last one continues its combo (the other fist punches). */
+    public static final float COMBO_SECONDS = 1.2f;
+    private boolean lastAttacking;
+    private boolean lastParity;
+    /** Seconds since the last swing / action started. */
+    private float sinceStart = Float.MAX_VALUE;
+    /** Swings in the current combo (1 = the right jab; even = the left punch). */
+    private int combo;
     private boolean posed;
     private boolean inGait;
     private double gaitProgress;
@@ -120,14 +135,27 @@ public final class PlayerBodyAnimator implements AutoCloseable {
      * calls have gathered (always on the first). Returns whether it evaluated.
      */
     public boolean update(float dt, PlayerPoseInputs in, int interval, Events events) {
-        if (Float.isFinite(dt) && dt > 0f) pendingDt += dt;
-        attackLatch |= in.attacking;
-        if (in.attacking) {
+        boolean validDt = Float.isFinite(dt) && dt > 0f;
+        if (validDt) pendingDt += dt;
+        if (validDt && sinceStart < Float.MAX_VALUE) sinceStart += dt;
+        boolean started = in.attacking && (!lastAttacking || in.swingParity != lastParity);
+        lastAttacking = in.attacking;
+        lastParity = in.swingParity;
+        if (started) {
+            if (in.action == com.stonebreak.network.packet.player.PlayerStateFlags.ACTION_SWING) {
+                combo = sinceStart <= COMBO_SECONDS && combo > 0 ? combo + 1 : 1;
+            }
+            sinceStart = 0f;
+        }
+        // One punch per swing: past PUNCH_SECONDS a long swing reads as over (the loop lets go before its left punch).
+        boolean attacking = in.attacking && sinceStart < PUNCH_SECONDS;
+        attackLatch |= attacking;
+        if (attacking) {
             holdLeft = ACTION_HOLD_SECONDS;
         } else if (Float.isFinite(dt) && dt > 0f) {
             holdLeft = Math.max(0f, holdLeft - dt);
         }
-        holdLatch |= in.attacking || holdLeft > 0f;
+        holdLatch |= attacking || holdLeft > 0f;
         if (posed && ++framesSince < Math.max(1, interval)) return false;
         evaluate(in, events);
         return true;
@@ -148,6 +176,7 @@ public final class PlayerBodyAnimator implements AutoCloseable {
         if (set.gaitRate >= 0) g.setFloat(set.gaitRate, in.gaitRate);
         if (set.firstPerson >= 0) g.setFloat(set.firstPerson, in.firstPerson);
         if (set.actionHold >= 0) g.setBool(set.actionHold, holdLatch);
+        if (set.punchLeft >= 0) g.setBool(set.punchLeft, combo > 0 && combo % 2 == 0);
         aimHead(g, in);
         g.evaluate(pendingDt, null, palette);
         if (morphWeights != null) g.morphWeights(AnimGraphInstance.VIEW_BODY, morphWeights);

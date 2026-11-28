@@ -499,6 +499,7 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
             flags |= com.stonebreak.network.packet.player.PlayerStateFlags.ATTACKING;
             flags |= com.stonebreak.network.packet.player.PlayerStateFlags.actionBits(actionKind);
         }
+        if ((c.attack.startCount() & 1) != 0) flags |= com.stonebreak.network.packet.player.PlayerStateFlags.SWING;
         if (isDrawingBow()) flags |= com.stonebreak.network.packet.player.PlayerStateFlags.DRAWING_BOW;
         if (getStealth().isStealthed()) flags |= com.stonebreak.network.packet.player.PlayerStateFlags.STEALTHED;
         if (getDodge().isMakingNoise()) flags |= com.stonebreak.network.packet.player.PlayerStateFlags.DODGE_NOISE;

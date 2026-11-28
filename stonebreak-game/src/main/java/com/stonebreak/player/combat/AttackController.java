@@ -14,6 +14,8 @@ import static com.stonebreak.player.PlayerConstants.ATTACK_ANIMATION_DURATION;
 public class AttackController {
 
     private boolean attacking;
+    /** Swings / actions started so far (each start: a new one, even when chained onto the last). */
+    private int starts;
     private float animationTime;
     private float animationBaseSeconds = ATTACK_ANIMATION_DURATION;
 
@@ -67,6 +69,7 @@ public class AttackController {
         cooldownTime = 0.0f;
         cooldownBaseSeconds = Math.max(0.01f, swingSeconds);
         attacking = true;
+        starts++;
         animationTime = 0.0f;
         animationBaseSeconds = cooldownBaseSeconds;
         return true;
@@ -76,6 +79,7 @@ public class AttackController {
     public void startAttackAnimation() {
         if (!attacking) {
             attacking = true;
+            starts++;
             animationTime = 0.0f;
             animationBaseSeconds = ATTACK_ANIMATION_DURATION;
         }
@@ -88,6 +92,11 @@ public class AttackController {
 
     public boolean isAttacking() {
         return attacking;
+    }
+
+    /** How many swings / actions have started (replicated as its parity, {@code PlayerStateFlags.SWING}). */
+    public int startCount() {
+        return starts;
     }
 
     public float getAnimationProgress() {
