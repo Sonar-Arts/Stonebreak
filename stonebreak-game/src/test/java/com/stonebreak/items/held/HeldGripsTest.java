@@ -72,8 +72,9 @@ class HeldGripsTest {
         });
         assertTrue(HeldGrips.heldData(ItemType.SWORD).isEmpty(), "the sword keeps the tool default");
         assertEquals(HeldKind.TOOL, HeldKind.of(ItemType.SWORD), "weapons are held like a handle");
-        assertEquals(HeldKind.TOOL, HeldKind.of(ItemType.WOODEN_PICKAXE), "mining tools are held like a handle");
-        assertEquals(HeldKind.ITEM, HeldKind.of(ItemType.WOODEN_BUCKET), "a bucket is held upright");
+        assertEquals(HeldKind.TWO_HANDED, HeldKind.of(ItemType.WOODEN_PICKAXE), "mining tools are held in both hands");
+        assertEquals(HeldKind.ITEM, HeldKind.of(ItemType.WOODEN_BUCKET), "a bucket is an item (gripped like the sword)");
+        assertEquals(HeldKind.BOW, HeldKind.of(ItemType.BOW), "an item gripped in the left hand is held like a bow");
         assertEquals("grip_r", HeldGrips.of(ItemType.SWORD).socket(), "tools are held in the right hand");
     }
 
@@ -84,29 +85,42 @@ class HeldGripsTest {
      */
     @Test
     void gripsFaceTheRightWay() {
-        // Tools: tip forward and up, the blade side down and forward (an axe chops with it).
-        Vector3f tip = dir(HeldGrips.defaultFor(HeldKind.TOOL), 0, 1, 0);
-        assertTrue(tip.z < -0.3f && tip.y > 0.3f, "a tool points forward and up: " + tip);
-        Vector3f blade = dir(HeldGrips.defaultFor(HeldKind.TOOL), -1, 0, 0);
-        assertTrue(blade.y < -0.5f && blade.z < 0f, "a tool's blade side faces down and forward: " + blade);
-        // Items: upright image (its own up stays up), front facing the right hand's outside.
-        Vector3f up = dir(HeldGrips.defaultFor(HeldKind.ITEM), -1, 1, 0);
-        assertTrue(up.y > 0.9f, "an item's image stands upright: " + up);
-        Vector3f front = dir(HeldGrips.defaultFor(HeldKind.ITEM), 0, 0, 1);
-        assertTrue(front.x > 0.9f, "an item shows its front to the outside of the right hand: " + front);
-        // Bow (left hand): vertical, limbs forward, string toward the archer, front facing the left hand's outside.
+        // Tools (2026-11-29: held in the fist): the handle runs through the fist's finger tunnel, out of its index side
+        // - at rest (hanging hand, knuckles down) that is forward and a little up - the blade side along the knuckles
+        // (down at rest: an axe chops with it) and the image's front toward the palm (the body's midline at rest).
+        HeldGrip tool = HeldGrips.defaultFor(HeldKind.TOOL);
+        Vector3f tip = dir(tool, 0, 1, 0);
+        assertTrue(tip.z < -0.9f && tip.y > 0.1f, "a tool's handle points out of the fist's index side: " + tip);
+        Vector3f blade = dir(tool, -1, 0, 0);
+        assertTrue(blade.y < -0.8f, "a tool's blade side follows the knuckles: " + blade);
+        assertTrue(dir(tool, 0, 0, 1).x < -0.9f, "a tool shows its front toward the palm: " + dir(tool, 0, 0, 1));
+        // Two-handed (mining) tools: the same grip, larger.
+        HeldGrip two = HeldGrips.defaultFor(HeldKind.TWO_HANDED);
+        assertTrue(dir(two, 0, 1, 0).angle(tip) < Math.toRadians(2), "a two-handed tool is gripped like a one-handed one"
+                + " (its looser hand pose turns the tunnel a fraction of a degree)");
+        assertTrue(two.local().getScale(new Vector3f()).x > tool.local().getScale(new Vector3f()).x,
+                "a two-handed tool is larger than a one-handed one");
+        // Blocks (palm-down hold): the top face on the palm, i.e. toward the back of the hand at rest (+X), the block
+        // itself on the palm side (-X) of the grip socket.
+        HeldGrip block = HeldGrips.defaultFor(HeldKind.BLOCK);
+        assertTrue(dir(block, 0, 1, 0).x > 0.8f, "a block's top faces the palm: " + dir(block, 0, 1, 0));
+        assertTrue(block.local().getTranslation(new Vector3f()).x < -0.08f, "a block hangs under the palm");
+        // Items (2026-11-29, user: "all items should assume the grip of the sword by default"): the sword's grip.
+        assertEquals(tool.local(), HeldGrips.defaultFor(HeldKind.ITEM).local(), "an item is gripped like the sword");
+        // Bow (left hand): its length along the left fist's tunnel - the mirror of the sword's handle - turned in the
+        // fist so the bow lies diagonally across the palm.
         HeldGrip bow = HeldGrips.of(ItemType.BOW);
-        assertTrue(dir(bow, 0, 1, 0).y > 0.9f, "a bow is held upright");
-        assertTrue(dir(bow, 1, 0, 0).z > 0.9f, "the bow string faces the archer");
-        assertTrue(dir(bow, 0, 0, 1).x < -0.9f, "the bow shows its front to the left hand's outside");
+        assertEquals("grip_l", bow.socket());
+        Vector3f mirrored = new Vector3f(-tip.x, tip.y, tip.z);
+        assertTrue(dir(bow, 0, 1, 0).angle(mirrored) < Math.toRadians(3), "a bow runs along the left fist: " + dir(bow, 0, 1, 0));
         // Rod: tip forward and up, the line (upper-left side of the image) hanging down.
         HeldGrip rod = HeldGrips.of(ItemType.FISHING_ROD);
         assertTrue(dir(rod, 0, 1, 0).z < -0.5f && dir(rod, 0, 1, 0).y > 0.5f, "the rod points forward and up");
         assertTrue(dir(rod, -1, 0, 0).y < -0.5f, "the rod's line hangs down");
-        // Torch: the image's own up (a vertical stick) stands nearly upright, flame on top.
-        assertTrue(dir(HeldGrips.of(TorchBlock.item()), -1, 1, 0).y > 0.9f, "a torch is held upright");
-        // Staff: upright walking staff.
-        assertTrue(dir(HeldGrips.of(ItemType.STAFF), 0, 1, 0).y > 0.95f, "a staff is held upright");
+        // Torch (the sword's grip): its image's own up (a vertical stick) runs along the handle axis, flame on top.
+        assertTrue(dir(HeldGrips.of(TorchBlock.item()), -1, 1, 0).angle(tip) < Math.toRadians(3), "a torch is held like a handle");
+        // Staff (a weapon, so held with the tool animations): its shaft through the fist like a tool's handle.
+        assertTrue(dir(HeldGrips.of(ItemType.STAFF), 0, 1, 0).z < -0.9f, "a staff is held like a tool");
     }
 
     /**
@@ -133,8 +147,11 @@ class HeldGripsTest {
                 "{\"format\":\"stonebreak.heldGrips\",\"version\":1,\"kinds\":{"
                         + "\"block\":{\"socket\":\"grip_r\"},\"tool\":{\"socket\":\"grip_l\",\"scale\":0.5},"
                         + "\"item\":{\"socket\":\"grip_r\"},"
-                        + "\"model\":{\"socket\":\"back\",\"position\":[1,2,3]}}}"));
-        assertEquals(Set.of(HeldKind.BLOCK, HeldKind.TOOL, HeldKind.ITEM, HeldKind.MODEL), ok.keySet());
+                        + "\"model\":{\"socket\":\"back\",\"position\":[1,2,3]},"
+                        + "\"two_handed\":{\"socket\":\"grip_r\",\"scale\":0.6},"
+                        + "\"bow\":{\"socket\":\"grip_l\"}}}"));
+        assertEquals(Set.of(HeldKind.BLOCK, HeldKind.TOOL, HeldKind.ITEM, HeldKind.MODEL, HeldKind.TWO_HANDED,
+                HeldKind.BOW), ok.keySet());
         assertFalse(ok.containsKey(HeldKind.NONE));
         assertEquals(3f, ok.get(HeldKind.MODEL).local().m32(), 1e-6f, "position is the grip's translation");
     }

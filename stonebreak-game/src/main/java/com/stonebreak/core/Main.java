@@ -271,6 +271,7 @@ public class Main {
                 maybeAutoFx();
                 maybeAutoBattle();
                 maybeAutoScreenshot();
+                maybeAutoShots();
                 if (com.stonebreak.core.dev.SkyCapture.shoot(window.width(), window.height())) {
                     requestClose();
                 }
@@ -1413,9 +1414,103 @@ public class Main {
                 break;
             }
         }
-        boolean swing = (t - delay) % 2.5 > 1.5 && (t - delay) % 2.5 < 1.85;
+        // A bow draws (6 s cycle: from 1.0 s, held 3.6 s - a full draw and a moment at full draw); anything else swings.
+        boolean bow = com.stonebreak.items.held.HeldKind.of(autoFigure.getHeldItem())
+                == com.stonebreak.items.held.HeldKind.BOW;
+        double cycle = bow ? 6.0 : 2.5;
+        double ct = (t - delay) % cycle;
+        boolean active = bow ? ct > 1.0 && ct < 4.6 : ct > 1.5 && ct < 1.85;
         autoFigure.setStateFlags((short) (com.stonebreak.network.packet.player.PlayerStateFlags.ON_GROUND
-                | (swing ? com.stonebreak.network.packet.player.PlayerStateFlags.ATTACKING : 0)));
+                | (active ? (bow ? com.stonebreak.network.packet.player.PlayerStateFlags.DRAWING_BOW
+                        : com.stonebreak.network.packet.player.PlayerStateFlags.ATTACKING) : 0)));
+        // -Dstonebreak.autofigure.local=true: the local player does the same (first-person shots of the swing / draw).
+        if (Boolean.getBoolean("stonebreak.autofigure.local")) {
+            if (bow) {
+                if (active && !player.isDrawingBow()) player.startBowDraw();
+                else if (!active && player.isDrawingBow()) player.getBowController().cancel();
+            } else if (active && !autoFigureLocalSwung) {
+                player.startAttackAnimation();
+                autoFigureLocalSwung = true;
+            } else if (!active) {
+                autoFigureLocalSwung = false;
+            }
+        }
+    }
+
+    private boolean autoFigureLocalSwung;
+
+    // ─── Dev: -Dstonebreak.autoshots=<start s>:<count>:<interval s>:<file prefix>[:quit] ─
+    private long autoShotsStartNanos = -1;
+    private int autoShotsTaken;
+    private java.util.concurrent.ExecutorService autoShotsWriter;
+
+    /**
+     * Animation captures: from {@code start} seconds after the world is entered, writes {@code count} back-buffer
+     * frames {@code interval} seconds apart to {@code <prefix>_NNN.png} (then quits with {@code :quit}). Pair with
+     * {@code -Dstonebreak.autofigure} / {@code autoperspective=third} to see a held-object animation run in the game.
+     * Inert unless set.
+     */
+    private void maybeAutoShots() {
+        String spec = System.getProperty("stonebreak.autoshots");
+        if (spec == null || spec.isBlank() || Game.getInstance().getState() != GameState.PLAYING) return;
+        String[] p = spec.split(":");
+        int count = Integer.parseInt(p[1].trim());
+        if (autoShotsTaken >= count) return;
+        if (autoShotsStartNanos < 0) autoShotsStartNanos = System.nanoTime();
+        double t = (System.nanoTime() - autoShotsStartNanos) / 1e9;
+        double start = Double.parseDouble(p[0].trim()), interval = Double.parseDouble(p[2].trim());
+        if (t < start + autoShotsTaken * interval) return;
+        String file = String.format("%s_%03d.png", p[3].trim(), autoShotsTaken);
+        // -Dstonebreak.autoshots.crop=x,y,w,h (top-left origin): read only that rectangle; frames encode off-thread so
+        // the capture barely stalls the game (the animation's pace stays real).
+        int W = window.width(), H = window.height();
+        int cx = 0, cy = 0, w = W, h = H;
+        String crop = System.getProperty("stonebreak.autoshots.crop");
+        if (crop != null && !crop.isBlank()) {
+            String[] c = crop.split(",");
+            cx = Math.max(0, Integer.parseInt(c[0].trim()));
+            cy = Math.max(0, Integer.parseInt(c[1].trim()));
+            w = Math.min(W - cx, Integer.parseInt(c[2].trim()));
+            h = Math.min(H - cy, Integer.parseInt(c[3].trim()));
+        }
+        java.nio.ByteBuffer pixels = org.lwjgl.BufferUtils.createByteBuffer(w * h * 4);
+        org.lwjgl.opengl.GL11.glReadBuffer(org.lwjgl.opengl.GL11.GL_BACK);
+        org.lwjgl.opengl.GL11.glPixelStorei(org.lwjgl.opengl.GL11.GL_PACK_ALIGNMENT, 1);
+        org.lwjgl.opengl.GL11.glReadPixels(cx, H - cy - h, w, h, org.lwjgl.opengl.GL11.GL_RGBA,
+                org.lwjgl.opengl.GL11.GL_UNSIGNED_BYTE, pixels);
+        final int fw = w, fh = h;
+        if (autoShotsWriter == null) {
+            autoShotsWriter = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                Thread th = new Thread(r, "autoshots");
+                th.setDaemon(true);
+                return th;
+            });
+        }
+        autoShotsWriter.submit(() -> {
+            java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(fw, fh, java.awt.image.BufferedImage.TYPE_INT_RGB);
+            for (int y = 0; y < fh; y++) {
+                for (int x = 0; x < fw; x++) {
+                    int i = ((fh - 1 - y) * fw + x) * 4;
+                    img.setRGB(x, y, ((pixels.get(i) & 0xFF) << 16) | ((pixels.get(i + 1) & 0xFF) << 8) | (pixels.get(i + 2) & 0xFF));
+                }
+            }
+            try {
+                javax.imageio.ImageIO.write(img, "png", new java.io.File(file));
+            } catch (java.io.IOException e) {
+                System.err.println("[autoshots] failed: " + e.getMessage());
+            }
+        });
+        autoShotsTaken++;
+        if (autoShotsTaken >= count) {
+            autoShotsWriter.shutdown();
+            try {
+                autoShotsWriter.awaitTermination(120, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+            }
+            System.out.println("[autoshots] wrote " + count + " frames to " + p[3].trim() + "_NNN.png");
+            if (p.length > 4 && "quit".equalsIgnoreCase(p[4].trim())) requestClose();
+        }
     }
 
     private void maybeAutoChat() {

@@ -196,6 +196,23 @@ public final class PlayerAnimationSet {
         return instance;
     }
 
+    /**
+     * Length of the held object's swing loop for a {@code heldKind} (graph param = {@code HeldKind.ordinal}), seconds:
+     * the third-person loop of that kind (block 1, tool 2 / item 3, two-handed 5; the first-person loops have the
+     * same lengths); 0 for the empty hand, models and the bow (they punch / draw instead).
+     */
+    public float heldSwingSeconds(int heldKind) {
+        String slot = switch (heldKind) {
+            case 1 -> "attacking_block";
+            case 2, 3 -> "attacking_tool";
+            case 5 -> "attacking_tool2";
+            default -> null;
+        };
+        if (slot == null) return 0f;
+        int i = graph.slots().indexOf(slot);
+        return i < 0 || slotClips[i] == null ? 0f : slotClips[i].header().duration();
+    }
+
     public EntityAsset asset() { return asset; }
     public EntityGeometry geometry() { return geometry; }
     public Rig rig() { return rig; }

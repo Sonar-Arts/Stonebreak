@@ -86,6 +86,15 @@ public final class PlayerBodyAnimator implements AutoCloseable {
     public static final float PUNCH_SECONDS = 0.25f;
     /** A swing started within this many seconds of the last one continues its combo (the other fist punches). */
     public static final float COMBO_SECONDS = 1.2f;
+    /**
+     * A held object's swing loop (pickaxe chop, sword slash, block swing) plays to the end of its cycle before the
+     * body lets go (user 2026-11-29: a single click cut the chop off overhead, then the arms blended back to the carry
+     * the long way round, behind the back). Every cycle ends on the carry pose, so the hand-over is seamless.
+     */
+    private boolean heldLoop;
+    private int heldLoopKind;
+    private float heldLoopClock;
+    private float heldLoopReleaseAt = -1f;
     private boolean lastAttacking;
     private boolean lastParity;
     /** Seconds since the last swing / action started. */
@@ -155,7 +164,30 @@ public final class PlayerBodyAnimator implements AutoCloseable {
         } else if (Float.isFinite(dt) && dt > 0f) {
             holdLeft = Math.max(0f, holdLeft - dt);
         }
-        holdLatch |= attacking || holdLeft > 0f;
+        float cycle = in.action == com.stonebreak.network.packet.player.PlayerStateFlags.ACTION_SWING
+                ? set.heldSwingSeconds(in.heldKind) : 0f;
+        if (heldLoop && (cycle <= 0f || in.heldKind != heldLoopKind)) {
+            heldLoop = false;
+        } else if (heldLoop && validDt) {
+            heldLoopClock += dt;
+        }
+        if (!heldLoop && attacking && cycle > 0f) {
+            heldLoop = true;
+            heldLoopKind = in.heldKind;
+            heldLoopClock = 0f;
+        }
+        if (heldLoop) {
+            if (attacking || holdLeft > 0f) {
+                heldLoopReleaseAt = -1f;
+            } else if (heldLoopReleaseAt < 0f) {
+                heldLoopReleaseAt = (float) Math.ceil(heldLoopClock / cycle - 1e-4) * cycle;
+            }
+            if (heldLoopReleaseAt >= 0f && heldLoopClock >= heldLoopReleaseAt - 1e-4f) {
+                heldLoop = false;
+                heldLoopReleaseAt = -1f;
+            }
+        }
+        holdLatch |= attacking || holdLeft > 0f || heldLoop;
         if (posed && ++framesSince < Math.max(1, interval)) return false;
         evaluate(in, events);
         return true;

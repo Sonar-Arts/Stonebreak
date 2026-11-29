@@ -85,6 +85,13 @@ class FirstPersonViewTest {
             assertEquals(PlayerCharacter.get().eyeHeight(), eye.y, 1e-3f, c.name() + ": the torso is at rest");
             for (int h : c.leftToo() ? new int[]{handR, handL} : new int[]{handR}) {
                 fp.worldMatrix(h, new Matrix4f()).getTranslation(hand).sub(eye);
+                if (c.bow() > 0f && h == handR) {
+                    // fully drawn, the string hand has left the view to the RIGHT (the bow is right of the crosshair;
+                    // the string never comes back across the camera)
+                    assertTrue(hand.x > 0f && (hand.z > -0.02f || hand.x / -hand.z > tanX),
+                            "the drawing hand leaves the view to the right: " + hand);
+                    continue;
+                }
                 double depth = -hand.z;
                 assertTrue(depth > 0.1, c.name() + " " + rig.joints().get(h).name() + " in front of the eyes: " + hand);
                 assertTrue(Math.abs(hand.y) / depth < tanY && Math.abs(hand.x) / depth < tanX,
@@ -106,13 +113,73 @@ class FirstPersonViewTest {
      * timer, keep one loop running (the animator's actionHold), so the second swing is the LEFT jab - with empty hands and with an item
      * held alike (user: "the 2nd punch does not play when holding other items"); letting go returns to the ready fist.
      */
+    /**
+     * Tools and blocks (2026-11-29) have their own first-person clips: a tool stands upright in a gripping fist
+     * (fp_tool_idle) and is swung with one arm (fp_tool_swing, a loop while the attack is held); a block is held palm
+     * down (fp_block_idle), placed (fp_block_place) and swung (fp_block_swing). The right hand stays in view, the left
+     * fist never shows, and the hold is not the empty-hand ready fist.
+     */
+    @Test
+    void toolsAndBlocksHaveTheirOwnHoldAndSwing() {
+        PlayerAnimationSet set = PlayerAnimationSet.player();
+        var rig = set.rig();
+        int handL = rig.find("hand_l"), handR = rig.find("hand_r");
+        double tanY = Math.tan(Math.toRadians(FirstPersonView.FOV_DEGREES / 2.0)), tanX = tanY * 16.0 / 9.0;
+        JointPalette ready = firstPersonPose(0, false, 0f, 40, new JointPalette());
+        Vector3f readyHand = ready.worldMatrix(handR, new Matrix4f()).getTranslation(new Vector3f());
+        record Case(com.stonebreak.items.held.HeldKind kind, int action) {}
+        for (Case c : List.of(new Case(com.stonebreak.items.held.HeldKind.TOOL, PlayerStateFlags.ACTION_SWING),
+                new Case(com.stonebreak.items.held.HeldKind.TWO_HANDED, PlayerStateFlags.ACTION_SWING),
+                new Case(com.stonebreak.items.held.HeldKind.ITEM, PlayerStateFlags.ACTION_SWING),
+                new Case(com.stonebreak.items.held.HeldKind.BLOCK, PlayerStateFlags.ACTION_SWING),
+                new Case(com.stonebreak.items.held.HeldKind.BLOCK, PlayerStateFlags.ACTION_PLACE))) {
+            JointPalette fp = new JointPalette();
+            Vector3f eye = new Vector3f(), hand = new Vector3f();
+            try (PlayerBodyAnimator body = PlayerBodyAnimator.player()) {
+                PlayerPoseInputs in = new PlayerPoseInputs().standing().held(c.kind().graphValue(), 0f);
+                in.firstPerson = 1f;
+                for (int i = 0; i < 40; i++) body.update(DT, in, PlayerBodyAnimator.Events.NONE);
+                body.instance().composeView(AnimGraphInstance.VIEW_FIRST_PERSON, new Matrix4f(), fp);
+                Vector3f held = fp.worldMatrix(handR, new Matrix4f()).getTranslation(new Vector3f());
+                assertTrue(held.distance(readyHand) > 0.03f,
+                        c.kind() + ": held in its own pose, not the empty-hand ready fist: " + held + " vs " + readyHand);
+                in.action = c.action();
+                for (int i = 0; i < 72; i++) {
+                    in.attacking = i % 16 != 15;
+                    body.update(DT, in, PlayerBodyAnimator.Events.NONE);
+                    body.instance().composeView(AnimGraphInstance.VIEW_FIRST_PERSON, new Matrix4f(), fp);
+                    set.character().eyesPoint(rig, fp, eye);
+                    fp.worldMatrix(handR, new Matrix4f()).getTranslation(hand).sub(eye);
+                    double depth = -hand.z;
+                    // (the tool hold keeps the fist at the bottom edge with the tool rising into view, as the old
+                    // first-person arm did: the wrist may sit a little below the frame)
+                    double below = c.kind() == com.stonebreak.items.held.HeldKind.TWO_HANDED ? 1.5 : 1.3;   // a chop ends low
+                    assertTrue(depth > 0.2 && Math.abs(hand.y) / depth < tanY * below && Math.abs(hand.x) / depth < tanX,
+                            c + " frame " + i + ": the right hand stays at (or just below) the view: " + hand);
+                    Vector3f right = new Vector3f(hand).add(eye);
+                    fp.worldMatrix(handL, new Matrix4f()).getTranslation(hand).sub(eye);
+                    depth = -hand.z;
+                    if (c.kind() == com.stonebreak.items.held.HeldKind.TWO_HANDED) {
+                        // both hands on the handle: the left hand stays close below the right one
+                        assertTrue(new Vector3f(hand).add(eye).distance(right) < 0.3f,
+                                c + " frame " + i + ": the left hand holds the handle too: " + hand);
+                        continue;
+                    }
+                    assertFalse(depth > 0.3 && Math.abs(hand.y) / depth < tanY && Math.abs(hand.x) / depth < tanX,
+                            c + " frame " + i + ": the left fist never shows with a one-handed tool or block: " + hand);
+                }
+            }
+        }
+    }
+
     @Test
     void repeatedSwingsAlternateFistsWithOrWithoutAnItem() {
         PlayerAnimationSet set = PlayerAnimationSet.player();
         var rig = set.rig();
         int handL = rig.find("hand_l");
         double tanY = Math.tan(Math.toRadians(FirstPersonView.FOV_DEGREES / 2.0)), tanX = tanY * 16.0 / 9.0;
-        for (int heldKind : new int[]{0, com.stonebreak.items.held.HeldKind.TOOL.graphValue()}) {
+        // The empty hand; tools, items (held like the sword) and blocks have their own hold + swing (see below).
+        for (int heldKind : new int[]{0}) {
             boolean leftSeen = false;
             JointPalette fp = new JointPalette();
             Vector3f eye = new Vector3f(), hand = new Vector3f();

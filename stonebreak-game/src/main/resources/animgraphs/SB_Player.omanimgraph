@@ -79,7 +79,23 @@
   "fp_eat",
   "fp_bow_draw",
   "swimming",
-  "floating"
+  "floating",
+  "fp_tool_idle",
+  "fp_tool_swing",
+  "fp_block_idle",
+  "fp_block_place",
+  "fp_block_swing",
+  "hold_tool",
+  "hold_block",
+  "attacking_tool",
+  "attacking_block",
+  "fp_tool2_idle",
+  "fp_tool2_swing",
+  "hold_tool2",
+  "attacking_tool2",
+  "fp_bow_idle",
+  "hold_bow",
+  "bow_draw"
  ],
  "masks": [
   {
@@ -87,6 +103,33 @@
    "entries": [
     {
      "role": "spine"
+    }
+   ]
+  },
+  {
+   "name": "armR",
+   "entries": [
+    {
+     "role": "upper_arm_r"
+    }
+   ]
+  },
+  {
+   "name": "armL",
+   "entries": [
+    {
+     "role": "upper_arm_l"
+    }
+   ]
+  },
+  {
+   "name": "arms",
+   "entries": [
+    {
+     "role": "upper_arm_r"
+    },
+    {
+     "role": "upper_arm_l"
     }
    ]
   }
@@ -576,6 +619,134 @@
    ]
   },
   {
+   "id": "fpToolIdle",
+   "type": "clip",
+   "slot": "fp_tool_idle"
+  },
+  {
+   "id": "fpToolSwing",
+   "type": "clip",
+   "slot": "fp_tool_swing"
+  },
+  {
+   "id": "fpBlockIdle",
+   "type": "clip",
+   "slot": "fp_block_idle"
+  },
+  {
+   "id": "fpBlockPlace",
+   "type": "clip",
+   "slot": "fp_block_place"
+  },
+  {
+   "id": "fpBlockSwing",
+   "type": "clip",
+   "slot": "fp_block_swing"
+  },
+  {
+   "id": "holdTool",
+   "type": "clip",
+   "slot": "hold_tool"
+  },
+  {
+   "id": "holdBlock",
+   "type": "clip",
+   "slot": "hold_block"
+  },
+  {
+   "id": "chopTool",
+   "type": "clip",
+   "slot": "attacking_tool"
+  },
+  {
+   "id": "swingBlock",
+   "type": "clip",
+   "slot": "attacking_block"
+  },
+  {
+   "id": "bodyTool",
+   "type": "layer",
+   "base": "body",
+   "layers": [
+    {
+     "node": "holdTool",
+     "mode": "override",
+     "mask": "armR"
+    }
+   ]
+  },
+  {
+   "id": "bodyBlock",
+   "type": "layer",
+   "base": "body",
+   "layers": [
+    {
+     "node": "holdBlock",
+     "mode": "override",
+     "mask": "armR"
+    }
+   ]
+  },
+  {
+   "id": "fpTool2Idle",
+   "type": "clip",
+   "slot": "fp_tool2_idle"
+  },
+  {
+   "id": "fpTool2Swing",
+   "type": "clip",
+   "slot": "fp_tool2_swing"
+  },
+  {
+   "id": "holdTool2",
+   "type": "clip",
+   "slot": "hold_tool2"
+  },
+  {
+   "id": "chopTool2",
+   "type": "clip",
+   "slot": "attacking_tool2"
+  },
+  {
+   "id": "bodyTool2",
+   "type": "layer",
+   "base": "body",
+   "layers": [
+    {
+     "node": "holdTool2",
+     "mode": "override",
+     "mask": "arms"
+    }
+   ]
+  },
+  {
+   "id": "fpBowIdle",
+   "type": "clip",
+   "slot": "fp_bow_idle"
+  },
+  {
+   "id": "holdBow",
+   "type": "clip",
+   "slot": "hold_bow"
+  },
+  {
+   "id": "drawBowTP",
+   "type": "clip",
+   "slot": "bow_draw"
+  },
+  {
+   "id": "bodyBow",
+   "type": "layer",
+   "base": "body",
+   "layers": [
+    {
+     "node": "holdBow",
+     "mode": "override",
+     "mask": "armL"
+    }
+   ]
+  },
+  {
    "id": "upper",
    "type": "stateMachine",
    "entry": "ready",
@@ -591,6 +762,38 @@
     {
      "name": "punchLeft",
      "node": "punchLeft"
+    },
+    {
+     "name": "readyTool",
+     "node": "bodyTool"
+    },
+    {
+     "name": "readyBlock",
+     "node": "bodyBlock"
+    },
+    {
+     "name": "chop",
+     "node": "chopTool"
+    },
+    {
+     "name": "blockSwing",
+     "node": "swingBlock"
+    },
+    {
+     "name": "readyTool2",
+     "node": "bodyTool2"
+    },
+    {
+     "name": "chop2",
+     "node": "chopTool2"
+    },
+    {
+     "name": "readyBow",
+     "node": "bodyBow"
+    },
+    {
+     "name": "drawBow",
+     "node": "drawBowTP"
     }
    ],
    "transitions": [
@@ -605,6 +808,31 @@
        "param": "punchLeft",
        "op": "==",
        "value": 0
+      },
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 2
+      },
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 1
+      },
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 5
+      },
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 3
+      },
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 6
       }
      ],
      "blend": 0.08,
@@ -619,6 +847,31 @@
       },
       {
        "param": "punchLeft"
+      },
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 2
+      },
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 1
+      },
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 5
+      },
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 3
+      },
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 6
       }
      ],
      "blend": 0.08,
@@ -649,6 +902,296 @@
        "value": 0
       }
      ]
+    },
+    {
+     "from": "ready",
+     "to": "readyTool",
+     "conditions": [
+      {
+       "param": "heldKind",
+       "op": "==",
+       "value": 2
+      }
+     ],
+     "blend": 0.2,
+     "mode": "crossfade",
+     "priority": 2
+    },
+    {
+     "from": "ready",
+     "to": "readyBlock",
+     "conditions": [
+      {
+       "param": "heldKind",
+       "op": "==",
+       "value": 1
+      }
+     ],
+     "blend": 0.2,
+     "mode": "crossfade",
+     "priority": 2
+    },
+    {
+     "from": "readyTool",
+     "to": "ready",
+     "conditions": [
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 2
+      },
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 3
+      }
+     ],
+     "blend": 0.2,
+     "mode": "crossfade"
+    },
+    {
+     "from": "readyBlock",
+     "to": "ready",
+     "conditions": [
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 1
+      }
+     ],
+     "blend": 0.2,
+     "mode": "crossfade"
+    },
+    {
+     "from": "readyTool",
+     "to": "chop",
+     "conditions": [
+      {
+       "param": "attacking"
+      }
+     ],
+     "blend": 0.08,
+     "mode": "crossfade",
+     "priority": 1
+    },
+    {
+     "from": "chop",
+     "to": "readyTool",
+     "conditions": [
+      {
+       "param": "actionHold",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "blend": 0.12,
+     "mode": "crossfade"
+    },
+    {
+     "from": "chop",
+     "to": "ready",
+     "conditions": [
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 2
+      },
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 3
+      }
+     ],
+     "blend": 0.12,
+     "mode": "crossfade",
+     "priority": 2
+    },
+    {
+     "from": "readyBlock",
+     "to": "blockSwing",
+     "conditions": [
+      {
+       "param": "attacking"
+      }
+     ],
+     "blend": 0.08,
+     "mode": "crossfade",
+     "priority": 1
+    },
+    {
+     "from": "blockSwing",
+     "to": "readyBlock",
+     "conditions": [
+      {
+       "param": "actionHold",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "blend": 0.12,
+     "mode": "crossfade"
+    },
+    {
+     "from": "blockSwing",
+     "to": "ready",
+     "conditions": [
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 1
+      }
+     ],
+     "blend": 0.12,
+     "mode": "crossfade",
+     "priority": 2
+    },
+    {
+     "from": "ready",
+     "to": "readyTool2",
+     "conditions": [
+      {
+       "param": "heldKind",
+       "op": "==",
+       "value": 5
+      }
+     ],
+     "blend": 0.2,
+     "mode": "crossfade",
+     "priority": 2
+    },
+    {
+     "from": "readyTool2",
+     "to": "ready",
+     "conditions": [
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 5
+      }
+     ],
+     "blend": 0.2,
+     "mode": "crossfade"
+    },
+    {
+     "from": "readyTool2",
+     "to": "chop2",
+     "conditions": [
+      {
+       "param": "attacking"
+      }
+     ],
+     "blend": 0.08,
+     "mode": "crossfade",
+     "priority": 1
+    },
+    {
+     "from": "chop2",
+     "to": "readyTool2",
+     "conditions": [
+      {
+       "param": "actionHold",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "blend": 0.12,
+     "mode": "crossfade"
+    },
+    {
+     "from": "chop2",
+     "to": "ready",
+     "conditions": [
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 5
+      }
+     ],
+     "blend": 0.12,
+     "mode": "crossfade",
+     "priority": 2
+    },
+    {
+     "from": "ready",
+     "to": "readyTool",
+     "conditions": [
+      {
+       "param": "heldKind",
+       "op": "==",
+       "value": 3
+      }
+     ],
+     "blend": 0.2,
+     "mode": "crossfade",
+     "priority": 2
+    },
+    {
+     "from": "ready",
+     "to": "readyBow",
+     "conditions": [
+      {
+       "param": "heldKind",
+       "op": "==",
+       "value": 6
+      }
+     ],
+     "blend": 0.2,
+     "mode": "crossfade",
+     "priority": 2
+    },
+    {
+     "from": "readyBow",
+     "to": "ready",
+     "conditions": [
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 6
+      }
+     ],
+     "blend": 0.2,
+     "mode": "crossfade"
+    },
+    {
+     "from": "readyBow",
+     "to": "drawBow",
+     "conditions": [
+      {
+       "param": "bowDraw",
+       "op": ">",
+       "value": 0
+      }
+     ],
+     "blend": 0.1,
+     "mode": "crossfade",
+     "priority": 1
+    },
+    {
+     "from": "drawBow",
+     "to": "readyBow",
+     "conditions": [
+      {
+       "param": "bowDraw",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "blend": 0.15,
+     "mode": "crossfade"
+    },
+    {
+     "from": "drawBow",
+     "to": "ready",
+     "conditions": [
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 6
+      }
+     ],
+     "blend": 0.15,
+     "mode": "crossfade",
+     "priority": 2
     }
    ]
   },
@@ -732,6 +1275,38 @@
     {
      "name": "bow",
      "node": "fpBowDraw"
+    },
+    {
+     "name": "idleTool",
+     "node": "fpToolIdle"
+    },
+    {
+     "name": "idleBlock",
+     "node": "fpBlockIdle"
+    },
+    {
+     "name": "swingTool",
+     "node": "fpToolSwing"
+    },
+    {
+     "name": "placeBlock",
+     "node": "fpBlockPlace"
+    },
+    {
+     "name": "swingBlock",
+     "node": "fpBlockSwing"
+    },
+    {
+     "name": "idleTool2",
+     "node": "fpTool2Idle"
+    },
+    {
+     "name": "swingTool2",
+     "node": "fpTool2Swing"
+    },
+    {
+     "name": "idleBow",
+     "node": "fpBowIdle"
     }
    ],
    "transitions": [
@@ -778,6 +1353,31 @@
        "param": "punchLeft",
        "op": "==",
        "value": 0
+      },
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 2
+      },
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 1
+      },
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 5
+      },
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 3
+      },
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 6
       }
      ],
      "priority": 1,
@@ -798,6 +1398,31 @@
       },
       {
        "param": "punchLeft"
+      },
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 2
+      },
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 1
+      },
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 5
+      },
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 3
+      },
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 6
       }
      ],
      "priority": 1,
@@ -832,6 +1457,31 @@
        "param": "action",
        "op": "==",
        "value": 2
+      },
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 2
+      },
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 1
+      },
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 5
+      },
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 3
+      },
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 6
       }
      ],
      "priority": 1,
@@ -918,6 +1568,348 @@
       }
      ],
      "blend": 0.12,
+     "mode": "crossfade"
+    },
+    {
+     "from": "idle",
+     "to": "idleTool",
+     "conditions": [
+      {
+       "param": "heldKind",
+       "op": "==",
+       "value": 2
+      }
+     ],
+     "blend": 0.15,
+     "mode": "crossfade",
+     "priority": 2
+    },
+    {
+     "from": "idle",
+     "to": "idleBlock",
+     "conditions": [
+      {
+       "param": "heldKind",
+       "op": "==",
+       "value": 1
+      }
+     ],
+     "blend": 0.15,
+     "mode": "crossfade",
+     "priority": 2
+    },
+    {
+     "from": "idleTool",
+     "to": "idle",
+     "conditions": [
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 2
+      },
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 3
+      }
+     ],
+     "blend": 0.15,
+     "mode": "crossfade"
+    },
+    {
+     "from": "idleBlock",
+     "to": "idle",
+     "conditions": [
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 1
+      }
+     ],
+     "blend": 0.15,
+     "mode": "crossfade"
+    },
+    {
+     "from": "idleTool",
+     "to": "swingTool",
+     "conditions": [
+      {
+       "param": "attacking"
+      },
+      {
+       "param": "action",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "blend": 0.08,
+     "mode": "crossfade",
+     "priority": 1
+    },
+    {
+     "from": "swingTool",
+     "to": "idleTool",
+     "conditions": [
+      {
+       "param": "actionHold",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "blend": 0.12,
+     "mode": "crossfade"
+    },
+    {
+     "from": "swingTool",
+     "to": "idle",
+     "conditions": [
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 2
+      },
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 3
+      }
+     ],
+     "blend": 0.12,
+     "mode": "crossfade",
+     "priority": 2
+    },
+    {
+     "from": "idleBlock",
+     "to": "placeBlock",
+     "conditions": [
+      {
+       "param": "attacking"
+      },
+      {
+       "param": "action",
+       "op": "==",
+       "value": 2
+      }
+     ],
+     "blend": 0.08,
+     "mode": "crossfade",
+     "priority": 1
+    },
+    {
+     "from": "placeBlock",
+     "to": "idleBlock",
+     "conditions": [
+      {
+       "param": "attacking",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "blend": 0.12,
+     "mode": "crossfade"
+    },
+    {
+     "from": "placeBlock",
+     "to": "idle",
+     "conditions": [
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 1
+      }
+     ],
+     "blend": 0.12,
+     "mode": "crossfade",
+     "priority": 2
+    },
+    {
+     "from": "idleBlock",
+     "to": "swingBlock",
+     "conditions": [
+      {
+       "param": "attacking"
+      },
+      {
+       "param": "action",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "blend": 0.08,
+     "mode": "crossfade",
+     "priority": 1
+    },
+    {
+     "from": "swingBlock",
+     "to": "idleBlock",
+     "conditions": [
+      {
+       "param": "actionHold",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "blend": 0.12,
+     "mode": "crossfade"
+    },
+    {
+     "from": "swingBlock",
+     "to": "idle",
+     "conditions": [
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 1
+      }
+     ],
+     "blend": 0.12,
+     "mode": "crossfade",
+     "priority": 2
+    },
+    {
+     "from": "idle",
+     "to": "idleTool2",
+     "conditions": [
+      {
+       "param": "heldKind",
+       "op": "==",
+       "value": 5
+      }
+     ],
+     "blend": 0.15,
+     "mode": "crossfade",
+     "priority": 2
+    },
+    {
+     "from": "idleTool2",
+     "to": "idle",
+     "conditions": [
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 5
+      }
+     ],
+     "blend": 0.15,
+     "mode": "crossfade"
+    },
+    {
+     "from": "idleTool2",
+     "to": "swingTool2",
+     "conditions": [
+      {
+       "param": "attacking"
+      },
+      {
+       "param": "action",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "blend": 0.08,
+     "mode": "crossfade",
+     "priority": 1
+    },
+    {
+     "from": "swingTool2",
+     "to": "idleTool2",
+     "conditions": [
+      {
+       "param": "actionHold",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "blend": 0.12,
+     "mode": "crossfade"
+    },
+    {
+     "from": "swingTool2",
+     "to": "idle",
+     "conditions": [
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 5
+      }
+     ],
+     "blend": 0.12,
+     "mode": "crossfade",
+     "priority": 2
+    },
+    {
+     "from": "idle",
+     "to": "idleTool",
+     "conditions": [
+      {
+       "param": "heldKind",
+       "op": "==",
+       "value": 3
+      }
+     ],
+     "blend": 0.15,
+     "mode": "crossfade",
+     "priority": 2
+    },
+    {
+     "from": "idleTool",
+     "to": "use",
+     "conditions": [
+      {
+       "param": "attacking"
+      },
+      {
+       "param": "action",
+       "op": "==",
+       "value": 1
+      }
+     ],
+     "blend": 0.08,
+     "mode": "crossfade",
+     "priority": 1
+    },
+    {
+     "from": "idleTool",
+     "to": "eat",
+     "conditions": [
+      {
+       "param": "attacking"
+      },
+      {
+       "param": "action",
+       "op": "==",
+       "value": 3
+      }
+     ],
+     "blend": 0.08,
+     "mode": "crossfade",
+     "priority": 1
+    },
+    {
+     "from": "idle",
+     "to": "idleBow",
+     "conditions": [
+      {
+       "param": "heldKind",
+       "op": "==",
+       "value": 6
+      }
+     ],
+     "blend": 0.15,
+     "mode": "crossfade",
+     "priority": 2
+    },
+    {
+     "from": "idleBow",
+     "to": "idle",
+     "conditions": [
+      {
+       "param": "heldKind",
+       "op": "!=",
+       "value": 6
+      }
+     ],
+     "blend": 0.15,
      "mode": "crossfade"
     }
    ]

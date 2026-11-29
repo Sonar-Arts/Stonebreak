@@ -20,14 +20,25 @@ public enum HeldKind {
     /** A placeable block: its hand mesh (SBO display mesh or a textured cube), a unit cube on the origin. */
     BLOCK,
     /**
-     * A tool or weapon (its SBO carries {@code tool} or {@code weapon} data) drawn as its voxelized sprite: the
-     * handle-to-tip diagonal of the image (bottom-left to top-right) along +Y, gripped like a handle.
+     * A one-handed weapon (its SBO carries {@code weapon} but no {@code tool} data: sword, dagger, war axe, staff)
+     * drawn as its voxelized sprite: the handle-to-tip diagonal of the image (bottom-left to top-right) along +Y,
+     * gripped like a handle.
      */
     TOOL,
     /** Any other sprite item (food, materials, a bucket): the image held upright, its front facing out. */
     ITEM,
     /** An item drawn as a 3D model ({@link ItemModels}): the model at its origin. */
-    MODEL;
+    MODEL,
+    /**
+     * A mining tool (its SBO carries {@code tool} data: pickaxes, shovels, axes; 2026-11-29): drawn and gripped like
+     * {@link #TOOL} but larger, and held with both hands (the left hand on the handle below the right).
+     */
+    TWO_HANDED,
+    /**
+     * A sprite item held in the LEFT hand (its SBO {@code held} grip is on {@code grip_l}: the bow; 2026-11-29): the
+     * left hand wraps the middle of its wood, the right hand draws the string.
+     */
+    BOW;
 
     private static final Map<Item, HeldKind> CACHE = new ConcurrentHashMap<>();
 
@@ -48,6 +59,8 @@ public enum HeldKind {
         if (ItemModels.of(item) != null) return MODEL;
         if (item instanceof ItemType type
                 && ((type.getAtlasX() >= 0 && type.getAtlasY() >= 0) || SpriteVoxelizer.isVoxelizable(type))) {
+            if (HeldGrips.isMiningTool(type)) return TWO_HANDED;
+            if (HeldGrips.isHeldInTheLeftHand(type)) return BOW;
             return HeldGrips.isToolOrWeapon(type) ? TOOL : ITEM;
         }
         return NONE;

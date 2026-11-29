@@ -1,49 +1,49 @@
 {
   "format": "stonebreak.heldGrips",
   "version": 1,
-  "comment": "Default grip per held kind (#458): socket, then position (blocks), rotation (XYZ Euler degrees) and uniform scale in that socket's frame, applied to the object's canonical held frame (sprite: centred, one unit across, the image's bottom-left-to-top-right diagonal along +Y, its front facing +Z; block: unit cube on the origin; model: its hand transform). The player model faces -Z with its right hand at +X; at rest the grip sockets carry the model axes. An object's SBO 'held' record overrides its kind's grip.",
+  "comment": "Default grip per held kind (#458): socket, then position (blocks), rotation (XYZ Euler degrees) and uniform scale in that socket's frame, applied to the object's canonical held frame (sprite: centred, one unit across, the image's bottom-left-to-top-right diagonal along +Y, its front facing +Z; block: unit cube on the origin; model: its hand transform). The player model faces -Z with its right hand at +X; at rest the grip sockets carry the model axes. An object's SBO 'held' record overrides its kind's grip. Tool and block grips (2026-11-29) are measured on the rebuilt player: a tool's handle (canonical +Y, the sprite's diagonal) runs through the finger tunnel of the player's `grip_tight` (one-handed) / `grip` (two-handed) hand pose with its head out of the index side, blade side (-X) along the knuckles and image front (+Z) toward the palm, about 40 cm long (a one-handed weapon; two_handed = a mining tool, 45 cm, the right hand just under its head); a block (12 cm) hangs under the palm of the `block` hand pose (palm down: top face on the palm, fingers hooked over its far edge, front face toward the wrist). Items (2026-11-29, user: \"all items should assume the grip of the sword by default (including the stick and torch)\") use the sword's grip: their image's bottom-left-to-top-right diagonal through the fist. A bow (held on grip_l) is gripped at the middle of its wood by the left `grip` hand: the bow's length up the thumb side, the string (the image's lower-right) away from the palm, toward the archer, the bow turned in the fist (diagonal across the palm, as a real bow grip: the left wrist stays straight with the arm aimed).",
   "kinds": {
     "block": {
       "socket": "grip_r",
       "position": [
-        0.0,
-        -0.05,
-        -0.1
+        -0.1188,
+        -0.0425,
+        0.0052
       ],
       "rotation": [
-        0.0,
-        0.0,
-        0.0
+        -66.39,
+        -21.4,
+        -80.06
       ],
-      "scale": 0.25
+      "scale": 0.12
     },
     "tool": {
       "socket": "grip_r",
       "position": [
-        0.0,
-        0.096,
-        -0.167
+        -0.05164,
+        0.0166,
+        -0.13674
       ],
       "rotation": [
-        -60.0,
-        -90.0,
-        0.0
+        98.49,
+        -68.049,
+        173.214
       ],
-      "scale": 0.55
+      "scale": 0.28
     },
     "item": {
       "socket": "grip_r",
       "position": [
-        0.0,
-        0.02,
-        -0.12
+        -0.05164,
+        0.0166,
+        -0.13674
       ],
       "rotation": [
-        -10.0,
-        90.0,
-        -45.0
+        98.49,
+        -68.049,
+        173.214
       ],
-      "scale": 0.3
+      "scale": 0.28
     },
     "model": {
       "socket": "grip_r",
@@ -58,6 +58,34 @@
         0.0
       ],
       "scale": 1.0
+    },
+    "two_handed": {
+      "socket": "grip_r",
+      "position": [
+        -0.04988,
+        -0.00688,
+        -0.06937
+      ],
+      "rotation": [
+        99.77,
+        -68.102,
+        174.484
+      ],
+      "scale": 0.32
+    },
+    "bow": {
+      "socket": "grip_l",
+      "position": [
+        0.1514,
+        0.0034,
+        -0.0135
+      ],
+      "rotation": [
+        -75.591,
+        -13.186,
+        -2.11
+      ],
+      "scale": 0.6
     }
   }
 }

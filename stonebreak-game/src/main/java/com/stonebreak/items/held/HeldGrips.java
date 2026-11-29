@@ -76,6 +76,27 @@ public final class HeldGrips {
         }
     }
 
+    /** Whether {@code type}'s SBO declares it a mining tool ({@code tool} data): held with both hands. */
+    static boolean isMiningTool(ItemType type) {
+        try {
+            SBOFormat.Document manifest = manifestOf(type);
+            return manifest != null && SboGameplay.of(manifest).hasTool();
+        } catch (RuntimeException ex) {
+            logger.warn("Failed to read the tool data of {}: {}", type, ex.getMessage());
+            return false;
+        }
+    }
+
+    /** Whether {@code type}'s SBO grip is on the left hand ({@code grip_l}): held like a bow. */
+    static boolean isHeldInTheLeftHand(ItemType type) {
+        try {
+            return heldData(type).map(h -> "grip_l".equals(h.socket())).orElse(false);
+        } catch (RuntimeException ex) {
+            logger.warn("Failed to read the held grip of {}: {}", type, ex.getMessage());
+            return false;
+        }
+    }
+
     private static Optional<HeldGrip> lookupOverride(Item item) {
         try {
             return heldData(item).map(HeldGrip::of);
