@@ -38,7 +38,7 @@ grep -qx "com.stonebreak.openmason.StonebreakPlugin" "$WORK/META-INF/services/co
   || err "no META-INF/services entry for StonebreakPlugin"
 for prefix in com/openmason/main/ com/openmason/api/ com/openmason/engine/format/ com/openmason/engine/ui/ \
               org/lwjgl/ io/github/humbleui/ imgui/ io/netty/ org/slf4j/ ch/qos/logback/ \
-              com/fasterxml/jackson/databind/ songs/ natives/; do
+              com/fasterxml/jackson/databind/ songs/ intro/ natives/; do
   if grep -q "^$prefix" "$WORK/entries.txt"; then err "drop-in carries $prefix (Open Mason provides it / not needed)"; fi
 done
 grep -q "module-info.class$" "$WORK/entries.txt" && err "drop-in carries a module-info.class"

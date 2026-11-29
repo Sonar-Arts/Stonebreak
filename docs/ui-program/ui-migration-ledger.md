@@ -144,7 +144,7 @@ These apply to every row unless the row says otherwise.
 
 | id | kind | owner | lifecycle | status |
 |---|---|---|---|---|
-| startup-intro | screen | `ui.startupIntro.SonarArtsIntroScreen` | shell-persistent | migrated |
+| startup-intro | screen | `ui.startupIntro.SonarArtsIntroScreen` | shell-persistent | retired |
 | main-menu | screen | `ui.MainMenu` | shell-persistent | migrated |
 | world-select | screen | `ui.worldSelect.WorldSelectScreen` | shell-persistent | migrated |
 | world-select-info-card | tooltip | `ui.worldSelect.WorldSelectScreen` (card state in `managers.WorldStateManager`) | shell-persistent | migrated |
@@ -257,54 +257,19 @@ These are never to be dropped. Each needs a host-code draw provider, a native sl
 
 ### startup-intro
 - **Kind:** screen.
-- **Owner:** `com.stonebreak.ui.startupIntro.SonarArtsIntroScreen`.
-  - Created at GS:91 and never disposed (`dispose` :247-250 is dead).
-  - The constructor registers an OpenAL sample, so it must be created after the sound system is up (GS:71-73).
-  - The scene is rebuilt on window resize, which drops the active rings (:107-123).
-- **Entry:**
-  - Initial state is STARTUP_INTRO (GSC:25).
-  - Exits to MAIN_MENU through `finish()` (:240-243).
-  - Timeline: submarine 1.8 s, hold 1.2 s, fade 1.0 s (`IntroConfig.java:26-28`).
-- **Input (existing):**
-  - Polled edge-detected Esc, Space and Enter skip (:222-233). Edge flags start false, so a key already held at launch skips at once.
-  - Left mouse press skips (MIR:90-91).
-  - Nothing else.
-- **Assets:**
-  - `/ui/startupIntro/SonarArts_Retro.png` (`render/SonarLogoRenderer.java:22`)
-  - `/sounds/StartupSonar.wav` (:63-65)
-- **Bindings/actions:** `setState(MAIN_MENU)` only.
-- **Layout:** proportional to 1920×1080 via `IntroConfig.scale` (:12-16). Ignores uiScale.
-- **Time:** frame dt via `GL:110-112` → `update(dt)`, tweens included.
-  - Bubble spawn is a per-frame probability (:146,153), so density depends on FPS.
-- **Sound:** sonar ping per ring every 0.6 s at volume 0.5, faded during the fade (:99-105, 138-142).
-- **Custom draw:** procedural Skija drawn as scanline circles, ellipse slices, segmented outlines, a 60-band ocean and caustics (`render/IntroPainter.java:43-110`, `OceanBackgroundRenderer.java:21-56`). The logo uses an `SRC_IN` tinted shadow.
-- **Fixtures:** none.
-- **Performance:** a new `Paint` per primitive. Caustics draw roughly `5×(h/4·s)` rects per frame.
-- **Fidelity:** `intro/intro-complete_1920x1080_s1` `intro/intro-t0-4_1920x1080_s1` `intro/intro-t0_1920x1080_s1` `intro/intro-t1-2_1920x1080_s1` `intro/intro-t2-4_1280x720_s0_75` `intro/intro-t2-4_1920x1080_s1` `intro/intro-t2-4_1921x1081_s1_25` `intro/intro-t2-4_3840x2160_s2` `intro/intro-t3-5_1920x1080_s1`
-- **Migration (#301; migrated, legacy removed in #302):** shipped as `ui/documents/intro.sbui` (`UI/stonebreak/ui/screens/intro.omui`), the
-  STARTUP_INTRO state screen (`ui.startupIntro.IntroDocument`, registered in `GameScreens` and shown at once since the game
-  starts in that state); legacy renderer removed in #302.
-  - **Timeline = host:** the simulation moved unchanged into `ui.startupIntro.IntroScene` (phases, rings + pings, bubbles,
-    reveal, fade; an injectable `RandomGenerator`, `ThreadLocalRandom` in the game), so the legacy renderer
-    (`SonarArtsIntroScreen.paintLegacy`), the document and the providers show one scene. Deterministic for a seed and a
-    sequence of steps (`IntroFixtures`, the first deterministic intro captures).
-  - **Explicit clock:** before each paint `IntroDocument` sizes the scene, publishes `stonebreak:screen.intro` and sets
-    the document's `intro` clock to the scene's time; animations authored in the intro must use that clock.
-  - **Document:** providers `stonebreak:intro-ocean` (bands, caustics) and `stonebreak:intro-sonar` (rings, bubbles,
-    submarine) around the logo Image and its shadow Image (`-sb-tint: #00000096` = the legacy SRC_IN tint), opacity bound
-    to `intro.reveal`, placed from `intro.logo` (`SonarLogoRenderer.placement`, the one float placement rule: nearest
-    sampling picks the legacy texels), and the fade box (`black_alpha` = `IntroConfig.withAlpha`). The logo moved to the
-    shared `ui/shared/stonebreak/ui/images/sonar_arts_retro.png` (the legacy renderer reads it there).
-  - **Engine:** a lone `Image` (no children, background, border, surface, symbol, shadow, focus ring) now carries its
-    opacity and `-sb-tint` on the sprite paint instead of layers (`SpritePainter.withElementPaint`): one draw, as a legacy
-    `drawImageRect` with an alpha paint; layers had parted by 2 levels at partial reveal.
-  - **Input:** Esc/Space/Enter key-down (no repeat) and a left press anywhere request `stonebreak:screen.intro.skip`.
-    Difference: a key already held at launch no longer skips (the legacy edge tracker started false); only a press does.
-  - Providers in the editor preview show a seeded demo scene stepped to 2.5 s.
-- **Gate:** `ui.startupIntro.IntroDocumentGateTest` (9 cases: six moments of the seeded timeline at 1920x1080 incl. a
-  20 % reveal and the fade, the revealed logo at the other standard viewports; logo geometry `FLOAT_EXACT`, pixels
-  `EXACT`, 0 px; skip input; the `intro` clock), `IntroSceneTest` (phases end once near 4 s, pings, seed replay).
-
+- **Owner:** `com.stonebreak.ui.startupIntro.SonarArtsIntroScreen` (now the film player).
+- **History:** the procedural intro (scanline ocean, sonar rings, 2D submarine, retro logo PNG, `StartupSonar.wav`; the
+  #301 document with providers `stonebreak:intro-ocean` / `stonebreak:intro-sonar` and its 0-px gate
+  `IntroDocumentGateTest` over the frozen `intro/*` captures) was migrated in #301 and its legacy renderer removed in #302.
+- **Decision:** (2026-11-29, user) retired: the procedural intro, its `IntroScene`/`IntroConfig`/painters/entities/tweens,
+  `IntroSceneProvider`, `StartupSonar.wav`, the gate and its frozen captures were deleted. Instead the intro is a
+  pre-rendered film: `intro/sonar_arts_intro.mpg` (MPEG-1, 1920x1080, 24 fps, 17 s; rendered in Blender, sources in
+  `~/Videos/Sonar Arts Logo/`) decoded natively by the engine's Cenda video module (`cmv_*`, Java
+  `com.openmason.engine.video.CendaVideo`) and `intro/sonar_arts_intro.ogg` on the music bus, one wall clock for both
+  (`ui.startupIntro.IntroVideo`). The document `ui/documents/intro.sbui` is one full-window `stonebreak:intro-video`
+  provider (aspect-fit over black) plus the same skip input (Esc/Space/Enter key-down, left press); contract
+  `stonebreak:screen.intro` 2 (`time`, `duration`, `phase`). Without the decoder or the film the intro is skipped (logged).
+  Nothing to gate against: there is no legacy picture left; `IntroDocumentTest` covers activation, skip and the clock.
 ### main-menu
 - **Kind:** screen.
 - **Owner:** `com.stonebreak.ui.MainMenu` with `ui.mainMenu.{MainMenuStage, SkijaMainMenuRenderer, SpaceBackgroundRenderer, SplashTextManager}`.

@@ -4,82 +4,133 @@ import com.openmason.engine.audio.SoundSystem;
 import com.stonebreak.core.Game;
 import com.stonebreak.core.GameState;
 
-import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.LongSupplier;
 
 /**
- * Sonar Arts intro screen: ocean + green sonar pulses + submarine + retro
- * logo reveal, then a fade-to-black hand-off into the main menu. Direct port
- * of the submarine/sonar slice of TheMythalProphecy's StartupAnimationState
- * with the flash transition and airship/sky portions removed.
+ * The Sonar Arts intro: the pre-rendered film ({@link IntroVideo}) with its soundtrack, then the hand-off
+ * to the terrain model's setup screen or the main menu. Esc, Space, Enter or a left press skip it.
  *
- * <p>The simulation and timeline are {@link IntroScene}; the shipped document
- * {@code ui/documents/intro.sbui} ({@link IntroDocument}, the STARTUP_INTRO state screen) shows it.
+ * <p>The film and the soundtrack run on one clock: the wall time since the first update, so a slow frame
+ * (shader compiles, the first decode) never pulls the picture out of step with the audio. The film is
+ * opened off the main thread (the decoder counts its frames once, ~0.75 s); the screen stays black and the
+ * clock waits until it is ready. Without the native video decoder or the film the intro is skipped (logged).
+ *
+ * <p>The shipped document {@code ui/documents/intro.sbui} ({@link IntroDocument}, the STARTUP_INTRO state
+ * screen) shows it through the {@code stonebreak:intro-video} provider.
  */
 public final class SonarArtsIntroScreen {
 
     /** The shipped document: {@code ui/documents/intro.sbui}. */
     public static final String DOCUMENT_ID = "intro";
 
-    private final IntroScene scene;
+    static final String SOUND_NAME = "SonarArtsIntro";
+    /** The soundtrack's fade when the intro is skipped. */
+    static final float SKIP_FADE_SECONDS = 0.35f;
 
-    private static final String SONAR_SOUND_NAME = "StartupSonar";
-    private static final String SONAR_SOUND_RESOURCE = "/sounds/StartupSonar.wav";
-    private boolean sonarSoundRegistered;
+    private final CompletableFuture<IntroVideo.Frames> loading;
+    private IntroVideo video;
+    private final LongSupplier clock;
+    private final Runnable handOff;
+    private boolean soundRegistered;
+    private long voice;
+    private long startNanos = -1;
+    private boolean finished;
 
     public SonarArtsIntroScreen() {
-        this.scene = new IntroScene(ThreadLocalRandom.current(), this::playSonarPing);
-        registerSonarSound();
+        this(CompletableFuture.supplyAsync(IntroVideo::openShipped), System::nanoTime,
+            SonarArtsIntroScreen::enterNextScreen);
+        registerSound();
     }
 
-    private void registerSonarSound() {
-        if (sonarSoundRegistered) return;
+    /** Tests: a given film, clock and hand-off; no audio. */
+    SonarArtsIntroScreen(IntroVideo video, LongSupplier clock, Runnable handOff) {
+        this((CompletableFuture<IntroVideo.Frames>) null, clock, handOff);
+        this.video = video;
+    }
+
+    private SonarArtsIntroScreen(CompletableFuture<IntroVideo.Frames> loading, LongSupplier clock, Runnable handOff) {
+        this.loading = loading;
+        this.clock = clock;
+        this.handOff = handOff;
+    }
+
+    private void registerSound() {
         SoundSystem sound = SoundSystem.getInstance();
         if (sound == null) return;
         try {
-            com.stonebreak.audio.GameSoundLoader.load(sound, SONAR_SOUND_NAME, SONAR_SOUND_RESOURCE);
-            // Only treat as registered if the buffer actually loaded, so we don't spam
-            // "Sound not found" on every ping when the resource/codec failed.
-            sonarSoundRegistered = sound.isSoundLoaded(SONAR_SOUND_NAME);
+            com.stonebreak.audio.GameSoundLoader.load(sound, SOUND_NAME, IntroVideo.AUDIO_RESOURCE);
+            soundRegistered = sound.isSoundLoaded(SOUND_NAME);
         } catch (Throwable t) {
-            // Intro sound is cosmetic — if the audio device is unavailable or the resource
-            // is missing, the intro still plays silently rather than crashing.
-            System.err.println("[SonarIntro] Failed to register sonar sound: " + t.getMessage());
+            // The soundtrack is cosmetic: no audio device or a missing resource plays the film silently.
+            System.err.println("[SonarIntro] Failed to load the intro soundtrack: " + t.getMessage());
         }
     }
 
-    private void playSonarPing(double volume) {
-        if (!sonarSoundRegistered || volume <= 0) return;
+    private void startSound() {
+        if (!soundRegistered) return;
         SoundSystem sound = SoundSystem.getInstance();
-        if (sound != null) sound.playSoundWithVolume(SONAR_SOUND_NAME, (float) volume);
+        if (sound != null) {
+            voice = sound.play(SOUND_NAME, SoundSystem.BUS_MUSIC, 1f, 1f, false, false, 100, 0, 0, 0);
+        }
     }
 
-    /** The intro's simulation and timeline (also what the intro document and its providers show). */
-    public IntroScene scene() {
-        return scene;
+    private void stopSound(float fadeSeconds) {
+        if (voice != 0) {
+            SoundSystem sound = SoundSystem.getInstance();
+            if (sound != null) {
+                sound.stopVoice(voice, fadeSeconds);
+            }
+        }
+        voice = 0;
     }
 
+    /** The intro's film and timeline (what the intro document and its provider show); null while it opens. */
+    public IntroVideo video() {
+        return video;
+    }
+
+    /** Advances the intro; once the film is open the first call starts it and its soundtrack. */
     public void update(float deltaTime) {
-        if (scene.update(deltaTime)) {
+        if (finished) return;
+        if (video == null) {
+            if (!loading.isDone()) return; // still opening: black screen, clock not started
+            video = new IntroVideo(loading.join()); // openShipped never throws: null = no film
+        }
+        long now = clock.getAsLong();
+        if (startNanos < 0) {
+            startNanos = now;
+            startSound();
+        }
+        if (video.seek((now - startNanos) / 1e9)) {
             finish();
         }
     }
 
-    /** Sizes the scene to the window (first frame, resize); the document calls it before each paint. */
-    public void enterIfNeeded(int width, int height) {
-        scene.enter(width, height);
-    }
-
     public void skipToMainMenu() {
-        if (scene.phase() == IntroScene.Phase.COMPLETE) return;
+        if (finished) return;
+        stopSound(SKIP_FADE_SECONDS);
         finish();
     }
 
     private void finish() {
-        scene.complete();
-        // The terrain model's first-launch setup (or an update) gets its own screen; otherwise straight on.
+        finished = true;
+        if (video != null) {
+            video.complete();
+        } else if (loading != null) {
+            loading.thenAccept(f -> { if (f != null) f.close(); }); // skipped while still opening
+        }
+        voice = 0; // a film that ran to its end has already faded its own soundtrack out
+        handOff.run();
+    }
+
+    /** The terrain model's first-launch setup (or an update) gets its own screen; otherwise the main menu. */
+    private static void enterNextScreen() {
         boolean setup = com.stonebreak.world.generation.diffusion.tgmpipe.ModelSetup.getInstance().shouldShowScreen();
         Game.getInstance().setState(setup ? GameState.MODEL_SETUP : GameState.MAIN_MENU);
     }
 
-    public boolean isComplete() { return scene.phase() == IntroScene.Phase.COMPLETE; }
+    public boolean isComplete() {
+        return finished;
+    }
 }

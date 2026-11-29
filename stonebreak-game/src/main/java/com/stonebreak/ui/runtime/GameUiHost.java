@@ -105,9 +105,9 @@ import java.util.function.Consumer;
  *       ({@link com.stonebreak.ui.runtime.contracts.CharacterSheetContracts}, #301)</td></tr>
  *   <tr><td>{@code stonebreak:battle} 1</td><td>root {@code battleHud}; {@code stonebreak:battle.pointer}
  *       ({@link com.stonebreak.ui.runtime.contracts.BattleHudContracts}, #301)</td></tr>
- *   <tr><td>{@code stonebreak:screen.intro} 1</td><td>root {@code intro} (time, phase, reveal, fade,
- *       scale) and {@code stonebreak:screen.intro.skip}
- *       ({@link com.stonebreak.ui.runtime.contracts.IntroContracts}, #301)</td></tr>
+ *   <tr><td>{@code stonebreak:screen.intro} 2</td><td>root {@code intro} (time, duration, phase of the
+ *       pre-rendered film) and {@code stonebreak:screen.intro.skip}
+ *       ({@link com.stonebreak.ui.runtime.contracts.IntroContracts})</td></tr>
  *   <tr><td>{@code stonebreak:crosshair} 1</td><td>root {@code crosshair}: the applied crosshair
  *       ({@link com.stonebreak.ui.runtime.contracts.CrosshairContracts}, #301)</td></tr>
  *   <tr><td>{@code stonebreak:hotbar} 1</td><td>collection {@code hotbar} ({@code hotbar:0..8}, the
@@ -1193,9 +1193,9 @@ public final class GameUiHost {
         }
 
         @Override
-        public com.stonebreak.ui.startupIntro.IntroScene introScene() {
+        public com.stonebreak.ui.startupIntro.IntroVideo introVideo() {
             Game game = Game.getInstance();
-            return game == null || game.getStartupIntroScreen() == null ? null : game.getStartupIntroScreen().scene();
+            return game == null || game.getStartupIntroScreen() == null ? null : game.getStartupIntroScreen().video();
         }
 
         @Override

@@ -602,19 +602,9 @@
       "fraction": 0.4
     },
     "intro": {
-      "time": 2.4,
-      "phase": "hold",
-      "reveal": 1,
-      "fade": 0,
-      "scale": 1,
-      "logo": {
-        "x": 360,
-        "y": 194.4,
-        "width": 1200,
-        "height": 324,
-        "shadowX": 364,
-        "shadowY": 198.4
-      }
+      "time": 9,
+      "duration": 17,
+      "phase": "playing"
     },
     "chat": {
       "open": true,

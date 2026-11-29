@@ -6,10 +6,10 @@ import com.stonebreak.ui.runtime.screens.DocumentScreenHost;
 import com.stonebreak.ui.runtime.screens.PresentedDocument;
 
 /**
- * The STARTUP_INTRO state screen as the shipped {@code ui/documents/intro.sbui} (#301). Before each paint
- * it sizes the scene to the window, publishes {@code stonebreak:screen.intro} and sets the document's
- * {@code intro} clock to the scene's time (the intro's explicit clock: clips on it follow the timeline,
- * never the frame clock).
+ * The STARTUP_INTRO state screen as the shipped {@code ui/documents/intro.sbui}: the pre-rendered film
+ * through the {@code stonebreak:intro-video} provider plus the skip input. Before each paint it publishes
+ * {@code stonebreak:screen.intro} and sets the document's {@code intro} clock to the film's time (the
+ * intro's explicit clock: anything animated on it follows the film, never the frame clock).
  */
 public final class IntroDocument extends PresentedDocument {
 
@@ -29,10 +29,10 @@ public final class IntroDocument extends PresentedDocument {
         if (s == null) {
             return false;
         }
-        intro.enterIfNeeded(width, height);
         GameUiHost.get().intro().poll();
         if (s.view() != null) {
-            s.view().instance().clocks().set(CLOCK, intro.scene().time());
+            IntroVideo film = intro.video();
+            s.view().instance().clocks().set(CLOCK, film == null ? 0 : film.time());
         }
         return super.paint(width, height);
     }

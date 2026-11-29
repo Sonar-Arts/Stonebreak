@@ -127,9 +127,10 @@
                                 <filter>
                                     <artifact>com.stonebreak:stonebreak-game</artifact>
                                     <excludes>
-                                        <!-- Game runtime only: music (~126 MB), the worldgen natives, the
-                                             game's logging config (Open Mason's own applies). -->
+                                        <!-- Game runtime only: music (~126 MB), the intro film (~12 MB), the
+                                             worldgen natives, the game's logging config (Open Mason's own applies). -->
                                         <exclude>songs/**</exclude>
+                                        <exclude>intro/**</exclude>
                                         <exclude>natives/**</exclude>
                                         <exclude>logback.xml</exclude>
                                     </excludes>

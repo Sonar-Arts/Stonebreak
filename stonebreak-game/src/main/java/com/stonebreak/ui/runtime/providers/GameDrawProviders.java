@@ -27,8 +27,8 @@ import java.util.function.Supplier;
  *       player/mob previews ({@code DrawProvider} {@code params})</li>
  *   <li>{@value ClassGaugeProvider#ID} v{@value ClassGaugeProvider#VERSION}: the selected class's HUD gauge
  *       (Skia only, the game's player; {@code params.classId})</li>
- *   <li>{@value IntroSceneProvider#OCEAN_ID} and {@value IntroSceneProvider#SONAR_ID}
- *       v{@value IntroSceneProvider#VERSION}: the startup intro's procedural layers (Skia only, the game's scene)</li>
+ *   <li>{@value IntroVideoProvider#ID} v{@value IntroVideoProvider#VERSION}: the startup intro's pre-rendered
+ *       film (Skia only, the game's {@code IntroVideo}; black without a game)</li>
  *   <li>{@value ElmFillProvider#ID} v{@value ElmFillProvider#VERSION}: the recipe book's elm-wood pane (Skia only)</li>
  *   <li>{@value TerrainMapProvider#ID} v{@value TerrainMapProvider#VERSION}: the terrain mapper's live map (Skia only)</li>
  *   <li>{@value AbilityIconProvider#ID} v{@value AbilityIconProvider#VERSION}: a class or ability icon (Skia only)</li>
@@ -58,8 +58,7 @@ public final class GameDrawProviders implements AutoCloseable {
         Map.entry(FurnaceCrucibleProvider.RINGS_ID, FurnaceCrucibleProvider.VERSION),
         Map.entry(DirtBackdropProvider.ID, DirtBackdropProvider.VERSION),
         Map.entry(ClassGaugeProvider.ID, ClassGaugeProvider.VERSION),
-        Map.entry(IntroSceneProvider.OCEAN_ID, IntroSceneProvider.VERSION),
-        Map.entry(IntroSceneProvider.SONAR_ID, IntroSceneProvider.VERSION),
+        Map.entry(IntroVideoProvider.ID, IntroVideoProvider.VERSION),
         Map.entry(ChatEmojiProvider.ID, ChatEmojiProvider.VERSION),
         Map.entry(ElmFillProvider.ID, ElmFillProvider.VERSION),
         Map.entry(TerrainMapProvider.ID, TerrainMapProvider.VERSION),
@@ -96,8 +95,7 @@ public final class GameDrawProviders implements AutoCloseable {
         map.put(FurnaceCrucibleProvider.RINGS_ID, FurnaceCrucibleProvider.rings());
         map.put(DirtBackdropProvider.ID, new DirtBackdropProvider());
         map.put(ClassGaugeProvider.ID, new ClassGaugeProvider(player, typeface));
-        map.put(IntroSceneProvider.OCEAN_ID, IntroSceneProvider.ocean(IntroSceneProvider::gameScene));
-        map.put(IntroSceneProvider.SONAR_ID, IntroSceneProvider.sonar(IntroSceneProvider::gameScene));
+        map.put(IntroVideoProvider.ID, new IntroVideoProvider(IntroVideoProvider::gameVideo));
         map.put(ChatEmojiProvider.ID, new ChatEmojiProvider());
         map.put(ElmFillProvider.ID, new ElmFillProvider());
         map.put(TerrainMapProvider.ID, new TerrainMapProvider(TerrainMapProvider::gameState, typeface));
@@ -160,8 +158,7 @@ public final class GameDrawProviders implements AutoCloseable {
             Map.entry(FurnaceCrucibleProvider.RINGS_ID, FurnaceCrucibleProvider.rings()),
             Map.entry(DirtBackdropProvider.ID, new DirtBackdropProvider()),
             Map.entry(ClassGaugeProvider.ID, new ClassGaugeProvider(() -> null, () -> null)),
-            Map.entry(IntroSceneProvider.OCEAN_ID, IntroSceneProvider.ocean(() -> null)),
-            Map.entry(IntroSceneProvider.SONAR_ID, IntroSceneProvider.sonar(() -> null)),
+            Map.entry(IntroVideoProvider.ID, new IntroVideoProvider(() -> null)),
             Map.entry(ChatEmojiProvider.ID, new ChatEmojiProvider()),
             Map.entry(ElmFillProvider.ID, new ElmFillProvider()),
             Map.entry(TerrainMapProvider.ID, new TerrainMapProvider(() -> null, () -> null)),
