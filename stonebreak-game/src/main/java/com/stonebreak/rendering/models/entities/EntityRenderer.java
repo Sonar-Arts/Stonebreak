@@ -195,7 +195,9 @@ public class EntityRenderer {
     public void renderFirstPersonBody(com.stonebreak.player.animation.FirstPersonPose pose, Matrix4f viewMatrix,
                                       com.stonebreak.world.World world, org.joml.Vector3dc cameraPos) {
         if (!initialized || pose == null || !pose.valid()) return;
-        playerFigureRenderer.renderFirstPerson(pose, viewMatrix, world, cameraPos);
+        playerFigureRenderer.renderFirstPerson(pose,
+                com.stonebreak.core.Game.getPlayer() != null ? com.stonebreak.core.Game.getPlayer().mounts() : null,
+                viewMatrix, world, cameraPos);
     }
 
     /**
@@ -382,6 +384,7 @@ public class EntityRenderer {
                 sbeEntityRenderer.renderWireframePosed(body.asset(),
                         com.openmason.engine.entity.model.EntityAsset.DEFAULT_VARIANT, body.palette(), body.base(),
                         viewMatrix, projectionMatrix, color, body.appearance());
+                playerFigureRenderer.garments().renderWireframe(body, viewMatrix, projectionMatrix, color);
             }
         }
     }

@@ -46,7 +46,16 @@ class PlayerAppearanceTest {
     void defaultsCoverEveryCatalogSlot() {
         CosmeticCatalog catalog = CosmeticCatalog.get();
         PlayerAppearance d = PlayerAppearance.defaults(catalog);
-        for (CosmeticCatalog.Slot s : catalog.slots()) assertEquals(CosmeticCatalog.NONE, d.item(s.name()));
+        for (CosmeticCatalog.Slot s : catalog.slots()) {
+            assertEquals(s.defaultItem() != null ? s.defaultItem() : CosmeticCatalog.NONE, d.item(s.name()));
+        }
+        // User 2026-11-29: by default the player wears all of their clothes - every garment slot has its piece.
+        assertEquals(7, catalog.garmentSlots().size());
+        for (CosmeticCatalog.Slot s : catalog.garmentSlots()) {
+            assertNotNull(s.defaultItem(), s.name());
+            assertNotNull(catalog.item(d.item(s.name())), s.name());
+        }
+        assertEquals(CosmeticCatalog.NONE, d.item("hat"), "no hat by default (user 2026-11-29: the top hat is the exception)");
         for (CosmeticCatalog.Tint t : catalog.tints()) assertEquals(t.defaultRgb(), d.tints().get(t.name()));
         assertNull(d.problem(catalog));
     }
@@ -73,10 +82,39 @@ class PlayerAppearanceTest {
         assertNotNull(d.withItem("hat", "MALE_HAIR_1").problem(catalog), "item in the wrong slot");
         assertNotNull(d.withItem("cape", "NONE").problem(catalog), "unknown slot");
         assertNotNull(d.withTint("glow", 0xffffff).problem(catalog), "unknown tint");
-        // A partial record is completed with the defaults.
+        assertNotNull(d.withItem("trousers", "NONE").problem(catalog), "a required slot is never empty");
+        assertNull(d.withItem("boots", "NONE").problem(catalog), "an optional garment may come off");
+        assertNotNull(d.withItem("boots", "TRAVELER_JACKET").problem(catalog), "garment in the wrong slot");
+        // A partial record (an old save: hat/hair/accessory only) is completed with the defaults - the outfit.
         PlayerAppearance partial = new PlayerAppearance(Map.of("hat", "TOP_HAT"), Map.of(), Map.of());
         assertNull(partial.problem(catalog));
         assertEquals(PlayerAppearance.defaults().withItem("hat", "TOP_HAT"), partial.withDefaults(catalog));
+        assertEquals("TRAVELER_JACKET", partial.withDefaults(catalog).item("jacket"));
+    }
+
+    @Test
+    void garmentSlotsFollowTheirRules() throws Exception {
+        ObjectMapper m = new ObjectMapper();
+        String head = "{\"format\":\"stonebreak.cosmetics\",\"version\":2,";
+        CosmeticCatalog c = CosmeticCatalog.parse(m.readTree(head
+                + "\"slots\":[{\"name\":\"coat\",\"kind\":\"garment\",\"default\":\"COAT\",\"required\":true}],"
+                + "\"items\":[{\"id\":\"COAT\",\"slot\":\"coat\",\"asset\":\"/c.sbe\",\"covers\":[\"coat\"]}]}"));
+        CosmeticCatalog.Slot coat = c.slot("coat");
+        assertTrue(coat.garment() && coat.required());
+        assertNull(coat.socket(), "a garment hangs on no socket");
+        assertEquals(java.util.List.of("coat"), c.item("COAT").covers());
+        assertThrows(IllegalArgumentException.class, () -> CosmeticCatalog.parse(m.readTree(head
+                + "\"slots\":[{\"name\":\"coat\",\"kind\":\"garment\",\"required\":true}]}")),
+                "a required slot needs a default");
+        assertThrows(IllegalArgumentException.class, () -> CosmeticCatalog.parse(m.readTree(head
+                + "\"slots\":[{\"name\":\"coat\",\"kind\":\"garment\",\"default\":\"HAT\"}],"
+                + "\"items\":[]}")), "a default must be one of the slot's items");
+        assertThrows(IllegalArgumentException.class, () -> CosmeticCatalog.parse(m.readTree(head
+                + "\"slots\":[{\"name\":\"coat\",\"kind\":\"garment\"}],"
+                + "\"items\":[{\"id\":\"C\",\"slot\":\"coat\",\"asset\":\"/c.sbe\",\"socket\":\"Back\"}]}")),
+                "a garment names no socket");
+        assertThrows(IllegalArgumentException.class, () -> CosmeticCatalog.parse(m.readTree(head
+                + "\"slots\":[{\"name\":\"coat\",\"kind\":\"cape\"}]}")), "unknown kind");
     }
 
     @Test
@@ -98,6 +136,7 @@ class PlayerAppearanceTest {
             EntityAsset asset = GameSbeAssets.loadAttachableResource(item.asset());
             assertNotNull(asset.geometryFor(EntityAsset.DEFAULT_VARIANT), item.id());
             if (item.variant() != null) assertTrue(asset.variants().containsKey(item.variant()), item.id());
+            if (catalog.slot(item.slot()).garment()) continue;   // posed with the skeleton (GarmentRendererTest)
             assertTrue(sockets.find(catalog.socketOf(item)) >= 0, item.id() + " socket " + catalog.socketOf(item));
         }
     }
@@ -114,9 +153,27 @@ class PlayerAppearanceTest {
         assertNotNull(mounts.get("accessory"));
         assertNull(mounts.get("hair"));
         assertNotNull(mounts.get("weapon_r"), "other mounts are left alone");
+        assertNotNull(mounts.garment("jacket"), "the outfit is worn as garments, not mounts");
+        assertNull(mounts.get("jacket"));
         AppearanceMounts.apply(PlayerAppearance.defaults(), mounts);
         assertNull(mounts.get("hat"));
         assertNull(mounts.get("accessory"));
+        AppearanceMounts.apply(PlayerAppearance.defaults().withItem("boots", "NONE"), mounts);
+        assertNull(mounts.garment("boots"), "a garment comes off");
+        assertNotNull(mounts.garment("belt"));
+        assertNotNull(mounts.get("weapon_r"), "other mounts are left alone");
+    }
+
+    @Test
+    void theTopHatHasItsOwnSocketFittedToThePlayersHead() {
+        // The player's Tophat socket carries the top hat's fit (OM SB_PlayerChar character); other hats and other
+        // hosts (goblin loadouts) keep Hatzone.
+        CosmeticCatalog catalog = CosmeticCatalog.get();
+        assertEquals("Tophat", catalog.socketOf(catalog.item("TOP_HAT")));
+        assertEquals("Hatzone", catalog.socketOf(catalog.item("PIRATE_HAT")));
+        var socket = PlayerCharacter.get().socket("Tophat").orElseThrow();
+        assertTrue(socket.pos().y() < PlayerCharacter.get().height(), "the brim sits below the top of the head");
+        assertTrue(socket.pos().y() > PlayerCharacter.get().eyeHeight(), "and above the eyes");
     }
 
     @Test
@@ -126,6 +183,7 @@ class PlayerAppearanceTest {
         decoy.setOwnerPlayerId(7);
         try {
             assertNull(ann.lookMounts().get("hat"), "nothing known yet");
+            assertNotNull(ann.lookMounts().garment("jacket"), "an unknown look is the default one: dressed, never bare");
             KnownLooks.put(7, PlayerAppearance.defaults().withItem("hat", "TOP_HAT"));
             assertNotNull(ann.lookMounts().get("hat"));
             assertNotNull(decoy.lookMounts().get("hat"), "the decoy wears its caster's look");

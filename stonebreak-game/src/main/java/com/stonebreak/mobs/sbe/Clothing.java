@@ -55,6 +55,24 @@ public final class Clothing {
         }
     }
 
+    /**
+     * Puts the skinned garment {@code resourcePath} ({@code variant}) on as garment {@code name}, hiding the body's
+     * vertex groups {@code hides} while worn; replaces whatever garment {@code name} was. A null path just takes it
+     * off, and so does an asset that fails to load (never leave the previous one on).
+     */
+    public static void wearGarment(BodyMounts mounts, String name, String resourcePath, String variant,
+                                   java.util.Set<String> hides) {
+        mounts.removeGarment(name);
+        if (resourcePath == null) return;
+        try {
+            EntityAsset asset = GameSbeAssets.loadAttachableResource(resourcePath);
+            mounts.putGarment(new BodyMounts.Garment(name, asset,
+                    variant != null ? variant : EntityAsset.DEFAULT_VARIANT, hides));
+        } catch (Exception e) {
+            System.err.println("Failed to load garment asset " + resourcePath + ": " + e.getMessage());
+        }
+    }
+
     /** {@code wear} with the mount named after its socket (one item per socket: goblin loadouts). */
     public static void wear(BodyMounts mounts, String socket, String resourcePath, String variant) {
         wear(mounts, socket, socket, resourcePath, variant);

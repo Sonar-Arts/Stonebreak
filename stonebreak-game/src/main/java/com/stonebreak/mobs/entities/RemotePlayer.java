@@ -124,6 +124,8 @@ public class RemotePlayer extends LivingEntity {
 
     /** The known-looks revision this body is dressed in (#459); -1 = not dressed yet. */
     private int lookRevision = -1;
+    /** {@link #lookRevision} of a body dressed in the default look while its own is unknown. */
+    private static final int DEFAULT_LOOK = -2;
 
     /** Whose look this body wears (#459): its own player's; a decoy wears its caster's. */
     protected int lookOwnerId() {
@@ -141,6 +143,11 @@ public class RemotePlayer extends LivingEntity {
         if (e != null && e.revision() != lookRevision) {
             com.stonebreak.player.appearance.AppearanceMounts.apply(e.look(), mounts);
             lookRevision = e.revision();
+        } else if (e == null && lookRevision == -1) {
+            // No look known yet: the catalog's default look (the outfit), never a bare body.
+            com.stonebreak.player.appearance.AppearanceMounts.apply(
+                    com.stonebreak.player.appearance.PlayerAppearance.defaults(), mounts);
+            lookRevision = DEFAULT_LOOK;
         }
         return mounts;
     }
@@ -185,18 +192,6 @@ public class RemotePlayer extends LivingEntity {
      * first client visual update.
      */
     public com.stonebreak.player.animation.PlayerBodyAnimator bodyAnimator() { return bodyAnimator; }
-
-    /** Vertex groups the body hides (covered skin, OpenMason #172); kept across body re-creation. */
-    private java.util.Set<String> hiddenBodyGroups =
-            java.util.Set.copyOf(com.stonebreak.player.appearance.CoveredSkin.wornGroups(null));
-
-    /** Hides the skin the given garments cover on this body (see {@code Player.coverSkin}). */
-    public void coverSkin(java.util.Collection<String> garments) {
-        hiddenBodyGroups = java.util.Set.copyOf(com.stonebreak.player.appearance.CoveredSkin.wornGroups(garments));
-        if (bodyAnimator != null) bodyAnimator.setHiddenGroups(hiddenBodyGroups);
-    }
-
-    public java.util.Set<String> hiddenBodyGroups() { return hiddenBodyGroups; }
 
     /** Horizontal speed from the last displacement, blocks/second (the body graph's {@code speed}). */
     public float getHorizontalSpeed() { return horizontalSpeed; }
@@ -272,7 +267,6 @@ public class RemotePlayer extends LivingEntity {
     protected boolean animateBody(float deltaTime) {
         if (bodyAnimator == null) {
             bodyAnimator = com.stonebreak.player.animation.PlayerBodyAnimator.player();
-            bodyAnimator.setHiddenGroups(hiddenBodyGroups);
         }
         // The bow draw is timed from the replicated flag's rise at the base draw speed (the owner's proficiency
         // speeds its own draw; the estimate only shapes this body's pose).

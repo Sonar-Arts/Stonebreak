@@ -17,8 +17,6 @@ final class PlayerBodyAnimation {
     private final PlayerBodyOrientation bodyOrientation = new PlayerBodyOrientation();
     private final PlayerPoseInputs inputs = new PlayerPoseInputs();
     private PlayerBodyAnimator animator;
-    /** Vertex groups the body hides (covered skin, #172); applied to the animator once it exists. */
-    private java.util.Set<String> hiddenGroups = com.stonebreak.player.appearance.CoveredSkin.wornGroups(null);
 
     /** Turns the body (movement / look; a seat overrides it). */
     void orient(float dt, Vector3f velocity, Vector3f cameraFront, boolean seated, float seatYaw) {
@@ -32,7 +30,6 @@ final class PlayerBodyAnimation {
                  int heldKind, float bowDraw, PlayerBodyAnimator.Events events) {
         if (animator == null) {
             animator = PlayerBodyAnimator.player();
-            animator.setHiddenGroups(hiddenGroups);
         }
         inputs.set(stateFlags, horizontalSpeed, seated, headYaw, headPitch).held(heldKind, bowDraw);
         // The owner may see this body in first person (#462): the view layer only shapes that view, never the body.
@@ -41,14 +38,6 @@ final class PlayerBodyAnimation {
     }
 
     PlayerBodyOrientation getBodyOrientation() { return bodyOrientation; }
-
-    /** Hides these vertex groups on the body in every pass (see {@link PlayerBodyAnimator#setHiddenGroups}). */
-    void setHiddenGroups(java.util.Collection<String> groups) {
-        hiddenGroups = groups == null ? java.util.Set.of() : java.util.Set.copyOf(groups);
-        if (animator != null) animator.setHiddenGroups(hiddenGroups);
-    }
-
-    java.util.Set<String> hiddenGroups() { return hiddenGroups; }
 
     /** The body's animator; null before the first tick. */
     PlayerBodyAnimator animator() { return animator; }

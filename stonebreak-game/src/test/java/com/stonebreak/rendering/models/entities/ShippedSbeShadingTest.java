@@ -31,7 +31,12 @@ class ShippedSbeShadingTest {
 
     private static final Path SBE = Path.of("src/main/resources/sbe");
     /** Models that ship a shading section (smooth normals); every other one keeps its exact flat look. */
-    private static final java.util.Set<String> SMOOTH = java.util.Set.of("/sbe/Mobs/SB_Player.sbe");
+    /** The rebuilt player and its outfit's garments (cut from the same smooth model, cosmetics v2). */
+    private static final java.util.Set<String> SMOOTH = java.util.Set.of("/sbe/Mobs/SB_Player.sbe",
+            "/sbe/Clothing/Outfit/SB_Outfit_Belt.sbe", "/sbe/Clothing/Outfit/SB_Outfit_Boots.sbe",
+            "/sbe/Clothing/Outfit/SB_Outfit_Bracers.sbe", "/sbe/Clothing/Outfit/SB_Outfit_Gloves.sbe",
+            "/sbe/Clothing/Outfit/SB_Outfit_Jacket.sbe", "/sbe/Clothing/Outfit/SB_Outfit_Trousers.sbe",
+            "/sbe/Clothing/Outfit/SB_Outfit_Undershirt.sbe");
 
     private static List<String> shippedSbes() throws IOException {
         try (Stream<Path> files = Files.walk(SBE)) {

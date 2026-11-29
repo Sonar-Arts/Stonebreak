@@ -91,6 +91,32 @@ class AppearanceReplicationTest {
     }
 
     @Test
+    void anOutfitChangeIsTakenAndARequiredGarmentNeverComesOff() throws Exception {
+        // cosmetics v2: the outfit's garment slots ride the same look record. A new character wears the whole outfit;
+        // an optional piece comes off, a required one is refused (the sender gets the server's look back).
+        assumeTrue(ServerHarness.isolatedHomeAvailable(), "worlds would land in XDG_DATA_HOME");
+        try (ServerHarness server = ServerHarness.boot(home, "looks-outfit");
+             HarnessClient a = HarnessClient.join(server, "Ann")) {
+            int annId = server.player("Ann").playerId();
+            PlayerAppearanceS2C own = a.await(PlayerAppearanceS2C.class, p -> p.playerId() == annId, HarnessClient.PROMPT)
+                    .orElseThrow(() -> new AssertionError("Ann never learned her look"));
+            PlayerAppearance start = read(own.appearance());
+            assertEquals("LEATHER_BOOTS", start.item("boots"), "a new character wears the whole outfit");
+            assertEquals("TRAVELER_JACKET", start.item("jacket"));
+
+            assertTrue(a.send(new PlayerAppearanceC2S(start.withItem("boots", "NONE").toBinary(), false)));
+            assertTrue(ServerHarness.await(() -> lookOf(server, "Ann").item("boots").equals("NONE"),
+                    HarnessClient.PROMPT), "the boots came off");
+
+            Thread.sleep(1100); // past the change rate limit
+            assertTrue(a.send(new PlayerAppearanceC2S(start.withItem("trousers", "NONE").toBinary(), false)));
+            Thread.sleep(300);
+            assertEquals("TRAVELER_TROUSERS", lookOf(server, "Ann").item("trousers"), "a required garment stays on");
+            assertEquals("NONE", lookOf(server, "Ann").item("boots"), "a refused change changes nothing");
+        }
+    }
+
+    @Test
     void theLookIsSavedWithThePlayerAndOldSavesTakeTheOfferOnce() throws Exception {
         assumeTrue(ServerHarness.isolatedHomeAvailable(), "worlds would land in XDG_DATA_HOME");
         try (ServerHarness server = ServerHarness.boot(home, "looks-save-459")) {

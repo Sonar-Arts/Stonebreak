@@ -27,6 +27,7 @@ final class PlayerFigureRenderer {
     private final SbeEntityRenderer sbeEntityRenderer;
     private final RemotePlayerRenderer remotePlayerRenderer;
     private final EntityAttachmentRenderer attachmentRenderer;
+    private final GarmentRenderer garmentRenderer;
 
     // Stable-per-session random colour for the local player's untextured body model.
     private Vector4f localPlayerColor;
@@ -42,6 +43,12 @@ final class PlayerFigureRenderer {
         this.sbeEntityRenderer = sbeEntityRenderer;
         this.remotePlayerRenderer = remotePlayerRenderer;
         this.attachmentRenderer = attachmentRenderer;
+        this.garmentRenderer = new GarmentRenderer(sbeEntityRenderer);
+    }
+
+    /** The garment draws every pass of a player body shares (shadow casters, wireframe). */
+    GarmentRenderer garments() {
+        return garmentRenderer;
     }
 
     /** The local player's body in third person (and the main menu's preview of the last world). */
@@ -55,15 +62,18 @@ final class PlayerFigureRenderer {
 
     /**
      * The local player's body seen in first person (#462): its first-person draw palette (arms only, through the
-     * first-person lens and pull; the palette carries the placement) with the first-person projection. Its sockets'
-     * attachments are not drawn (they sit on the hidden head).
+     * first-person lens and pull; the palette carries the placement) with the first-person projection, and the
+     * garments it wears ({@code mounts}: sleeves, gloves, bracers) in that same palette. Its sockets' attachments are
+     * not drawn (they sit on the hidden head).
      */
-    void renderFirstPerson(com.stonebreak.player.animation.FirstPersonPose pose, Matrix4f viewMatrix,
-                           com.stonebreak.world.World world, Vector3dc cameraPos) {
+    void renderFirstPerson(com.stonebreak.player.animation.FirstPersonPose pose, BodyMounts mounts,
+                           Matrix4f viewMatrix, com.stonebreak.world.World world, Vector3dc cameraPos) {
         com.stonebreak.player.animation.PlayerBodyAnimator body = pose.body();
         if (body == null) return;
-        draw(new PosedPlayerBody(pose.set().asset(), pose.drawPalette(), IDENTITY, body.appearance()),
-                ensureLocalPlayerColor(), viewMatrix, pose.projection(), world, cameraPos, null);
+        PosedPlayerBody.dress(body, mounts);
+        PosedPlayerBody posed = new PosedPlayerBody(pose.set().asset(), pose.drawPalette(), IDENTITY,
+                body.appearance(), mounts);
+        drawBody(posed, ensureLocalPlayerColor(), viewMatrix, pose.projection(), world, cameraPos);
     }
 
     private static final Matrix4f IDENTITY = new Matrix4f();
@@ -93,8 +103,9 @@ final class PlayerFigureRenderer {
         float dt = Float.isNaN(previewTime) ? 0f : Math.clamp(time - previewTime, 0f, MAX_PREVIEW_STEP);
         previewTime = time;
         if (dt > 0f || !previewBody.posed()) previewBody.update(dt, previewInputs, PlayerBodyAnimator.Events.NONE);
+        PosedPlayerBody.dress(previewBody, mounts);
         draw(new PosedPlayerBody(previewBody.set().asset(), previewBody.palette(),
-                        SbePoseSolver.baseMatrix(position, yawDegrees, scale), previewBody.appearance()),
+                        SbePoseSolver.baseMatrix(position, yawDegrees, scale), previewBody.appearance(), mounts),
                 ensureLocalPlayerColor(),
                 viewMatrix, projectionMatrix, null, null, mounts);
     }
@@ -109,37 +120,50 @@ final class PlayerFigureRenderer {
         if (asset == null) return;
         AnimState anim = AnimState.single(stateName, animationTime);
         Vector3d at = new Vector3d(position);
-        if (SbeRenderSupport.isTextured(asset)) {
-            sbeEntityRenderer.render(asset, EntityAsset.DEFAULT_VARIANT, anim, at, yawDegrees, scale,
-                    viewMatrix, projectionMatrix, null, null, 0f, 0f);
-        } else {
-            sbeEntityRenderer.renderColored(asset, EntityAsset.DEFAULT_VARIANT, anim, at, yawDegrees, scale,
-                    viewMatrix, projectionMatrix, ensureLocalPlayerColor(), 0f, 0f);
-        }
+        // Posed once in model space, so the body and the garments its look wears draw the same palette.
+        com.openmason.engine.entity.model.EntityGeometry geometry = asset.geometryFor(EntityAsset.DEFAULT_VARIANT);
+        if (geometry == null) return;
+        SbePoseSolver.pose(geometry, asset, anim, IDENTITY, 0f, 0f, null, stagedPalette);
+        if (stagedAppearance == null) stagedAppearance = new com.openmason.engine.rendering.model.draw.ModelAppearance();
+        stagedAppearance.setHiddenGroups(mounts != null ? mounts.hiddenGroups() : java.util.Set.of());
+        drawBody(new PosedPlayerBody(asset, stagedPalette, SbePoseSolver.baseMatrix(at, yawDegrees, scale),
+                stagedAppearance, mounts), ensureLocalPlayerColor(), viewMatrix, projectionMatrix, null, null);
         if (mounts != null) {
             attachmentRenderer.render(mounts, asset, EntityAsset.DEFAULT_VARIANT, anim, at, yawDegrees, scale,
                     0f, 0f, viewMatrix, projectionMatrix, null, null);
         }
     }
 
-    /** The one way a posed player body is drawn: textured or tinted, then its sockets. */
+    /** The battle stage's clip-posed palette and appearance (reused; GL thread only). */
+    private final JointPalette stagedPalette = new JointPalette();
+    private com.openmason.engine.rendering.model.draw.ModelAppearance stagedAppearance;
+
+    /** The one way a posed player body is drawn: textured or tinted, its garments, then its sockets. */
     private void draw(PosedPlayerBody body, Vector4f tint,
                       Matrix4f viewMatrix, Matrix4f projectionMatrix,
                       com.stonebreak.world.World world, Vector3dc cameraPos, BodyMounts mounts) {
+        drawBody(body, tint, viewMatrix, projectionMatrix, world, cameraPos);
         EntityAsset asset = body.asset();
         JointPalette posed = body.palette();
         Matrix4f base = body.base();
-        if (SbeRenderSupport.isTextured(asset)) {
-            sbeEntityRenderer.renderPosed(asset, EntityAsset.DEFAULT_VARIANT, posed, base,
-                    viewMatrix, projectionMatrix, world, cameraPos, body.appearance());
-        } else {
-            sbeEntityRenderer.renderColoredPosed(asset, EntityAsset.DEFAULT_VARIANT, posed, base,
-                    viewMatrix, projectionMatrix, tint, body.appearance());
-        }
         if (mounts != null) {
             attachmentRenderer.renderPosed(mounts, asset, EntityAsset.DEFAULT_VARIANT, posed, base,
                     viewMatrix, projectionMatrix, world, cameraPos);
         }
+    }
+
+    /** The body (textured or tinted) and the garments it wears, in its palette. */
+    private void drawBody(PosedPlayerBody body, Vector4f tint, Matrix4f viewMatrix, Matrix4f projectionMatrix,
+                          com.stonebreak.world.World world, Vector3dc cameraPos) {
+        EntityAsset asset = body.asset();
+        if (SbeRenderSupport.isTextured(asset)) {
+            sbeEntityRenderer.renderPosed(asset, EntityAsset.DEFAULT_VARIANT, body.palette(), body.base(),
+                    viewMatrix, projectionMatrix, world, cameraPos, body.appearance());
+        } else {
+            sbeEntityRenderer.renderColoredPosed(asset, EntityAsset.DEFAULT_VARIANT, body.palette(), body.base(),
+                    viewMatrix, projectionMatrix, tint, body.appearance());
+        }
+        garmentRenderer.render(body, tint, viewMatrix, projectionMatrix, world, cameraPos);
     }
 
     /**

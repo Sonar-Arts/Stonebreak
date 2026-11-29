@@ -35,7 +35,9 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * Character creation ({@code stonebreak:screen.character-creation} 4: #301, v2 the Daedalus Talents tab and Undo, v3
- * weapon training, v4 the Grim Dawn style class tree, v5 the Skills pane's General and Weapons sections in one scroll). {@link CharacterCreationScreen}
+ * weapon training, v4 the Grim Dawn style class tree, v5 the Skills pane's General and Weapons sections in one scroll,
+ * v7 the Outfit tab: collection {@code ccOutfit} - one row per garment slot of the cosmetics catalog - and action
+ * {@code .outfit {slot, delta}} stepping that slot through its items). {@link CharacterCreationScreen}
  * stays the controller (its stats, the scroll offsets, every rule, Back/Next and join mode); the document shows
  * it. Root {@code characterCreation}: the active {@code tab} and the {@code pane} shown (the tab, or inside Talents
  * its sub-tab: CLASS_ABILITIES / SKILLS / FEATS), the window {@code layout} (panels, tab strip, content, the Talents
@@ -61,7 +63,7 @@ import java.util.concurrent.CompletableFuture;
  */
 public final class CharacterCreationContracts {
 
-    public static final HostContract CREATION = HostContract.of("stonebreak:screen.character-creation", 6);
+    public static final HostContract CREATION = HostContract.of("stonebreak:screen.character-creation", 7);
 
     private static final String[] ABBREV = {"STR", "DEX", "CON", "INT", "WIS", "CHA"};
     /** The Talents sub-tab bar (MTabBar, labels unscaled): inset, height, the gap above the pane under it. */
@@ -111,6 +113,10 @@ public final class CharacterCreationContracts {
         "canAfford", DataType.bool(), "rule", DataType.bool()), "id");
     static final DataType.ListOf COSMETICS = DataType.list(DataType.object("id", DataType.string(),
         "name", DataType.string(), "equipped", DataType.bool(), "rule", DataType.bool()), "id");
+    /** v7: one row per garment slot of the catalog (the Outfit tab): its label, the item worn, whether it cycles. */
+    static final DataType.ListOf OUTFIT = DataType.list(DataType.object("slot", DataType.string(),
+        "label", DataType.string(), "item", DataType.string(), "cycles", DataType.bool(), "rule", DataType.bool()),
+        "slot");
 
     /** The game behind the screen. */
     public interface Services {
@@ -145,12 +151,13 @@ public final class CharacterCreationContracts {
         list(ui, "ccHair", COSMETICS);
         list(ui, "ccHats", COSMETICS);
         list(ui, "ccAccessories", COSMETICS);
+        list(ui, "ccOutfit", OUTFIT);
         DataType.Obj id = DataType.object("id", DataType.string());
         action(ui, "tab", DataType.object("tab", DataType.string()), (c, a) -> {
             try {
                 CharacterCreationTab tab = CharacterCreationTab.valueOf(str(a, "tab"));
-                if (c.state().isAppearanceOnly() && tab != CharacterCreationTab.LOOKS) {
-                    return "only the Looks tab while changing the look";
+                if (c.state().isAppearanceOnly() && !tab.editsLook()) {
+                    return "only the Looks and Outfit tabs while changing the look";
                 }
                 c.state().setActiveTab(tab);
                 return null;
@@ -262,6 +269,14 @@ public final class CharacterCreationContracts {
             }
             return null;
         });
+        action(ui, "outfit", DataType.object("slot", DataType.string(), "delta", DataType.number()), (c, a) -> {
+            com.stonebreak.player.appearance.CosmeticCatalog.Slot slot =
+                com.stonebreak.player.appearance.CosmeticCatalog.get().slot(str(a, "slot"));
+            if (slot == null || !slot.garment()) return "no such outfit slot";
+            int delta = (int) Math.signum(num(a, "delta"));
+            if (delta == 0 || !PlayerLooks.cycle(slot.name(), delta)) return "nothing to change";
+            return null;
+        });
         action(ui, "wheel", DataType.object("dy", DataType.number()), (c, a) -> {
             c.mouse().handleMouseWheel(0, 0, num(a, "dy"));
             return null;
@@ -298,6 +313,26 @@ public final class CharacterCreationContracts {
         publish("ccHair", cosmetics(PlayerLooks.HAIR_OPTIONS, PlayerLooks.getSelectedHairId()));
         publish("ccHats", cosmetics(PlayerLooks.HAT_OPTIONS, PlayerLooks.getSelectedHatId()));
         publish("ccAccessories", cosmetics(PlayerLooks.ACCESSORY_OPTIONS, PlayerLooks.getSelectedAccessoryId()));
+        publish("ccOutfit", outfit());
+    }
+
+    /** The Outfit tab's rows: every garment slot, the option it wears, whether it has others to cycle to. */
+    static List<UiValue> outfit() {
+        List<com.stonebreak.player.appearance.CosmeticCatalog.Slot> slots =
+            com.stonebreak.player.appearance.CosmeticCatalog.get().garmentSlots();
+        List<UiValue> out = new ArrayList<>();
+        for (int i = 0; i < slots.size(); i++) {
+            com.stonebreak.player.appearance.CosmeticCatalog.Slot s = slots.get(i);
+            List<PlayerLooks.CosmeticOption> options = PlayerLooks.optionsFor(s.name());
+            String worn = PlayerLooks.selectedItem(s.name());
+            String name = s.noneName();
+            for (PlayerLooks.CosmeticOption o : options) {
+                if (o.id().equalsIgnoreCase(worn)) name = o.displayName();
+            }
+            out.add(obj("slot", s.name(), "label", capitalize(s.name()), "item", name,
+                "cycles", options.size() > 1, "rule", i < slots.size() - 1));
+        }
+        return out;
     }
 
     static UiValue state(CharacterCreationScreen c, int w, int h) {
@@ -340,7 +375,7 @@ public final class CharacterCreationContracts {
         CharacterCreationTab[] all = CharacterCreationTab.values();
         boolean lookOnly = st != null && st.isAppearanceOnly();
         for (int i = 0; i < all.length; i++) {
-            if (lookOnly && all[i] != CharacterCreationTab.LOOKS) continue; // #459: changing the look in a world
+            if (lookOnly && !all[i].editsLook()) continue; // #459: changing the look in a world
             Map<String, UiValue> t = new LinkedHashMap<>();
             t.put("tab", UiValue.of(all[i].name()));
             t.put("label", UiValue.of(all[i].displayName()));

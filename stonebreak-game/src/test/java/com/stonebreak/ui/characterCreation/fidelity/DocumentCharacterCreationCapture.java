@@ -134,6 +134,8 @@ public final class DocumentCharacterCreationCapture implements MigrationGate.Ren
             case "equip" -> doc.qAll(".hair .equip").get(i);
             case "hat" -> doc.qAll(".hats .equip").get(i);
             case "acc" -> doc.qAll(".accessories .equip").get(i);
+            case "oprev" -> doc.qAll(".outfit-step.prev").get(i);   // the Outfit tab's arrows, row i (cosmetics v2)
+            case "onext" -> doc.qAll(".outfit-step.next").get(i);
             default -> throw new IllegalArgumentException(name);
         };
     }

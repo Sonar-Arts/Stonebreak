@@ -69,6 +69,44 @@ public final class PlayerLooks {
         return List.copyOf(out);
     }
 
+    /**
+     * The options of equipment slot {@code slot} in catalog order: its items, after "None" unless the slot is
+     * required (an outfit slot that may never be empty).
+     */
+    public static List<CosmeticOption> optionsFor(String slot) {
+        CosmeticCatalog catalog = CosmeticCatalog.get();
+        CosmeticCatalog.Slot s = catalog.slot(slot);
+        if (s == null) return List.of();
+        List<CosmeticOption> out = new ArrayList<>();
+        if (!s.required()) out.add(new CosmeticOption(CosmeticCatalog.NONE, s.noneName(), null, null));
+        for (CosmeticCatalog.Item item : catalog.itemsFor(slot)) {
+            out.add(new CosmeticOption(item.id(), item.name(), item.asset(), catalog.socketOf(item), item.variant()));
+        }
+        return List.copyOf(out);
+    }
+
+    /** The item the edited look wears in {@code slot} (its default when the look does not set it). */
+    public static String selectedItem(String slot) {
+        return current().withDefaults(CosmeticCatalog.get()).item(slot);
+    }
+
+    /**
+     * Steps {@code slot} {@code delta} options along {@link #optionsFor} (wrapping) and wears that option; false when
+     * the slot has fewer than two options.
+     */
+    public static boolean cycle(String slot, int delta) {
+        List<CosmeticOption> options = optionsFor(slot);
+        if (options.size() < 2) return false;
+        String worn = selectedItem(slot);
+        int at = 0;
+        for (int i = 0; i < options.size(); i++) {
+            if (options.get(i).id().equalsIgnoreCase(worn)) at = i;
+        }
+        int next = Math.floorMod(at + delta, options.size());
+        choose(slot, options.get(next).id());
+        return true;
+    }
+
     /** The mounts the player previews draw. */
     public static BodyMounts previewMounts() {
         return PREVIEW;

@@ -41,9 +41,16 @@ public record MusicCue(String id, Track track, Time time, Set<BiomeType> biomes,
         return !biomes.isEmpty() || surface != null;
     }
 
-    /** The place conditions; biome first, so the surface is only asked inside a matching biome. */
+    /**
+     * The place conditions; biome first, so the surface is only asked inside a matching biome. An unknown biome
+     * ({@link MusicPlace#biome()} null: no terrain yet, or a world shutting down) matches no biome condition - asked
+     * directly, the immutable {@link #biomes} set throws on a null lookup.
+     */
     boolean matches(MusicPlace place) {
-        if (!biomes.isEmpty() && !biomes.contains(place.biome())) return false;
+        if (!biomes.isEmpty()) {
+            BiomeType biome = place.biome();
+            if (biome == null || !biomes.contains(biome)) return false;
+        }
         return surface == null || surface == place.onSurface();
     }
 }

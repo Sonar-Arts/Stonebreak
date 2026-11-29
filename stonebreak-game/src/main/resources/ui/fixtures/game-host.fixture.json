@@ -47,6 +47,7 @@
     "ccHair": "stonebreak:screen.character-creation",
     "ccHats": "stonebreak:screen.character-creation",
     "ccAccessories": "stonebreak:screen.character-creation",
+    "ccOutfit": "stonebreak:screen.character-creation",
     "characterSheet": "stonebreak:screen.character-sheet",
     "battleHud": "stonebreak:battle"
   },
@@ -1179,6 +1180,15 @@
           "label": "Looks",
           "x": 1004.0,
           "width": 64.0,
+          "fontSize": 14,
+          "baseline": 23.32,
+          "active": false
+        },
+        {
+          "tab": "OUTFIT",
+          "label": "Outfit",
+          "x": 1072.0,
+          "width": 70.0,
           "fontSize": 14,
           "baseline": 23.32,
           "active": false
@@ -2552,6 +2562,60 @@
           "rule": false
         }
       ]
+    },
+    "ccOutfit": {
+      "identity": "slot",
+      "items": [
+        {
+          "slot": "shirt",
+          "label": "Shirt",
+          "item": "Linen Undershirt",
+          "cycles": false,
+          "rule": true
+        },
+        {
+          "slot": "jacket",
+          "label": "Jacket",
+          "item": "Traveler's Jacket",
+          "cycles": false,
+          "rule": true
+        },
+        {
+          "slot": "trousers",
+          "label": "Trousers",
+          "item": "Traveler's Trousers",
+          "cycles": false,
+          "rule": true
+        },
+        {
+          "slot": "boots",
+          "label": "Boots",
+          "item": "Leather Boots",
+          "cycles": true,
+          "rule": true
+        },
+        {
+          "slot": "gloves",
+          "label": "Gloves",
+          "item": "Fingerless Gloves",
+          "cycles": true,
+          "rule": true
+        },
+        {
+          "slot": "bracers",
+          "label": "Bracers",
+          "item": "Leather Bracers",
+          "cycles": true,
+          "rule": true
+        },
+        {
+          "slot": "belt",
+          "label": "Belt",
+          "item": "Leather Belt",
+          "cycles": true,
+          "rule": false
+        }
+      ]
     }
   },
   "actions": {
@@ -3065,6 +3129,13 @@
       "contract": "stonebreak:screen.character-creation",
       "params": {
         "id": "string"
+      }
+    },
+    "stonebreak:screen.character-creation.outfit": {
+      "contract": "stonebreak:screen.character-creation",
+      "params": {
+        "slot": "string",
+        "delta": "number"
       }
     },
     "stonebreak:screen.character-creation.wheel": {

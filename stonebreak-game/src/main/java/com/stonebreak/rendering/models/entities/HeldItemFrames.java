@@ -116,7 +116,7 @@ public final class HeldItemFrames {
     /** A first-person palette as a posed body: the palette carries the placement, so the base is identity. */
     private static PosedPlayerBody firstPersonBody(com.stonebreak.player.animation.FirstPersonPose pose,
                                                   com.openmason.engine.rig.JointPalette palette) {
-        return new PosedPlayerBody(pose.set().asset(), palette, new Matrix4f(), null);
+        return new PosedPlayerBody(pose.set().asset(), palette, new Matrix4f(), null, null);
     }
 
     /** {@link #point(Player, String, Vector3d)} for a remote player or decoy. */

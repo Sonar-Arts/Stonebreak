@@ -20,6 +20,11 @@ import java.util.Map;
  * POINTS in item space (a torch's flame, a rod's tip, a staff's head). One mount per name; a mount without a visual is
  * not drawn by the attachment pass (the held object, which the held-item pass draws).
  *
+ * <p>It also holds the body's GARMENTS ({@link Garment}): skinned clothing that is not hung on a socket but posed with
+ * the wearer's own skeleton (the player outfit's shirt, jacket, trousers, ...), and the covered-skin vertex groups
+ * they hide on the body ({@link #hiddenGroups()}). Every pass that draws the body draws its garments
+ * ({@code GarmentRenderer}).
+ *
  * <p>Owned by its body ({@link MountHost}); any thread may change it, the render thread resolves it: {@link #resolve}
  * rebuilds the native set when the mounts or the host's socket set changed, then writes every frame in one call.
  */
@@ -53,8 +58,31 @@ public final class BodyMounts {
         }
     }
 
+    /**
+     * A skinned garment the body wears.
+     *
+     * @param name    unique per body (case-insensitive): its look slot ({@code jacket})
+     * @param asset   the garment model: a skinned mesh over a skeleton whose bones match the wearer's by id or name
+     * @param variant its appearance variant
+     * @param hides   the body's vertex groups it covers ({@code covered_jacket}), hidden while it is worn
+     */
+    public record Garment(String name, com.openmason.engine.entity.model.EntityAsset asset, String variant,
+                          java.util.Set<String> hides) {
+        public Garment {
+            hides = hides == null ? java.util.Set.of() : java.util.Set.copyOf(hides);
+        }
+
+        String key() {
+            return name.toLowerCase(Locale.ROOT);
+        }
+    }
+
     /** Current mounts (copy on write). */
     private volatile List<Mount> mounts = List.of();
+    /** Current garments (copy on write). */
+    private volatile List<Garment> garments = List.of();
+    /** The union of the garments' hidden groups (immutable; replaced with {@link #garments}). */
+    private volatile java.util.Set<String> hiddenGroups = java.util.Set.of();
     /** Bumped on every change. */
     private volatile int revision;
 
@@ -95,12 +123,70 @@ public final class BodyMounts {
         return removed;
     }
 
-    /** Removes every mount; true when there was any. */
+    /** Removes every mount and garment; true when there was any. */
     public synchronized boolean clear() {
-        if (mounts.isEmpty()) return false;
+        if (mounts.isEmpty() && garments.isEmpty()) return false;
         mounts = List.of();
+        setGarments(List.of());
         revision++;
         return true;
+    }
+
+    /** Puts on (or replaces, by name) a garment. */
+    public synchronized void putGarment(Garment garment) {
+        List<Garment> next = new ArrayList<>(garments.size() + 1);
+        boolean replaced = false;
+        for (Garment g : garments) {
+            if (g.key().equals(garment.key())) {
+                next.add(garment);
+                replaced = true;
+            } else {
+                next.add(g);
+            }
+        }
+        if (!replaced) next.add(garment);
+        setGarments(next);
+        revision++;
+    }
+
+    /** Takes off garment {@code name}; true when it was worn. */
+    public synchronized boolean removeGarment(String name) {
+        String key = name.toLowerCase(Locale.ROOT);
+        List<Garment> next = new ArrayList<>(garments);
+        boolean removed = next.removeIf(g -> g.key().equals(key));
+        if (removed) {
+            setGarments(next);
+            revision++;
+        }
+        return removed;
+    }
+
+    /** The garments worn, in the order they were put on (drawn in this order). */
+    public List<Garment> garments() {
+        return garments;
+    }
+
+    /** Garment {@code name}, or null. */
+    public Garment garment(String name) {
+        for (Garment g : garments) {
+            if (g.name().equalsIgnoreCase(name)) return g;
+        }
+        return null;
+    }
+
+    /**
+     * The body's vertex groups the worn garments cover (the union of their {@link Garment#hides}): the same
+     * immutable instance until the garments change, so a body appearance given it every frame never re-resolves.
+     */
+    public java.util.Set<String> hiddenGroups() {
+        return hiddenGroups;
+    }
+
+    private void setGarments(List<Garment> next) {
+        java.util.Set<String> hidden = new java.util.LinkedHashSet<>();
+        for (Garment g : next) hidden.addAll(g.hides());
+        garments = List.copyOf(next);
+        hiddenGroups = java.util.Set.copyOf(hidden);
     }
 
     /** The current mounts. */

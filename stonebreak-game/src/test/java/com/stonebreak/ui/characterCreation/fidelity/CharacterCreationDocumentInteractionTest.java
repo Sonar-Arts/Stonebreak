@@ -287,7 +287,7 @@ class CharacterCreationDocumentInteractionTest {
             screen.state().enterAppearance(com.stonebreak.core.GameState.PLAYING);
             try (DocumentStage stage = DocumentCharacterCreationCapture.stage(shipped, screen, 1920, 1080, 1f)) {
                 assertEquals(CharacterCreationTab.LOOKS, screen.state().getActiveTab());
-                assertEquals(1, stage.view.instance().qAll(".cc-tab").size(), "only the Looks tab");
+                assertEquals(2, stage.view.instance().qAll(".cc-tab").size(), "only the Looks and Outfit tabs");
                 assertEquals("Back", screen.state().getBackToWorldSelectButton().text());
                 assertEquals("Done", screen.state().getTerrainMapperButton().text());
 
@@ -308,6 +308,34 @@ class CharacterCreationDocumentInteractionTest {
                 stage.settle();
                 assertTrue(stage.q("#cc-confirm").isCollapsed(), "no 'leave?' question");
                 assertEquals(1, backs[0], "Escape runs Back at once");
+            } finally {
+                screen.dispose();
+            }
+        }
+    }
+
+    /**
+     * The Outfit tab (cosmetics v2): one row per garment slot of the catalog; an arrow steps that slot through its
+     * items ({@code outfit {slot, delta}} -> {@link PlayerLooks#cycle}), a required slot's arrows do nothing.
+     */
+    @Test
+    void theOutfitTabStepsAGarmentSlot() throws Exception {
+        List<String> cycled = new ArrayList<>();
+        try (MockedStatic<PlayerLooks> looks = Mockito.mockStatic(PlayerLooks.class, Mockito.CALLS_REAL_METHODS);
+             UiRaster fonts = new UiRaster(1920, 1080, 1f)) {
+            looks.when(() -> PlayerLooks.cycle(anyString(), org.mockito.ArgumentMatchers.anyInt())).thenAnswer(i -> {
+                cycled.add(i.getArgument(0) + ":" + i.getArgument(1));
+                return true;
+            });
+            CharacterCreationScreen screen = new CharacterCreationScreen(fonts.backend());
+            try (DocumentStage stage = DocumentCharacterCreationCapture.stage(shipped, screen, 1920, 1080, 1f)) {
+                click(stage, "tab4");
+                assertEquals(CharacterCreationTab.OUTFIT, screen.state().getActiveTab());
+                assertEquals(7, stage.view.instance().qAll(".outfit-row").size(), "a row per garment slot");
+                click(stage, "onext3");   // boots
+                click(stage, "oprev4");   // gloves
+                click(stage, "onext0");   // shirt: required, its only item
+                assertEquals(List.of("boots:1", "gloves:-1"), cycled);
             } finally {
                 screen.dispose();
             }

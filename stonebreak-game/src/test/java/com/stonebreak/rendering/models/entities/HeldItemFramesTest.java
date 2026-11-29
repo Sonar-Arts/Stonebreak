@@ -65,7 +65,7 @@ class HeldItemFramesTest {
             PlayerPoseInputs in = new PlayerPoseInputs().set(flags, rp.getHorizontalSpeed(), false, rp.getHeadYaw(),
                     rp.getHeadPitch()).held(HeldKind.of(ItemType.STAFF).graphValue(), 0f);
             for (int i = 0; i < 12; i++) local.update(DT, in, PlayerBodyAnimator.Events.NONE);
-            PosedPlayerBody body = PosedPlayerBody.of(local, rp.getPosition(), rp.getBodyYaw(), rp.getScale());
+            PosedPlayerBody body = PosedPlayerBody.of(local, rp.getPosition(), rp.getBodyYaw(), rp.getScale(), null);
             Matrix4f localFrame = HeldItemFrames.of(body, ItemType.STAFF, new Matrix4f());
             Matrix4f remoteFrame = HeldItemFrames.of(rp, new Matrix4f());
             assertNotNull(localFrame);

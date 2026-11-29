@@ -10,6 +10,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -120,5 +121,15 @@ class MusicCuesTest {
                 MusicCue.Time.NIGHT, Set.of(), null);
         MusicCues cues = new MusicCues(List.of(dusk));
         assertSame(dusk, cues.update(NIGHT, STEP, () -> { throw new AssertionError("asked"); }));
+    }
+
+    @Test
+    void anUnknownBiomeMatchesNoBiomeCueInsteadOfThrowing() {
+        // User 2026-11-29: a null biome (terrain not ready / closing) reached Set.copyOf(...).contains(null), which
+        // throws NullPointerException on the main thread and ended the game. Unknown = not in the cue's biome.
+        assertFalse(SHADE.matches(at(null, true).get()));
+        MusicCues cues = new MusicCues(java.util.List.of(SHADE));
+        assertNull(cues.update(NIGHT, STEP, at(null, true)), "nothing plays in an unknown biome");
+        assertSame(SHADE, cues.update(NIGHT, STEP, IN_SHADE), "and the cue stays armed for when it is known");
     }
 }

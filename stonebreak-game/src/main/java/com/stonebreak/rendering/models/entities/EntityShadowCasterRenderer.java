@@ -30,7 +30,11 @@ final class EntityShadowCasterRenderer {
     EntityShadowCasterRenderer(SbeEntityRenderer sbeEntityRenderer, SbeMobRenderer mobRenderer) {
         this.sbeEntityRenderer = sbeEntityRenderer;
         this.mobRenderer = mobRenderer;
+        this.garmentRenderer = new GarmentRenderer(sbeEntityRenderer);
     }
+
+    /** The worn garments' shadows (the body's palette, as the figure draws them). */
+    private final GarmentRenderer garmentRenderer;
 
     /** One entity snapshot for all sun cascades and all torch faces this frame. */
     void prepare(com.stonebreak.world.World world) {
@@ -97,6 +101,7 @@ final class EntityShadowCasterRenderer {
         sbeEntityRenderer.renderColoredPosed(body.asset(),
                 com.openmason.engine.entity.model.EntityAsset.DEFAULT_VARIANT, body.palette(), body.base(),
                 lightView, lightProj, SHADOW_CASTER_COLOR, body.appearance());
+        garmentRenderer.renderColored(body, lightView, lightProj, SHADOW_CASTER_COLOR);
     }
 
     /** Depth-only draw of one entity, mirroring {@link EntityRenderer#renderEntity}'s SBE bindings. */

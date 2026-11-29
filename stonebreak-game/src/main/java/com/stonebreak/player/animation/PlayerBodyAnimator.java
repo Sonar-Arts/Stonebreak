@@ -121,9 +121,7 @@ public final class PlayerBodyAnimator implements AutoCloseable {
 
     /** The player character's body. */
     public static PlayerBodyAnimator player() {
-        PlayerBodyAnimator body = new PlayerBodyAnimator(PlayerAnimationSet.player());
-        body.setHiddenGroups(com.stonebreak.player.appearance.CoveredSkin.wornGroups(null));   // the base outfit
-        return body;
+        return new PlayerBodyAnimator(PlayerAnimationSet.player());
     }
 
     /** Update interval for a body {@code distanceSq} blocks² from the camera: 1 near, up to 4 far. */
