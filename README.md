@@ -1,7 +1,8 @@
-<img width="2559" height="760" alt="SB_Logo_New" src="https://github.com/user-attachments/assets/2d1356db-f93f-4d0e-b409-05ac538539d8" />
+
+<img width="2500" height="2300" alt="Stonebreak PM Update Still" src="https://github.com/user-attachments/assets/dfbe2fe2-4644-4c32-b0a7-04ab51b50057" />
 
 
-An open source work-in-progress 3D voxel-based sandbox RPG game created with Java and LWJGL. Inspired by games like Minecraft, Neverwinter Nights, and Dwarf Fortress.
+An work-in-progress 3D voxel-based sandbox RPG game created with the Open Mason Engine. Inspired by games like Minecraft, Neverwinter Nights, and Dwarf Fortress.
 
 <img width="3318" height="1346" alt="Screenshot_20261025_011957" src="https://github.com/user-attachments/assets/09d6349c-f305-41e6-b8c5-45674c517157" />
 
