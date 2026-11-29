@@ -4,7 +4,7 @@
 
 An work-in-progress 3D voxel-based sandbox RPG game created with the Open Mason Engine. Inspired by games like Minecraft, Neverwinter Nights, and Dwarf Fortress.
 
-<img width="3318" height="1346" alt="Screenshot_20261025_011957" src="https://github.com/user-attachments/assets/09d6349c-f305-41e6-b8c5-45674c517157" />
+<img width="2400" height="1350" alt="2026-11-29_04 53 10" src="https://github.com/user-attachments/assets/389b9684-51ef-4c90-b353-e576891426a8" />
 
 ## Running Stonebreak
 
