@@ -79,4 +79,39 @@ class GarmentRendererTest {
             assertEquals(Set.of(), bare.appearance().hiddenGroups(), "no garments, nothing hidden");
         }
     }
+
+    @Test
+    void theShirtUnderTheJacketIsHiddenOnlyWhileTheJacketIsWorn() {
+        // garments are masked like the body: the undershirt follows the skin, and its part under the jacket
+        // (its own covered_jacket group) is not drawn while the jacket is worn - it would come through the
+        // jacket in a punch (user 2026-11-29)
+        EntityAsset shirt = GameSbeAssets.loadAttachableResource(
+                CosmeticCatalog.get().item("LINEN_UNDERSHIRT").asset());
+        var plan = shirt.geometryFor(EntityAsset.DEFAULT_VARIANT).maskPlan();
+        assertNotNull(plan, "the undershirt carries vertex groups");
+        assertTrue(plan.groupNames().contains("covered_jacket"), "the undershirt knows what the jacket covers");
+        int all = visible(plan.ranges(Set.of(), Set.of()));
+        int dressed = visible(plan.ranges(Set.of("covered_jacket"), Set.of()));
+        assertTrue(dressed > 0 && dressed < all * 3 / 4,
+                "under the jacket a good part of the shirt is hidden: " + dressed + "/" + all + " drawn");
+        assertEquals(all, visible(plan.ranges(Set.of("covered_boots"), Set.of())), "a group it lacks hides nothing");
+
+        try (PlayerBodyAnimator animator = PlayerBodyAnimator.player()) {
+            animator.update(1 / 30f, new PlayerPoseInputs().standing(), PlayerBodyAnimator.Events.NONE);
+            BodyMounts worn = new BodyMounts();
+            AppearanceMounts.apply(PlayerAppearance.defaults(), worn);
+            assertTrue(GarmentRenderer.hiddenGroups(PosedPlayerBody.of(animator, new Vector3d(), 0f,
+                    new Vector3f(1f), worn)).contains("covered_jacket"));
+            BodyMounts open = new BodyMounts();
+            AppearanceMounts.apply(PlayerAppearance.defaults().withItem("jacket", CosmeticCatalog.NONE), open);
+            assertTrue(!GarmentRenderer.hiddenGroups(PosedPlayerBody.of(animator, new Vector3d(), 0f,
+                    new Vector3f(1f), open)).contains("covered_jacket"), "jacket off: the whole shirt shows");
+        }
+    }
+
+    private static int visible(int[] ranges) {
+        int n = 0;
+        for (int i = 1; i < ranges.length; i += 2) n += ranges[i];
+        return n;
+    }
 }

@@ -84,6 +84,7 @@ class PlayerAppearanceTest {
         assertNotNull(d.withTint("glow", 0xffffff).problem(catalog), "unknown tint");
         assertNotNull(d.withItem("trousers", "NONE").problem(catalog), "a required slot is never empty");
         assertNull(d.withItem("boots", "NONE").problem(catalog), "an optional garment may come off");
+        assertNull(d.withItem("jacket", "NONE").problem(catalog), "the jacket comes off: the undershirt is closed all round");
         assertNotNull(d.withItem("boots", "TRAVELER_JACKET").problem(catalog), "garment in the wrong slot");
         // A partial record (an old save: hat/hair/accessory only) is completed with the defaults - the outfit.
         PlayerAppearance partial = new PlayerAppearance(Map.of("hat", "TOP_HAT"), Map.of(), Map.of());

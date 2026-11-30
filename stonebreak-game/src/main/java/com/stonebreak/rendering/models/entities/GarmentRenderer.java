@@ -2,6 +2,7 @@ package com.stonebreak.rendering.models.entities;
 
 import com.openmason.engine.entity.model.EntityAsset;
 import com.openmason.engine.entity.model.EntityGeometry;
+import com.openmason.engine.rendering.model.draw.ModelAppearance;
 import com.openmason.engine.rig.JointPalette;
 import com.openmason.engine.rig.Rig;
 import com.openmason.engine.rig.RigJoint;
@@ -19,7 +20,11 @@ import java.util.Map;
  * (then name) once per (garment, body) pair, and each draw fills a garment palette from the body's palette through
  * that map (the skin matrices {@code base·W_pose·W_rest⁻¹} carry over unchanged: both models share the rest pose).
  * Every pass that draws the body calls the matching method here, so garments follow the figure, the first-person
- * view, the shadow casters and the wireframe exactly. GL thread only.
+ * view, the shadow casters and the wireframe exactly. Garments are masked like the body: the worn garments' covered
+ * groups ({@link BodyMounts#hiddenGroups()}) are hidden on every garment too, so a garment that lies under another
+ * carries that garment's {@code covered_<name>} group (the undershirt's {@code covered_jacket}: the shirt under the
+ * jacket is not drawn while the jacket is worn, so it can follow the skin without coming through the jacket).
+ * GL thread only.
  */
 final class GarmentRenderer {
 
@@ -27,6 +32,8 @@ final class GarmentRenderer {
     /** garment asset -> body asset -> garment joint -> body joint. */
     private final Map<EntityAsset, Map<EntityAsset, int[]>> jointMaps = new IdentityHashMap<>();
     private final JointPalette garmentPalette = new JointPalette();
+    /** The worn garments' covered groups, hidden on every garment drawn (same as the body's). */
+    private final ModelAppearance garmentAppearance = new ModelAppearance();
     private final Matrix4f skin = new Matrix4f();
     private final Matrix4f world = new Matrix4f();
 
@@ -37,39 +44,52 @@ final class GarmentRenderer {
     /** Textured (or {@code tint}-coloured, for an untextured garment) draws of the body's garments. */
     void render(PosedPlayerBody body, Vector4f tint, Matrix4f view, Matrix4f projection,
                 com.stonebreak.world.World world, org.joml.Vector3dc cameraPos) {
+        ModelAppearance appearance = appearanceOf(body);
         for (BodyMounts.Garment g : garmentsOf(body)) {
             JointPalette palette = paletteFor(g, body);
             if (palette == null) continue;
             if (SbeRenderSupport.isTextured(g.asset())) {
                 sbeEntityRenderer.renderPosed(g.asset(), g.variant(), palette, body.base(), view, projection,
-                        world, cameraPos, null);
+                        world, cameraPos, appearance);
             } else {
                 sbeEntityRenderer.renderColoredPosed(g.asset(), g.variant(), palette, body.base(), view, projection,
-                        tint, null);
+                        tint, appearance);
             }
         }
     }
 
     /** Flat-coloured draws (the shadow casters' depth-only route). */
     void renderColored(PosedPlayerBody body, Matrix4f view, Matrix4f projection, Vector4f color) {
+        ModelAppearance appearance = appearanceOf(body);
         for (BodyMounts.Garment g : garmentsOf(body)) {
             JointPalette palette = paletteFor(g, body);
             if (palette != null) {
                 sbeEntityRenderer.renderColoredPosed(g.asset(), g.variant(), palette, body.base(), view, projection,
-                        color, null);
+                        color, appearance);
             }
         }
     }
 
     /** Wireframe draws (debug overlay). */
     void renderWireframe(PosedPlayerBody body, Matrix4f view, Matrix4f projection, Vector4f color) {
+        ModelAppearance appearance = appearanceOf(body);
         for (BodyMounts.Garment g : garmentsOf(body)) {
             JointPalette palette = paletteFor(g, body);
             if (palette != null) {
                 sbeEntityRenderer.renderWireframePosed(g.asset(), g.variant(), palette, body.base(), view, projection,
-                        color, null);
+                        color, appearance);
             }
         }
+    }
+
+    /** The garment appearance for this body's draw: its worn garments' covered groups hidden. */
+    private ModelAppearance appearanceOf(PosedPlayerBody body) {
+        return garmentAppearance.setHiddenGroups(hiddenGroups(body));
+    }
+
+    /** The groups hidden on {@code body}'s garments: the same as on the body (none without mounts). */
+    static java.util.Set<String> hiddenGroups(PosedPlayerBody body) {
+        return body == null || body.mounts() == null ? java.util.Set.of() : body.mounts().hiddenGroups();
     }
 
     private static List<BodyMounts.Garment> garmentsOf(PosedPlayerBody body) {
