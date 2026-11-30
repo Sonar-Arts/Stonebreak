@@ -26,7 +26,9 @@ import java.util.List;
  *       cubes), else {@code OPAQUE | VIS_OPAQUE}.</li>
  *   <li>Everything else (stairs, flowers, saplings, snow layers, cactus, stalagmites, animated doors/torches)
  *       is {@code HOST_GEOMETRY} (+{@code OPAQUE} when it blocks sky light, for AO), meshed through the models
- *       {@link CubeRenderAssets} binds; animated blocks get no model (drawn by the animated-block renderer).</li>
+ *       {@link CubeRenderAssets} binds; animated blocks get no model (drawn by the animated-block renderer).
+ *       See-through shapes ({@link BlockType#isTransparent()}: plants, torches, doors) also get
+ *       {@code TRANSPARENT} (+{@code TRANSLUCENT}), so neighbouring faces stay drawn against them.</li>
  * </ul>
  * Which blocks are unit cubes is decided headlessly by {@link #isUnitCube} (shape predicates) and corrected
  * by the stamp cache on clients ({@link CubeRenderAssets#cubeOverride}); SKY_OPAQUE never depends on that,
@@ -91,6 +93,16 @@ public final class StonebreakBlockTable {
             flags |= BlockFlags.HOST_GEOMETRY;
             if (skyOpaque) {
                 flags |= BlockFlags.OPAQUE;
+            }
+            // A see-through shape (plants, torches, doors: authored transparent or animated) never hides a
+            // neighbour's face, whatever its model covers - the pre-cubic MmsFaceCullingService rule. Without
+            // TRANSPARENT the mesher's one-way shape rule decides: a model-less cell (torch) counts as filling
+            // every plane, and a full-footprint model (grown blueberry bush) fills its floor (#461, #465).
+            if (type.isTransparent()) {
+                flags |= BlockFlags.TRANSPARENT;
+                if (type.isTranslucent()) {
+                    flags |= BlockFlags.TRANSLUCENT;
+                }
             }
         }
         return flags;
