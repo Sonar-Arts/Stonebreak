@@ -49,6 +49,75 @@ class FirstPersonViewTest {
                 set.asset().clipFor("fp_bow_draw").duration(), 1e-4f, "the draw clip lasts the bow's draw");
     }
 
+    /**
+     * A single click plays a held swing to the end of its cycle, timed by the THIRD-person clip
+     * ({@link PlayerAnimationSet#heldSwingSeconds}); a first-person swing of another length restarts (or is cut) before
+     * the loop lets go - a 0.5 s first-person slash under the 0.6 s third-person one shook at the end of every click.
+     */
+    @Test
+    void firstPersonHeldSwingsLastTheirThirdPersonCycle() {
+        PlayerAnimationSet set = PlayerAnimationSet.player();
+        for (String[] pair : List.of(new String[]{"fp_tool_swing", "attacking_tool"},
+                new String[]{"fp_tool2_swing", "attacking_tool2"},
+                new String[]{"fp_block_swing", "attacking_block"})) {
+            assertEquals(set.asset().clipFor(pair[1]).duration(), set.asset().clipFor(pair[0]).duration(), 1e-4f,
+                    pair[0] + " lasts the cycle of " + pair[1]);
+        }
+    }
+
+    /**
+     * A single click with a held tool or block (user 2026-11-30: "a little shake at the end which is a little
+     * offputting"): once the swing is back on its hold, the first-person hand settles there - it never runs away from
+     * the hold again and comes back. The loop lets go at the end of its cycle; a CROSSFADE back to the hold kept the
+     * looping swing playing under the fade - its next wind-up showed for 0.12 s - so the release transitions
+     * inertialize (the old source stops at once).
+     */
+    @Test
+    void aSingleHeldClickSettlesOnTheHoldWithoutAShake() {
+        for (var kind : List.of(com.stonebreak.items.held.HeldKind.TOOL, com.stonebreak.items.held.HeldKind.TWO_HANDED,
+                com.stonebreak.items.held.HeldKind.BLOCK)) {
+            settlesAfterOneClick(kind);
+        }
+    }
+
+    private static void settlesAfterOneClick(com.stonebreak.items.held.HeldKind kind) {
+        PlayerAnimationSet set = PlayerAnimationSet.player();
+        var rig = set.rig();
+        int handR = rig.find("hand_r");
+        JointPalette fp = new JointPalette();
+        Vector3f eye = new Vector3f(), hand = new Vector3f();
+        try (PlayerBodyAnimator body = PlayerBodyAnimator.player()) {
+            PlayerPoseInputs in = new PlayerPoseInputs().standing().held(kind.graphValue(), 0f);
+            in.firstPerson = 1f;
+            for (int i = 0; i < 90; i++) body.update(DT, in, PlayerBodyAnimator.Events.NONE);
+            body.instance().composeView(AnimGraphInstance.VIEW_FIRST_PERSON, new Matrix4f(), fp);
+            set.character().eyesPoint(rig, fp, eye);
+            Vector3f hold = fp.worldMatrix(handR, new Matrix4f()).getTranslation(new Vector3f()).sub(eye);
+            in.action = PlayerStateFlags.ACTION_SWING;
+            float[] off = new float[180];
+            StringBuilder trace = new StringBuilder();
+            for (int i = 0; i < off.length; i++) {
+                in.attacking = i < 3;
+                body.update(DT, in, PlayerBodyAnimator.Events.NONE);
+                body.instance().composeView(AnimGraphInstance.VIEW_FIRST_PERSON, new Matrix4f(), fp);
+                set.character().eyesPoint(rig, fp, eye);
+                fp.worldMatrix(handR, new Matrix4f()).getTranslation(hand).sub(eye);
+                off[i] = hand.distance(hold);
+                trace.append(i).append(':').append(Math.round(off[i] * 1000)).append(' ');
+            }
+            int far = 0;
+            for (int i = 0; i < off.length; i++) if (off[i] > off[far]) far = i;
+            assertTrue(off[far] > 0.05f, kind + ": the click swings the hand: " + trace);
+            float best = off[far];
+            for (int i = far; i < off.length; i++) {
+                // 7 mm: above the hold's breathing (heldgen breathe: 5 mm on the wrist); the shake ran 29 mm out
+                assertTrue(off[i] <= best + 0.007f, kind + " frame " + i + ": the hand runs back out "
+                        + Math.round((off[i] - best) * 1000) + " mm after reaching the hold - mm from the hold: " + trace);
+                best = Math.min(best, off[i]);
+            }
+        }
+    }
+
     /** One action's first-person pose: {@code frames} after it starts, composed in the first-person view. */
     private static JointPalette firstPersonPose(int action, boolean attacking, float bowDraw, int frames,
                                                 JointPalette dest) {

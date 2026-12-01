@@ -299,6 +299,7 @@ public final class SbeEntityRenderer {
             shader.setUniform("u_skinned", false);
             shader.setUniform("u_skinInfluences", ModelSkinGlsl.INFLUENCES_UNIT);
             ModelMorphGlsl.bindSamplerUnits(shader);
+            ModelNormalGlsl.bindSamplerUnits(shader);
             shader.setBool("u_hasNormals", false);
             shader.setVec4("u_materialColor", WHITE);
             GroundFog.applyDisabled(shader);
@@ -356,6 +357,7 @@ public final class SbeEntityRenderer {
             wireShader.setUniform("u_skinned", false);
             wireShader.setUniform("u_skinInfluences", ModelSkinGlsl.INFLUENCES_UNIT);
             ModelMorphGlsl.bindSamplerUnits(wireShader);
+            ModelNormalGlsl.bindSamplerUnits(wireShader);
             wireShader.unbind();
         } catch (Exception e) {
             System.err.println("Failed to create SBE wireframe shader: " + e.getMessage());
@@ -874,6 +876,8 @@ public final class SbeEntityRenderer {
                            AnimState anim, JointPalette posed, Matrix4f baseMatrix, float headYawDeg,
                            float headPitchDeg, SbePoseSolver.PartOverrides overrides) {
         gpu.mesh.bindSkinInfluences(ModelSkinGlsl.INFLUENCES_UNIT);
+        // Skinned normal rings (OpenMason #180): lit by the skinned surface where the weights change steeply.
+        ModelNormalGlsl.beginRings(program, gpu.mesh);
         if (posed != null) {
             // Posed in model space by its animation graph: the base matrix is the draw's model transform.
             paletteTexture.upload(posed);
@@ -892,6 +896,7 @@ public final class SbeEntityRenderer {
     /** Back to rigid (unskinned) draws; unbinds the palette and the influences (active unit 0 after). */
     private static void endSkin(ShaderProgram program) {
         program.setUniform("u_skinned", false);
+        ModelNormalGlsl.endRings(program);
         JointPaletteTexture.unbind(JointPaletteTexture.DEFAULT_UNIT);
         JointPaletteTexture.unbind(ModelSkinGlsl.INFLUENCES_UNIT);
     }

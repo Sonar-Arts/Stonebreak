@@ -985,7 +985,7 @@
       }
      ],
      "blend": 0.12,
-     "mode": "crossfade"
+     "mode": "inertialize"
     },
     {
      "from": "chop",
@@ -1029,7 +1029,7 @@
       }
      ],
      "blend": 0.12,
-     "mode": "crossfade"
+     "mode": "inertialize"
     },
     {
      "from": "blockSwing",
@@ -1095,7 +1095,7 @@
       }
      ],
      "blend": 0.12,
-     "mode": "crossfade"
+     "mode": "inertialize"
     },
     {
      "from": "chop2",
@@ -1657,7 +1657,7 @@
       }
      ],
      "blend": 0.12,
-     "mode": "crossfade"
+     "mode": "inertialize"
     },
     {
      "from": "swingTool",
@@ -1750,7 +1750,7 @@
       }
      ],
      "blend": 0.12,
-     "mode": "crossfade"
+     "mode": "inertialize"
     },
     {
      "from": "swingBlock",
@@ -1821,7 +1821,7 @@
       }
      ],
      "blend": 0.12,
-     "mode": "crossfade"
+     "mode": "inertialize"
     },
     {
      "from": "swingTool2",
