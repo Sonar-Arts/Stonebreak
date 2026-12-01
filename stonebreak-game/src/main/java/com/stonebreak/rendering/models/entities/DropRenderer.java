@@ -32,7 +32,8 @@ import com.stonebreak.rendering.gameWorld.UnderwaterFog;
 
 /**
  * Specialized renderer for block and item drops in the world.
- * Block drops draw as texture-array cubes or their SBO display mesh; item drops as voxelized sprites.
+ * Block drops (and held blocks) draw as texture-array cubes or their SBO display mesh, lit like placed blocks
+ * ({@link #beginLitBlock}); item drops as voxelized sprites.
  *
  * <p>Sprite items with a generated mesh (SBO 1.13, {@link ItemMeshes}) draw that mesh instead - held (third and
  * first person, remote players, decoys), on mob sockets (and arrows in flight), and as drops - through the lit
@@ -360,16 +361,8 @@ public class DropRenderer {
                         ? sboHandMeshRegistry.getMesh(blockType)
                         : null;
                 boolean isFlower = sboMesh != null && sboHandMeshRegistry.isCutoutMesh(blockType);
-                // Lit like a placed block (world.frag's lit path: sun + sun/cloud shadows, sky light, torches, fog):
-                // the frame goes in modelMatrix so fragPos is render space; the hand mesh has no normals or
-                // per-vertex light, so the face normal is derived and the light is probed once at the block.
-                shaderProgram.setUniform("viewMatrix", viewMatrix);
-                shaderProgram.setUniform("modelMatrix", frame);
-                shaderProgram.setBool("u_groundFogAtPoint", false);
-                shaderProgram.setUniform("u_derivedNormals", true);
-                shaderProgram.setUniform("u_lightAt", SbeEntityRenderer.sampleEntityLight(
-                        com.stonebreak.core.Game.getWorld(),
-                        RenderOrigin.toWorld(frame.getTranslation(new Vector3f()), new org.joml.Vector3d())));
+                beginLitBlock(shaderProgram, frame, viewMatrix,
+                        RenderOrigin.toWorld(frame.getTranslation(new Vector3f()), new org.joml.Vector3d()));
 
                 DisplayMesh mesh = sboMesh != null ? sboMesh : getDropCubeMesh(blockType);
                 boolean isTransparent = isTransparentBlock(blockType);
@@ -381,7 +374,6 @@ public class DropRenderer {
                 }
                 glDepthMask(!isTransparent);
                 shaderProgram.setUniform("u_useSolidColor", false);
-                shaderProgram.setUniform("u_isUIElement", false);
                 shaderProgram.setUniform("u_transformUVsForItem", false);
                 shaderProgram.setUniform("u_useTextureArray", true);
                 // Flower cross meshes have no per-vertex alpha flag — force alpha test.
@@ -393,9 +385,7 @@ public class DropRenderer {
                 glDrawElements(GL_TRIANGLES, mesh.getIndexCount(), GL_UNSIGNED_INT, 0);
                 mesh.unbind();
                 shaderProgram.setUniform("u_forceAlphaTest", false);
-                shaderProgram.setUniform("u_derivedNormals", false);
-                shaderProgram.setUniform("u_lightAt", -1.0f);
-                shaderProgram.setUniform("modelMatrix", IDENTITY);
+                endLitBlock(shaderProgram);
                 glDepthMask(true);
             } else if (com.stonebreak.items.ItemModels.of(held) != null) {
                 com.stonebreak.items.ItemModels.ItemModel model = com.stonebreak.items.ItemModels.of(held);
@@ -440,6 +430,32 @@ public class DropRenderer {
         shaderProgram.setUniform("u_useSolidColor", false);
         shaderProgram.setUniform("u_useTextureArray", true);
         shaderProgram.setUniform("u_color", new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
+    }
+
+    /**
+     * Switches the world shader to how placed blocks are lit, for one block drawn from its hand/display mesh (a held
+     * or dropped block): world.frag's lit path (sun + sun and cloud shadows, sky light, torches, fog) instead of the
+     * flat UI branch. {@code model} goes in modelMatrix (render space, so fragPos is too) and {@code view} is the
+     * plain camera view. The display mesh has no normals or per-vertex light, so the face normal is derived in the
+     * fragment stage and the sky light is probed once at {@code lightAt} (world coordinates), the same probe the lit
+     * entities and item meshes use. Pair with {@link #endLitBlock}.
+     */
+    private static void beginLitBlock(ShaderProgram shaderProgram, Matrix4f model, Matrix4f view,
+                                      org.joml.Vector3dc lightAt) {
+        shaderProgram.setUniform("viewMatrix", view);
+        shaderProgram.setUniform("modelMatrix", model);
+        shaderProgram.setUniform("u_isUIElement", false);
+        shaderProgram.setBool("u_groundFogAtPoint", false); // fragPos is real now: fogged per fragment
+        shaderProgram.setUniform("u_derivedNormals", true);
+        shaderProgram.setUniform("u_lightAt",
+                SbeEntityRenderer.sampleEntityLight(com.stonebreak.core.Game.getWorld(), lightAt));
+    }
+
+    /** Undoes {@link #beginLitBlock}'s lit-block state (identity model, mesh normals, per-vertex light). */
+    private static void endLitBlock(ShaderProgram shaderProgram) {
+        shaderProgram.setUniform("u_derivedNormals", false);
+        shaderProgram.setUniform("u_lightAt", -1.0f);
+        shaderProgram.setUniform("modelMatrix", IDENTITY);
     }
 
     /** The entity renderer lit item draws go through (null before the renderer is up). */
@@ -521,17 +537,17 @@ public class DropRenderer {
 
         // Render based on drop type
         if (isBlockDrop(drop)) {
-            renderBlockDrop(drop, shaderProgram);
+            renderBlockDrop(drop, shaderProgram, viewMatrix);
         } else if (isItemDrop(drop)) {
             renderItemDrop(drop, shaderProgram, viewMatrix, projectionMatrix, cameraPos);
         }
     }
     
     /**
-     * Renders a block drop as its SBO display mesh or a texture-array cube.
+     * Renders a block drop as its SBO display mesh or a texture-array cube, lit like a placed block.
      * Depth mask and blending are controlled by the caller (renderOpaqueDrops/renderTransparentDrops).
      */
-    private void renderBlockDrop(Entity drop, ShaderProgram shaderProgram) {
+    private void renderBlockDrop(Entity drop, ShaderProgram shaderProgram, Matrix4f viewMatrix) {
         BlockType blockType = getBlockTypeFromDrop(drop);
         if (blockType == null || blockType == BlockType.AIR) {
             return;
@@ -551,11 +567,9 @@ public class DropRenderer {
         // Note: blending and depth mask are now controlled by the caller
         // (renderOpaqueDrops sets glDepthMask(true)/blend OFF, renderTransparentDrops sets glDepthMask(false)/blend ON)
 
-        // Set shader uniforms for block rendering
+        // Lit like a placed block (and like the item meshes dropped beside it), not the flat UI branch.
+        beginLitBlock(shaderProgram, dropModelMatrix, viewMatrix, drop.getPosition());
         shaderProgram.setUniform("u_useSolidColor", false);
-
-        // Enable UI element mode for consistent lighting with hotbar icons
-        shaderProgram.setUniform("u_isUIElement", true);
 
         // Mesh carries tile-local UVs; layers select the array texture.
         shaderProgram.setUniform("u_transformUVsForItem", false);
@@ -573,6 +587,7 @@ public class DropRenderer {
         mesh.unbind();
 
         shaderProgram.setUniform("u_forceAlphaTest", false);
+        endLitBlock(shaderProgram);
         // Restore depth writes for subsequent rendering
         glDepthMask(true);
     }
@@ -608,7 +623,7 @@ public class DropRenderer {
             // null for block stacks, and skipping here would leave them invisible.
             BlockType blockType = getBlockTypeFromDrop(drop);
             if (blockType != null && blockType != BlockType.AIR) {
-                renderBlockDrop(drop, shaderProgram);
+                renderBlockDrop(drop, shaderProgram, viewMatrix);
             }
             return;
         }
