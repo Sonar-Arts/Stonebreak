@@ -71,7 +71,8 @@ public class SBOParser {
                 } else if (SBOFormat.EMBEDDED_OMT_FILENAME.equals(entryName)) {
                     omtBytes = bytes;
                 } else if (entryName.startsWith(SBOFormat.STATES_DIR_PREFIX)
-                        || entryName.startsWith(SBOFormat.SOUNDS_DIR_PREFIX)) {
+                        || entryName.startsWith(SBOFormat.SOUNDS_DIR_PREFIX)
+                        || SBOFormat.EMBEDDED_MESH_FILENAME.equals(entryName)) {
                     rawEntries.put(entryName, bytes);
                 }
 
@@ -123,6 +124,7 @@ public class SBOParser {
         }
 
         Map<String, byte[]> soundBytes = extractSoundBytes(manifest, rawEntries, sboPath);
+        Meshes meshes = extractMeshes(manifest, rawEntries, sboPath);
 
         if (manifest.isModelBearing()) {
             if (omoBytes == null) {
@@ -137,10 +139,12 @@ public class SBOParser {
                 throw new IOException("Manifest declares textureFile but texture.omt missing: " + sboPath);
             }
             validateChecksum(manifest, omtBytes, sboPath);
-            logger.info("Parsed texture-only SBO: {} ({}) - {} OMT bytes, states={}",
-                    manifest.objectName(), manifest.objectId(), omtBytes.length, stateOmtBytes.size());
+            logger.info("Parsed texture-only SBO: {} ({}) - {} OMT bytes, states={}, meshes={}",
+                    manifest.objectName(), manifest.objectId(), omtBytes.length, stateOmtBytes.size(),
+                    meshes.count());
             return new SBOParseResult(manifest, null, null, null, null, null, omtBytes,
-                    stateOmoBytes, stateOmtBytes, stateOmoData, stateClipBytes, soundBytes);
+                    stateOmoBytes, stateOmtBytes, stateOmoData, stateClipBytes, soundBytes,
+                    meshes.mesh(), meshes.stateMeshes());
         }
 
         throw new IOException("SBO manifest declares neither omoFile nor textureFile: " + sboPath);
@@ -170,6 +174,57 @@ public class SBOParser {
             soundBytes.put(def.filename(), bytes);
         }
         return soundBytes;
+    }
+
+    /** The generated meshes (1.13+): the default sprite's and each state's (the default state's = the top-level). */
+    private record Meshes(byte[] mesh, Map<String, byte[]> stateMeshes) {
+        static final Meshes NONE = new Meshes(null, Map.of());
+
+        int count() {
+            return (mesh != null ? 1 : 0) + stateMeshes.size();
+        }
+    }
+
+    /**
+     * Pull the generated mesh OMOs (1.13+) out of the raw entry map. The default state's mesh is the
+     * top-level {@code mesh.omo}; other states name their own. A declared entry that is missing is a
+     * hard error (as for states); checksum mismatches warn.
+     */
+    private Meshes extractMeshes(SBOFormat.Document manifest, Map<String, byte[]> rawEntries,
+                                 Path sboPath) throws IOException {
+        if (!manifest.hasAnyMesh()) {
+            return Meshes.NONE;
+        }
+        byte[] mesh = null;
+        if (manifest.hasMesh()) {
+            mesh = rawEntries.get(manifest.mesh().filename());
+            if (mesh == null) {
+                throw new IOException("Manifest declares meshFile but " + manifest.mesh().filename()
+                        + " is missing: " + sboPath);
+            }
+            validateNamedChecksum("mesh", manifest.mesh().checksum(), mesh, sboPath);
+        }
+        Map<String, byte[]> stateMeshes = new LinkedHashMap<>();
+        for (SBOFormat.StateEntry e : manifest.states()) {
+            byte[] data = null;
+            if (e.name().equals(manifest.defaultStateName())) {
+                data = mesh;
+                if (data == null && e.hasMesh()) {
+                    data = rawEntries.get(e.mesh().filename());
+                }
+            } else if (e.hasMesh()) {
+                data = rawEntries.get(e.mesh().filename());
+                if (data == null) {
+                    throw new IOException("State '" + e.name() + "' missing mesh entry "
+                            + e.mesh().filename() + " in SBO: " + sboPath);
+                }
+                validateNamedChecksum(e.name() + " mesh", e.mesh().checksum(), data, sboPath);
+            }
+            if (data != null) {
+                stateMeshes.put(e.name(), data);
+            }
+        }
+        return new Meshes(mesh, stateMeshes);
     }
 
     private SBOParseResult parseModelBearing(SBOFormat.Document manifest, byte[] omoBytes, Path sboPath,
@@ -226,7 +281,7 @@ public class SBOParser {
     static final java.util.Set<String> CORE_FIELDS = java.util.Set.of(
             "version", "objectId", "objectName", "objectType", "objectPack", "checksum", "checksumAlgorithm",
             "author", "description", "createdAt", "omoFile", "textureFile", "rendering", "states",
-            "defaultState", "sounds", com.openmason.engine.format.fx.FxJson.FIELD,
+            "defaultState", "sounds", "meshFile", "meshChecksum", com.openmason.engine.format.fx.FxJson.FIELD,
             ManifestJson.EXTENSIONS_FIELD);
 
     private SBOFormat.Document parseManifest(byte[] jsonBytes) throws IOException {
@@ -267,7 +322,8 @@ public class SBOParser {
                             requiredParts
                     );
                 }
-                states.add(new SBOFormat.StateEntry(name, file, model, stateChecksum, animation));
+                states.add(new SBOFormat.StateEntry(name, file, model, stateChecksum, animation,
+                        readMeshRef(node)));
             }
             defaultState = root.has("defaultState") && !root.get("defaultState").isNull()
                     ? root.get("defaultState").asText() : null;
@@ -292,8 +348,19 @@ public class SBOParser {
                 defaultState,
                 sounds,
                 com.openmason.engine.format.fx.FxJson.read(root),
-                ManifestJson.readExtensions(json, CORE_FIELDS)
+                ManifestJson.readExtensions(json, CORE_FIELDS),
+                readMeshRef(root)
         );
+    }
+
+    /** The {@code meshFile}/{@code meshChecksum} pair of a manifest or state node (1.13+); null when absent. */
+    static SBOFormat.MeshRef readMeshRef(com.fasterxml.jackson.databind.JsonNode node) {
+        String file = node.hasNonNull("meshFile") ? nullIfBlank(node.get("meshFile").asText()) : null;
+        if (file == null) {
+            return null;
+        }
+        return new SBOFormat.MeshRef(file,
+                node.hasNonNull("meshChecksum") ? node.get("meshChecksum").asText() : "");
     }
 
     /**
@@ -342,14 +409,29 @@ public class SBOParser {
      * @param soundBytes     embedded sound sample bytes keyed by ZIP entry filename
      *                       (1.7+); empty when no sound def embeds audio. Feed back
      *                       to {@code exportFromDocument} on save.
+     * @param meshBytes      generated mesh OMO of the default sprite (1.13+); null when none
+     * @param stateMeshBytes generated mesh OMOs keyed by state name (1.13+), the default state's
+     *                       included (= {@code meshBytes}); a state without one is absent
      */
     public record RawParse(
             SBOFormat.Document manifest,
             byte[] defaultBytes,
             java.util.Map<String, byte[]> stateBytes,
             java.util.Map<String, byte[]> stateClipBytes,
-            java.util.Map<String, byte[]> soundBytes
-    ) {}
+            java.util.Map<String, byte[]> soundBytes,
+            byte[] meshBytes,
+            java.util.Map<String, byte[]> stateMeshBytes
+    ) {
+        public RawParse {
+            stateMeshBytes = stateMeshBytes == null ? Map.of() : stateMeshBytes;
+        }
+
+        /** A parse without generated meshes (the pre-1.13 shape). */
+        public RawParse(SBOFormat.Document manifest, byte[] defaultBytes, java.util.Map<String, byte[]> stateBytes,
+                        java.util.Map<String, byte[]> stateClipBytes, java.util.Map<String, byte[]> soundBytes) {
+            this(manifest, defaultBytes, stateBytes, stateClipBytes, soundBytes, null, null);
+        }
+    }
 
     /**
      * Lightweight parse that returns the manifest and raw asset bytes only.
@@ -379,7 +461,8 @@ public class SBOParser {
                 } else if (SBOFormat.EMBEDDED_OMT_FILENAME.equals(name)) {
                     omtBytes = bytes;
                 } else if (name.startsWith(SBOFormat.STATES_DIR_PREFIX)
-                        || name.startsWith(SBOFormat.SOUNDS_DIR_PREFIX)) {
+                        || name.startsWith(SBOFormat.SOUNDS_DIR_PREFIX)
+                        || SBOFormat.EMBEDDED_MESH_FILENAME.equals(name)) {
                     rawEntries.put(name, bytes);
                 }
                 zis.closeEntry();
@@ -419,8 +502,10 @@ public class SBOParser {
         }
 
         Map<String, byte[]> soundBytes = extractSoundBytes(manifest, rawEntries, sboPath);
+        Meshes meshes = extractMeshes(manifest, rawEntries, sboPath);
 
-        return new RawParse(manifest, defaultBytes, stateBytes, stateClipBytes, soundBytes);
+        return new RawParse(manifest, defaultBytes, stateBytes, stateClipBytes, soundBytes,
+                meshes.mesh(), meshes.stateMeshes());
     }
 
     private byte[] readBytes(ZipInputStream zis) throws IOException {

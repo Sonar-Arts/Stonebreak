@@ -49,23 +49,29 @@ public final class SBOCodec implements FormatCodec<SBOParseResult>, EntityModelI
     /**
      * The SBO's embedded {@code model.omo} as a model-only entity source (an attachable accessory).
      * Model-bearing SBOs always carry this entry — for stated SBOs it mirrors the default state's
-     * model (format 1.3+ legacy mirror) — so no full parse is needed. Texture-only SBOs are refused.
+     * model (format 1.3+ legacy mirror) — so no full parse is needed. A texture-only SBO falls back to
+     * its generated {@code mesh.omo} (1.13+, the default sprite extruded); one without a mesh is refused.
      */
     @Override
     public EntityModelSource importEntity(String sourceId, InputStream in) throws IOException {
         byte[] omoBytes = null;
+        byte[] meshBytes = null;
         try (ZipInputStream zis = new ZipInputStream(in)) {
             ZipEntry entry;
             while ((entry = zis.getNextEntry()) != null) {
                 if (SBOFormat.EMBEDDED_OMO_FILENAME.equals(entry.getName())) {
                     omoBytes = zis.readAllBytes();
+                } else if (SBOFormat.EMBEDDED_MESH_FILENAME.equals(entry.getName())) {
+                    meshBytes = zis.readAllBytes();
                 }
                 zis.closeEntry();
             }
         }
-        if (omoBytes == null) {
-            throw new IOException("SBO has no embedded model — texture-only SBOs cannot be attached: " + sourceId);
+        byte[] model = omoBytes != null ? omoBytes : meshBytes;
+        if (model == null) {
+            throw new IOException("SBO has no embedded model or generated mesh — texture-only SBOs without a"
+                    + " mesh cannot be attached: " + sourceId);
         }
-        return EntityModelSource.modelOnly(sourceId, omoBytes);
+        return EntityModelSource.modelOnly(sourceId, model);
     }
 }

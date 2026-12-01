@@ -235,6 +235,28 @@ public class SBOSerializer {
             stateClipBytes = Collections.emptyList();
         }
 
+        // Generated meshes (1.13+): texture-only exports only; the default state's is the top-level one.
+        byte[] meshBytes = params.getMeshBytes();
+        if (meshBytes == null && params.isStatesEnabled()) {
+            meshBytes = params.getStateMeshBytes().get(defaultStateName);
+        }
+        if (model && (meshBytes != null || !params.getStateMeshBytes().isEmpty())) {
+            logger.error("Generated meshes are only valid on texture-only SBOs");
+            return false;
+        }
+        List<byte[]> stateMeshBytes = new ArrayList<>(stateEntries.size());
+        for (int i = 0; i < stateEntries.size(); i++) {
+            SBOFormat.StateEntry e = stateEntries.get(i);
+            byte[] mesh = e.name().equals(defaultStateName) ? meshBytes : params.getStateMeshBytes().get(e.name());
+            stateMeshBytes.add(mesh);
+            if (mesh != null) {
+                stateEntries.set(i, e.withMesh(
+                        new SBOFormat.MeshRef(SBOFormat.stateMeshPath(e.name()), computeChecksum(mesh))));
+            }
+        }
+        SBOFormat.MeshRef meshRef = meshBytes != null
+                ? new SBOFormat.MeshRef(SBOFormat.EMBEDDED_MESH_FILENAME, computeChecksum(meshBytes)) : null;
+
         ResolvedSounds sounds;
         try {
             sounds = resolveSoundSpecs(params.getSounds());
@@ -260,7 +282,8 @@ public class SBOSerializer {
                 defaultStateName,
                 sounds.data(),
                 params.getFx(),
-                params.getExtensions()
+                params.getExtensions(),
+                meshRef
         );
 
         Path tempFile = Files.createTempFile("sbo_export_", ".tmp");
@@ -269,11 +292,17 @@ public class SBOSerializer {
 
             writeManifest(zos, document);
             writeEntry(zos, legacyEntry, defaultBytes);
+            if (meshRef != null) {
+                writeEntry(zos, meshRef.filename(), meshBytes);
+            }
 
             for (int i = 0; i < stateEntries.size(); i++) {
                 SBOFormat.StateEntry e = stateEntries.get(i);
                 if (!e.name().equals(defaultStateName)) { // legacy entry already written
                     writeEntry(zos, e.filename(), stateBytes.get(i));
+                    if (e.hasMesh()) { // the default state's mesh is the top-level entry
+                        writeEntry(zos, e.mesh().filename(), stateMeshBytes.get(i));
+                    }
                 }
                 // Clips always live under states/<name>/ — including the
                 // default state's (there is no legacy clip entry).
@@ -353,6 +382,29 @@ public class SBOSerializer {
                                        java.util.Map<String, byte[]> stateClipBytesByName,
                                        java.util.Map<String, byte[]> soundBytesByFilename,
                                        String outputPath) {
+        return exportFromDocument(document, defaultBytes, stateBytesByName, stateClipBytesByName,
+                soundBytesByFilename, null, null, outputPath);
+    }
+
+    /**
+     * Variant that also carries the generated meshes of a texture-only SBO (1.13+). The written mesh
+     * refs are rebuilt from the bytes: {@code meshBytes} is the default sprite's (and so the default
+     * state's) mesh, {@code stateMeshBytesByName} the other states' (the default state's entry is
+     * only used when {@code meshBytes} is null). A mesh the document declares without bytes is an
+     * error (as for clips) - pass {@code RawParse.meshBytes()} / {@code stateMeshBytes()} through
+     * on a round trip; every other overload passes none.
+     *
+     * @param meshBytes            generated mesh OMO of the default sprite; null = none
+     * @param stateMeshBytesByName generated mesh OMOs keyed by state name; may be null/empty
+     */
+    public boolean exportFromDocument(SBOFormat.Document document,
+                                       byte[] defaultBytes,
+                                       java.util.Map<String, byte[]> stateBytesByName,
+                                       java.util.Map<String, byte[]> stateClipBytesByName,
+                                       java.util.Map<String, byte[]> soundBytesByFilename,
+                                       byte[] meshBytes,
+                                       java.util.Map<String, byte[]> stateMeshBytesByName,
+                                       String outputPath) {
         if (document == null) {
             logger.error("exportFromDocument: document is null");
             return false;
@@ -365,6 +417,22 @@ public class SBOSerializer {
         boolean model = document.isModelBearing();
         String legacyEntry = model ? SBOFormat.EMBEDDED_OMO_FILENAME : SBOFormat.EMBEDDED_OMT_FILENAME;
         String legacyChecksum = computeChecksum(defaultBytes);
+
+        java.util.Map<String, byte[]> meshesByState = stateMeshBytesByName != null
+                ? stateMeshBytesByName : java.util.Map.of();
+        byte[] defaultMesh = meshBytes != null ? meshBytes
+                : document.hasStates() ? meshesByState.get(document.defaultStateName()) : null;
+        if (model && (defaultMesh != null || !meshesByState.isEmpty())) {
+            logger.error("exportFromDocument: generated meshes are only valid on texture-only SBOs");
+            return false;
+        }
+        if (document.hasMesh() && defaultMesh == null) {
+            logger.error("exportFromDocument: missing mesh bytes for {}", document.mesh().filename());
+            return false;
+        }
+        SBOFormat.MeshRef meshRef = defaultMesh != null
+                ? new SBOFormat.MeshRef(SBOFormat.EMBEDDED_MESH_FILENAME, computeChecksum(defaultMesh)) : null;
+        java.util.Map<String, byte[]> resolvedMeshBytes = new java.util.LinkedHashMap<>();
 
         // Rebuild state entries with recomputed checksums (state filenames preserved).
         java.util.List<SBOFormat.StateEntry> rebuiltStates = Collections.emptyList();
@@ -402,12 +470,25 @@ public class SBOSerializer {
                             "state '" + e.name() + "'");
                 }
 
+                boolean isDefault = e.name().equals(document.defaultStateName());
+                byte[] mesh = isDefault ? defaultMesh : meshesByState.get(e.name());
+                if (e.hasMesh() && mesh == null) {
+                    logger.error("exportFromDocument: missing mesh bytes for state '{}'", e.name());
+                    return false;
+                }
+                SBOFormat.MeshRef stateMesh = null;
+                if (mesh != null) {
+                    stateMesh = new SBOFormat.MeshRef(SBOFormat.stateMeshPath(e.name()), computeChecksum(mesh));
+                    resolvedMeshBytes.put(e.name(), mesh);
+                }
+
                 rebuiltStates.add(new SBOFormat.StateEntry(
                         e.name(),
                         SBOFormat.STATES_DIR_PREFIX + e.name() + "/" + legacyEntry,
                         model,
                         computeChecksum(bytes),
-                        animRef
+                        animRef,
+                        stateMesh
                 ));
             }
         }
@@ -435,7 +516,8 @@ public class SBOSerializer {
                 rebuiltStates.isEmpty() ? null : document.defaultStateName(),
                 rebuiltSounds.data(),
                 document.fx(),
-                document.extensions()
+                document.extensions(),
+                meshRef
         );
 
         outputPath = SBOFormat.ensureExtension(outputPath);
@@ -446,10 +528,16 @@ public class SBOSerializer {
 
                 writeManifest(zos, finalDoc);
                 writeEntry(zos, legacyEntry, defaultBytes);
+                if (meshRef != null) {
+                    writeEntry(zos, meshRef.filename(), defaultMesh);
+                }
 
                 for (SBOFormat.StateEntry e : rebuiltStates) {
                     if (!e.name().equals(finalDoc.defaultStateName())) {
                         writeEntry(zos, e.filename(), resolvedStateBytes.get(e.name()));
+                        if (e.hasMesh()) { // the default state's mesh is the top-level entry
+                            writeEntry(zos, e.mesh().filename(), resolvedMeshBytes.get(e.name()));
+                        }
                     }
                     if (e.hasAnimation()) {
                         writeEntry(zos, e.animation().filename(), resolvedClipBytes.get(e.name()));
@@ -700,6 +788,11 @@ public class SBOSerializer {
         public String createdAt;
         public String omoFile;
         public String textureFile;
+        /** Generated mesh (1.13+); left out of the manifest when there is none. */
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        public String meshFile;
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        public String meshChecksum;
         public RenderingDTO rendering;
         public List<StateEntryDTO> states;
         public String defaultState;
@@ -721,6 +814,10 @@ public class SBOSerializer {
             this.createdAt = doc.createdAt();
             this.omoFile = doc.omoFilename();
             this.textureFile = doc.textureFilename();
+            if (doc.hasMesh()) {
+                this.meshFile = doc.mesh().filename();
+                this.meshChecksum = doc.mesh().checksum();
+            }
             this.rendering = new RenderingDTO(doc.rendering());
             if (doc.hasStates()) {
                 this.states = new ArrayList<>();
@@ -742,6 +839,11 @@ public class SBOSerializer {
         public String file;
         public boolean model;
         public String checksum;
+        /** Generated mesh (1.13+); left out when the state has none. */
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        public String meshFile;
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        public String meshChecksum;
         public AnimationRefDTO animation;
 
         public StateEntryDTO(SBOFormat.StateEntry e) {
@@ -749,6 +851,10 @@ public class SBOSerializer {
             this.file = e.filename();
             this.model = e.model();
             this.checksum = e.checksum();
+            if (e.hasMesh()) {
+                this.meshFile = e.mesh().filename();
+                this.meshChecksum = e.mesh().checksum();
+            }
             this.animation = e.hasAnimation() ? new AnimationRefDTO(e.animation()) : null;
         }
     }

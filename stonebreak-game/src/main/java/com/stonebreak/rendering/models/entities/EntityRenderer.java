@@ -237,13 +237,36 @@ public class EntityRenderer {
      */
     public boolean renderItemModel(com.stonebreak.items.ItemModels.ItemModel model, Matrix4f base,
                                    Matrix4f viewMatrix, Matrix4f projectionMatrix, boolean uiLighting) {
-        com.openmason.engine.entity.model.EntityAsset asset =
-                com.stonebreak.mobs.sbe.SbeEntityRegistry.get(model.sbeObjectId());
+        return drawStaticAsset(com.stonebreak.mobs.sbe.SbeEntityRegistry.get(model.sbeObjectId()), base,
+                viewMatrix, projectionMatrix, null, uiLighting);
+    }
+
+    /**
+     * Draws a sprite item's generated mesh ({@link com.stonebreak.rendering.player.items.ItemMeshes}, SBO 1.13)
+     * lit like any entity: by the world (sun/moon key light, the sky-light probe at {@code base}'s translation,
+     * torches, sun shadows) or, with {@code uiLighting}, by the UI preview rig. {@code base} is the render-space
+     * model matrix the voxelized sprite would be drawn under (its frame times the sprite transform), so the mesh
+     * lands exactly where the voxels did. Restores the GL program/texture/VAO it found; the caller re-binds its
+     * own shader wrapper.
+     *
+     * @param cameraPos world camera position for underwater/weather fog, or null for none
+     * @return false when nothing was drawn (no asset, renderer not initialized)
+     */
+    public boolean renderItemMesh(com.openmason.engine.entity.model.EntityAsset asset, Matrix4f base,
+                                  Matrix4f viewMatrix, Matrix4f projectionMatrix,
+                                  org.joml.Vector3dc cameraPos, boolean uiLighting) {
+        return drawStaticAsset(asset, base, viewMatrix, projectionMatrix, cameraPos, uiLighting);
+    }
+
+    /** One rest-pose, default-variant draw of {@code asset} under {@code base} (item models and item meshes). */
+    private boolean drawStaticAsset(com.openmason.engine.entity.model.EntityAsset asset, Matrix4f base,
+                                    Matrix4f viewMatrix, Matrix4f projectionMatrix,
+                                    org.joml.Vector3dc cameraPos, boolean uiLighting) {
         if (!initialized || asset == null) return false;
         Runnable draw = () -> sbeEntityRenderer.render(asset,
                 com.openmason.engine.entity.model.EntityAsset.DEFAULT_VARIANT, null, base,
                 viewMatrix, projectionMatrix, uiLighting ? null : com.stonebreak.core.Game.getWorld(),
-                null, 0f, 0f);
+                uiLighting ? null : cameraPos, 0f, 0f);
         if (uiLighting) {
             withUiPreviewLighting(draw);
         } else {

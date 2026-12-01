@@ -64,6 +64,9 @@ public class SBOEditorWindow {
     private java.util.Map<String, byte[]> loadedStateBytes;
     private java.util.Map<String, byte[]> loadedStateClipBytes;
     private java.util.Map<String, byte[]> loadedSoundBytes;
+    /** Generated meshes (SBO 1.13+): not editable here, written back as loaded (by state name). */
+    private byte[] loadedMeshBytes;
+    private java.util.Map<String, byte[]> loadedStateMeshBytes;
     private boolean dirty;
 
     // Form buffers (mirror manifest)
@@ -245,6 +248,8 @@ public class SBOEditorWindow {
             this.loadedStateBytes = raw.stateBytes();
             this.loadedStateClipBytes = raw.stateClipBytes();
             this.loadedSoundBytes = raw.soundBytes();
+            this.loadedMeshBytes = raw.meshBytes();
+            this.loadedStateMeshBytes = raw.stateMeshBytes();
             populateBuffers(raw.manifest());
             this.validationMessage = "";
             this.dirty = false;
@@ -432,8 +437,9 @@ public class SBOEditorWindow {
                 ? statesEditor.stateClipBytesByName()
                 : loadedStateClipBytes;
         java.util.Map<String, byte[]> effectiveSoundBytes = soundsEditor.soundBytesByFilename();
+        // The serializer rebuilds the mesh refs from these bytes (a renamed or new state has none).
         boolean ok = serializer.exportFromDocument(edited, effectiveDefaultBytes, effectiveStateBytes,
-                effectiveClipBytes, effectiveSoundBytes, pathStr);
+                effectiveClipBytes, effectiveSoundBytes, loadedMeshBytes, loadedStateMeshBytes, pathStr);
         if (ok) {
             currentPath = Path.of(pathStr);
             loadedManifest = edited;
@@ -474,7 +480,8 @@ public class SBOEditorWindow {
                 statesEditor.defaultStateName(),
                 soundsEditor.toSoundData(),
                 fxEditor.toFxData(),
-                loadedManifest.extensions() // game data: kept as loaded unless a section changes it
+                loadedManifest.extensions(), // game data: kept as loaded unless a section changes it
+                loadedManifest.mesh() // generated mesh (1.13+): shown as loaded; the save rebuilds it from the bytes
         );
         return sections.write(core);
     }

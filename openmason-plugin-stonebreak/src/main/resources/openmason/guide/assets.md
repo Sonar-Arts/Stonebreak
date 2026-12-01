@@ -33,6 +33,14 @@ game target has no assets here.
   `{opened:false, reason:"user_declined"|"timeout"|"busy"}` — do not retry a
   decline; ask the user what they prefer.
 
+- `sbo_item_mesh {items?, dry_run?, merge?, depth?, alpha_threshold?}` — WRITES:
+  extrudes item sprites into real 3D meshes (native sprite mesher; the voxel
+  layout, so held grips still fit) and embeds them as `mesh.omo` (SBO 1.13,
+  each state's sprite too). Omit `items` for every item SBO. One approval
+  dialog for the batch; `dry_run:true` reports quads per sprite only. The game
+  draws meshed items lit (sun, sky light, torches, shadows). A single sprite to
+  an `.omo` without an SBO: `sprite_mesh`.
+
 Read-only tools run off the UI thread and never require a loaded model. The
 live-model counterparts are `model_describe` / `model_check_winding`; the
 live session and the asset files can diverge after edits.

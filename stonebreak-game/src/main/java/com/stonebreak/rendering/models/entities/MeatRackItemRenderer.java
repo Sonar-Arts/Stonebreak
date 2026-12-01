@@ -63,7 +63,8 @@ final class MeatRackItemRenderer {
                 RenderOrigin.modelAt(hook, p.x() + HOOK_X[i], p.y() + HANG_Y, p.z() + HOOK_Z[i])
                         .rotateZ(UNTILT)
                         .scale(SCALE);
-                queue.add(type, food.getState(), hook);
+                // Hanging food stays a voxelized sprite (like the campfire's cooking blends).
+                queue.addSpriteOnly(type, food.getState(), hook);
             }
         }
     }

@@ -23,7 +23,8 @@ import java.util.stream.Stream;
 
 /**
  * Authoritative auto-populated registry of game items, sourced from SBO files
- * under {@code sbo/items/} (texture-only SBOs, format 1.2+).
+ * under {@code sbo/items/} (texture-only SBOs, format 1.2+; since 1.13 they may also carry a
+ * generated mesh of the sprite, see {@link ItemEntry#meshBytesFor}).
  *
  * <p>Mirrors {@link com.stonebreak.blocks.registry.BlockRegistry} for the item
  * domain. SBO files dropped into {@code sbo/items/} appear here on next
@@ -238,5 +239,16 @@ public final class ItemRegistry {
             byte[] specific = sboData.stateOmtBytes().get(state);
             return specific != null ? specific : omtBytes();
         }
+
+        /** True when the item's sprite (or any state's) carries a generated 3D mesh (SBO 1.13+). */
+        public boolean hasMesh() { return sboData.hasMesh(); }
+
+        /**
+         * The generated mesh OMO drawn for {@code state}, or null when that picture has none (then it
+         * draws as its voxelized sprite). Follows {@link #omtBytesFor}: a null/blank/unknown state, or an
+         * item without states, gets the default mesh; a declared state gets only its own - never the
+         * default mesh, which is a different picture.
+         */
+        public byte[] meshBytesFor(String state) { return sboData.meshBytesFor(state); }
     }
 }

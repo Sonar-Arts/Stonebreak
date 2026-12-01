@@ -11,6 +11,7 @@ import com.stonebreak.rendering.player.items.voxelization.SpriteVoxelizer;
 import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.stonebreak.rendering.textures.BlockTextureArray;
 import com.stonebreak.rendering.sbo.SBOHandMeshRegistry;
+import com.stonebreak.rendering.player.items.ItemMeshes;
 import com.stonebreak.world.World;
 import org.joml.Matrix4f;
 import org.joml.Vector2f;
@@ -32,6 +33,11 @@ import com.stonebreak.rendering.gameWorld.UnderwaterFog;
 /**
  * Specialized renderer for block and item drops in the world.
  * Block drops draw as texture-array cubes or their SBO display mesh; item drops as voxelized sprites.
+ *
+ * <p>Sprite items with a generated mesh (SBO 1.13, {@link ItemMeshes}) draw that mesh instead - held (third and
+ * first person, remote players, decoys), on mob sockets (and arrows in flight), and as drops - through the lit
+ * entity path ({@link EntityRenderer#renderItemMesh}) under exactly the matrix their voxels would use. Items
+ * without one, cooking blends and hanging food stay voxelized sprites.
  */
 public class DropRenderer {
 
@@ -122,15 +128,16 @@ public class DropRenderer {
                 BlockType bt = bd.getBlockType();
                 if (bt != null && isTransparentBlock(bt)) continue; // skip transparent, handled by renderTransparentDrops
                 glDisable(GL_BLEND);
-                renderDrop(drop, shaderProgram, viewMatrix, world);
+                renderDrop(drop, shaderProgram, viewMatrix, projectionMatrix, world, cameraPos);
             } else if (drop instanceof com.stonebreak.mobs.entities.ItemDrop) {
-                // Item drops: voxelized uses u_useSolidColor (ignores render pass), fallback uses u_isUIElement
+                // Item drops: voxelized uses u_useSolidColor (ignores render pass), fallback uses u_isUIElement;
+                // meshed items draw through the entity shader and re-bind this one.
                 BlockType stackBlock = getBlockTypeFromDrop(drop);
                 if (stackBlock != BlockType.AIR && isTransparentBlock(stackBlock)) {
                     continue; // transparent block stack, handled by renderTransparentDrops
                 }
                 glDisable(GL_BLEND);
-                renderDrop(drop, shaderProgram, viewMatrix, world);
+                renderDrop(drop, shaderProgram, viewMatrix, projectionMatrix, world, cameraPos);
             }
         }
 
@@ -194,12 +201,12 @@ public class DropRenderer {
             if (drop instanceof com.stonebreak.mobs.entities.BlockDrop bd) {
                 BlockType bt = bd.getBlockType();
                 if (bt == null || !isTransparentBlock(bt)) continue; // only transparent blocks
-                renderDrop(drop, shaderProgram, viewMatrix, world);
+                renderDrop(drop, shaderProgram, viewMatrix, projectionMatrix, world, cameraPos);
             } else if (drop instanceof com.stonebreak.mobs.entities.ItemDrop) {
                 // Item drops carrying a transparent block stack render here too.
                 BlockType stackBlock = getBlockTypeFromDrop(drop);
                 if (stackBlock == BlockType.AIR || !isTransparentBlock(stackBlock)) continue; // only transparent block stacks
-                renderDrop(drop, shaderProgram, viewMatrix, world);
+                renderDrop(drop, shaderProgram, viewMatrix, projectionMatrix, world, cameraPos);
             }
         }
 
@@ -292,7 +299,7 @@ public class DropRenderer {
         // Render each drop
         for (Entity drop : drops) {
             if (drop.isAlive() && isDropEntity(drop)) {
-                renderDrop(drop, shaderProgram, viewMatrix, world);
+                renderDrop(drop, shaderProgram, viewMatrix, projectionMatrix, world, cameraPos);
             }
         }
 
@@ -316,8 +323,10 @@ public class DropRenderer {
     /**
      * Draws the held objects of player-shaped bodies (the local player in third person, other players, decoys) on
      * their grip sockets (#458). Dispatches on the object: blocks as their hand mesh (SBO display mesh, else a
-     * textured cube; a unit cube on the frame's origin), item models as their model, everything else as its
-     * voxelized sprite ({@link HeldItemFrames#SPRITE}) - the canonical held frames the grips are authored against.
+     * textured cube; a unit cube on the frame's origin), item models as their model, sprite items with a generated
+     * mesh as that lit mesh, everything else as its voxelized sprite (both under {@link HeldItemFrames#SPRITE}) -
+     * the canonical held frames the grips are authored against. Also the first-person held object (the caller
+     * passes the first-person lens as {@code projectionMatrix}).
      */
     public void renderHeldItems(java.util.List<HeldDraw> draws, ShaderProgram shaderProgram,
                                 Matrix4f projectionMatrix, Matrix4f viewMatrix, org.joml.Vector3dc cameraPos) {
@@ -377,14 +386,18 @@ public class DropRenderer {
                 glDepthMask(true);
             } else if (com.stonebreak.items.ItemModels.of(held) != null) {
                 com.stonebreak.items.ItemModels.ItemModel model = com.stonebreak.items.ItemModels.of(held);
-                com.stonebreak.rendering.Renderer renderer = com.stonebreak.core.Game.getRenderer();
-                if (renderer != null && renderer.getEntityRenderer() != null) {
-                    renderer.getEntityRenderer().renderItemModel(model,
+                EntityRenderer entityRenderer = entityRenderer();
+                if (entityRenderer != null) {
+                    entityRenderer.renderItemModel(model,
                             new Matrix4f(frame).mul(model.handTransform(new Matrix4f())), viewMatrix,
                             projectionMatrix, false);
                     shaderProgram.bind();
                 }
             } else if (held instanceof ItemType itemType && SpriteVoxelizer.isVoxelizable(itemType)) {
+                if (drawItemMesh(itemType, draw.state(), new Matrix4f(frame).mul(HeldItemFrames.SPRITE),
+                        shaderProgram, viewMatrix, projectionMatrix, cameraPos)) {
+                    continue;
+                }
                 shaderProgram.setUniform("viewMatrix", modelView.set(viewMatrix).mul(frame));
                 groundFogAt(shaderProgram, frame);
                 glDisable(GL_BLEND);
@@ -415,6 +428,34 @@ public class DropRenderer {
         shaderProgram.setUniform("u_useTextureArray", true);
         shaderProgram.setUniform("u_color", new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
     }
+
+    /** The entity renderer lit item draws go through (null before the renderer is up). */
+    private static EntityRenderer entityRenderer() {
+        com.stonebreak.rendering.Renderer renderer = com.stonebreak.core.Game.getRenderer();
+        return renderer != null ? renderer.getEntityRenderer() : null;
+    }
+
+    /**
+     * Draws {@code type}'s generated mesh for {@code state} ({@link ItemMeshes}) lit through the entity path,
+     * {@code base} = the render-space model matrix its voxelized sprite would be drawn under (frame times sprite
+     * transform), {@code viewMatrix} = the plain camera view. The entity draw restores the GL program, unit-0
+     * texture, active unit and VAO it found; this re-binds the world shader wrapper on top, and every caller sets
+     * its own per-draw uniforms (viewMatrix, blend, depth mask) before the next draw and restores the shared
+     * state at the end of its loop as before.
+     *
+     * @return false when the item (in that state) has no mesh or nothing could draw it: draw the voxels instead
+     */
+    private boolean drawItemMesh(ItemType type, String state, Matrix4f base, ShaderProgram shaderProgram,
+                                 Matrix4f viewMatrix, Matrix4f projectionMatrix, org.joml.Vector3dc cameraPos) {
+        com.openmason.engine.entity.model.EntityAsset asset = ItemMeshes.get(type, state);
+        if (asset == null) return false;
+        EntityRenderer entityRenderer = entityRenderer();
+        if (entityRenderer == null) return false;
+        boolean drawn = entityRenderer.renderItemMesh(asset, base, viewMatrix, projectionMatrix, cameraPos, false);
+        shaderProgram.bind();
+        return drawn;
+    }
+
     /**
      * Fogs the next draw by the Shade's ground fog at the model's origin (render space).
      * These draws fold their model into viewMatrix, so the shader's fragPos is
@@ -429,7 +470,8 @@ public class DropRenderer {
     /**
      * Renders a single drop entity.
      */
-    private void renderDrop(Entity drop, ShaderProgram shaderProgram, Matrix4f viewMatrix, World world) {
+    private void renderDrop(Entity drop, ShaderProgram shaderProgram, Matrix4f viewMatrix, Matrix4f projectionMatrix,
+                            World world, org.joml.Vector3dc cameraPos) {
         // Create model matrix for the drop
         org.joml.Vector3d dropPos = drop.getPosition();
         float dropAge = drop.getAge();
@@ -468,7 +510,7 @@ public class DropRenderer {
         if (isBlockDrop(drop)) {
             renderBlockDrop(drop, shaderProgram);
         } else if (isItemDrop(drop)) {
-            renderItemDrop(drop, shaderProgram);
+            renderItemDrop(drop, shaderProgram, viewMatrix, projectionMatrix, cameraPos);
         }
     }
     
@@ -545,7 +587,8 @@ public class DropRenderer {
     /**
      * Renders an item drop as a 3D voxelized representation.
      */
-    private void renderItemDrop(Entity drop, ShaderProgram shaderProgram) {
+    private void renderItemDrop(Entity drop, ShaderProgram shaderProgram, Matrix4f viewMatrix,
+                                Matrix4f projectionMatrix, org.joml.Vector3dc cameraPos) {
         ItemType itemType = getItemTypeFromDrop(drop);
         if (itemType == null) {
             // ItemStack-backed drops of a block id render as blocks: asItemType() is
@@ -565,9 +608,14 @@ public class DropRenderer {
             if (stack != null) state = stack.getState();
         }
 
-        // All items are SBO-backed and render via the voxelization system.
+        // All items are SBO-backed: their generated mesh, lit (the real model matrix and the camera view, not the
+        // view*model the world shader gets), else the voxelized sprite under the same transform.
         if (SpriteVoxelizer.isVoxelizable(itemType)) {
-            renderVoxelizedItemDrop(itemType, state);
+            Matrix4f spriteTransform = dropSpriteTransform();
+            if (!drawItemMesh(itemType, state, new Matrix4f(dropModelMatrix).mul(spriteTransform), shaderProgram,
+                    viewMatrix, projectionMatrix, cameraPos)) {
+                voxelizedSpriteRenderer.renderVoxelizedSprite(itemType, state, spriteTransform);
+            }
         }
     }
 
@@ -575,7 +623,9 @@ public class DropRenderer {
      * Draws the held items mobs carry on their sockets (a goblin's dagger or bow), queued by the
      * entity pass at each socket's posed matrix. In the socket frame the item is centred on the
      * origin, one unit across, lying in the XY plane with its long axis along +Y (see
-     * {@link #new Matrix4f(HeldItemFrames.SPRITE)}); the socket's own transform does the rest of the fitting.
+     * {@link HeldItemFrames#SPRITE}); the socket's own transform does the rest of the fitting. Items with a generated
+     * mesh draw it lit under the same matrix (arrows in flight too), except cooking blends and hanging food
+     * ({@link SocketItemQueue.Entry#spriteOnly()}).
      */
     public void renderSocketItems(SocketItemQueue queue, ShaderProgram shaderProgram,
                                   Matrix4f projectionMatrix, Matrix4f viewMatrix, org.joml.Vector3dc cameraPos) {
@@ -597,6 +647,12 @@ public class DropRenderer {
         Matrix4f modelView = new Matrix4f();
         for (SocketItemQueue.Entry entry : queue.entries()) {
             if (!SpriteVoxelizer.isVoxelizable(entry.type())) continue;
+            if (!entry.spriteOnly() && entry.cooksInto() == null
+                    && drawItemMesh(entry.type(), entry.state(),
+                            new Matrix4f(entry.socketMatrix()).mul(HeldItemFrames.SPRITE),
+                            shaderProgram, viewMatrix, projectionMatrix, cameraPos)) {
+                continue;
+            }
             modelView.set(viewMatrix).mul(entry.socketMatrix());
             shaderProgram.setUniform("viewMatrix", modelView);
             groundFogAt(shaderProgram, entry.socketMatrix());
@@ -624,30 +680,22 @@ public class DropRenderer {
     }
 
     /**
-     * Renders a voxelized item drop with proper positioning for world drops.
-     * Uses instance-specific transform adjustments to avoid interfering with hand-held item rendering.
+     * The sprite transform of an item drop: the voxel renderer's in-hand transform lifted by
+     * {@link #VOXEL_DROP_LIFT} (its base translation sinks the sprite for the hand), so drops float above the
+     * ground. The adjustment is instance-local and restored at once, never touching held-item rendering.
      */
-    private void renderVoxelizedItemDrop(ItemType itemType, String state) {
-        // Save current instance transform settings
+    private Matrix4f dropSpriteTransform() {
         Vector3f originalTranslation = voxelizedSpriteRenderer.getInstanceTranslationAdjustment();
         Vector3f originalRotation = voxelizedSpriteRenderer.getInstanceRotationAdjustment();
         float originalScale = voxelizedSpriteRenderer.getInstanceScaleAdjustment();
-
-        // Apply drop-specific adjustments to counteract hand-held positioning
-        // VoxelizedSpriteRenderer has BASE_TRANSLATION.y = -1.1f for hand positioning
-        // We need to lift item drops higher so they don't sink into blocks
-        float dropYOffset = VOXEL_DROP_LIFT; // Compensate for base translation + extra lift for floating
         voxelizedSpriteRenderer.adjustInstanceTransform(
-            0.0f, dropYOffset, 0.0f,     // Translation: lift Y position
-            0.0f, 0.0f, 0.0f,            // Rotation: no additional rotation needed
-            1.0f                         // Scale: keep same scale
+            0.0f, VOXEL_DROP_LIFT, 0.0f,  // Translation: lift Y position
+            0.0f, 0.0f, 0.0f,             // Rotation: no additional rotation needed
+            1.0f                          // Scale: keep same scale
         );
-
         try {
-            // Render with drop-specific settings
-            voxelizedSpriteRenderer.renderVoxelizedSprite(itemType, state);
+            return voxelizedSpriteRenderer.currentSpriteTransform();
         } finally {
-            // Always restore original settings - this now only affects this instance
             voxelizedSpriteRenderer.adjustInstanceTransform(
                 originalTranslation.x, originalTranslation.y, originalTranslation.z,
                 originalRotation.x, originalRotation.y, originalRotation.z,
