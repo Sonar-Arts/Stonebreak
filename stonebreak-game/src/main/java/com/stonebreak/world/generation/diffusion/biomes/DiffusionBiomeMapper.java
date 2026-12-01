@@ -17,8 +17,8 @@ import com.stonebreak.world.operations.WorldConfiguration;
  * has fewer biomes than the classifier's ~20+, so the mapping is necessarily
  * lossy; choices below favor preserving each Stonebreak biome's distinctive
  * mechanic (TAIGA/SNOWY_PLAINS/MEADOW/PLAINS tree density in
- * {@code VegetationGenerator}, RED_SAND_DESERT's magma pockets in
- * {@code DiffusionTerrainGenerator.determineBlockType}) over strict climate
+ * {@code VegetationGenerator}, RED_SAND_DESERT's crystal pockets under the
+ * desert) over strict climate
  * fidelity. Per plan.md: "terrain diversity far outpaces biome diversity" —
  * expect this table to get hand-tuned further once it's visible in-game.
  */

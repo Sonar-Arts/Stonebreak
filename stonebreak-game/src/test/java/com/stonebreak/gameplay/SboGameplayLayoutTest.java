@@ -88,7 +88,8 @@ class SboGameplayLayoutTest {
 
             Path out = tmp.resolve(sbo.getFileName());
             assertTrue(serializer.exportFromDocument(data.applyTo(legacy), raw.defaultBytes(), raw.stateBytes(),
-                    raw.stateClipBytes(), raw.soundBytes(), out.toString()), sbo.toString());
+                    raw.stateClipBytes(), raw.soundBytes(), raw.meshBytes(), raw.stateMeshBytes(), out.toString()),
+                    sbo.toString());
 
             JsonNode root = manifestJson(out);
             for (String field : SboGameplayCodec.LEGACY_FIELDS) {

@@ -167,6 +167,7 @@ public class Renderer {
                 logger.debug("[Renderer] BlockRegistry: {} blocks auto-populated from SBOs", registered);
 
                 int items = com.stonebreak.items.registry.ItemRegistry.getInstance().scanAndLoad();
+                com.stonebreak.rendering.player.items.ItemMeshes.invalidate(); // built from the registry's bytes
                 logger.debug("[Renderer] ItemRegistry: {} items auto-populated from SBOs", items);
 
                 SBOBlockBridge bridge = new SBOBlockBridge();

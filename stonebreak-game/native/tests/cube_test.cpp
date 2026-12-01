@@ -280,12 +280,99 @@ void testBounds() {
     for (uint16_t v : deep.ids) {
         if (v == SBW_STONE || v == SBW_LIMESTONE) stone++;
         else if (v == SBW_AIR) air++;
-        else if (v == SBW_COAL_ORE || v == SBW_IRON_ORE) ores++;
+        else if (v == SBW_COAL_ORE || v == SBW_IRON_ORE || v == SBW_MAGMA) ores++;
         else other++;
     }
-    std::printf("  deep cube (1,-8,1): stone %d air %d ores %d other %d\n", stone, air, ores, other);
+    std::printf("  deep cube (1,-8,1): stone %d air %d ores+magma %d other %d\n", stone, air, ores, other);
     CHECK(stone > 20000);
     CHECK_EQ(other, 0);
+}
+
+/* Magma: rare pockets deep in every biome, none near the surface. Crystals: rare pockets in red-sand-desert
+ * columns only (2026-12-01; magma was 60% of red-desert stone below h - 10, crystals a 2% per-cell scatter). */
+void testMineralPockets() {
+    Gen g(makeConfig(1001));
+    constexpr int N = 4;
+    long magma = 0, magmaHigh = 0, deepStone = 0;
+    std::set<int> magmaBiomes;
+    for (int64_t cx = 0; cx < N; cx++) {
+        for (int64_t cz = 0; cz < N; cz++) {
+            auto b = g.g().base(cx, cz);
+            for (int64_t cy = -12; cy <= 0; cy++) {
+                CubeData d = genCube(g, cx, cy, cz);
+                for (int ly = 0; ly < CE; ly++) {
+                    for (int lz = 0; lz < CE; lz++) {
+                        for (int lx = 0; lx < CE; lx++) {
+                            const uint16_t v = d.ids[static_cast<size_t>(CV_CELL_INDEX(lx, ly, lz))];
+                            const int64_t y = cy * CE + ly;
+                            if (v == SBW_STONE || v == SBW_MAGMA) deepStone++;
+                            if (v != SBW_MAGMA) continue;
+                            magma++;
+                            magmaHigh += y >= -120; /* top -128 + the pocket reach */
+                            magmaBiomes.insert(b->biome[colIdx(lx, lz)]);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    std::printf("  magma: %ld cells of %ld deep stone (%.4f%%), %ld near the top, %zu biomes\n", magma, deepStone,
+                100.0 * static_cast<double>(magma) / static_cast<double>(std::max(1L, deepStone)), magmaHigh,
+                magmaBiomes.size());
+    CHECK(magma > 0);
+    CHECK_EQ(magmaHigh, 0);
+    CHECK(magma * 200 < deepStone); /* under 0.5% of deep stone */
+
+    /* crystals: a red sand desert near the origin */
+    int64_t dcx = 0, dcz = 0;
+    int bestDesert = 0;
+    for (int64_t cx = -60; cx <= 60 && bestDesert < COLS / 2; cx += 4) {
+        for (int64_t cz = -60; cz <= 60 && bestDesert < COLS / 2; cz += 4) {
+            auto b = g.g().base(cx, cz);
+            int n = 0;
+            for (int c = 0; c < COLS; c++) n += b->biome[c] == SBW_RED_SAND_DESERT;
+            if (n > bestDesert) {
+                bestDesert = n;
+                dcx = cx;
+                dcz = cz;
+            }
+        }
+    }
+    if (bestDesert == 0) {
+        std::printf("  crystals: no red sand desert near the origin (skipped)\n");
+        return;
+    }
+    long crystals = 0, crystalsOff = 0, desertMagma = 0;
+    int desertCols = 0;
+    for (int64_t cx = dcx - 1; cx <= dcx + 1; cx++) {
+        for (int64_t cz = dcz - 1; cz <= dcz + 1; cz++) {
+            auto b = g.g().base(cx, cz);
+            int64_t cyLo = 0, cyHi = 0;
+            bandOf(g, cx, cz, 1, cyLo, cyHi);
+            for (int c = 0; c < COLS; c++) desertCols += b->biome[c] == SBW_RED_SAND_DESERT;
+            for (int64_t cy = std::max<int64_t>(cyLo, 0); cy < cyHi; cy++) {
+                CubeData d = genCube(g, cx, cy, cz);
+                for (int ly = 0; ly < CE; ly++) {
+                    for (int lz = 0; lz < CE; lz++) {
+                        for (int lx = 0; lx < CE; lx++) {
+                            const uint16_t v = d.ids[static_cast<size_t>(CV_CELL_INDEX(lx, ly, lz))];
+                            const int col = colIdx(lx, lz);
+                            if (v == SBW_MAGMA) desertMagma++;
+                            if (v != SBW_CRYSTAL) continue;
+                            crystals++;
+                            crystalsOff += b->biome[col] != SBW_RED_SAND_DESERT || cy * CE + ly <= 20;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    std::printf("  crystals around desert (%lld,%lld): %ld in %d desert columns (%.4f/column), %ld off-desert, "
+                "magma above y 0: %ld\n", static_cast<long long>(dcx), static_cast<long long>(dcz), crystals, desertCols,
+                static_cast<double>(crystals) / std::max(1, desertCols), crystalsOff, desertMagma);
+    CHECK_EQ(crystalsOff, 0);
+    CHECK_EQ(desertMagma, 0);
+    CHECK(crystals * 10 < desertCols); /* under 0.1 per desert column (the old scatter was ~1) */
 }
 
 void testDeterminismAndThreads() {
@@ -502,7 +589,7 @@ void testCarveSeams() {
                     const uint16_t p = gen.terrainBlockAt(x, y, z, true);
                     /* ores/limestone/stalagmites are post-terrain: compare stone classes */
                     auto cls = [](uint16_t b) {
-                        return (b == SBW_COAL_ORE || b == SBW_IRON_ORE || b == SBW_LIMESTONE || b == SBW_CRYSTAL) ? static_cast<uint16_t>(SBW_STONE) : b;
+                        return (b == SBW_COAL_ORE || b == SBW_IRON_ORE || b == SBW_LIMESTONE || b == SBW_CRYSTAL || b == SBW_MAGMA) ? static_cast<uint16_t>(SBW_STONE) : b;
                     };
                     if (v == SBW_LIMESTONE_STALAGMITE) continue;
                     pointMismatch += cls(v) != cls(p) && !(v == SBW_AIR && p == SBW_STONE);
@@ -1603,9 +1690,10 @@ int compareJava(const char* path, int64_t seed, int64_t cx0, int64_t cz0) {
                         const int j = java[static_cast<size_t>((y * 16 + z) * 16 + x)];
                         const int m = mine(cx * 16 + x, y, cz * 16 + z);
                         const int a = cls(j);
-                        /* crystals are a population feature the Java terrain dump lacks: they sit in
-                         * MAGMA / STONE / RED_SAND */
-                        const int b = (m == SBW_CRYSTAL && (j == SBW_MAGMA || j == SBW_STONE || j == SBW_RED_SAND)) ? a : cls(m);
+                        /* crystals and magma are population features the Java terrain dump lacks (its
+                         * red-desert magma predates the 2026-12-01 deep pockets) */
+                        const int b = ((m == SBW_CRYSTAL || m == SBW_MAGMA || j == SBW_MAGMA)
+                                       && (j == SBW_MAGMA || j == SBW_STONE || j == SBW_RED_SAND)) ? a : cls(m);
                         total++;
                         if (a != b) {
                             diff++;
@@ -1616,9 +1704,9 @@ int compareJava(const char* path, int64_t seed, int64_t cx0, int64_t cz0) {
                                 const int64_t wx = cx * 16 + x, wz = cz * 16 + z;
                                 auto bt = g.g().base(wx >> 5, wz >> 5);
                                 const int col = colIdx(static_cast<int>(wx & 31), static_cast<int>(wz & 31));
-                                std::printf("  diff (%lld,%d,%lld) java %s native %s (raw %s) biome %d h %d magmaAt %d\n",
+                                std::printf("  diff (%lld,%d,%lld) java %s native %s (raw %s) biome %d h %d\n",
                                             static_cast<long long>(wx), y, static_cast<long long>(wz), NAMES[a], NAMES[b], NAMES[m],
-                                            bt->biome[col], bt->h[col], g.g().magmaAt(wx, y, wz) ? 1 : 0);
+                                            bt->biome[col], bt->h[col]);
                             }
                         }
                         const bool sa = a != SBW_AIR && a != SBW_WATER, sb = b != SBW_AIR && b != SBW_WATER;
@@ -1659,6 +1747,7 @@ int main(int argc, char** argv) {
     }
     std::vector<std::pair<std::string, void (*)()>> tests = {
         {"bounds", testBounds},
+        {"minerals", testMineralPockets},
         {"determinism", testDeterminismAndThreads},
         {"seams", testCarveSeams},
         {"caches", testCaches},

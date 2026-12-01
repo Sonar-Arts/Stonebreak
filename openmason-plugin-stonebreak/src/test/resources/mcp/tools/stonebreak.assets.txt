@@ -8,3 +8,4 @@ sbo_editor_open
 sbo_editor_save
 sbo_editor_set
 sbo_export
+sbo_item_mesh

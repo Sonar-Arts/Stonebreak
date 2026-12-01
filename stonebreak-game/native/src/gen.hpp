@@ -613,7 +613,6 @@ public:
     uint16_t landSurfaceAt(int64_t x, int64_t z, int biome, uint8_t bRock, uint8_t bScree, uint8_t bRough,
                            uint16_t carve) const;
     bool isBedrock(int64_t x, int64_t y, int64_t z) const;
-    bool magmaAt(int64_t x, int64_t y, int64_t z) const;
 
     /* caches */
     TileCache<BaseTile> baseCache;
@@ -685,5 +684,6 @@ std::shared_ptr<OreSource> buildOreSource(Generator& g, int64_t scx, int64_t scz
 /* thread-local "last tile" for the hot height oracle */
 int32_t heightOracle(Generator& g, int64_t x, int64_t z);
 int32_t waterOracle(Generator& g, int64_t x, int64_t z);
+int biomeOracle(Generator& g, int64_t x, int64_t z);
 
 } // namespace sbw

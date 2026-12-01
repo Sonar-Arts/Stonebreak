@@ -63,7 +63,7 @@ class SBOFxRoundTripTest {
         assertTrue(new SBOSerializer().export(params, omo(), out.toString()));
 
         SBOParser.RawParse raw = new SBOParser().parseRaw(out);
-        assertEquals("1.12", raw.manifest().version());
+        assertEquals(SBOFormat.FORMAT_VERSION, raw.manifest().version());
         assertTrue(raw.manifest().hasFx());
         assertEquals(FX, raw.manifest().fx());
         assertTrue(raw.manifest().extensions().isEmpty(), "fx is a core field, never kept as a foreign one");

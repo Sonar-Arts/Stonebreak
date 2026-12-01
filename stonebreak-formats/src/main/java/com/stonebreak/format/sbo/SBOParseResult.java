@@ -31,6 +31,10 @@ import java.util.Map;
  * @param soundBytes        embedded sound sample bytes keyed by ZIP entry filename (1.7+);
  *                          empty when no sound def embeds audio (resource-referenced defs
  *                          carry no bytes)
+ * @param meshBytes         generated mesh OMO of the default sprite (texture-only SBOs, 1.13+);
+ *                          null when the SBO carries none
+ * @param stateMeshBytes    generated mesh OMOs keyed by state name (1.13+), the default state's
+ *                          included (= {@code meshBytes}); a state without one is absent
  */
 public record SBOParseResult(
         SBOFormat.Document manifest,
@@ -44,14 +48,27 @@ public record SBOParseResult(
         Map<String, byte[]> stateOmtBytes,
         Map<String, OMOReader.ReadResult> stateOmoData,
         Map<String, byte[]> stateClipBytes,
-        Map<String, byte[]> soundBytes
+        Map<String, byte[]> soundBytes,
+        byte[] meshBytes,
+        Map<String, byte[]> stateMeshBytes
 ) {
+    /** A result without generated meshes (the pre-1.13 shape). */
+    public SBOParseResult(SBOFormat.Document manifest, OMOFormat.Document omoDocument, ParsedMeshData meshData,
+                          List<ParsedFaceMapping> faceMappings, List<ParsedMaterialData> materials,
+                          byte[] defaultTexturePng, byte[] embeddedOmtBytes, Map<String, byte[]> stateOmoBytes,
+                          Map<String, byte[]> stateOmtBytes, Map<String, OMOReader.ReadResult> stateOmoData,
+                          Map<String, byte[]> stateClipBytes, Map<String, byte[]> soundBytes) {
+        this(manifest, omoDocument, meshData, faceMappings, materials, defaultTexturePng, embeddedOmtBytes,
+                stateOmoBytes, stateOmtBytes, stateOmoData, stateClipBytes, soundBytes, null, null);
+    }
+
     public SBOParseResult {
         stateOmoBytes = stateOmoBytes == null ? Collections.emptyMap() : Map.copyOf(stateOmoBytes);
         stateOmtBytes = stateOmtBytes == null ? Collections.emptyMap() : Map.copyOf(stateOmtBytes);
         stateOmoData = stateOmoData == null ? Collections.emptyMap() : Map.copyOf(stateOmoData);
         stateClipBytes = stateClipBytes == null ? Collections.emptyMap() : Map.copyOf(stateClipBytes);
         soundBytes = soundBytes == null ? Collections.emptyMap() : Map.copyOf(soundBytes);
+        stateMeshBytes = stateMeshBytes == null ? Collections.emptyMap() : Map.copyOf(stateMeshBytes);
     }
 
     public String getObjectId() { return manifest.objectId(); }
@@ -86,6 +103,29 @@ public record SBOParseResult(
             if (e.name().equals(stateName)) return e.animation();
         }
         return null;
+    }
+
+    /** True when the default sprite or any state carries a generated mesh (1.13+). */
+    public boolean hasMesh() { return meshBytes != null || !stateMeshBytes.isEmpty(); }
+
+    /**
+     * The generated mesh OMO drawn for {@code stateName} (1.13+), or null when there is none.
+     * Resolution follows the picture: a null/blank state, a stateless SBO or a state the SBO does
+     * not declare get the default mesh (they show the default texture); a declared state gets
+     * exactly its own mesh - never the default one, which is a different picture.
+     */
+    public byte[] meshBytesFor(String stateName) {
+        if (stateName == null || stateName.isBlank() || !hasStates() || !declaresState(stateName)) {
+            return meshBytes;
+        }
+        return stateMeshBytes.get(stateName);
+    }
+
+    private boolean declaresState(String stateName) {
+        for (SBOFormat.StateEntry e : manifest.states()) {
+            if (e.name().equals(stateName)) return true;
+        }
+        return false;
     }
 
     /** True when this SBO declares one or more sound bindings (1.7+). */

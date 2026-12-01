@@ -43,6 +43,11 @@ uniform vec3 u_sunDirection;   // the key light: the sun by day, the moon by nig
 uniform vec3 u_keyLight;       // its colour × strength: white by day, faint blue moonlight
 uniform vec3 u_viewPos;
 uniform float u_playerLight;
+// Held blocks (DropRenderer): their hand meshes have no normals or per-vertex light. u_derivedNormals takes the face
+// normal from screen-space derivatives of fragPos (flat faces, facing the viewer); u_lightAt >= 0 replaces the
+// per-vertex light with one probe at the block. Both off (false / -1) for everything else.
+uniform bool u_derivedNormals;
+uniform float u_lightAt;
 // Atmospheric distance fog (fog-to-sky at the LOD outer ring).
 // Disabled whenever u_fogEnd <= u_fogStart.
 uniform vec3 u_fogColor;
@@ -138,7 +143,7 @@ void main() {
         // (FastLOD water sheets no longer render through this
         // shader — they have their own mesh drawn by the
         // dedicated WaterRenderer, same as native water.)
-        vec3 norm = normalize(outNormal);
+        vec3 norm = u_derivedNormals ? normalize(cross(dFdx(fragPos), dFdy(fragPos))) : normalize(outNormal);
         vec3 lightDir = normalize(u_sunDirection);
         vec3 viewDir = normalize(u_viewPos - fragPos);
 
@@ -176,7 +181,8 @@ void main() {
 
         // World light — per-vertex by default. Player-held geometry (arm, held item)
         // overrides via u_playerLight so it shades with whatever cell the player is in.
-        float worldLight = (u_playerLight >= 0.0) ? u_playerLight : clamp(v_light, 0.0, 1.0);
+        float worldLight = (u_playerLight >= 0.0) ? u_playerLight
+                : (u_lightAt >= 0.0 ? u_lightAt : clamp(v_light, 0.0, 1.0));
         // Linear ramp with a 30% floor: per-vertex shadow values already
         // encode sky × AO, and real sun shadows now come from the shadow
         // map — the baked term only needs to suggest occlusion, so keep
@@ -194,7 +200,7 @@ void main() {
             result = applyPointLight(result, textureColor.rgb, torch);
         }
 
-        if (v_isAlphaTested > 0.5) {
+        if (v_isAlphaTested > 0.5 || u_forceAlphaTest) {
             if (sampledAlpha < 0.1) {
                 discard;
             }

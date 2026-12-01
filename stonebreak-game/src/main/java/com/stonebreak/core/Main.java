@@ -279,6 +279,7 @@ public class Main {
                 maybeAutoFly();
                 maybeAutoChat();
                 maybeAutoFigure();
+                maybeAutoDrop();
             }
         });
     }
@@ -1333,6 +1334,57 @@ public class Main {
      * Inert unless set.
      */
     private com.stonebreak.mobs.entities.RemotePlayer autoFigure;
+    private boolean autoDropDone;
+    private long autoDropStartNanos = -1;
+
+    /**
+     * {@code -Dstonebreak.autodrop=<objectId>,<objectId>,...[@<seconds>]} (drop lighting shots): once, after
+     * {@code seconds} (default 4), drops one of each object (blocks and items) in a row across the view 2.2 blocks
+     * ahead of the camera, without a toss, so they fall straight and lie side by side. Client-world drops (like the
+     * autofigure): they render and bob but nobody can pick them up. Inert unless set.
+     */
+    private void maybeAutoDrop() {
+        String spec = System.getProperty("stonebreak.autodrop");
+        if (autoDropDone || spec == null || spec.isBlank() || Game.getInstance().getState() != GameState.PLAYING) {
+            return;
+        }
+        var player = Game.getPlayer();
+        var world = Game.getWorld();
+        if (player == null || world == null || world.getEntityManager() == null) return;
+        String[] p = spec.split("@");
+        if (autoDropStartNanos < 0) autoDropStartNanos = System.nanoTime();
+        double delay = p.length > 1 ? Double.parseDouble(p[1]) : 4.0;
+        if ((System.nanoTime() - autoDropStartNanos) / 1e9 < delay) return;
+        autoDropDone = true;
+        String[] ids = p[0].split(",");
+        org.joml.Vector3f front = player.getCamera().getFront();
+        org.joml.Vector3d cam = player.getCamera().getPosition();
+        double fx = front.x, fz = front.z, len = Math.max(1e-6, Math.hypot(fx, fz));
+        fx /= len;
+        fz /= len;
+        for (int i = 0; i < ids.length; i++) {
+            String id = ids[i].trim();
+            double side = (i - (ids.length - 1) / 2.0) * 0.55; // across the view, centred
+            org.joml.Vector3d at = new org.joml.Vector3d(cam.x + fx * 2.2 - fz * side, cam.y - 0.6,
+                    cam.z + fz * 2.2 + fx * side);
+            org.joml.Vector3f still = new org.joml.Vector3f();
+            com.stonebreak.items.ItemType item = com.stonebreak.items.ItemType.getByObjectId(id);
+            com.stonebreak.mobs.entities.Entity drop;
+            if (item != null) {
+                drop = com.stonebreak.mobs.entities.ItemDrop.createDropWithVelocity(world, at,
+                        new com.stonebreak.items.ItemStack(item, 1), still);
+            } else {
+                com.stonebreak.blocks.BlockType block = com.stonebreak.blocks.BlockType.getByObjectId(id);
+                if (block == null) {
+                    System.out.println("[autodrop] unknown object " + id);
+                    continue;
+                }
+                drop = com.stonebreak.mobs.entities.BlockDrop.createDropWithVelocity(world, at, block, still);
+            }
+            world.getEntityManager().addEntity(drop);
+            System.out.println("[autodrop] " + id + " at " + at);
+        }
+    }
     private long autoFigureStartNanos = -1;
 
     /**

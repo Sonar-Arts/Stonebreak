@@ -49,12 +49,19 @@ import com.openmason.engine.format.ext.FormatExtensions;
  *       written back unchanged until the game that owns them moves them into its extension.</li>
  *   <li>1.12 - Optional {@code fx[]} block (#103, shared with SBE 1.6, see
  *       {@link com.openmason.engine.format.fx.FxData}): which FX play on which events.</li>
+ *   <li>1.13 - Optional generated mesh for texture-only SBOs ({@link MeshRef}): top-level
+ *       {@code meshFile}/{@code meshChecksum} name {@code mesh.omo}, an OMO extruded from the sprite
+ *       (front/back faces + silhouette walls, UVs into the sprite texture) in the sprite-voxel layout,
+ *       so held frames and grips apply unchanged. A state may carry its own
+ *       ({@code states/<name>/mesh.omo}, the state's {@code meshFile}/{@code meshChecksum}); the
+ *       default state's mesh is the top-level one (like its texture). A state without one has no mesh.
+ *       Files without a mesh are written exactly as before.</li>
  * </ul>
  */
 public final class SBOFormat {
 
     /** Current format version */
-    public static final String FORMAT_VERSION = "1.12";
+    public static final String FORMAT_VERSION = "1.13";
 
     /** File extension for SBO files */
     public static final String FILE_EXTENSION = ".sbo";
@@ -67,6 +74,9 @@ public final class SBOFormat {
 
     /** Embedded OMT filename in ZIP archive (texture-only SBOs, 1.2+). */
     public static final String EMBEDDED_OMT_FILENAME = "texture.omt";
+
+    /** Generated mesh of a texture-only SBO (1.13+): an OMO extruded from the sprite. */
+    public static final String EMBEDDED_MESH_FILENAME = "mesh.omo";
 
     /** Prefix for per-state embedded assets (1.3+): {@code states/<name>/model.omo|texture.omt}. */
     public static final String STATES_DIR_PREFIX = "states/";
@@ -114,6 +124,11 @@ public final class SBOFormat {
             return false;
         }
         return filePath.trim().toLowerCase().endsWith(FILE_EXTENSION);
+    }
+
+    /** ZIP entry path for a state's generated mesh (1.13+): {@code states/<name>/mesh.omo}. */
+    public static String stateMeshPath(String stateName) {
+        return STATES_DIR_PREFIX + stateName + "/" + EMBEDDED_MESH_FILENAME;
     }
 
     /** ZIP entry path for a state's embedded animation clip (1.6+). */
@@ -229,6 +244,23 @@ public final class SBOFormat {
     }
 
     /**
+     * Reference to a generated mesh (1.13+): an OMO extruded from a texture-only SBO's sprite.
+     *
+     * @param filename ZIP entry path ({@code mesh.omo} or {@code states/<name>/mesh.omo})
+     * @param checksum SHA-256 of the embedded OMO bytes ("" for tool-side stubs; the serializer
+     *                 recomputes it on save)
+     */
+    public record MeshRef(String filename, String checksum) {
+        public MeshRef {
+            Objects.requireNonNull(filename, "mesh filename cannot be null");
+            Objects.requireNonNull(checksum, "mesh checksum cannot be null");
+            if (filename.isBlank()) {
+                throw new IllegalArgumentException("mesh filename cannot be blank");
+            }
+        }
+    }
+
+    /**
      * Per-state asset descriptor (1.3+).
      *
      * @param name      unique state name within this SBO (e.g. "empty", "water", "milk")
@@ -239,13 +271,17 @@ public final class SBOFormat {
      * @param checksum  SHA-256 of the embedded asset bytes
      * @param animation optional embedded animation clip ref (1.6+); null when
      *                  the state is static. Model-bearing SBOs only.
+     * @param mesh      optional generated mesh of this state's sprite (1.13+); null when the
+     *                  state has none. Texture-only SBOs only. The default state's mesh is
+     *                  stored as the document's top-level {@link Document#mesh()}.
      */
     public record StateEntry(
             String name,
             String filename,
             boolean model,
             String checksum,
-            AnimationRef animation
+            AnimationRef animation,
+            MeshRef mesh
     ) {
         public StateEntry {
             Objects.requireNonNull(name, "state name cannot be null");
@@ -256,14 +292,29 @@ public final class SBOFormat {
             }
         }
 
+        /** Pre-1.13 constructor: no generated mesh. */
+        public StateEntry(String name, String filename, boolean model, String checksum, AnimationRef animation) {
+            this(name, filename, model, checksum, animation, null);
+        }
+
         /** Pre-1.6 convenience constructor: static state, no animation. */
         public StateEntry(String name, String filename, boolean model, String checksum) {
-            this(name, filename, model, checksum, null);
+            this(name, filename, model, checksum, null, null);
         }
 
         /** True when this state embeds an animation clip (1.6+). */
         public boolean hasAnimation() {
             return animation != null;
+        }
+
+        /** True when this state carries a generated mesh (1.13+). */
+        public boolean hasMesh() {
+            return mesh != null;
+        }
+
+        /** Copy with the mesh ref replaced (null = none). */
+        public StateEntry withMesh(MeshRef value) {
+            return new StateEntry(name, filename, model, checksum, animation, value);
         }
     }
 
@@ -302,6 +353,8 @@ public final class SBOFormat {
      *                         {@code null} means the object declares none.
      * @param extensions       namespaced game data (1.11+) and the top-level fields older
      *                         files wrote that the format no longer owns; never null
+     * @param mesh             optional generated mesh of the (default) sprite (1.13+); null when
+     *                         there is none. Texture-only SBOs only.
      */
     public record Document(
             String version,
@@ -320,8 +373,19 @@ public final class SBOFormat {
             String defaultStateName,
             com.openmason.engine.format.sound.SoundData sounds,
             com.openmason.engine.format.fx.FxData fx,
-            FormatExtensions extensions
+            FormatExtensions extensions,
+            MeshRef mesh
     ) {
+        /** A document without a generated mesh (the pre-1.13 shape). */
+        public Document(String version, String objectId, String objectName, String objectType, String objectPack,
+                        String checksum, String author, String description, String createdAt, String omoFilename,
+                        String textureFilename, Rendering rendering, List<StateEntry> states,
+                        String defaultStateName, com.openmason.engine.format.sound.SoundData sounds,
+                        com.openmason.engine.format.fx.FxData fx, FormatExtensions extensions) {
+            this(version, objectId, objectName, objectType, objectPack, checksum, author, description, createdAt,
+                    omoFilename, textureFilename, rendering, states, defaultStateName, sounds, fx, extensions, null);
+        }
+
         /** A document without FX bindings (the pre-1.12 shape). */
         public Document(String version, String objectId, String objectName, String objectType, String objectPack,
                         String checksum, String author, String description, String createdAt, String omoFilename,
@@ -329,7 +393,7 @@ public final class SBOFormat {
                         String defaultStateName, com.openmason.engine.format.sound.SoundData sounds,
                         FormatExtensions extensions) {
             this(version, objectId, objectName, objectType, objectPack, checksum, author, description, createdAt,
-                    omoFilename, textureFilename, rendering, states, defaultStateName, sounds, null, extensions);
+                    omoFilename, textureFilename, rendering, states, defaultStateName, sounds, null, extensions, null);
         }
 
         public Document {
@@ -348,6 +412,10 @@ public final class SBOFormat {
                 throw new IllegalArgumentException(
                         "SBO must embed exactly one of omoFile or textureFile (got omo="
                                 + omoFilename + ", texture=" + textureFilename + ")");
+            }
+            if (mesh != null && !hasTexture) {
+                throw new IllegalArgumentException(
+                        "meshFile is only valid on texture-only SBOs (got omo=" + omoFilename + ")");
             }
             states = states == null ? Collections.emptyList() : List.copyOf(states);
             if (!states.isEmpty()) {
@@ -369,6 +437,11 @@ public final class SBOFormat {
                                 "state '" + e.name() + "' carries an animation clip but the SBO"
                                         + " is texture-only — clips require a model payload");
                     }
+                    if (e.hasMesh() && hasOmo) {
+                        throw new IllegalArgumentException(
+                                "state '" + e.name() + "' carries a generated mesh but the SBO is"
+                                        + " model-bearing — meshes are for texture-only SBOs");
+                    }
                 }
                 if (!defaultFound) {
                     throw new IllegalArgumentException(
@@ -380,17 +453,22 @@ public final class SBOFormat {
 
         /** Copy with the rendering fields replaced. */
         public Document withRendering(Rendering value) {
-            return new Document(version, objectId, objectName, objectType, objectPack, checksum, author, description, createdAt, omoFilename, textureFilename, value, states, defaultStateName, sounds, fx, extensions);
+            return new Document(version, objectId, objectName, objectType, objectPack, checksum, author, description, createdAt, omoFilename, textureFilename, value, states, defaultStateName, sounds, fx, extensions, mesh);
         }
 
         /** Copy with the extensions (and foreign legacy fields) replaced. */
         public Document withExtensions(FormatExtensions value) {
-            return new Document(version, objectId, objectName, objectType, objectPack, checksum, author, description, createdAt, omoFilename, textureFilename, rendering, states, defaultStateName, sounds, fx, value);
+            return new Document(version, objectId, objectName, objectType, objectPack, checksum, author, description, createdAt, omoFilename, textureFilename, rendering, states, defaultStateName, sounds, fx, value, mesh);
         }
 
         /** Copy with the FX bindings replaced (null = none). */
         public Document withFx(com.openmason.engine.format.fx.FxData value) {
-            return new Document(version, objectId, objectName, objectType, objectPack, checksum, author, description, createdAt, omoFilename, textureFilename, rendering, states, defaultStateName, sounds, value, extensions);
+            return new Document(version, objectId, objectName, objectType, objectPack, checksum, author, description, createdAt, omoFilename, textureFilename, rendering, states, defaultStateName, sounds, value, extensions, mesh);
+        }
+
+        /** Copy with the top-level generated mesh ref replaced (null = none, 1.13+). */
+        public Document withMesh(MeshRef value) {
+            return new Document(version, objectId, objectName, objectType, objectPack, checksum, author, description, createdAt, omoFilename, textureFilename, rendering, states, defaultStateName, sounds, fx, extensions, value);
         }
 
         /** The typed extension {@code codec} reads (see {@link FormatExtensions#get}). */
@@ -429,6 +507,20 @@ public final class SBOFormat {
 
 
 
+
+        /** True when this SBO carries a generated mesh of its default sprite (1.13+). */
+        public boolean hasMesh() {
+            return mesh != null;
+        }
+
+        /** True when the default sprite or any state carries a generated mesh (1.13+). */
+        public boolean hasAnyMesh() {
+            if (mesh != null) return true;
+            for (StateEntry e : states) {
+                if (e.hasMesh()) return true;
+            }
+            return false;
+        }
 
         /** True when this SBO declares one or more sound bindings (1.7+). */
         public boolean hasSounds() {
@@ -512,7 +604,24 @@ public final class SBOFormat {
         private final List<com.openmason.engine.format.sound.SoundSpec> sounds = new ArrayList<>();
         private com.openmason.engine.format.fx.FxData fx;
 
+        private byte[] meshBytes;
+        private final java.util.Map<String, byte[]> stateMeshBytes = new java.util.LinkedHashMap<>();
+
         public ExportParameters() {}
+
+        /**
+         * Generated mesh OMO of the default sprite (1.13+, texture-only exports); null = none. With
+         * states enabled it is the default state's mesh.
+         */
+        public byte[] getMeshBytes() { return meshBytes; }
+        public void setMeshBytes(byte[] meshBytes) { this.meshBytes = meshBytes; }
+
+        /** Generated mesh OMOs of non-default states by state name (1.13+); a state left out has none. */
+        public java.util.Map<String, byte[]> getStateMeshBytes() { return stateMeshBytes; }
+        public void setStateMeshBytes(java.util.Map<String, byte[]> meshes) {
+            stateMeshBytes.clear();
+            if (meshes != null) stateMeshBytes.putAll(meshes);
+        }
 
         /** FX bindings written into the new file (1.12+); null = none. */
         public com.openmason.engine.format.fx.FxData getFx() { return fx; }

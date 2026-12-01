@@ -118,12 +118,8 @@ uint16_t Generator::decideBlockM(const BaseTile& b, F&& inFormation, V&& inCave,
         if (inCave()) return (y >= flood && y < cfg.sea) ? cfg.id[SBW_WATER] : cfg.id[SBW_AIR]; /* sea-flooded cut */
         const int biome = b.biome[col];
         if (!solid()) return cfg.id[SBW_AIR];
-        if (y < static_cast<int64_t>(h) - 4) {
-            if (biome == SBW_RED_SAND_DESERT && y < static_cast<int64_t>(h) - 10 && magmaAt(x, y, z)) {
-                return cfg.id[SBW_MAGMA];
-            }
-            return cfg.id[SBW_STONE];
-        }
+        /* magma is a population feature (deep pockets, cube.cpp), not raw terrain */
+        if (y < static_cast<int64_t>(h) - 4) return cfg.id[SBW_STONE];
         if (y < static_cast<int64_t>(h) - 1) return subsurfaceId(biome);
         return b.surface[col];
     }

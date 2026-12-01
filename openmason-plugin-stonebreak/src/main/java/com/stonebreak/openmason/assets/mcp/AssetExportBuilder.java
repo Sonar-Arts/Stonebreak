@@ -690,7 +690,7 @@ public final class AssetExportBuilder {
                 b.createdAt(), b.omoFilename(), b.textureFilename(),
                 rendering, b.states(),
                 text(p, "defaultStateName", b.defaultStateName()),
-                sounds, patchFx(b.fx(), p), b.extensions());
+                sounds, patchFx(b.fx(), p), b.extensions(), b.mesh());
         return g.applyTo(patched);
     }
 

@@ -381,6 +381,15 @@ public class VoxelizedSpriteRenderer {
     }
 
     /**
+     * The model transform {@link #renderVoxelizedSprite(ItemType, String)} draws under with this instance's
+     * current adjustments (a fresh matrix), for callers that place the same sprite another way (an item's
+     * generated mesh drawn where its voxels would be).
+     */
+    public Matrix4f currentSpriteTransform() {
+        return createSpriteTransform();
+    }
+
+    /**
      * Builds the base sprite model transform — identical to
      * {@link #createSpriteTransform()} with zero instance adjustments. Exposed so
      * other systems (e.g. the fishing line) can locate a held item's geometry in

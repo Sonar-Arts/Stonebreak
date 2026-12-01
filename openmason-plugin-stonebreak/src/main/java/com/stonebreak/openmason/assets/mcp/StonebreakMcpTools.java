@@ -10,7 +10,7 @@ import java.util.List;
 /**
  * The Stonebreak plugin's MCP tool groups and guide topic (#431; they were built into the tool,
  * registered by the plugin since #382): asset export/editor tools ({@code sbo_export},
- * {@code sbe_export}, {@code sbo_editor_*}, {@code sbe_editor_*}) and the read-only asset lens
+ * {@code sbe_export}, {@code sbo_item_mesh}, {@code sbo_editor_*}, {@code sbe_editor_*}) and the read-only asset lens
  * ({@code asset_*}) over the game target's shipped SBO/SBE files.
  */
 public final class StonebreakMcpTools {
@@ -23,6 +23,7 @@ public final class StonebreakMcpTools {
         McpSharedServices s = McpSharedServices.of(c);
         new AssetExportToolDefinitions(new AssetExportService(s.editor(), s.writes(), s.modelFiles(), s.texture()),
                 c.mapper()).registerAll(c.registry());
+        new ItemMeshToolDefinitions(new ItemMeshService(s.editor(), s.writes()), c.mapper()).registerAll(c.registry());
     });
 
     /** {@code stonebreak.lens}: read-only views of shipped assets. */
