@@ -35,7 +35,16 @@ uniform vec4 u_cloudTypeRain;       // rain or snow a full, grown column drops
 uniform float u_cloudTypeBlend;     // wetness range over which one type fades into the next
 uniform float u_cloudSmallRain;     // share of that the smallest cloud drops
 
-// Local weather (WeatherMap): RG = coverage, wetness bias. World-anchored
+// A temperature inversion's lid over the low clouds (Inversion.java), and the
+// stratocumulus cells under it (CloudCells.java, R8, GL_REPEAT, bilinear).
+uniform sampler2D u_cloudCells;
+uniform float u_cloudCellsTile;     // blocks per repeat
+uniform vec4 u_inversion;           // inversion: onset, full; moisture: where the lid starts to break, and has broken
+uniform vec4 u_inversionShape;      // lid altitude, relief under it, coverage noise a full deck starts at, edge height share
+uniform vec4 u_inversionOpen;       // inversion from which cells close, are closed; coverage bias: open below, closed above
+uniform vec2 u_inversionHole;       // cell noise from which an open cell thins out, and is clear
+
+// Local weather (WeatherMap): RGB = coverage, wetness, inversion bias. World-anchored
 // texels, GL_REPEAT, bilinear.
 uniform sampler2D u_weatherMap;
 uniform float u_weatherTexel;       // blocks per texel
@@ -65,6 +74,8 @@ struct CloudColumn {
     float sigma;    // extinction per block at this density
     float albedo;
     float wet;      // wetness with the weather bias applied
+    float deck;     // 0..1: how far an inversion has levelled it into a stratocumulus deck
+    float lid;      // altitude of that deck's top here
     int type;
 };
 
@@ -86,12 +97,39 @@ int cloudTypeOf(float wetness) {
 }
 
 // CloudField.storminess: 0 below rain, 1 at storm, from the large-scale moisture.
-float cloudStorminess(vec4 raw, vec2 bias) {
+float cloudStorminess(vec4 raw, vec3 bias) {
     return smoothstep(u_cloudWetSplits.y, u_cloudWetSplits.z, raw.g + bias.y);
 }
 
-// bias: x = coverage, y = wetness, as WeatherBias. Mirrors CloudField.resolve.
-CloudColumn cloudResolve(vec4 raw, vec2 bias) {
+// Inversion.deck: how far the stratocumulus deck has formed here, 0..1. Rain
+// and storms break through the lid.
+float cloudInversionDeck(vec4 raw, vec3 bias) {
+    if (bias.z <= u_inversion.x) return 0.0;
+    return smoothstep(u_inversion.x, u_inversion.y, bias.z)
+            * (1.0 - smoothstep(u_inversion.z, u_inversion.w, raw.g + bias.y));
+}
+
+// Inversion.openness: 0 = closed cells, 1 = open.
+float cloudInversionOpen(vec3 bias) {
+    return (1.0 - smoothstep(u_inversionOpen.x, u_inversionOpen.y, bias.z))
+            * (1.0 - smoothstep(u_inversionOpen.z, u_inversionOpen.w, bias.x));
+}
+
+// Inversion.lid: altitude of the deck's top at cell noise `cell`.
+float cloudInversionLid(float cell, float open) {
+    float lump = cell + (1.0 - 2.0 * cell) * open;
+    return u_inversionShape.x - u_inversionShape.y * (1.0 - lump);
+}
+
+// CloudCells.sample: the cell noise at a cloud-space position. An explicit
+// level, because it is read inside branches.
+float cloudCellAt(vec2 cloudXZ) {
+    return textureLod(u_cloudCells, cloudXZ / u_cloudCellsTile, 0.0).r;
+}
+
+// bias: x = coverage, y = wetness, z = inversion, as WeatherBias. `cell` is the
+// cell noise there, read only under an inversion. Mirrors CloudField.resolve.
+CloudColumn cloudResolve(vec4 raw, vec3 bias, float cell) {
     CloudColumn col;
     float organisation = smoothstep(u_cloudOrganised.y, u_cloudOrganised.z, raw.a);
     float storminess = cloudStorminess(raw, bias);
@@ -103,7 +141,15 @@ CloudColumn cloudResolve(vec4 raw, vec2 bias) {
     float coverage = scattered + organised * max(0.0, merged - scattered)
             + u_cloudOrganisedLift.x * organisedStorm;
     float threshold = u_cloudThreshold - u_cloudBiasSpan * bias.x;
-    col.density = smoothstep(threshold, threshold + u_cloudEdge, coverage);
+    // Under an inversion the cover fills in (Inversion.threshold), and its open
+    // cells clear (Inversion.kept). Only the density changes.
+    float deck = cloudInversionDeck(raw, bias);
+    float open = cloudInversionOpen(bias);
+    float filled = threshold + (min(threshold, u_inversionShape.z) - threshold) * deck;
+    col.density = smoothstep(filled, filled + u_cloudEdge, coverage)
+            * (1.0 - deck * open * smoothstep(u_inversionHole.x, u_inversionHole.y, cell));
+    col.deck = deck;
+    col.lid = cloudInversionLid(cell, open);
     float cellular = mix(raw.g, raw.r, u_cloudCellWetness);
     float wet = mix(cellular, raw.g, organised) + u_cloudOrganisedLift.y * organisedStorm + bias.y;
     col.wet = wet;
@@ -117,9 +163,13 @@ CloudColumn cloudResolve(vec4 raw, vec2 bias) {
     }
     float dome = smoothstep(threshold, threshold + u_cloudDomeRamp, coverage);
     col.build = dome * dome * (0.75 + 0.25 * raw.b);
-    float voxels = max(1.0, floor(height / u_cloudVoxel * col.build + 0.5));
+    // Inversion.height: from its own height to the deck's.
+    float tall = height * col.build;
+    float capped = (col.lid - col.base) * (u_inversionShape.w + (1.0 - u_inversionShape.w) * col.density);
+    tall += (capped - tall) * deck;
+    float voxels = max(1.0, floor(tall / u_cloudVoxel + 0.5));
     col.top = col.base + voxels * u_cloudVoxel;
-    col.reach = col.base + max(u_cloudVoxel, height * col.build);
+    col.reach = col.base + max(u_cloudVoxel, tall);
     col.sigma = u_cloudTypeSigma[col.type] * col.density;
     col.albedo = u_cloudTypeAlbedo[col.type];
     return col;
@@ -174,7 +224,7 @@ float cloudPileup(CloudRelief r) {
 // CloudField.mass: how much the cloud system here has clumped up, 0..1. Reads
 // only the smooth organisation channel (organising left out, as in Java), so a
 // whole cloud mass rides over a mountain or goes around it together.
-float cloudMass(vec4 raw, vec2 bias) {
+float cloudMass(vec4 raw, vec3 bias) {
     float threshold = u_cloudThreshold - u_cloudBiasSpan * bias.x;
     float c = u_cloudOrganisation * raw.a + (1.0 - u_cloudOrganisation) * 0.5;
     return smoothstep(threshold, threshold + u_cloudDomeRamp, c);
@@ -195,9 +245,9 @@ float cloudTerrainClip(CloudRelief r, float y) {
 }
 
 // The local weather at a render-space position (WeatherMap.sample).
-vec2 cloudWeatherAt(vec2 renderXZ) {
+vec3 cloudWeatherAt(vec2 renderXZ) {
     vec2 uv = (renderXZ + u_worldOffset) / (u_weatherTexel * vec2(textureSize(u_weatherMap, 0)));
-    return texture(u_weatherMap, uv).rg;
+    return texture(u_weatherMap, uv).rgb;
 }
 
 // The cloud over render-space column xz, smoothly filtered (no cell steps),
@@ -205,7 +255,7 @@ vec2 cloudWeatherAt(vec2 renderXZ) {
 // (ClientWeather.columnAt). `shift` is how far the terrain moved the lookup:
 // sample the cloud's noise there too, so a steered cloud keeps its own billows.
 CloudColumn cloudColumnOver(vec2 xz, CloudRelief r, out vec2 shift) {
-    vec2 bias = cloudWeatherAt(xz) + vec2(cloudPileup(r), 0.0);
+    vec3 bias = cloudWeatherAt(xz) + vec3(cloudPileup(r), 0.0, 0.0);
     vec2 cloudXZ = xz + u_cloudOffset;
     vec4 raw = cloudMapCubic(cloudXZ);
     vec3 flow = cloudTerrainFlow(r, cloudMass(raw, bias));
@@ -214,7 +264,17 @@ CloudColumn cloudColumnOver(vec2 xz, CloudRelief r, out vec2 shift) {
         raw = cloudMapCubic(cloudXZ + flow.xy);
         bias.x += flow.z;
     }
-    return cloudResolve(raw, bias);
+    // The cells steer around mountains with the rest of the cloud.
+    float cell = bias.z > u_inversion.x ? cloudCellAt(cloudXZ + flow.xy) : 0.5;
+    return cloudResolve(raw, bias, cell);
+}
+
+// How far the deck has formed over render-space xz, for a column drawn from
+// `flow` blocks away (cloudColumnOver's shift): the same value it resolves.
+float cloudDeckAt(vec2 xz, vec2 flow) {
+    vec3 bias = cloudWeatherAt(xz);
+    if (bias.z <= u_inversion.x) return 0.0;
+    return cloudInversionDeck(cloudMapCubic(xz + u_cloudOffset + flow), bias);
 }
 
 CloudColumn cloudColumnAt(vec2 xz, out vec2 shift) {

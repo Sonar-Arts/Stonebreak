@@ -12,8 +12,9 @@ import com.stonebreak.rendering.gameWorld.weather.PrecipitationFog;
 import com.stonebreak.rendering.lighting.SkyLight;
 import com.stonebreak.world.weather.ClientWeather;
 import com.stonebreak.world.weather.CloudField;
-import com.stonebreak.world.weather.CloudType;
+import com.stonebreak.world.weather.MidDeck;
 import org.joml.Matrix4f;
+import org.joml.Vector2f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.lwjgl.opengl.GL13;
@@ -64,6 +65,8 @@ public final class CloudRenderer {
     private static final float FADE_END = CloudMap.PERIOD_BLOCKS * 0.45f;
     /** ...and thin out over this last share of that distance. */
     private static final float FADE_SHARE = 0.3f;
+    /** The same two distances for the mid deck, which reaches past the terrain (see {@link MidDeck#FADE_END}). */
+    private static final Vector2f MID_DECK_FADE = new Vector2f(MidDeck.FADE_END * (1f - FADE_SHARE), MidDeck.FADE_END);
 
     /** Must match the {@code u_flashes} array length in clouds_march.frag. */
     private static final String[] FLASH_UNIFORMS = {"u_flashes[0]", "u_flashes[1]", "u_flashes[2]", "u_flashes[3]"};
@@ -72,13 +75,22 @@ public final class CloudRenderer {
     private final CloudMap map = new CloudMap();
     private final WeatherMapTexture weatherMap = new WeatherMapTexture();
     private final TerrainMap terrainMap = new TerrainMap();
+    private final CloudCellsTexture cells = new CloudCellsTexture();
     private final CloudNoiseTextures noise = new CloudNoiseTextures();
     private final CloudSiteCache siteCache = new CloudSiteCache();
     private final CloudUniforms uniforms = new CloudUniforms();
     private final CloudSunlightTexture sunlight = new CloudSunlightTexture();
     private final SceneDepthCopy sceneDepth = new SceneDepthCopy();
     private final FullscreenQuad quad = new FullscreenQuad();
-    private final ShaderProgram marchShader;
+    /**
+     * clouds_march.frag three ways (see its header): skies with no inversion deck, with
+     * one, and with one while the sun crosses the horizon.
+     */
+    private final ShaderProgram plainMarch, deckMarch, deckFlipMarch;
+    /** Sine of the sun's elevation within which the deck cross-fades its light (clouds_march.frag MID_DECK_FLIP). */
+    private static final float DECK_FLIP = 0.02f;
+    /** The weather has an inversion deck somewhere on the map this frame. */
+    private boolean deck;
     private final ShaderProgram temporalShader;
     private final ShaderProgram compositeShader;
     private RenderTarget target;
@@ -114,10 +126,9 @@ public final class CloudRenderer {
 
     public CloudRenderer() {
         String vert = load("/shaders/postfx/fullscreen.vert");
-        marchShader = new ShaderProgram();
-        marchShader.createVertexShader(vert);
-        marchShader.createFragmentShader(load("/shaders/clouds/clouds_march.frag"));
-        marchShader.link();
+        plainMarch = march(vert, "NO_INVERSION");
+        deckMarch = march(vert, null);
+        deckFlipMarch = march(vert, "DECK_FLIP");
         temporalShader = new ShaderProgram();
         temporalShader.createVertexShader(vert);
         temporalShader.createFragmentShader(load("/shaders/clouds/clouds_temporal.frag"));
@@ -126,6 +137,20 @@ public final class CloudRenderer {
         compositeShader.createVertexShader(vert);
         compositeShader.createFragmentShader(load("/shaders/clouds/clouds_composite.frag"));
         compositeShader.link();
+    }
+
+    /** clouds_march.frag with {@code define} set (null for none), right after its #version line. */
+    private static ShaderProgram march(String vert, String define) {
+        String frag = load("/shaders/clouds/clouds_march.frag");
+        if (define != null) {
+            int body = frag.indexOf('\n') + 1;
+            frag = frag.substring(0, body) + "#define " + define + "\n" + frag.substring(body);
+        }
+        ShaderProgram shader = new ShaderProgram();
+        shader.createVertexShader(vert);
+        shader.createFragmentShader(frag);
+        shader.link();
+        return shader;
     }
 
     /** Lambda (not a method reference) so the caller-sensitive lookup happens in this module. */
@@ -159,11 +184,13 @@ public final class CloudRenderer {
         map.update(weather.field(), CloudField.cellX(cameraWorldPos.x(), s), CloudField.cellZ(cameraWorldPos.z(), s));
         GL13.glActiveTexture(GL13.GL_TEXTURE0 + CloudUniforms.WEATHER_MAP_TEXTURE_UNIT);
         weatherMap.update(weather.map());
+        deck = weather.map().hasDeck();
         GL13.glActiveTexture(GL13.GL_TEXTURE0 + CloudUniforms.TERRAIN_MAP_TEXTURE_UNIT);
         terrainMap.update(weather.relief(), cameraWorldPos.x(), cameraWorldPos.z());
         GL13.glActiveTexture(previousUnit);
         // cloud = world - drift = render + origin - drift
         uniforms.prepare(map.texture(), weatherMap.texture(), terrainMap.heightTexture(), terrainMap.flowTexture(),
+                cells.texture(),
                 RenderOrigin.blockX() - CloudField.driftX(s),
                 RenderOrigin.blockZ() - CloudField.driftZ(s),
                 RenderOrigin.blockX(), RenderOrigin.blockZ(),
@@ -249,6 +276,15 @@ public final class CloudRenderer {
         glDisable(GL_CULL_FACE);
         glDisable(GL_BLEND);
 
+        // The key light: the sun for as long as it lights the highest cloud, which is a
+        // little after it has set on the ground (CloudSunlight), and then the moon, which
+        // lines the deck in silver. Each sample takes the light at its own height.
+        Vector3f sunTrue = sky != null ? sky.sunDir() : DEFAULT_SUN;
+        boolean sunIsKey = sky == null || CloudSunlight.sunLightsHighestCloud(sunTrue.y);
+        Vector3f keyDirection = sunIsKey ? sunTrue : sky.keyDir();
+        ShaderProgram marchShader = !deck ? plainMarch
+                : Math.abs(keyDirection.y) < DECK_FLIP ? deckFlipMarch : deckMarch;
+
         // Pass 1: raymarch at half resolution.
         target.bind();
         marchShader.bind();
@@ -259,12 +295,6 @@ public final class CloudRenderer {
         marchShader.setMat4("u_invViewProj", invViewProj.set(projection).mul(view).invert());
         marchShader.setVec3("u_camPos", renderCameraPos);
         marchShader.setInt("u_frame", frame++);
-        // The key light: the sun for as long as it lights the highest cloud, which is a
-        // little after it has set on the ground (CloudSunlight), and then the moon, which
-        // lines the deck in silver. Each sample takes the light at its own height.
-        Vector3f sunTrue = sky != null ? sky.sunDir() : DEFAULT_SUN;
-        boolean sunIsKey = sky == null || CloudSunlight.sunLightsHighestCloud(sunTrue.y);
-        Vector3f keyDirection = sunIsKey ? sunTrue : sky.keyDir();
         float[] table = sunlight.table();
         if (sunIsKey) {
             Vector3f tau = sky != null ? CloudSunlight.tau(sky.aerosol(), this.tau) : CloudSunlight.TAU;
@@ -288,11 +318,12 @@ public final class CloudRenderer {
         SunsetFog.applyTo(marchShader);
         fog.applyTo(marchShader);
         groundFog.applyTo(marchShader);
-        marchShader.setFloat("u_slabBottom", CloudType.slabBottom());
-        marchShader.setFloat("u_slabTop", CloudType.slabTop());
+        CloudUniforms.applyLayersTo(marchShader);
+        CloudUniforms.applyMidDeckTo(marchShader);
         float fadeEnd = Math.min(FADE_END, reach);
         marchShader.setFloat("u_fadeStart", fadeEnd * (1f - FADE_SHARE));
         marchShader.setFloat("u_fadeEnd", fadeEnd);
+        marchShader.setVec2("u_midDeckFade", MID_DECK_FADE);
         for (int i = 0; i < FLASH_UNIFORMS.length; i++) {
             marchShader.setVec4(FLASH_UNIFORMS[i], i < flashes.length ? flashes[i] : NO_FLASH);
         }
@@ -331,8 +362,7 @@ public final class CloudRenderer {
         temporalShader.setVec3("u_camPos", renderCameraPos);
         temporalShader.setMat4("u_prevViewProjRel", prevViewProjRel);
         temporalShader.setVec3("u_camDelta", camDelta);
-        temporalShader.setFloat("u_slabBottom", CloudType.slabBottom());
-        temporalShader.setFloat("u_slabTop", CloudType.slabTop());
+        CloudUniforms.applyLayersTo(temporalShader);
         quad.draw();
         GL13.glActiveTexture(GL13.GL_TEXTURE0 + VISIBLE_TEXTURE_UNIT);
         glBindTexture(GL_TEXTURE_2D, previousVisibleUnitTexture);
@@ -363,8 +393,7 @@ public final class CloudRenderer {
         compositeShader.setInt("u_sceneDepth", HISTORY_TEXTURE_UNIT);
         compositeShader.setMat4("u_invViewProj", invViewProj);
         compositeShader.setVec3("u_camPos", renderCameraPos);
-        compositeShader.setFloat("u_slabBottom", CloudType.slabBottom());
-        compositeShader.setFloat("u_slabTop", CloudType.slabTop());
+        CloudUniforms.applyLayersTo(compositeShader);
         quad.draw();
         compositeShader.unbind();
         GL13.glActiveTexture(GL13.GL_TEXTURE0 + HISTORY_TEXTURE_UNIT);
@@ -453,12 +482,15 @@ public final class CloudRenderer {
         map.cleanup();
         weatherMap.cleanup();
         terrainMap.cleanup();
+        cells.cleanup();
         noise.cleanup();
         siteCache.cleanup();
         sunlight.cleanup();
         sceneDepth.cleanup();
         quad.cleanup();
-        marchShader.cleanup();
+        plainMarch.cleanup();
+        deckMarch.cleanup();
+        deckFlipMarch.cleanup();
         temporalShader.cleanup();
         compositeShader.cleanup();
         if (target != null) {

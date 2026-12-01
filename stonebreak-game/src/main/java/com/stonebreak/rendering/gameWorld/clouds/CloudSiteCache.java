@@ -27,7 +27,8 @@ import org.lwjgl.opengl.GL30;
  *       cloud map's own cell size.</li>
  * </ul>
  * Both live side by side in RGBA16F textures ({@value #SIZE} x 2 wide): A = bottom, top, density, wetness;
- * B = terrain-flow shift, anvil mass, anvil mass * top; C = anvil amount, anvil top, curl xz. The noise that carves
+ * B = terrain-flow shift, anvil mass, anvil mass * top; C = anvil amount, anvil top, curl xz. A fourth, R8, is
+ * D = how far an inversion has levelled the column into a deck. The noise that carves
  * the body is still read per sample, at full detail, so the clouds keep every billow; only the smooth column is
  * interpolated.
  *
@@ -58,7 +59,7 @@ final class CloudSiteCache {
     private static final int MAX_LEVEL = 4;
     /** Frames between far-grid rebuilds while its origin holds. */
     static final int FAR_EVERY = 4;
-    private static final long BYTES = (long) SIZE * 2 * SIZE * 8 * (1 + 4 / 3 + 1);
+    private static final long BYTES = (long) SIZE * 2 * SIZE * (8 * (1 + 4 / 3 + 1) + 1);
     private int frame;
     private boolean farBuilt;
     private float farX = Float.NaN, farZ = Float.NaN;
@@ -114,7 +115,7 @@ final class CloudSiteCache {
             int prevB = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, target.getExtraColorTexture());
             GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D);
-            // Pass 2: anvils (from B's mips) and curl into C.
+            // Pass 2: anvils (from B's mips) and curl into C, and the deck into D.
             targetC.bind();
             GL11.glViewport(0, 0, width, SIZE);
             shaderC.bind();
@@ -153,6 +154,8 @@ final class CloudSiteCache {
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, target.getExtraColorTexture());
         GL13.glActiveTexture(GL13.GL_TEXTURE0 + CloudUniforms.SITE_CACHE_C_TEXTURE_UNIT);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, targetC.getColorTexture());
+        GL13.glActiveTexture(GL13.GL_TEXTURE0 + CloudUniforms.SITE_CACHE_D_TEXTURE_UNIT);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, targetC.getExtraColorTexture());
         GL13.glActiveTexture(previous);
         setGrid(receiver);
     }
@@ -165,6 +168,8 @@ final class CloudSiteCache {
         GL13.glActiveTexture(GL13.GL_TEXTURE0 + CloudUniforms.SITE_CACHE_B_TEXTURE_UNIT);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
         GL13.glActiveTexture(GL13.GL_TEXTURE0 + CloudUniforms.SITE_CACHE_C_TEXTURE_UNIT);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
+        GL13.glActiveTexture(GL13.GL_TEXTURE0 + CloudUniforms.SITE_CACHE_D_TEXTURE_UNIT);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
         GL13.glActiveTexture(previous);
     }
@@ -192,14 +197,17 @@ final class CloudSiteCache {
             shaderC.createFragmentShader(load("/shaders/clouds/cloud_site_cache_c.frag"));
             shaderC.link();
             target = new RenderTarget(SIZE * 2, SIZE, false, GL30.GL_RGBA16F, GL30.GL_RGBA16F);
-            targetC = new RenderTarget(SIZE * 2, SIZE, false, GL30.GL_RGBA16F);
+            targetC = new RenderTarget(SIZE * 2, SIZE, false, GL30.GL_RGBA16F, GL30.GL_R8);
             int previous = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-            // A and C: read bilinearly. B: level 0 bilinearly, its mips per level (textureLod n).
+            // A, C and D: read bilinearly (an extra attachment, as D is, starts out unfiltered). B: level 0 bilinearly, its mips per level (textureLod n).
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, target.getExtraColorTexture());
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR_MIPMAP_NEAREST);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, MAX_LEVEL);
             GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D);
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, targetC.getExtraColorTexture());
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, previous);
             quad = new FullscreenQuad();
             GpuMemoryTracker.getInstance().track(GpuMemoryTracker.Category.OTHER, BYTES);

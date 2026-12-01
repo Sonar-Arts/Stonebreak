@@ -133,7 +133,8 @@ class CloudFieldTest {
      * seen from a point (cloudy share within 1500 blocks) is clear (under 2/8),
      * broken or overcast (over 7/8) about a third of the time each; rain falls
      * on a point about 10% of the time, and thunderstorms are overhead 1-2%.
-     * The weather is regional, so each cell takes the bias where it is.
+     * The weather is regional, so each cell takes the bias where it is. Inversions
+     * count too: their decks overcast some skies, and their open cells clear parts.
      */
     @Test
     void autoMatchesClimatology() {
@@ -149,7 +150,7 @@ class CloudFieldTest {
                     if (i * i + j * j > radius * radius) continue;
                     WeatherBias bias = field.bias(WeatherMode.AUTO, (ox + i + 0.5) * CloudField.CELL
                             + CloudField.driftX(t), (j + 0.5) * CloudField.CELL + CloudField.driftZ(t), t);
-                    CloudColumn col = CloudField.resolve(field.raw(ox + i, j), bias);
+                    CloudColumn col = CloudField.resolve(field.channelsAt(ox + i, j), bias);
                     total++;
                     if (col.isClear()) continue;
                     cloudy++;
@@ -290,6 +291,162 @@ class CloudFieldTest {
             }
         }
         assertTrue(worst < 1f, "steering shifts by " + worst + " blocks per block as mass changes");
+    }
+
+    /**
+     * Columns from before inversions existed, as one hash per weather (every field, to the
+     * last bit). Without an inversion nothing may change. If these fail because the field
+     * was retuned on purpose, take the new values from the failure message.
+     */
+    @Test
+    void withoutAnInversionEveryColumnIsUnchanged() {
+        long[][] golden = {
+                {9031229708639035301L, 5763205619694456938L, -7472379733457678477L},
+                {-8205908044857548968L, -4481137520738421270L, -1731466972731559321L}};
+        float[][][] weather = {
+                {{-1f, -0.4f}, {0.25f, -0.2f}, {0.55f, 0.05f}},
+                {{0.75f, 0.3f}, {0f, 0f}, {1f, 0.5f}}};
+        for (int i = 0; i < golden.length; i++) {
+            for (int j = 0; j < golden[i].length; j++) {
+                float coverage = weather[i][j][0], wetness = weather[i][j][1];
+                assertEquals(golden[i][j], hash(new WeatherBias(coverage, wetness, 0f)),
+                        "coverage " + coverage + ", wetness " + wetness);
+            }
+        }
+    }
+
+    @Test
+    void theFixedModesLookAsTheyDidWithoutInversions() {
+        for (WeatherMode mode : WeatherMode.values()) {
+            WeatherBias bias = mode.fixedBias();
+            assertTrue(bias.inversion() >= 0f && bias.inversion() < Inversion.ONSET, mode + " makes no deck");
+            assertEquals(hash(new WeatherBias(bias.coverage(), bias.wetness(), 0f)), hash(bias), mode.name());
+        }
+        assertEquals(0f, WeatherMode.CLEAR.fixedBias().inversion());
+        assertTrue(WeatherMode.CLOUDY.fixedBias().inversion() > WeatherMode.RAIN.fixedBias().inversion()
+                && WeatherMode.CLOUDY.fixedBias().inversion() > WeatherMode.STORM.fixedBias().inversion(),
+                "convection breaks the cap in rain and storms");
+    }
+
+    private static long hash(WeatherBias bias) {
+        CloudField field = new CloudField(SEED);
+        long h = 1125899906842597L;
+        for (int z = 0; z < 120; z++) {
+            for (int x = 0; x < 120; x++) {
+                CloudColumn c = CloudField.resolve(field.sample(x * 37.3, z * 41.7), bias);
+                h = 31 * h + Float.floatToIntBits(c.density());
+                h = 31 * h + (c.type() == null ? -1 : c.type().ordinal());
+                h = 31 * h + c.baseY();
+                h = 31 * h + c.topY();
+                h = 31 * h + Float.floatToIntBits(c.build());
+                h = 31 * h + Float.floatToIntBits(c.wet());
+            }
+        }
+        return h;
+    }
+
+    /** Closed cells: one unbroken deck, its top level with the lid but for the cells' relief. */
+    @Test
+    void aStrongInversionMakesALevelUnbrokenDeck() {
+        CloudField field = new CloudField(SEED);
+        WeatherBias bias = new WeatherBias(0.25f, -0.2f, 1f);
+        int columns = 0, lowest = Integer.MAX_VALUE, highest = 0;
+        for (int z = 0; z < 4000; z += 53) {
+            for (int x = 0; x < 4000; x += 47) {
+                CloudField.Channels ch = field.sample(x, z);
+                if (Inversion.deck(ch, bias) < 1f) continue;
+                CloudColumn col = CloudField.resolve(ch, bias);
+                columns++;
+                assertEquals(1f, col.density(), 0f, "the deck is unbroken at " + x + ", " + z);
+                assertTrue(col.topY() <= Inversion.CAP_Y, "a top at " + col.topY() + " is through the lid");
+                assertEquals(0, col.topY() % CloudField.VOXEL);
+                lowest = Math.min(lowest, col.topY());
+                highest = Math.max(highest, col.topY());
+            }
+        }
+        assertTrue(columns > 1000, "most of a dry sky is deck: " + columns);
+        assertEquals(Inversion.CAP_Y, highest, "the cells' hearts reach the lid");
+        assertTrue(lowest >= Inversion.CAP_Y - Inversion.RELIEF - CloudField.VOXEL, "tops are level, the lowest " + lowest);
+        assertTrue(lowest < highest, "but lumpy");
+    }
+
+    /** Open cells: the hearts clear, the rings between them stay. */
+    @Test
+    void aWeakerInversionWithLessCloudOpensTheCells() {
+        WeatherBias open = new WeatherBias(0.25f, -0.2f, 0.75f);
+        WeatherBias closedByCloud = new WeatherBias(1f, -0.2f, 0.75f);
+        WeatherBias closedByLid = new WeatherBias(0.25f, -0.2f, 1f);
+        CloudField.Channels heart = new CloudField.Channels(0.5f, 0.4f, 0.5f, 0.5f, 1f);
+        CloudField.Channels ring = new CloudField.Channels(0.5f, 0.4f, 0.5f, 0.5f, 0f);
+        assertTrue(CloudField.resolve(heart, open).isClear(), "an open cell's heart is clear");
+        assertEquals(1f, CloudField.resolve(ring, open).density(), 0f, "its ring is cloud");
+        assertEquals(Inversion.CAP_Y, CloudField.resolve(ring, open).topY(), "and stands up to the lid");
+        for (WeatherBias closed : new WeatherBias[]{closedByCloud, closedByLid}) {
+            assertEquals(1f, CloudField.resolve(heart, closed).density(), 0f, closed + " keeps its cells closed");
+            assertTrue(CloudField.resolve(heart, closed).topY() > CloudField.resolve(ring, closed).topY(),
+                    "a closed cell is highest over its heart");
+        }
+    }
+
+    @Test
+    void convectionBreaksTheLid() {
+        WeatherBias capped = new WeatherBias(0.75f, 0.3f, 1f), free = new WeatherBias(0.75f, 0.3f, 0f);
+        for (float wetness : new float[]{0.4f, 0.6f, 0.9f}) {
+            for (float cell : new float[]{0f, 1f}) {
+                CloudField.Channels ch = new CloudField.Channels(0.8f, wetness, 0.5f, 0.7f, cell);
+                assertEquals(CloudField.resolve(ch, free), CloudField.resolve(ch, capped),
+                        "moisture " + (wetness + 0.3f) + " rains, so the inversion changes nothing");
+            }
+        }
+    }
+
+    @Test
+    void theLidIsWhereColumnsCanReachIt() {
+        assertEquals(0, Inversion.CAP_Y % CloudField.VOXEL, "or snapping would lift tops through it");
+        assertTrue(Inversion.CAP_Y >= 200 && Inversion.CAP_Y <= 210);
+        assertTrue(Inversion.CAP_Y - Inversion.RELIEF > CloudType.CUMULUS.baseY, "the deck has some depth everywhere");
+        // cloud_shape.glsl draws no cloud thinner than MIN_THICKNESS (12).
+        float thinnestRim = (Inversion.CAP_Y - Inversion.RELIEF - CloudType.CUMULUS.baseY) * Inversion.EDGE_RISE;
+        assertTrue(thinnestRim >= 12f - 1e-4f, "a rim of " + thinnestRim + " would be drawn taller than it is");
+        assertTrue(CloudCells.AVERAGE <= Inversion.HOLE_LO, "columns with no position are never in a hole");
+    }
+
+    @Test
+    void biasMathCarriesTheInversion() {
+        WeatherBias bias = new WeatherBias(0.1f, 0.2f, 0.6f);
+        assertEquals(new WeatherBias(0.6f, 0.2f, 0.6f), bias.plus(0.5f, 0f), "terrain leaves the lid alone");
+        WeatherBias half = bias.lerp(new WeatherBias(0.3f, 0f, 1f), 0.5f);
+        assertEquals(0.2f, half.coverage(), 1e-6f);
+        assertEquals(0.1f, half.wetness(), 1e-6f);
+        assertEquals(0.8f, half.inversion(), 1e-6f);
+        assertEquals(bias, bias.lerp(WeatherMode.STORM.fixedBias(), 0f));
+    }
+
+    @Test
+    void theDevSwitchForcesOnlyTheInversion() {
+        WeatherBias bias = new WeatherBias(0.1f, 0.2f, 0.3f);
+        assertEquals(bias, Inversion.force(bias, Inversion.forced(null)));
+        assertEquals(bias, Inversion.force(bias, Inversion.forced("lots")), "nonsense is ignored");
+        assertEquals(new WeatherBias(0.1f, 0.2f, 0.75f), Inversion.force(bias, Inversion.forced("0.75")));
+        assertEquals(1f, Inversion.forced("7"), "out of range is clamped");
+    }
+
+    @Test
+    void autoInversionsWanderAndComeOnlyWithDryCloud() {
+        CloudField field = new CloudField(SEED);
+        int decks = 0, samples = 0;
+        for (int s = 0; s < 400_000; s += 400) {
+            WeatherBias b = field.bias(WeatherMode.AUTO, 100, -300, s);
+            assertTrue(b.inversion() >= 0f && b.inversion() <= 1f, "inversion " + b.inversion());
+            if (b.inversion() > 0f) {
+                assertTrue(b.coverage() > 0f, "a clear sky has nothing to cap: " + b);
+                assertTrue(b.wetness() < 0.15f, "moist air breaks it: " + b);
+            }
+            if (b.inversion() > Inversion.FULL) decks++;
+            samples++;
+        }
+        double share = decks / (double) samples;
+        assertTrue(share > 0.03 && share < 0.3, "decks come and go, " + share + " of the time");
     }
 
     private static float hold(CloudField.Channels ch, WeatherBias bias) {

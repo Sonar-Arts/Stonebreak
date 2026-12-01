@@ -21,6 +21,10 @@ void main() {
     outA = vec4(s.bottom, s.top, s.col.density, s.col.wet);
     // Anvil mass: a grown storm's share of the cover (its tower ramp, as cloudSiteAt's).
     float storm = smoothstep(u_cloudWetSplits.z, u_cloudWetSplits.z + u_cloudTowerRamp, s.col.wet);
-    float mass = s.col.density * s.weights.w * storm;
+    // Only towers count, by their height. Between them lies low cloud that is just
+    // as wet, and counting it hung one sheet across the gaps at the average height
+    // of peaks and valleys, with the peaks poking through.
+    float tower = smoothstep(ANVIL_TOWER_LO, ANVIL_TOWER_HI, s.top - s.bottom);
+    float mass = s.col.density * s.weights.w * storm * tower;
     outB = vec4(s.flow, mass, mass * s.top);
 }

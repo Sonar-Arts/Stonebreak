@@ -25,6 +25,10 @@ public final class ParticleShaderGlsl {
     static final String PRECIP_FOG = ShaderResourceLoader.load("/shaders/weather/precip_fog.glsl",
             path -> ParticleShaderGlsl.class.getResourceAsStream(path));
 
+    /** {@code cloud_layers.glsl}: where a ray first meets cloud, the same test {@code clouds_in_front.glsl} makes. */
+    static final String CLOUD_LAYERS = ShaderResourceLoader.load("/shaders/clouds/cloud_layers.glsl",
+            path -> ParticleShaderGlsl.class.getResourceAsStream(path));
+
     static final String GLSL = """
             // ---- Stonebreak particle hooks (ParticleShaderGlsl) ----
             #define SB_MAX_POINT_LIGHTS %d
@@ -39,8 +43,8 @@ public final class ParticleShaderGlsl {
             uniform sampler2D u_cloudBuffer;
             uniform sampler2D u_cloudDistanceBuffer;
             uniform bool u_cloudsInFront;
-            uniform float u_cloudSlabBottom;
-            uniform float u_cloudSlabTop;
+
+            %s
 
             %s
 
@@ -51,12 +55,7 @@ public final class ParticleShaderGlsl {
                 if (!u_cloudsInFront) return color;
                 vec3 ray = renderPos - u_camPos;
                 float d = length(ray);
-                float dy = ray.y / max(d, 1e-4);
-                if (u_camPos.y < u_cloudSlabBottom) {
-                    if (dy <= 1e-5 || d * dy < u_cloudSlabBottom - u_camPos.y) return color;
-                } else if (u_camPos.y > u_cloudSlabTop) {
-                    if (dy >= -1e-5 || d * dy > u_cloudSlabTop - u_camPos.y) return color;
-                }
+                if (d < cloudLayerEntry(u_camPos.y, ray.y / max(d, 1e-4))) return color;
                 vec4 clip = u_viewProj * vec4(renderPos, 1.0);
                 if (clip.w <= 1e-4) return color;
                 vec2 uv = clip.xy / clip.w * 0.5 + 0.5;
@@ -100,7 +99,7 @@ public final class ParticleShaderGlsl {
                 }
                 return sbBehindClouds(vec4(rgb, color.a), renderPos);
             }
-            """.formatted(PointLightGlsl.MAX_LIGHTS, PRECIP_FOG);
+            """.formatted(PointLightGlsl.MAX_LIGHTS, CLOUD_LAYERS, PRECIP_FOG);
 
     private ParticleShaderGlsl() {
     }

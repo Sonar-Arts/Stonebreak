@@ -4,19 +4,23 @@ package com.stonebreak.world.weather;
  * The world's weather setting, chosen with {@code /weather}. Fixed modes pin
  * the {@link WeatherBias}; {@link #AUTO} lets {@link CloudField#bias} wander it
  * over time so clear spells and storms come and go on their own.
+ *
+ * <p>Fair cloudy weather has a moderate inversion, but a weaker one than a stratocumulus deck
+ * needs ({@link Inversion#ONSET}), so CLOUDY stays a sky of separate clouds. Rain and storms have
+ * next to none, because their convection breaks it.</p>
  */
 public enum WeatherMode {
-    //       coverage  wetness
-    CLEAR   (-1.00f,   -0.40f),
-    CLOUDY  ( 0.25f,   -0.20f),
-    RAIN    ( 0.55f,    0.05f),
-    STORM   ( 0.75f,    0.30f),
-    AUTO    ( 0.00f,    0.00f);
+    //       coverage  wetness  inversion
+    CLEAR   (-1.00f,   -0.40f,  0.00f),
+    CLOUDY  ( 0.25f,   -0.20f,  0.40f),
+    RAIN    ( 0.55f,    0.05f,  0.10f),
+    STORM   ( 0.75f,    0.30f,  0.05f),
+    AUTO    ( 0.00f,    0.00f,  0.00f);
 
     private final WeatherBias fixedBias;
 
-    WeatherMode(float coverage, float wetness) {
-        this.fixedBias = new WeatherBias(coverage, wetness);
+    WeatherMode(float coverage, float wetness, float inversion) {
+        this.fixedBias = new WeatherBias(coverage, wetness, inversion);
     }
 
     /** The bias this mode pins; meaningless for {@link #AUTO}. */

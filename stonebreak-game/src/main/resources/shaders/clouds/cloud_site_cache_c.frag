@@ -5,10 +5,13 @@
 // that bends the column's noise lookups. Baked here so the march reads both
 // with one tap per sample instead of four mip taps and a dependent fetch.
 // C = anvil amount, anvil top, curl x, curl z.
+// D = how far an inversion has levelled the column into a deck. It cannot
+// share C's anvil channel: anvils drift over decks beside a storm.
 #include "/shaders/clouds/cloud_field.glsl"
 #include "/shaders/clouds/cloud_shape.glsl"
 
-out vec4 outC;
+layout(location = 0) out vec4 outC;
+layout(location = 1) out float outD;
 
 void main() {
     ivec2 px = ivec2(gl_FragCoord.xy);
@@ -20,4 +23,5 @@ void main() {
     vec2 flow = texelFetch(u_siteCacheB, px, 0).xy;
     vec2 curl = textureLod(u_curlNoise, (u + u_cloudOffset + flow) / u_curlTile, 0.0).rg;
     outC = vec4(cloudAnvilField(u), curl);
+    outD = cloudDeckAt(u, flow);
 }
