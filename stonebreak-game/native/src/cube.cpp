@@ -361,8 +361,19 @@ constexpr uint64_t IRON_SALT = UINT64_C(0x2545F4914F6CDD1D);
 constexpr uint64_t DEEP_ORE_SALT = UINT64_C(0xD5EE90E5A17C0A11);
 constexpr float JIT_MIN = 0.80f, JIT_MAX = 1.20f, STEP_JITTER = 0.9f, AXIS_Y_DAMP = 0.6f;
 constexpr int SUBSURFACE_DEPTH = 4;
+/* Mineral pockets (2026-12-01; before that magma was 60% of every red-sand-desert stone cell below h - 10, decided
+ * in the raw terrain, and crystals a 2% per-cell scatter under red sand deserts). Magma: rare clusters deep in
+ * every biome, kept more often the deeper the origin (0 at MAGMA_TOP_Y up to MAGMA_KEEP at the floor). Crystals:
+ * small clusters under red sand deserts only (origin column and every filled cell). */
+constexpr int MAGMA_TOP_Y = -128;
+constexpr int MAGMA_FLOOR_CLEARANCE = 8; /* above the bedrock band */
+constexpr int MAGMA_CANDIDATES = 2;
+constexpr float MAGMA_KEEP = 0.35f;
+constexpr uint64_t MAGMA_SALT = UINT64_C(0x3A6A9E1F0C5B7D21);
 constexpr int CRYSTAL_MIN_Y = 20;
-constexpr float CRYSTAL_CHANCE = 0.02f;
+constexpr int CRYSTAL_CANDIDATES = 1;
+constexpr float CRYSTAL_KEEP = 0.4f;
+constexpr uint64_t CRYSTAL_SALT = UINT64_C(0xC2757A1C2757A1C3);
 
 float veinSpan(int size) { return static_cast<float>(size) * 0.22f; }
 float veinRadius(int size) { return static_cast<float>(std::cbrt(static_cast<double>(size) * 0.085)); }
@@ -519,27 +530,107 @@ void generateOres(CubeCtx& c, bool iron) {
     }
 }
 
-void generateCrystals(CubeCtx& c) {
-    Generator& g = c.g;
-    const BaseTile& b = *c.base;
-    static const int32_t CRYSTAL_HASH = stonebreak::javaStringHash("crystal");
-    const uint16_t redSand = g.cfg.id[SBW_RED_SAND], stone = g.cfg.id[SBW_STONE], magma = g.cfg.id[SBW_MAGMA];
-    for (int lz = 0; lz < CE; lz++) {
-        for (int lx = 0; lx < CE; lx++) {
-            const int col = colIdx(lx, lz);
-            if (b.biome[col] != SBW_RED_SAND_DESERT) continue;
-            const int64_t maxY = static_cast<int64_t>(b.h[col]) - 1 - 4;
-            const int64_t lo = std::max<int64_t>(CRYSTAL_MIN_Y + 1, c.Y0);
-            const int64_t hi = std::min<int64_t>(maxY, c.Y0 + CE);
-            for (int64_t y = lo; y < hi; y++) {
-                uint16_t& v = c.at(c.X0 + lx, y, c.Z0 + lz);
-                if (v != redSand && v != stone && v != magma) continue;
-                if (g.drand.shouldGenerate3(c.X0 + lx, y, c.Z0 + lz, CRYSTAL_HASH, CRYSTAL_CHANCE)) {
-                    v = g.cfg.id[SBW_CRYSTAL];
+struct PocketShape {
+    uint64_t salt;
+    int candidates;
+    int blobsMin, blobsMax;
+    float rMin, rMax, blobOffset;
+};
+constexpr PocketShape MAGMA_POCKET{MAGMA_SALT, MAGMA_CANDIDATES, 1, 3, 1.5f, 3.0f, 2.5f};
+constexpr PocketShape CRYSTAL_POCKET{CRYSTAL_SALT, CRYSTAL_CANDIDATES, 1, 2, 1.0f, 2.0f, 1.5f};
+
+int pocketReach(const PocketShape& k) { return static_cast<int>(std::ceil(k.rMax + k.blobOffset)) + 1; }
+
+/* Every pocket the 16-block source chunks around the cube spawn, a pure function of (seed, source chunk) and the
+ * oracles, so both sides of a cube border place the same blobs. origin(rng, ox, oz, oy) draws the origin height and
+ * returns the keep chance (0: none); accept(v, x, y, z) says whether a cell inside the cube takes the mineral. */
+template <typename Origin, typename Accept>
+void placePockets(CubeCtx& c, const PocketShape& k, uint16_t mineral, Origin&& origin, Accept&& accept) {
+    const int reach = pocketReach(k);
+    const int scan = (reach + CHUNK - 1) / CHUNK;
+    const int64_t c0 = floorDiv64(c.X0, CHUNK) - scan, c1 = floorDiv64(c.X0 + CE - 1, CHUNK) + scan;
+    const int64_t d0 = floorDiv64(c.Z0, CHUNK) - scan, d1 = floorDiv64(c.Z0 + CE - 1, CHUNK) + scan;
+    for (int64_t scx = c0; scx <= c1; scx++) {
+        for (int64_t scz = d0; scz <= d1; scz++) {
+            JavaRandom rng(veinRngSeed(c.g.cfg.seed, scx, scz, k.salt));
+            for (int i = 0; i < k.candidates; i++) {
+                const int64_t ox = scx * CHUNK + rng.nextInt(CHUNK);
+                const int64_t oz = scz * CHUNK + rng.nextInt(CHUNK);
+                int64_t oy = 0;
+                const float keepChance = origin(rng, ox, oz, oy);
+                const bool keep = rng.nextFloat() < keepChance;
+                const int blobs = k.blobsMin + rng.nextInt(k.blobsMax - k.blobsMin + 1);
+                for (int bI = 0; bI < blobs; bI++) {
+                    const float bx = static_cast<float>(ox) + (rng.nextFloat() - 0.5f) * 2.0f * k.blobOffset;
+                    const float by = static_cast<float>(oy) + (rng.nextFloat() - 0.5f) * k.blobOffset;
+                    const float bz = static_cast<float>(oz) + (rng.nextFloat() - 0.5f) * 2.0f * k.blobOffset;
+                    const float radius = k.rMin + rng.nextFloat() * (k.rMax - k.rMin);
+                    if (!keep) continue;
+                    const int r = static_cast<int>(std::ceil(radius));
+                    const int64_t px = stonebreak::javaRoundFloat(bx), py = stonebreak::javaRoundFloat(by),
+                                  pz = stonebreak::javaRoundFloat(bz);
+                    if (px + r < c.X0 || px - r >= c.X0 + CE || pz + r < c.Z0 || pz - r >= c.Z0 + CE
+                        || py + r < c.Y0 || py - r >= c.Y0 + CE) {
+                        continue;
+                    }
+                    const float r2 = radius * radius;
+                    for (int dx = -r; dx <= r; dx++) {
+                        for (int dz = -r; dz <= r; dz++) {
+                            for (int dy = -r; dy <= r; dy++) {
+                                const int64_t x = px + dx, y = py + dy, z = pz + dz;
+                                if (!c.contains(x, y, z) || y <= c.g.cfg.minY) continue;
+                                const float sy = static_cast<float>(dy) * 1.3f; /* slightly flattened */
+                                if (static_cast<float>(dx * dx + dz * dz) + sy * sy > r2) continue;
+                                uint16_t& v = c.at(x, y, z);
+                                if (accept(v, x, y, z)) v = mineral;
+                            }
+                        }
+                    }
                 }
             }
         }
     }
+}
+
+void generateMagma(CubeCtx& c) {
+    Generator& g = c.g;
+    const int64_t lo = g.cfg.minY + MAGMA_FLOOR_CLEARANCE;
+    const int64_t top = MAGMA_TOP_Y;
+    if (lo + 1 >= top) return;
+    const int reach = pocketReach(MAGMA_POCKET);
+    if (c.Y0 - reach >= top || c.Y0 + CE + reach <= lo) return;
+    const auto span = static_cast<int32_t>(top - lo);
+    const uint16_t stone = g.cfg.id[SBW_STONE];
+    placePockets(c, MAGMA_POCKET, g.cfg.id[SBW_MAGMA],
+        [&](JavaRandom& rng, int64_t, int64_t, int64_t& oy) {
+            oy = lo + rng.nextInt(span);
+            return MAGMA_KEEP * static_cast<float>(top - oy) / static_cast<float>(span);
+        },
+        [&](uint16_t v, int64_t, int64_t, int64_t) { return v == stone; });
+}
+
+void generateCrystals(CubeCtx& c) {
+    Generator& g = c.g;
+    const BaseTile& b = *c.base;
+    if (c.Y0 + CE <= CRYSTAL_MIN_Y) return;
+    bool anyDesert = false;
+    for (int col = 0; col < COLS && !anyDesert; col++) anyDesert = b.biome[col] == SBW_RED_SAND_DESERT;
+    if (!anyDesert) return;
+    const uint16_t redSand = g.cfg.id[SBW_RED_SAND], stone = g.cfg.id[SBW_STONE], magma = g.cfg.id[SBW_MAGMA];
+    placePockets(c, CRYSTAL_POCKET, g.cfg.id[SBW_CRYSTAL],
+        [&](JavaRandom& rng, int64_t ox, int64_t oz, int64_t& oy) {
+            /* stone below the subsurface layer, above CRYSTAL_MIN_Y */
+            const int64_t stoneTop = static_cast<int64_t>(heightOracle(g, ox, oz)) - 1 - SUBSURFACE_DEPTH;
+            const int64_t span = stoneTop - (CRYSTAL_MIN_Y + 1);
+            oy = CRYSTAL_MIN_Y + 1 + (span > 0 ? rng.nextInt(static_cast<int32_t>(std::min<int64_t>(span, std::numeric_limits<int32_t>::max()))) : 0);
+            return span > 0 && biomeOracle(g, ox, oz) == SBW_RED_SAND_DESERT ? CRYSTAL_KEEP : 0.0f;
+        },
+        [&](uint16_t v, int64_t x, int64_t y, int64_t z) {
+            if (v != redSand && v != stone && v != magma) return false;
+            const int col = colIdx(static_cast<int>(x - c.X0), static_cast<int>(z - c.Z0));
+            return b.biome[col] == SBW_RED_SAND_DESERT && y > CRYSTAL_MIN_Y
+                   && y < static_cast<int64_t>(b.h[col]) - 1 - SUBSURFACE_DEPTH;
+        });
 }
 
 /* -------------------------------------------------------------------------- limestone */
@@ -997,7 +1088,7 @@ int32_t Generator::generateCube(int64_t cx, int64_t cy, int64_t cz, uint16_t* id
 
     CubeCtx cc{*this, cx, cy, cz, X0, Y0, Z0, ids, bp, stateL};
     /* the stone band of some column reaches this cube: stalagmites (raw terrain), ores (coal before
-     * iron, stone only), crystals, limestone coat + beds + pockets (stone only, after the ores) */
+     * iron, stone only), magma + crystal pockets, limestone coat + beds + pockets (stone only, after the ores) */
     if (Y0 < b.maxH) {
         std::vector<CavernZone> zones;
         cavernZones(*this, X0, Z0, zones);
@@ -1009,6 +1100,7 @@ int32_t Generator::generateCube(int64_t cx, int64_t cy, int64_t cz, uint16_t* id
         }
         generateOres(cc, false);
         generateOres(cc, true);
+        generateMagma(cc);
         generateCrystals(cc);
         generateLimestone(cc, zones, zonesHere, zonesHere ? &pad : nullptr);
     }

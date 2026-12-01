@@ -173,10 +173,6 @@ bool Generator::isBedrock(int64_t x, int64_t y, int64_t z) const {
     return static_cast<int64_t>(h % 5) < 5 - k;
 }
 
-bool Generator::magmaAt(int64_t x, int64_t y, int64_t z) const {
-    return drand.shouldGenerate3(x, y, z, stonebreak::javaStringHash("magma"), 0.6f);
-}
-
 /* ------------------------------------------------------------------------------ oracles */
 std::shared_ptr<const BaseTile> Generator::base(int64_t cx, int64_t cz) {
     return baseCache.get(cx, cz, [this](int64_t a, int64_t b) { return buildBase(a, b); });
@@ -335,6 +331,11 @@ int32_t heightOracle(Generator& g, int64_t x, int64_t z) {
 int32_t waterOracle(Generator& g, int64_t x, int64_t z) {
     int col;
     return oracleTile(g, x, z, col).water[col];
+}
+
+int biomeOracle(Generator& g, int64_t x, int64_t z) {
+    int col;
+    return oracleTile(g, x, z, col).biome[col];
 }
 
 int32_t Generator::heightAt(int64_t x, int64_t z) { return heightOracle(*this, x, z); }

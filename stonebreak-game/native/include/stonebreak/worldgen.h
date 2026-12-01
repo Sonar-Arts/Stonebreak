@@ -19,7 +19,7 @@
  *    caches: raw height, water level, biome, river void (profile kind), carve masks (per 32^3 slice),
  *    carved surface, top block, swamp pools. Pure functions of (seed, cx, cz).
  *  - generate_cube(cx, cy, cz) is a PURE function of (seed, cx, cy, cz): terrain fill + every carver
- *    + Density3D + deep cave layers + ores + crystals + limestone/stalagmites + swamp pools. Cubes
+ *    + Density3D + deep cave layers + ores + magma/crystal pockets + limestone/stalagmites + swamp pools. Cubes
  *    wholly above max(surface, water) of their 32x32 columns return 0 (uniform air) without noise.
  *    Carvers are deterministic fields evaluated per column footprint, never from neighbour state, so
  *    a worm crossing a cube border is identical on both sides.
