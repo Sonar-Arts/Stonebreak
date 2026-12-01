@@ -93,6 +93,12 @@ public class ResourceManager {
         shaderProgram.createUniform("u_playerLight");
         // Default to -1 so terrain (which never sets this) falls through to the per-vertex light.
         shaderProgram.setUniform("u_playerLight", -1.0f);
+        // Held blocks (DropRenderer): lit like placed blocks but their hand meshes carry no normals or per-vertex
+        // light, so the face normal comes from screen-space derivatives and the light from one probe at the block.
+        shaderProgram.createUniform("u_derivedNormals");
+        shaderProgram.setUniform("u_derivedNormals", false);
+        shaderProgram.createUniform("u_lightAt");
+        shaderProgram.setUniform("u_lightAt", -1.0f);
         // FastLOD crossfade opacity — 1.0 for everything except LOD nodes
         // mid-transition (screen-door dither discard, no blending). The LOD
         // pass sets it per node and restores 1.0 before the next pass.

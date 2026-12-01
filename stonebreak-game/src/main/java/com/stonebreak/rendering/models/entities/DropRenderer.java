@@ -41,6 +41,8 @@ import com.stonebreak.rendering.gameWorld.UnderwaterFog;
  */
 public class DropRenderer {
 
+    private static final Matrix4f IDENTITY = new Matrix4f();
+
     /** Lift of a voxelized item drop above its entity position (the sprite mesh is built raised for the hand). */
     private static final float VOXEL_DROP_LIFT = 1.3f;
 
@@ -358,8 +360,16 @@ public class DropRenderer {
                         ? sboHandMeshRegistry.getMesh(blockType)
                         : null;
                 boolean isFlower = sboMesh != null && sboHandMeshRegistry.isCutoutMesh(blockType);
-                shaderProgram.setUniform("viewMatrix", modelView.set(viewMatrix).mul(frame));
-                groundFogAt(shaderProgram, frame);
+                // Lit like a placed block (world.frag's lit path: sun + sun/cloud shadows, sky light, torches, fog):
+                // the frame goes in modelMatrix so fragPos is render space; the hand mesh has no normals or
+                // per-vertex light, so the face normal is derived and the light is probed once at the block.
+                shaderProgram.setUniform("viewMatrix", viewMatrix);
+                shaderProgram.setUniform("modelMatrix", frame);
+                shaderProgram.setBool("u_groundFogAtPoint", false);
+                shaderProgram.setUniform("u_derivedNormals", true);
+                shaderProgram.setUniform("u_lightAt", SbeEntityRenderer.sampleEntityLight(
+                        com.stonebreak.core.Game.getWorld(),
+                        RenderOrigin.toWorld(frame.getTranslation(new Vector3f()), new org.joml.Vector3d())));
 
                 DisplayMesh mesh = sboMesh != null ? sboMesh : getDropCubeMesh(blockType);
                 boolean isTransparent = isTransparentBlock(blockType);
@@ -371,7 +381,7 @@ public class DropRenderer {
                 }
                 glDepthMask(!isTransparent);
                 shaderProgram.setUniform("u_useSolidColor", false);
-                shaderProgram.setUniform("u_isUIElement", true);
+                shaderProgram.setUniform("u_isUIElement", false);
                 shaderProgram.setUniform("u_transformUVsForItem", false);
                 shaderProgram.setUniform("u_useTextureArray", true);
                 // Flower cross meshes have no per-vertex alpha flag — force alpha test.
@@ -383,6 +393,9 @@ public class DropRenderer {
                 glDrawElements(GL_TRIANGLES, mesh.getIndexCount(), GL_UNSIGNED_INT, 0);
                 mesh.unbind();
                 shaderProgram.setUniform("u_forceAlphaTest", false);
+                shaderProgram.setUniform("u_derivedNormals", false);
+                shaderProgram.setUniform("u_lightAt", -1.0f);
+                shaderProgram.setUniform("modelMatrix", IDENTITY);
                 glDepthMask(true);
             } else if (com.stonebreak.items.ItemModels.of(held) != null) {
                 com.stonebreak.items.ItemModels.ItemModel model = com.stonebreak.items.ItemModels.of(held);
