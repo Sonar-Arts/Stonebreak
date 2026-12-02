@@ -331,7 +331,7 @@ public final class NativeCubeGenerator implements AutoCloseable {
     private static final Path LIBRARY_PATH;
     private static MethodHandle CONFIG_DEFAULTS, CREATE, DESTROY, LAST_ERROR, GENERATE_CUBE, SAMPLE_COLUMNS,
         SAMPLE_OPENINGS, SAMPLE_OPENINGS_WATER, PROBE_TREES, QUERY_COLUMN, COLUMN_CARVE, COLUMN_SURFACE,
-        REGISTER_ROCK_BANK, STANDARD_SHAPE_MAX;
+        REGISTER_ROCK_BANK, STANDARD_SHAPE_MAX, PREVIEW_COLUMN;
 
     static {
         boolean ok = false;
@@ -395,6 +395,10 @@ public final class NativeCubeGenerator implements AutoCloseable {
             .orElse(null);
         PROBE_TREES = down(l, "sbw_probe_cell_trees", FunctionDescriptor.of(I, A, J, J, I, I, A, A, A, A, I));
         QUERY_COLUMN = down(l, "sbw_query_column", FunctionDescriptor.of(I, A, J, J, A));
+        // Added within ABI 7 (2026-12-02, terrain mapper): optional; without it the mapper's Standard modes are blank.
+        PREVIEW_COLUMN = l.find("sbw_preview_column")
+            .map(s -> LINKER.downcallHandle(s, FunctionDescriptor.of(I, A, J, J, I, A, A)))
+            .orElse(null);
         COLUMN_CARVE = down(l, "sbw_column_carve", FunctionDescriptor.of(I, A, J, J, A, A));
     }
 
@@ -812,6 +816,43 @@ public final class NativeCubeGenerator implements AutoCloseable {
                 check(r, "sbw_probe_cell_trees");
                 return out.asSlice(0, 4L * r).toArray(ValueLayout.JAVA_INT);
             }
+        } catch (RuntimeException e) {
+            throw e;
+        } catch (Throwable t) {
+            throw new IllegalStateException(t);
+        } finally {
+            exit();
+        }
+    }
+
+    /** Shape fields {@link #previewColumn} reports, in order (native {@code SBW_PREVIEW_*}). */
+    public static final int PREVIEW_ELEVATION = 0, PREVIEW_CONTINENT = 1, PREVIEW_LAND = 2, PREVIEW_RANGES = 3,
+        PREVIEW_HILLINESS = 4, PREVIEW_RUGGEDNESS = 5, PREVIEW_TEMPERATURE = 6, PREVIEW_MOISTURE = 7, PREVIEW_FIELDS = 8;
+
+    /** True when the library has {@code sbw_preview_column} (the terrain mapper's Standard modes). */
+    public static boolean hasPreviewColumn() {
+        return AVAILABLE && PREVIEW_COLUMN != null;
+    }
+
+    /**
+     * Terrain-mapper preview of one Standard column without building its tile: {@code outInts[4]} = surface height,
+     * water level ({@link #NO_WATER} dry), biome ({@code BiomeType} ordinal), river flow octant (0..7, -1 none);
+     * {@code outFields[PREVIEW_FIELDS]} = the shape's fields ({@code PREVIEW_*}). {@code hydro}: the world's own
+     * column (rivers and lakes; an 8,192-block region is built on first touch) rather than the pointwise shape. Either
+     * output may be null. Requires {@link #hasPreviewColumn()}.
+     */
+    public void previewColumn(long x, long z, boolean hydro, int[] outInts, float[] outFields) {
+        if (PREVIEW_COLUMN == null) {
+            throw new IllegalStateException("sbw_preview_column is missing: rebuild stonebreak-game/native");
+        }
+        enter();
+        try (Arena a = Arena.ofConfined()) {
+            MemorySegment i = outInts == null ? MemorySegment.NULL : a.allocate(ValueLayout.JAVA_INT, 4);
+            MemorySegment f = outFields == null ? MemorySegment.NULL : a.allocate(ValueLayout.JAVA_FLOAT, PREVIEW_FIELDS);
+            int r = (int) PREVIEW_COLUMN.invokeExact(generator, x, z, hydro ? 1 : 0, i, f);
+            check(r, "sbw_preview_column");
+            if (outInts != null) MemorySegment.copy(i, ValueLayout.JAVA_INT, 0, outInts, 0, 4);
+            if (outFields != null) MemorySegment.copy(f, ValueLayout.JAVA_FLOAT, 0, outFields, 0, PREVIEW_FIELDS);
         } catch (RuntimeException e) {
             throw e;
         } catch (Throwable t) {

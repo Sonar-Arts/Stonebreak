@@ -107,12 +107,14 @@ class HeldGripsTest {
         assertTrue(block.local().getTranslation(new Vector3f()).x < -0.08f, "a block hangs under the palm");
         // Items (2026-11-29, user: "all items should assume the grip of the sword by default"): the sword's grip.
         assertEquals(tool.local(), HeldGrips.defaultFor(HeldKind.ITEM).local(), "an item is gripped like the sword");
-        // Bow (left hand): its length along the left fist's tunnel - the mirror of the sword's handle - turned in the
-        // fist so the bow lies diagonally across the palm.
+        // Bow (left hand, `grip` pose): its length along the left fist's tunnel, turned in the fist so the bow lies
+        // diagonally across the palm - forward and a little up at rest. Not tied to the sword any more: tools moved to a
+        // palm grip on 2026-11-30 (held_grips.json), the bow's grip did not.
         HeldGrip bow = HeldGrips.of(ItemType.BOW);
         assertEquals("grip_l", bow.socket());
-        Vector3f mirrored = new Vector3f(-tip.x, tip.y, tip.z);
-        assertTrue(dir(bow, 0, 1, 0).angle(mirrored) < Math.toRadians(3), "a bow runs along the left fist: " + dir(bow, 0, 1, 0));
+        Vector3f bowLength = dir(bow, 0, 1, 0);
+        assertTrue(bowLength.z < -0.9f && bowLength.y > 0.1f && Math.abs(bowLength.x) < 0.2f,
+                "a bow runs forward and a little up along the left fist: " + bowLength);
         // Rod: tip forward and up, the line (upper-left side of the image) hanging down.
         HeldGrip rod = HeldGrips.of(ItemType.FISHING_ROD);
         assertTrue(dir(rod, 0, 1, 0).z < -0.5f && dir(rod, 0, 1, 0).y > 0.5f, "the rod points forward and up");

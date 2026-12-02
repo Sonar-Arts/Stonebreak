@@ -869,18 +869,26 @@
           "w": 137
         },
         {
-          "mode": "CONTINENTALNESS",
-          "label": "Continentalness",
+          "mode": "TOPOGRAPHY",
+          "label": "Topography",
           "selected": false,
           "x": 163,
           "y": 340,
           "w": 137
         },
         {
+          "mode": "CONTINENTALNESS",
+          "label": "Continentalness",
+          "selected": false,
+          "x": 20,
+          "y": 380,
+          "w": 137
+        },
+        {
           "mode": "EROSION",
           "label": "Erosion",
           "selected": false,
-          "x": 20,
+          "x": 163,
           "y": 380,
           "w": 137
         },
@@ -888,15 +896,15 @@
           "mode": "PEAKS_VALLEYS",
           "label": "Peaks & Valleys",
           "selected": false,
-          "x": 163,
-          "y": 380,
+          "x": 20,
+          "y": 420,
           "w": 137
         },
         {
           "mode": "TEMPERATURE",
           "label": "Temperature",
           "selected": false,
-          "x": 20,
+          "x": 163,
           "y": 420,
           "w": 137
         },
@@ -904,25 +912,41 @@
           "mode": "MOISTURE",
           "label": "Moisture",
           "selected": false,
-          "x": 163,
-          "y": 420,
+          "x": 20,
+          "y": 460,
           "w": 137
         },
         {
           "mode": "BIOME",
           "label": "Biome",
           "selected": false,
-          "x": 20,
+          "x": 163,
           "y": 460,
+          "w": 137
+        },
+        {
+          "mode": "WATER",
+          "label": "Water",
+          "selected": false,
+          "x": 20,
+          "y": 500,
+          "w": 137
+        },
+        {
+          "mode": "RIVERS",
+          "label": "Rivers",
+          "selected": false,
+          "x": 163,
+          "y": 500,
           "w": 137
         }
       ],
       "hasModes": true,
       "genCaption": 204,
       "modeCaption": 316,
-      "spawnCaption": 508,
-      "spawnY": 532,
-      "centerY": 572,
+      "spawnCaption": 548,
+      "spawnY": 572,
+      "centerY": 612,
       "spawnSet": false,
       "spawnLabel": "Click map to set spawn",
       "createEnabled": true,

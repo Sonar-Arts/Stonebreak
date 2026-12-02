@@ -8,6 +8,7 @@
 #include "cenda/noise_nodes.hpp"
 #include "java_compat.hpp"
 #include "jsimplex.hpp"
+#include "valuenoise.hpp"
 
 #include <algorithm>
 #include <array>
@@ -25,6 +26,8 @@
 #include <vector>
 
 namespace sbw {
+
+constexpr int SBW_SHAPE3_VCHANNELS = 17;   /* shape.cpp VCh: Standard shape 3's value-noise channels */
 
 using stonebreak::DeterministicRandom;
 using stonebreak::JavaRandom;
@@ -467,6 +470,7 @@ struct FeatureSet {
 struct CarveCtx;
 class Generator;
 class RockBank; /* rocks.hpp */
+class HydroLattice; /* hydro.hpp (Standard shape 3 rivers / lakes, SP2) */
 
 /* Helper threads that build the column surfaces around a missed column_surface call (worldgen.h
  * SBW_PREFETCH_OFF). Started on the first request, joined on destruction. */
@@ -505,7 +509,9 @@ public:
     HeightCurve curve, refCurve;
     Node2 shape[11];
     Node2 shape2[5];         /* Standard shape 2: PROV, ROLL, MESA, STYLE, TRIB (shape.cpp) */
+    vnoise::Fbm vshape[SBW_SHAPE3_VCHANNELS];   /* Standard shape 3: EXP-2 value-noise fields (shape.cpp VCh) */
     const struct ShapeParams* shapeP = nullptr;   /* the world's Standard shape constants (shape.cpp) */
+    std::shared_ptr<const struct ShapeParams> shapeOverride;   /* sbw_dev_standard_params (distillation tooling only) */
     Node2 moisture, temperature, wobble;
     Node3 heading, radius;
     Node3 cheese, spag1, spag2, crag;
@@ -633,6 +639,11 @@ public:
     TileCache<OreSource> oreCache;    /* 16-block source chunks */
     TileCache<LimeColumns> limeCache;
     TileCache<HeightWater> apronCache;   /* sea-floor aprons of cubes whose base tile is not built (seaFloor) */
+    /* Standard shape 3 hydrology (hydro.cpp, SP2): the region lattice, made on first use (hydroMutex); lattices it
+     * replaced (dev tooling) stay alive with the generator */
+    std::mutex hydroMutex;
+    std::atomic<HydroLattice*> hydroLattice{nullptr};
+    std::vector<std::shared_ptr<HydroLattice>> hydroOwned;
     /* last data member: its helper threads stop before anything they use is destroyed */
     std::unique_ptr<SurfacePrefetcher> prefetch;
 
@@ -685,5 +696,31 @@ std::shared_ptr<OreSource> buildOreSource(Generator& g, int64_t scx, int64_t scz
 int32_t heightOracle(Generator& g, int64_t x, int64_t z);
 int32_t waterOracle(Generator& g, int64_t x, int64_t z);
 int biomeOracle(Generator& g, int64_t x, int64_t z);
+
+/* Standard's column shape BEFORE any hydro hook (shape.cpp, SP13 2026-12-02; the interface SP2's hydro lattice samples,
+ * Dev Working/docs/exp2-work/SP-interface.md): a pure function of (generator, x, z), thread-safe (thread-local memos),
+ * identical to what tiles, aprons and point samples compute. Every Standard shape. */
+struct StandardShapeProbe {
+    double e;      /* elevation (m, sea level 0) after the summit cap, before the height curve and the detail fuzz */
+    double land;   /* the continent / coast rule's land weight in [0, 1] (shape 3: land3) */
+    int32_t h;     /* block height floor(curve(e) + detail), clamped; before the pit-lake puddle fill and hydro */
+    int32_t refH;  /* the same under the 1:4 reference curve (biome rules) */
+    float temp;    /* temperature in [0, 1] exactly as the biome selector sees it (shape 2-3: temperatureV2 at refH) */
+    float moist;   /* moisture in [0, 1] as the selector sees it (shape 2-3: moistureV2) */
+};
+StandardShapeProbe standardShapeProbe(const Generator& g, int64_t x, int64_t z);
+double standardShapeElevationM(const Generator& g, int64_t x, int64_t z);
+/* sbw_preview_column (terrain mapper): the column as standardColumnPoint builds it (no surface pass) under the caller's
+ * hydro scope, its river flow octant (-1 none), and the shape's fields (SBW_PREVIEW_*). Every Standard shape. */
+struct StandardPreviewColumn {
+    int32_t h, water, biome, flow;
+    float fields[SBW_PREVIEW_FIELDS];
+};
+StandardPreviewColumn standardPreviewColumn(Generator& g, int64_t x, int64_t z);
+/* out[i] == standardShapeProbe(g, xs[i], zs[i]) bit for bit, i < n (arbitrary positions; batched noise fills) */
+void standardShapeProbes(const Generator& g, const int64_t* xs, const int64_t* zs, int32_t n, StandardShapeProbe* out);
+/* the pointwise lake rule's continent threshold: a sub-sea column with land >= it is a lake (shape 3: the fitted
+ * lakeLand, shapes 1-2: PIT_LAND 0.999) */
+double standardLakeLand(const Generator& g);
 
 } // namespace sbw

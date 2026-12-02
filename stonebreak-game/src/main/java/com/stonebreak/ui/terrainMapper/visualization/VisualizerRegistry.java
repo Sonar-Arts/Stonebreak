@@ -19,13 +19,16 @@ public final class VisualizerRegistry {
     private final DiffusionPreview diffusion = new DiffusionPreview();
 
     /**
-     * Outlives {@link #rebuild}: values are keyed by seed, so switching back to a seed already
-     * explored shows its terrain again without resampling. Emptied only by {@link #clearPreviewData()}.
-     * Only Diffusion caches (Standard is cheaper to resample than to store), so the key needs
-     * no generator in it.
+     * Outlive {@link #rebuild}: values are keyed by seed, so switching back to a seed already
+     * explored shows its terrain again without resampling. Emptied by {@link #clearPreviewData()} and
+     * a scale or layout change. One store per generator (the key holds no generator): Standard caches
+     * its native columns too (2026-12-02: every Standard mode is a channel of one native call), and the
+     * same seed must not show one generator's terrain in the other's map. The budget is split.
      */
     private final PreviewSampleStore previewStore =
-            new PreviewSampleStore(TerrainMapperConfig.PREVIEW_CACHE_BUDGET_BYTES);
+            new PreviewSampleStore(TerrainMapperConfig.PREVIEW_CACHE_BUDGET_BYTES * 3 / 4);
+    private final PreviewSampleStore standardStore =
+            new PreviewSampleStore(TerrainMapperConfig.PREVIEW_CACHE_BUDGET_BYTES / 4);
     private TerrainGeneratorType generatorType;
     private GeneratorPreview generator;
     private Map<VisualizerKind, NoiseVisualizer> visualizers = Map.of();
@@ -90,6 +93,8 @@ public final class VisualizerRegistry {
             // Daedalus samples are stored by seed and level only: another scale's blocks must not be shown.
             previewStore.clear();
         }
+        // Standard samples are stored by seed and level only too.
+        standardStore.clear();
         rebuild(seed);
     }
 
@@ -130,6 +135,7 @@ public final class VisualizerRegistry {
     /** Forgets every sampled value, for every seed. Called when the mapper is closed. */
     public void clearPreviewData() {
         previewStore.clear();
+        standardStore.clear();
     }
 
     /**
@@ -156,7 +162,8 @@ public final class VisualizerRegistry {
             previewSource = null;
             return;
         }
-        GeneratorPreview.Built built = generator.build(newSeed, previewStore);
+        GeneratorPreview.Built built = generator.build(newSeed,
+                generator == standard ? standardStore : previewStore);
         visualizers = built.visualizers();
         previewSource = built.source();
         resources = built.resources();

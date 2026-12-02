@@ -89,6 +89,7 @@ set(STONEBREAK_WORLDGEN_SOURCES
         src/column.cpp
         src/cube.cpp
         src/features.cpp
+        src/hydro.cpp
         src/rocks.cpp
         src/shape.cpp)
 

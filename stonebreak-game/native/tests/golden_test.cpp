@@ -105,7 +105,8 @@ struct Case {
     int32_t cache;      /* cache_columns, 0 = default */
     int64_t cx0, cz0;
     int n;              /* n x n column cubes */
-    int shape = 0;      /* sbw_gen_config.standard_shape (0 = unset = 1); 2 = the EXP-2 distillation + its passes */
+    int shape = 0;      /* sbw_gen_config.standard_shape (0 = unset = 1); 2 = the EXP-2 distillation + its passes;
+                           3 = shape 2 + the EXP-2 ocean layer */
 };
 
 sbw_gen_config makeConfig(const Case& k) {
@@ -443,6 +444,15 @@ std::vector<Case> cases(bool big) {
         {"s1-q-shape2", 1, 60.0, ALL, false, 0, 0, 0, 3, 2},
         {"s4242-h-shape2", 4242, 30.0, ALL, false, 0, 40, -25, 3, 2},
         {"sm77-q-shape2-coast", -77, 60.0, ALL, false, 64, 60, -90, 2, 2},
+        /* Standard shape 3 (rev. SP13 2026-12-02: EXP-2's value-noise fields, stationary): the origin (sea or land
+         * by seed), 1:2, and spots of seed 7 picked from the fitted shape's planes (distill_fit.distilled_elevation3:
+         * a trench axis, a ridge crest, a hotspot cone (on land), deep continent interior) */
+        {"s1-q-shape3", 1, 60.0, ALL, false, 0, 0, 0, 3, 3},
+        {"s4242-h-shape3", 4242, 30.0, ALL, false, 0, 40, -25, 3, 3},
+        {"s7-q-shape3-trench", 7, 60.0, ALL, false, 0, 768, -528, 2, 3},
+        {"s7-q-shape3-ridge", 7, 60.0, ALL, false, 0, -624, 496, 2, 3},
+        {"s7-q-shape3-hotspot", 7, 60.0, ALL, false, 0, 128, -16, 2, 3},
+        {"s7-q-shape3-land", 7, 60.0, ALL, false, 0, -16, 0, 2, 3},
     };
     if (big) {
         const int64_t seeds[] = {2, 77, 8086, 123456789, -5, 2024, 31337, 20261117};

@@ -14,7 +14,17 @@ public enum PreviewChannel {
     BIOME,
     /** River feature code: flow octant, still water, undercut, overhang or dry ({@link
      *  com.stonebreak.ui.terrainMapper.visualization.impl.diffusion.RiverVisualizer#code}). */
-    RIVER;
+    RIVER,
+    /** Standard shape field: continentalness, 0 at the coast rule's midpoint, above 0 inland (native preview). */
+    CONTINENT,
+    /** Standard shape field: mountain-range body in [0, 1]. */
+    RANGES,
+    /** Standard shape field: valley / texture ruggedness in [0, 1] (0 at sea). */
+    RUGGEDNESS,
+    /** Temperature in [0, 1] as the biome selector sees it (Standard). */
+    TEMPERATURE,
+    /** Moisture in [0, 1] as the biome selector sees it (Standard). */
+    MOISTURE;
 
     public static final int COUNT = values().length;
 }

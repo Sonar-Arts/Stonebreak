@@ -23,12 +23,21 @@ public enum StandardShapeVersion {
      * height-curve v2 sea bands, inland pits as lakes, and the DaedalusTGM worlds' surface features driven by distilled
      * channels: sea-floor materials, land-surface materials, boulders and vegetation density.
      */
-    V2(2, HeightCurveVersion.V2, true);
+    V2(2, HeightCurveVersion.V2, true),
+    /**
+     * 2026-12-01: shape 2 plus DaedalusTGM-Exp-2's ocean layer (native {@code shape.cpp P3} only - no Java mirror, the
+     * Java height path is deprecated: {@code DistilledShape} refuses this version; ported from controls2.py): ocean
+     * basins that drown the continent field far from spawn (EXP-2's continentalness), a sharper-able coast rule, an
+     * abyssal floor stage, ocean tectonics (trenches, mid-ocean ridges with an axial rift, abyssal hills, slope
+     * canyons), hotspot seamounts / volcanic islands and coast-complexity provinces (archipelagos, skerries). Same
+     * height curve, channels and surface features as shape 2.
+     */
+    V3(3, HeightCurveVersion.V2, true);
 
     /** The shape of Standard worlds saved without one (older saves). */
     public static final StandardShapeVersion LEGACY = V1;
     /** The shape new Standard worlds get. */
-    public static final StandardShapeVersion CURRENT = V2;
+    public static final StandardShapeVersion CURRENT = V3;
 
     private final int number;
     private final HeightCurveVersion curve;
