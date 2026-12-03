@@ -59,7 +59,7 @@ class WorldShaderSourceTest {
         String fragment = ResourceManager.loadWorldShader(FRAGMENT);
 
         for (String varying : new String[] {
-                "outTexCoord", "outNormal", "fragPos", "v_isWater", "v_isAlphaTested",
+                "outTexCoord", "outNormal", "fragPos", "v_modelLinearPos", "v_isWater", "v_isAlphaTested",
                 "v_isTranslucent", "v_light", "v_layer", "v_viewDepth" }) {
             assertTrue(vertex.contains("out float " + varying)
                             || vertex.contains("out vec2 " + varying)

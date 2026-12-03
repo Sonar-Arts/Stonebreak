@@ -18,6 +18,8 @@ layout (location=5) in vec4 aOrigin;
 out vec2 outTexCoord;
 out vec3 outNormal;
 out vec3 fragPos;
+// fragPos without the model's translation (held/dropped blocks' derived normals, world.frag): small at any altitude.
+out vec3 v_modelLinearPos;
 out float v_isWater;
 out float v_isAlphaTested;
 out float v_isTranslucent;
@@ -230,6 +232,7 @@ void main() {
     }
     outNormal = nrm;
     fragPos = (modelMatrix * vec4(localPos, 1.0)).xyz;
+    v_modelLinearPos = mat3(modelMatrix) * localPos;
     // Positive view-space distance — drives shadow cascade selection.
     v_viewDepth = -(viewMatrix * vec4(fragPos, 1.0)).z;
     v_isWater = flags.x;

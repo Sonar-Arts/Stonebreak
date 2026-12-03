@@ -2,6 +2,7 @@
 in vec2 outTexCoord;
 in vec3 outNormal;
 in vec3 fragPos;
+in vec3 v_modelLinearPos;
 in float v_isWater;
 in float v_isAlphaTested;
 in float v_isTranslucent;
@@ -44,7 +45,10 @@ uniform vec3 u_keyLight;       // its colour × strength: white by day, faint bl
 uniform vec3 u_viewPos;
 uniform float u_playerLight;
 // Held blocks (DropRenderer): their hand meshes have no normals or per-vertex light. u_derivedNormals takes the face
-// normal from screen-space derivatives of fragPos (flat faces, facing the viewer); u_lightAt >= 0 replaces the
+// normal from screen-space derivatives of the position (flat faces, facing the viewer) - of v_modelLinearPos, the
+// same derivatives without the model's translation: render Y is not rebased, so fragPos.y is the absolute altitude,
+// and high up its float steps (3e-5 above y 256, 6e-5 above 512) were a large share of the first-person block's
+// per-pixel step (pulled 0.2 toward the eye), speckling its light every frame. u_lightAt >= 0 replaces the
 // per-vertex light with one probe at the block. Both off (false / -1) for everything else.
 uniform bool u_derivedNormals;
 uniform float u_lightAt;
@@ -143,7 +147,9 @@ void main() {
         // (FastLOD water sheets no longer render through this
         // shader — they have their own mesh drawn by the
         // dedicated WaterRenderer, same as native water.)
-        vec3 norm = u_derivedNormals ? normalize(cross(dFdx(fragPos), dFdy(fragPos))) : normalize(outNormal);
+        vec3 norm = u_derivedNormals
+                ? normalize(cross(dFdx(v_modelLinearPos), dFdy(v_modelLinearPos)))
+                : normalize(outNormal);
         vec3 lightDir = normalize(u_sunDirection);
         vec3 viewDir = normalize(u_viewPos - fragPos);
 
