@@ -3,8 +3,11 @@ package com.stonebreak.world.generation.biomes;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import org.junit.jupiter.api.Test;
+
+import com.openmason.engine.cenda.CendaKernels;
 
 import com.stonebreak.world.generation.heightmap.HeightMapGenerator;
 import com.stonebreak.world.generation.noise.MultiNoiseSample;
@@ -62,6 +65,7 @@ class ShadeBiomeTest {
 
     @Test
     void shadeIsRegionalAndPlainsStayCommoner() {
+        assumeTrue(CendaKernels.isAvailable(), "Standard noise needs the Cenda kernels");
         NoiseRouter noise = new NoiseRouter(SEED);
         BiomeManager biomes = new BiomeManager(noise, new HeightMapGenerator(noise)).withShade(SEED, 1.0);
         int land = 0, shade = 0, plains = 0;

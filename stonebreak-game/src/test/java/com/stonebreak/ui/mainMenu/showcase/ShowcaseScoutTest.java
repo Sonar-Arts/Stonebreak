@@ -29,8 +29,8 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * <pre>mvn test -pl stonebreak-game -Dtest=ShowcaseScoutTest -Dstonebreak.showcase.scout=true
  *     [-Dstonebreak.showcase.scout.seeds=200] [-Dstonebreak.showcase.scout.out=target/showcase-scout]</pre>
  *
- * Uses the noise backend the game would ({@link TerrainNoise#backend()}); terrain differs between
- * backends, which the runtime terrain lift ({@link FlyoverShot#liftAbove}) absorbs.
+ * Needs the Cenda kernels ({@link TerrainNoise#requireCenda()}); terrain drift between generator
+ * versions is absorbed by the runtime terrain lift ({@link FlyoverShot#liftAbove}).
  */
 class ShowcaseScoutTest {
 
@@ -45,7 +45,7 @@ class ShowcaseScoutTest {
         int count = Integer.getInteger("stonebreak.showcase.scout.seeds", 200);
         Path out = Path.of(System.getProperty("stonebreak.showcase.scout.out", "target/showcase-scout"));
         Files.createDirectories(out);
-        System.out.println("[scout] noise backend " + TerrainNoise.backend());
+        TerrainNoise.requireCenda();
 
         List<Scan> scans = new ArrayList<>();
         java.util.Random seeds = new java.util.Random(0x5B5EEDL);

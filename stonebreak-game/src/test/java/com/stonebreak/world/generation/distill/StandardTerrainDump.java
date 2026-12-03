@@ -45,7 +45,7 @@ public final class StandardTerrainDump {
             names.append(b.ordinal()).append(' ').append(b.name()).append('\n');
         }
         Files.writeString(out.resolve("biomes.txt"), names);
-        System.out.println("noise backend " + TerrainNoise.backend());
+        TerrainNoise.requireCenda();
 
         List<String> lines = Files.readAllLines(Path.of(args[0]));
         long t0 = System.nanoTime();

@@ -204,12 +204,12 @@ public final class DistilledShape {
         for (int c = 0; c < CHANNELS; c++) {
             long s = seed + SEED_OFFSET[c];
             channelSeed[c] = TerrainNoise.nativeSeed(s);
-            channel[c] = TerrainNoise.channel2D(s, OCTAVES[c], 0.5, 2.0, frequency(p, c), 0f, 0f, 0, 0);
+            channel[c] = TerrainNoise.channel2D(s, OCTAVES[c], 0.5, 2.0, frequency(p, c), 0, 0);
         }
         if (v2) {
             for (int c = 0; c < CHANNELS2; c++) {
                 channel2[c] = TerrainNoise.channel2D(seed + SEED_OFFSET2[c], OCTAVES2[c], 0.5, 2.0,
-                    (float) (1.0 / p.period2(c)), 0f, 0f, 0, 0);
+                    (float) (1.0 / p.period2(c)), 0, 0);
             }
         }
     }

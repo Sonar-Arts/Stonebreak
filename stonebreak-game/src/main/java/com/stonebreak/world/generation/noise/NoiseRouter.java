@@ -8,10 +8,9 @@ import com.stonebreak.world.generation.heightmap.DistilledShape;
  * moisture) and the terrain {@link DistilledShape} (continents, ranges, hill provinces, relief),
  * so the height map, the biome manager and the native contexts all read one instance.
  *
- * Channels are sampled through {@link NoiseChannel2D}, whose backend is chosen once by
- * {@link TerrainNoise} (native FastNoise2 when the Cenda kernels library is present, the classic
- * Java simplex otherwise). Per-point and batched sampling agree bit-for-bit at the same coordinate
- * on both backends.
+ * Channels are sampled through {@link NoiseChannel2D}, built by {@link TerrainNoise} on Cenda's
+ * FastNoise2 (required: there is no Java noise fallback). Per-point and batched sampling agree
+ * bit-for-bit at the same coordinate.
  *
  * Seed offset map (each channel must stay distinct):
  *   seed + 0 : moisture
@@ -42,8 +41,7 @@ public final class NoiseRouter {
     private static final float MOISTURE_SCALE         = 1f / 1500f;
     private static final float TEMPERATURE_SCALE      = 1f / 2000f;
 
-    // Legacy channel offsets are applied in NOISE space (x*scale + offset). The
-    // native path needs the same shift in whole BLOCKS: offsetNoise / scale.
+    // Channel offsets in whole blocks (the retired Java backend's noise-space offsets / scale).
     private static final int MOISTURE_OFF_BLOCKS      = 150_000;   // +100 * 1500
     private static final int TEMPERATURE_OFF_BLOCKS   = -100_000;  // -50 * 2000
 
@@ -63,9 +61,9 @@ public final class NoiseRouter {
     public NoiseRouter(long seed, com.stonebreak.world.generation.StandardShapeVersion version) {
         this.seed = seed;
         this.moistureNoise = TerrainNoise.channel2D(seed, 6, 0.45, 2.1,
-            MOISTURE_SCALE, 100f, 100f, MOISTURE_OFF_BLOCKS, MOISTURE_OFF_BLOCKS);
+            MOISTURE_SCALE, MOISTURE_OFF_BLOCKS, MOISTURE_OFF_BLOCKS);
         this.temperatureNoise = TerrainNoise.channel2D(seed + 1, 6, 0.40, 2.0,
-            TEMPERATURE_SCALE, -50f, -50f, TEMPERATURE_OFF_BLOCKS, TEMPERATURE_OFF_BLOCKS);
+            TEMPERATURE_SCALE, TEMPERATURE_OFF_BLOCKS, TEMPERATURE_OFF_BLOCKS);
         this.shape = new DistilledShape(seed, version);
         this.v2 = shape.isV2();
     }

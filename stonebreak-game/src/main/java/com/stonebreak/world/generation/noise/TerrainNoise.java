@@ -1,65 +1,46 @@
 package com.stonebreak.world.generation.noise;
 
 import com.openmason.engine.cenda.CendaKernels;
-import com.stonebreak.world.generation.NoiseGenerator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.lang.ref.Cleaner;
 
 /**
- * Backend selection and channel construction for world-generation noise.
+ * Channel construction for Standard world-generation noise: FastNoise2 (SIMD) through the Cenda
+ * kernels library. Positions are raw block coordinates (frequency lives inside the node), so
+ * per-point and batched sampling are bit-identical at the same coordinate - the FastLOD/chunk
+ * parity requirement - and the native worldgen library reproduces the same values.
  *
- * Two backends:
- * <ul>
- *   <li><b>NATIVE</b> — FastNoise2 (SIMD) via the Cenda kernels library.
- *       Positions are raw block coordinates (frequency lives inside the node),
- *       so per-point and batched sampling are bit-identical at the same
- *       coordinate — the FastLOD/chunk parity requirement.</li>
- *   <li><b>JAVA</b> — the original {@link NoiseGenerator} simplex, byte-exact
- *       with historical terrain. Automatic fallback when the native library
- *       is absent.</li>
- * </ul>
- *
- * The two backends produce DIFFERENT terrain for the same seed. The backend is
- * resolved once per process; override with
- * {@code -Dstonebreak.noise.backend=java|native}.
+ * <p>Cenda is required: there is no Java noise fallback (the classic Java simplex backend was
+ * retired, 2026-12-03). Building a channel without the Cenda kernels fails loudly instead of
+ * silently generating different terrain.
  */
 public final class TerrainNoise {
 
-    public enum Backend { NATIVE, JAVA }
-
     private static final Logger LOGGER = LoggerFactory.getLogger(TerrainNoise.class);
     private static final Cleaner CLEANER = Cleaner.create();
-    private static final Backend BACKEND = resolveBackend();
+
+    private static volatile boolean announced;
 
     private TerrainNoise() {
     }
 
-    private static Backend resolveBackend() {
-        String requested = System.getProperty("stonebreak.noise.backend", "auto").toLowerCase();
-        Backend backend = switch (requested) {
-            case "java" -> Backend.JAVA;
-            case "native" -> {
-                if (!CendaKernels.isAvailable()) {
-                    LOGGER.warn("Noise backend 'native' requested but Cenda kernels are unavailable; using Java");
-                    yield Backend.JAVA;
-                }
-                yield Backend.NATIVE;
-            }
-            default -> CendaKernels.isAvailable() ? Backend.NATIVE : Backend.JAVA;
-        };
-        if (backend == Backend.NATIVE) {
-            LOGGER.info("World-gen noise backend: NATIVE FastNoise2 ({}) — terrain differs from the Java backend",
-                CendaKernels.simdLevel());
-        } else {
-            LOGGER.info("World-gen noise backend: JAVA (classic simplex)");
+    /**
+     * Fails unless the Cenda kernels library is loaded.
+     *
+     * @throws IllegalStateException when Cenda is unavailable
+     */
+    public static void requireCenda() {
+        if (!CendaKernels.isAvailable()) {
+            throw new IllegalStateException("World-gen noise needs the Cenda kernels library (FastNoise2), which "
+                + "did not load; there is no Java noise fallback. Check the engine artifact's natives or "
+                + "-Dcenda.kernels.path.");
         }
-        return backend;
-    }
-
-    public static Backend backend() {
-        return BACKEND;
+        if (!announced) {
+            announced = true;
+            LOGGER.info("World-gen noise: Cenda FastNoise2 ({})", CendaKernels.simdLevel());
+        }
     }
 
     /** FastNoise2 takes an int seed; collapse the long world seed deterministically. */
@@ -70,144 +51,30 @@ public final class TerrainNoise {
     /**
      * Builds a 2D channel.
      *
-     * @param seed           full channel seed (world seed + channel offset)
-     * @param octaves        fbm octaves
-     * @param persistence    fbm gain
-     * @param lacunarity     fbm lacunarity
-     * @param scale          noise frequency (noise units per block)
-     * @param xOffsetNoise   legacy Java-path offset in NOISE space (added after scaling)
-     * @param zOffsetNoise   legacy Java-path offset in NOISE space
-     * @param xOffsetBlocks  the same offset expressed in whole BLOCKS for the
-     *                       native path (must equal xOffsetNoise / scale exactly)
-     * @param zOffsetBlocks  block-space offset for the native path
+     * @param seed          full channel seed (world seed + channel offset)
+     * @param octaves       fbm octaves
+     * @param persistence   fbm gain
+     * @param lacunarity    fbm lacunarity
+     * @param scale         noise frequency (noise units per block)
+     * @param xOffsetBlocks whole-block offset added to X before sampling
+     * @param zOffsetBlocks whole-block offset added to Z before sampling
+     * @throws IllegalStateException when Cenda is unavailable or the node cannot be built
      */
     public static NoiseChannel2D channel2D(long seed, int octaves, double persistence, double lacunarity,
-                                           float scale, float xOffsetNoise, float zOffsetNoise,
-                                           int xOffsetBlocks, int zOffsetBlocks) {
-        if (BACKEND == Backend.NATIVE) {
-            long node = CendaKernels.createSimplexFbm(octaves, (float) lacunarity, (float) persistence, scale);
-            if (node != 0L) {
-                return new CendaChannel(node, nativeSeed(seed), xOffsetBlocks, zOffsetBlocks);
-            }
-            LOGGER.warn("Native noise node creation failed; falling back to Java for this channel");
+                                           float scale, int xOffsetBlocks, int zOffsetBlocks) {
+        requireCenda();
+        long node = CendaKernels.createSimplexFbm(octaves, (float) lacunarity, (float) persistence, scale);
+        if (node == 0L) {
+            throw new IllegalStateException("Cenda FastNoise2 node creation failed (octaves=" + octaves
+                + ", scale=" + scale + ")");
         }
-        return new JavaChannel(new NoiseGenerator(seed, octaves, persistence, lacunarity),
-            scale, xOffsetNoise, zOffsetNoise);
-    }
-
-    /**
-     * Native 3D fbm node for {@code Density3D}, or 0 when the Java backend is
-     * active (callers then use their {@link NoiseGenerator} path).
-     */
-    public static long native3DNode(int octaves, double persistence, double lacunarity, float scale) {
-        if (BACKEND != Backend.NATIVE) {
-            return 0L;
-        }
-        return CendaKernels.createSimplexFbm(octaves, (float) lacunarity, (float) persistence, scale);
-    }
-
-    /**
-     * Builds a 3D channel for the carver walkers. Contract as {@link #channel2D}:
-     * callers pass raw world coordinates — the Java fallback multiplies the
-     * position by {@code scale} (the Java simplex carries no internal frequency),
-     * the native node carries it. Used with the carvers' wavelength scales so the
-     * Java fallback walker evaluates heading/radius from the same FastNoise2
-     * nodes the native walker's context carries, mirroring
-     * {@code CaveWaterTable}'s wobble seam.
-     */
-    public static NoiseChannel3D channel3D(long seed, int octaves, double persistence,
-                                           double lacunarity, float scale) {
-        if (BACKEND == Backend.NATIVE) {
-            long node = CendaKernels.createSimplexFbm(octaves, (float) lacunarity, (float) persistence, scale);
-            if (node != 0L) {
-                return new CendaNoise3DChannel(node, nativeSeed(seed));
-            }
-            LOGGER.warn("Native 3D noise node creation failed; falling back to Java for this channel");
-        }
-        return new JavaNoise3DChannel(new NoiseGenerator(seed, octaves, persistence, lacunarity), scale);
-    }
-
-    /** Java fallback for {@link #channel3D}, byte-exact with historical terrain. */
-    private static final class JavaNoise3DChannel implements NoiseChannel3D {
-        private final NoiseGenerator generator;
-        private final float scale;
-
-        JavaNoise3DChannel(NoiseGenerator generator, float scale) {
-            this.generator = generator;
-            this.scale = scale;
-        }
-
-        @Override
-        public float sample(float x, float y, float z) {
-            return generator.noise3D(x * scale, y * scale, z * scale);
-        }
-    }
-
-    /**
-     * FastNoise2 3D channel: single-position fills through {@code ck_gen_grid_3d},
-     * which is position-wise identical to the native walker's {@code GenSingle3D}
-     * at the same coordinate. Frequency lives inside the node.
-     */
-    private static final class CendaNoise3DChannel implements NoiseChannel3D {
-        private final long node;
-        private final int seed;
-
-        CendaNoise3DChannel(long node, int seed) {
-            this.node = node;
-            this.seed = seed;
-            TerrainNoise.destroyOnCollect(this, node);
-        }
-
-        @Override
-        public float sample(float x, float y, float z) {
-            float[] out = new float[1];
-            boolean ok = CendaKernels.fillGrid3D(node, out, x, y, z, 1, 1, 1, 1f, 1f, 1f, seed);
-            if (!ok) {
-                throw new IllegalStateException("Cenda 3D noise fill failed (node=" + node + ")");
-            }
-            return out[0];
-        }
+        return new CendaChannel(node, nativeSeed(seed), xOffsetBlocks, zOffsetBlocks);
     }
 
     /** Registers native-node cleanup against the owner's lifetime. */
     public static void destroyOnCollect(Object owner, long node) {
         if (node != 0L) {
             CLEANER.register(owner, () -> CendaKernels.destroy(node));
-        }
-    }
-
-    /** Original formula, byte-exact with historical terrain. */
-    private static final class JavaChannel implements NoiseChannel2D {
-        private final NoiseGenerator generator;
-        private final float scale;
-        private final float xOffsetNoise;
-        private final float zOffsetNoise;
-
-        JavaChannel(NoiseGenerator generator, float scale, float xOffsetNoise, float zOffsetNoise) {
-            this.generator = generator;
-            this.scale = scale;
-            this.xOffsetNoise = xOffsetNoise;
-            this.zOffsetNoise = zOffsetNoise;
-        }
-
-        @Override
-        public float sample(int x, int z) {
-            return generator.noise(x * scale + xOffsetNoise, z * scale + zOffsetNoise);
-        }
-
-        @Override
-        public float sampleAt(float x, float z) {
-            return generator.noise(x * scale + xOffsetNoise, z * scale + zOffsetNoise);
-        }
-
-        @Override
-        public void fill(float[] out, int baseX, int baseZ, int countX, int countZ, int stride) {
-            for (int ix = 0; ix < countX; ix++) {
-                int x = baseX + ix * stride;
-                for (int iz = 0; iz < countZ; iz++) {
-                    out[ix * countZ + iz] = sample(x, baseZ + iz * stride);
-                }
-            }
         }
     }
 

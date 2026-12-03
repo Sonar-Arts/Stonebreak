@@ -210,15 +210,14 @@ public final class DebugDiagnostics {
         }
     }
 
-    /** One-line world-gen backend status: Cenda native noise vs classic Java, plus whether the
-     *  game's worldgen natives (#386) carry the carver and fused chunk generator. */
+    /** One-line world-gen backend status: Cenda FastNoise2 (required, no Java fallback) and whether the
+     *  game's worldgen natives (#386) are loaded. */
     public static String noiseBackendSummary() {
-        if (com.stonebreak.world.generation.noise.TerrainNoise.backend()
-                == com.stonebreak.world.generation.noise.TerrainNoise.Backend.NATIVE) {
-            return "Cenda FastNoise2 (" + com.openmason.engine.cenda.CendaKernels.simdLevel() + "), worldgen "
-                + (com.stonebreak.world.generation.NativeTerrain.isAvailable() ? "native cubes" : "MISSING");
+        String worldgen = com.stonebreak.world.generation.NativeTerrain.isAvailable() ? "native cubes" : "MISSING";
+        if (!com.openmason.engine.cenda.CendaKernels.isAvailable()) {
+            return "Cenda MISSING (required), worldgen " + worldgen;
         }
-        return "Java (classic simplex)";
+        return "Cenda FastNoise2 (" + com.openmason.engine.cenda.CendaKernels.simdLevel() + "), worldgen " + worldgen;
     }
 
     /**
