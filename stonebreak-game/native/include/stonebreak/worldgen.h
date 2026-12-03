@@ -383,7 +383,8 @@ SBW_API int32_t sbw_query_column(const cv_generator* g, int64_t x, int64_t z, sb
  * export, callers look it up). out_ints[4] = {surface height, water level (NO_WATER dry), biome (SBW_* id), river flow
  * octant 0..7 (0 = +X, turning toward +Z; -1 = no river)}; out_fields[SBW_PREVIEW_FIELDS] = the shape's fields at the
  * column, below. hydro != 0 reads the world's own column (the river / lake lattice applied: an 8,192-block region is
- * built on first touch); 0 reads the pointwise shape (no rivers, lakes by the pointwise rule) - for far zoom. Either
+ * built on first touch); 0 reads the pointwise shape with sea vs lake (and lake beds) from the sea-only lattice - the
+ * same answer as hydro != 0, no rivers, a 16,384-block region per ~0.2 s - for far zoom. Either
  * output may be NULL. 0, or -1 with sbw_last_error (Standard generators only). */
 #define SBW_PREVIEW_FIELDS 8
 #define SBW_PREVIEW_ELEVATION 0   /* metres, sea level 0 (the shape before the height curve) */

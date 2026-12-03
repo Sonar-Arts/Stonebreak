@@ -14,7 +14,8 @@
  * A column then reads the river curves (cubic Hermite through jittered cell nodes, C1 along the main stem, tributaries
  * end ON the main stem's node) within its reach: channel (bed below a monotone water surface, land biome kept, flow
  * octant for the water layer), bank (never a water wall: flush with the water), valley floor (lowered toward the river,
- * EXP-2's cross-section), and sub-sea columns (pointwise lakes connected to the sea turn ocean; lake beds capped at
+ * EXP-2's cross-section), and sub-sea columns (sea vs lake by connectivity to the open sea: pointwise lakes connected
+ * to it turn ocean, pointwise sea pits that are not take their land's biome (BaseTile::inlandBiome); lake beds capped at
  * EXP-2's LAKE_DEPTH_M0 + LAKE_DEPTH_SLOPE x shore distance). Shapes 1-2: nothing (the hooks return at once). */
 #pragma once
 
@@ -46,7 +47,7 @@ struct HydroParams {
     double valley32;
     double valley128;
     double levee;          /* bank band width (blocks) raised flush with the water where the ground is lower */
-    double oceanGrow;      /* EXP-2 sea-mask growth through sub-sea cells (cells) */
+    double oceanGrow;      /* sea-mask growth from the open sea through 4-connected sub-sea cells (cells) */
     double lakeDepthM0;    /* EXP-2 LAKE_DEPTH_M0 (m) */
     double lakeDepthSlope; /* EXP-2 LAKE_DEPTH_SLOPE (m of depth per m from the shore) */
     double jitter;         /* cell node jitter (blocks, +-) */
@@ -63,13 +64,17 @@ class HydroLattice;
  * riverFlow and its minH / maxH / maxTop; hydroApplyColumn is the same per-column rule for one point sample. */
 void hydroApplyTile(Generator& g, BaseTile& t);
 void hydroApplyColumn(Generator& g, int64_t x, int64_t z, int32_t& h, int32_t& water, int& biome, uint16_t& surface,
-                      float temp);
+                      float temp, int inlandBiome);
 
 /* sbw_sample_columns' scope (api.cpp, HYDRO HOOK): coarse requests - stride >= HYDRO_FAR_STRIDE (far LOD views, world
  * maps, distillation windows) and single-column previews (count 1, stride > 1: the terrain mapper) - read the pointwise
- * column without the lattice: a region per far sample would cost 50-200x the column itself. Rivers (a few blocks wide)
- * are invisible at those strides; FastLOD (strides <= 16) and every tile keep the lattice, so they agree exactly. */
+ * column and the sea-only lattice (sea vs lake), not the full lattice: a full region per far sample would cost
+ * 50-200x the column itself; strides above HYDRO_SEA_MAX_STRIDE read the pure shape. Rivers (a few blocks wide) are invisible at those strides; FastLOD (strides <= 16) and
+ * every tile keep the fine lattice, so they agree exactly. */
 constexpr int32_t HYDRO_FAR_STRIDE = 64;
+/* Coarser still (samples farther apart than this: statistical far-field scans, sparse distillation windows) read the
+ * pure shape: every sample would land in its own sea-only region (~0.2 s each). */
+constexpr int32_t HYDRO_SEA_MAX_STRIDE = 256;
 
 /* The flow octant (0..7, -1 none) the last hydroApplyColumn on this thread left (sbw_preview_column). */
 int hydroLastFlow();
@@ -81,7 +86,7 @@ public:
     HydroSampleScope& operator=(const HydroSampleScope&) = delete;
 
 private:
-    bool prev_;
+    int prev_;
 };
 
 /* Point queries on this thread inside the scope read the pointwise column without the lattice (tools and statistical
@@ -95,7 +100,22 @@ public:
     HydroBypass& operator=(const HydroBypass&) = delete;
 
 private:
-    bool prev_;
+    int prev_;
+};
+
+/* The terrain mapper's far zoom (sbw_preview_column hydro = 0): point queries read the pointwise column, then the
+ * sea-only lattice decides sea vs lake - the full lattice's cells, seeds and growth (so the same answer and lake bed as
+ * the world's column) without the rivers, in larger regions with a smaller margin - the same rule
+ * sbw_sample_columns' coarse requests use. */
+class HydroCoarseScope {
+public:
+    HydroCoarseScope();
+    ~HydroCoarseScope();
+    HydroCoarseScope(const HydroCoarseScope&) = delete;
+    HydroCoarseScope& operator=(const HydroCoarseScope&) = delete;
+
+private:
+    int prev_;
 };
 
 /* Inside a tile build (shape.cpp standardChannels' edge samples): point queries use the lattice even when the thread
@@ -108,7 +128,7 @@ public:
     HydroTileScope& operator=(const HydroTileScope&) = delete;
 
 private:
-    bool prev_;
+    int prev_;
 };
 
 /* tests / benchmarks only: switch the hooks off process-wide (generators made while off keep no lattice effects in

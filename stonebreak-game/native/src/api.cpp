@@ -536,7 +536,7 @@ int32_t sbw_preview_column(const cv_generator* gp, int64_t x, int64_t z, int32_t
             HydroTileScope lattice; /* HYDRO HOOK: the world's own column */
             c = standardPreviewColumn(*g, x, z);
         } else {
-            HydroBypass pointwise; /* HYDRO HOOK: far zoom reads the shape alone */
+            HydroCoarseScope coarse; /* HYDRO HOOK: far zoom reads the shape + the coarse sea lattice */
             c = standardPreviewColumn(*g, x, z);
         }
         if (outInts != nullptr) {

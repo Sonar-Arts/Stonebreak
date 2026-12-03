@@ -19,7 +19,7 @@ import java.util.Map;
  * (the continent field the coast rule reads), erosion (1 - ruggedness), peaks and valleys (the mountain-range body) -
  * with the climate the biome selector reads. One native call fills every channel of a column, cached per spacing; up
  * close the columns carry the river / lake lattice, far out ({@link NativeStandardColumns#OVERVIEW_MIN_SPACING}) the
- * pointwise shape. The Java noise stack (shapes 1-2, deprecated) is no longer read. Without the worldgen library (or
+ * pointwise shape with the world's sea / lakes (no rivers). The Java noise stack (shapes 1-2, deprecated) is no longer read. Without the worldgen library (or
  * one older than {@code sbw_preview_column}) Standard shows no modes.
  */
 final class StandardPreview implements GeneratorPreview {

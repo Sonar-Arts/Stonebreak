@@ -838,7 +838,8 @@ public final class NativeCubeGenerator implements AutoCloseable {
      * Terrain-mapper preview of one Standard column without building its tile: {@code outInts[4]} = surface height,
      * water level ({@link #NO_WATER} dry), biome ({@code BiomeType} ordinal), river flow octant (0..7, -1 none);
      * {@code outFields[PREVIEW_FIELDS]} = the shape's fields ({@code PREVIEW_*}). {@code hydro}: the world's own
-     * column (rivers and lakes; an 8,192-block region is built on first touch) rather than the pointwise shape. Either
+     * column (rivers and lakes; an 8,192-block region is built on first touch); otherwise the pointwise shape with the
+     * world's sea / lake answer and lake beds from the native sea-only lattice (no rivers; far zoom). Either
      * output may be null. Requires {@link #hasPreviewColumn()}.
      */
     public void previewColumn(long x, long z, boolean hydro, int[] outInts, float[] outFields) {

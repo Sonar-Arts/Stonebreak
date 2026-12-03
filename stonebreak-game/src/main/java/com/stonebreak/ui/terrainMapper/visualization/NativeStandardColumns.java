@@ -19,9 +19,10 @@ import java.util.concurrent.locks.ReentrantReadWriteLock;
  *
  * <p>Two views of the same world: {@link #columns()} reads the world's real columns (the river / lake lattice applied:
  * rivers, lake beds, lakes grown into the sea; an 8,192-block region is built the first time a view touches it) and is
- * used up close; {@link #overviewColumns()} reads the pointwise shape (no rivers, lakes by the pointwise rule) for far
- * zoom, where rivers are thinner than a sample and a region per few pixels would cost seconds. The preview store keys
- * the two apart by spacing ({@link #OVERVIEW_MIN_SPACING}).
+ * used up close; {@link #overviewColumns()} reads the pointwise shape with sea vs lake (and lake beds) from the native
+ * sea-only lattice - exactly the world's answer, so a lake never reads as sea until zoomed in - but no rivers, for far
+ * zoom, where rivers are thinner than a sample and a full region per few pixels would cost seconds. The preview store
+ * keys the two apart by spacing ({@link #OVERVIEW_MIN_SPACING}).
  *
  * <p>Sampled from the preview worker's parallel rows (the generator is safe for concurrent queries) while the
  * render thread may close it on a reseed or a scale change: every query holds a read lock, {@link #close}
@@ -61,7 +62,7 @@ public final class NativeStandardColumns implements AutoCloseable {
         return (x, z, out) -> sample(x, z, true, out);
     }
 
-    /** The pointwise shape's columns (no river / lake lattice), for far zoom. */
+    /** The pointwise shape's columns with the world's sea / lakes (no rivers), for far zoom. */
     public TerrainColumns overviewColumns() {
         return (x, z, out) -> sample(x, z, false, out);
     }
@@ -73,7 +74,7 @@ public final class NativeStandardColumns implements AutoCloseable {
         return out[PreviewChannel.HEIGHT.ordinal()];
     }
 
-    /** One channel of the column ({@code hydro}: the world's own column, else the pointwise shape). */
+    /** One channel of the column ({@code hydro}: the world's own column, else the far-zoom column without rivers). */
     public float channel(PreviewChannel channel, int worldX, int worldZ, boolean hydro) {
         float[] out = new float[PreviewChannel.COUNT];
         sample(worldX, worldZ, hydro, out);

@@ -5,7 +5,7 @@
  *     region's halo equals the owning region's cells (the margin certificate);
  *   - along every river curve the block columns stay wet and their water surface never rises downstream (block level);
  *   - tiles == Standard aprons == FastLOD point samples (heights, water, biome, surface) over river-rich tiles and
- *     region borders;
+ *     region borders; far-zoom previews (sea-only lattice) == tiles under the sea, sea and lake;
  *   - a region built cold == the same region built after its neighbours; regions / tiles built from many threads in
  *     shuffled orders == single-threaded ones (byte for byte);
  *   - river columns: water above the bed, flow octant set, land biome kept; no water walls at the banks (every dry
@@ -344,6 +344,69 @@ int main() {
         CHECK(riverBad == 0);
         CHECK(walls == 0);
         CHECK(wetDry == 0);
+    }
+
+    /* far zoom (sbw_preview_column hydro = 0: the sea-only lattice) == the world's tiles under the sea, sea and lake
+     * alike: the mapper never shows a lake as sea (or the reverse) until zoomed in. Tiles over the best region's
+     * sub-sea cells, both kinds. */
+    {
+        auto R = hydroRegion(g, best.ri, best.rj);
+        CHECK(R != nullptr);
+        std::vector<std::pair<int64_t, int64_t>> seaTiles, lakeTiles;
+        for (int64_t cj = best.rj * 512 - 256; R && cj < best.rj * 512 + 256; cj += 3) {
+            for (int64_t ci = best.ri * 512 - 256; ci < best.ri * 512 + 256; ci += 3) {
+                const uint8_t f = R->flags[static_cast<size_t>(R->index(ci, cj))];
+                auto& list = (f & HF_OCEAN) ? seaTiles : (f & HF_LAKE) ? lakeTiles : seaTiles;
+                if (!(f & HF_SUB) || list.size() >= 24) continue;
+                const std::pair<int64_t, int64_t> t{floorDiv64(ci * 16, 32), floorDiv64(cj * 16, 32)};
+                if (std::find(list.begin(), list.end(), t) == list.end()) list.push_back(t);
+            }
+        }
+        long sub = 0, seaCols = 0, lakeCols = 0, mism = 0, shore = 0, beach = 0, shoreMism = 0;
+        for (const auto* list : {&seaTiles, &lakeTiles}) {
+            for (const auto& [cx, cz] : *list) {
+                auto b = g.base(cx, cz);
+                CHECK(b != nullptr);
+                if (!b) continue;
+                for (int c = 0; c < COLS; c++) {
+                    if (b->rivers && b->riverFlow[c] >= 0) continue;
+                    const int64_t x = cx * 32 + (c & 31), z = cz * 32 + (c >> 5);
+                    if (b->h[c] >= g.cfg.sea) {
+                        /* low shore (beaches stand by the sea only): far zoom == tile biome (heights may differ:
+                         * far zoom has no river valleys) */
+                        if (b->h[c] > g.cfg.sea + 3) continue;
+                        StandardPreviewColumn fz;
+                        {
+                            HydroCoarseScope coarse;
+                            fz = standardPreviewColumn(g, x, z);
+                        }
+                        shore++;
+                        beach += b->biome[c] == SBW_BEACH;
+                        shoreMism += fz.biome != b->biome[c];
+                        continue;
+                    }
+                    StandardPreviewColumn fz;
+                    {
+                        HydroCoarseScope coarse;
+                        fz = standardPreviewColumn(g, x, z);
+                    }
+                    sub++;
+                    const bool sea = b->biome[c] == SBW_OCEAN || b->biome[c] == SBW_ICE_FIELDS;
+                    seaCols += sea;
+                    lakeCols += !sea;
+                    mism += fz.h != b->h[c] || fz.water != b->water[c] || fz.biome != b->biome[c] || fz.flow != -1;
+                }
+            }
+        }
+        std::printf("  far zoom (sea-only lattice) vs tiles under the sea: %ld columns (%ld sea, %ld lake), %ld "
+                    "mismatches\n", sub, seaCols, lakeCols, mism);
+        std::printf("  far zoom vs tiles on the low shore: %ld columns (%ld beach), %ld mismatches\n", shore, beach,
+                    shoreMism);
+        CHECK(seaCols > 1000);
+        CHECK(lakeCols > 1000);
+        CHECK(mism == 0);
+        CHECK(shore > 1000);
+        CHECK(shoreMism == 0);
     }
 
     /* cold region == region built after its neighbours; threaded / shuffled tile builds == single-threaded */

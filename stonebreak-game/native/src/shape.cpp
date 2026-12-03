@@ -357,11 +357,18 @@ int shadeOver(int biome, const Sample& s, int64_t seed, int64_t x, int64_t z) {
     return shade_regions::shadeOver(biome, s.land, s.temperature, seed, x, z);
 }
 
-int selectBiome(const Sample& s, bool submerged, int32_t sea, const BiomeParams& bp) {
+/* `shore` false: no beach / frozen-shore band (a lake the hydro lattice found inside the coastal band of the continent
+ * field takes its land's biome, never a beach) */
+/* the beach / frozen-shore band: low land of the continent field's coastal band */
+bool inShoreBand(const Sample& s, int32_t sea) {
+    return s.height <= sea + 2 && s.land < COAST_MAX_LAND && s.mountain < BEACH_MAX_MOUNTAIN;
+}
+
+int selectBiome(const Sample& s, bool submerged, int32_t sea, const BiomeParams& bp, bool shore = true) {
     const float MOUNTAIN_MIN = bp.mountainMin, HILL_MIN_MOUNTAIN = bp.hillMinMountain, HILL_MIN_HILLY = bp.hillMinHilly;
     const float SWAMP_MAX_ROUGH = bp.swampMaxRough;
     if (submerged) return s.temperature < T_FREEZING ? SBW_ICE_FIELDS : SBW_OCEAN;
-    if (s.height <= sea + 2 && s.land < COAST_MAX_LAND && s.mountain < BEACH_MAX_MOUNTAIN) {
+    if (shore && inShoreBand(s, sea)) {
         return s.temperature < T_COLD ? SBW_ICE_FIELDS : SBW_BEACH;
     }
     if (s.mountain >= MOUNTAIN_MIN) {
@@ -1212,6 +1219,7 @@ ShapeCore shapeCore(const Generator& g, int64_t x, int64_t z, const ShapeSample&
 struct ColumnOut {
     int32_t h, refH, water;
     int biome;
+    int inlandBiome = NO_INLAND_BIOME;   /* shape 3: the biome if the lattice finds no sea (BaseTile::inlandBiome) */
     uint16_t surface;
     float temp, moist;
 };
@@ -1259,6 +1267,13 @@ ColumnOut evaluateColumn(const Generator& g, int64_t x, int64_t z, const ShapeSa
         o.moist = smp.moisture;
         o.biome = selectBiome(smp, o.h < cfg.sea && !lake, cfg.sea, BIOME_V2);
         if ((cfg.flags & SBW_FLAG_SHADE) != 0) o.biome = shadeOver(o.biome, smp, cfg.seed, x, z);
+        if (v3 && ((o.h < cfg.sea && !lake) || (o.h >= cfg.sea && inShoreBand(smp, cfg.sea)))) {
+            /* the continent field alone cannot tell an inland pit from the sea, nor a lake shore from the coast: the
+             * hydro lattice decides by connectivity / distance to the sea, and where the sea is not there the column
+             * takes this (its land's biome, no shore band) */
+            o.inlandBiome = selectBiome(smp, false, cfg.sea, BIOME_V2, false);
+            if ((cfg.flags & SBW_FLAG_SHADE) != 0) o.inlandBiome = shadeOver(o.inlandBiome, smp, cfg.seed, x, z);
+        }
     }
     const int32_t depth = o.water == NO_WATER ? 0 : o.water - o.h;
     o.surface = g.surfaceAt(o.biome, x, z, depth);
@@ -1363,6 +1378,7 @@ void buildStandardBase(Generator& g, BaseTile& t) {
         t.refH[c] = o.refH;
         t.water[c] = o.water;
         t.biome[c] = static_cast<uint8_t>(o.biome);
+        t.inlandBiome[c] = static_cast<uint8_t>(o.inlandBiome);
         t.surface[c] = o.surface;
         t.temp[c] = o.temp;
         t.moist[c] = o.moist;
@@ -1512,7 +1528,7 @@ StandardPreviewColumn standardPreviewColumn(Generator& g, int64_t x, int64_t z) 
     out.fields[SBW_PREVIEW_TEMPERATURE] = pr.temp;
     out.fields[SBW_PREVIEW_MOISTURE] = pr.moist;
     ColumnOut o = evaluateColumn(g, x, z, sm, fr, fs, oc);
-    hydroApplyColumn(g, x, z, o.h, o.water, o.biome, o.surface, o.temp); /* HYDRO HOOK (honours the caller's scope) */
+    hydroApplyColumn(g, x, z, o.h, o.water, o.biome, o.surface, o.temp, o.inlandBiome); /* HYDRO HOOK (honours the caller's scope) */
     out.h = o.h;
     out.water = o.water;
     out.biome = o.biome;
@@ -1531,7 +1547,7 @@ void standardColumnPoint(Generator& g, int64_t x, int64_t z, int32_t& h, int32_t
     OceanFields oc;
     sampleColumnPoint(g, x, z, sm, fr, fs, oc);
     ColumnOut o = evaluateColumn(g, x, z, sm, fr, fs, oc);
-    hydroApplyColumn(g, x, z, o.h, o.water, o.biome, o.surface, o.temp); /* HYDRO HOOK */
+    hydroApplyColumn(g, x, z, o.h, o.water, o.biome, o.surface, o.temp, o.inlandBiome); /* HYDRO HOOK */
     h = o.h;
     water = o.water;
     biome = o.biome;

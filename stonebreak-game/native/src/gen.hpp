@@ -165,12 +165,19 @@ struct MaskSet {
 
 /* ----------------------------------------------------------------------------------- tiles */
 /* L0: per column cube - raw heights, water, biomes (Standard: noise; profile kind: upcall). */
+/* BaseTile::inlandBiome of a column with no sea-dependent biome */
+constexpr uint8_t NO_INLAND_BIOME = 0xFF;
+
 struct BaseTile {
     int64_t cx = 0, cz = 0;
     int32_t h[COLS]{};        /* raw height: first y above the ground */
     int32_t refH[COLS]{};     /* the same column under the 1:4 reference curve (biome/peak rules) */
     int32_t water[COLS]{};    /* first non-water y, NO_WATER when dry */
     uint8_t biome[COLS]{};
+    /* Standard shape 3: a column whose pointwise biome assumes the sea - under the sea, or in the beach / frozen-shore
+     * band - keeps here the biome it takes if the hydro lattice finds the sea is not there (a lake; a lake shore or
+     * low land away from the sea); NO_INLAND_BIOME for every other column */
+    uint8_t inlandBiome[COLS];
     uint16_t surface[COLS]{}; /* block at h - 1 before carving (OceanFloor/LakeBed/DesertGravel mix) */
     float temp[COLS]{}, moist[COLS]{};
     bool rivers = false;
@@ -179,7 +186,10 @@ struct BaseTile {
     uint16_t carve[COLS]{};   /* profile kind: carve-node codes (sbw_column_profile.carve), 0 otherwise */
     /* profile kind (SBW ABI 5): surface channels by SBW_SURF_* slot; SBW_SURF_NO_DATA (255) everywhere else */
     uint8_t surf[SBW_SURFACE_SLOTS][COLS];
-    BaseTile() { std::fill(&surf[0][0], &surf[0][0] + sizeof(surf), static_cast<uint8_t>(SBW_SURF_NO_DATA)); }
+    BaseTile() {
+        std::fill(&surf[0][0], &surf[0][0] + sizeof(surf), static_cast<uint8_t>(SBW_SURF_NO_DATA));
+        std::fill_n(inlandBiome, COLS, NO_INLAND_BIOME);
+    }
     int32_t minH = 0, maxH = 0;
     int32_t maxTop = 0;       /* max over columns of max(h, water) */
 };

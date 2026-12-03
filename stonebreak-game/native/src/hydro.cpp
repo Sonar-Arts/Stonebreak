@@ -17,6 +17,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <map>
+#include <tuple>
 #include <mutex>
 #include <queue>
 #include <thread>
@@ -31,8 +32,11 @@ namespace {
 
 /* the flow octant the last hydroApplyColumn on this thread gave (-1 none): dev sampling reads it */
 thread_local int t_lastFlow = -1;
-/* inside a coarse sbw_sample_columns request (HydroSampleScope): point samples skip the lattice */
-thread_local bool t_far = false;
+/* How point samples on this thread read the lattice: FULL (the world's own column), COARSE (sbw_sample_columns' coarse
+ * requests and the mapper's far zoom: the sea-only lattice decides sea vs lake exactly as FULL does, no rivers), NONE (the pure shape:
+ * tools and statistical tests) */
+enum : int { MODE_FULL = 0, MODE_COARSE = 1, MODE_NONE = 2 };
+thread_local int t_mode = MODE_FULL;
 
 /* ------------------------------------------------------------------------------------------------ knobs */
 // BEGIN HYDRO_P (SP2 2026-12-02: fitted on EXP-2's lod-2 river windows, 4 seeds; SP2-lakes-rivers.md section 3)
@@ -45,7 +49,9 @@ constexpr HydroParams HYDRO_P = {
     72.0, 1.0,     /* valley reach, strength */
     0.25, 1.25, 3.0, 9.0,   /* valley profile at 0 / 8 / 32 / 128 blocks off the bank (EXP-2 0.75 / 2 / 3.5-5) */
     2.0,           /* levee: bank band flush with the water */
-    18.0,          /* ocean growth (cells: EXP-2 64 cells x 4 blocks + reach, / 16) */
+    160.0,         /* ocean growth (cells, 4-connected from the open sea; 2026-12-02: was EXP-2's 18 from every pointwise
+                    * sea column, which flooded inland pits of the coastal band as ocean; <= margin - halo keeps regions
+                    * exact) */
     8.0, 0.08,     /* EXP-2 LAKE_DEPTH_M0, LAKE_DEPTH_SLOPE */
     1.5,           /* node jitter */
     6.0,           /* valley max cut: gorges stay gorges (EXP-2 bank-max p90 7, p99 25) */
@@ -54,10 +60,22 @@ constexpr HydroParams HYDRO_P = {
 
 /* Region geometry (cells). REGION even: a 32-block tile's cells (2 at 16 blocks) never straddle a region edge. */
 constexpr int64_t REGION = 512;
+/* The sea-only lattice (far samples, which cannot afford a full region each): the SAME cells, seeds and growth as the
+ * full lattice - so its sea / lake answer and lake shore distance are the full lattice's exactly - without the
+ * routing / rivers, in FAR_REGION-cell regions (16,384 blocks at 1:4) with only the margin the growth and the shore
+ * distance need: ~2x fewer probes per block than a full region, and no routing. (A coarser 64-block grid was tried
+ * first: it joined shallow pits of low coastal plains the 16-block grid keeps apart, so whole ponds read as sea.) */
+constexpr int64_t FAR_REGION = 1024;
+constexpr int64_t SHORE_CAP_CELLS = 64;   /* lakeDist saturates at 255 quarter cells */
+constexpr int64_t FAR_HALO = 2;           /* stored halo: the sea test's 8 neighbours, the beach test's 2-cell reach */
 constexpr int OCT_DX[8] = {1, 1, 0, -1, -1, -1, 0, 1};
 constexpr int OCT_DZ[8] = {0, 1, 1, 1, 0, -1, -1, -1};
 constexpr uint8_t NONE = 15;
 constexpr float T_FREEZING = 0.20f;   /* shape.cpp selectBiome: a submerged column colder than this is ICE_FIELDS */
+/* The sea mask's seeds: sub-sea cells of the OPEN sea (continent land weight below this). The pointwise rule
+ * (land < lakeLand 0.999) also calls every pit of the coastal band "sea"; seeding from it turned inland lakes km from
+ * the coast into ocean (2026-12-02: 26 % of unconnected lake water -> 4 %, sea water called lake 0.00 %). */
+constexpr double SEA_SEED_LAND = 0.1;
 constexpr uint64_t SALT_EPS = UINT64_C(0x485944524F455053), SALT_JX = UINT64_C(0x485944524F4A4958),
                    SALT_JZ = UINT64_C(0x485944524F4A495A);
 
@@ -90,6 +108,10 @@ public:
         K = K1 + 2;
         T256 = std::llround(P.threshold * 256.0);
         M = std::clamp<int64_t>(std::llround(P.marginCells), static_cast<int64_t>(K) + 4, 2048);
+        FC = C;
+        FG = static_cast<int>(std::max(0.0, std::min(1000.0, P.oceanGrow)));
+        /* exact: every growth path (<= FG steps) and every saturating shore distance of a stored cell stays inside */
+        FM = std::max<int64_t>(FG, SHORE_CAP_CELLS) + FAR_HALO + 1;
     }
     const HydroParams P;
     double inv = 1.0;     /* 1 / shapeScale: distances / heights multiplier */
@@ -100,8 +122,13 @@ public:
     int K = 0;            /* stored halo (cells) */
     int64_t T256 = 0;
     int64_t M = 256;      /* window margin (cells) */
+    /* the sea-only lattice (far samples): cell blocks, growth steps, window margin (cells) */
+    int64_t FC = 16;
+    int FG = 160;
+    int64_t FM = 162;
 
-    std::shared_ptr<const HydroRegion> get(Generator& g, int64_t ri, int64_t rj);
+    std::shared_ptr<const HydroRegion> get(Generator& g, int64_t ri, int64_t rj) { return getAt(g, 0, ri, rj); }
+    std::shared_ptr<const HydroRegion> getFar(Generator& g, int64_t ri, int64_t rj) { return getAt(g, 1, ri, rj); }
     void nodeOf(int64_t seed, int64_t ci, int64_t cj, double& x, double& z) const {
         const double j = P.jitter * inv;
         x = static_cast<double>(ci) * cf + cf * 0.5 + j * (2.0 * unitOf(cellHash(seed, ci, cj, SALT_JX)) - 1.0);
@@ -116,35 +143,46 @@ private:
         std::shared_ptr<const HydroRegion> value;
         uint64_t stamp = 0;
     };
-    static constexpr size_t CAPACITY = 16;   /* regions kept (~2-3 MB each) */
+    /* regions kept per level: full (~2-3 MB each, 8,192 blocks), sea-only (~2 MB each, 16,384 blocks: a zoomed-out
+     * map spans up to ~25) */
+    static constexpr size_t CAPACITY[2] = {16, 32};
+    using Key = std::tuple<int, int64_t, int64_t>;   /* level (0 full, 1 sea-only), region */
+    std::shared_ptr<const HydroRegion> getAt(Generator& g, int level, int64_t ri, int64_t rj);
     std::mutex m_;
-    std::map<std::pair<int64_t, int64_t>, std::shared_ptr<Entry>> map_;
+    std::map<Key, std::shared_ptr<Entry>> map_;
+    size_t count_[2] = {0, 0};
     uint64_t clock_ = 0;
 };
 
 std::shared_ptr<HydroRegion> buildRegion(Generator& g, const HydroLattice& L, int64_t ri, int64_t rj);
+std::shared_ptr<HydroRegion> buildFarRegion(Generator& g, const HydroLattice& L, int64_t ri, int64_t rj);
 
-std::shared_ptr<const HydroRegion> HydroLattice::get(Generator& g, int64_t ri, int64_t rj) {
+std::shared_ptr<const HydroRegion> HydroLattice::getAt(Generator& g, int level, int64_t ri, int64_t rj) {
     std::shared_ptr<Entry> e;
     bool builder = false;
+    const Key key{level, ri, rj};
     {
         std::lock_guard<std::mutex> lock(m_);
-        auto it = map_.find({ri, rj});
+        auto it = map_.find(key);
         if (it != map_.end()) {
             e = it->second;
         } else {
             e = std::make_shared<Entry>();
-            map_.emplace(std::make_pair(ri, rj), e);
+            map_.emplace(key, e);
+            count_[level]++;
             builder = true;
-            if (map_.size() > CAPACITY) {   /* evict the least recently used finished region */
+            if (count_[level] > CAPACITY[level]) {   /* evict the level's least recently used finished region */
                 auto victim = map_.end();
                 for (auto v = map_.begin(); v != map_.end(); ++v) {
-                    if (v->second == e) continue;
+                    if (v->second == e || std::get<0>(v->first) != level) continue;
                     std::lock_guard<std::mutex> el(v->second->m);
                     if (!v->second->ready) continue;
                     if (victim == map_.end() || v->second->stamp < victim->second->stamp) victim = v;
                 }
-                if (victim != map_.end()) map_.erase(victim);
+                if (victim != map_.end()) {
+                    map_.erase(victim);
+                    count_[level]--;
+                }
             }
         }
         e->stamp = ++clock_;
@@ -152,7 +190,7 @@ std::shared_ptr<const HydroRegion> HydroLattice::get(Generator& g, int64_t ri, i
     if (builder) {
         std::shared_ptr<const HydroRegion> v;
         try {
-            v = buildRegion(g, *this, ri, rj);
+            v = level == 0 ? buildRegion(g, *this, ri, rj) : buildFarRegion(g, *this, ri, rj);
         } catch (...) {
             v = nullptr;
         }
@@ -164,8 +202,11 @@ std::shared_ptr<const HydroRegion> HydroLattice::get(Generator& g, int64_t ri, i
         e->cv.notify_all();
         if (!v) {
             std::lock_guard<std::mutex> lock(m_);
-            auto it = map_.find({ri, rj});
-            if (it != map_.end() && it->second == e) map_.erase(it);
+            auto it = map_.find(key);
+            if (it != map_.end() && it->second == e) {
+                map_.erase(it);
+                count_[level]--;
+            }
         }
         return v;
     }
@@ -211,6 +252,8 @@ bool hydroOn(const Generator& g) {
 
 /* the region a cell belongs to (regions are centred on cell multiples of REGION: region 0 = cells [-256, 256)) */
 int64_t regionOfCell(int64_t c) { return floorDiv64(c + REGION / 2, REGION); }
+/* the same for the sea-only lattice */
+int64_t farRegionOfCell(int64_t c) { return floorDiv64(c + FAR_REGION / 2, FAR_REGION); }
 
 /* thread-local last region (no lock on the hot path) */
 std::shared_ptr<const HydroRegion> regionFor(Generator& g, HydroLattice& L, int64_t ri, int64_t rj) {
@@ -227,6 +270,102 @@ std::shared_ptr<const HydroRegion> regionFor(Generator& g, HydroLattice& L, int6
     return r;
 }
 
+/* Shape probes at the centres of an N x N window of `cellBlocks`-block cells from cell (w0i, w0j): store(o, probe)
+ * for slot o = j * N + i. Pure; rows split over up to 8 helper threads, probes made in 32-row chunks (the 40-byte
+ * probes never exist for the whole window), every slot written once. */
+template <class Store>
+void probeWindow(const Generator& g, int64_t w0i, int64_t w0j, int64_t N, int64_t cellBlocks, Store&& store) {
+    auto probeRows = [&](int64_t r0, int64_t r1) {
+        constexpr int64_t CH = 32;   /* rows per chunk */
+        std::vector<int64_t> xs(static_cast<size_t>(CH * N)), zs(static_cast<size_t>(CH * N));
+        std::vector<StandardShapeProbe> pr(static_cast<size_t>(CH * N));
+        for (int64_t c0 = r0; c0 < r1; c0 += CH) {
+            const int64_t rows = std::min(CH, r1 - c0);
+            for (int64_t j = 0; j < rows; j++) {
+                for (int64_t i = 0; i < N; i++) {
+                    const auto k = static_cast<size_t>(j * N + i);
+                    xs[k] = (w0i + i) * cellBlocks + cellBlocks / 2;
+                    zs[k] = (w0j + c0 + j) * cellBlocks + cellBlocks / 2;
+                }
+            }
+            standardShapeProbes(g, xs.data(), zs.data(), static_cast<int32_t>(rows * N), pr.data());
+            for (int64_t k = 0; k < rows * N; k++) store(static_cast<size_t>(c0 * N + k), pr[static_cast<size_t>(k)]);
+        }
+    };
+    const unsigned hc = std::max(1u, std::thread::hardware_concurrency());
+    const int threads = static_cast<int>(std::min<unsigned>(hc, 8u));
+    const int64_t rowsPer = (N + threads - 1) / threads;
+    std::vector<std::thread> pool;
+    for (int t = 1; t < threads; t++) {
+        const int64_t r0 = t * rowsPer, r1 = std::min(N, r0 + rowsPer);
+        if (r0 >= r1) break;
+        pool.emplace_back([&, r0, r1] { probeRows(r0, r1); });
+    }
+    probeRows(0, std::min(N, rowsPer));
+    for (auto& th : pool) th.join();
+}
+
+/* The sea mask: BFS from the open-sea seeds through 4-connected sub-sea cells (4-connected: never across a diagonal
+ * land gap), at most G steps. grow[k] = steps from the nearest seed, -1 = not reached (a lake if sub-sea). */
+std::vector<int16_t> growSea(const std::vector<uint8_t>& seedSea, const std::vector<uint8_t>& sub, int64_t N, int G) {
+    const auto NN = static_cast<size_t>(N * N);
+    std::vector<int16_t> grow(NN, -1);
+    std::vector<int32_t> q;
+    q.reserve(NN / 4);
+    for (size_t k = 0; k < NN; k++) {
+        if (seedSea[k]) {
+            grow[k] = 0;
+            q.push_back(static_cast<int32_t>(k));
+        }
+    }
+    for (size_t h = 0; h < q.size(); h++) {
+        const auto k = static_cast<size_t>(q[h]);
+        if (grow[k] >= G) continue;
+        const int64_t i = static_cast<int64_t>(k) % N, j = static_cast<int64_t>(k) / N;
+        for (int o = 0; o < 8; o += 2) {
+            const int64_t a = i + OCT_DX[o], b = j + OCT_DZ[o];
+            if (a < 0 || b < 0 || a >= N || b >= N) continue;
+            const auto n = static_cast<size_t>(b * N + a);
+            if (!sub[n] || grow[n] >= 0) continue;
+            grow[n] = static_cast<int16_t>(grow[k] + 1);
+            q.push_back(static_cast<int32_t>(n));
+        }
+    }
+    return grow;
+}
+
+/* Lake shore distance: chamfer 3-4 (units of 1/3 cell) from the cells that are not sub-sea. */
+std::vector<int32_t> shoreChamfer(const std::vector<uint8_t>& sub, int64_t N) {
+    const auto NN = static_cast<size_t>(N * N);
+    auto at = [&](int64_t i, int64_t j) { return static_cast<size_t>(j * N + i); };
+    std::vector<int32_t> cham(NN);
+    constexpr int32_t BIG = INT32_MAX / 4;
+    for (size_t k = 0; k < NN; k++) cham[k] = sub[k] ? BIG : 0;
+    for (int64_t j = 0; j < N; j++)
+        for (int64_t i = 0; i < N; i++) {
+            int32_t& v = cham[at(i, j)];
+            if (v == 0) continue;
+            if (i > 0) v = std::min(v, cham[at(i - 1, j)] + 3);
+            if (j > 0) {
+                v = std::min(v, cham[at(i, j - 1)] + 3);
+                if (i > 0) v = std::min(v, cham[at(i - 1, j - 1)] + 4);
+                if (i < N - 1) v = std::min(v, cham[at(i + 1, j - 1)] + 4);
+            }
+        }
+    for (int64_t j = N - 1; j >= 0; j--)
+        for (int64_t i = N - 1; i >= 0; i--) {
+            int32_t& v = cham[at(i, j)];
+            if (v == 0) continue;
+            if (i < N - 1) v = std::min(v, cham[at(i + 1, j)] + 3);
+            if (j < N - 1) {
+                v = std::min(v, cham[at(i, j + 1)] + 3);
+                if (i < N - 1) v = std::min(v, cham[at(i + 1, j + 1)] + 4);
+                if (i > 0) v = std::min(v, cham[at(i - 1, j + 1)] + 4);
+            }
+        }
+    return cham;
+}
+
 } // namespace
 
 /* ------------------------------------------------------------------------------------------------ region build */
@@ -240,114 +379,34 @@ std::shared_ptr<HydroRegion> buildRegion(Generator& g, const HydroLattice& L, in
     const auto NN = static_cast<size_t>(N * N);
     const int32_t sea = g.cfg.sea;
     const int64_t seed = g.cfg.seed;
-    const double lakeLand = standardLakeLand(g);
+    const double seedLand = std::min(standardLakeLand(g), SEA_SEED_LAND);
 
-    /* 1. shape probes at the cell centres (pure; rows split over helper threads, written to fixed slots in chunks so
-     * the 40-byte probes never exist for the whole window): block height, routing elevation (1/16 m), the pointwise
-     * sea seed, the runoff weight */
+    /* 1. shape probes at the cell centres: block height, routing elevation (1/16 m), the open-sea seed, the runoff
+     * weight */
     std::vector<int16_t> hS(NN);
     std::vector<int32_t> eF(NN);
     std::vector<uint8_t> seedSea(NN);
     std::vector<int32_t> runoff(NN);
-    {
-        auto probeRows = [&](int64_t r0, int64_t r1) {
-            constexpr int64_t CH = 32;   /* rows per chunk */
-            std::vector<int64_t> xs(static_cast<size_t>(CH * N)), zs(static_cast<size_t>(CH * N));
-            std::vector<StandardShapeProbe> pr(static_cast<size_t>(CH * N));
-            for (int64_t c0 = r0; c0 < r1; c0 += CH) {
-                const int64_t rows = std::min(CH, r1 - c0);
-                for (int64_t j = 0; j < rows; j++) {
-                    for (int64_t i = 0; i < N; i++) {
-                        const auto k = static_cast<size_t>(j * N + i);
-                        xs[k] = (w0i + i) * L.C + L.C / 2;
-                        zs[k] = (w0j + c0 + j) * L.C + L.C / 2;
-                    }
-                }
-                standardShapeProbes(g, xs.data(), zs.data(), static_cast<int32_t>(rows * N), pr.data());
-                for (int64_t k = 0; k < rows * N; k++) {
-                    const StandardShapeProbe& q = pr[static_cast<size_t>(k)];
-                    const auto o = static_cast<size_t>(c0 * N + k);
-                    hS[o] = static_cast<int16_t>(std::clamp<int32_t>(q.h, INT16_MIN, INT16_MAX));
-                    eF[o] = static_cast<int32_t>(std::llround(std::max(0.0, std::min(1.0e8, q.e * 16.0))));
-                    seedSea[o] = q.h < sea && q.land < lakeLand ? 1 : 0;   /* the pointwise ocean */
-                    const double w = std::max(0.0, P.runoffBase + P.runoffMoist * static_cast<double>(q.moist));
-                    runoff[o] = static_cast<int32_t>(std::llround(256.0 * std::min(w, 1.0e6)));
-                }
-            }
-        };
-        const unsigned hc = std::max(1u, std::thread::hardware_concurrency());
-        const int threads = static_cast<int>(std::min<unsigned>(hc, 8u));
-        const int64_t rowsPer = (N + threads - 1) / threads;
-        std::vector<std::thread> pool;
-        for (int t = 1; t < threads; t++) {
-            const int64_t r0 = t * rowsPer, r1 = std::min(N, r0 + rowsPer);
-            if (r0 >= r1) break;
-            pool.emplace_back([&, r0, r1] { probeRows(r0, r1); });
-        }
-        probeRows(0, std::min(N, rowsPer));
-        for (auto& th : pool) th.join();
-    }
+    probeWindow(g, w0i, w0j, N, L.C, [&](size_t o, const StandardShapeProbe& q) {
+        hS[o] = static_cast<int16_t>(std::clamp<int32_t>(q.h, INT16_MIN, INT16_MAX));
+        eF[o] = static_cast<int32_t>(std::llround(std::max(0.0, std::min(1.0e8, q.e * 16.0))));
+        seedSea[o] = q.h < sea && q.land < seedLand ? 1 : 0;   /* the open sea */
+        const double w = std::max(0.0, P.runoffBase + P.runoffMoist * static_cast<double>(q.moist));
+        runoff[o] = static_cast<int32_t>(std::llround(256.0 * std::min(w, 1.0e6)));
+    });
     const auto tProbe = clock::now();
 
     auto at = [&](int64_t i, int64_t j) { return static_cast<size_t>(j * N + i); };
     std::vector<uint8_t> sub(NN);
     for (size_t k = 0; k < NN; k++) sub[k] = hS[k] < sea ? 1 : 0;
 
-    /* 2. sea vs lake: EXP-2's sea mask - pointwise ocean seeds, grown oceanGrow cells through sub-sea cells */
-    std::vector<int16_t> grow(NN, -1);
-    {
-        std::vector<int32_t> q;
-        q.reserve(NN / 4);
-        for (size_t k = 0; k < NN; k++) {
-            if (seedSea[k]) {
-                grow[k] = 0;
-                q.push_back(static_cast<int32_t>(k));
-            }
-        }
-        const auto G = static_cast<int16_t>(std::max(0.0, std::min(1000.0, P.oceanGrow)));
-        for (size_t h = 0; h < q.size(); h++) {
-            const auto k = static_cast<size_t>(q[h]);
-            if (grow[k] >= G) continue;
-            const int64_t i = static_cast<int64_t>(k) % N, j = static_cast<int64_t>(k) / N;
-            for (int o = 0; o < 8; o++) {
-                const int64_t a = i + OCT_DX[o], b = j + OCT_DZ[o];
-                if (a < 0 || b < 0 || a >= N || b >= N) continue;
-                const size_t n = at(a, b);
-                if (!sub[n] || grow[n] >= 0) continue;
-                grow[n] = static_cast<int16_t>(grow[k] + 1);
-                q.push_back(static_cast<int32_t>(n));
-            }
-        }
-    }
+    /* 2. sea vs lake: open-sea seeds grown oceanGrow cells through 4-connected sub-sea cells (connectivity decides;
+     * the column rule turns unconnected pointwise sea into lakes and connected pointwise lakes into sea) */
+    const std::vector<int16_t> grow =
+        growSea(seedSea, sub, N, static_cast<int>(std::max(0.0, std::min(1000.0, P.oceanGrow))));
 
     /* 3. lake shore distance (chamfer 3-4, units of 1/3 cell) from land cells */
-    std::vector<int32_t> cham(NN);
-    {
-        constexpr int32_t BIG = INT32_MAX / 4;
-        for (size_t k = 0; k < NN; k++) cham[k] = sub[k] ? BIG : 0;
-        for (int64_t j = 0; j < N; j++)
-            for (int64_t i = 0; i < N; i++) {
-                int32_t& v = cham[at(i, j)];
-                if (v == 0) continue;
-                if (i > 0) v = std::min(v, cham[at(i - 1, j)] + 3);
-                if (j > 0) {
-                    v = std::min(v, cham[at(i, j - 1)] + 3);
-                    if (i > 0) v = std::min(v, cham[at(i - 1, j - 1)] + 4);
-                    if (i < N - 1) v = std::min(v, cham[at(i + 1, j - 1)] + 4);
-                }
-            }
-        for (int64_t j = N - 1; j >= 0; j--)
-            for (int64_t i = N - 1; i >= 0; i--) {
-                int32_t& v = cham[at(i, j)];
-                if (v == 0) continue;
-                if (i < N - 1) v = std::min(v, cham[at(i + 1, j)] + 3);
-                if (j < N - 1) {
-                    v = std::min(v, cham[at(i, j + 1)] + 3);
-                    if (i < N - 1) v = std::min(v, cham[at(i + 1, j + 1)] + 4);
-                    if (i > 0) v = std::min(v, cham[at(i - 1, j + 1)] + 4);
-                }
-            }
-    }
+    const std::vector<int32_t> cham = shoreChamfer(sub, N);
 
     /* 4. routing surface: epsilon priority flood from the sub-sea cells (F = -1), window-edge land seeded at its own
      * elevation and marked (certificate). F(c) = min over paths of max(e, F(prev) + eps): unique, order-free. */
@@ -561,6 +620,54 @@ std::shared_ptr<HydroRegion> buildRegion(Generator& g, const HydroLattice& L, in
     return reg;
 }
 
+/* A sea-only region (far samples): the full region's sea / lake flags and lake shore distance, cell for cell - no
+ * rivers. Window = FAR_REGION + FM cells of margin, stored = the region + FAR_HALO cells (the sea test reads the 8
+ * neighbours, the beach test 2 cells around). Pure, like the full region. */
+std::shared_ptr<HydroRegion> buildFarRegion(Generator& g, const HydroLattice& L, int64_t ri, int64_t rj) {
+    using clock = std::chrono::steady_clock;
+    const auto t0 = clock::now();
+    const int64_t MARGIN = L.FM;
+    const int64_t N = FAR_REGION + 2 * MARGIN;
+    const int64_t w0i = ri * FAR_REGION - FAR_REGION / 2 - MARGIN, w0j = rj * FAR_REGION - FAR_REGION / 2 - MARGIN;
+    const auto NN = static_cast<size_t>(N * N);
+    const int32_t sea = g.cfg.sea;
+    const double seedLand = std::min(standardLakeLand(g), SEA_SEED_LAND);
+    std::vector<uint8_t> sub(NN), seedSea(NN);
+    probeWindow(g, w0i, w0j, N, L.FC, [&](size_t o, const StandardShapeProbe& q) {
+        sub[o] = q.h < sea ? 1 : 0;
+        seedSea[o] = q.h < sea && q.land < seedLand ? 1 : 0;
+    });
+    const auto tProbe = clock::now();
+    const std::vector<int16_t> grow = growSea(seedSea, sub, N, L.FG);
+    const std::vector<int32_t> cham = shoreChamfer(sub, N);
+
+    auto reg = std::make_shared<HydroRegion>();
+    reg->ri = ri;
+    reg->rj = rj;
+    reg->c0i = ri * FAR_REGION - FAR_REGION / 2 - FAR_HALO;
+    reg->c0j = rj * FAR_REGION - FAR_REGION / 2 - FAR_HALO;
+    const int64_t S = FAR_REGION + 2 * FAR_HALO;
+    reg->side = static_cast<int32_t>(S);
+    reg->flags.assign(static_cast<size_t>(S * S), 0);
+    reg->lakeDist.assign(static_cast<size_t>(S * S), 0);
+    const int64_t off = MARGIN - FAR_HALO;   /* window index of stored (0, 0) */
+    for (int64_t sj = 0; sj < S; sj++) {
+        for (int64_t si = 0; si < S; si++) {
+            const auto k = static_cast<size_t>((sj + off) * N + (si + off));
+            const auto o = static_cast<size_t>(sj * S + si);
+            if (!sub[k]) continue;
+            reg->flags[o] = static_cast<uint8_t>(HF_SUB | (grow[k] >= 0 ? HF_OCEAN : HF_LAKE));
+            if (grow[k] < 0) {
+                reg->lakeDist[o] = static_cast<uint8_t>(std::min<int64_t>(255, (static_cast<int64_t>(cham[k]) * 4) / 3));
+            }
+        }
+    }
+    const auto t1 = clock::now();
+    reg->probeMs = std::chrono::duration<double, std::milli>(tProbe - t0).count();
+    reg->buildMs = std::chrono::duration<double, std::milli>(t1 - t0).count();
+    return reg;
+}
+
 /* ------------------------------------------------------------------------------------------------ river curves */
 namespace {
 
@@ -667,44 +774,89 @@ struct ColumnIO {
     int biome;
     uint16_t surface;
     float temp;
+    int inlandBiome;   /* BaseTile::inlandBiome: the biome where the lattice finds no sea (NO_INLAND_BIOME: none) */
     int8_t flow = -1;
 };
+
+/* Is the water of a sub-sea column in cell (ci, cj) the sea? Its cell grew from the sea; a cell whose centre stands
+ * above the sea (the column is a pocket at its edge) follows its 8 neighbours: the sea if any of them grew from it. */
+bool seaCell(const HydroRegion& R, int64_t ci, int64_t cj, uint8_t cf) {
+    if (cf & HF_SUB) return (cf & HF_OCEAN) != 0;
+    for (int o = 0; o < 8; o++) {
+        const int64_t a = ci + OCT_DX[o], b = cj + OCT_DZ[o];
+        if (R.holds(a, b) && (R.flags[static_cast<size_t>(R.index(a, b))] & HF_OCEAN) != 0) return true;
+    }
+    return false;
+}
+
+/* The sub-sea part of the column rule, on a region of `cellBlocks`-block cells (the fine lattice or the sea-only
+ * lattice): the lattice decides sea vs lake by connectivity. Water connected to the open sea is ocean (pointwise lakes
+ * turn ocean); the rest are lakes (pointwise sea pits take their land's biome, one-block puddles fill in as the
+ * pointwise lake rule's do) with EXP-2's bed cap. True = the column is done (still under water). */
+bool subSeaRule(const Generator& g, const HydroParams& P, const HydroRegion& R, int64_t cellBlocks, int64_t x,
+                int64_t z, ColumnIO& io) {
+    const int32_t sea = g.cfg.sea;
+    if (io.h >= sea) return false;
+    const int64_t ci = floorDiv64(x, cellBlocks), cj = floorDiv64(z, cellBlocks);
+    const uint8_t cf = R.flags[static_cast<size_t>(R.index(ci, cj))];
+    const bool pointSea = io.inlandBiome != NO_INLAND_BIOME;
+    if (seaCell(R, ci, cj, cf)) {
+        if (pointSea) return true;
+        io.biome = io.temp < T_FREEZING ? SBW_ICE_FIELDS : SBW_OCEAN;
+        io.surface = g.surfaceAt(io.biome, x, z, (io.water == NO_WATER ? sea : io.water) - io.h);
+        return true;
+    }
+    if (pointSea) {
+        io.biome = io.inlandBiome;
+        if (io.h == sea - 1) {   /* a one-block puddle fills in: dry ground at sea level */
+            io.h = sea;
+            io.water = NO_WATER;
+            io.surface = g.surfaceAt(io.biome, x, z, 0);
+            return false;
+        }
+        io.surface = g.surfaceAt(io.biome, x, z, sea - io.h);
+    }
+    /* shore distance: bilinear over the cell centres (non-lake cells 0) */
+    const double cs = static_cast<double>(cellBlocks);
+    const double fx = (static_cast<double>(x) + 0.5 - cs * 0.5) / cs;
+    const double fz = (static_cast<double>(z) + 0.5 - cs * 0.5) / cs;
+    const auto i0 = static_cast<int64_t>(std::floor(fx)), j0 = static_cast<int64_t>(std::floor(fz));
+    const double tx = fx - static_cast<double>(i0), tz = fz - static_cast<double>(j0);
+    auto ld = [&](int64_t a, int64_t b) {
+        return R.holds(a, b) ? R.lakeDist[static_cast<size_t>(R.index(a, b))] / 4.0 : 0.0;
+    };
+    const double dc = (ld(i0, j0) * (1.0 - tx) + ld(i0 + 1, j0) * tx) * (1.0 - tz)
+                      + (ld(i0, j0 + 1) * (1.0 - tx) + ld(i0 + 1, j0 + 1) * tx) * tz;
+    const double distM = dc * cs * g.cfg.hmPerBlock;
+    const double capM = P.lakeDepthM0 + P.lakeDepthSlope * distM;
+    const auto capH = static_cast<int32_t>(std::floor(g.curve.blocks(-capM)));
+    if (io.h < capH) {
+        io.h = std::min(capH, sea - 1);
+        io.surface = g.surfaceAt(io.biome, x, z, sea - io.h);
+    }
+    return true;
+}
+
+/* Beaches stand by the sea only: a dry column of the pointwise beach / frozen-shore band keeps it where a sea cell is
+ * within SHORE_REACH cells of its own; elsewhere (lake shores, low land inland) it takes its land's biome. */
+constexpr int SHORE_REACH = 2;
+void shoreRule(const Generator& g, const HydroRegion& R, int64_t cellBlocks, int64_t x, int64_t z, ColumnIO& io) {
+    if (io.h < g.cfg.sea || io.inlandBiome == NO_INLAND_BIOME || io.biome == io.inlandBiome) return;
+    const int64_t ci = floorDiv64(x, cellBlocks), cj = floorDiv64(z, cellBlocks);
+    for (int64_t b = cj - SHORE_REACH; b <= cj + SHORE_REACH; b++)
+        for (int64_t a = ci - SHORE_REACH; a <= ci + SHORE_REACH; a++)
+            if (R.holds(a, b) && (R.flags[static_cast<size_t>(R.index(a, b))] & HF_OCEAN) != 0) return;
+    io.biome = io.inlandBiome;
+    io.surface = g.surfaceAt(io.biome, x, z, (io.water == NO_WATER || io.water <= io.h) ? 0 : io.water - io.h);
+}
 
 /* The per-column rule. `pieces`: the curves of every river cell within K1 cells of the column's cell, in canonical
  * order (a superset is fine: curves farther than the reach never win). */
 void columnRule(const Generator& g, const HydroLattice& L, const HydroRegion& R, int64_t x, int64_t z,
                 const std::vector<Piece>& pieces, ColumnIO& io) {
     const HydroParams& P = L.P;
-    const int32_t sea = g.cfg.sea;
-    const int64_t ci = floorDiv64(x, L.C), cj = floorDiv64(z, L.C);
-    const uint8_t cf = R.flags[static_cast<size_t>(R.index(ci, cj))];
-    if (io.h < sea) {
-        /* sub-sea: pointwise lakes (land biomes) connected to the sea turn ocean; the rest get EXP-2's bed cap */
-        if (io.biome == SBW_OCEAN || io.biome == SBW_ICE_FIELDS) return;
-        if (cf & HF_OCEAN) {
-            io.biome = io.temp < T_FREEZING ? SBW_ICE_FIELDS : SBW_OCEAN;
-            io.surface = g.surfaceAt(io.biome, x, z, (io.water == NO_WATER ? sea : io.water) - io.h);
-            return;
-        }
-        /* shore distance: bilinear over the cell centres (non-lake cells 0) */
-        const double fx = (static_cast<double>(x) + 0.5 - L.cf * 0.5) / L.cf;
-        const double fz = (static_cast<double>(z) + 0.5 - L.cf * 0.5) / L.cf;
-        const auto i0 = static_cast<int64_t>(std::floor(fx)), j0 = static_cast<int64_t>(std::floor(fz));
-        const double tx = fx - static_cast<double>(i0), tz = fz - static_cast<double>(j0);
-        auto ld = [&](int64_t a, int64_t b) {
-            return R.holds(a, b) ? R.lakeDist[static_cast<size_t>(R.index(a, b))] / 4.0 : 0.0;
-        };
-        const double dc = (ld(i0, j0) * (1.0 - tx) + ld(i0 + 1, j0) * tx) * (1.0 - tz)
-                          + (ld(i0, j0 + 1) * (1.0 - tx) + ld(i0 + 1, j0 + 1) * tx) * tz;
-        const double distM = dc * L.cf * g.cfg.hmPerBlock;
-        const double capM = P.lakeDepthM0 + P.lakeDepthSlope * distM;
-        const auto capH = static_cast<int32_t>(std::floor(g.curve.blocks(-capM)));
-        if (io.h < capH) {
-            io.h = std::min(capH, sea - 1);
-            io.surface = g.surfaceAt(io.biome, x, z, sea - io.h);
-        }
-        return;
-    }
+    if (subSeaRule(g, P, R, L.C, x, z, io)) return;
+    shoreRule(g, R, L.C, x, z, io);
     if (pieces.empty()) return;
     /* every curve within reach, each at its own nearest point. Channel = covered by at least one curve: the water is
      * the LOWEST covering curve's surface (a confluence or a crossing never steps the water up), the bed the lowest
@@ -798,7 +950,7 @@ void hydroApplyTile(Generator& g, BaseTile& t) {
     t.maxH = INT32_MIN;
     t.maxTop = INT32_MIN;
     for (int c = 0; c < COLS; c++) {
-        ColumnIO io{t.h[c], t.water[c], t.biome[c], t.surface[c], t.temp[c]};
+        ColumnIO io{t.h[c], t.water[c], t.biome[c], t.surface[c], t.temp[c], t.inlandBiome[c]};
         columnRule(g, L, *R, X0 + (c & 31), Z0 + (c >> 5), pieces, io);
         t.h[c] = io.h;
         t.water[c] = io.water;
@@ -817,27 +969,43 @@ void hydroApplyTile(Generator& g, BaseTile& t) {
     }
 }
 
-HydroSampleScope::HydroSampleScope(int32_t count, int32_t stride) : prev_(t_far) {
-    t_far = stride >= HYDRO_FAR_STRIDE || (count == 1 && stride > 1);
+HydroSampleScope::HydroSampleScope(int32_t count, int32_t stride) : prev_(t_mode) {
+    if (stride > HYDRO_SEA_MAX_STRIDE) t_mode = MODE_NONE;   /* sparse scans: a region per sample would cost ~0.2 s */
+    else t_mode = stride >= HYDRO_FAR_STRIDE || (count == 1 && stride > 1) ? MODE_COARSE : MODE_FULL;
 }
-HydroSampleScope::~HydroSampleScope() { t_far = prev_; }
+HydroSampleScope::~HydroSampleScope() { t_mode = prev_; }
 int hydroLastFlow() { return t_lastFlow; }
-HydroBypass::HydroBypass() : prev_(t_far) { t_far = true; }
-HydroBypass::~HydroBypass() { t_far = prev_; }
-HydroTileScope::HydroTileScope() : prev_(t_far) { t_far = false; }
-HydroTileScope::~HydroTileScope() { t_far = prev_; }
+HydroBypass::HydroBypass() : prev_(t_mode) { t_mode = MODE_NONE; }
+HydroBypass::~HydroBypass() { t_mode = prev_; }
+HydroCoarseScope::HydroCoarseScope() : prev_(t_mode) { t_mode = MODE_COARSE; }
+HydroCoarseScope::~HydroCoarseScope() { t_mode = prev_; }
+HydroTileScope::HydroTileScope() : prev_(t_mode) { t_mode = MODE_FULL; }
+HydroTileScope::~HydroTileScope() { t_mode = prev_; }
 
 void hydroApplyColumn(Generator& g, int64_t x, int64_t z, int32_t& h, int32_t& water, int& biome, uint16_t& surface,
-                      float temp) {
+                      float temp, int inlandBiome) {
     t_lastFlow = -1;
-    if (!hydroOn(g) || t_far) return;
+    if (!hydroOn(g) || t_mode == MODE_NONE) return;
     HydroLattice& L = latticeOf(g);
+    if (t_mode == MODE_COARSE) {   /* sea vs lake on the sea-only lattice; rivers are invisible at these spacings */
+        if (h >= g.cfg.sea && inlandBiome == NO_INLAND_BIOME) return;   /* dry, no sea-dependent biome */
+        const int64_t fi = floorDiv64(x, L.FC), fj = floorDiv64(z, L.FC);
+        auto F = L.getFar(g, farRegionOfCell(fi), farRegionOfCell(fj));
+        if (!F) throw std::runtime_error("hydro sea-only region unavailable");
+        ColumnIO io{h, water, biome, surface, temp, inlandBiome};
+        if (!subSeaRule(g, L.P, *F, L.FC, x, z, io)) shoreRule(g, *F, L.FC, x, z, io);
+        h = io.h;
+        water = io.water;
+        biome = io.biome;
+        surface = io.surface;
+        return;
+    }
     const int64_t ci = floorDiv64(x, L.C), cj = floorDiv64(z, L.C);
     auto R = regionFor(g, L, regionOfCell(ci), regionOfCell(cj));
     if (!R) throw std::runtime_error("hydro region unavailable");
     thread_local std::vector<Piece> pieces;
     pointPieces(g, L, *R, ci, cj, pieces);
-    ColumnIO io{h, water, biome, surface, temp};
+    ColumnIO io{h, water, biome, surface, temp, inlandBiome};
     columnRule(g, L, *R, x, z, pieces, io);
     h = io.h;
     water = io.water;
@@ -949,9 +1117,9 @@ SBW_API int32_t sbw_dev_hydro_sample(const cv_generator* gp, int64_t x0, int64_t
     if (gp == nullptr || gp->user == nullptr || count <= 0 || stride <= 0) return -1;
     Generator& g = *static_cast<Generator*>(gp->user);
     struct Far {
-        bool prev;
-        explicit Far(bool on) : prev(t_far) { t_far = on; }
-        ~Far() { t_far = prev; }
+        int prev;
+        explicit Far(bool on) : prev(t_mode) { t_mode = on ? MODE_NONE : MODE_FULL; }
+        ~Far() { t_mode = prev; }
     } far(hydro == 0);
     try {
         for (int ix = 0; ix < count; ix++) {
