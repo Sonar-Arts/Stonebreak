@@ -14,11 +14,14 @@ import java.util.function.Predicate;
 
 /**
  * Every block's compiled {@link MultipartShape}, by block id, read from the {@code multipart}
- * tables in the shipped SBOs. Built on first use and immutable afterwards, so the mesher threads
- * read it without locking.
+ * tables in the shipped SBOs. Built on first use and immutable afterwards, so any thread reads it
+ * without locking. Collision ({@code BlockShape}) evaluates it here; drawing is native
+ * ({@code world.voxel.CubeShapes} hands the same atoms and rows to {@code cv_shape_define}).
  *
- * <p>A neighbour is a "full cube" by the chunk mesher's own cube class
- * ({@link StonebreakBlockTable#isUnitCube}, the headless unit-cube rule of the voxel block table).
+ * <p>A neighbour is a "full cube" for collision by {@link StonebreakBlockTable#isUnitCube}, the
+ * headless unit-cube rule of the voxel block table; the native mesher reads {@code CV_BLOCK_CUBE}
+ * of the display world's table (the stamp verdict). They agree on every shipped table that has
+ * collision boxes (none of those asks {@code full_cube}).
  */
 public final class MultipartRegistry {
 

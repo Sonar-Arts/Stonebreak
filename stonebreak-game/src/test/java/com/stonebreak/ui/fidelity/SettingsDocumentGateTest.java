@@ -127,7 +127,8 @@ class SettingsDocumentGateTest {
 
     /**
      * Opt-in ({@code -Dstonebreak.ui.settings.refreeze=<variant>,...}, e.g. {@code advanced,advanced-open}):
-     * re-records ONLY the named settings captures (PNG + their geometry.json entry) from the shipped document,
+     * re-records ONLY the named settings captures (PNG + their geometry.json entry, every frozen size) from the
+     * shipped document,
      * leaving every other baseline byte-for-byte alone. For a reviewed, intended change of those screens — a new
      * setting row (the frozen legacy oracle cannot know rows added after #302) — never to make a failure go away.
      */
@@ -144,8 +145,14 @@ class SettingsDocumentGateTest {
         var all = (com.fasterxml.jackson.databind.node.ObjectNode) root.get("cases");
         DocumentSettingsCapture live = new DocumentSettingsCapture();
         for (String variant : names.split(",")) {
-            FidelityCase c = at(variant.strip());
-            assertTrue(all.has(c.id()), "no frozen case " + c.id());
+            // Every frozen size of the variant (settings-quality is frozen at all four standard sizes).
+            List<FidelityCase> sizes = new java.util.ArrayList<>();
+            for (var size : FidelityCase.STANDARD) {
+                FidelityCase c = new FidelityCase("settings", variant.strip(), size);
+                if (all.has(c.id())) sizes.add(c);
+            }
+            assertFalse(sizes.isEmpty(), "no frozen case for " + variant);
+            for (FidelityCase c : sizes) {
             MigrationGate.Capture cap = live.render(c);
             cap.image().write(geometry.resolveSibling(c.id() + ".png"));
             var node = json.createObjectNode();
@@ -154,6 +161,7 @@ class SettingsDocumentGateTest {
             var actions = node.putObject("actions");
             new TreeMap<>(cap.actions()).forEach(actions::put);
             all.set(c.id(), node);
+            }
         }
         json.writeValue(geometry.toFile(), root);
     }

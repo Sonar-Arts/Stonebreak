@@ -53,7 +53,7 @@ public class Settings {
 
     // Quality settings
     private boolean leafTransparency = true;
-    private boolean connectedShapes = true;
+    private boolean cosmeticShapes = false;
     private boolean waterShaderEnabled = true;
     private boolean cloudsEnabled = true;
     private boolean godRaysEnabled = true;
@@ -195,7 +195,10 @@ public class Settings {
             floatField("crosshairColorB", s -> s.crosshairColorB, (s, v) -> s.crosshairColorB = v),
             boolField("crosshairOutline", Settings::getCrosshairOutline, Settings::setCrosshairOutline),
             boolField("leafTransparency", Settings::getLeafTransparency, Settings::setLeafTransparency),
-            boolField("connectedShapes", Settings::getConnectedShapes, Settings::setConnectedShapes),
+            // Persisted as "cosmeticShapes" since 2026-12-03 (renamed from Connected Shapes, off by default, only
+            // cosmetic shapes): the old "connectedShapes" key, written true for everyone by the old default, is
+            // ignored once instead of keeping every existing install on.
+            boolField("cosmeticShapes", Settings::getCosmeticShapes, Settings::setCosmeticShapes),
             boolField("waterShaderEnabled", Settings::getWaterShaderEnabled, Settings::setWaterShaderEnabled),
             boolField("cloudsEnabled", Settings::getCloudsEnabled, Settings::setCloudsEnabled),
             boolField("godRaysEnabled", Settings::getGodRaysEnabled, Settings::setGodRaysEnabled),
@@ -407,10 +410,13 @@ public class Settings {
     // Quality getters
     public boolean getLeafTransparency() { return leafTransparency; }
     /**
-     * Blocks take the neighbour-driven shape their SBO's multipart table gives them (rounded
-     * leaves): world meshes and the crack overlay. Never collision, which every client must agree on.
+     * Cube blocks take the cosmetic neighbour shape their SBO's multipart table gives them (rounded
+     * leaves), drawn by the native mesher within the detail radius (cubes beyond it and in the LOD),
+     * and the crack overlay follows it. Off by default. Never collision, which every client must
+     * agree on; non-cube shapes (the spiked wall's joined arms) are the block's real form and are
+     * always drawn.
      */
-    public boolean getConnectedShapes() { return connectedShapes; }
+    public boolean getCosmeticShapes() { return cosmeticShapes; }
     public boolean getWaterShaderEnabled() { return waterShaderEnabled; }
     public boolean getCloudsEnabled() { return cloudsEnabled; }
     public boolean getGodRaysEnabled() { return godRaysEnabled; }
@@ -513,8 +519,8 @@ public class Settings {
         this.leafTransparency = leafTransparency;
     }
 
-    public void setConnectedShapes(boolean connectedShapes) {
-        this.connectedShapes = connectedShapes;
+    public void setCosmeticShapes(boolean cosmeticShapes) {
+        this.cosmeticShapes = cosmeticShapes;
     }
 
     public void setWaterShaderEnabled(boolean waterShaderEnabled) {

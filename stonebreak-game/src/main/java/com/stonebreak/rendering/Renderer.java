@@ -217,8 +217,7 @@ public class Renderer {
                         // block behind it.
                         com.openmason.engine.voxel.stamp.render.StampCache stamps =
                                 sboRendererAPI.getStampCache();
-                        sboCullingService.setFaceOcclusionPolicy((block, face) ->
-                                com.stonebreak.rendering.sbo.MultipartStamps.occludesFace(stamps, block, face));
+                        sboCullingService.setFaceOcclusionPolicy(stamps::occludesFace);
 
                         // Translucency policy: the block's SBO-resolved render
                         // layer (BlockRenderTraits) — no code-side list of

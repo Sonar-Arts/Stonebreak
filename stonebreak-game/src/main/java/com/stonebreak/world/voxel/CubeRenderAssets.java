@@ -75,6 +75,8 @@ public final class CubeRenderAssets {
         final BlockStateRegistry states;
         int nextModel = 1;
         boolean installed;
+        /** Neighbour shapes defined in this world ({@link CubeShapes}). */
+        List<CubeShapes.Bound> shapes = List.of();
 
         Attached(CubeWorld world, BlockStateRegistry states) {
             this.world = world;
@@ -88,6 +90,10 @@ public final class CubeRenderAssets {
                 synchronized (this) {
                     try {
                         bindStateVariants(this, e.getCache(), id, name);
+                        boolean on = cosmeticShapes();
+                        for (CubeShapes.Bound b : shapes) {
+                            CubeShapes.bindState(world, b, id, name, on);
+                        }
                     } catch (RuntimeException ex) {
                         LOGGER.error("[CubeRenderAssets] binding state '{}' failed", name, ex);
                     }
@@ -154,6 +160,15 @@ public final class CubeRenderAssets {
                     if (c.isCube(type) || (c.isPerCellCube(type) && type != BlockType.SNOW)) {
                         a.world.setBlockFaces(type.getId(), faceTextures(c, type));
                     }
+                }
+                StampEmitter e = emitter;
+                if (e != null) {
+                    // Shape parts carry the block's alpha test / translucency (the leaf-transparency setting): redefine
+                    // them in place, then the shapes that copy them, then bind as Cosmetic Shapes says.
+                    for (CubeShapes.Bound b : a.shapes) {
+                        defineShapeParts(a.world, e.getCache(), e::isTranslucent, b);
+                    }
+                    CubeShapes.bindAll(a.world, a.shapes, cosmeticShapes(), a.states);
                 }
             } catch (RuntimeException ex) {
                 LOGGER.error("[CubeRenderAssets] re-apply failed", ex);
@@ -267,15 +282,90 @@ public final class CubeRenderAssets {
                         }
                     }
                 }
+                a.shapes = defineShapes(a.world, cache, () -> a.nextModel++, c::isCube, e::isTranslucent,
+                    com.stonebreak.blocks.multipart.MultipartRegistry.all());
+                models += a.shapes.stream().mapToInt(b -> b.models().size()).sum();
                 a.installed = true;
                 for (String name : a.states.names()) {
                     int id = a.states.find(name);
                     models += bindStateVariants(a, cache, id, name);
                 }
+                CubeShapes.bindAll(a.world, a.shapes, cosmeticShapes(), a.states);
                 LOGGER.info("[CubeRenderAssets] installed {} cube face sets and {} models", faces, models);
             } catch (RuntimeException ex) {
                 LOGGER.error("[CubeRenderAssets] install failed", ex);
             }
+        }
+    }
+
+    /** The Cosmetic Shapes setting: whether cosmetic neighbour shapes (rounded leaves) are bound. */
+    static boolean cosmeticShapes() {
+        return com.stonebreak.config.Settings.getInstance().getCosmeticShapes();
+    }
+
+    /**
+     * Defines the part models and native shape of every block of {@code shapes} that has a stamp in {@code cache}
+     * (shape ids from 1, model ids from {@code nextModel}). A part state the SBO lacks is logged and left out. For a
+     * block {@code cube} calls a unit cube, the first part whose stamp is the default (cube) geometry is the plain
+     * cube: those cells stay on the cube path, and the shape is cosmetic.
+     */
+    static List<CubeShapes.Bound> defineShapes(CubeWorld world, StampCache cache, java.util.function.IntSupplier nextModel,
+                                               java.util.function.Predicate<BlockType> cube,
+                                               java.util.function.Predicate<BlockType> translucent,
+                                               Iterable<com.stonebreak.blocks.multipart.MultipartShape> shapes) {
+        List<CubeShapes.Bound> out = new ArrayList<>();
+        int nextShape = 1;
+        for (com.stonebreak.blocks.multipart.MultipartShape shape : shapes) {
+            BlockType type = shape.owner();
+            BlockStamp base = cache.get(type);
+            if (base == null || AnimatedBlockRegistry.isAnimatedType(type) || type.isAnimated()) {
+                continue;
+            }
+            Map<String, BlockStamp> variants = cache.variants(type);
+            Map<String, Integer> models = new java.util.LinkedHashMap<>();
+            int cubeModel = -1;
+            boolean isCube = cube.test(type);
+            for (String state : shape.partStates()) {
+                BlockStamp stamp = variants.get(state);
+                if (stamp == null) {
+                    LOGGER.error("[CubeRenderAssets] {}: multipart names state '{}', which the SBO lacks", type, state);
+                    continue;
+                }
+                int model = nextModel.getAsInt();
+                models.put(state, model);
+                if (cubeModel < 0 && isCube && SboCubeFaces.sameGeometry(stamp, base)) {
+                    cubeModel = model;
+                }
+            }
+            CubeShapes.Bound b = new CubeShapes.Bound(type, shape, nextShape++, java.util.Map.copyOf(models), cubeModel,
+                isCube);
+            if (defineShapeParts(world, cache, translucent, b)) {
+                out.add(b);
+            }
+        }
+        return out;
+    }
+
+    /** (Re)defines a shape's part models from the stamps (current flags), then the shape; false when refused. */
+    static boolean defineShapeParts(CubeWorld world, StampCache cache, java.util.function.Predicate<BlockType> translucent,
+                                    CubeShapes.Bound b) {
+        Map<String, BlockStamp> variants = cache.variants(b.type());
+        boolean isTranslucent = translucent.test(b.type());
+        Map<String, Integer> defined = new java.util.HashMap<>();
+        for (Map.Entry<String, Integer> part : b.models().entrySet()) {
+            BlockStamp stamp = variants.get(part.getKey());
+            if (stamp != null && define(world, part.getValue(), quads(stamp, b.type(), isTranslucent),
+                    b.type() + " [part " + part.getKey() + "]")) {
+                defined.put(part.getKey(), part.getValue());
+            }
+        }
+        try {
+            CubeShapes.define(world, b.shapeId(), b.shape(), s -> defined.getOrDefault(s, -1),
+                defined.containsValue(b.cubeModel()) ? b.cubeModel() : -1);
+            return true;
+        } catch (RuntimeException ex) {
+            LOGGER.warn("[CubeRenderAssets] shape of {} refused by the engine, skipped: {}", b.type(), ex.getMessage());
+            return false;
         }
     }
 

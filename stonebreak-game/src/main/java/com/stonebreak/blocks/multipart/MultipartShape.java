@@ -4,7 +4,6 @@ import com.stonebreak.blocks.BlockType;
 import com.stonebreak.gameplay.MultipartData;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -13,7 +12,10 @@ import java.util.function.Predicate;
 
 /**
  * One block type's compiled {@link MultipartData}: the neighbour tests it makes, and for every
- * combination of their answers the parts it draws and the collision boxes it has.
+ * combination of their answers the collision boxes it has. Drawing is the engine's: the world
+ * renderer hands the same atoms and rows to the native mesher ({@code cv_shape_define}, see
+ * {@code world.voxel.CubeShapes}), so a cell's mask - and with it which parts it draws - is computed
+ * from one atom order on both sides.
  *
  * <p><b>Atoms.</b> Each distinct (side, test) pair the table uses is one atom, i.e. one bit of a
  * cell's <em>mask</em>. Rounded leaves ask {@code full_cube} of all six sides: six atoms, 64 masks.
@@ -23,15 +25,12 @@ import java.util.function.Predicate;
  * <p>Negation does not add an atom: {@code !full_cube} reads the same bit as {@code full_cube}.
  *
  * <p><b>Facing.</b> The table is written in the model's own frame. A block whose model turns with
- * a stored facing (the spiked wall) passes its quarter turns to {@link #evaluate(Neighbours, int,
- * int, int, int)}: each side is turned the same way the stamp is
- * ({@code StampRotator.rotateY}), so "east" in the table is whatever the turned model's east
- * points at, and {@link #key(int, int)} names the composite baked turned that far.
+ * a stored facing (the spiked wall) passes its quarter turns to {@link #evaluate(Neighbours, long,
+ * long, long, int)}: each side is turned the same way the model is ({@code StampRotator.rotateY},
+ * {@code cv_block_shape_bind}'s turns), so "east" in the table is whatever the turned model's east
+ * points at.
  */
 public final class MultipartShape {
-
-    /** Prefix of the stamp-cache key a resolved shape is registered under. */
-    public static final String KEY_PREFIX = "mp:";
 
     /** A block lookup around the cell being resolved, in whatever coordinates the caller uses. */
     @FunctionalInterface
@@ -51,12 +50,8 @@ public final class MultipartShape {
     /** Per part: the atom bits it constrains, and the values they must have. */
     private final int[] partCare;
     private final int[] partWant;
-    /** Per quarter turn, per mask: the stamp-cache key. */
-    private final String[][] keys;
     /** Per quarter turn, per atom: the world offset its side points at, {dx, dy, dz}. */
     private final int[][][] offsets;
-    /** Per mask: the drawn parts' states, in table order. */
-    private final List<List<String>> states;
     /** Per quarter turn, per mask: 6 floats per collision box (min xyz, max xyz); empty when none. */
     private final float[][][] boxes;
     private final boolean anyBoxes;
@@ -121,15 +116,9 @@ public final class MultipartShape {
         }
 
         int masks = 1 << atoms.length;
-        this.keys = new String[4][masks];
-        this.states = new ArrayList<>(masks);
         this.boxes = new float[4][masks][];
         boolean any = false;
         for (int mask = 0; mask < masks; mask++) {
-            keys[0][mask] = (KEY_PREFIX + mask).intern();
-            for (int turns = 1; turns < 4; turns++) {
-                keys[turns][mask] = (KEY_PREFIX + mask + "@" + turns).intern();
-            }
             List<String> drawn = new ArrayList<>();
             List<MultipartData.Box> collision = new ArrayList<>();
             for (int p = 0; p < parts.size(); p++) {
@@ -142,7 +131,6 @@ public final class MultipartShape {
                     }
                 }
             }
-            states.add(Collections.unmodifiableList(drawn));
             float[] flat = new float[collision.size() * 6];
             for (int b = 0; b < collision.size(); b++) {
                 MultipartData.Box box = collision.get(b);
@@ -164,7 +152,48 @@ public final class MultipartShape {
 
     /** Number of distinct neighbour combinations: {@code 2^atoms}. */
     public int maskCount() {
-        return keys[0].length;
+        return 1 << atoms.length;
+    }
+
+    /** Number of atoms (distinct side + test pairs): mask bit {@code a} is atom {@code a}. */
+    public int atomCount() {
+        return atoms.length;
+    }
+
+    /** The side atom {@code a} reads, in the table's own (unturned) frame. */
+    public MultipartData.Side atomSide(int a) {
+        return atoms[a].side();
+    }
+
+    /** What atom {@code a} asks of its neighbour. */
+    public MultipartData.Test atomTest(int a) {
+        return atoms[a].test();
+    }
+
+    /** For a {@link MultipartData.Test#TAG} atom, the ids of every block carrying its tag; empty otherwise. */
+    public int[] atomIds(int a) {
+        boolean[] members = tagMembers[a];
+        if (members == null) return new int[0];
+        int n = 0;
+        for (boolean m : members) if (m) n++;
+        int[] out = new int[n];
+        for (int id = 0, i = 0; id < members.length; id++) if (members[id]) out[i++] = id;
+        return out;
+    }
+
+    /** The table's rows, in order. */
+    public List<MultipartData.Part> parts() {
+        return parts;
+    }
+
+    /** Atom bits row {@code p} tests. */
+    public int partCare(int p) {
+        return partCare[p];
+    }
+
+    /** Values row {@code p} needs on {@link #partCare} (a row holds when {@code (mask & care) == want}). */
+    public int partWant(int p) {
+        return partWant[p];
     }
 
     /** The mask of the cell at {@code (x, y, z)}: bit {@code a} set when atom {@code a}'s test passes. */
@@ -202,21 +231,6 @@ public final class MultipartShape {
             case SAME -> n == owner;
             case TAG -> n != null && n.getId() >= 0 && n.getId() < tagMembers[a].length && tagMembers[a][n.getId()];
         };
-    }
-
-    /** The stamp-cache key the shape for {@code mask} is registered under. */
-    public String key(int mask) {
-        return keys[0][mask];
-    }
-
-    /** The key of {@code mask}'s shape turned {@code quarterTurns} × 90° about +Y. */
-    public String key(int mask, int quarterTurns) {
-        return keys[Math.floorMod(quarterTurns, 4)][mask];
-    }
-
-    /** The SBO states drawn for {@code mask}, in table order. */
-    public List<String> states(int mask) {
-        return states.get(mask);
     }
 
     /** Collision boxes for {@code mask}: 6 floats each (min xyz, max xyz, cell space). */

@@ -1077,7 +1077,7 @@ public final class GameUiHost {
                 case "lodQuality" -> SettingsEffects.lodQuality(s.getLodQuality());
                 case "vsyncEnabled" -> SettingsEffects.vsync();
                 case "leafTransparency" -> SettingsEffects.leafTransparency();
-                case "connectedShapes" -> SettingsEffects.connectedShapes();
+                case "cosmeticShapes" -> SettingsEffects.cosmeticShapes();
                 case "smoothLightingEnabled" -> SettingsEffects.smoothLighting();
                 default -> { }
             }

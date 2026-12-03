@@ -37,7 +37,7 @@ class SettingsPersistenceTest {
         s.setCrosshairColor(0.1f, 0.2f, 0.3f);
         s.setCrosshairOutline(false);
         s.setLeafTransparency(false);
-        s.setConnectedShapes(false);
+        s.setCosmeticShapes(true); // the non-default value
         s.setWaterShaderEnabled(false);
         s.setCloudsEnabled(false);
         s.setGodRaysEnabled(false);
@@ -83,7 +83,7 @@ class SettingsPersistenceTest {
         assertEquals(expected.getCrosshairColorB(), actual.getCrosshairColorB(), EPS);
         assertEquals(expected.getCrosshairOutline(), actual.getCrosshairOutline());
         assertEquals(expected.getLeafTransparency(), actual.getLeafTransparency());
-        assertEquals(expected.getConnectedShapes(), actual.getConnectedShapes());
+        assertEquals(expected.getCosmeticShapes(), actual.getCosmeticShapes());
         assertEquals(expected.getWaterShaderEnabled(), actual.getWaterShaderEnabled());
         assertEquals(expected.getCloudsEnabled(), actual.getCloudsEnabled());
         assertEquals(expected.getGodRaysEnabled(), actual.getGodRaysEnabled());
@@ -139,7 +139,7 @@ class SettingsPersistenceTest {
     void serialisedTreeHasOneFieldPerSetting() {
         ObjectNode tree = fullyPopulated().toJson();
         assertEquals(45, tree.size());
-        assertTrue(tree.has("connectedShapes"));
+        assertTrue(tree.has("cosmeticShapes") && !tree.has("connectedShapes"));
         assertTrue(tree.has("verticalRenderDistance"));
         assertTrue(tree.has("preferredLook"));
         assertTrue(!tree.has("selectedHat") && !tree.has("selectedHair") && !tree.has("selectedAccessory"));
@@ -232,6 +232,23 @@ class SettingsPersistenceTest {
 
         assertEquals(0.4f, loaded.getMasterVolume(), EPS);
         assertFalse(loaded.toJson().has("armModelType"));
+    }
+
+    /** Cosmetic Shapes went off by default: the old key (true for every install) is ignored, the new one kept. */
+    @Test
+    void cosmeticShapesStartOffWhateverTheOldKeySaid() throws Exception {
+        assertFalse(new Settings().getCosmeticShapes(), "off by default");
+        Settings old = new Settings();
+        old.apply(MAPPER.readTree("""
+                { "connectedShapes": true }
+                """));
+        assertFalse(old.getCosmeticShapes());
+        assertFalse(old.toJson().has("connectedShapes"));
+        Settings chosen = new Settings();
+        chosen.apply(MAPPER.readTree("""
+                { "cosmeticShapes": true }
+                """));
+        assertTrue(chosen.getCosmeticShapes());
     }
 
     /** #459: the old cosmetic keys become the preferred look, once; the old keys are never written again. */

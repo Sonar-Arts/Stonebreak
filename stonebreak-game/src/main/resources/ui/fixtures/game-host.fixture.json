@@ -298,7 +298,7 @@
       "crosshairColorB": 1,
       "crosshairOutline": true,
       "leafTransparency": true,
-      "connectedShapes": true,
+      "cosmeticShapes": true,
       "waterShaderEnabled": true,
       "cloudsEnabled": true,
       "godRaysEnabled": true,

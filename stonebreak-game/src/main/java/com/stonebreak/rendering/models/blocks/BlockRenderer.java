@@ -28,8 +28,11 @@ public class BlockRenderer {
      * Crack overlays for neighbour-driven shapes, by the stamp they wrap: {vao, vbo, vertexCount};
      * built on first use. Stamps are baked once at startup, so identity is a stable key.
      */
-    private final java.util.Map<com.openmason.engine.voxel.stamp.StampMeshProcessor.BlockStamp, int[]> shapedOverlays =
-            new java.util.IdentityHashMap<>();
+    /** Crack overlays of neighbour-shaped cells, by the native shape they draw. */
+    private record ShapeKey(int shape, int turns, int mask) {
+    }
+
+    private final java.util.Map<ShapeKey, int[]> shapedOverlays = new java.util.HashMap<>();
 
     public BlockRenderer() {
         initialize();
@@ -403,58 +406,51 @@ public class BlockRenderer {
     }
 
     /**
-     * The crack overlay for a block whose shape follows its neighbours, when the cell's current
-     * shape is not a plain cube: the same stamp the chunk mesher drew, so the cracks hug it.
-     * Null for every other block (they take the cube).
+     * The crack overlay for a block whose shape follows its neighbours, when the cell draws a shape rather than its
+     * cube: the model the native mesher drew for it ({@code cv_shape_cell} + {@code cv_shape_quads}), so the cracks
+     * hug it. Null for every other cell (it takes the cube). A breaking block is always within the detail radius,
+     * where the mesher draws shapes; with Cosmetic Shapes off the cosmetic ones are unbound, so this answers null.
      */
     private int[] shapedOverlay(com.stonebreak.world.World world, Vector3i p, com.stonebreak.blocks.BlockType bt) {
-        com.stonebreak.blocks.multipart.MultipartShape shape = com.stonebreak.blocks.multipart.MultipartRegistry.of(bt);
-        if (shape == null || !com.stonebreak.config.Settings.getInstance().getConnectedShapes()) {
+        if (com.stonebreak.blocks.multipart.MultipartRegistry.of(bt) == null) {
             return null;
         }
-        com.stonebreak.rendering.Renderer renderer = com.stonebreak.core.Game.getRenderer();
-        com.openmason.engine.voxel.stamp.render.StampCache cache =
-                renderer != null ? renderer.getSboStampCache() : null;
-        if (cache == null) {
+        com.openmason.engine.voxel.world.CubeWorld voxels = world.voxels();
+        if (voxels == null) {
             return null;
         }
-        int turns = com.stonebreak.blocks.BlockFacing.quarterTurns(bt, world.getBlockStateAt(p.x, p.y, p.z));
-        int mask = shape.evaluate(world::getBlockAt, p.x, p.y, p.z, turns);
-        com.openmason.engine.voxel.stamp.StampMeshProcessor.BlockStamp stamp = cache.get(bt, shape.key(mask, turns));
-        if (stamp == null || com.stonebreak.rendering.sbo.StampComposer.isUnitCube(stamp)) {
+        com.openmason.engine.voxel.world.CubeWorld.ShapeCell cell;
+        try {
+            cell = voxels.shapeCell(p.x, p.y, p.z);
+        } catch (RuntimeException ex) {
+            return null; // a library without shapes, or a closed world: plain cube cracks
+        }
+        if (!cell.drawsModel()) {
             return null;
         }
-        return shapedOverlays.computeIfAbsent(stamp, BlockRenderer::buildOverlay);
+        return shapedOverlays.computeIfAbsent(new ShapeKey(cell.shapeId(), cell.quarterTurns(), cell.mask()),
+                k -> buildOverlay(voxels.shapeQuads(k.shape(), k.turns(), k.mask())));
     }
 
     /**
-     * Uploads a stamp's every triangle (flush, interior and protruding; the cracks show whatever
-     * part is visible) as the overlay's position + UV layout. Stamp positions are centred on the
-     * cell and the overlay's are cell-local, hence the half-block shift. Stamp UVs are tile-local,
-     * so the crack texture tiles once per face just like on the cube.
+     * Uploads a shape model's every quad (two triangles, (0,1,2) (0,2,3), as the mesher draws it) as the overlay's
+     * position + UV layout. Model positions are already cell-local; their UVs are tile-local, so the crack texture
+     * tiles once per face just like on the cube.
      */
-    private static int[] buildOverlay(com.openmason.engine.voxel.stamp.StampMeshProcessor.BlockStamp stamp) {
-        java.util.List<com.openmason.engine.voxel.stamp.StampMeshProcessor.FaceStamp> parts = new java.util.ArrayList<>();
-        for (int f = 0; f < 6; f++) {
-            parts.add(stamp.faces()[f]);
-            parts.add(stamp.interior()[f]);
-            parts.addAll(java.util.Arrays.asList(stamp.protruding()[f]));
-        }
-        int vertexCount = 0;
-        for (var part : parts) {
-            vertexCount += part.vertexCount();
-        }
+    private static int[] buildOverlay(java.util.List<com.openmason.engine.voxel.world.CubeWorld.ModelQuad> quads) {
+        int vertexCount = quads.size() * 6;
         FloatBuffer buffer = BufferUtils.createFloatBuffer(vertexCount * 5);
-        for (var part : parts) {
-            float[] pos = part.positions();
-            float[] uv = part.atlasUVs();
-            for (int v = 0; v < part.vertexCount(); v++) {
-                buffer.put(pos[v * 3] + 0.5f).put(pos[v * 3 + 1] + 0.5f).put(pos[v * 3 + 2] + 0.5f)
-                        .put(uv[v * 2]).put(uv[v * 2 + 1]);
+        for (var q : quads) {
+            for (int c : new int[]{0, 1, 2, 0, 2, 3}) {
+                buffer.put(q.pos()[c * 3]).put(q.pos()[c * 3 + 1]).put(q.pos()[c * 3 + 2])
+                        .put(q.uv()[c * 2]).put(q.uv()[c * 2 + 1]);
             }
         }
         buffer.flip();
+        return uploadOverlay(buffer, vertexCount);
+    }
 
+    private static int[] uploadOverlay(FloatBuffer buffer, int vertexCount) {
         int vao = GL30.glGenVertexArrays();
         GL30.glBindVertexArray(vao);
         int vbo = GL20.glGenBuffers();

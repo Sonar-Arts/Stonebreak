@@ -59,12 +59,13 @@ public final class SettingsEffects {
     }
 
     /**
-     * Neighbour-driven shapes (rounded leaves) are baked into chunk meshes, so those
-     * are rebuilt. The crack overlay reads the setting every frame. Distant LOD
-     * canopies stay boxes: LOD quads can't hold a sub-half-block bevel.
+     * Cosmetic neighbour shapes (rounded leaves) are bound to the native mesher, which
+     * draws them only within the detail radius: rebinding happens in
+     * {@code CubeRenderAssets.reapply}, then loaded cubes re-mesh. Far near-meshes and
+     * the LOD keep the cube either way.
      */
-    public static void connectedShapes() {
-        rebuildLoadedChunks("connected shapes");
+    public static void cosmeticShapes() {
+        rebuildLoadedChunks("cosmetic shapes");
     }
 
     /** Smooth lighting is baked into meshes: remesh so the change is visible at once. */

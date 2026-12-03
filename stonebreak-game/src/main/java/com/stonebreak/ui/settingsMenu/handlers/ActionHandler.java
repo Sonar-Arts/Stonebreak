@@ -54,7 +54,7 @@ public class ActionHandler {
             case HIDE_ARM_WITH_HUD -> toggleHideArmWithHud();
             case LIVE_MENU_BACKGROUND -> toggleLiveMenuBackground();
             case LEAF_TRANSPARENCY -> toggleLeafTransparency();
-            case CONNECTED_SHAPES -> toggleConnectedShapes();
+            case COSMETIC_SHAPES -> toggleCosmeticShapes();
             case WATER_SHADER -> toggleWaterShader();
             case CLOUDS_ENABLED -> toggleClouds();
             case GOD_RAYS -> toggleGodRays();
@@ -411,19 +411,19 @@ public class ActionHandler {
         settings.setParticleDensity(Math.round(percent / 5f) * 5f / 100f);
     }
 
+    /** Toggles rounded leaf edges (off by default); loaded cubes re-mesh so the change shows at once. */
+    public void toggleCosmeticShapes() {
+        boolean now = !settings.getCosmeticShapes();
+        settings.setCosmeticShapes(now);
+        System.out.println("Cosmetic shapes toggled to: " + (now ? "ON" : "OFF"));
+        SettingsEffects.cosmeticShapes();
+    }
+
     /**
      * Toggles baked smooth lighting (per-vertex AO + soft sky gradients). The
      * setter pushes the flag to the engine mesh sampler; loaded chunks are then
      * rebuilt so the change is visible immediately, mirroring leaf transparency.
      */
-    /** Toggles rounded leaf edges; chunk and LOD meshes are rebuilt so the change shows at once. */
-    public void toggleConnectedShapes() {
-        boolean now = !settings.getConnectedShapes();
-        settings.setConnectedShapes(now);
-        System.out.println("Connected shapes toggled to: " + (now ? "ON" : "OFF"));
-        SettingsEffects.connectedShapes();
-    }
-
     public void toggleSmoothLighting() {
         boolean now = !settings.getSmoothLightingEnabled();
         settings.setSmoothLightingEnabled(now);

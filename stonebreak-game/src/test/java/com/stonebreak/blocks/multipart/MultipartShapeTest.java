@@ -44,6 +44,16 @@ class MultipartShapeTest {
         };
     }
 
+    /** The distinct part states whose rows hold for {@code mask} (what the native mesher draws), in table order. */
+    private static List<String> drawn(MultipartShape shape, int mask) {
+        List<String> out = new ArrayList<>();
+        for (int p = 0; p < shape.parts().size(); p++) {
+            String state = shape.parts().get(p).state();
+            if ((mask & shape.partCare(p)) == shape.partWant(p) && !out.contains(state)) out.add(state);
+        }
+        return out;
+    }
+
     @Test
     void eachDistinctTestIsOneBitAndNegationSharesIt() {
         assertEquals(8, fence().maskCount(), "tag north, same east, full_cube up");
@@ -53,10 +63,10 @@ class MultipartShapeTest {
     void partsDrawWhenEveryConditionHolds() {
         MultipartShape shape = fence();
         int all = shape.evaluate(around(BlockType.WOOD, BlockType.LEAVES, BlockType.AIR), 0, 0, 0);
-        assertEquals(List.of("Post", "ArmNorth", "ArmEast", "Cap"), shape.states(all));
+        assertEquals(List.of("Post", "ArmNorth", "ArmEast", "Cap"), drawn(shape, all));
 
         int none = shape.evaluate(around(BlockType.STONE, BlockType.WOOD, BlockType.STONE), 0, 0, 0);
-        assertEquals(List.of("Post"), shape.states(none), "stone isn't tagged, wood isn't the same, stone is full");
+        assertEquals(List.of("Post"), drawn(shape, none), "stone isn't tagged, wood isn't the same, stone is full");
     }
 
     @Test
@@ -86,12 +96,19 @@ class MultipartShapeTest {
     }
 
     @Test
-    void keysAreDistinctPerCombination() {
+    void atomsExposeWhatTheNativeShapeIsBuiltFrom() {
         MultipartShape shape = fence();
-        java.util.Set<String> keys = new java.util.HashSet<>();
-        for (int m = 0; m < shape.maskCount(); m++) keys.add(shape.key(m));
-        assertEquals(shape.maskCount(), keys.size());
         assertEquals(List.of("Post", "ArmNorth", "ArmEast", "Cap"), shape.partStates());
+        assertEquals(3, shape.atomCount());
+        assertEquals(Side.NORTH, shape.atomSide(0));
+        assertEquals(MultipartData.Test.TAG, shape.atomTest(0));
+        assertArrayEquals(new int[]{BlockType.WOOD.getId()}, shape.atomIds(0), "the blocks carrying the tag");
+        assertEquals(MultipartData.Test.SAME, shape.atomTest(1));
+        assertEquals(0, shape.atomIds(1).length);
+        assertEquals(Side.UP, shape.atomSide(2));
+        assertEquals(0, shape.partCare(0), "the post is unconditional");
+        assertEquals(0b100, shape.partCare(3));
+        assertEquals(0, shape.partWant(3), "!full_cube wants the bit clear");
     }
 
     @Test

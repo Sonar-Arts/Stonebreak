@@ -20,7 +20,6 @@ public final class StampVariants {
                                    java.util.Collection<com.stonebreak.blocks.BlockType> types) {
         registerFacingRotations(cache, types);
         registerStalagmiteVariants(cache);
-        MultipartStamps.register(cache);
     }
 
     /**
