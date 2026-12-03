@@ -69,6 +69,37 @@ public final class FlightBehavior implements Behavior {
     private static final float TAKEOFF_LIFT_CLEARANCE = 3.0f;
 
     /**
+     * How far around the launch point the lift looks for treetops it has to clear, and how far above
+     * the highest of them it goes before translating. A goose taking off at the edge of a wood climbs
+     * at one block per two flown, which meets the next crown along long before it clears it; lifting
+     * above the local canopy first is what makes the climb-out safe.
+     */
+    private static final int TAKEOFF_COVER_RADIUS = 3;
+    private static final float TAKEOFF_COVER_MARGIN = 1.5f;
+    /**
+     * The most the vertical lift will climb for nearby cover. Trees fit well inside it; a cliff
+     * beside the launch does not, and is the air route's business rather than a reason to rise a
+     * hundred blocks on the spot.
+     */
+    private static final float TAKEOFF_MAX_LIFT = 16.0f;
+
+    /** How fast a goose threads its way out from under cover: a careful flutter, not a dash. */
+    private static final float ESCAPE_SPEED = 3.0f;
+    /** A way out that takes longer than this was not a way out; the goose comes down instead. */
+    private static final float ESCAPE_TIMEOUT = 12.0f;
+    /** Escapes allowed per flight before the goose gives up on this one and lands. */
+    private static final int MAX_ESCAPES = 3;
+    /**
+     * Seconds of being held by a solid, while under cover, before an airborne goose stops pushing
+     * and looks for the way out. Long enough that brushing a leaf in passing does not trigger it.
+     */
+    private static final float COVERED_STUCK_SECONDS = 0.6f;
+
+    /** Horizontal speed of the move over to a better landing site, and how close counts as over it. */
+    private static final float LANDING_APPROACH_SPEED = 5.0f;
+    private static final float LANDING_SITE_REACH = 1.0f;
+
+    /**
      * Backstop on the climb-out. A goose that launches into a cave never reaches cruise and never
      * meets a ceiling square-on; without this it would climb at the roof forever.
      */
@@ -92,6 +123,11 @@ public final class FlightBehavior implements Behavior {
     private enum Phase {
         /** Still on the ground, turning to face the way the flight is about to go. */
         ORIENTING,
+        /**
+         * Under cover — a canopy, a branch, an overhang — and threading out through the free cells
+         * to the nearest open sky before climbing. Airborne, low and slow.
+         */
+        ESCAPING,
         /** Climbing to cruise altitude. */
         TAKEOFF,
         /** Airborne member of a V formation. */
@@ -119,9 +155,23 @@ public final class FlightBehavior implements Behavior {
     /** Whether the launch is still in its vertical-only stage. */
     private boolean liftingOff;
 
+    /** The way out from under cover, while {@link Phase#ESCAPING}. */
+    private final OpenSkyEscape escape = new OpenSkyEscape();
+    private float escapeTimer;
+    private int escapesThisFlight;
+    /** Seconds the goose has been held by a solid while airborne; decays when it is moving freely. */
+    private float blockedTimer;
+
+    /** Where a landing is heading, when the column below was a tree. */
+    private final Vector3d landingSite = new Vector3d();
+    private boolean hasLandingSite;
+    private boolean landingSiteChosen;
+
     private final Vector3d destination = new Vector3d();
     /** Scratch for the route's current waypoint; reused every tick. */
     private final Vector3d routeTarget = new Vector3d();
+    /** Scratch for the escape route's current waypoint. */
+    private final Vector3d escapeTarget = new Vector3d();
     private float migrateCooldown;
     private float joinScanTimer;
     private float settleCooldown;
@@ -222,18 +272,30 @@ public final class FlightBehavior implements Behavior {
         phase = Phase.ORIENTING;
         airborne = false;
         orientTimer = 0.0f;
+        escapesThisFlight = 0;
+        blockedTimer = 0.0f;
+        landingSiteChosen = false;
+        hasLandingSite = false;
     }
 
     @Override
     public void tick(AiContext context, float deltaTime) {
         switch (phase) {
             case ORIENTING -> tickOrienting(deltaTime);
+            case ESCAPING -> tickEscaping(deltaTime);
             case TAKEOFF -> tickTakeoff(deltaTime);
             case FORMATION -> tickFormation(deltaTime);
             case FREE_FLY -> tickFreeFly(deltaTime);
             case LANDING -> tickLanding(deltaTime);
         }
 
+        if (phase == Phase.ESCAPING) {
+            // The escape route is the recovery; the generic one would push it up into the leaves.
+            return;
+        }
+        if (escapeIfPinnedUnderCover(deltaTime)) {
+            return;
+        }
         // Last word: read this tick's collision flags and un-pin a goose the flight collision slid
         // into a wall. Followers and climbers included.
         flight.applyStuckRecovery(deltaTime);
@@ -244,6 +306,7 @@ public final class FlightBehavior implements Behavior {
         leaveFlock();
         // A landed goose has no business holding a search in flight, or a route through the sky.
         flight.releaseRoute();
+        escape.clear();
         airborne = false;
         liftingOff = false;
         migrateCooldown = randomMigrateCooldown(context);
@@ -278,12 +341,115 @@ public final class FlightBehavior implements Behavior {
         }
     }
 
+    /**
+     * Leaves the ground — straight up when the sky above is open, and out from under the cover first
+     * when it is not. A goose that cannot find a way out within the escape volume stays on the
+     * ground: it is shut in, and pressing into the leaves above would be the old bug again.
+     */
     private void beginTakeoff() {
-        phase = Phase.TAKEOFF;
         airborne = true;
         takeoffTimer = 0.0f;
+        if (isCovered()) {
+            if (!beginEscape()) {
+                // Shut in. It never left the ground, so abandon the flight exactly as a cancelled
+                // launch does: with `airborne` false, shouldContinue ends the behaviour this tick.
+                airborne = false;
+                phase = Phase.LANDING;
+            }
+            return;
+        }
+        beginLift();
+    }
+
+    /** The vertical part of the launch, from wherever the goose is now, to above the local cover. */
+    private void beginLift() {
+        phase = Phase.TAKEOFF;
         liftingOff = true;
-        liftTargetY = goose.getPosition().y + TAKEOFF_LIFT_CLEARANCE;
+        takeoffTimer = 0.0f;
+        Vector3d position = goose.getPosition();
+        double coverTop = OpenSkyEscape.localCoverTop(goose.getWorld(), position, TAKEOFF_COVER_RADIUS);
+        double lift = Math.max(TAKEOFF_LIFT_CLEARANCE, coverTop + TAKEOFF_COVER_MARGIN - position.y);
+        liftTargetY = position.y + Math.min(lift, TAKEOFF_MAX_LIFT);
+    }
+
+    /**
+     * Plans a way out from under cover and starts flying it.
+     *
+     * @return false when there is none (or the flight has used up its escapes) — the caller lands
+     */
+    private boolean beginEscape() {
+        if (escapesThisFlight >= MAX_ESCAPES) {
+            return false;
+        }
+        escapesThisFlight++;
+        if (!escape.plan(goose.getWorld(), goose.getPosition())) {
+            return false;
+        }
+        phase = Phase.ESCAPING;
+        airborne = true;
+        liftingOff = false;
+        escapeTimer = 0.0f;
+        blockedTimer = 0.0f;
+        return true;
+    }
+
+    /**
+     * Threads out along the escape route at a flutter, then lifts. Takes the goose from wherever it
+     * was stuck — on the ground under a tree, or pinned in the air against the underside of one — to
+     * a cell with open sky above it.
+     */
+    private void tickEscaping(float deltaTime) {
+        escapeTimer += deltaTime;
+        if (escapeTimer > ESCAPE_TIMEOUT) {
+            escape.clear();
+            beginLanding();
+            return;
+        }
+        if (escape.target(goose.getPosition(), escapeTarget)) {
+            flight.steerTo(escapeTarget, ESCAPE_SPEED, deltaTime);
+            return;
+        }
+        // Out from under. Settle the drift and climb from here.
+        Vector3f velocity = goose.getVelocity();
+        velocity.set(0.0f);
+        goose.setVelocity(velocity);
+        if (isCovered()) {
+            // The search's idea of open sky and the column probe at the body's exact position can
+            // disagree at the edge of a crown; try again from here rather than lift into it.
+            if (!beginEscape()) {
+                beginLanding();
+            }
+            return;
+        }
+        beginLift();
+    }
+
+    /**
+     * An airborne goose held against a solid with cover overhead is under a tree, and no amount of
+     * climbing or reversing frees it — that loop is what used to leave geese hanging in canopies
+     * for good. After a moment of it, find the way out; failing that, come down.
+     *
+     * @return whether this tick was handed to an escape or a landing
+     */
+    private boolean escapeIfPinnedUnderCover(float deltaTime) {
+        if (!airborne || phase == Phase.LANDING) {
+            blockedTimer = 0.0f;
+            return false;
+        }
+        boolean held = goose.wasFlightBlockedHorizontally() || goose.wasFlightBlockedVertically();
+        blockedTimer = held ? blockedTimer + deltaTime : Math.max(0.0f, blockedTimer - deltaTime);
+        if (blockedTimer < COVERED_STUCK_SECONDS || !isCovered()) {
+            return false;
+        }
+        blockedTimer = 0.0f;
+        if (!beginEscape()) {
+            beginLanding();
+        }
+        return true;
+    }
+
+    private boolean isCovered() {
+        return OpenSkyEscape.isCovered(goose.getWorld(), goose.getPosition(), goose.getHeight());
     }
 
     private void tickTakeoff(float deltaTime) {
@@ -298,6 +464,14 @@ public final class FlightBehavior implements Behavior {
         Vector3d target = flight.routeTarget(destination, deltaTime, routeTarget);
 
         boolean wasLifting = liftingOff;
+        if (liftingOff && goose.wasFlightBlockedVertically() && isCovered()) {
+            // Something overhead the launch did not see (or that grew there): go round it, not
+            // sideways under it.
+            if (!beginEscape()) {
+                beginLanding();
+            }
+            return;
+        }
         if (liftingOff && (position.y >= liftTargetY || goose.wasFlightBlockedVertically())) {
             liftingOff = false;
         }
@@ -330,6 +504,14 @@ public final class FlightBehavior implements Behavior {
         // translating climb" and abandon the takeoff — turning the canopy case back into the bug it
         // is meant to fix. Only a ceiling met while already translating ends the climb-out.
         boolean ceilingWhileTranslating = !wasLifting && goose.wasFlightBlockedVertically();
+        if (ceilingWhileTranslating && isCovered()) {
+            // Climbing out sideways took it in under a crown. Cruising from here is what used to
+            // strand geese in the leaves — the route has no start cell inside a tree.
+            if (!beginEscape()) {
+                beginLanding();
+            }
+            return;
+        }
         if (position.y >= flight.cruiseAltitude() || ceilingWhileTranslating
                 || takeoffTimer >= TAKEOFF_TIMEOUT) {
             phase = flock != null ? Phase.FORMATION : Phase.FREE_FLY;
@@ -385,7 +567,7 @@ public final class FlightBehavior implements Behavior {
     private void tickFreeFly(float deltaTime) {
         flight.steerAlongRoute(destination, FlightSteering.CRUISE_FLY_SPEED, deltaTime);
         if (horizontalDistance(goose.getPosition(), destination) < DEST_ARRIVE_XZ) {
-            phase = Phase.LANDING;
+            beginLanding();
         }
     }
 
@@ -395,6 +577,28 @@ public final class FlightBehavior implements Behavior {
 
         double groundY = GroundProbe.groundLevel(goose.getWorld(), position.x, position.z, position.y);
         double waterY = GroundProbe.waterSurface(goose.getWorld(), position.x, position.y, position.z);
+
+        if (!landingSiteChosen) {
+            landingSiteChosen = true;
+            hasLandingSite = LandingSite.find(goose.getWorld(), position, landingSite);
+        }
+
+        float siteDistance = hasLandingSite ? horizontalDistance(position, landingSite) : 0.0f;
+        if (hasLandingSite && siteDistance > LANDING_SITE_REACH) {
+            // The column below is a tree. Hold height and move over to the clearing first, then come
+            // straight down into it — descending on the way would clip the crowns it is avoiding.
+            Vector3f toSite = com.stonebreak.util.Positions.offset(position, landingSite);
+            toSite.y = 0.0f;
+            toSite.normalize();
+            float speed = Math.min(LANDING_APPROACH_SPEED, siteDistance * 2.0f);
+            flight.faceTravel(toSite, deltaTime);
+            velocity.x = toSite.x * speed;
+            velocity.z = toSite.z * speed;
+            // Level flight, unless a crown is in the way of the move, in which case go over it.
+            velocity.y = goose.wasFlightBlockedHorizontally() ? FlightSteering.CLIMB_SPEED : 0.0f;
+            goose.setVelocity(velocity);
+            return;
+        }
 
         velocity.y = -FlightSteering.DESCEND_SPEED;
         velocity.x *= 0.92f; // bleed off horizontal speed as it settles
@@ -448,7 +652,7 @@ public final class FlightBehavior implements Behavior {
 
     private void beginFlockLanding() {
         if (flock == null) {
-            phase = Phase.LANDING;
+            beginLanding();
             return;
         }
         // Mark the flock landing so no grounded goose joins a formation already descending — that
@@ -469,8 +673,17 @@ public final class FlightBehavior implements Behavior {
             return;
         }
         if (airborne && phase != Phase.LANDING) {
-            phase = Phase.LANDING;
+            escape.clear();
+            beginLanding();
         }
+    }
+
+    /** Starts the descent; where to touch down is chosen on its first tick. */
+    private void beginLanding() {
+        phase = Phase.LANDING;
+        landingSiteChosen = false;
+        hasLandingSite = false;
+        liftingOff = false;
     }
 
     private void leaveFlock() {
