@@ -59,7 +59,8 @@ final class CloudSiteCache {
     private static final int MAX_LEVEL = 4;
     /** Frames between far-grid rebuilds while its origin holds. */
     static final int FAR_EVERY = 4;
-    private static final long BYTES = (long) SIZE * 2 * SIZE * (8 * (1 + 4 / 3 + 1) + 1);
+    /** A, B with its mip chain (4/3), C at 8 bytes a texel (RGBA16F), D at 1 (R8). */
+    private static final long BYTES = (long) (SIZE * 2L * SIZE * (8 * (1 + 4.0 / 3 + 1) + 1));
     private int frame;
     private boolean farBuilt;
     private float farX = Float.NaN, farZ = Float.NaN;

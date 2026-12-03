@@ -11,7 +11,8 @@ package com.stonebreak.world.weather;
  * ({@link #threshold}). Every column's top goes to the lid ({@link #height}), raised and lowered
  * a little by the {@link CloudCells}. And the vertical profile stays full up to a flat top
  * (cloud_shape.glsl). Columns moist enough to rain are left alone: their convection breaks
- * through the lid.</p>
+ * through the lid. That goes for each column by its own wetness, the one that picks its
+ * {@link CloudType}, as well as for the large-scale moisture around it ({@link #deck}).</p>
  *
  * <p>The cells are closed, an unbroken deck, while the lid is strong. Under a weaker lid with
  * less cloud about they open up: their hearts clear and leave rings of cloud around the
@@ -37,8 +38,9 @@ public final class Inversion {
     public static final float ONSET = 0.5f;
     public static final float FULL = 0.7f;
     /**
-     * Large-scale moisture over which convection breaks the lid: whole below the first,
-     * gone by the second, where rain starts.
+     * Moisture over which convection breaks the lid: whole below the first, gone by the
+     * second, where rain starts. Read against the large-scale moisture and the column's own
+     * wetness, whichever is wetter.
      */
     public static final float DRY = 0.5f;
     public static final float BROKEN = CloudType.NIMBOSTRATUS_MIN_WETNESS;
@@ -87,13 +89,24 @@ public final class Inversion {
     }
 
     /**
-     * How far the deck has formed here, 0..1. It reads only smooth channels, so a whole
-     * deck forms and breaks up together. Mirrored by {@code cloudInversionDeck}.
+     * How far the deck has formed here, 0..1. Mirrored by {@code cloudInversionDeck}.
      */
     public static float deck(CloudField.Channels ch, WeatherBias bias) {
         if (bias.inversion() <= ONSET) return 0f;
+        return deck(bias, ch.wetness() + bias.wetness(), CloudField.wetness(ch, bias));
+    }
+
+    /**
+     * The deck under {@code bias}, for large-scale {@code moisture} and a column of wetness
+     * {@code wet} ({@link CloudField#wetness}). The large-scale moisture is smooth, so a whole
+     * deck forms and breaks up together; the column's own wetness keeps every column that
+     * rains ({@link #BROKEN} is where rain starts) out of the deck altogether, so the deck
+     * never adds cover to rain or caps it.
+     */
+    static float deck(WeatherBias bias, float moisture, float wet) {
+        if (bias.inversion() <= ONSET) return 0f;
         return CloudField.smoothstep(ONSET, FULL, bias.inversion())
-                * (1f - CloudField.smoothstep(DRY, BROKEN, ch.wetness() + bias.wetness()));
+                * (1f - CloudField.smoothstep(DRY, BROKEN, Math.max(moisture, wet)));
     }
 
     /** How open the deck's cells are: 0 closed, 1 open. Mirrored by {@code cloudInversionOpen}. */

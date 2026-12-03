@@ -272,7 +272,13 @@ public final class CloudField {
         return COVERAGE_THRESHOLD - COVERAGE_BIAS_SPAN * bias.coverage();
     }
 
-    /** Resolves a packed {@link #raw} cell under {@code bias}. */
+    /**
+     * Resolves a packed {@link #raw} cell under {@code bias}. Like {@link #unpack}, it has no
+     * position, so it takes an average spot in the stratocumulus cells: under an
+     * {@link Inversion} it misses the open cells' holes and the lid's relief, so it differs from
+     * the cloud as drawn. Resolve {@link #sample} or {@link #channelsAt} where an inversion may
+     * be at work.
+     */
     public static CloudColumn resolve(int raw, WeatherBias bias) {
         return resolve(unpack(raw), bias);
     }
@@ -328,20 +334,19 @@ public final class CloudField {
         float storm = organisedStorm(ch, bias);
         float c = coverage(ch.cumulus(), ch.organisation(), org) + ORGANISED_COVERAGE_LIFT * storm;
 
+        // The column's own wetness picks its type, and whether it rains.
+        float wet = wetness(ch, bias, org, storm);
+
         float t = coverageThreshold(bias);
         // Under an inversion the cover fills in, and its open cells clear. Only the density
         // changes: how far a cloud has grown (below) is still what its own noise says.
-        float deck = Inversion.deck(ch, bias);
+        // Columns that rain stay out of the deck.
+        float deck = Inversion.deck(bias, ch.wetness() + bias.wetness(), wet);
         float open = Inversion.openness(bias);
         float filled = Inversion.threshold(t, deck);
         float density = smoothstep(filled, filled + COVERAGE_EDGE, c) * Inversion.kept(ch.cell(), open, deck);
         if (density <= 0f) return CloudColumn.CLEAR;
 
-        // Scattered storms follow the cumulus blobs a little, so their towers
-        // rise as separate cells out of a rain area; an organised system is one
-        // type throughout, and an organised storm one tower.
-        float cellular = (1f - WETNESS_CELL_WEIGHT) * ch.wetness() + WETNESS_CELL_WEIGHT * ch.cumulus();
-        float wet = cellular + (ch.wetness() - cellular) * org + ORGANISED_WETNESS_LIFT * storm + bias.wetness();
         CloudType type = CloudType.forWetness(wet);
         float height = type.maxHeight;
         if (type.storm) {
@@ -354,6 +359,24 @@ public final class CloudField {
         float tall = Inversion.height(height * build, type.baseY, density, Inversion.lid(ch.cell(), open), deck);
         int voxels = Math.max(1, (int) Math.floor(tall / VOXEL + 0.5f));
         return new CloudColumn(density, type, type.baseY, type.baseY + voxels * VOXEL, build, wet);
+    }
+
+    /**
+     * A column's own wetness under {@code bias}: it picks the column's {@link CloudType}, and
+     * so whether it rains. Mirrored by {@code cloudWetness} in cloud_field.glsl.
+     */
+    public static float wetness(Channels ch, WeatherBias bias) {
+        return wetness(ch, bias, organised(ch, bias), organisedStorm(ch, bias));
+    }
+
+    /**
+     * Scattered storms follow the cumulus blobs a little, so their towers rise as separate
+     * cells out of a rain area; an organised system is one type throughout, and an organised
+     * storm one tower.
+     */
+    private static float wetness(Channels ch, WeatherBias bias, float org, float storm) {
+        float cellular = (1f - WETNESS_CELL_WEIGHT) * ch.wetness() + WETNESS_CELL_WEIGHT * ch.cumulus();
+        return cellular + (ch.wetness() - cellular) * org + ORGANISED_WETNESS_LIFT * storm + bias.wetness();
     }
 
     /**

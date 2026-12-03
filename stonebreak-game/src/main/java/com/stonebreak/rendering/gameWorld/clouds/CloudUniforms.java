@@ -50,11 +50,13 @@ public final class CloudUniforms {
     static final int SITE_CACHE_B_TEXTURE_UNIT = 28;
     static final int SITE_CACHE_C_TEXTURE_UNIT = 29;
     /**
-     * Units of the stratocumulus cells and the site cache's deck: the next free ones, since 5-30
-     * are taken. GL guarantees at least 48 units in all, however few a single stage may use.
+     * Units of the stratocumulus cells and the site cache's deck. 5-30 are taken, and 30-39
+     * are the engine's model shaders' (palette, skin influences, morphs, normal rings), so
+     * these sit above both: a model shader that ever reads the clouds keeps its samplers
+     * apart. GL guarantees at least 48 units in all, however few a single stage may use.
      */
-    static final int CLOUD_CELLS_TEXTURE_UNIT = 31;
-    static final int SITE_CACHE_D_TEXTURE_UNIT = 32;
+    static final int CLOUD_CELLS_TEXTURE_UNIT = 40;
+    static final int SITE_CACHE_D_TEXTURE_UNIT = 41;
     /** Blocks per wrap of {@code u_cloudOffset} (and of the cloud map). */
     public static final int MAP_PERIOD_BLOCKS = CloudMap.PERIOD_BLOCKS;
 

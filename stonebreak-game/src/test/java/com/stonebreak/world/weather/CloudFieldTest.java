@@ -400,6 +400,39 @@ class CloudFieldTest {
         }
     }
 
+    /**
+     * A half-formed deck (large-scale moisture between {@link Inversion#DRY} and rain) still
+     * leaves alone a column whose own wetness rains: no extra cover for it, no lid over it.
+     */
+    @Test
+    void aColumnThatRainsBreaksAHalfFormedDeck() {
+        WeatherBias capped = new WeatherBias(0.3f, 0.3f, 1f), free = new WeatherBias(0.3f, 0.3f, 0f);
+        // Large-scale moisture 0.28 + 0.3 = 0.58, short of rain; unorganised, so the
+        // cumulus noise lifts or lowers each column's own wetness.
+        CloudField.Channels dry = new CloudField.Channels(0.2f, 0.28f, 0.5f, 0.3f, 0.5f);
+        assertTrue(Inversion.deck(dry, capped) > 0.25f, "the deck is half formed: " + Inversion.deck(dry, capped));
+        for (float cumulus : new float[]{0.8f, 0.9f, 1f}) {
+            for (float cell : new float[]{0f, 0.5f, 1f}) {
+                CloudField.Channels ch = new CloudField.Channels(cumulus, 0.28f, 0.5f, 0.3f, cell);
+                assertTrue(CloudField.wetness(ch, capped) >= CloudType.NIMBOSTRATUS_MIN_WETNESS, "this column rains");
+                assertEquals(0f, Inversion.deck(ch, capped), 0f);
+                assertEquals(CloudField.resolve(ch, free), CloudField.resolve(ch, capped),
+                        "cumulus " + cumulus + " rains, so the inversion changes nothing");
+            }
+        }
+    }
+
+    @Test
+    void wetnessIsTheColumnsOwn() {
+        CloudField field = new CloudField(SEED);
+        WeatherBias bias = new WeatherBias(0.5f, 0.2f, 0f);
+        for (int x = 0; x < 3000; x += 97) {
+            CloudField.Channels ch = field.sample(x, 0.37 * x);
+            CloudColumn col = CloudField.resolve(ch, bias);
+            if (!col.isClear()) assertEquals(col.wet(), CloudField.wetness(ch, bias), 0f);
+        }
+    }
+
     @Test
     void theLidIsWhereColumnsCanReachIt() {
         assertEquals(0, Inversion.CAP_Y % CloudField.VOXEL, "or snapping would lift tops through it");

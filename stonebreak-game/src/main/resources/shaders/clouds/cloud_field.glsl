@@ -101,12 +101,27 @@ float cloudStorminess(vec4 raw, vec3 bias) {
     return smoothstep(u_cloudWetSplits.y, u_cloudWetSplits.z, raw.g + bias.y);
 }
 
-// Inversion.deck: how far the stratocumulus deck has formed here, 0..1. Rain
-// and storms break through the lid.
-float cloudInversionDeck(vec4 raw, vec3 bias) {
+// CloudField.wetness: a column's own wetness, which picks its type (and so
+// whether it rains). `organised` and `organisedStorm` as cloudResolve has them.
+float cloudWetnessOf(vec4 raw, vec3 bias, float organised, float organisedStorm) {
+    float cellular = mix(raw.g, raw.r, u_cloudCellWetness);
+    return mix(cellular, raw.g, organised) + u_cloudOrganisedLift.y * organisedStorm + bias.y;
+}
+
+float cloudWetness(vec4 raw, vec3 bias) {
+    float organisation = smoothstep(u_cloudOrganised.y, u_cloudOrganised.z, raw.a);
+    float storminess = cloudStorminess(raw, bias);
+    return cloudWetnessOf(raw, bias, organisation * mix(u_cloudOrganised.w, 1.0, storminess),
+            organisation * storminess);
+}
+
+// Inversion.deck: how far the stratocumulus deck has formed here, 0..1, for a
+// column of wetness `wet`. Rain and storms break through the lid: the large-scale
+// moisture or the column's own, whichever is wetter.
+float cloudInversionDeck(vec4 raw, vec3 bias, float wet) {
     if (bias.z <= u_inversion.x) return 0.0;
     return smoothstep(u_inversion.x, u_inversion.y, bias.z)
-            * (1.0 - smoothstep(u_inversion.z, u_inversion.w, raw.g + bias.y));
+            * (1.0 - smoothstep(u_inversion.z, u_inversion.w, max(raw.g + bias.y, wet)));
 }
 
 // Inversion.openness: 0 = closed cells, 1 = open.
@@ -140,18 +155,19 @@ CloudColumn cloudResolve(vec4 raw, vec3 bias, float cell) {
     float merged = mix(raw.r, raw.a, u_cloudOrganised.x);
     float coverage = scattered + organised * max(0.0, merged - scattered)
             + u_cloudOrganisedLift.x * organisedStorm;
+    // The column's own wetness picks its type, and whether it rains.
+    float wet = cloudWetnessOf(raw, bias, organised, organisedStorm);
     float threshold = u_cloudThreshold - u_cloudBiasSpan * bias.x;
     // Under an inversion the cover fills in (Inversion.threshold), and its open
-    // cells clear (Inversion.kept). Only the density changes.
-    float deck = cloudInversionDeck(raw, bias);
+    // cells clear (Inversion.kept). Only the density changes. Columns that rain
+    // stay out of the deck.
+    float deck = cloudInversionDeck(raw, bias, wet);
     float open = cloudInversionOpen(bias);
     float filled = threshold + (min(threshold, u_inversionShape.z) - threshold) * deck;
     col.density = smoothstep(filled, filled + u_cloudEdge, coverage)
             * (1.0 - deck * open * smoothstep(u_inversionHole.x, u_inversionHole.y, cell));
     col.deck = deck;
     col.lid = cloudInversionLid(cell, open);
-    float cellular = mix(raw.g, raw.r, u_cloudCellWetness);
-    float wet = mix(cellular, raw.g, organised) + u_cloudOrganisedLift.y * organisedStorm + bias.y;
     col.wet = wet;
     col.type = cloudTypeOf(wet);
     col.base = u_cloudTypeBase[col.type];
@@ -274,7 +290,8 @@ CloudColumn cloudColumnOver(vec2 xz, CloudRelief r, out vec2 shift) {
 float cloudDeckAt(vec2 xz, vec2 flow) {
     vec3 bias = cloudWeatherAt(xz);
     if (bias.z <= u_inversion.x) return 0.0;
-    return cloudInversionDeck(cloudMapCubic(xz + u_cloudOffset + flow), bias);
+    vec4 raw = cloudMapCubic(xz + u_cloudOffset + flow);
+    return cloudInversionDeck(raw, bias, cloudWetness(raw, bias));
 }
 
 CloudColumn cloudColumnAt(vec2 xz, out vec2 shift) {
