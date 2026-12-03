@@ -302,6 +302,7 @@
       "waterShaderEnabled": true,
       "cloudsEnabled": true,
       "godRaysEnabled": true,
+      "bloomEnabled": true,
       "shadowsEnabled": true,
       "playerNameTagsEnabled": true,
       "pauseSingleplayerWorld": false,

@@ -58,6 +58,7 @@ public class ActionHandler {
             case WATER_SHADER -> toggleWaterShader();
             case CLOUDS_ENABLED -> toggleClouds();
             case GOD_RAYS -> toggleGodRays();
+            case BLOOM -> toggleBloom();
             case SHADOWS -> toggleShadows();
             case SHADOW_QUALITY -> stateManager.getShadowQualityButton().toggle();
             case SHADOW_DISTANCE -> {} // Shadow distance handled by mouse/keyboard interaction
@@ -345,6 +346,15 @@ public class ActionHandler {
         boolean currentValue = settings.getGodRaysEnabled();
         settings.setGodRaysEnabled(!currentValue);
         System.out.println("God rays toggled to: " + (!currentValue ? "ON" : "OFF"));
+    }
+
+    /**
+     * Toggles the sun's glow: the aureole round it, the land haze that matches it and the god rays.
+     */
+    public void toggleBloom() {
+        boolean now = !settings.getBloomEnabled();
+        settings.setBloomEnabled(now);
+        System.out.println("Bloom toggled to: " + (now ? "ON" : "OFF"));
     }
 
     /**

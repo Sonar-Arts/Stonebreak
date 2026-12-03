@@ -38,6 +38,7 @@ public final class SettingsFixtures {
         s.setWaterShaderEnabled(true);
         s.setCloudsEnabled(true);
         s.setGodRaysEnabled(false);
+        s.setBloomEnabled(true);
         s.setShadowsEnabled(true);
         s.setShadowQuality("MEDIUM");
         s.setShadowDistance(96);
@@ -49,7 +50,7 @@ public final class SettingsFixtures {
         s.setVsyncEnabled(true);
         s.setMaxFps(144);
         s.setVerticalRenderDistance(128);
-        // Rows added after the captures froze (#447 Vertical Render Distance): a new setting is not a rendering
+        // Rows added after the captures froze (#447 Vertical Render Distance, Bloom): a new setting is not a rendering
         // change, so the gate replays the frozen row lists.
         CategoryState.hideRows(ROWS_AFTER_CAPTURE);
         return before;
@@ -57,7 +58,7 @@ public final class SettingsFixtures {
 
     /** Setting rows the frozen captures predate, hidden while a fixture is pinned. */
     static final java.util.Set<CategoryState.SettingType> ROWS_AFTER_CAPTURE =
-        java.util.Set.of(CategoryState.SettingType.VERTICAL_RENDER_DISTANCE);
+        java.util.Set.of(CategoryState.SettingType.VERTICAL_RENDER_DISTANCE, CategoryState.SettingType.BLOOM);
 
     public static void restore(UiValue.Obj before) {
         CategoryState.hideRows(java.util.Set.of());

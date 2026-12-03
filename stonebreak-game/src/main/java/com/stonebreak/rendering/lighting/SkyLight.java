@@ -121,8 +121,9 @@ public record SkyLight(
     private static final Vector3f CIVIL_HORIZON = new Vector3f(0.30f, 0.30f, 0.42f);
     private static final Vector3f NAUTICAL_ZENITH = new Vector3f(0.09f, 0.11f, 0.29f);
     private static final Vector3f NAUTICAL_HORIZON = new Vector3f(0.18f, 0.17f, 0.30f);
-    // The night sky at half the blue it used to be painted with: the final pass's Purkinje
-    // grade supplies the rest (see the class comment).
+    // The night sky with a little over half the blue cast (blue over the grey of red and green)
+    // it used to be painted with: the final pass's Purkinje grade supplies the rest (see the
+    // class comment).
     private static final Vector3f FULL_MOON_ZENITH = new Vector3f(0.066f, 0.074f, 0.131f);
     private static final Vector3f FULL_MOON_HORIZON = new Vector3f(0.099f, 0.108f, 0.156f);
     private static final Vector3f NEW_MOON_ZENITH = new Vector3f(0.010f, 0.011f, 0.022f);
@@ -177,6 +178,8 @@ public record SkyLight(
      * pre-HDR one: the curve's shoulder wants a little under 1.
      */
     public static final float DAY_EXPOSURE = 0.82f;
+    /** Sun elevation (degrees) at the blue hour's end, where the exposure starts to rise. */
+    static final float BLUE_HOUR_END = -6f;
     /** Exposure at the end of nautical twilight, where the sky has dimmed past the curve's knee. */
     static final float NAUTICAL_EXPOSURE = 1.0f;
     /**
@@ -337,19 +340,20 @@ public record SkyLight(
 
     /**
      * The exposure for a sun {@code sunElevation} degrees up: {@link #DAY_EXPOSURE} down to the
-     * blue hour's end (−6°), {@link #NAUTICAL_EXPOSURE} at nautical dusk (−12°), and the night's
+     * blue hour's end ({@link #BLUE_HOUR_END}), {@link #NAUTICAL_EXPOSURE} at nautical dusk (−12°), and the night's
      * by astronomical dusk (−18°), between {@link #NEW_MOON_EXPOSURE} and
      * {@link #FULL_MOON_EXPOSURE} by the moon's light. Eased in log space, as the eye adapts.
      */
     static float exposure(float sunElevation, float moonLight) {
-        float night = (float) Math.exp(lerp((float) Math.log(NEW_MOON_EXPOSURE),
-                (float) Math.log(FULL_MOON_EXPOSURE), moonLight));
-        float ev;
-        if (sunElevation >= -6f) {
+        if (sunElevation >= BLUE_HOUR_END) {
             return DAY_EXPOSURE;
-        } else if (sunElevation >= NAUTICAL) {
-            ev = lerp(log2(DAY_EXPOSURE), log2(NAUTICAL_EXPOSURE), smoothstep(-6f, NAUTICAL, sunElevation));
+        }
+        float ev;
+        if (sunElevation >= NAUTICAL) {
+            ev = lerp(log2(DAY_EXPOSURE), log2(NAUTICAL_EXPOSURE), smoothstep(BLUE_HOUR_END, NAUTICAL, sunElevation));
         } else {
+            float night = (float) Math.exp(lerp((float) Math.log(NEW_MOON_EXPOSURE),
+                    (float) Math.log(FULL_MOON_EXPOSURE), moonLight));
             ev = lerp(log2(NAUTICAL_EXPOSURE), log2(night), smoothstep(NAUTICAL, ASTRONOMICAL, sunElevation));
         }
         return (float) Math.pow(2.0, ev);

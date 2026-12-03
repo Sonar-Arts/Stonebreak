@@ -55,6 +55,7 @@ public final class SettingsMenu {
                 actionHandler::toggleWaterShader,
                 actionHandler::toggleClouds,
                 actionHandler::toggleGodRays,
+                actionHandler::toggleBloom,
                 actionHandler::toggleShadows,
                 actionHandler::onShadowQualityChange,
                 actionHandler::onShadowDistanceChange,

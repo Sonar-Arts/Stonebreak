@@ -44,6 +44,7 @@ public final class StateManager {
     private MButton waterShaderButton;
     private MButton cloudsButton;
     private MButton godRaysButton;
+    private MButton bloomButton;
     private MButton shadowsButton;
     private MDropdown shadowQualityButton;
     private MSlider shadowDistanceSlider;
@@ -85,6 +86,7 @@ public final class StateManager {
             case WATER_SHADER     -> waterShaderButton;
             case CLOUDS_ENABLED   -> cloudsButton;
             case GOD_RAYS         -> godRaysButton;
+            case BLOOM            -> bloomButton;
             case SHADOWS          -> shadowsButton;
             case SHADOW_QUALITY   -> shadowQualityButton;
             case SHADOW_DISTANCE  -> shadowDistanceSlider;
@@ -255,6 +257,7 @@ public final class StateManager {
         waterShaderButton = new MButton(waterShaderLabel()).size(bw, bh);
         cloudsButton = new MButton(cloudsLabel()).size(bw, bh);
         godRaysButton = new MButton(godRaysLabel()).size(bw, bh);
+        bloomButton = new MButton(bloomLabel()).size(bw, bh);
         shadowsButton = new MButton(shadowsLabel()).size(bw, bh);
 
         shadowQualityButton = new MDropdown("Shadow Quality", SettingsConfig.SHADOW_QUALITY_NAMES).itemHeight(dih);
@@ -319,7 +322,7 @@ public final class StateManager {
         for (MWidget w : new MWidget[]{
                 applyButton, backButton, resolutionButton, crosshairStyleButton,
                 volumeSlider, musicVolumeSlider, musicEnabledButton, crosshairSizeSlider, playerNameTagsButton, pauseWorldButton, hideArmWithHudButton, liveMenuBackgroundButton, leafTransparencyButton, connectedShapesButton, waterShaderButton,
-                cloudsButton, godRaysButton, shadowsButton, shadowQualityButton, shadowDistanceSlider,
+                cloudsButton, godRaysButton, bloomButton, shadowsButton, shadowQualityButton, shadowDistanceSlider,
                 smoothLightingButton, particlesButton, particleDensitySlider, renderDistanceSlider, verticalRenderDistanceSlider, lodDistanceSlider,
                 lodEnabledButton, lodQualityButton, vsyncButton, maxFpsSlider, uiScaleSlider, keepUiScaleButton, revertUiScaleButton}) {
             w.scaleText(true);
@@ -356,6 +359,7 @@ public final class StateManager {
         waterShaderButton.size(bw, bh);
         cloudsButton.size(bw, bh);
         godRaysButton.size(bw, bh);
+        bloomButton.size(bw, bh);
         shadowsButton.size(bw, bh);
         shadowQualityButton.size(bw, bh).itemHeight(dih);
         shadowDistanceSlider.size(sw, sh);
@@ -393,7 +397,7 @@ public final class StateManager {
                              Runnable liveMenuBackgroundAction,
                              Runnable leafTransparencyAction, Runnable connectedShapesAction,
                              Runnable waterShaderAction,
-                             Runnable cloudsAction, Runnable godRaysAction, Runnable shadowsAction,
+                             Runnable cloudsAction, Runnable godRaysAction, Runnable bloomAction, Runnable shadowsAction,
                              Runnable shadowQualityAction,
                              java.util.function.Consumer<Float> shadowDistanceAction,
                              Runnable smoothLightingAction,
@@ -426,6 +430,7 @@ public final class StateManager {
         waterShaderButton.setOnClick(waterShaderAction);
         cloudsButton.setOnClick(cloudsAction);
         godRaysButton.setOnClick(godRaysAction);
+        bloomButton.setOnClick(bloomAction);
         shadowsButton.setOnClick(shadowsAction);
         shadowQualityButton.setOnSelectionChanged(shadowQualityAction);
         shadowDistanceSlider.setOnChange(shadowDistanceAction);
@@ -481,6 +486,7 @@ public final class StateManager {
         waterShaderButton.setSelected(false);
         cloudsButton.setSelected(false);
         godRaysButton.setSelected(false);
+        bloomButton.setSelected(false);
         shadowsButton.setSelected(false);
         shadowQualityButton.setSelected(false);
         shadowDistanceSlider.setSelected(false);
@@ -551,6 +557,7 @@ public final class StateManager {
         waterShaderButton.setText(waterShaderLabel());
         cloudsButton.setText(cloudsLabel());
         godRaysButton.setText(godRaysLabel());
+        bloomButton.setText(bloomLabel());
         shadowsButton.setText(shadowsLabel());
         shadowQualityButton.setText("Shadow Quality: " + SettingsConfig.SHADOW_QUALITY_NAMES[selectedShadowQualityIndex]);
         shadowDistanceSlider.setLabel(shadowDistanceLabel());
@@ -605,6 +612,10 @@ public final class StateManager {
 
     private String godRaysLabel() {
         return "God Rays: " + (settings.getGodRaysEnabled() ? "ON" : "OFF");
+    }
+
+    private String bloomLabel() {
+        return "Bloom: " + (settings.getBloomEnabled() ? "ON" : "OFF");
     }
 
     private String shadowsLabel() {
@@ -726,6 +737,7 @@ public final class StateManager {
     public MButton getWaterShaderButton() { return waterShaderButton; }
     public MButton getCloudsButton() { return cloudsButton; }
     public MButton getGodRaysButton() { return godRaysButton; }
+    public MButton getBloomButton() { return bloomButton; }
     public MButton getShadowsButton() { return shadowsButton; }
     public MDropdown getShadowQualityButton() { return shadowQualityButton; }
     public MDropdown getLodQualityButton() { return lodQualityButton; }

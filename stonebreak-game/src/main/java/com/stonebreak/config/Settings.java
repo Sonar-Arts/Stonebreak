@@ -22,6 +22,8 @@ public class Settings {
     private static Settings instance;
     private static final Path SETTINGS_FILE = Paths.get("settings.json");
     private static final ObjectMapper MAPPER = new ObjectMapper();
+    /** {@code -Dstonebreak.bloom=off}: the sun's glow off for this run only (see {@link #isBloomActive()}). */
+    private static final boolean BLOOM_DEV_OFF = "off".equalsIgnoreCase(System.getProperty("stonebreak.bloom"));
     
     // Default settings
     private int windowWidth = 1280;
@@ -423,7 +425,6 @@ public class Settings {
         return bloomEnabled && !BLOOM_DEV_OFF;
     }
 
-    private static final boolean BLOOM_DEV_OFF = "off".equalsIgnoreCase(System.getProperty("stonebreak.bloom"));
     public boolean getShadowsEnabled() { return shadowsEnabled; }
     public boolean getPlayerNameTagsEnabled() { return playerNameTagsEnabled; }
     public boolean getPauseSingleplayerWorld() { return pauseSingleplayerWorld; }

@@ -97,6 +97,7 @@ public final class InputHandler {
             case WATER_SHADER -> { if (direction != 0) actionHandler.toggleWaterShader(); }
             case CLOUDS_ENABLED -> { if (direction != 0) actionHandler.toggleClouds(); }
             case GOD_RAYS -> { if (direction != 0) actionHandler.toggleGodRays(); }
+            case BLOOM -> { if (direction != 0) actionHandler.toggleBloom(); }
             case SHADOWS -> { if (direction != 0) actionHandler.toggleShadows(); }
             case SHADOW_QUALITY -> adjustShadowQuality(direction);
             case SHADOW_DISTANCE -> adjustSlider(stateManager.getShadowDistanceSlider(), direction * SettingsConfig.SHADOW_DISTANCE_STEP);
