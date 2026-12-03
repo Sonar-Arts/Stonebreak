@@ -1,7 +1,6 @@
 package com.stonebreak.rendering.gameWorld.clouds;
 
 import com.openmason.engine.rendering.shaders.ShaderProgram;
-import com.stonebreak.world.weather.CloudType;
 import org.joml.Vector4f;
 import org.lwjgl.opengl.GL13;
 
@@ -51,8 +50,7 @@ public final class CloudsInFront {
         glGetIntegerv(GL_VIEWPORT, VIEWPORT);
         shader.setVec4("u_cloudViewport", VIEWPORT_VEC.set(VIEWPORT[0], VIEWPORT[1],
                 Math.max(1, VIEWPORT[2]), Math.max(1, VIEWPORT[3])));
-        shader.setFloat("u_cloudSlabBottom", CloudType.slabBottom());
-        shader.setFloat("u_cloudSlabTop", CloudType.slabTop());
+        CloudUniforms.applyLayersTo(shader);
         shader.setBool("u_cloudsInFront", buffer != 0);
         return new Bindings(previous, previousDistance);
     }

@@ -1,9 +1,12 @@
 package com.stonebreak.rendering.gameWorld.clouds;
 
 import com.openmason.engine.rendering.shaders.ShaderProgram;
+import com.stonebreak.world.weather.CloudCells;
 import com.stonebreak.world.weather.CloudColumn;
 import com.stonebreak.world.weather.CloudField;
 import com.stonebreak.world.weather.CloudType;
+import com.stonebreak.world.weather.Inversion;
+import com.stonebreak.world.weather.MidDeck;
 import com.stonebreak.world.weather.TerrainFlow;
 import com.stonebreak.world.weather.WeatherMap;
 import com.stonebreak.world.weather.WeatherBias;
@@ -46,6 +49,12 @@ public final class CloudUniforms {
     static final int SITE_CACHE_A_TEXTURE_UNIT = 27;
     static final int SITE_CACHE_B_TEXTURE_UNIT = 28;
     static final int SITE_CACHE_C_TEXTURE_UNIT = 29;
+    /**
+     * Units of the stratocumulus cells and the site cache's deck: the next free ones, since 5-30
+     * are taken. GL guarantees at least 48 units in all, however few a single stage may use.
+     */
+    static final int CLOUD_CELLS_TEXTURE_UNIT = 31;
+    static final int SITE_CACHE_D_TEXTURE_UNIT = 32;
     /** Blocks per wrap of {@code u_cloudOffset} (and of the cloud map). */
     public static final int MAP_PERIOD_BLOCKS = CloudMap.PERIOD_BLOCKS;
 
@@ -61,13 +70,32 @@ public final class CloudUniforms {
     private static final Vector2f FLOW_PASS = new Vector2f(TerrainFlow.PASS_MASS_LO, TerrainFlow.PASS_MASS_HI);
     private static final Vector4f ORGANISED = new Vector4f(CloudField.ORGANISED_WEIGHT,
             CloudField.ORGANISED_LO, CloudField.ORGANISED_HI, CloudField.FAIR_ORGANISATION);
+    private static final Vector4f MID_DECK_OPTICS = new Vector4f(MidDeck.ALTOSTRATUS_SIGMA,
+            MidDeck.ALTOCUMULUS_SIGMA, MidDeck.ALBEDO, MidDeck.MIN_THICKNESS);
+    private static final Vector3f MID_DECK_COVER = new Vector3f(MidDeck.COVER_THRESHOLD,
+            MidDeck.COVER_BIAS_SPAN, MidDeck.COVER_EDGE);
+    private static final Vector4f MID_DECK_TILES = new Vector4f(MidDeck.COVER_TILE, MidDeck.PATCH_TILE,
+            MidDeck.CELL_TILE, MidDeck.ROLL_TILE);
+    private static final Vector2f MID_DECK_SLICE = new Vector2f(MidDeck.SLICE_TILE_ALONG, MidDeck.SLICE_TILE_ACROSS);
+    private static final Vector3f WIND_FRAME = new Vector3f(MidDeck.WIND_AXIS_X, MidDeck.WIND_AXIS_Z,
+            MidDeck.windFrameScale());
+    private static final Vector4f VIRGA = new Vector4f(MidDeck.VIRGA_MIN_LENGTH, MidDeck.VIRGA_MAX_LENGTH,
+            MidDeck.VIRGA_SIGMA, MidDeck.VIRGA_ALBEDO);
+    private static final Vector2f VIRGA_WET = new Vector2f(MidDeck.VIRGA_MIN_WETNESS, MidDeck.VIRGA_RAIN_MARGIN);
+    private static final Vector4f INVERSION = new Vector4f(Inversion.ONSET, Inversion.FULL,
+            Inversion.DRY, Inversion.BROKEN);
+    private static final Vector4f INVERSION_SHAPE = new Vector4f(Inversion.CAP_Y, Inversion.RELIEF,
+            Inversion.DECK_THRESHOLD, Inversion.EDGE_RISE);
+    private static final Vector4f INVERSION_OPEN = new Vector4f(Inversion.CLOSED_LO, Inversion.CLOSED_HI,
+            Inversion.OPEN_COVERAGE_LO, Inversion.OPEN_COVERAGE_HI);
+    private static final Vector2f INVERSION_HOLE = new Vector2f(Inversion.HOLE_LO, Inversion.HOLE_HI);
     private static final Vector2f LEAN = new Vector2f(CloudField.windDirX() * CloudField.SHEAR,
             CloudField.windDirZ() * CloudField.SHEAR);
     private static final Vector2f WIND_DIR = new Vector2f(CloudField.windDirX(), CloudField.windDirZ());
     private static final Vector2f ORGANISED_LIFT = new Vector2f(CloudField.ORGANISED_COVERAGE_LIFT,
             CloudField.ORGANISED_WETNESS_LIFT);
     /** The weather is applied on the GPU; the threshold uniform is the unbiased one. */
-    private static final WeatherBias NO_BIAS = new WeatherBias(0f, 0f);
+    private static final WeatherBias NO_BIAS = new WeatherBias(0f, 0f, 0f);
     private static final Vector3f WET_SPLITS = new Vector3f(
             CloudType.STRATUS_MAX_WETNESS,
             CloudType.NIMBOSTRATUS_MIN_WETNESS,
@@ -95,19 +123,21 @@ public final class CloudUniforms {
     private int weatherTexture;
     private int terrainTexture;
     private int terrainFlowTexture;
+    private int cellsTexture;
     private int shapeNoise;
     private int detailNoise;
     private int curlNoise;
     private float shapeRise;
     private float detailRise;
 
-    void prepare(int mapTexture, int weatherTexture, int terrainTexture, int terrainFlowTexture,
+    void prepare(int mapTexture, int weatherTexture, int terrainTexture, int terrainFlowTexture, int cellsTexture,
                  double renderToCloudX, double renderToCloudZ, double renderToWorldX, double renderToWorldZ,
                  Vector3f sunDirection, boolean shadowsEnabled) {
         this.mapTexture = mapTexture;
         this.weatherTexture = weatherTexture;
         this.terrainTexture = terrainTexture;
         this.terrainFlowTexture = terrainFlowTexture;
+        this.cellsTexture = cellsTexture;
         // Reduced modulo the map period in double precision; the shader's cell
         // lookups wrap at the same period, so nothing it sees changes. The
         // weather and terrain maps wrap at that period too.
@@ -167,6 +197,7 @@ public final class CloudUniforms {
         bind(WEATHER_MAP_TEXTURE_UNIT, weatherTexture);
         bind(TERRAIN_MAP_TEXTURE_UNIT, terrainTexture);
         bind(TERRAIN_FLOW_TEXTURE_UNIT, terrainFlowTexture);
+        bind(CLOUD_CELLS_TEXTURE_UNIT, cellsTexture);
         GL13.glActiveTexture(previous);
 
         shader.setInt("u_cloudMap", CLOUD_MAP_TEXTURE_UNIT);
@@ -196,6 +227,12 @@ public final class CloudUniforms {
         shader.setVec4("u_cloudTypeSigma", TYPE_SIGMA);
         shader.setVec4("u_cloudTypeAlbedo", TYPE_ALBEDO);
         shader.setVec4("u_cloudTypeRain", TYPE_RAIN);
+        shader.setInt("u_cloudCells", CLOUD_CELLS_TEXTURE_UNIT);
+        shader.setFloat("u_cloudCellsTile", CloudCells.TILE_BLOCKS);
+        shader.setVec4("u_inversion", INVERSION);
+        shader.setVec4("u_inversionShape", INVERSION_SHAPE);
+        shader.setVec4("u_inversionOpen", INVERSION_OPEN);
+        shader.setVec2("u_inversionHole", INVERSION_HOLE);
         shader.setFloat("u_cloudTypeBlend", CloudType.TYPE_BLEND);
         shader.setFloat("u_cloudSmallRain", CloudColumn.SMALL_CLOUD_RAIN);
         shader.setBool("u_cloudShadowsEnabled", shadowsEnabled && mapTexture != 0);
@@ -203,6 +240,36 @@ public final class CloudUniforms {
         shader.setFloat("u_cloudShadowY", SHADOW_Y);
         shader.setVec2("u_cloudLean", LEAN);
         shader.setFloat("u_cloudLeanPivot", CloudField.SHEAR_PIVOT_Y);
+    }
+
+    /**
+     * Applies the {@code cloud_layers.glsl} uniforms (the altitudes of the cloud layers)
+     * to a BOUND shader. Every pass that sorts a surface against the clouds takes them
+     * from here, so they all agree on where the layers are.
+     */
+    public static void applyLayersTo(ShaderProgram shader) {
+        shader.setFloat("u_slabBottom", CloudType.slabBottom());
+        shader.setFloat("u_slabTop", CloudType.slabTop());
+        shader.setBool("u_midDeckOn", MidDeck.ENABLED);
+        shader.setFloat("u_midDeckBottom", MidDeck.BOTTOM_Y);
+        shader.setFloat("u_midDeckTop", MidDeck.TOP_Y);
+        shader.setFloat("u_virgaBottom", MidDeck.VIRGA_BOTTOM_Y);
+    }
+
+    /**
+     * Applies the {@code mid_deck.glsl} uniforms to a BOUND shader that {@link #applyTo},
+     * {@link #applyShapeTo} and {@link #applyLayersTo} also set up: it reads their weather
+     * map, noise and layer altitudes.
+     */
+    static void applyMidDeckTo(ShaderProgram shader) {
+        shader.setVec4("u_midDeckOptics", MID_DECK_OPTICS);
+        shader.setVec3("u_midDeckCover", MID_DECK_COVER);
+        shader.setVec4("u_midDeckTiles", MID_DECK_TILES);
+        shader.setVec2("u_midDeckSlice", MID_DECK_SLICE);
+        shader.setFloat("u_midDeckShadow", MidDeck.MAX_SHADOW_DEPTH);
+        shader.setVec4("u_virga", VIRGA);
+        shader.setVec2("u_virgaWet", VIRGA_WET);
+        shader.setFloat("u_virgaHook", MidDeck.VIRGA_HOOK);
     }
 
     /**
@@ -229,11 +296,13 @@ public final class CloudUniforms {
         shader.setInt("u_curlNoise", CURL_NOISE_TEXTURE_UNIT);
         shader.setFloat("u_curlTile", CloudNoiseTextures.CURL_TILE_BLOCKS);
         shader.setVec2("u_cloudWindDir", WIND_DIR);
+        shader.setVec3("u_windFrame", WIND_FRAME);
         // The site cache is off unless CloudSiteCache.applyTo turns it on (the march); its samplers still get
         // their own units so they never alias another sampler type on unit 0.
         shader.setBool("u_siteCacheOn", false);
         shader.setInt("u_siteCacheA", SITE_CACHE_A_TEXTURE_UNIT);
         shader.setInt("u_siteCacheB", SITE_CACHE_B_TEXTURE_UNIT);
         shader.setInt("u_siteCacheC", SITE_CACHE_C_TEXTURE_UNIT);
+        shader.setInt("u_siteCacheD", SITE_CACHE_D_TEXTURE_UNIT);
     }
 }

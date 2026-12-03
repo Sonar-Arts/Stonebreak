@@ -10,8 +10,9 @@ import java.util.Arrays;
  * its new value, so a {@code /weather} change rolls in instead of popping.
  *
  * <p>The single source of local weather for both sides: rain and lightning
- * {@link #sample} it here, and the renderer uploads {@link #coverage} and
- * {@link #wetness} for the clouds, which filter it the same bilinear way.</p>
+ * {@link #sample} it here, and the renderer uploads {@link #coverage},
+ * {@link #wetness} and {@link #inversion} for the clouds, which filter them the
+ * same bilinear way.</p>
  */
 public final class WeatherMap {
 
@@ -25,8 +26,10 @@ public final class WeatherMap {
 
     private final float[] coverage = new float[SIZE * SIZE];
     private final float[] wetness = new float[SIZE * SIZE];
+    private final float[] inversion = new float[SIZE * SIZE];
     /** Cell each texel holds, or {@link Long#MIN_VALUE} when empty. */
     private final long[] cell = new long[SIZE * SIZE];
+    private float strongestInversion;
     private float sinceRefresh = Float.MAX_VALUE;
     private int version;
 
@@ -60,6 +63,7 @@ public final class WeatherMap {
         double seconds = state.seconds();
         WeatherMode mode = state.mode();
         var zones = state.zones();
+        float strongest = 0f;
         for (long cj = cj0; cj < cj0 + SIZE; cj++) {
             for (long ci = ci0; ci < ci0 + SIZE; ci++) {
                 int idx = (int) (Math.floorMod(cj, SIZE) * SIZE + Math.floorMod(ci, SIZE));
@@ -69,9 +73,17 @@ public final class WeatherMap {
                 cell[idx] = key;
                 coverage[idx] += (b.coverage() - coverage[idx]) * t;
                 wetness[idx] += (b.wetness() - wetness[idx]) * t;
+                inversion[idx] += (b.inversion() - inversion[idx]) * t;
+                strongest = Math.max(strongest, inversion[idx]);
             }
         }
+        strongestInversion = strongest;
         version++;
+    }
+
+    /** Whether any place on the map has a strong enough inversion to form a deck ({@link Inversion#ONSET}). */
+    public boolean hasDeck() {
+        return strongestInversion > Inversion.ONSET;
     }
 
     /** The bias at a world position, bilinear between texel centres as a filtered GPU lookup is. */
@@ -83,7 +95,8 @@ public final class WeatherMap {
         float w00 = (1 - fu) * (1 - fv), w10 = fu * (1 - fv), w01 = (1 - fu) * fv, w11 = fu * fv;
         return new WeatherBias(
                 w00 * coverage[a] + w10 * coverage[b] + w01 * coverage[c] + w11 * coverage[d],
-                w00 * wetness[a] + w10 * wetness[b] + w01 * wetness[c] + w11 * wetness[d]);
+                w00 * wetness[a] + w10 * wetness[b] + w01 * wetness[c] + w11 * wetness[d],
+                w00 * inversion[a] + w10 * inversion[b] + w01 * inversion[c] + w11 * inversion[d]);
     }
 
     private static int index(long ci, long cj) {
@@ -97,6 +110,10 @@ public final class WeatherMap {
 
     public float[] wetness() {
         return wetness;
+    }
+
+    public float[] inversion() {
+        return inversion;
     }
 
     /** Changes every refresh, so the GPU copy knows when to re-upload. */
