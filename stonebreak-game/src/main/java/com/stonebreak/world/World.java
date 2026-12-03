@@ -662,6 +662,7 @@ public class World {
                 switch (type) {
                     case CubeStream.EV_INSTALLED -> onInstalled(new CubePos(cx, cy, cz));
                     case CubeStream.EV_UNLOAD_PENDING -> onUnloadPending(new CubePos(cx, cy, cz));
+                    case CubeStream.EV_UNLOAD_CANCELLED -> onUnloadCancelled(new CubePos(cx, cy, cz));
                     case CubeStream.EV_UNLOADED -> onUnloaded(new CubePos(cx, cy, cz));
                     case CubeStream.EV_REMESHED -> onRemeshed(s, events.mesh(k));
                     case CubeStream.EV_CHANGED -> onChanged(new CubePos(cx, cy, cz));
@@ -731,6 +732,27 @@ public class World {
             h.onCubeUnloadPending(this, cube);
         }
         writeBlob(cube);
+    }
+
+    /**
+     * CV_EV_UNLOAD_CANCELLED: the cube got UNLOAD_PENDING but was wanted again before it went, and stays (no
+     * UNLOADED follows). Undoes what {@link #onUnloadPending} gave up: remembered lights go back to the live
+     * blocks, frozen camps wake from the fire state written at pending, and the unload-pending hooks restore
+     * what they removed (entities come back from the section the save hook just wrote - the same records an
+     * unload + reload would restore). Registries that only flushed at pending need nothing.
+     */
+    private void onUnloadCancelled(CubePos pos) {
+        Cube cube = cubes.get(pos);
+        if (cube == null) {
+            return;
+        }
+        rememberedLights.onCubeInstalled(cube);
+        if (isAuthoritative()) {
+            campfireRegistry.onCubeInstalled(cube);
+        }
+        for (CubeEvents.UnloadPendingHook h : unloadPendingHooks) {
+            h.onCubeUnloadCancelled(this, cube);
+        }
     }
 
     private void writeBlob(Cube cube) {

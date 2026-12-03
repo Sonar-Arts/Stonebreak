@@ -45,6 +45,14 @@ import java.util.Set;
  *   <li><b>Audit</b>: every {@link #AUDIT_PERIOD_TICKS} a few installed cubes' CRC32C go out ({@link CubeHashesC2S}).</li>
  * </ul>
  *
+ * <p><b>Column records</b> (2026-12-03): a REMOTE world has no surface callback, so a column exists only through
+ * its server record or through cubes decoded into it - and either way the world then calls the column KNOWN,
+ * with the top of whatever it holds. A cube decoded into a column the world did not have yet (the server
+ * believed this client still held the record it had dropped; a record that failed to decode) makes every cube
+ * above it known air: never requested, invisible, walked through. Such a column's record is asked for
+ * ({@link #recordWanted}: a top-cube request, which the server answers with the record) until it arrives;
+ * the set is empty unless that happened.
+ *
  * <p>Ordering barrier: block deltas for a cube still in the install queue (or decoded but not yet INSTALLED)
  * wait for it ({@link #runAfterPendingInstall}) — applying them first would fail or be overwritten.
  */
@@ -68,6 +76,8 @@ public final class ClientCubeStreamer {
     /** Ticks between scans for columns of the disc whose record is missing ({@link #unknownColumnTops}). */
     static final int RECORD_SCAN_PERIOD_TICKS = 5;
     private static final long[] NONE = new long[0];
+    /** Test seam: the unknown-column scan off makes a record race deterministic (the cubes win it). */
+    private static volatile boolean recordScan = true;
     /** Main-thread install time per 50 ms tick the reported rate is sized for (Minecraft: 7 ms). */
     private static final double INSTALL_NS_PER_TICK = 7_000_000.0;
     private static final float MAX_DESIRED_PER_TICK = 4096f;
@@ -88,6 +98,12 @@ public final class ClientCubeStreamer {
     /** Cubes the world created locally as a predicted edit in known air: their server records are asked for. */
     private final java.util.concurrent.ConcurrentLinkedQueue<CubePos> predicted =
             new java.util.concurrent.ConcurrentLinkedQueue<>();
+    /**
+     * Columns (key {@code CubePos(cx, 0, cz)}) whose cubes arrived without their column record -> when it was
+     * last asked for (0 = not yet). Cleared by the record's arrival or the column's removal.
+     */
+    private final Map<CubePos, Long> recordWanted = new HashMap<>();
+    private long recordsRecovered;
     /** Cubes the world unloaded, to report. */
     private final List<CubePos> unloaded = new ArrayList<>();
     /** The server's block-state names (index i = id i + 1), and how many reached the world's registry. */
@@ -158,6 +174,11 @@ public final class ClientCubeStreamer {
         return queued.containsKey(pos) || awaitingInstall.containsKey(pos);
     }
 
+    /** TESTS ONLY: turns the unknown-column record scan off (true restores it). JVM-wide. */
+    public static void setRecordScanForTests(boolean on) {
+        recordScan = on;
+    }
+
     // ─── per frame ──────────────────────────────────────────────────────────────
 
     /**
@@ -178,6 +199,9 @@ public final class ClientCubeStreamer {
                 CubeDataS2C.Column c = w.column();
                 try {
                     voxels.decodeColumn(c.cx(), c.cz(), c.bytes());
+                    if (!recordWanted.isEmpty() && recordWanted.remove(new CubePos(c.cx(), 0, c.cz())) != null) {
+                        recordsRecovered++;
+                    }
                 } catch (RuntimeException e) {
                     LOGGER.error("Column record ({}, {}) did not decode: {}", c.cx(), c.cz(), e.getMessage());
                 }
@@ -200,6 +224,8 @@ public final class ClientCubeStreamer {
         long t0 = System.nanoTime();
         CubeWorld voxels = world.voxels();
         boolean existed = voxels.hasCube(pos.x(), pos.y(), pos.z());
+        // Column records are installed before cubes (wire order): an unknown column here means none came.
+        boolean columnKnown = existed || voxels.topRange(pos.x(), pos.z()).known();
         try {
             voxels.decode(pos.x(), pos.y(), pos.z(), r.bytes());
         } catch (RuntimeException e) {
@@ -207,6 +233,10 @@ public final class ClientCubeStreamer {
             LOGGER.error("Cube ({}, {}, {}) did not decode: {}", pos.x(), pos.y(), pos.z(), e.getMessage());
             runDeferred(pos);
             return;
+        }
+        if (!columnKnown && recordWanted.putIfAbsent(new CubePos(pos.x(), 0, pos.z()), 0L) == null) {
+            LOGGER.debug("Cube ({}, {}, {}) arrived without its column record: asking for it", pos.x(), pos.y(),
+                pos.z());
         }
         byte[] blob = payloadBlob(world, pos, r);
         if (blob.length > 0) {
@@ -254,6 +284,7 @@ public final class ClientCubeStreamer {
         namesDirty = true;
         awaitingInstall.clear();
         requestedAt.clear();
+        recordWanted.clear();
         unloaded.clear();
     }
 
@@ -363,12 +394,13 @@ public final class ClientCubeStreamer {
 
     private void sendRequests(World world, Sink sink) {
         sendPredictedRequests(sink);
+        sendRecordRequests(world, sink);
         CubeStream stream = world.stream();
         if (stream == null) {
             return;
         }
         long[] missing = stream.missing();
-        long[] records = (++recordScanCounter % RECORD_SCAN_PERIOD_TICKS) == 0
+        long[] records = recordScan && (++recordScanCounter % RECORD_SCAN_PERIOD_TICKS) == 0
             ? unknownColumnTops(world) : NONE;
         if (missing.length == 0 && records.length == 0) {
             return;
@@ -467,6 +499,42 @@ public final class ClientCubeStreamer {
             out[i * 3 + 2] = found.get(i)[2];
         }
         return out;
+    }
+
+    /**
+     * Asks for the record of every column whose cubes came without it ({@link #recordWanted}), at most every
+     * {@link #REQUEST_RETRY_NS}: a request for the column's top cube, which the server answers with the column
+     * record (known air) - after which the world's band and known air are the server's again and the cubes the
+     * bare column hid are requested like any others. A column the world removed meanwhile is forgotten.
+     */
+    private void sendRecordRequests(World world, Sink sink) {
+        if (recordWanted.isEmpty()) {
+            return;
+        }
+        long now = System.nanoTime();
+        long topCy = com.stonebreak.world.operations.WorldConfiguration.MAX_CUBE_Y - 1;
+        CubeWorld voxels = world.voxels();
+        List<CubePos> batch = new ArrayList<>();
+        for (Iterator<Map.Entry<CubePos, Long>> it = recordWanted.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<CubePos, Long> e = it.next();
+            CubePos col = e.getKey();
+            if (!voxels.topRange(col.x(), col.z()).known()) {
+                it.remove();   // removed: the next cube into it starts over
+                continue;
+            }
+            if (e.getValue() != 0L && now - e.getValue() < REQUEST_RETRY_NS) {
+                continue;
+            }
+            e.setValue(now);
+            batch.add(new CubePos(col.x(), topCy, col.z()));
+            if (batch.size() == CubeRequestC2S.MAX_CUBES) {
+                sink.send(new CubeRequestC2S(triples(batch)));
+                batch.clear();
+            }
+        }
+        if (!batch.isEmpty()) {
+            sink.send(new CubeRequestC2S(triples(batch)));
+        }
     }
 
     /**
@@ -571,6 +639,16 @@ public final class ClientCubeStreamer {
         return queue.size();
     }
 
+    /** Columns whose cubes arrived without their record and whose record is still awaited (debug / tests). */
+    public int columnRecordsWanted() {
+        return recordWanted.size();
+    }
+
+    /** Column records recovered after their cubes arrived without them (debug overlay / tests). */
+    public long columnRecordsRecovered() {
+        return recordsRecovered;
+    }
+
     /** Cubes installed since the session started (debug overlay / tests). */
     public long cubesInstalled() {
         return cubesInstalled;
@@ -590,6 +668,8 @@ public final class ClientCubeStreamer {
         awaitingInstall.clear();
         deferred.clear();
         requestedAt.clear();
+        recordWanted.clear();
+        recordsRecovered = 0;
         unloaded.clear();
         serverNames.clear();
         namesDirty = false;

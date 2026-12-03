@@ -29,6 +29,13 @@ public final class CubeEvents {
     @FunctionalInterface
     public interface UnloadPendingHook {
         void onCubeUnloadPending(World world, Cube cube);
+
+        /**
+         * The cube was wanted again after {@link #onCubeUnloadPending} and stays loaded (CV_EV_UNLOAD_CANCELLED):
+         * undo whatever the pending hook gave up. Its blob still holds what the save hooks wrote at pending.
+         */
+        default void onCubeUnloadCancelled(World world, Cube cube) {
+        }
     }
 
     /**

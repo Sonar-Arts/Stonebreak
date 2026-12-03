@@ -289,6 +289,108 @@ class CubeStreamingIntegrationTest {
     }
 
     /**
+     * Fall-through terrain (2026-12-03): a REMOTE world calls a column KNOWN as soon as any cube of it is decoded,
+     * with the top of the cubes it holds - so a cube arriving without its column record makes everything above it
+     * known air, never requested (invisible, walked through; placing a block "fixed" it by requesting that one cube).
+     * It happened when the client removed a column at its keep edge while the server still believed it held the
+     * record, then came back: the cubes returned without it. The first cube back into such a column now carries
+     * the record, and the client asks for any record that still goes missing.
+     */
+    @Test
+    void columnRecordComesBackAfterTheClientDroppedIt() throws Exception {
+        server = ServerHarness.bootWithLocal(home, "record-drop");
+        try (Rig host = new Rig(HarnessClient.joinLocal(server, "Host"))) {
+            List<Rig> one = List.of(host);
+            long x = host.spawnX, z = host.spawnZ, cx = x >> 5, cz = z >> 5;
+            frameUntil(one, () -> host.world.isColumnReadyAt(x, z), "the spawn column READY");
+            long serverTop = server.onTick(() -> server.ctx().world().topY(x, z));
+            assertEquals(serverTop, host.world.topY(x, z));
+
+            // Down deep under the surface, client and server: everything there is generated once.
+            long lowY = serverTop - 192;
+            StreamCenter low = new StreamCenter(x, lowY, z, VIEW_CHUNKS * WorldConfiguration.CHUNK_SIZE,
+                VIEW_VERTICAL, World.BAND_BELOW, World.BAND_ABOVE);
+            host.net.send(new com.stonebreak.network.packet.player.PlayerStateC2S(x + 0.5, lowY, z + 0.5, 0f, 0f,
+                (short) 0));
+            host.world.setStreamCenters(List.of(low));
+            long settleUntil = System.nanoTime() + 3_000_000_000L;
+            frameUntil(one, () -> {
+                try {
+                    return System.nanoTime() > settleUntil && host.world.isColumnReadyAt(x, z)
+                        && host.streamer.queuedRecords() == 0
+                        && server.onTick(() -> server.ctx().world().streamStats().workIdle());
+                } catch (Exception e) {
+                    throw new AssertionError(e);
+                }
+            }, "the deep view settled on both sides");
+
+            // The client lets everything go - cubes AND the column records - while the server keeps believing
+            // the records are held (the client never says it dropped one).
+            dropEverything(host, one, cx, cz);
+
+            // Back to the same deep spot: the server has every cube already, so nothing changes its column record,
+            // and the cubes the client gets are all below the top. Decoded without their record they would make the
+            // column's top theirs and the real surface known air - never requested (a hill seen from below, or the
+            // thin edge of the view, in the game). The unknown-column scan is off, so the cube requests reach the
+            // server first, as they do on 4 ticks of 5.
+            ClientCubeStreamer.setRecordScanForTests(false);
+            try {
+                host.world.setStreamCenters(List.of(low));
+                frameUntil(one, () -> host.world.isColumnReadyAt(x, z) && host.world.topY(x, z) == serverTop
+                    && host.world.isLoaded(x, serverTop - 1, z), "the column's real top and surface",
+                    30_000_000_000L);
+            } finally {
+                ClientCubeStreamer.setRecordScanForTests(true);
+            }
+            assertEquals(serverBlock(x, serverTop - 1, z), host.world.getBlockIdAt(x, serverTop - 1, z));
+            assertNull(server.tickFailure(), "no server tick failed");
+        }
+    }
+
+    /** The client's own safety net: a cube decoded into a column without its record makes it ask for the record. */
+    @Test
+    void clientAsksForTheRecordOfABareColumn() throws Exception {
+        server = ServerHarness.bootWithLocal(home, "bare-column");
+        try (Rig host = new Rig(HarnessClient.joinLocal(server, "Host"))) {
+            List<Rig> one = List.of(host);
+            long x = host.spawnX, z = host.spawnZ, cx = x >> 5, cz = z >> 5;
+            frameUntil(one, () -> host.world.isColumnReadyAt(x, z), "the spawn column READY");
+            long serverTop = server.onTick(() -> server.ctx().world().topY(x, z));
+            long cy = (serverTop - 1) >> 5;
+            List<StreamCenter> view = host.world.streamCenters();
+            dropEverything(host, one, cx, cz);
+
+            // The surface cube alone, no column record (what a lost record looks like on the wire).
+            byte[] bytes = server.onTick(() -> server.ctx().world().voxels().encode(cx, cy, cz,
+                com.openmason.engine.voxel.world.CubeWorld.PARTS_NETWORK));
+            host.streamer.accept(new CubeDataS2C(List.of(),
+                List.of(new CubeDataS2C.CubeRecord(cx, cy, cz, bytes, new int[0], new String[0]))));
+            host.world.setStreamCenters(view);
+            host.frame();
+            assertTrue(host.world.voxels().topRange(cx, cz).known(), "the bare cube made the column known");
+            assertEquals(1, host.streamer.columnRecordsWanted(), "and the client noticed the record is missing");
+
+            frameUntil(one, () -> host.streamer.columnRecordsWanted() == 0 && host.world.isColumnReadyAt(x, z)
+                && host.world.topY(x, z) == serverTop, "the record asked for and the column whole again");
+            assertTrue(host.streamer.columnRecordsRecovered() >= 1);
+            assertNull(server.tickFailure(), "no server tick failed");
+        }
+    }
+
+    /** Lets the client drop every cube and column record; waits until the server forgot the cubes too. */
+    private void dropEverything(Rig host, List<Rig> rigs, long cx, long cz) throws InterruptedException {
+        host.world.setStreamCenters(List.of());
+        frameUntil(rigs, () -> {
+            try {
+                return host.world.getLoadedCubeCount() == 0 && !host.world.voxels().topRange(cx, cz).known()
+                    && sentTo("Host") == 0;
+            } catch (Exception e) {
+                throw new AssertionError(e);
+            }
+        }, "the client dropping everything");
+    }
+
+    /**
      * A viewer flown far above the world (y 1000, above the ellipsoid's reach): the REMOTE world has no surface
      * callback, so the column's band - what keeps the terrain loaded at any height - needs the server's column
      * record. Before the fix nothing asked for it (records came only with cubes the ellipsoid wanted), so a

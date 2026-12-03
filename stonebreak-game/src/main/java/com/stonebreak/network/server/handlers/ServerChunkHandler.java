@@ -32,8 +32,8 @@ import java.util.Set;
  * once the server has installed it and it has SETTLED (its column READY = every band cube installed and
  * complete, or installed for {@link #SETTLE_TICKS}); a cube the server knows is air (at or above its column's TOP) is answered by the
  * column record alone; anything else waits ({@link #REQUEST_TTL_TICKS}, then the client asks again).
- * Every cube is preceded by its COLUMN RECORD ({@code encodeColumn}) the first time and whenever that record
- * changed — a REMOTE world has no generator surface callback, so the record is what tells the client where
+ * Every cube is preceded by its COLUMN RECORD ({@code encodeColumn}) the first time, whenever that record
+ * changed, and whenever the player held no other cube of the column (it may have dropped the record) — a REMOTE world has no generator surface callback, so the record is what tells the client where
  * known air and the surface band are. Block-state registry names go out before any cube or echo that could
  * use them ({@link #syncStateNames}).
  *
@@ -279,7 +279,7 @@ public final class ServerChunkHandler {
                 if (!sp.allowResync()) {
                     continue;
                 }
-                v.sent.remove(pos);
+                v.dropSent(pos);
             } else if (!v.requested.containsKey(pos) && !sp.allowCubeRequest(now)) {
                 return; // over budget: the client asks again
             }
@@ -621,6 +621,12 @@ public final class ServerChunkHandler {
      * has no such column.
      */
     private boolean ensureColumn(Batch batch, PlayerCubeView v, World w, CubePos col, boolean refresh) {
+        return ensureColumn(batch, v, w, col, refresh, false);
+    }
+
+    /** {@link #ensureColumn}; {@code force}: send the record even when the player holds its current version. */
+    private boolean ensureColumn(Batch batch, PlayerCubeView v, World w, CubePos col, boolean refresh,
+                                 boolean force) {
         ColumnEntry entry = columns.get(col);
         if (entry == null) {
             byte[] bytes = w.voxels().encodeColumn(col.x(), col.z());
@@ -631,7 +637,8 @@ public final class ServerChunkHandler {
             columns.put(col, entry);
         }
         int[] held = v.sentColumns.get(col);
-        if (held != null && held[0] == entry.version() && !(refresh && tick - held[1] > COLUMN_REFRESH_TICKS)) {
+        if (!force && held != null && held[0] == entry.version()
+                && !(refresh && tick - held[1] > COLUMN_REFRESH_TICKS)) {
             return true;
         }
         batch.cols.add(new CubeDataS2C.Column(col.x(), col.z(), entry.bytes()));
@@ -643,7 +650,11 @@ public final class ServerChunkHandler {
     private void addCube(Batch batch, PlayerCubeView v, World w, Cube cube) {
         CubePos pos = cube.pos();
         CubeWorld voxels = w.voxels();
-        ensureColumn(batch, v, w, columnOf(pos), false);
+        // A player holding no cube of this column may have dropped its record (the client removes a column at
+        // its own keep edge without telling us): the first cube back carries it again. A cube decoded into a
+        // column without its record makes a REMOTE world treat everything above that cube as known air - terrain
+        // the client then never asks for, and falls through.
+        ensureColumn(batch, v, w, columnOf(pos), false, !v.holdsInColumn(pos.x(), pos.z()));
         long rev = voxels.cubeRevision(pos.x(), pos.y(), pos.z()); // before the encode: a racing change re-sends
         Encoded enc = encodeCache.get(pos);
         if (enc == null || enc.revision() != rev) {

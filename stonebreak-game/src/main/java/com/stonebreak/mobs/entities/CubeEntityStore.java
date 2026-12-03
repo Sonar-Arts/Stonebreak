@@ -152,6 +152,15 @@ final class CubeEntityStore implements CubeEvents.InstallListener, CubeEvents.Sa
         index.remove(cube.pos());
     }
 
+    /**
+     * The cube stays after all: its entities come back from the section {@link #onCubeSave} wrote at pending
+     * (removed entities are already gone or leaving, so nothing is doubled - exactly an unload + reload).
+     */
+    @Override
+    public void onCubeUnloadCancelled(World w, Cube cube) {
+        onCubeInstalled(w, cube);
+    }
+
     @Override
     public void onColumnReady(World w, long cx, long cz) {
         if (!w.isAuthoritative()) {

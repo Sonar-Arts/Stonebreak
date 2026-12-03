@@ -17,7 +17,10 @@ import java.util.Map;
  *   <li>{@link #sent}: cubes this client holds, with the server cube revision it holds and the tick it was
  *       sent. Replicated edits advance the revision ({@code ServerChunkHandler.afterDeltasFlushed}); a cube
  *       whose server revision moved on without a replicated edit (population, tree growth) is re-sent.</li>
- *   <li>{@link #sentColumns}: column records this client holds, by the server column version it holds.</li>
+ *   <li>{@link #sentColumns}: column records this client holds, by the server column version it holds. A client
+ *       holding NO cube of a column may have dropped its record (its stream removes a column once nothing of it
+ *       is left, at its own keep edge, without telling the server), so the first cube sent into such a column
+ *       carries the record again ({@link #holdsInColumn}).</li>
  *   <li>Flow control (after Minecraft's chunk batching, re-sized for cubes): the client's install rate
  *       (cubes per tick), this tick's quota, and a window of unacknowledged cubes AND bytes.</li>
  * </ul>
@@ -40,7 +43,10 @@ public final class PlayerCubeView {
 
     /** Cube -> tick requested; insertion (= request) ordered. */
     public final LinkedHashMap<CubePos, Integer> requested = new LinkedHashMap<>();
+    /** Mutate through {@link #markSent} / {@link #forget} / {@link #dropSent} (they keep {@link #heldInColumn}). */
     public final Map<CubePos, Sent> sent = new HashMap<>();
+    /** Column key -> number of {@link #sent} cubes in that column. */
+    private final Map<CubePos, Integer> heldInColumn = new HashMap<>();
     /** Column key ({@code CubePos(cx, 0, cz)}) -> column version sent, and the tick it was sent. */
     public final Map<CubePos, int[]> sentColumns = new HashMap<>();
     /** Cubes to send again (revision moved on, hash audit mismatch), oldest first; no duplicates. */
@@ -93,7 +99,7 @@ public final class PlayerCubeView {
 
     /** Forgets everything about a cube the client dropped. */
     public void forget(CubePos pos) {
-        sent.remove(pos);
+        dropSent(pos);
         requested.remove(pos);
         if (resendSet.remove(pos)) {
             resend.remove(pos);
@@ -101,7 +107,9 @@ public final class PlayerCubeView {
     }
 
     public void markSent(CubePos pos, long revision, int tick, int bytes) {
-        sent.put(pos, new Sent(revision, tick));
+        if (sent.put(pos, new Sent(revision, tick)) == null) {
+            heldInColumn.merge(columnOf(pos), 1, Integer::sum);
+        }
         requested.remove(pos);
         quota -= 1f;
         inFlightCubes++;
@@ -109,8 +117,24 @@ public final class PlayerCubeView {
         cubesSentTotal++;
     }
 
+    /** The client no longer holds {@code pos} (an unload, or a resync request for a cube it lost). */
+    public void dropSent(CubePos pos) {
+        if (sent.remove(pos) != null) {
+            heldInColumn.computeIfPresent(columnOf(pos), (c, n) -> n > 1 ? n - 1 : null);
+        }
+    }
+
     public boolean holds(CubePos pos) {
         return sent.containsKey(pos);
+    }
+
+    /** True while the client holds at least one cube of column {@code (cx, cz)}. */
+    public boolean holdsInColumn(long cx, long cz) {
+        return heldInColumn.containsKey(new CubePos(cx, 0, cz));
+    }
+
+    private static CubePos columnOf(CubePos pos) {
+        return new CubePos(pos.x(), 0, pos.z());
     }
 
     // ─── flow control ───────────────────────────────────────────────────────────
