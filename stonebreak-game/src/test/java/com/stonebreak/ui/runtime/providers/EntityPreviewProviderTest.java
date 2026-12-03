@@ -51,14 +51,38 @@ class EntityPreviewProviderTest {
         RenderOrigin.update(100_000.7f, -100_000.7f);
         try {
             Matrix4f view = EntityPreviewProvider.orbit(params(0.3f, 0.2f), false, BOUNDS, 0f, 1f).view();
-            // The model matrix exactly as SbePoseSolver.baseMatrix builds it for position zero.
-            Matrix4f model = SbePoseSolver.baseMatrix(new Vector3f(), 0f, new Vector3f(1f, 1f, 1f));
+            // The model matrix exactly as SbePoseSolver.baseMatrix builds it at the preview's anchor.
+            Matrix4f model = SbePoseSolver.baseMatrix(EntityPreviewProvider.anchor(), 0f, new Vector3f(1f, 1f, 1f));
             Vector3f seen = view.transformPosition(model.transformPosition(new Vector3f(0f, 1f, 0f)));
-            assertEquals(expected.x, seen.x, 1e-2f, "model centre lands where the origin-free preview framed it");
-            assertEquals(expected.y, seen.y, 1e-2f);
-            assertEquals(expected.z, seen.z, 1e-2f);
+            assertEquals(expected.x, seen.x, 1e-5f, "model centre lands where the origin-free preview framed it");
+            assertEquals(expected.y, seen.y, 1e-5f);
+            assertEquals(expected.z, seen.z, 1e-5f);
         } finally {
             RenderOrigin.reset();
+        }
+    }
+
+    /**
+     * The speckled preview: far from world zero the model stood at {@code -origin} in render space, where a float
+     * step is ~0.008 blocks, and its body, garments and hat z-fought. At the anchor it stands at render-space zero,
+     * so a vertex a millimetre off the body stays a millimetre off at any origin.
+     */
+    @Test
+    void thePreviewModelStandsAtRenderSpaceZeroAtAnyOrigin() {
+        for (double far : new double[]{0.0, 150_000.3, -3_000_000.9, 400_000_000.0}) {
+            RenderOrigin.update(far, 70.0, -far);
+            try {
+                Matrix4f model = SbePoseSolver.baseMatrix(EntityPreviewProvider.anchor(), 0f, new Vector3f(1f, 1f, 1f));
+                Vector3f t = model.getTranslation(new Vector3f());
+                assertEquals(0f, t.x, 0f, "render-space x at origin " + far);
+                assertEquals(0f, t.y, 0f, "render-space y at origin " + far);
+                assertEquals(0f, t.z, 0f, "render-space z at origin " + far);
+                Vector3f skin = model.transformPosition(new Vector3f(0.3f, 1.2f, 0.1f));
+                Vector3f garment = model.transformPosition(new Vector3f(0.3f, 1.2f, 0.101f));
+                assertEquals(0.001f, garment.z - skin.z, 1e-6f, "a 1 mm layer survives at origin " + far);
+            } finally {
+                RenderOrigin.reset();
+            }
         }
     }
 

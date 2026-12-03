@@ -67,15 +67,29 @@ public final class EntityPreviewProvider extends GlPreviewProvider {
         }
         float time = game.getTotalTimeElapsed();
         Orbit orbit = orbit(p, player, b, time, (float) width / height);
+        Vector3f at = anchor();
 
         if (player) {
-            entities.renderPlayerPreview(time, new Vector3f(), 0f, new Vector3f(1f, 1f, 1f),
+            entities.renderPlayerPreview(time, at, 0f, new Vector3f(1f, 1f, 1f),
                 orbit.view(), orbit.projection(), com.stonebreak.player.PlayerLooks.previewMounts());
         } else {
-            entities.renderEntityPreview(type, variant, text(p, "state", "Idle"), time, new Vector3f(), 0f,
+            entities.renderEntityPreview(type, variant, text(p, "state", "Idle"), time, at, 0f,
                 new Vector3f(1f, 1f, 1f), orbit.view(), orbit.projection());
         }
         return true;
+    }
+
+    /**
+     * Where a preview model stands, in world coordinates: the current {@link RenderOrigin}, so the SBE draw path's
+     * rebase ({@code RenderOrigin.modelAt}) puts it at render-space zero and the orbit camera frames it there.
+     *
+     * <p>Standing it at world zero instead put it at {@code -origin} in render space: a player far from world zero
+     * (spawns are anywhere) drew the preview around float coordinates in the tens of thousands, where a float step is
+     * about a hundredth of a block, so the body, its garments and its hat z-fought into speckles. The origin is a
+     * multiple of {@link RenderOrigin#GRID}, exact as a float within 2^30 blocks.
+     */
+    static Vector3f anchor() {
+        return new Vector3f(RenderOrigin.x(), RenderOrigin.y(), RenderOrigin.z());
     }
 
     /** Camera of the legacy previews: look at the AABB centre from a distance that frames its sphere. */
@@ -92,13 +106,9 @@ public final class EntityPreviewProvider extends GlPreviewProvider {
         float az = yaw instanceof UiValue.Num n
             ? (float) Math.toRadians(n.value())
             : time * (float) number(p, "orbitSpeed", 0.6);
-        Orbit o = frame(b, az, el, margin, aspect);
-        // The SBE draw path rebases models into render space (RenderOrigin), so a camera
-        // built in model coordinates frames empty air once the origin has stepped. The
-        // orbit camera consumes world/model positions — the documented crossover is
-        // acceptRenderSpace, which keeps the preview framed at any origin.
-        RenderOrigin.acceptRenderSpace(o.view());
-        return o;
+        // Built in model coordinates: the model stands at the render origin (anchor()), so its
+        // render-space position is its model-space one and no rebase is needed at any origin.
+        return frame(b, az, el, margin, aspect);
     }
 
     static Orbit frame(float[] b, float az, float el, float margin, float aspect) {
