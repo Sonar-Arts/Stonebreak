@@ -37,7 +37,9 @@ public enum WorldFeatureVersion {
     /**
      * 2026-11-21 (Project-Heracles): V4 + The Shade, dry temperate woodland of dry oaks under a night ground fog (native
      * {@code SBW_FLAG_SHADE}; DaedalusTGM-Exp: the chance-based {@code ShadeOverlay} on the model's plains / sparse
-     * forest). Unlike the features above it is used by Standard worlds too.
+     * forest). Unlike the features above it is used by Standard worlds too. Its dry oak changed shape on 2026-12-02
+     * (oak-shaped to the gnarled DryOakTree) without a new version - accepted 2026-12-03: V5 worlds explored before
+     * then show half-and-half trees at their explored edge.
      */
     V5(5, true, 1, true, true, true, true);
 

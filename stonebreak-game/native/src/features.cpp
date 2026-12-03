@@ -190,7 +190,9 @@ void regularTree(const Config& cfg, TreeBuf& out, int64_t wx, int64_t wy, int64_
  * with a forked twig, a crooked leader, every branch sleeved in dry leaves and ragged clumps on the tips (no closed
  * canopy). Mirrors Heracles' DryOakTree.java cell for
  * cell (same tag, same draw order, same literal direction table), so a grown sapling matches the worldgen tree.
- * Reach: 6 blocks of limb + 1 of leaf tuft (within the surface tile's 8-block feature margin); height: 12 above base. */
+ * Reach: 6 blocks of limb + 1 of leaf tuft (within the surface tile's 8-block feature margin); height: 12 above base.
+ * Replaced the oak-shaped dry oak (regularTree in dry blocks) on 2026-12-02 WITHOUT a new WorldFeatureVersion (accepted
+ * 2026-12-03): V5 worlds explored before then show half-and-half trees where new cubes meet their explored edge. */
 class DryOak {
 public:
     static constexpr int TOP = 12, LEAF_REACH = 7;
@@ -830,6 +832,12 @@ struct Resolved {
 uint64_t cellKey(int64_t x, int64_t y, int64_t z) { return TreeBuf::key(x, y, z); }
 
 } // namespace
+
+std::vector<FeatureCell> dryOakCellsForTest(const Config& cfg, int64_t wx, int64_t wy, int64_t wz) {
+    TreeBuf buf;
+    dryOakTree(cfg, buf, wx, wy, wz);
+    return buf.cells;
+}
 
 /* ------------------------------------------------------------------------- tree probe */
 int Generator::treeAt(int64_t x, int64_t z, uint16_t surface, int biome, int& trunk) {

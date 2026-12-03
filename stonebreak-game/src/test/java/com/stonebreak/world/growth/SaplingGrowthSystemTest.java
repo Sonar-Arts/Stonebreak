@@ -4,15 +4,20 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayDeque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
 import com.openmason.engine.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
 import com.openmason.engine.voxel.world.CubePos;
+import com.stonebreak.world.generation.trees.DryOakTree;
+import com.stonebreak.world.leaves.LeafDecaySystem;
 
 class SaplingGrowthSystemTest {
 
@@ -178,5 +183,154 @@ class SaplingGrowthSystemTest {
         assertEquals(BlockType.CYPRESS_SAPLING, reloaded.getBlock(X, Y, Z), "one tick early");
         reloaded.system.advanceTicks(1);
         assertEquals(BlockType.CYPRESS_LOG, reloaded.getBlock(X, Y, Z));
+    }
+
+    // ===== Growing around obstacles (dry oak roots / kinked trunk / limbs leave the sapling's column) =====
+
+    private static final int[][] ORTHOGONALS = {
+        {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}
+    };
+
+    private record Cell(int x, int y, int z) {
+        Cell plus(int[] d) {
+            return new Cell(x + d[0], y + d[1], z + d[2]);
+        }
+    }
+
+    /** The dry oak a sapling at (x, Y, z) grows into, unobstructed. */
+    private static Map<Cell, BlockType> dryOakPlan(int x, int z) {
+        Map<Cell, BlockType> plan = new HashMap<>();
+        DryOakTree.place((bx, by, bz, type) -> plan.put(new Cell(bx, by, bz), type), x, Y, z);
+        return plan;
+    }
+
+    private static FakeWorld dryOakWorld(int x, int z) {
+        FakeWorld world = new FakeWorld();
+        world.system = new SaplingGrowthSystem(world, new Random(42));
+        world.blocks.put(new BlockPos(x, Y - 1, z), BlockType.DRY_GRASS);
+        world.setBlock(x, Y, z, BlockType.DRY_OAK_SAPLING);
+        return world;
+    }
+
+    /** Logs reachable from the base through orthogonal log steps, skipping {@code blocked}. */
+    private static Set<Cell> joinedLogs(Map<Cell, BlockType> cells, Cell base, Cell blocked) {
+        Set<Cell> joined = new HashSet<>();
+        ArrayDeque<Cell> frontier = new ArrayDeque<>();
+        joined.add(base);
+        frontier.add(base);
+        while (!frontier.isEmpty()) {
+            Cell c = frontier.poll();
+            for (int[] d : ORTHOGONALS) {
+                Cell n = c.plus(d);
+                BlockType t = cells.get(n);
+                if (t != null && t.isLog() && !n.equals(blocked) && joined.add(n)) {
+                    frontier.add(n);
+                }
+            }
+        }
+        return joined;
+    }
+
+    /** Every tree block the world holds around (x, Y, z). */
+    private static Map<Cell, BlockType> treeAround(FakeWorld world, int x, int z) {
+        Map<Cell, BlockType> out = new HashMap<>();
+        int r = DryOakTree.REACH + 1;
+        for (int bx = x - r; bx <= x + r; bx++) {
+            for (int by = Y - 1; by <= Y + DryOakTree.MAX_HEIGHT + 1; by++) {
+                for (int bz = z - r; bz <= z + r; bz++) {
+                    BlockType t = world.getBlock(bx, by, bz);
+                    if (t.isLog() || t.isLeaves()) out.put(new Cell(bx, by, bz), t);
+                }
+            }
+        }
+        return out;
+    }
+
+    /** No log apart from the trunk base, no leaf beyond the decay radius of a log: nothing floats. */
+    private static void assertNothingFloats(Map<Cell, BlockType> tree, Cell base) {
+        Set<Cell> joined = joinedLogs(tree, base, null);
+        tree.forEach((c, t) -> {
+            if (t.isLog()) assertTrue(joined.contains(c), "log " + c + " cut off from the trunk");
+        });
+        Set<Cell> reached = new HashSet<>(joined);
+        ArrayDeque<Cell> frontier = new ArrayDeque<>(joined);
+        for (int depth = 0; depth < LeafDecaySystem.DECAY_RADIUS && !frontier.isEmpty(); depth++) {
+            for (int i = frontier.size(); i > 0; i--) {
+                Cell c = frontier.poll();
+                for (int[] d : ORTHOGONALS) {
+                    Cell n = c.plus(d);
+                    if (tree.containsKey(n) && reached.add(n)) frontier.add(n);
+                }
+            }
+        }
+        tree.forEach((c, t) -> {
+            if (t.isLeaves()) assertTrue(reached.contains(c), "leaf " + c + " has no anchor");
+        });
+    }
+
+    @Test
+    void rootsNeverSwallowANeighbouringSapling() {
+        for (int x = 0; x < 400; x += 3) {
+            Cell base = new Cell(x, Y, Z);
+            Map<Cell, BlockType> plan = dryOakPlan(x, Z);
+            Cell root = plan.entrySet().stream()
+                .filter(e -> e.getValue().isLog() && e.getKey().y() == Y && !e.getKey().equals(base))
+                .map(Map.Entry::getKey).findFirst().orElse(null);
+            if (root == null) continue;
+            FakeWorld world = dryOakWorld(x, Z);
+            world.blocks.put(new BlockPos(root.x(), root.y(), root.z()), BlockType.DRY_OAK_SAPLING);
+            world.system.advanceTicks(LONGEST_WAIT);
+            assertEquals(BlockType.DRY_OAK_LOG, world.getBlock(x, Y, Z), "the tree grew");
+            assertEquals(BlockType.DRY_OAK_SAPLING, world.getBlock(root.x(), root.y(), root.z()),
+                "the neighbouring sapling survives the root that would have taken its cell");
+            return;
+        }
+        throw new AssertionError("no dry oak with a root flare in the sample");
+    }
+
+    @Test
+    void aBlockedLimbIsCutOffCleanlyNotLeftFloating() {
+        int cutLogs = 0;
+        for (int x = 0; x < 120; x += 7) {
+            Cell base = new Cell(x, Y, Z);
+            Map<Cell, BlockType> plan = dryOakPlan(x, Z);
+            int planned = joinedLogs(plan, base, null).size();
+            // Block the log off the sapling's column whose loss cuts the most wood off the trunk.
+            Cell worst = null;
+            int worstCut = 0;
+            for (Map.Entry<Cell, BlockType> e : plan.entrySet()) {
+                Cell c = e.getKey();
+                if (!e.getValue().isLog() || c.y() < Y + 2 || (c.x() == x && c.z() == Z)) continue;
+                int cut = planned - 1 - joinedLogs(plan, base, c).size();
+                if (cut > worstCut) {
+                    worstCut = cut;
+                    worst = c;
+                }
+            }
+            if (worst == null) continue;
+            FakeWorld world = dryOakWorld(x, Z);
+            world.blocks.put(new BlockPos(worst.x(), worst.y(), worst.z()), BlockType.STONE_BRICKS);
+            world.system.advanceTicks(LONGEST_WAIT);
+            assertEquals(BlockType.DRY_OAK_LOG, world.getBlock(x, Y, Z), "grows around the block, never waits on it");
+            assertEquals(BlockType.STONE_BRICKS, world.getBlock(worst.x(), worst.y(), worst.z()));
+            Map<Cell, BlockType> tree = treeAround(world, x, Z);
+            assertNothingFloats(tree, base);
+            long logs = tree.values().stream().filter(BlockType::isLog).count();
+            assertEquals(planned - 1 - worstCut, logs, "exactly the wood beyond the block is dropped");
+            cutLogs += worstCut;
+        }
+        assertTrue(cutLogs > 0, "some sampled trees had wood beyond the blocked log");
+    }
+
+    @Test
+    void anUnobstructedDryOakGrowsItsWholePlannedShape() {
+        for (int x = 0; x < 60; x += 5) {
+            Map<Cell, BlockType> plan = dryOakPlan(x, Z);
+            FakeWorld world = dryOakWorld(x, Z);
+            world.system.advanceTicks(LONGEST_WAIT);
+            Map<Cell, BlockType> tree = treeAround(world, x, Z);
+            assertEquals(plan, tree, "x " + x);
+            assertNothingFloats(tree, new Cell(x, Y, Z));
+        }
     }
 }

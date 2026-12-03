@@ -5,6 +5,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -23,6 +24,7 @@ import com.stonebreak.world.chunk.Cube;
 import com.stonebreak.world.generation.trees.CypressTree;
 import com.stonebreak.world.generation.trees.DryOakTree;
 import com.stonebreak.world.generation.trees.TreeBlockSink;
+import com.stonebreak.world.generation.trees.TreeShapeBuffer;
 import com.stonebreak.world.operations.WorldConfiguration;
 
 /**
@@ -307,12 +309,58 @@ public final class SaplingGrowthSystem {
                 return false;
             }
         }
-        species.shape.place((bx, by, bz, type) -> {
-            if (isReplaceable(world.getBlock(bx, by, bz))) {
-                world.setBlock(bx, by, bz, type);
-            }
-        }, Math.toIntExact(x), Math.toIntExact(y), Math.toIntExact(z));
+        Map<Cell, BlockType> plan = new LinkedHashMap<>();
+        species.shape.place((bx, by, bz, type) -> plan.put(new Cell(bx, by, bz), type),
+            Math.toIntExact(x), Math.toIntExact(y), Math.toIntExact(z));
+        placeAround(plan, new Cell(Math.toIntExact(x), Math.toIntExact(y), Math.toIntExact(z)));
         return true;
+    }
+
+    /**
+     * Writes a planned tree around whatever stands in its way. A cell growth may not take (a player's block, terrain,
+     * another sapling) is skipped; every log then no longer joined to the trunk base through placed logs is dropped
+     * too, and leaves left without an anchor are pruned. An obstacle so cuts a limb (or a kinked trunk) off cleanly
+     * instead of leaving its far side floating, and roots or a trunk kink never swallow a neighbouring sapling.
+     */
+    private void placeAround(Map<Cell, BlockType> plan, Cell base) {
+        Map<Cell, BlockType> free = new HashMap<>();
+        plan.forEach((c, type) -> {
+            BlockType here = world.getBlock(c.x(), c.y(), c.z());
+            if (c.equals(base) || (isReplaceable(here) && !isSapling(here))) {
+                free.put(c, type);
+            }
+        });
+        Set<Cell> joined = new HashSet<>();
+        ArrayDeque<Cell> frontier = new ArrayDeque<>();
+        if (free.getOrDefault(base, BlockType.AIR).isLog()) {
+            joined.add(base);
+            frontier.add(base);
+        }
+        while (!frontier.isEmpty()) {
+            Cell c = frontier.poll();
+            for (int[] d : ORTHOGONALS) {
+                Cell n = new Cell(c.x() + d[0], c.y() + d[1], c.z() + d[2]);
+                BlockType t = free.get(n);
+                if (t != null && t.isLog() && joined.add(n)) {
+                    frontier.add(n);
+                }
+            }
+        }
+        TreeShapeBuffer kept = new TreeShapeBuffer();
+        free.forEach((c, type) -> {
+            if (!type.isLog() || joined.contains(c)) {
+                kept.placeBlock(c.x(), c.y(), c.z(), type);
+            }
+        });
+        kept.flushAnchored((bx, by, bz, type) -> world.setBlock(bx, by, bz, type));
+    }
+
+    private static final int[][] ORTHOGONALS = {
+        {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}
+    };
+
+    /** A planned tree cell. */
+    private record Cell(int x, int y, int z) {
     }
 
     /** A growing tree may only fill space that nothing else holds — never a player's build. */

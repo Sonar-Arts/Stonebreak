@@ -653,7 +653,7 @@ public final class FastLodMesher {
             return;
         }
         if (kind == com.stonebreak.world.generation.features.VegetationGenerator.TreeKind.DRY_OAK) {
-            emitBareLimbs(w, wx, wz, trunkBase, trunkHeight, trunkWidth, trunkLayer);
+            emitBareLimbs(w, wx, wz, trunkBase, trunkHeight, trunkWidth, trunkLayer, fullCrown);
         }
         int[] tiers = canopyTiers(kind, trunkHeight);
         if (!fullCrown) {
@@ -698,25 +698,37 @@ public final class FastLodMesher {
     /**
      * The dry oak's gnarled crown: a log limb out of each side of the trunk top, 3-4 blocks long (per tree, from its
      * column) at staggered heights, each ending in an upturned tip - the gnarled sprawl of DryOakTree in boxes.
+     * Coarse rings ({@code detailed} false) keep the silhouette, not the detail: each pair of opposite limbs is one
+     * bar through the trunk top, no tips and no undersides - 10 quads a tree instead of 44 (a Shade wood is dense).
      */
     private static void emitBareLimbs(QuadWriter w, float wx, float wz, float trunkBase, int trunkHeight,
-                                      int trunkWidth, int logLayer) {
+                                      int trunkWidth, int logLayer, boolean detailed) {
         int hash = (int) wx * 73856093 ^ (int) wz * 19349663;
         float tw = trunkWidth;
+        float top = trunkBase + trunkHeight;
+        float[] len = new float[4];
         for (int d = 0; d < 4; d++) {
-            float len = 3 + ((hash >>> (d + 3)) & 1);
-            float yTop = trunkBase + trunkHeight - (d & 1);
+            len[d] = 3 + ((hash >>> (d + 3)) & 1);
+        }
+        if (!detailed) {
+            emitBox(w, wx - len[2], top - tw, wz, wx + tw + len[0], top, wz + tw, logLayer, logLayer, false, 0f);
+            emitBox(w, wx, top - 1 - tw, wz - len[3], wx + tw, top - 1, wz + tw + len[1], logLayer, logLayer, false,
+                    0f);
+            return;
+        }
+        for (int d = 0; d < 4; d++) {
+            float yTop = top - (d & 1);
             float yBot = yTop - tw;
             // the limb's near end at the trunk side, its far end len out; sx/sz = direction
             int sx = d == 0 ? 1 : d == 2 ? -1 : 0;
             int sz = d == 1 ? 1 : d == 3 ? -1 : 0;
-            float x0 = sx > 0 ? wx + tw : sx < 0 ? wx - len : wx;
-            float x1 = sx > 0 ? wx + tw + len : sx < 0 ? wx : wx + tw;
-            float z0 = sz > 0 ? wz + tw : sz < 0 ? wz - len : wz;
-            float z1 = sz > 0 ? wz + tw + len : sz < 0 ? wz : wz + tw;
+            float x0 = sx > 0 ? wx + tw : sx < 0 ? wx - len[d] : wx;
+            float x1 = sx > 0 ? wx + tw + len[d] : sx < 0 ? wx : wx + tw;
+            float z0 = sz > 0 ? wz + tw : sz < 0 ? wz - len[d] : wz;
+            float z1 = sz > 0 ? wz + tw + len[d] : sz < 0 ? wz : wz + tw;
             emitBox(w, x0, yBot, z0, x1, yTop, z1, logLayer, logLayer, true, 0f);
-            float tx0 = sx > 0 ? x1 - tw : sx < 0 ? x0 : x0;
-            float tz0 = sz > 0 ? z1 - tw : sz < 0 ? z0 : z0;
+            float tx0 = sx > 0 ? x1 - tw : x0;
+            float tz0 = sz > 0 ? z1 - tw : z0;
             emitBox(w, tx0, yTop, tz0, tx0 + tw, yTop + 2, tz0 + tw, logLayer, logLayer, false, 0f);
         }
     }

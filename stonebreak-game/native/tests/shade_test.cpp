@@ -7,6 +7,7 @@
 #include "gen.hpp"
 #include "stonebreak/worldgen.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <vector>
@@ -385,7 +386,40 @@ void checkNoSmallIsles() {
 
 }  // namespace
 
+/* The dry oak's shape (features.cpp dryOakTree), pinned by a golden it shares with the Java DryOakTree
+ * (DryOakTreeTest.GOLDEN / GOLDEN_CELLS), so a sapling keeps growing the worldgen tree cell for cell: 64 trees, their
+ * cells relative to the base sorted by (x, y, z), each int folded FNV-1a style. Change both trees and both constants. */
+static void checkDryOakGolden() {
+    constexpr uint64_t GOLDEN = UINT64_C(0x130570DD9C5218D4);
+    constexpr int GOLDEN_CELLS = 6938;
+    Config cfg;
+    cfg.id[SBW_DRY_OAK_LOG] = 1;
+    cfg.id[SBW_DRY_OAK_LEAVES] = 2;
+    uint64_t h = UINT64_C(0xCBF29CE484222325);
+    const auto fold = [&h](int64_t v) { h = (h ^ static_cast<uint32_t>(v)) * UINT64_C(0x100000001B3); };
+    int n = 0;
+    for (int i = 0; i < 64; i++) {
+        const int64_t x = i * 37 - 1000, y = 60 + i, z = 500 - i * 53;
+        std::vector<FeatureCell> cells = dryOakCellsForTest(cfg, x, y, z);
+        std::sort(cells.begin(), cells.end(), [](const FeatureCell& a, const FeatureCell& b) {
+            return a.x != b.x ? a.x < b.x : a.y != b.y ? a.y < b.y : a.z < b.z;
+        });
+        for (const FeatureCell& c : cells) {
+            fold(c.x - x);
+            fold(c.y - y);
+            fold(c.z - z);
+            fold(c.id == 1 ? 1 : 0);
+            n++;
+        }
+    }
+    CHECK(n == GOLDEN_CELLS);
+    CHECK(h == GOLDEN);
+    if (n != GOLDEN_CELLS || h != GOLDEN) std::fprintf(stderr, "  dry oak golden: %d cells, %016llx\n", n,
+                                                       static_cast<unsigned long long>(h));
+}
+
 int main() {
+    checkDryOakGolden();
     checkNoSmallIsles();
     checkCohesion();
     checkCoarseSpots();

@@ -685,6 +685,10 @@ public:
                         MaskSet& formB, int32_t* flood = nullptr, int32_t* seal = nullptr);
 };
 
+/* test hook (features.cpp): the cells worldgen's dryOakTree writes for a dry oak based at (wx, wy, wz), in write order
+ * (none past cfg.maxY) - pinned against the Java DryOakTree by a shared golden (shade_test / DryOakTreeTest) */
+std::vector<FeatureCell> dryOakCellsForTest(const Config& cfg, int64_t wx, int64_t wy, int64_t wz);
+
 /* The tiles of one column cube for point queries, fetched once and lazily (carve, deep layers and pools
  * only when a cell needs them). blockAt = Generator::terrainBlockAt for a cell of this column cube. */
 struct ColumnTiles {

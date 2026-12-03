@@ -427,6 +427,29 @@ class FastLodMesherTest {
         }
     }
 
+    /**
+     * The Shade's dry oak: near rings draw its four limbs with upturned tips (44 quads), coarse rings - where crowns
+     * collapse to one box for VRAM - only two crossing limb bars (10), so a dense Shade wood stays cheap far out.
+     */
+    @Test
+    void dryOakLimbsAreDetailedNearAndTwoBarsFarOut() {
+        int spot = FastLodChunkData.packTreeSpot(3, 3, TreeKind.DRY_OAK, 5);
+        for (FastLodLevel level : new FastLodLevel[]{FastLodLevel.L1, FastLodLevel.L2, FastLodLevel.L3}) {
+            int[] heights = filled(level.heightCount(), 80);
+            BlockType[] surface = new BlockType[level.cellCount()];
+            Arrays.fill(surface, BlockType.DRY_GRASS);
+            int[] dry = filled(level.cellCount(), WorldConfiguration.NO_WATER);
+            FastLodKey key = FastLodKey.of(level, 0, 0, true, true);
+            MmsMeshData bare = mesher.build(new FastLodChunkData(key, heights, dry, surface, null, null, null,
+                new int[0])).mesh();
+            MmsMeshData treed = mesher.build(new FastLodChunkData(key, heights, dry, surface, null, null, null,
+                new int[]{spot})).mesh();
+            // near: 4 trunk + 6 clump (closed underside) + 4 x (6 limb + 5 tip); far: 4 trunk + 5 clump + 2 x 5 bars
+            int expected = level.cellSize() <= 2 ? 4 + 6 + 44 : 4 + 5 + 10;
+            assertEquals(expected, (treed.getVertexCount() - bare.getVertexCount()) / 4, level + " dry oak quads");
+        }
+    }
+
     /** The per-species crowns follow the native trees' proportions (features.cpp) for every shipped trunk height. */
     @Test
     void crownsFollowEachSpeciesShape() {

@@ -14,7 +14,8 @@ import com.stonebreak.world.operations.WorldConfiguration;
  * ragged clumps on the tips - leafy along the limbs, but no closed canopy.
  *
  * <p>Mirrored cell for cell by the native generator's {@code dryOakTree} (native/src/features.cpp): same random stream
- * (same tag, same draw order), same direction table, so a grown sapling has the worldgen tree's shape.
+ * (same tag, same draw order), same direction table, so a grown sapling has the worldgen tree's shape. Pinned by a
+ * golden both sides check ({@code DryOakTreeTest}, native {@code shade_test checkDryOakGolden}).
  */
 public final class DryOakTree {
 
