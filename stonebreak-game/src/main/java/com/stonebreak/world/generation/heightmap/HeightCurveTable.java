@@ -3,6 +3,7 @@ package com.stonebreak.world.generation.heightmap;
 import com.stonebreak.world.generation.StandardTerrain;
 import com.stonebreak.world.generation.diffusion.TerrainScale;
 
+// TODO(native-port): Delete with DistilledShape.
 /**
  * Elevation (metres) to block height: DaedalusTGM-Exp's height curve
  * ({@code terrain_slm/world/height_curve.py}), with the same knobs the game hands TGMPipe
@@ -14,7 +15,12 @@ import com.stonebreak.world.generation.diffusion.TerrainScale;
  * and anchored so 0 m lands on sea level. Lookups interpolate the table linearly and clamp at its
  * ends, like {@code np.interp}. The table is also handed to the native worldgen library
  * ({@link #table()}), which interpolates it with the same arithmetic — one table, two readers.
+ *
+ * @deprecated Only DistilledShape uses it; the real curve is native HeightCurve::build (shape.cpp). Part of the Java
+ * mirror of the native Standard generator (shapes 1-2; the Java height path is deprecated since 2026-12-01, Cenda
+ * required since 2026-12-03).
  */
+@Deprecated
 public final class HeightCurveTable {
 
     /** First table elevation, metres (~y -19 under the game's curve: below block 0). */

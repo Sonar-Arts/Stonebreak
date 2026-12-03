@@ -1,12 +1,16 @@
 package com.stonebreak.world.generation.biomes;
 
+// TODO(native-port): Nothing to port; delete.
 /**
  * Per-biome 3D carving intensities for {@code Density3D}. Kept intentionally small:
  * height shaping lives in the noise router, not biomes.
  *
  * caveIntensity controls cave carving below the surface overhang zone; overhangIntensity
  * controls carving near the surface (cliffs, overhangs). Both in [0, 1].
+ *
+ * @deprecated Unused: Density3D, its only reader, is gone.
  */
+@Deprecated
 public final class BiomeSurfaceConfig {
 
     public static final class Entry {

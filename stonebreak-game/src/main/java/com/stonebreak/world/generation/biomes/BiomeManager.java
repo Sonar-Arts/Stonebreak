@@ -7,13 +7,21 @@ import com.stonebreak.world.generation.noise.MultiNoiseSample;
 import com.stonebreak.world.generation.noise.NoiseRouter;
 import com.stonebreak.world.operations.WorldConfiguration;
 
+// TODO(native-port): Drop BiomeVisualizer's BiomeManager parameter, move ShadeBiomeTest onto native samples, then
+//   delete.
 /**
  * Coordinates biome queries: samples the noise router at the shaped terrain height
  * (so altitude chill applies) and delegates selection to {@link BiomeSelector}.
  *
  * Terrain shape is decided upstream by {@link HeightMapGenerator}; this class only
  * decides which biome "skins" that shape.
+ *
+ * @deprecated Java Standard biome sampler (mirror of the native biome pick); only tests build it. ui terrainMapper
+ * impl.BiomeVisualizer still takes one in its constructor (StandardPreview passes null). Part of the Java mirror of the
+ * native Standard generator (shapes 1-2; the Java height path is deprecated since 2026-12-01, Cenda required since
+ * 2026-12-03).
  */
+@Deprecated
 public class BiomeManager {
     private static final int CHUNK_SIZE = WorldConfiguration.CHUNK_SIZE;
 

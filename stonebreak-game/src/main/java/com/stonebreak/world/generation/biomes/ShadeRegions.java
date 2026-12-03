@@ -1,5 +1,7 @@
 package com.stonebreak.world.generation.biomes;
 
+// TODO(native-port): Export the native rule (e.g. sbw_shade_region in worldgen.h, ABI bump) and call it from
+//   ShadeOverlay, then delete this mirror.
 /**
  * Where The Shade may stand (Project-Heracles' accursed forest): the world is cut into large irregular regions, about
  * {@value #REGION} blocks across - a jittered Voronoi lattice under a smooth domain warp, so borders wander instead of
@@ -12,7 +14,10 @@ package com.stonebreak.world.generation.biomes;
  * {@code shadeRegion}; the library is built with {@code -ffp-contract=off}, so the double maths agree), Standard's Java
  * mirror (the terrain mapper) and the DaedalusTGM-Exp overlay ({@code ShadeOverlay}) call it here. A pure function of
  * (seed, x, z).
+ *
+ * @deprecated Java mirror of native shape.cpp isShadeRegion. Still LIVE: the DaedalusTGM-Exp ShadeOverlay calls it.
  */
+@Deprecated
 public final class ShadeRegions {
 
     /** Region size in blocks: a forest one and a half kilometres or more across. */

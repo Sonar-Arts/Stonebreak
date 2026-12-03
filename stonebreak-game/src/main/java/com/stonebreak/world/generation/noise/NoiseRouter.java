@@ -3,6 +3,9 @@ package com.stonebreak.world.generation.noise;
 import com.stonebreak.world.generation.StandardTerrain;
 import com.stonebreak.world.generation.heightmap.DistilledShape;
 
+// TODO(native-port): Move its remaining coverage (ShadeBiomeTest, StandardShapeVersionTest's Java==native checks,
+//   StandardTerrainDump) onto native sbw_* samples, then delete it with DistilledShape, heightmap.HeightMapGenerator,
+//   biomes.BiomeManager and BiomeSelector.
 /**
  * Single owner of the Standard generator's 2D noise: the climate channels (temperature,
  * moisture) and the terrain {@link DistilledShape} (continents, ranges, hill provinces, relief),
@@ -24,7 +27,12 @@ import com.stonebreak.world.generation.heightmap.DistilledShape;
  *   seed + 41: the carvers' heading noise (native)
  *   seed + 17: density3D (owned by Density3D, listed for reference)
  *   seed + 4, 5 : RETIRED (old climate continentalness, erosion)
+ *
+ * @deprecated Java mirror of the native Standard climate + shape sampling; nothing in the game builds it, only tests
+ * and the StandardTerrainDump tool. Part of the Java mirror of the native Standard generator (shapes 1-2; the Java
+ * height path is deprecated since 2026-12-01, Cenda required since 2026-12-03).
  */
+@Deprecated
 public final class NoiseRouter {
 
     private static final int SEA_LEVEL = StandardTerrain.SEA_LEVEL;

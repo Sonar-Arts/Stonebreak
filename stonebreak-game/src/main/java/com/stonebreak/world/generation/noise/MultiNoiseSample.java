@@ -1,5 +1,6 @@
 package com.stonebreak.world.generation.noise;
 
+// TODO(native-port): Delete with BiomeSelector.
 /**
  * The biome selector's inputs for one column: the distilled terrain shape's fields
  * ({@link com.stonebreak.world.generation.heightmap.DistilledShape.Column}) plus climate.
@@ -11,7 +12,11 @@ package com.stonebreak.world.generation.noise;
  * @param height      the column's shaped height (no detail fuzz), Standard frame
  * @param temperature 0..1, altitude-chilled
  * @param moisture    0..1
+ *
+ * @deprecated Input of the Java BiomeSelector mirror. Part of the Java mirror of the native Standard generator (shapes
+ * 1-2; the Java height path is deprecated since 2026-12-01, Cenda required since 2026-12-03).
  */
+@Deprecated
 public record MultiNoiseSample(
     float land,
     float mountain,

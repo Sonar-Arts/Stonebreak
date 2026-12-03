@@ -1,5 +1,6 @@
 package com.stonebreak.world.generation.biomes;
 
+// TODO(native-port): Move DesertGravelTest onto native surface samples, then delete with OceanFloor and LakeBed.
 /**
  * Gravel patches in a {@link BiomeType#DESERT}'s sand, shared by both generators and by FastLOD:
  * a per-column decision from the world seed and the column alone, like {@link OceanFloor}.
@@ -13,7 +14,12 @@ package com.stonebreak.world.generation.biomes;
  * <p>Now each {@value #CELL}-block cell of the world holds at most one patch
  * ({@value #PATCH_CHANCE} of them do; about 1% of the sand), a solid blob with a smooth wavy
  * outline, placed so it never leaves its cell: a column only ever looks at its own cell.
+ *
+ * @deprecated Java mirror of the native surface rule in shape.cpp; no game code calls it (DesertGravelTest only). Part
+ * of the Java mirror of the native Standard generator (shapes 1-2; the Java height path is deprecated since 2026-12-01,
+ * Cenda required since 2026-12-03).
  */
+@Deprecated
 public final class DesertGravel {
 
     /** Cell edge in blocks; one patch at most per cell. */

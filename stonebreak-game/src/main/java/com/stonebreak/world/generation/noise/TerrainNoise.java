@@ -6,6 +6,7 @@ import org.slf4j.LoggerFactory;
 
 import java.lang.ref.Cleaner;
 
+// TODO(native-port): Delete with the Java Standard mirror.
 /**
  * Channel construction for Standard world-generation noise: FastNoise2 (SIMD) through the Cenda
  * kernels library. Positions are raw block coordinates (frequency lives inside the node), so
@@ -15,7 +16,12 @@ import java.lang.ref.Cleaner;
  * <p>Cenda is required: there is no Java noise fallback (the classic Java simplex backend was
  * retired, 2026-12-03). Building a channel without the Cenda kernels fails loudly instead of
  * silently generating different terrain.
+ *
+ * @deprecated Builds Cenda FastNoise2 channels only for the Java Standard mirror (DistilledShape, NoiseRouter); the
+ * native worldgen library samples FastNoise2 itself. Part of the Java mirror of the native Standard generator (shapes
+ * 1-2; the Java height path is deprecated since 2026-12-01, Cenda required since 2026-12-03).
  */
+@Deprecated
 public final class TerrainNoise {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(TerrainNoise.class);

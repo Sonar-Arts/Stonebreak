@@ -4,13 +4,19 @@ import com.stonebreak.world.generation.StandardTerrain;
 import com.stonebreak.world.generation.noise.NoiseRouter;
 import com.stonebreak.world.operations.WorldConfiguration;
 
+// TODO(native-port): Delete with NoiseRouter.
 /**
  * The Standard generator's height oracle: {@link DistilledShape} (DaedalusTGM-Exp's continents,
  * ranges and hill provinces, fitted to the model's output) through the model's height curve.
  *
  * Biomes do NOT contribute to terrain shape. They are selected to match the shape
  * downstream via {@code BiomeSelector}, from the same column fields.
+ *
+ * @deprecated Java Standard height sampler over NoiseRouter; no game code builds it (only tests). Part of the Java
+ * mirror of the native Standard generator (shapes 1-2; the Java height path is deprecated since 2026-12-01, Cenda
+ * required since 2026-12-03).
  */
+@Deprecated
 public class HeightMapGenerator implements SurfaceHeights {
     private static final int CHUNK_SIZE = WorldConfiguration.CHUNK_SIZE;
     private static final int SEA_LEVEL = StandardTerrain.SEA_LEVEL;

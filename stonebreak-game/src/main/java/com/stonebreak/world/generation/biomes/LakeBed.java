@@ -2,12 +2,18 @@ package com.stonebreak.world.generation.biomes;
 
 import com.stonebreak.blocks.BlockType;
 
+// TODO(native-port): Delete with OceanFloor (the native rule is the only one).
 /**
  * The bed under inland water — lakes and river channels — for any biome that is not the sea
  * ({@link OceanFloor}). Shallow water (one block) lies on sand with some dirt; deeper water on
  * dirt with some sand and a little clay. Sandy and frozen or rocky biomes keep their own surface.
  * Picked per column from a hash of the world seed and the column, like {@link OceanFloor}.
+ *
+ * @deprecated Java mirror of the native surface rule in shape.cpp; nothing calls it. Part of the Java mirror of the
+ * native Standard generator (shapes 1-2; the Java height path is deprecated since 2026-12-01, Cenda required since
+ * 2026-12-03).
  */
+@Deprecated
 public final class LakeBed {
 
     private LakeBed() {}

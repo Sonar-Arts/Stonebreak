@@ -5,6 +5,8 @@ import com.stonebreak.world.generation.StandardTerrain;
 import com.stonebreak.world.generation.noise.NoiseChannel2D;
 import com.stonebreak.world.generation.noise.TerrainNoise;
 
+// TODO(native-port): Delete with NoiseRouter once StandardShapeVersionTest and StandardTerrainDump compare native dumps
+//   instead.
 /**
  * The Standard generator's terrain shape, distilled from DaedalusTGM-Exp (2026-11-01).
  *
@@ -26,7 +28,12 @@ import com.stonebreak.world.generation.noise.TerrainNoise;
  * for bit from {@link #nativeConstants()} and {@link HeightCurveTable#table()}. Domain warp is
  * evaluated on a globally anchored {@link #LATTICE}-block lattice and cubic-B-spline
  * interpolated, so a column is a pure function of its position whichever request asks.
+ *
+ * @deprecated Java mirror of native shape.cpp (Standard shapes 1-2; shape 3 is native only). Part of the Java mirror of
+ * the native Standard generator (shapes 1-2; the Java height path is deprecated since 2026-12-01, Cenda required since
+ * 2026-12-03).
  */
+@Deprecated
 public final class DistilledShape {
 
     /** Warp lattice spacing, blocks. */

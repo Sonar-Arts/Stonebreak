@@ -3,6 +3,7 @@ package com.stonebreak.world.generation.biomes;
 import com.stonebreak.world.generation.StandardTerrain;
 import com.stonebreak.world.generation.noise.MultiNoiseSample;
 
+// TODO(native-port): Delete with NoiseRouter after ShadeBiomeTest runs on native samples.
 /**
  * Selects a biome from the distilled terrain shape (land, mountain, hilly, rough) and climate
  * (temperature, moisture). Biomes are matched to terrain shape — selection does NOT alter shape.
@@ -15,7 +16,12 @@ import com.stonebreak.world.generation.noise.MultiNoiseSample;
  *      rolling biomes, climate-skinned
  *   5. Flatland → swamp on low-lying, wet, non-cold ground; the Shade on dry temperate ground;
  *      otherwise pure climate Whittaker selection
+ *
+ * @deprecated Java mirror of the native Standard biome selection (shape.cpp); tests only, plus the climate constants
+ * NoiseRouter reads. Part of the Java mirror of the native Standard generator (shapes 1-2; the Java height path is
+ * deprecated since 2026-12-01, Cenda required since 2026-12-03).
  */
+@Deprecated
 public final class BiomeSelector {
 
     // Shape thresholds over the distilled terrain fields (DistilledShape.Column via MultiNoiseSample),

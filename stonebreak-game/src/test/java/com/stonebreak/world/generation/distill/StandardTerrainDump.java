@@ -15,6 +15,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
+// TODO(native-port): Add biome + shape-field planes to the native dump (sbw_*), point terrain_slm.eval.distill_stats at
+//   it, then delete this tool.
 /**
  * Distillation dump of the Standard generator: for every tile listed in a spec file
  * ({@code seed tileX tileZ lod} per line), writes the same 256 x 256 grid DaedalusTGM-Exp's
@@ -26,7 +28,12 @@ import java.util.List;
  * fields and raw climate let biome thresholds be calibrated offline without re-sampling noise. {@code biomes.txt} lists the ordinals.
  *
  * <pre>java -cp ... com.stonebreak.world.generation.distill.StandardTerrainDump spec.txt outDir</pre>
+ *
+ * @deprecated Dumps the Java Standard mirror. StandardNativeDumpTest already dumps native heights, but not the biome or
+ * shape-field planes this tool adds. Part of the Java mirror of the native Standard generator (shapes 1-2; the Java
+ * height path is deprecated since 2026-12-01, Cenda required since 2026-12-03).
  */
+@Deprecated
 public final class StandardTerrainDump {
 
     private static final int N = 256;
