@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * The Shade's dry oaks in far terrain (FastLOD): the fine-band column samples and the coarse levels' tree spots of a
  * world created with The Shade (WorldFeatureVersion V5, the current Standard shape with its vegetation channels) carry
  * DRY_OAK on the Shade's dry grass and nowhere else; a spot keeps its kind and trunk through the FastLOD node format,
- * and the mesher draws the dry oak's crown as an oak's.
+ * and the mesher draws the dry oak gnarled (log limbs and a leaf clump).
  */
 class FastLodShadeTreesTest {
 
@@ -95,7 +95,7 @@ class FastLodShadeTreesTest {
     }
 
     @Test
-    void aDryOakSpotRoundTripsAndDrawsAnOaksCrown() {
+    void aDryOakSpotRoundTripsAndDrawsAGnarledCrown() {
         for (int trunk : new int[]{0, 5, 31}) {
             int s = FastLodChunkData.packTreeSpot(9, 14, TreeKind.DRY_OAK, trunk);
             assertEquals(9, FastLodChunkData.spotX(s));
@@ -103,7 +103,7 @@ class FastLodShadeTreesTest {
             assertEquals(TreeKind.DRY_OAK, FastLodChunkData.spotKind(s));
             assertEquals(trunk, FastLodChunkData.spotTrunk(s));
         }
-        assertArrayEquals(FastLodMesher.canopyTiers(TreeKind.OAK, 5), FastLodMesher.canopyTiers(TreeKind.DRY_OAK, 5));
+        assertArrayEquals(new int[] {1, 4, 7}, FastLodMesher.canopyTiers(TreeKind.DRY_OAK, 5), "a clump, not a crown");
         assertEquals(BlockType.DRY_OAK_LOG, TreeKind.DRY_OAK.trunkBlock());
         assertEquals(BlockType.DRY_OAK_LEAVES, TreeKind.DRY_OAK.leavesBlock());
     }

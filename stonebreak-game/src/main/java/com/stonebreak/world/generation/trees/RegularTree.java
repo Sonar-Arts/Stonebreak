@@ -40,7 +40,7 @@ public final class RegularTree {
         place(world, worldX, worldY, worldZ, BlockType.WOOD, BlockType.LEAVES);
     }
 
-    /** Worldgen placement built from {@code log} and {@code leaves} (the Shade's dry oaks). */
+    /** Worldgen placement built from {@code log} and {@code leaves}. */
     public static void place(World world, int worldX, int worldY, int worldZ,
                              BlockType log, BlockType leaves) {
         TreeBlockPlacer placer = new TreeBlockPlacer(world);
