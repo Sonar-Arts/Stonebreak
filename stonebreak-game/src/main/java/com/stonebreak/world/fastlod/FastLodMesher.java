@@ -652,6 +652,9 @@ public final class FastLodMesher {
                     leafTopLayer, leafSideLayer, false);
             return;
         }
+        if (kind == com.stonebreak.world.generation.features.VegetationGenerator.TreeKind.DRY_OAK) {
+            emitBareLimbs(w, wx, wz, trunkBase, trunkHeight, trunkWidth, trunkLayer);
+        }
         int[] tiers = canopyTiers(kind, trunkHeight);
         if (!fullCrown) {
             int r = tiers[0];
@@ -675,8 +678,10 @@ public final class FastLodMesher {
      */
     static int[] canopyTiers(com.stonebreak.world.generation.features.VegetationGenerator.TreeKind kind, int h) {
         return switch (kind) {
-            // The Shade's dry oak (Project-Heracles) grows the oak's shape (RegularTree, other blocks).
-            case OAK, DRY_OAK -> new int[] {2, Math.max(1, h - 2), h + 1, 1, h + 1, h + 2};
+            case OAK -> new int[] {2, Math.max(1, h - 2), h + 1, 1, h + 1, h + 2};
+            // The Shade's dry oak (DryOakTree): ragged leaf clumps, not a closed crown - a radius-1 clump round the
+            // trunk top, among the log limbs emitBareLimbs draws.
+            case DRY_OAK -> new int[] {1, h - 1, h + 2};
             case ELM -> new int[] {3, h - 1, h + 3, 2, h + 3, h + 5};
             case PINE -> {
                 int total = h + 2;
@@ -690,28 +695,60 @@ public final class FastLodMesher {
         };
     }
 
+    /**
+     * The dry oak's gnarled crown: a log limb out of each side of the trunk top, 3-4 blocks long (per tree, from its
+     * column) at staggered heights, each ending in an upturned tip - the gnarled sprawl of DryOakTree in boxes.
+     */
+    private static void emitBareLimbs(QuadWriter w, float wx, float wz, float trunkBase, int trunkHeight,
+                                      int trunkWidth, int logLayer) {
+        int hash = (int) wx * 73856093 ^ (int) wz * 19349663;
+        float tw = trunkWidth;
+        for (int d = 0; d < 4; d++) {
+            float len = 3 + ((hash >>> (d + 3)) & 1);
+            float yTop = trunkBase + trunkHeight - (d & 1);
+            float yBot = yTop - tw;
+            // the limb's near end at the trunk side, its far end len out; sx/sz = direction
+            int sx = d == 0 ? 1 : d == 2 ? -1 : 0;
+            int sz = d == 1 ? 1 : d == 3 ? -1 : 0;
+            float x0 = sx > 0 ? wx + tw : sx < 0 ? wx - len : wx;
+            float x1 = sx > 0 ? wx + tw + len : sx < 0 ? wx : wx + tw;
+            float z0 = sz > 0 ? wz + tw : sz < 0 ? wz - len : wz;
+            float z1 = sz > 0 ? wz + tw + len : sz < 0 ? wz : wz + tw;
+            emitBox(w, x0, yBot, z0, x1, yTop, z1, logLayer, logLayer, true, 0f);
+            float tx0 = sx > 0 ? x1 - tw : sx < 0 ? x0 : x0;
+            float tz0 = sz > 0 ? z1 - tw : sz < 0 ? z0 : z0;
+            emitBox(w, tx0, yTop, tz0, tx0 + tw, yTop + 2, tz0 + tw, logLayer, logLayer, false, 0f);
+        }
+    }
+
     /** A leaf box: top, four sides and (the lowest tier) the underside; alpha-tested leaf faces like the old crown. */
     private static void emitLeafBox(QuadWriter w, float xMin, float yBot, float zMin, float xMax, float yTop,
                                     float zMax, int topLayer, int sideLayer, boolean bottom) {
+        emitBox(w, xMin, yBot, zMin, xMax, yTop, zMax, topLayer, sideLayer, bottom, 1f);
+    }
+
+    /** An axis-aligned box: top, four sides and optionally the underside; {@code cutout} 1 = alpha-tested faces. */
+    private static void emitBox(QuadWriter w, float xMin, float yBot, float zMin, float xMax, float yTop,
+                                float zMax, int topLayer, int sideLayer, boolean bottom, float cutout) {
         w.axisAlignedQuad(xMin, yTop, zMin, xMax, yTop, zMin,
                           xMax, yTop, zMax, xMin, yTop, zMax,
-                          0, 1, 0, topLayer, 1f);
+                          0, 1, 0, topLayer, cutout);
         w.axisAlignedQuad(xMax, yTop, zMin, xMax, yTop, zMax,
                           xMax, yBot, zMax, xMax, yBot, zMin,
-                          1, 0, 0, sideLayer, 1f);
+                          1, 0, 0, sideLayer, cutout);
         w.axisAlignedQuad(xMin, yTop, zMax, xMin, yTop, zMin,
                           xMin, yBot, zMin, xMin, yBot, zMax,
-                          -1, 0, 0, sideLayer, 1f);
+                          -1, 0, 0, sideLayer, cutout);
         w.axisAlignedQuad(xMax, yTop, zMax, xMin, yTop, zMax,
                           xMin, yBot, zMax, xMax, yBot, zMax,
-                          0, 0, 1, sideLayer, 1f);
+                          0, 0, 1, sideLayer, cutout);
         w.axisAlignedQuad(xMin, yTop, zMin, xMax, yTop, zMin,
                           xMax, yBot, zMin, xMin, yBot, zMin,
-                          0, 0, -1, sideLayer, 1f);
+                          0, 0, -1, sideLayer, cutout);
         if (bottom) {
             w.axisAlignedQuad(xMin, yBot, zMax, xMax, yBot, zMax,
                               xMax, yBot, zMin, xMin, yBot, zMin,
-                              0, -1, 0, topLayer, 1f);
+                              0, -1, 0, topLayer, cutout);
         }
     }
 

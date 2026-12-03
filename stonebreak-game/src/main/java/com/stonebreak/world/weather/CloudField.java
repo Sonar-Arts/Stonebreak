@@ -131,6 +131,15 @@ public final class CloudField {
     private static final float AUTO_WETNESS_MEAN = -0.39f;
     private static final float AUTO_WETNESS_FOLLOW = 0.35f;
     private static final float AUTO_WETNESS_SWING = 0.22f;
+    /** Inversions come with slow high-pressure systems, so this wanders slowest of all. */
+    private static final float AUTO_INVERSION_PERIOD = 2900f;
+    private static final float AUTO_INVERSION_MEAN = 0.45f;
+    private static final float AUTO_INVERSION_SWING = 4.0f;
+    /** Coverage bias from which an inversion has cloud to cap, and wetness bias by which the air is too moist for one. */
+    private static final float AUTO_INVERSION_CLOUDY = 0.1f;
+    private static final float AUTO_INVERSION_MOIST = 0.1f;
+    /** How far past the first, and short of the second, it takes to come in fully. */
+    private static final float AUTO_INVERSION_RAMP = 0.25f;
 
     private final NoiseGenerator coverage;
     private final NoiseGenerator organisation;
@@ -177,8 +186,11 @@ public final class CloudField {
      * @param detail       gentle variation of the tops
      * @param organisation mesoscale organisation: smooth over kilometres, so
      *                     {@link #mass} never changes sharply between neighbours
+     * @param cell         the stratocumulus cells ({@link CloudCells}), which only matter
+     *                     under an {@link Inversion}. Not part of the cloud map: the cells
+     *                     are finer than its grid
      */
-    public record Channels(float cumulus, float wetness, float detail, float organisation) {}
+    public record Channels(float cumulus, float wetness, float detail, float organisation, float cell) {}
 
     /**
      * The noise channels of a cloud-space cell, quantised to bytes and packed
@@ -194,17 +206,31 @@ public final class CloudField {
         return c | (w << 8) | (d << 16) | (m << 24);
     }
 
-    /** A packed {@link #raw} cell as channels. */
+    /**
+     * A packed {@link #raw} cell as channels. It has no position, so it takes an average
+     * spot in the stratocumulus cells. Use {@link #sample} or {@link #channelsAt} where an
+     * {@link Inversion} may be at work.
+     */
     public static Channels unpack(int raw) {
+        return unpack(raw, CloudCells.AVERAGE);
+    }
+
+    private static Channels unpack(int raw, float cell) {
         return new Channels((raw & 0xFF) / 255f, ((raw >>> 8) & 0xFF) / 255f,
-                ((raw >>> 16) & 0xFF) / 255f, ((raw >>> 24) & 0xFF) / 255f);
+                ((raw >>> 16) & 0xFF) / 255f, ((raw >>> 24) & 0xFF) / 255f, cell);
+    }
+
+    /** The channels in the middle of a cloud-space cell, unfiltered. */
+    public Channels channelsAt(int cellX, int cellZ) {
+        return unpack(raw(cellX, cellZ), CloudCells.sample((cellX + 0.5) * CELL, (cellZ + 0.5) * CELL));
     }
 
     /**
      * The channels at cloud-space position ({@code cloudX}, {@code cloudZ}),
      * blocks, through a cubic B-spline over the cells: smooth in value and
      * slope, so nothing follows the cell grid. Mirrored by
-     * {@code cloudMapCubic} in cloud_field.glsl.
+     * {@code cloudMapCubic} in cloud_field.glsl. The stratocumulus cells come
+     * from {@link CloudCells} at the same position ({@code cloudCellAt}).
      */
     public Channels sample(double cloudX, double cloudZ) {
         double u = cloudX / CELL - 0.5, v = cloudZ / CELL - 0.5;
@@ -221,7 +247,7 @@ public final class CloudField {
                 m += k * ((raw >>> 24) & 0xFF);
             }
         }
-        return new Channels(c / 255f, w / 255f, d / 255f, m / 255f);
+        return new Channels(c / 255f, w / 255f, d / 255f, m / 255f, CloudCells.sample(cloudX, cloudZ));
     }
 
     /** Cubic B-spline weights of the four cells around fraction {@code f}. */
@@ -303,7 +329,12 @@ public final class CloudField {
         float c = coverage(ch.cumulus(), ch.organisation(), org) + ORGANISED_COVERAGE_LIFT * storm;
 
         float t = coverageThreshold(bias);
-        float density = smoothstep(t, t + COVERAGE_EDGE, c);
+        // Under an inversion the cover fills in, and its open cells clear. Only the density
+        // changes: how far a cloud has grown (below) is still what its own noise says.
+        float deck = Inversion.deck(ch, bias);
+        float open = Inversion.openness(bias);
+        float filled = Inversion.threshold(t, deck);
+        float density = smoothstep(filled, filled + COVERAGE_EDGE, c) * Inversion.kept(ch.cell(), open, deck);
         if (density <= 0f) return CloudColumn.CLEAR;
 
         // Scattered storms follow the cumulus blobs a little, so their towers
@@ -320,7 +351,8 @@ public final class CloudField {
         }
         float dome = smoothstep(t, t + DOME_RAMP, c);
         float build = dome * dome * (0.75f + 0.25f * ch.detail());
-        int voxels = Math.max(1, (int) Math.floor(height / VOXEL * build + 0.5f));
+        float tall = Inversion.height(height * build, type.baseY, density, Inversion.lid(ch.cell(), open), deck);
+        int voxels = Math.max(1, (int) Math.floor(tall / VOXEL + 0.5f));
         return new CloudColumn(density, type, type.baseY, type.baseY + voxels * VOXEL, build, wet);
     }
 
@@ -363,7 +395,11 @@ public final class CloudField {
      * client agrees without extra sync.
      */
     public WeatherBias bias(WeatherMode mode, double worldX, double worldZ, double weatherSeconds) {
-        if (mode != WeatherMode.AUTO) return mode.fixedBias();
+        WeatherBias bias = mode == WeatherMode.AUTO ? autoBias(worldX, worldZ, weatherSeconds) : mode.fixedBias();
+        return Inversion.force(bias, Inversion.FORCED);
+    }
+
+    private WeatherBias autoBias(double worldX, double worldZ, double weatherSeconds) {
         float rx = (float) ((worldX - driftX(weatherSeconds)) / REGION_BLOCKS);
         float rz = (float) ((worldZ - driftZ(weatherSeconds)) / REGION_BLOCKS);
         float tc = (float) (weatherSeconds / AUTO_COVERAGE_PERIOD);
@@ -374,7 +410,22 @@ public final class CloudField {
         // Rain comes with cloud: the wetter systems are the overcast ones.
         float wet = Math.clamp(AUTO_WETNESS_MEAN + AUTO_WETNESS_FOLLOW * cov
                 + AUTO_WETNESS_SWING * climate.noise3D(rz + 41.9f, tw, rx + 0.53f), -0.5f, 0.5f);
-        return new WeatherBias(cov, wet);
+        return new WeatherBias(cov, wet, autoInversion(cov, wet, rx, rz, weatherSeconds));
+    }
+
+    /**
+     * AUTO's inversion: it wanders on its own, as the other channels do, but only counts
+     * where there is already cloud for it to cap and the air is too dry for convection to
+     * break it. A clear sky therefore stays clear, and rain and storms keep their own
+     * frequency (both calibrated; see above). Elsewhere it costs nothing.
+     */
+    private float autoInversion(float coverage, float wetness, float rx, float rz, double weatherSeconds) {
+        float capped = smoothstep(AUTO_INVERSION_CLOUDY, AUTO_INVERSION_CLOUDY + AUTO_INVERSION_RAMP, coverage)
+                * (1f - smoothstep(AUTO_INVERSION_MOIST - AUTO_INVERSION_RAMP, AUTO_INVERSION_MOIST, wetness));
+        if (capped <= 0f) return 0f;
+        float ti = (float) (weatherSeconds / AUTO_INVERSION_PERIOD);
+        return capped * Math.clamp(AUTO_INVERSION_MEAN
+                + AUTO_INVERSION_SWING * climate.noise3D(rx + 23.71f, rz + 11.37f, ti), 0f, 1f);
     }
 
     /**

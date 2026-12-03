@@ -28,6 +28,7 @@ class WeatherMapTest {
             WeatherBias got = map.sample(x, z);
             assertEquals(expected.coverage(), got.coverage(), 1e-5f);
             assertEquals(expected.wetness(), got.wetness(), 1e-5f);
+            assertEquals(expected.inversion(), got.inversion(), 1e-5f);
         }
     }
 

@@ -21,7 +21,7 @@ import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.waterSystem.handlers.FlowBlockInteraction;
 import com.stonebreak.world.chunk.Cube;
 import com.stonebreak.world.generation.trees.CypressTree;
-import com.stonebreak.world.generation.trees.RegularTree;
+import com.stonebreak.world.generation.trees.DryOakTree;
 import com.stonebreak.world.generation.trees.TreeBlockSink;
 import com.stonebreak.world.operations.WorldConfiguration;
 
@@ -57,9 +57,8 @@ public final class SaplingGrowthSystem {
         // headroom: the shortest cypress trunk
         CYPRESS(BlockType.CYPRESS_SAPLING, CypressTree.MAX_HEIGHT, CypressTree.LEAF_RADIUS, 10,
             CypressTree::place),
-        // headroom: the tallest oak trunk, so no variant is cut short by a ceiling
-        DRY_OAK(BlockType.DRY_OAK_SAPLING, RegularTree.MAX_HEIGHT, RegularTree.LEAF_RADIUS, 7,
-            (out, x, y, z) -> RegularTree.place(out, x, y, z, BlockType.DRY_OAK_LOG, BlockType.DRY_OAK_LEAVES));
+        // headroom: the tallest dry oak trunk, so no tree is cut short by a ceiling
+        DRY_OAK(BlockType.DRY_OAK_SAPLING, DryOakTree.MAX_HEIGHT, DryOakTree.REACH, 7, DryOakTree::place);
 
         private final BlockType sapling;
         private final int maxHeight;

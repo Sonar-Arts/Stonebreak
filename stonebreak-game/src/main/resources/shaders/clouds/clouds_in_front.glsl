@@ -17,23 +17,18 @@ uniform sampler2D u_cloudBuffer;
 uniform sampler2D u_cloudDistanceBuffer; // NO_CLOUD (-1) / OCCLUDED (-2) where none
 uniform bool u_cloudsInFront;       // a cloud buffer is bound for this pass
 uniform vec4 u_cloudViewport;       // x, y, width, height of the scene
-uniform float u_cloudSlabBottom;
-uniform float u_cloudSlabTop;
+
+#include "/shaders/clouds/cloud_layers.glsl"
 
 // eye and pos in the same space (render space).
 vec3 behindClouds(vec3 color, vec3 eye, vec3 pos) {
     if (!u_cloudsInFront) return color;
     // The same test clouds_composite.frag makes: a surface the ray reaches
-    // before it enters the slab has no cloud in front of it, though the buffer
-    // holds the cloud behind it (a window looking at the sky).
+    // before it enters a cloud layer has no cloud in front of it, though the
+    // buffer holds the cloud behind it (a window looking at the sky).
     vec3 ray = pos - eye;
     float d = length(ray);
-    float dy = ray.y / max(d, 1e-4);
-    if (eye.y < u_cloudSlabBottom) {
-        if (dy <= 1e-5 || d * dy < u_cloudSlabBottom - eye.y) return color;
-    } else if (eye.y > u_cloudSlabTop) {
-        if (dy >= -1e-5 || d * dy > u_cloudSlabTop - eye.y) return color;
-    }
+    if (d < cloudLayerEntry(eye.y, ray.y / max(d, 1e-4))) return color;
     vec2 uv = (gl_FragCoord.xy - u_cloudViewport.xy) / u_cloudViewport.zw;
     float cloudDist = texture(u_cloudDistanceBuffer, uv).r;
     if (cloudDist < 0.0) return color;

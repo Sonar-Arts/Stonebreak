@@ -4,12 +4,13 @@
 // scene * transmittance + premultiplied cloud light.
 //
 // The upsample is depth-aware. A full-resolution pixel whose scene surface is
-// nearer than the cloud slab gets no cloud at all; any other takes a tent of its
+// nearer than the first cloud layer gets no cloud at all; any other takes a tent of its
 // 3x3 cloud texels, each weighted by how close the depth it marched to is to this
 // pixel's own. A plain filter spread cloud-free texels off a block's silhouette
 // onto the sky beside it, which drew a clear rim around every block.
 
 #include "/shaders/world/dither.glsl"
+#include "/shaders/clouds/cloud_layers.glsl"
 
 in vec2 vUv;
 out vec4 fragColor;
@@ -18,8 +19,6 @@ uniform sampler2D u_clouds;
 uniform sampler2D u_sceneDepth;     // full resolution
 uniform mat4 u_invViewProj;         // render space
 uniform vec3 u_camPos;              // render space
-uniform float u_slabBottom;
-uniform float u_slabTop;
 
 // Distance standing in for "no surface" (sky), so differences stay finite.
 const float SKY_DISTANCE = 1e6;
@@ -46,21 +45,13 @@ float marchedDepth(ivec2 px) {
                    texelFetch(u_sceneDepth, min(p + ivec2(1, 1), last), 0).r));
 }
 
-// Distance along the view ray at which it enters the cloud slab.
-float slabEntry(vec3 rd) {
-    float y = u_camPos.y;
-    if (y < u_slabBottom) return rd.y > 1e-5 ? (u_slabBottom - y) / rd.y : SKY_DISTANCE;
-    if (y > u_slabTop) return rd.y < -1e-5 ? (u_slabTop - y) / rd.y : SKY_DISTANCE;
-    return 0.0;
-}
-
 void main() {
     vec2 fullSize = vec2(textureSize(u_sceneDepth, 0));
     float depth = texelFetch(u_sceneDepth, ivec2(vUv * fullSize), 0).r;
     float d = distanceAt(vUv, depth);
     vec3 rd = normalize(worldAt(vUv, 1.0) - u_camPos);
     // In front of every cloud: the scene shows unchanged.
-    if (d < slabEntry(rd)) { fragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+    if (d < min(cloudLayerEntry(u_camPos.y, rd.y), SKY_DISTANCE)) { fragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
 
     ivec2 halfSize = textureSize(u_clouds, 0);
     vec2 pos = vUv * vec2(halfSize);         // in half-res texels

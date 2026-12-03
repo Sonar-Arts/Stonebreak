@@ -95,10 +95,17 @@ public final class ClientWeather implements AutoCloseable {
             ch = field.sample(cx + flow.shiftX(), cz + flow.shiftZ());
             bias = bias.plus(flow.coverage(), 0f);
         }
-        CloudColumn col = CloudField.resolve(ch, bias);
-        if (col.isClear() || r.height() <= col.baseY()) return col;
-        // The ground cuts off the bottom of the column; what is above it remains.
-        int base = (int) Math.ceil(r.height() / CloudField.VOXEL) * CloudField.VOXEL;
+        return aboveGround(CloudField.resolve(ch, bias), r.height());
+    }
+
+    /**
+     * What is left of {@code col} over ground at {@code height}: the ground cuts off its
+     * bottom, and ground taller than the cloud leaves none, so a peak stands clear of a
+     * deck it reaches above.
+     */
+    static CloudColumn aboveGround(CloudColumn col, float height) {
+        if (col.isClear() || height <= col.baseY()) return col;
+        int base = (int) Math.ceil(height / CloudField.VOXEL) * CloudField.VOXEL;
         return base >= col.topY() ? CloudColumn.CLEAR
                 : new CloudColumn(col.density(), col.type(), base, col.topY(), col.build(), col.wet());
     }

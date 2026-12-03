@@ -21,9 +21,11 @@
 // to let it through, so the outline survived the clamp fix and faded only once
 // the camera stopped. A mask of where history is cloud records that.
 
+#include "/shaders/clouds/cloud_layers.glsl"
+
 in vec2 vUv;
 layout(location = 0) out vec4 fragColor;
-layout(location = 1) out float visible; // 1 = this texel saw the slab, 0 = the scene hid it
+layout(location = 1) out float visible; // 1 = this texel saw a cloud layer, 0 = the scene hid them all
 
 uniform sampler2D u_current;        // this frame's march: rgb light, a transmittance
 uniform sampler2D u_cloudDistance;  // this frame's march: distance to the cloud, < 0 = none
@@ -34,15 +36,13 @@ uniform mat4 u_invViewProj;         // render space, this frame
 uniform vec3 u_camPos;              // render space, this frame
 uniform mat4 u_prevViewProjRel;     // last frame's projection * view rotation (camera at origin)
 uniform vec3 u_camDelta;            // camera world position now minus last frame's
-uniform float u_slabBottom;
-uniform float u_slabTop;
 
 // Share of each frame that is history: about ten frames are averaged.
 const float HISTORY_WEIGHT = 0.9;
-// Distance a cloudless ray is reprojected at when it never enters the slab,
-// or starts inside it.
+// Distance a cloudless ray is reprojected at when it never enters a cloud
+// layer, or starts inside one.
 const float FAR_DISTANCE = 2000.0;
-// clouds_march.frag's cloudDistance for a texel the scene hides the slab behind.
+// clouds_march.frag's cloudDistance for a texel where the scene hides every layer.
 const float OCCLUDED = -2.0;
 
 bool occluded(float cloudDistance) {
@@ -100,15 +100,9 @@ void main() {
     vec3 rd = normalize(far.xyz / far.w - u_camPos);
     if (t < 0.0) t = nearest;
     if (t > 1e29) {
-        // No cloud anywhere near: the slab's entry, as good a guess as any.
-        float y = u_camPos.y;
-        t = FAR_DISTANCE;
-        if (y < u_slabBottom) {
-            if (rd.y > 1e-4) t = (u_slabBottom - y) / rd.y;
-        } else if (y > u_slabTop) {
-            if (rd.y < -1e-4) t = (u_slabTop - y) / rd.y;
-        }
-        t = min(t, FAR_DISTANCE);
+        // No cloud anywhere near: the first layer's entry, as good a guess as any.
+        float entry = cloudLayerEntry(u_camPos.y, rd.y);
+        t = entry > 0.0 ? min(entry, FAR_DISTANCE) : FAR_DISTANCE;
     }
 
     vec4 prevClip = u_prevViewProjRel * vec4(rd * t + u_camDelta, 1.0);

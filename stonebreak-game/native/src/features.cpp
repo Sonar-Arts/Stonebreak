@@ -100,9 +100,8 @@ int sizedVariant(int variant, int size, const int (&table)[3][2]) {
     return table[size][variant & 1];
 }
 
-/* An oak; dry = The Shade's dry oak (same shape and random stream, its own blocks - Heracles' RegularTree.place with
- * DRY_OAK_LOG / DRY_OAK_LEAVES). */
-void regularTree(const Config& cfg, TreeBuf& out, int64_t wx, int64_t wy, int64_t wz, int size = -1, bool dry = false) {
+/* An oak (RegularTree). */
+void regularTree(const Config& cfg, TreeBuf& out, int64_t wx, int64_t wy, int64_t wz, int size = -1) {
     JavaRandom rng = treeRandom(wx, wy, wz, UINT64_C(0xA5A5A5A5C3C3C3C3));
     static const int SIZED[3][2] = {{2, 2}, {0, 1}, {3, 1}};
     const int variant = sizedVariant(rng.nextInt(4), size, SIZED); /* ROUND, TALL, COMPACT, BIG_BRANCHED */
@@ -115,8 +114,7 @@ void regularTree(const Config& cfg, TreeBuf& out, int64_t wx, int64_t wy, int64_
         default: trunk = 6 + rng.nextInt(2); bottom = 3; top = 8; canLean = false; break;
     }
     if (wy + top >= cfg.maxY) return;
-    const uint16_t wood = dry && cfg.id[SBW_DRY_OAK_LOG] != 0 ? cfg.id[SBW_DRY_OAK_LOG] : cfg.id[SBW_WOOD];
-    const uint16_t leaves = dry && cfg.id[SBW_DRY_OAK_LEAVES] != 0 ? cfg.id[SBW_DRY_OAK_LEAVES] : cfg.id[SBW_LEAVES];
+    const uint16_t wood = cfg.id[SBW_WOOD], leaves = cfg.id[SBW_LEAVES];
     for (int dy = 0; dy < trunk; dy++) out.put(wx, wy + dy, wz, wood);
     const int leanX = canLean ? rng.nextInt(3) - 1 : 0;
     const int leanZ = canLean ? rng.nextInt(3) - 1 : 0;
@@ -184,6 +182,190 @@ void regularTree(const Config& cfg, TreeBuf& out, int64_t wx, int64_t wy, int64_
             }
         }
     }
+}
+
+/* ----------------------------------------------------------------------------- DryOakTree */
+/* The Shade's dry oak: a gnarled "haunted" tree - a trunk that kinks sideways as it climbs over a few buttress roots,
+ * two to four crooked limbs wandering out from its upper third (rising, then level, drooping a block at the end), some
+ * with a forked twig, a crooked leader, every branch sleeved in dry leaves and ragged clumps on the tips (no closed
+ * canopy). Mirrors Heracles' DryOakTree.java cell for
+ * cell (same tag, same draw order, same literal direction table), so a grown sapling matches the worldgen tree.
+ * Reach: 6 blocks of limb + 1 of leaf tuft (within the surface tile's 8-block feature margin); height: 12 above base. */
+class DryOak {
+public:
+    static constexpr int TOP = 12, LEAF_REACH = 7;
+
+    explicit DryOak(JavaRandom random) : rng(random) {}
+
+    void build() {
+        const bool big = rng.nextInt(3) != 0;
+        const int trunkH = big ? 6 + rng.nextInt(2) : 4 + rng.nextInt(2);
+        reach = big ? 6 : 4;
+        int tx[8], tz[8];
+        int cx = 0, cz = 0, d = rng.nextInt(4);
+        for (int dy = 0; dy < trunkH; dy++) {
+            log(cx, dy, cz);
+            if (dy >= 2 && dy < trunkH - 1 && rng.nextFloat() < 0.4f) {
+                const int nx = cx + DX[d], nz = cz + DZ[d];
+                if (std::abs(nx) <= 1 && std::abs(nz) <= 1) {
+                    cx = nx;
+                    cz = nz;
+                    log(cx, dy, cz);
+                }
+                d = (d + (rng.nextInt(2) == 0 ? 1 : 3)) & 3;
+            }
+            tx[dy] = cx;
+            tz[dy] = cz;
+        }
+        for (int r = 0; r < 4; r++) {
+            if (rng.nextFloat() < (big ? 0.6f : 0.3f)) {
+                log(DX[r], 0, DZ[r]);
+                if (big && rng.nextFloat() < 0.3f) log(2 * DX[r], 0, 2 * DZ[r]);
+            }
+        }
+        const int limbs = big ? 3 + rng.nextInt(2) : 2 + rng.nextInt(2);
+        const int dir0 = rng.nextInt(16);
+        for (int i = 0; i < limbs; i++) {
+            const int dir = (dir0 + i * 16 / limbs + rng.nextInt(3) - 1) & 15;
+            const int sy = trunkH - 1 - rng.nextInt(big ? 3 : 2);
+            const int len = big ? 4 + rng.nextInt(2) : 3 + rng.nextInt(2);
+            branch(tx[sy], sy, tz[sy], dir, len, LIMB);
+        }
+        const int top = trunkH - 1;
+        int tip[3];
+        branch(tx[top], top, tz[top], rng.nextInt(16), big ? 2 : 1, LEADER, tip);
+        /* never fully bare */
+        if (!hasLeaf()) {
+            leaf(tip[0], tip[1] + 1, tip[2]);
+            for (int k = 0; k < 4 && !hasLeaf(); k++) leaf(tip[0] + DX[k], tip[1], tip[2] + DZ[k]);
+        }
+    }
+
+    /* cells in insertion order, true = log */
+    struct Cell { int x, y, z; bool log; };
+    std::vector<Cell> cells;
+
+private:
+    enum Kind { LIMB, TWIG, LEADER };
+    static constexpr int DX[4] = {1, 0, -1, 0}, DZ[4] = {0, 1, 0, -1};
+    /* cos(k * 22.5 deg); sin(k) = COS[(k + 12) & 15] - the Java side's literals */
+    static constexpr double COS[16] = {
+        1.0, 0.9238795325112867, 0.7071067811865476, 0.3826834323650898,
+        0.0, -0.3826834323650898, -0.7071067811865476, -0.9238795325112867,
+        -1.0, -0.9238795325112867, -0.7071067811865476, -0.3826834323650898,
+        0.0, 0.3826834323650898, 0.7071067811865476, 0.9238795325112867};
+
+    JavaRandom rng;
+    int reach = 0;
+    std::unordered_map<uint32_t, size_t> index;
+
+    static uint32_t key(int x, int y, int z) {
+        return (static_cast<uint32_t>(x + 64) << 16) | (static_cast<uint32_t>(y + 64) << 8) | static_cast<uint32_t>(z + 64);
+    }
+    bool hasLeaf() const {
+        for (const Cell& c : cells) if (!c.log) return true;
+        return false;
+    }
+    void log(int x, int y, int z) {
+        auto it = index.find(key(x, y, z));
+        if (it != index.end()) { cells[it->second].log = true; return; }
+        index.emplace(key(x, y, z), cells.size());
+        cells.push_back({x, y, z, true});
+    }
+    void leaf(int x, int y, int z) {
+        if (y > TOP || std::abs(x) > LEAF_REACH || std::abs(z) > LEAF_REACH) return;
+        if (index.count(key(x, y, z)) != 0) return;
+        index.emplace(key(x, y, z), cells.size());
+        cells.push_back({x, y, z, false});
+    }
+
+    /* limbs and twigs rise over their first half, run level after, and droop a block at the end */
+    void branch(int x0, int y0, int z0, int dir, int len, Kind kind, int* tipOut = nullptr) {
+        double px = x0 + 0.5, pz = z0 + 0.5;
+        int cx = x0, cy = y0, cz = z0;
+        bool drooped = false;
+        for (int s = 0; s < len; s++) {
+            dir = (dir + rng.nextInt(3) - 1) & 15;
+            int rise;
+            if (kind == LEADER) {
+                rise = 1;
+            } else if (s == len - 1) {
+                rise = -1;
+            } else if (s < (len + 1) / 2) {
+                rise = rng.nextFloat() < 0.55f ? 1 : 0;
+            } else {
+                rise = rng.nextFloat() < 0.15f ? 1 : 0;
+            }
+            int nx = cx, nz = cz;
+            if (kind != LEADER || rng.nextFloat() < 0.4f) {
+                px += COS[dir];
+                pz += COS[(dir + 12) & 15];
+                nx = static_cast<int>(std::floor(px));
+                nz = static_cast<int>(std::floor(pz));
+            }
+            if (std::abs(nx) > reach || std::abs(nz) > reach) break;
+            const int ny = std::max(2, std::min(TOP - 1, cy + rise));
+            drooped = ny < cy;
+            connect(cx, cy, cz, nx, ny, nz);
+            cx = nx;
+            cy = ny;
+            cz = nz;
+            if (kind == LIMB && s == len / 2 && rng.nextFloat() < 0.4f) {
+                const int side = rng.nextInt(2) == 0 ? 1 : -1;
+                const int twigDir = (dir + side * (2 + rng.nextInt(2))) & 15;
+                branch(cx, cy, cz, twigDir, 2, TWIG);
+            }
+        }
+        /* cut short by the reach (or lying low): the tip still hangs a block */
+        if (kind != LEADER && !drooped && cy > 2) branchLog(cx, --cy, cz);
+        tuft(cx, cy, cz);
+        if (tipOut != nullptr) { tipOut[0] = cx; tipOut[1] = cy; tipOut[2] = cz; }
+    }
+
+    static int sgn(int v) { return (v > 0) - (v < 0); }
+
+    void connect(int x, int y, int z, int nx, int ny, int nz) {
+        if (ny > y) while (y != ny) branchLog(x, ++y, z);
+        while (x != nx) { x += sgn(nx - x); branchLog(x, y, z); }
+        while (z != nz) { z += sgn(nz - z); branchLog(x, y, z); }
+        while (y != ny) { y += sgn(ny - y); branchLog(x, y, z); }
+    }
+
+    /* a branch log in a loose sleeve of leaves: mostly on top, some at the sides, now and then one hanging */
+    void branchLog(int x, int y, int z) {
+        log(x, y, z);
+        if (rng.nextFloat() < 0.75f) leaf(x, y + 1, z);
+        for (int k = 0; k < 4; k++) {
+            if (rng.nextFloat() < 0.4f) leaf(x + DX[k], y, z + DZ[k]);
+        }
+        if (rng.nextFloat() < 0.2f) leaf(x, y - 1, z);
+    }
+
+    /* a ragged clump on a tip: diagonals and upper sides only beside a side leaf, so every leaf stays anchored */
+    void tuft(int x, int y, int z) {
+        if (rng.nextFloat() < 0.9f) leaf(x, y + 1, z);
+        bool side[4];
+        for (int k = 0; k < 4; k++) {
+            side[k] = rng.nextFloat() < 0.8f;
+            if (side[k]) leaf(x + DX[k], y, z + DZ[k]);
+        }
+        for (int k = 0; k < 4; k++) {
+            const int n = (k + 1) & 3;
+            if (rng.nextFloat() < 0.55f && side[k]) leaf(x + DX[k] + DX[n], y, z + DZ[k] + DZ[n]);
+        }
+        for (int k = 0; k < 4; k++) {
+            if (rng.nextFloat() < 0.55f && side[k]) leaf(x + DX[k], y + 1, z + DZ[k]);
+        }
+    }
+};
+
+void dryOakTree(const Config& cfg, TreeBuf& out, int64_t wx, int64_t wy, int64_t wz) {
+    if (wy + DryOak::TOP >= cfg.maxY) return;
+    const uint16_t wood = cfg.id[SBW_DRY_OAK_LOG] != 0 ? cfg.id[SBW_DRY_OAK_LOG] : cfg.id[SBW_WOOD];
+    const uint16_t leaves = cfg.id[SBW_DRY_OAK_LEAVES] != 0 ? cfg.id[SBW_DRY_OAK_LEAVES] : cfg.id[SBW_LEAVES];
+    DryOak tree(treeRandom(wx, wy, wz, UINT64_C(0xD2A0A4E7B16C0F5E)));
+    tree.build();
+    for (const DryOak::Cell& c : tree.cells) out.put(wx + c.x, wy + c.y, wz + c.z, c.log ? wood : leaves);
 }
 
 /* ---------------------------------------------------------------------------- PineTree */
@@ -834,7 +1016,7 @@ void Generator::collectFeatures(int64_t x0, int64_t z0, int64_t x1, int64_t z1, 
                                    : kind == SBW_TREE_ELM ? 18 : 28;
                         if (base + maxH < cfg.maxY) {
                             if (kind == SBW_TREE_OAK) regularTree(cfg, buf, x, base, z, size);
-                            else if (kind == SBW_TREE_DRY_OAK) regularTree(cfg, buf, x, base, z, size, true);
+                            else if (kind == SBW_TREE_DRY_OAK) dryOakTree(cfg, buf, x, base, z);
                             else if (kind == SBW_TREE_ELM) elmTree(cfg, buf, x, base, z, size);
                             else if (kind == SBW_TREE_PINE) pineTree(cfg, buf, x, base, z, size);
                             else cypressTree(cfg, buf, x, base, z, size);

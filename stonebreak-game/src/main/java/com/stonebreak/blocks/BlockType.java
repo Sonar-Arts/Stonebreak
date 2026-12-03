@@ -114,8 +114,8 @@ public final class BlockType implements Item, IBlockType {
     public static final BlockType CYPRESS_LEAVES = fromRegistry("stonebreak:cypress_leaves", "CYPRESS_LEAVES");
     public static final BlockType CYPRESS_SAPLING = fromRegistry("stonebreak:cypress_sapling", "CYPRESS_SAPLING");
     public static final BlockType SWAMPY_GRASS = fromRegistry("stonebreak:swampy_grass", "SWAMPY_GRASS");
-    // Dry oak set ("The Shade"): no worldgen yet. Saplings grow into RegularTree shapes built
-    // from the dry blocks via world/growth/SaplingGrowthSystem.
+    // Dry oak set ("The Shade"): gnarled, nearly bare DryOakTree shapes, grown by the native generator
+    // (features.cpp dryOakTree) and from saplings via world/growth/SaplingGrowthSystem.
     public static final BlockType DRY_GRASS = fromRegistry("stonebreak:dry_grass", "DRY_GRASS");
     public static final BlockType DRY_OAK_LOG = fromRegistry("stonebreak:dry_oak_log", "DRY_OAK_LOG");
     public static final BlockType DRY_OAK_LEAVES = fromRegistry("stonebreak:dry_oak_leaves", "DRY_OAK_LEAVES");

@@ -75,6 +75,20 @@ class WeatherSurfaceTest {
     }
 
     @Test
+    void aPeakAboveTheInversionStandsClearOfTheDeck() {
+        // Closed cells, at a cell's heart: the deck reaches all the way up to the lid.
+        CloudColumn deck = CloudField.resolve(new CloudField.Channels(0.5f, 0.4f, 0.5f, 0.5f, 1f),
+                new WeatherBias(0.25f, -0.2f, 1f));
+        assertEquals(Inversion.CAP_Y, deck.topY());
+        assertEquals(deck, ClientWeather.aboveGround(deck, 100f), "low ground leaves it whole");
+        CloudColumn onHill = ClientWeather.aboveGround(deck, 190f);
+        assertEquals(192, onHill.baseY(), "a hill cuts off its bottom");
+        assertEquals(deck.topY(), onHill.topY(), "and leaves its level top");
+        assertTrue(ClientWeather.aboveGround(deck, Inversion.CAP_Y).isClear(), "ground at the lid has no cloud over it");
+        assertTrue(ClientWeather.aboveGround(deck, 238f).isClear(), "nor does a peak through it");
+    }
+
+    @Test
     void aClosedWorldHasNoEstimate() {
         World closed = World.createDetached(new WorldConfiguration(), 4L);
         closed.cleanup();
