@@ -11,7 +11,7 @@ import java.util.List;
 
 /**
  * The "Save changes?" prompt's fidelity cases and the candidate side of its gate (Daedalus): the shipped
- * {@code ui/documents/save_changes.sbui} on a {@link DocumentStage}. Variants {@code plain}, {@code hover-yes},
+ * {@code screens/save_changes.omui} on a {@link DocumentStage}. Variants {@code plain}, {@code hover-yes},
  * {@code hover-no}; rects {@code panel}, {@code yes}, {@code no}. Not a test class.
  */
 public final class DocumentSaveChangesCapture implements MigrationGate.Renderer {

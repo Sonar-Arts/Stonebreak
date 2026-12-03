@@ -15,7 +15,7 @@ import java.util.Map;
 
 /**
  * The candidate side of the statistics screen's fidelity gate (#299): the shipped
- * {@code ui/documents/statistics.sbui} on a {@link DocumentStage} whose host publishes the variant's
+ * {@code screens/statistics.omui} on a {@link DocumentStage} whose host publishes the variant's
  * statistics ({@link #stats}). Variants: {@code played} ({@link #sample()}: grouping, kilometres,
  * hours), {@code fresh} (no player: every value zero), each optionally {@code -hover-back}. Not a
  * test class.

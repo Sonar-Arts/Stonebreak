@@ -8,7 +8,7 @@ import com.stonebreak.items.Inventory;
 /**
  * The chest screen: 27 slots over the player's inventory. The controller keeps the lifecycle and
  * the input manager every slot rule; a {@link Presentation} (the shipped document
- * {@code ui/documents/chest.sbui}, {@link ChestDocument}) draws it and routes its input through
+ * {@code screens/chest.omui}, {@link ChestDocument}) draws it and routes its input through
  * those rules.
  */
 public class ChestScreen {

@@ -14,9 +14,9 @@ public final class HealthHeartsLayout {
      *  nearest-neighbour sampling asymmetry. */
     private static final int HEART_SIZE_TARGET = 28;
 
-    private static final String HEART_EMPTY_SBT = "/ui/shared/stonebreak/ui/hud/heart_empty.sbt";
-    private static final String HEART_HALF_SBT  = "/ui/shared/stonebreak/ui/hud/heart_half.sbt";
-    private static final String HEART_FULL_SBT  = "/ui/shared/stonebreak/ui/hud/heart_full.sbt";
+    private static final String HEART_EMPTY_SBT = "/ui/content/UI/stonebreak/ui/hud/heart_empty.sbt";
+    private static final String HEART_HALF_SBT  = "/ui/content/UI/stonebreak/ui/hud/heart_half.sbt";
+    private static final String HEART_FULL_SBT  = "/ui/content/UI/stonebreak/ui/hud/heart_full.sbt";
 
     private HealthHeartsLayout() {
     }

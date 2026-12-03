@@ -7,14 +7,14 @@ import com.stonebreak.ui.runtime.screens.PresentedDocument;
 import com.stonebreak.ui.runtime.screens.ScreenPresentation;
 
 /**
- * The crosshair's presentation (#301): the shipped {@code ui/documents/crosshair.sbui} while it is
+ * The crosshair's presentation (#301): the shipped {@code screens/crosshair.omui} while it is
  * visible. The frame renderer decides visibility every frame (PLAYING with no container screen open)
  * and paints it at the crosshair's place in the HUD's composite order. The document reads the applied
  * {@link CrosshairSettings} from {@code stonebreak:crosshair}.
  */
 public final class Crosshair {
 
-    /** The shipped document: {@code ui/documents/crosshair.sbui}. */
+    /** The shipped document: {@code screens/crosshair.omui}. */
     public static final String DOCUMENT_ID = "crosshair";
 
     private final PresentationSlot slot = new PresentationSlot();

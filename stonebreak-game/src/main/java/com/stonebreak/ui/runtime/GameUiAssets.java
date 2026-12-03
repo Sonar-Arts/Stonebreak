@@ -17,22 +17,24 @@ import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * Where a deployed Stonebreak finds the shared resources SBUI exports depend on. No Open Mason
- * workspace is involved: an SBUI's own resolution table says whether each dependency is in the
- * export, in its embedded source, in the game's packaged resource root, or in a named pack.
+ * Where Stonebreak finds its UI content: the screens and every shared resource they depend on. No Open
+ * Mason workspace is involved at runtime: a document's resolution table says whether each dependency is
+ * embedded, in the game's packaged content root, or in a named pack.
  *
  * <ul>
  *   <li><b>Packaged root</b>: {@value #RESOURCE_ROOT} on the game classpath, laid out
  *       {@code <namespace>/<path><ext>} ({@code stonebreak:ui/textures/panel} →
- *       {@code ui/shared/stonebreak/ui/textures/panel.sbt}). Serves shared rows without a pack.</li>
+ *       {@code ui/content/UI/stonebreak/ui/textures/panel.sbt}). It is the {@code UI/} folder of the in-repo
+ *       Open Mason project {@code ui/content} (Unity/Unreal model, 2026-12-03): the screens
+ *       ({@code stonebreak/ui/screens/<id>.omui}) live there too. Serves shared rows without a pack.</li>
  *   <li><b>Packs</b>: declared by id, each a directory or ZIP with the same layout. Serves only
  *       rows naming that pack.</li>
  * </ul>
  */
 public final class GameUiAssets {
 
-    /** Classpath folder of shared UI resources shipped with the game. */
-    public static final String RESOURCE_ROOT = "ui/shared/";
+    /** Classpath folder of the game's UI content (the {@code UI/} folder of the {@code ui/content} project). */
+    public static final String RESOURCE_ROOT = "ui/content/UI/";
 
     private GameUiAssets() {
     }

@@ -18,7 +18,7 @@ import java.util.Map;
 
 /**
  * The candidate side of the glossary's fidelity gate (#299): the shipped
- * {@code ui/documents/glossary.sbui} on a {@link DocumentStage} whose host serves a real
+ * {@code screens/glossary.omui} on a {@link DocumentStage} whose host serves a real
  * {@link GlossaryScreen} on the variant's selection, reading pinned discoveries and kills
  * ({@link #discoveries()}, {@link #stats()}). A click's effect is read back from that screen
  * (selection, shown variant) or the recorded Back.

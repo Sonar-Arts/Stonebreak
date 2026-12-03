@@ -21,7 +21,7 @@ import java.util.Map;
 
 /**
  * The candidate side of the pause menu's fidelity gate (#297): the shipped export
- * {@code ui/documents/pause.sbui}, opened exactly as the game opens it ({@code GameUiDocuments.openBound}
+ * {@code screens/pause.omui}, opened exactly as the game opens it ({@code GameUiDocuments.openBound}
  * against a {@link GameUiHost}, Lua code-behind running) and painted on a {@link UiRaster}
  * stage, as the frozen legacy captures were. Variants are {@code <where>-<session>[-hover-<button>]}:
  * {@code field} paints the document twice per frame, as {@code PauseMenu.render} is called twice over

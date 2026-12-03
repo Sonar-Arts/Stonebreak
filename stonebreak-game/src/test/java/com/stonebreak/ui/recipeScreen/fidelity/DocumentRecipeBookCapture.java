@@ -22,7 +22,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.mockito.Mockito.mock;
 
 /**
- * The candidate side of the recipe book's gate (#301): {@code ui/documents/recipe_book.sbui} opened as the
+ * The candidate side of the recipe book's gate (#301): {@code screens/recipe_book.omui} opened as the
  * game opens it, bound to a real {@link RecipeScreen} in the fixture's state (its actions run the book's
  * rules), with the game's item-icon and elm providers (no block atlas: block icons stay blank, as in the
  * frozen legacy captures). Not a test class.

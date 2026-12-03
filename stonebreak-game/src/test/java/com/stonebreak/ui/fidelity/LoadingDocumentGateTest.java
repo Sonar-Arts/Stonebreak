@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 /**
- * The world loading screen migration gate (#299): the shipped {@code ui/documents/loading.sbui}
+ * The world loading screen migration gate (#299): the shipped {@code screens/loading.omui}
  * against the legacy renderer's frozen captures at {@code FLOAT_EXACT} geometry and {@code EXACT}
  * pixels (logo and its drop shadow included). Plus: the bar follows the generator's reports while
  * the screen is open, the screen ignores clicks (the legacy one took none), and it draws in device

@@ -5,7 +5,7 @@ import com.stonebreak.ui.runtime.screens.ContainerDocument;
 import com.stonebreak.ui.runtime.screens.DocumentScreenHost;
 
 /**
- * The furnace screen as the shipped UI document {@code ui/documents/furnace.sbui} (#298): authored
+ * The furnace screen as the shipped UI document {@code screens/furnace.omui} (#298): authored
  * in Open Mason, bound to the {@code stonebreak:furnace} / {@code stonebreak:inventory} /
  * {@code stonebreak:hotbar} contracts, its slots' pointer input mapped by Lua code-behind to the
  * {@code stonebreak:inventory.slot-*} actions, which run the {@code FurnaceInputManager} rules at

@@ -32,7 +32,7 @@ import java.util.Optional;
  *
  * <ul>
  *   <li><b>Open</b> - {@link #open(String, DocumentScreen.Options)} opens the shipped export
- *       {@code ui/documents/<id>.sbui} ({@link ShippedDocuments}) through
+ *       {@code screens/<id>.omui} ({@link ShippedDocuments}) through
  *       {@code GameUiDocuments.openBound} (activation, asset and input gates). An empty result
  *       means the screen cannot show: not shipped, or refused (the refusal is logged and shown as
  *       a red chat line).</li>

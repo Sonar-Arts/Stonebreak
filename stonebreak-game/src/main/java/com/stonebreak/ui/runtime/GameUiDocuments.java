@@ -2,7 +2,10 @@ package com.stonebreak.ui.runtime;
 
 import com.openmason.engine.format.omui.OmuiArchive;
 import com.openmason.engine.format.sbui.SbuiArchive;
-import com.openmason.engine.format.sbui.SbuiReader;
+import com.openmason.engine.format.omui.OmuiReader;
+import com.openmason.engine.ui.assets.export.ExportMode;
+import com.openmason.engine.ui.assets.export.ExportPlanner;
+import com.openmason.engine.ui.assets.export.UiExportService;
 import com.openmason.engine.ui.assets.AssetSource;
 import com.openmason.engine.ui.assets.HostCompatibility;
 import com.openmason.engine.ui.masonry.MasonryUI;
@@ -155,9 +158,9 @@ public final class GameUiDocuments {
     }
 
     /**
-     * As above; {@code firstParty} marks an export the game itself ships (a classpath
-     * {@code ui/documents/} screen): its {@code derived/} graph Lua is trusted as built by the
-     * editor. Documents from anywhere else have their graphs compiled at load (#292 review).
+     * As above; {@code firstParty} marks a screen the game itself ships ({@link #readScreen}): its
+     * {@code derived/} graph Lua was compiled by the game's own import and is trusted. Documents from
+     * anywhere else have their graphs compiled at load (#292 review).
      */
     static UiDocumentView openBound(SbuiArchive sbui, Map<String, Path> packs, Supplier<Typeface> typeface,
                                     Map<String, UiPaintHost.UiDrawProvider> providers, UiHost host,
@@ -204,8 +207,8 @@ public final class GameUiDocuments {
     }
 
     /**
-     * Opens the shipped screen {@code id} ({@code ui/documents/<id>.sbui} on the game classpath,
-     * C14) bound to the game's host through {@link #openBound}.
+     * Opens the shipped screen {@code id} (its source {@code screens/<id>.omui} in the UI content root,
+     * {@link ShippedDocuments}) bound to the game's host through {@link #openBound}.
      *
      * @throws java.io.FileNotFoundException when the game ships no such screen
      */
@@ -225,8 +228,27 @@ public final class GameUiDocuments {
         return UiBudgets.forDocument(view.instance().document(), layer == UiLayer.HUD);
     }
 
-    /** The shipped export of screen {@code id}, read with the runtime's stale-cache policy. */
+    private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(GameUiDocuments.class);
+
+    /** Screens imported so far, by id: game resources never change while the game runs. */
+    private static final Map<String, SbuiArchive> IMPORTED = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Screen {@code id} imported for the runtime: its source document read from the UI content root and run
+     * through the editor's own export ({@link UiExportService}, shared mode, against the game's packaged content),
+     * the way Unity imports a source asset. The result is byte-identical to what the editor's export would have
+     * shipped (proved for every screen when screens moved to source, 2026-12-03): the requirement union over
+     * components, the resolution table and compiled graph Lua. Imported once per id.
+     *
+     * @throws java.io.FileNotFoundException when the game ships no such screen
+     * @throws com.openmason.engine.format.omui.UiFormatException when the source is invalid, declares another
+     *                                                            id, or its import is blocked
+     */
     public static SbuiArchive readScreen(String id) throws IOException {
+        SbuiArchive known = IMPORTED.get(id);
+        if (known != null) {
+            return known;
+        }
         String path = ShippedDocuments.resourcePath(id);
         byte[] bytes;
         try (java.io.InputStream in = GameUiDocuments.class.getResourceAsStream("/" + path)) {
@@ -235,7 +257,24 @@ public final class GameUiDocuments {
             }
             bytes = in.readAllBytes();
         }
-        return SbuiReader.read(bytes, SbuiReader.Options.RUNTIME).archive();
+        OmuiArchive source = OmuiReader.read(bytes).archive();
+        String declared = source.manifest().documentId();
+        if (!ShippedDocuments.documentId(id).equals(declared)) {
+            com.openmason.engine.format.omui.UiDiagnostics d = new com.openmason.engine.format.omui.UiDiagnostics();
+            d.error(UiDiagnostic.Code.INCONSISTENT_MANIFEST, "manifest.json", "/documentId",
+                path + " declares " + declared + ", expected " + ShippedDocuments.documentId(id));
+            throw new com.openmason.engine.format.omui.UiFormatException("Screen " + id + " has the wrong id", d.list());
+        }
+        UiExportService.Result r = UiExportService.export(source, GameUiAssets.sources(Map.of()),
+            ExportPlanner.Request.of(ExportMode.SHARED), null);
+        for (UiDiagnostic d : r.diagnostics()) {
+            if (d.severity() == UiDiagnostic.Severity.WARNING || d.isError()) {
+                LOGGER.warn("UI screen {}: {}", id, d.message());
+            }
+        }
+        SbuiArchive imported = r.sbui();
+        SbuiArchive raced = IMPORTED.putIfAbsent(id, imported);
+        return raced != null ? raced : imported;
     }
 
     /**

@@ -28,7 +28,7 @@ import java.util.Map;
 
 /**
  * The candidate side of the workbench's fidelity gate (#300): the shipped export
- * {@code ui/documents/workbench.sbui}, opened as the game opens it ({@code GameUiDocuments.openBound}
+ * {@code screens/workbench.omui}, opened as the game opens it ({@code GameUiDocuments.openBound}
  * against a {@link GameUiHost} whose open container is a real {@link WorkbenchInputManager} bound to
  * a {@link WorkbenchFixtures} table, Lua code-behind running, the game's draw providers) and painted
  * on a {@link UiRaster} stage.

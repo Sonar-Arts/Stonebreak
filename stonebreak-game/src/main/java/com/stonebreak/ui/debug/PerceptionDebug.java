@@ -8,7 +8,6 @@ import com.stonebreak.mobs.entities.ai.AwarenessController;
 import com.stonebreak.mobs.entities.ai.perception.Loudness;
 import com.stonebreak.mobs.entities.ai.perception.PerceptionProfile;
 import com.stonebreak.mobs.entities.ai.perception.PerceptionSnapshot;
-import com.openmason.engine.ui.masonry.MStatPanel;
 import com.stonebreak.player.Player;
 import com.stonebreak.rendering.Renderer;
 import com.stonebreak.rendering.UI.rendering.DebugRenderer;
@@ -62,8 +61,8 @@ public final class PerceptionDebug {
         }
     }
 
-    /** Adds the "Perception" section for the nearest aware mobs; nothing when none are near. */
-    public static void appendSection(MStatPanel panel) {
+    /** Adds a row per nearest aware mob (its awareness state and meter) to {@code panel}; nothing when none are near. */
+    public static void appendRows(DebugCard panel) {
         Player player = Game.getPlayer();
         if (player == null) {
             return;
@@ -79,7 +78,6 @@ public final class PerceptionDebug {
             return;
         }
         near.sort(Comparator.comparingDouble(m -> m.getPosition().distanceSquared(at)));
-        panel.section("Perception");
         for (LivingEntity mob : near.subList(0, Math.min(CARD_ROWS, near.size()))) {
             AwarenessController awareness = mob.getAwareness();
             PerceptionSnapshot s = awareness.snapshot();

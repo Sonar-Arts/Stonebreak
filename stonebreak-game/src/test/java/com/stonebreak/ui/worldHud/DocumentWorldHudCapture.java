@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The candidate side of the world HUD's fidelity gate (#301): the shipped {@code ui/documents/world_hud.sbui}
+ * The candidate side of the world HUD's fidelity gate (#301): the shipped {@code screens/world_hud.omui}
  * on a {@link DocumentStage}, the frame published through {@code stonebreak:world.hud} exactly as the game
  * publishes it before the paint. Rects are each row's anchor recovered from its shown part. Not a test class.
  */

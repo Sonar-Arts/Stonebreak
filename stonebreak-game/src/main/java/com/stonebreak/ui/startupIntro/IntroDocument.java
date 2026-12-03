@@ -6,7 +6,7 @@ import com.stonebreak.ui.runtime.screens.DocumentScreenHost;
 import com.stonebreak.ui.runtime.screens.PresentedDocument;
 
 /**
- * The STARTUP_INTRO state screen as the shipped {@code ui/documents/intro.sbui}: the pre-rendered film
+ * The STARTUP_INTRO state screen as the shipped {@code screens/intro.omui}: the pre-rendered film
  * through the {@code stonebreak:intro-video} provider plus the skip input. Before each paint it publishes
  * {@code stonebreak:screen.intro} and sets the document's {@code intro} clock to the film's time (the
  * intro's explicit clock: anything animated on it follows the film, never the frame clock).

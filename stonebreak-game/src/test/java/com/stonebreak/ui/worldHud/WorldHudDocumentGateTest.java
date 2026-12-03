@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
- * The world HUD migration gate (#301): the shipped {@code ui/documents/world_hud.sbui} against the
+ * The world HUD migration gate (#301): the shipped {@code screens/world_hud.omui} against the
  * legacy world-space renderers' frozen captures on every committed case, each frame published right before a single
  * paint (as the game does), geometry {@code FLOAT_EXACT} on every marker's anchor, pixels {@code EXACT}.
  */

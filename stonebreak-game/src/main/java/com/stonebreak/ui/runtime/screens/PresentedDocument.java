@@ -5,7 +5,7 @@ import com.stonebreak.config.Settings;
 import com.stonebreak.core.Game;
 
 /**
- * A screen shown as its shipped UI document {@code ui/documents/<id>.sbui}: the
+ * A screen shown as its shipped UI document {@code screens/<id>.omui}: the
  * {@link ScreenPresentation} every migrated screen (#297 onward) installs. The screen class keeps
  * its lifecycle and opens this when it shows and closes it when it hides. The document is an
  * {@code ownerPaints} screen: {@link #paint} draws it where the frame renderer draws that screen, so

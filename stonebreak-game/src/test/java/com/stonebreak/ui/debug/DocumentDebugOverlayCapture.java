@@ -13,7 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** The candidate side of the F3 gate (#301): {@code ui/documents/debug_overlay.sbui} on a stage. Not a test class. */
+/** The candidate side of the F3 gate (#301): {@code screens/debug_overlay.omui} on a stage. Not a test class. */
 public final class DocumentDebugOverlayCapture implements MigrationGate.Renderer {
 
     private final SbuiArchive shipped;
@@ -30,11 +30,11 @@ public final class DocumentDebugOverlayCapture implements MigrationGate.Renderer
     public MigrationGate.Capture render(FidelityCase c) {
         FidelityCase.Viewport vp = c.viewport();
         try (DocumentStage stage = new DocumentStage(shipped, vp.width(), vp.height(), vp.uiScale())) {
-            stage.host.debug().publish(DebugOverlayFixtures.cards(c.variant()));
+            stage.host.debug().publish(DebugOverlayFixtures.snapshot(c.variant()));
             stage.settle();
             stage.paint();
             Map<String, float[]> rects = new LinkedHashMap<>();
-            List<UiElement> cards = stage.view.instance().qAll(".card");
+            List<UiElement> cards = stage.view.instance().qAll(".panel");
             for (int i = 0; i < cards.size(); i++) {
                 UiRect r = cards.get(i).rect();
                 rects.put("card" + i, new float[]{r.x(), r.y(), r.width(), r.height()});

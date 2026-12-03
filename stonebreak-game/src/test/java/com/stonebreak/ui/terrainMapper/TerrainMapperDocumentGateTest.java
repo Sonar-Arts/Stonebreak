@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * The terrain mapper migration gate (#301): {@code ui/documents/terrain_mapper.sbui} against the legacy
+ * The terrain mapper migration gate (#301): {@code screens/terrain_mapper.omui} against the legacy
  * renderer's frozen captures (panels, map, fields, view modes, spawn and footer buttons
  * {@code FLOAT_EXACT}, pixels {@code EXACT}, the live map included).
  */

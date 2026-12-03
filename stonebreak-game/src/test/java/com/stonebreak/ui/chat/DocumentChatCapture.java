@@ -15,7 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * The candidate side of the chat's fidelity gate (#301): the shipped {@code ui/documents/chat.sbui} on a
+ * The candidate side of the chat's fidelity gate (#301): the shipped {@code screens/chat.omui} on a
  * {@link DocumentStage}, its {@code stonebreak:chat} data read from the same {@link ChatFixtures} chat.
  * Not a test class.
  */

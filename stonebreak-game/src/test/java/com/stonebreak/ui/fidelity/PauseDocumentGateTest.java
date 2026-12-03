@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
- * The pause menu migration gate (#297): the shipped {@code ui/documents/pause.sbui}, authored in
+ * The pause menu migration gate (#297): the shipped {@code screens/pause.omui}, authored in
  * Open Mason, against the legacy renderer's frozen captures, with the strictest rules the ledger
  * sets for pause (geometry {@code FLOAT_EXACT}, pixels {@code EXACT}, the same hit regions and the
  * same action per button). Plus what the gate's static cases cannot show: the Resync slot reflowing

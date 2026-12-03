@@ -18,7 +18,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * The candidate side of the battle HUD's gate (#301): {@code ui/documents/battle_hud.sbui} opened as the game opens
+ * The candidate side of the battle HUD's gate (#301): {@code screens/battle_hud.omui} opened as the game opens
  * it, bound to a screen driven through the same scene, its pieces drawn by {@link BattleHudProvider}. The pointer goes
  * through the document (Lua forwards it to the screen's rules). Not a test class.
  */

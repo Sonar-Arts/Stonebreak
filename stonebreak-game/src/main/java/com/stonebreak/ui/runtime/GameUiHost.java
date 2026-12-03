@@ -74,7 +74,7 @@ import java.util.function.Consumer;
  *   <tr><td>{@code stonebreak:world.hud} 1</td><td>collection {@code worldMarkers} and root {@code stealth}:
  *       the world-anchored HUD, published right before it paints
  *       ({@link com.stonebreak.ui.runtime.contracts.WorldHudContracts}, #301)</td></tr>
- *   <tr><td>{@code stonebreak:debug} 1</td><td>collection {@code debugCards}: the F3 overlay's cards
+ *   <tr><td>{@code stonebreak:debug} 2</td><td>root {@code debugFrame} and collection {@code debugCards}: the F3 overlay's frame readings and cards
  *       ({@link com.stonebreak.ui.runtime.contracts.DebugContracts}, #301)</td></tr>
  *   <tr><td>{@code stonebreak:chat} 1</td><td>roots {@code chat}, {@code emojiPicker}, collections
  *       {@code chatLines}, {@code chatCommands}; {@code stonebreak:chat.tab}, {@code .command},

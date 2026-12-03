@@ -18,7 +18,7 @@ import java.util.Map;
 /**
  * The Stonebreak game's UI host, headless (#380; moved out of the tool's {@code UiGameDeploy} in
  * #382): the contracts {@link GameUiHost} declares, its preview fixture, the packaged
- * {@code ui/shared/} assets, the game's UI font and its Skia-only draw providers.
+ * UI content ({@code ui/content/UI/}: screens and shared assets), the game's UI font and its Skia-only draw providers.
  */
 enum StonebreakUiHost implements UiHostSource {
     INSTANCE;

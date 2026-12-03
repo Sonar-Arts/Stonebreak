@@ -14,7 +14,7 @@ import java.util.TreeMap;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The model setup migration gate (Daedalus): {@code ui/documents/model_setup.sbui} against the frozen captures of
+ * The model setup migration gate (Daedalus): {@code screens/model_setup.omui} against the frozen captures of
  * the branch's legacy {@code ModelSetupScreen} renderer (steps panel and buttons {@code FLOAT_EXACT}, pixels
  * {@code EXACT}; the running step's spinner on the pinned UI clock).
  */

@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * The "Save changes?" migration gate (Daedalus): {@code ui/documents/save_changes.sbui} against the frozen captures of
+ * The "Save changes?" migration gate (Daedalus): {@code screens/save_changes.omui} against the frozen captures of
  * the branch's legacy {@code SkijaSaveChangesDialogRenderer} (panel and buttons {@code FLOAT_EXACT}, pixels
  * {@code EXACT}).
  */

@@ -77,7 +77,7 @@ public final class CharacterCreationScreen {
     private static final float SECTION_GAP = 10f;
     private static final float WTP_HINT_H = 31.32f;
 
-    /** The shipped document: {@code ui/documents/character_creation.sbui}. */
+    /** The shipped document: {@code screens/character_creation.omui}. */
     public static final String DOCUMENT_ID = "character_creation";
 
     public CharacterCreationStateManager state() { return state; }

@@ -18,7 +18,7 @@ import java.util.Map;
 
 /**
  * The model setup screen's fidelity cases and the candidate side of its gate (Daedalus): the shipped
- * {@code ui/documents/model_setup.sbui} over a {@link ModelSetupScreen} on the variant's snapshot (the legacy render
+ * {@code screens/model_setup.omui} over a {@link ModelSetupScreen} on the variant's snapshot (the legacy render
  * test's four: {@code running}, {@code failed}, {@code unavailable}, {@code ready}; {@code hover-<n>-<variant>}
  * points at button n). Rects {@code panel}, {@code button0}, {@code button1}. Not a test class.
  */

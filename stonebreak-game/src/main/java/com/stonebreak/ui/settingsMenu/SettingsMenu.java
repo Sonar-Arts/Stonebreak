@@ -15,7 +15,7 @@ import com.stonebreak.ui.settingsMenu.managers.StateManager;
 
 /**
  * Facade coordinating the settings screen: the MasonryUI widgets' state, values and rules. The
- * shipped document {@code ui/documents/settings.sbui} presents it (#299).
+ * shipped document {@code screens/settings.omui} presents it (#299).
  */
 public final class SettingsMenu {
 
@@ -80,7 +80,7 @@ public final class SettingsMenu {
     public void setPreviousState(GameState state) { stateManager.setPreviousState(state); }
 
     // ─────────────────────────────────────────────── Document API (#299)
-    // The shipped document (ui/documents/settings.sbui) reaches the menu through these, by the
+    // The shipped document (screens/settings.omui) reaches the menu through these, by the
     // menu's own rules; the menu stays the controller of every widget and value.
 
     /** The per-frame layout (scroll easing, labels, positions) while the document shows. */

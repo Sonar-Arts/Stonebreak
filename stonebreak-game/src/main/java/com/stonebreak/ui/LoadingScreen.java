@@ -13,7 +13,7 @@ import com.stonebreak.core.GameState;
  */
 public class LoadingScreen {
 
-    /** The shipped document's screen id ({@code ui/documents/loading.sbui}). */
+    /** The shipped document's screen id ({@code screens/loading.omui}). */
     public static final String DOCUMENT_ID = "loading";
 
     /** Per-profile phase durations from past loads; sits beside settings.json. */

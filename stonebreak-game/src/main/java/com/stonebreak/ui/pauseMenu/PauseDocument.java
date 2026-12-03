@@ -6,7 +6,7 @@ import com.stonebreak.ui.runtime.screens.DocumentScreenHost;
 import com.stonebreak.ui.runtime.screens.PresentedDocument;
 
 /**
- * The pause menu as the shipped UI document {@code ui/documents/pause.sbui} (#297): authored in
+ * The pause menu as the shipped UI document {@code screens/pause.omui} (#297): authored in
  * Open Mason, behaviour in its Lua code-behind, actions through the UI host's
  * {@code stonebreak:screen.pause.*} / {@code stonebreak:network.resync} ({@code PauseMenuActions}).
  *

@@ -32,7 +32,7 @@ import java.util.Map;
 
 /**
  * The candidate side of the furnace's fidelity gate (#298): the shipped export
- * {@code ui/documents/furnace.sbui}, opened as the game opens it ({@code GameUiDocuments.openBound}
+ * {@code screens/furnace.omui}, opened as the game opens it ({@code GameUiDocuments.openBound}
  * against a {@link GameUiHost} whose open container is a real {@link FurnaceInputManager}, Lua
  * code-behind running, the game's draw providers) and painted on a {@link UiRaster} stage,
  * with the furnace state of the frozen legacy capture per variant.

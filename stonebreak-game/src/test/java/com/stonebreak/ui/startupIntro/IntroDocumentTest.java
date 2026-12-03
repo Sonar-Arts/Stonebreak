@@ -21,7 +21,7 @@ import static org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_SPACE;
 
 /**
- * The shipped {@code ui/documents/intro.sbui}: it activates against the game's host (contract
+ * The shipped {@code screens/intro.omui}: it activates against the game's host (contract
  * {@code stonebreak:screen.intro} 2, provider {@code stonebreak:intro-video}), paints the film over the
  * whole window, maps the skip inputs, and its {@code intro} clock is the film's time.
  */

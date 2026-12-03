@@ -28,7 +28,7 @@ import java.util.Map;
 
 /**
  * The candidate side of the inventory screen's fidelity gate (#300): the shipped export
- * {@code ui/documents/inventory.sbui}, opened as the game opens it ({@code GameUiDocuments.openBound}
+ * {@code screens/inventory.omui}, opened as the game opens it ({@code GameUiDocuments.openBound}
  * against a {@link GameUiHost} whose open container is a real {@link InventoryInputManager} over an
  * {@link InventoryFixtures} player and whose character is that player's, Lua code-behind running, the
  * game's draw providers) and painted on a {@link UiRaster} stage.

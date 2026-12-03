@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
- * The furnace migration gate (#298): the shipped {@code ui/documents/furnace.sbui}, authored in Open
+ * The furnace migration gate (#298): the shipped {@code screens/furnace.omui}, authored in Open
  * Mason, against the legacy renderer's frozen captures on every furnace case (unlit and lit across the
  * fidelity viewports, 800x600 at 2x, a hovered inventory slot). The document reproduces the legacy
  * integer layout (truncating centring included) in its code-behind, so the strictest rules hold:

@@ -11,7 +11,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * The "Save changes?" prompt (Daedalus) as its shipped {@code ui/documents/save_changes.sbui}: Yes and No reach
+ * The "Save changes?" prompt (Daedalus) as its shipped {@code screens/save_changes.omui}: Yes and No reach
  * their host actions, the dim around the panel and the title take a press and do nothing (the prompt is modal),
  * and the panel scales with the UI.
  */

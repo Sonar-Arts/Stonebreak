@@ -16,12 +16,12 @@ import java.util.List;
 /**
  * The world-anchored HUD in PLAYING (#301): damage numbers, the Ranger's prey and snare markers, the
  * Illusionist's Doubt counts, awareness glyphs, remote players' name tags and the stealth indicator.
- * Shown as the shipped {@code ui/documents/world_hud.sbui}, fed from {@code stonebreak:world.hud} with
+ * Shown as the shipped {@code screens/world_hud.omui}, fed from {@code stonebreak:world.hud} with
  * the markers the collectors here gather (one selection and projection rule for every kind).
  */
 public final class WorldHud {
 
-    /** The shipped document: {@code ui/documents/world_hud.sbui}. */
+    /** The shipped document: {@code screens/world_hud.omui}. */
     public static final String DOCUMENT_ID = "world_hud";
 
     private final PresentationSlot slot = new PresentationSlot();

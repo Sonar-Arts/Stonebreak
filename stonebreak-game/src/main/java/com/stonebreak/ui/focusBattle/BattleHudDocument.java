@@ -6,7 +6,7 @@ import com.stonebreak.ui.runtime.screens.DocumentScreenHost;
 import com.stonebreak.ui.runtime.screens.PresentedDocument;
 
 /**
- * The focus battle HUD as the shipped {@code ui/documents/battle_hud.sbui} (#301), shown while the screen is bound and
+ * The focus battle HUD as the shipped {@code screens/battle_hud.omui} (#301), shown while the screen is bound and
  * painted over the battle's world, under the encounter swirl. Before each paint it sets the
  * document's two battle clocks, so clips and tweens authored on them follow the battle and never the frame clock:
  * {@value #HUD_CLOCK} is C1 (the HUD clock: the screen's update steps, which slow-motion and pauses already shape)

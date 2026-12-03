@@ -21,7 +21,7 @@ import java.util.Map;
  */
 public class GlossaryScreen {
 
-    /** The shipped document's screen id ({@code ui/documents/glossary.sbui}). */
+    /** The shipped document's screen id ({@code screens/glossary.omui}). */
     public static final String DOCUMENT_ID = "glossary";
 
     /** Selected variant index per entity type (index into the discovered list). */

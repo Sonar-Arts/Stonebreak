@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * The recipe book migration gate (#301): {@code ui/documents/recipe_book.sbui} against the legacy
+ * The recipe book migration gate (#301): {@code screens/recipe_book.omui} against the legacy
  * renderer's frozen captures (panel, search, categories, grid cells, detail slots and variant buttons
  * {@code FLOAT_EXACT}, pixels {@code EXACT}).
  */

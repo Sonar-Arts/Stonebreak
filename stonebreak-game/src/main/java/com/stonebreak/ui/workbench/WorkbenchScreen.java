@@ -23,7 +23,7 @@ import com.stonebreak.ui.runtime.screens.ScreenPresentation;
  */
 public class WorkbenchScreen {
 
-    /** The shipped document: {@code ui/documents/workbench.sbui}. */
+    /** The shipped document: {@code screens/workbench.omui}. */
     public static final String DOCUMENT_ID = "workbench";
 
     private final WorkbenchController controller;

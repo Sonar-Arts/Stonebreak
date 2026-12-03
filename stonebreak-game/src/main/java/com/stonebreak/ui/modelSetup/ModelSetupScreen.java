@@ -20,7 +20,7 @@ import java.util.function.Supplier;
  */
 public final class ModelSetupScreen {
 
-    /** The shipped document's screen id ({@code ui/documents/model_setup.sbui}). */
+    /** The shipped document's screen id ({@code screens/model_setup.omui}). */
     public static final String DOCUMENT_ID = "model_setup";
 
     /** How long a finished setup stays on screen (all ticks green) before the main menu. */

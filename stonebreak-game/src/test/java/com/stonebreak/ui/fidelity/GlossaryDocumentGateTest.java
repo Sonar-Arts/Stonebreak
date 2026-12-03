@@ -16,7 +16,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * The entity glossary migration gate (#299): the shipped {@code ui/documents/glossary.sbui} against
+ * The entity glossary migration gate (#299): the shipped {@code screens/glossary.omui} against
  * the legacy renderer's frozen captures at {@code FLOAT_EXACT} geometry and {@code EXACT} pixels,
  * with the same hit region and effect for every row, arrow and Back. Plus the selection staying in
  * the game: clicking rows and arrows changes the screen's selection and shown variant.

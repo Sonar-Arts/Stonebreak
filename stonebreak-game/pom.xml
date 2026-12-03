@@ -171,6 +171,19 @@
     </dependencies>
 
     <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+                <!-- ui/content is also an Open Mason project (the UI's Content/ folder, 2026-12-03): ship its UI/
+                     content, never the editor's project file or its own folders. -->
+                <excludes>
+                    <exclude>ui/content/*.omp</exclude>
+                    <exclude>ui/content/Scenes/**</exclude>
+                    <exclude>ui/content/Backups/**</exclude>
+                    <exclude>ui/content/Exports/**</exclude>
+                </excludes>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

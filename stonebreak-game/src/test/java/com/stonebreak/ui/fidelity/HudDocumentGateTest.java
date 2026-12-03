@@ -17,7 +17,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
- * The HUD migration gate (#300): the shipped {@code ui/documents/hud.sbui}, authored in Open Mason,
+ * The HUD migration gate (#300): the shipped {@code screens/hud.omui}, authored in Open Mason,
  * against the legacy hotbar renderer's frozen captures on every HUD case (full and hurt players, the selected
  * item's tooltip, compressed heart rows, the Arcanist's mana bar and gauge, 800x600 at 2x). The document
  * re-derives the legacy layout in its code-behind, so the strictest rules hold: geometry

@@ -141,7 +141,7 @@ public final class FrameRenderer {
     }
 
     /**
-     * {@code -Dstonebreak.uiscreen=<id>}: opens the shipped screen {@code ui/documents/<id>.sbui}
+     * {@code -Dstonebreak.uiscreen=<id>}: opens the shipped screen {@code screens/<id>.omui}
      * through the production path (activation, asset and input gates, derived graphs) once a
      * world is running, so a migration can be checked in-game before any code opens it.
      */

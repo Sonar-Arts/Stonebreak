@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The candidate side of the terrain mapper's gate (#301): {@code ui/documents/terrain_mapper.sbui} opened as
+ * The candidate side of the terrain mapper's gate (#301): {@code screens/terrain_mapper.omui} opened as
  * the game opens it, bound to a real {@link TerrainMapperScreen} in the fixture's state (its actions run the
  * screen's mouse rules), the map drawn by {@link TerrainMapProvider} over that screen. Not a test class.
  */

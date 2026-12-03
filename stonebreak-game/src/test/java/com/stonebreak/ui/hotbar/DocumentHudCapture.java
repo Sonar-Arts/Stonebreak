@@ -25,7 +25,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The candidate side of the HUD's fidelity gate (#300): the shipped export {@code ui/documents/hud.sbui},
+ * The candidate side of the HUD's fidelity gate (#300): the shipped export {@code screens/hud.omui},
  * opened as the game opens it (a {@link GameUiHost} serving a {@link HudFixtures} player and hotbar, Lua
  * running, the game's draw providers with that player for the class gauge) and painted on a
  * {@link UiRaster} stage. Rects are named as in {@link HudFixtures#rects}. Not a test class.

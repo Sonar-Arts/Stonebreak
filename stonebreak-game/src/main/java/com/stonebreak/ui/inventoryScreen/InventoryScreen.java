@@ -26,11 +26,11 @@ import com.stonebreak.ui.runtime.screens.ScreenPresentation;
  */
 public class InventoryScreen {
 
-    /** The shipped document: {@code ui/documents/inventory.sbui}. */
+    /** The shipped document: {@code screens/inventory.omui}. */
     public static final String DOCUMENT_ID = "inventory";
 
     /**
-     * The shipped gameplay HUD around the hotbar: {@code ui/documents/hud.sbui} (#300). This screen
+     * The shipped gameplay HUD around the hotbar: {@code screens/hud.omui} (#300). This screen
      * paints the hotbar, so it owns that presentation too: shown wherever the hotbar is drawn.
      */
     public static final String HUD_DOCUMENT_ID = "hud";

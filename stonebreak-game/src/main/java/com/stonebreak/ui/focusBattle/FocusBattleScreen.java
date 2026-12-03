@@ -78,7 +78,7 @@ import static org.lwjgl.glfw.GLFW.GLFW_REPEAT;
  */
 public final class FocusBattleScreen {
 
-    /** The shipped document: {@code ui/documents/battle_hud.sbui} (#301). */
+    /** The shipped document: {@code screens/battle_hud.omui} (#301). */
     public static final String DOCUMENT_ID = "battle_hud";
 
     private final BattleHudLayers layers;

@@ -1,10 +1,12 @@
 package com.stonebreak.ui;
 
+import com.stonebreak.core.Game;
 import com.stonebreak.rendering.Renderer;
-import com.openmason.engine.ui.masonry.MStatPanel;
+import com.stonebreak.ui.debug.DebugCard;
 import com.stonebreak.ui.debug.DebugDiagnostics;
 import com.stonebreak.ui.debug.DebugInfoPanel;
 import com.stonebreak.ui.debug.DebugPanel;
+import com.stonebreak.ui.debug.FrameTimeHistory;
 import com.stonebreak.ui.debug.GpuInfoProbe;
 import com.stonebreak.ui.debug.MobPathWireframeDrawer;
 import com.stonebreak.ui.debug.PerceptionDebug;
@@ -12,11 +14,17 @@ import com.stonebreak.ui.debug.RamPanel;
 import com.stonebreak.ui.debug.UiBudgetPanel;
 import com.stonebreak.ui.debug.VramPanel;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
- * The F3 debug overlay coordinator: owns the visibility toggle, the panel
- * rebuild cadences and the {@code debug_overlay} document that shows the
- * cards. The numbers come from {@link com.stonebreak.ui.debug.DebugPanel}
- * collaborators and the entity wireframes from {@link MobPathWireframeDrawer}.
+ * The F3 debug overlay coordinator: owns the visibility toggle, the frame-time history, the card
+ * rebuild cadences and the {@code debug_overlay} document that shows them. The numbers come from
+ * {@link DebugPanel}s, the entity wireframes from {@link MobPathWireframeDrawer}.
+ *
+ * <p>Frame times are recorded every frame, shown or not, so the graph already has history when F3
+ * opens on a hitch. Cards are rebuilt on cadences (game state 20 Hz, machine resources 4 Hz) and the
+ * frame readings at 30 Hz: reading MXBeans and the GPU every frame would cost more than it shows.
  */
 public class DebugOverlay {
     private boolean visible = false;
@@ -26,36 +34,45 @@ public class DebugOverlay {
     private final GpuInfoProbe gpuInfo = new GpuInfoProbe();
     private final DebugPanel ramPanel = new RamPanel();
     private final DebugPanel vramPanel = new VramPanel(gpuInfo);
-    private final DebugPanel debugPanel = new DebugInfoPanel(diagnostics, gpuInfo);
-    private final UiBudgetPanel uiBudgetPanel = new UiBudgetPanel();
+    private final DebugPanel infoPanel = new DebugInfoPanel(diagnostics, gpuInfo);
+    private final DebugPanel uiBudgetPanel = new UiBudgetPanel();
     private final MobPathWireframeDrawer wireframes = new MobPathWireframeDrawer();
     private final PerceptionDebug perception = new PerceptionDebug();
+    private final FrameTimeHistory frames = new FrameTimeHistory();
 
-    // Cached panels — rebuilt periodically rather than every frame. Reading
-    // MXBeans + GPU snapshot + building MStatPanel structures every frame
-    // generates measurable churn while F3 is open; values change slowly enough
-    // that 4 Hz is plenty for the resource panels. The debug panel gets a
-    // faster cadence (20 Hz) so player position feels responsive.
-    private static final long RESOURCE_PANEL_REBUILD_INTERVAL_MS = 250L;
-    private static final long DEBUG_PANEL_REBUILD_INTERVAL_MS    =  50L;
-    private long lastResourcePanelRebuildMs = 0L;
-    private long lastDebugPanelRebuildMs    = 0L;
-    private MStatPanel cachedRamPanel = null;
-    private MStatPanel cachedVramPanel = null;
-    private MStatPanel cachedDebugPanel = null;
-    private MStatPanel cachedUiBudgetPanel = null;
+    private static final long RESOURCE_INTERVAL_MS = 250L;
+    private static final long INFO_INTERVAL_MS = 50L;
+    private static final long FRAME_INTERVAL_MS = 33L;
+    /** Frame times the graph plots (oldest first). */
+    public static final int GRAPH_SAMPLES = 160;
 
-    /** The shipped document: {@code ui/documents/debug_overlay.sbui} (#301). */
+    // 0 = never: wall-clock millis are far past every interval, so the first refresh builds everything.
+    private long lastResourceMs;
+    private long lastInfoMs;
+    private long lastFrameMs;
+    private List<DebugCard> resourceCards = List.of();
+    private List<DebugCard> infoCards = List.of();
+    private List<DebugCard> budgetCards = List.of();
+
+    /** The shipped document: {@code screens/debug_overlay.omui} (#301). */
     public static final String DOCUMENT_ID = "debug_overlay";
 
-    /** The cards on screen: RAM, VRAM, the UI budgets (null without a monitored document) and the debug info. */
-    public record Cards(MStatPanel ram, MStatPanel vram, MStatPanel uiBudget, MStatPanel debug) {
+    /** The frame readings at one moment: the stats and the newest frame times in ms, oldest first. */
+    public record Frame(FrameTimeHistory.Stats stats, double[] millis) {
+    }
+
+    /**
+     * What the document shows: the frame readings and the cards in display order (left column first,
+     * then the right). Each part is replaced, never mutated, when it is rebuilt, so publishers compare
+     * by identity.
+     */
+    public record Snapshot(Frame frame, List<DebugCard> cards) {
     }
 
     private final com.stonebreak.ui.runtime.screens.PresentationSlot slot =
         new com.stonebreak.ui.runtime.screens.PresentationSlot();
     private boolean installed;
-    private Cards cards;
+    private Snapshot snapshot;
 
     public DebugOverlay() {
     }
@@ -67,14 +84,22 @@ public class DebugOverlay {
     }
 
     /**
-     * Main thread, every frame (#301): the F3 document shows while the overlay is visible, in every state,
-     * above everything (an overlay-layer document the frame renderer paints last).
+     * Main thread, every frame (#301): records the frame's time, and the F3 document shows while the
+     * overlay is visible, in every state, above everything (an overlay-layer document the frame
+     * renderer paints last).
      */
     public void sync() {
+        frames.record(Game.getDeltaTime());
         if (visible && !installed) {
             setPresentation(new com.stonebreak.ui.runtime.screens.PresentedDocument(DOCUMENT_ID,
                 com.stonebreak.ui.runtime.screens.DocumentScreenHost.get(),
                 com.stonebreak.ui.runtime.screens.DocumentScreen.Options.overlay()));
+        }
+        if (visible && !slot.showing()) {
+            // Data before the document opens: its first (cold) layout builds every card at once, instead of an
+            // empty layout now and a ~9 ms "warm" one when the cards arrive next frame.
+            refresh(System.currentTimeMillis());
+            com.stonebreak.ui.runtime.GameUiHost.get().debug().publish(snapshot);
         }
         slot.setVisible(visible);
     }
@@ -96,46 +121,62 @@ public class DebugOverlay {
     }
 
     /**
-     * Publishes the RAM, VRAM, UI budget and debug info cards and paints the F3 document (#301).
+     * Publishes the frame readings and the cards, then paints the F3 document (#301).
      *
      * <p>Called from the main render loop <em>outside</em> the NanoVG UI frame,
      * because Skia has its own GL state bracketing.
      */
     public void renderResourcePanels(int sw, int sh) {
         if (!visible) return;
-        refresh();
+        refresh(System.currentTimeMillis());
         if (slot.showing()) {
-            com.stonebreak.ui.runtime.GameUiHost.get().debug().publish(cards);
+            com.stonebreak.ui.runtime.GameUiHost.get().debug().publish(snapshot);
             slot.paint(sw, sh);
         }
     }
 
-    /** Rebuilds the cards on their cadences (FPS every frame, resources 4 Hz, debug info 20 Hz). */
-    private void refresh() {
-        // Update FPS average every frame (not gated by cache interval).
-        diagnostics.updateAverageFPS();
+    /** Rebuilds what is due on its cadence and replaces the snapshot when anything was rebuilt. */
+    private void refresh(long now) {
+        boolean cardsChanged = false;
+        if (now - lastResourceMs >= RESOURCE_INTERVAL_MS) {
+            List<DebugCard> next = new ArrayList<>(ramPanel.build());
+            next.addAll(vramPanel.build());
+            resourceCards = next;
+            budgetCards = uiBudgetPanel.build();
+            lastResourceMs = now;
+            cardsChanged = true;
+        }
+        if (now - lastInfoMs >= INFO_INTERVAL_MS) {
+            infoCards = infoPanel.build();
+            lastInfoMs = now;
+            cardsChanged = true;
+        }
+        Frame frame = snapshot == null ? null : snapshot.frame();
+        if (frame == null || now - lastFrameMs >= FRAME_INTERVAL_MS) {
+            frame = new Frame(frames.stats(), frames.recentMillis(GRAPH_SAMPLES));
+            lastFrameMs = now;
+        }
+        List<DebugCard> cards = cardsChanged || snapshot == null ? ordered(resourceCards, infoCards, budgetCards) : snapshot.cards();
+        if (snapshot == null || frame != snapshot.frame() || cards != snapshot.cards()) {
+            snapshot = new Snapshot(frame, cards);
+        }
+    }
 
-        // Refresh resource panels on a slower cadence; they only change slowly.
-        long now = System.currentTimeMillis();
-        if (cachedRamPanel == null || cachedVramPanel == null
-                || now - lastResourcePanelRebuildMs >= RESOURCE_PANEL_REBUILD_INTERVAL_MS) {
-            cachedRamPanel = ramPanel.build();
-            cachedVramPanel = vramPanel.build();
-            // UI document budgets (#296): only while a document is monitored
-            cachedUiBudgetPanel = uiBudgetPanel.hasContent() ? uiBudgetPanel.build() : null;
-            lastResourcePanelRebuildMs = now;
+    /**
+     * Left-column cards first, then the right column's; within a column, by group in the order given
+     * and then each panel's own order. Empty cards are left out.
+     */
+    @SafeVarargs
+    public static List<DebugCard> ordered(List<DebugCard>... groups) {
+        List<DebugCard> out = new ArrayList<>();
+        for (DebugCard.Column column : DebugCard.Column.values()) {
+            for (List<DebugCard> group : groups) {
+                for (DebugCard c : group) {
+                    if (c.column() == column && !c.isEmpty()) out.add(c);
+                }
+            }
         }
-
-        // Refresh the debug panel on a faster cadence so player position feels responsive.
-        if (cachedDebugPanel == null
-                || now - lastDebugPanelRebuildMs >= DEBUG_PANEL_REBUILD_INTERVAL_MS) {
-            cachedDebugPanel = debugPanel.build();
-            lastDebugPanelRebuildMs = now;
-        }
-        if (cards == null || cards.ram() != cachedRamPanel || cards.vram() != cachedVramPanel
-                || cards.uiBudget() != cachedUiBudgetPanel || cards.debug() != cachedDebugPanel) {
-            cards = new Cards(cachedRamPanel, cachedVramPanel, cachedUiBudgetPanel, cachedDebugPanel);
-        }
+        return List.copyOf(out);
     }
 
     /**

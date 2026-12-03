@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * The character sheet migration gate (#301): {@code ui/documents/character_sheet.sbui} against the legacy
+ * The character sheet migration gate (#301): {@code screens/character_sheet.omui} against the legacy
  * renderer's frozen captures (panel, tab strip, tiles, class rows, buttons and feat rows {@code FLOAT_EXACT},
  * pixels {@code EXACT}; the 3D preview is GL and absent on both raster sides).
  */

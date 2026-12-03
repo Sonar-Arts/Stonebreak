@@ -17,7 +17,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
- * The inventory screen's migration gate (#300): the shipped {@code ui/documents/inventory.sbui}, authored
+ * The inventory screen's migration gate (#300): the shipped {@code screens/inventory.omui}, authored
  * in Open Mason, against the legacy renderer's frozen captures on every inventory case (empty and stocked
  * across the fidelity viewports, 800x600 at 2x, slot tooltips, button, tab and side-column hovers). The
  * document re-derives the legacy integer layout in its code-behind, so the strictest rules hold: geometry

@@ -13,7 +13,7 @@ import com.stonebreak.ui.mainMenu.SplashTextManager;
  */
 public class MainMenu {
 
-    /** The shipped document's screen id ({@code ui/documents/main_menu.sbui}). */
+    /** The shipped document's screen id ({@code screens/main_menu.omui}). */
     public static final String DOCUMENT_ID = "main_menu";
 
     private final SplashTextManager splashTextManager;

@@ -16,7 +16,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
- * The chat migration gate (#301): the shipped {@code ui/documents/chat.sbui} against the legacy
+ * The chat migration gate (#301): the shipped {@code screens/chat.omui} against the legacy
  * chat renderer's frozen captures on every committed case (geometry {@code FLOAT_EXACT}, pixels {@code EXACT}).
  * Its pointer input is {@code ChatDocumentInteractionTest}.
  */

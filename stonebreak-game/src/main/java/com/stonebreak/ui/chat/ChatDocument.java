@@ -11,14 +11,14 @@ import com.stonebreak.ui.runtime.screens.ScreenPresentation;
 import java.util.function.Supplier;
 
 /**
- * The chat's presentation (#301): the shipped {@code ui/documents/chat.sbui} in the HUD states.
+ * The chat's presentation (#301): the shipped {@code screens/chat.omui} in the HUD states.
  * {@link ChatSystem} stays the controller: the keyboard still goes to it, the document takes the chat's
  * pointer input (tabs, scrollbars, command buttons, the emoji button and picker) through
  * {@code stonebreak:chat} actions.
  */
 public final class ChatDocument {
 
-    /** The shipped document: {@code ui/documents/chat.sbui}. */
+    /** The shipped document: {@code screens/chat.omui}. */
     public static final String DOCUMENT_ID = "chat";
 
     private final PresentationSlot slot = new PresentationSlot();

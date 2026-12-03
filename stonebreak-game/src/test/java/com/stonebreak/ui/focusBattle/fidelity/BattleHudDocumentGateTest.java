@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * The focus battle HUD migration gate (#301): {@code ui/documents/battle_hud.sbui} against the legacy
+ * The focus battle HUD migration gate (#301): {@code screens/battle_hud.omui} against the legacy
  * whole-HUD renderer's frozen captures (window rects {@code FLOAT_EXACT}, pixels {@code EXACT}).
  */
 @Tag("regression")

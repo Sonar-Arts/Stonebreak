@@ -14,7 +14,7 @@ import com.stonebreak.ui.runtime.screens.ScreenPresentation;
  */
 public class SaveChangesDialog {
 
-    /** The shipped document's screen id ({@code ui/documents/save_changes.sbui}). */
+    /** The shipped document's screen id ({@code screens/save_changes.omui}). */
     public static final String DOCUMENT_ID = "save_changes";
 
     private final PresentationSlot presentation = new PresentationSlot();

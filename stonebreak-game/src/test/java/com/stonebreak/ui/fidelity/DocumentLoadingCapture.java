@@ -14,7 +14,7 @@ import java.util.List;
 
 /**
  * The candidate side of the loading screen's fidelity gate (#299; Daedalus: the load's phases): the shipped
- * {@code ui/documents/loading.sbui} on a {@link DocumentStage} whose host publishes the progress of a {@link #screen}
+ * {@code screens/loading.omui} on a {@link DocumentStage} whose host publishes the progress of a {@link #screen}
  * in the case's state. Variants are the phase reported last, on a tracker with a stopped clock and no stored timings:
  * {@code first} (shown, no phase yet), {@code services} (starting TGMPipe, half done, a detail line), {@code pregen}
  * (the spawn area, "Chunks 37/81") and {@code stream} (entering the world, no detail). Not a test class.

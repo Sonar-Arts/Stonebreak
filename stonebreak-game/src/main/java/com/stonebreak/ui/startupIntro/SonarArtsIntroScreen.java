@@ -16,12 +16,12 @@ import java.util.function.LongSupplier;
  * opened off the main thread (the decoder counts its frames once, ~0.75 s); the screen stays black and the
  * clock waits until it is ready. Without the native video decoder or the film the intro is skipped (logged).
  *
- * <p>The shipped document {@code ui/documents/intro.sbui} ({@link IntroDocument}, the STARTUP_INTRO state
+ * <p>The shipped document {@code screens/intro.omui} ({@link IntroDocument}, the STARTUP_INTRO state
  * screen) shows it through the {@code stonebreak:intro-video} provider.
  */
 public final class SonarArtsIntroScreen {
 
-    /** The shipped document: {@code ui/documents/intro.sbui}. */
+    /** The shipped document: {@code screens/intro.omui}. */
     public static final String DOCUMENT_ID = "intro";
 
     static final String SOUND_NAME = "SonarArtsIntro";

@@ -10,7 +10,7 @@ import com.stonebreak.ui.runtime.GameUiDocuments;
 
 
 /**
- * The candidate side of the crosshair's fidelity gate (#301): the shipped {@code ui/documents/crosshair.sbui}
+ * The candidate side of the crosshair's fidelity gate (#301): the shipped {@code screens/crosshair.omui}
  * on a {@link DocumentStage}, its {@code stonebreak:crosshair} data read from a configuration of
  * {@link CrosshairFixtures} (the applied configuration the game publishes). Not a test class.
  */

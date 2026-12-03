@@ -22,7 +22,7 @@ import com.stonebreak.ui.recipeScreen.state.RecipeBookState;
  */
 public class RecipeScreen {
 
-    /** The shipped document: {@code ui/documents/recipe_book.sbui} (#301). */
+    /** The shipped document: {@code screens/recipe_book.omui} (#301). */
     public static final String DOCUMENT_ID = "recipe_book";
 
     private final com.stonebreak.ui.runtime.screens.PresentationSlot presentation =

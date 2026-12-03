@@ -10,58 +10,23 @@ import com.stonebreak.rendering.Renderer;
 import com.stonebreak.rendering.sbo.SBOBlockBridge;
 import com.stonebreak.world.World;
 import com.openmason.engine.voxel.world.StreamStats;
-import java.util.ArrayDeque;
 import org.joml.Vector3f;
 
 /**
- * Gathers the running game-state diagnostics shown on the debug info card:
- * the rolling FPS average, cube-stream throughput rates, world-gen noise
+ * Gathers the running game-state diagnostics shown on the F3 cards:
+ * cube-stream throughput rates, world-gen noise
  * backend, mob path-search load, and the block / water the player is looking
  * at. Holds the frame-to-frame sampling state those readings need.
  */
 public final class DebugDiagnostics {
-
-    // FPS averaging
-    private static final int FPS_SAMPLE_SIZE = 60; // Average over 60 frames
-    private ArrayDeque<Float> fpsHistory = new ArrayDeque<>(FPS_SAMPLE_SIZE);
-    private float averageFPS = 0.0f;
 
     // Per-second rates of the rendered world's stream and, in singleplayer/host, the integrated server's.
     private final StreamRates localRates = new StreamRates();
     private final StreamRates serverRates = new StreamRates();
 
     /**
-     * Updates the average FPS calculation with the current frame's FPS.
-     */
-    public void updateAverageFPS() {
-        float currentFPS = 1.0f / Game.getDeltaTime();
-
-        // Add current FPS to history
-        fpsHistory.addLast(currentFPS);
-
-        // Remove oldest FPS if we exceed sample size
-        if (fpsHistory.size() > FPS_SAMPLE_SIZE) {
-            fpsHistory.removeFirst();
-        }
-
-        // Calculate average
-        if (!fpsHistory.isEmpty()) {
-            float sum = 0.0f;
-            for (Float fps : fpsHistory) {
-                sum += fps;
-            }
-            averageFPS = sum / fpsHistory.size();
-        }
-    }
-
-    /** The rolling average from the last {@value #FPS_SAMPLE_SIZE} frames. */
-    public float averageFPS() {
-        return averageFPS;
-    }
-
-    /**
      * Returns a one-line summary of the block the player is looking at.
-     * Used by the compact debug panel (MStatPanel). Returns null when nothing
+     * Used by the Player card's Target section. Returns null when nothing
      * is targeted.
      */
     public String getTargetedBlockSummary(Player player) {

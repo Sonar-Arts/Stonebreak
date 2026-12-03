@@ -11,7 +11,7 @@ import java.util.List;
  * Simplified WorldSelectScreen implementation following SOLID principles.
  * Serves as a facade that coordinates all modular components for world selection,
  * creation, and management functionality. The shipped document
- * {@code ui/documents/world_select.sbui} presents it (#299).
+ * {@code screens/world_select.omui} presents it (#299).
  */
 public class WorldSelectScreen {
 
@@ -99,7 +99,7 @@ public class WorldSelectScreen {
     }
 
     // ===== DOCUMENT ACTIONS (#299) =====
-    // The shipped document (ui/documents/world_select.sbui) reaches the screen through these.
+    // The shipped document (screens/world_select.omui) reaches the screen through these.
 
     /** Advances the info card's open/close delays: once a frame while the document shows. */
     public void tick(long nowMs) {

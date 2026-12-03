@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The candidate side of character creation's gate (#301): {@code ui/documents/character_creation.sbui} opened as
+ * The candidate side of character creation's gate (#301): {@code screens/character_creation.omui} opened as
  * the game opens it, bound to a real {@link CharacterCreationScreen} in the fixture's state (its actions run the
  * legacy rules; its fonts measure the tab strip), with the Skia providers and the GL model preview stood in by
  * nothing (the frozen legacy captures had no renderer either). Not a test class.

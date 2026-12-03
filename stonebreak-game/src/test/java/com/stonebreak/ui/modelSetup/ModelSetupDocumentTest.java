@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The terrain model's launch setup (Daedalus) as its shipped {@code ui/documents/model_setup.sbui} over a
+ * The terrain model's launch setup (Daedalus) as its shipped {@code screens/model_setup.omui} over a
  * {@link ModelSetupScreen} on fixed snapshots: one row per step (a bar only under a measured running step), the
  * outcome's buttons and their rules, Escape continuing to the menu. Not the live setup: nothing is installed.
  */

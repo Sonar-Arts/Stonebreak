@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
- * The crosshair migration gate (#301): the shipped {@code ui/documents/crosshair.sbui} against the
+ * The crosshair migration gate (#301): the shipped {@code screens/crosshair.omui} against the
  * legacy crosshair renderer's frozen captures on every committed case, at the strictest rule (pixels
  * {@code EXACT}): the code-behind places device-pixel boxes, rings and discs whose strokes are centred
  * on their edges exactly as the legacy {@code drawRect}/{@code drawCircle} strokes.

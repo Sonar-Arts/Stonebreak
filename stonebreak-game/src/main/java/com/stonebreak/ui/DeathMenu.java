@@ -10,7 +10,7 @@ import com.stonebreak.ui.runtime.screens.ScreenPresentation;
  */
 public class DeathMenu {
 
-    /** The shipped document's screen id ({@code ui/documents/death.sbui}). */
+    /** The shipped document's screen id ({@code screens/death.omui}). */
     public static final String DOCUMENT_ID = "death";
 
     private final PresentationSlot presentation = new PresentationSlot();

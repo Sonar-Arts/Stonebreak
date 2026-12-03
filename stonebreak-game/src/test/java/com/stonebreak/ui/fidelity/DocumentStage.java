@@ -47,10 +47,20 @@ public class DocumentStage implements AutoCloseable {
                          MultiplayerSession.Mode mode,
                          Map<String, com.openmason.engine.ui.runtime.paint.UiPaintHost.UiDrawProvider> providers)
             throws Exception {
+        this(sbui, w, h, scale, services, mode, providers, host -> { });
+    }
+
+    /** @param beforeOpen publishes host data before the document opens, as a game screen's owner does */
+    public DocumentStage(SbuiArchive sbui, int w, int h, float scale, RecordingServices services,
+                         MultiplayerSession.Mode mode,
+                         Map<String, com.openmason.engine.ui.runtime.paint.UiPaintHost.UiDrawProvider> providers,
+                         java.util.function.Consumer<GameUiHost> beforeOpen)
+            throws Exception {
         raster = new UiRaster(w, h, scale);
         this.scale = scale;
         this.services = services;
         host = new GameUiHost(services, mode);
+        beforeOpen.accept(host);
         host.drain(); // the game's host publishes before a screen opens (DocumentScreenHost.open)
         view = GameUiDocuments.openBound(sbui, Map.of(), raster.backend()::getMinecraftTypeface, providers,
             host.host(), null, new GameUiScriptServices(null), UiLayer.SCREEN);

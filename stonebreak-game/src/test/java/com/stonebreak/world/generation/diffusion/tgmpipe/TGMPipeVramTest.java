@@ -1,6 +1,6 @@
 package com.stonebreak.world.generation.diffusion.tgmpipe;
 
-import com.openmason.engine.ui.masonry.MStatPanel;
+import com.stonebreak.ui.debug.DebugCard;
 import com.stonebreak.world.generation.diffusion.TGMPipeException;
 import com.stonebreak.ui.debug.VramPanel;
 import org.junit.jupiter.api.Test;
@@ -83,13 +83,13 @@ class TGMPipeVramTest {
 
     @Test
     void panelSectionShowsProcessTensorsAndCardOnlyWithAReading() {
-        MStatPanel none = new MStatPanel("VRAM");
+        DebugCard none = new DebugCard("vram", "VRAM", DebugCard.Column.RIGHT);
         VramPanel.addDaedalus(none, null);
         assertTrue(none.lines().isEmpty());
 
-        MStatPanel gpu = new MStatPanel("VRAM");
+        DebugCard gpu = new DebugCard("vram", "VRAM", DebugCard.Column.RIGHT);
         VramPanel.addDaedalus(gpu, TGMPipeVram.parse(GPU_STATUS, 0));
-        List<MStatPanel.Line> l = gpu.lines();
+        List<DebugCard.Line> l = gpu.lines();
         assertEquals("Daedalus (cuda:1)", l.get(0).label());
         assertTrue(l.get(0).section());
         assertEquals("Process", l.get(1).label());
@@ -97,7 +97,7 @@ class TGMPipeVramTest {
         assertEquals("1.00 GB (peak 1.50 GB, pool 2.00 GB)", l.get(2).value());
         assertEquals("4.00 GB / 95.59 GB", l.get(3).value());
 
-        MStatPanel cpu = new MStatPanel("VRAM");
+        DebugCard cpu = new DebugCard("vram", "VRAM", DebugCard.Column.RIGHT);
         VramPanel.addDaedalus(cpu, TGMPipeVram.parse("{\"vram\": {\"device\": \"cpu\"}}", 0));
         assertEquals("CPU (no VRAM)", cpu.lines().get(1).value());
     }

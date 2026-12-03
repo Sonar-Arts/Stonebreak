@@ -5,7 +5,15 @@ Pinned to commit 2b4bcc91
 Scope: every Stonebreak game screen, HUD element, dialog, tooltip, overlay, screen effect and reusable custom
 renderer. Open Mason's own tool UI is out of scope (#282). **Every screen is migrated** (#297-#301), and #302 deleted
 the legacy renderers, their rollback switch (`-Dstonebreak.ui.legacy`) and their live test captures. A screen is now
-its shipped document `ui/documents/<id>.sbui`, with the old screen class kept as its controller.
+its shipped document, with the old screen class kept as its controller.
+
+**Screens ship as source (2026-12-03).** Following the Unity/Unreal asset model, a screen is its `.omui` source at
+`stonebreak-game/src/main/resources/ui/content/UI/stonebreak/ui/screens/<id>.omui`. That folder is the `UI/` content
+root of the Open Mason project "Stonebreak UI" kept in that folder (`ui/content`; the content is tracked, the
+per-user `content.omp` is git-ignored), which edits these very files. The game
+imports a screen at load with the editor's own export, byte-identical to the former `ui/documents/<id>.sbui` (proved
+for all 28). `ShippedScreensTest` runs the export and host gates over every screen. Rows below that say "shipped as
+`ui/documents/<id>.sbui`" are the record of when each screen migrated; read them as the `.omui` above.
 
 **Reading the rows after #302.** The `### row` sections still describe the legacy screens as they were (owners, input,
 layout, timing, file:line references) at commit `6d3112f5`, the last commit with the legacy code. That is the record
@@ -1620,17 +1628,32 @@ These are never to be dropped. Each needs a host-code draw provider, a native sl
 - **Migration (#301; migrated, legacy removed in #302):** shipped as `ui/documents/debug_overlay.sbui` (`UI/stonebreak/ui/screens/debug_overlay.omui`),
   an OVERLAY-layer document `DebugOverlay` owns (`sync()` every frame from `FrameRenderer.renderDebugOverlay`, so it opens and
   closes with F3 in every state, menus and battle included) and paints where the legacy cards were drawn (last); legacy renderer removed in #302.
-  - **Data:** `stonebreak:debug` 1 (`ui.runtime.contracts.DebugContracts`): collection `debugCards`, each the
-    `MStatPanel` the overlay already builds on its cadences (resources 4 Hz, debug info 20 Hz, FPS mean every frame:
-    unchanged), as title, bar (fraction, colour band, caption), lines (section with `gap`, or label/value) and its
-    `measureHeight` (the stacking rule; the legacy text runs 4 px past it, kept). Published only when a card was rebuilt.
-    `MStatPanel` gained read accessors (`title`, `lines`, `barColor`, ...); `DebugOverlay.paintLegacy` is the legacy draw.
-  - **Document:** cards are a non-clipping `ListView` placed by the code-behind (left column stacked 10 px from the top-left,
-    8 px apart; the debug card 10 px from the top-right), all at fixed device px and `dpx` fonts (MFonts.get, unscaled).
+  - **Redo (2026-12-03):** a modern overlay replaced the legacy `MStatPanel` look (re-frozen captures). Real fonts through
+    document `font` dependencies (engine: `ResolvedUiAssets.typeface` / `UiPaintHost.typeface`, `UiTypefaces`; outline text
+    is subpixel, anti-aliased, slight hinting): Roboto labels, JetBrains Mono values and titles, shared from
+    `ui/shared/stonebreak/fonts/` (OFL 1.1, `OFL.txt`). Everything is in logical px, so it follows the UI scale (and text scale).
+  - **Data:** `stonebreak:debug` 2 (`ui.runtime.contracts.DebugContracts`): root `debugFrame` (FPS = frames / time over
+    0.5 s, frame ms, 1% low, max, a tone, and the newest 160 frame times for the graph; `ui.debug.FrameTimeHistory`,
+    recorded every frame shown or not, published at 30 Hz) and collection `debugCards` of `ui.debug.DebugCard`s
+    (column, title, bar with a fill tone, lines: sections or label/value rows with a value tone and an optional meter).
+    Panels: `RamPanel` (Memory), `VramPanel` (Video Memory), `UiBudgetPanel` (UI Documents) at 4 Hz on the right;
+    `DebugInfoPanel` at 20 Hz: Player, Terrain, World, Network (multiplayer), Perception (near aware mobs) on the left,
+    Rendering and Graphics on the right. Cards are rebuilt, never mutated; publish compares by identity.
+  - **Document:** a fixed frame panel (FPS, frame/1% low/max, a `Canvas` frame-time graph with 60 and 30 FPS lines) and a
+    non-clipping `ListView` of content-sized cards that the code-behind stacks from their laid-out rects: left column
+    under the frame panel, right column from the top-right, each wrapping into a further column inward at the bottom
+    of the screen. Tones and meters are style classes; the palette lives in the sheet.
+  - **Cost (2026-12-03):** a republish never runs Yoga. Every label whose text changes has a box its style fixes
+    (engine: new text in such a box only repaints), values longer than the one-line column take a two-line row
+    (Lua converter `is_wrap`; JetBrains Mono is monospaced), bars and meters are full-width fills slid by
+    `translate-x`, and cards are placed by `translate`: all visual. Cards are published before the document opens,
+    so its cold first layout builds them. Only structural changes (rows or cards appearing) relayout.
+    `ui.debug.DebugOverlayUpdateCostTest` pins it (no tick pushes a record or re-measures; mean under 0.10 ms).
   - The F-keys (F3-F8, `DebugKeyHandler`) and the world wireframes (row `debug-world-wireframes`, world-render) are
     unchanged. Live: `-Dstonebreak.autoscreen=<s>:f3`.
-- **Gate:** `ui.debug.DebugOverlayDocumentGateTest` (5 cases: three and four cards, a red and green bar, sections with and
-  without gaps, at every standard viewport; card geometry `FLOAT_EXACT`, pixels `EXACT`, 0 px).
+- **Gate:** `ui.debug.DebugOverlayDocumentGateTest` (5 cases from `DebugOverlayFixtures`: a smooth and a hitchy frame
+  graph, every card/line shape, the right column wrapping at 1280x720, at every standard viewport; panel geometry
+  `FLOAT_EXACT`, pixels `EXACT`). Intended look changes re-freeze with `-Dstonebreak.ui.debug.refreeze=true`.
 
 ### debug-world-wireframes
 - **Kind:** custom-renderer.

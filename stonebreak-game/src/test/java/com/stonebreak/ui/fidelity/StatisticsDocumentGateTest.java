@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The statistics screen migration gate (#299): the shipped {@code ui/documents/statistics.sbui}
+ * The statistics screen migration gate (#299): the shipped {@code screens/statistics.omui}
  * against the legacy renderer's frozen captures at {@code FLOAT_EXACT} geometry and {@code EXACT}
  * pixels, with the same Back hit region and action. Plus: values follow the host live while the
  * screen is open, and the panel ignores clicks that are not on Back.

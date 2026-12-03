@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * The character creation migration gate (#301): {@code ui/documents/character_creation.sbui} against the legacy
+ * The character creation migration gate (#301): {@code screens/character_creation.omui} against the legacy
  * renderer's frozen captures (panels, tabs, rows, tiles and buttons {@code FLOAT_EXACT}, pixels {@code EXACT};
  * the 3D preview is GL and absent on both sides).
  */

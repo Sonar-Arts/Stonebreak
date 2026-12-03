@@ -149,7 +149,7 @@ public final class GameScreens {
                 com.stonebreak.ui.runtime.screens.DocumentScreenHost.get()));
     }
 
-    /** Shows the shipped document {@code ui/documents/<id>.sbui} whenever the game is in {@code state}. */
+    /** Shows the shipped document {@code screens/<id>.omui} whenever the game is in {@code state}. */
     private static void stateDocument(com.stonebreak.core.GameState state, String id) {
         com.stonebreak.ui.runtime.screens.StateScreens.get().register(state,
                 new com.stonebreak.ui.runtime.screens.PresentedDocument(id,

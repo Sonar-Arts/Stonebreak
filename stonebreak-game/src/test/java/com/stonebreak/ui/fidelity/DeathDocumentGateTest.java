@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
- * The death menu migration gate (#299): the shipped {@code ui/documents/death.sbui}, authored in
+ * The death menu migration gate (#299): the shipped {@code screens/death.omui}, authored in
  * Open Mason, against the legacy renderer's frozen captures at the strictest rules (geometry
  * {@code FLOAT_EXACT}, pixels {@code EXACT}, the same hit region and the same action). Plus what
  * the static cases cannot show: a click beside the button does nothing, and a UI-scale change

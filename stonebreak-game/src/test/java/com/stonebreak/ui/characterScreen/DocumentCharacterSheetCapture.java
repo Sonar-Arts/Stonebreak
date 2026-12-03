@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The candidate side of the character sheet's gate (#301): {@code ui/documents/character_sheet.sbui} opened as the
+ * The candidate side of the character sheet's gate (#301): {@code screens/character_sheet.omui} opened as the
  * game opens it, bound to a real {@link CharacterScreen} in the fixture's state (its renderers' rules run its
  * actions), the GL preview stood in by nothing. Not a test class.
  */

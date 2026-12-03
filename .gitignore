@@ -191,3 +191,10 @@ __pycache__/
 
 # Source art build products (e.g. the glTF export of a design .blend)
 /art/**/export/
+
+# The in-repo Open Mason UI content (stonebreak-game/src/main/resources/ui/content): the content is tracked, the
+# editor's project file (per-user state) and its own folders are not
+stonebreak-game/src/main/resources/ui/content/*.omp
+stonebreak-game/src/main/resources/ui/content/Scenes/
+stonebreak-game/src/main/resources/ui/content/Backups/
+stonebreak-game/src/main/resources/ui/content/Exports/

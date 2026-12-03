@@ -52,7 +52,9 @@ public final class StonebreakGameTarget {
                         .build())
                 .assetFilePrefix("SB_")
                 .writes(WriteRules.SHIPPED_ASSETS)
-                .uiDeploy(new UiDeployLayout("ui/documents", "ui/shared"))
+                // UI ships as source (2026-12-03): ui/content is the in-repo Open Mason UI project, its UI/ folder the
+                // game's UI content (GameUiAssets.RESOURCE_ROOT); deploying from that project is only a host check
+                .uiDeploy(new UiDeployLayout(com.stonebreak.ui.runtime.GameUiAssets.RESOURCE_ROOT))
                 .uiHost(StonebreakUiHost.INSTANCE)
                 .numericIds(new StonebreakNumericIds())
                 .legacyDefault(true)

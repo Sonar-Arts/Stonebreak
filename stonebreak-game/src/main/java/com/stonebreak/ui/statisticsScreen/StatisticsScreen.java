@@ -10,7 +10,7 @@ import com.stonebreak.ui.runtime.screens.ScreenPresentation;
  */
 public class StatisticsScreen {
 
-    /** The shipped document's screen id ({@code ui/documents/statistics.sbui}). */
+    /** The shipped document's screen id ({@code screens/statistics.omui}). */
     public static final String DOCUMENT_ID = "statistics";
 
     private final PresentationSlot presentation = new PresentationSlot();

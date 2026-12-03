@@ -11,7 +11,7 @@ import com.stonebreak.rendering.Renderer;
  */
 public class CharacterScreen {
 
-  /** The shipped document: {@code ui/documents/character_sheet.sbui} (#301). */
+  /** The shipped document: {@code screens/character_sheet.omui} (#301). */
   public static final String DOCUMENT_ID = "character_sheet";
 
   private final CharacterController controller;
