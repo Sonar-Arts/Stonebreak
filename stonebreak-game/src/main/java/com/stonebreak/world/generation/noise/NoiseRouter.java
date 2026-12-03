@@ -18,6 +18,11 @@ import com.stonebreak.world.generation.heightmap.DistilledShape;
  *   seed + 1 : temperature
  *   seed + 2, 3, 8, 21..28 : DistilledShape (continent, detail, range, warp, spur, along, hills,
  *                            hilly, valley, texture)
+ *   seed + 29..33 : DistilledShape shape 2 (province, rolling, mesa, style, tributaries)
+ *   seed + 34..40, 42..45 : Standard shape 3 ocean layer, NATIVE ONLY (basin, ridge, abyssal hills, canyon, coast
+ *                            province, island, skerry, volcano jitter, trench margin, polarity x / z); Java
+ *                            mirrors shapes 1-2 (a V3 router fails: the Java height path is deprecated)
+ *   seed + 41: the carvers' heading noise (native)
  *   seed + 17: density3D (owned by Density3D, listed for reference)
  *   seed + 4, 5 : RETIRED (old climate continentalness, erosion)
  */

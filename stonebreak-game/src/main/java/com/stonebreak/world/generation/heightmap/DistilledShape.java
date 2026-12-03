@@ -177,10 +177,24 @@ public final class DistilledShape {
         this(seed, p, false);
     }
 
-    /** The shape of a world created with {@code version} (null = {@link StandardShapeVersion#CURRENT}). */
+    /**
+     * The shape of a world created with {@code version} (null = {@link StandardShapeVersion#CURRENT}). Java mirrors
+     * shapes 1 and 2 only: Standard shape 3 (the EXP-2 ocean layer) exists in the native worldgen library alone - the
+     * Java height path is deprecated (user, 2026-12-01) - so asking for it here fails instead of silently building
+     * shape-2 terrain.
+     */
     public DistilledShape(long seed, StandardShapeVersion version) {
-        this(seed, StandardShapeVersion.orCurrent(version) == StandardShapeVersion.V1 ? FITTED : FITTED_V2,
-            StandardShapeVersion.orCurrent(version) != StandardShapeVersion.V1);
+        this(seed, paramsOf(version), StandardShapeVersion.orCurrent(version) != StandardShapeVersion.V1);
+    }
+
+    private static Params paramsOf(StandardShapeVersion version) {
+        return switch (StandardShapeVersion.orCurrent(version)) {
+            case V1 -> FITTED;
+            case V2 -> FITTED_V2;
+            default -> throw new UnsupportedOperationException("Standard shape "
+                + StandardShapeVersion.orCurrent(version).number()
+                + " has no Java mirror (the Java height path is deprecated): use the native worldgen library");
+        };
     }
 
     private DistilledShape(long seed, Params p, boolean v2) {

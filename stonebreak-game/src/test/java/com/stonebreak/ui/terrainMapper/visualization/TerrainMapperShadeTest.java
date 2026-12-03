@@ -5,16 +5,12 @@ import com.stonebreak.world.generation.ClimateLayout;
 import com.stonebreak.world.generation.NativeCubeGenerator;
 import com.stonebreak.world.generation.NativeCubeGenerator.TerrainScalePreset;
 import com.stonebreak.world.generation.NativeTerrain;
-import com.stonebreak.world.generation.StandardShapeVersion;
 import com.stonebreak.world.generation.TerrainGeneratorType;
 import com.stonebreak.world.generation.WorldFeatureVersion;
-import com.stonebreak.world.generation.biomes.BiomeManager;
 import com.stonebreak.world.generation.biomes.BiomeType;
 import com.stonebreak.world.generation.diffusion.TerrainTile;
 import com.stonebreak.world.generation.diffusion.TerrainTileSource;
 import com.stonebreak.world.generation.diffusion.biomes.ShadeOverlay;
-import com.stonebreak.world.generation.heightmap.HeightMapGenerator;
-import com.stonebreak.world.generation.noise.NoiseRouter;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -25,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
- * The Shade on the terrain mapper: the Standard preview's Biome mode (Java mirror of the native selector) shows it
+ * The Shade on the terrain mapper: the Standard preview's Biome mode (the native preview columns) shows it
  * where a new world generates it, the DaedalusTGM-Exp map shows the world's Shade overlay at every zoom (the coarse
  * overview too), and both maps colour it (no magenta "unknown biome").
  */
@@ -33,32 +29,33 @@ class TerrainMapperShadeTest {
 
     private static final long SEED = 31337L;
 
-    /** The Standard preview's biomes at 1:4, built as {@code StandardPreview.build} builds them. */
+    /** The Standard preview's biomes at 1:4: the native preview columns a new world's map reads. */
     @Test
     void theStandardPreviewShowsTheShadeWhereANewWorldGrowsIt() {
-        assumeTrue(NativeTerrain.isAvailable(), () -> "worldgen natives: " + NativeCubeGenerator.unavailableReason());
-        assertEquals(1.0, NativeStandardColumns.shapeScale(TerrainScalePreset.ONE_TO_FOUR), 1e-12);
-        NoiseRouter router = new NoiseRouter(SEED, StandardShapeVersion.CURRENT);
-        BiomeManager preview = new BiomeManager(router, new HeightMapGenerator(router)).withShade(SEED, 1.0);
-
+        assumeTrue(NativeTerrain.isAvailable() && NativeCubeGenerator.hasPreviewColumn(),
+                () -> "worldgen natives: " + NativeCubeGenerator.unavailableReason());
         int count = 48, stride = 256, origin = -count * stride / 2, n = count * count;
         BlockType[] surface = new BlockType[n];
         try (NativeTerrain world = NativeTerrain.create(SEED, TerrainGeneratorType.STANDARD,
-                TerrainScalePreset.ONE_TO_FOUR, ClimateLayout.DEFAULT, null, WorldFeatureVersion.CURRENT, null, null)) {
+                TerrainScalePreset.ONE_TO_FOUR, ClimateLayout.DEFAULT, null, WorldFeatureVersion.CURRENT, null, null);
+             NativeStandardColumns preview = NativeStandardColumns.open(SEED, TerrainScalePreset.ONE_TO_FOUR)) {
             world.sampleRawColumns(origin, origin, count, stride, new int[n], new int[n], surface);
+            int nativeShade = 0, previewShade = 0, agree = 0;
+            for (int i = 0; i < n; i++) {
+                int x = origin + (i / count) * stride, z = origin + (i % count) * stride;   // [ix * count + iz]
+                boolean worldShade = surface[i] == BlockType.DRY_GRASS;   // only the Shade lays dry grass
+                // stride 256 is a far view: the world's raw columns there are the pointwise shape, as the overview's
+                boolean mapShade = Math.round(preview.channel(PreviewChannel.BIOME, x, z, false))
+                        == BiomeType.SHADE.ordinal();
+                nativeShade += worldShade ? 1 : 0;
+                previewShade += mapShade ? 1 : 0;
+                agree += worldShade == mapShade ? 1 : 0;
+            }
+            assertTrue(nativeShade > 0 && previewShade > 0, "Shade in the world " + nativeShade + ", on the map "
+                    + previewShade);
+            assertTrue(agree >= n * 0.98, "the map shows the Shade where the world has it: " + agree + "/" + n
+                    + " columns agree (world " + nativeShade + ", map " + previewShade + ")");
         }
-        int nativeShade = 0, previewShade = 0, agree = 0;
-        for (int i = 0; i < n; i++) {
-            int x = origin + (i / count) * stride, z = origin + (i % count) * stride;   // [ix * count + iz]
-            boolean worldShade = surface[i] == BlockType.DRY_GRASS;   // only the Shade lays dry grass
-            boolean mapShade = preview.getBiome(x, z) == BiomeType.SHADE;
-            nativeShade += worldShade ? 1 : 0;
-            previewShade += mapShade ? 1 : 0;
-            agree += worldShade == mapShade ? 1 : 0;
-        }
-        assertTrue(nativeShade > 0 && previewShade > 0, "Shade in the world " + nativeShade + ", on the map " + previewShade);
-        assertTrue(agree >= n * 0.98, "the map shows the Shade where the world has it: " + agree + "/" + n
-                + " columns agree (world " + nativeShade + ", map " + previewShade + ")");
     }
 
     /** Model tiles (sample units at {@code lod}) of plains only. */

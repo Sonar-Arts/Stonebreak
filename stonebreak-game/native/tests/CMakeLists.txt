@@ -24,6 +24,14 @@ target_link_libraries(worldgen_standard_shape_test PRIVATE stonebreak_worldgen_o
 target_compile_options(worldgen_standard_shape_test PRIVATE $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-ffp-contract=off>)
 add_test(NAME worldgen_standard_shape COMMAND worldgen_standard_shape_test)
 
+# Standard shape 3 hydrology (hydro.cpp, SP2): lattice + block-level monotone rivers across region borders, halo ==
+# owner, tiles == aprons == point samples, cold == warm regions, threaded == serial builds, no water walls.
+add_executable(worldgen_hydro_test hydro_test.cpp)
+target_link_libraries(worldgen_hydro_test PRIVATE stonebreak_worldgen_obj stonebreak_warnings Threads::Threads)
+target_compile_options(worldgen_hydro_test PRIVATE $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-ffp-contract=off>)
+add_test(NAME worldgen_hydro COMMAND worldgen_hydro_test)
+set_tests_properties(worldgen_hydro PROPERTIES TIMEOUT 1800)
+
 add_executable(worldgen_sea_floor_test sea_floor_test.cpp)
 target_link_libraries(worldgen_sea_floor_test PRIVATE stonebreak_worldgen_obj stonebreak_warnings Threads::Threads)
 target_compile_options(worldgen_sea_floor_test PRIVATE $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-ffp-contract=off>)

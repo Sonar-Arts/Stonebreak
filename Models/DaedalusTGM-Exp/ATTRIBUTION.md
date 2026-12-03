@@ -264,6 +264,15 @@ DaedalusTGM-Exp **v4**, whose climate inputs were WorldClim-derived: they are ke
 2026-11-19 (world.json without `standardShape`) generate seamlessly; no new world uses them. Report:
 `Dev Working/docs/exp2-work/SD-standard-distill.md` (local).
 
+**Standard shape 3** (2026-12-01, agents S3 + SF; native `shape.cpp` P3 only - no Java mirror) = shape 2's constants plus
+an ocean layer ported structurally from this model's procedural controls (`terrain_slm/world/controls2.py`: basins,
+ocean tectonics, hotspots, coast-complexity provinces). Its new constants start as `controls2.py`'s hand-set numbers
+converted to Standard units (no data, no new lineage); a later fit against exp2-r3 tiles keeps exp2-r3's lineage.
+Report: `Dev Working/docs/exp2-work/SO-shape3-impl.md` (local). Revised 2026-12-02 (agent SP13): shape 3 now evaluates
+this model's own value-noise fields (`generator._fbm`, ported bit for bit to `stonebreak-game/native/src/valuenoise.hpp`:
+continents, ocean basins, ranges, the ocean layer) - code and hand-set constants only, refit against exp2-r3 tiles (same
+lineage). Report: `Dev Working/docs/exp2-work/SP13-continents-ranges.md` (local).
+
 ## Not used by the shipped model (kept for reference)
 
 ### CHELSA-TraCE21k v1.0 (paleo experiments only: climate_r2..r4; not in exp2-r1)

@@ -1,10 +1,12 @@
 /* SBW ABI 3 exports: config, the cv_generator table and the FastLOD samplers (worldgen.h). */
 #include "decide.hpp"
 #include "rocks.hpp"
+#include "hydro.hpp" /* HYDRO HOOK */
 
 #include <algorithm>
 #include <cmath>
 #include <condition_variable>
+#include <cstring>
 #include <exception>
 #include <mutex>
 #include <thread>
@@ -13,6 +15,7 @@
 namespace sbw {
 const char* lastError();
 void standardColumnPoint(Generator& g, int64_t x, int64_t z, int32_t& h, int32_t& water, int& biome, uint16_t& surface);
+int32_t setDevStandardParams(int shape, const double* values, int count);
 void standardColumnPoint(Generator& g, int64_t x, int64_t z, int32_t& h, int32_t& water, int& biome, uint16_t& surface,
                          int32_t* refH, bool surfacePass);
 void standardVegChannels(const Generator& g, int64_t x, int64_t z, int biome, int32_t refH, uint8_t out[8]);
@@ -150,7 +153,11 @@ int32_t sbw_abi_version(void) { return SBW_ABI_VERSION; }
 
 int32_t sbw_config_size(void) { return static_cast<int32_t>(sizeof(sbw_gen_config)); }
 
-int32_t sbw_standard_shape_max(void) { return SBW_STANDARD_SHAPE_V2; }
+int32_t sbw_standard_shape_max(void) { return SBW_STANDARD_SHAPE_V3; }
+
+int32_t sbw_dev_standard_params(int32_t shape, const double* values, int32_t count) {
+    return sbw::setDevStandardParams(shape, values, count);
+}
 
 const char* sbw_last_error(void) { return sbw::lastError(); }
 
@@ -207,7 +214,7 @@ const cv_generator* sbw_cv_generator_create(const sbw_gen_config* in) {
                 return nullptr;
             }
         }
-        if (in->standard_shape > SBW_STANDARD_SHAPE_V2) {
+        if (in->standard_shape > SBW_STANDARD_SHAPE_V3) {
             setError("unknown standard_shape " + std::to_string(in->standard_shape));
             return nullptr;
         }
@@ -340,6 +347,7 @@ int32_t sbw_sample_columns(const cv_generator* gp, int64_t x0, int64_t z0, int32
     Lease lease(gp);
     Generator* g = lease.get();
     if (g == nullptr || outHeights == nullptr || count <= 0 || stride <= 0) return -1;
+    HydroSampleScope hydroScope(count, stride); /* HYDRO HOOK: coarse strides / previews skip the hydro lattice */
     return guarded([&] {
         const bool carved = (flags & SBW_SAMPLE_CARVED) != 0;
         for (int ix = 0; ix < count; ix++) {
@@ -510,6 +518,35 @@ int32_t sbw_probe_cell_trees(const cv_generator* gp, int64_t x0, int64_t z0, int
             }
         }
         return n <= outCap ? n : CV_NEED(n);
+    });
+}
+
+int32_t sbw_preview_column(const cv_generator* gp, int64_t x, int64_t z, int32_t hydro, int32_t* outInts,
+                           float* outFields) {
+    Lease lease(gp);
+    Generator* g = lease.get();
+    if (g == nullptr) return -1;
+    if (g->cfg.kind != SBW_KIND_STANDARD) {
+        setError("sbw_preview_column: not a Standard generator");
+        return -1;
+    }
+    return guarded([&] {
+        StandardPreviewColumn c;
+        if (hydro != 0) {
+            HydroTileScope lattice; /* HYDRO HOOK: the world's own column */
+            c = standardPreviewColumn(*g, x, z);
+        } else {
+            HydroBypass pointwise; /* HYDRO HOOK: far zoom reads the shape alone */
+            c = standardPreviewColumn(*g, x, z);
+        }
+        if (outInts != nullptr) {
+            outInts[0] = c.h;
+            outInts[1] = c.water;
+            outInts[2] = c.biome;
+            outInts[3] = c.flow;
+        }
+        if (outFields != nullptr) std::memcpy(outFields, c.fields, sizeof(c.fields));
+        return 0;
     });
 }
 

@@ -34,12 +34,20 @@ class GeneratorSelectionTest {
         VisualizerRegistry registry = new VisualizerRegistry(1234L);
 
         registry.selectGenerator(TerrainGeneratorType.STANDARD);
-        assertEquals(List.of(VisualizerKind.HEIGHT, VisualizerKind.CONTINENTALNESS, VisualizerKind.EROSION,
-                VisualizerKind.PEAKS_VALLEYS, VisualizerKind.TEMPERATURE, VisualizerKind.MOISTURE,
-                VisualizerKind.BIOME), registry.modes());
-        registry.modes().forEach(kind -> assertNotNull(registry.get(kind), kind + " bound"));
-        assertNull(registry.get(VisualizerKind.WATER), "Standard has no water mode");
-        assertNull(registry.previewSource(), "Standard resamples instead of caching");
+        if (com.stonebreak.world.generation.NativeTerrain.isAvailable()
+                && com.stonebreak.world.generation.NativeCubeGenerator.hasPreviewColumn()) {
+            // every Standard mode is a channel of the native preview columns (2026-12-02, shape 3)
+            assertEquals(List.of(VisualizerKind.HEIGHT, VisualizerKind.TOPOGRAPHY, VisualizerKind.CONTINENTALNESS,
+                    VisualizerKind.EROSION, VisualizerKind.PEAKS_VALLEYS, VisualizerKind.TEMPERATURE,
+                    VisualizerKind.MOISTURE, VisualizerKind.BIOME, VisualizerKind.WATER, VisualizerKind.RIVERS),
+                    registry.modes());
+            registry.modes().forEach(kind -> assertNotNull(registry.get(kind), kind + " bound"));
+            registry.modes().forEach(kind -> assertNotNull(registry.get(kind).channel(), kind + " is cached"));
+            assertNotNull(registry.previewSource(), "Standard caches its native columns");
+            assertEquals(1234L, registry.previewSource().seed());
+        } else {
+            assertTrue(registry.modes().isEmpty(), "no Standard modes without the worldgen library");
+        }
 
         registry.selectGenerator(TerrainGeneratorType.DIFFUSION);
         assertEquals(List.of(VisualizerKind.HEIGHT, VisualizerKind.TOPOGRAPHY, VisualizerKind.BIOME,
@@ -73,7 +81,8 @@ class GeneratorSelectionTest {
         assertEquals(VisualizerKind.TOPOGRAPHY, state.getActiveVisualizer());
 
         state.selectGenerator(TerrainGeneratorType.STANDARD);
-        assertEquals(7, state.getModeButtons().size());
+        assertEquals(com.stonebreak.world.generation.NativeCubeGenerator.hasPreviewColumn() ? 10 : 0,
+                state.getModeButtons().size(), "Standard's modes read the native preview columns");
         assertEquals(VisualizerKind.HEIGHT, state.getActiveVisualizer(), "a new generator starts on its first mode");
 
         state.reset();

@@ -85,8 +85,9 @@ public final class NewWorlds {
                 // creates one with another version.
                 .heightCurve(com.stonebreak.world.generation.HeightCurveVersion.parse(
                     System.getProperty("stonebreak.autocurve"), com.stonebreak.world.generation.HeightCurveVersion.CURRENT))
-                // New Standard worlds get the current Standard shape; -Dstonebreak.autostandard=<1|2> (dev: before/after
-                // captures of the 2026-11-19 EXP-2 distillation) creates one with another shape.
+                // New Standard worlds get the current Standard shape; -Dstonebreak.autostandard=<1|2|3> (dev: before/after
+                // captures of the 2026-11-19 EXP-2 distillation / the 2026-12-01 ocean layer) creates one with another
+                // shape.
                 .standardShape(com.stonebreak.world.generation.StandardShapeVersion.of(
                     parseIntOr(System.getProperty("stonebreak.autostandard"), -1),
                     com.stonebreak.world.generation.StandardShapeVersion.CURRENT))

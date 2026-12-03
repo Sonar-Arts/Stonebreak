@@ -80,7 +80,7 @@ class TerrainMapperDocumentInteractionTest {
             assertEquals(VisualizerKind.HEIGHT, s.getActiveVisualizer(), "picking a generator shows its first mode");
             stage.host.terrainMapper().poll();
             stage.settle();
-            click(stage, s, "mode6");
+            click(stage, s, "mode7");   // Standard's modes (2026-12-02): Height, Topography, ..., Biome (8th), Water, Rivers
             assertEquals(VisualizerKind.BIOME, s.getActiveVisualizer());
             click(stage, s, "seed");
             assertEquals(ActiveField.SEED, s.getActiveField());

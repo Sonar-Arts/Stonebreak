@@ -13,8 +13,11 @@ import com.stonebreak.world.World;
 import com.stonebreak.world.operations.WorldConfiguration;
 
 /**
- * Picks a deterministic-but-randomized safe surface spawn within a configurable radius of world
- * origin.
+ * Picks a deterministic-but-randomized safe surface spawn: first within a configurable radius of world
+ * origin, then, when that area holds no usable land, in a search area that doubles every
+ * {@link #ATTEMPTS_PER_RING} candidates up to {@link #MAX_RADIUS}. Standard shape 3 has no land
+ * guaranteed at the origin (no home continent: the world is the same everywhere, user 2026-12-02),
+ * so the origin may be open ocean; the search walks out until it reaches a continent.
  *
  * <p>Candidates stand on the generator's pre-carve rim ({@code terrain().getFinalTerrainHeightAt},
  * native, no loaded cubes needed); once the column's cubes are resident they are checked against
@@ -32,7 +35,18 @@ public final class SpawnLocator {
     public static final long NO_STAND = Long.MIN_VALUE;
 
     private static final int DEFAULT_RADIUS = 1000;
-    private static final int MAX_ATTEMPTS = 256;
+    /** Candidates tried inside the first radius before the search area starts to grow. */
+    private static final int FIRST_RING_ATTEMPTS = 64;
+    /** Candidates per later search area (each twice the radius of the last). */
+    private static final int ATTEMPTS_PER_RING = 32;
+    /** The widest search area (blocks from the origin): basins are tens of thousands of blocks across. */
+    private static final int MAX_RADIUS = 256_000;
+    private static final int MAX_ATTEMPTS = 512;
+    /**
+     * A candidate must have dry land this many blocks away in each of the four directions too, so a spawn
+     * lands on a real landmass, not on a one-column islet or a sandbar.
+     */
+    private static final int LAND_PROBE = 48;
     private static final long SEED_MIX = 0x5BAAAD5L;
     private static final Vector3dc FALLBACK = new Vector3d(0, WorldConfiguration.SEA_LEVEL + 36, 0);
     /**
@@ -44,6 +58,8 @@ public final class SpawnLocator {
     private final World world;
     private final int radius;
     private final Random random;
+    /** Candidates drawn so far: the search area keeps growing across {@link #findSafeSurfaceSpawn} calls. */
+    private int drawn;
 
     public SpawnLocator(World world) {
         this(world, DEFAULT_RADIUS);
@@ -60,23 +76,47 @@ public final class SpawnLocator {
      * sky-opaque block). Its real blocks are checked by {@link #acceptIfSafeSurface} once loaded.
      */
     public Vector3d findSafeSurfaceSpawn() {
-        for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-            long x = random.nextInt(2 * radius + 1) - radius;
-            long z = random.nextInt(2 * radius + 1) - radius;
+        while (drawn < MAX_ATTEMPTS) {
+            int r = searchRadius(drawn, radius);
+            drawn++;
+            long x = random.nextInt(2 * r + 1) - r;
+            long z = random.nextInt(2 * r + 1) - r;
 
-            long standY = rimStandY(world, x, z);
-            if (!WorldConfiguration.inBounds(standY) || standY <= WorldConfiguration.MIN_Y) continue;
-            long ground = standY - 1;
-            if (world.getGeneratedWaterLevelAt(x, z) > ground) continue;
+            long standY = dryStandY(x, z);
+            if (standY == NO_STAND) continue;
+            if (dryStandY(x + LAND_PROBE, z) == NO_STAND || dryStandY(x - LAND_PROBE, z) == NO_STAND
+                    || dryStandY(x, z + LAND_PROBE) == NO_STAND || dryStandY(x, z - LAND_PROBE) == NO_STAND) {
+                continue;   // an islet, a sandbar or a shore column: look for a real landmass
+            }
 
             System.out.println("[SPAWN] Selected safe surface spawn (" + x + ", " + standY + ", " + z
-                + "), ground " + ground + ", attempt " + (attempt + 1));
+                + "), search radius " + r + ", attempt " + drawn);
             return new Vector3d(x, standY, z);
         }
 
         System.err.println("[SPAWN] No land surface found within " + MAX_ATTEMPTS
             + " attempts; falling back to " + FALLBACK);
         return new Vector3d(FALLBACK);
+    }
+
+    /**
+     * The search radius of candidate {@code index}: {@code first} for the first {@link #FIRST_RING_ATTEMPTS}
+     * candidates, then doubling every {@link #ATTEMPTS_PER_RING}, at most {@link #MAX_RADIUS}.
+     */
+    static int searchRadius(int index, int first) {
+        if (index < FIRST_RING_ATTEMPTS) {
+            return first;
+        }
+        int rings = 1 + (index - FIRST_RING_ATTEMPTS) / ATTEMPTS_PER_RING;
+        long r = (long) first << Math.min(rings, 30);
+        return (int) Math.min(Math.max(r, first), MAX_RADIUS);
+    }
+
+    /** The generator's stand height of a dry column, or {@link #NO_STAND} when it is out of bounds or under water. */
+    private long dryStandY(long x, long z) {
+        long standY = rimStandY(world, x, z);
+        if (!WorldConfiguration.inBounds(standY) || standY <= WorldConfiguration.MIN_Y) return NO_STAND;
+        return world.getGeneratedWaterLevelAt(x, z) > standY - 1 ? NO_STAND : standY;
     }
 
     /**
