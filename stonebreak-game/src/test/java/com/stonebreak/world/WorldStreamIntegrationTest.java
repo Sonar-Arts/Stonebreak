@@ -6,6 +6,7 @@ import com.openmason.engine.voxel.world.StreamCenter;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.world.generation.NativeCubeGenerator.TerrainScalePreset;
 import com.stonebreak.world.generation.NativeTerrain;
+import com.stonebreak.world.generation.StandardTerrain;
 import com.stonebreak.world.generation.TerrainGeneratorType;
 import com.stonebreak.world.operations.WorldConfiguration;
 import com.stonebreak.world.physics.WorldPhysics;
@@ -33,11 +34,21 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 class WorldStreamIntegrationTest {
 
     private static final long SEED = 12345L;
+    /**
+     * A seed with dry land around the origin, for tests that need populations (trees, features). Since the
+     * 2026-12-02 oceans SEED is deep ocean for thousands of blocks around (7, 9); if worldgen moves this land away
+     * too, {@link #dryLand} fails: pick another seed (scan small seeds with {@link #isDry} near the origin).
+     */
+    private static final long LAND_SEED = 12L;
     private static final long TIMEOUT_NANOS = 120_000_000_000L;
 
     private static World open(Path dir) {
+        return open(dir, SEED);
+    }
+
+    private static World open(Path dir, long seed) {
         WorldConfiguration config = new WorldConfiguration(4, 4);
-        return World.createHeadless(config, SEED, TerrainGeneratorType.STANDARD, TerrainScalePreset.ONE_TO_FOUR, dir);
+        return World.createHeadless(config, seed, TerrainGeneratorType.STANDARD, TerrainScalePreset.ONE_TO_FOUR, dir);
     }
 
     private static void tickUntil(World world, BooleanSupplier done, String what) throws InterruptedException {
@@ -147,6 +158,36 @@ class WorldStreamIntegrationTest {
         }
     }
 
+    /**
+     * The nearest point of a 128-block grid around (x0, z0), at most 16 rings (~2 km) out, whose generator answer
+     * is dry land a little above the sea, with dry land 32 blocks out on every side too: somewhere populations
+     * (trees, features) run. Generator answers only (nothing loads), and they get slow far from where the world
+     * has already answered, so the search stays local: use it with {@link #LAND_SEED}, so small coastline
+     * changes do not break the test.
+     */
+    private static long[] dryLand(World world, long x0, long z0) {
+        for (int r = 0; r <= 16; r++) {
+            for (int dx = -r; dx <= r; dx++) {
+                for (int dz = -r; dz <= r; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue; // ring r only
+                    long x = x0 + dx * 128L, z = z0 + dz * 128L;
+                    if (isDry(world, x, z) && isDry(world, x + 32, z) && isDry(world, x - 32, z)
+                            && isDry(world, x, z + 32) && isDry(world, x, z - 32)) {
+                        return new long[] {x, z};
+                    }
+                }
+            }
+        }
+        throw new AssertionError("no dry land within ~2 km of (" + x0 + ", " + z0 + "): worldgen moved the coast,"
+            + " pick another LAND_SEED");
+    }
+
+    /** Generator answer (nothing loaded): no water on top, and the ground clears the sea. */
+    private static boolean isDry(World world, long x, long z) {
+        long top = world.topY(x, z);
+        return top == world.surfaceY(x, z) && top > StandardTerrain.SEA_LEVEL + 4;
+    }
+
     /** Ticks until nothing is generating, populating, installing or meshing (the world stops changing). */
     private static void tickUntilQuiet(World world, String what) throws InterruptedException {
         tickUntil(world, () -> {
@@ -168,7 +209,7 @@ class WorldStreamIntegrationTest {
     void noMeshServerStreamInvalidatesPhysicsOnChanged(@TempDir Path dir) throws Exception {
         assumeTrue(NativeTerrain.isAvailable(), () -> "worldgen natives: "
             + com.stonebreak.world.generation.NativeCubeGenerator.unavailableReason());
-        World world = open(dir);
+        World world = open(dir, LAND_SEED);
         try {
             int[] meshes = {0};
             int[] installsThisTick = {0};
@@ -184,7 +225,8 @@ class WorldStreamIntegrationTest {
                         cube.minZ() + 8 + ((b >> 2) & 1) * 16, WorldPhysics.MOB_MASK);
                 }
             });
-            long x = 7, z = 9;
+            long[] land = dryLand(world, 7, 9); // the sea grows nothing into its neighbours
+            long x = land[0], z = land[1];
             world.setStreamCenters(List.of(new StreamCenter(x, world.topY(x, z), z, 48, 48,
                 World.BAND_BELOW, World.BAND_ABOVE)));
             int maxInstalls = 0;
@@ -203,7 +245,8 @@ class WorldStreamIntegrationTest {
             assertEquals(0, meshes[0], "a NO_MESH stream hands out no meshes");
             assertEquals(0, world.streamStats().meshedTotal(), "a NO_MESH stream builds no meshes");
             changed.retainAll(primed);
-            assertTrue(!changed.isEmpty(), "populations changed installed cubes (CV_EV_CHANGED)");
+            assertTrue(!changed.isEmpty(),
+                "populations changed installed cubes (CV_EV_CHANGED) around (" + x + ", " + z + ")");
 
             List<String> stale = new ArrayList<>();
             try (WorldPhysics fresh = WorldPhysics.create(world)) {
