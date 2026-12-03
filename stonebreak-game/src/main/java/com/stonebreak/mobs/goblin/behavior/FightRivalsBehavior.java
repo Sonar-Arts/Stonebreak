@@ -9,8 +9,9 @@ import com.stonebreak.mobs.goblin.Goblin;
 import java.util.EnumSet;
 
 /**
- * While its pack is fighting a rival pack, a goblin closes in on the nearest rival to a working
- * distance; the attack behaviours do the fighting. Above the hunt — a fight comes before food —
+ * While its pack is fighting rival packs, a goblin closes in on the rival it has taken on
+ * (GoblinPack#rivalFor) to a working distance; the attack behaviours do the fighting. Above the
+ * hunt — a fight comes before food —
  * and below the chase after a player, who comes before everything.
  */
 public final class FightRivalsBehavior implements Behavior {
@@ -40,7 +41,7 @@ public final class FightRivalsBehavior implements Behavior {
 
     @Override
     public boolean canStart(AiContext context) {
-        return goblin.pack().nearestEnemy(goblin.getPosition()) != null;
+        return goblin.pack().rivalFor(goblin) != null;
     }
 
     @Override
@@ -50,7 +51,7 @@ public final class FightRivalsBehavior implements Behavior {
 
     @Override
     public void tick(AiContext context, float deltaTime) {
-        Goblin rival = goblin.pack().nearestEnemy(goblin.getPosition());
+        Goblin rival = goblin.pack().rivalFor(goblin);
         if (rival != null) {
             closeIn.toward(context, rival.getPosition(), holdDistance, speedMultiplier);
         }

@@ -4,6 +4,7 @@ import com.stonebreak.blocks.BlockType;
 import com.stonebreak.mobs.entities.ai.MobBehaviorState;
 import com.stonebreak.mobs.entities.ai.behavior.AiContext;
 import com.stonebreak.mobs.entities.ai.behavior.Behavior;
+import com.stonebreak.mobs.entities.ai.nav.ReachWatch;
 import com.stonebreak.mobs.goblin.Goblin;
 import com.stonebreak.mobs.goblin.camp.CampSitePlan;
 import com.stonebreak.mobs.goblin.camp.CampTerrain;
@@ -19,9 +20,11 @@ import java.util.EnumSet;
 /**
  * The leader of a campless pack leads it to the site its search chose, digs out whatever soil the
  * plan needs — a stair into a sealed cave, or a den in a hillside; never rock — and lights the
- * camp's fire there. Its pack-mates follow it (FollowLeaderBehavior).
- * If it cannot get where it needs to go, the plan is dropped and the pack roams until it finds
- * another.
+ * camp's fire there. Its pack-mates follow it (FollowLeaderBehavior). It does so whatever the
+ * band's food: making camp comes before hunting, since only a camp can cook.
+ * If it cannot get where it needs to go — its routes say so ({@link ReachWatch}), or it gets no
+ * nearer for {@link #STALL_SECONDS} — the plan is dropped for the next, or the pack roams until it
+ * finds another.
  */
 public final class MakeCampBehavior implements Behavior {
 
@@ -47,6 +50,8 @@ public final class MakeCampBehavior implements Behavior {
     private float bestDistance;
     private CampSitePlan working;
     private boolean digging;
+    private final ReachWatch reach = new ReachWatch();
+    private final Vector3d walkingTo = new Vector3d(Double.NaN, 0, 0);
 
     public MakeCampBehavior(Goblin goblin) {
         this.goblin = goblin;
@@ -65,8 +70,8 @@ public final class MakeCampBehavior implements Behavior {
     @Override
     public boolean canStart(AiContext context) {
         GoblinPack pack = goblin.pack();
-        return pack.camp() == null && pack.plan() != null && pack.isLeader(goblin)
-                && pack.task() == GoblinPack.Task.ROAM && context.world() != null;
+        return pack.camp() == null && pack.plan() != null && pack.isLeader(goblin) && pack.trek() == null
+                && pack.task() != GoblinPack.Task.RAID && context.world() != null;
     }
 
     @Override
@@ -74,6 +79,8 @@ public final class MakeCampBehavior implements Behavior {
         digTimer = 0.0f;
         digging = false;
         working = null;
+        reach.reset();
+        walkingTo.set(Double.NaN, 0, 0);
     }
 
     @Override
@@ -90,7 +97,7 @@ public final class MakeCampBehavior implements Behavior {
             bestDistance = Float.MAX_VALUE;
         }
         stall += deltaTime;
-        if (stall > STALL_SECONDS || context.nav().status() == com.stonebreak.mobs.entities.ai.nav.PathAgent.Status.NO_PATH) {
+        if (stall > STALL_SECONDS) {
             pack.abandonPlan();
             context.nav().stop();
             return;
@@ -105,7 +112,9 @@ public final class MakeCampBehavior implements Behavior {
                 // Walk to open ground beside the block, not into the rock itself.
                 Vector3i stand = standBeside(terrain, next);
                 Vector3d goal = stand != null ? new Vector3d(stand.x + 0.5, stand.y, stand.z + 0.5) : target;
-                context.nav().moveTo(goal, 0.8f, SPEED);
+                if (walkTo(context, goal, 0.8f)) {
+                    pack.abandonPlan();
+                }
                 return;
             }
             if (!NaturalGround.isDiggable(terrain.block(next.x, next.y, next.z))) {
@@ -130,13 +139,34 @@ public final class MakeCampBehavior implements Behavior {
         target.set(site.x + 0.5, site.y, site.z + 0.5);
         if (context.distanceTo(target) > SITE_REACH) {
             progress(context.distanceTo(target));
-            context.nav().moveTo(target, SITE_REACH * 0.5f, SPEED);
+            if (walkTo(context, target, SITE_REACH * 0.5f)) {
+                pack.abandonPlan();
+            }
             return;
         }
         context.nav().stop();
         if (world.goblinCamps().found(goblin, site) == null) {
             pack.abandonPlan();
         }
+    }
+
+    /**
+     * Walks toward {@code goal}.
+     *
+     * @return whether its routes say the goal cannot be reached (the plan should be dropped)
+     */
+    private boolean walkTo(AiContext context, Vector3d goal, float radius) {
+        if (Double.isNaN(walkingTo.x) || walkingTo.distanceSquared(goal) > 0.25) {
+            walkingTo.set(goal);
+            reach.reset();
+        }
+        context.nav().moveTo(goal, radius, SPEED);
+        if (reach.outOfReach(context.nav(), context.distanceTo(goal))) {
+            context.nav().stop();
+            reach.reset();
+            return true;
+        }
+        return false;
     }
 
     /** Any block closer than ever before counts as progress, and resets the stall clock. */

@@ -6,7 +6,7 @@ import com.stonebreak.items.ItemStackStateCodec;
 
 /**
  * A {@link FoodStore} over a fixed row of item slots. It holds any item (a goblin may pocket
- * whatever the camp gives it), but only meat counts as food.
+ * whatever the camp gives it), but only meat counts as food, and only cooked meat is eaten.
  */
 public class StackFoodStore implements FoodStore {
 
@@ -75,10 +75,77 @@ public class StackFoodStore implements FoodStore {
     }
 
     @Override
+    public int edible() {
+        int total = 0;
+        for (ItemStack s : slots) {
+            if (s != null && !s.isEmpty() && FoodRules.goblinEdible(s.getItem())) {
+                total += FoodRules.goblinFood(s.getItem()) * s.getCount();
+            }
+        }
+        return total;
+    }
+
+    /** Raw meat items held (each still to be cooked). */
+    public int rawCount() {
+        int total = 0;
+        for (ItemStack s : slots) {
+            if (s != null && !s.isEmpty() && FoodRules.isRawMeat(s.getItem())) {
+                total += s.getCount();
+            }
+        }
+        return total;
+    }
+
+    /**
+     * Takes up to {@code max} raw meat items out — for the cook to put on the fire.
+     *
+     * @return what was taken (possibly empty)
+     */
+    public java.util.List<ItemStack> takeRaw(int max) {
+        java.util.List<ItemStack> out = new java.util.ArrayList<>();
+        int left = max;
+        for (int i = 0; i < slots.length && left > 0; i++) {
+            ItemStack s = slots[i];
+            if (s != null && !s.isEmpty() && FoodRules.isRawMeat(s.getItem())) {
+                int n = Math.min(left, s.getCount());
+                out.add(new ItemStack(s.getItem(), n, s.getState()));
+                s.decrementCount(n);
+                left -= n;
+                if (s.isEmpty()) {
+                    slots[i] = cleared();
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Turns every raw cut held into its cooked form, in place — a cook's work over time no fire in
+     * the world saw (a frozen camp catching up).
+     *
+     * @return how many items were cooked
+     */
+    public int cookAllRaw() {
+        int cooked = 0;
+        for (int i = 0; i < slots.length; i++) {
+            ItemStack s = slots[i];
+            if (s != null && !s.isEmpty() && FoodRules.isRawMeat(s.getItem())) {
+                com.stonebreak.items.ItemType to = FoodRules.cookedOf(s.getItem());
+                if (to != null) {
+                    // Cooked in its own slot: the count is unchanged, so it always fits.
+                    slots[i] = new ItemStack(to, s.getCount());
+                    cooked += s.getCount();
+                }
+            }
+        }
+        return cooked;
+    }
+
+    @Override
     public int eatOne() {
         for (int i = 0; i < slots.length; i++) {
             ItemStack s = slots[i];
-            if (s != null && !s.isEmpty() && FoodRules.isMeat(s.getItem())) {
+            if (s != null && !s.isEmpty() && FoodRules.goblinEdible(s.getItem())) {
                 int value = FoodRules.goblinFood(s.getItem());
                 s.decrementCount(1);
                 if (s.isEmpty()) {

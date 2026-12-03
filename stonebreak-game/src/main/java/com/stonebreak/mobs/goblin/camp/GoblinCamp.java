@@ -21,9 +21,14 @@ import java.util.List;
  * brought back from the roster ({@link #waiting()}). A thawed camp lives through its time frozen
  * once, on thaw ({@link #catchUpTo}), so it costs nothing while it is away.
  *
- * <p>Its goblins run in packs of up to {@link CampGrowth#PACK_SIZE}; one pack at a time goes out as
- * the hunting party, until the meat it carries plus the stash is a meal for everyone, and brings it
- * home to cook and store. Food put by beyond a day's eating pays for new goblins ({@link CampGrowth}).
+ * <p>Its goblins run in packs of up to {@link CampGrowth#PACK_SIZE}. A pack goes out as a hunting
+ * party until the meat it carries plus the stash is a meal for everyone, and brings it home, where
+ * each pack's cook puts it on the fire; a camp short of more meals than one party brings in sends
+ * more than one ({@link #partiesAllowed}), each after its own animals. Food put by beyond a day's
+ * eating pays for new goblins ({@link CampGrowth}). Goblins eat only cooked meat.
+ *
+ * <p>A camp whose hunts come home empty {@value #MIGRATE_AFTER_FAILED_HUNTS} times running, with
+ * its stores low, moves on ({@link #shouldMigrate}; CampRegistry carries it out).
  */
 public final class GoblinCamp {
 
@@ -39,6 +44,10 @@ public final class GoblinCamp {
      * enemy is about.
      */
     public static final float REPAIR_SECONDS = 180.0f;
+    /** Hunts in a row that bring nothing home before a hungry camp moves on. */
+    public static final int MIGRATE_AFTER_FAILED_HUNTS = 3;
+    /** Meals short per extra hunting party: a camp this many meals short per party sends another. */
+    static final float MEALS_PER_PARTY = CampGrowth.PACK_SIZE * 2.0f;
 
     private final BlockPos fire;
     /** Where the stash is kept until the camp has a chest (and what a chestless camp saves). */
@@ -53,8 +62,18 @@ public final class GoblinCamp {
     /** Members not in the world right now — frozen with the camp, or recalled — to be brought back. */
     private final List<GoblinLoadout> waiting = new ArrayList<>();
     private final List<GoblinPack> packs = new ArrayList<>();
-    /** The pack out hunting for the camp, or null. Only one goes at a time. */
-    private GoblinPack huntingParty;
+    /** The packs out hunting for the camp. */
+    private final java.util.Set<GoblinPack> huntingParties = new java.util.LinkedHashSet<>();
+    /** Hunts in a row that brought nothing home. */
+    private int failedHunts;
+    /** Where a hunt last saw an animal: a migrating camp heads that way. */
+    private Vector3d preySeen;
+    /** The food view over stash, rack and pockets; rebuilt when any of those changes. */
+    private FoodStore foodView;
+    /** The camp's walk out to the sky (CampBuilder), cached between surveys; null until worked out. */
+    private List<org.joml.Vector3i> walkway;
+    private float walkwayAge;
+    private float homeGroundAge = Float.MAX_VALUE;
     private float growthTimer = CampGrowth.INTERVAL_SECONDS;
     /** The pieces the camp has standing, and what each is: one gone missing was broken. */
     private final java.util.Map<BlockPos, com.stonebreak.blocks.BlockType> pieces = new java.util.HashMap<>();
@@ -122,6 +141,7 @@ public final class GoblinCamp {
 
     public void setHomeGround(List<org.joml.Vector3i> cells) {
         homeGround = List.copyOf(cells);
+        homeGroundAge = 0.0f;
     }
 
     /** How many of the camp's standing pieces are {@code block}s. */
@@ -167,11 +187,13 @@ public final class GoblinCamp {
     public void setChest(BlockPos chest) {
         this.chest = chest;
         this.chestStash = null;
+        foodView = null;
     }
 
     /** The chest is in the world: the stash lives in its slots, and the pouch empties into it. */
     public void bindChest(com.stonebreak.items.ItemStack[] slots) {
         chestStash = new StackFoodStore(slots);
+        foodView = null;
         for (com.stonebreak.items.ItemStack s : pouch.takeAll()) {
             com.stonebreak.items.ItemStack left = chestStash.add(s);
             if (left != null) {
@@ -187,12 +209,14 @@ public final class GoblinCamp {
     /** The chest's chunk unloaded: until it is back, the pouch is the stash. */
     public void unbindChest() {
         chestStash = null;
+        foodView = null;
     }
 
     /** The chest was broken: build another after a while. */
     public void loseChest() {
         chest = null;
         chestStash = null;
+        foodView = null;
         chestCooldown = CHEST_REBUILD_SECONDS;
     }
 
@@ -216,12 +240,14 @@ public final class GoblinCamp {
     public void bindRack(BlockPos rack, ItemStack[] hooks) {
         this.rack = rack;
         this.rackStash = new StackFoodStore(hooks);
+        foodView = null;
     }
 
     /** The rack was broken or its chunk unloaded: look for one again. */
     public void unbindRack() {
         rack = null;
         rackStash = null;
+        foodView = null;
     }
 
     /**
@@ -264,6 +290,7 @@ public final class GoblinCamp {
         }
         if (!packs.contains(pack)) {
             packs.add(pack);
+            foodView = null;
         }
         pack.setCamp(this);
     }
@@ -287,23 +314,92 @@ public final class GoblinCamp {
         }
     }
 
-    /** A pack may go hunting for the camp only while no other pack is. */
+    /**
+     * Whether {@code pack} may go hunting: it is already out, or fewer parties are out than the
+     * camp's hunger calls for ({@link #partiesAllowed}).
+     */
     public boolean mayHunt(GoblinPack pack) {
-        return huntingParty == null || huntingParty == pack || !packs.contains(huntingParty);
+        huntingParties.removeIf(p -> !packs.contains(p));
+        return huntingParties.contains(pack) || huntingParties.size() < partiesAllowed();
+    }
+
+    /**
+     * How many packs may hunt at once: one for every {@link #MEALS_PER_PARTY} meals the camp is
+     * short, at least one — and never every pack while there are two or more, so someone is home.
+     */
+    int partiesAllowed() {
+        float need = population() - ledger.foodInHand(food());
+        int byNeed = (int) Math.ceil(need / MEALS_PER_PARTY);
+        int cap = Math.max(1, packs.size() - 1);
+        return Math.max(1, Math.min(byNeed, cap));
     }
 
     public void huntStarted(GoblinPack pack) {
-        huntingParty = pack;
+        huntingParties.add(pack);
     }
 
+    /** {@code pack}'s hunt is over and it brought food home. */
     public void huntEnded(GoblinPack pack) {
-        if (huntingParty == pack) {
-            huntingParty = null;
+        huntEnded(pack, true);
+    }
+
+    /**
+     * {@code pack}'s hunt is over; {@code broughtFood}: whether it caught anything. Empty-handed
+     * hunts in a row count toward moving on ({@link #shouldMigrate}); any catch resets them.
+     */
+    public void huntEnded(GoblinPack pack, boolean broughtFood) {
+        if (huntingParties.remove(pack)) {
+            failedHunts = broughtFood ? 0 : failedHunts + 1;
         }
     }
 
-    public GoblinPack huntingParty() {
-        return huntingParty;
+    /** Whether {@code pack} is out hunting for the camp. */
+    public boolean isHunting(GoblinPack pack) {
+        return huntingParties.contains(pack);
+    }
+
+    /** Whether some pack of this camp other than {@code pack} is already after {@code prey}. */
+    public boolean claimedByAnotherPack(com.stonebreak.mobs.entities.LivingEntity prey, GoblinPack pack) {
+        for (GoblinPack p : packs) {
+            if (p != pack && p.isHunting(prey)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Hunts in a row that brought nothing home. */
+    public int failedHunts() {
+        return failedHunts;
+    }
+
+    /** A hunt saw an animal at {@code at}. */
+    public void preySeen(org.joml.Vector3dc at) {
+        if (preySeen == null) {
+            preySeen = new Vector3d();
+        }
+        preySeen.set(at);
+    }
+
+    /** Where a hunt last saw an animal, or {@code null}. */
+    public Vector3d lastPreySeen() {
+        return preySeen;
+    }
+
+    /**
+     * Whether the camp should move on: {@link #MIGRATE_AFTER_FAILED_HUNTS} hunts in a row came home
+     * empty, its stores are low, and every pack is home and at peace (none hunting, raiding or fighting).
+     */
+    public boolean shouldMigrate() {
+        if (failedHunts < MIGRATE_AFTER_FAILED_HUNTS || population() == 0 || !huntingParties.isEmpty() || raiding()) {
+            return false;
+        }
+        for (GoblinPack p : packs) {
+            if (p.enemy() != null) {
+                return false;
+            }
+        }
+        return ledger.foodInHand(food()) < FoodLedger.HUNT_BELOW * population();
     }
 
     /** Whether a raid is under way: one of the camp's packs is out raiding. */
@@ -324,7 +420,7 @@ public final class GoblinCamp {
     public boolean sendRaid(BlockPos rivalFire) {
         GoblinPack best = null;
         for (GoblinPack p : packs) {
-            if (p != huntingParty && p.size() >= 2 && (best == null || p.size() > best.size())) {
+            if (!huntingParties.contains(p) && p.size() >= 2 && (best == null || p.size() > best.size())) {
                 best = p;
             }
         }
@@ -363,14 +459,22 @@ public final class GoblinCamp {
         return n;
     }
 
-    /** Food the camp can eat: the stash plus whatever the goblins out and about carry. */
+    /**
+     * Food the camp has: the stash plus whatever the goblins out and about carry. A live view, built
+     * once and kept until the packs, the chest or the rack change.
+     */
     public FoodStore food() {
-        List<FoodStore> stores = new ArrayList<>(packs.size() + 1);
-        stores.add(stores()); // the stash before the rack, so the rack stays hung while there is other food
-        for (GoblinPack p : packs) {
-            stores.add(p.carried());
+        FoodStore view = foodView;
+        if (view == null) {
+            List<FoodStore> stores = new ArrayList<>(packs.size() + 1);
+            stores.add(stores()); // the stash before the rack, so the rack stays hung while there is other food
+            for (GoblinPack p : packs) {
+                stores.add(p.carried());
+            }
+            view = FoodStore.union(List.copyOf(stores));
+            foodView = view;
         }
-        return FoodStore.union(stores);
+        return view;
     }
 
     /** The world tick the camp froze at, while it still owes its time away; -1 when it owes none. */
@@ -395,7 +499,8 @@ public final class GoblinCamp {
      * Lives through the time the camp spent frozen, from {@link #offlineSince()} to world tick
      * {@code nowTicks} (at most a day, {@link CampGrowth#catchUpSeconds}), in steps of
      * {@link CampGrowth#INTERVAL_SECONDS} — the same {@link #tick} it runs loaded, so it eats and
-     * grows by the same rules. Nobody hunts while frozen, so nothing comes in; a hungry camp stays
+     * grows by the same rules. Its cooks work through the time away: raw meat in the stash comes
+     * out cooked. Nobody hunts while frozen, so nothing comes in; a hungry camp stays
      * hungry and loses nobody; raids are planned by the world, never here. The repair wait counts
      * down. Owes nothing afterwards, so a second call lives through nothing.
      *
@@ -407,6 +512,13 @@ public final class GoblinCamp {
         }
         float seconds = CampGrowth.catchUpSeconds(offlineSince, nowTicks);
         offlineSince = -1L;
+        if (seconds > 0.0f && population() > 0) {
+            // Its cooks kept the fire while it was away: the raw meat put by is cooked.
+            pouch.cookAllRaw();
+            if (chestStash != null) {
+                chestStash.cookAllRaw();
+            }
+        }
         for (float left = seconds; left > 0.0f; ) {
             float step = Math.min(CampGrowth.INTERVAL_SECONDS, left);
             tick(step, random);
@@ -418,13 +530,18 @@ public final class GoblinCamp {
 
     /** Eats, keeps its packs in bands of {@link CampGrowth#PACK_SIZE}, and grows when it can afford to. */
     public void tick(float dt, java.util.Random random) {
-        packs.removeIf(p -> p.size() == 0 || p.camp() != this); // empty, or gone over to another camp
+        if (packs.removeIf(p -> p.size() == 0 || p.camp() != this)) { // empty, or gone over to another camp
+            foodView = null;
+        }
         balancePacks();
         ledger.tick(dt, population(), food());
+        walkwayAge += dt;
+        homeGroundAge += dt;
         growthTimer -= dt;
         if (growthTimer <= 0.0f) {
             growthTimer = CampGrowth.INTERVAL_SECONDS;
-            if (CampGrowth.canGrow(population(), stores().food())) {
+            // Paid in cooked meat: raw meat in the stash is not yet anything anyone can eat.
+            if (CampGrowth.canGrow(population(), stores().edible())) {
                 payForNewGoblin();
                 waiting.add(GoblinLoadout.roll(random)); // comes into the world at the fire
             }
@@ -463,16 +580,28 @@ public final class GoblinCamp {
             if (withRoom != null) {
                 withRoom.recruit(lone.leader());
             } else if (full != null) {
-                lone.recruit(full.members().get(full.size() - 1)); // never the leader
+                Goblin spare = full.spare(); // never its leader, its cook only if there is no one else
+                if (spare != null) {
+                    lone.recruit(spare);
+                }
             }
         }
     }
 
-    /** Splits {@code p} into the fewest even packs that fit: its first goblins stay, the rest go. */
+    /** Splits {@code p} into the fewest even packs that fit: its leader and cook stay, others go. */
     private void split(GoblinPack p) {
         int n = p.size();
         int count = (n + CampGrowth.PACK_SIZE - 1) / CampGrowth.PACK_SIZE;
-        List<Goblin> all = new ArrayList<>(p.members());
+        List<Goblin> all = new ArrayList<>(n);
+        all.add(p.leader());
+        if (p.cook() != p.leader()) {
+            all.add(p.cook());
+        }
+        for (Goblin g : p.members()) {
+            if (!all.contains(g)) {
+                all.add(g);
+            }
+        }
         int from = 0;
         for (int k = 0; k < count; k++) {
             int size = n / count + (k < n % count ? 1 : 0);
@@ -493,7 +622,7 @@ public final class GoblinCamp {
     }
 
     private boolean atRest(GoblinPack p) {
-        return p != huntingParty && p.task() == GoblinPack.Task.ROAM && p.enemy() == null;
+        return !huntingParties.contains(p) && p.task() == GoblinPack.Task.ROAM && p.enemy() == null;
     }
 
     /** Eats {@link CampGrowth#COST} meals' worth out of the stash; what is left of the last item stays as credit. */
@@ -507,6 +636,35 @@ public final class GoblinCamp {
             paid += meal;
         }
         ledger.addCredit(paid - CampGrowth.COST);
+    }
+
+    // ----- Survey caches (CampRegistry) ----------------------------------------------------
+
+    /** The cached walk out to the sky, or {@code null} when it needs working out. */
+    public List<org.joml.Vector3i> cachedWalkway() {
+        return walkway;
+    }
+
+    /** Seconds since the walk out was worked out. */
+    public float walkwayAge() {
+        return walkwayAge;
+    }
+
+    /** Caches the walk out ({@code null}: none found — still cached, so it is not searched every survey). */
+    public void cacheWalkway(List<org.joml.Vector3i> cells) {
+        walkway = cells == null ? List.of() : List.copyOf(cells);
+        walkwayAge = 0.0f;
+    }
+
+    /** Forgets the walk out and the home ground: something changed round the camp. */
+    public void invalidateSurveys() {
+        walkway = null;
+        homeGroundAge = Float.MAX_VALUE;
+    }
+
+    /** Seconds since the home ground was surveyed. */
+    public float homeGroundAge() {
+        return homeGroundAge;
     }
 
     /**

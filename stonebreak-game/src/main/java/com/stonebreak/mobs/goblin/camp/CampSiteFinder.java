@@ -21,8 +21,9 @@ import java.util.function.Predicate;
  * answer is a ranked list: when the real walk to the best site still fails (a route's own search
  * budget is shorter than the scan's), the band moves straight on to the next.
  *
- * <p>Incremental: {@link #step} scans a budget of columns per call, so a search spreads over
- * ticks rather than stalling one. Reads only loaded terrain.
+ * <p>Incremental: {@link #step} works through a budget per call — a column scanned costs one, a
+ * walk flood or dig plan {@link #HEAVY_COST} — so the whole search, choosing included, spreads
+ * over ticks rather than stalling one. Reads only loaded terrain.
  */
 public final class CampSiteFinder {
 
@@ -52,7 +53,13 @@ public final class CampSiteFinder {
     /** Alternatives must be at least this far apart — another cave, not the next cell over. */
     static final int ALTERNATIVE_SPACING = 6;
 
+    /** Budget one heavy step (a walk flood, a dig plan) costs, in columns' worth. */
+    static final int HEAVY_COST = 96;
+
     private record Candidate(Vector3i cell, float score) { }
+
+    /** Where the search is: scanning columns, then choosing a step at a time. */
+    private enum Phase { SCAN, WALK, SKY, ENTRANCES, DENS, DONE }
 
     private final CampTerrain terrain;
     private final CampWalker walker;
@@ -65,6 +72,13 @@ public final class CampSiteFinder {
     private final int side = RADIUS * 2 + 1;
     private boolean done;
     private List<CampSitePlan> result = List.of();
+    private Phase phase = Phase.SCAN;
+    /** Choosing: what the band can walk to, the best spaced-out candidates, and how far through them. */
+    private Set<Vector3i> walkable;
+    private List<Vector3i> distinct;
+    private int cursor;
+    private final List<CampSitePlan> plans = new ArrayList<>();
+    private final List<CampSitePlan> digs = new ArrayList<>();
 
     /**
      * @param walker  where the band can walk (its leader's routes)
@@ -94,20 +108,82 @@ public final class CampSiteFinder {
         return result.isEmpty() ? null : result.get(0);
     }
 
-    /** Scans up to {@code columnBudget} columns; true once the search is finished. */
-    public boolean step(int columnBudget) {
-        if (done) {
-            return true;
-        }
-        int total = side * side;
-        for (int n = 0; n < columnBudget && nextColumn < total; n++, nextColumn++) {
-            int x = centerX - RADIUS + nextColumn % side;
-            int z = centerZ - RADIUS + nextColumn / side;
-            scanColumn(x, z);
-        }
-        if (nextColumn >= total) {
-            result = choose();
-            done = true;
+    /** Works through up to {@code budget} (columns' worth, see {@link #HEAVY_COST}); true once the search is finished. */
+    public boolean step(int budget) {
+        int left = budget;
+        while (!done && left > 0) {
+            switch (phase) {
+                case SCAN -> {
+                    int total = side * side;
+                    for (; left > 0 && nextColumn < total; left--, nextColumn++) {
+                        int x = centerX - RADIUS + nextColumn % side;
+                        int z = centerZ - RADIUS + nextColumn / side;
+                        scanColumn(x, z);
+                    }
+                    if (nextColumn >= total) {
+                        phase = Phase.WALK;
+                    }
+                }
+                case WALK -> {
+                    walkable = walkableFrom(walker, start, RADIUS + 8);
+                    distinct = distinctCandidates();
+                    cursor = 0;
+                    phase = Phase.SKY;
+                    left -= HEAVY_COST;
+                }
+                case SKY -> {
+                    // First choice: somewhere the band walks in, and can walk back out of to the sky.
+                    if (cursor >= distinct.size() || plans.size() >= PLANS_KEPT) {
+                        cursor = 0;
+                        phase = plans.isEmpty() ? Phase.ENTRANCES : Phase.DONE;
+                        break;
+                    }
+                    Vector3i cell = distinct.get(cursor++);
+                    if (walkable.contains(cell)) {
+                        if (reachesSky(walker, terrain, cell)) {
+                            plans.add(new CampSitePlan(cell, List.of()));
+                        }
+                        left -= HEAVY_COST;
+                    }
+                }
+                case ENTRANCES -> {
+                    // Nowhere to walk in: dig through soil into a sealed cave...
+                    if (cursor >= distinct.size()) {
+                        phase = Phase.DENS;
+                        break;
+                    }
+                    Vector3i cell = distinct.get(cursor++);
+                    List<Vector3i> dig = EntrancePlanner.plan(terrain, cell);
+                    if (dig != null && !dig.isEmpty() && nearAny(walkable, dig.get(0))) {
+                        digs.add(new CampSitePlan(cell, dig)); // the band can reach the top of the stair
+                    }
+                    left -= HEAVY_COST / 4;
+                }
+                case DENS -> {
+                    // ...or a den of its own — least digging first.
+                    digs.addAll(DenPlanner.plan(terrain, doorsteps(walkable),
+                            cell -> allowed.test(cell) && !builtNear(terrain, cell.x, cell.y, cell.z)));
+                    digs.sort(Comparator.comparingInt(p -> p.dig().size()));
+                    List<Vector3i> taken = new ArrayList<>();
+                    for (CampSitePlan p : digs) {
+                        if (plans.size() >= PLANS_KEPT) {
+                            break;
+                        }
+                        if (spacedFrom(taken, p.site())) {
+                            taken.add(p.site());
+                            plans.add(p);
+                        }
+                    }
+                    phase = Phase.DONE;
+                    left -= HEAVY_COST;
+                }
+                case DONE -> {
+                    result = List.copyOf(plans);
+                    walkable = null;
+                    distinct = null;
+                    done = true;
+                }
+            }
         }
         return done;
     }
@@ -179,50 +255,19 @@ public final class CampSiteFinder {
         return false;
     }
 
-    private List<CampSitePlan> choose() {
-        Set<Vector3i> walkable = walkableFrom(walker, start, RADIUS + 8);
+    /** The best-scoring candidates, at most {@link #CANDIDATES_TRIED}, each another cave rather than the next cell over. */
+    private List<Vector3i> distinctCandidates() {
         candidates.sort(Comparator.comparingDouble(Candidate::score).reversed());
-        List<Vector3i> distinct = new ArrayList<>();
+        List<Vector3i> out = new ArrayList<>();
         for (Candidate c : candidates) {
-            if (distinct.size() >= CANDIDATES_TRIED) {
+            if (out.size() >= CANDIDATES_TRIED) {
                 break;
             }
-            if (spacedFrom(distinct, c.cell())) {
-                distinct.add(c.cell());
+            if (spacedFrom(out, c.cell())) {
+                out.add(c.cell());
             }
         }
-        // First choice: somewhere the band walks in, and can walk back out of to the sky.
-        List<CampSitePlan> plans = new ArrayList<>();
-        for (Vector3i cell : distinct) {
-            if (plans.size() < PLANS_KEPT && walkable.contains(cell) && reachesSky(walker, terrain, cell)) {
-                plans.add(new CampSitePlan(cell, List.of()));
-            }
-        }
-        if (!plans.isEmpty()) {
-            return plans;
-        }
-        // Nowhere to walk in: dig through soil — into a sealed cave, or a den of its own — least digging first.
-        List<CampSitePlan> digs = new ArrayList<>();
-        for (Vector3i cell : distinct) {
-            List<Vector3i> dig = EntrancePlanner.plan(terrain, cell);
-            if (dig != null && !dig.isEmpty() && nearAny(walkable, dig.get(0))) {
-                digs.add(new CampSitePlan(cell, dig)); // the band can reach the top of the stair
-            }
-        }
-        digs.addAll(DenPlanner.plan(terrain, doorsteps(walkable),
-                cell -> allowed.test(cell) && !builtNear(terrain, cell.x, cell.y, cell.z)));
-        digs.sort(Comparator.comparingInt(p -> p.dig().size()));
-        List<Vector3i> taken = new ArrayList<>();
-        for (CampSitePlan p : digs) {
-            if (plans.size() >= PLANS_KEPT) {
-                break;
-            }
-            if (spacedFrom(taken, p.site())) {
-                taken.add(p.site());
-                plans.add(p);
-            }
-        }
-        return plans;
+        return out;
     }
 
     /** The band's walkable cells within the search area, as doorsteps a den could be dug from. */

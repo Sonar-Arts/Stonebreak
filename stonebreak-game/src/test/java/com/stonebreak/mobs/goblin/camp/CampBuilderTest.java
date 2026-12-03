@@ -151,4 +151,14 @@ class CampBuilderTest {
             assertTrue(survey.standing().contains(p.cell()), "watched for breaking: " + p);
         }
     }
+
+    @Test
+    void evenTheSmallestCampLaysABedrollForEachGoblin() {
+        for (int population = 1; population <= 3; population++) {
+            FakeTerrain t = cave();
+            List<CampBuilder.Placement> built = buildOut(t, population);
+            assertEquals(population, built.size(), "a camp of " + population);
+            assertEquals(population, CampBuilder.count(t, new Vector3i(0, FLOOR, 0), BlockType.BEDROLL));
+        }
+    }
 }

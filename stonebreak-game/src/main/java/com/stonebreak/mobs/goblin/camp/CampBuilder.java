@@ -12,8 +12,8 @@ import java.util.Set;
 import java.util.function.Predicate;
 
 /**
- * What a camp builds as it grows, one piece at a time: a bedroll for every goblin once it is
- * {@value #BEDROLL_POPULATION} strong, and spiked walls to keep enemies out that grow with it — a
+ * What a camp builds as it grows, one piece at a time: a bedroll for every goblin in it, from its
+ * first, before anything else; and spiked walls to keep enemies out that grow with it — a
  * wall across the mouth at {@value #WALL_POPULATION}, a meat rack by the fire at
  * {@value #RACK_POPULATION}, a second wall further out at {@value #SECOND_ROW_POPULATION}, and a
  * fenced yard outside the mouth at {@value #YARD_POPULATION}. Every wall leans its points out, away
@@ -28,8 +28,8 @@ import java.util.function.Predicate;
  */
 public final class CampBuilder {
 
-    /** Goblins before a camp lays out bedrolls. */
-    public static final int BEDROLL_POPULATION = 4;
+    /** Goblins before a camp lays out bedrolls: every goblin gets one, the founder included. */
+    public static final int BEDROLL_POPULATION = 1;
     /** Goblins before a camp walls its mouth. */
     public static final int WALL_POPULATION = 6;
     /** Goblins before a camp puts up its meat rack. */
@@ -81,13 +81,30 @@ public final class CampBuilder {
     public static Survey survey(CampTerrain terrain, CampWalker walker, BlockPos fire, int population,
                                 Predicate<Vector3i> reserved) {
         Vector3i hearth = new Vector3i(fire.x(), fire.y(), fire.z());
-        List<Vector3i> standing = new ArrayList<>();
-        collect(terrain, hearth, BlockType.BEDROLL, standing);
-        collect(terrain, hearth, BlockType.MEAT_RACK, standing);
+        return survey(terrain, () -> CampSiteFinder.pathToSky(walker, terrain, standingBeside(terrain, hearth)),
+                fire, population, reserved);
+    }
+
+    /**
+     * As {@link #survey(CampTerrain, CampWalker, BlockPos, int, Predicate)}, with the camp's walk out
+     * to the sky handed in ({@code null} from the supplier: none) — so a caller can keep it between
+     * surveys instead of flooding for it each time. Asked for only when the camp wants something.
+     *
+     * @param population the camp's goblins: one bedroll each
+     */
+    public static Survey survey(CampTerrain terrain, java.util.function.Supplier<List<Vector3i>> walkwayOf,
+                                BlockPos fire, int population, Predicate<Vector3i> reserved) {
+        Vector3i hearth = new Vector3i(fire.x(), fire.y(), fire.z());
+        List<Vector3i> bedrolls = new ArrayList<>();
+        List<Vector3i> racks = new ArrayList<>();
+        collect(terrain, hearth, BlockType.BEDROLL, bedrolls);
+        collect(terrain, hearth, BlockType.MEAT_RACK, racks);
+        List<Vector3i> standing = new ArrayList<>(bedrolls);
+        standing.addAll(racks);
         if (population < BEDROLL_POPULATION) {
             return new Survey(null, standing);
         }
-        List<Vector3i> walkway = CampSiteFinder.pathToSky(walker, terrain, standingBeside(terrain, hearth));
+        List<Vector3i> walkway = walkwayOf.get();
         Set<Vector3i> keepClear = new HashSet<>();
         Set<Long> openColumns = new HashSet<>();
         if (walkway != null) {
@@ -98,7 +115,7 @@ public final class CampBuilder {
             }
         }
         Placement next = null;
-        if (count(terrain, hearth, BlockType.BEDROLL) < population) {
+        if (bedrolls.size() < population) {
             next = floorSpot(terrain, hearth, 2, keepClear, reserved, BlockType.BEDROLL);
         }
         Walls walls = walkway != null && walkway.size() >= 2
@@ -106,7 +123,7 @@ public final class CampBuilder {
         if (walls != null && population >= WALL_POPULATION) {
             next = first(next, walls.row(0));
         }
-        if (population >= RACK_POPULATION && count(terrain, hearth, BlockType.MEAT_RACK) == 0) {
+        if (population >= RACK_POPULATION && racks.isEmpty()) {
             next = first(next, floorSpot(terrain, hearth, 1, keepClear, reserved, BlockType.MEAT_RACK));
         }
         if (walls != null && population >= SECOND_ROW_POPULATION) {

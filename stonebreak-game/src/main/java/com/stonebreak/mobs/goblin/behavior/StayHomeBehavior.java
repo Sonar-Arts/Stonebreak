@@ -10,7 +10,10 @@ import org.joml.Vector3d;
 
 import java.util.EnumSet;
 
-/** Off the hunt, a camp goblin keeps near its fire, out of the sun in its cave. */
+/**
+ * Off the hunt, a camp goblin keeps near its fire, out of the sun in its cave — and the cook keeps
+ * near it always, hunt or not (GoblinPack#keepsHome).
+ */
 public final class StayHomeBehavior implements Behavior {
 
     public static final int PRIORITY = 85;
@@ -39,12 +42,17 @@ public final class StayHomeBehavior implements Behavior {
 
     @Override
     public boolean canStart(AiContext context) {
-        return goblin.pack().task() == GoblinPack.Task.ROAM && distanceHome(context) > GoblinCamp.HOME_RADIUS;
+        return atHomeTime() && distanceHome(context) > GoblinCamp.HOME_RADIUS;
     }
 
     @Override
     public boolean shouldContinue(AiContext context) {
-        return goblin.pack().task() == GoblinPack.Task.ROAM && distanceHome(context) > BACK_HOME;
+        return atHomeTime() && distanceHome(context) > BACK_HOME;
+    }
+
+    private boolean atHomeTime() {
+        GoblinPack pack = goblin.pack();
+        return pack.task() == GoblinPack.Task.ROAM || pack.keepsHome(goblin);
     }
 
     @Override

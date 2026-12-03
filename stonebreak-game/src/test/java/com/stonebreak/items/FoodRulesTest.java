@@ -84,4 +84,16 @@ class FoodRulesTest {
         byId.values().removeIf(list -> list.size() < 2);
         assertTrue(byId.isEmpty(), "item numeric ID collisions: " + byId);
     }
+
+    @Test
+    void goblinsEatOnlyCookedMeatAndCookingMapsEachCut() {
+        for (ItemType[] pair : RAW_TO_COOKED) {
+            assertTrue(FoodRules.isRawMeat(pair[0]));
+            assertTrue(!FoodRules.goblinEdible(pair[0]), pair[0] + " is not eaten raw");
+            assertTrue(FoodRules.goblinEdible(pair[1]));
+            assertEquals(pair[1], FoodRules.cookedOf(pair[0]));
+            assertEquals(null, FoodRules.cookedOf(pair[1]), "cooked meat cooks no further");
+        }
+        assertTrue(!FoodRules.goblinEdible(ItemType.BANANA), "goblins eat meat");
+    }
 }

@@ -24,6 +24,8 @@ import com.stonebreak.mobs.entities.ai.perception.PerceptionProfile;
 import com.stonebreak.mobs.entities.combat.MobWeapon;
 import com.stonebreak.mobs.entities.combat.WeaponProfile;
 import com.stonebreak.mobs.goblin.behavior.CollectMeatBehavior;
+import com.stonebreak.mobs.goblin.behavior.CookBehavior;
+import com.stonebreak.mobs.goblin.behavior.MigrateBehavior;
 import com.stonebreak.mobs.goblin.behavior.FollowLeaderBehavior;
 import com.stonebreak.mobs.goblin.behavior.FightRivalsBehavior;
 import com.stonebreak.mobs.goblin.behavior.HuntPreyBehavior;
@@ -60,9 +62,10 @@ import java.util.Random;
  * {@link GoblinLoadout} rolled — stabbing with a dagger, slamming with a patty smacker,
  * or hanging back to shoot a bow. Weapon and cosmetics hang on the model's sockets.
  *
- * <p>Goblins run in a {@link GoblinPack}. When the pack's food runs low it hunts livestock with the
- * same weapons, carrying the meat in the goblins' pockets ({@link #inventory()}) — which spill when
- * one dies. A player it is alerted to always comes first.
+ * <p>Goblins run in a {@link GoblinPack}, which has a leader and a cook. When the pack's food runs
+ * low it hunts livestock with the same weapons, each hunter after its own animal, carrying the meat
+ * in the goblins' pockets ({@link #inventory()}) — which spill when one dies — home for the cook to
+ * put on the fire. A player it is alerted to always comes first.
  */
 public class Goblin extends LivingEntity {
 
@@ -116,9 +119,11 @@ public class Goblin extends LivingEntity {
                 new SearchBehavior(awareness, SEARCH_SPEED),
                 new FightRivalsBehavior(this, holdDistance(loadout.weapon()), CHASE_SPEED),
                 new CollectMeatBehavior(this, nearby),
+                new CookBehavior(this),
                 new RaidBehavior(this),
                 new HuntPreyBehavior(this, holdDistance(loadout.weapon()), CHASE_SPEED),
                 new TendCampBehavior(this),
+                new MigrateBehavior(this),
                 new MakeCampBehavior(this),
                 new StayHomeBehavior(this),
                 new FollowLeaderBehavior(this),

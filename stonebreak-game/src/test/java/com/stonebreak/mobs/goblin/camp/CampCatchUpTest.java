@@ -180,4 +180,13 @@ class CampCatchUpTest {
         camp.catchUpTo(9000L, new Random(1));
         assertEquals(12000L, camp.stampAt(12000L));
     }
+
+    @Test
+    void rawMeatPutByIsCookedWhileFrozen() {
+        GoblinCamp camp = frozenCamp(2);
+        camp.stash().add(new ItemStack(ItemType.RAW_BEEF, 2)); // 6 meals once cooked
+        camp.catchUpTo(ticks(TimeOfDay.DAY_LENGTH_SECONDS / 2), new Random(1));
+        assertEquals(0, camp.stash().rawCount(), "the cooks kept the fire");
+        assertEquals(3, camp.stash().food(), "and half a day for two started on one cooked beef");
+    }
 }

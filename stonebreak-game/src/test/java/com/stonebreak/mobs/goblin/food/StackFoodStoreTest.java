@@ -35,7 +35,7 @@ class StackFoodStoreTest {
     @Test
     void eatingTakesOneItemAndEmptiesItsSlot() {
         StackFoodStore store = new StackFoodStore(2);
-        store.add(new ItemStack(ItemType.RAW_CHICKEN, 1));
+        store.add(new ItemStack(ItemType.COOKED_CHICKEN, 1));
         assertEquals(1, store.eatOne());
         assertEquals(0, store.eatOne(), "nothing left");
         assertTrue(store.isEmpty());
@@ -45,7 +45,7 @@ class StackFoodStoreTest {
     void aUnionEatsFromWhicheverPocketHasMeat() {
         StackFoodStore a = new StackFoodStore(1);
         StackFoodStore b = new StackFoodStore(1);
-        b.add(new ItemStack(ItemType.RAW_BEEF, 1));
+        b.add(new ItemStack(ItemType.COOKED_BEEF, 1));
         FoodStore both = FoodStore.union(List.of(a, b));
         assertEquals(3, both.food());
         assertEquals(3, both.eatOne());
@@ -59,7 +59,7 @@ class StackFoodStoreTest {
                 com.stonebreak.items.ItemStackStateCodec.empty(),
                 com.stonebreak.items.ItemStackStateCodec.empty()};
         StackFoodStore store = new StackFoodStore(chest);
-        store.add(new ItemStack(ItemType.RAW_BEEF, 1));
+        store.add(new ItemStack(ItemType.COOKED_BEEF, 1));
         store.add(new ItemStack(ItemType.BANANA, 1));
         assertEquals(3, store.eatOne());
         assertTrue(chest[0] != null && chest[0].isEmpty(), "eaten slot is an empty stack, not null");
@@ -67,5 +67,42 @@ class StackFoodStoreTest {
         for (ItemStack s : chest) {
             assertTrue(s != null && s.isEmpty(), "taken slot is an empty stack, not null");
         }
+    }
+
+    @Test
+    void rawMeatIsFoodButNotEaten() {
+        StackFoodStore store = new StackFoodStore(3);
+        store.add(new ItemStack(ItemType.RAW_BEEF, 1));
+        store.add(new ItemStack(ItemType.COOKED_CHICKEN, 1));
+        assertEquals(4, store.food(), "raw beef counts: it is three meals once cooked");
+        assertEquals(1, store.edible());
+        assertEquals(1, store.eatOne(), "the cooked chicken");
+        assertEquals(0, store.eatOne(), "the raw beef waits for the fire");
+        assertEquals(3, store.food());
+    }
+
+    @Test
+    void theCookTakesOnlyRawMeat() {
+        StackFoodStore store = new StackFoodStore(3);
+        store.add(new ItemStack(ItemType.RAW_MUTTON, 3));
+        store.add(new ItemStack(ItemType.COOKED_BEEF, 2));
+        assertEquals(3, store.rawCount());
+        List<ItemStack> taken = store.takeRaw(2);
+        assertEquals(1, taken.size());
+        assertEquals(ItemType.RAW_MUTTON, taken.get(0).getItem());
+        assertEquals(2, taken.get(0).getCount());
+        assertEquals(1, store.rawCount());
+        assertEquals(2 + 6, store.food(), "one mutton and the beef are left");
+    }
+
+    @Test
+    void cookingAllRawTurnsEachCutIntoItsCookedForm() {
+        StackFoodStore store = new StackFoodStore(2);
+        store.add(new ItemStack(ItemType.RAW_GOOSE, 2));
+        store.add(new ItemStack(ItemType.RAW_BEEF, 1));
+        assertEquals(3, store.cookAllRaw());
+        assertEquals(0, store.rawCount());
+        assertEquals(5, store.edible(), "two goose legs and a beef, all cooked");
+        assertEquals(ItemType.COOKED_GOOSE, store.slots()[0].getItem());
     }
 }

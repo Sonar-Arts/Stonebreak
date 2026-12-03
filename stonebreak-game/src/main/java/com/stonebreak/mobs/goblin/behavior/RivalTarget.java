@@ -10,8 +10,9 @@ import org.joml.Vector3d;
 import org.joml.Vector3dc;
 
 /**
- * The nearest goblin of the rival pack this goblin's pack is fighting. Pack fights are noisy — any
- * goblin about comes to see — but credit no player.
+ * The rival goblin this goblin has taken on (GoblinPack#rivalFor: its own, spread over the enemy, kept
+ * while it lives — so a blow lands on the one it was swung at). Pack fights are noisy — any goblin
+ * about comes to see — but credit no player.
  */
 public final class RivalTarget implements AttackTarget {
 
@@ -26,7 +27,7 @@ public final class RivalTarget implements AttackTarget {
     }
 
     private Goblin rival() {
-        return goblin.pack().nearestEnemy(goblin.getPosition());
+        return goblin.pack().rivalFor(goblin);
     }
 
     @Override

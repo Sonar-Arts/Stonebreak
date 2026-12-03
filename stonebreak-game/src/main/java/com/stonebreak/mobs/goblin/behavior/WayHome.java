@@ -8,10 +8,11 @@ import org.joml.Vector3dc;
 
 /**
  * Watches a camp goblin's walk home. One that has dropped down ledges it cannot climb back (a hunt
- * that ran downhill, say) never gets there — its route ends at the nearest point it can reach, so
- * the route's status says nothing; only its distance does. After {@link #STRANDED_SECONDS} without
- * getting a block closer, and with no player in sight of it to see it go, it is brought home — back on
- * its camp's roster, to come out at the fire, just as a goblin unloaded with a far chunk is.
+ * that ran downhill, say) never gets there — its routes end at the nearest point they can reach.
+ * Once they say so ({@link ReachWatch}: no route, or partial routes ending no nearer), or after
+ * {@link #STRANDED_SECONDS} without getting a block closer, and with no player in sight of it to see
+ * it go, it is brought home — back on its camp's roster, to come out at the fire, just as a goblin
+ * unloaded with a far chunk is.
  */
 final class WayHome {
 
@@ -25,10 +26,12 @@ final class WayHome {
 
     private float stranded;
     private float best = Float.MAX_VALUE;
+    private final com.stonebreak.mobs.entities.ai.nav.ReachWatch reach = new com.stonebreak.mobs.entities.ai.nav.ReachWatch();
 
     void reset() {
         stranded = 0.0f;
         best = Float.MAX_VALUE;
+        reach.reset();
     }
 
     /**
@@ -45,7 +48,8 @@ final class WayHome {
             stranded += dt;
         }
         World world = context.world();
-        if (stranded < STRANDED_SECONDS || world == null || world.goblinCamps() == null) {
+        boolean cutOff = reach.outOfReach(context.nav(), distance);
+        if ((stranded < STRANDED_SECONDS && !cutOff) || world == null || world.goblinCamps() == null) {
             return false;
         }
         Vector3d at = goblin.getPosition();

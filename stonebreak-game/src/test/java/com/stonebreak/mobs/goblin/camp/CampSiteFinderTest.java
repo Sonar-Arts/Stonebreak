@@ -289,4 +289,24 @@ class CampSiteFinderTest {
         t.fill(3, TOP + 1, -4, 3, TOP + 2, 4, BlockType.DIRT);
         assertNull(search(t, 0, 0));
     }
+
+    @Test
+    void choosingIsSpreadOverStepsAndAgreesWithOneLongStep() {
+        FakeTerrain t = new FakeTerrain();
+        room(t, 0, 0);
+        openTheRoomEast(t, 0, 0);
+        org.joml.Vector3i start = new org.joml.Vector3i(8, TOP + 1, 0);
+        CampSiteFinder slow = new CampSiteFinder(t, t.walker(), start, cell -> true);
+        int calls = 1;
+        while (!slow.step(CampSiteFinder.HEAVY_COST)) {
+            calls++;
+        }
+        CampSiteFinder fast = new CampSiteFinder(t, t.walker(), start, cell -> true);
+        assertTrue(fast.step(Integer.MAX_VALUE), "an unlimited budget finishes in one call");
+        org.junit.jupiter.api.Assertions.assertEquals(fast.results(), slow.results());
+        int side = CampSiteFinder.RADIUS * 2 + 1;
+        int scanCalls = (side * side + CampSiteFinder.HEAVY_COST - 1) / CampSiteFinder.HEAVY_COST;
+        assertTrue(calls > scanCalls + 1, "the walk flood and each way-out check took a step of its own: " + calls);
+        assertTrue(slow.result() != null);
+    }
 }

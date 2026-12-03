@@ -7,6 +7,7 @@ import com.stonebreak.mobs.entities.ItemDrop;
 import com.stonebreak.mobs.entities.ai.MobBehaviorState;
 import com.stonebreak.mobs.entities.ai.behavior.AiContext;
 import com.stonebreak.mobs.entities.ai.behavior.Behavior;
+import com.stonebreak.mobs.entities.ai.nav.ReachWatch;
 import com.stonebreak.mobs.goblin.Goblin;
 import com.stonebreak.mobs.goblin.pack.NearbyEntities;
 
@@ -14,8 +15,9 @@ import java.util.EnumSet;
 
 /**
  * Picks up meat lying about — the pack's kills, or anything a careless player dropped — into the
- * goblin's pockets, which spill again when it dies. A drop it gets no closer to — down a ledge, across
- * water — is let go after {@link #STALL_SECONDS} and left alone for {@link #IGNORE_SECONDS}, or the
+ * goblin's pockets, which spill again when it dies. A drop its routes cannot reach — down a ledge,
+ * across water — is let go as soon as they say so ({@link ReachWatch}), or after
+ * {@link #STALL_SECONDS} without getting nearer, and left alone for {@link #IGNORE_SECONDS}; else the
  * goblin would stand staring at it forever instead of going home.
  */
 public final class CollectMeatBehavior implements Behavior {
@@ -41,6 +43,7 @@ public final class CollectMeatBehavior implements Behavior {
     private float clock;
     /** Drops it could not reach, and when it may try them again. */
     private final java.util.Map<ItemDrop, Float> unreachable = new java.util.HashMap<>();
+    private final ReachWatch reach = new ReachWatch();
 
     public CollectMeatBehavior(Goblin goblin, NearbyEntities nearby) {
         this.goblin = goblin;
@@ -73,6 +76,7 @@ public final class CollectMeatBehavior implements Behavior {
     public void start(AiContext context) {
         best = Float.MAX_VALUE;
         stall = 0.0f;
+        reach.reset();
     }
 
     @Override
@@ -93,6 +97,11 @@ public final class CollectMeatBehavior implements Behavior {
                 return;
             }
             context.nav().moveTo(target.getPosition(), PICKUP_RANGE * 0.5f, SPEED);
+            if (reach.outOfReach(context.nav(), distance)) {
+                unreachable.put(target, clock + IGNORE_SECONDS);
+                target = null;
+                reach.reset();
+            }
             return;
         }
         int count = target.getStackCount();

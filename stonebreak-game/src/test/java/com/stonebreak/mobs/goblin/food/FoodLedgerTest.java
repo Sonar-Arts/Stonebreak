@@ -50,7 +50,7 @@ class FoodLedgerTest {
     @Test
     void aCowFeedsThreeGoblinsAMealEachNotOneGoblinThreeTimes() {
         FoodLedger ledger = new FoodLedger();
-        StackFoodStore store = storeWith(ItemType.RAW_BEEF, 1);
+        StackFoodStore store = storeWith(ItemType.COOKED_BEEF, 1);
         // Three goblins eat one meal each over a day: exactly one beef, nothing left over.
         for (int i = 0; i < 100; i++) {
             ledger.tick(DAY / 100, 3, store);
@@ -62,7 +62,7 @@ class FoodLedgerTest {
     @Test
     void foodRunsDownUntilThePackHuntsAgain() {
         FoodLedger ledger = new FoodLedger();
-        StackFoodStore store = storeWith(ItemType.RAW_MUTTON, 2); // 4 meals for 4 goblins
+        StackFoodStore store = storeWith(ItemType.COOKED_MUTTON, 2); // 4 meals for 4 goblins
         assertFalse(ledger.shouldHunt(store, 4));
         float hours = 0;
         while (!ledger.shouldHunt(store, 4) && hours < 48) {
@@ -71,5 +71,17 @@ class FoodLedgerTest {
         }
         // Below half a meal each = under 2 of 4 meals left, i.e. a little over half a day.
         assertTrue(hours > 12 && hours <= 14, "hunted again after " + hours + "h");
+    }
+
+    @Test
+    void rawMeatCountsTowardTheHuntButIsNeverEaten() {
+        FoodLedger ledger = new FoodLedger();
+        StackFoodStore store = storeWith(ItemType.RAW_BEEF, 1);
+        assertTrue(ledger.satisfied(store, 3), "a cow's raw beef is three meals once cooked: no need to hunt");
+        for (int i = 0; i < 100; i++) {
+            ledger.tick(DAY / 100, 3, store);
+        }
+        assertEquals(3, store.food(), "nobody ate it raw");
+        assertEquals(0, store.edible());
     }
 }

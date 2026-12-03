@@ -18,8 +18,10 @@ import java.util.EnumSet;
 
 /**
  * Bringing the hunt home: a camp goblin carrying meat — the hunt over, or its pockets full —
- * goes back to the fire, puts raw meat on to cook, and stows the rest in the camp's stash. The
- * cooked meat hops off the fire, is picked up again (CollectMeatBehavior) and stowed next time.
+ * goes back to the fire and stows it: raw meat in the stash for the cook to put on the fire
+ * (CookBehavior), cooked meat on the rack or in the stash. Only when the stash has no room for raw
+ * meat does it put it on the fire itself, rather than carry it about. The cook stows what it picks
+ * up off the fire the same way, whenever it likes: it is home anyway.
  */
 public final class TendCampBehavior implements Behavior {
 
@@ -52,7 +54,7 @@ public final class TendCampBehavior implements Behavior {
     public boolean canStart(AiContext context) {
         GoblinPack pack = goblin.pack();
         return pack.camp() != null && carriesMeat()
-                && (pack.task() == GoblinPack.Task.ROAM || !goblin.inventory().hasFreeSlot())
+                && (pack.task() == GoblinPack.Task.ROAM || pack.keepsHome(goblin) || !goblin.inventory().hasFreeSlot())
                 && campCanTakeSome(context.world(), pack.camp());
     }
 
@@ -112,19 +114,21 @@ public final class TendCampBehavior implements Behavior {
         done = true;
     }
 
-    /** Raw meat onto the fire while there is room; cooked meat onto the rack, then everything into the stash. */
+    /**
+     * Raw meat into the stash for the cook (onto the fire only when the stash is full); cooked meat
+     * onto the rack, then the stash.
+     */
     private void unload(World world, GoblinCamp camp) {
         CampfireRegistry fires = world.getCampfireRegistry();
         BlockPos at = camp.fire();
         for (ItemStack stack : goblin.inventory().takeAll()) {
-            while (!stack.isEmpty() && fires.isCookable(stack.getItem()) && fires.cook(world, at, stack.getItem())) {
-                stack.decrementCount(1);
+            boolean raw = fires.isCookable(stack.getItem());
+            ItemStack left = raw ? camp.stash().add(stack) : camp.storeCooked(stack);
+            while (left != null && raw && !left.isEmpty() && fires.cook(world, at, left.getItem())) {
+                left.decrementCount(1); // no room put by: straight on the fire
             }
-            if (!stack.isEmpty()) {
-                ItemStack left = fires.isCookable(stack.getItem()) ? camp.stash().add(stack) : camp.storeCooked(stack);
-                if (left != null) {
-                    goblin.inventory().add(left); // the stash is full: keep carrying it
-                }
+            if (left != null && !left.isEmpty()) {
+                goblin.inventory().add(left); // nowhere for it: keep carrying it
             }
         }
     }

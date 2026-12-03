@@ -125,4 +125,49 @@ class PackFightTest {
         r.tick(1.1f, nearby);
         assertEquals(0, r.size(), "half of the four it went in with are down: it gives up");
     }
+
+    @Test
+    void fightersSpreadOverTheEnemyInsteadOfPilingOnOne() {
+        GoblinCamp a = camp(0, 4);
+        GoblinCamp b = camp(6, 4);
+        GoblinPack pa = a.packs().get(0);
+        pa.engage(b.packs().get(0));
+        java.util.Set<Goblin> targets = new java.util.HashSet<>();
+        for (Goblin g : pa.members()) {
+            targets.add(pa.rivalFor(g));
+        }
+        assertEquals(4, targets.size(), "four goblins, four rivals");
+    }
+
+    @Test
+    void aGoblinKeepsItsRivalUntilThatOneFalls() {
+        GoblinCamp a = camp(0, 2);
+        GoblinCamp b = camp(6, 2);
+        GoblinPack pa = a.packs().get(0);
+        pa.engage(b.packs().get(0));
+        Goblin fighter = pa.members().get(0);
+        Goblin rival = pa.rivalFor(fighter);
+        assertSame(rival, pa.rivalFor(fighter), "the same one from swing to swing");
+        rival.setAlive(false);
+        Goblin next = pa.rivalFor(fighter);
+        assertTrue(next != null && next != rival);
+    }
+
+    @Test
+    void aPackFightsBackAgainstEveryPackThatAttacksIt() {
+        GoblinCamp raiders = camp(0, 4);
+        GoblinCamp defenders = camp(8, 8); // two packs of four
+        GoblinPack r = raiders.packs().get(0);
+        GoblinPack d1 = defenders.packs().get(0);
+        GoblinPack d2 = defenders.packs().get(1);
+        r.engage(d1);
+        d2.engage(r);
+        assertTrue(r.enemies().contains(d2), "the second pack is fought too, not free to hit");
+        assertEquals(8, r.enemyStrength());
+        java.util.Set<GoblinPack> foughtPacks = new java.util.HashSet<>();
+        for (Goblin g : r.members()) {
+            foughtPacks.add(r.rivalFor(g).pack());
+        }
+        assertTrue(foughtPacks.size() >= 1);
+    }
 }

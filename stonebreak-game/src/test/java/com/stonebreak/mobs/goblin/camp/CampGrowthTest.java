@@ -102,4 +102,54 @@ class CampGrowthTest {
         camp.huntEnded(a);
         assertTrue(camp.mayHunt(b));
     }
+
+    @Test
+    void aCampShortOfManyMealsSendsMoreThanOneParty() {
+        GoblinCamp camp = campOf(12);
+        assertEquals(3, camp.packs().size());
+        GoblinPack a = camp.packs().get(0), b = camp.packs().get(1), c = camp.packs().get(2);
+        assertTrue(camp.mayHunt(a));
+        camp.huntStarted(a);
+        assertTrue(camp.mayHunt(b), "twelve meals short: a second party goes");
+        camp.huntStarted(b);
+        assertFalse(camp.mayHunt(c), "someone always stays home");
+    }
+
+    @Test
+    void emptyHuntsInARowMakeAHungryCampMoveOn() {
+        GoblinCamp camp = campOf(4);
+        GoblinPack p = camp.packs().get(0);
+        for (int i = 0; i < GoblinCamp.MIGRATE_AFTER_FAILED_HUNTS - 1; i++) {
+            camp.huntStarted(p);
+            camp.huntEnded(p, false);
+        }
+        assertFalse(camp.shouldMigrate(), "not yet");
+        camp.huntStarted(p);
+        camp.huntEnded(p, true);
+        assertEquals(0, camp.failedHunts(), "a catch starts the count again");
+        for (int i = 0; i < GoblinCamp.MIGRATE_AFTER_FAILED_HUNTS; i++) {
+            camp.huntStarted(p);
+            camp.huntEnded(p, false);
+        }
+        assertTrue(camp.shouldMigrate());
+        camp.stash().add(new ItemStack(ItemType.COOKED_BEEF, 2));
+        assertFalse(camp.shouldMigrate(), "with food put by it stays");
+    }
+
+    @Test
+    void growthIsPaidOnlyInCookedMeat() {
+        GoblinCamp camp = campOf(2);
+        camp.stash().add(new ItemStack(ItemType.RAW_BEEF, 3)); // 9 meals, none of them cooked
+        camp.tick(CampGrowth.INTERVAL_SECONDS + 0.1f, new Random(1));
+        assertEquals(2, camp.population(), "raw meat buys nobody until it is cooked");
+        assertEquals(9, camp.stash().food(), "and nobody ate it raw");
+    }
+
+    @Test
+    void campPacksKeepTheirCookHome() {
+        GoblinCamp camp = campOf(3);
+        GoblinPack pack = camp.packs().get(0);
+        assertTrue(pack.keepsHome(pack.cook()));
+        assertFalse(pack.keepsHome(pack.leader()));
+    }
 }

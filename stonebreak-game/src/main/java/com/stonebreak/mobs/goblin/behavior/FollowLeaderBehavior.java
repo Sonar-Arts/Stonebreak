@@ -7,7 +7,10 @@ import com.stonebreak.mobs.goblin.Goblin;
 
 import java.util.EnumSet;
 
-/** Keeps a pack together: a member that strays too far from its leader heads back toward it. */
+/**
+ * Keeps a pack together: a member that strays too far from its leader heads back toward it — all
+ * but a camp's cook, whose place is by the fire (GoblinPack#keepsHome).
+ */
 public final class FollowLeaderBehavior implements Behavior {
 
     public static final int PRIORITY = 90;
@@ -70,6 +73,7 @@ public final class FollowLeaderBehavior implements Behavior {
     /** Zero for the leader itself, or a goblin with no pack-mates. */
     private float distanceToLeader(AiContext context) {
         Goblin leader = goblin.pack().leader();
-        return leader == null || leader == goblin ? 0.0f : context.distanceTo(leader.getPosition());
+        return leader == null || leader == goblin || goblin.pack().keepsHome(goblin)
+                ? 0.0f : context.distanceTo(leader.getPosition());
     }
 }

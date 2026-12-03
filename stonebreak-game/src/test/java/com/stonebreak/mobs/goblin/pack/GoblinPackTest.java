@@ -191,4 +191,113 @@ class GoblinPackTest {
         }
         assertEquals(GoblinPack.Task.ROAM, pack.task());
     }
+
+    // ----- Roles ---------------------------------------------------------------------------
+
+    @Test
+    void aBandHasALeaderAndACookWhoIsSomeoneElse() {
+        Goblin a = goblin(0, 0), b = goblin(1, 0), c = goblin(2, 0);
+        GoblinPack pack = band(a, b, c);
+        assertSame(a, pack.leader());
+        assertTrue(pack.cook() != null && pack.cook() != a, "the leader hands the cooking to another");
+        assertTrue(pack.rolesOf(pack.cook()).contains(GoblinPack.Role.COOK));
+        assertTrue(pack.rolesOf(a).contains(GoblinPack.Role.LEADER));
+    }
+
+    @Test
+    void aGoblinOnItsOwnIsBothLeaderAndCook() {
+        Goblin a = goblin(0, 0);
+        GoblinPack pack = a.pack();
+        assertEquals(java.util.EnumSet.allOf(GoblinPack.Role.class), pack.rolesOf(a));
+    }
+
+    @Test
+    void whenTheLeaderIsKilledTheHardiestGoblinLeftTakesOver() {
+        Goblin a = goblin(0, 0), b = goblin(1, 0), c = goblin(2, 0);
+        GoblinPack pack = band(a, b, c);
+        b.setHealth(b.getMaxHealth() * 0.3f);
+        a.setAlive(false);
+        run(pack, nearby, DT);
+        assertSame(c, pack.leader(), "the unhurt goblin leads, not the wounded one");
+        assertNotSame(c, pack.cook(), "and someone else cooks");
+        assertSame(b, pack.cook());
+    }
+
+    @Test
+    void whenTheCookIsKilledAnotherGoblinCooks() {
+        Goblin a = goblin(0, 0), b = goblin(1, 0), c = goblin(2, 0);
+        GoblinPack pack = band(a, b, c);
+        Goblin cook = pack.cook();
+        cook.setAlive(false);
+        run(pack, nearby, DT);
+        assertTrue(pack.cook() != null && pack.cook() != cook && pack.cook() != a);
+        assertSame(a, pack.leader(), "the leader is untouched");
+    }
+
+    @Test
+    void theLastGoblinStandingLeadsAndCooks() {
+        Goblin a = goblin(0, 0), b = goblin(1, 0);
+        GoblinPack pack = band(a, b);
+        assertSame(b, pack.cook());
+        a.setAlive(false);
+        run(pack, nearby, DT);
+        assertSame(b, pack.leader());
+        assertSame(b, pack.cook(), "one goblin can be both");
+    }
+
+    // ----- Splitting the hunt --------------------------------------------------------------
+
+    @Test
+    void huntersFanOutOverAsManyAnimalsAsTheyNeed() {
+        Goblin a = goblin(0, 0), b = goblin(0, 1), c = goblin(0, 2);
+        GoblinPack pack = band(a, b, c);
+        animal(EntityType.CHICKEN, 5, 0);
+        animal(EntityType.CHICKEN, 6, 2);
+        animal(EntityType.CHICKEN, 5, 4);
+        run(pack, nearby, DT);
+        java.util.Set<Object> quarries = new java.util.HashSet<>();
+        for (Goblin g : pack.members()) {
+            assertTrue(pack.quarryOf(g) != null, "every goblin has an animal of its own");
+            quarries.add(pack.quarryOf(g));
+        }
+        assertEquals(3, quarries.size(), "three meals wanted: one chicken each, not all on one");
+    }
+
+    @Test
+    void aCowTakesTwoHuntersAndNoMoreAnimalsThanNeeded() {
+        Goblin a = goblin(0, 0), b = goblin(1, 0);
+        GoblinPack pack = band(a, b);
+        StubMob cow = animal(EntityType.COW, 6, 0);
+        animal(EntityType.CHICKEN, 6, 6);
+        run(pack, nearby, DT);
+        assertSame(cow, pack.quarryOf(a));
+        assertSame(cow, pack.quarryOf(b), "one cow feeds both: no need to chase the chicken");
+    }
+
+    @Test
+    void anAnimalOutOfReachOfOneHunterIsLetGoByAll() {
+        Goblin a = goblin(0, 0), b = goblin(1, 0);
+        GoblinPack pack = band(a, b);
+        StubMob sheep = animal(EntityType.SHEEP, 6, 0);
+        StubMob cow = animal(EntityType.COW, 12, 0);
+        run(pack, nearby, DT);
+        assertSame(sheep, pack.quarryOf(a));
+        pack.reportUnreachable(a, sheep);
+        assertNull(pack.quarryOf(b), "nobody chases what the routes say cannot be reached");
+        run(pack, nearby, GoblinPack.PREY_SCAN_SECONDS + DT);
+        assertSame(cow, pack.quarryOf(a));
+        assertSame(cow, pack.quarryOf(b));
+    }
+
+    @Test
+    void aBandTrekkingToANewHomeDoesNotStopToHunt() {
+        GoblinPack pack = band(goblin(0, 0), goblin(1, 0));
+        animal(EntityType.SHEEP, 6, 0);
+        pack.migrate(new com.openmason.engine.util.BlockPos(0, 64, 0), new Vector3d(60, 64, 0));
+        run(pack, nearby, 1);
+        assertEquals(GoblinPack.Task.ROAM, pack.task(), "camp first: it hunts once it has looked for a site");
+        pack.trekDone();
+        run(pack, nearby, DT);
+        assertEquals(GoblinPack.Task.HUNT, pack.task(), "nowhere to search here (no world): it hunts meanwhile");
+    }
 }

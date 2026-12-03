@@ -10,7 +10,8 @@ import org.joml.Vector3d;
 import org.joml.Vector3dc;
 
 /**
- * The animal a goblin's pack is hunting, as something to swing or shoot at. Killing it is quiet
+ * The animal this goblin is hunting (its own quarry, GoblinPack#quarryOf), as something to swing
+ * or shoot at. Killing it is quiet
  * business — no noise for the pack to come investigate — and never credits a player.
  */
 public final class QuarryTarget implements AttackTarget {
@@ -27,7 +28,7 @@ public final class QuarryTarget implements AttackTarget {
     }
 
     private LivingEntity quarry() {
-        return goblin.pack().quarry();
+        return goblin.pack().quarryOf(goblin);
     }
 
     @Override

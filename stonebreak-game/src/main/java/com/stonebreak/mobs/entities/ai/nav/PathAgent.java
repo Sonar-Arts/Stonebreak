@@ -66,8 +66,11 @@ public final class PathAgent {
     /**
      * Expansion budget per search. Roughly a 30-block route through cluttered ground; beyond it the
      * partial result is a better answer than a longer search, because the world will have moved on.
+     * The heuristic counts height as well as distance ({@link NavLimits#VERTICAL_BOUND}, still
+     * admissible): a goal mostly straight up or down — a cave under the mob, a ledge above — is found
+     * within the budget instead of flooding the level the mob stands on.
      */
-    private static final NavLimits LIMITS = new NavLimits(600, Float.MAX_VALUE, 1.1f);
+    private static final NavLimits LIMITS = new NavLimits(600, Float.MAX_VALUE, 1.1f).withVerticalBound();
 
     /** How far up and down a start or goal position is snapped onto a standable surface. */
     private static final int SNAP_DOWN = 4;
@@ -100,6 +103,15 @@ public final class PathAgent {
 
     /** The frame origin the agent's positions are relative to (kept equal to the physics world's). */
     private long originX, originY, originZ;
+
+    /**
+     * The route version last looked at; whether the last non-empty route reached its goal, how its
+     * search ended (AgentView.ROUTE_*), and the goal (absolute) it was planned for.
+     */
+    private int seenPathVersion = Integer.MIN_VALUE;
+    private boolean lastRouteComplete = true;
+    private int lastRouteStatus = AgentView.ROUTE_NONE;
+    private final Vector3d lastRouteGoal = new Vector3d(Double.NaN, 0, 0);
 
     public PathAgent(LivingEntity entity, Steering steering) {
         this(entity, steering, NavProfiles.forEntity(entity));
@@ -138,6 +150,9 @@ public final class PathAgent {
      * @param speedMultiplier scales the mob's base move speed while walking this route
      */
     public void moveTo(Vector3dc goal, float goalRadius, float speedMultiplier) {
+        if (!Double.isNaN(lastRouteGoal.x) && lastRouteGoal.distance(goal.x(), goal.y(), goal.z()) > GOAL_DRIFT_BLOCKS) {
+            forgetRoute(); // a new destination: the last route says nothing about it
+        }
         syncFrame(Steering.physicsOf(entity));
         agent.moveTo(goal.x() - originX, goal.y() - originY, goal.z() - originZ, goalRadius, speedMultiplier);
     }
@@ -146,6 +161,14 @@ public final class PathAgent {
     public void stop() {
         agent.stop(navWorld(), apply);
         Steering.applyTo(entity, apply);
+        forgetRoute(); // nothing to say about a destination that is gone
+        seenPathVersion = agent.view().pathVersion();
+    }
+
+    private void forgetRoute() {
+        lastRouteComplete = true;
+        lastRouteStatus = AgentView.ROUTE_NONE;
+        lastRouteGoal.set(Double.NaN, 0, 0);
     }
 
     /** Drops the current route but keeps the destination, forcing a fresh search. */
@@ -161,6 +184,44 @@ public final class PathAgent {
         agent.tick(steering.engine(), navWorld(), physics, Steering.bodyOf(entity, physics, body),
                 deltaTime, apply);
         Steering.applyTo(entity, apply);
+        trackRoute();
+    }
+
+    /**
+     * Notes whether each new route reaches its goal. Arrival clears the route, so this is read
+     * when the route arrives (once per route, not per tick: reading a route copies it).
+     */
+    private void trackRoute() {
+        AgentView view = agent.view();
+        int version = view.pathVersion();
+        if (version != seenPathVersion) {
+            seenPathVersion = version;
+            if (view.routeStatus() != AgentView.ROUTE_NONE) {
+                lastRouteStatus = view.routeStatus();
+                lastRouteComplete = lastRouteStatus == AgentView.ROUTE_FOUND;
+                if (view.hasGoal()) {
+                    lastRouteGoal.set(view.goalX() + originX, view.goalY() + originY, view.goalZ() + originZ);
+                }
+            }
+        }
+    }
+
+    /**
+     * Whether the last route this agent was given reaches its destination — false for a partial
+     * route, which ends as close as the search could get (the search ran out of budget, or the
+     * goal cannot be reached at all). Still answers after the route is walked and cleared, so a
+     * behaviour seeing {@link Status#ARRIVED} can tell "there" from "as far as the route went".
+     */
+    public boolean routeReachesGoal() {
+        return lastRouteComplete;
+    }
+
+    /**
+     * Whether the search behind the last route explored everything it could reach and the goal was
+     * not among it — the goal cannot be walked to from here (not merely too far for one search).
+     */
+    public boolean routeSearchedOut() {
+        return lastRouteStatus == AgentView.ROUTE_PARTIAL_UNREACHABLE;
     }
 
     // ── State ────────────────────────────────────────────────────────────────

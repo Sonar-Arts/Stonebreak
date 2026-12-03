@@ -53,7 +53,8 @@ public final class LoiterBehavior implements Behavior {
     @Override
     public boolean canStart(AiContext context) {
         GoblinPack pack = goblin.pack();
-        return pack.camp() != null && pack.task() == GoblinPack.Task.ROAM && !pack.camp().homeGround().isEmpty();
+        return pack.camp() != null && (pack.task() == GoblinPack.Task.ROAM || pack.keepsHome(goblin))
+                && !pack.camp().homeGround().isEmpty();
     }
 
     @Override

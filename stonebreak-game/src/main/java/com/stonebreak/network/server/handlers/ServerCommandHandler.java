@@ -302,8 +302,17 @@ public final class ServerCommandHandler {
                                     pack.plan().site().z, pack.plan().needsDigging() ? " (digging)" : "")
                             : "no camp";
             if (pack.enemy() != null) {
-                home += ", fighting a pack of " + pack.enemy().size();
+                home += ", fighting " + pack.enemies().size() + " pack(s) of " + pack.enemyStrength();
             }
+            if (camp != null) {
+                home += String.format(", %d empty hunt(s) in a row", camp.failedHunts());
+            }
+            if (pack.trek() != null) {
+                home += String.format(", trekking to %.0f %.0f %.0f", pack.trek().x(), pack.trek().y(), pack.trek().z());
+            }
+            Goblin cook = pack.cook();
+            home += cook == leader ? ", leader cooks" : cook != null
+                    ? String.format(", cook @ %.0f %.0f %.0f", cook.getX(), cook.getY(), cook.getZ()) : "";
             if (pack.raidTarget() != null) {
                 home += String.format(", raiding %d %d %d", pack.raidTarget().x(), pack.raidTarget().y(),
                         pack.raidTarget().z());

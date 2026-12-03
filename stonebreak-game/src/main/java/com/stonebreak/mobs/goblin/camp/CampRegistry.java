@@ -63,6 +63,12 @@ public final class CampRegistry implements CampAnchor {
      * it holds outside the chest.
      */
     static final float CATCH_UP_WAIT_SECONDS = 10.0f;
+    /** Seconds a camp's walk out to the sky is trusted before it is worked out again. */
+    static final float WALKWAY_REFRESH_SECONDS = 60.0f;
+    /** Seconds between surveys of a camp's home ground (sooner when something round it broke). */
+    static final float HOME_GROUND_REFRESH_SECONDS = 30.0f;
+    /** How far a migrating camp treks before it looks for a new site. */
+    static final float MIGRATE_DISTANCE = 56.0f;
 
     private final World world;
     private final Map<BlockPos, GoblinCamp> camps = new LinkedHashMap<>();
@@ -137,6 +143,7 @@ public final class CampRegistry implements CampAnchor {
             raidTimer = RAID_PLAN_INTERVAL;
         }
         List<BlockPos> dead = null;
+        List<GoblinCamp> leaving = null;
         for (GoblinCamp camp : camps.values()) {
             if (camp.readyToRaid(dt) && planRaids) {
                 planRaid(camp);
@@ -145,7 +152,9 @@ public final class CampRegistry implements CampAnchor {
                 if (camp.offlineSince() < 0) { // held: its repair wait is counted in the catch-up
                     build(camp);
                 }
-                surveyHomeGround(camp);
+                if (camp.homeGroundAge() >= HOME_GROUND_REFRESH_SECONDS) {
+                    surveyHomeGround(camp);
+                }
             }
             thaw(camp);
             keepChest(camp, dt);
@@ -158,8 +167,18 @@ public final class CampRegistry implements CampAnchor {
                     dead = new ArrayList<>();
                 }
                 dead.add(camp.fire());
+            } else if (camp.offlineSince() < 0 && loaded(camp.fire()) && camp.shouldMigrate()) {
+                if (leaving == null) {
+                    leaving = new ArrayList<>();
+                }
+                leaving.add(camp);
             } else if (saveNow) {
                 save(camp);
+            }
+        }
+        if (leaving != null) {
+            for (GoblinCamp camp : leaving) {
+                migrate(camp);
             }
         }
         if (dead != null) {
@@ -264,6 +283,115 @@ public final class CampRegistry implements CampAnchor {
         Vector3d at = new Vector3d(fire.x() + 0.5, fire.y() + 0.5, fire.z() + 0.5);
         for (ItemStack s : camp.pouch().takeAll()) {
             DropUtil.createItemDrop(world, at, s);
+        }
+    }
+
+    /**
+     * The camp has gone hungry too long ({@link GoblinCamp#shouldMigrate}): its goblins pack up and
+     * leave as one band. Those away come back first; every pack goes into the biggest; the band
+     * carries off what meat it can (cooked first), the rest of the pouch is left lying, the chest
+     * and the camp's pieces stay. The fire is put out, and the band treks
+     * {@link #MIGRATE_DISTANCE} toward the last animal a hunt saw (any way, if none) before it
+     * looks for a new site — never near the old one.
+     *
+     * @return the band, or {@code null} when nobody was in the world to go
+     */
+    GoblinPack migrate(GoblinCamp camp) {
+        BlockPos fire = camp.fire();
+        List<Goblin> members = camp.members();
+        if (members.isEmpty()) {
+            return null;
+        }
+        GoblinPack band = null;
+        for (GoblinPack p : camp.packs()) {
+            if (p.size() > 0 && (band == null || p.size() > band.size())) {
+                band = p;
+            }
+        }
+        EntityManager entities = world.getEntityManager();
+        int i = 0;
+        for (GoblinLoadout loadout = camp.pollWaiting(); loadout != null; loadout = camp.pollWaiting()) {
+            if (entities == null || band.size() >= GoblinPack.MAX_SIZE) {
+                break; // no room: they are left behind with the cold fire
+            }
+            Goblin g = new Goblin(world, spotNear(fire, i++), loadout);
+            entities.addEntity(g);
+            band.recruit(g);
+        }
+        for (GoblinPack p : new ArrayList<>(camp.packs())) {
+            if (p != band) {
+                for (Goblin g : new ArrayList<>(p.members())) {
+                    band.recruit(g);
+                }
+            }
+        }
+        // What it can carry goes with it; the chest is left as it is.
+        takeAlong(camp.stash(), band);
+        if (camp.rackStash() != null) {
+            takeAlong(camp.rackStash(), band);
+            world.getMeatRackRegistry().persist(world, camp.rack());
+        }
+        if (camp.chestBound()) {
+            world.getChestRegistry().persist(world, camp.chest());
+        }
+        Vector3d at = new Vector3d(fire.x() + 0.5, fire.y() + 0.5, fire.z() + 0.5);
+        for (ItemStack s : camp.pouch().takeAll()) {
+            DropUtil.createItemDrop(world, at, s);
+        }
+        // Gone from the registry before the fire goes out, so the fire's going out breaks up nobody.
+        camps.remove(fire);
+        saved.remove(fire);
+        heldFor.remove(fire);
+        world.getCampfireRegistry().setCampData(world, fire, null);
+        for (GoblinPack p : new ArrayList<>(camp.packs())) {
+            p.setCamp(null);
+        }
+        band.ledger().absorb(camp.ledger());
+        if (world.getBlockAt(fire.x(), fire.y(), fire.z()) == BlockType.CAMPFIRE) {
+            SimBlockEdits.set(world, fire.x(), fire.y(), fire.z(), BlockType.AIR);
+        }
+        band.migrate(fire, migrationGoal(camp));
+        LOGGER.info("Goblin camp at {} moved on after {} empty hunts: {} goblins heading to {}",
+                fire, camp.failedHunts(), band.size(), band.trek());
+        return band;
+    }
+
+    /** {@link #MIGRATE_DISTANCE} from the fire toward the last animal seen, or a random way. */
+    private Vector3d migrationGoal(GoblinCamp camp) {
+        BlockPos fire = camp.fire();
+        Vector3d seen = camp.lastPreySeen();
+        double dx;
+        double dz;
+        if (seen != null && (Math.abs(seen.x - fire.x()) + Math.abs(seen.z - fire.z())) > 1.0) {
+            dx = seen.x - fire.x();
+            dz = seen.z - fire.z();
+        } else {
+            double angle = random.nextDouble() * Math.PI * 2.0;
+            dx = Math.cos(angle);
+            dz = Math.sin(angle);
+        }
+        double len = Math.sqrt(dx * dx + dz * dz);
+        return new Vector3d(fire.x() + 0.5 + dx / len * MIGRATE_DISTANCE, fire.y(),
+                fire.z() + 0.5 + dz / len * MIGRATE_DISTANCE);
+    }
+
+    /** Moves meat from {@code store} into the band's pockets, cooked first, as far as they have room. */
+    private static void takeAlong(com.stonebreak.mobs.goblin.food.StackFoodStore store, GoblinPack band) {
+        ItemStack[] slots = store.slots();
+        for (boolean cookedPass : new boolean[] {true, false}) {
+            for (ItemStack s : slots) {
+                if (s == null || s.isEmpty() || !com.stonebreak.items.FoodRules.isMeat(s.getItem())
+                        || com.stonebreak.items.FoodRules.goblinEdible(s.getItem()) != cookedPass) {
+                    continue;
+                }
+                for (Goblin g : band.members()) {
+                    if (s.isEmpty()) {
+                        break;
+                    }
+                    ItemStack left = g.inventory().add(s.copy());
+                    s.setCount(left == null ? 0 : left.getCount());
+                }
+            }
         }
     }
 
@@ -445,10 +573,13 @@ public final class CampRegistry implements CampAnchor {
             return; // nobody to build it (and nobody whose walk out must stay clear)
         }
         CampTerrain terrain = CampTerrain.of(world);
-        camp.checkPieces(at -> terrain.block(at.x(), at.y(), at.z()));
+        if (camp.checkPieces(at -> terrain.block(at.x(), at.y(), at.z()))) {
+            camp.invalidateSurveys(); // the ground round the camp changed
+        }
         CampWalker walker = CampWalker.of(world,
                 com.stonebreak.mobs.entities.ai.nav.NavProfiles.forEntity(members.get(0)));
-        CampBuilder.Survey survey = CampBuilder.survey(terrain, walker, fire, camp.population(),
+        java.util.function.Supplier<List<Vector3i>> walkway = () -> walkwayOf(camp, terrain, walker);
+        CampBuilder.Survey survey = CampBuilder.survey(terrain, walkway, fire, camp.population(),
                 c -> (c.x == fire.x() && c.y == fire.y() && c.z == fire.z())
                         || (chest != null && c.x == chest.x() && c.y == chest.y() && c.z == chest.z()));
         for (Vector3i c : survey.standing()) {
@@ -461,6 +592,34 @@ public final class CampRegistry implements CampAnchor {
         if (next != null && SimBlockEdits.set(world, next.cell().x, next.cell().y, next.cell().z, next.block(), next.state())) {
             camp.pieceStanding(new BlockPos(next.cell().x, next.cell().y, next.cell().z), next.block());
         }
+    }
+
+    /**
+     * The camp's walk out to the sky: the cached one while it is fresh and every cell of it is still
+     * floor, otherwise worked out again (a flood of up to {@link CampSiteFinder#REACH_BUDGET} cells —
+     * too dear to repeat for every survey).
+     */
+    private static List<Vector3i> walkwayOf(GoblinCamp camp, CampTerrain terrain, CampWalker walker) {
+        List<Vector3i> cached = camp.cachedWalkway();
+        if (cached != null && camp.walkwayAge() < WALKWAY_REFRESH_SECONDS && !cached.isEmpty()) {
+            boolean intact = true;
+            for (Vector3i c : cached) {
+                if (!terrain.standable(c.x, c.y, c.z)) {
+                    intact = false;
+                    break;
+                }
+            }
+            if (intact) {
+                return cached;
+            }
+        } else if (cached != null && cached.isEmpty() && camp.walkwayAge() < WALKWAY_REFRESH_SECONDS) {
+            return null; // none found lately: do not search again until the refresh
+        }
+        BlockPos fire = camp.fire();
+        List<Vector3i> found = CampSiteFinder.pathToSky(walker, terrain,
+                CampBuilder.standingBeside(terrain, new Vector3i(fire.x(), fire.y(), fire.z())));
+        camp.cacheWalkway(found);
+        return found;
     }
 
     /**
