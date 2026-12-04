@@ -1330,7 +1330,7 @@ public class Main {
      * chat box — so server-side commands go to the server like any other. Groups are
      * {@code <seconds>:<line>;<line>} joined by {@code |}, seconds counted from entering the world
      * and in ascending order. Drives in-game checks that need a setup, e.g. a goblin hunt:
-     * {@code -Dstonebreak.autochat="5:/cheats 1;/spawn sheep 4;/spawn goblin 3|60:/goblins"}.
+     * {@code -Dstonebreak.autochat="5:/cheats 1;/spawn sheep 4;/spawn goblin 3|60:/goblins list"}.
      * Inert unless set.
      */
     private com.stonebreak.mobs.entities.RemotePlayer autoFigure;

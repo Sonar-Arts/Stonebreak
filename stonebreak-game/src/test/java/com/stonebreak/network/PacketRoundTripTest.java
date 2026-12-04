@@ -664,6 +664,20 @@ class PacketRoundTripTest {
         assertEquals(hit, viaRegistry(reg, PLAY, SERVERBOUND, hit));
     }
 
+    @Test
+    void theGoblinWatchRoundTripsThroughTheRegistry() {
+        PacketRegistry reg = StonebreakProtocol.registry();
+        var watch = new com.stonebreak.network.packet.world.GoblinWatchS2C(true, java.util.List.of(
+                new com.stonebreak.network.packet.world.GoblinWatchS2C.Card("Camp 1 64 -3", java.util.List.of(
+                        new com.stonebreak.network.packet.world.GoblinWatchS2C.Row(false, "food", "2.0 meals cooked", 2),
+                        new com.stonebreak.network.packet.world.GoblinWatchS2C.Row(true, "Pack of 2 - hunt", "", 0))),
+                new com.stonebreak.network.packet.world.GoblinWatchS2C.Card("Band of 3 (no camp)", java.util.List.of())));
+        assertEquals(watch, viaRegistry(reg, PLAY, CLIENTBOUND, watch));
+        assertEquals(watch, roundTrip(com.stonebreak.network.packet.world.GoblinWatchS2C.CODEC, watch));
+        var off = com.stonebreak.network.packet.world.GoblinWatchS2C.off();
+        assertEquals(off, roundTrip(com.stonebreak.network.packet.world.GoblinWatchS2C.CODEC, off));
+    }
+
     /** Encode/decode through the registry exactly as the pipeline does (id varint + codec). */
     private static Packet viaRegistry(PacketRegistry reg,
                                       com.openmason.engine.net.protocol.ProtocolPhase phase,

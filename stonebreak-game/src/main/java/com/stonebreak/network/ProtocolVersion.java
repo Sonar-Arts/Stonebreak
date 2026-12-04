@@ -100,8 +100,10 @@ public final class ProtocolVersion {
      *  32 = the player's look (#459): PlayerJoinS2C carries it (binary omlook record), PlayerAppearanceC2S (42) asks
      *  for a change or offers the client's preferred look, PlayerAppearanceS2C (39) announces one.
      *  33 = WelcomeS2C's Standard shape byte may be 3 (StandardShapeVersion.V3, 2026-12-01: shape 2 + the EXP-2 ocean
-     *  layer), which an older client cannot decode - the version check refuses it cleanly instead. */
-    public static final int CURRENT = 33;
+     *  layer), which an older client cannot decode - the version check refuses it cleanly instead.
+     *  34 = GoblinWatchS2C (40): the /goblins watch - what nearby goblin camps and bands are doing, as cards for
+     *  the debug overlay's goblin view. */
+    public static final int CURRENT = 34;
 
     private ProtocolVersion() {}
 }

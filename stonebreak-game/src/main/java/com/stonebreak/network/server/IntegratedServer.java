@@ -78,6 +78,10 @@ public final class IntegratedServer {
     private final int keepaliveIntervalTicks;
     private final long inboundSilenceTimeoutNs;
     private int keepaliveCounter = 0;
+    /** Ticks between goblin-watch updates to the players watching (/goblins). */
+    private static final int GOBLIN_WATCH_TICKS = Math.max(1,
+        Math.round(GoblinWatch.INTERVAL_SECONDS * 1_000_000_000f / TICK_PERIOD_NS));
+    private int goblinWatchCounter = 0;
     private long nextKeepaliveNonce = 1L;
 
     private final NetworkServer networkServer;
@@ -431,6 +435,10 @@ public final class IntegratedServer {
         runTickStep("chunks", () -> chunkHandler.tick(ctx));
         runTickStep("held items", () -> playerHandler.broadcastHeldItemChanges(ctx));
         runTickStep("health", () -> healthHandler.tick(ctx, TICK_PERIOD_NS / 1_000_000_000f, System.nanoTime()));
+        if (++goblinWatchCounter >= GOBLIN_WATCH_TICKS) {
+            goblinWatchCounter = 0;
+            runTickStep("goblin watch", this::sendGoblinWatch);
+        }
 
         // Keepalive probes + authoritative time sample, every 5 s. Local channels get probes
         // too (free RTT signal) but are exempt from the silence kick — a same-JVM stall
@@ -598,6 +606,24 @@ public final class IntegratedServer {
         var weather = level.weather();
         return new com.stonebreak.network.packet.world.WeatherSyncS2C(weather.seconds(), weather.mode(),
                 weather.zones());
+    }
+
+    /** The goblin watch (/goblins) for every player who has it on; off again if cheats went off. */
+    private void sendGoblinWatch() {
+        ServerLevel level = ctx.serverLevel();
+        for (ServerPlayer sp : ctx.players()) {
+            if (!sp.goblinWatch()) {
+                continue;
+            }
+            if (level == null || !level.cheatsEnabled()) {
+                sp.setGoblinWatch(false);
+                sp.send(com.stonebreak.network.packet.world.GoblinWatchS2C.off(), false);
+                continue;
+            }
+            var cards = GoblinWatch.cards(ctx.world(), ctx.entityManager(),
+                new org.joml.Vector3d(sp.x(), sp.y(), sp.z()));
+            sp.send(new com.stonebreak.network.packet.world.GoblinWatchS2C(true, cards), true); // droppable: the next one replaces it
+        }
     }
 
     /** Authoritative time sample for TimeSyncS2C, or null before the level is booted. */

@@ -4,12 +4,12 @@ import com.stonebreak.ui.chat.chatSystem.ChatMessageManager;
 import com.stonebreak.ui.chat.chatSystem.commands.util.ChatColors;
 
 /**
- * Lists the goblin packs near the player — size, what they are doing, the food they carry, their
- * quarry and how long until they may hunt again. A debugging aid, executed ON THE SERVER where
- * the packs live; needs cheats.
+ * The goblin watch: toggles the debug overlay's goblin view — only the goblin camps and bands near
+ * the player (food, raw meat, hunger, every goblin's doings) and a small FPS readout, every other
+ * debug card hidden. A debugging aid, executed ON THE SERVER where the packs live; needs cheats.
  *
- * Usage: /goblins — or /goblins grow &lt;n&gt; to give the nearest camp n more goblins, to watch it
- * grow and build its walls.
+ * Usage: /goblins [on|off] — or /goblins list to print the same once to chat, or
+ * /goblins grow &lt;n&gt; to give the nearest camp n more goblins, to watch it grow and build its walls.
  */
 public class GoblinsCommand implements ChatCommand {
 
@@ -26,7 +26,7 @@ public class GoblinsCommand implements ChatCommand {
 
     @Override
     public String getDescription() {
-        return "List nearby goblin packs and their hunts";
+        return "Toggle the goblin debug view (/goblins list | grow <n>)";
     }
 
     @Override

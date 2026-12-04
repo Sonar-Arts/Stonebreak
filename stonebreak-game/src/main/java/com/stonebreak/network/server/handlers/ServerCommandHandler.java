@@ -9,14 +9,10 @@ import com.stonebreak.network.packet.chat.ChatMessageS2C;
 import com.stonebreak.network.server.ServerLevel;
 import com.stonebreak.network.server.ServerPlayer;
 import com.stonebreak.network.server.ServerWorldContext;
-import com.stonebreak.mobs.goblin.Goblin;
-import com.stonebreak.mobs.goblin.pack.GoblinPack;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 
 /**
  * Server-side chat commands. The client forwards every command flagged
@@ -247,14 +243,17 @@ public final class ServerCommandHandler {
         }
     }
 
-    /** How far /goblins looks for packs. */
-    private static final float GOBLINS_RADIUS = 64.0f;
+    /** How far /goblins grow looks for a camp. */
+    private static final float GOBLINS_RADIUS = com.stonebreak.network.server.GoblinWatch.RADIUS;
 
     /** Most goblins one /goblins grow adds: up to the camp cap from an empty camp. */
     private static final int MAX_GROW = com.stonebreak.mobs.goblin.camp.CampGrowth.MAX_POPULATION;
 
     /**
-     * /goblins — the goblin packs near the sender, for watching hunts (cheats only).
+     * /goblins — toggles the goblin watch: the sender's debug overlay switches to a goblin-only view
+     * (camps, bands, every goblin's doings, food / raw / hunger) and a small FPS readout, updated
+     * from here ({@link com.stonebreak.network.server.GoblinWatch}) while it is on (cheats only).
+     * /goblins list — the same, once, as chat lines (and the server log, for scripted runs).
      * /goblins grow &lt;n&gt; — n more goblins for the nearest camp (up to its cap), to watch it build.
      */
     private void handleGoblins(ServerPlayer sp, String[] parts, ServerWorldContext ctx) {
@@ -267,66 +266,31 @@ public final class ServerCommandHandler {
             growNearestCamp(sp, parts, ctx);
             return;
         }
-        EntityManager em = ctx.entityManager();
-        if (em == null) {
+        if (parts.length >= 2 && parts[1].equalsIgnoreCase("list")) {
+            var cards = com.stonebreak.network.server.GoblinWatch.cards(ctx.world(), ctx.entityManager(),
+                    new org.joml.Vector3d(sp.x(), sp.y(), sp.z()));
+            for (String line : com.stonebreak.network.server.GoblinWatch.lines(cards)) {
+                replyAndLog(sp, line);
+            }
             return;
         }
-        org.joml.Vector3d at = new org.joml.Vector3d(sp.x(), sp.y(), sp.z());
-        Set<GoblinPack> packs = new LinkedHashSet<>();
-        for (Entity e : em.getEntitiesInRange(at, GOBLINS_RADIUS)) {
-            if (e instanceof Goblin g) {
-                packs.add(g.pack());
+        boolean on = !sp.goblinWatch();
+        if (parts.length >= 2) {
+            switch (parts[1].toLowerCase(java.util.Locale.ROOT)) {
+                case "on" -> on = true;
+                case "off" -> on = false;
+                default -> {
+                    reply(sp, "Usage: /goblins [on|off|list|grow <count>]");
+                    return;
+                }
             }
         }
-        if (packs.isEmpty()) {
-            reply(sp, "No goblins within " + (int) GOBLINS_RADIUS + " blocks.");
-            return;
+        sp.setGoblinWatch(on);
+        if (!on) {
+            sp.send(com.stonebreak.network.packet.world.GoblinWatchS2C.off(), false);
         }
-        for (GoblinPack pack : packs) {
-            Goblin leader = pack.leader();
-            if (leader == null) {
-                continue;
-            }
-            var quarry = pack.quarry();
-            var camp = pack.camp();
-            String home = camp != null
-                    ? String.format("camp at %d %d %d (%d goblins, stash %d, carried %d, on fire %d, "
-                                    + "built %d stakes / %d bedrolls%s)",
-                            camp.fire().x(), camp.fire().y(), camp.fire().z(), camp.population(),
-                            camp.stash().food(), pack.carried().food(), onFire(ctx, camp.fire()),
-                            camp.pieceCount(com.stonebreak.blocks.BlockType.PALISADE),
-                            camp.pieceCount(com.stonebreak.blocks.BlockType.BEDROLL),
-                            camp.repairWait() > 0 ? String.format(", repairs in %.0fs", camp.repairWait()) : "")
-                    : pack.plan() != null
-                            ? String.format("making camp at %d %d %d%s", pack.plan().site().x, pack.plan().site().y,
-                                    pack.plan().site().z, pack.plan().needsDigging() ? " (digging)" : "")
-                            : "no camp";
-            if (pack.enemy() != null) {
-                home += ", fighting " + pack.enemies().size() + " pack(s) of " + pack.enemyStrength();
-            }
-            if (camp != null) {
-                home += String.format(", %d empty hunt(s) in a row", camp.failedHunts());
-            }
-            if (pack.trek() != null) {
-                home += String.format(", trekking to %.0f %.0f %.0f", pack.trek().x(), pack.trek().y(), pack.trek().z());
-            }
-            Goblin cook = pack.cook();
-            home += cook == leader ? ", leader cooks" : cook != null
-                    ? String.format(", cook @ %.0f %.0f %.0f", cook.getX(), cook.getY(), cook.getZ()) : "";
-            if (pack.raidTarget() != null) {
-                home += String.format(", raiding %d %d %d", pack.raidTarget().x(), pack.raidTarget().y(),
-                        pack.raidTarget().z());
-            }
-            var ai = leader.getAI();
-            String doing = (ai == null ? "?" : ai.activeBehaviorName() + "/" + ai.nav().status())
-                    + (leader.pack() == pack ? "" : " UNTICKED(leader in another pack)")
-                    + (leader.isAlive() ? "" : " DEAD-LEADER");
-            replyAndLog(sp, String.format("Pack of %d @ %.0f %.0f %.0f [%s]: %s, food %.1f, quarry %s, rest %.0fs, %s",
-                    pack.size(), leader.getX(), leader.getY(), leader.getZ(), doing, pack.task(),
-                    pack.ledger().foodInHand(pack.food()),
-                    quarry != null ? quarry.getType().getDisplayName() : "none",
-                    pack.ledger().cooldown(), home));
-        }
+        // On: the next watch tick (IntegratedServer) sends the first cards.
+        reply(sp, on ? "Goblin watch on (/goblins again to turn it off)." : "Goblin watch off.");
     }
 
     /** /goblins grow &lt;n&gt;: the nearest camp gains n goblins, brought in at its fire. */
@@ -370,11 +334,6 @@ public final class ServerCommandHandler {
     private static void replyAndLog(ServerPlayer sp, String message) {
         System.out.println("[goblins] " + message);
         reply(sp, message);
-    }
-
-    private static int onFire(ServerWorldContext ctx, com.openmason.engine.util.BlockPos fire) {
-        var state = ctx.world() == null ? null : ctx.world().getCampfireRegistry().get(fire);
-        return state == null ? -1 : state.contents().size();
     }
 
     private static void reply(ServerPlayer sp, String message) {

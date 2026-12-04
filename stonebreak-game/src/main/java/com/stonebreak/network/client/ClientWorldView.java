@@ -881,6 +881,8 @@ public final class ClientWorldView {
             case com.stonebreak.network.packet.world.WeatherSyncS2C ws -> handleWeatherSync(ws);
             case com.stonebreak.network.packet.world.CheatsStateS2C cs ->
                 Game.getInstance().setCheatsEnabled(cs.enabled());
+            case com.stonebreak.network.packet.world.GoblinWatchS2C gw ->
+                com.stonebreak.ui.debug.GoblinWatchView.apply(gw);
             default -> { /* unexpected clientbound packet — ignore */ }
         }
     }

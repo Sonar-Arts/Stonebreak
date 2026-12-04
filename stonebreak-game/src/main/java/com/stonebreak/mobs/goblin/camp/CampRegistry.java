@@ -160,6 +160,8 @@ public final class CampRegistry implements CampAnchor {
             keepChest(camp, dt);
             keepRack(camp, buildNow);
             if (caughtUp(camp, dt)) {
+                var fireState = world.getCampfireRegistry().get(camp.fire());
+                camp.setOnFire(fireState != null ? fireState.contents() : List.of());
                 camp.tick(dt, random);
             }
             if (camp.population() == 0) {
@@ -553,7 +555,7 @@ public final class CampRegistry implements CampAnchor {
             }
         }
         if (rival != null && RaidPlanner.shouldRaid(camp.population(),
-                camp.ledger().foodInHand(camp.food()), rival.population())) {
+                camp.stocked(), rival.population())) {
             camp.sendRaid(rival.fire());
         }
     }

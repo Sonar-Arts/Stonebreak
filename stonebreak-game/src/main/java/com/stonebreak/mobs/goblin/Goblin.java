@@ -25,6 +25,7 @@ import com.stonebreak.mobs.entities.combat.MobWeapon;
 import com.stonebreak.mobs.entities.combat.WeaponProfile;
 import com.stonebreak.mobs.goblin.behavior.CollectMeatBehavior;
 import com.stonebreak.mobs.goblin.behavior.CookBehavior;
+import com.stonebreak.mobs.goblin.behavior.EatBehavior;
 import com.stonebreak.mobs.goblin.behavior.MigrateBehavior;
 import com.stonebreak.mobs.goblin.behavior.FollowLeaderBehavior;
 import com.stonebreak.mobs.goblin.behavior.FightRivalsBehavior;
@@ -88,6 +89,12 @@ public class Goblin extends LivingEntity {
     private static final float HOP_BOOST_SPEED = 2.0f;
     private static final float HOP_DURATION = 0.6f;
 
+    /**
+     * The shortest a goblin goes between meals: half a day. Each eats about once a day; the slack
+     * lets the goblins in the world cover a camp-mate's meal while it is away.
+     */
+    public static final float MIN_MEAL_GAP_SECONDS = com.stonebreak.world.TimeOfDay.DAY_LENGTH_SECONDS * 0.5f;
+
     static final float WEAPON_DROP_CHANCE = 0.10f;
     /** Pocket slots for carrying meat home. */
     static final int INVENTORY_SLOTS = 4;
@@ -97,6 +104,8 @@ public class Goblin extends LivingEntity {
     private String shownBowState;
 
     private final StackFoodStore inventory = new StackFoodStore(INVENTORY_SLOTS);
+    /** Seconds since this goblin last ate (not saved: a goblin back in the world is ready for a meal). */
+    private float sinceAte = MIN_MEAL_GAP_SECONDS;
     /** Built on first use, so client shadows (which never ask) never have one. */
     private GoblinPack pack;
     private final NearbyEntities nearby;
@@ -123,6 +132,7 @@ public class Goblin extends LivingEntity {
                 new RaidBehavior(this),
                 new HuntPreyBehavior(this, holdDistance(loadout.weapon()), CHASE_SPEED),
                 new TendCampBehavior(this),
+                new EatBehavior(this),
                 new MigrateBehavior(this),
                 new MakeCampBehavior(this),
                 new StayHomeBehavior(this),
@@ -172,6 +182,21 @@ public class Goblin extends LivingEntity {
         this.pack = pack;
     }
 
+    /** Whether it is long enough since its last meal for this goblin to eat again ({@link #MIN_MEAL_GAP_SECONDS}). */
+    public boolean readyToEat() {
+        return sinceAte >= MIN_MEAL_GAP_SECONDS;
+    }
+
+    /** Seconds since this goblin last ate. */
+    public float sinceAte() {
+        return sinceAte;
+    }
+
+    /** It has just eaten a meal. */
+    public void ateMeal() {
+        sinceAte = 0.0f;
+    }
+
     /** What it carries — meat for the pack. Spills when it dies. */
     public StackFoodStore inventory() {
         return inventory;
@@ -181,6 +206,7 @@ public class Goblin extends LivingEntity {
     public void update(float deltaTime) {
         super.update(deltaTime);
         updateBowFrame();
+        sinceAte += deltaTime;
         if (isAlive() && (world == null || !world.isRenderOnly()) && pack().isLeader(this)) {
             pack.tick(deltaTime, nearby);
         }

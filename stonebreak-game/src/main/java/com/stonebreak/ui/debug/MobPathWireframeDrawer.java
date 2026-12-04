@@ -60,13 +60,21 @@ public final class MobPathWireframeDrawer {
      * failing to walk).
      */
     public void render(Renderer renderer) {
+        render(renderer, null);
+    }
+
+    /**
+     * As {@link #render(Renderer)}, but only for mobs of type {@code only} (every mob when null);
+     * the sound emitters are drawn only for every mob.
+     */
+    public void render(Renderer renderer, com.stonebreak.mobs.entities.EntityType only) {
         EntityManager rendered = Game.getEntityManager();
         if (rendered == null) {
             return;
         }
 
         // Wireframes go on the mobs actually on screen — the client's shadows.
-        List<LivingEntity> renderedMobs = aiMobsOf(rendered);
+        List<LivingEntity> renderedMobs = aiMobsOf(rendered, only);
         for (LivingEntity mob : renderedMobs) {
             renderer.renderEntityWireframe(mob, colorForState(mob));
         }
@@ -85,21 +93,24 @@ public final class MobPathWireframeDrawer {
             drawRoutesOf(debug, renderedMobs);
             EntityManager authoritative = authoritativeEntitySource();
             if (authoritative != null && authoritative != rendered) {
-                drawRoutesOf(debug, aiMobsOf(authoritative));
+                drawRoutesOf(debug, aiMobsOf(authoritative, only));
             }
         } finally {
             debug.endBatch();
         }
 
         // Sound emitters manage their own shader state — draw outside the batch.
-        renderer.renderSoundEmitters(true);
+        if (only == null) {
+            renderer.renderSoundEmitters(true);
+        }
     }
 
     /** The AI-driven living mobs of one manager. */
-    private static List<LivingEntity> aiMobsOf(EntityManager manager) {
+    private static List<LivingEntity> aiMobsOf(EntityManager manager, com.stonebreak.mobs.entities.EntityType only) {
         List<LivingEntity> mobs = new java.util.ArrayList<>();
         for (Entity entity : manager.getAllEntities()) {
-            if (entity.isAlive() && entity instanceof LivingEntity mob && mob.getAI() != null) {
+            if (entity.isAlive() && entity instanceof LivingEntity mob && mob.getAI() != null
+                    && (only == null || entity.getType() == only)) {
                 mobs.add(mob);
             }
         }

@@ -142,7 +142,32 @@ class CampGrowthTest {
         camp.stash().add(new ItemStack(ItemType.RAW_BEEF, 3)); // 9 meals, none of them cooked
         camp.tick(CampGrowth.INTERVAL_SECONDS + 0.1f, new Random(1));
         assertEquals(2, camp.population(), "raw meat buys nobody until it is cooked");
-        assertEquals(9, camp.stash().food(), "and nobody ate it raw");
+        assertEquals(9, camp.stash().raw(), "and nobody ate it raw");
+    }
+
+    @Test
+    void aCampsFoodIsOnlyEverEatenByAGoblinEatingIt() {
+        GoblinCamp camp = campOf(3);
+        camp.stash().add(new ItemStack(ItemType.COOKED_MUTTON, 2)); // 4 meals: too little to grow on
+        for (int i = 0; i < 100; i++) {
+            camp.tick(com.stonebreak.world.TimeOfDay.DAY_LENGTH_SECONDS / 100, new Random(1));
+        }
+        assertEquals(4, camp.stash().food(), "a day went by and nothing vanished from the stash");
+        assertEquals(3.0f, camp.ledger().owed(), 0.01f, "three meals are owed instead");
+        assertTrue(camp.ledger().eat(camp.stores()), "a goblin at the stash eats one");
+        assertEquals(2, camp.stash().food(), "a mutton started on: one meal eaten, one left over");
+        assertEquals(1.0f, camp.ledger().leftovers(), 0.01f);
+    }
+
+    @Test
+    void meatOnTheFireIsStillCountedAsRaw() {
+        GoblinCamp camp = campOf(2);
+        assertTrue(camp.stocked() < 1.0f);
+        camp.setOnFire(java.util.List.of(new ItemStack(ItemType.RAW_BEEF, 1), new ItemStack(ItemType.RAW_CHICKEN, 1)));
+        assertEquals(4, camp.food().raw(), "three meals of beef and one of chicken cooking");
+        assertEquals(2, camp.food().rawCount());
+        assertEquals(0.0f, camp.foodInHand(), "none of it is food yet");
+        assertEquals(4.0f, camp.stocked(), 0.01f, "but the camp does not need to hunt for it again");
     }
 
     @Test

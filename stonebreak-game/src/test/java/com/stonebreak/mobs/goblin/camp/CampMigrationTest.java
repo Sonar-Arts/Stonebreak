@@ -65,7 +65,8 @@ class CampMigrationTest {
         }
         assertNotNull(band.leader());
         assertNotNull(band.cook());
-        assertEquals(8, band.carried().food(), "the beef (6) and the mutton (2) went with it");
+        assertEquals(6, band.carried().food(), "the cooked beef went with it");
+        assertEquals(2, band.carried().raw(), "and the raw mutton");
         assertEquals(0, camp.stash().food());
         Vector3d trek = new Vector3d(band.trek());
         assertTrue(trek.x - FIRE.x() > CampRegistry.MIGRATE_DISTANCE * 0.9, "toward the animal it last saw: " + trek);

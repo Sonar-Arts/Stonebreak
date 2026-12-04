@@ -44,8 +44,10 @@ import java.util.Set;
  *
  * <p><b>Camp first.</b> A pack with no camp makes one, whatever food it has: meat is only eaten
  * cooked, and only a camp has a fire ({@link CampSiteFinder}). It hunts only while there is nowhere
- * to camp in reach. A camp whose hunts keep coming home empty moves on ({@link #migrate}): the band
- * treks off and settles somewhere new.
+ * to camp in reach, and the moment a hunt ends it looks again from wherever the hunt took it —
+ * sooner still while it carries meat it cannot cook ({@link #MEAT_SEARCH_RETRY_SECONDS}). A camp
+ * whose hunts keep coming home empty moves on ({@link #migrate}): the band treks off and settles
+ * somewhere new.
  *
  * <p><b>Splitting the work.</b> A hunt gives each hunter its own quarry: animals are ranked by the
  * walk to them (a {@link PathCosts} flood, not the crow's flight), each takes as many hunters as it
@@ -106,6 +108,8 @@ public final class GoblinPack {
     static final int SEARCH_COLUMNS_PER_TICK = 96;
     /** After finding nowhere to camp, roam this long before looking again. */
     static final float SEARCH_RETRY_SECONDS = 60.0f;
+    /** ...or only this long while it carries raw meat: it has meat and no fire to cook it on. */
+    static final float MEAT_SEARCH_RETRY_SECONDS = 15.0f;
     /** A migrating band settles no nearer than this to the camp it left. */
     public static final float MIGRATE_AVOID = 40.0f;
     /** A trek that has not got there in this long ends where it is. */
@@ -353,7 +357,7 @@ public final class GoblinPack {
     public void abandonPlan() {
         plans.poll();
         if (plans.isEmpty()) {
-            searchCooldown = SEARCH_RETRY_SECONDS;
+            searchCooldown = retrySeconds();
         }
     }
 
@@ -383,6 +387,21 @@ public final class GoblinPack {
         plans.clear();
         finder = null;
         searchCooldown = 0.0f;
+    }
+
+    /** Whether the band is looking round for somewhere to camp right now. */
+    public boolean searching() {
+        return finder != null;
+    }
+
+    /** Seconds until a campless band with no site looks round again (0 when it is looking, or has a site). */
+    public float searchCooldown() {
+        return finder == null && plans.isEmpty() ? Math.max(0.0f, searchCooldown) : 0.0f;
+    }
+
+    /** How long a campless band roams before looking again: less while it carries meat it cannot cook. */
+    private float retrySeconds() {
+        return carried.rawCount() > 0 ? MEAT_SEARCH_RETRY_SECONDS : SEARCH_RETRY_SECONDS;
     }
 
     /** Where the band is trekking to, or {@code null}. */
@@ -473,7 +492,7 @@ public final class GoblinPack {
             return;
         }
         if (camp == null) {
-            ledger.tick(deltaSeconds, size(), carried); // a camp eats on its own tick
+            ledger.tick(deltaSeconds, size()); // a camp's hunger builds on its own tick
         }
 
         joinTimer -= deltaSeconds;
@@ -513,7 +532,7 @@ public final class GoblinPack {
             fruitless = 0.0f;
             sinceFood = 0.0f;
             caughtSomething = false;
-            lastFood = ledger().foodInHand(food());
+            lastFood = ledger().stocked(food());
             if (camp != null) {
                 camp.huntStarted(this); // the camp's hunting party
             }
@@ -759,7 +778,7 @@ public final class GoblinPack {
         }
         World world = lead.getWorld();
         return world == null || world.getDaylight() < NIGHT_DAYLIGHT
-                || ledger().foodInHand(food()) < DAY_HUNT_BELOW * population();
+                || ledger().stocked(food()) < DAY_HUNT_BELOW * population();
     }
 
     /**
@@ -799,7 +818,7 @@ public final class GoblinPack {
             plans.addAll(finder.results());
             finder = null;
             if (plans.isEmpty()) {
-                searchCooldown = SEARCH_RETRY_SECONDS; // nowhere here: keep roaming
+                searchCooldown = retrySeconds(); // nowhere here: keep roaming
             }
         }
     }
@@ -816,7 +835,7 @@ public final class GoblinPack {
             endHunt(true);
             return;
         }
-        float inHand = ledger().foodInHand(food());
+        float inHand = ledger().stocked(food()); // raw meat brought down counts: it is a catch
         if (inHand > lastFood + 0.5f) {
             sinceFood = 0.0f; // something was caught
             caughtSomething = true;
@@ -936,7 +955,8 @@ public final class GoblinPack {
                 covered += mealsOf(p);
             }
         }
-        float need = Math.max(0.0f, population() - ledger().foodInHand(food()));
+        // Whole meals: the sliver of hunger owed since the last meal does not make another animal worth taking on.
+        float need = (float) Math.ceil(ledger().shortfall(food(), population()) - 0.01f);
         Vector3dc from = lead.getPosition();
         for (Goblin hunter : hunters()) {
             if (preyOf.containsKey(hunter)) {
@@ -996,6 +1016,10 @@ public final class GoblinPack {
             ledger().huntEnded();
             if (camp != null) {
                 camp.huntEnded(this, broughtFood);
+            } else if (trek == null && plans.isEmpty()) {
+                // Campless: the hunt is over, so making camp comes first again — look round from
+                // here at once, rather than wait out the retry from before the hunt.
+                searchCooldown = 0.0f;
             }
         }
     }

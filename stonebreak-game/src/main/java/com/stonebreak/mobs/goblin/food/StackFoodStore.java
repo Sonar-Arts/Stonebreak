@@ -6,7 +6,7 @@ import com.stonebreak.items.ItemStackStateCodec;
 
 /**
  * A {@link FoodStore} over a fixed row of item slots. It holds any item (a goblin may pocket
- * whatever the camp gives it), but only meat counts as food, and only cooked meat is eaten.
+ * whatever the camp gives it), but only cooked meat counts as food; raw meat is counted apart.
  */
 public class StackFoodStore implements FoodStore {
 
@@ -67,17 +67,6 @@ public class StackFoodStore implements FoodStore {
     public int food() {
         int total = 0;
         for (ItemStack s : slots) {
-            if (s != null && !s.isEmpty()) {
-                total += FoodRules.goblinFood(s.getItem()) * s.getCount();
-            }
-        }
-        return total;
-    }
-
-    @Override
-    public int edible() {
-        int total = 0;
-        for (ItemStack s : slots) {
             if (s != null && !s.isEmpty() && FoodRules.goblinEdible(s.getItem())) {
                 total += FoodRules.goblinFood(s.getItem()) * s.getCount();
             }
@@ -85,7 +74,18 @@ public class StackFoodStore implements FoodStore {
         return total;
     }
 
-    /** Raw meat items held (each still to be cooked). */
+    @Override
+    public int raw() {
+        int total = 0;
+        for (ItemStack s : slots) {
+            if (s != null && !s.isEmpty() && FoodRules.isRawMeat(s.getItem())) {
+                total += FoodRules.goblinFood(s.getItem()) * s.getCount();
+            }
+        }
+        return total;
+    }
+
+    @Override
     public int rawCount() {
         int total = 0;
         for (ItemStack s : slots) {

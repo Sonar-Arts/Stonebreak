@@ -108,6 +108,7 @@ public final class WorldLifecycle {
         game.setSaveService(null);
         System.out.println("[WORLD-ISOLATION] ✓ Cleared game metadata and save system for world switching");
 
+        com.stonebreak.ui.debug.GoblinWatchView.clear(); // the goblin watch belongs to the world left
         DebugOverlay debugOverlay = Game.getDebugOverlay();
         if (debugOverlay != null) {
             debugOverlay.hide();

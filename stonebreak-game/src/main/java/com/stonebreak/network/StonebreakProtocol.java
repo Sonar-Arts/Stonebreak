@@ -190,6 +190,8 @@ public final class StonebreakProtocol {
                 com.stonebreak.network.packet.entity.EntityAwarenessS2C.CODEC);
         r.register(PLAY, CLIENTBOUND, 39, com.stonebreak.network.packet.player.PlayerAppearanceS2C.class,
                 com.stonebreak.network.packet.player.PlayerAppearanceS2C.CODEC);
+        r.register(PLAY, CLIENTBOUND, 40, com.stonebreak.network.packet.world.GoblinWatchS2C.class,
+                com.stonebreak.network.packet.world.GoblinWatchS2C.CODEC);
 
         return r;
     }

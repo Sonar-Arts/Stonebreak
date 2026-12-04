@@ -24,7 +24,8 @@ import java.util.Map;
  *   <li>root {@code debugFrame}: the frame readings, already formatted ({@code fps}, {@code frameMs},
  *       {@code low} = 1% low FPS, {@code max} = slowest frame ms), {@code tone} of the FPS figure
  *       ({@code good} from 60, {@code warn} from 30, else {@code bad}; {@code dim} before the first frame)
- *       and {@code samples}: the newest frame times in ms, oldest first, for the graph;</li>
+ *       , {@code samples}: the newest frame times in ms, oldest first, for the graph, and {@code compact}:
+ *       show only the FPS and frame time — the goblin view ({@code /goblins}), whose cards are all goblin;</li>
  *   <li>collection {@code debugCards} (identity {@code card}), in display order: {@code column}
  *       ({@code left} = game state, {@code right} = the machine), {@code title}, the usage {@code bar}
  *       ({@code barFraction}, {@code barTone}, {@code barCaption}) and {@code lines}: a section header
@@ -47,7 +48,7 @@ public final class DebugContracts {
         "barCaption", DataType.string(), "lines", LINES), "card");
     public static final DataType.Obj FRAME = DataType.object("fps", DataType.string(), "frameMs", DataType.string(),
         "low", DataType.string(), "max", DataType.string(), "tone", DataType.string(),
-        "samples", new DataType.ListOf(DataType.number(), null, false));
+        "samples", new DataType.ListOf(DataType.number(), null, false), "compact", DataType.bool());
 
     private final DataCollection cards = new DataCollection(CARDS);
     private final DataCell frame;
@@ -94,6 +95,7 @@ public final class DebugContracts {
             }
         }
         m.put("samples", new UiValue.Arr(samples));
+        m.put("compact", UiValue.of(f != null && f.compact()));
         return new UiValue.Obj(m);
     }
 

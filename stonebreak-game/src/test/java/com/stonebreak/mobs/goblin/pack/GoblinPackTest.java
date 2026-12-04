@@ -123,8 +123,8 @@ class GoblinPackTest {
     void killedQuarryIsReplacedByTheNextNearest() {
         GoblinPack pack = band(goblin(0, 0), goblin(1, 0));
         StubMob sheep = animal(EntityType.SHEEP, 5, 0);
+        run(pack, nearby, DT); // the only animal about: both go for it
         StubMob cow = animal(EntityType.COW, 10, 0);
-        run(pack, nearby, DT);
         sheep.setAlive(false);
         assertNull(pack.quarry(), "a dead quarry is not hunted");
         run(pack, nearby, GoblinPack.PREY_SCAN_SECONDS + DT);
@@ -132,15 +132,21 @@ class GoblinPackTest {
     }
 
     @Test
-    void aPackWithAMealForEveryGoblinStopsHuntingAndRests() {
+    void aPackWithAMealForEveryGoblinAndALittleOverStopsHuntingAndRests() {
         Goblin a = goblin(0, 0), b = goblin(1, 0), c = goblin(2, 0);
         GoblinPack pack = band(a, b, c);
         animal(EntityType.COW, 6, 0);
+        animal(EntityType.CHICKEN, 8, 0);
         run(pack, nearby, DT);
         assertEquals(GoblinPack.Task.HUNT, pack.task());
 
-        // The cow is down and its beef is in b's pockets: three meals for three goblins.
+        // The cow is down and its beef is in b's pockets: three meals for three goblins, none spare.
         b.inventory().add(new ItemStack(ItemType.RAW_BEEF, 1));
+        run(pack, nearby, DT);
+        assertEquals(GoblinPack.Task.HUNT, pack.task(), "it hunts on for a meal to spare");
+
+        // The chicken too: four meals, one over.
+        c.inventory().add(new ItemStack(ItemType.RAW_CHICKEN, 1));
         run(pack, nearby, DT);
 
         assertEquals(GoblinPack.Task.ROAM, pack.task());
@@ -172,8 +178,8 @@ class GoblinPackTest {
     void quarryThePackCannotGetCloserToIsLetGoForAnother() {
         GoblinPack pack = band(goblin(0, 0), goblin(1, 0));
         StubMob stuck = animal(EntityType.SHEEP, 6, 0);   // on a ledge the goblins never reach
+        run(pack, nearby, DT); // the only animal about: both go for it
         StubMob other = animal(EntityType.COW, 20, 0);
-        run(pack, nearby, DT);
         assertSame(stuck, pack.quarry());
         run(pack, nearby, GoblinPack.QUARRY_STALL_SECONDS + GoblinPack.PREY_SCAN_SECONDS + 0.5f);
         assertSame(other, pack.quarry(), "it gave up on the sheep and went for the cow");
@@ -190,6 +196,39 @@ class GoblinPackTest {
             run(pack, nearby, 1f);
         }
         assertEquals(GoblinPack.Task.ROAM, pack.task());
+    }
+
+    @Test
+    void huntersSpreadOverAnotherAnimalForAMealToSpare() {
+        Goblin a = goblin(0, 0), b = goblin(1, 0);
+        GoblinPack pack = band(a, b);
+        StubMob sheep = animal(EntityType.SHEEP, 5, 0); // two meals for two goblins: nothing over
+        StubMob chicken = animal(EntityType.CHICKEN, 9, 0);
+        run(pack, nearby, DT);
+        assertSame(sheep, pack.quarryOf(a));
+        assertSame(chicken, pack.quarryOf(b), "the other goes for the bird: three meals, one to spare");
+    }
+
+    @Test
+    void aCamplessBandLooksForACampAsSoonAsItsHuntEnds() {
+        GoblinPack pack = band(goblin(0, 0), goblin(1, 0));
+        pack.abandonPlan(); // its last search found nowhere: it roams a while before looking again
+        assertEquals(GoblinPack.SEARCH_RETRY_SECONDS, pack.searchCooldown(), 0.01f);
+        run(pack, nearby, DT);
+        assertEquals(GoblinPack.Task.HUNT, pack.task(), "hungry and nowhere to camp: it hunts meanwhile");
+        run(pack, nearby, GoblinPack.FRUITLESS_HUNT_SECONDS + 1);
+        assertEquals(GoblinPack.Task.ROAM, pack.task());
+        assertEquals(0.0f, pack.searchCooldown(), "the hunt is over: making camp comes first again, at once");
+    }
+
+    @Test
+    void aCamplessBandCarryingMeatLooksAgainSooner() {
+        Goblin a = goblin(0, 0);
+        GoblinPack pack = band(a, goblin(1, 0));
+        a.inventory().add(new ItemStack(ItemType.RAW_MUTTON, 1));
+        pack.abandonPlan();
+        assertEquals(GoblinPack.MEAT_SEARCH_RETRY_SECONDS, pack.searchCooldown(), 0.01f,
+                "meat it cannot cook without a fire");
     }
 
     // ----- Roles ---------------------------------------------------------------------------
@@ -279,9 +318,10 @@ class GoblinPackTest {
         Goblin a = goblin(0, 0), b = goblin(1, 0);
         GoblinPack pack = band(a, b);
         StubMob sheep = animal(EntityType.SHEEP, 6, 0);
+        run(pack, nearby, DT); // the only animal about: both go for it
         StubMob cow = animal(EntityType.COW, 12, 0);
-        run(pack, nearby, DT);
         assertSame(sheep, pack.quarryOf(a));
+        assertSame(sheep, pack.quarryOf(b));
         pack.reportUnreachable(a, sheep);
         assertNull(pack.quarryOf(b), "nobody chases what the routes say cannot be reached");
         run(pack, nearby, GoblinPack.PREY_SCAN_SECONDS + DT);

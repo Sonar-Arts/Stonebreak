@@ -39,8 +39,12 @@ public final class ServerPlayer {
 
     /** Cube-stream state (requests, sent cubes/columns, flow control) - cubic voxel runtime, #447. */
     private final PlayerCubeView cubeView = new PlayerCubeView();
+    /** Whether this player watches the goblins (/goblins): the server sends them GoblinWatchS2C. */
+    private boolean goblinWatch;
 
     public PlayerCubeView cubeView() { return cubeView; }
+    public boolean goblinWatch() { return goblinWatch; }
+    public void setGoblinWatch(boolean on) { this.goblinWatch = on; }
 
 
     public ServerPlayer(ServerConnection connection, int playerId) {

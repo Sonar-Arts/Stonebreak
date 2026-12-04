@@ -68,8 +68,38 @@ public final class GoblinCamp {
     private int failedHunts;
     /** Where a hunt last saw an animal: a migrating camp heads that way. */
     private Vector3d preySeen;
-    /** The food view over stash, rack and pockets; rebuilt when any of those changes. */
+    /** The food view over stash, rack, pockets and the fire; rebuilt when any of those changes. */
     private FoodStore foodView;
+    /** Raw meat cooking on the camp's fire (CampRegistry reads the fire each tick): meals, items. */
+    private int onFireMeals;
+    private int onFireItems;
+    /** The fire as a store: raw meat only, nothing to eat or put in (the cook puts meat on). */
+    private final FoodStore fireStore = new FoodStore() {
+        @Override
+        public int food() {
+            return 0;
+        }
+
+        @Override
+        public int raw() {
+            return onFireMeals;
+        }
+
+        @Override
+        public int rawCount() {
+            return onFireItems;
+        }
+
+        @Override
+        public int eatOne() {
+            return 0;
+        }
+
+        @Override
+        public ItemStack add(ItemStack stack) {
+            return stack;
+        }
+    };
     /** The camp's walk out to the sky (CampBuilder), cached between surveys; null until worked out. */
     private List<org.joml.Vector3i> walkway;
     private float walkwayAge;
@@ -269,6 +299,33 @@ public final class GoblinCamp {
         return ledger;
     }
 
+    /**
+     * What is on the camp's fire right now (raw meat cooking), so the meat the cook put on is still
+     * counted while it cooks. Set by CampRegistry from the fire's state.
+     */
+    public void setOnFire(List<ItemStack> cooking) {
+        int meals = 0;
+        int items = 0;
+        for (ItemStack s : cooking) {
+            if (s != null && !s.isEmpty() && com.stonebreak.items.FoodRules.isRawMeat(s.getItem())) {
+                meals += com.stonebreak.items.FoodRules.goblinFood(s.getItem()) * s.getCount();
+                items += s.getCount();
+            }
+        }
+        onFireMeals = meals;
+        onFireItems = items;
+    }
+
+    /** Food in hand: cooked meals put by and carried, plus the leftovers. */
+    public float foodInHand() {
+        return ledger.foodInHand(food());
+    }
+
+    /** Meals stocked, raw and cooked: what decides whether the camp needs meat. */
+    public float stocked() {
+        return ledger.stocked(food());
+    }
+
     /** The camp's packs in the world. */
     public List<GoblinPack> packs() {
         return Collections.unmodifiableList(packs);
@@ -328,7 +385,7 @@ public final class GoblinCamp {
      * short, at least one — and never every pack while there are two or more, so someone is home.
      */
     int partiesAllowed() {
-        float need = population() - ledger.foodInHand(food());
+        float need = ledger.shortfall(food(), population());
         int byNeed = (int) Math.ceil(need / MEALS_PER_PARTY);
         int cap = Math.max(1, packs.size() - 1);
         return Math.max(1, Math.min(byNeed, cap));
@@ -399,7 +456,7 @@ public final class GoblinCamp {
                 return false;
             }
         }
-        return ledger.foodInHand(food()) < FoodLedger.HUNT_BELOW * population();
+        return stocked() < FoodLedger.HUNT_BELOW * population();
     }
 
     /** Whether a raid is under way: one of the camp's packs is out raiding. */
@@ -460,17 +517,19 @@ public final class GoblinCamp {
     }
 
     /**
-     * Food the camp has: the stash plus whatever the goblins out and about carry. A live view, built
-     * once and kept until the packs, the chest or the rack change.
+     * Meat the camp has: the stash plus whatever the goblins out and about carry, plus the raw meat
+     * cooking on its fire. A live view, built once and kept until the packs, the chest or the rack
+     * change.
      */
     public FoodStore food() {
         FoodStore view = foodView;
         if (view == null) {
-            List<FoodStore> stores = new ArrayList<>(packs.size() + 1);
+            List<FoodStore> stores = new ArrayList<>(packs.size() + 2);
             stores.add(stores()); // the stash before the rack, so the rack stays hung while there is other food
             for (GoblinPack p : packs) {
                 stores.add(p.carried());
             }
+            stores.add(fireStore);
             view = FoodStore.union(List.copyOf(stores));
             foodView = view;
         }
@@ -498,9 +557,10 @@ public final class GoblinCamp {
     /**
      * Lives through the time the camp spent frozen, from {@link #offlineSince()} to world tick
      * {@code nowTicks} (at most a day, {@link CampGrowth#catchUpSeconds}), in steps of
-     * {@link CampGrowth#INTERVAL_SECONDS} — the same {@link #tick} it runs loaded, so it eats and
-     * grows by the same rules. Its cooks work through the time away: raw meat in the stash comes
-     * out cooked. Nobody hunts while frozen, so nothing comes in; a hungry camp stays
+     * {@link CampGrowth#INTERVAL_SECONDS} — the same {@link #tick} it runs loaded, so it grows by the
+     * same rules; its goblins are not in the world to go and eat, so each step's meals are settled
+     * out of the stash ({@link FoodLedger#settle}). Its cooks work through the time away: raw meat
+     * in the stash comes out cooked. Nobody hunts while frozen, so nothing comes in; a hungry camp stays
      * hungry and loses nobody; raids are planned by the world, never here. The repair wait counts
      * down. Owes nothing afterwards, so a second call lives through nothing.
      *
@@ -522,26 +582,32 @@ public final class GoblinCamp {
         for (float left = seconds; left > 0.0f; ) {
             float step = Math.min(CampGrowth.INTERVAL_SECONDS, left);
             tick(step, random);
+            ledger.settle(stores()); // nobody in the world to eat: the meals of the time away
             left -= step;
         }
         repairWait = Math.max(0.0f, repairWait - seconds);
         return seconds;
     }
 
-    /** Eats, keeps its packs in bands of {@link CampGrowth#PACK_SIZE}, and grows when it can afford to. */
+    /**
+     * Gets hungrier, keeps its packs in bands of {@link CampGrowth#PACK_SIZE}, and grows when it can
+     * afford to. Eating is done by the goblins themselves (EatBehavior), never here.
+     */
     public void tick(float dt, java.util.Random random) {
         if (packs.removeIf(p -> p.size() == 0 || p.camp() != this)) { // empty, or gone over to another camp
             foodView = null;
         }
         balancePacks();
-        ledger.tick(dt, population(), food());
+        ledger.tick(dt, population());
         walkwayAge += dt;
         homeGroundAge += dt;
         growthTimer -= dt;
         if (growthTimer <= 0.0f) {
             growthTimer = CampGrowth.INTERVAL_SECONDS;
-            // Paid in cooked meat: raw meat in the stash is not yet anything anyone can eat.
-            if (CampGrowth.canGrow(population(), stores().edible())) {
+            // Paid in cooked meat put by, past the meals already owed: raw meat in the stash is not yet
+            // anything anyone can eat, and food the goblins are due to eat is not spare.
+            int spare = (int) Math.floor(ledger.foodInHand(stores()) - ledger.owed());
+            if (CampGrowth.canGrow(population(), spare)) {
                 payForNewGoblin();
                 waiting.add(GoblinLoadout.roll(random)); // comes into the world at the fire
             }

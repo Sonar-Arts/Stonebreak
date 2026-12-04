@@ -14,11 +14,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class StackFoodStoreTest {
 
     @Test
-    void onlyMeatCountsAsFood() {
+    void onlyCookedMeatCountsAsFood() {
         StackFoodStore store = new StackFoodStore(4);
-        store.add(new ItemStack(ItemType.RAW_BEEF, 2));
+        store.add(new ItemStack(ItemType.COOKED_BEEF, 2));
+        store.add(new ItemStack(ItemType.RAW_BEEF, 1));
         store.add(new ItemStack(ItemType.BANANA, 5));
-        assertEquals(6, store.food());
+        assertEquals(6, store.food(), "the cooked beef only");
+        assertEquals(3, store.raw(), "the raw beef is kept track of apart");
+        assertEquals(1, store.rawCount());
     }
 
     @Test
@@ -70,15 +73,28 @@ class StackFoodStoreTest {
     }
 
     @Test
-    void rawMeatIsFoodButNotEaten() {
+    void rawMeatIsNotFoodAndIsNeverEaten() {
         StackFoodStore store = new StackFoodStore(3);
         store.add(new ItemStack(ItemType.RAW_BEEF, 1));
         store.add(new ItemStack(ItemType.COOKED_CHICKEN, 1));
-        assertEquals(4, store.food(), "raw beef counts: it is three meals once cooked");
-        assertEquals(1, store.edible());
+        assertEquals(1, store.food(), "only the cooked chicken is food");
+        assertEquals(3, store.raw(), "the raw beef: three meals once cooked");
         assertEquals(1, store.eatOne(), "the cooked chicken");
         assertEquals(0, store.eatOne(), "the raw beef waits for the fire");
-        assertEquals(3, store.food());
+        assertEquals(0, store.food());
+        assertEquals(3, store.raw());
+    }
+
+    @Test
+    void aUnionCountsRawMeatApart() {
+        StackFoodStore a = new StackFoodStore(1);
+        StackFoodStore b = new StackFoodStore(1);
+        a.add(new ItemStack(ItemType.RAW_MUTTON, 2));
+        b.add(new ItemStack(ItemType.COOKED_GOOSE, 1));
+        FoodStore both = FoodStore.union(List.of(a, b));
+        assertEquals(1, both.food());
+        assertEquals(4, both.raw());
+        assertEquals(2, both.rawCount());
     }
 
     @Test
@@ -92,7 +108,8 @@ class StackFoodStoreTest {
         assertEquals(ItemType.RAW_MUTTON, taken.get(0).getItem());
         assertEquals(2, taken.get(0).getCount());
         assertEquals(1, store.rawCount());
-        assertEquals(2 + 6, store.food(), "one mutton and the beef are left");
+        assertEquals(2, store.raw(), "one mutton is left");
+        assertEquals(6, store.food(), "and the beef");
     }
 
     @Test
@@ -102,7 +119,7 @@ class StackFoodStoreTest {
         store.add(new ItemStack(ItemType.RAW_BEEF, 1));
         assertEquals(3, store.cookAllRaw());
         assertEquals(0, store.rawCount());
-        assertEquals(5, store.edible(), "two goose legs and a beef, all cooked");
+        assertEquals(5, store.food(), "two goose legs and a beef, all cooked");
         assertEquals(ItemType.COOKED_GOOSE, store.slots()[0].getItem());
     }
 }

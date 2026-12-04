@@ -40,7 +40,8 @@ class CampCodecTest {
         assertEquals(2, back.population(), "everyone waits to be brought back");
         assertEquals(List.of(archer.getLoadout(), camp.waiting().get(0)), back.waiting());
         assertEquals(camp.stash().food(), back.stash().food());
-        assertEquals(11, back.stash().food());
+        assertEquals(9, back.stash().food(), "the cooked beef is the food");
+        assertEquals(2, back.stash().raw(), "the raw mutton is kept apart");
     }
 
     @Test
@@ -59,7 +60,8 @@ class CampCodecTest {
         g.pack().memberRemoved(g); // it wandered off into a chunk that unloaded
         assertEquals(1, camp.waiting().size());
         assertEquals(0, camp.members().size());
-        assertEquals(6, camp.stash().food());
+        assertEquals(6, camp.stash().raw(), "its raw beef went into the stash, still raw");
+        assertEquals(0, camp.stash().food());
         assertEquals(1, camp.population());
     }
 
