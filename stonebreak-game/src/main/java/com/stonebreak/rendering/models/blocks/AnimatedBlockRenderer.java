@@ -178,7 +178,12 @@ public final class AnimatedBlockRenderer {
                 // prefix:state=<clip>;payload strings (a campfire's cooking, a camp) pick their
                 // clip by the state key alone.
                 String variant = com.stonebreak.blocks.BlockRenderState.meshVariantKey(raw);
-                renderState = variant != null ? variant : defaultStateOf(type);
+                if (type == BlockType.CHEST) {
+                    // A chest's string is slots only; its lid is view state on the registry.
+                    renderState = world.getChestRegistry().lidState(pos);
+                } else {
+                    renderState = variant != null ? variant : defaultStateOf(type);
+                }
                 yaw = 0f;
                 // Plain block SBOs (the campfire) are authored like static blocks: centred
                 // on the model origin, spanning -0.5..0.5. Put that origin at the cell centre

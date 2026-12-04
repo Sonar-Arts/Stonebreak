@@ -22,6 +22,9 @@ public class ChestController {
     private ChestInputManager inputManager;
     private ChestState state;
     private boolean visible;
+    /** The chest whose lid this screen raised, lowered again on close. */
+    private ChestRegistry lidRegistry;
+    private BlockPos lidPos;
 
     /** Where slot actions go: the server, through the multiplayer session (issue #334). */
     private final SlotActionSink actions = new SlotActionSink();
@@ -43,6 +46,20 @@ public class ChestController {
     public void open(BlockPos pos) {
         ChestRegistry registry = game != null && Game.getWorld() != null ? Game.getWorld().getChestRegistry() : null;
         bind(registry != null ? registry.getOrCreate(pos) : new ChestState(pos));
+        lowerLid();
+        if (registry != null) {
+            registry.setLidOpen(pos, true);
+            lidRegistry = registry;
+            lidPos = pos;
+        }
+    }
+
+    private void lowerLid() {
+        if (lidRegistry != null) {
+            lidRegistry.setLidOpen(lidPos, false);
+        }
+        lidRegistry = null;
+        lidPos = null;
     }
 
     void bind(ChestState chest) {
@@ -63,6 +80,7 @@ public class ChestController {
         }
         this.visible = false;
         this.state = null;
+        lowerLid();
     }
 
     public boolean isVisible() {

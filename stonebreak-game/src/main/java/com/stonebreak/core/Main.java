@@ -280,6 +280,7 @@ public class Main {
                 maybeAutoChat();
                 maybeAutoFigure();
                 maybeAutoDrop();
+                maybeAutoChest();
             }
         });
     }
@@ -1385,6 +1386,50 @@ public class Main {
             System.out.println("[autodrop] " + id + " at " + at);
         }
     }
+    private long autoChestStartNanos = -1;
+    private com.openmason.engine.util.BlockPos autoChestPos;
+    private boolean autoChestLid;
+
+    /**
+     * {@code -Dstonebreak.autochest=<seconds>[:<period>]} (chest lid shots): after {@code seconds} (default 4)
+     * puts a chest on the client world 2.5 blocks ahead of the camera on the ground (its lock faces +Z: look
+     * along -Z to see the front), then raises and lowers its lid every {@code period} seconds (default 2)
+     * through the registry flag the chest screen sets. Client-world only (nothing is saved). Inert unless set.
+     */
+    private void maybeAutoChest() {
+        String spec = System.getProperty("stonebreak.autochest");
+        if (spec == null || spec.isBlank() || Game.getInstance().getState() != GameState.PLAYING) {
+            return;
+        }
+        var player = Game.getPlayer();
+        var world = Game.getWorld();
+        if (player == null || world == null) return;
+        String[] p = spec.split(":");
+        double delay = Double.parseDouble(p[0]);
+        double period = p.length > 1 ? Double.parseDouble(p[1]) : 2.0;
+        if (autoChestStartNanos < 0) autoChestStartNanos = System.nanoTime();
+        double t = (System.nanoTime() - autoChestStartNanos) / 1e9 - delay;
+        if (t < 0) return;
+        if (autoChestPos == null) {
+            org.joml.Vector3f front = player.getCamera().getFront();
+            org.joml.Vector3d cam = player.getCamera().getPosition();
+            double fx = front.x, fz = front.z, len = Math.max(1e-6, Math.hypot(fx, fz));
+            int x = (int) Math.floor(cam.x + fx / len * 2.5);
+            int z = (int) Math.floor(cam.z + fz / len * 2.5);
+            int y = (int) world.topY(x, z); // on the ground of its own column
+            world.setBlockAt(x, y, z, com.stonebreak.blocks.BlockType.CHEST);
+            world.getChestRegistry().onBlockPlaced(world, x, y, z);
+            autoChestPos = new com.openmason.engine.util.BlockPos(x, y, z);
+            System.out.println("[autochest] chest at " + autoChestPos);
+        }
+        boolean open = ((long) Math.floor(t / period)) % 2 == 1;
+        if (open != autoChestLid) {
+            autoChestLid = open;
+            world.getChestRegistry().setLidOpen(autoChestPos, open);
+            System.out.println("[autochest] lid " + (open ? "open" : "closed") + " at t=" + t);
+        }
+    }
+
     private long autoFigureStartNanos = -1;
 
     /**
