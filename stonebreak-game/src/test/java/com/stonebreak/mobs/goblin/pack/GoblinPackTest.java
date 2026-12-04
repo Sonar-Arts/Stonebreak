@@ -231,6 +231,40 @@ class GoblinPackTest {
                 "meat it cannot cook without a fire");
     }
 
+    @Test
+    void aHungryBandHuntsInsteadOfScoutingOn() {
+        GoblinPack pack = band(goblin(0, 0), goblin(1, 0));
+        animal(EntityType.SHEEP, 6, 0);
+        pack.scoutTo(new Vector3d(60, 64, 0)); // nowhere to camp round here
+        assertTrue(pack.scouting());
+        run(pack, nearby, DT);
+        assertEquals(GoblinPack.Task.HUNT, pack.task(), "hungry: the hunt takes the place of the walk");
+        assertNull(pack.trek(), "the search follows from wherever the hunt goes");
+    }
+
+    @Test
+    void aFedBandKeepsScoutingForACamp() {
+        Goblin a = goblin(0, 0);
+        GoblinPack pack = band(a, goblin(1, 0));
+        a.inventory().add(new ItemStack(ItemType.RAW_BEEF, 2)); // meat enough: no hunt yet
+        animal(EntityType.SHEEP, 6, 0);
+        pack.scoutTo(new Vector3d(60, 64, 0));
+        run(pack, nearby, 1);
+        assertEquals(GoblinPack.Task.ROAM, pack.task());
+        assertTrue(pack.scouting(), "on to fresh ground to look for a camp");
+        pack.trekDone();
+        assertTrue(!pack.scouting() && pack.trek() == null && pack.searchCooldown() == 0.0f,
+                "there: it looks round at once");
+    }
+
+    @Test
+    void aMigrationIsNoScoutingWalk() {
+        GoblinPack pack = band(goblin(0, 0), goblin(1, 0));
+        pack.scoutTo(new Vector3d(60, 64, 0));
+        pack.migrate(new com.openmason.engine.util.BlockPos(0, 64, 0), new Vector3d(-60, 64, 0));
+        assertTrue(pack.trek() != null && !pack.scouting(), "a band leaving its camp does not stop to hunt");
+    }
+
     // ----- Roles ---------------------------------------------------------------------------
 
     @Test

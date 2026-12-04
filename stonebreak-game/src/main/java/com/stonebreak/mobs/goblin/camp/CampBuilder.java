@@ -117,6 +117,10 @@ public final class CampBuilder {
         Placement next = null;
         if (bedrolls.size() < population) {
             next = floorSpot(terrain, hearth, 2, keepClear, reserved, BlockType.BEDROLL);
+            if (next == null) {
+                // A tight cave or a dug den: beside the fire rather than no bed at all.
+                next = floorSpot(terrain, hearth, 1, keepClear, reserved, BlockType.BEDROLL);
+            }
         }
         Walls walls = walkway != null && walkway.size() >= 2
                 ? new Walls(terrain, walkway, openColumns, keepClear, reserved, standing) : null;

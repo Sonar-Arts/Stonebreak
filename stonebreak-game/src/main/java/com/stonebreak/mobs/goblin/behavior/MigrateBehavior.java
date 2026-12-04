@@ -13,7 +13,8 @@ import java.util.EnumSet;
 
 /**
  * A band that gave up on its camp for want of food (GoblinPack#migrate) treks off before it looks
- * for a new site: its leader walks toward the trek's end, the rest follow (FollowLeaderBehavior).
+ * for a new site — and a campless band that found nowhere scouts on to fresh ground the same way
+ * (GoblinPack#scouting): its leader walks toward the trek's end, the rest follow (FollowLeaderBehavior).
  * The trek is over when it gets there, when its routes say it cannot ({@link ReachWatch}), or when
  * it gets no nearer for {@link #STALL_SECONDS}; the pack then searches round where it stands.
  */
@@ -100,6 +101,6 @@ public final class MigrateBehavior implements Behavior {
 
     @Override
     public String debugName() {
-        return "Migrate";
+        return goblin.pack().scouting() ? "Scout" : "Migrate";
     }
 }

@@ -12,6 +12,7 @@ import com.stonebreak.mobs.goblin.camp.CampSitePlan;
 import com.stonebreak.mobs.goblin.camp.CampTerrain;
 import com.stonebreak.mobs.goblin.camp.CampWalker;
 import com.stonebreak.mobs.goblin.camp.GoblinCamp;
+import com.stonebreak.mobs.goblin.camp.ScoutPlanner;
 import com.stonebreak.mobs.goblin.food.FoodLedger;
 import com.stonebreak.mobs.goblin.food.FoodStore;
 import com.stonebreak.world.World;
@@ -43,9 +44,11 @@ import java.util.Set;
  * has anyone else.
  *
  * <p><b>Camp first.</b> A pack with no camp makes one, whatever food it has: meat is only eaten
- * cooked, and only a camp has a fire ({@link CampSiteFinder}). It hunts only while there is nowhere
- * to camp in reach, and the moment a hunt ends it looks again from wherever the hunt took it —
- * sooner still while it carries meat it cannot cook ({@link #MEAT_SEARCH_RETRY_SECONDS}). A camp
+ * cooked, and only a camp has a fire ({@link CampSiteFinder}). When the ground round it holds
+ * nowhere, it scouts on ({@link ScoutPlanner}): it walks out to ground it has not searched yet and
+ * looks again there, rather than milling about the same patch. It hunts only while there is nowhere
+ * to camp in reach (a hunt takes the place of a scouting walk when the band is hungry), and the
+ * moment a hunt ends it looks again from wherever the hunt took it. A camp
  * whose hunts keep coming home empty moves on ({@link #migrate}): the band treks off and settles
  * somewhere new.
  *
@@ -110,6 +113,10 @@ public final class GoblinPack {
     static final float SEARCH_RETRY_SECONDS = 60.0f;
     /** ...or only this long while it carries raw meat: it has meat and no fire to cook it on. */
     static final float MEAT_SEARCH_RETRY_SECONDS = 15.0f;
+    /** A search that had nowhere to walk from (the leader mid-jump, or swimming) is tried again this soon. */
+    static final float STRANDED_RETRY_SECONDS = 3.0f;
+    /** Search origins a campless band remembers, so it scouts away from ground it has already searched. */
+    static final int SEARCH_MEMORY = 6;
     /** A migrating band settles no nearer than this to the camp it left. */
     public static final float MIGRATE_AVOID = 40.0f;
     /** A trek that has not got there in this long ends where it is. */
@@ -142,9 +149,13 @@ public final class GoblinPack {
     private CampSiteFinder finder;
     private final ArrayDeque<CampSitePlan> plans = new ArrayDeque<>();
     private float searchCooldown;
-    /** Where a migrating band is trekking to before it looks for a new site, or null. */
+    /** Where a migrating or scouting band is walking to before it looks for a new site, or null. */
     private Vector3d trek;
     private float trekTime;
+    /** Whether {@link #trek} is a scouting walk (nowhere to camp here), not a migration. */
+    private boolean scouting;
+    /** Where this campless band last searched from, most recent last. */
+    private final ArrayDeque<Vector3d> searchedFrom = new ArrayDeque<>();
     /** The camp this band left behind, which it will not settle near again; or null. */
     private BlockPos leftCamp;
 
@@ -344,7 +355,9 @@ public final class GoblinPack {
         this.finder = null;
         if (camp != null) {
             trek = null;
+            scouting = false;
             leftCamp = null;
+            searchedFrom.clear();
         }
     }
 
@@ -353,12 +366,41 @@ public final class GoblinPack {
         return plans.peek();
     }
 
-    /** The plan fell through (the way is blocked): on to the next site, or roam and look again later. */
+    /** The plan fell through (the way is blocked): on to the next site, or scout on and look again there. */
     public void abandonPlan() {
         plans.poll();
         if (plans.isEmpty()) {
-            searchCooldown = retrySeconds();
+            Goblin lead = leader();
+            scoutOn(lead == null ? null : lead.getWorld(), lead);
         }
+    }
+
+    /**
+     * Nowhere to camp round here: walk on to ground not yet searched ({@link ScoutPlanner}) and look
+     * there. Without a world to read (or with every heading barred) the band roams where it is and
+     * looks again after {@link #retrySeconds}.
+     */
+    private void scoutOn(World world, Goblin lead) {
+        searchCooldown = retrySeconds();
+        if (world == null || lead == null || world.isRenderOnly() || world.goblinCamps() == null) {
+            return;
+        }
+        CampRegistry camps = world.goblinCamps();
+        BlockPos left = leftCamp;
+        Vector3d goal = ScoutPlanner.goal(CampTerrain.of(world), lead.getPosition(), searchedFrom,
+                cell -> !camps.campWithin(new Vector3d(cell.x, cell.y, cell.z), CampRegistry.TERRITORY)
+                        && (left == null || farFrom(left, cell)),
+                searchedFrom.size() * 0.39);
+        if (goal != null) {
+            scoutTo(goal);
+        }
+    }
+
+    /** Sets the band walking to {@code goal} to look for a site there. */
+    void scoutTo(Vector3dc goal) {
+        trek = new Vector3d(goal);
+        trekTime = 0.0f;
+        scouting = true;
     }
 
     /** Makes one pack of a band spawned together; the first goblin leads. */
@@ -384,6 +426,7 @@ public final class GoblinPack {
         leftCamp = from;
         trek = new Vector3d(goal);
         trekTime = 0.0f;
+        scouting = false;
         plans.clear();
         finder = null;
         searchCooldown = 0.0f;
@@ -409,9 +452,15 @@ public final class GoblinPack {
         return trek;
     }
 
+    /** Whether the band's trek is a scouting walk to fresh ground (no site where it searched), not a migration. */
+    public boolean scouting() {
+        return trek != null && scouting;
+    }
+
     /** The trek is over (there, or as far as it goes): time to look for a site. */
     public void trekDone() {
         trek = null;
+        scouting = false;
         searchCooldown = 0.0f;
     }
 
@@ -498,7 +547,7 @@ public final class GoblinPack {
         joinTimer -= deltaSeconds;
         if (joinTimer <= 0.0f) {
             joinTimer = JOIN_SCAN_SECONDS;
-            if (size() == 1 && camp == null && trek == null && joinNearbyPack(lead, nearby)) {
+            if (size() == 1 && camp == null && (trek == null || scouting) && joinNearbyPack(lead, nearby)) {
                 return; // this pack is gone; the one it joined runs itself
             }
         }
@@ -535,6 +584,9 @@ public final class GoblinPack {
             lastFood = ledger().stocked(food());
             if (camp != null) {
                 camp.huntStarted(this); // the camp's hunting party
+            } else if (scouting) {
+                trek = null; // hungry: the hunt goes where the game is, and the search follows from there
+                scouting = false;
             }
         }
         if (task == Task.HUNT) {
@@ -542,9 +594,12 @@ public final class GoblinPack {
         }
     }
 
-    /** A campless band hunts only while it has nowhere to make camp: not searching, no site, not on a trek. */
+    /**
+     * A campless band hunts only while it has nowhere to make camp: not searching, no site, not
+     * migrating. Scouting is no bar: a hungry band hunts on the way.
+     */
     private boolean mayHuntWithoutCamp() {
-        return plans.isEmpty() && finder == null && trek == null;
+        return plans.isEmpty() && finder == null && (trek == null || scouting);
     }
 
     // ----- Fights between packs ---------------------------------------------------------
@@ -808,6 +863,10 @@ public final class GoblinPack {
                 return;
             }
             BlockPos left = leftCamp;
+            searchedFrom.addLast(new Vector3d(at));
+            while (searchedFrom.size() > SEARCH_MEMORY) {
+                searchedFrom.removeFirst();
+            }
             finder = new CampSiteFinder(CampTerrain.of(world),
                     CampWalker.of(world, NavProfiles.forEntity(lead)),
                     new Vector3i((int) Math.floor(at.x), (int) Math.floor(at.y), (int) Math.floor(at.z)),
@@ -816,9 +875,13 @@ public final class GoblinPack {
         }
         if (finder.step(SEARCH_COLUMNS_PER_TICK)) {
             plans.addAll(finder.results());
+            boolean stranded = finder.stranded();
             finder = null;
-            if (plans.isEmpty()) {
-                searchCooldown = retrySeconds(); // nowhere here: keep roaming
+            if (stranded) {
+                searchedFrom.pollLast(); // it never really looked here
+                searchCooldown = STRANDED_RETRY_SECONDS; // nowhere to walk from: try again once it stands
+            } else if (plans.isEmpty()) {
+                scoutOn(world, lead); // nowhere here: on to fresh ground
             }
         }
     }

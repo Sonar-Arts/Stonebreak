@@ -23,8 +23,10 @@ import java.util.EnumSet;
  * camp's fire there. Its pack-mates follow it (FollowLeaderBehavior). It does so whatever the
  * band's food: making camp comes before hunting, since only a camp can cook.
  * If it cannot get where it needs to go — its routes say so ({@link ReachWatch}), or it gets no
- * nearer for {@link #STALL_SECONDS} — the plan is dropped for the next, or the pack roams until it
- * finds another.
+ * nearer for {@link #STALL_SECONDS} — the plan is dropped for the next, or the pack scouts on for
+ * another. Walking a route that reaches the site counts as getting nearer, even where the way winds
+ * off from the crow's line (round a hill to a cave mouth); {@link #PLAN_SECONDS} bounds the whole
+ * attempt.
  */
 public final class MakeCampBehavior implements Behavior {
 
@@ -41,12 +43,15 @@ public final class MakeCampBehavior implements Behavior {
      * the pathfinder could not find the way the scan thought was there.
      */
     static final float STALL_SECONDS = 12.0f;
+    /** The longest a band spends on one plan, walking and digging, before it tries the next. */
+    static final float PLAN_SECONDS = 150.0f;
     private static final float SPEED = 1.0f;
 
     private final Goblin goblin;
     private final Vector3d target = new Vector3d();
     private float digTimer;
     private float stall;
+    private float planTime;
     private float bestDistance;
     private CampSitePlan working;
     private boolean digging;
@@ -94,10 +99,14 @@ public final class MakeCampBehavior implements Behavior {
         if (plan != working) {
             working = plan; // a new site: progress is measured afresh
             stall = 0.0f;
+            planTime = 0.0f;
             bestDistance = Float.MAX_VALUE;
         }
-        stall += deltaTime;
-        if (stall > STALL_SECONDS) {
+        planTime += deltaTime;
+        if (!onTheWay(context)) {
+            stall += deltaTime;
+        }
+        if (stall > STALL_SECONDS || planTime > PLAN_SECONDS) {
             pack.abandonPlan();
             context.nav().stop();
             return;
@@ -167,6 +176,11 @@ public final class MakeCampBehavior implements Behavior {
             return true;
         }
         return false;
+    }
+
+    /** Whether the leader is walking a route that goes all the way to where it is headed. */
+    private static boolean onTheWay(AiContext context) {
+        return context.nav().isFollowing() && context.nav().routeReachesGoal();
     }
 
     /** Any block closer than ever before counts as progress, and resets the stall clock. */

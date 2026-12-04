@@ -19,7 +19,11 @@ public interface CampTerrain {
     /** The block at a cell, or {@code null} when its chunk is not loaded. */
     BlockType block(int x, int y, int z);
 
-    /** The highest opaque cell in a column, or {@link #NO_COLUMN} when the column is not ready. */
+    /**
+     * The first free cell above a column's highest sky-opaque block ({@code World#surfaceY}): where
+     * someone standing on top of the column would have their feet. {@link #NO_COLUMN} when the
+     * column is not ready.
+     */
     int columnTop(int x, int z);
 
     default boolean solid(int x, int y, int z) {

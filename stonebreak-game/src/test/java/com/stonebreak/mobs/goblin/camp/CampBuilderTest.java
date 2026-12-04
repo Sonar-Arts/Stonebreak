@@ -65,6 +65,31 @@ class CampBuilderTest {
     }
 
     @Test
+    void aBurrowedCampLaysABedrollForEachGoblin() {
+        FakeTerrain t = FakeTerrain.soil();
+        CampSitePlan burrow = DenPlanner.burrows(t, List.of(new org.joml.Vector3i(0, TOP + 1, 0)), c -> true, 1).get(0);
+        for (org.joml.Vector3i c : burrow.dig()) {
+            t.set(c.x, c.y, c.z, BlockType.AIR);
+        }
+        org.joml.Vector3i site = burrow.site();
+        BlockPos fire = new BlockPos(site.x, site.y, site.z);
+        t.set(site.x, site.y, site.z, BlockType.CAMPFIRE);
+        List<CampBuilder.Placement> built = new java.util.ArrayList<>();
+        for (int i = 0; i < 20; i++) {
+            CampBuilder.Placement p = CampBuilder.next(t, t.walker(), fire, 5, c -> false);
+            if (p == null) {
+                break;
+            }
+            t.set(p.cell().x, p.cell().y, p.cell().z, p.block());
+            built.add(p);
+        }
+        assertEquals(5, built.stream().filter(p -> p.block() == BlockType.BEDROLL).count(),
+                "a dug den has room for its goblins' beds: " + built);
+        assertTrue(CampSiteFinder.reachesSky(t.walker(), t, CampBuilder.standingBeside(t,
+                new org.joml.Vector3i(site.x, site.y, site.z))), "and the beds leave the way out clear");
+    }
+
+    @Test
     void aSmallCampBuildsNothing() {
         FakeTerrain small = cave();
         assertNull(CampBuilder.next(small, small.walker(), FIRE, CampBuilder.BEDROLL_POPULATION - 1, c -> false));

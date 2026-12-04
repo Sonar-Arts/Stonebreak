@@ -141,7 +141,8 @@ public final class GoblinWatch {
     /** What a campless band is doing about a camp. */
     private static String campless(GoblinPack band) {
         if (band.trek() != null) {
-            return String.format(Locale.ROOT, "trekking to %.0f %.0f", band.trek().x(), band.trek().z());
+            return String.format(Locale.ROOT, "%s %.0f %.0f", band.scouting() ? "scouting toward" : "trekking to",
+                    band.trek().x(), band.trek().z());
         }
         if (band.plan() != null) {
             var site = band.plan().site();

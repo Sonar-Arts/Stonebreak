@@ -16,10 +16,16 @@ import java.util.function.Predicate;
  * is — that the band can walk into from where it stands and back out to the sky. Where it can walk
  * is the engine navigation's own answer ({@link CampWalker}: the moves and cells its routes use), so
  * a site picked here is one its pathfinder can reach. Only when there is no such place does the band
- * dig, and only through soil: a stair into a sealed cave ({@link EntrancePlanner}), a soil hollow
- * widened, or a fresh den in a hillside ({@link DenPlanner}) — whichever has the least to dig. The
- * answer is a ranked list: when the real walk to the best site still fails (a route's own search
- * budget is shorter than the scan's), the band moves straight on to the next.
+ * dig, and only through soil (and soft sandstone): a stair into a sealed cave ({@link
+ * EntrancePlanner}), a soil hollow widened, a fresh den in a hillside, or on flat ground a burrow
+ * dug down into it ({@link DenPlanner}) — whichever has the least to dig. The answer is a ranked
+ * list: when the real walk to the best site still fails (a route's own search budget is shorter
+ * than the scan's), the band moves straight on to the next.
+ *
+ * <p>Walk-in sites are ranked among the cells the band can walk to: a deep sealed cave scores
+ * high, and must not crowd a reachable overhang out of the few tried. A search from where nobody
+ * can walk (the leader mid-jump, or swimming) finds nothing for want of a start, not of ground:
+ * {@link #stranded} tells the two apart.
  *
  * <p>Incremental: {@link #step} works through a budget per call — a column scanned costs one, a
  * walk flood or dig plan {@link #HEAVY_COST} — so the whole search, choosing included, spreads
@@ -52,6 +58,8 @@ public final class CampSiteFinder {
     static final int PLANS_KEPT = 4;
     /** Alternatives must be at least this far apart — another cave, not the next cell over. */
     static final int ALTERNATIVE_SPACING = 6;
+    /** Burrows planned at most (nearest doorsteps first): flat soil offers one almost anywhere. */
+    static final int BURROWS_TRIED = 8;
 
     /** Budget one heavy step (a walk flood, a dig plan) costs, in columns' worth. */
     static final int HEAVY_COST = 96;
@@ -76,6 +84,8 @@ public final class CampSiteFinder {
     /** Choosing: what the band can walk to, the best spaced-out candidates, and how far through them. */
     private Set<Vector3i> walkable;
     private List<Vector3i> distinct;
+    private List<Vector3i> walkIns;
+    private boolean stranded;
     private int cursor;
     private final List<CampSitePlan> plans = new ArrayList<>();
     private final List<CampSitePlan> digs = new ArrayList<>();
@@ -103,6 +113,14 @@ public final class CampSiteFinder {
         return result;
     }
 
+    /**
+     * Whether the search found nothing because the band had nowhere to walk from (its leader in the
+     * air or the water) — worth trying again in a moment, unlike ground with no site on it.
+     */
+    public boolean stranded() {
+        return stranded;
+    }
+
     /** The best plan once done, or {@code null} when nowhere suits. */
     public CampSitePlan result() {
         return result.isEmpty() ? null : result.get(0);
@@ -126,25 +144,30 @@ public final class CampSiteFinder {
                 }
                 case WALK -> {
                     walkable = walkableFrom(walker, start, RADIUS + 8);
-                    distinct = distinctCandidates();
+                    if (walkable.isEmpty()) {
+                        stranded = true; // nowhere to walk from: no answer about the ground
+                        phase = Phase.DONE;
+                        break;
+                    }
+                    candidates.sort(Comparator.comparingDouble(Candidate::score).reversed());
+                    distinct = distinctCandidates(c -> true);
+                    walkIns = distinctCandidates(walkable::contains);
                     cursor = 0;
                     phase = Phase.SKY;
                     left -= HEAVY_COST;
                 }
                 case SKY -> {
                     // First choice: somewhere the band walks in, and can walk back out of to the sky.
-                    if (cursor >= distinct.size() || plans.size() >= PLANS_KEPT) {
+                    if (cursor >= walkIns.size() || plans.size() >= PLANS_KEPT) {
                         cursor = 0;
                         phase = plans.isEmpty() ? Phase.ENTRANCES : Phase.DONE;
                         break;
                     }
-                    Vector3i cell = distinct.get(cursor++);
-                    if (walkable.contains(cell)) {
-                        if (reachesSky(walker, terrain, cell)) {
-                            plans.add(new CampSitePlan(cell, List.of()));
-                        }
-                        left -= HEAVY_COST;
+                    Vector3i cell = walkIns.get(cursor++);
+                    if (reachesSky(walker, terrain, cell)) {
+                        plans.add(new CampSitePlan(cell, List.of()));
                     }
+                    left -= HEAVY_COST;
                 }
                 case ENTRANCES -> {
                     // Nowhere to walk in: dig through soil into a sealed cave...
@@ -160,9 +183,11 @@ public final class CampSiteFinder {
                     left -= HEAVY_COST / 4;
                 }
                 case DENS -> {
-                    // ...or a den of its own — least digging first.
-                    digs.addAll(DenPlanner.plan(terrain, doorsteps(walkable),
-                            cell -> allowed.test(cell) && !builtNear(terrain, cell.x, cell.y, cell.z)));
+                    // ...or a den of its own, in a hillside or down into flat ground — least digging first.
+                    List<Vector3i> doorsteps = doorsteps(walkable);
+                    Predicate<Vector3i> fit = cell -> allowed.test(cell) && !builtNear(terrain, cell.x, cell.y, cell.z);
+                    digs.addAll(DenPlanner.plan(terrain, doorsteps, fit));
+                    digs.addAll(DenPlanner.burrows(terrain, doorsteps, fit, BURROWS_TRIED));
                     digs.sort(Comparator.comparingInt(p -> p.dig().size()));
                     List<Vector3i> taken = new ArrayList<>();
                     for (CampSitePlan p : digs) {
@@ -181,6 +206,7 @@ public final class CampSiteFinder {
                     result = List.copyOf(plans);
                     walkable = null;
                     distinct = null;
+                    walkIns = null;
                     done = true;
                 }
             }
@@ -255,15 +281,17 @@ public final class CampSiteFinder {
         return false;
     }
 
-    /** The best-scoring candidates, at most {@link #CANDIDATES_TRIED}, each another cave rather than the next cell over. */
-    private List<Vector3i> distinctCandidates() {
-        candidates.sort(Comparator.comparingDouble(Candidate::score).reversed());
+    /**
+     * The best-scoring candidates {@code among} (sorted best first already), at most {@link
+     * #CANDIDATES_TRIED}, each another cave rather than the next cell over.
+     */
+    private List<Vector3i> distinctCandidates(Predicate<Vector3i> among) {
         List<Vector3i> out = new ArrayList<>();
         for (Candidate c : candidates) {
             if (out.size() >= CANDIDATES_TRIED) {
                 break;
             }
-            if (spacedFrom(out, c.cell())) {
+            if (among.test(c.cell()) && spacedFrom(out, c.cell())) {
                 out.add(c.cell());
             }
         }

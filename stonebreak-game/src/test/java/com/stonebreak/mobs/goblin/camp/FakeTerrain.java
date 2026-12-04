@@ -79,7 +79,7 @@ final class FakeTerrain implements CampTerrain {
         for (int y = 120; y >= 0; y--) {
             BlockType b = block(x, y, z);
             if (b != null && b.isSolid()) {
-                return y;
+                return y + 1; // the first free cell over it, like World#surfaceY
             }
         }
         return -1;

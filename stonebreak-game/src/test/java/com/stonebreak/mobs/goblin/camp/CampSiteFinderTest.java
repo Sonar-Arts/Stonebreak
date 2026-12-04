@@ -12,7 +12,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Where a goblin band makes camp: a cave or overhang with a ground roof over the fire that it can
  * walk into and out of — and when there is none, one it digs through soil: a sealed cave, a soil
- * hollow widened, or a den of its own in a hillside. Never through rock.
+ * hollow widened, a den of its own in a hillside, or a burrow down into flat ground. Never through
+ * rock.
  */
 class CampSiteFinderTest {
 
@@ -190,11 +191,11 @@ class CampSiteFinderTest {
     void goblinsDigOnlySoil() {
         for (BlockType soil : new BlockType[] {BlockType.DIRT, BlockType.GRASS, BlockType.SNOWY_DIRT,
                 BlockType.SWAMPY_GRASS, BlockType.DRY_GRASS, BlockType.SAND, BlockType.RED_SAND,
-                BlockType.GRAVEL, BlockType.CLAY}) {
+                BlockType.GRAVEL, BlockType.CLAY, BlockType.SANDSTONE, BlockType.RED_SANDSTONE}) {
             assertTrue(NaturalGround.isDiggable(soil), soil.name());
         }
-        for (BlockType rock : new BlockType[] {BlockType.STONE, BlockType.IRON_ORE, BlockType.SANDSTONE,
-                BlockType.LIMESTONE, BlockType.ICE, BlockType.LEAVES, BlockType.BEDROCK}) {
+        for (BlockType rock : new BlockType[] {BlockType.STONE, BlockType.IRON_ORE, BlockType.LIMESTONE,
+                BlockType.ICE, BlockType.LEAVES, BlockType.WOOD, BlockType.BEDROCK}) {
             assertFalse(NaturalGround.isDiggable(rock), rock.name());
         }
         assertFalse(NaturalGround.isDiggable(BlockType.AIR));
@@ -264,7 +265,13 @@ class CampSiteFinderTest {
     void aRockHillGetsNoDen() {
         FakeTerrain t = FakeTerrain.soil();
         hill(t, BlockType.STONE, 3);
-        assertNull(search(t, 0, 0), "goblins dig no rock");
+        CampSitePlan plan = search(t, 0, 0);
+        assertNotNull(plan, "the flat soil beside the hill takes a burrow");
+        for (Vector3i c : plan.dig()) {
+            assertTrue(NaturalGround.isDiggable(t.block(c.x, c.y, c.z)), "goblins dig no rock: " + c);
+        }
+        assertFalse(plan.site().x >= 3 && plan.site().x <= 10 && Math.abs(plan.site().z) <= 4
+                && plan.site().y > TOP, "nothing dug into the rock hill: " + plan.site());
     }
 
     @Test
@@ -287,7 +294,86 @@ class CampSiteFinderTest {
         // A spring inside the hill, right where any den's room would go.
         t.fill(4, TOP + 1, -4, 9, TOP + 2, 4, BlockType.WATER);
         t.fill(3, TOP + 1, -4, 3, TOP + 2, 4, BlockType.DIRT);
-        assertNull(search(t, 0, 0));
+        CampSitePlan plan = search(t, 0, 0);
+        if (plan != null) {
+            for (Vector3i c : plan.dig()) {
+                for (int[] n : new int[][] {{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, 1, 0}}) {
+                    assertFalse(t.block(c.x + n[0], c.y + n[1], c.z + n[2]) == BlockType.WATER,
+                            "nothing dug beside the spring: " + c);
+                }
+            }
+        }
+    }
+
+    // ----- Burrows: flat ground, no hillside ----------------------------------------------------
+
+    @Test
+    void aBurrowIsDugDownIntoFlatSoil() {
+        FakeTerrain t = FakeTerrain.soil();
+        CampSitePlan plan = search(t, 0, 0);
+        assertNotNull(plan, "flat soil, no cave, no hill: they dig down into it");
+        assertTrue(plan.needsDigging());
+        assertTrue(plan.site().y < TOP, "the room is under the ground: " + plan.site());
+        for (Vector3i c : plan.dig()) {
+            assertTrue(NaturalGround.isDiggable(t.block(c.x, c.y, c.z)), "soil only: " + c);
+            t.set(c.x, c.y, c.z, BlockType.AIR);
+        }
+        Vector3i site = plan.site();
+        assertTrue(t.standable(site.x, site.y, site.z) && t.roofed(site.x, site.y, site.z), "a roofed room: " + site);
+        assertTrue(CampSiteFinder.reachesSky(t.walker(), t, site), "and they can walk back up the stair");
+        assertTrue(CampSiteFinder.walkableFrom(t.walker(), new Vector3i(0, TOP + 1, 0), 32).contains(site),
+                "and walk down to it from where they stood");
+    }
+
+    @Test
+    void thinSoilOverRockTakesNoBurrow() {
+        FakeTerrain t = new FakeTerrain();
+        t.fill(-FakeTerrain.SIZE, TOP, -FakeTerrain.SIZE, FakeTerrain.SIZE, TOP, FakeTerrain.SIZE, BlockType.GRASS);
+        assertNull(search(t, 0, 0), "one block of turf over rock: no room for a burrow, and no digging rock");
+    }
+
+    @Test
+    void aBurrowGoesNoDeeperThanItMust() {
+        FakeTerrain t = FakeTerrain.soil();
+        CampSitePlan b = DenPlanner.burrows(t, java.util.List.of(new Vector3i(0, TOP + 1, 0)), c -> true, 1).get(0);
+        assertTrue(b.site().y == TOP - 2, "three steps down leaves a block of ground over the room: " + b.site());
+    }
+
+    // ----- Ranking ---------------------------------------------------------------------------------
+
+    @Test
+    void sealedCavesDoNotCrowdOutAnOverhangTheBandCanWalkUnder() {
+        FakeTerrain t = new FakeTerrain();
+        t.fill(3, TOP + 3, -1, 5, TOP + 3, 1, BlockType.STONE); // a small ledge: it scores well under any cave
+        int sealed = 0;
+        for (int x = -16; x <= 16; x += 8) {
+            for (int z = -16; z <= 16; z += 8) {
+                if (x >= 0 && x <= 8 && Math.abs(z) <= 8) {
+                    continue; // clear of the band and the ledge
+                }
+                room(t, x, z); // deep, roomy, roofed in rock all round: top scores, and no way in
+                sealed++;
+            }
+        }
+        assertTrue(sealed > CampSiteFinder.CANDIDATES_TRIED);
+        CampSitePlan plan = search(t, 0, 0);
+        assertNotNull(plan, "the ledge is still found among " + sealed + " sealed caves");
+        assertFalse(plan.needsDigging());
+        assertTrue(t.roofed(plan.site().x, plan.site().y, plan.site().z) && plan.site().y > TOP, "under the ledge: " + plan.site());
+    }
+
+    @Test
+    void aSearchFromNowhereToStandIsStrandedNotEmpty() {
+        FakeTerrain t = FakeTerrain.soil();
+        CampSiteFinder finder = new CampSiteFinder(t, t.walker(), new Vector3i(0, TOP + 20, 0), cell -> true);
+        while (!finder.step(200)) { }
+        assertNull(finder.result());
+        assertTrue(finder.stranded(), "it never touched the ground: no answer about the ground");
+        CampSiteFinder standing = new CampSiteFinder(new FakeTerrain(), new FakeTerrain().walker(),
+                new Vector3i(0, TOP + 1, 0), cell -> true);
+        while (!standing.step(200)) { }
+        assertNull(standing.result());
+        assertFalse(standing.stranded(), "solid rock all round: an answer, and it is no");
     }
 
     @Test
