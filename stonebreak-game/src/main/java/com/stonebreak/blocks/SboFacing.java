@@ -10,7 +10,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * Generic block facing, switched on per block by its SBO ({@code gameProperties.facing}): the
  * placed block turns so its front points back at the placer. The front is the model's -Z side,
  * Open Mason's convention for every model ({@link BlockMeta#AUTHORED_FRONT}); the stored facing is
- * the way the front points ({@link BlockMeta#turnsOf} turns it into quarter turns). The facing lives
+ * the way the front points ({@link Facing#quarterTurns()} is the turn from the authored front). The facing lives
  * in the cell's {@link BlockMeta} segment, so it composes with whatever state the block's own
  * system keeps (a chest's slots), replicates with every state echo and saves with the cube.
  *

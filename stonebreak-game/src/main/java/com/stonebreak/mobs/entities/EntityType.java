@@ -280,23 +280,6 @@ public enum EntityType {
     }
 
     /**
-     * Yaw offset (degrees) between world-forward (+Z) and the direction this
-     * type's model was authored facing. The single source of truth for model
-     * facing: all rotation code (navigation steering, {@code faceDirection},
-     * awareness sight cones) derives yaw as
-     * {@code atan2(dir.x, dir.z) + getModelYawOffsetDegrees()}.
-     *
-     * <p>Cow, sheep, goblin and vestige SBE models face −Z (180° offset); chicken and everything
-     * else face +Z (no offset).
-     */
-    public float getModelYawOffsetDegrees() {
-        return switch (this) {
-            case COW, SHEEP, GOBLIN, VESTIGE -> 180.0f;
-            default -> 0.0f;
-        };
-    }
-
-    /**
      * How this type rides an animation graph (#460), or null for one posed by named clips from its behaviour state.
      * A type with a spec is graph-animated when its SBE carries a character naming an {@code animGraph}
      * ({@link com.stonebreak.mobs.sbe.MobAnimationSet}). Goblins walk and run on the player's locomotion clips,
@@ -332,13 +315,14 @@ public enum EntityType {
     public static final int TYPE_FLAG_LIVING = 1;
 
     /**
-     * This type as the engine's entity model sees it (OpenMason #114): body size, leg height, model
-     * yaw offset and SBE model id. {@link EntityManager} defines every type in its native world
+     * This type as the engine's entity model sees it (OpenMason #114): body size, leg height and SBE
+     * model id. Every model faces -Z (the model standard, {@code ModelFacing}), so no type carries a
+     * facing correction. {@link EntityManager} defines every type in its native world
      * with it; the engine id of a type is its {@link #ordinal()}.
      */
     public com.openmason.engine.entity.EntityTypeDesc descriptor() {
         return new com.openmason.engine.entity.EntityTypeDesc(width, height, length, legHeight,
-                getModelYawOffsetDegrees(), isLiving ? TYPE_FLAG_LIVING : 0, sbeObjectId);
+                isLiving ? TYPE_FLAG_LIVING : 0, sbeObjectId);
     }
 
     /**

@@ -247,7 +247,7 @@ public class RemotePlayer extends LivingEntity {
         // orientation from it plus the displacement-estimated velocity. Renderers read
         // getBodyYaw()/getHeadYaw()/getHeadPitch() instead of the raw rotation.
         float yawRad = (float) Math.toRadians(rotation.y);
-        lookModelYaw = com.stonebreak.player.PlayerBodyOrientation.modelYawFromDirection(
+        lookModelYaw = com.openmason.engine.model.ModelFacing.yawToward(
                 (float) Math.cos(yawRad), (float) Math.sin(yawRad));
         com.stonebreak.vehicles.Rideable vehicle = getVehicle();
         if (vehicle != null) {

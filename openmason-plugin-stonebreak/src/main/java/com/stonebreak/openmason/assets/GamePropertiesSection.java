@@ -44,7 +44,7 @@ final class GamePropertiesSection implements AssetEditorSection<SBOFormat.Docume
     private final ImInt maxStackSize = new ImInt(64);
     private final ImString category = new ImString(64);
     private final ImBoolean placeable = new ImBoolean(true);
-    // Generic facing: the placed block turns its front (+Z) toward the placer. Off by default.
+    // Generic facing: the placed block turns its front (-Z, the model standard) toward the placer. Off by default.
     private final ImBoolean facing = new ImBoolean(false);
     // Mining (1.9+): block material + minimum tool tier.
     private final ImString material = new ImString(64);

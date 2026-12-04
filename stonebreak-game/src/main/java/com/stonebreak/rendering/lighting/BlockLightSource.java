@@ -72,8 +72,9 @@ enum BlockLightSource {
      * A lit furnace glows from its mouth. The furnace is a solid full block, so the
      * light sits just outside the mouth face rather than at the block centre, where
      * its own voxel would black it out in the shadow and bounce passes. A mouth
-     * sealed by an opaque block emits nothing. Furnaces have no facing: the SBO
-     * authors the mouth on the +Z (south) face in both states.
+     * sealed by an opaque block emits nothing. The mouth is the furnace's front:
+     * authored on -Z like every model's, turned with the cell's facing (the SBO's
+     * "Faces placer", {@link com.stonebreak.blocks.SboFacing}).
      */
     FURNACE(new LightProfile(1.00f, 0.62f, 0.28f, 1.15f, 2.3f, 0.7f)) {
         @Override Iterable<BlockPos> candidates(World world) {
@@ -88,12 +89,22 @@ enum BlockLightSource {
         @Override boolean isEmitting(World world, BlockPos pos) {
             if (!super.isEmitting(world, pos)) return false;
             FurnaceState state = world.getFurnaceRegistry().get(pos);
+            com.stonebreak.blocks.Facing mouth = mouthOf(world, pos);
             return state != null && state.isLit()
-                    && !BlockOpacity.isOpaque(world.getBlockAt(pos.x(), pos.y(), pos.z() + 1));
+                    && !BlockOpacity.isOpaque(world.getBlockAt(pos.x() + mouth.dx(), pos.y(), pos.z() + mouth.dz()));
         }
 
         @Override Vector3f emitterPosition(World world, BlockPos pos, Vector3f out) {
-            return out.set(pos.x() + 0.5f, pos.y() + MOUTH_HEIGHT, pos.z() + 1f + MOUTH_STANDOFF);
+            com.stonebreak.blocks.Facing mouth = mouthOf(world, pos);
+            float reach = 0.5f + MOUTH_STANDOFF;
+            return out.set(pos.x() + 0.5f + mouth.dx() * reach, pos.y() + MOUTH_HEIGHT,
+                    pos.z() + 0.5f + mouth.dz() * reach);
+        }
+
+        /** The way the furnace's mouth (its front) faces: the cell's facing, else the authored front. */
+        private static com.stonebreak.blocks.Facing mouthOf(World world, BlockPos pos) {
+            com.stonebreak.blocks.Facing f = world.getBlockFacing(pos.x(), pos.y(), pos.z());
+            return f != null ? f : com.stonebreak.blocks.BlockMeta.AUTHORED_FRONT;
         }
     };
 

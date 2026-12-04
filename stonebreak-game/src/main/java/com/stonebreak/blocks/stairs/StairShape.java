@@ -114,7 +114,7 @@ public final class StairShape {
      */
     public float maxHeightIn(com.stonebreak.blocks.Facing facing,
                              float minCellX, float minCellZ, float maxCellX, float maxCellZ) {
-        int turns = com.stonebreak.blocks.BlockMeta.turnsOf(facing);
+        int turns = facing == null ? 0 : facing.quarterTurns();
         float[] a = toModelCell(turns, clampToCell(minCellX), clampToCell(minCellZ));
         float[] b = toModelCell(turns, clampToCell(maxCellX), clampToCell(maxCellZ));
         // Quarter turns keep the rectangle axis-aligned; the corners may swap.
@@ -140,7 +140,7 @@ public final class StairShape {
      * collides with these, so a body meets exactly the treads {@link #maxHeightIn} describes.
      */
     public List<float[]> cellBoxes(com.stonebreak.blocks.Facing facing) {
-        int turns = com.stonebreak.blocks.BlockMeta.turnsOf(facing);
+        int turns = facing == null ? 0 : facing.quarterTurns();
         List<float[]> out = new ArrayList<>(plates.size());
         for (Plate plate : plates) {
             float[] a = fromModelCell(turns, plate.minX(), plate.minZ());

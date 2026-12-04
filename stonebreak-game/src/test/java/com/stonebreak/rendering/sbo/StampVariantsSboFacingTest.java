@@ -68,6 +68,10 @@ class StampVariantsSboFacingTest {
         for (String key : cache.variants(type).keySet()) {
             if (key != null) states.add(key);
         }
+        // Every state the SBO names, including one without a model of its own (the furnace's Unlit).
+        for (var st : stamped.get(type).manifest().states()) {
+            if (!states.contains(st.name())) states.add(st.name());
+        }
         assumeTrue(!states.isEmpty(), "the furnace has SBO states");
 
         StampVariants.registerSboFacing(cache, type);
@@ -77,20 +81,21 @@ class StampVariantsSboFacingTest {
             String plainKey = BlockRenderState.meshVariantKey(BlockMeta.withFacing(null, facing));
             BlockStamp plain = plainKey == null ? cache.get(type) : cache.get(type, plainKey);
             assertNotNull(plain, "default model at " + facing);
-            assertTurnedLike(StampRotator.rotateY(cache.get(type), BlockMeta.turnsOf(facing)), plain);
+            assertTurnedLike(StampRotator.rotateY(cache.get(type), facing.quarterTurns()), plain);
             // Each SBO state: its own payload names the variant, the meta turns it.
             for (String state : states) {
                 String raw = BlockMeta.withFacing("furnace:state=" + state + ";in=B:0:0", facing);
                 String key = BlockRenderState.meshVariantKey(raw);
-                BlockStamp turned = cache.get(type, key);
+                BlockStamp turned = key == null ? cache.get(type, state) : cache.get(type, key);
                 assertNotNull(turned, state + " at " + facing + " (key " + key + ")");
-                assertTurnedLike(StampRotator.rotateY(cache.get(type, state), BlockMeta.turnsOf(facing)), turned);
-                if (BlockMeta.turnsOf(facing) != 0) {
+                BlockStamp authored = cache.get(type, state) != null ? cache.get(type, state) : cache.get(type);
+                assertTurnedLike(StampRotator.rotateY(authored, facing.quarterTurns()), turned);
+                if (facing.quarterTurns() != 0) {
                     assertNotSame(cache.get(type, state), turned, "a turned facing is its own model");
                 }
             }
         }
-        assertEquals(BlockMeta.turnsOf(Facing.EAST), com.stonebreak.blocks.BlockFacing.quarterTurnsOfKey(BlockType.CHEST,
+        assertEquals(Facing.EAST.quarterTurns(), com.stonebreak.blocks.BlockFacing.quarterTurnsOfKey(BlockType.CHEST,
                 BlockRenderState.facingKey(states.get(0), Facing.EAST)), "the shape binder reads the turns back");
     }
 

@@ -9,11 +9,13 @@ import com.stonebreak.blocks.Facing;
  * convention stairs and stalagmites use. {@code facing} is the direction the points lean TOWARD,
  * so a wall leans away from whoever put it up: a player places it leaning the way they look, and a
  * goblin camp leans its wall out of the cave mouth. Unknown keys are ignored and a missing or
- * foreign string parses as SOUTH, the authored lean, so walls placed before this existed still draw.
+ * foreign string parses as SOUTH - what a wall without a stored lean has always leaned - so walls placed before
+ * this existed still draw as they did.
  *
  * <p>Like {@link com.stonebreak.blocks.stairs.StairState}, the canonical string doubles as the
  * stamp cache key: the renderer registers the SBO model turned by each facing's quarter turns under
- * {@link #stateStringFor}. The model is authored leaning toward +Z, which is SOUTH.
+ * {@link #stateStringFor}. The lean is the wall's front: the model is authored leaning toward -Z (NORTH, the model
+ * standard), so a facing's {@link Facing#quarterTurns()} turns it to lean that way.
  */
 public record PalisadeState(Facing facing) {
 
@@ -102,8 +104,9 @@ public record PalisadeState(Facing facing) {
      * in a block with {@code facing}: to the side of the stretch the facing points at, or, for a
      * stretch running along the facing itself, to the facing's clockwise side. It depends on the
      * facing and the direction alone, so two neighbours with the same facing always lean the stretch
-     * between them alike. SB_Palisade's multipart pieces are built to this rule (its generator,
-     * {@code gen_diagonal_wall.py}, documents the same table).
+     * between them alike. SB_Palisade's multipart pieces are built to this rule (world-semantic: the
+     * table names sides, so re-authoring the model to the -Z standard swapped its side names and states,
+     * not this rule; the source is the Open Mason project SB_Palisade).
      *
      * @return the lean as an unnormalised {@code {x, z}} direction
      */

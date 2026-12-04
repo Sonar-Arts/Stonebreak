@@ -50,7 +50,7 @@ public final class BlockFacing {
             if (sep < 0) return -1;
             String name = key.substring(sep + 1);
             for (Facing f : Facing.values()) {
-                if (f.name().equals(name)) return BlockMeta.turnsOf(f);
+                if (f.name().equals(name)) return f.quarterTurns();
             }
             return -1;
         }

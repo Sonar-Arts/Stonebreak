@@ -1,22 +1,16 @@
 package com.stonebreak.blocks.stairs;
 
 import com.stonebreak.blocks.BlockMeta;
-import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.Facing;
 import com.stonebreak.blocks.SboFacing;
-import com.stonebreak.world.World;
-import com.stonebreak.world.operations.WorldConfiguration;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Stairs on the generic facing: placement still ascends the way the placer looks, the step profile maps back into
- * the authored model exactly as the stamp is turned, and the legacy {@code stairs:facing=} state migrates onto the
- * block meta ascending the same way.
+ * the authored model exactly as the stamp is turned.
  */
 class StairStateTest {
 
@@ -46,42 +40,6 @@ class StairStateTest {
         }
         assertEquals(Facing.SOUTH, StairState.ascending(null),
                 "no meta: the model as authored in Open Mason - front step at -Z - climbs south (+Z)");
-    }
-
-    @Test
-    void theLegacyFormatIsStillRead() {
-        assertTrue(StairState.isStairState("stairs:facing=NORTH"));
-        assertFalse(StairState.isStairState("door:state=Open;facing=NORTH"));
-        assertFalse(StairState.isStairState(null));
-        assertEquals(Facing.NORTH, StairState.legacyAscending("stairs:facing=NORTH"));
-        assertEquals(Facing.EAST, StairState.legacyAscending("stairs:facing=EAST;half=top"), "unknown keys ignored");
-        assertEquals(Facing.SOUTH, StairState.legacyAscending("stairs:facing=SIDEWAYS"));
-        assertEquals(Facing.SOUTH, StairState.legacyAscending(null));
-    }
-
-    @Test
-    void aSavedLegacyStairMigratesOntoBlockMetaClimbingTheSameWay() {
-        World world = World.createDetached(new WorldConfiguration(), 1L);
-        try {
-            for (Facing climb : Facing.values()) {
-                int x = 2 + climb.quarterTurns();
-                world.setBlockRaw(x, 20, 3, BlockType.OAK_STAIRS);
-                world.setRawBlockStateAt(x, 20, 3, "stairs:facing=" + climb.name());
-            }
-            world.setBlockRaw(9, 20, 3, BlockType.STONE);
-            world.setRawBlockStateAt(9, 20, 3, "stairs:facing=EAST"); // not a stair: left alone
-
-            assertEquals(4, StairState.migrate(world.getCubeAt(2, 20, 3)));
-            for (Facing climb : Facing.values()) {
-                int x = 2 + climb.quarterTurns();
-                assertNull(world.getBlockStateAt(x, 20, 3), "the legacy payload is gone");
-                assertEquals(climb, StairState.ascending(world.getBlockFacing(x, 20, 3)), "climbs " + climb);
-            }
-            assertEquals("stairs:facing=EAST", world.getBlockStateAt(9, 20, 3));
-            assertEquals(0, StairState.migrate(world.getCubeAt(2, 20, 3)), "already migrated");
-        } finally {
-            world.cleanup();
-        }
     }
 
     @Test

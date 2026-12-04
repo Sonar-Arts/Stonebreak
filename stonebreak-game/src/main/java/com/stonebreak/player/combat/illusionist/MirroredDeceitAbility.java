@@ -126,7 +126,7 @@ public class MirroredDeceitAbility {
             @Override
             public float lookYaw() {
                 double yawRad = Math.toRadians(player.getCamera().getYaw());
-                return com.stonebreak.player.PlayerBodyOrientation.modelYawFromDirection(
+                return com.openmason.engine.model.ModelFacing.yawToward(
                         (float) Math.cos(yawRad), (float) Math.sin(yawRad));
             }
         };

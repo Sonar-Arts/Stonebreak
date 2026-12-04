@@ -76,7 +76,7 @@ class ActorPlacementTest {
             Vector3f towardOpponent = layout.home(id.opponent()).sub(layout.home(id)).normalize();
             assertVectorEquals(towardOpponent, renderedForward(at), id + " forward");
             assertVectorEquals(layout.facing(id),
-                    ActorPlacement.facingOf(at.yawDegrees(), ActorPlacement.modelYawOffsetDegrees(id)),
+                    ActorPlacement.facingOf(at.yawDegrees()),
                     id + " facingOf");
             assertTrue(at.yawDegrees() >= 0f && at.yawDegrees() < 360f, "yaw is normalized");
         }
@@ -85,12 +85,13 @@ class ActorPlacementTest {
     @Test
     void yawFollowsTheMobFrameworkConvention() {
         // atan2(dir.x, dir.z) + offset: a +Z-authored model faces +X at 90°, a −Z-authored one at 270°.
-        assertEquals(90f, ActorPlacement.yawDegrees(new Vector3f(1f, 0f, 0f), 0f), EPS);
-        assertEquals(270f, ActorPlacement.yawDegrees(new Vector3f(1f, 0f, 0f), 180f), EPS);
-        assertEquals(0f, ActorPlacement.yawDegrees(new Vector3f(0f, 0f, 5f), 0f), EPS);
+        // The -Z front: east is yaw 270, south 180, north 0.
+        assertEquals(270f, ActorPlacement.yawDegrees(new Vector3f(1f, 0f, 0f)), EPS);
+        assertEquals(180f, ActorPlacement.yawDegrees(new Vector3f(0f, 0f, 5f)), EPS);
+        assertEquals(0f, ActorPlacement.yawDegrees(new Vector3f(0f, 0f, -2f)), EPS);
         // Vertical component and length of the direction do not matter.
-        assertEquals(ActorPlacement.yawDegrees(new Vector3f(1f, 0f, 1f), 180f),
-                ActorPlacement.yawDegrees(new Vector3f(3f, 9f, 3f), 180f), EPS);
+        assertEquals(ActorPlacement.yawDegrees(new Vector3f(1f, 0f, 1f)),
+                ActorPlacement.yawDegrees(new Vector3f(3f, 9f, 3f)), EPS);
     }
 
     @Test

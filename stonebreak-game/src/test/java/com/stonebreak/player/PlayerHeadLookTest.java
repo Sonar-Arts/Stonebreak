@@ -109,12 +109,12 @@ class PlayerHeadLookTest {
             for (int f = 0; f < 60; f++) {
                 body.orient(DT, velocity, front, false, 0f);
                 PlayerBodyOrientation o = body.getBodyOrientation();
-                float headYaw = o.getHeadYaw(PlayerBodyOrientation.modelYawFromDirection(front.x, front.z));
+                float headYaw = o.getHeadYaw(com.openmason.engine.model.ModelFacing.yawToward(front.x, front.z));
                 body.animate(DT, (short) PlayerStateFlags.ON_GROUND, WALK, false, headYaw,
                         o.getHeadPitch(look.pitch()), 0, 0f, PlayerBodyAnimator.Events.NONE);
             }
             assertEquals(look.yaw(), body.getBodyOrientation()
-                    .getHeadYaw(PlayerBodyOrientation.modelYawFromDirection(front.x, front.z)), 1e-3f,
+                    .getHeadYaw(com.openmason.engine.model.ModelFacing.yawToward(front.x, front.z)), 1e-3f,
                     "the local look offset reaches the graph unclamped");
             report.add(checkLook("local", set, body.animator().palette(), look));
             body.animator().close();

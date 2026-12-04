@@ -20,7 +20,7 @@ final class PlayerBodyAnimation {
 
     /** Turns the body (movement / look; a seat overrides it). */
     void orient(float dt, Vector3f velocity, Vector3f cameraFront, boolean seated, float seatYaw) {
-        float lookModelYaw = PlayerBodyOrientation.modelYawFromDirection(cameraFront.x, cameraFront.z);
+        float lookModelYaw = com.openmason.engine.model.ModelFacing.yawToward(cameraFront.x, cameraFront.z);
         bodyOrientation.update(dt, velocity, lookModelYaw);
         if (seated) bodyOrientation.seat(seatYaw);
     }

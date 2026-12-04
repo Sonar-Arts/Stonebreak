@@ -34,7 +34,7 @@ public final class BlockMeta {
     public static final String FACING = "facing";
     public static final String ANIM = "anim";
 
-    /** Which way an unturned model's front points: Open Mason authors every model facing -Z. */
+    /** Which way an unturned model's front points: every model is authored facing -Z (0 quarter turns). */
     public static final Facing AUTHORED_FRONT = Facing.NORTH;
 
     /** What an anim value may be: an SBO state name (words of identifier characters). */
@@ -143,27 +143,15 @@ public final class BlockMeta {
         return null;
     }
 
-    /** Quarter turns about +Y the stored facing asks for; 0 without one. */
+    /** Quarter turns about +Y the stored facing asks for ({@link Facing#quarterTurns()}); 0 without one. */
     public static int quarterTurns(String raw) {
-        return turnsOf(facing(raw));
-    }
-
-    /**
-     * Quarter turns about +Y (JOML {@code rotateY}, as the stamps and the renderer turn) that bring the authored
-     * front ({@link #AUTHORED_FRONT}) round to {@code front}; 0 for null. THE conversion from a stored facing.
-     */
-    public static int turnsOf(Facing front) {
-        return front == null ? 0 : Math.floorMod(front.quarterTurns() - AUTHORED_FRONT.quarterTurns(), 4);
-    }
-
-    /** The front a model turned {@code quarterTurns} points along (inverse of {@link #turnsOf}). */
-    public static Facing frontOf(int quarterTurns) {
-        return Facing.ofQuarterTurns(AUTHORED_FRONT.quarterTurns() + quarterTurns);
+        Facing f = facing(raw);
+        return f == null ? 0 : f.quarterTurns();
     }
 
     /** {@code raw} with its front toward {@code facing}; the authored front (or null) is stored as no facing at all. */
     public static String withFacing(String raw, Facing facing) {
-        return with(raw, FACING, turnsOf(facing) == 0 ? null : facing.name());
+        return with(raw, FACING, facing == null || facing == AUTHORED_FRONT ? null : facing.name());
     }
 
     // ---- animation state -------------------------------------------------------------------------

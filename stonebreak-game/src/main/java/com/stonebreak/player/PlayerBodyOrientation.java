@@ -14,9 +14,9 @@ import org.joml.Vector3f;
  * head's look limits are the player animation graph's ({@code aim} on
  * {@code role:head}, #460), not this class's.
  *
- * <p>All yaw values are in the player model's facing space (degrees). Use
- * {@link #modelYawFromDirection} to convert a world XZ direction (camera front,
- * velocity, …) into this space.
+ * <p>All yaw values are model yaws (degrees): the player model faces -Z like every
+ * model, so {@code ModelFacing.yawToward} converts a world XZ direction (camera
+ * front, velocity, …) into this space.
  */
 public final class PlayerBodyOrientation {
 
@@ -35,7 +35,7 @@ public final class PlayerBodyOrientation {
      * @param dt       frame delta in seconds
      * @param velocity current velocity (only the horizontal X/Z components are used)
      * @param lookYaw  where the player is looking, in model space (see
-     *                 {@link #modelYawFromDirection} applied to the camera front)
+     *                 {@code ModelFacing.yawToward} applied to the camera front)
      */
     public void update(float dt, Vector3f velocity, float lookYaw) {
         if (!bodyYawInitialized) {
@@ -47,7 +47,7 @@ public final class PlayerBodyOrientation {
         float targetYaw;
         if (horizSpeed > WALK_SPEED_THRESHOLD) {
             // Moving: face the horizontal movement direction.
-            targetYaw = modelYawFromDirection(velocity.x, velocity.z);
+            targetYaw = com.openmason.engine.model.ModelFacing.yawToward(velocity.x, velocity.z);
         } else {
             // Idle: face the look direction so the body turns to where the player
             // looks. The head leads via the residual in getHeadYaw().
@@ -63,20 +63,6 @@ public final class PlayerBodyOrientation {
     public void seat(float seatYaw) {
         bodyYaw = seatYaw;
         bodyYawInitialized = true;
-    }
-
-    /**
-     * Converts a world XZ direction into the player model's facing yaw (degrees).
-     *
-     * <p>This uses {@code atan2(dir.x, dir.z)} with the rotation sense of the SBE
-     * renderer and the same {@code +180} model yaw offset the mob framework uses
-     * for cow/sheep ({@code EntityType.getModelYawOffsetDegrees()}): the
-     * {@code SB_Player.sbe} model is authored facing {@code -Z} (like the
-     * cow/sheep models), so the half-turn flip aligns its forward axis with the
-     * travel/look direction.
-     */
-    public static float modelYawFromDirection(float dirX, float dirZ) {
-        return (float) Math.toDegrees(Math.atan2(dirX, dirZ)) + 180.0f;
     }
 
     /** Lower-body facing in model space (degrees); base yaw for the body model. */

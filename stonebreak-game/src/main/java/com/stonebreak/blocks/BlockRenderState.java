@@ -52,7 +52,7 @@ public final class BlockRenderState {
 
     /** The mesh-variant key of payload variant {@code variant} (null = the default model) turned to {@code facing}. */
     public static String facingKey(String variant, com.stonebreak.blocks.Facing facing) {
-        if (BlockMeta.turnsOf(facing) == 0) {
+        if (facing == null || facing.quarterTurns() == 0) {
             return variant;
         }
         return (variant == null ? "" : variant) + BlockMeta.SEP + facing.name();

@@ -27,10 +27,10 @@ class StalagmiteShapeTest {
     @Test
     void hangingMirrorsAboutTheCellCentreAndFacingTurnsLikeTheStamp() {
         float[] box = {0.1f, -0.5f, 0.2f, 0.3f, 1.5f, 0.4f};
-        float[] hung = StalagmiteShape.place(box, new StalagmiteState(2, true, Facing.SOUTH));
+        float[] hung = StalagmiteShape.place(box, new StalagmiteState(2, true, Facing.NORTH)); // unturned
         assertArrayEquals(new float[]{0.1f, -1.5f, 0.2f, 0.3f, 0.5f, 0.4f}, hung, EPS);
-        // One quarter turn (EAST) maps +Z onto +X, as StampRotator does: (x, z) -> (z, -x).
-        float[] east = StalagmiteShape.place(box, new StalagmiteState(2, false, Facing.EAST));
+        // One quarter turn (WEST: the -Z front onto -X) as StampRotator turns: (x, z) -> (z, -x).
+        float[] east = StalagmiteShape.place(box, new StalagmiteState(2, false, Facing.WEST));
         assertArrayEquals(new float[]{0.2f, -0.5f, -0.3f, 0.4f, 1.5f, -0.1f}, east, EPS);
     }
 

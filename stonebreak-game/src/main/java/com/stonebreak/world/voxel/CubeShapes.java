@@ -94,7 +94,9 @@ final class CubeShapes {
             if (b.cosmetic() && !cosmeticOn) {
                 continue;
             }
-            world.bindBlockShape(b.type().getId(), -1, 0, b.shapeId(), 0);
+            // A cell with no state draws turned as its state reads with none (the spiked wall: SOUTH).
+            world.bindBlockShape(b.type().getId(), -1, 0, b.shapeId(),
+                    BlockFacing.quarterTurns(b.type(), null));
             for (String name : states.names()) {
                 bindState(world, b, states.find(name), name, cosmeticOn);
             }

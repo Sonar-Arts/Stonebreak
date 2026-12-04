@@ -313,7 +313,12 @@ public final class CampBuilder {
                             if (empty(terrain, c) && terrain.standable(c.x, c.y, c.z)
                                     && (!roofedOnly || terrain.roofed(c.x, c.y, c.z))
                                     && !keepClear.contains(c) && !reserved.test(c)) {
-                                return new Placement(c, block);
+                                // A block with a front (the bedroll's foot) turns it to the fire.
+                                return com.stonebreak.blocks.SboFacing.enabled(block)
+                                        ? new Placement(c, block, com.stonebreak.blocks.BlockMeta.whole(
+                                                com.stonebreak.blocks.BlockMeta.withFacing(null,
+                                                        com.stonebreak.blocks.SboFacing.frontToward(-dx, -dz))))
+                                        : new Placement(c, block);
                             }
                         }
                     }

@@ -8,9 +8,11 @@
   block 1–4; detail goes in the 16 px texture, not in tiny cubes.
 
 ## Model facing and grounding
-- Author mobs facing a consistent axis and remember it: the game maps model
-  facing per EntityType (cow/sheep were authored −Z, chicken +Z). Pick −Z
-  for new quadrupeds unless told otherwise, and never mix within one model.
+- Every model faces −Z (front −Z, right +X, up +Y) - mobs, players, blocks
+  with a front, vehicles, projectiles. The game has ONE yaw rule and no
+  per-model correction, so a model authored any other way faces wrong in game:
+  re-author it, never offset it. (The editor's "front" camera preset shows the
+  front; imports are turned to −Z by default.)
 - The game anchors a model by its rest-pose lowest point (restMinY): feet are
   planted at position.y − legHeight automatically. So DO ground the model at
   y=0 in the editor, but never fake grounding with a translated body.

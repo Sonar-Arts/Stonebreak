@@ -1449,10 +1449,11 @@ public class Main {
     private boolean autoStairsDone;
 
     /**
-     * {@code -Dstonebreak.autostairs=<seconds>} (stair facing shots): after {@code seconds} the INTEGRATED SERVER lays
-     * a stone stage 3 blocks ahead (cleared above) and puts four oak stairs on it across the view, climbing NORTH,
-     * EAST, SOUTH, WEST from left to right (generic SBO facing, block meta replicated to the client), then a meat
-     * rack (a static model whose state is payload only). Needs a singleplayer/host session. Inert unless set.
+     * {@code -Dstonebreak.autostairs=<seconds>} (model-facing stage): after {@code seconds} the INTEGRATED SERVER
+     * lays a stone stage 3 blocks ahead (cleared above). Row 1: oak stairs climbing NORTH, EAST, SOUTH, WEST left to
+     * right. Row 2: spiked walls leaning the same four ways. Row 3: a furnace, a bedroll and a chest turned toward the
+     * camera, a stalagmite facing EAST, a stone pillar with wall torches on its camera side and its left, and a ground
+     * torch. Everything replicated like any server edit. Needs a singleplayer/host session. Inert unless set.
      */
     private void maybeAutoStairs() {
         String spec = System.getProperty("stonebreak.autostairs");
@@ -1478,11 +1479,12 @@ public class Main {
         final int y = (int) world.topY((int) Math.floor(cam.x), (int) Math.floor(cam.z));
         final int dx = (int) Math.round(-fz), dz = (int) Math.round(fx); // left to right across the view
         final int ax = (int) Math.round(fx), az = (int) Math.round(fz);    // away from the camera
+        final com.stonebreak.blocks.Facing towardCamera = com.stonebreak.blocks.SboFacing.placedFacing((float) fx, (float) fz);
         server.executeOnTick(() -> {
             var sw = server.worldContext().world();
             if (sw == null) return;
             for (int a = -4; a <= 5; a++) {
-                for (int b = -1; b <= 1; b++) {
+                for (int b = -1; b <= 6; b++) {
                     int x = cx + dx * a + ax * b, z = cz + dz * a + az * b;
                     com.stonebreak.world.SimBlockEdits.set(sw, x, y - 1, z, com.stonebreak.blocks.BlockType.STONE);
                     for (int h = 0; h < 3; h++) {
@@ -1491,17 +1493,46 @@ public class Main {
                 }
             }
             for (int i = 0; i < climbs.length; i++) {
+                // Row 1: stairs climbing N, E, S, W.
                 int x = cx + dx * (2 * i - 3), z = cz + dz * (2 * i - 3);
                 if (com.stonebreak.world.SimBlockEdits.set(sw, x, y, z, com.stonebreak.blocks.BlockType.OAK_STAIRS)) {
                     sw.setBlockFacing(x, y, z, com.stonebreak.blocks.stairs.StairState.genericFacing(climbs[i]));
                 }
+                // Row 2: spiked walls leaning N, E, S, W.
+                int wx = x + ax * 2, wz = z + az * 2;
+                com.stonebreak.world.SimBlockEdits.set(sw, wx, y, wz, com.stonebreak.blocks.BlockType.PALISADE,
+                        com.stonebreak.blocks.palisade.PalisadeState.stateStringFor(climbs[i]));
             }
-            int rx = cx + dx * 5, rz = cz + dz * 5; // control: a payload-only static model (meat rack)
-            if (com.stonebreak.world.SimBlockEdits.set(sw, rx, y, rz, com.stonebreak.blocks.BlockType.MEAT_RACK)) {
-                sw.getMeatRackRegistry().onBlockPlaced(sw, rx, y, rz);
+            // Row 3: blocks with a front, each turned toward the camera; a stalagmite; a stone pillar with torches.
+            com.stonebreak.blocks.BlockType[] fronted = {com.stonebreak.blocks.BlockType.FURNACE,
+                    com.stonebreak.blocks.BlockType.BEDROLL, com.stonebreak.blocks.BlockType.CHEST};
+            for (int i = 0; i < fronted.length; i++) {
+                int x = cx + dx * (2 * i - 3) + ax * 4, z = cz + dz * (2 * i - 3) + az * 4;
+                if (com.stonebreak.world.SimBlockEdits.set(sw, x, y, z, fronted[i])) {
+                    if (fronted[i] == com.stonebreak.blocks.BlockType.FURNACE && sw.getFurnaceRegistry() != null) {
+                        sw.getFurnaceRegistry().onBlockPlaced(sw, x, y, z, fronted[i]);
+                    }
+                    if (fronted[i] == com.stonebreak.blocks.BlockType.CHEST) sw.getChestRegistry().onBlockPlaced(sw, x, y, z);
+                    sw.setBlockFacing(x, y, z, towardCamera);
+                }
             }
+            int sx = cx + dx * 3 + ax * 4, sz = cz + dz * 3 + az * 4;
+            com.stonebreak.world.SimBlockEdits.set(sw, sx, y, sz, com.stonebreak.blocks.BlockType.LIMESTONE_STALAGMITE,
+                    new com.stonebreak.blocks.stalagmite.StalagmiteState(1, false, com.stonebreak.blocks.Facing.EAST).toStateString());
+            int px = cx + dx * 5 + ax * 4, pz = cz + dz * 5 + az * 4; // a pillar, torches on its camera side and its left
+            com.stonebreak.world.SimBlockEdits.set(sw, px, y, pz, com.stonebreak.blocks.BlockType.STONE);
+            com.stonebreak.world.SimBlockEdits.set(sw, px, y + 1, pz, com.stonebreak.blocks.BlockType.STONE);
+            com.stonebreak.blocks.BlockType torch = com.stonebreak.blocks.torch.TorchBlock.block();
+            int tx = px - ax, tz = pz - az; // in front of the pillar, toward the camera: hangs off the pillar's wall
+            com.stonebreak.world.SimBlockEdits.set(sw, tx, y + 1, tz, torch, com.stonebreak.blocks.torch.TorchState.side(
+                    com.stonebreak.blocks.torch.TorchState.Facing.fromSideNormal(-ax, -az)).toStateString());
+            int lx = px - dx, lz = pz - dz; // on the pillar's left side
+            com.stonebreak.world.SimBlockEdits.set(sw, lx, y + 1, lz, torch, com.stonebreak.blocks.torch.TorchState.side(
+                    com.stonebreak.blocks.torch.TorchState.Facing.fromSideNormal(-dx, -dz)).toStateString());
+            int gx = px + dx * 2, gz = pz + dz * 2; // and one on the ground
+            com.stonebreak.world.SimBlockEdits.set(sw, gx, y, gz, torch, com.stonebreak.blocks.torch.TorchState.ground().toStateString());
         });
-        System.out.println("[autostairs] stage at " + cx + "," + y + "," + cz + ": stairs climbing N,E,S,W left to right + meat rack");
+        System.out.println("[autostairs] stage at " + cx + "," + y + "," + cz + ": stairs, walls, fronted blocks, stalagmite, torches");
     }
 
     /** The stand-in viewer id the autochest hook opens chests as (no real player has it). */

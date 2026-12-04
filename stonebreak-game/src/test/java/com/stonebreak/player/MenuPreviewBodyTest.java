@@ -67,7 +67,7 @@ class MenuPreviewBodyTest {
             assertNotNull(body);
             assertTrue(body.posed(), "the preview has a body to draw");
             Vector3f look = camera.getLookFront();
-            assertEquals(PlayerBodyOrientation.modelYawFromDirection(look.x, look.z), player.getBodyYaw(), 1e-4f,
+            assertEquals(com.openmason.engine.model.ModelFacing.yawToward(look.x, look.z), player.getBodyYaw(), 1e-4f,
                     "the body faces the player's own look, not the shot's");
             JointPalette got = body.palette();
             JointPalette want = expected.palette();

@@ -53,7 +53,7 @@ class PlayerBodyOrientationTest {
         PlayerBodyOrientation o = new PlayerBodyOrientation();
         // Velocity along +X → model yaw via the shared SBE convention.
         Vector3f velocity = new Vector3f(1f, 0f, 0f);
-        float expected = normalize(PlayerBodyOrientation.modelYawFromDirection(1f, 0f));
+        float expected = normalize(com.openmason.engine.model.ModelFacing.yawToward(1f, 0f));
 
         settle(o, velocity, /*lookYaw*/ 0f);
         assertEquals(expected, normalize(o.getBodyYaw()), 0.5f,

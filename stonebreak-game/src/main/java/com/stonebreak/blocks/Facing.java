@@ -1,35 +1,56 @@
 package com.stonebreak.blocks;
 
 /**
- * A horizontal facing: which way a block's authored front (+Z, SOUTH) has been turned. Shared by the generic SBO
- * facing ({@link SboFacing}, stored in {@link BlockMeta}) and the blocks that keep a facing in their own state
- * (the spiked wall, stalagmites). {@code quarterTurns} is how far the authored model turns about +Y to reach it
- * (JOML {@code rotateY}: one quarter turn takes +Z onto +X).
+ * A horizontal facing: the way a model's front points.
+ *
+ * <p>The model standard: every model (block, mob, item model, vehicle) is authored with its front on -Z, its right on
+ * +X and up +Y - Open Mason's authoring and import convention. An unturned model therefore faces {@link #NORTH}, and
+ * {@link #quarterTurns()} is exactly how far the authored model turns about +Y (JOML {@code rotateY}, as the stamps
+ * and the renderer turn it) to face this way: one quarter turn takes -Z to -X, so NORTH 0, WEST 1, SOUTH 2, EAST 3.
+ * No model carries a correction: a model that does not face -Z is re-authored, not offset.
+ *
+ * <p>Shared by the generic SBO facing ({@link SboFacing}, stored in {@link BlockMeta}) and the blocks that keep a
+ * facing in their own state (the spiked wall leans its front way, stalagmites). Saves store facing NAMES, so this
+ * numbering is free to describe the model standard.
  */
 public enum Facing {
-    SOUTH(0),
-    EAST(1),
-    NORTH(2),
-    WEST(3);
+    NORTH(0, 0, -1),
+    WEST(1, -1, 0),
+    SOUTH(2, 0, 1),
+    EAST(3, 1, 0);
 
     private final int quarterTurns;
+    private final int dx;
+    private final int dz;
 
-    Facing(int quarterTurns) {
+    Facing(int quarterTurns, int dx, int dz) {
         this.quarterTurns = quarterTurns;
+        this.dx = dx;
+        this.dz = dz;
     }
 
-    /** Quarter turns about +Y from the authored (SOUTH) model. */
+    /** Quarter turns about +Y (JOML {@code rotateY}) that bring an authored (-Z front) model round to this facing. */
     public int quarterTurns() {
         return quarterTurns;
     }
 
-    /** The facing {@code quarterTurns} quarter turns on from SOUTH. */
+    /** The world X step this facing points along (-1, 0 or 1). */
+    public int dx() {
+        return dx;
+    }
+
+    /** The world Z step this facing points along (-1, 0 or 1). */
+    public int dz() {
+        return dz;
+    }
+
+    /** The facing of a model turned {@code quarterTurns} quarter turns from its authored front. */
     public static Facing ofQuarterTurns(int quarterTurns) {
         int t = Math.floorMod(quarterTurns, 4);
         for (Facing f : values()) {
             if (f.quarterTurns == t) return f;
         }
-        return SOUTH;
+        return NORTH;
     }
 
     /** The facing a half turn away. */

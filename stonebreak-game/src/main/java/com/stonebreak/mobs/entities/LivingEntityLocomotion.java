@@ -66,14 +66,13 @@ final class LivingEntityLocomotion {
     }
 
     /**
-     * Rotates the owner toward a direction along the shortest arc at its turn speed, honoring
-     * the entity type's model yaw offset.
+     * Rotates the owner toward a direction along the shortest arc at its turn speed: the yaw that
+     * turns its model's -Z front onto the direction (the model standard, {@code ModelFacing}).
      */
     void faceDirection(Vector3f direction, float deltaTime) {
         if (direction.length() < 0.1f) return;
 
-        float targetYaw = (float) Math.toDegrees(Math.atan2(direction.x, direction.z))
-                + owner.getType().getModelYawOffsetDegrees();
+        float targetYaw = com.openmason.engine.model.ModelFacing.yawToward(direction.x, direction.z);
 
         // Smoothly rotate toward target along the shortest arc
         float yawDiff = targetYaw - owner.rotation.y;
@@ -88,11 +87,9 @@ final class LivingEntityLocomotion {
         owner.rotation.y += yawDiff;
     }
 
-    /** The world-space horizontal direction the owner's model front points. */
+    /** The world-space horizontal direction the owner's model front (-Z) points. */
     Vector3f forwardDirection() {
-        float travelYawRad = (float) Math.toRadians(
-                owner.rotation.y - owner.getType().getModelYawOffsetDegrees());
-        return new Vector3f((float) Math.sin(travelYawRad), 0f, (float) Math.cos(travelYawRad));
+        return com.openmason.engine.model.ModelFacing.forward(owner.rotation.y, new Vector3f());
     }
 
     /** A random horizontal unit direction for wandering behavior. */

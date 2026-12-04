@@ -9,11 +9,10 @@ import org.joml.Vector3f;
 /**
  * Where and which way a battle actor's SBE model is drawn. Pure math, GL-free.
  *
- * <p><b>Yaw convention</b> (the same one the mob framework uses, see
- * {@code EntityType.getModelYawOffsetDegrees()} and {@code PlayerBodyOrientation.modelYawFromDirection}):
- * the SBE base transform is {@code T(position) · Ry(yaw) · S(scale)}, so a model authored facing +Z
- * faces world direction {@code d} at {@code yaw = atan2(d.x, d.z)}. A model authored facing −Z needs
- * a half turn on top of that.
+ * <p><b>Yaw convention</b>: the model standard - every model's front is -Z - and its one rule,
+ * {@code ModelFacing}: the SBE base transform is {@code T(position) · Ry(yaw) · S(scale)}, and the yaw
+ * that turns the -Z front onto a world direction is {@code ModelFacing.yawToward}. The monk (the player
+ * model) and the Ice Archon are both authored to it, so no actor carries a correction.
  *
  * <p><b>Vertical convention</b>: the preview render path places the model-space origin at the given
  * position with no ground anchoring, so the lowest rest-pose vertex ({@code restMinY}) is lifted onto
@@ -21,11 +20,6 @@ import org.joml.Vector3f;
  */
 public final class ActorPlacement {
     private ActorPlacement() {}
-
-    /** {@code SB_Player.sbe} is authored facing −Z (same half turn the third-person body uses). */
-    public static final float MONK_MODEL_YAW_OFFSET_DEGREES = 180f;
-    /** {@code SB_Ice_Archon.sbe} is authored facing −Z (asset manifest), the cow/sheep convention. */
-    public static final float ARCHON_MODEL_YAW_OFFSET_DEGREES = 180f;
 
     /**
      * Model-origin position and yaw to hand to the SBE preview renderer.
@@ -39,30 +33,24 @@ public final class ActorPlacement {
         }
     }
 
-    public static float modelYawOffsetDegrees(CombatantId id) {
-        return id == CombatantId.MONK ? MONK_MODEL_YAW_OFFSET_DEGREES : ARCHON_MODEL_YAW_OFFSET_DEGREES;
-    }
-
     /**
      * Yaw that points a model along a world direction.
      *
-     * @param facing                world direction to face (only X/Z are used; need not be normalized)
-     * @param modelYawOffsetDegrees 0 for a model authored facing +Z, 180 for one authored facing −Z
+     * @param facing world direction to face (only X/Z are used; need not be normalized)
      * @return yaw in degrees, normalized to [0, 360)
      */
-    public static float yawDegrees(Vector3f facing, float modelYawOffsetDegrees) {
-        float yaw = (float) Math.toDegrees(Math.atan2(facing.x, facing.z)) + modelYawOffsetDegrees;
+    public static float yawDegrees(Vector3f facing) {
+        float yaw = com.openmason.engine.model.ModelFacing.yawToward(facing.x, facing.z);
         yaw %= 360f;
         return yaw < 0f ? yaw + 360f : yaw;
     }
 
     /**
      * World direction a model drawn at {@code yawDegrees} actually faces: the inverse of
-     * {@link #yawDegrees}, by applying {@code Ry(yaw)} to the authored forward axis.
+     * {@link #yawDegrees}, its -Z front turned by {@code Ry(yaw)}.
      */
-    public static Vector3f facingOf(float yawDegrees, float modelYawOffsetDegrees) {
-        double a = Math.toRadians(yawDegrees - modelYawOffsetDegrees);
-        return new Vector3f((float) Math.sin(a), 0f, (float) Math.cos(a));
+    public static Vector3f facingOf(float yawDegrees) {
+        return com.openmason.engine.model.ModelFacing.forward(yawDegrees, new Vector3f());
     }
 
     /** How far below the floor a fading actor has sunk: 0 when fully present, its whole height when gone. */
@@ -86,6 +74,6 @@ public final class ActorPlacement {
             y -= sinkDepth(pose.presence(), layout.height(id));
         }
         return new Placement(new Vector3f(feet.x, y, feet.z),
-                yawDegrees(layout.facing(id), modelYawOffsetDegrees(id)));
+                yawDegrees(layout.facing(id)));
     }
 }

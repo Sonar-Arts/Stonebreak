@@ -4,6 +4,7 @@ import com.openmason.engine.rendering.RenderOrigin;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.mobs.entities.Arrow;
 import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
 import org.joml.Vector3f;
 
 /**
@@ -25,9 +26,18 @@ final class ArrowRenderer {
     private static final Vector3f WORLD_UP = new Vector3f(0, 1, 0);
     private static final Vector3f WORLD_NORTH = new Vector3f(0, 0, -1);
 
+    /**
+     * The arrow item sprite in the canonical held frame to a projectile model: the arrow art is drawn head to
+     * the top-left, so in the held frame its head lies on -X; a model's front is -Z (the model standard), so a
+     * quarter turn about +Y (JOML: -X onto -Z) makes the sprite a projectile model like any other. The one
+     * sprite-art conversion; the flight path then aims the model's front like every model's.
+     */
+    static final Matrix4fc ARROW_SPRITE_TO_MODEL = new Matrix4f().rotationY((float) Math.toRadians(-90.0));
+
     private final SocketItemQueue queue;
     private final Matrix4f flight = new Matrix4f();
     private final Matrix4f copy = new Matrix4f();
+    private final Vector3f back = new Vector3f();
 
     ArrowRenderer(SocketItemQueue queue) {
         this.queue = queue;
@@ -37,11 +47,11 @@ final class ArrowRenderer {
         Vector3f heading = arrow.heading();
         Vector3f up = Math.abs(heading.y) < NEAR_VERTICAL ? WORLD_UP : WORLD_NORTH;
         org.joml.Vector3d pos = arrow.getPosition();
-        // rotateTowards maps local +Z onto the heading; rotateY(90°) then turns the sprite's
-        // head (-X) onto local +Z.
+        // The model's front (-Z) along the flight path: rotateTowards maps local +Z onto its direction,
+        // so it is handed the reverse of the heading.
         RenderOrigin.modelAt(flight, pos.x, pos.y, pos.z)
-                .rotateTowards(heading, up)
-                .rotateY((float) Math.toRadians(90.0))
+                .rotateTowards(back.set(heading).negate(), up)
+                .mul(ARROW_SPRITE_TO_MODEL)
                 .scale(SCALE);
         queue.add(ItemType.ARROW, null, flight);
         queue.add(ItemType.ARROW, null, copy.set(flight).rotateX((float) Math.toRadians(90.0)));

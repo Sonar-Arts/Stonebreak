@@ -125,7 +125,7 @@ public final class ServerIllusionHandler {
             @Override
             public float lookYaw() {
                 double yawRad = Math.toRadians(sp.yaw());
-                return PlayerBodyOrientation.modelYawFromDirection(
+                return com.openmason.engine.model.ModelFacing.yawToward(
                         (float) Math.cos(yawRad), (float) Math.sin(yawRad));
             }
         };

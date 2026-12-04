@@ -27,9 +27,8 @@ import org.joml.Vector3f;
  * block), the shore probe from water, and the one jump/stroke cooldown. This class is the game's side: Stonebreak's numbers, the mob's body as the
  * engine sees it each call, and applying what the engine decided.
  *
- * <p>Facing always goes through {@code EntityType.getModelYawOffsetDegrees()}, so a mob faces its
- * travel direction whichever way its SBE model was authored (cow and sheep face −Z, chicken and
- * goose face +Z).
+ * <p>Facing is the model standard: every SBE model's front is -Z, so the yaw toward a direction is the
+ * engine's one rule ({@code Steer.yawFor} / {@code ModelFacing}) for every mob - no per-type correction.
  */
 public final class Steering {
 
@@ -54,7 +53,6 @@ public final class Steering {
     private final float rotationSpeedDegPerSec;
     private final float hopBoostSpeed;
     private final float hopDurationSeconds;
-    private final float modelYawOffset;
     private final NavSteering engine;
 
     private final AgentBody body = new AgentBody();
@@ -66,10 +64,9 @@ public final class Steering {
         this.rotationSpeedDegPerSec = rotationSpeedDegPerSec;
         this.hopBoostSpeed = hopBoostSpeed;
         this.hopDurationSeconds = hopDurationSeconds;
-        this.modelYawOffset = entity.getType().getModelYawOffsetDegrees();
         this.engine = NavSteering.create(new SteeringDesc(rotationSpeedDegPerSec, hopBoostSpeed, hopDurationSeconds,
                 JUMP_COOLDOWN_SECONDS, SWIM_STROKE_COOLDOWN_SECONDS, OBSTACLE_LOOK_AHEAD, FOOT_PROBE_LIFT,
-                MAX_SHORE_PROBE_CELLS, modelYawOffset, WorldPhysics.MOB_MASK,
+                MAX_SHORE_PROBE_CELLS, WorldPhysics.MOB_MASK,
                 // A mob that steps a whole block (collision carries it up) never hops one.
                 entity.getMaxStepUp()));
     }
@@ -123,11 +120,11 @@ public final class Steering {
     /**
      * Turns the entity toward {@code direction} at an explicit rate without touching velocity, so
      * behaviours that move outside the ground path (flight) still take their facing from here and
-     * the model-yaw-offset rule stays in exactly one place.
+     * the facing rule stays in exactly one place.
      */
     public void faceDirection(Vector3f direction, float turnSpeedDegPerSec, float deltaTime) {
         Vector3f rotation = entity.getRotation();
-        float target = Steer.yawFor(direction.x, direction.z, modelYawOffset);
+        float target = Steer.yawFor(direction.x, direction.z);
         float yaw = Steer.turn(rotation.y, target, turnSpeedDegPerSec * deltaTime);
         entity.setRotation(new Vector3f(rotation.x, yaw, rotation.z));
     }
@@ -135,10 +132,10 @@ public final class Steering {
     /**
      * How far the entity still has to turn to face {@code direction}, in degrees along the shortest
      * arc. Always non-negative — so a behaviour can wait until a mob is actually pointing somewhere
-     * before acting, without re-deriving the target yaw (and its model offset) itself.
+     * before acting, without re-deriving the target yaw itself.
      */
     public float yawErrorTo(Vector3f direction) {
-        return Steer.yawError(entity.getRotation().y, Steer.yawFor(direction.x, direction.z, modelYawOffset));
+        return Steer.yawError(entity.getRotation().y, Steer.yawFor(direction.x, direction.z));
     }
 
     // ---- the body, both ways ---------------------------------------------------------------------

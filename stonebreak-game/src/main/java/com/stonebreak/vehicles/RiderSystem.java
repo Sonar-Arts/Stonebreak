@@ -105,11 +105,11 @@ public final class RiderSystem {
     }
 
     /**
-     * Entity yaw that faces a rider the seat's way. Seat yaw uses the boat's convention (facing
-     * {@code (-sin, -cos)}); mobs use {@code atan2(dir.x, dir.z) + modelYawOffset}.
+     * Entity yaw that faces a rider the seat's way: the boat and every rider are models facing -Z
+     * (the model standard), so a rider sits at the seat's own yaw.
      */
     static float riderYaw(Entity rider, float seatYaw) {
-        return seatYaw + 180f + rider.getType().getModelYawOffsetDegrees();
+        return seatYaw;
     }
 
     private static void boardBumpingMob(Dinghy boat, List<Entity> entities) {

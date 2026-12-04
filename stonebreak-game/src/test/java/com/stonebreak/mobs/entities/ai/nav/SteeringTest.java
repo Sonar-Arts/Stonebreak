@@ -62,9 +62,9 @@ class SteeringTest {
         assertEquals(-1.0f, mob.getVelocity().y, EPS, "gravity is not steering's business");
     }
 
-    /** Cow and sheep models are authored facing −Z; everything else faces +Z. */
+    /** Every model faces -Z (the model standard): one rule turns every mob, whatever its kind. */
     @Test
-    void facingAppliesTheModelYawOffset() {
+    void everyMobFacesByTheOneModelRule() {
         StubMob goose = new StubMob(EntityType.GOOSE);
         StubMob cow = new StubMob(EntityType.COW);
 
@@ -72,9 +72,10 @@ class SteeringTest {
         steeringFor(goose, 200.0f).faceDirection(new Vector3f(0, 0, 1), 3600.0f, 1.0f);
         steeringFor(cow, 200.0f).faceDirection(new Vector3f(0, 0, 1), 3600.0f, 1.0f);
 
-        assertEquals(0.0f, normalizeDegrees(goose.getRotation().y), 1e-3f);
+        assertEquals(180.0f, Math.abs(normalizeDegrees(goose.getRotation().y)), 1e-3f);
         assertEquals(180.0f, Math.abs(normalizeDegrees(cow.getRotation().y)), 1e-3f);
-        assertEquals(EntityType.GOOSE.getModelYawOffsetDegrees(), 0.0f, EPS);
+        assertEquals(new Vector3f(0, 0, 1).x, goose.getForwardDirection().x, EPS, "its front points the way it turned");
+        assertEquals(1.0f, goose.getForwardDirection().z, EPS);
     }
 
     @Test
@@ -82,10 +83,10 @@ class SteeringTest {
         StubMob mob = new StubMob(EntityType.GOOSE);
         Steering steering = steeringFor(mob, 200.0f);
 
-        // Target is 90 degrees away but only 10 degrees of turn are allowed this tick.
+        // Target (+X: yaw 270) is 90 degrees away but only 10 degrees of turn are allowed this tick.
         steering.faceDirection(new Vector3f(1, 0, 0), 100.0f, 0.1f);
 
-        assertEquals(10.0f, normalizeDegrees(mob.getRotation().y), 1e-3f);
+        assertEquals(-10.0f, normalizeDegrees(mob.getRotation().y), 1e-3f);
     }
 
     @Test
@@ -94,8 +95,8 @@ class SteeringTest {
         Steering steering = steeringFor(mob, 200.0f);
         mob.setRotation(new Vector3f(0, 170.0f, 0));
 
-        // Target yaw is -170; the short way round is +20, not -340.
-        steering.faceDirection(new Vector3f(-0.17365f, 0, -0.98481f), 3600.0f, 1.0f);
+        // Target yaw is -170 (190); the short way round is +20, not -340.
+        steering.faceDirection(new Vector3f(0.17365f, 0, 0.98481f), 3600.0f, 1.0f);
 
         assertEquals(-170.0f, normalizeDegrees(mob.getRotation().y), 0.1f);
     }
@@ -103,7 +104,7 @@ class SteeringTest {
     /**
      * The signal a behaviour waits on before committing to a heading — a goose finishing its turn
      * before it leaves the ground. It must agree with {@code faceDirection} about where "facing
-     * that way" is, offset included, or the wait either never ends or ends pointing wrong.
+     * that way" is, or the wait either never ends or ends pointing wrong.
      */
     @Test
     void yawErrorReportsHowFarIsLeftToTurn() {
@@ -111,7 +112,7 @@ class SteeringTest {
         Steering steering = steeringFor(mob, 200.0f);
 
         assertEquals(90.0f, steering.yawErrorTo(new Vector3f(1, 0, 0)), 1e-3f,
-                "a goose facing +Z is a quarter turn from +X");
+                "a goose at yaw 0 faces -Z, a quarter turn from +X");
 
         steering.faceDirection(new Vector3f(1, 0, 0), 3600.0f, 1.0f);
 
@@ -126,16 +127,16 @@ class SteeringTest {
         mob.setRotation(new Vector3f(0, 170.0f, 0));
 
         // Target yaw is -170: twenty degrees the short way, three hundred and forty the long way.
-        assertEquals(20.0f, steering.yawErrorTo(new Vector3f(-0.17365f, 0, -0.98481f)), 0.1f);
+        assertEquals(20.0f, steering.yawErrorTo(new Vector3f(0.17365f, 0, 0.98481f)), 0.1f);
     }
 
-    /** The offset lives in one place; the error query has to read it from there too. */
+    /** The facing rule lives in one place; the error query reads it from there too. */
     @Test
-    void yawErrorAccountsForTheModelYawOffset() {
+    void yawErrorUsesTheModelRule() {
         StubMob cow = new StubMob(EntityType.COW);
         Steering steering = steeringFor(cow, 200.0f);
 
-        // A cow model is authored facing −Z, so a cow at yaw 0 is already pointing along −Z.
+        // Every model is authored facing −Z, so a cow at yaw 0 is already pointing along −Z.
         assertEquals(0.0f, steering.yawErrorTo(new Vector3f(0, 0, -1)), 1e-3f);
         assertEquals(180.0f, steering.yawErrorTo(new Vector3f(0, 0, 1)), 1e-3f);
     }

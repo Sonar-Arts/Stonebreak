@@ -384,8 +384,7 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
     public boolean isThirdPerson() { return perspective == Perspective.THIRD_PERSON; }
 
     /**
-     * Lower-body facing in the player model's facing space (degrees); see
-     * {@link PlayerBodyOrientation#modelYawFromDirection}. Tracks movement / look
+     * Lower-body facing as a model yaw (degrees; the model standard, {@code ModelFacing}). Tracks movement / look
      * direction, smoothed; the base yaw for the third-person body model.
      */
     public float getBodyYaw() { return bodyAnimation.getBodyOrientation().getBodyYaw(); }
@@ -394,16 +393,16 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
     public float getThirdPersonHeadYaw() {
         Vector3f front = camera.getFront();
         return bodyAnimation.getBodyOrientation()
-                .getHeadYaw(PlayerBodyOrientation.modelYawFromDirection(front.x, front.z));
+                .getHeadYaw(com.openmason.engine.model.ModelFacing.yawToward(front.x, front.z));
     }
 
     /**
      * Third-person head pitch (unclamped: the animation graph's look limits clamp it, #460). The
-     * camera pitch is passed through directly: the third-person body's 180°
-     * facing flip (see {@link PlayerBodyOrientation#modelYawFromDirection}) puts
-     * a {@code rotateY(180°)} in the model's base transform, which inverts the
-     * head bone's local X axis — so {@code rotateX(cameraPitch)} already tilts
-     * the head the same way the camera looks (up→up, down→down).
+     * camera pitch is passed through directly: the body model faces -Z (the model
+     * standard), so its base yaw is half a turn from the camera's look yaw, which
+     * inverts the head bone's local X axis relative to the camera — so
+     * {@code rotateX(cameraPitch)} already tilts the head the same way the camera
+     * looks (up→up, down→down).
      */
     public float getThirdPersonHeadPitch() { return bodyAnimation.getBodyOrientation().getHeadPitch(camera.getPitch()); }
 
@@ -429,7 +428,7 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
                         | com.stonebreak.network.packet.player.PlayerStateFlags.AIRBORNE)
                 : (short) com.stonebreak.network.packet.player.PlayerStateFlags.ON_GROUND;
         bodyAnimation.animate(dt, flags, 0f, false,
-                orientation.getHeadYaw(PlayerBodyOrientation.modelYawFromDirection(look.x, look.z)),
+                orientation.getHeadYaw(com.openmason.engine.model.ModelFacing.yawToward(look.x, look.z)),
                 orientation.getHeadPitch(camera.getPitch()),
                 com.stonebreak.items.held.HeldKind.of(getHeldItem()).graphValue(), 0f,
                 com.stonebreak.player.animation.PlayerBodyAnimator.Events.NONE);

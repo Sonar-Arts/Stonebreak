@@ -66,8 +66,8 @@ class TorchStateTest {
 
     @Test
     void yawRotatesTheAuthoredBaseOntoTheNamedWall() {
-        // The authored Side model's base sits at model z = -0.44 (the −Z wall).
-        Vector3f base = new Vector3f(0f, 0.16f, -0.44f);
+        // The authored Side model (front -Z, the model standard) hangs off the +Z wall: its base sits at z = +0.44.
+        Vector3f base = new Vector3f(0f, 0.16f, 0.44f);
         for (TorchState.Facing f : TorchState.Facing.values()) {
             TorchState s = TorchState.side(f);
             Vector3f world = new Matrix4f()

@@ -693,9 +693,6 @@ public class World {
     /** Runs the built-in and registered install listeners for a cube (detached worlds: call after writing). */
     public void fireInstalled(Cube cube) {
         if (isAuthoritative()) {
-            // Saves from before the generic facing: stairs kept their own "stairs:facing=" state. Rewritten
-            // here, before anything reads the cube or streams it, so clients only ever see block meta.
-            com.stonebreak.blocks.stairs.StairState.migrate(cube);
             waterSim.onCubeInstalled(cube);
             leafDecay.onCubeInstalled(cube);
             saplingGrowth.onCubeInstalled(cube);

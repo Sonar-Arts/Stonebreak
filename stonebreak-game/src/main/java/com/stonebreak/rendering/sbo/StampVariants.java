@@ -81,12 +81,17 @@ public final class StampVariants {
                 }
             }
         }
+        // Every state the SBO names turns too - one without a model of its own (the furnace's Unlit) draws the
+        // default model, so its turned key must exist or a turned cell would fall back to the unturned model.
+        for (String name : sboStateNames(type)) {
+            variants.putIfAbsent(name, base);
+        }
         int registered = 0;
         for (java.util.Map.Entry<String, com.openmason.engine.voxel.stamp.StampMeshProcessor.BlockStamp> v
                 : variants.entrySet()) {
             for (com.stonebreak.blocks.Facing facing
                     : com.stonebreak.blocks.Facing.values()) {
-                int turns = com.stonebreak.blocks.BlockMeta.turnsOf(facing);
+                int turns = facing.quarterTurns();
                 if (turns == 0) continue;
                 cache.put(type, com.stonebreak.blocks.BlockRenderState.facingKey(v.getKey(), facing),
                         com.openmason.engine.voxel.stamp.StampRotator.rotateY(v.getValue(), turns));
@@ -94,6 +99,16 @@ public final class StampVariants {
             }
         }
         LOGGER.debug("[Renderer] Registered {} facing variants for {}", registered, type.name());
+    }
+
+    /** The state names an SBO declares (empty for none / no registry entry). */
+    private static java.util.List<String> sboStateNames(com.stonebreak.blocks.BlockType type) {
+        return com.stonebreak.blocks.registry.BlockRegistry.getInstance().getById(type.getId())
+                .map(e -> e.sboData() != null && e.sboData().manifest() != null
+                        && e.sboData().manifest().states() != null
+                        ? e.sboData().manifest().states().stream().map(s -> s.name()).toList()
+                        : java.util.List.<String>of())
+                .orElse(java.util.List.of());
     }
 
     /**

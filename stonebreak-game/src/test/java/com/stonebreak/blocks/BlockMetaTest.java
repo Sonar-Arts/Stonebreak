@@ -32,6 +32,7 @@ class BlockMetaTest {
         assertEquals(GRID, BlockMeta.payload(raw), "the block's own system never sees the meta");
         assertEquals(Facing.EAST, BlockMeta.facing(raw));
         assertEquals(3, BlockMeta.quarterTurns(raw), "front from -Z (north) round to east: three quarter turns");
+        assertEquals(Facing.EAST.quarterTurns(), BlockMeta.quarterTurns(raw), "the facing's own quarter turns");
         assertEquals("Open", BlockMeta.anim(raw));
         assertEquals("Closed", BlockMeta.anim(BlockMeta.withAnim(raw, "Closed")), "a key is replaced in place");
         assertEquals(Facing.EAST, BlockMeta.facing(BlockMeta.withAnim(raw, "Closed")));
@@ -101,8 +102,10 @@ class BlockMetaTest {
         assertEquals(-1, BlockFacing.quarterTurnsOfKey(BlockType.CHEST, "Open"));
         assertEquals(1, BlockFacing.quarterTurns(BlockType.CHEST, "chest:grid=x^facing=WEST"));
         for (Facing f : Facing.values()) {
-            assertEquals(f, BlockMeta.frontOf(BlockMeta.turnsOf(f)), "turnsOf/frontOf invert for " + f);
+            assertEquals(f, Facing.ofQuarterTurns(f.quarterTurns()), "ofQuarterTurns inverts quarterTurns for " + f);
         }
+        assertEquals(0, Facing.NORTH.quarterTurns(), "the authored -Z front is unturned");
+        assertEquals(1, Facing.WEST.quarterTurns(), "one JOML quarter turn takes -Z to -X");
         assertEquals(0, BlockFacing.quarterTurns(BlockType.STONE, "^facing=WEST"), "only facing blocks turn");
     }
 }

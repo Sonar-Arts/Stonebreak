@@ -149,14 +149,15 @@ class CubeShapesTest {
                     }
                 }
                 w.set(8, 8, 8, wall.getId());
-                int turns = random.nextInt(5) - 1; // -1: no state (the fallback, unturned)
+                int turns = random.nextInt(5) - 1; // -1: no state (the fallback: as the wall's state reads with none)
                 w.setLayer(VoxelLayers.STATE, 8, 8, 8, turns < 0 ? 0 : states.find(names[turns]));
+                int fallback = com.stonebreak.blocks.BlockFacing.quarterTurns(wall, null);
                 int expected = shape.evaluate((x, y, z) -> BlockType.getById(w.get(x, y, z)), 8, 8, 8,
-                        Math.max(turns, 0));
+                        turns < 0 ? fallback : turns);
                 CubeWorld.ShapeCell cell = w.shapeCell(8, 8, 8);
                 String where = "trial " + trial + " turns " + turns;
                 assertTrue(cell.drawsModel(), where);
-                assertEquals(Math.max(turns, 0), cell.quarterTurns(), where);
+                assertEquals(turns < 0 ? fallback : turns, cell.quarterTurns(), where);
                 assertEquals(expected, cell.mask(), where);
             }
         }

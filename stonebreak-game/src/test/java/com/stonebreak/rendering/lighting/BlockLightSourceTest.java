@@ -66,9 +66,15 @@ class BlockLightSourceTest {
     @Test
     void staleRegistryEntryOrSealedMouthEmitsNothing() {
         furnaceBurning(40);
-        when(world.getBlockAt(FURNACE.x(), FURNACE.y(), FURNACE.z() + 1)).thenReturn(BlockType.STONE);
+        // Unturned, the mouth is the furnace's front: -Z (the model standard).
+        when(world.getBlockAt(FURNACE.x(), FURNACE.y(), FURNACE.z() - 1)).thenReturn(BlockType.STONE);
         assertFalse(BlockLightSource.FURNACE.isEmitting(world, FURNACE), "opaque block over the mouth");
-        when(world.getBlockAt(FURNACE.x(), FURNACE.y(), FURNACE.z() + 1)).thenReturn(BlockType.AIR);
+        when(world.getBlockAt(FURNACE.x(), FURNACE.y(), FURNACE.z() + 1)).thenReturn(BlockType.STONE);
+        when(world.getBlockFacing(FURNACE.x(), FURNACE.y(), FURNACE.z())).thenReturn(com.stonebreak.blocks.Facing.WEST);
+        when(world.getBlockAt(FURNACE.x() - 1, FURNACE.y(), FURNACE.z())).thenReturn(BlockType.AIR);
+        assertTrue(BlockLightSource.FURNACE.isEmitting(world, FURNACE), "turned west, its mouth opens west");
+        when(world.getBlockFacing(FURNACE.x(), FURNACE.y(), FURNACE.z())).thenReturn(null);
+        when(world.getBlockAt(FURNACE.x(), FURNACE.y(), FURNACE.z() - 1)).thenReturn(BlockType.AIR);
         when(world.getBlockAt(FURNACE.x(), FURNACE.y(), FURNACE.z())).thenReturn(BlockType.AIR);
         assertFalse(BlockLightSource.FURNACE.isEmitting(world, FURNACE), "broken furnace with a leftover state");
     }
@@ -78,10 +84,16 @@ class BlockLightSourceTest {
         Vector3f p = BlockLightSource.FURNACE.emitterPosition(world, FURNACE, new Vector3f());
         assertEquals(FURNACE.x() + 0.5f, p.x, 1e-6f);
         assertTrue(p.y > FURNACE.y() && p.y < FURNACE.y() + 1, "within the mouth's height");
-        // The SBO authors the mouth on +Z; the light must be in the air cell in front of it,
+        // Unturned, the mouth (the front) is on -Z; the light must be in the air cell in front of it,
         // or the furnace's own voxel occludes it in the shadow and bounce passes.
-        assertEquals(FURNACE.z() + 1, (int) Math.floor(p.z));
-        assertTrue(p.z - (FURNACE.z() + 1) > PointShadowProjection.NEAR, "clear of the face");
+        assertEquals(FURNACE.z() - 1, (int) Math.floor(p.z));
+        assertTrue(FURNACE.z() - p.z > PointShadowProjection.NEAR, "clear of the face");
+
+        // Facing south (turned toward a placer south of it), the light moves with the mouth.
+        when(world.getBlockFacing(FURNACE.x(), FURNACE.y(), FURNACE.z())).thenReturn(com.stonebreak.blocks.Facing.SOUTH);
+        Vector3f s = BlockLightSource.FURNACE.emitterPosition(world, FURNACE, new Vector3f());
+        assertEquals(FURNACE.z() + 1, (int) Math.floor(s.z));
+        assertTrue(s.z - (FURNACE.z() + 1) > PointShadowProjection.NEAR, "clear of the face");
     }
 
     @Test

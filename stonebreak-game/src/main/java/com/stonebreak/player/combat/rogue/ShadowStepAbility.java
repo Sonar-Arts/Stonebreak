@@ -108,13 +108,14 @@ public class ShadowStepAbility {
     }
 
     /**
-     * Teleports the player to one block behind the target, opposite the direction the target faces.
-     * Uses the same yaw-to-forward convention as {@link AwarenessController} (model front is -Z).
+     * Teleports the player to one block behind the target, opposite the direction the target faces
+     * (its model front, the same forward {@link AwarenessController} sees with). The old
+     * {@code (sin, -cos)} here mirrored one axis: a mob facing east or west was "stepped behind" from
+     * its front.
      */
     private void teleportBehind(Player player, LivingEntity target) {
         Vector3d targetPos = target.getPosition();
-        float yaw = (float) Math.toRadians(target.getRotation().y);
-        Vector3f forward = new Vector3f((float) Math.sin(yaw), 0f, (float) -Math.cos(yaw));
+        Vector3f forward = target.getForwardDirection();
         player.setPosition(targetPos.x - forward.x, targetPos.y, targetPos.z - forward.z);
     }
 }

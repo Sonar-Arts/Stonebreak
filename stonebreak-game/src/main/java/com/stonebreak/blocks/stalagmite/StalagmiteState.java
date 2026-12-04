@@ -13,7 +13,8 @@ import com.stonebreak.blocks.Facing;
  * <p>Like {@link com.stonebreak.blocks.stairs.StairState}, the canonical string doubles as
  * the stamp cache key: the renderer registers each size's SBO model flipped and rotated under
  * {@link #toStateString()}, so orientation needs no SBO states of its own. {@code facing}
- * reuses the stair {@link Facing} and its quarter turns; the models are authored facing SOUTH.
+ * reuses the shared {@link Facing} and its quarter turns; the models are authored facing NORTH (-Z, the model
+ * standard). A state without a facing reads SOUTH, as it always has, so saved stalagmites keep their look.
  */
 public record StalagmiteState(int size, boolean hanging, Facing facing) {
 

@@ -13,10 +13,11 @@ import org.joml.Vector3f;
  * for the {@code Side} state (ground torches always parse as NORTH).
  *
  * <p>The torch model is authored centered on the cell's vertical axis (x/z in
- * [-0.5, 0.5]) with the {@code Side} pose leaning off the min-Z wall, so
- * rotating the model about its own origin IS rotating it about the cell center
- * and every facing is a pure yaw: NORTH 0°, WEST 90°, SOUTH 180°, EAST 270°
- * (JOML {@code rotateY}: +90° maps model −Z onto −X).
+ * [-0.5, 0.5]) to the model standard: its front is -Z, so the {@code Side} pose
+ * hangs off the +Z wall and leans out toward -Z. A side torch's front points away
+ * from its wall, so its yaw is that front's {@link com.stonebreak.blocks.Facing}
+ * turned into degrees - rotating about the model origin IS rotating about the cell
+ * center, so every facing is a pure yaw.
  */
 public record TorchState(String renderState, Facing facing) {
 
@@ -30,22 +31,26 @@ public record TorchState(String renderState, Facing facing) {
 
     /** The wall a side torch is attached to, expressed as the cell edge it touches. */
     public enum Facing {
-        NORTH(0f, 0, -1),   // hangs from the block at −Z
-        WEST(90f, -1, 0),   // hangs from the block at −X
-        SOUTH(180f, 0, 1),  // hangs from the block at +Z
-        EAST(270f, 1, 0);   // hangs from the block at +X
+        NORTH(0, -1),   // hangs from the block at −Z
+        WEST(-1, 0),    // hangs from the block at −X
+        SOUTH(0, 1),    // hangs from the block at +Z
+        EAST(1, 0);     // hangs from the block at +X
 
-        private final float yawDegrees;
         private final int wallDx;
         private final int wallDz;
 
-        Facing(float yawDegrees, int wallDx, int wallDz) {
-            this.yawDegrees = yawDegrees;
+        Facing(int wallDx, int wallDz) {
             this.wallDx = wallDx;
             this.wallDz = wallDz;
         }
 
-        public float yawDegrees() { return yawDegrees; }
+        /** The way a torch on this wall faces: away from the wall. */
+        public com.stonebreak.blocks.Facing front() {
+            return com.stonebreak.blocks.Facing.fromLook(-wallDx, -wallDz);
+        }
+
+        /** The model yaw of a torch on this wall: its front's quarter turns, in degrees. */
+        public float yawDegrees() { return 90f * front().quarterTurns(); }
         /** Offset from the torch cell to the block it hangs from. */
         public int wallDx() { return wallDx; }
         public int wallDz() { return wallDz; }
@@ -131,9 +136,12 @@ public record TorchState(String renderState, Facing facing) {
         return SIDE.equals(renderState);
     }
 
-    /** Yaw the renderer spins the (cell-centered) model by. */
+    /** Which way a torch standing on the ground faces: south, the look ground torches have always had. */
+    public static final com.stonebreak.blocks.Facing GROUND_FRONT = com.stonebreak.blocks.Facing.SOUTH;
+
+    /** Yaw the renderer spins the (cell-centered) model by: its front's quarter turns, in degrees. */
     public float yawDegrees() {
-        return isSide() ? facing.yawDegrees() : 0f;
+        return isSide() ? facing.yawDegrees() : 90f * GROUND_FRONT.quarterTurns();
     }
 
     /** Offset from the torch cell to the block that supports it (below, or the wall). */
