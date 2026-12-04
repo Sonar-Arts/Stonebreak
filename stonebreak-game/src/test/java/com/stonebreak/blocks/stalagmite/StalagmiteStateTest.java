@@ -1,7 +1,7 @@
 package com.stonebreak.blocks.stalagmite;
 
 import com.stonebreak.blocks.BlockRenderState;
-import com.stonebreak.blocks.Facing;
+import com.openmason.engine.model.Facing;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -26,10 +26,10 @@ class StalagmiteStateTest {
     }
 
     @Test
-    void missingOrLegacyStatesAreUprightSouth() {
-        assertEquals(new StalagmiteState(1, false, Facing.SOUTH), StalagmiteState.parse(null));
-        assertEquals(new StalagmiteState(2, false, Facing.SOUTH), StalagmiteState.parse("Stalagmite2"));
-        assertEquals(new StalagmiteState(1, false, Facing.SOUTH), StalagmiteState.parse("junk"));
+    void missingOrBareStatesAreTheUprightAuthoredModel() {
+        assertEquals(new StalagmiteState(1, false, Facing.NORTH), StalagmiteState.parse(null));
+        assertEquals(new StalagmiteState(2, false, Facing.NORTH), StalagmiteState.parse("Stalagmite2"));
+        assertEquals(new StalagmiteState(1, false, Facing.NORTH), StalagmiteState.parse("junk"));
         assertEquals("Stalagmite3", new StalagmiteState(3, true, Facing.WEST).sboStateName());
     }
 

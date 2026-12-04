@@ -20,10 +20,10 @@ class BlockRenderStateTest {
         // (StampVariants.registerSboFacing). Distinct facings must stay distinct keys, or they'd share a stamp;
         // the authored facing is the plain model.
         java.util.Set<String> keys = new java.util.HashSet<>();
-        for (com.stonebreak.blocks.Facing climb : com.stonebreak.blocks.Facing.values()) {
+        for (com.openmason.engine.model.Facing climb : com.openmason.engine.model.Facing.values()) {
             keys.add(String.valueOf(BlockRenderState.meshVariantKey(StairState.climbing(climb))));
         }
-        assertEquals(com.stonebreak.blocks.Facing.values().length, keys.size());
+        assertEquals(com.openmason.engine.model.Facing.values().length, keys.size());
         assertTrue(keys.contains("null"), "one facing is the authored model");
     }
 
@@ -68,14 +68,14 @@ class BlockRenderStateTest {
     @Test
     void aStairFacingChangeRemeshes() {
         assertTrue(BlockRenderState.affectsMesh(
-                StairState.climbing(com.stonebreak.blocks.Facing.SOUTH),
-                StairState.climbing(com.stonebreak.blocks.Facing.WEST)));
+                StairState.climbing(com.openmason.engine.model.Facing.SOUTH),
+                StairState.climbing(com.openmason.engine.model.Facing.WEST)));
         // Placement writes the first facing onto a cell that had no state (any turned one remeshes; the stair that
         // climbs south is the model as authored in Open Mason).
         assertTrue(BlockRenderState.affectsMesh(null,
-                StairState.climbing(com.stonebreak.blocks.Facing.NORTH)));
+                StairState.climbing(com.openmason.engine.model.Facing.NORTH)));
         assertFalse(BlockRenderState.affectsMesh(null,
-                StairState.climbing(com.stonebreak.blocks.Facing.SOUTH)));
+                StairState.climbing(com.openmason.engine.model.Facing.SOUTH)));
     }
 
     @Test

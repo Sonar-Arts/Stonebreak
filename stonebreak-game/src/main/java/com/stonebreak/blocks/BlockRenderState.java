@@ -51,7 +51,7 @@ public final class BlockRenderState {
     }
 
     /** The mesh-variant key of payload variant {@code variant} (null = the default model) turned to {@code facing}. */
-    public static String facingKey(String variant, com.stonebreak.blocks.Facing facing) {
+    public static String facingKey(String variant, com.openmason.engine.model.Facing facing) {
         if (facing == null || facing.quarterTurns() == 0) {
             return variant;
         }

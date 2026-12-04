@@ -71,9 +71,9 @@ public final class DinghyPhysics {
 
         float yaw = boat.getYaw() - oars.turnRight() * TURN_RATE * authority * dt;
         boat.setYaw(yaw);
-        double yawRad = Math.toRadians(yaw);
-        float fx = (float) -Math.sin(yawRad);
-        float fz = (float) -Math.cos(yawRad);
+        Vector3f bow = com.openmason.engine.model.ModelFacing.forward(yaw, new Vector3f());
+        float fx = bow.x;
+        float fz = bow.z;
         float push = oars.thrust() * ACCEL * power * authority * dt;
         vel.x += fx * push;
         vel.z += fz * push;

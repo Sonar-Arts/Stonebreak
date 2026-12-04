@@ -163,9 +163,9 @@ public final class AnimatedBlockRenderer {
             if (type == BlockType.OAK_DOOR || DoorState.isDoorState(raw)) {
                 DoorState door = DoorState.parse(raw);
                 renderState = door.renderState();
-                yaw = door.facing().yawDegrees();
-                anchorX = door.facing().anchorOffsetX();
-                anchorZ = door.facing().anchorOffsetZ();
+                yaw = door.yawDegrees();
+                anchorX = door.anchorOffsetX();
+                anchorZ = door.anchorOffsetZ();
             } else if (torch) {
                 // Torch models are authored centered on the cell axis, so the
                 // facing is a pure yaw about the cell center (anchor +0.5).

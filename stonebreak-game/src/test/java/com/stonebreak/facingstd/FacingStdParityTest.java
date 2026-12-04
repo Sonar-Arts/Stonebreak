@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.openmason.engine.model.ModelFacing;
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.blocks.Facing;
+import com.openmason.engine.model.Facing;
 import com.stonebreak.mobs.entities.EntityType;
 import com.stonebreak.mobs.sbe.SbeEntityRegistry;
 import org.junit.jupiter.api.BeforeAll;
@@ -61,12 +61,43 @@ class FacingStdParityTest {
         for (Iterator<String> it = frozen.fieldNames(); it.hasNext(); ) {
             String key = it.next();
             compared++;
-            JsonNode have = got.get(key);
-            if (have == null || !same(frozen.get(key), have)) problems.add(key);
+            JsonNode want = frozen.get(key);
+            JsonNode have = got.get(torchKeyNow(key));
+            if (key.contains("state=Ground")) want = halfTurnAboutTheCell(want);
+            if (have == null || !same(want, have)) problems.add(key);
         }
         assertTrue(compared > 90, "cases compared: " + compared);
         assertTrue(problems.isEmpty(), problems.size() + " cases differ from the frozen game: "
                 + problems.subList(0, Math.min(12, problems.size())));
+    }
+
+    /**
+     * The frozen torch keys name the WALL a side torch hung from; a torch's facing is now its front, the way it
+     * points away from that wall.
+     */
+    private static String torchKeyNow(String frozenKey) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(torch/torch:state=Side;facing=)(\\w+)$")
+                .matcher(frozenKey);
+        return m.matches() ? m.group(1) + Facing.valueOf(m.group(2)).opposite().name() : frozenKey;
+    }
+
+    /**
+     * A ground torch is now drawn as authored (front -Z, no correction); the old game drew the +Z-authored art
+     * unturned. So it is the old capture turned half a turn about the cell's vertical axis (x, z) -> (1 - x, 1 - z);
+     * its box and ember are symmetric about that axis and stay.
+     */
+    private static JsonNode halfTurnAboutTheCell(JsonNode entry) {
+        com.fasterxml.jackson.databind.node.ObjectNode out = entry.deepCopy();
+        StringBuilder sb = new StringBuilder();
+        for (String v : entry.get("vertices").asText().split(" ")) {
+            String[] c = v.split(",");
+            float x = 1f - Float.parseFloat(c[0]);
+            float z = 1f - Float.parseFloat(c[2]);
+            if (!sb.isEmpty()) sb.append(' ');
+            sb.append(String.format(java.util.Locale.ROOT, "%.4f,%s,%.4f", x, c[1], z));
+        }
+        out.put("vertices", sb.toString());
+        return out;
     }
 
     @Test
@@ -128,7 +159,7 @@ class FacingStdParityTest {
     /**
      * The re-authored files are the old ones turned half a turn and nothing else: every vertex (x, z) negated, and
      * the cube face ids relabelled 0<->1, 2<->3 (triangles and mappings alike) so a face on the cell boundary - which
-     * takes its texture by SIDE from the engine's cube face-id convention, 0 = +Z - keeps showing the material of
+     * takes its texture by SIDE from the engine's cube face-id convention - keeps showing the material of
      * the side its geometry came from (the spiked wall's side-named states swapped with their sides).
      */
     @Test

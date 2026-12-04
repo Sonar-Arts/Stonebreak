@@ -1,6 +1,6 @@
 package com.stonebreak.blocks;
 
-import com.stonebreak.blocks.Facing;
+import com.openmason.engine.model.Facing;
 
 import java.util.LinkedHashMap;
 import java.util.Map;

@@ -12,7 +12,7 @@ import com.stonebreak.blocks.BlockRenderState;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.anim.AnimatedBlockRegistry;
 import com.stonebreak.blocks.registry.BlockRegistry;
-import com.stonebreak.blocks.Facing;
+import com.openmason.engine.model.Facing;
 import com.stonebreak.format.sbo.SBOParseResult;
 import org.junit.jupiter.api.Test;
 

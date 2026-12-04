@@ -89,21 +89,21 @@ enum BlockLightSource {
         @Override boolean isEmitting(World world, BlockPos pos) {
             if (!super.isEmitting(world, pos)) return false;
             FurnaceState state = world.getFurnaceRegistry().get(pos);
-            com.stonebreak.blocks.Facing mouth = mouthOf(world, pos);
+            com.openmason.engine.model.Facing mouth = mouthOf(world, pos);
             return state != null && state.isLit()
                     && !BlockOpacity.isOpaque(world.getBlockAt(pos.x() + mouth.dx(), pos.y(), pos.z() + mouth.dz()));
         }
 
         @Override Vector3f emitterPosition(World world, BlockPos pos, Vector3f out) {
-            com.stonebreak.blocks.Facing mouth = mouthOf(world, pos);
+            com.openmason.engine.model.Facing mouth = mouthOf(world, pos);
             float reach = 0.5f + MOUTH_STANDOFF;
             return out.set(pos.x() + 0.5f + mouth.dx() * reach, pos.y() + MOUTH_HEIGHT,
                     pos.z() + 0.5f + mouth.dz() * reach);
         }
 
         /** The way the furnace's mouth (its front) faces: the cell's facing, else the authored front. */
-        private static com.stonebreak.blocks.Facing mouthOf(World world, BlockPos pos) {
-            com.stonebreak.blocks.Facing f = world.getBlockFacing(pos.x(), pos.y(), pos.z());
+        private static com.openmason.engine.model.Facing mouthOf(World world, BlockPos pos) {
+            com.openmason.engine.model.Facing f = world.getBlockFacing(pos.x(), pos.y(), pos.z());
             return f != null ? f : com.stonebreak.blocks.BlockMeta.AUTHORED_FRONT;
         }
     };

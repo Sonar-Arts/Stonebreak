@@ -1,7 +1,7 @@
 package com.stonebreak.blocks.stairs;
 
 import com.stonebreak.blocks.BlockMeta;
-import com.stonebreak.blocks.Facing;
+import com.openmason.engine.model.Facing;
 
 /**
  * Stair facing helpers. Stairs use the generic SBO facing ({@code gameProperties.facing},

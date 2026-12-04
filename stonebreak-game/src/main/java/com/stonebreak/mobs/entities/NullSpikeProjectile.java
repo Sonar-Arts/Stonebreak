@@ -51,7 +51,7 @@ public class NullSpikeProjectile extends Entity {
         this.width = 0.25f;
         this.height = 0.25f;
         this.length = 0.25f;
-        this.rotation.y = (float) Math.toDegrees(Math.atan2(-this.direction.x, -this.direction.z));
+        this.rotation.y = com.openmason.engine.model.ModelFacing.yawToward(this.direction.x, this.direction.z);
         this.scale.set(0.25f, 0.25f, 0.25f);
     }
 

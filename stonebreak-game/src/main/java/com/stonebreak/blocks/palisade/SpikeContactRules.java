@@ -1,7 +1,7 @@
 package com.stonebreak.blocks.palisade;
 
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.blocks.Facing;
+import com.openmason.engine.model.Facing;
 import com.stonebreak.world.World;
 
 import static com.stonebreak.player.PlayerConstants.HEALTH_PER_HEART;
@@ -76,11 +76,6 @@ public final class SpikeContactRules {
 
     /** The horizontal unit vector a facing points along: east +X, south +Z. */
     static float[] direction(Facing facing) {
-        return switch (facing) {
-            case EAST -> new float[] {1, 0};
-            case WEST -> new float[] {-1, 0};
-            case SOUTH -> new float[] {0, 1};
-            case NORTH -> new float[] {0, -1};
-        };
+        return new float[] {facing.dx(), facing.dz()};
     }
 }

@@ -47,19 +47,13 @@ public class BlockIconRenderer {
 
     /**
      * Returns a cached cube mesh for the block type, textured from the block
-     * texture array (display-cube face order mapped to MMS face ids).
+     * texture array, side by side.
      */
     private DisplayMesh getIconCubeMesh(BlockType blockType) {
         return iconCubeMeshes.computeIfAbsent(blockType, bt -> {
-            float[] faceLayers = {
-                blockTextureArray.getBlockFaceLayer(bt, 3), // front +Z
-                blockTextureArray.getBlockFaceLayer(bt, 2), // back -Z
-                blockTextureArray.getBlockFaceLayer(bt, 5), // left -X
-                blockTextureArray.getBlockFaceLayer(bt, 4), // right +X
-                blockTextureArray.getBlockFaceLayer(bt, 0), // top +Y
-                blockTextureArray.getBlockFaceLayer(bt, 1)  // bottom -Y
-            };
-            return displayMeshes.createLayeredCube("icon_cube_" + bt.name(), faceLayers);
+            // Each world side (MMS face) takes the layer the block shows there.
+            return displayMeshes.createLayeredCube("icon_cube_" + bt.name(),
+                    mmsFace -> blockTextureArray.getBlockFaceLayer(bt, mmsFace));
         });
     }
     

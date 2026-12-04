@@ -64,7 +64,7 @@ public final class BlockStateRegistry {
     /** The fixed names in id order (id 1 first). */
     public static List<String> fixedNames() {
         List<String> out = new ArrayList<>(FIXED_IDS);
-        com.stonebreak.blocks.Facing[] facings = com.stonebreak.blocks.Facing.values();
+        com.openmason.engine.model.Facing[] facings = com.openmason.engine.model.Facing.values();
         for (int size = 1; size <= 3; size++) {
             for (int hanging = 0; hanging < 2; hanging++) {
                 for (int facing = 0; facing < 4; facing++) {

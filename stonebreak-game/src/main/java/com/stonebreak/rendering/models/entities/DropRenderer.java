@@ -598,17 +598,9 @@ public class DropRenderer {
      */
     private DisplayMesh getDropCubeMesh(BlockType blockType) {
         return dropCubeMeshes.computeIfAbsent(blockType, bt -> {
-            // Display-cube face order: front(+Z), back(-Z), left(-X), right(+X), top(+Y), bottom(-Y)
-            // mapped to MMS face ids: south(3), north(2), west(5), east(4), top(0), bottom(1).
-            float[] faceLayers = {
-                blockTextureArray.getBlockFaceLayer(bt, 3),
-                blockTextureArray.getBlockFaceLayer(bt, 2),
-                blockTextureArray.getBlockFaceLayer(bt, 5),
-                blockTextureArray.getBlockFaceLayer(bt, 4),
-                blockTextureArray.getBlockFaceLayer(bt, 0),
-                blockTextureArray.getBlockFaceLayer(bt, 1)
-            };
-            return displayMeshes.createLayeredCube("drop_cube_" + bt.name(), faceLayers);
+            // Each world side (MMS face) takes the layer the block shows there.
+            return displayMeshes.createLayeredCube("drop_cube_" + bt.name(),
+                    mmsFace -> blockTextureArray.getBlockFaceLayer(bt, mmsFace));
         });
     }
     

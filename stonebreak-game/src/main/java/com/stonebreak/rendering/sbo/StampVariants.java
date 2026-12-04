@@ -45,15 +45,15 @@ public final class StampVariants {
             if (base == null) {
                 continue;
             }
-            for (com.stonebreak.blocks.Facing facing
-                    : com.stonebreak.blocks.Facing.values()) {
+            for (com.openmason.engine.model.Facing facing
+                    : com.openmason.engine.model.Facing.values()) {
                 String key = com.stonebreak.blocks.BlockRenderState.meshVariantKey(
                         com.stonebreak.blocks.BlockFacing.stateStringFor(type, facing));
                 cache.put(type, key,
                         com.openmason.engine.voxel.stamp.StampRotator.rotateY(base, facing.quarterTurns()));
             }
             LOGGER.debug("[Renderer] Registered {} orientations for {}",
-                    com.stonebreak.blocks.Facing.values().length, type.name());
+                    com.openmason.engine.model.Facing.values().length, type.name());
         }
     }
 
@@ -89,8 +89,8 @@ public final class StampVariants {
         int registered = 0;
         for (java.util.Map.Entry<String, com.openmason.engine.voxel.stamp.StampMeshProcessor.BlockStamp> v
                 : variants.entrySet()) {
-            for (com.stonebreak.blocks.Facing facing
-                    : com.stonebreak.blocks.Facing.values()) {
+            for (com.openmason.engine.model.Facing facing
+                    : com.openmason.engine.model.Facing.values()) {
                 int turns = facing.quarterTurns();
                 if (turns == 0) continue;
                 cache.put(type, com.stonebreak.blocks.BlockRenderState.facingKey(v.getKey(), facing),
@@ -135,8 +135,8 @@ public final class StampVariants {
             com.openmason.engine.voxel.stamp.StampMeshProcessor.BlockStamp hanging =
                     com.openmason.engine.voxel.stamp.StampRotator.flipY(upright);
             for (boolean hang : new boolean[]{false, true}) {
-                for (com.stonebreak.blocks.Facing facing
-                        : com.stonebreak.blocks.Facing.values()) {
+                for (com.openmason.engine.model.Facing facing
+                        : com.openmason.engine.model.Facing.values()) {
                     String key = com.stonebreak.blocks.BlockRenderState.meshVariantKey(
                             new com.stonebreak.blocks.stalagmite.StalagmiteState(size, hang, facing).toStateString());
                     cache.put(type, key, com.openmason.engine.voxel.stamp.StampRotator

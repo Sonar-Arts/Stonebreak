@@ -1,7 +1,7 @@
 package com.stonebreak.blocks;
 
 import com.stonebreak.blocks.palisade.PalisadeState;
-import com.stonebreak.blocks.Facing;
+import com.openmason.engine.model.Facing;
 
 /**
  * The blocks whose model turns with a stored facing - the spiked wall (in its own state string),

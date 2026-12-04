@@ -53,8 +53,8 @@ class SpikeContactRulesTest {
 
     @Test
     void everyFacingPointsItsOwnWay() {
-        assertArrayEquals(new float[] {0, 1}, SpikeContactRules.direction(com.stonebreak.blocks.Facing.SOUTH));
-        assertArrayEquals(new float[] {0, -1}, SpikeContactRules.direction(com.stonebreak.blocks.Facing.NORTH));
-        assertArrayEquals(new float[] {-1, 0}, SpikeContactRules.direction(com.stonebreak.blocks.Facing.WEST));
+        assertArrayEquals(new float[] {0, 1}, SpikeContactRules.direction(com.openmason.engine.model.Facing.SOUTH));
+        assertArrayEquals(new float[] {0, -1}, SpikeContactRules.direction(com.openmason.engine.model.Facing.NORTH));
+        assertArrayEquals(new float[] {-1, 0}, SpikeContactRules.direction(com.openmason.engine.model.Facing.WEST));
     }
 }

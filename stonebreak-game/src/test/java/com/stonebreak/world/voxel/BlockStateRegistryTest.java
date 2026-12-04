@@ -24,7 +24,7 @@ class BlockStateRegistryTest {
     void fixedIdsMatchTheGeneratorLayout() {
         BlockStateRegistry r = new BlockStateRegistry();
         assertEquals(BlockStateRegistry.FIXED_IDS, r.size());
-        com.stonebreak.blocks.Facing[] f = com.stonebreak.blocks.Facing.values();
+        com.openmason.engine.model.Facing[] f = com.openmason.engine.model.Facing.values();
         for (int size = 1; size <= 3; size++) {
             for (int hanging = 0; hanging < 2; hanging++) {
                 for (int facing = 0; facing < 4; facing++) {

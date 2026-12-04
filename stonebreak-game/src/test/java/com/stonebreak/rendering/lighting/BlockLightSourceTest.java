@@ -70,7 +70,7 @@ class BlockLightSourceTest {
         when(world.getBlockAt(FURNACE.x(), FURNACE.y(), FURNACE.z() - 1)).thenReturn(BlockType.STONE);
         assertFalse(BlockLightSource.FURNACE.isEmitting(world, FURNACE), "opaque block over the mouth");
         when(world.getBlockAt(FURNACE.x(), FURNACE.y(), FURNACE.z() + 1)).thenReturn(BlockType.STONE);
-        when(world.getBlockFacing(FURNACE.x(), FURNACE.y(), FURNACE.z())).thenReturn(com.stonebreak.blocks.Facing.WEST);
+        when(world.getBlockFacing(FURNACE.x(), FURNACE.y(), FURNACE.z())).thenReturn(com.openmason.engine.model.Facing.WEST);
         when(world.getBlockAt(FURNACE.x() - 1, FURNACE.y(), FURNACE.z())).thenReturn(BlockType.AIR);
         assertTrue(BlockLightSource.FURNACE.isEmitting(world, FURNACE), "turned west, its mouth opens west");
         when(world.getBlockFacing(FURNACE.x(), FURNACE.y(), FURNACE.z())).thenReturn(null);
@@ -90,7 +90,7 @@ class BlockLightSourceTest {
         assertTrue(FURNACE.z() - p.z > PointShadowProjection.NEAR, "clear of the face");
 
         // Facing south (turned toward a placer south of it), the light moves with the mouth.
-        when(world.getBlockFacing(FURNACE.x(), FURNACE.y(), FURNACE.z())).thenReturn(com.stonebreak.blocks.Facing.SOUTH);
+        when(world.getBlockFacing(FURNACE.x(), FURNACE.y(), FURNACE.z())).thenReturn(com.openmason.engine.model.Facing.SOUTH);
         Vector3f s = BlockLightSource.FURNACE.emitterPosition(world, FURNACE, new Vector3f());
         assertEquals(FURNACE.z() + 1, (int) Math.floor(s.z));
         assertTrue(s.z - (FURNACE.z() + 1) > PointShadowProjection.NEAR, "clear of the face");

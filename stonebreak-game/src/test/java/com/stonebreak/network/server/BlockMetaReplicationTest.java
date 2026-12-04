@@ -5,7 +5,7 @@ import com.openmason.engine.util.BlockPos;
 import com.stonebreak.blocks.BlockMeta;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.container.ChestRegistry;
-import com.stonebreak.blocks.Facing;
+import com.openmason.engine.model.Facing;
 import com.stonebreak.network.packet.player.ContainerActionC2S;
 import com.stonebreak.network.packet.player.ContainerViewC2S;
 import com.stonebreak.network.packet.world.BlockStateS2C;

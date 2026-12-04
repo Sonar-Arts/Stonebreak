@@ -3,7 +3,7 @@ package com.stonebreak.world.voxel;
 import com.openmason.engine.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.container.ChestRegistry;
-import com.stonebreak.blocks.Facing;
+import com.openmason.engine.model.Facing;
 import com.stonebreak.world.World;
 import com.stonebreak.world.operations.WorldConfiguration;
 import org.junit.jupiter.api.AfterEach;

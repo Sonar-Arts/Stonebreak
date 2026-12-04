@@ -120,7 +120,7 @@ class CampBuilderTest {
         assertTrue(!walls.isEmpty(), "stakes at the mouth");
         for (CampBuilder.Placement wall : walls) {
             // The cave opens to the east, so every stake points east, away from the fire.
-            assertEquals(com.stonebreak.blocks.Facing.EAST, PalisadeState.parse(wall.state()).facing(), wall.toString());
+            assertEquals(com.openmason.engine.model.Facing.EAST, PalisadeState.parse(wall.state()).facing(), wall.toString());
         }
     }
 
@@ -145,9 +145,9 @@ class CampBuilderTest {
         FakeTerrain t = cave();
         List<CampBuilder.Placement> built = buildOut(t, CampBuilder.YARD_POPULATION);
         assertTrue(built.stream().anyMatch(p -> p.block() == BlockType.PALISADE
-                && PalisadeState.parse(p.state()).facing() == com.stonebreak.blocks.Facing.NORTH), "a side fence: " + built);
+                && PalisadeState.parse(p.state()).facing() == com.openmason.engine.model.Facing.NORTH), "a side fence: " + built);
         assertTrue(built.stream().anyMatch(p -> p.block() == BlockType.PALISADE
-                && PalisadeState.parse(p.state()).facing() == com.stonebreak.blocks.Facing.SOUTH), "and the other: " + built);
+                && PalisadeState.parse(p.state()).facing() == com.openmason.engine.model.Facing.SOUTH), "and the other: " + built);
         List<Vector3i> out = CampSiteFinder.pathToSky(t.walker(), t, new Vector3i(1, FLOOR, 0));
         assertNotNull(out, "the camp can still walk out");
     }

@@ -49,9 +49,9 @@ class ChestLidTest {
         assertTrue(com.stonebreak.blocks.SboFacing.enabled(BlockType.CHEST), "SB_Chest.sbo sets gameProperties.facing");
         assertFalse(com.stonebreak.blocks.SboFacing.enabled(BlockType.STONE), "off by default");
         // Looking north (-Z) at the spot: the front comes round to face the placer, south.
-        assertEquals(com.stonebreak.blocks.Facing.SOUTH,
+        assertEquals(com.openmason.engine.model.Facing.SOUTH,
                 com.stonebreak.blocks.SboFacing.placedFacing(0f, -1f));
-        assertEquals(com.stonebreak.blocks.Facing.WEST,
+        assertEquals(com.openmason.engine.model.Facing.WEST,
                 com.stonebreak.blocks.SboFacing.placedFacing(1f, 0f));
     }
 
@@ -63,7 +63,7 @@ class ChestLidTest {
             world.setBlockAt(4, 20, 4, BlockType.CHEST);
             world.getChestRegistry().onBlockPlaced(world, 4, 20, 4);
             float[] south = AnimatedBlockShapes.worldAabb(world, 4, 20, 4, BlockType.CHEST);
-            world.setBlockFacing(4, 20, 4, com.stonebreak.blocks.Facing.EAST);
+            world.setBlockFacing(4, 20, 4, com.openmason.engine.model.Facing.EAST);
             float[] east = AnimatedBlockShapes.worldAabb(world, 4, 20, 4, BlockType.CHEST);
             assertEquals(south[3] - south[0], east[5] - east[2], 1e-4f, "a quarter turn swaps width and depth");
             assertEquals(south[5] - south[2], east[3] - east[0], 1e-4f);

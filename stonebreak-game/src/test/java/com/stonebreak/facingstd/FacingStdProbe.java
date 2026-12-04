@@ -22,7 +22,7 @@ import com.openmason.engine.format.omo.OMOReader;
 import com.stonebreak.blocks.BlockFacing;
 import com.stonebreak.blocks.BlockRenderState;
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.blocks.Facing;
+import com.openmason.engine.model.Facing;
 import com.stonebreak.blocks.multipart.MultipartRegistry;
 import com.stonebreak.blocks.multipart.MultipartShape;
 import com.stonebreak.blocks.palisade.PalisadeState;
@@ -137,13 +137,12 @@ final class FacingStdProbe {
     /**
      * The game's texture-array path ({@code TextureArrayAdapter} over {@code BlockTextureArray}) with SBO MATERIAL IDS
      * standing in for layers: every face spans the unit square, a flush face takes the material of the cube face-id
-     * its SIDE names (engine {@code StampFaceConventions}: 0 = +Z, 1 = -Z, 2 = -X, 3 = +X, 4 top, 5 bottom; a state's
+     * its SIDE names (engine {@code StampFaceConventions}; a state's
      * own mapping first, then the base model's), an interior face the material of its own authored face id. So a
      * capture tracks which material lands where, exactly as the game resolves it.
      */
     private static final class Textures implements ITextureCoordProvider, ILayerIndexProvider {
         private static final float[] UNIT = {0f, 0f, 1f, 1f};
-        private static final int[] MMS_TO_GMR = {4, 5, 1, 0, 3, 2}; // top, bottom, north, south, east, west
         private final Map<Integer, SBOParseResult> byId = new java.util.HashMap<>();
 
         Textures(Map<BlockType, SBOParseResult> stamped) {
@@ -158,7 +157,7 @@ final class FacingStdProbe {
         @Override
         public int getBlockFaceLayer(IBlockType blockType, int face) {
             SBOParseResult sbo = byId.get(blockType.getId());
-            return sbo == null ? -1 : material(sbo.faceMappings(), MMS_TO_GMR[face], -1);
+            return sbo == null ? -1 : material(sbo.faceMappings(), sideFaceId(face), -1);
         }
 
         @Override
@@ -166,7 +165,7 @@ final class FacingStdProbe {
             SBOParseResult sbo = byId.get(blockType.getId());
             var state = sbo == null || stateName == null ? null : sbo.stateOmoData().get(stateName);
             int base = getBlockFaceLayer(blockType, face);
-            return state == null ? base : material(state.faceMappings(), MMS_TO_GMR[face], base);
+            return state == null ? base : material(state.faceMappings(), sideFaceId(face), base);
         }
 
         @Override
@@ -181,6 +180,12 @@ final class FacingStdProbe {
                 if (m != Integer.MIN_VALUE) return m;
             }
             return getBlockFaceLayer(blockType, stateName, mmsFace);
+        }
+
+        /** The cube face id the engine's convention gives a world side (MMS face). */
+        private static int sideFaceId(int mmsFace) {
+            return com.openmason.engine.voxel.stamp.render.StampFaceConventions.atlasNameToGmr(
+                    com.openmason.engine.voxel.stamp.render.StampFaceConventions.mmsToAtlasName(mmsFace));
         }
 
         /** The LAST mapping of a face wins, as in {@code BlockTextureArray}. */
@@ -372,11 +377,38 @@ final class FacingStdProbe {
         StampCache cache = rawCache(Map.of(type, sbo));
         Map<String, List<String>> out = new java.util.TreeMap<>();
         out.put("default", triangles(com.openmason.engine.voxel.stamp.StampRotator.rotateY(cache.get(type), turns)));
-        for (var st : sbo.manifest().states()) {
-            var stamp = cache.get(type, st.name());
+        for (String name : stateNames(sbo)) {
+            var stamp = cache.get(type, name);
             if (stamp != null) {
-                out.put(st.name(), triangles(com.openmason.engine.voxel.stamp.StampRotator.rotateY(stamp, turns)));
+                out.put(name, triangles(com.openmason.engine.voxel.stamp.StampRotator.rotateY(stamp, turns)));
             }
+        }
+        return out;
+    }
+
+    /** The state names an SBO declares, in order (none: empty). */
+    static List<String> stateNames(SBOParseResult sbo) {
+        var states = sbo.manifest().states();
+        return states == null ? List.of() : states.stream().map(st -> st.name()).toList();
+    }
+
+    /**
+     * The material each world side shows for the block's default and every SBO state, as the game resolves it by
+     * side (block icons, drops, the cube path): {@code "<state>" -> "top=m bottom=m north=m south=m east=m west=m"}.
+     */
+    static Map<String, String> sideMaterials(BlockType type, SBOParseResult sbo) {
+        Textures tx = new Textures(Map.of(type, sbo));
+        Map<String, String> out = new java.util.TreeMap<>();
+        List<String> states = new ArrayList<>();
+        states.add(null);
+        states.addAll(stateNames(sbo));
+        for (String state : states) {
+            StringBuilder sb = new StringBuilder();
+            for (int mms = 0; mms < 6; mms++) {
+                sb.append(com.openmason.engine.voxel.stamp.render.StampFaceConventions.mmsToAtlasName(mms)).append('=')
+                        .append(tx.getBlockFaceLayer(type, state, mms)).append(' ');
+            }
+            out.put(state == null ? "default" : state, sb.toString().trim());
         }
         return out;
     }
@@ -504,7 +536,7 @@ final class FacingStdProbe {
         Map<String, Object> out = new TreeMap<>();
         List<TorchState> states = new ArrayList<>();
         states.add(TorchState.ground());
-        for (TorchState.Facing f : TorchState.Facing.values()) states.add(TorchState.side(f));
+        for (com.openmason.engine.model.Facing f : com.openmason.engine.model.Facing.values()) states.add(TorchState.side(f));
         for (TorchState st : states) {
             byte[] bytes = sbo.clipBytesFor(st.renderState());
             ParsedAnimClip clip = bytes != null ? new OMAReader().read(bytes) : null;

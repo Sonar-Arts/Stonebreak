@@ -1,7 +1,7 @@
 package com.stonebreak.blocks.palisade;
 
 import com.stonebreak.blocks.BlockRenderState;
-import com.stonebreak.blocks.Facing;
+import com.openmason.engine.model.Facing;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -28,9 +28,9 @@ class PalisadeStateTest {
 
     @Test
     void unreadableStatesLeanTheAuthoredWay() {
-        assertEquals(Facing.SOUTH, PalisadeState.parse(null).facing());
-        assertEquals(Facing.SOUTH, PalisadeState.parse("stairs:facing=EAST").facing());
-        assertEquals(Facing.SOUTH, PalisadeState.parse("palisade:facing=UP").facing());
+        assertEquals(Facing.NORTH, PalisadeState.parse(null).facing());
+        assertEquals(Facing.NORTH, PalisadeState.parse("stairs:facing=EAST").facing());
+        assertEquals(Facing.NORTH, PalisadeState.parse("palisade:facing=UP").facing());
         assertEquals(Facing.WEST, PalisadeState.parse("palisade:junk;facing=west").facing());
         assertFalse(PalisadeState.isPalisadeState("stairs:facing=EAST"));
         assertTrue(PalisadeState.isPalisadeState("palisade:facing=EAST"));

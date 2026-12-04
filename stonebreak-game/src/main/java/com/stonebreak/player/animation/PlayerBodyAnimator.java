@@ -58,6 +58,7 @@ public final class PlayerBodyAnimator implements AutoCloseable {
     private final float[] node = new float[3];
     private final Matrix4f scratch = new Matrix4f();
     private final Vector3f origin = new Vector3f();
+    private final Vector3f lookDir = new Vector3f();
 
     /** How far ahead of the head the look target sits, model units. */
     static final float LOOK_DISTANCE = 64f;
@@ -241,11 +242,12 @@ public final class PlayerBodyAnimator implements AutoCloseable {
      */
     private void aimHead(AnimGraphInstance g, PlayerPoseInputs in) {
         if (set.lookAt < 0) return;
-        double yaw = Math.toRadians(in.headYaw), pitch = Math.toRadians(in.headPitch);
+        double pitch = Math.toRadians(in.headPitch);
         float cp = (float) Math.cos(pitch);
-        float dx = (float) -Math.sin(yaw) * cp;
+        Vector3f forward = com.openmason.engine.model.ModelFacing.forward(in.headYaw, lookDir);
+        float dx = forward.x * cp;
         float dy = (float) Math.sin(pitch);
-        float dz = (float) -Math.cos(yaw) * cp;
+        float dz = forward.z * cp;
         Vector3f head = posed && set.headJoint >= 0 ? palette.worldMatrix(set.headJoint, scratch).getTranslation(origin)
                 : origin.set(set.headRest);
         g.setTarget(set.lookAt, AnimGraphInstance.TARGET_MODEL, head.x + dx * LOOK_DISTANCE, head.y + dy * LOOK_DISTANCE,

@@ -1457,12 +1457,12 @@ public class World {
     }
 
     /** The cell's generic facing ({@link com.stonebreak.blocks.SboFacing}), or null for the authored SOUTH. */
-    public com.stonebreak.blocks.Facing getBlockFacing(long x, long y, long z) {
+    public com.openmason.engine.model.Facing getBlockFacing(long x, long y, long z) {
         return com.stonebreak.blocks.BlockMeta.facing(getRawBlockStateAt(x, y, z));
     }
 
     /** Sets the cell's generic facing (null = the authored SOUTH) and reports it to the block-meta listener. */
-    public void setBlockFacing(long x, long y, long z, com.stonebreak.blocks.Facing facing) {
+    public void setBlockFacing(long x, long y, long z, com.openmason.engine.model.Facing facing) {
         String raw = getRawBlockStateAt(x, y, z);
         String next = com.stonebreak.blocks.BlockMeta.withFacing(raw, facing);
         writeBlockMeta(x, y, z, raw, next);

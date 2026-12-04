@@ -755,7 +755,7 @@ public final class ServerBlockHandler {
                     && com.stonebreak.blocks.palisade.PalisadeState.isPalisadeState(c.placementState())
                     ? com.stonebreak.blocks.palisade.PalisadeState.parse(c.placementState())
                     : new com.stonebreak.blocks.palisade.PalisadeState(
-                            com.stonebreak.blocks.Facing.fromYaw(sp.yaw()))).toStateString();
+                            com.openmason.engine.model.Facing.fromCameraYaw(sp.yaw()))).toStateString();
             world.setBlockStateAt(c.x(), c.y(), c.z(), placed);
             queueStateEcho(c.x(), c.y(), c.z());
         }
@@ -766,7 +766,7 @@ public final class ServerBlockHandler {
         // World.setBlockFacing, whose block-meta listener echoes it on the queued path (after the block
         // batches, so the echo never overtakes the block it belongs to).
         if (incoming != null && prev != incoming && com.stonebreak.blocks.SboFacing.enabled(incoming)) {
-            com.stonebreak.blocks.Facing proposed = c.hasPlacementState()
+            com.openmason.engine.model.Facing proposed = c.hasPlacementState()
                     ? com.stonebreak.blocks.BlockMeta.facing(c.placementState()) : null;
             world.setBlockFacing(c.x(), c.y(), c.z(), proposed != null
                     ? proposed : com.stonebreak.blocks.SboFacing.placedFacing(sp.yaw()));
@@ -829,7 +829,7 @@ public final class ServerBlockHandler {
                     && c.placementState().startsWith(com.stonebreak.blocks.stalagmite.StalagmiteState.STATE_PREFIX)
                     ? com.stonebreak.blocks.stalagmite.StalagmiteState.parse(c.placementState()).withSize(1)
                     : new com.stonebreak.blocks.stalagmite.StalagmiteState(1, false,
-                            com.stonebreak.blocks.Facing.fromYaw(sp.yaw()));
+                            com.openmason.engine.model.Facing.fromCameraYaw(sp.yaw()));
             world.setBlockStateAt(c.x(), c.y(), c.z(), placed.toStateString());
             queueStateEcho(c.x(), c.y(), c.z());
         }

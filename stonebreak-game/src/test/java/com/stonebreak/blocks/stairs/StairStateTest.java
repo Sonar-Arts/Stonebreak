@@ -1,7 +1,7 @@
 package com.stonebreak.blocks.stairs;
 
 import com.stonebreak.blocks.BlockMeta;
-import com.stonebreak.blocks.Facing;
+import com.openmason.engine.model.Facing;
 import com.stonebreak.blocks.SboFacing;
 import org.junit.jupiter.api.Test;
 

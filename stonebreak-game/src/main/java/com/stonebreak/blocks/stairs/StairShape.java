@@ -86,7 +86,7 @@ public final class StairShape {
             return 0f;
         }
         // The generic facing (block meta); a stair without one is unturned.
-        com.stonebreak.blocks.Facing facing = facingAt(world, x, y, z);
+        com.openmason.engine.model.Facing facing = facingAt(world, x, y, z);
         return of(type).maxHeightIn(facing,
                 (float) (clippedMinX - x), (float) (clippedMinZ - z), (float) (clippedMaxX - x), (float) (clippedMaxZ - z));
     }
@@ -99,7 +99,7 @@ public final class StairShape {
      * @param cellX  X within the cell, {@code [0,1]}
      * @param cellZ  Z within the cell, {@code [0,1]}
      */
-    public float heightAt(com.stonebreak.blocks.Facing facing, float cellX, float cellZ) {
+    public float heightAt(com.openmason.engine.model.Facing facing, float cellX, float cellZ) {
         return maxHeightIn(facing, cellX, cellZ, cellX, cellZ);
     }
 
@@ -112,7 +112,7 @@ public final class StairShape {
      * @param facing the placed stair's facing
      * @return height above the cell floor in {@code [0,1]}, 0 when nothing overlaps
      */
-    public float maxHeightIn(com.stonebreak.blocks.Facing facing,
+    public float maxHeightIn(com.openmason.engine.model.Facing facing,
                              float minCellX, float minCellZ, float maxCellX, float maxCellZ) {
         int turns = facing == null ? 0 : facing.quarterTurns();
         float[] a = toModelCell(turns, clampToCell(minCellX), clampToCell(minCellZ));
@@ -139,7 +139,7 @@ public final class StairShape {
      * x/y/z) for a placed facing — each step plate from the cell floor up to its top. Physics
      * collides with these, so a body meets exactly the treads {@link #maxHeightIn} describes.
      */
-    public List<float[]> cellBoxes(com.stonebreak.blocks.Facing facing) {
+    public List<float[]> cellBoxes(com.openmason.engine.model.Facing facing) {
         int turns = facing == null ? 0 : facing.quarterTurns();
         List<float[]> out = new ArrayList<>(plates.size());
         for (Plate plate : plates) {
@@ -152,7 +152,7 @@ public final class StairShape {
     }
 
     /** The stair's generic facing at a cell (its block meta); null when it has none (unturned). */
-    public static com.stonebreak.blocks.Facing facingAt(com.stonebreak.world.World world, long x, long y, long z) {
+    public static com.openmason.engine.model.Facing facingAt(com.stonebreak.world.World world, long x, long y, long z) {
         return com.stonebreak.blocks.BlockMeta.facing(world.getRawBlockStateAt(x, y, z));
     }
 

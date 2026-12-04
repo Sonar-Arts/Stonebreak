@@ -57,7 +57,7 @@ public class FireBolt extends Entity {
         this.height = 0.3f;
         this.length = 0.3f;
         // Face the travel direction
-        this.rotation.y = (float) Math.toDegrees(Math.atan2(-this.direction.x, -this.direction.z));
+        this.rotation.y = com.openmason.engine.model.ModelFacing.yawToward(this.direction.x, this.direction.z);
         // Scale the visual cube to match bounding box
         this.scale.set(0.3f, 0.3f, 0.3f);
     }

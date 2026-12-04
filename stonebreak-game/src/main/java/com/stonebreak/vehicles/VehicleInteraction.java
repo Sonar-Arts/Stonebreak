@@ -69,7 +69,7 @@ public final class VehicleInteraction {
             return true;
         }
         Vector3f front = player.getCamera().getFront();
-        float yaw = (float) Math.toDegrees(Math.atan2(-front.x, -front.z));
+        float yaw = com.openmason.engine.model.ModelFacing.yawToward(front.x, front.z);
         if (MultiplayerSession.sendVehiclePlace(pos, yaw)) {
             player.getInventory().removeItem(ItemType.DINGHY, 1);
         }

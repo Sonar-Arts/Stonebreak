@@ -1,5 +1,7 @@
 package com.stonebreak.blocks.torch;
 
+import com.openmason.engine.model.Facing;
+
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.util.DropUtil;
 import com.stonebreak.world.ServerMutationSinks;
@@ -170,16 +172,16 @@ class TorchPopTest {
         blocks.put(key(5, 5, 5), BlockType.STONE);
         assertTrue(TorchBlock.isSupported(w, 5, 6, 5, TorchState.ground()));
         // Side torch hanging from a door: unsupported (its wall cell is the door).
-        placeTorch(6, 5, 5, TorchState.side(TorchState.Facing.WEST).toStateString());
+        placeTorch(6, 5, 5, TorchState.side(Facing.EAST).toStateString());
         blocks.put(key(5, 5, 5), BlockType.OAK_DOOR);
-        assertFalse(TorchBlock.isSupported(w, 6, 5, 5, TorchState.side(TorchState.Facing.WEST)));
+        assertFalse(TorchBlock.isSupported(w, 6, 5, 5, TorchState.side(Facing.EAST)));
         // Hanging from stone: supported.
         blocks.put(key(5, 5, 5), BlockType.STONE);
-        assertTrue(TorchBlock.isSupported(w, 6, 5, 5, TorchState.side(TorchState.Facing.WEST)));
+        assertTrue(TorchBlock.isSupported(w, 6, 5, 5, TorchState.side(Facing.EAST)));
         // validatePlacement follows isSupported: leaf support → null.
         blocks.put(key(5, 5, 5), BlockType.LEAVES);
         assertNull(TorchBlock.validatePlacement(w, 6, 5, 5,
-                TorchState.side(TorchState.Facing.WEST).toStateString()));
+                TorchState.side(Facing.EAST).toStateString()));
     }
 
     @Test
@@ -189,10 +191,10 @@ class TorchPopTest {
         // Ground torch above, support IS C.
         placeTorch(5, 6, 5, TorchState.ground().toStateString());
         // Side torches on all four faces, each hanging from C.
-        placeTorch(6, 5, 5, TorchState.side(TorchState.Facing.WEST).toStateString());
-        placeTorch(4, 5, 5, TorchState.side(TorchState.Facing.EAST).toStateString());
-        placeTorch(5, 5, 6, TorchState.side(TorchState.Facing.NORTH).toStateString());
-        placeTorch(5, 5, 4, TorchState.side(TorchState.Facing.SOUTH).toStateString());
+        placeTorch(6, 5, 5, TorchState.side(Facing.EAST).toStateString());
+        placeTorch(4, 5, 5, TorchState.side(Facing.WEST).toStateString());
+        placeTorch(5, 5, 6, TorchState.side(Facing.SOUTH).toStateString());
+        placeTorch(5, 5, 4, TorchState.side(Facing.NORTH).toStateString());
         // A foreign-support torch adjacent to C: its support ISN'T C → ignored.
         placeTorch(6, 6, 5, TorchState.ground().toStateString()); // support (6,5,5)
         assertEquals(List.of(new Vector3i(5, 6, 5), new Vector3i(6, 5, 5), new Vector3i(4, 5, 5),
@@ -210,7 +212,7 @@ class TorchPopTest {
         // fires, even though door-mounted torches hang off it.
         blocks.put(key(C.x, C.y, C.z), BlockType.OAK_DOOR);
         placeTorch(5, 6, 5, TorchState.ground().toStateString());
-        placeTorch(6, 5, 5, TorchState.side(TorchState.Facing.WEST).toStateString());
+        placeTorch(6, 5, 5, TorchState.side(Facing.EAST).toStateString());
         assertEquals(List.of(), TorchBlock.findUnsupported(w, C.x, C.y, C.z));
         // treatCellAsNonSupport asserts the swung-away door no longer holds things up.
         assertEquals(List.of(new Vector3i(5, 6, 5), new Vector3i(6, 5, 5)),
@@ -274,8 +276,8 @@ class TorchPopTest {
     void popUnsupportedMultipleTorches() {
         World w = mockWorld(true);
         placeTorch(5, 6, 5, TorchState.ground().toStateString());
-        placeTorch(6, 5, 5, TorchState.side(TorchState.Facing.WEST).toStateString());
-        placeTorch(5, 5, 6, TorchState.side(TorchState.Facing.NORTH).toStateString());
+        placeTorch(6, 5, 5, TorchState.side(Facing.EAST).toStateString());
+        placeTorch(5, 5, 6, TorchState.side(Facing.SOUTH).toStateString());
         blocks.put(key(C.x, C.y, C.z), BlockType.AIR);
 
         List<Vector3d> drops = recordDrops(() ->

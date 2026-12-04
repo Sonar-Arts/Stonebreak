@@ -1,5 +1,8 @@
 package com.stonebreak.blocks.door;
 
+import com.stonebreak.blocks.BlockMeta;
+import com.openmason.engine.model.Facing;
+
 /**
  * Immutable parsed form of a door block's per-position state string.
  *
@@ -9,8 +12,11 @@ package com.stonebreak.blocks.door;
  * authored in {@code SB_Oak_Door.sbo}), which selects the animation clip; the
  * facing is fixed at placement and orients the dynamically drawn model.
  *
- * <p>Unknown keys are ignored and missing keys fall back to defaults
- * (Closed / NORTH), so the format is forward-compatible.
+ * <p>{@code facing} is the one block {@link Facing}: the way the door's front points. The model is authored to
+ * the model standard - front -Z, the closed panel on the cell's -Z (min-Z) edge - with its origin at the cell's
+ * min corner (the hinge geometry wants it there), so the renderer turns it about the cell centre: the panel rests
+ * on the edge its facing names. Placement points the front at the placer, so the door hugs the opening from their
+ * side. Unknown keys are ignored and missing keys fall back to Closed / the authored front.
  */
 public record DoorState(String renderState, Facing facing) {
 
@@ -19,60 +25,12 @@ public record DoorState(String renderState, Facing facing) {
     public static final String OPEN = "Open";
     public static final String CLOSED = "Closed";
 
-    /**
-     * Which cell edge the closed panel rests against. {@code yawDegrees} spins
-     * the model about the cell's vertical center axis; since the renderer's
-     * base transform rotates about the model origin (the cell corner), the
-     * anchor offset re-positions that origin so the rotation is effectively
-     * center-of-cell: {@code position = corner + C - R(yaw)*C, C = (0.5, 0, 0.5)}.
-     */
-    public enum Facing {
-        NORTH(0f, 0f, 0f),    // panel on the min-Z edge
-        WEST(90f, 0f, 1f),    // min-X edge
-        SOUTH(180f, 1f, 1f),  // max-Z edge
-        EAST(270f, 1f, 0f);   // max-X edge
-
-        private final float yawDegrees;
-        private final float anchorOffsetX;
-        private final float anchorOffsetZ;
-
-        Facing(float yawDegrees, float anchorOffsetX, float anchorOffsetZ) {
-            this.yawDegrees = yawDegrees;
-            this.anchorOffsetX = anchorOffsetX;
-            this.anchorOffsetZ = anchorOffsetZ;
-        }
-
-        public float yawDegrees() { return yawDegrees; }
-        public float anchorOffsetX() { return anchorOffsetX; }
-        public float anchorOffsetZ() { return anchorOffsetZ; }
-
-        public static Facing fromString(String s) {
-            if (s != null) {
-                for (Facing f : values()) {
-                    if (f.name().equalsIgnoreCase(s)) return f;
-                }
-            }
-            return NORTH;
-        }
-
-        /**
-         * The cell edge nearest to a viewer at {@code (fromX, fromZ)} —
-         * placement puts the closed panel against the edge the placer is
-         * standing on, so the door hugs the opening from their side.
-         */
-        public static Facing nearestEdge(double fromX, double fromZ, int cellX, int cellZ) {
-            double dx = fromX - (cellX + 0.5);
-            double dz = fromZ - (cellZ + 0.5);
-            if (Math.abs(dx) > Math.abs(dz)) {
-                return dx > 0 ? EAST : WEST;
-            }
-            return dz > 0 ? SOUTH : NORTH;
-        }
-    }
+    /** The pivot a door turns about: the cell's vertical centre axis, in the corner-origin model's space. */
+    private static final float CELL_CENTRE = 0.5f;
 
     public DoorState {
         renderState = OPEN.equalsIgnoreCase(renderState) ? OPEN : CLOSED;
-        facing = facing == null ? Facing.NORTH : facing;
+        facing = facing == null ? BlockMeta.AUTHORED_FRONT : facing;
     }
 
     /** True when {@code raw} is a door state string. */
@@ -82,11 +40,11 @@ public record DoorState(String renderState, Facing facing) {
 
     /**
      * Parse a raw state string; tolerant of nulls, foreign prefixes and
-     * unknown keys — anything unreadable falls back to Closed / NORTH.
+     * unknown keys — anything unreadable falls back to Closed / the authored front.
      */
     public static DoorState parse(String raw) {
         String state = CLOSED;
-        Facing facing = Facing.NORTH;
+        Facing facing = BlockMeta.AUTHORED_FRONT;
         if (isDoorState(raw)) {
             for (String pair : raw.substring(STATE_PREFIX.length()).split(";")) {
                 int eq = pair.indexOf('=');
@@ -95,7 +53,7 @@ public record DoorState(String renderState, Facing facing) {
                 String value = pair.substring(eq + 1).trim();
                 switch (key) {
                     case "state" -> state = value;
-                    case "facing" -> facing = Facing.fromString(value);
+                    case "facing" -> facing = Facing.parse(value, BlockMeta.AUTHORED_FRONT);
                     default -> { /* forward-compat: ignore unknown keys */ }
                 }
             }
@@ -116,9 +74,27 @@ public record DoorState(String renderState, Facing facing) {
         return new DoorState(isOpen() ? CLOSED : OPEN, facing);
     }
 
-    /** Initial state written at placement: closed, panel on the placer's edge. */
+    /** Initial state written at placement: closed, front (and panel) toward the placer's edge. */
     public static DoorState placed(double placerX, double placerZ, int cellX, int cellZ) {
-        return new DoorState(CLOSED, Facing.nearestEdge(placerX, placerZ, cellX, cellZ));
+        return new DoorState(CLOSED, Facing.fromLook((float) (placerX - (cellX + 0.5)), (float) (placerZ - (cellZ + 0.5))));
+    }
+
+    /** The model yaw: the facing's quarter turns, in degrees. */
+    public float yawDegrees() {
+        return 90f * facing.quarterTurns();
+    }
+
+    /**
+     * Where the corner-origin model's origin goes, relative to the cell's min corner, so that turning it by
+     * {@link #yawDegrees()} turns it about the cell centre: {@code C - R(yaw) C}, {@code C = (0.5, 0.5)}.
+     */
+    public float anchorOffsetX() {
+        return CELL_CENTRE - turn(CELL_CENTRE, CELL_CENTRE)[0];
+    }
+
+    /** See {@link #anchorOffsetX()}. */
+    public float anchorOffsetZ() {
+        return CELL_CENTRE - turn(CELL_CENTRE, CELL_CENTRE)[1];
     }
 
     // ---------- model-tied collision ----------
@@ -134,23 +110,23 @@ public record DoorState(String renderState, Facing facing) {
      * @return world-space {@code {minX,minY,minZ,maxX,maxY,maxZ}}
      */
     public float[] modelBoxToWorld(float[] modelBox, int blockX, int blockY, int blockZ) {
-        float[] a = rotateByFacing(modelBox[0], modelBox[2]);
-        float[] b = rotateByFacing(modelBox[3], modelBox[5]);
-        float baseX = blockX + facing.anchorOffsetX();
-        float baseZ = blockZ + facing.anchorOffsetZ();
+        float[] a = turn(modelBox[0], modelBox[2]);
+        float[] b = turn(modelBox[3], modelBox[5]);
+        float baseX = blockX + anchorOffsetX();
+        float baseZ = blockZ + anchorOffsetZ();
         return new float[]{
                 baseX + Math.min(a[0], b[0]), blockY + modelBox[1], baseZ + Math.min(a[1], b[1]),
                 baseX + Math.max(a[0], b[0]), blockY + modelBox[4], baseZ + Math.max(a[1], b[1])
         };
     }
 
-    /** Rotate a model-space (x, z) by the facing yaw (JOML rotateY convention). */
-    private float[] rotateByFacing(float x, float z) {
-        return switch (facing) {
-            case NORTH -> new float[]{x, z};
-            case WEST -> new float[]{z, -x};   // +90°
-            case SOUTH -> new float[]{-x, -z}; // 180°
-            case EAST -> new float[]{-z, x};   // 270°
+    /** A model-space (x, z) turned by the facing's quarter turns (JOML rotateY: one turn takes (x, z) to (z, -x)). */
+    private float[] turn(float x, float z) {
+        return switch (facing.quarterTurns()) {
+            case 1 -> new float[]{z, -x};
+            case 2 -> new float[]{-x, -z};
+            case 3 -> new float[]{-z, x};
+            default -> new float[]{x, z};
         };
     }
 }

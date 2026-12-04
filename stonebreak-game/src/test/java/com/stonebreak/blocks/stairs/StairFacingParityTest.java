@@ -12,7 +12,7 @@ import com.openmason.engine.voxel.stamp.render.StampRendererAPI;
 import com.stonebreak.blocks.BlockMeta;
 import com.stonebreak.blocks.BlockRenderState;
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.blocks.Facing;
+import com.openmason.engine.model.Facing;
 import com.stonebreak.blocks.SboFacing;
 import com.stonebreak.blocks.registry.BlockRegistry;
 import com.stonebreak.format.sbo.SBOParseResult;

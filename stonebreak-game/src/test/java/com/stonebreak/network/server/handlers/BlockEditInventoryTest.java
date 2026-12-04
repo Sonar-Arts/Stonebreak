@@ -456,7 +456,7 @@ class BlockEditInventoryTest {
 
     private void stalagmiteAt(int x, int y, int z) {
         blocks.put(key(x, y, z), BlockType.LIMESTONE_STALAGMITE);
-        states.put(key(x, y, z), new StalagmiteState(1, false, com.stonebreak.blocks.Facing.SOUTH).toStateString());
+        states.put(key(x, y, z), new StalagmiteState(1, false, com.openmason.engine.model.Facing.SOUTH).toStateString());
     }
 
     @Test
@@ -510,7 +510,7 @@ class BlockEditInventoryTest {
 
         place(0, 64, 2, BlockType.CHEST, "^facing=WEST");
 
-        verify(world()).setBlockFacing(0, 64, 2, com.stonebreak.blocks.Facing.WEST);
+        verify(world()).setBlockFacing(0, 64, 2, com.openmason.engine.model.Facing.WEST);
     }
 
     @Test
@@ -521,7 +521,7 @@ class BlockEditInventoryTest {
 
         place(0, 64, 2, BlockType.CHEST, null);
 
-        verify(world()).setBlockFacing(0, 64, 2, com.stonebreak.blocks.Facing.NORTH); // its front back toward them
+        verify(world()).setBlockFacing(0, 64, 2, com.openmason.engine.model.Facing.NORTH); // its front back toward them
     }
 
     @Test

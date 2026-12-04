@@ -693,9 +693,9 @@ public class Main {
         // Ground torch on the floor, 3 blocks ahead.
         String ground = com.stonebreak.blocks.torch.TorchState.ground().toStateString();
         boolean g = world.setBlockAt(px + 3, py, pz - 1, torchBlock, true, ground);
-        // Wall torch hanging off the back wall (the wall is at +X of its cell → EAST).
+        // Wall torch hanging off the back wall (the wall is at +X of its cell, so it faces WEST).
         String side = com.stonebreak.blocks.torch.TorchState
-                .side(com.stonebreak.blocks.torch.TorchState.Facing.EAST).toStateString();
+                .side(com.openmason.engine.model.Facing.WEST).toStateString();
         boolean w = world.setBlockAt(px + 6, py + 1, pz + 1, torchBlock, true, side);
         // ":cluster" — a ring of ground torches around the first one, to check
         // that overlapping lights saturate gracefully instead of bleaching.
@@ -1472,14 +1472,14 @@ public class Main {
         double fx = front.x, fz = front.z, len = Math.max(1e-6, Math.hypot(fx, fz));
         fx /= len;
         fz /= len;
-        com.stonebreak.blocks.Facing[] climbs = {com.stonebreak.blocks.Facing.NORTH, com.stonebreak.blocks.Facing.EAST,
-                com.stonebreak.blocks.Facing.SOUTH, com.stonebreak.blocks.Facing.WEST};
+        com.openmason.engine.model.Facing[] climbs = {com.openmason.engine.model.Facing.NORTH, com.openmason.engine.model.Facing.EAST,
+                com.openmason.engine.model.Facing.SOUTH, com.openmason.engine.model.Facing.WEST};
         // A clean stage: a stone floor one below the camera column's ground, cleared three high above it.
         final int cx = (int) Math.floor(cam.x + fx * 3.0), cz = (int) Math.floor(cam.z + fz * 3.0);
         final int y = (int) world.topY((int) Math.floor(cam.x), (int) Math.floor(cam.z));
         final int dx = (int) Math.round(-fz), dz = (int) Math.round(fx); // left to right across the view
         final int ax = (int) Math.round(fx), az = (int) Math.round(fz);    // away from the camera
-        final com.stonebreak.blocks.Facing towardCamera = com.stonebreak.blocks.SboFacing.placedFacing((float) fx, (float) fz);
+        final com.openmason.engine.model.Facing towardCamera = com.stonebreak.blocks.SboFacing.placedFacing((float) fx, (float) fz);
         server.executeOnTick(() -> {
             var sw = server.worldContext().world();
             if (sw == null) return;
@@ -1518,17 +1518,17 @@ public class Main {
             }
             int sx = cx + dx * 3 + ax * 4, sz = cz + dz * 3 + az * 4;
             com.stonebreak.world.SimBlockEdits.set(sw, sx, y, sz, com.stonebreak.blocks.BlockType.LIMESTONE_STALAGMITE,
-                    new com.stonebreak.blocks.stalagmite.StalagmiteState(1, false, com.stonebreak.blocks.Facing.EAST).toStateString());
+                    new com.stonebreak.blocks.stalagmite.StalagmiteState(1, false, com.openmason.engine.model.Facing.EAST).toStateString());
             int px = cx + dx * 5 + ax * 4, pz = cz + dz * 5 + az * 4; // a pillar, torches on its camera side and its left
             com.stonebreak.world.SimBlockEdits.set(sw, px, y, pz, com.stonebreak.blocks.BlockType.STONE);
             com.stonebreak.world.SimBlockEdits.set(sw, px, y + 1, pz, com.stonebreak.blocks.BlockType.STONE);
             com.stonebreak.blocks.BlockType torch = com.stonebreak.blocks.torch.TorchBlock.block();
             int tx = px - ax, tz = pz - az; // in front of the pillar, toward the camera: hangs off the pillar's wall
             com.stonebreak.world.SimBlockEdits.set(sw, tx, y + 1, tz, torch, com.stonebreak.blocks.torch.TorchState.side(
-                    com.stonebreak.blocks.torch.TorchState.Facing.fromSideNormal(-ax, -az)).toStateString());
+                    com.openmason.engine.model.Facing.fromLook(-ax, -az)).toStateString());
             int lx = px - dx, lz = pz - dz; // on the pillar's left side
             com.stonebreak.world.SimBlockEdits.set(sw, lx, y + 1, lz, torch, com.stonebreak.blocks.torch.TorchState.side(
-                    com.stonebreak.blocks.torch.TorchState.Facing.fromSideNormal(-dx, -dz)).toStateString());
+                    com.openmason.engine.model.Facing.fromLook(-dx, -dz)).toStateString());
             int gx = px + dx * 2, gz = pz + dz * 2; // and one on the ground
             com.stonebreak.world.SimBlockEdits.set(sw, gx, y, gz, torch, com.stonebreak.blocks.torch.TorchState.ground().toStateString());
         });

@@ -1,7 +1,7 @@
 package com.stonebreak.blocks;
 
 import com.stonebreak.blocks.registry.BlockRegistry;
-import com.stonebreak.blocks.Facing;
+import com.openmason.engine.model.Facing;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;

@@ -1,6 +1,6 @@
 package com.stonebreak.blocks.stalagmite;
 
-import com.stonebreak.blocks.Facing;
+import com.openmason.engine.model.Facing;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

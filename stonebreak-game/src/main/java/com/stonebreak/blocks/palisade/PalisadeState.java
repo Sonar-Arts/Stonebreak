@@ -1,6 +1,7 @@
 package com.stonebreak.blocks.palisade;
 
-import com.stonebreak.blocks.Facing;
+import com.stonebreak.blocks.BlockMeta;
+import com.openmason.engine.model.Facing;
 
 /**
  * Parsed state of a spiked wall (the {@code stonebreak:palisade} block): which way its stakes lean.
@@ -9,8 +10,7 @@ import com.stonebreak.blocks.Facing;
  * convention stairs and stalagmites use. {@code facing} is the direction the points lean TOWARD,
  * so a wall leans away from whoever put it up: a player places it leaning the way they look, and a
  * goblin camp leans its wall out of the cave mouth. Unknown keys are ignored and a missing or
- * foreign string parses as SOUTH - what a wall without a stored lean has always leaned - so walls placed before
- * this existed still draw as they did.
+ * foreign string is the authored model (NORTH).
  *
  * <p>Like {@link com.stonebreak.blocks.stairs.StairState}, the canonical string doubles as the
  * stamp cache key: the renderer registers the SBO model turned by each facing's quarter turns under
@@ -22,7 +22,7 @@ public record PalisadeState(Facing facing) {
     public static final String STATE_PREFIX = "palisade:";
 
     public PalisadeState {
-        facing = facing == null ? Facing.SOUTH : facing;
+        facing = facing == null ? BlockMeta.AUTHORED_FRONT : facing;
     }
 
     /** True when {@code raw} is a spiked-wall state string. */
@@ -30,14 +30,14 @@ public record PalisadeState(Facing facing) {
         return raw != null && raw.startsWith(STATE_PREFIX);
     }
 
-    /** Tolerant of nulls, foreign prefixes and unknown keys: anything unreadable leans SOUTH. */
+    /** Tolerant of nulls, foreign prefixes and unknown keys: anything unreadable is the authored lean (NORTH). */
     public static PalisadeState parse(String raw) {
-        Facing facing = Facing.SOUTH;
+        Facing facing = BlockMeta.AUTHORED_FRONT;
         if (isPalisadeState(raw)) {
             for (String pair : raw.substring(STATE_PREFIX.length()).split(";")) {
                 int eq = pair.indexOf('=');
                 if (eq > 0 && "facing".equals(pair.substring(0, eq).trim())) {
-                    facing = Facing.fromString(pair.substring(eq + 1).trim());
+                    facing = Facing.parse(pair.substring(eq + 1), BlockMeta.AUTHORED_FRONT);
                 }
             }
         }
@@ -123,12 +123,7 @@ public record PalisadeState(Facing facing) {
     }
 
     private static int[] vector(Facing facing) {
-        return switch (facing) {
-            case SOUTH -> new int[]{0, 1};
-            case EAST -> new int[]{1, 0};
-            case NORTH -> new int[]{0, -1};
-            case WEST -> new int[]{-1, 0};
-        };
+        return new int[]{facing.dx(), facing.dz()};
     }
 
     public String toStateString() {

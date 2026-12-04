@@ -1,6 +1,7 @@
 package com.stonebreak.blocks.stalagmite;
 
-import com.stonebreak.blocks.Facing;
+import com.stonebreak.blocks.BlockMeta;
+import com.openmason.engine.model.Facing;
 
 /**
  * Parsed state of a stalagmite's anchor cell.
@@ -14,7 +15,7 @@ import com.stonebreak.blocks.Facing;
  * the stamp cache key: the renderer registers each size's SBO model flipped and rotated under
  * {@link #toStateString()}, so orientation needs no SBO states of its own. {@code facing}
  * reuses the shared {@link Facing} and its quarter turns; the models are authored facing NORTH (-Z, the model
- * standard). A state without a facing reads SOUTH, as it always has, so saved stalagmites keep their look.
+ * standard). A state without a facing is the authored model (NORTH).
  */
 public record StalagmiteState(int size, boolean hanging, Facing facing) {
 
@@ -23,17 +24,17 @@ public record StalagmiteState(int size, boolean hanging, Facing facing) {
 
     public StalagmiteState {
         size = Math.max(1, Math.min(Stalagmite.MAX_SIZE, size));
-        facing = facing == null ? Facing.SOUTH : facing;
+        facing = facing == null ? BlockMeta.AUTHORED_FRONT : facing;
     }
 
     public static StalagmiteState parse(String raw) {
         if (raw == null) {
-            return new StalagmiteState(1, false, Facing.SOUTH);
+            return new StalagmiteState(1, false, BlockMeta.AUTHORED_FRONT);
         }
         if (raw.startsWith(STATE_PREFIX)) {
             int size = 1;
             boolean hanging = false;
-            Facing facing = Facing.SOUTH;
+            Facing facing = BlockMeta.AUTHORED_FRONT;
             for (String pair : raw.substring(STATE_PREFIX.length()).split(";")) {
                 int eq = pair.indexOf('=');
                 if (eq <= 0) continue;
@@ -48,7 +49,7 @@ public record StalagmiteState(int size, boolean hanging, Facing facing) {
                         }
                     }
                     case "hanging" -> hanging = Boolean.parseBoolean(value);
-                    case "facing" -> facing = Facing.fromString(value);
+                    case "facing" -> facing = Facing.parse(value, BlockMeta.AUTHORED_FRONT);
                     default -> { /* forward-compat */ }
                 }
             }
@@ -57,10 +58,10 @@ public record StalagmiteState(int size, boolean hanging, Facing facing) {
         if (raw.length() == SBO_STATE_PREFIX.length() + 1 && raw.startsWith(SBO_STATE_PREFIX)) {
             int size = raw.charAt(SBO_STATE_PREFIX.length()) - '0';
             if (size >= 1 && size <= Stalagmite.MAX_SIZE) {
-                return new StalagmiteState(size, false, Facing.SOUTH);
+                return new StalagmiteState(size, false, BlockMeta.AUTHORED_FRONT);
             }
         }
-        return new StalagmiteState(1, false, Facing.SOUTH);
+        return new StalagmiteState(1, false, BlockMeta.AUTHORED_FRONT);
     }
 
     /** The SBO state whose model this size draws. */

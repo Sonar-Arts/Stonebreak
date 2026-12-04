@@ -52,7 +52,7 @@ public class Arrow extends Entity {
         this.height = 0.05f;
         this.length = 0.5f;
         // Face the travel direction (yaw from xz; the drawn pitch comes from heading())
-        this.rotation.y = (float) Math.toDegrees(Math.atan2(-velocity.x, -velocity.z));
+        this.rotation.y = com.openmason.engine.model.ModelFacing.yawToward(velocity.x, velocity.z);
         this.scale.set(0.15f, 0.15f, 0.5f);
     }
 
@@ -192,8 +192,7 @@ public class Arrow extends Entity {
      */
     public Vector3f heading() {
         if (headingSample == null) {
-            float yaw = (float) Math.toRadians(rotation.y);
-            heading.set((float) -Math.sin(yaw), 0f, (float) -Math.cos(yaw));
+            com.openmason.engine.model.ModelFacing.forward(rotation.y, heading);
             headingSample = new Vector3d(position);
             return heading;
         }
