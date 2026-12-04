@@ -16,9 +16,10 @@ import java.util.List;
 
 /**
  * A goblin camp: a hearth (its campfire), the goblins who live there, and the food they have put
- * by. Everything about it that survives a save lives in its fire's state ({@link CampCodec}), so
- * the camp is frozen and thawed with that chunk — its goblins are not saved as entities but
- * brought back from the roster ({@link #waiting()}). A thawed camp lives through its time frozen
+ * by. Everything about it that survives a save is a {@link CampRecord} in its fire's cube
+ * ({@link CampSectionCodec}), so the camp is frozen and thawed with that chunk — its goblins are not
+ * saved as entities but as {@link GoblinRecord}s on its roster ({@link #waiting()}), each brought
+ * back where it stood, as hurt as it was. A thawed camp lives through its time frozen
  * once, on thaw ({@link #catchUpTo}), so it costs nothing while it is away.
  *
  * <p>Its goblins run in packs of up to {@link CampGrowth#PACK_SIZE}. A pack goes out as a hunting
@@ -60,7 +61,7 @@ public final class GoblinCamp {
     private StackFoodStore rackStash;
     private final FoodLedger ledger = new FoodLedger();
     /** Members not in the world right now — frozen with the camp, or recalled — to be brought back. */
-    private final List<GoblinLoadout> waiting = new ArrayList<>();
+    private final List<GoblinRecord> waiting = new ArrayList<>();
     private final List<GoblinPack> packs = new ArrayList<>();
     /** The packs out hunting for the camp. */
     private final java.util.Set<GoblinPack> huntingParties = new java.util.LinkedHashSet<>();
@@ -495,17 +496,32 @@ public final class GoblinCamp {
         return raidCooldown <= 0.0f && !raiding();
     }
 
-    public List<GoblinLoadout> waiting() {
+    public List<GoblinRecord> waiting() {
         return Collections.unmodifiableList(waiting);
     }
 
+    /** A new goblin for the roster, to come out at the fire. */
     public void addWaiting(GoblinLoadout loadout) {
-        waiting.add(loadout);
+        waiting.add(GoblinRecord.atFire(loadout));
+    }
+
+    public void addWaiting(GoblinRecord goblin) {
+        waiting.add(java.util.Objects.requireNonNull(goblin, "goblin"));
     }
 
     /** Takes the next goblin waiting to come back, or {@code null}. */
-    public GoblinLoadout pollWaiting() {
+    public GoblinRecord pollWaiting() {
         return waiting.isEmpty() ? null : waiting.remove(0);
+    }
+
+    /** Takes the first goblin waiting to come back that is {@code ready} to, or {@code null}. */
+    public GoblinRecord pollWaiting(java.util.function.Predicate<GoblinRecord> ready) {
+        for (int i = 0; i < waiting.size(); i++) {
+            if (ready.test(waiting.get(i))) {
+                return waiting.remove(i);
+            }
+        }
+        return null;
     }
 
     public int population() {
@@ -609,7 +625,7 @@ public final class GoblinCamp {
             int spare = (int) Math.floor(ledger.foodInHand(stores()) - ledger.owed());
             if (CampGrowth.canGrow(population(), spare)) {
                 payForNewGoblin();
-                waiting.add(GoblinLoadout.roll(random)); // comes into the world at the fire
+                waiting.add(GoblinRecord.atFire(GoblinLoadout.roll(random))); // comes into the world at the fire
             }
         }
     }
@@ -735,10 +751,20 @@ public final class GoblinCamp {
 
     /**
      * A living member leaves the world without dying — unloaded with a far chunk, or frozen with
-     * the camp: it goes back on the roster, and what it carried goes into the stash.
+     * the camp: it goes back on the roster, remembered where it stood, and what it carried goes
+     * into the stash.
      */
     public void recall(Goblin goblin) {
-        waiting.add(goblin.getLoadout());
+        recall(goblin, GoblinRecord.of(goblin));
+    }
+
+    /** A living member brought home (WayHome): back on the roster to come out at the fire. */
+    public void recallHome(Goblin goblin) {
+        recall(goblin, GoblinRecord.homeward(goblin));
+    }
+
+    private void recall(Goblin goblin, GoblinRecord record) {
+        waiting.add(record);
         for (ItemStack carried : goblin.inventory().takeAll()) {
             stash().add(carried); // what does not fit is lost
         }

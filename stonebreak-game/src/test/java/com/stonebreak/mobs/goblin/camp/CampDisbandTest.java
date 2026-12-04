@@ -7,6 +7,9 @@ import com.stonebreak.mobs.goblin.Goblin;
 import com.stonebreak.mobs.goblin.GoblinLoadout;
 import com.stonebreak.mobs.goblin.GoblinLoadout.Headwear;
 import com.stonebreak.world.World;
+import com.stonebreak.world.chunk.Cube;
+import com.openmason.engine.voxel.world.CubePos;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -30,10 +33,12 @@ class CampDisbandTest {
         when(world.getEntityManager()).thenReturn(entities);
         CampRegistry camps = new CampRegistry(world);
 
-        GoblinCamp frozen = new GoblinCamp(FIRE);
-        frozen.addWaiting(new GoblinLoadout(MobWeapon.DAGGER, Headwear.NONE, null, false));
-        frozen.addWaiting(new GoblinLoadout(MobWeapon.DAGGER, Headwear.NONE, null, false));
-        camps.loaded(FIRE, CampCodec.encode(frozen));
+        GoblinLoadout dagger = new GoblinLoadout(MobWeapon.DAGGER, Headwear.NONE, null, false);
+        CampRecord frozen = new CampRecord(FIRE, null, 0.0f, -1L,
+                List.of(GoblinRecord.atFire(dagger), GoblinRecord.atFire(dagger)), List.of());
+        Cube cube = new Cube(world, CubePos.ofBlock(FIRE.x(), FIRE.y(), FIRE.z()));
+        cube.putBlobSection(CampSectionCodec.SECTION, CampSectionCodec.encode(cube.pos(), List.of(frozen)));
+        camps.cubeInstalled(cube);
 
         camps.extinguished(FIRE);
 

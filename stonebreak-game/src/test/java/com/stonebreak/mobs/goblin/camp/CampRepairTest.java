@@ -75,7 +75,7 @@ class CampRepairTest {
         GoblinCamp camp = campWithAStake();
         camp.addWaiting(GoblinLoadout.roll(new Random(1)));
         camp.setRepairWait(120.0f);
-        GoblinCamp thawed = CampCodec.decode(camp.fire(), CampCodec.encode(camp));
+        GoblinCamp thawed = CampRecord.of(camp, -1L).toCamp();
         assertEquals(120.0f, thawed.repairWait(), 0.5f);
     }
 }

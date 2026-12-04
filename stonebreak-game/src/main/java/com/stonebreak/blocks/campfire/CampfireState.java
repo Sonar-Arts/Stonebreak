@@ -10,13 +10,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * One campfire: what is cooking on it, and — when a goblin camp has made it its hearth — that
- * camp's saved data, kept here so the camp is saved, loaded and frozen with the fire's chunk.
+ * One campfire: what is cooking on it. (A goblin camp that made it its hearth is saved in the
+ * fire's cube by its {@link CampAnchor}, not here; older saves kept it in this state string, and
+ * {@link #campData()} still reads that so the anchor can take it over.)
  *
  * <p>Anything the furnace can smelt cooks here too ({@link SmeltingManager}), one item per spot,
  * {@link #COOK_SECONDS} each, no fuel. A finished item comes off the fire as a drop.
  *
- * <p>State string: {@code campfire:state=Lit[;cook=<id>@<seconds>,...][;camp=<data>]}. The
+ * <p>State string: {@code campfire:state=Lit[;cook=<id>@<seconds>,...][;camp=<legacy data>]}. The
  * {@code state=} key is the mesh/clip variant ({@code BlockRenderState.meshVariantKey}), so the
  * payload after it never remeshes or restarts the flicker. Cook entries are by spot, an empty
  * spot written {@code 0@0} (trailing empties dropped), so food keeps its stone when a neighbour
@@ -47,7 +48,7 @@ public final class CampfireState {
         return raw != null && raw.startsWith(PREFIX);
     }
 
-    /** The goblin camp's saved data, or {@code null} for a plain fire. */
+    /** The camp data an old save kept in this fire's state string, or {@code null}. */
     public String campData() {
         return campData;
     }

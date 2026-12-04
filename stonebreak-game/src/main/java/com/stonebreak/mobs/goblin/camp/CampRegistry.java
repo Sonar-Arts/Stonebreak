@@ -1,23 +1,25 @@
 package com.stonebreak.mobs.goblin.camp;
 
 import com.openmason.engine.util.BlockPos;
+import com.openmason.engine.voxel.world.CubePos;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.campfire.CampAnchor;
 import com.stonebreak.blocks.campfire.CampfireRegistry;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.mobs.entities.EntityManager;
 import com.stonebreak.mobs.goblin.Goblin;
-import com.stonebreak.mobs.goblin.GoblinLoadout;
 import com.stonebreak.mobs.goblin.pack.GoblinPack;
 import com.stonebreak.util.DropUtil;
 import com.stonebreak.world.SimBlockEdits;
 import com.stonebreak.world.World;
+import com.stonebreak.world.chunk.Cube;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.joml.Vector3i;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -27,9 +29,16 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The goblin camps of one authoritative world — those whose fires are loaded. A camp lives in its
- * fire ({@link CampAnchor}): it thaws when the fire's chunk loads, its goblins brought back round
- * the fire; it freezes into the fire when the chunk unloads; it disbands when the fire goes out.
+ * The goblin camps of one authoritative world — those whose fires are loaded. A camp lives with its
+ * fire ({@link CampAnchor}): it thaws when the fire's cube loads, its goblins brought back where
+ * they stood (round the fire, for those with no spot); it freezes into that cube when it unloads;
+ * it disbands when the fire goes out.
+ *
+ * <p><b>Saving.</b> A camp is a {@link CampRecord} in its fire's cube blob
+ * ({@link CampSectionCodec#SECTION}), one section for every camp whose fire is in that cube. It is
+ * written at save points and when the cube unloads — never on a timer, never into the fire's state
+ * string (which is echoed to every client) — and an unchanged section leaves the cube clean. A
+ * camp that ends (dies out, moves on, loses its fire) rewrites its cube's section at once.
  *
  * <p>A camp's data carries the world tick it stands at. A thawed camp lives through its time away
  * once ({@link GoblinCamp#catchUpTo}) — on its first tick with its stash in reach, its chest bound
@@ -42,7 +51,7 @@ public final class CampRegistry implements CampAnchor {
 
     /** No night band spawns this close to a camp: its land is the camp's own. */
     public static final float TERRITORY = 48.0f;
-    /** Seconds between checks for a changed roster or stash to save into the fire. */
+    /** Seconds between writes of each camp's chest and rack (only when changed), so clients see them fill. */
     static final float SAVE_INTERVAL = 1.0f;
     /** Goblins brought back per camp per tick, so a big camp thaws over a few ticks. */
     static final int THAW_PER_TICK = 4;
@@ -63,6 +72,11 @@ public final class CampRegistry implements CampAnchor {
      * it holds outside the chest.
      */
     static final float CATCH_UP_WAIT_SECONDS = 10.0f;
+    /**
+     * Seconds a thawing camp waits for the cubes its goblins stood in before it brings the rest out
+     * at the fire.
+     */
+    static final float SPOT_WAIT_SECONDS = 10.0f;
     /** Seconds a camp's walk out to the sky is trusted before it is worked out again. */
     static final float WALKWAY_REFRESH_SECONDS = 60.0f;
     /** Seconds between surveys of a camp's home ground (sooner when something round it broke). */
@@ -72,10 +86,12 @@ public final class CampRegistry implements CampAnchor {
 
     private final World world;
     private final Map<BlockPos, GoblinCamp> camps = new LinkedHashMap<>();
-    /** What each camp last saved, unstamped: a camp is written again only when it changes. */
-    private final Map<BlockPos, String> saved = new HashMap<>();
+    /** The camps by the cube their fire stands in: what each cube's section holds. */
+    private final Map<CubePos, List<GoblinCamp>> byCube = new HashMap<>();
     /** Seconds each thawed camp has waited for its chest to catch up. */
     private final Map<BlockPos, Float> heldFor = new HashMap<>();
+    /** Seconds each thawing camp has waited for the cubes its goblins stood in. */
+    private final Map<BlockPos, Float> spotWait = new HashMap<>();
     private final java.util.Random random = new java.util.Random();
     private float saveTimer;
     private float buildTimer = BUILD_INTERVAL;
@@ -120,12 +136,11 @@ public final class CampRegistry implements CampAnchor {
         world.getCampfireRegistry().onBlockPlaced(world, site.x, site.y, site.z);
         GoblinCamp camp = new GoblinCamp(fire);
         camp.adopt(founder.pack());
-        camps.put(fire, camp);
-        save(camp);
+        track(camp);
         return camp;
     }
 
-    /** Runs every camp for a tick: brings goblins back, eats, saves changes, buries the dead ones. */
+    /** Runs every camp for a tick: brings goblins back, eats, shows clients its stores, buries the dead ones. */
     public void tick(float dt) {
         saveTimer -= dt;
         boolean saveNow = saveTimer <= 0.0f;
@@ -156,7 +171,7 @@ public final class CampRegistry implements CampAnchor {
                     surveyHomeGround(camp);
                 }
             }
-            thaw(camp);
+            thaw(camp, dt);
             keepChest(camp, dt);
             keepRack(camp, buildNow);
             if (caughtUp(camp, dt)) {
@@ -175,7 +190,7 @@ public final class CampRegistry implements CampAnchor {
                 }
                 leaving.add(camp);
             } else if (saveNow) {
-                save(camp);
+                persistStores(camp);
             }
         }
         if (leaving != null) {
@@ -186,10 +201,7 @@ public final class CampRegistry implements CampAnchor {
         if (dead != null) {
             for (BlockPos fire : dead) {
                 // Every goblin is dead: the fire stays, a camp no more.
-                camps.remove(fire);
-                saved.remove(fire);
-                heldFor.remove(fire);
-                world.getCampfireRegistry().setCampData(world, fire, null);
+                forget(fire);
             }
         }
     }
@@ -206,7 +218,7 @@ public final class CampRegistry implements CampAnchor {
             return false;
         }
         goblin.pack().leave(goblin); // first, so its removal is not taken for a second recall
-        camp.recall(goblin);
+        camp.recallHome(goblin);
         EntityManager entities = world.getEntityManager();
         if (entities != null) {
             entities.removeEntity(goblin);
@@ -217,51 +229,84 @@ public final class CampRegistry implements CampAnchor {
     /* ── CampAnchor: the fire's lifecycle ─────────────────────── */
 
     @Override
-    public void loaded(BlockPos fire, String campData) {
-        // The clock may not be running yet (a world still pre-generating): the stamp is read on its first tick.
-        GoblinCamp camp = CampCodec.decode(fire, campData);
-        camps.put(fire, camp);
-        saved.put(fire, CampCodec.encode(camp));
+    public void cubeInstalled(Cube cube) {
+        byte[] section = cube.blobSection(CampSectionCodec.SECTION);
+        if (section == null) {
+            return;
+        }
+        List<CampRecord> records;
+        try {
+            records = CampSectionCodec.decode(cube.pos(), section);
+        } catch (IOException | RuntimeException e) {
+            LOGGER.warn("Dropping the unreadable goblin camps of cube {}: {}", cube.pos(), e.getMessage());
+            cube.putBlobSection(CampSectionCodec.SECTION, null);
+            return;
+        }
+        CampfireRegistry fires = world.getCampfireRegistry();
+        boolean dropped = false;
+        for (CampRecord record : records) {
+            if (camps.containsKey(record.fire())) {
+                continue; // already awake
+            }
+            if (fires != null && fires.get(record.fire()) == null) {
+                LOGGER.warn("Goblin camp at {} has no fire any more; its {} goblins are lost",
+                        record.fire(), record.goblins().size());
+                dropped = true;
+                continue;
+            }
+            // The clock may not be running yet (a world still pre-generating): the stamp is read on its first tick.
+            track(record.toCamp());
+        }
+        if (dropped) {
+            writeSection(cube);
+        }
     }
 
     @Override
-    public String unloading(BlockPos fire) {
-        GoblinCamp camp = camps.remove(fire);
-        saved.remove(fire);
-        heldFor.remove(fire);
-        if (camp == null) {
-            return null;
+    public void legacyCamp(BlockPos fire, String campData) {
+        if (!camps.containsKey(fire)) {
+            track(LegacyCampCodec.decode(fire, campData)); // saved as a record at the next save point
         }
+    }
+
+    @Override
+    public void cubeUnloading(Cube cube) {
+        List<GoblinCamp> here = byCube.get(cube.pos());
+        if (here == null) {
+            return;
+        }
+        long now = world.worldTicks();
         EntityManager entities = world.getEntityManager();
-        for (Goblin g : camp.members()) {
-            g.pack().leave(g); // first, so its removal is not taken for a recall
-            camp.recall(g);
-            if (entities != null) {
-                entities.removeEntity(g);
+        List<CampRecord> frozen = new ArrayList<>(here.size());
+        for (GoblinCamp camp : new ArrayList<>(here)) {
+            untrack(camp.fire());
+            for (Goblin g : camp.members()) {
+                g.pack().leave(g); // first, so its removal is not taken for a recall
+                camp.recall(g);    // where it stands, as hurt as it is
+                if (entities != null) {
+                    entities.removeEntity(g);
+                }
+            }
+            // The pockets just emptied into the chest; this runs before the cube is saved, so write it now.
+            persistStores(camp);
+            if (camp.population() > 0) {
+                // Stamped now — or, never having caught up, still with the stamp it thawed with.
+                frozen.add(CampRecord.of(camp, now));
             }
         }
-        if (camp.chestBound()) {
-            // The pockets just emptied into it; this runs before the chunk is saved, so write it now.
-            world.getChestRegistry().persist(world, camp.chest());
-        }
-        if (camp.rack() != null) {
-            world.getMeatRackRegistry().persist(world, camp.rack());
-        }
-        // Stamped now — or, never having caught up, still with the stamp it thawed with.
-        return camp.population() > 0 ? CampCodec.encode(camp, world.worldTicks()) : null;
+        cube.putBlobSection(CampSectionCodec.SECTION, CampSectionCodec.encode(cube.pos(), frozen));
     }
 
     @Override
-    public String saving(BlockPos fire, String campData) {
-        GoblinCamp camp = camps.get(fire);
-        return camp != null && camp.population() > 0 ? CampCodec.encode(camp, world.worldTicks()) : campData;
+    public void cubeSaving(Cube cube) {
+        if (byCube.containsKey(cube.pos())) {
+            writeSection(cube);
+        }
     }
 
     @Override
     public void extinguished(BlockPos fire) {
-        GoblinCamp camp = camps.remove(fire);
-        saved.remove(fire);
-        heldFor.remove(fire);
+        GoblinCamp camp = forget(fire);
         if (camp == null) {
             return;
         }
@@ -277,8 +322,8 @@ public final class CampRegistry implements CampAnchor {
         EntityManager entities = world.getEntityManager();
         if (entities != null) {
             int i = 0;
-            for (GoblinLoadout loadout = camp.pollWaiting(); loadout != null; loadout = camp.pollWaiting()) {
-                entities.addEntity(new Goblin(world, spotNear(fire, i++), loadout));
+            for (GoblinRecord g = camp.pollWaiting(); g != null; g = camp.pollWaiting()) {
+                entities.addEntity(g.spawn(world, spotNear(fire, i++)));
             }
         }
         // What the camp had outside its chest is left lying round the dead fire; the chest stays.
@@ -312,11 +357,11 @@ public final class CampRegistry implements CampAnchor {
         }
         EntityManager entities = world.getEntityManager();
         int i = 0;
-        for (GoblinLoadout loadout = camp.pollWaiting(); loadout != null; loadout = camp.pollWaiting()) {
+        for (GoblinRecord record = camp.pollWaiting(); record != null; record = camp.pollWaiting()) {
             if (entities == null || band.size() >= GoblinPack.MAX_SIZE) {
                 break; // no room: they are left behind with the cold fire
             }
-            Goblin g = new Goblin(world, spotNear(fire, i++), loadout);
+            Goblin g = record.spawn(world, spotNear(fire, i++));
             entities.addEntity(g);
             band.recruit(g);
         }
@@ -341,10 +386,7 @@ public final class CampRegistry implements CampAnchor {
             DropUtil.createItemDrop(world, at, s);
         }
         // Gone from the registry before the fire goes out, so the fire's going out breaks up nobody.
-        camps.remove(fire);
-        saved.remove(fire);
-        heldFor.remove(fire);
-        world.getCampfireRegistry().setCampData(world, fire, null);
+        forget(fire);
         for (GoblinPack p : new ArrayList<>(camp.packs())) {
             p.setCamp(null);
         }
@@ -399,11 +441,62 @@ public final class CampRegistry implements CampAnchor {
 
     /* ── Helpers ─────────────────────────────────────────────── */
 
+    private void track(GoblinCamp camp) {
+        camps.put(camp.fire(), camp);
+        byCube.computeIfAbsent(cubeOf(camp.fire()), c -> new ArrayList<>(1)).add(camp);
+    }
+
+    private GoblinCamp untrack(BlockPos fire) {
+        GoblinCamp camp = camps.remove(fire);
+        heldFor.remove(fire);
+        spotWait.remove(fire);
+        if (camp != null) {
+            CubePos cube = cubeOf(fire);
+            List<GoblinCamp> here = byCube.get(cube);
+            if (here != null && here.remove(camp) && here.isEmpty()) {
+                byCube.remove(cube);
+            }
+        }
+        return camp;
+    }
+
+    /** The camp at {@code fire} is no more: it leaves the registry, and its cube's section with it. */
+    private GoblinCamp forget(BlockPos fire) {
+        GoblinCamp camp = untrack(fire);
+        if (camp != null) {
+            Cube cube = world.getCubeAt(fire.x(), fire.y(), fire.z());
+            if (cube != null) {
+                writeSection(cube);
+            }
+        }
+        return camp;
+    }
+
+    /** Writes the camps whose fires stand in {@code cube} into its section, as they stand now. */
+    private void writeSection(Cube cube) {
+        List<GoblinCamp> here = byCube.get(cube.pos());
+        List<CampRecord> records = new ArrayList<>(here != null ? here.size() : 0);
+        if (here != null) {
+            long now = world.worldTicks();
+            for (GoblinCamp camp : here) {
+                if (camp.population() > 0) {
+                    records.add(CampRecord.of(camp, now));
+                }
+            }
+        }
+        cube.putBlobSection(CampSectionCodec.SECTION, CampSectionCodec.encode(cube.pos(), records));
+    }
+
+    private static CubePos cubeOf(BlockPos p) {
+        return CubePos.ofBlock(p.x(), p.y(), p.z());
+    }
+
     /**
      * Whether {@code camp} owes no time from a thaw — lives through it now if its stash is in reach
      * (its chest bound, or it has none) or it has waited {@link #CATCH_UP_WAIT_SECONDS} for it — and
-     * may run. The result is saved at once, chest and all, so the stamp it thawed with is never
-     * lived through twice.
+     * may run. Until the next save point writes the camp, its section still holds the stamp it thawed
+     * with — and the stash it had then — so a crash in between lives the same stretch again from the
+     * same start, never twice over.
      */
     private boolean caughtUp(GoblinCamp camp, float dt) {
         if (camp.offlineSince() < 0) {
@@ -421,26 +514,54 @@ public final class CampRegistry implements CampAnchor {
         LOGGER.debug("Goblin camp at {} caught up {}s away (frozen at tick {}): population {} -> {}, stash {}{}",
                 fire, seconds, since, before, camp.population(), camp.stash().food(),
                 stashInReach ? "" : " (chest not loaded)");
-        save(camp, true);
+        persistStores(camp); // the stash it ate from; the camp itself is written at the next save point
         return true;
     }
 
-    private void thaw(GoblinCamp camp) {
+    /**
+     * Brings up to {@link #THAW_PER_TICK} goblins back: each where it stood when its spot is loaded
+     * and clear, at the fire when it has no spot — or once the camp has waited
+     * {@link #SPOT_WAIT_SECONDS} for the spots still missing.
+     */
+    private void thaw(GoblinCamp camp, float dt) {
         EntityManager entities = world.getEntityManager();
         BlockPos fire = camp.fire();
-        if (entities == null || camp.waiting().isEmpty()
-                || !loaded(fire)) {
+        if (entities == null || camp.waiting().isEmpty() || !loaded(fire)) {
+            spotWait.remove(fire);
             return;
         }
+        boolean waitedOut = spotWait.merge(fire, dt, Float::sum) >= SPOT_WAIT_SECONDS;
         for (int i = 0; i < THAW_PER_TICK; i++) {
-            GoblinLoadout loadout = camp.pollWaiting();
-            if (loadout == null) {
-                return;
+            GoblinRecord record = camp.pollWaiting(r -> waitedOut || !r.hasSpot() || spotClear(r));
+            if (record == null) {
+                break;
             }
-            Goblin g = new Goblin(world, spotNear(fire, i), loadout);
+            Vector3d at = record.hasSpot() && spotClear(record) ? record.spot() : spotNear(fire, i);
+            Goblin g = record.spawn(world, at);
             entities.addEntity(g);
             camp.join(g);
         }
+        if (camp.waiting().isEmpty()) {
+            spotWait.remove(fire);
+        }
+    }
+
+    /** Whether the spot {@code record} left from is loaded, with room for a goblin's body. */
+    private boolean spotClear(GoblinRecord record) {
+        long x = (long) Math.floor(record.x());
+        long z = (long) Math.floor(record.z());
+        long feet = (long) Math.floor(record.y() + 0.5); // above a slab or path it stood on
+        long head = (long) Math.floor(record.y() + com.stonebreak.mobs.entities.EntityType.GOBLIN.getHeight() - 0.1);
+        for (long y = feet; y <= head; y++) {
+            if (!world.isLoaded(x, y, z)) {
+                return false;
+            }
+            BlockType block = world.getBlockAt(x, y, z);
+            if (block != null && block.isSolid()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** A free cell beside the fire to bring a goblin back into; the fire's own cell failing that. */
@@ -691,22 +812,13 @@ public final class CampRegistry implements CampAnchor {
         return null;
     }
 
-    private void save(GoblinCamp camp) {
-        save(camp, false);
-    }
-
-    /** Saves the camp into its fire when it changed — or regardless, with {@code force} — stamped now. */
-    private void save(GoblinCamp camp, boolean force) {
+    /** Writes the camp's chest and rack into the world when they changed — so clients see them fill. */
+    private void persistStores(GoblinCamp camp) {
         if (camp.chestBound()) {
             world.getChestRegistry().persist(world, camp.chest()); // writes (and echoes) only on change
         }
         if (camp.rack() != null) {
-            world.getMeatRackRegistry().persist(world, camp.rack()); // so clients see the hooks fill
-        }
-        String content = CampCodec.encode(camp); // unstamped, or every save would be a change
-        if (force || !content.equals(saved.get(camp.fire()))) {
-            saved.put(camp.fire(), content);
-            world.getCampfireRegistry().setCampData(world, camp.fire(), CampCodec.encode(camp, world.worldTicks()));
+            world.getMeatRackRegistry().persist(world, camp.rack());
         }
     }
 }

@@ -70,7 +70,6 @@ class CampMigrationTest {
         assertEquals(0, camp.stash().food());
         Vector3d trek = new Vector3d(band.trek());
         assertTrue(trek.x - FIRE.x() > CampRegistry.MIGRATE_DISTANCE * 0.9, "toward the animal it last saw: " + trek);
-        verify(fires).setCampData(world, FIRE, null);
         assertTrue(FoodRules.goblinEdible(ItemType.COOKED_BEEF));
     }
 }

@@ -18,13 +18,14 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The authoritative world's campfires: cooking and the camp data they carry. Server-side only —
+ * The authoritative world's campfires: cooking, and the goblin camps they anchor. Server-side only —
  * a client draws a fire from its block and state string and needs nothing more.
  *
  * <p>Like the furnace and crafting table, a fire's state lives in its cube's block states, so the
  * cube save captures it. The string is rewritten (and echoed to clients) only when what is on
- * the fire or the camp changes; cooking progress in between is flushed at save points and when
- * the cube unloads.
+ * the fire changes; cooking progress in between is flushed at save points and when the cube
+ * unloads. A camp is kept by its {@link CampAnchor} in the cube's blob, told here when the cube
+ * comes, goes and is saved.
  */
 public class CampfireRegistry {
 
@@ -78,15 +79,6 @@ public class CampfireRegistry {
         return true;
     }
 
-    /** Saves a camp's data in its fire (and tells clients). */
-    public void setCampData(World world, BlockPos pos, String campData) {
-        CampfireState s = states.get(pos);
-        if (s != null) {
-            s.setCampData(campData);
-            write(world, s);
-        }
-    }
-
     /* ── Lifecycle ───────────────────────────────────────────── */
 
     public void onBlockPlaced(World world, int x, int y, int z) {
@@ -112,9 +104,13 @@ public class CampfireRegistry {
         anchor.extinguished(pos);
     }
 
-    /** Discovers the fires of a cube that entered the world, and wakes the camps they anchor. */
+    /**
+     * Discovers the fires of a cube that entered the world, and wakes the camps they anchor. A camp
+     * an old save kept in its fire's state string goes over to the anchor; the string drops it at
+     * the next write of the fire (the save point that also writes the camp the anchor's way).
+     */
     public void onCubeInstalled(Cube cube) {
-        List<CampfireState> withCamps = new ArrayList<>();
+        List<CampfireState> legacy = new ArrayList<>();
         cube.forEachState((x, y, z, value) -> {
             if (!CampfireState.isCampfireState(value)) {
                 return;
@@ -123,41 +119,39 @@ public class CampfireRegistry {
             CampfireState s = CampfireState.parse(pos, value);
             states.put(pos, s);
             if (s.campData() != null) {
-                withCamps.add(s);
+                legacy.add(s);
             }
         });
-        for (CampfireState s : withCamps) {
-            anchor.loaded(s.pos(), s.campData());
+        anchor.cubeInstalled(cube);
+        for (CampfireState s : legacy) {
+            anchor.legacyCamp(s.pos(), s.campData());
+            s.setCampData(null);
         }
     }
 
     /**
-     * The cube is about to unload: every camp anchored in it freezes into its fire, and the fire's
-     * state — cooking included — is written to the still-resident cube, ahead of its save.
+     * The cube is about to unload: every camp anchored in it freezes into it, and each fire's state
+     * — cooking included — is written to the still-resident cube, ahead of its save.
      */
     public void freezeCamps(World world, Cube cube) {
+        anchor.cubeUnloading(cube);
         for (CampfireState s : statesIn(cube)) {
-            if (s.campData() != null) {
-                s.setCampData(anchor.unloading(s.pos()));
-            }
             write(world, s);
         }
     }
 
     /**
-     * A save point: writes every fire's current state (cooking progress, and the camp it anchors
-     * as of now) into the cube.
+     * A save point: writes every fire's current state (cooking progress) into the cube, and has
+     * the camps it anchors write theirs.
      */
     public void flushToWorld(World world, Cube cube) {
         for (CampfireState s : statesIn(cube)) {
             BlockPos p = s.pos();
             if (CampfireState.isCampfireState(world.getBlockStateAt(p.x(), p.y(), p.z()))) {
-                if (s.campData() != null) {
-                    s.setCampData(anchor.saving(p, s.campData()));
-                }
                 write(world, s);
             }
         }
+        anchor.cubeSaving(cube);
     }
 
     /** Drops the cube's fires (their camps froze and their state was written in {@link #freezeCamps}). */
