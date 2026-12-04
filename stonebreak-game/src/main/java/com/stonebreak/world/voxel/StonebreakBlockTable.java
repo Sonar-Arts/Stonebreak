@@ -55,6 +55,7 @@ public final class StonebreakBlockTable {
         }
         if (type.isFlower() || type.isStairs() || type == BlockType.SNOW || type == BlockType.CACTUS
                 || type == BlockType.LIMESTONE_STALAGMITE || AnimatedBlockRegistry.isAnimatedType(type)
+                || com.stonebreak.blocks.SboFacing.enabled(type) // turned models, not the axis-aligned cube path
                 || type.isAnimated() || type.name().endsWith("SAPLING")) {
             return false;
         }

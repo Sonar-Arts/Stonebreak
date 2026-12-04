@@ -230,6 +230,10 @@ public final class IntegratedServer {
             blockHandler.queueStateEcho(pos.x(), pos.y(), pos.z()));
         level.world().getChestRegistry().setStateChangeListener((pos, state) ->
             blockHandler.queueStateEcho(pos.x(), pos.y(), pos.z()));
+        // Block meta (generic facing, animation states) → BlockStateS2C: a core channel, every change of
+        // either on the authoritative world reaches every client through the queued state echo.
+        level.world().setBlockMetaListener((x, y, z) ->
+            blockHandler.queueStateEcho(Math.toIntExact(x), Math.toIntExact(y), Math.toIntExact(z)));
         // Meat-rack hooks → BlockStateS2C, so every client draws the food that hangs there.
         level.world().getMeatRackRegistry().setStateChangeListener((pos, state) ->
             blockHandler.queueStateEcho(pos.x(), pos.y(), pos.z()));
@@ -695,6 +699,7 @@ public final class IntegratedServer {
                 blockHandler.handleBreakStart(sp, bs, receivedNs);
             case com.stonebreak.network.packet.world.SnowLayerC2S s -> blockHandler.handleSnowLayer(sp, s, ctx);
             case ContainerActionC2S ca -> playerHandler.handleContainerAction(sp, ca, ctx);
+            case com.stonebreak.network.packet.player.ContainerViewC2S cv -> handleContainerView(sp, cv);
             case com.stonebreak.network.packet.world.BlockToggleC2S bt -> blockHandler.handleBlockToggle(sp, bt, ctx);
             case com.stonebreak.network.packet.world.CubeRequestC2S cr ->
                 chunkHandler.handleCubeRequests(sp, cr.cubes());
@@ -868,6 +873,7 @@ public final class IntegratedServer {
                 handedOverSecret = existing.clientSecret();
             }
             ctx.removePlayer(existing);
+            releaseContainerViews(existing);
             entityHandler.onPeerLeft(existing);
             vehicleHandler.onPeerLeft(existing, ctx);
             ctx.broadcastExcept(sp, new PlayerLeaveS2C(stableId), false);
@@ -1528,6 +1534,37 @@ public final class IntegratedServer {
         sp.sendProgression();
     }
 
+    /** How far from a container's centre a player may be and still count as looking into it. */
+    private static final double CONTAINER_VIEW_REACH = 8.0;
+
+    /**
+     * A container screen opened or closed ({@code ContainerViewC2S}). Chests count their viewers and raise
+     * or lower their lid (an animation state, replicated to everyone). Opening needs the block and the
+     * player within reach; closing is always honoured.
+     */
+    private void handleContainerView(ServerPlayer sp, com.stonebreak.network.packet.player.ContainerViewC2S cv) {
+        com.stonebreak.world.World world = ctx.world();
+        if (world == null || cv.kind() != ContainerActionC2S.ContainerKind.CHEST) {
+            return;
+        }
+        com.openmason.engine.util.BlockPos pos = new com.openmason.engine.util.BlockPos(cv.x(), cv.y(), cv.z());
+        if (cv.open()) {
+            double dx = sp.x() - (cv.x() + 0.5), dy = sp.y() - (cv.y() + 0.5), dz = sp.z() - (cv.z() + 0.5);
+            if (dx * dx + dy * dy + dz * dz > CONTAINER_VIEW_REACH * CONTAINER_VIEW_REACH) {
+                return;
+            }
+        }
+        world.getChestRegistry().setViewing(world, pos, sp.playerId(), cv.open());
+    }
+
+    /** A player leaving stops looking into every container they had open. */
+    private void releaseContainerViews(ServerPlayer sp) {
+        com.stonebreak.world.World world = ctx.world();
+        if (world != null) {
+            world.getChestRegistry().stopViewingAll(world, sp.playerId());
+        }
+    }
+
     private void handleDisconnect(ServerConnection conn) {
         ServerPlayer sp = conn.attachment();
         if (sp == null) {
@@ -1543,6 +1580,7 @@ public final class IntegratedServer {
             // Persist only the LIVE session's data — a stale takeover victim persisting here
             // would overwrite the new session's fresher blob (takeover already saved it once).
             persistPlayer(sp);
+            releaseContainerViews(sp);
             entityHandler.onPeerLeft(sp);
             vehicleHandler.onPeerLeft(sp, ctx);
             ctx.broadcast(new PlayerLeaveS2C(sp.playerId()), false);

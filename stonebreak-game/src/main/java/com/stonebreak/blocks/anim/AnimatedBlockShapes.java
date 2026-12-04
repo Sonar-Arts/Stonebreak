@@ -58,7 +58,8 @@ public final class AnimatedBlockShapes {
      * raycast targeting and the breaking overlay.
      */
     public static float[] worldAabb(World world, int x, int y, int z, BlockType type) {
-        String raw = world.getBlockStateAt(x, y, z);
+        String full = world.getRawBlockStateAt(x, y, z);
+        String raw = com.stonebreak.blocks.BlockMeta.payload(full);
         if (type == BlockType.OAK_DOOR || DoorState.isDoorState(raw)) {
             DoorState door = DoorState.parse(raw);
             return door.modelBoxToWorld(settledModelAabb(type, door.renderState()), x, y, z);
@@ -67,16 +68,57 @@ public final class AnimatedBlockShapes {
             // Hand-sized targeting box (the model is only 2 px wide), no collision.
             return com.stonebreak.blocks.torch.TorchState.parse(raw).worldAabb(x, y, z);
         }
-        // prefix:state=<clip>;payload strings (a campfire's cooking) pick their clip by the state
-        // key alone; keying on the raw string would miss the clip and cache every payload.
-        String variant = com.stonebreak.blocks.BlockRenderState.meshVariantKey(raw);
-        String state = variant != null ? variant : defaultStateOf(type);
-        float[] m = settledModelAabb(type, state);
+        float[] m = turned(settledModelAabb(type, plainRenderState(type, full)),
+                com.stonebreak.blocks.BlockFacing.quarterTurns(type, full));
         // Plain block SBOs are centred on the model origin; AnimatedBlockRenderer draws that
         // origin at the cell centre, so the box sits there too.
         float c = PLAIN_MODEL_ANCHOR;
         return new float[]{x + c + m[0], y + c + m[1], z + c + m[2],
                 x + c + m[3], y + c + m[4], z + c + m[5]};
+    }
+
+    /**
+     * The SBO state a plain (non-door, non-torch) animated block shows for its whole raw state: the animation
+     * state the server set ({@code World.setBlockAnimState}) when the SBO has it; else the clip its own state
+     * names ({@code prefix:state=<clip>;payload}, a campfire's cooking - keyed by the state alone so every
+     * payload doesn't miss the clip); else the SBO's default state. Shared with the renderer.
+     */
+    public static String plainRenderState(BlockType type, String raw) {
+        String anim = com.stonebreak.blocks.BlockMeta.anim(raw);
+        if (anim != null && hasState(type, anim)) {
+            return anim;
+        }
+        String variant = com.stonebreak.blocks.BlockRenderState.meshVariantKey(
+                com.stonebreak.blocks.BlockMeta.payload(raw));
+        return variant != null ? variant : defaultStateOf(type);
+    }
+
+    /** A model-space box turned {@code quarterTurns} x 90 degrees about +Y (JOML rotateY, as the renderer's yaw). */
+    static float[] turned(float[] m, int quarterTurns) {
+        int t = Math.floorMod(quarterTurns, 4);
+        if (t == 0) return m;
+        float[] a = turnXZ(m[0], m[2], t);
+        float[] b = turnXZ(m[3], m[5], t);
+        return new float[]{Math.min(a[0], b[0]), m[1], Math.min(a[1], b[1]),
+                Math.max(a[0], b[0]), m[4], Math.max(a[1], b[1])};
+    }
+
+    private static float[] turnXZ(float x, float z, int t) {
+        return switch (t) {
+            case 1 -> new float[]{z, -x};
+            case 2 -> new float[]{-x, -z};
+            default -> new float[]{-z, x};
+        };
+    }
+
+    private static boolean hasState(BlockType type, String state) {
+        BlockRegistry.BlockEntry entry = BlockRegistry.getInstance().getById(type.getId()).orElse(null);
+        SBOParseResult sbo = entry != null ? entry.sboData() : null;
+        if (sbo == null || !sbo.hasStates()) return false;
+        for (var s : sbo.manifest().states()) {
+            if (state.equals(s.name())) return true;
+        }
+        return false;
     }
 
     /**

@@ -48,15 +48,20 @@ public class ChestController {
         bind(registry != null ? registry.getOrCreate(pos) : new ChestState(pos));
         lowerLid();
         if (registry != null) {
+            // The lid is the server's animation state (its viewers); raise ours at once meanwhile.
             registry.setLidOpen(pos, true);
             lidRegistry = registry;
             lidPos = pos;
+            com.stonebreak.network.MultiplayerSession.sendContainerView(pos.x(), pos.y(), pos.z(),
+                    ContainerActionC2S.ContainerKind.CHEST, true);
         }
     }
 
     private void lowerLid() {
         if (lidRegistry != null) {
             lidRegistry.setLidOpen(lidPos, false);
+            com.stonebreak.network.MultiplayerSession.sendContainerView(lidPos.x(), lidPos.y(), lidPos.z(),
+                    ContainerActionC2S.ContainerKind.CHEST, false);
         }
         lidRegistry = null;
         lidPos = null;

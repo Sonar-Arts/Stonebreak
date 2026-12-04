@@ -152,7 +152,8 @@ public final class AnimatedBlockRenderer {
             if (asset == null) continue;
 
             // Resolve render state + orientation from the block-state string.
-            String raw = world.getBlockStateAt(pos.x(), pos.y(), pos.z());
+            String full = world.getRawBlockStateAt(pos.x(), pos.y(), pos.z());
+            String raw = com.stonebreak.blocks.BlockMeta.payload(full);
             String renderState;
             float yaw;
             float anchorX;
@@ -177,14 +178,14 @@ public final class AnimatedBlockRenderer {
             } else {
                 // prefix:state=<clip>;payload strings (a campfire's cooking, a camp) pick their
                 // clip by the state key alone.
-                String variant = com.stonebreak.blocks.BlockRenderState.meshVariantKey(raw);
-                if (type == BlockType.CHEST) {
-                    // A chest's string is slots only; its lid is view state on the registry.
-                    renderState = world.getChestRegistry().lidState(pos);
-                } else {
-                    renderState = variant != null ? variant : defaultStateOf(type);
-                }
-                yaw = 0f;
+                // The server's animation state (BlockMeta anim, replicated to every client) else the
+                // block's own state / SBO default. A chest the local player just opened shows its lid
+                // up at once, before the server's echo arrives.
+                renderState = type == BlockType.CHEST && world.getChestRegistry().isLidOpen(pos)
+                        ? com.stonebreak.blocks.container.ChestRegistry.LID_OPEN
+                        : com.stonebreak.blocks.anim.AnimatedBlockShapes.plainRenderState(type, full);
+                // Generic facing (SboFacing): the same quarter turns the static stamps take.
+                yaw = 90f * com.stonebreak.blocks.BlockFacing.quarterTurns(type, full);
                 // Plain block SBOs (the campfire) are authored like static blocks: centred
                 // on the model origin, spanning -0.5..0.5. Put that origin at the cell centre
                 // (AnimatedBlockShapes.worldAabb targets the same spot).

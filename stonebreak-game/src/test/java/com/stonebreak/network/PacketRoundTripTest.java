@@ -698,4 +698,20 @@ class PacketRoundTripTest {
             buf.release();
         }
     }
+    @Test
+    void containerViewRoundTrips() {
+        com.stonebreak.network.packet.player.ContainerViewC2S open =
+                new com.stonebreak.network.packet.player.ContainerViewC2S(-12, 300, 7, (byte) 3, true);
+        assertEquals(open, roundTrip(com.stonebreak.network.packet.player.ContainerViewC2S.CODEC, open));
+        com.stonebreak.network.packet.player.ContainerViewC2S close =
+                new com.stonebreak.network.packet.player.ContainerViewC2S(1, 2, 3, (byte) 3, false);
+        assertEquals(close, roundTrip(com.stonebreak.network.packet.player.ContainerViewC2S.CODEC, close));
+    }
+
+    @Test
+    void aBlockStateWithBlockMetaRoundTripsWhole() {
+        com.stonebreak.network.packet.world.BlockStateS2C s = new com.stonebreak.network.packet.world.BlockStateS2C(
+                4, 70, -9, "chest:grid=B:0:0|B:0:0^facing=EAST,anim=Open");
+        assertEquals(s, roundTrip(com.stonebreak.network.packet.world.BlockStateS2C.CODEC, s));
+    }
 }

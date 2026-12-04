@@ -85,6 +85,11 @@ public final class SboCubeFaces {
     }
 
     private boolean tryBuildCube(StampEmitter emitter, BlockType type, int id) {
+        // A block that turns to face its placer draws its turned models (StampVariants): the cube path's
+        // per-face textures are axis-aligned and would ignore the facing.
+        if (com.stonebreak.blocks.SboFacing.enabled(type)) {
+            return false;
+        }
         com.stonebreak.blocks.multipart.MultipartShape multipart =
             com.stonebreak.blocks.multipart.MultipartRegistry.of(type);
         // A multipart block's states are its parts, not alternatives to the default model, so

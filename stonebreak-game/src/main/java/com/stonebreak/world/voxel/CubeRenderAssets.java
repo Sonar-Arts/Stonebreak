@@ -77,6 +77,13 @@ public final class CubeRenderAssets {
         boolean installed;
         /** Neighbour shapes defined in this world ({@link CubeShapes}). */
         List<CubeShapes.Bound> shapes = List.of();
+        /**
+         * Default model of each model block that also has per-state models (block id -> model id). The engine's
+         * binding keeps EITHER an every-state model OR per-state models ({@code cv_block_model_bind} drops the
+         * former when the first of the latter is bound), so such a block binds its default model to "no state"
+         * and to every state that has no model of its own, or those cells would draw nothing.
+         */
+        final java.util.Map<Integer, Integer> stateDefaults = new java.util.HashMap<>();
 
         Attached(CubeWorld world, BlockStateRegistry states) {
             this.world = world;
@@ -243,6 +250,7 @@ public final class CubeRenderAssets {
                 StonebreakBlockTable.apply(a.world, cubeOverride(), detailBlocks());
                 StampCache cache = e.getCache();
                 int faces = 0, models = 0;
+                a.stateDefaults.clear();
                 for (BlockType type : BlockType.values()) {
                     if (type == BlockType.AIR || type == BlockType.WATER) continue;
                     if (c.isCube(type) || (c.isPerCellCube(type) && type != BlockType.SNOW)) {
@@ -278,6 +286,9 @@ public final class CubeRenderAssets {
                             if (define(a.world, model, quads(stamp, type, e.isTranslucent(type)), type.name())) {
                                 a.world.bindBlockModel(type.getId(), -1, 0, model);
                                 models++;
+                                if (hasStateModels(cache, type)) {
+                                    a.stateDefaults.put(type.getId(), model);
+                                }
                             }
                         }
                     }
@@ -286,6 +297,10 @@ public final class CubeRenderAssets {
                     com.stonebreak.blocks.multipart.MultipartRegistry.all());
                 models += a.shapes.stream().mapToInt(b -> b.models().size()).sum();
                 a.installed = true;
+                // Blocks with per-state models: "no state" (STATE value 0) draws the default model too.
+                for (java.util.Map.Entry<Integer, Integer> d : a.stateDefaults.entrySet()) {
+                    a.world.bindBlockModel(d.getKey(), VoxelLayers.STATE, 0, d.getValue());
+                }
                 for (String name : a.states.names()) {
                     int id = a.states.find(name);
                     models += bindStateVariants(a, cache, id, name);
@@ -369,6 +384,17 @@ public final class CubeRenderAssets {
         }
     }
 
+    /** True when {@code type} has a state stamp of its own (different from its default model). */
+    static boolean hasStateModels(StampCache cache, BlockType type) {
+        BlockStamp base = cache.get(type);
+        Map<String, BlockStamp> variants = cache.variants(type);
+        if (variants == null) return false;
+        for (Map.Entry<String, BlockStamp> v : variants.entrySet()) {
+            if (v.getKey() != null && v.getValue() != null && v.getValue() != base) return true;
+        }
+        return false;
+    }
+
     /** Binds every block's exact stamp variant for state {@code name}; returns the number of models. */
     private static int bindStateVariants(Attached a, StampCache cache, int id, String name) {
         int bound = 0;
@@ -379,6 +405,10 @@ public final class CubeRenderAssets {
             }
             BlockStamp exact = cache.get(type, name);
             if (exact == null || exact == cache.get(type)) {
+                Integer fallback = a.stateDefaults.get(type.getId());
+                if (fallback != null) {
+                    a.world.bindBlockModel(type.getId(), VoxelLayers.STATE, id, fallback); // not "nothing"
+                }
                 continue;
             }
             int model = a.nextModel++;

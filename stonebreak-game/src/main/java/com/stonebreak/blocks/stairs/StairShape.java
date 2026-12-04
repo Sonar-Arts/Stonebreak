@@ -85,8 +85,9 @@ public final class StairShape {
         if (clippedMinX > clippedMaxX || clippedMinZ > clippedMaxZ) {
             return 0f;
         }
-        StairState state = StairState.parse(world.getBlockStateAt(x, y, z));
-        return of(type).maxHeightIn(state.facing(),
+        // The generic facing (block meta); a stair without one is unturned.
+        com.stonebreak.blocks.Facing facing = facingAt(world, x, y, z);
+        return of(type).maxHeightIn(facing,
                 (float) (clippedMinX - x), (float) (clippedMinZ - z), (float) (clippedMaxX - x), (float) (clippedMaxZ - z));
     }
 
@@ -98,7 +99,7 @@ public final class StairShape {
      * @param cellX  X within the cell, {@code [0,1]}
      * @param cellZ  Z within the cell, {@code [0,1]}
      */
-    public float heightAt(StairState.Facing facing, float cellX, float cellZ) {
+    public float heightAt(com.stonebreak.blocks.Facing facing, float cellX, float cellZ) {
         return maxHeightIn(facing, cellX, cellZ, cellX, cellZ);
     }
 
@@ -111,10 +112,11 @@ public final class StairShape {
      * @param facing the placed stair's facing
      * @return height above the cell floor in {@code [0,1]}, 0 when nothing overlaps
      */
-    public float maxHeightIn(StairState.Facing facing,
+    public float maxHeightIn(com.stonebreak.blocks.Facing facing,
                              float minCellX, float minCellZ, float maxCellX, float maxCellZ) {
-        float[] a = new StairState(facing).toModelCell(clampToCell(minCellX), clampToCell(minCellZ));
-        float[] b = new StairState(facing).toModelCell(clampToCell(maxCellX), clampToCell(maxCellZ));
+        int turns = com.stonebreak.blocks.BlockMeta.turnsOf(facing);
+        float[] a = toModelCell(turns, clampToCell(minCellX), clampToCell(minCellZ));
+        float[] b = toModelCell(turns, clampToCell(maxCellX), clampToCell(maxCellZ));
         // Quarter turns keep the rectangle axis-aligned; the corners may swap.
         float qMinX = Math.min(a[0], b[0]);
         float qMaxX = Math.max(a[0], b[0]);
@@ -137,32 +139,51 @@ public final class StairShape {
      * x/y/z) for a placed facing — each step plate from the cell floor up to its top. Physics
      * collides with these, so a body meets exactly the treads {@link #maxHeightIn} describes.
      */
-    public List<float[]> cellBoxes(StairState.Facing facing) {
-        StairState state = new StairState(facing);
+    public List<float[]> cellBoxes(com.stonebreak.blocks.Facing facing) {
+        int turns = com.stonebreak.blocks.BlockMeta.turnsOf(facing);
         List<float[]> out = new ArrayList<>(plates.size());
         for (Plate plate : plates) {
-            float[] a = fromModelCell(state, plate.minX(), plate.minZ());
-            float[] b = fromModelCell(state, plate.maxX(), plate.maxZ());
+            float[] a = fromModelCell(turns, plate.minX(), plate.minZ());
+            float[] b = fromModelCell(turns, plate.maxX(), plate.maxZ());
             out.add(new float[]{Math.min(a[0], b[0]), 0f, Math.min(a[1], b[1]),
                     Math.max(a[0], b[0]), plate.top(), Math.max(a[1], b[1])});
         }
         return out;
     }
 
+    /** The stair's generic facing at a cell (its block meta); null when it has none (unturned). */
+    public static com.stonebreak.blocks.Facing facingAt(com.stonebreak.world.World world, long x, long y, long z) {
+        return com.stonebreak.blocks.BlockMeta.facing(world.getRawBlockStateAt(x, y, z));
+    }
+
     /**
-     * Inverse of {@link StairState#toModelCell}: a quarter turn has order 1, 2 or 4, so the point
-     * one application before returning to the start is the preimage.
+     * Maps a point of the placed cell ({@code [0,1]} from its min corner) back into the authored model's cell
+     * space - the inverse of the JOML {@code rotateY} by {@code quarterTurns} the renderer bakes into the stamp -
+     * so shape lookups only ever need the one un-rotated profile.
      */
-    private static float[] fromModelCell(StairState state, float modelX, float modelZ) {
-        float[] q = {modelX, modelZ};
-        for (int i = 0; i < 4; i++) {
-            float[] next = state.toModelCell(q[0], q[1]);
-            if (Math.abs(next[0] - modelX) < 1e-5f && Math.abs(next[1] - modelZ) < 1e-5f) {
-                return q;
-            }
-            q = next;
-        }
-        return new float[]{modelX, modelZ};
+    static float[] toModelCell(int quarterTurns, float cellX, float cellZ) {
+        float u = cellX - 0.5f;
+        float v = cellZ - 0.5f;
+        float[] r = switch (Math.floorMod(quarterTurns, 4)) {
+            case 0 -> new float[]{u, v};
+            case 1 -> new float[]{-v, u};
+            case 2 -> new float[]{-u, -v};
+            default -> new float[]{v, -u};
+        };
+        return new float[]{r[0] + 0.5f, r[1] + 0.5f};
+    }
+
+    /** Inverse of {@link #toModelCell}: the model point turned forward by {@code quarterTurns}. */
+    static float[] fromModelCell(int quarterTurns, float modelX, float modelZ) {
+        float u = modelX - 0.5f;
+        float v = modelZ - 0.5f;
+        float[] r = switch (Math.floorMod(quarterTurns, 4)) {
+            case 0 -> new float[]{u, v};
+            case 1 -> new float[]{v, -u};
+            case 2 -> new float[]{-u, -v};
+            default -> new float[]{-v, u};
+        };
+        return new float[]{r[0] + 0.5f, r[1] + 0.5f};
     }
 
     private static float clampToCell(float v) {

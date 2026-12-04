@@ -625,6 +625,14 @@ public final class ClientWorldView {
     }
 
     /** Hotbar selection intent (see {@code HotbarSelectC2S}). */
+    /** A container screen opened/closed (see {@code ContainerViewC2S}). */
+    public void sendContainerView(com.stonebreak.network.packet.player.ContainerViewC2S view) {
+        ClientConnection conn = connection;
+        if (conn != null && conn.isActive()) {
+            conn.send(view, false);
+        }
+    }
+
     public void sendHotbarSelect(int slot) {
         ClientConnection conn = connection;
         if (conn != null && conn.isActive()) {

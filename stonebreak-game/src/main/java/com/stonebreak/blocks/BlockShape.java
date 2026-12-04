@@ -56,7 +56,7 @@ public final class BlockShape {
             // A shape that turns with a stored facing (the spiked wall) reads its sides and boxes
             // turned with it, exactly as its stamp is drawn.
             int turns = BlockFacing.isOrientable(block)
-                    ? BlockFacing.quarterTurns(block, world.getBlockStateAt(x, y, z)) : 0;
+                    ? BlockFacing.quarterTurns(block, world.getRawBlockStateAt(x, y, z)) : 0;
             return boxHeight(shape.boxes(shape.evaluate(world::getBlockAt, x, y, z, turns), turns),
                     (float) (minX - x), (float) (minZ - z), (float) (maxX - x), (float) (maxZ - z));
         }

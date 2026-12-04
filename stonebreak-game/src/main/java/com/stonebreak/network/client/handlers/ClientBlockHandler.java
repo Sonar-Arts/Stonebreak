@@ -151,27 +151,30 @@ public final class ClientBlockHandler {
         // World.setBlockStateAt: STATE layer variant id (native remesh on change), payload in the cube,
         // physics + animated-block bookkeeping. The variant's id is the server's: the registry names
         // (BlockStateNamesS2C) are mirrored before any echo that can carry a new one.
+        // A string carrying block meta (BlockMeta.SEP) is the whole raw state and replaces the cell's meta; a
+        // bare payload (door toggle, container ack) keeps it. The block registries read the payload only.
         world.setBlockStateAt(s.x(), s.y(), s.z(), s.state());
+        String payload = com.stonebreak.blocks.BlockMeta.payload(s.state());
         if (s.x() != (int) s.x() || s.y() != (int) s.y() || s.z() != (int) s.z()) {
             return; // the furnace/workbench registries are int-keyed (BlockPos)
         }
         if (world.getFurnaceRegistry() != null
-                && s.state() != null
-                && s.state().startsWith(com.stonebreak.blocks.furnace.FurnaceState.STATE_PREFIX)) {
+                && payload != null
+                && payload.startsWith(com.stonebreak.blocks.furnace.FurnaceState.STATE_PREFIX)) {
             world.getFurnaceRegistry().applyAuthoritativeState(
-                new com.openmason.engine.util.BlockPos((int) s.x(), (int) s.y(), (int) s.z()), s.state(), s.ack());
+                new com.openmason.engine.util.BlockPos((int) s.x(), (int) s.y(), (int) s.z()), payload, s.ack());
         }
-        if (com.stonebreak.blocks.workbench.WorkbenchState.isWorkbenchState(s.state())) {
+        if (com.stonebreak.blocks.workbench.WorkbenchState.isWorkbenchState(payload)) {
             world.getWorkbenchRegistry().applyAuthoritativeState(
-                new com.openmason.engine.util.BlockPos((int) s.x(), (int) s.y(), (int) s.z()), s.state(), s.ack());
+                new com.openmason.engine.util.BlockPos((int) s.x(), (int) s.y(), (int) s.z()), payload, s.ack());
         }
-        if (com.stonebreak.blocks.container.ChestState.isChestState(s.state())) {
+        if (com.stonebreak.blocks.container.ChestState.isChestState(payload)) {
             world.getChestRegistry().applyAuthoritativeState(
-                new com.openmason.engine.util.BlockPos(Math.toIntExact(s.x()), Math.toIntExact(s.y()), Math.toIntExact(s.z())), s.state(), s.ack());
+                new com.openmason.engine.util.BlockPos(Math.toIntExact(s.x()), Math.toIntExact(s.y()), Math.toIntExact(s.z())), payload, s.ack());
         }
-        if (com.stonebreak.blocks.meatrack.MeatRackState.isMeatRackState(s.state())) {
+        if (com.stonebreak.blocks.meatrack.MeatRackState.isMeatRackState(payload)) {
             world.getMeatRackRegistry().applyAuthoritativeState(
-                new com.openmason.engine.util.BlockPos(Math.toIntExact(s.x()), Math.toIntExact(s.y()), Math.toIntExact(s.z())), s.state(), s.ack());
+                new com.openmason.engine.util.BlockPos(Math.toIntExact(s.x()), Math.toIntExact(s.y()), Math.toIntExact(s.z())), payload, s.ack());
         }
     }
 

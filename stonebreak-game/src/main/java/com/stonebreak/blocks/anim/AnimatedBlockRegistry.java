@@ -100,7 +100,7 @@ public final class AnimatedBlockRegistry {
      * block writes its state at placement).
      */
     public void onCubeInstalled(Cube cube) {
-        cube.forEachState((x, y, z, state) -> {
+        cube.forEachRawState((x, y, z, state) -> { // raw: a plain facing block may carry block meta only
             if (isAnimatedType(cube.world().getBlockAt(x, y, z))) {
                 positions.add(new BlockPos(Math.toIntExact(x), Math.toIntExact(y), Math.toIntExact(z)));
             }

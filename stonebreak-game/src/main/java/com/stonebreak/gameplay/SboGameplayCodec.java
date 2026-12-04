@@ -86,7 +86,8 @@ public final class SboGameplayCodec implements FormatExtensionCodec<SboGameplay>
                 gp.has("category") ? gp.get("category").asText() : null,
                 !gp.has("placeable") || gp.get("placeable").asBoolean(),
                 gp.hasNonNull("material") ? gp.get("material").asText() : null,
-                gp.has("requiredTier") ? readTier(gp.get("requiredTier"), "gameProperties.requiredTier") : 0);
+                gp.has("requiredTier") ? readTier(gp.get("requiredTier"), "gameProperties.requiredTier") : 0,
+                gp.has("facing") && gp.get("facing").asBoolean());
     }
 
     static SboGameplay.RecipeData readRecipes(JsonNode root) {
@@ -479,6 +480,7 @@ public final class SboGameplayCodec implements FormatExtensionCodec<SboGameplay>
         n.put("placeable", gp.placeable());
         if (gp.material() != null) n.put("material", gp.material());
         if (gp.requiredTier() != 0) n.put("requiredTier", gp.requiredTier());
+        if (gp.facing()) n.put("facing", true); // off is the default: absent
         return n;
     }
 

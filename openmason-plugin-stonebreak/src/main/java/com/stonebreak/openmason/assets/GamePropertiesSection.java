@@ -44,6 +44,8 @@ final class GamePropertiesSection implements AssetEditorSection<SBOFormat.Docume
     private final ImInt maxStackSize = new ImInt(64);
     private final ImString category = new ImString(64);
     private final ImBoolean placeable = new ImBoolean(true);
+    // Generic facing: the placed block turns its front (+Z) toward the placer. Off by default.
+    private final ImBoolean facing = new ImBoolean(false);
     // Mining (1.9+): block material + minimum tool tier.
     private final ImString material = new ImString(64);
     private final ImInt requiredTier = new ImInt(0);
@@ -85,6 +87,7 @@ final class GamePropertiesSection implements AssetEditorSection<SBOFormat.Docume
             placeable.set(gp.placeable());
             material.set(gp.material() != null ? gp.material() : "");
             requiredTier.set(gp.requiredTier());
+            facing.set(gp.facing());
         }
         isFuel = data.fuel() != null;
         fuelBurnTicks.set(data.fuel() != null ? data.fuel().burnTicks() : 1600);
@@ -104,7 +107,7 @@ final class GamePropertiesSection implements AssetEditorSection<SBOFormat.Docume
                         atlasX.get(), atlasY.get(),
                         flower.get(), stackable.get(),
                         maxStackSize.get(), category.get().trim(), placeable.get(),
-                        material.get(), requiredTier.get())
+                        material.get(), requiredTier.get(), facing.get())
                 : null;
         return SboGameplay.of(doc).withGameProperties(gp)
                 .withFuel(isFuel ? new SboGameplay.FuelData(Math.max(1, fuelBurnTicks.get())) : null)
@@ -186,6 +189,12 @@ final class GamePropertiesSection implements AssetEditorSection<SBOFormat.Docume
         if (ImGui.checkbox("Placeable", placeable))          host.markDirty();
 
         if ("block".equals(host.objectType())) {
+            if (ImGui.checkbox("Faces placer", facing))      host.markDirty();
+            if (ImGui.isItemHovered()) {
+                ImGui.setTooltip("Placed, the block turns its front (the model's -Z side, Open Mason's front) toward whoever placed it.\n"
+                        + "Stored per block and synced to every player. Leave off for blocks with their own\n"
+                        + "facing rules (stairs, doors, torches, the spiked wall).");
+            }
             renderMiningControls();
         }
 

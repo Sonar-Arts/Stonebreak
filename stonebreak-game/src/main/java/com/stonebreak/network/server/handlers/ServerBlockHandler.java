@@ -748,18 +748,6 @@ public final class ServerBlockHandler {
             world.setBlockStateAt(c.x(), c.y(), c.z(), placed.toStateString());
             queueStateEcho(c.x(), c.y(), c.z());
         }
-        // Stair placement: the facing is authoritative too — it decides the
-        // baked orientation every client meshes and the step profile every
-        // body collides with. Echoed on the same queued path as the door.
-        if (incoming != null && incoming.isStairs()) {
-            // The placer's proposed facing (any of the four is legitimate); none: their yaw.
-            String placed = (c.hasPlacementState()
-                    && com.stonebreak.blocks.stairs.StairState.isStairState(c.placementState())
-                    ? com.stonebreak.blocks.stairs.StairState.parse(c.placementState())
-                    : com.stonebreak.blocks.stairs.StairState.placedFromYaw(sp.yaw())).toStateString();
-            world.setBlockStateAt(c.x(), c.y(), c.z(), placed);
-            queueStateEcho(c.x(), c.y(), c.z());
-        }
         // Spiked-wall placement: the lean is authoritative like a stair's facing. The placer's
         // proposal (any of the four is legitimate); none: away from them along their yaw.
         if (incoming == BlockType.PALISADE) {
@@ -767,8 +755,21 @@ public final class ServerBlockHandler {
                     && com.stonebreak.blocks.palisade.PalisadeState.isPalisadeState(c.placementState())
                     ? com.stonebreak.blocks.palisade.PalisadeState.parse(c.placementState())
                     : new com.stonebreak.blocks.palisade.PalisadeState(
-                            com.stonebreak.blocks.stairs.StairState.Facing.fromYaw(sp.yaw()))).toStateString();
+                            com.stonebreak.blocks.Facing.fromYaw(sp.yaw()))).toStateString();
             world.setBlockStateAt(c.x(), c.y(), c.z(), placed);
+            queueStateEcho(c.x(), c.y(), c.z());
+        }
+        // Generic facing (SBO gameProperties.facing - stairs, chests): the block meta's facing is
+        // authoritative - it turns the mesh every client draws and the model box / step profile every
+        // body collides with. The placer's proposal
+        // (any of the four is legitimate); none: toward them along their yaw. Written through
+        // World.setBlockFacing, whose block-meta listener echoes it on the queued path (after the block
+        // batches, so the echo never overtakes the block it belongs to).
+        if (incoming != null && prev != incoming && com.stonebreak.blocks.SboFacing.enabled(incoming)) {
+            com.stonebreak.blocks.Facing proposed = c.hasPlacementState()
+                    ? com.stonebreak.blocks.BlockMeta.facing(c.placementState()) : null;
+            world.setBlockFacing(c.x(), c.y(), c.z(), proposed != null
+                    ? proposed : com.stonebreak.blocks.SboFacing.placedFacing(sp.yaw()));
             queueStateEcho(c.x(), c.y(), c.z());
         }
         // Leaf placement: a leaf the player placed never decays. Only this server world
@@ -828,7 +829,7 @@ public final class ServerBlockHandler {
                     && c.placementState().startsWith(com.stonebreak.blocks.stalagmite.StalagmiteState.STATE_PREFIX)
                     ? com.stonebreak.blocks.stalagmite.StalagmiteState.parse(c.placementState()).withSize(1)
                     : new com.stonebreak.blocks.stalagmite.StalagmiteState(1, false,
-                            com.stonebreak.blocks.stairs.StairState.Facing.fromYaw(sp.yaw()));
+                            com.stonebreak.blocks.Facing.fromYaw(sp.yaw()));
             world.setBlockStateAt(c.x(), c.y(), c.z(), placed.toStateString());
             queueStateEcho(c.x(), c.y(), c.z());
         }
@@ -1276,9 +1277,12 @@ public final class ServerBlockHandler {
             World world = ctx.world();
             if (world != null) {
                 for (com.openmason.engine.util.BlockPos p : pendingStateEchoes) {
-                    String state = world.getBlockStateAt(p.x(), p.y(), p.z());
+                    // The whole raw state, block meta included, marked as such (BlockMeta.SEP) even when
+                    // the cell has no meta: the client then replaces its meta instead of keeping a stale one.
+                    String state = world.getRawBlockStateAt(p.x(), p.y(), p.z());
                     if (state != null && !state.isEmpty()) {
-                        sendStateEcho(p, state, ctx);
+                        sendStateEcho(p, com.stonebreak.blocks.BlockMeta.hasMeta(state)
+                                ? state : state + com.stonebreak.blocks.BlockMeta.SEP, ctx);
                     }
                 }
             }

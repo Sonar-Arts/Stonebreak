@@ -1,7 +1,7 @@
 package com.stonebreak.blocks.stalagmite;
 
 import com.stonebreak.blocks.BlockRenderState;
-import com.stonebreak.blocks.stairs.StairState.Facing;
+import com.stonebreak.blocks.Facing;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

@@ -127,10 +127,24 @@ public final class Cube {
     }
 
     /**
-     * Every cell of this cube that carries a block state (STATE layer non-zero, or a payload state), with its
-     * full state string. Cheap for cubes without states (the layer scan checks palettes first).
+     * Every cell of this cube whose block system keeps a state, with that state - the payload, as
+     * {@link World#getBlockStateAt} reads it (block meta stripped; cells carrying only meta are skipped). Cheap for
+     * cubes without states (the layer scan checks palettes first).
      */
     public void forEachState(StateVisitor visitor) {
+        forEachRawState((x, y, z, raw) -> {
+            String payload = com.stonebreak.blocks.BlockMeta.payload(raw);
+            if (payload != null) {
+                visitor.accept(x, y, z, payload);
+            }
+        });
+    }
+
+    /**
+     * Every cell of this cube that carries a block state (STATE layer non-zero, or a payload state), with its
+     * whole raw state string, block meta included.
+     */
+    public void forEachRawState(StateVisitor visitor) {
         CubeWorld.LayerCells cells = world.voxels().scanLayer(VoxelLayers.STATE, pos.x(), pos.y(), pos.z());
         java.util.Set<Integer> seen = payloadStates.isEmpty() ? null : new java.util.HashSet<>();
         if (cells != null) {

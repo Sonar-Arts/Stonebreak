@@ -127,15 +127,10 @@ public class BlockPlacer {
                     .placed(hanging, look.x, look.z).toStateString();
         }
 
-        // Stairs and doors: the facing comes from how the placer looks/stands right NOW. It is
-        // proposed in the packet (as torches do) rather than re-derived by the server from a
-        // position/yaw sample up to a tick old — a quick turn while placing used to flip the
-        // block when the server's echo arrived.
-        if (selectedBlockType.isStairs()) {
-            Vector3f look = raycastEngine.eyeDirection();
-            placementState = com.stonebreak.blocks.stairs.StairState
-                    .placedFromLook(look.x, look.z).toStateString();
-        }
+        // Facings (doors, the spiked wall, and every SBO-facing block below - stairs included) come
+        // from how the placer looks/stands right NOW. They are proposed in the packet (as torches do)
+        // rather than re-derived by the server from a position/yaw sample up to a tick old — a quick
+        // turn while placing used to flip the block when the server's echo arrived.
         // Spiked wall: the stakes lean away from the placer, the way they look, unless that would
         // lean a stretch to a wall it joins against the way that wall leans it.
         if (selectedBlockType == BlockType.PALISADE) {
@@ -147,6 +142,13 @@ public class BlockPlacer {
                                     world.getBlockStateAt(at.x + dx, at.y, at.z + dz)).facing()
                             : null)
                     .toStateString();
+        }
+        // Generic facing (the SBO's gameProperties.facing): the block's front turns toward the placer.
+        // Proposed as block meta beside any state above, like every other facing.
+        if (com.stonebreak.blocks.SboFacing.enabled(selectedBlockType)) {
+            Vector3f look = raycastEngine.eyeDirection();
+            placementState = com.stonebreak.blocks.SboFacing.propose(placementState,
+                    com.stonebreak.blocks.SboFacing.placedFacing(look.x, look.z));
         }
         if (selectedBlockType == BlockType.OAK_DOOR) {
             Vector3d playerPos = state.getPosition();

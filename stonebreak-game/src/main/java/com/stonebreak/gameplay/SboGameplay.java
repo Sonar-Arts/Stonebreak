@@ -728,6 +728,10 @@ public record SboGameplay(
      *       speeds the block up.</li>
      *   <li>{@code requiredTier} (1.9+) - minimum {@link ToolData#tier()} for a
      *       tool to speed this block up; {@code 0} = any tier.</li>
+     *   <li>{@code facing} - the placed block turns to face the placer (its front - the
+     *       model's -Z side, Open Mason's convention - points back at them), stored per cell in the block state's meta
+     *       segment ({@code BlockMeta}). Off by default; blocks with their own facing
+     *       rules (stairs, doors, torches, the spiked wall) leave it off.</li>
      * </ul>
      */
     public record GameProperties(
@@ -743,7 +747,8 @@ public record SboGameplay(
             String category,
             boolean placeable,
             String material,
-            int requiredTier
+            int requiredTier,
+            boolean facing
     ) {
         public GameProperties {
             // category may be null; categoryOrDefault() defaults it.
@@ -751,10 +756,24 @@ public record SboGameplay(
             requiredTier = Math.max(0, requiredTier);
         }
 
+        /** Without the facing flag (off): the shape every pre-facing caller builds. */
+        public GameProperties(int numericId, float hardness, boolean solid, boolean breakable,
+                              int atlasX, int atlasY, boolean flower, boolean stackable, int maxStackSize,
+                              String category, boolean placeable, String material, int requiredTier) {
+            this(numericId, hardness, solid, breakable, atlasX, atlasY, flower, stackable, maxStackSize,
+                    category, placeable, material, requiredTier, false);
+        }
+
         /** Copy with the 1.9 mining fields replaced. */
         public GameProperties withMining(String newMaterial, int newRequiredTier) {
             return new GameProperties(numericId, hardness, solid, breakable, atlasX, atlasY,
-                    flower, stackable, maxStackSize, category, placeable, newMaterial, newRequiredTier);
+                    flower, stackable, maxStackSize, category, placeable, newMaterial, newRequiredTier, facing);
+        }
+
+        /** Copy with the facing flag replaced. */
+        public GameProperties withFacing(boolean newFacing) {
+            return new GameProperties(numericId, hardness, solid, breakable, atlasX, atlasY,
+                    flower, stackable, maxStackSize, category, placeable, material, requiredTier, newFacing);
         }
 
         /** Convenience: returns the category or "BLOCKS" if absent. */

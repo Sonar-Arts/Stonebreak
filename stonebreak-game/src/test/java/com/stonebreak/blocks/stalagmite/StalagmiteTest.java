@@ -1,7 +1,7 @@
 package com.stonebreak.blocks.stalagmite;
 
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.blocks.stairs.StairState.Facing;
+import com.stonebreak.blocks.Facing;
 import org.joml.Vector3i;
 import org.junit.jupiter.api.Test;
 

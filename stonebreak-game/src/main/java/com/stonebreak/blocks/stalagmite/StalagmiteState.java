@@ -1,6 +1,6 @@
 package com.stonebreak.blocks.stalagmite;
 
-import com.stonebreak.blocks.stairs.StairState.Facing;
+import com.stonebreak.blocks.Facing;
 
 /**
  * Parsed state of a stalagmite's anchor cell.

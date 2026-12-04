@@ -281,6 +281,7 @@ public class Main {
                 maybeAutoFigure();
                 maybeAutoDrop();
                 maybeAutoChest();
+                maybeAutoStairs();
             }
         });
     }
@@ -1391,10 +1392,12 @@ public class Main {
     private boolean autoChestLid;
 
     /**
-     * {@code -Dstonebreak.autochest=<seconds>[:<period>]} (chest lid shots): after {@code seconds} (default 4)
-     * puts a chest on the client world 2.5 blocks ahead of the camera on the ground (its lock faces +Z: look
-     * along -Z to see the front), then raises and lowers its lid every {@code period} seconds (default 2)
-     * through the registry flag the chest screen sets. Client-world only (nothing is saved). Inert unless set.
+     * {@code -Dstonebreak.autochest=<seconds>[:<period>]} (chest shots, block meta sync): after {@code seconds}
+     * (default 4) the INTEGRATED SERVER puts a chest 2.5 blocks ahead of the camera on the ground, facing the camera
+     * (the generic SBO facing, as a placement would), then a stand-in viewer opens and closes it every {@code period}
+     * seconds (default 2) through the chest's viewer count - so what the client draws arrived through the
+     * replicated block, the facing echo and the animation-state echo. Needs a singleplayer/host session. Inert
+     * unless set.
      */
     private void maybeAutoChest() {
         String spec = System.getProperty("stonebreak.autochest");
@@ -1403,7 +1406,8 @@ public class Main {
         }
         var player = Game.getPlayer();
         var world = Game.getWorld();
-        if (player == null || world == null) return;
+        var server = com.stonebreak.network.MultiplayerSession.getServer();
+        if (player == null || world == null || server == null) return;
         String[] p = spec.split(":");
         double delay = Double.parseDouble(p[0]);
         double period = p.length > 1 ? Double.parseDouble(p[1]) : 2.0;
@@ -1417,18 +1421,91 @@ public class Main {
             int x = (int) Math.floor(cam.x + fx / len * 2.5);
             int z = (int) Math.floor(cam.z + fz / len * 2.5);
             int y = (int) world.topY(x, z); // on the ground of its own column
-            world.setBlockAt(x, y, z, com.stonebreak.blocks.BlockType.CHEST);
-            world.getChestRegistry().onBlockPlaced(world, x, y, z);
+            var facing = com.stonebreak.blocks.SboFacing.placedFacing(front.x, front.z);
             autoChestPos = new com.openmason.engine.util.BlockPos(x, y, z);
-            System.out.println("[autochest] chest at " + autoChestPos);
+            server.executeOnTick(() -> {
+                var sw = server.worldContext().world();
+                if (sw != null && com.stonebreak.world.SimBlockEdits.set(sw, x, y, z,
+                        com.stonebreak.blocks.BlockType.CHEST)) {
+                    sw.getChestRegistry().onBlockPlaced(sw, x, y, z);
+                    sw.setBlockFacing(x, y, z, facing);
+                }
+            });
+            System.out.println("[autochest] chest at " + autoChestPos + " facing " + facing);
         }
         boolean open = ((long) Math.floor(t / period)) % 2 == 1;
         if (open != autoChestLid) {
             autoChestLid = open;
-            world.getChestRegistry().setLidOpen(autoChestPos, open);
-            System.out.println("[autochest] lid " + (open ? "open" : "closed") + " at t=" + t);
+            final var pos = autoChestPos;
+            server.executeOnTick(() -> {
+                var sw = server.worldContext().world();
+                if (sw != null) sw.getChestRegistry().setViewing(sw, pos, AUTOCHEST_VIEWER, open);
+            });
+            System.out.println("[autochest] server lid " + (open ? "open" : "closed") + " at t=" + t);
         }
     }
+
+    private long autoStairsStartNanos = -1;
+    private boolean autoStairsDone;
+
+    /**
+     * {@code -Dstonebreak.autostairs=<seconds>} (stair facing shots): after {@code seconds} the INTEGRATED SERVER lays
+     * a stone stage 3 blocks ahead (cleared above) and puts four oak stairs on it across the view, climbing NORTH,
+     * EAST, SOUTH, WEST from left to right (generic SBO facing, block meta replicated to the client), then a meat
+     * rack (a static model whose state is payload only). Needs a singleplayer/host session. Inert unless set.
+     */
+    private void maybeAutoStairs() {
+        String spec = System.getProperty("stonebreak.autostairs");
+        if (autoStairsDone || spec == null || spec.isBlank() || Game.getInstance().getState() != GameState.PLAYING) {
+            return;
+        }
+        var player = Game.getPlayer();
+        var world = Game.getWorld();
+        var server = com.stonebreak.network.MultiplayerSession.getServer();
+        if (player == null || world == null || server == null) return;
+        if (autoStairsStartNanos < 0) autoStairsStartNanos = System.nanoTime();
+        if ((System.nanoTime() - autoStairsStartNanos) / 1e9 < Double.parseDouble(spec.trim())) return;
+        autoStairsDone = true;
+        org.joml.Vector3f front = player.getCamera().getFront();
+        org.joml.Vector3d cam = player.getCamera().getPosition();
+        double fx = front.x, fz = front.z, len = Math.max(1e-6, Math.hypot(fx, fz));
+        fx /= len;
+        fz /= len;
+        com.stonebreak.blocks.Facing[] climbs = {com.stonebreak.blocks.Facing.NORTH, com.stonebreak.blocks.Facing.EAST,
+                com.stonebreak.blocks.Facing.SOUTH, com.stonebreak.blocks.Facing.WEST};
+        // A clean stage: a stone floor one below the camera column's ground, cleared three high above it.
+        final int cx = (int) Math.floor(cam.x + fx * 3.0), cz = (int) Math.floor(cam.z + fz * 3.0);
+        final int y = (int) world.topY((int) Math.floor(cam.x), (int) Math.floor(cam.z));
+        final int dx = (int) Math.round(-fz), dz = (int) Math.round(fx); // left to right across the view
+        final int ax = (int) Math.round(fx), az = (int) Math.round(fz);    // away from the camera
+        server.executeOnTick(() -> {
+            var sw = server.worldContext().world();
+            if (sw == null) return;
+            for (int a = -4; a <= 5; a++) {
+                for (int b = -1; b <= 1; b++) {
+                    int x = cx + dx * a + ax * b, z = cz + dz * a + az * b;
+                    com.stonebreak.world.SimBlockEdits.set(sw, x, y - 1, z, com.stonebreak.blocks.BlockType.STONE);
+                    for (int h = 0; h < 3; h++) {
+                        com.stonebreak.world.SimBlockEdits.set(sw, x, y + h, z, com.stonebreak.blocks.BlockType.AIR);
+                    }
+                }
+            }
+            for (int i = 0; i < climbs.length; i++) {
+                int x = cx + dx * (2 * i - 3), z = cz + dz * (2 * i - 3);
+                if (com.stonebreak.world.SimBlockEdits.set(sw, x, y, z, com.stonebreak.blocks.BlockType.OAK_STAIRS)) {
+                    sw.setBlockFacing(x, y, z, com.stonebreak.blocks.stairs.StairState.genericFacing(climbs[i]));
+                }
+            }
+            int rx = cx + dx * 5, rz = cz + dz * 5; // control: a payload-only static model (meat rack)
+            if (com.stonebreak.world.SimBlockEdits.set(sw, rx, y, rz, com.stonebreak.blocks.BlockType.MEAT_RACK)) {
+                sw.getMeatRackRegistry().onBlockPlaced(sw, rx, y, rz);
+            }
+        });
+        System.out.println("[autostairs] stage at " + cx + "," + y + "," + cz + ": stairs climbing N,E,S,W left to right + meat rack");
+    }
+
+    /** The stand-in viewer id the autochest hook opens chests as (no real player has it). */
+    private static final int AUTOCHEST_VIEWER = -77;
 
     private long autoFigureStartNanos = -1;
 

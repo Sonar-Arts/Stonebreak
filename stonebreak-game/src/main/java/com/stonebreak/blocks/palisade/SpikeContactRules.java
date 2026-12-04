@@ -1,7 +1,7 @@
 package com.stonebreak.blocks.palisade;
 
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.blocks.stairs.StairState.Facing;
+import com.stonebreak.blocks.Facing;
 import com.stonebreak.world.World;
 
 import static com.stonebreak.player.PlayerConstants.HEALTH_PER_HEART;

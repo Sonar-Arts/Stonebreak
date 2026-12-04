@@ -56,6 +56,7 @@ class SlotIntentAckTest {
         World world = mock(World.class);
         when(world.getBlockAt(anyLong(), anyLong(), anyLong())).thenReturn(BlockType.WORKBENCH);
         when(world.getBlockStateAt(anyLong(), anyLong(), anyLong())).thenReturn(GRID);
+        when(world.getRawBlockStateAt(anyLong(), anyLong(), anyLong())).thenReturn(GRID);
         when(world.getWorkbenchRegistry()).thenReturn(new WorkbenchStateRegistry());
         ServerLevel level = mock(ServerLevel.class);
         when(level.world()).thenReturn(world);
@@ -119,7 +120,7 @@ class SlotIntentAckTest {
 
         BlockStateS2C echo = lastEchoTo(editor);
         assertEquals(9, echo.ack());
-        assertEquals(GRID, echo.state());
+        assertEquals(GRID, com.stonebreak.blocks.BlockMeta.payload(echo.state()));
     }
 
     @Test
@@ -135,7 +136,7 @@ class SlotIntentAckTest {
 
         assertEquals(42, lastEchoTo(editor).ack());
         assertEquals(0, lastEchoTo(watcher).ack());
-        assertEquals(GRID, lastEchoTo(watcher).state());
+        assertEquals(GRID, com.stonebreak.blocks.BlockMeta.payload(lastEchoTo(watcher).state()));
         verify(registry, never()).broadcast(any(), anyBoolean());
     }
 

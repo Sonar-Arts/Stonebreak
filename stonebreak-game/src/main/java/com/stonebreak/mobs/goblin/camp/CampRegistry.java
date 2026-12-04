@@ -611,6 +611,11 @@ public final class CampRegistry implements CampAnchor {
                 int z = (int) Math.floor(spot.z);
                 if (SimBlockEdits.set(world, x, y, z, BlockType.CHEST)) {
                     chests.onBlockPlaced(world, x, y, z);
+                    // Its front (the lock) toward the fire, the way a goblin would set it down.
+                    if (com.stonebreak.blocks.SboFacing.enabled(BlockType.CHEST)) {
+                        world.setBlockFacing(x, y, z, com.stonebreak.blocks.SboFacing.frontToward(
+                                (float) (camp.fire().x() + 0.5 - (x + 0.5)), (float) (camp.fire().z() + 0.5 - (z + 0.5))));
+                    }
                     camp.setChest(new BlockPos(x, y, z));
                 }
             }

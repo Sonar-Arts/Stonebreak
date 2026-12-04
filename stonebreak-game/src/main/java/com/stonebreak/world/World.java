@@ -693,6 +693,9 @@ public class World {
     /** Runs the built-in and registered install listeners for a cube (detached worlds: call after writing). */
     public void fireInstalled(Cube cube) {
         if (isAuthoritative()) {
+            // Saves from before the generic facing: stairs kept their own "stairs:facing=" state. Rewritten
+            // here, before anything reads the cube or streams it, so clients only ever see block meta.
+            com.stonebreak.blocks.stairs.StairState.migrate(cube);
             waterSim.onCubeInstalled(cube);
             leafDecay.onCubeInstalled(cube);
             saplingGrowth.onCubeInstalled(cube);
@@ -1359,6 +1362,15 @@ public class World {
      * crafting table) come back whole from the cube's payload; others from the STATE layer id.
      */
     public String getBlockStateAt(long x, long y, long z) {
+        // Block code sees its own state only: the block-meta segment (facing, anim) is the world's.
+        return com.stonebreak.blocks.BlockMeta.payload(getRawBlockStateAt(x, y, z));
+    }
+
+    /**
+     * The whole state string at a position, block meta included ({@link com.stonebreak.blocks.BlockMeta}): what
+     * state echoes, cube streams and saves carry. Block systems read {@link #getBlockStateAt}.
+     */
+    public String getRawBlockStateAt(long x, long y, long z) {
         if (cleanedUp || !WorldConfiguration.inBounds(y)) {
             return null;
         }
@@ -1382,6 +1394,23 @@ public class World {
         if (cleanedUp || !WorldConfiguration.inBounds(y)) {
             return;
         }
+        // A block system's write replaces its payload and keeps the cell's block meta; a string that carries
+        // its own meta is a whole raw state (a placement proposal, a state echo) and replaces both.
+        if (!com.stonebreak.blocks.BlockMeta.hasMeta(state)) {
+            String meta = com.stonebreak.blocks.BlockMeta.meta(getRawBlockStateAt(x, y, z));
+            if (meta != null) {
+                state = com.stonebreak.blocks.BlockMeta.compose(
+                        state == null || state.isBlank() ? null : state, meta);
+            }
+        }
+        setRawBlockStateAt(x, y, z, state);
+    }
+
+    /** Writes the whole state string, block meta included, exactly as given (null/blank clears). */
+    public void setRawBlockStateAt(long x, long y, long z, String state) {
+        if (cleanedUp || !WorldConfiguration.inBounds(y)) {
+            return;
+        }
         if (mode == Mode.DETACHED) {
             ensureCube(x >> 5, y >> 5, z >> 5);
         }
@@ -1389,6 +1418,11 @@ public class World {
             return;
         }
         String raw = state == null || state.isBlank() ? null : state;
+        if (raw != null) {
+            // Canonical form: "x^" (an echo that cleared the meta) is "x", and "^" is no state at all.
+            raw = com.stonebreak.blocks.BlockMeta.compose(
+                    com.stonebreak.blocks.BlockMeta.payload(raw), com.stonebreak.blocks.BlockMeta.meta(raw));
+        }
         String variant = com.stonebreak.blocks.BlockRenderState.meshVariantKey(raw);
         int id = blockStates.idOf(variant);
         // A payload-only string (crafting grid) has no variant: keep a marker id so the cell is still
@@ -1407,6 +1441,63 @@ public class World {
         invalidatePhysicsBlock(x, y, z);
         if (fitsInt(x, y, z)) {
             animatedBlockRegistry.onStateChanged(i(x), i(y), i(z));
+        }
+    }
+
+    // ===== block meta: facing + animation state (BlockMeta) ======================================================
+
+    /** Hears every block-meta change (facing, anim) on this world; the integrated server replicates them. */
+    @FunctionalInterface
+    public interface BlockMetaListener {
+        void onBlockMetaChanged(long x, long y, long z);
+    }
+
+    private volatile BlockMetaListener blockMetaListener;
+
+    /** Installs the block-meta listener (the server's state echo); null removes it. */
+    public void setBlockMetaListener(BlockMetaListener listener) {
+        this.blockMetaListener = listener;
+    }
+
+    /** The cell's generic facing ({@link com.stonebreak.blocks.SboFacing}), or null for the authored SOUTH. */
+    public com.stonebreak.blocks.Facing getBlockFacing(long x, long y, long z) {
+        return com.stonebreak.blocks.BlockMeta.facing(getRawBlockStateAt(x, y, z));
+    }
+
+    /** Sets the cell's generic facing (null = the authored SOUTH) and reports it to the block-meta listener. */
+    public void setBlockFacing(long x, long y, long z, com.stonebreak.blocks.Facing facing) {
+        String raw = getRawBlockStateAt(x, y, z);
+        String next = com.stonebreak.blocks.BlockMeta.withFacing(raw, facing);
+        writeBlockMeta(x, y, z, raw, next);
+    }
+
+    /** The animation state the server set at this cell (an SBO state name), or null. */
+    public String getBlockAnimState(long x, long y, long z) {
+        return com.stonebreak.blocks.BlockMeta.anim(getRawBlockStateAt(x, y, z));
+    }
+
+    /**
+     * Sets the animation state of the block at this cell (an SBO state name; null clears it). On the server this
+     * is THE way an animated block changes pose: the block-meta listener echoes it to every client, which plays
+     * the state's clip. A no-op when the state is unchanged.
+     *
+     * @throws IllegalArgumentException for a name {@link com.stonebreak.blocks.BlockMeta#isValidAnim} refuses
+     */
+    public void setBlockAnimState(long x, long y, long z, String anim) {
+        String raw = getRawBlockStateAt(x, y, z);
+        String next = com.stonebreak.blocks.BlockMeta.withAnim(raw, anim);
+        writeBlockMeta(x, y, z, raw, next);
+    }
+
+    private void writeBlockMeta(long x, long y, long z, String raw, String next) {
+        if (java.util.Objects.equals(raw, next) || !voxels.hasCube(x >> 5, y >> 5, z >> 5)) {
+            return;
+        }
+        // A meta that emptied still has to replace the old one wherever this string is applied.
+        setRawBlockStateAt(x, y, z, next);
+        BlockMetaListener l = blockMetaListener;
+        if (l != null) {
+            l.onBlockMetaChanged(x, y, z);
         }
     }
 

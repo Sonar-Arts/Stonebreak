@@ -133,7 +133,7 @@ class CubeShapesTest {
             assertFalse(bound.getFirst().cosmetic(), "a non-cube block's shape is its real form");
             BlockStateRegistry states = new BlockStateRegistry();
             String[] names = new String[4];
-            for (StairState.Facing facing : StairState.Facing.values()) {
+            for (com.stonebreak.blocks.Facing facing : com.stonebreak.blocks.Facing.values()) {
                 names[facing.quarterTurns()] =
                         BlockRenderState.meshVariantKey(BlockFacing.stateStringFor(wall, facing));
                 states.idOf(names[facing.quarterTurns()]);
@@ -164,7 +164,7 @@ class CubeShapesTest {
 
     @Test
     void facingStatesTurnAsTheirStampsDo() {
-        for (StairState.Facing facing : StairState.Facing.values()) {
+        for (com.stonebreak.blocks.Facing facing : com.stonebreak.blocks.Facing.values()) {
             String name = BlockRenderState.meshVariantKey(BlockFacing.stateStringFor(BlockType.PALISADE, facing));
             assertEquals(facing.quarterTurns(), CubeShapes.turnsOf(BlockType.PALISADE, name));
         }

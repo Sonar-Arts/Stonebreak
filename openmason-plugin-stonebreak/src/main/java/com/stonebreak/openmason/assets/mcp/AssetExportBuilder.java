@@ -206,7 +206,8 @@ public final class AssetExportBuilder {
                 text(g, "category", isBlock ? "BLOCKS" : "MATERIALS").toUpperCase(Locale.ROOT),
                 g.path("placeable").asBoolean(isBlock),
                 text(g, "material", null),
-                g.has("requiredTier") ? tier(g.get("requiredTier"), "gameProperties.requiredTier") : 0);
+                g.has("requiredTier") ? tier(g.get("requiredTier"), "gameProperties.requiredTier") : 0,
+                g.path("facing").asBoolean(false));
     }
 
     /**
@@ -249,7 +250,8 @@ public final class AssetExportBuilder {
                 g.path("placeable").asBoolean(base.placeable()),
                 g.has("material") ? text(g, "material", null) : base.material(),
                 g.has("requiredTier") ? tier(g.get("requiredTier"), "gameProperties.requiredTier")
-                        : base.requiredTier());
+                        : base.requiredTier(),
+                g.path("facing").asBoolean(base.facing()));
     }
 
     public static SboGameplay.DropData drops(JsonNode d) {

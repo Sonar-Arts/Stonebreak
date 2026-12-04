@@ -15,21 +15,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class BlockRenderStateTest {
 
     @Test
-    void aStairStateIsItsOwnVariantKey() {
-        // The mesher looks the stamp up by this key and the renderer registers
-        // rotated stamps under it. When the projection dropped states without a
-        // "state=" pair, every stair meshed with its default orientation while
-        // collision — which reads the raw string — turned. Both ends now derive
-        // from this one rule.
-        for (StairState.Facing facing : StairState.Facing.values()) {
-            String state = StairState.stateStringFor(facing);
-            assertEquals(state, BlockRenderState.meshVariantKey(state));
+    void everyStairFacingIsItsOwnVariantKey() {
+        // The mesher looks the stamp up by this key and the renderer registers rotated stamps under it
+        // (StampVariants.registerSboFacing). Distinct facings must stay distinct keys, or they'd share a stamp;
+        // the authored facing is the plain model.
+        java.util.Set<String> keys = new java.util.HashSet<>();
+        for (com.stonebreak.blocks.Facing climb : com.stonebreak.blocks.Facing.values()) {
+            keys.add(String.valueOf(BlockRenderState.meshVariantKey(StairState.climbing(climb))));
         }
-        // Distinct facings must stay distinct keys, or they'd share a stamp.
-        assertEquals(StairState.Facing.values().length,
-                java.util.Arrays.stream(StairState.Facing.values())
-                        .map(f -> BlockRenderState.meshVariantKey(StairState.stateStringFor(f)))
-                        .distinct().count());
+        assertEquals(com.stonebreak.blocks.Facing.values().length, keys.size());
+        assertTrue(keys.contains("null"), "one facing is the authored model");
     }
 
     @Test
@@ -67,17 +62,20 @@ class BlockRenderStateTest {
     @Test
     void identicalStatesNeverRemesh() {
         assertFalse(BlockRenderState.affectsMesh(null, null));
-        assertFalse(BlockRenderState.affectsMesh("stairs:facing=EAST", "stairs:facing=EAST"));
+        assertFalse(BlockRenderState.affectsMesh("^facing=EAST", "^facing=EAST"));
     }
 
     @Test
     void aStairFacingChangeRemeshes() {
         assertTrue(BlockRenderState.affectsMesh(
-                StairState.stateStringFor(StairState.Facing.SOUTH),
-                StairState.stateStringFor(StairState.Facing.WEST)));
-        // Placement writes the first facing onto a cell that had no state.
+                StairState.climbing(com.stonebreak.blocks.Facing.SOUTH),
+                StairState.climbing(com.stonebreak.blocks.Facing.WEST)));
+        // Placement writes the first facing onto a cell that had no state (any turned one remeshes; the stair that
+        // climbs south is the model as authored in Open Mason).
         assertTrue(BlockRenderState.affectsMesh(null,
-                StairState.stateStringFor(StairState.Facing.NORTH)));
+                StairState.climbing(com.stonebreak.blocks.Facing.NORTH)));
+        assertFalse(BlockRenderState.affectsMesh(null,
+                StairState.climbing(com.stonebreak.blocks.Facing.SOUTH)));
     }
 
     @Test

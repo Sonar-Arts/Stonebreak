@@ -34,15 +34,46 @@ class ChestLidTest {
     }
 
     @Test
-    void lidFlagSelectsTheState() {
+    void localPredictionFlagsOnlyItsChest() {
         ChestRegistry chests = new ChestRegistry();
         BlockPos pos = new BlockPos(3, 64, -7);
-        assertEquals(ChestRegistry.LID_CLOSED, chests.lidState(pos));
         chests.setLidOpen(pos, true);
         assertTrue(chests.isLidOpen(pos));
-        assertEquals(ChestRegistry.LID_OPEN, chests.lidState(pos));
         assertFalse(chests.isLidOpen(new BlockPos(3, 64, -6)));
         chests.setLidOpen(pos, false);
-        assertEquals(ChestRegistry.LID_CLOSED, chests.lidState(pos));
+        assertFalse(chests.isLidOpen(pos));
+    }
+
+    @Test
+    void theChestTurnsToFaceItsPlacerAndStoneDoesNot() {
+        assertTrue(com.stonebreak.blocks.SboFacing.enabled(BlockType.CHEST), "SB_Chest.sbo sets gameProperties.facing");
+        assertFalse(com.stonebreak.blocks.SboFacing.enabled(BlockType.STONE), "off by default");
+        // Looking north (-Z) at the spot: the front comes round to face the placer, south.
+        assertEquals(com.stonebreak.blocks.Facing.SOUTH,
+                com.stonebreak.blocks.SboFacing.placedFacing(0f, -1f));
+        assertEquals(com.stonebreak.blocks.Facing.WEST,
+                com.stonebreak.blocks.SboFacing.placedFacing(1f, 0f));
+    }
+
+    @Test
+    void theModelBoxTurnsWithTheFacingAndFollowsTheServersLid() {
+        com.stonebreak.world.World world = com.stonebreak.world.World.createDetached(
+                new com.stonebreak.world.operations.WorldConfiguration(), 1L);
+        try {
+            world.setBlockAt(4, 20, 4, BlockType.CHEST);
+            world.getChestRegistry().onBlockPlaced(world, 4, 20, 4);
+            float[] south = AnimatedBlockShapes.worldAabb(world, 4, 20, 4, BlockType.CHEST);
+            world.setBlockFacing(4, 20, 4, com.stonebreak.blocks.Facing.EAST);
+            float[] east = AnimatedBlockShapes.worldAabb(world, 4, 20, 4, BlockType.CHEST);
+            assertEquals(south[3] - south[0], east[5] - east[2], 1e-4f, "a quarter turn swaps width and depth");
+            assertEquals(south[5] - south[2], east[3] - east[0], 1e-4f);
+            assertTrue(Math.abs((south[3] - south[0]) - (south[5] - south[2])) > 0.05f, "the chest is not square");
+
+            world.setBlockAnimState(4, 20, 4, ChestRegistry.LID_OPEN);
+            float[] open = AnimatedBlockShapes.worldAabb(world, 4, 20, 4, BlockType.CHEST);
+            assertTrue(open[4] > east[4] + 0.2f, "the server's open lid stands above the closed chest");
+        } finally {
+            world.cleanup();
+        }
     }
 }

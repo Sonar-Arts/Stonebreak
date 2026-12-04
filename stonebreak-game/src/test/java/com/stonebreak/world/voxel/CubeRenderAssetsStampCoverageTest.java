@@ -267,14 +267,14 @@ class CubeRenderAssetsStampCoverageTest {
             }
         }
         if (type.isStairs()) {
-            for (StairState.Facing f : StairState.Facing.values()) {
-                keys.add(BlockRenderState.meshVariantKey(StairState.stateStringFor(f)));
+            for (com.stonebreak.blocks.Facing f : com.stonebreak.blocks.Facing.values()) {
+                keys.add(BlockRenderState.meshVariantKey(StairState.climbing(f)));
             }
         }
         if (type == BlockType.LIMESTONE_STALAGMITE) {
             for (int size = 1; size <= Stalagmite.MAX_SIZE; size++) {
                 for (boolean hang : new boolean[]{false, true}) {
-                    for (StairState.Facing f : StairState.Facing.values()) {
+                    for (com.stonebreak.blocks.Facing f : com.stonebreak.blocks.Facing.values()) {
                         keys.add(BlockRenderState.meshVariantKey(new StalagmiteState(size, hang, f).toStateString()));
                     }
                 }

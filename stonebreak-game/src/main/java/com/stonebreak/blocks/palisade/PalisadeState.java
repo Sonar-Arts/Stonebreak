@@ -1,6 +1,6 @@
 package com.stonebreak.blocks.palisade;
 
-import com.stonebreak.blocks.stairs.StairState.Facing;
+import com.stonebreak.blocks.Facing;
 
 /**
  * Parsed state of a spiked wall (the {@code stonebreak:palisade} block): which way its stakes lean.

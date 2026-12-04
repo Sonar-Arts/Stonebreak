@@ -1,147 +1,96 @@
 package com.stonebreak.blocks.stairs;
 
-/**
- * Immutable parsed form of a stair block's per-position state string.
- *
- * <p>Format: {@code stairs:facing=<NORTH|SOUTH|EAST|WEST>} — the same
- * {@code prefix:key=value;...} convention the furnace and door states use.
- * Unknown keys are ignored and a missing facing falls back to SOUTH, so the
- * format is forward-compatible and a stair placed before this system existed
- * still renders (as the model's authored orientation).
- *
- * <p>{@code facing} is the direction the staircase <em>ascends</em> toward, so
- * a stair placed while looking north lets you walk up it heading north — the
- * tall, full-height side is the north side.
- *
- * <p>The state string doubles as the SBO stamp cache key: the renderer
- * registers one pre-rotated stamp per facing under {@link #toStateString()},
- * so the chunk mesher's existing "state name selects a mesh variant" path
- * orients stairs with no per-instance work.
- */
-public record StairState(Facing facing) {
+import com.stonebreak.blocks.BlockMeta;
+import com.stonebreak.blocks.BlockType;
+import com.stonebreak.blocks.Facing;
+import com.stonebreak.world.World;
+import com.stonebreak.world.chunk.Cube;
 
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The LEGACY stair state, and its migration onto the generic facing.
+ *
+ * <p>Stairs used to keep their own facing - {@code stairs:facing=<NORTH|SOUTH|EAST|WEST>}, the direction the
+ * staircase ascends toward - over a model authored ascending toward +Z. They now use the generic SBO facing
+ * ({@code gameProperties.facing}, {@link com.stonebreak.blocks.SboFacing}). The models are unchanged: authored in
+ * Open Mason facing -Z like every model, their front is the low step (at -Z) and they climb toward +Z. The generic
+ * facing turns that front toward the placer, so the stairs ascend AWAY from them, exactly as before, and a
+ * staircase that ascends toward A is the generic facing {@code A.opposite()} ({@link #genericFacing}) - the same
+ * quarter turns the old state gave it. {@link #migrate} rewrites saved cells on load.
+ */
+public final class StairState {
+
+    /** The legacy state prefix. */
     public static final String STATE_PREFIX = "stairs:";
 
-    /**
-     * Which way the staircase climbs. {@code quarterTurns} is how far the
-     * authored model must rotate about +Y to reach this facing; the model is
-     * authored ascending toward +Z, which is SOUTH.
-     */
-    public enum Facing {
-        SOUTH(0),
-        EAST(1),
-        NORTH(2),
-        WEST(3);
-
-        private final int quarterTurns;
-
-        Facing(int quarterTurns) {
-            this.quarterTurns = quarterTurns;
-        }
-
-        /** Quarter turns about +Y from the authored (SOUTH-ascending) model. */
-        public int quarterTurns() {
-            return quarterTurns;
-        }
-
-        public static Facing fromString(String s) {
-            if (s != null) {
-                for (Facing f : values()) {
-                    if (f.name().equalsIgnoreCase(s)) return f;
-                }
-            }
-            return SOUTH;
-        }
-
-        /**
-         * The horizontal direction a viewer with this camera yaw is looking.
-         * Yaw follows the camera convention used everywhere in the game:
-         * {@code front = (cos yaw, _, sin yaw)}, so 0° is +X (east) and 90° is
-         * +Z (south).
-         */
-        public static Facing fromYaw(float yawDegrees) {
-            double yaw = Math.toRadians(yawDegrees);
-            return fromLook((float) Math.cos(yaw), (float) Math.sin(yaw));
-        }
-
-        /** The horizontal direction a look vector points at. */
-        public static Facing fromLook(float dx, float dz) {
-            if (Math.abs(dx) > Math.abs(dz)) {
-                return dx > 0 ? EAST : WEST;
-            }
-            return dz > 0 ? SOUTH : NORTH;
-        }
+    private StairState() {
     }
 
-    public StairState {
-        facing = facing == null ? Facing.SOUTH : facing;
-    }
-
-    /** True when {@code raw} is a stair state string. */
+    /** True when {@code raw} is a legacy stair state string. */
     public static boolean isStairState(String raw) {
         return raw != null && raw.startsWith(STATE_PREFIX);
     }
 
     /**
-     * Parse a raw state string; tolerant of nulls, foreign prefixes and unknown
-     * keys — anything unreadable falls back to SOUTH.
+     * The direction a legacy stair state ascends toward; tolerant of unknown keys, and anything unreadable is
+     * SOUTH (the old authored direction).
      */
-    public static StairState parse(String raw) {
+    public static Facing legacyAscending(String raw) {
         Facing facing = Facing.SOUTH;
         if (isStairState(raw)) {
             for (String pair : raw.substring(STATE_PREFIX.length()).split(";")) {
                 int eq = pair.indexOf('=');
-                if (eq <= 0) continue;
-                String key = pair.substring(0, eq).trim();
-                String value = pair.substring(eq + 1).trim();
-                if ("facing".equals(key)) {
-                    facing = Facing.fromString(value);
+                if (eq > 0 && "facing".equals(pair.substring(0, eq).trim())) {
+                    facing = Facing.fromString(pair.substring(eq + 1).trim());
                 }
-                // forward-compat: ignore unknown keys
             }
         }
-        return new StairState(facing);
+        return facing;
     }
 
-    public String toStateString() {
-        return stateStringFor(facing);
+    /** The generic facing of a staircase that ascends toward {@code ascending}: its front faces the other way. */
+    public static Facing genericFacing(Facing ascending) {
+        return ascending.opposite();
     }
 
-    /** The state string — and stamp cache key — for a facing. */
-    public static String stateStringFor(Facing facing) {
-        return STATE_PREFIX + "facing=" + facing.name();
+    /** The whole raw state (block meta) of a stair that ascends toward {@code climb}; {@code "^"} when unturned. */
+    public static String climbing(Facing climb) {
+        return BlockMeta.whole(BlockMeta.withFacing(null, genericFacing(climb)));
     }
 
-    /** State written at placement: ascending the way the placer is looking. */
-    public static StairState placedFromYaw(float placerYawDegrees) {
-        return new StairState(Facing.fromYaw(placerYawDegrees));
+    /** The direction a stair with generic facing {@code facing} ascends toward (none: the authored, south). */
+    public static Facing ascending(Facing facing) {
+        return (facing == null ? BlockMeta.AUTHORED_FRONT : facing).opposite();
     }
-
-    /** Same, for callers that hold the placer's look vector rather than a yaw. */
-    public static StairState placedFromLook(float lookX, float lookZ) {
-        return new StairState(Facing.fromLook(lookX, lookZ));
-    }
-
-    // ---------- model-space queries ----------
 
     /**
-     * Map a point given in this stair's placed cell (both coordinates in
-     * {@code [0,1]}, relative to the cell's min corner) back into the authored
-     * model's cell space, so shape lookups only ever need the one un-rotated
-     * profile.
+     * Rewrites the cube's legacy stair cells onto the generic facing (block meta, payload dropped). Run on the
+     * authoritative world as a cube installs, before it streams: clients only ever see the new form.
      *
-     * @return {@code {x, z}} in the authored model's cell space
+     * @return the number of cells migrated
      */
-    public float[] toModelCell(float cellX, float cellZ) {
-        float u = cellX - 0.5f;
-        float v = cellZ - 0.5f;
-        // Inverse of the JOML rotateY the renderer bakes into the stamp.
-        float[] rotated = switch (facing) {
-            case SOUTH -> new float[]{u, v};
-            case EAST -> new float[]{-v, u};
-            case NORTH -> new float[]{-u, -v};
-            case WEST -> new float[]{v, -u};
-        };
-        return new float[]{rotated[0] + 0.5f, rotated[1] + 0.5f};
+    public static int migrate(Cube cube) {
+        World world = cube.world();
+        List<long[]> cells = new ArrayList<>();
+        List<String> raws = new ArrayList<>();
+        cube.forEachRawState((x, y, z, raw) -> {
+            if (isStairState(BlockMeta.payload(raw))) {
+                BlockType type = world.getBlockAt(x, y, z);
+                if (type != null && type.isStairs()) {
+                    cells.add(new long[]{x, y, z});
+                    raws.add(raw);
+                }
+            }
+        });
+        for (int i = 0; i < cells.size(); i++) {
+            long[] c = cells.get(i);
+            String raw = raws.get(i);
+            String meta = BlockMeta.compose(null, BlockMeta.meta(raw)); // keep any other meta, drop the payload
+            world.setRawBlockStateAt(c[0], c[1], c[2],
+                    BlockMeta.withFacing(meta, genericFacing(legacyAscending(BlockMeta.payload(raw)))));
+        }
+        return cells.size();
     }
 }

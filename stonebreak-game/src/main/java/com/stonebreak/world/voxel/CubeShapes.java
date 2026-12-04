@@ -121,12 +121,6 @@ final class CubeShapes {
      * stamps under, so a facing draws its shape exactly as it drew its stamp.
      */
     static int turnsOf(BlockType type, String name) {
-        for (StairState.Facing facing : StairState.Facing.values()) {
-            String key = BlockRenderState.meshVariantKey(BlockFacing.stateStringFor(type, facing));
-            if (key != null && key.equals(name)) {
-                return facing.quarterTurns();
-            }
-        }
-        return -1;
+        return BlockFacing.quarterTurnsOfKey(type, name);
     }
 }

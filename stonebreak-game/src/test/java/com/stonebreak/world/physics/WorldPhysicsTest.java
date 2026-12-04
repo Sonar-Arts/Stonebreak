@@ -51,10 +51,10 @@ class WorldPhysicsTest {
         world.setBlockRaw(3, 11, 1, BlockType.TORCH_PLACED);
         world.setBlockRaw(4, 11, 1, BlockType.WATER);
         world.setBlockRaw(5, 11, 1, BlockType.STONE);
-        StairState.Facing[] facings = StairState.Facing.values();
+        com.stonebreak.blocks.Facing[] facings = com.stonebreak.blocks.Facing.values();
         for (int i = 0; i < facings.length; i++) {
             world.setBlockRaw(6 + i, 11, 1, BlockType.OAK_STAIRS);
-            world.setBlockStateAt(6 + i, 11, 1, new StairState(facings[i]).toStateString());
+            world.setBlockStateAt(6 + i, 11, 1, StairState.climbing(facings[i]));
         }
         world.getSnowLayerManager().setSnowLayers(1, 11, 1, 3);
 
@@ -92,9 +92,9 @@ class WorldPhysicsTest {
         assertTrue(six > two);
 
         world.setBlockAt(5, 11, 5, BlockType.OAK_STAIRS);
-        world.setBlockStateAt(5, 11, 5, new StairState(StairState.Facing.NORTH).toStateString());
+        world.setBlockStateAt(5, 11, 5, StairState.climbing(com.stonebreak.blocks.Facing.NORTH));
         float north = physics.cellTop(5, 11, 5, 5.1f, 5.1f, 5.2f, 5.2f, WorldPhysics.SOLID);
-        world.setBlockStateAt(5, 11, 5, new StairState(StairState.Facing.SOUTH).toStateString());
+        world.setBlockStateAt(5, 11, 5, StairState.climbing(com.stonebreak.blocks.Facing.SOUTH));
         float south = physics.cellTop(5, 11, 5, 5.1f, 5.1f, 5.2f, 5.2f, WorldPhysics.SOLID);
         assertNotEquals(north, south, "turning the stair moves its high tread");
     }

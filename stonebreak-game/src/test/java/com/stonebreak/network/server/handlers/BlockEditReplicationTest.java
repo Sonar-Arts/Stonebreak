@@ -71,6 +71,8 @@ class BlockEditReplicationTest {
                 key(inv), BlockType.AIR));
         when(world.getBlockStateAt(anyLong(), anyLong(), anyLong())).thenAnswer(inv -> states.get(
                 key(inv)));
+        when(world.getRawBlockStateAt(anyLong(), anyLong(), anyLong())).thenAnswer(inv -> states.get(
+                key(inv)));
         when(world.getWaterValueAt(anyLong(), anyLong(), anyLong())).thenAnswer(inv -> {
             String k = key(inv);
             return blocks.get(k) == BlockType.WATER ? water.getOrDefault(k, 0) : -1;
@@ -185,7 +187,8 @@ class BlockEditReplicationTest {
         assertEquals(2, sent.size());
         assertInstanceOf(BlockChangeS2C.class, sent.get(0));
         BlockStateS2C echo = assertInstanceOf(BlockStateS2C.class, sent.get(1));
-        assertEquals("workbench:grid=", echo.state());
+        assertEquals("workbench:grid=", com.stonebreak.blocks.BlockMeta.payload(echo.state()));
+        assertTrue(com.stonebreak.blocks.BlockMeta.hasMeta(echo.state()), "an echo is the whole raw state");
         assertEquals(5, echo.x());
     }
 
@@ -211,6 +214,6 @@ class BlockEditReplicationTest {
         List<Packet> sent = flush();
         assertInstanceOf(BlockChangeS2C.class, sent.get(0));
         BlockStateS2C echo = assertInstanceOf(BlockStateS2C.class, sent.get(1));
-        assertEquals(states.get(key(0, 64, 2)), echo.state());
+        assertEquals(states.get(key(0, 64, 2)), com.stonebreak.blocks.BlockMeta.payload(echo.state()));
     }
 }

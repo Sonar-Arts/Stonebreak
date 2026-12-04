@@ -102,8 +102,12 @@ public final class ProtocolVersion {
      *  33 = WelcomeS2C's Standard shape byte may be 3 (StandardShapeVersion.V3, 2026-12-01: shape 2 + the EXP-2 ocean
      *  layer), which an older client cannot decode - the version check refuses it cleanly instead.
      *  34 = GoblinWatchS2C (40): the /goblins watch - what nearby goblin camps and bands are doing, as cards for
-     *  the debug overlay's goblin view. */
-    public static final int CURRENT = 34;
+     *  the debug overlay's goblin view.
+     *  35 = block meta (BlockMeta): state strings may carry a {@code ^facing=..,anim=..} segment - the generic SBO
+     *  facing and the server-owned animation state, echoed whole in BlockStateS2C (a string with the segment
+     *  replaces the cell's meta); ContainerViewC2S (43) tells the server a container screen opened/closed (a chest's
+     *  lid follows its viewers). */
+    public static final int CURRENT = 35;
 
     private ProtocolVersion() {}
 }

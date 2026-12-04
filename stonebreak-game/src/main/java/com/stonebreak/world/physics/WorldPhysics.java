@@ -10,7 +10,6 @@ import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.anim.AnimatedBlockRegistry;
 import com.stonebreak.blocks.anim.AnimatedBlockShapes;
 import com.stonebreak.blocks.stairs.StairShape;
-import com.stonebreak.blocks.stairs.StairState;
 import com.stonebreak.blocks.stalagmite.Stalagmite;
 import com.stonebreak.blocks.stalagmite.StalagmiteShape;
 import com.stonebreak.blocks.torch.TorchBlock;
@@ -247,7 +246,7 @@ public final class WorldPhysics implements AutoCloseable {
                     if (block == BlockType.AIR) {
                         continue;
                     }
-                    String state = block.isStairs() ? world.getBlockStateAt(x, y, z) : null;
+                    String state = block.isStairs() ? world.getRawBlockStateAt(x, y, z) : null; // facing: block meta
                     shapes[base + dx] = (short) shapeOf(block, state, x, y, z);
                 }
             }
@@ -270,7 +269,7 @@ public final class WorldPhysics implements AutoCloseable {
                         fluids[base + dx] = (short) waterFluid(Math.max(level, 0), x, y, z);
                         continue;
                     }
-                    String state = block.isStairs() ? world.getBlockStateAt(x, y, z) : null;
+                    String state = block.isStairs() ? world.getRawBlockStateAt(x, y, z) : null; // facing: block meta
                     shapes[base + dx] = (short) shapeOf(block, state, x, y, z);
                 }
             }
@@ -293,7 +292,7 @@ public final class WorldPhysics implements AutoCloseable {
             // Not partial: each tread is within the ordinary half-block step from the one before it,
             // and the full-height back of a stair is a wall (the old resolver's rule: a footprint
             // reaching the full tread was a full block).
-            List<float[]> boxes = StairShape.of(block).cellBoxes(StairState.parse(state).facing());
+            List<float[]> boxes = StairShape.of(block).cellBoxes(com.stonebreak.blocks.BlockMeta.facing(state));
             return shapeId(flatten(boxes), SOLID | PICK, 0);
         }
         if (block == BlockType.LIMESTONE_STALAGMITE) {
@@ -437,7 +436,8 @@ public final class WorldPhysics implements AutoCloseable {
             if (!AnimatedBlockRegistry.isAnimatedType(type)) {
                 continue;
             }
-            String state = world.getBlockStateAt(pos.x(), pos.y(), pos.z());
+            // Raw: a turn (facing) or a new animation state (block meta) moves the model box too.
+            String state = world.getRawBlockStateAt(pos.x(), pos.y(), pos.z());
             if (current != null && current.type == type && Objects.equals(current.state, state)) {
                 continue;
             }

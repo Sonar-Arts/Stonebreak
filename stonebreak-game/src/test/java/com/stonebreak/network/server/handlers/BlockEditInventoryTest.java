@@ -456,7 +456,7 @@ class BlockEditInventoryTest {
 
     private void stalagmiteAt(int x, int y, int z) {
         blocks.put(key(x, y, z), BlockType.LIMESTONE_STALAGMITE);
-        states.put(key(x, y, z), new StalagmiteState(1, false, StairState.Facing.SOUTH).toStateString());
+        states.put(key(x, y, z), new StalagmiteState(1, false, com.stonebreak.blocks.Facing.SOUTH).toStateString());
     }
 
     @Test
@@ -493,5 +493,47 @@ class BlockEditInventoryTest {
         assertEquals(BlockType.AIR, blocks.getOrDefault(key(0, 65, 2), BlockType.AIR));
         assertEquals(1, syncs());
         verify(entities, never()).addEntity(any());
+    }
+    // ─── Generic SBO facing: the placement proposal is authoritative once validated ─────────
+
+    private void place(int x, int y, int z, BlockType to, String placementState) {
+        try (MockedStatic<DropUtil> drops = mockStatic(DropUtil.class)) {
+            handler.handleBlockChange(player, new BlockChangeC2S(x, y, z, (short) to.getId(),
+                    (short) BlockType.AIR.getId(), placementState), ctx);
+        }
+    }
+
+    @Test
+    void aFacingBlockTakesThePlacersProposedFacing() {
+        when(world().getChestRegistry()).thenReturn(new com.stonebreak.blocks.container.ChestRegistry());
+        inv().setSlot(0, new ItemStack(BlockType.CHEST, 1));
+
+        place(0, 64, 2, BlockType.CHEST, "^facing=WEST");
+
+        verify(world()).setBlockFacing(0, 64, 2, com.stonebreak.blocks.Facing.WEST);
+    }
+
+    @Test
+    void aFacingBlockWithoutAProposalFacesThePlacerAlongTheirYaw() {
+        when(world().getChestRegistry()).thenReturn(new com.stonebreak.blocks.container.ChestRegistry());
+        inv().setSlot(0, new ItemStack(BlockType.CHEST, 1));
+        player.updateState(0.5f, 64f, 0.5f, 90f, 0f); // yaw 90: looking south (+Z)
+
+        place(0, 64, 2, BlockType.CHEST, null);
+
+        verify(world()).setBlockFacing(0, 64, 2, com.stonebreak.blocks.Facing.NORTH); // its front back toward them
+    }
+
+    @Test
+    void aBlockWithoutTheFlagIgnoresAFacingProposal() {
+        inv().setSlot(0, new ItemStack(BlockType.STONE, 1));
+
+        place(0, 64, 2, BlockType.STONE, "^facing=WEST");
+
+        verify(world(), never()).setBlockFacing(anyLong(), anyLong(), anyLong(), any());
+    }
+
+    private World world() {
+        return level.world();
     }
 }

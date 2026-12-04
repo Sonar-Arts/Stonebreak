@@ -40,6 +40,26 @@ public final class BlockRenderState {
      * {@code null}; anything else is returned whole.
      */
     public static String meshVariantKey(String raw) {
+        String variant = payloadVariantKey(BlockMeta.payload(raw));
+        // Block meta: a generic facing (SboFacing) turns the mesh, so it is part of the key; the
+        // authored front needs no rotated stamp. An anim state never changes the mesh.
+        int turns = BlockMeta.quarterTurns(raw);
+        if (turns == 0) {
+            return variant;
+        }
+        return facingKey(variant, BlockMeta.facing(raw));
+    }
+
+    /** The mesh-variant key of payload variant {@code variant} (null = the default model) turned to {@code facing}. */
+    public static String facingKey(String variant, com.stonebreak.blocks.Facing facing) {
+        if (BlockMeta.turnsOf(facing) == 0) {
+            return variant;
+        }
+        return (variant == null ? "" : variant) + BlockMeta.SEP + facing.name();
+    }
+
+    /** {@link #meshVariantKey} of a payload alone (no block meta). */
+    private static String payloadVariantKey(String raw) {
         if (raw == null || raw.isBlank()) {
             return null;
         }

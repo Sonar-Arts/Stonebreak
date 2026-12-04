@@ -72,7 +72,7 @@ class BlockShapeTest {
     @Test
     void stairsAnswerExactlyWhatTheStairShapeAnswers() {
         world.setBlockRaw(5, Y, 5, BlockType.OAK_STAIRS);
-        world.setBlockStateAt(5, Y, 5, StairState.stateStringFor(StairState.Facing.NORTH));
+        world.setBlockStateAt(5, Y, 5, StairState.climbing(com.stonebreak.blocks.Facing.NORTH));
 
         // The whole cell, and a narrow leading-edge footprint — both must agree with the shape.
         assertEquals(
@@ -86,7 +86,7 @@ class BlockShapeTest {
     @Test
     void aStairFootprintRestsOnTheTreadItIsReallyOn() {
         world.setBlockRaw(6, Y, 6, BlockType.OAK_STAIRS);
-        world.setBlockStateAt(6, Y, 6, StairState.stateStringFor(StairState.Facing.NORTH));
+        world.setBlockStateAt(6, Y, 6, StairState.climbing(com.stonebreak.blocks.Facing.NORTH));
 
         float lowEnd = BlockShape.collisionHeight(world, 6, Y, 6, 6.4f, 6.0f, 6.6f, 6.1f);
         float highEnd = BlockShape.collisionHeight(world, 6, Y, 6, 6.4f, 6.9f, 6.6f, 7.0f);
@@ -110,7 +110,7 @@ class BlockShapeTest {
     void aSpikedWallHasABeamLedgeBehindStakesAFullBlockTall() {
         world.setBlockRaw(7, Y, 7, BlockType.PALISADE);
         world.setBlockStateAt(7, Y, 7, com.stonebreak.blocks.palisade.PalisadeState.stateStringFor(
-                StairState.Facing.SOUTH));
+                com.stonebreak.blocks.Facing.SOUTH));
 
         // A 0.6-wide body centred just north of the cell, toes over the beam.
         float ledge = BlockShape.collisionHeight(world, 7, Y, 7, 7.2f, 6.6f, 7.8f, 7.2f);
@@ -125,7 +125,7 @@ class BlockShapeTest {
     void aSpikedWallsLedgeTurnsWithItsLean() {
         world.setBlockRaw(8, Y, 8, BlockType.PALISADE);
         world.setBlockStateAt(8, Y, 8, com.stonebreak.blocks.palisade.PalisadeState.stateStringFor(
-                StairState.Facing.EAST));
+                com.stonebreak.blocks.Facing.EAST));
 
         // Leaning east, the wall runs north-south and its beam is on the west side.
         float west = BlockShape.collisionHeight(world, 8, Y, 8, 7.6f, 8.2f, 8.2f, 8.8f);

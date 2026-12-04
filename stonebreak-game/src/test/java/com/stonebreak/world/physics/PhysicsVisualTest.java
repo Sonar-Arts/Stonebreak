@@ -74,8 +74,8 @@ class PhysicsVisualTest {
     }
 
     /** The stair facing whose full-height tread is on the +Z half: walking +Z climbs it. */
-    private static StairState.Facing climbingPlusZ() {
-        for (StairState.Facing f : StairState.Facing.values()) {
+    private static com.stonebreak.blocks.Facing climbingPlusZ() {
+        for (com.stonebreak.blocks.Facing f : com.stonebreak.blocks.Facing.values()) {
             for (float[] b : StairShape.of(BlockType.OAK_STAIRS).cellBoxes(f)) {
                 if (b[4] > 0.99f && b[2] >= 0.49f && b[0] <= 0.01f && b[3] >= 0.99f) {
                     return f;
@@ -85,10 +85,10 @@ class PhysicsVisualTest {
         throw new AssertionError("no stair facing climbs +Z");
     }
 
-    private void stairX(int y, int z, StairState.Facing facing) {
+    private void stairX(int y, int z, com.stonebreak.blocks.Facing facing) {
         for (int x = 0; x < 16; x++) {
             world.setBlockRaw(x, y, z, BlockType.OAK_STAIRS);
-            world.setBlockStateAt(x, y, z, new StairState(facing).toStateString());
+            world.setBlockStateAt(x, y, z, StairState.climbing(facing));
         }
     }
 
@@ -122,7 +122,7 @@ class PhysicsVisualTest {
 
     @Test
     void playerClimbsAStaircaseOneTreadAtATime() throws Exception {
-        StairState.Facing up = climbingPlusZ();
+        com.stonebreak.blocks.Facing up = climbingPlusZ();
         stairX(11, 5, up);
         fillX(11, 6, BlockType.STONE);
         stairX(12, 6, up);
@@ -272,7 +272,7 @@ class PhysicsVisualTest {
 
     @Test
     void pickingRaysStopAtFlowersAndTreadsButOnlyBucketRaysAtWater() throws Exception {
-        StairState.Facing up = climbingPlusZ();
+        com.stonebreak.blocks.Facing up = climbingPlusZ();
         world.setBlockRaw(8, 11, 4, BlockType.ROSE);
         stairX(11, 7, up);
         for (int z = 9; z <= 10; z++) {

@@ -244,6 +244,14 @@ public final class MultiplayerSession {
         }
     }
 
+    /** A container screen opened ({@code open}) or closed (see {@code ContainerViewC2S}); no-op without a live session. */
+    public static void sendContainerView(int x, int y, int z, byte containerKind, boolean open) {
+        ClientWorldView c = getClient();
+        if (c != null && !c.isDisconnected()) {
+            c.sendContainerView(new com.stonebreak.network.packet.player.ContainerViewC2S(x, y, z, containerKind, open));
+        }
+    }
+
     /** Hotbar selection intent (see {@code HotbarSelectC2S}); no-op without a live session. */
     public static void sendHotbarSelect(int slot) {
         ClientWorldView c = getClient();
