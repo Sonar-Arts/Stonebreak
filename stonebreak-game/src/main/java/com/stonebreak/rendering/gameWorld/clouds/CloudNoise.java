@@ -203,6 +203,16 @@ final class CloudNoise {
         return (h >>> 8) * (1f / (1 << 24));
     }
 
+    /**
+     * Mean of a one-channel volume in [0, 1]: the value its coarsest mip settles to. The cloud march
+     * stands it in for the detail noise where a pixel spans several of its texels (CloudLod).
+     */
+    static float mean(byte[] texels) {
+        long sum = 0;
+        for (byte b : texels) sum += b & 0xFF;
+        return sum / (255f * texels.length);
+    }
+
     static float remap(float v, float lo, float hi, float newLo, float newHi) {
         return newLo + (v - lo) / (hi - lo) * (newHi - newLo);
     }

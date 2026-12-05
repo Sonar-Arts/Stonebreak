@@ -13,6 +13,16 @@ uniform float u_curlTile;
 // How far each noise has risen through the cloud, blocks: clouds slowly boil.
 uniform float u_shapeRise;
 uniform float u_detailRise;
+// The detail noise's mean (CloudNoise.mean), read in its place by DETAIL_MEAN.
+uniform float u_detailMean;
+
+// How a body sample treats the detail noise: skip it (the sun march, the
+// skylight probes), stand its mean in for it (far cloud, where a pixel spans
+// several of its texels and the mip has nearly averaged it out: CloudLod), or
+// read it.
+const int DETAIL_OFF = 0;
+const int DETAIL_MEAN = 1;
+const int DETAIL_FULL = 2;
 
 // Erosion leaves the fringe of a cloud thin; this keeps a cloud as opaque
 // overall as its type's sigma says.
@@ -415,7 +425,9 @@ float anvilFibres(vec2 xz, vec2 curl, float y, float footprint, bool detail) {
 // The cloud at height y over `site`, `footprint` blocks across one pixel there.
 // `covered` is false where no cloud is near, so the march may stride.
 // `withAnvil` false leaves the anvil out (the skylight probe: see ANVIL_SHADOW).
-CloudSample cloudBodyAnvil(CloudSite site, float y, float footprint, bool detail, bool withAnvil, out bool covered) {
+CloudSample cloudBodyAnvilMode(CloudSite site, float y, float footprint, int detailMode, bool withAnvil,
+                               out bool covered) {
+    bool detail = detailMode == DETAIL_FULL;
     CloudSample s;
     s.density = 0.0;
     s.height = 0.0;
@@ -496,16 +508,23 @@ CloudSample cloudBodyAnvil(CloudSite site, float y, float footprint, bool detail
     float floorAt = (1.0 - shape) * SHAPE_EROSION * mix(1.0, ANVIL_EROSION, s.anvil)
             * mix(1.0, DECK_EROSION, site.deck * c.density);
     float d = clamp((body - floorAt) / mix(EROSION_EDGE, ANVIL_SOFT, s.anvil), 0.0, 1.0);
-    if (detail && d > 0.0) {
-        vec3 dq = vec3(site.xz.x, y - u_detailRise, site.xz.y)
-                + vec3(curl.x, 0.0, curl.y) * (DETAIL_CURL * (1.0 - 0.7 * s.height));
-        float n = textureLod(u_detailNoise, dq / u_detailTile, noiseLod(u_detailNoise, u_detailTile, footprint)).r;
+    if (detailMode != DETAIL_OFF && d > 0.0) {
+        float n = u_detailMean;
+        if (detail) {
+            vec3 dq = vec3(site.xz.x, y - u_detailRise, site.xz.y)
+                    + vec3(curl.x, 0.0, curl.y) * (DETAIL_CURL * (1.0 - 0.7 * s.height));
+            n = textureLod(u_detailNoise, dq / u_detailTile, noiseLod(u_detailNoise, u_detailTile, footprint)).r;
+        }
         // Wisps (the noise) at the base, billows (its inverse) toward the top.
         n = mix(n, 1.0 - n, clamp(s.height * 3.0, 0.0, 1.0));
         d = clamp(remap(d, n * DETAIL_EROSION, 1.0, 0.0, 1.0), 0.0, 1.0);
     }
     s.density = d;
     return s;
+}
+
+CloudSample cloudBodyAnvil(CloudSite site, float y, float footprint, bool detail, bool withAnvil, out bool covered) {
+    return cloudBodyAnvilMode(site, y, footprint, detail ? DETAIL_FULL : DETAIL_OFF, withAnvil, covered);
 }
 
 CloudSample cloudBodyAt(CloudSite site, float y, float footprint, bool detail, out bool covered) {

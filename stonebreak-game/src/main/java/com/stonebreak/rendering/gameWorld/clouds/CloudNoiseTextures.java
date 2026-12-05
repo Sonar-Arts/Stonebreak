@@ -39,10 +39,14 @@ final class CloudNoiseTextures {
     private final int shape;
     private final int detail;
     private final int curl;
+    /** {@link CloudNoise#mean} of the detail volume (the march's far-cloud stand-in for it). */
+    private final float detailMean;
 
     CloudNoiseTextures() {
         shape = upload(CloudNoise.shape(SHAPE_SIZE), SHAPE_SIZE, GL_RG8, GL_RG);
-        detail = upload(CloudNoise.detail(DETAIL_SIZE), DETAIL_SIZE, GL_R8, GL_RED);
+        byte[] detailTexels = CloudNoise.detail(DETAIL_SIZE);
+        detail = upload(detailTexels, DETAIL_SIZE, GL_R8, GL_RED);
+        detailMean = CloudNoise.mean(detailTexels);
         curl = uploadCurl(CloudNoise.curl(CURL_SIZE), CURL_SIZE);
     }
 
@@ -90,6 +94,10 @@ final class CloudNoiseTextures {
 
     int curl() {
         return curl;
+    }
+
+    float detailMean() {
+        return detailMean;
     }
 
     void cleanup() {

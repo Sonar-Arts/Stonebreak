@@ -510,7 +510,8 @@ public class WorldRenderer {
             cloudRenderer.render(projectionMatrix, player.getViewMatrix(), player.getRenderPosition(new Vector3f()),
                     sky, skyColor, clearFogColor,
                     timeOfDay != null ? com.stonebreak.rendering.lighting.SceneLight.steadyAmbient() : ambientLightLevel,
-                    lightningRenderer.flashes(), precipitationFog, groundFog, weatherReach);
+                    lightningRenderer.flashes(), precipitationFog, groundFog, weatherReach,
+                    world.getConfig().getLodQuality());
             if (bench != null) bench.end(PrecipitationBench.Section.CLOUDS);
             checkGLError("After cloud rendering");
         }

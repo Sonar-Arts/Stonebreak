@@ -154,6 +154,7 @@ public final class CloudRenderer {
     }
 
     /** Lambda (not a method reference) so the caller-sensitive lookup happens in this module. */
+    @SuppressWarnings("Convert2MethodRef")
     private static String load(String path) {
         return ShaderResourceLoader.load(path, p -> CloudRenderer.class.getResourceAsStream(p));
     }
@@ -222,11 +223,13 @@ public final class CloudRenderer {
      * @param fog             rain and snow fog, which hides the cloud behind it
      * @param groundFog       the Shade's ground fog, which does the same
      * @param reach           blocks to the terrain's horizon: no cloud hangs beyond it
+     * @param lodQuality      the LOD quality preset, which also sets where far cloud is drawn cheaper ({@link CloudLod})
      */
     public void render(Matrix4f projection, Matrix4f view, Vector3f renderCameraPos,
                        SkyLight sky, Vector3f skyColor, Vector3f clearSkyColor, float ambientLight,
                        Vector4f[] flashes,
-                       PrecipitationFog fog, GroundFog groundFog, float reach) {
+                       PrecipitationFog fog, GroundFog groundFog, float reach,
+                       com.stonebreak.world.fastlod.FastLodQuality lodQuality) {
         if (!prepared) return;
 
         // The march's columns, resolved once for this frame (restores what it touches).
@@ -324,6 +327,7 @@ public final class CloudRenderer {
         marchShader.setFloat("u_fadeStart", fadeEnd * (1f - FADE_SHARE));
         marchShader.setFloat("u_fadeEnd", fadeEnd);
         marchShader.setVec2("u_midDeckFade", MID_DECK_FADE);
+        CloudLod.applyTo(marchShader, lodQuality, noise.detailMean());
         for (int i = 0; i < FLASH_UNIFORMS.length; i++) {
             marchShader.setVec4(FLASH_UNIFORMS[i], i < flashes.length ? flashes[i] : NO_FLASH);
         }
@@ -445,10 +449,9 @@ public final class CloudRenderer {
         float day = sky != null ? sky.daylight() : 1f;
         float fx = STORM_TINT.x, fy = STORM_TINT.y, fz = STORM_TINT.z;
         if (sky != null) {
-            Vector3f h = skyTint;
-            fx = lerp(h.x * NIGHT_SHARE, fx, day);
-            fy = lerp(h.y * NIGHT_SHARE, fy, day);
-            fz = lerp(h.z * NIGHT_SHARE, fz, day);
+            fx = lerp(skyTint.x * NIGHT_SHARE, fx, day);
+            fy = lerp(skyTint.y * NIGHT_SHARE, fy, day);
+            fz = lerp(skyTint.z * NIGHT_SHARE, fz, day);
         }
         float t = a * day;
         if (sky != null) {

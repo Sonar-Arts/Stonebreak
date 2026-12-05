@@ -89,6 +89,10 @@ uniform vec4 u_flashes[4];
 // Frame counter: the step dither moves every frame and the temporal pass
 // (clouds_temporal.frag) averages it away.
 uniform int u_frame;
+// Cloud LOD (CloudLod): ray distances, blocks, where levels C1 (x) and C2 (y)
+// begin, from the player's LOD quality preset; and the tint that shows them.
+uniform vec2 u_cloudLod;
+uniform bool u_cloudLodDebug;
 
 const int MAX_STEPS = 256;
 const float MIN_TRANSMITTANCE = 0.01;
@@ -122,6 +126,19 @@ const float LIGHT_FAR_STEP = 90.0;
 // same reach: its fine self-shadowing is far below a pixel, and the horizon's
 // clouds are most of the pixels.
 const float LIGHT_LOD_FOOTPRINT = 1.5;
+// Cloud LOD (cloudLevel). Each level's sun march spans the same ~40 blocks
+// before LIGHT_FAR_STEP, so brightness carries across the boundaries:
+// C0 3 + 5.7 + 10.8 + 20.6, C1 6 + 12 + 24, C2 12 + 30.
+const float LIGHT_GROWTH_C1 = 2.0;
+const float LIGHT_GROWTH_C2 = 2.5;
+// The boundaries move up to this share either way, per pixel and frame (the
+// temporal pass averages it), so no ring shows where a level begins.
+const float LOD_DITHER = 0.25;
+// C2 strides this much longer (inside cloud MAX_STEP_DEPTH still caps a step).
+const float C2_STEP = 1.5;
+// C2 stands the detail noise's mean in for it once a pixel spans this many of
+// its texels: nearer, its texels are still about a pixel and carry real edges.
+const float DETAIL_MEAN_TEXELS = 2.0;
 // Once a ray is this opaque, its sun samples skip the detail noise: what is
 // left to see is dim (Schneider 2015: twice as fast, no visible change).
 const float CHEAP_LIGHT_BELOW = 0.7;
@@ -226,12 +243,19 @@ float sunsetFalloff(float cosTheta) {
 // straight up the same column. In shade (inside a storm, under a deck)
 // skylight is the only light, and without this every crease and bulge got the
 // same amount, so the face read as a flat wall.
-float skyVisibility(CloudSite site, float y, float footprint) {
+// From C1 on (`level` > 0) one probe stands for both: at their depth-weighted
+// height (7/3 SKY_PROBE up), over their combined span (3 SKY_PROBE).
+float skyVisibility(CloudSite site, float y, float footprint, int level) {
     bool covered;
-    // The anvil is left out: right under its overhang every point of a tower
-    // wall would lose the same sky and the wall would read as banded.
-    float od = extinction(cloudBodyAnvil(site, y + SKY_PROBE, footprint, false, false, covered)) * SKY_PROBE
-             + extinction(cloudBodyAnvil(site, y + 3.0 * SKY_PROBE, footprint, false, false, covered)) * 2.0 * SKY_PROBE;
+    int probes = level > 0 ? 1 : 2;
+    float od = 0.0;
+    for (int i = 0; i < probes; i++) {
+        float up = level > 0 ? 7.0 / 3.0 : (i == 0 ? 1.0 : 3.0);
+        float span = level > 0 ? 3.0 : (i == 0 ? 1.0 : 2.0);
+        // The anvil is left out: right under its overhang every point of a tower
+        // wall would lose the same sky and the wall would read as banded.
+        od += extinction(cloudBodyAnvil(site, y + up * SKY_PROBE, footprint, false, false, covered)) * span * SKY_PROBE;
+    }
     return exp(-SKY_OCCLUSION * od);
 }
 
@@ -240,13 +264,14 @@ float skyVisibility(CloudSite site, float y, float footprint) {
 // `detail`: the first step reads the detail noise (it shapes the lit rim).
 // Anvil ice counts ANVIL_SHADOW of its depth: thin, forward-scattering, and a
 // full-strength shadow under a flat overhang reads as a band across the wall.
-float sunOpticalDepth(vec3 p, vec3 dir, float footprint, bool detail, float lodDither) {
-    bool coarse = footprint > LIGHT_LOD_FOOTPRINT * (0.75 + 0.5 * lodDither);
-    int steps = coarse ? LIGHT_STEPS - 1 : LIGHT_STEPS;
-    float growth = coarse ? 2.0 : LIGHT_GROWTH;   // coarse: 6 + 12 + 24 = 42, fine: 3 + 5.7 + 10.8 + 20.6 = 40
+// `level` is the sample's cloud LOD (cloudLevel): fewer, longer steps over the
+// same reach.
+float sunOpticalDepth(vec3 p, vec3 dir, float footprint, bool detail, int level) {
+    int steps = LIGHT_STEPS - level;
+    float growth = level == 0 ? LIGHT_GROWTH : (level == 1 ? LIGHT_GROWTH_C1 : LIGHT_GROWTH_C2);
     float od = 0.0;
     float t = 0.0;
-    float ds = coarse ? 2.0 * LIGHT_STEP0 : LIGHT_STEP0;
+    float ds = LIGHT_STEP0 * exp2(float(level));
     for (int i = 0; i <= steps; i++) {
         if (i == steps) ds = LIGHT_FAR_STEP;
         vec3 q = p + dir * (t + 0.5 * ds);
@@ -517,6 +542,15 @@ float sceneDepthFarthest(ivec2 px) {
                    texelFetch(u_sceneDepth, min(p + ivec2(1, 1), last), 0).r));
 }
 
+// The cloud LOD at ray distance t (CloudLod): 0 = full, 1 = C1, 2 = C2. A pixel
+// wider than LIGHT_LOD_FOOTPRINT is at least C1 whatever the preset (a high
+// resolution or narrow field of view keeps its saving).
+int cloudLevel(float t, float footprint, float lodDither) {
+    float k = 1.0 + LOD_DITHER * (2.0 * lodDither - 1.0);
+    int level = t >= u_cloudLod.y * k ? 2 : (t >= u_cloudLod.x * k ? 1 : 0);
+    return max(level, footprint > LIGHT_LOD_FOOTPRINT * (0.75 + 0.5 * lodDither) ? 1 : 0);
+}
+
 float stepAt(float t) {
     return clamp(t * STEP_PER_BLOCK, MIN_STEP, MAX_STEP);
 }
@@ -628,12 +662,15 @@ void main() {
     // Extra distance the last clear-air stride took beyond a plain step.
     float overshoot = 0.0;
     for (int i = 0; slab && i < MAX_STEPS && t < tFar; i++) {
-        float ds = scale * stepAt(t);
-        vec3 p = ro + rd * t;
         float footprint = t * pixelAngle;
+        int level = cloudLevel(t, footprint, rayDither);
+        float ds = scale * stepAt(t) * (level == 2 ? C2_STEP : 1.0);
+        vec3 p = ro + rd * t;
         bool covered;
         CloudSite site = cloudSiteAtHeight(p.xz, p.y);
-        CloudSample s = cloudBodyAt(site, p.y, footprint, true, covered);
+        bool detailMean = level == 2 && footprint * float(textureSize(u_detailNoise, 0).x) / u_detailTile
+                > DETAIL_MEAN_TEXELS * (0.75 + 0.5 * rayDither);
+        CloudSample s = cloudBodyAnvilMode(site, p.y, footprint, detailMean ? DETAIL_MEAN : DETAIL_FULL, true, covered);
         // A stride out of clear air landed in cloud: back up to a plain step
         // past the clear sample, or how deep a pixel enters the cloud depends
         // on its dither and the grain shows through as light.
@@ -645,7 +682,7 @@ void main() {
         if (s.density > 0.0) {
             float ext = extinction(s);
             ds = min(ds, max(MAX_STEP_DEPTH / ext, MIN_STEP * 0.25));
-            float od = sunOpticalDepth(p, sunMarch, footprint, g.transmittance > CHEAP_LIGHT_BELOW, rayDither);
+            float od = sunOpticalDepth(p, sunMarch, footprint, g.transmittance > CHEAP_LIGHT_BELOW, level);
             // The mid deck overhead, if there is one, takes its share of the light first.
             if (deckShadow > 0.0) od += deckShadow * midDeckShadow(p, sunMarch);
             float sun = sunScatter(ray, od);
@@ -653,7 +690,7 @@ void main() {
             if (site.deck > 0.0 && abs(u_sunDir.y) < MID_DECK_FLIP) {
                 vec3 otherSide = vec3(sunMarch.x, -sunMarch.y, sunMarch.z);
                 float other = sunScatter(ray, sunOpticalDepth(p, otherSide, footprint,
-                        g.transmittance > CHEAP_LIGHT_BELOW, rayDither));
+                        g.transmittance > CHEAP_LIGHT_BELOW, level));
                 // The marched side is the sun's: above while it is up, below once it has set.
                 float marched = smoothstep(-MID_DECK_FLIP, MID_DECK_FLIP, abs(u_sunDir.y));
                 sun = mix(sun, mix(other, sun, marched), site.deck);
@@ -662,8 +699,9 @@ void main() {
             // An anvil is thin ice, so like the cirrus it takes no powder darkening.
             // Skylight: the base of a cloud sees less of the sky than its top.
             float skyLit = mix(0.35, 1.0, sqrt(clamp(s.height, 0.0, 1.0)))
-                    * mix(1.0 - SKY_OCCLUSION_MAX, 1.0, skyVisibility(site, p.y, footprint));
+                    * mix(1.0 - SKY_OCCLUSION_MAX, 1.0, skyVisibility(site, p.y, footprint, level));
             vec3 lit = sampleLight(ray, p, s.albedo, mix(powderAt(ray, ext), 1.0, s.anvil), sun, skyLit, t * across / u_fadeEnd);
+            if (u_cloudLodDebug && level > 0) lit = mix(lit, level == 1 ? vec3(0.1, 0.9, 0.1) : vec3(0.9, 0.1, 0.1), 0.5);
             // Clouds thin out toward the fade distance instead of ending in a wall.
             float fade = 1.0 - smoothstep(u_fadeStart, u_fadeEnd, t * across);
             float stepT = exp(-ext * fade * min(ds, tFar - t));

@@ -105,6 +105,17 @@ class CloudNoiseTest {
     }
 
     @Test
+    void meanIsTheAverageTexelInUnitRange() {
+        assertEquals(0.5f, CloudNoise.mean(new byte[]{0, (byte) 255}), 1e-6f);
+        assertEquals(1f, CloudNoise.mean(new byte[]{(byte) 255, (byte) 255}), 1e-6f);
+        assertEquals(64f / 255f, CloudNoise.mean(new byte[]{0, (byte) 128}), 1e-6f);
+        // The far clouds erode by it in place of the detail noise (CloudLod): a mean near either end would
+        // leave them all frayed or all solid.
+        float detail = CloudNoise.mean(CloudNoise.detail(CloudNoiseTextures.DETAIL_SIZE));
+        assertTrue(detail > 0.2f && detail < 0.8f, "detail mean " + detail);
+    }
+
+    @Test
     void deterministic() {
         assertArrayEquals(CloudNoise.shape(16), CloudNoise.shape(16));
     }
