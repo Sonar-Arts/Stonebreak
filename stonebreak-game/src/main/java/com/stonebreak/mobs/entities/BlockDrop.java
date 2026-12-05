@@ -13,6 +13,9 @@ import org.joml.Vector3f;
  * Uses 3D block rendering through the DropRenderer system.
  */
 public class BlockDrop extends Entity {
+    /** Starting angle (radians) of this drop's hover: its spin and its bob both start here. */
+    private final float hoverPhase = (float) (Math.random() * Math.PI * 2.0);
+
     
     private final BlockType blockType;
     private float despawnTimer;
@@ -344,5 +347,9 @@ public class BlockDrop extends Entity {
      */
     public void setStackCount(int count) {
         this.stackCount = Math.max(1, count);
+    }
+
+    public float getHoverPhase() {
+        return hoverPhase;
     }
 }

@@ -13,6 +13,9 @@ import org.joml.Vector3f;
  * Uses 2D billboard sprite rendering through the DropRenderer system with realistic physics.
  */
 public class ItemDrop extends Entity {
+    /** Starting angle (radians) of this drop's hover: its spin and its bob both start here. */
+    private final float hoverPhase = (float) (Math.random() * Math.PI * 2.0);
+
     
     private final ItemStack itemStack;
     private float despawnTimer;
@@ -400,5 +403,9 @@ public class ItemDrop extends Entity {
      */
     public static ItemDrop createDrop(World world, Vector3dc position, ItemType itemType, int count) {
         return new ItemDrop(world, position, itemType, count);
+    }
+
+    public float getHoverPhase() {
+        return hoverPhase;
     }
 }

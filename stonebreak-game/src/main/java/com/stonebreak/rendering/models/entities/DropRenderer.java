@@ -14,6 +14,7 @@ import com.stonebreak.rendering.sbo.SBOHandMeshRegistry;
 import com.stonebreak.rendering.player.items.ItemMeshes;
 import com.stonebreak.world.World;
 import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
 import org.joml.Vector2f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -43,9 +44,23 @@ import com.stonebreak.rendering.gameWorld.UnderwaterFog;
 public class DropRenderer {
 
     private static final Matrix4f IDENTITY = new Matrix4f();
+    /** Drops draw at a quarter of their model size. */
+    static final float DROP_SCALE = 0.25f;
+    /** Spin, radians per second of age; the bob runs at twice this. */
+    static final float HOVER_SPIN = 1.0f;
+    /** Bob height: the drop rises from its rest by up to twice this and never sinks below it. */
+    static final float HOVER_BOB = 0.1f;
 
-    /** Lift of a voxelized item drop above its entity position (the sprite mesh is built raised for the hand). */
-    private static final float VOXEL_DROP_LIFT = 1.3f;
+    /** An item drop's sprite across, in drop units (a block drop is one). */
+    static final float ITEM_DROP_SPAN = 1.28f;
+    /**
+     * An item sprite in a drop: upright as authored (image front -Z), centred on the spin axis, its bottom on the
+     * bottom of the drop's box, {@link #ITEM_DROP_SPAN} across.
+     */
+    static final Matrix4fc ITEM_DROP_FRAME = new Matrix4f()
+            .translate(0.0f, (ITEM_DROP_SPAN - 1.0f) / 2.0f, 0.0f)
+            .scale(ITEM_DROP_SPAN / (16 * SpriteVoxelizer.getSpriteScale()))
+            .translate(0.0f, -SpriteVoxelizer.getVerticalOffset(), 0.0f);
 
     private final BlockTextureArray blockTextureArray;
     private final SBOHandMeshRegistry sboHandMeshRegistry;
@@ -59,7 +74,6 @@ public class DropRenderer {
     
     // Reusable matrices to avoid allocations
     private final Matrix4f dropModelMatrix = new Matrix4f();
-    private final Matrix4f rotationMatrix = new Matrix4f();
     
     /**
      * Creates a DropRenderer with the required dependencies.
@@ -501,34 +515,11 @@ public class DropRenderer {
      */
     private void renderDrop(Entity drop, ShaderProgram shaderProgram, Matrix4f viewMatrix, Matrix4f projectionMatrix,
                             World world, org.joml.Vector3dc cameraPos) {
-        // Create model matrix for the drop
         org.joml.Vector3d dropPos = drop.getPosition();
-        float dropAge = drop.getAge();
-
-        // Apply bobbing animation
-        float bobOffset = (float) Math.sin(dropAge * 2.0f) * 0.1f;
-
-        if (isItemDrop(drop)) {
-            // For 3D voxelized items, create standard transformation with spinning rotation
-            float rotationY = dropAge * 30.0f; // Slower rotation for voxelized items
-
-            RenderOrigin.modelAt(dropModelMatrix, dropPos.x, dropPos.y + bobOffset, dropPos.z)
-                .scale(0.25f); // Same size as blocks for consistency
-
-            // Apply rotation for spinning effect
-            rotationMatrix.identity().rotateY((float) Math.toRadians(rotationY));
-            dropModelMatrix.mul(rotationMatrix);
-        } else {
-            // For block drops, keep spinning rotation
-            float rotationY = dropAge * 50.0f; // Rotate 50 degrees per second
-
-            RenderOrigin.modelAt(dropModelMatrix, dropPos.x, dropPos.y + bobOffset, dropPos.z)
-                .scale(0.25f); // Make drops smaller than full blocks
-
-            // Apply rotation for spinning effect
-            rotationMatrix.identity().rotateY((float) Math.toRadians(rotationY));
-            dropModelMatrix.mul(rotationMatrix);
-        }
+        float t = hoverAngle(drop.getAge(), hoverPhase(drop));
+        RenderOrigin.modelAt(dropModelMatrix, dropPos.x, dropPos.y + hoverLift(t), dropPos.z)
+                .rotateY(t)
+                .scale(DROP_SCALE);
 
         // Combine with view matrix
         Matrix4f modelViewMatrix = new Matrix4f(viewMatrix).mul(dropModelMatrix);
@@ -631,10 +622,9 @@ public class DropRenderer {
         // All items are SBO-backed: their generated mesh, lit (the real model matrix and the camera view, not the
         // view*model the world shader gets), else the voxelized sprite under the same transform.
         if (SpriteVoxelizer.isVoxelizable(itemType)) {
-            Matrix4f spriteTransform = dropSpriteTransform();
-            if (!drawItemMesh(itemType, state, new Matrix4f(dropModelMatrix).mul(spriteTransform), shaderProgram,
+            if (!drawItemMesh(itemType, state, new Matrix4f(dropModelMatrix).mul(ITEM_DROP_FRAME), shaderProgram,
                     viewMatrix, projectionMatrix, cameraPos)) {
-                voxelizedSpriteRenderer.renderVoxelizedSprite(itemType, state, spriteTransform);
+                voxelizedSpriteRenderer.renderVoxelizedSprite(itemType, state, new Matrix4f(ITEM_DROP_FRAME));
             }
         }
     }
@@ -700,35 +690,26 @@ public class DropRenderer {
     }
 
     /**
-     * The sprite transform of an item drop: the voxel renderer's in-hand transform lifted by
-     * {@link #VOXEL_DROP_LIFT} (its base translation sinks the sprite for the hand), so drops float above the
-     * ground. The adjustment is instance-local and restored at once, never touching held-item rendering.
-     */
-    private Matrix4f dropSpriteTransform() {
-        Vector3f originalTranslation = voxelizedSpriteRenderer.getInstanceTranslationAdjustment();
-        Vector3f originalRotation = voxelizedSpriteRenderer.getInstanceRotationAdjustment();
-        float originalScale = voxelizedSpriteRenderer.getInstanceScaleAdjustment();
-        voxelizedSpriteRenderer.adjustInstanceTransform(
-            0.0f, VOXEL_DROP_LIFT, 0.0f,  // Translation: lift Y position
-            0.0f, 0.0f, 0.0f,             // Rotation: no additional rotation needed
-            1.0f                          // Scale: keep same scale
-        );
-        try {
-            return voxelizedSpriteRenderer.currentSpriteTransform();
-        } finally {
-            voxelizedSpriteRenderer.adjustInstanceTransform(
-                originalTranslation.x, originalTranslation.y, originalTranslation.z,
-                originalRotation.x, originalRotation.y, originalRotation.z,
-                originalScale
-            );
-        }
-    }
-
-    /**
      * Helper methods to determine drop entity types and extract data.
      * These would need to be implemented based on the actual drop entity structure.
      */
     
+    /** The drop's spin angle (radians about +Y) at {@code age} seconds, from its own starting angle. */
+    static float hoverAngle(float age, float phase) {
+        return age * HOVER_SPIN + phase;
+    }
+
+    /** Height above its rest at spin angle {@code t}: one bob for every half turn. */
+    static float hoverLift(float t) {
+        return (float) Math.sin(2.0f * t) * HOVER_BOB + HOVER_BOB;
+    }
+
+    private static float hoverPhase(Entity drop) {
+        if (drop instanceof com.stonebreak.mobs.entities.ItemDrop item) return item.getHoverPhase();
+        if (drop instanceof com.stonebreak.mobs.entities.BlockDrop block) return block.getHoverPhase();
+        return 0.0f;
+    }
+
     private boolean isDropEntity(Entity entity) {
         return entity instanceof com.stonebreak.mobs.entities.BlockDrop || 
                entity instanceof com.stonebreak.mobs.entities.ItemDrop;
