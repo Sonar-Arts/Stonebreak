@@ -1,7 +1,7 @@
 {
   "format": "stonebreak.heldGrips",
-  "version": 1,
-  "comment": "Default grip per held kind (#458): socket, then position (blocks), rotation (XYZ Euler degrees) and uniform scale in that socket's frame, applied to the object's canonical held frame (sprite: centred, one unit across, the image's bottom-left-to-top-right diagonal along +Y, its front facing +Z; block: unit cube on the origin; model: its hand transform). The player model faces -Z with its right hand at +X; at rest the grip sockets carry the model axes. An object's SBO 'held' record overrides its kind's grip. Tool and block grips (2026-11-29) are measured on the rebuilt player: a tool's handle (canonical +Y, the sprite's diagonal) lies across the PALM of the player's `grip_tight` (one-handed) / `grip` (two-handed) hand pose (2026-11-30, user: \"gripped against palm and not fingers\" - the 2026-11-29 grips ran through the curled fingers: a power grip from the heel of the hand to the base of the index finger, the fingers wrapped around it to contact; OM project script palmgrip.py) with its head out of the index side, blade side (-X) along the knuckles and image front (+Z) toward the palm, about 40 cm long (a one-handed weapon; two_handed = a mining tool, 45 cm, the right hand just under its head); a block (12 cm) hangs under the palm of the `block` hand pose (palm down: top face on the palm, fingers hooked over its far edge, front face toward the wrist). Items (2026-11-29, user: \"all items should assume the grip of the sword by default (including the stick and torch)\") use the sword's grip: their image's bottom-left-to-top-right diagonal through the fist. A bow (held on grip_l) is gripped at the middle of its wood by the left `grip` hand: the bow's length up the thumb side, the string (the image's lower-right) away from the palm, toward the archer, the bow turned in the fist (diagonal across the palm, as a real bow grip: the left wrist stays straight with the arm aimed).",
+  "version": 2,
+  "comment": "Default grip per held kind (#458): socket, then position (blocks), rotation (XYZ Euler degrees) and uniform scale in that socket's frame, applied to the object's canonical held frame (sprite: centred, one unit across, the image's bottom-left-to-top-right diagonal along +Y, its front facing -Z like every model (version 2, 2026-12-04: sprites on the -Z front standard; version 1 had it on +Z and every sprite grip turned half a turn about the handle with it); block: unit cube on the origin; model: its hand transform). The player model faces -Z with its right hand at +X; at rest the grip sockets carry the model axes. An object's SBO 'held' record overrides its kind's grip. Tool and block grips (2026-11-29) are measured on the rebuilt player: a tool's handle (canonical +Y, the sprite's diagonal) lies across the PALM of the player's `grip_tight` (one-handed) / `grip` (two-handed) hand pose (2026-11-30, user: \"gripped against palm and not fingers\" - the 2026-11-29 grips ran through the curled fingers: a power grip from the heel of the hand to the base of the index finger, the fingers wrapped around it to contact; OM project script palmgrip.py) with its head out of the index side, blade side (+X) along the knuckles and image front (-Z) toward the palm, about 40 cm long (a one-handed weapon; two_handed = a mining tool, 45 cm, the right hand just under its head); a block (12 cm) hangs under the palm of the `block` hand pose (palm down: top face on the palm, fingers hooked over its far edge, front face toward the wrist). Items (2026-11-29, user: \"all items should assume the grip of the sword by default (including the stick and torch)\") use the sword's grip: their image's bottom-left-to-top-right diagonal through the fist. A bow (held on grip_l) is gripped at the middle of its wood by the left `grip` hand: the bow's length up the thumb side, the string (the image's lower-right) away from the palm, toward the archer, the bow turned in the fist (diagonal across the palm, as a real bow grip: the left wrist stays straight with the arm aimed).",
   "kinds": {
     "block": {
       "socket": "grip_r",
@@ -26,8 +26,8 @@
       ],
       "rotation": [
         102.603,
-        -68.112,
-        -177.911
+        111.888,
+        177.911
       ],
       "scale": 0.28
     },
@@ -40,8 +40,8 @@
       ],
       "rotation": [
         102.603,
-        -68.112,
-        -177.911
+        111.888,
+        177.911
       ],
       "scale": 0.28
     },
@@ -68,8 +68,8 @@
       ],
       "rotation": [
         102.605,
-        -68.134,
-        -177.909
+        111.866,
+        177.909
       ],
       "scale": 0.32
     },
@@ -82,8 +82,8 @@
       ],
       "rotation": [
         -75.591,
-        -13.186,
-        -2.11
+        166.814,
+        2.11
       ],
       "scale": 0.6
     }

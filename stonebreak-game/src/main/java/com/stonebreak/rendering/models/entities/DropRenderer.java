@@ -642,7 +642,7 @@ public class DropRenderer {
     /**
      * Draws the held items mobs carry on their sockets (a goblin's dagger or bow), queued by the
      * entity pass at each socket's posed matrix. In the socket frame the item is centred on the
-     * origin, one unit across, lying in the XY plane with its long axis along +Y (see
+     * origin, one unit across, lying in the XY plane with its long axis along +Y, its front -Z (see
      * {@link HeldItemFrames#SPRITE}); the socket's own transform does the rest of the fitting. Items with a generated
      * mesh draw it lit under the same matrix (arrows in flight too), except cooking blends and hanging food
      * ({@link SocketItemQueue.Entry#spriteOnly()}).

@@ -80,8 +80,9 @@ class HeldGripsTest {
 
     /**
      * Which way each grip faces, in the socket frame (at rest = the model axes: forward -Z, the right hand's outside
-     * +X, the left hand's -X). Canonical sprite frame: +Y handle to tip, +Z the image's front, -X the image's
-     * upper-left side (an axe's blade, a bow's limbs, the rod's line), +X its lower-right side (a bow's string).
+     * +X, the left hand's -X). Canonical sprite frame (version 2: the model standard): +Y handle to tip, -Z the image's
+     * front, +X the image's upper-left side (an axe's blade, a bow's limbs, the rod's line), -X its lower-right side (a
+     * bow's string).
      */
     @Test
     void gripsFaceTheRightWay() {
@@ -91,9 +92,9 @@ class HeldGripsTest {
         HeldGrip tool = HeldGrips.defaultFor(HeldKind.TOOL);
         Vector3f tip = dir(tool, 0, 1, 0);
         assertTrue(tip.z < -0.9f && tip.y > 0.1f, "a tool's handle points out of the fist's index side: " + tip);
-        Vector3f blade = dir(tool, -1, 0, 0);
+        Vector3f blade = dir(tool, 1, 0, 0);
         assertTrue(blade.y < -0.8f, "a tool's blade side follows the knuckles: " + blade);
-        assertTrue(dir(tool, 0, 0, 1).x < -0.9f, "a tool shows its front toward the palm: " + dir(tool, 0, 0, 1));
+        assertTrue(dir(tool, 0, 0, -1).x < -0.9f, "a tool shows its front toward the palm: " + dir(tool, 0, 0, -1));
         // Two-handed (mining) tools: the same grip, larger.
         HeldGrip two = HeldGrips.defaultFor(HeldKind.TWO_HANDED);
         assertTrue(dir(two, 0, 1, 0).angle(tip) < Math.toRadians(2), "a two-handed tool is gripped like a one-handed one"
@@ -118,16 +119,17 @@ class HeldGripsTest {
         // Rod: tip forward and up, the line (upper-left side of the image) hanging down.
         HeldGrip rod = HeldGrips.of(ItemType.FISHING_ROD);
         assertTrue(dir(rod, 0, 1, 0).z < -0.5f && dir(rod, 0, 1, 0).y > 0.5f, "the rod points forward and up");
-        assertTrue(dir(rod, -1, 0, 0).y < -0.5f, "the rod's line hangs down");
+        assertTrue(dir(rod, 1, 0, 0).y < -0.5f, "the rod's line hangs down");
         // Torch (the sword's grip): its image's own up (a vertical stick) runs along the handle axis, flame on top.
-        assertTrue(dir(HeldGrips.of(TorchBlock.item()), -1, 1, 0).angle(tip) < Math.toRadians(3), "a torch is held like a handle");
+        assertTrue(dir(HeldGrips.of(TorchBlock.item()), 1, 1, 0).angle(tip) < Math.toRadians(3), "a torch is held like a handle");
         // Staff (a weapon, so held with the tool animations): its shaft through the fist like a tool's handle.
         assertTrue(dir(HeldGrips.of(ItemType.STAFF), 0, 1, 0).z < -0.9f, "a staff is held like a tool");
     }
 
     /**
-     * A canonical-frame direction under the grip (normalised). The image's own up is the canonical {@code (-1, 1, 0)}
-     * (the sprite frame turns the image 45 degrees so its diagonal stands on +Y).
+     * A canonical-frame direction under the grip (normalised). The image's own up is the canonical {@code (1, 1, 0)}
+     * (the sprite frame turns the image 45 degrees so its diagonal stands on +Y; seen from its front, -Z, the image's
+     * up-left is +X).
      */
     private static Vector3f dir(HeldGrip grip, float x, float y, float z) {
         return grip.local().transformDirection(new Vector3f(x, y, z).normalize()).normalize();
@@ -137,16 +139,16 @@ class HeldGripsTest {
     void aMalformedDefaultsFileFailsLoudly() throws Exception {
         ObjectMapper json = new ObjectMapper();
         assertThrows(IllegalStateException.class, () -> HeldGrips.parseDefaults(json.readTree(
-                "{\"format\":\"other\",\"version\":1,\"kinds\":{}}")));
+                "{\"format\":\"other\",\"version\":2,\"kinds\":{}}")));
         assertThrows(IllegalStateException.class, () -> HeldGrips.parseDefaults(json.readTree(
-                "{\"format\":\"stonebreak.heldGrips\",\"version\":1,\"kinds\":{\"block\":{\"socket\":\"grip_r\"}}}")));
+                "{\"format\":\"stonebreak.heldGrips\",\"version\":2,\"kinds\":{\"block\":{\"socket\":\"grip_r\"}}}")));
         assertThrows(IllegalStateException.class, () -> HeldGrips.parseDefaults(json.readTree(
-                "{\"format\":\"stonebreak.heldGrips\",\"version\":1,\"kinds\":{"
+                "{\"format\":\"stonebreak.heldGrips\",\"version\":2,\"kinds\":{"
                         + "\"block\":{\"socket\":\"grip_r\",\"scale\":0},"
                         + "\"tool\":{\"socket\":\"grip_r\"},\"item\":{\"socket\":\"grip_r\"},"
                         + "\"model\":{\"socket\":\"grip_r\"}}}")));
         Map<HeldKind, HeldGrip> ok = HeldGrips.parseDefaults(json.readTree(
-                "{\"format\":\"stonebreak.heldGrips\",\"version\":1,\"kinds\":{"
+                "{\"format\":\"stonebreak.heldGrips\",\"version\":2,\"kinds\":{"
                         + "\"block\":{\"socket\":\"grip_r\"},\"tool\":{\"socket\":\"grip_l\",\"scale\":0.5},"
                         + "\"item\":{\"socket\":\"grip_r\"},"
                         + "\"model\":{\"socket\":\"back\",\"position\":[1,2,3]},"
@@ -156,5 +158,11 @@ class HeldGripsTest {
                 HeldKind.BOW), ok.keySet());
         assertFalse(ok.containsKey(HeldKind.NONE));
         assertEquals(3f, ok.get(HeldKind.MODEL).local().m32(), 1e-6f, "position is the grip's translation");
+        // Version 1 put the canonical sprite front on +Z: never read (old data is re-authored, not corrected).
+        assertThrows(IllegalStateException.class, () -> HeldGrips.parseDefaults(json.readTree(
+                "{\"format\":\"stonebreak.heldGrips\",\"version\":1,\"kinds\":{"
+                        + "\"block\":{\"socket\":\"grip_r\"},\"tool\":{\"socket\":\"grip_r\"},"
+                        + "\"item\":{\"socket\":\"grip_r\"},\"model\":{\"socket\":\"grip_r\"},"
+                        + "\"two_handed\":{\"socket\":\"grip_r\"},\"bow\":{\"socket\":\"grip_l\"}}}")));
     }
 }

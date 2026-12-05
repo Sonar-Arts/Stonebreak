@@ -140,14 +140,15 @@ public final class HeldGrips {
     }
 
     /**
-     * The defaults document: {@code {"format": "stonebreak.heldGrips", "version": 1, "kinds": {"block": held,
+     * The defaults document: {@code {"format": "stonebreak.heldGrips", "version": 2, "kinds": {"block": held,
      * "tool": held, "item": held, "model": held}}}, every drawable kind present. Throws when malformed.
      */
     static Map<HeldKind, HeldGrip> parseDefaults(JsonNode root) {
         if (root == null || !FORMAT.equals(root.path("format").asText())) {
             throw new IllegalStateException(DEFAULTS_RESOURCE + ": format must be " + FORMAT);
         }
-        if (root.path("version").asInt(0) != 1) {
+        // Version 2 (2026-12-04): the canonical sprite frame faces -Z like every model. Only that is read.
+        if (root.path("version").asInt(0) != 2) {
             throw new IllegalStateException(DEFAULTS_RESOURCE + ": unsupported version " + root.path("version"));
         }
         JsonNode kinds = root.path("kinds");

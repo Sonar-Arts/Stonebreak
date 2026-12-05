@@ -33,7 +33,8 @@ class StaffHeadTest {
             minY = Math.min(minY, p.y);
             maxY = Math.max(maxY, p.y);
         }
-        assertTrue(head.x > minX + 0.6f * (maxX - minX), "head is on the staff's right: " + head);
+        // The sprite faces -Z (the model standard), so seen from its front the image's right is -X.
+        assertTrue(head.x < maxX - 0.6f * (maxX - minX), "head is on the staff's right (-X): " + head);
         assertTrue(head.y > minY + 0.75f * (maxY - minY), "head is at the staff's top: " + head);
     }
 

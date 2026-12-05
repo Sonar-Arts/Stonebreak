@@ -13,6 +13,12 @@
   per-model correction, so a model authored any other way faces wrong in game:
   re-author it, never offset it. (The editor's "front" camera preset shows the
   front; imports are turned to −Z by default.)
+- Item sprites too: an item SBO's sprite mesh (`mesh.omo`, MCP `sbo_item_mesh`) and
+  the voxelized sprite face −Z, and so does the canonical held frame (handle-to-tip
+  diagonal on +Y, image front −Z). Grips (`held/held_grips.json` version 2, an SBO's
+  `held` record) and item points are authored in that frame.
+- Cube face ids (OMO 1.10): 0 = −Z front, 1 = +Z back, 2 = −X, 3 = +X, 4 top,
+  5 bottom.
 - The game anchors a model by its rest-pose lowest point (restMinY): feet are
   planted at position.y − legHeight automatically. So DO ground the model at
   y=0 in the editor, but never fake grounding with a translated body.

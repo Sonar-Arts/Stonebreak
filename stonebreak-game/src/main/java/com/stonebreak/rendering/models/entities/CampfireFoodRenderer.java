@@ -48,8 +48,8 @@ final class CampfireFoodRenderer {
     /** Sprite size in blocks (the 16-pixel icon is one socket unit). */
     private static final float SCALE = 0.3f;
     private static final float MAX_DISTANCE = 48.0f;
-    /** Lays the sprite on its back: its long axis level, its face up. */
-    private static final float LAY_FLAT = (float) Math.toRadians(-90.0);
+    /** Lays the sprite on its back: its long axis level, its face (-Z, the model standard) up. */
+    private static final float LAY_FLAT = (float) Math.toRadians(90.0);
 
     /** When this client last saw a fire's state string change. */
     private record Seen(String raw, CampfireState state, float at) {}
@@ -61,6 +61,7 @@ final class CampfireFoodRenderer {
 
     private final SocketItemQueue queue;
     private final Matrix4f spot = new Matrix4f();
+    private final Matrix4f local = new Matrix4f();
     private final Map<BlockPos, Seen> seen = new HashMap<>();
     private final Map<Integer, Food> foods = new HashMap<>();
 
@@ -120,20 +121,27 @@ final class CampfireFoodRenderer {
                 continue; // a block cooking (sand to glass) has no flat sprite to lay down
             }
             float cooked = (s.state().progressAt(i) + elapsed) / CampfireState.COOK_SECONDS;
-            float[] stone = STONES[i];
-            float radius = (float) Math.sqrt(stone[0] * stone[0] + stone[1] * stone[1]);
-            float pull = (radius - INSET) / radius;
-            // Long axis along the ring, so food follows the stones round the fire.
-            float yaw = (float) (Math.PI - Math.atan2(stone[1], stone[0]));
-            RenderOrigin.modelAt(spot,
-                            p.x() + 0.5f + stone[0] * pull,
-                            p.y() + 0.5f + stone[2] + LIFT,
-                            p.z() + 0.5f + stone[1] * pull)
-                    .rotateY(yaw)
-                    .rotateX(LAY_FLAT)
-                    .scale(SCALE);
+            RenderOrigin.modelAt(spot, p.x(), p.y(), p.z()).mul(spotFrame(i, local));
             queue.add(food.raw(), null, spot, food.cooked(), cooked);
         }
+    }
+
+    /** Spot {@code i}'s frame in the fire's cell (min corner at the origin): where its food lies and how. */
+    static Matrix4f spotFrame(int i, Matrix4f dest) {
+        float[] stone = STONES[i];
+        float radius = (float) Math.sqrt(stone[0] * stone[0] + stone[1] * stone[1]);
+        float pull = (radius - INSET) / radius;
+        // Long axis along the ring, so food follows the stones round the fire.
+        float yaw = (float) -Math.atan2(stone[1], stone[0]);
+        return dest.translation(0.5f + stone[0] * pull, 0.5f + stone[2] + LIFT, 0.5f + stone[1] * pull)
+                .rotateY(yaw)
+                .rotateX(LAY_FLAT)
+                .scale(SCALE);
+    }
+
+    /** Spots a fire has. */
+    static int spotCount() {
+        return STONES.length;
     }
 
     private static Food foodFor(int id, SmeltingManager smelting) {

@@ -15,7 +15,7 @@ import imgui.type.ImString;
  * <p>Edits {@link SboGameplay.HeldData}: the character socket ({@code grip_r}, {@code grip_l}, ...) and the grip's
  * position, rotation (XYZ Euler degrees) and uniform scale in that socket's frame. The object is drawn in its canonical
  * held frame first: a sprite centred, one unit across, its bottom-left-to-top-right diagonal along +Y and its front
- * facing +Z; a block a unit cube on the origin. Since #459 also the object's named POINTS in that canonical frame
+ * facing -Z (the model standard, 2026-12-04); a block a unit cube on the origin. Since #459 also the object's named POINTS in that canonical frame
  * ({@code flame}, {@code tip}, {@code head}, a second grip): where a torch's light, a rod's line or a staff's bolts
  * leave from. Pure UI - never touches disk.
  */

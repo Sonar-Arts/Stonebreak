@@ -27,17 +27,20 @@ import java.util.concurrent.ConcurrentHashMap;
  * Where a player-shaped body's held object is (#458): its grip ({@link HeldGrips}) on the character socket the grip
  * names, on the body's posed palette - the frame the held-item pass draws it in and the held torch light, the fishing
  * line and the staff's bolts leave from. Every frame is the object's CANONICAL held frame in render space (a sprite
- * centred, one unit across, handle-to-tip along +Y; a block a unit cube on the origin; a model at its origin).
+ * centred, one unit across, handle-to-tip along +Y, its front -Z like every model; a block a unit cube on the
+ * origin; a model at its origin).
  */
 public final class HeldItemFrames {
 
     /**
      * Sprite voxel-mesh space to the canonical held frame: recentre the mesh (it is built raised for the old hand
      * pose), scale a 16-pixel sprite to one unit, and turn the item sprites' bottom-left-to-top-right diagonal
-     * (handle to tip) onto +Y. Also what mob socket items (a goblin's dagger) are drawn with.
+     * (handle to tip) onto +Y. The mesh faces -Z (the model standard), so seen from its front (-Z) that diagonal runs
+     * from the mesh's +X/-Y corner to its -X/+Y corner, and -45 degrees about Z stands it up.
+     * Also what mob socket items (a goblin's dagger) are drawn with.
      */
     public static final Matrix4fc SPRITE = new Matrix4f()
-            .rotateZ((float) Math.toRadians(45.0))
+            .rotateZ((float) Math.toRadians(-45.0))
             .scale(1.0f / (16 * SpriteVoxelizer.getSpriteScale()))
             .translate(0.0f, -SpriteVoxelizer.getVerticalOffset(), 0.0f);
 
