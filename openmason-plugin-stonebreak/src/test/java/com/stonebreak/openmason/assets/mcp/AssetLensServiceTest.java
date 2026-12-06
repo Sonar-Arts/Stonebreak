@@ -96,8 +96,14 @@ class AssetLensServiceTest {
                 () -> service.textureDescribe("stonebreak:cow", null, null,
                         null, null, PixelTextCodec.Options.defaults()));
         assertTrue(e.getMessage().contains("material"));
+        // A material the asset really has: ids are the editor's, not a fixed 1..n.
+        @SuppressWarnings("unchecked")
+        List<AssetLensService.FaceRow> faces = (List<AssetLensService.FaceRow>)
+                service.faceData("stonebreak:cow", null, null, null, null, 0, 1).get("faces");
+        Integer material = faces.get(0).materialId();
+        assertNotNull(material, "the cow's first face has no material");
         Map<String, Object> described = service.textureDescribe("stonebreak:cow", null, null,
-                1, null, PixelTextCodec.Options.defaults());
+                material, null, PixelTextCodec.Options.defaults());
         assertNotNull(described.get("describe"), "no describe payload");
         assertNotNull(described.get("textureSize"));
     }
