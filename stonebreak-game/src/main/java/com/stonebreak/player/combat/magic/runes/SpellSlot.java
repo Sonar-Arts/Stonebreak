@@ -8,7 +8,7 @@ import java.util.List;
  * One spell slot: a saved spelling and the runes inscribed into it so far. Each position of the
  * spelling is empty ({@code null}) or holds an inscribed rune, remembered by origin so it can go
  * back to its pool. The slot is armed once every position is filled; casting consumes the runes
- * and keeps the spelling, so the slot is re-armed by inscribing matching runes again.
+ * and keeps the spelling, so the pouch re-arms the slot from matching runes ({@link RunePouch}).
  * Immutable: every change returns a new slot.
  *
  * @param pattern the saved spelling, or null for a slot with none

@@ -4,10 +4,8 @@ import com.stonebreak.core.Game;
 import com.stonebreak.player.CharacterStats;
 import com.stonebreak.player.Player;
 import com.stonebreak.player.combat.magic.MagicSchool;
-import com.stonebreak.player.combat.magic.runes.InscriptionGate;
 import com.stonebreak.player.combat.magic.runes.RuneCounts;
 import com.stonebreak.player.combat.magic.runes.RuneEffect;
-import com.stonebreak.player.combat.magic.runes.RuneOrigin;
 import com.stonebreak.player.combat.magic.runes.RunePouchSnapshot;
 import com.stonebreak.player.combat.magic.runes.RuneType;
 import com.stonebreak.player.combat.magic.runes.SpellPattern;
@@ -46,16 +44,17 @@ class ArcanistRuneCastTest {
             if (unlocked) {
                 assertTrue(cs.addRank("arcanist:p0:0"), cs.lockReason("arcanist:p0:0"));
             }
-            player.getRunePouch().restore(RunePouchSnapshot.EMPTY.withFresh(
-                    RuneCounts.of(RuneType.FIRE, RuneType.PROJECTILE)));
+            player.getRunePouch().restore(RunePouchSnapshot.EMPTY);
             player.getRunePouch().redesign(0, SpellPattern.of(RuneType.FIRE, RuneType.PROJECTILE));
             body.accept(player);
         }
     }
 
+    /** Gives the pouch the runes slot 0's spelling needs; the slot fills itself. */
     private static void arm(Player p) {
-        p.getRunePouch().inscribe(0, RuneType.FIRE, RuneOrigin.FRESH, InscriptionGate.DROP);
-        p.getRunePouch().inscribe(0, RuneType.PROJECTILE, RuneOrigin.FRESH, InscriptionGate.DROP);
+        p.getRunePouch().restore(p.getRunePouch().snapshot().withFresh(
+                RuneCounts.of(RuneType.FIRE, RuneType.PROJECTILE)));
+        assertTrue(p.getRunePouch().slot(0).isArmed());
     }
 
     @Test

@@ -18,47 +18,78 @@ class RunePouchTest {
     }
 
     @Test
-    void inscribingMovesARuneFromItsPoolIntoTheSlot() {
-        RunePouch p = pouch(RuneCounts.of(FIRE, PROJECTILE), RuneCounts.EMPTY);
+    void aNewSpellingFillsItselfFromThePouch() {
+        RunePouch p = pouch(RuneCounts.of(FIRE, PROJECTILE, WATER), RuneCounts.EMPTY);
         p.redesign(0, SpellPattern.of(FIRE, PROJECTILE));
-
-        assertEquals(RunePouch.Inscribe.OK, p.inscribe(0, FIRE, FRESH, InscriptionGate.DROP));
-        assertEquals(0, p.pool(FRESH).get(FIRE));
-        assertFalse(p.slot(0).isArmed());
-        assertEquals(RunePouch.Inscribe.OK, p.inscribe(0, PROJECTILE, FRESH, InscriptionGate.DROP));
         assertTrue(p.slot(0).isArmed());
+        assertEquals(RuneCounts.of(WATER), p.pool(FRESH), "only what the spelling needs is taken");
     }
 
     @Test
-    void inscribingRefusesWhatTheSlotCannotTake() {
-        RunePouch p = pouch(RuneCounts.of(FIRE, FIRE, WATER), RuneCounts.EMPTY);
-        assertEquals(RunePouch.Inscribe.NO_SPELLING, p.inscribe(0, FIRE, FRESH, InscriptionGate.DROP));
+    void freshRunesFillBeforeStabilizedOnes() {
+        RunePouch p = pouch(RuneCounts.of(FIRE), RuneCounts.of(FIRE, FIRE));
         p.redesign(0, SpellPattern.of(FIRE));
-        assertEquals(RunePouch.Inscribe.NOT_NEEDED, p.inscribe(0, WATER, FRESH, InscriptionGate.DROP));
-        assertEquals(RunePouch.Inscribe.NO_RUNE, p.inscribe(0, FIRE, STABILIZED, InscriptionGate.DROP));
-        assertEquals(RunePouch.Inscribe.REFUSED, p.inscribe(0, FIRE, FRESH, (t, s) -> false));
-        assertEquals(RunePouch.Inscribe.OK, p.inscribe(0, FIRE, FRESH, InscriptionGate.DROP));
-        assertEquals(RunePouch.Inscribe.NOT_NEEDED, p.inscribe(0, FIRE, FRESH, InscriptionGate.DROP), "already full");
-        assertEquals(1, p.pool(FRESH).get(FIRE), "refusals cost nothing");
+        assertEquals(FRESH, p.slot(0).fills().get(0), "fresh runes fade at rest, so they go first");
+        p.consume(0);
+        assertEquals(STABILIZED, p.slot(0).fills().get(0), "then the stabilized pool");
+        assertEquals(1, p.pool(STABILIZED).get(FIRE));
     }
 
     @Test
-    void castingSpendsTheRunesButKeepsTheSpelling() {
+    void aFreshRuneReturnedToThePouchReplacesAStabilizedOneInASlot() {
+        RunePouch p = pouch(RuneCounts.of(FIRE), RuneCounts.of(FIRE));
+        p.redesign(0, SpellPattern.of(FIRE)); // takes the fresh Fire
+        p.redesign(1, SpellPattern.of(FIRE)); // only the stabilized Fire is left
+        assertEquals(STABILIZED, p.slot(1).fills().get(0));
+
+        p.redesign(0, null); // slot 0's fresh Fire goes back to the pouch
+        assertEquals(FRESH, p.slot(1).fills().get(0), "the daily rune is spent first");
+        assertEquals(RuneCounts.of(FIRE), p.pool(STABILIZED), "the permanent rune is back in its pool");
+        assertTrue(p.pool(FRESH).isEmpty());
+    }
+
+    @Test
+    void aShortSpellingTakesWhatThereIsAndWaitsForTheRest() {
         RunePouch p = pouch(RuneCounts.of(WATER), RuneCounts.EMPTY);
+        p.redesign(1, SpellPattern.of(WATER, DURATION));
+        assertEquals(1, p.slot(1).filledCount());
+        assertFalse(p.slot(1).isArmed());
+
+        p.restore(p.snapshot().withFresh(RuneCounts.of(DURATION)));
+        assertTrue(p.slot(1).isArmed(), "new runes (a rest, a load) top the slot up");
+    }
+
+    @Test
+    void slotsFillInOrder() {
+        RunePouch p = pouch(RuneCounts.of(FIRE), RuneCounts.EMPTY);
+        p.redesign(2, SpellPattern.of(FIRE));
+        p.redesign(0, SpellPattern.of(FIRE));
+        assertTrue(p.slot(2).isArmed(), "a slot keeps the runes it already holds");
+        assertFalse(p.slot(0).isArmed());
+
+        p.consume(2);
+        p.restore(p.snapshot().withFresh(RuneCounts.of(FIRE)));
+        assertTrue(p.slot(0).isArmed(), "the lowest slot is filled first");
+        assertFalse(p.slot(2).isArmed());
+    }
+
+    @Test
+    void castingSpendsTheRunesKeepsTheSpellingAndRefills() {
+        RunePouch p = pouch(RuneCounts.of(WATER, WATER), RuneCounts.EMPTY);
         p.redesign(1, SpellPattern.of(WATER));
-        p.inscribe(1, WATER, FRESH, InscriptionGate.DROP);
         p.consume(1);
         assertEquals(SpellPattern.of(WATER), p.slot(1).pattern());
-        assertFalse(p.slot(1).isArmed());
+        assertTrue(p.slot(1).isArmed(), "the second Water rune refilled it");
         assertTrue(p.pool(FRESH).isEmpty());
+        p.consume(1);
+        assertFalse(p.slot(1).isArmed(), "nothing left to refill with");
     }
 
     @Test
     void redesigningReturnsInscribedRunesToTheirPools() {
         RunePouch p = pouch(RuneCounts.of(FIRE), RuneCounts.of(PROJECTILE));
         p.redesign(0, SpellPattern.of(FIRE, PROJECTILE));
-        p.inscribe(0, FIRE, FRESH, InscriptionGate.DROP);
-        p.inscribe(0, PROJECTILE, STABILIZED, InscriptionGate.DROP);
+        assertTrue(p.slot(0).isArmed());
 
         p.redesign(0, null);
         assertFalse(p.slot(0).hasPattern());

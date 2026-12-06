@@ -31,14 +31,13 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * The shipped {@code runes.omui} opens bound to the game host (its activation, asset and input gates
  * pass, its code-behind runs), and the {@code stonebreak:runes} actions it sends land on the screen's
- * rules: picking a fresh rune and inscribing it arms the slot.
+ * rules: writing a spelling saves it, and the slot fills itself from the pouch.
  */
 @Tag("regression")
 class RuneDocumentTest {
@@ -47,7 +46,7 @@ class RuneDocumentTest {
     private static final int H = 1080;
 
     @Test
-    void theRunesDocumentInscribesAPickedRune() throws Exception {
+    void aSpellingWrittenThroughTheDocumentFillsItsSlot() throws Exception {
         if (!CendaLua.isAvailable()) {
             assumeTrue(Boolean.getBoolean("ui.script.allowMissingNative"), "Cenda Lua host unavailable");
             throw new AssertionError("Cenda Lua host unavailable (scripts/openmason-local.sh)");
@@ -55,7 +54,6 @@ class RuneDocumentTest {
         SbuiArchive sbui = GameUiDocuments.readScreen("runes");
         RunePouch pouch = new RunePouch();
         pouch.restore(RunePouchSnapshot.EMPTY.withFresh(RuneCounts.of(RuneType.FIRE)));
-        pouch.redesign(0, SpellPattern.of(RuneType.FIRE));
         RuneScreenController controller = new RuneScreenController(new RuneScreenController.Context(
                 pouch, new ManaController(50f, 0f), () -> RestParams.BASE, () -> 1L, () -> true));
         controller.open(RuneScreenController.Source.POUCH);
@@ -77,13 +75,12 @@ class RuneDocumentTest {
 
             UiScope scope = host.host().openScope("stonebreak:ui/screens/runes", null, p -> { });
             CallSite site = scope.site("test", CallSite.Origin.SCRIPT);
-            invoke(host, scope, site, "pick", Map.of("pool", UiValue.of("fresh"),
-                "index", UiValue.of(RuneType.FIRE.ordinal())));
-            assertNotNull(controller.carried(), "picked up a Fire rune");
-            invoke(host, scope, site, "inscribe", Map.of("slot", UiValue.of(0)));
-            assertTrue(pouch.slot(0).isArmed());
+            invoke(host, scope, site, "edit", Map.of("slot", UiValue.of(0)));
+            invoke(host, scope, site, "draft-add", Map.of("index", UiValue.of(RuneType.FIRE.ordinal())));
+            invoke(host, scope, site, "draft-save", Map.of());
+            assertEquals(SpellPattern.of(RuneType.FIRE), pouch.slot(0).pattern());
+            assertTrue(pouch.slot(0).isArmed(), "filled from the pouch, no dragging");
             assertEquals(0, pouch.pool(RuneOrigin.FRESH).get(RuneType.FIRE));
-            assertNull(controller.carried());
             scope.close();
             GameUiDocuments.close(view);
         }

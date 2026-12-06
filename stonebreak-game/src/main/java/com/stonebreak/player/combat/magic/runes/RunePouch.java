@@ -1,15 +1,19 @@
 package com.stonebreak.player.combat.magic.runes;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
- * A player's runes, live: the one mutable holder around a {@link RunePouchSnapshot}. Inscribing
- * moves a rune from its pool into a slot (irreversible, except that rest returns unconsumed
- * runes); casting consumes a slot's runes; redesigning a slot's spelling returns its runes.
- * Rest itself is resolved elsewhere ({@link RestResolver}) and committed with {@link #restore}.
+ * A player's runes, live: the one mutable holder around a {@link RunePouchSnapshot}. Saved
+ * spellings fill themselves: after every change (a cast, a rest, a new spelling, a load) each
+ * slot takes the runes its spelling still lacks from the pools, slot 1 first. Fresh (daily) runes
+ * always go before stabilized (permanent) ones: a slot never holds a stabilized rune while a fresh
+ * one of that kind sits in the pouch, so a cast spends a permanent rune only when no daily one is
+ * left. Casting consumes a slot's runes;
+ * redesigning a slot's spelling returns them. Rest itself is resolved elsewhere
+ * ({@link RestResolver}) and committed with {@link #restore}.
  */
 public final class RunePouch {
-
-    /** What an inscribe attempt did. */
-    public enum Inscribe { OK, NO_SPELLING, NOT_NEEDED, NO_RUNE, REFUSED }
 
     private RunePouchSnapshot state = RunePouchSnapshot.EMPTY;
 
@@ -18,7 +22,7 @@ public final class RunePouch {
     }
 
     public void restore(RunePouchSnapshot snapshot) {
-        state = snapshot == null ? RunePouchSnapshot.EMPTY : snapshot.sanitized();
+        state = refilled(snapshot == null ? RunePouchSnapshot.EMPTY : snapshot.sanitized());
     }
 
     public int slotCount() {
@@ -38,26 +42,14 @@ public final class RunePouch {
         return state.lastRestDay() != today;
     }
 
-    /** Inscribes one {@code type} rune from the {@code origin} pool into slot {@code slot}. */
-    public Inscribe inscribe(int slot, RuneType type, RuneOrigin origin, InscriptionGate gate) {
-        SpellSlot s = state.slot(slot);
-        if (!s.hasPattern()) return Inscribe.NO_SPELLING;
-        if (s.openPositionFor(type) < 0) return Inscribe.NOT_NEEDED;
-        if (state.pool(origin).get(type) <= 0) return Inscribe.NO_RUNE;
-        if (!gate.permits(type, slot)) return Inscribe.REFUSED;
-        state = state.withPool(origin, state.pool(origin).minus(type, 1))
-                .withSlot(slot, s.inscribe(type, origin));
-        return Inscribe.OK;
-    }
-
-    /** The slot's runes are spent on a cast; its spelling stays for re-arming. */
+    /** The slot's runes are spent on a cast; its spelling stays and refills from the pools. */
     public void consume(int slot) {
-        state = state.withSlot(slot, state.slot(slot).consumed());
+        state = refilled(state.withSlot(slot, state.slot(slot).consumed()));
     }
 
     /**
      * Saves a new spelling (or none) into a slot. Runes already inscribed there go back to the
-     * pools they came from, so redesigning never destroys runes.
+     * pools they came from, so redesigning never destroys runes; then every slot refills.
      */
     public void redesign(int slot, SpellPattern pattern) {
         SpellSlot s = state.slot(slot);
@@ -65,6 +57,39 @@ public final class RunePouch {
         for (RuneOrigin o : RuneOrigin.values()) {
             next = next.withPool(o, next.pool(o).plus(s.inscribed(o)));
         }
-        state = next.withSlot(slot, pattern == null ? SpellSlot.EMPTY : SpellSlot.of(pattern));
+        state = refilled(next.withSlot(slot, pattern == null ? SpellSlot.EMPTY : SpellSlot.of(pattern)));
+    }
+
+    /**
+     * Every saved spelling takes what it lacks from the pools, in slot order. Fresh runes come first:
+     * a stabilized rune already in a slot is traded for a fresh one of its kind when the pouch has
+     * one (it goes back to the stabilized pool), then empty positions take fresh, else stabilized.
+     */
+    static RunePouchSnapshot refilled(RunePouchSnapshot pouch) {
+        RunePouchSnapshot next = pouch;
+        for (int i = 0; i < next.slots().size(); i++) {
+            SpellSlot slot = next.slot(i);
+            if (!slot.hasPattern()) continue;
+            List<RuneOrigin> fills = new ArrayList<>(slot.fills());
+            for (int j = 0; j < fills.size(); j++) {
+                RuneType type = slot.pattern().get(j);
+                if (fills.get(j) == RuneOrigin.STABILIZED && next.pool(RuneOrigin.FRESH).get(type) > 0) {
+                    fills.set(j, RuneOrigin.FRESH);
+                    next = next.withPool(RuneOrigin.FRESH, next.pool(RuneOrigin.FRESH).minus(type, 1))
+                            .withPool(RuneOrigin.STABILIZED, next.pool(RuneOrigin.STABILIZED).plus(type, 1));
+                }
+            }
+            slot = new SpellSlot(slot.pattern(), fills);
+            for (RuneType type : slot.pattern().runes()) {
+                if (slot.openPositionFor(type) < 0) continue;
+                RuneOrigin from = next.pool(RuneOrigin.FRESH).get(type) > 0 ? RuneOrigin.FRESH
+                        : next.pool(RuneOrigin.STABILIZED).get(type) > 0 ? RuneOrigin.STABILIZED : null;
+                if (from == null) continue;
+                slot = slot.inscribe(type, from);
+                next = next.withPool(from, next.pool(from).minus(type, 1));
+            }
+            next = next.withSlot(i, slot);
+        }
+        return next;
     }
 }

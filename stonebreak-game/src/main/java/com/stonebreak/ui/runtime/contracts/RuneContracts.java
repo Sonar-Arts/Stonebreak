@@ -28,7 +28,6 @@ import java.util.function.Function;
  * <ul>
  *   <li>{@code open}, {@code tab} ({@code "pouch"} / {@code "rest"}), {@code canRest}, {@code canEdit},
  *       {@code message}, {@code mana};</li>
- *   <li>{@code carried}: the rune on the cursor ({@code shown}, {@code glyph}, {@code color});</li>
  *   <li>{@code fresh} / {@code stable} / {@code palette}: one tile per rune type, in {@link RuneType}
  *       order ({@code name}, {@code glyph}, {@code color}, {@code count}, {@code has});</li>
  *   <li>{@code slots}: the spell slots ({@code key}, {@code name}, {@code runes}, {@code status},
@@ -38,7 +37,8 @@ import java.util.function.Function;
  *       {@code swapIn}, {@code stored}, {@code swapOut}, {@code batch}; and {@code summary},
  *       {@code problem}, {@code ready}).</li>
  * </ul>
- * Actions {@code .pick} {pool, index}, {@code .inscribe} {slot}, {@code .drop}, {@code .tab} {tab},
+ * Slots fill themselves from the pouch ({@link com.stonebreak.player.combat.magic.runes.RunePouch}).
+ * Actions {@code .tab} {tab},
  * {@code .edit} {slot}, {@code .draft-add} {index}, {@code .draft-remove}, {@code .draft-clear},
  * {@code .draft-save}, {@code .draft-cancel}, {@code .step} {column, index, delta}, {@code .rest},
  * {@code .close}. Every action succeeds; what it did (or why not) shows in {@code message}.
@@ -57,8 +57,6 @@ public final class RuneContracts {
         "glyph", DataType.string(), "color", DataType.string(), "candidates", DataType.string(),
         "keep", DataType.string(), "swapIn", DataType.string(), "stored", DataType.string(),
         "swapOut", DataType.string(), "batch", DataType.string());
-    static final DataType.Obj CARRIED = DataType.object("shown", DataType.bool(), "glyph", DataType.string(),
-        "color", DataType.string());
     static final DataType.Obj DRAFT = DataType.object("text", DataType.string(), "cost", DataType.string(),
         "problem", DataType.string());
     static final DataType.Obj REST = DataType.object("rows", DataType.list(REST_ROW, "id"),
@@ -92,11 +90,6 @@ public final class RuneContracts {
         cell = ui.data().register("runes", new DataCell(TYPE, closed()), RUNES);
         DataType.Obj slotArg = DataType.object("slot", DataType.integer());
         DataType.Obj indexArg = DataType.object("index", DataType.integer());
-        action(ui, "pick", DataType.object("pool", DataType.string(), "index", DataType.integer()),
-            (c, a) -> c.pick("stable".equals(str(a, "pool")) ? RuneOrigin.STABILIZED : RuneOrigin.FRESH,
-                RuneType.byOrdinal(integer(a, "index"))));
-        action(ui, "inscribe", slotArg, (c, a) -> c.inscribe(integer(a, "slot")));
-        action(ui, "drop", null, (c, a) -> c.drop());
         action(ui, "tab", DataType.object("tab", DataType.string()),
             (c, a) -> c.showTab("rest".equals(str(a, "tab")) ? RuneScreenController.Tab.REST : RuneScreenController.Tab.POUCH));
         action(ui, "edit", slotArg, (c, a) -> c.beginEdit(integer(a, "slot")));
@@ -144,11 +137,6 @@ public final class RuneContracts {
         m.put("message", UiValue.of(c.message()));
         var mana = c.context().mana();
         m.put("mana", UiValue.of("Mana " + Math.round(mana.getMana()) + " / " + Math.round(mana.getMaxMana())));
-        RuneScreenController.Carried carried = c.carried();
-        m.put("carried", new UiValue.Obj(Map.of(
-            "shown", UiValue.of(carried != null),
-            "glyph", UiValue.of(carried == null ? "" : carried.type().glyph()),
-            "color", UiValue.of(carried == null ? "#00000000" : hex(carried.type().color())))));
         m.put("fresh", tiles("fresh", pouch.pool(RuneOrigin.FRESH)));
         m.put("stable", tiles("stable", pouch.pool(RuneOrigin.STABILIZED)));
         m.put("palette", tiles("palette", null));
@@ -191,16 +179,19 @@ public final class RuneContracts {
         SpellPattern p = s.pattern();
         m.put("name", UiValue.of(p == null ? "(no spelling)" : p.displayName()));
         StringBuilder runes = new StringBuilder();
+        List<String> missing = new ArrayList<>();
         if (p != null) {
             for (int j = 0; j < p.size(); j++) {
                 if (j > 0) runes.append(' ');
                 boolean filled = s.fills().get(j) != null;
                 runes.append(filled ? "[" : "(").append(p.get(j).glyph()).append(filled ? "]" : ")");
+                if (!filled) missing.add(p.get(j).glyph());
             }
         }
         m.put("runes", UiValue.of(runes.toString()));
+        // a slot fills itself, so one not ready is short of runes the pouch does not hold
         m.put("status", UiValue.of(p == null ? "empty" : s.isArmed() ? "ready"
-            : s.filledCount() + "/" + p.size() + " inscribed"));
+            : "needs " + String.join(" ", missing)));
         m.put("cost", UiValue.of(p == null ? "" : manaText(p, intelligence)));
         m.put("armed", UiValue.of(s.isArmed()));
         m.put("editing", UiValue.of(editing));
@@ -257,8 +248,6 @@ public final class RuneContracts {
         m.put("canEdit", UiValue.of(false));
         m.put("message", UiValue.of(""));
         m.put("mana", UiValue.of(""));
-        m.put("carried", new UiValue.Obj(Map.of("shown", UiValue.of(false), "glyph", UiValue.of(""),
-            "color", UiValue.of("#00000000"))));
         m.put("fresh", new UiValue.Arr(List.of()));
         m.put("stable", new UiValue.Arr(List.of()));
         m.put("palette", new UiValue.Arr(List.of()));
@@ -278,7 +267,6 @@ public final class RuneContracts {
         f.put("canEdit", DataType.bool());
         f.put("message", DataType.string());
         f.put("mana", DataType.string());
-        f.put("carried", CARRIED);
         f.put("fresh", DataType.list(TILE, "id"));
         f.put("stable", DataType.list(TILE, "id"));
         f.put("palette", DataType.list(TILE, "id"));

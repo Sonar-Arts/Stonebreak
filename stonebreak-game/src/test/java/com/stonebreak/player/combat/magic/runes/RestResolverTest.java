@@ -72,9 +72,7 @@ class RestResolverTest {
     void inscribedRunesComeBackAtRestAndSlotsKeepTheirSpellings() {
         RunePouch live = new RunePouch();
         live.restore(pouch(RuneCounts.of(FIRE), RuneCounts.of(PROJECTILE)));
-        live.redesign(0, SpellPattern.of(FIRE, PROJECTILE));
-        live.inscribe(0, FIRE, FRESH, InscriptionGate.DROP);
-        live.inscribe(0, PROJECTILE, RuneOrigin.STABILIZED, InscriptionGate.DROP);
+        live.redesign(0, SpellPattern.of(FIRE, PROJECTILE)); // fills itself: Fire fresh, Projectile stabilized
 
         RestLimits limits = RestResolver.preview(live.snapshot(), P);
         assertEquals(1, limits.candidates().get(FIRE), "an inscribed fresh rune is a candidate");

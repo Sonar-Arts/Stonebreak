@@ -1,8 +1,6 @@
 package com.stonebreak.world.save.serialization;
 
-import com.stonebreak.player.combat.magic.runes.InscriptionGate;
 import com.stonebreak.player.combat.magic.runes.RuneCounts;
-import com.stonebreak.player.combat.magic.runes.RuneOrigin;
 import com.stonebreak.player.combat.magic.runes.RunePouch;
 import com.stonebreak.player.combat.magic.runes.RunePouchSnapshot;
 import com.stonebreak.player.combat.magic.runes.SpellPattern;
@@ -26,10 +24,8 @@ class RunePouchPersistenceTest {
                 .withFresh(RuneCounts.EMPTY.plus(FIRE, 3).plus(PROJECTILE, 2))
                 .withStable(RuneCounts.EMPTY.plus(WATER, 4).plus(DURATION, 1))
                 .withLastRestDay(12));
-        p.redesign(0, SpellPattern.of(FIRE, PROJECTILE));
-        p.inscribe(0, FIRE, RuneOrigin.FRESH, InscriptionGate.DROP);
-        p.redesign(2, SpellPattern.of(WATER, DURATION, RADIUS));
-        p.inscribe(2, DURATION, RuneOrigin.STABILIZED, InscriptionGate.DROP);
+        p.redesign(0, SpellPattern.of(FIRE, PROJECTILE));       // fills from the fresh pool
+        p.redesign(2, SpellPattern.of(WATER, DURATION, RADIUS)); // stabilized Water + Duration; no Radius held
         return p.snapshot();
     }
 

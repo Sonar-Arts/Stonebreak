@@ -64,19 +64,15 @@ class RuneScreenControllerTest {
     }
 
     @Test
-    void aPickedRuneIsCarriedUntilItsPoolRunsOut() {
-        stock(RuneCounts.EMPTY.plus(WATER, 2), RuneCounts.EMPTY);
-        pouch.redesign(0, SpellPattern.of(WATER));
-        pouch.redesign(1, SpellPattern.of(WATER));
+    void aSavedSpellingIsReadyAtOnceWhenThePouchHoldsItsRunes() {
+        stock(RuneCounts.of(WATER, DURATION), RuneCounts.EMPTY);
         c.open(Source.POUCH);
-
-        assertNull(c.pick(RuneOrigin.FRESH, WATER));
-        assertNull(c.inscribe(0));
-        assertTrue(pouch.slot(0).isArmed());
-        assertNotNull(c.carried(), "one more water left: still carrying");
-        assertNull(c.inscribe(1));
-        assertNull(c.carried(), "the pool ran out");
-        assertNotNull(c.pick(RuneOrigin.FRESH, WATER), "nothing left to pick");
+        c.beginEdit(1);
+        c.draftAdd(WATER);
+        c.draftAdd(DURATION);
+        assertEquals("Spelling saved.", c.saveDraft());
+        assertTrue(pouch.slot(1).isArmed(), "no dragging: the slot filled itself");
+        assertTrue(pouch.pool(RuneOrigin.FRESH).isEmpty());
     }
 
     @Test

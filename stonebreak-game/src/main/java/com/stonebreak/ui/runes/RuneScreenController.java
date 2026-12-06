@@ -3,13 +3,11 @@ package com.stonebreak.ui.runes;
 import static com.stonebreak.player.PlayerConstants.RUNE_PATTERN_EDIT_MANA_COST;
 
 import com.stonebreak.player.combat.ManaController;
-import com.stonebreak.player.combat.magic.runes.InscriptionGate;
 import com.stonebreak.player.combat.magic.runes.RestLimits;
 import com.stonebreak.player.combat.magic.runes.RestParams;
 import com.stonebreak.player.combat.magic.runes.RestPlan;
 import com.stonebreak.player.combat.magic.runes.RestResolver;
 import com.stonebreak.player.combat.magic.runes.RuneCounts;
-import com.stonebreak.player.combat.magic.runes.RuneOrigin;
 import com.stonebreak.player.combat.magic.runes.RunePouch;
 import com.stonebreak.player.combat.magic.runes.RuneType;
 import com.stonebreak.player.combat.magic.runes.SpellPattern;
@@ -23,8 +21,9 @@ import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
 /**
- * Everything the Runes screen does, with no drawing: the Pouch tab (pick a rune up, inscribe it
- * onto a spell slot, and near a crafting spot edit a slot's spelling for mana) and the Rest tab
+ * Everything the Runes screen does, with no drawing: the Pouch tab (see the runes and the spell
+ * slots, which fill themselves from the pouch, and near a crafting spot edit a slot's spelling for
+ * mana) and the Rest tab
  * (designate stabilizations and swaps, choose tomorrow's batch, rest). Every rule of the runes
  * themselves lives in {@link RunePouch} and {@link RestResolver}; this class holds only what the
  * player is in the middle of. Each action returns null, or a message saying why it did nothing.
@@ -43,15 +42,10 @@ public final class RuneScreenController {
     public record Context(RunePouch pouch, ManaController mana, Supplier<RestParams> params, LongSupplier today,
                           BooleanSupplier nearCraftSpot) { }
 
-    /** A rune on the cursor: its type and the pool it was picked from. */
-    public record Carried(RuneType type, RuneOrigin origin) { }
-
     private final Context ctx;
-    private final InscriptionGate gate;
     private boolean visible;
     private Source source = Source.POUCH;
     private Tab tab = Tab.POUCH;
-    private Carried carried;
     private int editSlot = -1;
     private final List<RuneType> draft = new ArrayList<>();
     private RuneCounts keep = RuneCounts.EMPTY;
@@ -61,12 +55,7 @@ public final class RuneScreenController {
     private String message = "";
 
     public RuneScreenController(Context ctx) {
-        this(ctx, InscriptionGate.DROP);
-    }
-
-    public RuneScreenController(Context ctx, InscriptionGate gate) {
         this.ctx = ctx;
-        this.gate = gate;
     }
 
     // ── Lifecycle ──────────────────────────────────────────────────────────
@@ -74,7 +63,6 @@ public final class RuneScreenController {
     public void open(Source how) {
         visible = true;
         source = how == null ? Source.POUCH : how;
-        carried = null;
         editSlot = -1;
         draft.clear();
         clearPlan();
@@ -84,7 +72,6 @@ public final class RuneScreenController {
 
     public void close() {
         visible = false;
-        carried = null;
     }
 
     public boolean isVisible() { return visible; }
@@ -97,40 +84,6 @@ public final class RuneScreenController {
         }
         tab = next;
         return say("");
-    }
-
-    // ── Pouch tab: inscribing ─────────────────────────────────────────────
-
-    public String pick(RuneOrigin origin, RuneType type) {
-        if (type == null || origin == null) return say("No such rune.");
-        if (ctx.pouch().pool(origin).get(type) <= 0) return say("No " + type.displayName() + " runes there.");
-        carried = new Carried(type, origin);
-        return say("");
-    }
-
-    public String drop() {
-        carried = null;
-        return say("");
-    }
-
-    /** Inscribes the carried rune onto slot {@code slot}; keeps carrying while the pool has more. */
-    public String inscribe(int slot) {
-        if (!validSlot(slot)) return say("No such spell slot.");
-        if (carried == null) return say("Pick a rune from the pouch first.");
-        RunePouch.Inscribe r = ctx.pouch().inscribe(slot, carried.type(), carried.origin(), gate);
-        switch (r) {
-            case OK -> {
-                if (ctx.pouch().pool(carried.origin()).get(carried.type()) <= 0) carried = null;
-                return say("");
-            }
-            case NO_SPELLING -> { return say("That slot has no spelling yet: edit it at a workbench or campfire."); }
-            case NOT_NEEDED -> { return say("That spelling needs no more " + carried.type().displayName() + " runes."); }
-            case NO_RUNE -> {
-                carried = null;
-                return say("No runes of that kind left.");
-            }
-            default -> { return say("The rune would not take."); }
-        }
     }
 
     // ── Pouch tab: editing spellings ──────────────────────────────────────
@@ -177,7 +130,7 @@ public final class RuneScreenController {
     /**
      * Saves the draft into the slot being edited: an empty draft clears it. A change costs
      * {@link com.stonebreak.player.PlayerConstants#RUNE_PATTERN_EDIT_MANA_COST} mana; runes already
-     * inscribed there go back to the pouch.
+     * inscribed there go back to the pouch, and the new spelling fills from it.
      */
     public String saveDraft() {
         if (editSlot < 0) return say("Choose a slot to edit first.");
@@ -275,7 +228,6 @@ public final class RuneScreenController {
         ctx.pouch().restore(RestResolver.resolve(ctx.pouch().snapshot(), plan(), params(),
                 ctx.today().getAsLong(), new SplittableRandom()));
         clearPlan();
-        carried = null;
         tab = Tab.POUCH;
         return say("Rested. Your new runes are in the pouch.");
     }
@@ -285,8 +237,6 @@ public final class RuneScreenController {
     public Source source() { return source; }
 
     public Tab tab() { return tab; }
-
-    public Carried carried() { return carried; }
 
     public int editSlot() { return editSlot; }
 

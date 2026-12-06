@@ -1226,8 +1226,8 @@ These are never to be dropped. Each needs a host-code draw provider, a native sl
 - **Entry:** G (`UiToggleKeyHandler.pollRunePouchToggle`, the pouch only), an empty-handed right-click on a CAMPFIRE
   (`WorldMouseHandler`, may rest), or waking from a slept-through night (`Player.nightRestTick`, may rest) →
   `GSC.openRuneScreen`, Arcanists only. RUNES_UI is **unpaused**, like the chest; Escape and G close it.
-- **Status n/a:** born as a document (`screens/runes.omui`, hand-authored while the Open Mason MCP was offline: tabs
-  Pouch and Rest, fixed rows indexed into the `runes` root). There was never a legacy renderer to migrate from, so there is
+- **Status n/a:** born as a document (`screens/runes.omui`, authored in Open Mason: tabs Pouch and Rest, fixed rows
+  indexed into the `runes` root; spell slots fill themselves from the pouch, so the screen has no drag-and-drop). There was never a legacy renderer to migrate from, so there is
   no fidelity baseline or MigrationGate; `RuneDocumentTest` opens the shipped document on a real `GameUiHost`.
 
 ### recipe-book
