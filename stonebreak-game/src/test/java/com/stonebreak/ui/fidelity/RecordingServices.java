@@ -127,14 +127,27 @@ public class RecordingServices implements GameUiHost.Services {
     public com.stonebreak.ui.settingsMenu.SettingsMenu settingsMenu;
     /**
      * Settings actions that also run on {@link #settingsMenu} (none by default: a press would flip
-     * values or change the game state). Presses, scrollbar grabs, keys and wheel ticks are recorded
-     * ({@code press <target>}, {@code key <code>}); drags and releases are not.
+     * values or close the sheet). Presses and keys are recorded ({@code press <target>},
+     * {@code key <code>}); drags and releases are not.
      */
     public java.util.Set<String> settingsLive = new java.util.HashSet<>();
 
+    /** The sheet over {@link #settingsMenu}, open (built on first use); the main menu's context unless set. */
+    public com.stonebreak.ui.settingsMenu.SettingsOverlay settingsOverlay;
+    public boolean settingsInWorld;
+
     @Override
-    public com.stonebreak.ui.settingsMenu.SettingsMenu settingsMenu() {
-        return settingsMenu;
+    public com.stonebreak.ui.settingsMenu.SettingsOverlay settingsOverlay() {
+        if (settingsOverlay == null && settingsMenu != null) {
+            settingsOverlay = new com.stonebreak.ui.settingsMenu.SettingsOverlay(settingsMenu);
+            settingsOverlay.open();
+        }
+        return settingsOverlay;
+    }
+
+    @Override
+    public boolean settingsInWorld() {
+        return settingsInWorld;
     }
 
     @Override
@@ -143,7 +156,6 @@ public class RecordingServices implements GameUiHost.Services {
         switch (name) {
             case "press" -> calls.add(id + " " + ((UiValue.Str) args.get("target")).value());
             case "key" -> calls.add(id + " " + (int) ((UiValue.Num) args.get("key")).value());
-            case "scrollbar", "wheel" -> calls.add(id);
             default -> { }
         }
         return settingsLive.contains(name)

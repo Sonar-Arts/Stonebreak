@@ -1,8 +1,6 @@
 package com.stonebreak.ui.settingsMenu.handlers;
 
 import com.stonebreak.config.Settings;
-import com.stonebreak.core.GameState;
-import com.stonebreak.core.Game;
 import com.stonebreak.ui.settingsMenu.config.CategoryState;
 import com.stonebreak.ui.settingsMenu.managers.SettingsEffects;
 import com.stonebreak.ui.settingsMenu.managers.SettingsManager;
@@ -136,40 +134,24 @@ public class ActionHandler {
         }
     }
     
-    /**
-     * Navigates back to the previous game state.
-     */
+    /** What closing does (the overlay closes itself); nothing until one is installed. */
+    private Runnable closer = () -> { };
+
+    public void setCloser(Runnable closer) {
+        this.closer = closer == null ? () -> { } : closer;
+    }
+
+    /** Back: drops what was not applied and closes the sheet; the menu underneath comes back. */
     public void goBack() {
         // Discard any un-applied UI-scale change so a stale pending value doesn't
         // linger on the slider the next time settings is opened.
         if (stateManager.getUiScaleSlider() != null) {
             stateManager.getUiScaleSlider().setValue(settings.getUiScale());
         }
-        if (stateManager.getPreviousState() == GameState.PLAYING) {
-            returnToGameplay();
-        } else {
-            returnToMainMenu();
-        }
+        stateManager.closeAllDropdowns();
+        closer.run();
     }
-    
-    /**
-     * Returns to active gameplay, properly handling pause state.
-     */
-    private void returnToGameplay() {
-        Game game = Game.getInstance();
-        
-        // Resume game directly for cleaner user experience
-        game.setState(GameState.PLAYING);
-        game.getPauseMenu().setVisible(false);
-    }
-    
-    /**
-     * Returns to the main menu.
-     */
-    private void returnToMainMenu() {
-        Game.getInstance().setState(GameState.MAIN_MENU);
-    }
-    
+
     // ===== BUTTON CALLBACK METHODS =====
     
     /**

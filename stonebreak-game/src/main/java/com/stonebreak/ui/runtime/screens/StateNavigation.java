@@ -5,7 +5,6 @@ import com.stonebreak.core.Game;
 import com.stonebreak.core.GameState;
 import com.stonebreak.ui.PauseMenu;
 import com.stonebreak.ui.PauseMenuActions;
-import com.stonebreak.ui.settingsMenu.SettingsMenu;
 
 import java.util.Map;
 import java.util.Set;
@@ -20,7 +19,8 @@ import java.util.function.BiConsumer;
  * <ul>
  *   <li>{@code resume} - close the pause menu and return to the game</li>
  *   <li>{@code pause} - open the pause menu while playing</li>
- *   <li>{@code settings}, {@code statistics}, {@code glossary} - the pause-menu destinations</li>
+ *   <li>{@code settings} - the settings sheet, over the pause menu or the main menu</li>
+ *   <li>{@code statistics}, {@code glossary} - the pause-menu destinations</li>
  *   <li>{@code main_menu} - quit to the main menu (cleans up a running world)</li>
  *   <li>{@code world_select}, {@code multiplayer} - main-menu destinations</li>
  * </ul>
@@ -80,10 +80,9 @@ public final class StateNavigation {
             PauseMenuActions.openSettings(game);
             return;
         }
-        SettingsMenu settings = game.getSettingsMenu();
-        if (settings != null) {
-            settings.setPreviousState(game.getState());
+        com.stonebreak.ui.settingsMenu.SettingsOverlay settings = game.getSettingsOverlay();
+        if (settings != null && game.getState() == GameState.MAIN_MENU) {
+            settings.open();
         }
-        game.setState(GameState.SETTINGS);
     }
 }

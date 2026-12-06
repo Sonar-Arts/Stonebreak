@@ -1,10 +1,8 @@
 package com.stonebreak.ui;
 
 import com.stonebreak.core.Game;
-import com.stonebreak.core.GameState;
 import com.stonebreak.network.MultiplayerSession;
 import com.stonebreak.ui.chat.ChatSystem;
-import com.stonebreak.ui.settingsMenu.SettingsMenu;
 
 /**
  * What each pause-menu button does, in one place: the UI host's {@code stonebreak:screen.pause.*}
@@ -28,14 +26,12 @@ public final class PauseMenuActions {
         game.openGlossaryScreen();
     }
 
-    /** Settings, remembering that we came from the game. */
+    /** Settings: a sheet over the pause menu, which stays (the game stays PAUSED) and makes room. */
     public static void openSettings(Game game) {
-        SettingsMenu settingsMenu = game.getSettingsMenu();
-        if (settingsMenu != null) {
-            settingsMenu.setPreviousState(GameState.PLAYING);
+        com.stonebreak.ui.settingsMenu.SettingsOverlay settings = game.getSettingsOverlay();
+        if (settings != null && game.getPauseMenu() != null && game.getPauseMenu().isVisible()) {
+            settings.open();
         }
-        game.setState(GameState.SETTINGS);
-        game.getPauseMenu().setVisible(false);
     }
 
     /**

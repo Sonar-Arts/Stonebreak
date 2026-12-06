@@ -1,21 +1,20 @@
 package com.stonebreak.ui.settingsMenu;
 
 import com.stonebreak.config.Settings;
-import com.stonebreak.core.GameState;
 import com.openmason.engine.ui.masonry.MButton;
 import com.openmason.engine.ui.masonry.MDropdown;
 import com.openmason.engine.ui.masonry.MSlider;
 import com.openmason.engine.ui.masonry.MWidget;
 import com.stonebreak.ui.settingsMenu.config.CategoryState;
-import com.stonebreak.ui.settingsMenu.components.ScrollableSettingsContainer;
 import com.stonebreak.ui.settingsMenu.handlers.ActionHandler;
 import com.stonebreak.ui.settingsMenu.handlers.InputHandler;
 import com.stonebreak.ui.settingsMenu.managers.SettingsManager;
 import com.stonebreak.ui.settingsMenu.managers.StateManager;
 
 /**
- * Facade coordinating the settings screen: the MasonryUI widgets' state, values and rules. The
- * shipped document {@code screens/settings.omui} presents it (#299).
+ * Facade coordinating the settings sheet: the MasonryUI widgets' state, values and rules. The
+ * shipped document {@code screens/settings.omui} presents it as an overlay ({@link SettingsOverlay});
+ * the document lays itself out and scrolls, so nothing here knows a position.
  */
 public final class SettingsMenu {
 
@@ -23,8 +22,6 @@ public final class SettingsMenu {
     private final SettingsManager settingsManager;
     private final ActionHandler actionHandler;
     private final InputHandler inputHandler;
-    private final ScrollableSettingsContainer scrollContainer;
-    private final SettingsLayout layout;
 
     public SettingsMenu() {
         Settings settings = Settings.getInstance();
@@ -33,9 +30,6 @@ public final class SettingsMenu {
         this.settingsManager = new SettingsManager(settings);
         this.actionHandler = new ActionHandler(stateManager, settingsManager, settings);
         this.inputHandler = new InputHandler(stateManager, settings, actionHandler);
-
-        this.scrollContainer = new ScrollableSettingsContainer(stateManager);
-        this.layout = new SettingsLayout(stateManager, scrollContainer);
 
         stateManager.setCallbacks(
                 actionHandler::applySettings,
@@ -77,20 +71,24 @@ public final class SettingsMenu {
 
     // ─────────────────────────────────────────────── Public API
 
-    public void setPreviousState(GameState state) { stateManager.setPreviousState(state); }
+    /** What Back (and Escape) does: the overlay closes itself ({@link SettingsOverlay}). */
+    public void setCloser(Runnable closer) { actionHandler.setCloser(closer); }
+
+    /** The sheet just opened: nothing left over from last time is open. */
+    public void opened() {
+        stateManager.closeAllDropdowns();
+        release();
+        keyboard = false;
+    }
 
     // ─────────────────────────────────────────────── Document API (#299)
     // The shipped document (screens/settings.omui) reaches the menu through these, by the
     // menu's own rules; the menu stays the controller of every widget and value.
 
-    /** The per-frame layout (scroll easing, labels, positions) while the document shows. */
-    public SettingsLayout.Frame layout(int windowWidth, int windowHeight) {
-        return layout.layout(windowWidth, windowHeight);
-    }
-
-    /** Per frame: auto-reverts the UI scale when its confirmation times out. */
+    /** Per frame while the document shows: the UI-scale confirmation's timeout, then the labels. */
     public void tick() {
         actionHandler.tickUiScaleConfirmation();
+        stateManager.refreshLabels();
     }
 
     /**
@@ -103,6 +101,7 @@ public final class SettingsMenu {
      * @return true when the press did something
      */
     public boolean press(String target, float fraction) {
+        keyboard = false;
         if (stateManager.isUiScaleConfirmActive()) {
             if (target.equals("keep")) { stateManager.getKeepUiScaleButton().click(); return true; }
             if (target.equals("revert")) { stateManager.getRevertUiScaleButton().click(); return true; }
@@ -174,35 +173,29 @@ public final class SettingsMenu {
         return false;
     }
 
-    /** A press on the scrollbar at device px ({@code x}, {@code y}); true when it grabbed it. */
-    public boolean scrollbarPress(float x, float y) {
-        if (stateManager.isUiScaleConfirmActive() || stateManager.openDropdown() != null) return false;
-        return scrollContainer.handleMousePress(x, y);
-    }
-
-    /** The pointer moved with the scrollbar grabbed (device px). */
-    public void scrollbarDrag(float y) {
-        scrollContainer.handleMouseDrag(y);
-    }
-
     /** The button went up: drags end. */
     public void release() {
-        scrollContainer.handleMouseRelease();
         for (MSlider slider : stateManager.sliders()) {
             slider.stopDragging();
         }
     }
 
-    /** A wheel tick over the viewport at device px; true when it scrolled. */
-    public boolean wheel(float x, float y, float delta) {
-        return scrollContainer.handleMouseWheel(x, y, delta);
-    }
-
     /** One key press ({@link InputHandler#key}). */
     public void key(int key, boolean shift) {
+        keyboard = true;
         inputHandler.key(key, shift);
     }
 
+    /** The keyboard is driving (a key came after the last press): its row shows a focus mark. */
+    private boolean keyboard;
+
+    /**
+     * The row the keyboard is on (rows, then Apply at the row count and Back after it), or -1 while
+     * the pointer drives.
+     */
+    public int keyboardFocus() {
+        return keyboard ? stateManager.getSelectedSettingInCategory() : -1;
+    }
+
     public StateManager getStateManager() { return stateManager; }
-    public ScrollableSettingsContainer getScrollContainer() { return scrollContainer; }
 }

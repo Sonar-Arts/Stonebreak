@@ -176,12 +176,11 @@ public final class GameStateController {
             com.stonebreak.ui.mainMenu.showcase.MenuShowcase.get().onMenuEntered();
         }
 
-        // Hide the F3 debug overlay when entering the settings menu so it does
-        // not render on top of settings.
-        if (state == GameState.SETTINGS) {
-            com.stonebreak.ui.DebugOverlay debugOverlay = game.getDebugOverlay();
-            if (debugOverlay != null) {
-                debugOverlay.hide();
+        // The settings sheet belongs to the menu it opened over: when that menu's state goes, so does it.
+        if (stateChanged) {
+            com.stonebreak.ui.settingsMenu.SettingsOverlay settings = game.getSettingsOverlay();
+            if (settings != null) {
+                settings.closeNow();
             }
         }
 
@@ -195,7 +194,7 @@ public final class GameStateController {
 
     private void updatePauseState(GameState state) {
         switch (state) {
-            case STARTUP_INTRO, MODEL_SETUP, MAIN_MENU, LOADING, SETTINGS, PAUSED, WORKBENCH_UI,
+            case STARTUP_INTRO, MODEL_SETUP, MAIN_MENU, LOADING, PAUSED, WORKBENCH_UI,
                  MULTIPLAYER_MENU, HOST_WORLD_SELECT, JOIN_WORLD_SCREEN,
                  WORLD_SELECT, CHARACTER_CREATION, TERRAIN_MAPPER, STATISTICS, GLOSSARY -> paused = true;
             // FOCUS_BATTLE keeps its own clock (GameLoop ticks FocusBattle instead of the world), so it

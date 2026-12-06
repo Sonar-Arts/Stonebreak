@@ -100,6 +100,12 @@ public final class FrameRenderer {
             renderStateScreen(game, renderer, width, height);
         }
 
+        // The settings sheet over the main menu (in a world it is one of the modal menus).
+        com.stonebreak.ui.settingsMenu.SettingsOverlay settings = game.getSettingsOverlay();
+        if (settings != null && !Game.isInGameWorld()) {
+            settings.render(width, height);
+        }
+
         renderDocumentScreens(renderer, width, height);
         renderDebugOverlay(renderer);
         if (game.getState() == GameState.MAIN_MENU) {
@@ -118,7 +124,7 @@ public final class FrameRenderer {
                 if (loading != null) loading.render(width, height);
             }
             // Only their documents (StateScreens, painted above) show these states.
-            case STARTUP_INTRO, MODEL_SETUP, MAIN_MENU, WORLD_SELECT, CHARACTER_CREATION, TERRAIN_MAPPER, SETTINGS,
+            case STARTUP_INTRO, MODEL_SETUP, MAIN_MENU, WORLD_SELECT, CHARACTER_CREATION, TERRAIN_MAPPER,
                  MULTIPLAYER_MENU, HOST_WORLD_SELECT, JOIN_WORLD_SCREEN -> { }
             case FOCUS_BATTLE -> renderFocusBattle(game, renderer);
             default -> renderInGame(game, renderer);
@@ -497,6 +503,14 @@ public final class FrameRenderer {
                 pauseMenu.render(width, height);
                 renderer.getUIRenderer().renderPauseMenuDepthCurtain();
             }));
+        }
+        com.stonebreak.ui.settingsMenu.SettingsOverlay settings = game.getSettingsOverlay();
+        if (settings != null) {
+            settings.tick();
+            if (settings.isShowing()) {
+                menus.add(new ModalMenu(com.stonebreak.ui.settingsMenu.SettingsOverlay.DOCUMENT_ID,
+                        () -> settings.render(width, height)));
+            }
         }
         StatisticsScreen statistics = game.getStatisticsScreen();
         if (statistics != null && statistics.isVisible()) {

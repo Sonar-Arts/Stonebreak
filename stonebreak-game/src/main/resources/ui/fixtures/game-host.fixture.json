@@ -385,20 +385,21 @@
       }
     },
     "settingsMenu": {
-      "titleY": 312.0,
-      "offset": 0.0,
+      "open": true,
+      "context": "menu",
+      "category": "QUALITY",
       "categories": [
         {
           "id": "GENERAL",
           "index": 0,
           "name": "General",
-          "selected": true
+          "selected": false
         },
         {
           "id": "QUALITY",
           "index": 1,
           "name": "Quality",
-          "selected": false
+          "selected": true
         },
         {
           "id": "PERFORMANCE",
@@ -427,63 +428,143 @@
       ],
       "rows": [
         {
-          "id": "RESOLUTION",
+          "id": "LEAF_TRANSPARENCY",
           "index": 0,
-          "kind": "dropdown",
-          "label": "Resolution: 1920x1080",
+          "kind": "toggle",
+          "name": "Leaf Transparency",
+          "value": "ON",
+          "on": true,
           "fraction": 0.0,
           "open": false,
+          "focused": false,
+          "items": []
+        },
+        {
+          "id": "COSMETIC_SHAPES",
+          "index": 1,
+          "kind": "toggle",
+          "name": "Cosmetic Shapes",
+          "value": "OFF",
+          "on": false,
+          "fraction": 0.0,
+          "open": false,
+          "focused": false,
+          "items": []
+        },
+        {
+          "id": "WATER_SHADER",
+          "index": 2,
+          "kind": "toggle",
+          "name": "Water Animation",
+          "value": "ON",
+          "on": true,
+          "fraction": 0.0,
+          "open": false,
+          "focused": false,
+          "items": []
+        },
+        {
+          "id": "CLOUDS_ENABLED",
+          "index": 3,
+          "kind": "toggle",
+          "name": "Clouds",
+          "value": "ON",
+          "on": true,
+          "fraction": 0.0,
+          "open": false,
+          "focused": false,
+          "items": []
+        },
+        {
+          "id": "GOD_RAYS",
+          "index": 4,
+          "kind": "toggle",
+          "name": "God Rays",
+          "value": "OFF",
+          "on": false,
+          "fraction": 0.0,
+          "open": false,
+          "focused": false,
+          "items": []
+        },
+        {
+          "id": "BLOOM",
+          "index": 5,
+          "kind": "toggle",
+          "name": "Bloom",
+          "value": "ON",
+          "on": true,
+          "fraction": 0.0,
+          "open": false,
+          "focused": false,
+          "items": []
+        },
+        {
+          "id": "SHADOWS",
+          "index": 6,
+          "kind": "toggle",
+          "name": "Shadows",
+          "value": "ON",
+          "on": true,
+          "fraction": 0.0,
+          "open": false,
+          "focused": false,
+          "items": []
+        },
+        {
+          "id": "SHADOW_QUALITY",
+          "index": 7,
+          "kind": "choice",
+          "name": "Shadow Quality",
+          "value": "Medium (2048px)",
+          "on": false,
+          "fraction": 0.0,
+          "open": false,
+          "focused": false,
           "items": [
             {
               "id": "item0",
-              "text": "1024x768",
+              "text": "Low (1024px)",
               "current": false
             },
             {
               "id": "item1",
-              "text": "1280x720",
-              "current": false
-            },
-            {
-              "id": "item2",
-              "text": "1366x768",
-              "current": false
-            },
-            {
-              "id": "item3",
-              "text": "1600x900",
-              "current": false
-            },
-            {
-              "id": "item4",
-              "text": "1920x1080",
+              "text": "Medium (2048px)",
               "current": true
             },
             {
-              "id": "item5",
-              "text": "2560x1440",
-              "current": false
-            },
-            {
-              "id": "item6",
-              "text": "3840x2160",
+              "id": "item2",
+              "text": "High (4096px)",
               "current": false
             }
           ]
         },
         {
-          "id": "UI_SCALE",
-          "index": 1,
+          "id": "SHADOW_DISTANCE",
+          "index": 8,
           "kind": "slider",
-          "label": "UI Scale: 1.0x",
-          "fraction": 0.3333,
+          "name": "Shadow Distance",
+          "value": "96 blocks",
+          "on": false,
+          "fraction": 0.4286,
           "open": false,
+          "focused": false,
+          "items": []
+        },
+        {
+          "id": "SMOOTH_LIGHTING",
+          "index": 9,
+          "kind": "toggle",
+          "name": "Smooth Lighting",
+          "value": "ON",
+          "on": true,
+          "fraction": 0.0,
+          "open": false,
+          "focused": false,
           "items": []
         }
       ],
-      "scrollbar": false,
-      "thumbTop": 0.0,
-      "thumbHeight": 0.0,
+      "focus": "",
       "confirm": {
         "shown": false,
         "pending": "",
@@ -3247,32 +3328,8 @@
       },
       "reentrancy": "parallel"
     },
-    "stonebreak:screen.settings.scrollbar": {
-      "contract": "stonebreak:screen.settings",
-      "params": {
-        "x": "number",
-        "y": "number"
-      },
-      "reentrancy": "parallel"
-    },
-    "stonebreak:screen.settings.scrollbar-drag": {
-      "contract": "stonebreak:screen.settings",
-      "params": {
-        "y": "number"
-      },
-      "reentrancy": "parallel"
-    },
     "stonebreak:screen.settings.release": {
       "contract": "stonebreak:screen.settings",
-      "reentrancy": "parallel"
-    },
-    "stonebreak:screen.settings.wheel": {
-      "contract": "stonebreak:screen.settings",
-      "params": {
-        "x": "number",
-        "y": "number",
-        "dy": "number"
-      },
       "reentrancy": "parallel"
     },
     "stonebreak:screen.settings.key": {

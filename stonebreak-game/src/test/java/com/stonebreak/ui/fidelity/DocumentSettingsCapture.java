@@ -10,7 +10,6 @@ import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
 import com.stonebreak.network.MultiplayerSession;
 import com.stonebreak.ui.runtime.GameUiDocuments;
-import com.stonebreak.ui.runtime.providers.DirtBackdropProvider;
 import com.stonebreak.ui.settingsMenu.config.CategoryState;
 import com.stonebreak.ui.settingsMenu.managers.StateManager;
 
@@ -19,9 +18,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The candidate side of the settings gate (#299): the shipped {@code settings} document on a
- * {@link DocumentStage} bound to a {@link SettingsFixtures} menu (values pinned, restored on close).
- * Parts are named as the frozen captures name them and found by the document's element names.
+ * The settings gate's renderer: the shipped {@code settings} sheet on a {@link DocumentStage} bound to a
+ * {@link SettingsFixtures} menu (values pinned, restored on close), open and slid fully in. Parts are named
+ * as the frozen captures name them and found by the document's element names.
  * Not a test class.
  */
 public final class DocumentSettingsCapture implements MigrationGate.Renderer {
@@ -36,8 +35,15 @@ public final class DocumentSettingsCapture implements MigrationGate.Renderer {
         Stage(SbuiArchive sbui, FidelityCase c, RecordingServices services,
               com.openmason.engine.format.omui.UiValue.Obj restore) throws Exception {
             super(sbui, c.viewport().width(), c.viewport().height(), c.viewport().uiScale(), services,
-                MultiplayerSession.Mode.MENU, Map.of(DirtBackdropProvider.ID, new DirtBackdropProvider()));
+                MultiplayerSession.Mode.MENU, Map.of());
             this.restore = restore;
+        }
+
+        /** Runs the sheet's slide-in to its end (0.18 s on the UI clock). */
+        void slideIn() {
+            for (int i = 0; i < 6; i++) {
+                settle();
+            }
         }
 
         @Override
@@ -60,12 +66,16 @@ public final class DocumentSettingsCapture implements MigrationGate.Renderer {
         com.openmason.engine.format.omui.UiValue.Obj before;
         try {
             before = SettingsFixtures.pin();
-            services.settingsMenu = SettingsFixtures.menu(c.variant(), w, h);
+            services.settingsMenu = SettingsFixtures.menu(c.variant());
+            services.settingsOverlay(); // the sheet opens
+            SettingsFixtures.arrange(services.settingsMenu, c.variant());
         } finally {
             probe.close();
         }
         // the probe raster put the old UI scale back: the stage's raster sets the case's again
-        return new Stage(GameUiDocuments.readScreen("settings"), c, services, before);
+        Stage stage = new Stage(GameUiDocuments.readScreen("settings"), c, services, before);
+        stage.slideIn();
+        return stage;
     }
 
     /** Frozen capture part name to the document element that is that part. */
@@ -81,7 +91,7 @@ public final class DocumentSettingsCapture implements MigrationGate.Renderer {
         MDropdown open = st.openDropdown();
         if (open != null) {
             int r = rowOf(st, open);
-            out.put("row" + r, "row" + r + "-dropdown");
+            out.put("row" + r, "row" + r + "-select");
             for (int k = 0; k < open.items().length; k++) {
                 out.put("item" + k, "row" + r + "-item" + k);
             }
@@ -93,13 +103,11 @@ public final class DocumentSettingsCapture implements MigrationGate.Renderer {
         out.put("viewport", "viewport");
         for (int i = 0; i < rows.length; i++) {
             MWidget w = st.widget(rows[i]);
-            out.put("row" + i, "row" + i + (w instanceof MSlider ? "-slider" : w instanceof MDropdown ? "-dropdown" : "-button"));
+            // a toggle is pressed anywhere on its row; a slider on its track, a choice on its field
+            out.put("row" + i, "row" + i + (w instanceof MSlider ? "-slider" : w instanceof MDropdown ? "-select" : ""));
         }
         out.put("apply", "apply");
         out.put("back", "back");
-        if (st.getCurrentScrollMath().isScrollNeeded()) {
-            out.put("scrollbar", "scrollbar-grab");
-        }
         return out;
     }
 
@@ -121,7 +129,7 @@ public final class DocumentSettingsCapture implements MigrationGate.Renderer {
             if (!hover.isEmpty()) {
                 UiRect r = stage.q("#" + elements.get(hover)).rect();
                 stage.view.pointerMove(r.x() + r.width() / 2f, r.y() + r.height() / 2f);
-                stage.settle();
+                stage.slideIn(); // long enough for the hover transitions to finish too
             }
             stage.paint();
             var image = stage.raster.capture();

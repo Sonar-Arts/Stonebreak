@@ -2,7 +2,6 @@ package com.stonebreak.ui;
 
 import com.stonebreak.core.GameState;
 import com.stonebreak.core.Game;
-import com.stonebreak.ui.settingsMenu.SettingsMenu;
 import com.stonebreak.ui.mainMenu.SplashTextManager;
 
 /**
@@ -34,17 +33,19 @@ public class MainMenu {
         if (showcase.isResuming()) {
             return;
         }
+        com.stonebreak.ui.settingsMenu.SettingsOverlay settings = Game.getInstance().getSettingsOverlay();
+        if (settings != null && settings.isShowing()) {
+            return; // the settings sheet is over the menu: its entries are out of reach
+        }
         switch (index) {
             case 0 -> // Play - Go to world select screen
                 Game.getInstance().setState(GameState.WORLD_SELECT);
             case 1 -> // Multiplayer
                 Game.getInstance().setState(GameState.MULTIPLAYER_MENU);
-            case 2 -> { // Settings
-                SettingsMenu settingsMenu = Game.getInstance().getSettingsMenu();
-                if (settingsMenu != null) {
-                    settingsMenu.setPreviousState(GameState.MAIN_MENU);
+            case 2 -> { // Settings: a sheet over this menu, which stays and makes room
+                if (settings != null) {
+                    settings.open();
                 }
-                Game.getInstance().setState(GameState.SETTINGS);
             }
             case 3 -> // Exit
                 System.exit(0);

@@ -1393,17 +1393,22 @@ public final class GameUiHost {
         }
 
         @Override
-        public com.stonebreak.ui.settingsMenu.SettingsMenu settingsMenu() {
+        public com.stonebreak.ui.settingsMenu.SettingsOverlay settingsOverlay() {
             Game game = Game.getInstance();
-            // only while its document shows: the menu then lays out here, once a frame
-            return game != null && game.getState() == com.stonebreak.core.GameState.SETTINGS
-                && com.stonebreak.ui.runtime.screens.StateScreens.get().showing(com.stonebreak.core.GameState.SETTINGS)
-                ? game.getSettingsMenu() : null;
+            return game == null ? null : game.getSettingsOverlay();
+        }
+
+        @Override
+        public boolean settingsInWorld() {
+            return Game.isInGameWorld();
         }
 
         @Override
         public String settingsAction(String name, UiValue.Obj args) {
-            return SettingsMenuContracts.perform(settingsMenu(), name, args);
+            com.stonebreak.ui.settingsMenu.SettingsOverlay overlay = settingsOverlay();
+            // a sheet sliding away takes no more input
+            return SettingsMenuContracts.perform(overlay != null && overlay.isOpen() ? overlay.menu() : null,
+                name, args);
         }
 
         @Override

@@ -49,6 +49,7 @@ public final class GameScreens {
     private SaveChangesDialog saveChangesDialog;
     private MainMenu mainMenu;
     private SettingsMenu settingsMenu;
+    private com.stonebreak.ui.settingsMenu.SettingsOverlay settingsOverlay;
     private HostWorldScreen hostWorldScreen;
     private JoinWorldScreen joinWorldScreen;
     private LoadingScreen loadingScreen;
@@ -103,7 +104,18 @@ public final class GameScreens {
                 new com.stonebreak.ui.mainMenu.MainMenuDocument(mainMenu,
                         com.stonebreak.ui.runtime.screens.DocumentScreenHost.get()));
         settingsMenu = new SettingsMenu();
-        stateDocument(com.stonebreak.core.GameState.SETTINGS, "settings");
+        // The settings sheet: an overlay over the main menu or the pause menu, never a state of its own.
+        settingsOverlay = new com.stonebreak.ui.settingsMenu.SettingsOverlay(settingsMenu);
+        settingsOverlay.setPresentation(new com.stonebreak.ui.runtime.screens.PresentedDocument(
+                com.stonebreak.ui.settingsMenu.SettingsOverlay.DOCUMENT_ID,
+                com.stonebreak.ui.runtime.screens.DocumentScreenHost.get(),
+                com.stonebreak.ui.runtime.screens.DocumentScreen.Options.menu()));
+        settingsOverlay.setOnOpened(() -> {
+            com.stonebreak.ui.DebugOverlay debug = com.stonebreak.core.Game.getDebugOverlay();
+            if (debug != null) {
+                debug.hide(); // F3 never draws over the settings sheet
+            }
+        });
         hostWorldScreen = new HostWorldScreen();
         joinWorldScreen = new JoinWorldScreen();
         // Screens that are a game state: their shipped documents follow the state (#299).
@@ -230,6 +242,10 @@ public final class GameScreens {
 
     public SettingsMenu settingsMenu() {
         return settingsMenu;
+    }
+
+    public com.stonebreak.ui.settingsMenu.SettingsOverlay settingsOverlay() {
+        return settingsOverlay;
     }
 
     public HostWorldScreen hostWorldScreen() {

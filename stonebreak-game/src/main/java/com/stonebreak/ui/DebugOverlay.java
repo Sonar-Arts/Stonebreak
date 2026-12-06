@@ -124,15 +124,16 @@ public class DebugOverlay {
     }
 
     /**
-     * Whether the overlay is in its goblin view: the goblin watch is on — but not over the settings
-     * menu, which the overlay never covers.
+     * Whether the overlay is in its goblin view: the goblin watch is on, but not over the settings
+     * sheet, which the overlay never covers.
      */
     public boolean goblinView() {
         if (!GoblinWatchView.active()) {
             return false;
         }
         Game game = Game.getInstance();
-        return game == null || game.getState() != com.stonebreak.core.GameState.SETTINGS;
+        com.stonebreak.ui.settingsMenu.SettingsOverlay settings = game == null ? null : game.getSettingsOverlay();
+        return settings == null || !settings.isShowing();
     }
 
     public void toggleVisibility() {
@@ -141,7 +142,7 @@ public class DebugOverlay {
 
     /**
      * Forces the debug overlay to hide. Called automatically when leaving
-     * gameplay (world exit or opening the settings menu).
+     * gameplay (world exit or opening the settings sheet).
      */
     public void hide() {
         visible = false;

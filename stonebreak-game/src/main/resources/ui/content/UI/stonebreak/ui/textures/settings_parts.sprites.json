@@ -1,0 +1,170 @@
+{
+  "format": "omui-sprites",
+  "version": 1,
+  "texture": "stonebreak:ui/textures/settings_skin",
+  "width": 64,
+  "height": 48,
+  "sprites": [
+    {
+      "name": "beam",
+      "x": 32,
+      "y": 0,
+      "w": 32,
+      "h": 16,
+      "logicalWidth": 96,
+      "logicalHeight": 48,
+      "slice": {
+        "left": 5,
+        "top": 5,
+        "right": 5,
+        "bottom": 5
+      },
+      "edges": "tile",
+      "center": "tile",
+      "sampling": "nearest"
+    },
+    {
+      "name": "gilt",
+      "x": 0,
+      "y": 32,
+      "w": 16,
+      "h": 16,
+      "logicalWidth": 48,
+      "logicalHeight": 48,
+      "slice": {
+        "left": 5,
+        "top": 5,
+        "right": 5,
+        "bottom": 5
+      },
+      "edges": "tile",
+      "center": "tile",
+      "sampling": "nearest"
+    },
+    {
+      "name": "gilt_hover",
+      "x": 16,
+      "y": 32,
+      "w": 16,
+      "h": 16,
+      "logicalWidth": 48,
+      "logicalHeight": 48,
+      "slice": {
+        "left": 5,
+        "top": 5,
+        "right": 5,
+        "bottom": 5
+      },
+      "edges": "tile",
+      "center": "tile",
+      "sampling": "nearest"
+    },
+    {
+      "name": "slab",
+      "x": 0,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "logicalWidth": 96,
+      "logicalHeight": 96,
+      "slice": {
+        "left": 3,
+        "top": 3,
+        "right": 3,
+        "bottom": 3
+      },
+      "edges": "tile",
+      "center": "tile",
+      "sampling": "nearest"
+    },
+    {
+      "name": "stone",
+      "x": 32,
+      "y": 32,
+      "w": 16,
+      "h": 16,
+      "logicalWidth": 48,
+      "logicalHeight": 48,
+      "slice": {
+        "left": 3,
+        "top": 3,
+        "right": 3,
+        "bottom": 3
+      },
+      "edges": "tile",
+      "center": "tile",
+      "sampling": "nearest"
+    },
+    {
+      "name": "stone_hover",
+      "x": 48,
+      "y": 32,
+      "w": 16,
+      "h": 16,
+      "logicalWidth": 48,
+      "logicalHeight": 48,
+      "slice": {
+        "left": 3,
+        "top": 3,
+        "right": 3,
+        "bottom": 3
+      },
+      "edges": "tile",
+      "center": "tile",
+      "sampling": "nearest"
+    },
+    {
+      "name": "wood",
+      "x": 32,
+      "y": 16,
+      "w": 16,
+      "h": 16,
+      "logicalWidth": 48,
+      "logicalHeight": 48,
+      "slice": {
+        "left": 5,
+        "top": 5,
+        "right": 5,
+        "bottom": 5
+      },
+      "edges": "tile",
+      "center": "tile",
+      "sampling": "nearest"
+    },
+    {
+      "name": "wood_hover",
+      "x": 48,
+      "y": 16,
+      "w": 16,
+      "h": 16,
+      "logicalWidth": 48,
+      "logicalHeight": 48,
+      "slice": {
+        "left": 5,
+        "top": 5,
+        "right": 5,
+        "bottom": 5
+      },
+      "edges": "tile",
+      "center": "tile",
+      "sampling": "nearest"
+    }
+  ],
+  "skins": [
+    {
+      "name": "gilt_btn",
+      "normal": "gilt",
+      "hover": "gilt_hover"
+    },
+    {
+      "name": "stone_btn",
+      "normal": "stone",
+      "hover": "stone_hover"
+    },
+    {
+      "name": "wood_btn",
+      "normal": "wood",
+      "hover": "wood_hover"
+    }
+  ]
+}

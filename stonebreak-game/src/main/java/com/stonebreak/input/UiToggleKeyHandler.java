@@ -94,6 +94,13 @@ final class UiToggleKeyHandler {
             return;
         }
 
+        // The settings sheet over the pause menu takes Escape as a key event (back, or revert the UI
+        // scale); the press must not also resume the game underneath, even while the sheet slides away.
+        com.stonebreak.ui.settingsMenu.SettingsOverlay settings = game.getSettingsOverlay();
+        if (settings != null && settings.isShowing()) {
+            return;
+        }
+
         RecipeScreen recipeScreen = game.getRecipeBookScreen();
         if (recipeScreen != null && recipeScreen.isVisible() && game.getState() == GameState.RECIPE_BOOK_UI) {
             game.closeRecipeBookScreen();

@@ -162,7 +162,7 @@ These apply to every row unless the row says otherwise.
 | terrain-mapper | screen | `ui.terrainMapper.TerrainMapperScreen` | shell-persistent | migrated |
 | model-setup | screen | `ui.modelSetup.ModelSetupScreen` (Daedalus) | shell-persistent | migrated |
 | loading-screen | screen | `ui.LoadingScreen` | shell-persistent | migrated |
-| settings | screen | `ui.settingsMenu.SettingsMenu` | shell-persistent | migrated |
+| settings | overlay sheet | `ui.settingsMenu.SettingsMenu` + `ui.settingsMenu.SettingsOverlay` | shell-persistent | migrated |
 | settings-ui-scale-confirm | dialog | `ui.settingsMenu.SettingsMenu` | shell-persistent | migrated |
 | settings-dropdown-overlay | overlay | `rendering.UI.masonryUI.MDropdown` via `SettingsMenu` | shell-persistent | migrated |
 | multiplayer-menu | screen | `multiplayer.sbui` + `GameUiHost` (`stonebreak:screen.multiplayer.*`) | shell-persistent | migrated |
@@ -698,7 +698,7 @@ These are never to be dropped. Each needs a host-code draw provider, a native sl
 - **Fixtures (#299):** `ui/fidelity/LegacySettingsBaselineTest` + `LegacySettingsCapture` over `SettingsFixtures` (every
   shown value pinned and restored, the countdown on a pinned clock via `StateManager.setClock`); the renderer reports its
   parts to a layout sink and draws the shared `DirtBackdropProvider.paint` backdrop.
-- **Fidelity:** `settings/settings-general_1920x1080_s1` `settings/settings-general_1280x720_s0_75` `settings/settings-general_3840x2160_s2` `settings/settings-general_1921x1081_s1_25` `settings/settings-quality_1920x1080_s1` `settings/settings-quality_1280x720_s0_75` `settings/settings-quality_3840x2160_s2` `settings/settings-quality_1921x1081_s1_25` `settings/settings-quality-scrolled_1920x1080_s1` `settings/settings-performance_1920x1080_s1` `settings/settings-advanced_1920x1080_s1` `settings/settings-extras_1920x1080_s1` `settings/settings-audio_1920x1080_s1` `settings/settings-general-hover-category2_1920x1080_s1` `settings/settings-general-hover-row0_1920x1080_s1` `settings/settings-general-hover-apply_1920x1080_s1` `settings/settings-general-hover-back_1920x1080_s1` `settings/settings-audio-hover-row2_1920x1080_s1`
+- **Fidelity:** `settings/settings-general_1920x1080_s1` `settings/settings-general_1280x720_s0_75` `settings/settings-general_3840x2160_s2` `settings/settings-general_1921x1081_s1_25` `settings/settings-quality_1920x1080_s1` `settings/settings-quality_1280x720_s0_75` `settings/settings-quality_3840x2160_s2` `settings/settings-quality_1921x1081_s1_25` `settings/settings-performance_1920x1080_s1` `settings/settings-advanced_1920x1080_s1` `settings/settings-extras_1920x1080_s1` `settings/settings-audio_1920x1080_s1` `settings/settings-general-hover-category2_1920x1080_s1` `settings/settings-general-hover-row0_1920x1080_s1` `settings/settings-general-hover-apply_1920x1080_s1` `settings/settings-general-hover-back_1920x1080_s1` `settings/settings-audio-hover-row2_1920x1080_s1`
 - **Migration (#299; migrated, legacy removed in #302):** shipped as `ui/documents/settings.sbui` with new shared components `dropdown_button`
   (closed MDropdown look + chevron, `open` class) and `house_slider` (MSlider: label, track, fill, thumb; the instance is the
   3x-tall press area), plus `house_button` (`scaled`, `selected`). A state screen (SETTINGS). Contract
@@ -714,8 +714,28 @@ These are never to be dropped. Each needs a host-code draw provider, a native sl
   `-sb-clip: antialias`; the dropdown list is `-sb-layer: 1` (escapes the clip), the confirmation `-sb-layer: 2`.
   Legacy fix: rows outside the viewport no longer take presses (Quality's lower rows used to cover Apply/Back), and every
   row is placed each frame (culled rows kept stale bounds). Legacy renderer removed in #302.
-- **Gate:** `ui.fidelity.SettingsDocumentGateTest`: 23 cases at `EXACT` (0 px) with `FLOAT_EXACT` geometry and the same hit
-  regions and presses; dropdown choose/close, slider drag, wheel and key scripts against the real menu.
+- **Redesign (2026-12-06): an overlay sheet, no longer a state.** `GameState.SETTINGS` is gone. `ui.settingsMenu.SettingsOverlay`
+  opens the sheet over the menu that asked for it (main menu: the state stays MAIN_MENU; pause menu: it stays PAUSED and
+  the pause menu stays visible) and closes it with a 0.2 s slide-out; any state change closes it at once. Back, Escape and a
+  press beside the sheet return to the menu underneath (in a world that is now the pause menu, not gameplay). The document
+  was rebuilt in Open Mason as a right-docked sheet (40 % from the left; the whole width under 1000 logical px) from new
+  shared components `sheet_tab`, `toggle_switch`, `value_slider`, `select_field` and `sheet_button`: a category tab bar, a
+  `ScrollView` of rows (name left; switch, slider + value, or choice field + list right), Back/Apply, and the UI-scale
+  confirmation as a card over the sheet. It lays itself out and scrolls: contract `stonebreak:screen.settings` **2** dropped
+  the device-px geometry and the `.scrollbar`, `.scrollbar-drag`, `.wheel` actions, split each row's label into `name` /
+  `value`, and added `open`, `context`, `category`, `focus`, and the rows' `on` / `focused`; `SettingsLayout` and
+  `ScrollableSettingsContainer` are deleted. The menus underneath declare the contract and react to `settingsMenu.open` in
+  their code-behind: the main menu fades its other entries and steps SETTINGS forward, the pause panel slides left beside
+  the sheet and fades its other buttons. The legacy-look captures were replaced by captures of the new sheet (re-frozen
+  from the document; there is no legacy oracle for a new design).
+  **Skin:** the sheet is textured from one layered texture painted in Open Mason's Texture Editor,
+  `UI/stonebreak/ui/textures/settings_skin.omt` (64 x 48, layers `stone` and `wood`), cut by the sprite sheet
+  `settings_parts.sprites.json` (nine-slices at 3 px per texel, nearest): `slab` (the slate brick sheet, lists and the
+  confirmation card), `beam` (the oak header), and the skins `stone_btn` (Back, Revert), `gilt_btn` (Apply, Keep) and
+  `wood_btn` (choice fields), each with a hover region.
+- **Gate:** `ui.fidelity.SettingsDocumentGateTest`: 22 cases at `EXACT` (0 px) with `FLOAT_EXACT` geometry and the same hit
+  regions and presses; choice choose/close, a toggle flipped from its row, slider drag, list scrolling in a small window,
+  keys, and closing by Back or a press beside the sheet, against the real menu.
 
 ### settings-ui-scale-confirm
 - **Kind:** dialog. Owner: as settings.

@@ -69,7 +69,7 @@ public class MouseCaptureManager {
             case WORKBENCH_UI, RECIPE_BOOK_UI, INVENTORY_UI, PAUSED, CHARACTER_SHEET_UI, FURNACE_UI, CHEST_UI -> {
                 return false;
             }
-            case MAIN_MENU, LOADING, SETTINGS -> {
+            case MAIN_MENU, LOADING -> {
                 return false;
             }
             case FOCUS_BATTLE -> {

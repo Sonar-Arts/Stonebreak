@@ -595,6 +595,11 @@ public class Game {
     /**
      * Gets the settings menu.
      */
+    /** The settings sheet's overlay (over the main menu or the pause menu); null before the screens exist. */
+    public com.stonebreak.ui.settingsMenu.SettingsOverlay getSettingsOverlay() {
+        return screens.settingsOverlay();
+    }
+
     public SettingsMenu getSettingsMenu() {
         return screens.settingsMenu();
     }

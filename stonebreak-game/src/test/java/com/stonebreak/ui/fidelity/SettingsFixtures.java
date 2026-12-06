@@ -12,7 +12,7 @@ import com.stonebreak.ui.settingsMenu.managers.StateManager;
  * Pinned settings screens for the #299 fidelity gates. Every value the screen shows is set
  * ({@link #pin}; {@link #restore} puts the shared {@link Settings} back) and the UI-scale countdown
  * reads a pinned clock. A variant is a category ({@code general} ... {@code audio}) with optional
- * {@code -scrolled} (to the bottom), {@code -open} (the category's first dropdown open),
+ * {@code -open} (the category's first dropdown open),
  * {@code -confirm} (the UI-scale confirmation up, 1.5x pending) and {@code -hover-<part>}. Not a
  * test class.
  */
@@ -50,15 +50,14 @@ public final class SettingsFixtures {
         s.setVsyncEnabled(true);
         s.setMaxFps(144);
         s.setVerticalRenderDistance(128);
-        // Rows added after the captures froze (#447 Vertical Render Distance, Bloom): a new setting is not a rendering
-        // change, so the gate replays the frozen row lists.
-        CategoryState.hideRows(ROWS_AFTER_CAPTURE);
+        s.setCosmeticShapes(false);
+        s.setParticlesEnabled(true);
+        s.setParticleDensity(1f);
+        s.setPauseSingleplayerWorld(true);
+        s.setHideArmWithHud(false);
+        s.setLiveMenuBackground(true);
         return before;
     }
-
-    /** Setting rows the frozen captures predate, hidden while a fixture is pinned. */
-    static final java.util.Set<CategoryState.SettingType> ROWS_AFTER_CAPTURE =
-        java.util.Set.of(CategoryState.SettingType.VERTICAL_RENDER_DISTANCE, CategoryState.SettingType.BLOOM);
 
     public static void restore(UiValue.Obj before) {
         CategoryState.hideRows(java.util.Set.of());
@@ -70,30 +69,32 @@ public final class SettingsFixtures {
         return CategoryState.valueOf(base.toUpperCase(java.util.Locale.ROOT));
     }
 
-    /** A menu (values {@link #pin pinned} first) in the variant's state, laid out for {@code w x h}. */
-    public static SettingsMenu menu(String variant, int w, int h) {
+    /** A menu (values {@link #pin pinned} first) in the variant's state. */
+    public static SettingsMenu menu(String variant) {
         SettingsMenu m = new SettingsMenu();
         StateManager st = m.getStateManager();
         st.setClock(() -> PINNED_MS);
         st.setSelectedCategory(category(variant));
-        m.layout(w, h);
-        if (variant.contains("-scrolled")) {
-            st.getCurrentScrollMath().scrollTo(Float.MAX_VALUE);
-        }
-        if (variant.contains("-open")) {
-            for (CategoryState.SettingType t : st.getSelectedCategory().getSettings()) {
-                if (st.widget(t) instanceof MDropdown d) {
-                    d.open();
-                    break;
-                }
-            }
-        }
         if (variant.contains("-confirm")) {
             st.getUiScaleSlider().setValue(1.5f);
             st.startUiScaleConfirmation(1.0f);
         }
-        m.layout(w, h);
+        m.tick();
         return m;
+    }
+
+    /** After the sheet opened (opening closes every list): the variant's {@code -open} dropdown. */
+    public static void arrange(SettingsMenu m, String variant) {
+        if (!variant.contains("-open")) {
+            return;
+        }
+        StateManager st = m.getStateManager();
+        for (CategoryState.SettingType t : st.getSelectedCategory().getSettings()) {
+            if (st.widget(t) instanceof MDropdown d) {
+                d.open();
+                return;
+            }
+        }
     }
 
     static String hover(String variant) {

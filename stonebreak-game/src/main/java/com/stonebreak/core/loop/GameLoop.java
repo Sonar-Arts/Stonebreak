@@ -27,8 +27,8 @@ import com.stonebreak.world.World;
 public final class GameLoop {
 
     // Pre-game / menu screens where background music plays: the main menu itself, singleplayer
-    // world select + new-world creation flow, the multiplayer menu tree, and settings (however
-    // it was reached). Excludes LOADING, PLAYING, and every in-game overlay (PAUSED, inventory,
+    // world select + new-world creation flow and the multiplayer menu tree (the settings sheet is
+    // an overlay over the main menu or the pause menu, so it follows the menu it is over). Excludes LOADING, PLAYING, and every in-game overlay (PAUSED, inventory,
     // workbench, etc.) so music stops the moment a world actually starts.
     private static final Set<GameState> MUSIC_ACTIVE_STATES = EnumSet.of(
             GameState.MODEL_SETUP,
@@ -38,8 +38,7 @@ public final class GameLoop {
             GameState.TERRAIN_MAPPER,
             GameState.MULTIPLAYER_MENU,
             GameState.HOST_WORLD_SELECT,
-            GameState.JOIN_WORLD_SCREEN,
-            GameState.SETTINGS
+            GameState.JOIN_WORLD_SCREEN
     );
 
     private final Game game;
@@ -110,11 +109,6 @@ public final class GameLoop {
     }
 
     /**
-     * True while a menu screen where music should play is active. SETTINGS is excluded once a
-     * world is loaded (paused mid-game, opened from the pause menu) — only settings reached
-     * before starting/joining a world (still {@code Game.getWorld() == null}) gets music.
-     */
-    /**
      * Which playlist should be audible. A running Focus battle owns the music in every state it can
      * sit under (the battle itself, the pause menu and settings opened over it), so the battle theme
      * does not cut out when the player pauses.
@@ -128,16 +122,13 @@ public final class GameLoop {
     }
 
     private boolean isMusicActive() {
-        GameState state = game.getState();
-        if (!MUSIC_ACTIVE_STATES.contains(state)) return false;
-        if (state == GameState.SETTINGS && Game.isInGameWorld()) return false;
-        return true;
+        return MUSIC_ACTIVE_STATES.contains(game.getState());
     }
 
     /** The pause menu and the screens opened from it, over a loaded world. */
     private boolean isPauseMenuState() {
         GameState state = game.getState();
-        return Game.isInGameWorld() && (state == GameState.PAUSED || state == GameState.SETTINGS
+        return Game.isInGameWorld() && (state == GameState.PAUSED
                 || state == GameState.STATISTICS || state == GameState.GLOSSARY);
     }
 
@@ -198,7 +189,7 @@ public final class GameLoop {
             // WORKBENCH_UI, INVENTORY_UI and CHARACTER_SHEET_UI: updateGameWorld ticks the inventory
             // and workbench screens once per frame (updating them here too ran them twice, #300).
             case WORKBENCH_UI, INVENTORY_UI, CHARACTER_SHEET_UI -> { }
-            case PAUSED, SETTINGS, STATISTICS, GLOSSARY -> {
+            case PAUSED, STATISTICS, GLOSSARY -> {
                 if (isPauseMenuState() && !isWorldFrozenByMenu()) {
                     // The world runs on behind the pause screens (it does on the server, which
                     // a multiplayer pause never stops): mobs, water, the sky clock and incoming

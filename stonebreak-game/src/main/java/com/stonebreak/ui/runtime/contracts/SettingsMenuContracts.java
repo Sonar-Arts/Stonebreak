@@ -11,8 +11,8 @@ import com.openmason.engine.ui.masonry.MCategoryButton;
 import com.openmason.engine.ui.masonry.MDropdown;
 import com.openmason.engine.ui.masonry.MSlider;
 import com.openmason.engine.ui.masonry.MWidget;
-import com.stonebreak.ui.settingsMenu.SettingsLayout;
 import com.stonebreak.ui.settingsMenu.SettingsMenu;
+import com.stonebreak.ui.settingsMenu.SettingsOverlay;
 import com.stonebreak.ui.settingsMenu.config.CategoryState;
 import com.stonebreak.ui.settingsMenu.managers.StateManager;
 
@@ -23,27 +23,37 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * The settings screen's host contract ({@code stonebreak:screen.settings} 1, #299), next to the
- * value contract {@code stonebreak:settings}: {@link SettingsMenu} stays the controller
- * (widgets, labels, scroll easing, dropdowns, the UI-scale confirmation and its countdown, Apply's
- * side effects, where Back goes), root {@code settingsMenu} mirrors it and the actions call it.
+ * The settings sheet's host contract ({@code stonebreak:screen.settings} 2), next to the value
+ * contract {@code stonebreak:settings}: {@link SettingsMenu} stays the controller (widgets, values,
+ * dropdowns, the UI-scale confirmation and its countdown, Apply's side effects), root
+ * {@code settingsMenu} mirrors it and the actions call it. The sheet is an overlay
+ * ({@link SettingsOverlay}): the document lays itself out and scrolls, so nothing here is a position.
  *
- * <p>Root {@code settingsMenu}: {@code titleY} and the scroll {@code offset} (device px), the six
- * {@code categories} ({@code name}, {@code selected}), the selected category's {@code rows}
- * ({@code id} = the setting, {@code kind} button / dropdown / slider, {@code label} as the widget
- * shows it, a slider's {@code fraction}, a dropdown's {@code open} and {@code items}
- * ({@code text}, {@code current})), the {@code scrollbar} thumb ({@code thumbTop} from the viewport
- * top, {@code thumbHeight}, device px) and the {@code confirm}ation ({@code shown}, {@code pending},
- * {@code countdown}).
+ * <p>Root {@code settingsMenu}:
+ * <ul>
+ *   <li>{@code open} - the sheet is open. The menus underneath (main menu, pause) bind it to make
+ *       room; it goes false the moment the sheet starts to slide away;</li>
+ *   <li>{@code context} - {@code world} over the pause menu, {@code menu} over the main menu;</li>
+ *   <li>{@code category} - the selected category's id, and the six {@code categories}
+ *       ({@code name}, {@code selected});</li>
+ *   <li>{@code rows} of the selected category: {@code id} = the setting, {@code kind}
+ *       {@code toggle} / {@code choice} / {@code slider}, its {@code name} and {@code value} text, a
+ *       toggle's {@code on}, a slider's {@code fraction}, a choice's {@code open} and {@code items}
+ *       ({@code text}, {@code current}), and {@code focused} (the row the keyboard is on);</li>
+ *   <li>{@code focus} - {@code apply} or {@code back} while the keyboard is on that button, else "";</li>
+ *   <li>{@code confirm} - the UI-scale confirmation ({@code shown}, {@code pending}, {@code countdown}).</li>
+ * </ul>
  *
  * <p>Actions {@code stonebreak:screen.settings.<name>}: {@code press {target, fraction}}
- * ({@link SettingsMenu#press}), {@code drag {fraction}}, {@code scrollbar {x, y}} and
- * {@code scrollbar-drag {y}} (device px), {@code release}, {@code wheel {x, y, dy}},
- * {@code key {key, shift}}.
+ * ({@link SettingsMenu#press}), {@code drag {fraction}}, {@code release}, {@code key {key, shift}}.
+ * Version 2 made the sheet an overlay with its own layout: it dropped the device-px geometry
+ * ({@code titleY}, {@code offset}, the scrollbar thumb) and the {@code scrollbar}, {@code scrollbar-drag}
+ * and {@code wheel} actions, split each row's label into {@code name} and {@code value}, and added
+ * {@code open}, {@code context}, {@code category}, {@code focus} and the rows' {@code on} / {@code focused}.
  */
 public final class SettingsMenuContracts {
 
-    public static final HostContract SCREEN = HostContract.of("stonebreak:screen.settings", 1);
+    public static final HostContract SCREEN = HostContract.of("stonebreak:screen.settings", 2);
     /** The most rows a category has, and the longest dropdown list (the resolutions). */
     public static final int MAX_ROWS = 10;
     public static final int MAX_ITEMS = 7;
@@ -51,37 +61,39 @@ public final class SettingsMenuContracts {
     static final DataType.Obj ITEM = DataType.object("id", DataType.string(), "text", DataType.string(),
         "current", DataType.bool());
     static final DataType.Obj ROW = DataType.object("id", DataType.string(), "index", DataType.integer(),
-        "kind", DataType.string(), "label", DataType.string(), "fraction", DataType.number(),
-        "open", DataType.bool(), "items", DataType.list(ITEM, "id"));
+        "kind", DataType.string(), "name", DataType.string(), "value", DataType.string(),
+        "on", DataType.bool(), "fraction", DataType.number(), "open", DataType.bool(),
+        "focused", DataType.bool(), "items", DataType.list(ITEM, "id"));
     static final DataType.Obj CATEGORY = DataType.object("id", DataType.string(), "index", DataType.integer(),
         "name", DataType.string(), "selected", DataType.bool());
     static final DataType.Obj CONFIRM = DataType.object("shown", DataType.bool(), "pending", DataType.string(),
         "countdown", DataType.string());
-    public static final DataType.Obj TYPE = DataType.object("titleY", DataType.number(), "offset", DataType.number(),
-        "categories", DataType.list(CATEGORY, "id"), "rows", DataType.list(ROW, "id"),
-        "scrollbar", DataType.bool(), "thumbTop", DataType.number(), "thumbHeight", DataType.number(),
-        "confirm", CONFIRM);
+    public static final DataType.Obj TYPE = DataType.object("open", DataType.bool(), "context", DataType.string(),
+        "category", DataType.string(), "categories", DataType.list(CATEGORY, "id"),
+        "rows", DataType.list(ROW, "id"), "focus", DataType.string(), "confirm", CONFIRM);
 
-    /** Each action's parameters (all numbers but {@code press}'s target). */
+    /** Each action's parameters. */
     static final Map<String, DataType.Obj> ACTIONS = Map.of(
         "press", DataType.object("target", DataType.string(), "fraction", DataType.number()),
         "drag", DataType.object("fraction", DataType.number()),
-        "scrollbar", DataType.object("x", DataType.number(), "y", DataType.number()),
-        "scrollbar-drag", DataType.object("y", DataType.number()),
         "release", DataType.object(),
-        "wheel", DataType.object("x", DataType.number(), "y", DataType.number(), "dy", DataType.number()),
         "key", DataType.object("key", DataType.integer(), "shift", DataType.bool()));
 
-    /** The game behind the screen. */
-    public interface Services extends MenuWindow {
-        /** The settings menu while its document shows (it lays out once a frame), or null. */
-        default SettingsMenu settingsMenu() {
+    /** The game behind the sheet. */
+    public interface Services {
+        /** The settings overlay, or null before the screens exist. */
+        default SettingsOverlay settingsOverlay() {
             return null;
+        }
+
+        /** True when the sheet is (or would be) over a world's pause menu rather than the main menu. */
+        default boolean settingsInWorld() {
+            return false;
         }
 
         /** Runs action {@code name} ({@link #perform}); null on success or why it refused. */
         default String settingsAction(String name, UiValue.Obj args) {
-            return "no settings screen is showing";
+            return "no settings sheet is showing";
         }
     }
 
@@ -91,12 +103,12 @@ public final class SettingsMenuContracts {
 
     public SettingsMenuContracts(UiHost ui, Services services) {
         this.services = services;
-        cell = ui.data().register("settingsMenu", new DataCell(TYPE, value(null, null)), SCREEN);
+        cell = ui.data().register("settingsMenu", new DataCell(TYPE, value(null, false, false)), SCREEN);
         ACTIONS.forEach((name, params) -> ui.actions().register(ActionSpec.of(SCREEN.id() + "." + name, SCREEN,
             params, DataType.ANY).withReentrancy(ActionSpec.Reentrancy.PARALLEL), (args, ctx) -> {
                 try {
                     String problem = services.settingsAction(name, args);
-                    poll(false); // the document sees the result before the next frame
+                    publish(); // the document sees the result before the next frame
                     return problem == null ? CompletableFuture.completedFuture(UiValue.NULL)
                         : CompletableFuture.failedFuture(new IllegalStateException(problem));
                 } catch (RuntimeException e) {
@@ -108,19 +120,14 @@ public final class SettingsMenuContracts {
     /** Action {@code name} on {@code menu} by the menu's rules: null on success, else why not. */
     public static String perform(SettingsMenu menu, String name, UiValue.Obj args) {
         if (menu == null) {
-            return "no settings screen is showing";
+            return "no settings sheet is showing";
         }
         switch (name) {
             case "press" -> {
                 return menu.press(str(args, "target"), (float) num(args, "fraction")) ? null : "nothing to press there";
             }
             case "drag" -> menu.drag((float) num(args, "fraction"));
-            case "scrollbar" -> {
-                return menu.scrollbarPress((float) num(args, "x"), (float) num(args, "y")) ? null : "not on the scrollbar";
-            }
-            case "scrollbar-drag" -> menu.scrollbarDrag((float) num(args, "y"));
             case "release" -> menu.release();
-            case "wheel" -> menu.wheel((float) num(args, "x"), (float) num(args, "y"), (float) num(args, "dy"));
             case "key" -> menu.key((int) num(args, "key"), args != null && args.get("shift") instanceof UiValue.Bool b
                 && b.value());
             default -> throw new IllegalArgumentException("no settings action " + name);
@@ -128,56 +135,54 @@ public final class SettingsMenuContracts {
         return null;
     }
 
-    /** UI thread, once per frame: lays the menu out (its scroll easing steps) and republishes what changed. */
+    /** UI thread, once per frame: the sheet's clock (the UI-scale countdown, its labels), then what changed. */
     public void poll() {
-        poll(true);
+        SettingsMenu menu = showing();
+        if (menu != null) {
+            menu.tick();
+        }
+        publish();
     }
 
-    private void poll(boolean frame) {
-        SettingsMenu menu = services.settingsMenu();
-        SettingsLayout.Frame f = null;
-        if (menu != null) {
-            if (frame) {
-                menu.tick();
-            }
-            int[] w = services.menuWindow();
-            // an action's republish must not step the easing a second time this frame
-            f = frame ? menu.layout(w[0], w[1]) : lastFrame;
-            lastFrame = f;
-        }
-        UiValue v = value(menu, f);
+    /** The menu while its sheet is on screen (its slide-out included), else null. */
+    private SettingsMenu showing() {
+        SettingsOverlay overlay = services.settingsOverlay();
+        return overlay != null && overlay.isShowing() ? overlay.menu() : null;
+    }
+
+    private void publish() {
+        SettingsOverlay overlay = services.settingsOverlay();
+        UiValue v = value(showing(), overlay != null && overlay.isOpen(), services.settingsInWorld());
         if (!v.equals(last)) {
             last = v;
             cell.set(v);
         }
     }
 
-    private SettingsLayout.Frame lastFrame;
-
-    static UiValue.Obj value(SettingsMenu menu, SettingsLayout.Frame f) {
+    static UiValue.Obj value(SettingsMenu menu, boolean open, boolean inWorld) {
         Map<String, UiValue> m = new LinkedHashMap<>();
         StateManager st = menu == null ? null : menu.getStateManager();
-        m.put("titleY", UiValue.of(f == null ? 0f : f.titleY()));
-        m.put("offset", UiValue.of(menu == null ? 0f : menu.getScrollContainer().getScrollOffset()));
+        m.put("open", UiValue.of(open));
+        m.put("context", UiValue.of(inWorld ? "world" : "menu"));
+        m.put("category", UiValue.of(st == null ? "" : st.getSelectedCategory().name()));
         List<UiValue> categories = new ArrayList<>();
         List<UiValue> rows = new ArrayList<>();
+        String focus = "";
         if (st != null) {
             for (MCategoryButton<CategoryState> b : st.getCategoryButtons()) {
                 categories.add(obj("id", UiValue.of(b.tag().name()), "index", UiValue.of(b.tag().getIndex()),
                     "name", UiValue.of(b.text()), "selected", UiValue.of(b.tag() == st.getSelectedCategory())));
             }
             CategoryState.SettingType[] settings = st.getSelectedCategory().getSettings();
+            int focused = menu.keyboardFocus();
             for (int i = 0; i < settings.length; i++) {
-                rows.add(row(settings[i], i, st.widget(settings[i])));
+                rows.add(row(settings[i], i, st.widget(settings[i]), i == focused));
             }
+            focus = focused == settings.length ? "apply" : focused == settings.length + 1 ? "back" : "";
         }
         m.put("categories", new UiValue.Arr(categories));
         m.put("rows", new UiValue.Arr(rows));
-        float[] thumb = menu == null ? null : menu.getScrollContainer().thumbBounds();
-        float top = menu == null ? 0f : menu.getScrollContainer().getContainerY();
-        m.put("scrollbar", UiValue.of(thumb != null));
-        m.put("thumbTop", UiValue.of(thumb == null ? 0f : thumb[1] - top));
-        m.put("thumbHeight", UiValue.of(thumb == null ? 0f : thumb[3]));
+        m.put("focus", UiValue.of(focus));
         boolean confirm = st != null && st.isUiScaleConfirmActive();
         m.put("confirm", obj("shown", UiValue.of(confirm),
             "pending", UiValue.of(confirm ? st.uiScalePendingText() : ""),
@@ -185,9 +190,13 @@ public final class SettingsMenuContracts {
         return new UiValue.Obj(m);
     }
 
-    private static UiValue row(CategoryState.SettingType type, int index, MWidget w) {
-        String kind = w instanceof MSlider ? "slider" : w instanceof MDropdown ? "dropdown" : "button";
+    private static UiValue row(CategoryState.SettingType type, int index, MWidget w, boolean focused) {
+        // every widget's text is "<name>: <value>" (a dropdown's header shows its selected item)
         String label = w instanceof MSlider s ? s.displayLabel() : w instanceof MButton b ? b.text() : "";
+        int colon = label.indexOf(": ");
+        String name = colon < 0 ? label : label.substring(0, colon);
+        String value = colon < 0 ? "" : label.substring(colon + 2);
+        String kind = w instanceof MSlider ? "slider" : w instanceof MDropdown ? "choice" : "toggle";
         List<UiValue> items = new ArrayList<>();
         boolean open = false;
         if (w instanceof MDropdown d) {
@@ -197,10 +206,16 @@ public final class SettingsMenuContracts {
                 items.add(obj("id", UiValue.of("item" + k), "text", UiValue.of(texts[k]),
                     "current", UiValue.of(k == d.selectedIndex())));
             }
+            String selected = d.selectedItem();
+            if (selected != null && !selected.isEmpty()) {
+                value = selected;
+            }
         }
         return obj("id", UiValue.of(type.name()), "index", UiValue.of(index), "kind", UiValue.of(kind),
-            "label", UiValue.of(label), "fraction", UiValue.of(w instanceof MSlider s ? s.normalized() : 0f),
-            "open", UiValue.of(open), "items", new UiValue.Arr(items));
+            "name", UiValue.of(name), "value", UiValue.of(value),
+            "on", UiValue.of(kind.equals("toggle") && value.equals("ON")),
+            "fraction", UiValue.of(w instanceof MSlider s ? s.normalized() : 0f),
+            "open", UiValue.of(open), "focused", UiValue.of(focused), "items", new UiValue.Arr(items));
     }
 
     private static UiValue.Obj obj(Object... kv) {

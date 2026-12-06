@@ -1,26 +1,21 @@
 package com.stonebreak.ui.settingsMenu.managers;
 
 import com.stonebreak.config.Settings;
-import com.stonebreak.core.GameState;
 import com.openmason.engine.ui.masonry.MButton;
 import com.openmason.engine.ui.masonry.MCategoryButton;
 import com.openmason.engine.ui.masonry.MDropdown;
-import com.openmason.engine.ui.masonry.MScrollMath;
 import com.openmason.engine.ui.masonry.MSlider;
 import com.openmason.engine.ui.masonry.MWidget;
 import com.stonebreak.ui.settingsMenu.config.CategoryState;
 import com.stonebreak.ui.settingsMenu.config.SettingsConfig;
 
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Holds the MasonryUI widgets and navigation state for the settings menu.
  * Pure state — no rendering, no GL, no NanoVG. Handlers and the UI host read
- * and mutate these fields; {@link com.stonebreak.ui.settingsMenu.SettingsLayout}
- * positions them.
+ * and mutate these fields; the shipped document lays them out.
  */
 public final class StateManager {
 
@@ -156,21 +151,15 @@ public final class StateManager {
     // ─────────────────────────────────────────────── Navigation state
     private CategoryState selectedCategory = CategoryState.GENERAL;
     private int selectedSettingInCategory = 0;
-    private GameState previousState = GameState.MAIN_MENU;
 
     private int selectedResolutionIndex = 0;
     private int selectedCrosshairStyleIndex = 0;
     private int selectedShadowQualityIndex = 1;
     private int selectedLodQualityIndex = 1;
 
-    // ─────────────────────────────────────────────── Scroll state
-    private final Map<CategoryState, MScrollMath> scrollMathByCategory = new EnumMap<>(CategoryState.class);
-    private MScrollMath currentScrollMath;
-
     public StateManager(Settings settings) {
         this.settings = settings;
         initSettingsState();
-        initScrollMaths();
         initCategoryButtons();
         initSettingWidgets();
     }
@@ -182,22 +171,6 @@ public final class StateManager {
         selectedCrosshairStyleIndex = SettingsConfig.findCrosshairStyleIndex(settings.getCrosshairStyle());
         selectedShadowQualityIndex = SettingsConfig.findShadowQualityIndex(settings.getShadowQuality());
         selectedLodQualityIndex = SettingsConfig.findLodQualityIndex(settings.getLodQuality());
-    }
-
-    private void initScrollMaths() {
-        for (CategoryState category : CategoryState.values()) {
-            scrollMathByCategory.put(category, newScrollMath());
-        }
-        currentScrollMath = scrollMathByCategory.get(selectedCategory);
-    }
-
-    private static MScrollMath newScrollMath() {
-        return new MScrollMath()
-                .wheelSensitivity(SettingsConfig.SCROLL_WHEEL_SENSITIVITY)
-                .velocityFactor(SettingsConfig.SCROLL_VELOCITY_FACTOR)
-                .velocityDecay(SettingsConfig.SCROLL_VELOCITY_DECAY)
-                .lerpSpeed(SettingsConfig.SCROLL_LERP_SPEED)
-                .padding(SettingsConfig.SCROLL_CONTENT_PADDING);
     }
 
     private void initCategoryButtons() {
@@ -514,8 +487,6 @@ public final class StateManager {
         this.selectedCategory = category;
         this.selectedSettingInCategory = 0;
         closeAllDropdowns();
-        currentScrollMath = scrollMathByCategory.get(category);
-        if (currentScrollMath != null) currentScrollMath.scrollTo(0);
     }
 
     public void navigateToNextCategory() {
@@ -706,8 +677,6 @@ public final class StateManager {
     public int getSelectedSettingInCategory() { return selectedSettingInCategory; }
     public void setSelectedSettingInCategory(int i) { this.selectedSettingInCategory = i; }
 
-    public GameState getPreviousState() { return previousState; }
-    public void setPreviousState(GameState state) { this.previousState = state; }
 
     public int getSelectedResolutionIndex() { return selectedResolutionIndex; }
     public void setSelectedResolutionIndex(int i) { this.selectedResolutionIndex = i; }
@@ -756,6 +725,4 @@ public final class StateManager {
     public MButton getRevertUiScaleButton() { return revertUiScaleButton; }
     public List<MCategoryButton<CategoryState>> getCategoryButtons() { return categoryButtons; }
 
-    public MScrollMath getCurrentScrollMath() { return currentScrollMath; }
-    public MScrollMath getScrollMathForCategory(CategoryState category) { return scrollMathByCategory.get(category); }
 }
