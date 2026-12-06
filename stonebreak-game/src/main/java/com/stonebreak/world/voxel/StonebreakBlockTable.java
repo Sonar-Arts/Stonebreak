@@ -159,9 +159,10 @@ public final class StonebreakBlockTable {
     }
 
     /**
-     * The two neighbour face rules Stonebreak draws today (the old stamp emitter's instance policies):
-     * the top face of every translucent block is dropped under a snow layer, and a cactus top is dropped
-     * under another cactus. (The "ice touching water drawn opaque" policy was never wired: not added.)
+     * The neighbour face rules Stonebreak draws today: the top face of every translucent block is dropped
+     * under a snow layer, a cactus top is dropped under another cactus (the old stamp emitter's instance
+     * policies), and leaves drop their faces toward every other leaf type. (The "ice touching water drawn
+     * opaque" policy was never wired: not added.)
      */
     public static void applyFaceRules(CubeWorld world) {
         world.clearFaceRules(-1);
@@ -172,6 +173,27 @@ public final class StonebreakBlockTable {
         }
         int cactus = BlockType.CACTUS.getId();
         world.addFaceRule(cactus, -1, 0, top, CubeWorld.FACE_RULE_CULL_WHEN_NEIGHBOUR_IN, cactus);
+        // Foliage is one mass: the mesher only drops a see-through cube's face against its OWN id, so two leaf
+        // types side by side each drew their face on the shared plane (coplanar, z-fighting). Every leaf type
+        // drops its faces toward the other leaf types, exactly as it does toward its own.
+        List<Integer> leaves = leafIds();
+        for (int id : leaves) {
+            int[] others = leaves.stream().filter(o -> o != id).mapToInt(Integer::intValue).toArray();
+            if (others.length > 0) {
+                world.addFaceRule(id, -1, 0, CubeWorld.ALL_FACES, CubeWorld.FACE_RULE_CULL_WHEN_NEIGHBOUR_IN, others);
+            }
+        }
+    }
+
+    /** Ids of every leaf block ({@link BlockType#isLeaves()}). */
+    public static List<Integer> leafIds() {
+        List<Integer> out = new ArrayList<>();
+        for (BlockType type : BlockType.values()) {
+            if (type.isLeaves()) {
+                out.add(type.getId());
+            }
+        }
+        return out;
     }
 
     /** Ids of the blocks drawn in the translucent pass (ice, glass), water excluded. */
