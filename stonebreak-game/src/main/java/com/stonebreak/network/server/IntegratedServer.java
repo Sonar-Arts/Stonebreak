@@ -148,6 +148,7 @@ public final class IntegratedServer {
         networkServer.setKickPacketFactory(com.stonebreak.network.packet.handshake.KickS2C::new);
         this.chunkHandler = new ServerChunkHandler();
         this.blockHandler = new ServerBlockHandler(chunkHandler);
+        this.blockHandler.setBedUse(this::useBed);
         this.entityHandler = new ServerEntityHandler();
         this.vehicleHandler = new com.stonebreak.network.server.handlers.ServerVehicleHandler(entityHandler::entity);
         // The dead don't row: a death gets the player out of any boat first.
@@ -439,6 +440,7 @@ public final class IntegratedServer {
         runTickStep("chunks", () -> chunkHandler.tick(ctx));
         runTickStep("held items", () -> playerHandler.broadcastHeldItemChanges(ctx));
         runTickStep("health", () -> healthHandler.tick(ctx, TICK_PERIOD_NS / 1_000_000_000f, System.nanoTime()));
+        runTickStep("sleep", this::tickSleep);
         if (++goblinWatchCounter >= GOBLIN_WATCH_TICKS) {
             goblinWatchCounter = 0;
             runTickStep("goblin watch", this::sendGoblinWatch);
@@ -522,6 +524,84 @@ public final class IntegratedServer {
         } catch (RuntimeException e) {
             System.err.println("[SERVER] Tick step '" + name + "' failed: " + e);
             e.printStackTrace();
+        }
+    }
+
+    // ─── Sleeping (beds) ─────────────────────────────────────────────────────────────
+
+    /** Who is asleep in a bed; every live player asleep skips the night (tick thread). */
+    private final SleepCoordinator sleep = new SleepCoordinator();
+
+    private static SleepCoordinator.Body sleepBody(ServerPlayer sp) {
+        return new SleepCoordinator.Body(sp.playerId(), sp.x(), sp.y(), sp.z(), sp.health(),
+                sp.isLiveInWorld() && !sp.isObserver() && !sp.spectator());
+    }
+
+    private java.util.List<SleepCoordinator.Body> sleepBodies() {
+        java.util.List<SleepCoordinator.Body> bodies = new java.util.ArrayList<>();
+        for (ServerPlayer sp : ctx.players()) {
+            bodies.add(sleepBody(sp));
+        }
+        return bodies;
+    }
+
+    private static void tell(ServerPlayer sp, String text) {
+        sp.send(new com.stonebreak.network.packet.chat.ChatMessageS2C(sp.playerId(), "Server", text), false);
+    }
+
+    private void tellAll(String text) {
+        for (ServerPlayer sp : ctx.players()) {
+            if (inWorld(sp.connection())) {
+                tell(sp, text);
+            }
+        }
+    }
+
+    /** The block-toggle intent on a bed: lie down at night, or get up. */
+    private void useBed(ServerPlayer sp, com.openmason.engine.util.BlockPos bed) {
+        ServerLevel level = ctx.serverLevel();
+        if (level == null || level.timeOfDay() == null || !sp.isLiveInWorld()) {
+            return;
+        }
+        SleepCoordinator.Body body = sleepBody(sp);
+        if (!body.counts()) {
+            return;
+        }
+        switch (sleep.use(body, bed, level.timeOfDay().getTicks())) {
+            case NOT_NIGHT -> tell(sp, "You can only sleep at night.");
+            case GOT_UP -> tell(sp, "You get out of bed.");
+            case FELL_ASLEEP -> {
+                int needed = SleepCoordinator.needed(sleepBodies());
+                tell(sp, "You lie down. Use the bed again or walk away to get up.");
+                tellAll(sp.username() + " is sleeping (" + sleep.sleeping() + "/" + needed + ").");
+            }
+        }
+    }
+
+    private void tickSleep() {
+        ServerLevel level = ctx.serverLevel();
+        com.stonebreak.world.World world = ctx.world();
+        if (level == null || level.timeOfDay() == null || world == null || sleep.sleeping() == 0) {
+            return;
+        }
+        com.stonebreak.world.TimeOfDay time = level.timeOfDay();
+        SleepCoordinator.Tick tick = sleep.tick(sleepBodies(), time.getTicks(),
+                bed -> world.getBlockAt(bed.x(), bed.y(), bed.z()) == com.stonebreak.blocks.BlockType.BED);
+        if (tick.morning()) {
+            time.setTicks(SleepCoordinator.nextMorning(time.getTotalTicks()));
+            TimeSyncS2C sync = currentTimeSync();
+            if (sync != null) {
+                ctx.broadcast(sync, false);
+            }
+            tellAll("Everyone slept through the night. Good morning.");
+            System.out.println("[SERVER] Night slept through: world time " + time.getTotalTicks());
+            return;
+        }
+        for (int id : tick.woken()) {
+            ServerPlayer sp = ctx.player(id);
+            if (sp != null) {
+                tell(sp, "You wake up.");
+            }
         }
     }
 
@@ -1581,6 +1661,7 @@ public final class IntegratedServer {
             // would overwrite the new session's fresher blob (takeover already saved it once).
             persistPlayer(sp);
             releaseContainerViews(sp);
+            sleep.remove(sp.playerId());
             entityHandler.onPeerLeft(sp);
             vehicleHandler.onPeerLeft(sp, ctx);
             ctx.broadcast(new PlayerLeaveS2C(sp.playerId()), false);

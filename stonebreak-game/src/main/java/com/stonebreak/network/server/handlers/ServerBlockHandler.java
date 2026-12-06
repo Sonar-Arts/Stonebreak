@@ -947,6 +947,13 @@ public final class ServerBlockHandler {
      * result to ALL clients — originator included — as {@link com.stonebreak.network.packet.world.BlockStateS2C}.
      * Clients play the new state's animation clip when they observe the flip.
      */
+    /** What using a bed does (the server's sleep rules); null = beds do nothing. */
+    private java.util.function.BiConsumer<ServerPlayer, com.openmason.engine.util.BlockPos> bedUse;
+
+    public void setBedUse(java.util.function.BiConsumer<ServerPlayer, com.openmason.engine.util.BlockPos> bedUse) {
+        this.bedUse = bedUse;
+    }
+
     public void handleBlockToggle(ServerPlayer sp, com.stonebreak.network.packet.world.BlockToggleC2S t,
                                   ServerWorldContext ctx) {
         World world = ctx.world();
@@ -976,6 +983,12 @@ public final class ServerBlockHandler {
         }
         if (target == BlockType.MEAT_RACK) {
             useMeatRack(sp, world, t.x(), t.y(), t.z());
+            return;
+        }
+        if (target == BlockType.BED) {
+            if (bedUse != null) {
+                bedUse.accept(sp, new com.openmason.engine.util.BlockPos(t.x(), t.y(), t.z()));
+            }
             return;
         }
         if (target == BlockType.BLUEBERRY_BUSH) {

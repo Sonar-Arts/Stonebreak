@@ -248,6 +248,9 @@ final class WorldMouseHandler {
                 && com.stonebreak.blocks.meatrack.MeatRackInteraction.tryTake(
                         targetedBlockPos.x, targetedBlockPos.y, targetedBlockPos.z)) {
             // Empty-handed: took the food off the last filled hook.
+        } else if (targetedBlockType == BlockType.BED) {
+            // Lie down (or get up): the server owns who is asleep and when the night passes.
+            com.stonebreak.blocks.bed.BedInteraction.use(targetedBlockPos.x, targetedBlockPos.y, targetedBlockPos.z);
         } else if (targetedBlockType == BlockType.OAK_DOOR) {
             // Toggle the door open/closed — plays the target state's one-shot
             // clip and holds the final pose.

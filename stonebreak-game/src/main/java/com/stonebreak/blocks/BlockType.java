@@ -168,6 +168,8 @@ public final class BlockType implements Item, IBlockType {
     public static final BlockType CHEST = fromRegistry("stonebreak:chest", "CHEST");
     /** Goblin camp structures (mobs.goblin.camp.CampBuilder). */
     public static final BlockType BEDROLL = fromRegistry("stonebreak:bedroll", "BEDROLL");
+    /** A single bed: slept in at night to skip to morning (network.server.SleepCoordinator). */
+    public static final BlockType BED = fromRegistry("stonebreak:bed", "BED");
     public static final BlockType MEAT_RACK = fromRegistry("stonebreak:meat_rack", "MEAT_RACK");
     public static final BlockType PALISADE = fromRegistry("stonebreak:palisade", "PALISADE");
 
