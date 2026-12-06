@@ -37,7 +37,8 @@ import java.util.concurrent.CompletableFuture;
  *   <li>{@code category} - the selected category's id, and the six {@code categories}
  *       ({@code name}, {@code selected});</li>
  *   <li>{@code rows} of the selected category: {@code id} = the setting, {@code kind}
- *       {@code toggle} / {@code choice} / {@code slider}, its {@code name} and {@code value} text, a
+ *       {@code toggle} / {@code choice} / {@code slider}, its {@code group} (the subheader above
+ *       it: set on the first row of a group, else ""), its {@code name} and {@code value} text, a
  *       toggle's {@code on}, a slider's {@code fraction}, a choice's {@code open} and {@code items}
  *       ({@code text}, {@code current}), and {@code focused} (the row the keyboard is on);</li>
  *   <li>{@code focus} - {@code apply} or {@code back} while the keyboard is on that button, else "";</li>
@@ -61,8 +62,8 @@ public final class SettingsMenuContracts {
     static final DataType.Obj ITEM = DataType.object("id", DataType.string(), "text", DataType.string(),
         "current", DataType.bool());
     static final DataType.Obj ROW = DataType.object("id", DataType.string(), "index", DataType.integer(),
-        "kind", DataType.string(), "name", DataType.string(), "value", DataType.string(),
-        "on", DataType.bool(), "fraction", DataType.number(), "open", DataType.bool(),
+        "kind", DataType.string(), "group", DataType.string(), "name", DataType.string(),
+        "value", DataType.string(), "on", DataType.bool(), "fraction", DataType.number(), "open", DataType.bool(),
         "focused", DataType.bool(), "items", DataType.list(ITEM, "id"));
     static final DataType.Obj CATEGORY = DataType.object("id", DataType.string(), "index", DataType.integer(),
         "name", DataType.string(), "selected", DataType.bool());
@@ -176,7 +177,8 @@ public final class SettingsMenuContracts {
             CategoryState.SettingType[] settings = st.getSelectedCategory().getSettings();
             int focused = menu.keyboardFocus();
             for (int i = 0; i < settings.length; i++) {
-                rows.add(row(settings[i], i, st.widget(settings[i]), i == focused));
+                rows.add(row(settings[i], i, st.getSelectedCategory().groupHeading(settings[i]),
+                    st.widget(settings[i]), i == focused));
             }
             focus = focused == settings.length ? "apply" : focused == settings.length + 1 ? "back" : "";
         }
@@ -190,7 +192,8 @@ public final class SettingsMenuContracts {
         return new UiValue.Obj(m);
     }
 
-    private static UiValue row(CategoryState.SettingType type, int index, MWidget w, boolean focused) {
+    private static UiValue row(CategoryState.SettingType type, int index, String group, MWidget w,
+                               boolean focused) {
         // every widget's text is "<name>: <value>" (a dropdown's header shows its selected item)
         String label = w instanceof MSlider s ? s.displayLabel() : w instanceof MButton b ? b.text() : "";
         int colon = label.indexOf(": ");
@@ -212,7 +215,7 @@ public final class SettingsMenuContracts {
             }
         }
         return obj("id", UiValue.of(type.name()), "index", UiValue.of(index), "kind", UiValue.of(kind),
-            "name", UiValue.of(name), "value", UiValue.of(value),
+            "group", UiValue.of(group), "name", UiValue.of(name), "value", UiValue.of(value),
             "on", UiValue.of(kind.equals("toggle") && value.equals("ON")),
             "fraction", UiValue.of(w instanceof MSlider s ? s.normalized() : 0f),
             "open", UiValue.of(open), "focused", UiValue.of(focused), "items", new UiValue.Arr(items));
