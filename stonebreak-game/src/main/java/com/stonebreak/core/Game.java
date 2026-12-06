@@ -484,6 +484,10 @@ public class Game {
         return screens.chestScreen();
     }
 
+    public com.stonebreak.ui.runes.RuneScreen getRuneScreen() {
+        return screens.runeScreen();
+    }
+
     /** The Focus battle HUD screen (shell screen; bound per encounter by the battle coordinator). */
     public com.stonebreak.ui.focusBattle.FocusBattleScreen getFocusBattleScreen() {
         return screens.focusBattleScreen();
@@ -709,6 +713,16 @@ public class Game {
     /** Delegates to {@link com.stonebreak.core.state.GameStateController#closeChestScreen()}. */
     public void closeChestScreen() {
         stateController.closeChestScreen();
+    }
+
+    /** Delegates to {@link com.stonebreak.core.state.GameStateController#openRuneScreen}. */
+    public void openRuneScreen(com.stonebreak.ui.runes.RuneScreenController.Source source) {
+        stateController.openRuneScreen(source);
+    }
+
+    /** Delegates to {@link com.stonebreak.core.state.GameStateController#closeRuneScreen()}. */
+    public void closeRuneScreen() {
+        stateController.closeRuneScreen();
     }
 
     /** Delegates to {@link com.stonebreak.core.state.GameStateController#openFocusBattle()}. */

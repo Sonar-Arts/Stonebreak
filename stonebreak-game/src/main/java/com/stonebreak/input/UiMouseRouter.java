@@ -69,6 +69,10 @@ final class UiMouseRouter {
         if (chestScreen != null && chestScreen.isVisible() && game.getState() == GameState.CHEST_UI) {
             return;
         }
+        com.stonebreak.ui.runes.RuneScreen runeScreen = game.getRuneScreen();
+        if (runeScreen != null && runeScreen.isVisible() && game.getState() == GameState.RUNES_UI) {
+            return;
+        }
         InventoryScreen inventoryScreen = game.getInventoryScreen();
         if (inventoryScreen != null && inventoryScreen.isVisible()) {
             return;

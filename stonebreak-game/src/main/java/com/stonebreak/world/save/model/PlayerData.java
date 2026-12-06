@@ -73,6 +73,8 @@ public final class PlayerData {
     private final Set<String> discoveredWeaknessEntityTypes;
     /** The player's look (#459): an omlook JSON record kept by the server, or null = never set (old saves). */
     private final String appearance;
+    /** The Arcanist's runes (pouch, permanent pool, spell slots); EMPTY for everyone else. */
+    private final com.stonebreak.player.combat.magic.runes.RunePouchSnapshot runes;
 
     private PlayerData(Builder builder) {
         this.position = new Vector3d(builder.position);
@@ -114,6 +116,7 @@ public final class PlayerData {
         this.discoveredVariantsByEntityType = Collections.unmodifiableMap(new HashMap<>(builder.discoveredVariantsByEntityType));
         this.discoveredWeaknessEntityTypes = Collections.unmodifiableSet(new HashSet<>(builder.discoveredWeaknessEntityTypes));
         this.appearance = builder.appearance;
+        this.runes = builder.runes;
     }
 
     // Getters - return defensive copies for mutable objects
@@ -161,6 +164,8 @@ public final class PlayerData {
     public Set<String> getDiscoveredWeaknessEntityTypes() { return discoveredWeaknessEntityTypes; }
     /** The look as omlook JSON, or null when the save has none (it then loads with the defaults). */
     public String getAppearance() { return appearance; }
+
+    public com.stonebreak.player.combat.magic.runes.RunePouchSnapshot getRunes() { return runes; }
 
     /**
      * Creates a new PlayerData with updated last saved time.
@@ -226,6 +231,8 @@ public final class PlayerData {
         private Map<String, Set<String>> discoveredVariantsByEntityType = new HashMap<>();
         private Set<String> discoveredWeaknessEntityTypes = new HashSet<>();
         private String appearance;
+        private com.stonebreak.player.combat.magic.runes.RunePouchSnapshot runes =
+                com.stonebreak.player.combat.magic.runes.RunePouchSnapshot.EMPTY;
 
         public Builder() {
             // Initialize empty inventory
@@ -274,6 +281,7 @@ public final class PlayerData {
             this.discoveredVariantsByEntityType = new HashMap<>(data.discoveredVariantsByEntityType);
             this.discoveredWeaknessEntityTypes = new HashSet<>(data.discoveredWeaknessEntityTypes);
             this.appearance = data.appearance;
+            this.runes = data.runes;
         }
 
         /** Float convenience (widened exactly); prefer {@link #position(Vector3dc)}. */
@@ -449,6 +457,11 @@ public final class PlayerData {
 
         public Builder discoveredVariantsByEntityType(Map<String, Set<String>> map) {
             this.discoveredVariantsByEntityType = new HashMap<>(map);
+            return this;
+        }
+
+        public Builder runes(com.stonebreak.player.combat.magic.runes.RunePouchSnapshot runes) {
+            this.runes = runes == null ? com.stonebreak.player.combat.magic.runes.RunePouchSnapshot.EMPTY : runes;
             return this;
         }
 

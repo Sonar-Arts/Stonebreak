@@ -93,6 +93,7 @@ public class InputHandler {
             uiToggleKeys.pollEscape();
             uiToggleKeys.pollInventoryToggle();
             uiToggleKeys.pollCharacterToggle();
+            uiToggleKeys.pollRunePouchToggle();
             gameplayKeys.pollClassAbilityKeys(player);
             uiToggleKeys.pollChatOpen();
             uiToggleKeys.pollItemDrop();

@@ -60,6 +60,8 @@ final class PlayerControllers {
     final BerserkerAbilityController berserkerAbilities;
     final RangerAbilityController rangerAbilities;
     final ArcanistAbilityController arcanistAbilities;
+    /** The Arcanist's runes: saved state, so a world rebind never resets it (the save restores it). */
+    final com.stonebreak.player.combat.magic.runes.RunePouch runePouch = new com.stonebreak.player.combat.magic.runes.RunePouch();
     final IllusionistAbilityController illusionistAbilities;
     final RogueAbilityController rogueAbilities;
     final DodgeController dodge;

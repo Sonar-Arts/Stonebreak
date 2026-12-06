@@ -108,8 +108,10 @@ public final class ProtocolVersion {
      *  replaces the cell's meta); ContainerViewC2S (43) tells the server a container screen opened/closed (a chest's
      *  lid follows its viewers).
      *  36 = PlayerSleepS2C (41): a player lay down in a bed or got up, with the bed and its facing, so every client
-     *  poses that body asleep in it. */
-    public static final int CURRENT = 36;
+     *  poses that body asleep in it.
+     *  37 = Arcanist runic spells: ProjectileSpawnC2S kinds 6 (RUNE_BOLT) and 7 (RUNE_ZONE) replace 3/4 (Null Spike,
+     *  Leyline Breach), and EntityType's NULL_SPIKE/LEYLINE_BREACH_ZONE ordinals now mean RUNE_BOLT/RUNE_ZONE. */
+    public static final int CURRENT = 37;
 
     private ProtocolVersion() {}
 }

@@ -391,6 +391,46 @@ class CombatIntentServerTest {
         verify(s.em(), never()).spawnCaltropCluster(any(), anyFloat());
     }
 
+    private static ProjectileSpawnC2S runeBolt(float element, float damage) {
+        return new ProjectileSpawnC2S(ProjectileSpawnC2S.KIND_RUNE_BOLT,
+                PLAYER_POS.x, PLAYER_POS.y + 1.5f, PLAYER_POS.z, 0f, 0f, 1f,
+                new float[]{element, damage, 40f, 0f, 0f, 0f});
+    }
+
+    @Test
+    void runeBoltsNeedAnArcanistWithRunicSpelling() {
+        Spawning s = spawning();
+        handler.handleProjectileSpawn(player(null), runeBolt(0f, 20f), s.ctx());
+        handler.handleProjectileSpawn(player(com.stonebreak.player.combat.arcanist.ArcanistAbilityController.CLASS_ID),
+                runeBolt(0f, 20f), s.ctx());
+        verify(s.em(), never()).spawnRuneBolt(any(), any(), any(), anyFloat(), anyFloat(), anyFloat(), anyFloat(),
+                anyFloat());
+
+        ServerPlayer arcanist = player(com.stonebreak.player.combat.arcanist.ArcanistAbilityController.CLASS_ID,
+                com.stonebreak.player.combat.arcanist.ArcanistAbilityController.RUNIC_SPELLING_KEY);
+        handler.handleProjectileSpawn(arcanist, runeBolt(0f, 20f), s.ctx());
+        verify(s.em(), times(1)).spawnRuneBolt(any(), any(),
+                org.mockito.ArgumentMatchers.eq(com.stonebreak.player.combat.magic.runes.RuneType.FIRE),
+                org.mockito.ArgumentMatchers.eq(20f), anyFloat(), anyFloat(), anyFloat(), anyFloat());
+    }
+
+    @Test
+    void runeSpawnsMustNameAnElementAndAreClamped() {
+        Spawning s = spawning();
+        ServerPlayer arcanist = player(com.stonebreak.player.combat.arcanist.ArcanistAbilityController.CLASS_ID,
+                com.stonebreak.player.combat.arcanist.ArcanistAbilityController.RUNIC_SPELLING_KEY);
+        float projectile = com.stonebreak.player.combat.magic.runes.RuneType.PROJECTILE.ordinal();
+        handler.handleProjectileSpawn(arcanist, runeBolt(projectile, 20f), s.ctx());
+        handler.handleProjectileSpawn(arcanist, runeBolt(99f, 20f), s.ctx());
+        verify(s.em(), never()).spawnRuneBolt(any(), any(), any(), anyFloat(), anyFloat(), anyFloat(), anyFloat(),
+                anyFloat());
+
+        handler.handleProjectileSpawn(arcanist, runeBolt(1f, 1_000_000f), s.ctx());
+        verify(s.em()).spawnRuneBolt(any(), any(),
+                org.mockito.ArgumentMatchers.eq(com.stonebreak.player.combat.magic.runes.RuneType.WATER),
+                org.mockito.ArgumentMatchers.floatThat(d -> d <= 400f), anyFloat(), anyFloat(), anyFloat(), anyFloat());
+    }
+
     @Test
     void spawnsAreRefusedUntilAPositionIsReported() {
         Spawning s = spawning();

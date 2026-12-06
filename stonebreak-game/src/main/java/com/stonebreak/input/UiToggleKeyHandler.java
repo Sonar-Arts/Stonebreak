@@ -125,6 +125,11 @@ final class UiToggleKeyHandler {
             return;
         }
 
+        if (game.getState() == GameState.RUNES_UI) {
+            game.closeRuneScreen();
+            return;
+        }
+
         InventoryScreen inventoryScreen = game.getInventoryScreen();
         if (game.getState() == GameState.INVENTORY_UI && inventoryScreen != null && inventoryScreen.isVisible()) {
             game.toggleInventoryScreen();
@@ -182,7 +187,8 @@ final class UiToggleKeyHandler {
         if (recipeScreen != null && recipeScreen.isVisible()) {
             return;
         }
-        if (game.getState() == GameState.FURNACE_UI || game.getState() == GameState.CHEST_UI) {
+        if (game.getState() == GameState.FURNACE_UI || game.getState() == GameState.CHEST_UI
+                || game.getState() == GameState.RUNES_UI) {
             return;
         }
 
@@ -233,7 +239,8 @@ final class UiToggleKeyHandler {
         if (recipeScreen != null && recipeScreen.isVisible()) {
             return;
         }
-        if (game.getState() == GameState.FURNACE_UI || game.getState() == GameState.CHEST_UI) {
+        if (game.getState() == GameState.FURNACE_UI || game.getState() == GameState.CHEST_UI
+                || game.getState() == GameState.RUNES_UI) {
             return;
         }
 
@@ -248,6 +255,26 @@ final class UiToggleKeyHandler {
             return;
         }
         game.toggleCharacterScreen();
+    }
+
+    /** G toggles the Arcanist's rune pouch (the Runes screen, without a rest) from live gameplay. */
+    void pollRunePouchToggle() {
+        if (!pressed(GameplayAction.RUNE_POUCH) || battleOwnsToggles()) {
+            return;
+        }
+        Game game = Game.getInstance();
+        if (game.getState() == GameState.RUNES_UI) {
+            game.closeRuneScreen();
+            return;
+        }
+        if (game.getState() != GameState.PLAYING || overlayOwnsScreen(game)) {
+            return;
+        }
+        ChatSystem chatSystem = game.getChatSystem();
+        if (chatSystem != null && chatSystem.isOpen()) {
+            return;
+        }
+        game.openRuneScreen(com.stonebreak.ui.runes.RuneScreenController.Source.POUCH);
     }
 
     /** T opens chat from gameplay-adjacent states. */

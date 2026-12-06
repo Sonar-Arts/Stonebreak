@@ -75,6 +75,7 @@ public final class StateConverter {
             .stats(player.getStats())
             .discoveredVariantsByEntityType(snapshotVariants(player))
             .discoveredWeaknessEntityTypes(snapshotWeaknesses(player))
+            .runes(player.getRunePouch().snapshot())
             .build();
     }
 
@@ -133,6 +134,7 @@ public final class StateConverter {
 
         // Apply player state
         player.setHealth(data.getHealth());
+        player.getRunePouch().restore(data.getRunes());
         player.setFlightEnabled(data.isFlightEnabled()); // Enable capability before activating
         player.setFlying(data.isFlying());
         player.setSpectator(data.isSpectator()); // Must be AFTER setFlying — spectator captures prior flight state.

@@ -97,12 +97,13 @@ public enum EntityType {
     // Projectile entities
     FIRE_BOLT("Fire Bolt", 1.0f, 0.0f, 0.3f, 0.3f, 0.3f, 0.0f, false, null),
     ARROW("Arrow", 1.0f, 0.0f, 0.1f, 0.05f, 0.5f, 0.0f, false, null),
-    NULL_SPIKE("Null Spike", 1.0f, 0.0f, 0.25f, 0.25f, 0.25f, 0.0f, false, null),
+    // An Arcanist runic spell in flight (Projectile runes). Takes the slot Null Spike had: types go by ordinal.
+    RUNE_BOLT("Rune Bolt", 1.0f, 0.0f, 0.25f, 0.25f, 0.25f, 0.0f, false, null),
     // The Vestige's homing blue fireball; a FireBolt in a different palette.
     VESTIGE_ORB("Will-o'-wisp", 1.0f, 0.0f, 0.3f, 0.3f, 0.3f, 0.0f, false, null),
 
-    // Persistent spell zone (Arcanist's Leyline Breach)
-    LEYLINE_BREACH_ZONE("Leyline Breach", 1.0f, 0.0f, 0.4f, 0.4f, 0.4f, 0.0f, false, null),
+    // Where an Arcanist runic spell lands as an area (burst, blast or lingering zone). Leyline Breach's old slot.
+    RUNE_ZONE("Rune Zone", 1.0f, 0.0f, 0.4f, 0.4f, 0.4f, 0.0f, false, null),
 
     // Ground hazard (Rogue's Caltrop Scatter)
     CALTROP_CLUSTER("Caltrop Cluster", 1.0f, 0.0f, 0.25f, 0.25f, 0.25f, 0.0f, false, null),
@@ -305,7 +306,7 @@ public enum EntityType {
     public boolean replicates() {
         return switch (this) {
             case COW, SHEEP, CHICKEN, GOOSE, GOBLIN, VESTIGE, BLOCK_DROP, ITEM_DROP,
-                 ARROW, FIRE_BOLT, VESTIGE_ORB, NULL_SPIKE, LEYLINE_BREACH_ZONE,
+                 ARROW, FIRE_BOLT, VESTIGE_ORB, RUNE_BOLT, RUNE_ZONE,
                  CALTROP_CLUSTER, BOBBER, ILLUSION_DECOY, DINGHY -> true;
             case REMOTE_PLAYER -> false;
         };

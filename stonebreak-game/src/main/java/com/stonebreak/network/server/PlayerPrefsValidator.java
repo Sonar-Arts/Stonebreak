@@ -238,6 +238,9 @@ public final class PlayerPrefsValidator {
                 // (or their free-form item states) in the accepted record.
                 .inventory(baseline.getInventory())
                 .selectedHotbarSlot(baseline.getSelectedHotbarSlot())
+                // Runes are client state like mana: cleaned to a safe shape, never a reason to refuse,
+                // since a refusal would roll back every other part of the progression report.
+                .runes(candidate.getRunes().sanitized())
                 .build();
         if (new JsonPlayerSerializer().serialize(accepted).length > MAX_ACCEPTED_BYTES) {
             return null;
@@ -300,6 +303,7 @@ public final class PlayerPrefsValidator {
                 .remainingSp(CharacterStats.grantedSp(1) - (int) skillSum)
                 .remainingFp(CharacterStats.grantedFp(1) - feats.size())
                 .remainingAp(ap)
+                .runes(com.stonebreak.player.combat.magic.runes.RunePouchSnapshot.EMPTY)
                 .build();
     }
 
@@ -343,6 +347,7 @@ public final class PlayerPrefsValidator {
                 .statKillsByEntityType(Map.of())
                 .discoveredVariantsByEntityType(Map.of())
                 .discoveredWeaknessEntityTypes(Set.of())
+                .runes(com.stonebreak.player.combat.magic.runes.RunePouchSnapshot.EMPTY)
                 .stats(new com.stonebreak.player.PlayerStats());
         if (spawn != null) {
             b.position(new org.joml.Vector3d(spawn)).rotation(new org.joml.Vector2f(0, 0));

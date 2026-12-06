@@ -81,6 +81,21 @@ class PlayerPrefsValidationTest {
     }
 
     @Test
+    void theRunePouchIsKeptSanitizedAndNeverCausesARefusal() {
+        var bloated = com.stonebreak.player.combat.magic.runes.RunePouchSnapshot.EMPTY
+                .withFresh(com.stonebreak.player.combat.magic.runes.RuneCounts.EMPTY
+                        .plus(com.stonebreak.player.combat.magic.runes.RuneType.FIRE, 1_000_000))
+                .withLastRestDay(9);
+        PlayerData candidate = new PlayerData.Builder(baseline()).runes(bloated).build();
+        PlayerData accepted = PlayerPrefsValidator.normalize(
+                serverStatsFor(baseline()), baseline(), SpendFloor.NONE, candidate);
+        assertNotNull(accepted, "runes alone never refuse a prefs report");
+        assertEquals(com.stonebreak.player.combat.magic.runes.RunePouchSnapshot.MAX_COUNT,
+                accepted.getRunes().fresh().get(com.stonebreak.player.combat.magic.runes.RuneType.FIRE));
+        assertEquals(9, accepted.getRunes().lastRestDay());
+    }
+
+    @Test
     void spendBeyondServerHeldPoolRejected() {
         PlayerData candidate = new PlayerData.Builder(baseline())
                 .spentAbilityCp(Map.of("berserker:p0:0", 11))  // grantedCp(3) == 10

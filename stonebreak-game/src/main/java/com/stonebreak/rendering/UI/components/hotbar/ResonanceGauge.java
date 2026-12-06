@@ -10,7 +10,8 @@ import com.openmason.engine.ui.masonry.MStyle;
 /**
  * Arcanist Resonance gauge — header with the current stack count (or "OVERLOADED"), four
  * discrete Resonance pips (all switching to hot gold while Overloaded — the distinct visual
- * indicator), the live same-school echo line, and one status line per unlocked spell.
+ * indicator), the live same-element echo line, and one status line per spell slot once runic
+ * spelling is unlocked.
  */
 public final class ResonanceGauge implements ClassGauge {
 
@@ -46,13 +47,13 @@ public final class ResonanceGauge implements ClassGauge {
         var stats = player.getCharacterStats();
         // Spell status lines turn gold while Overloaded — the next cast is the empowered one
         int spellColor = overloaded ? MStyle.TEXT_ACCENT : MStyle.TEXT_PRIMARY;
-        if (stats.hasAbility(ArcanistAbilityController.LEYLINE_BREACH_KEY)) {
-            panel.line(null, ArcanistHudText.spellStatus("Leyline Breach", arcanist.getLeylineBreach()),
-                    spellColor, GaugePanel.LINE_GAP);
-        }
-        if (stats.hasAbility(ArcanistAbilityController.NULL_SPIKE_KEY)) {
-            panel.line(null, ArcanistHudText.spellStatus("Null Spike", arcanist.getNullSpike()),
-                    spellColor, 0f);
+        if (stats.hasAbility(ArcanistAbilityController.RUNIC_SPELLING_KEY)) {
+            var pouch = player.getRunePouch();
+            for (int i = 0; i < pouch.slotCount(); i++) {
+                String key = com.stonebreak.input.GameplayAction.spellSlot(i).defaultKeyName();
+                panel.line(null, ArcanistHudText.slotStatus(key, pouch.slot(i), arcanist.getCooldown()),
+                        spellColor, i + 1 < pouch.slotCount() ? GaugePanel.LINE_GAP : 0f);
+            }
         }
     }
 }

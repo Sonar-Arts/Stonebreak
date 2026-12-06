@@ -15,7 +15,7 @@ import com.stonebreak.world.World;
  * {@code FallDamageHandler} respect apply here: no damage while flying or under
  * spawn protection.
  *
- * <p>Timer pattern follows {@code FallDamageHandler}/{@code LeylineBreachZone}: the
+ * <p>Timer pattern follows {@code FallDamageHandler}/{@code RuneZone}: the
  * check itself throttles the pulses (the player's only i-frames are dodge's), so the
  * contact probe re-tests the footprint cells each tick and the timer accumulates the
  * interval between them.

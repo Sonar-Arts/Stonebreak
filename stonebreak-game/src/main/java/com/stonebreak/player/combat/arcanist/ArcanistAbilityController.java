@@ -2,60 +2,66 @@ package com.stonebreak.player.combat.arcanist;
 
 import com.stonebreak.player.CharacterStats;
 import com.stonebreak.player.Player;
+import com.stonebreak.player.PlayerConstants;
 import com.stonebreak.player.combat.magic.AbilitySpell;
 import com.stonebreak.player.combat.magic.SpellCast;
+import com.stonebreak.player.combat.magic.runes.SpellCost;
 
 /**
- * Owns the Arcanist's two ability spells (Leyline Breach, Null Spike) and the Resonance
- * passive that fuels them. Mirrors the controller-per-concern pattern used by
+ * Owns the Arcanist's runic spellcasting: the spell slots of the player's
+ * {@link com.stonebreak.player.combat.magic.runes.RunePouch}, cast one key each, and the Resonance
+ * passive that reads each cast's element. Mirrors the controller-per-concern pattern used by
  * {@link com.stonebreak.player.combat.berserker.BerserkerAbilityController} and
  * {@link com.stonebreak.player.combat.ranger.RangerAbilityController}.
  *
- * <p>Casting requires the spell to be unlocked (a rank in an Arcanist path that grants it),
- * and enough mana. Every cast goes through the single {@link #castSpell} path, so
- * Resonance tracking (school changes, Overloaded discharge, same-school penalties) can
- * never be bypassed, and a blocked cast never advances Resonance or burns mana.</p>
+ * <p>Every cast goes through the single {@link #castSpell} path, so Resonance tracking (element
+ * changes, Overloaded discharge, same-element echo) can never be bypassed, and a blocked cast never
+ * advances Resonance, burns mana or spends runes.</p>
  */
 public class ArcanistAbilityController {
 
     public static final String CLASS_ID = "arcanist";
-    public static final String LEYLINE_BREACH_KEY = CLASS_ID + ":0";
-    public static final String NULL_SPIKE_KEY = CLASS_ID + ":1";
+    /** The Arcanist's one core ability: casting runic spells. Granted by a rank in any Arcanist path. */
+    public static final String RUNIC_SPELLING_KEY = CLASS_ID + ":0";
 
     private final ResonanceTracker resonance = new ResonanceTracker();
-    private final LeylineBreachAbility leylineBreach = new LeylineBreachAbility();
-    private final NullSpikeAbility nullSpike = new NullSpikeAbility();
+    private final CastCooldown cooldown = new CastCooldown(PlayerConstants.RUNE_CAST_COOLDOWN);
+    private final RuneSpellLauncher launcher;
+
+    public ArcanistAbilityController() {
+        this(NetworkRuneLauncher.INSTANCE);
+    }
+
+    public ArcanistAbilityController(RuneSpellLauncher launcher) {
+        this.launcher = launcher;
+    }
 
     public void update(float deltaTime, Player player) {
-        leylineBreach.update(deltaTime, player);
-        nullSpike.update(deltaTime, player);
+        cooldown.tick(deltaTime);
     }
 
-    public boolean tryCastLeylineBreach(Player player) {
-        return castSpell(player, leylineBreach, LEYLINE_BREACH_KEY);
+    /** Casts spell slot {@code slot}; false when it cannot be cast (and then nothing is spent). */
+    public boolean tryCastSlot(Player player, int slot) {
+        if (slot < 0 || slot >= player.getRunePouch().slotCount()) return false;
+        return castSpell(player, new RuneSlotSpell(player.getRunePouch(), slot, cooldown, launcher));
     }
 
-    public boolean tryCastNullSpike(Player player) {
-        return castSpell(player, nullSpike, NULL_SPIKE_KEY);
-    }
-
-    /** Clears Resonance and spell cooldowns (world reload). */
+    /** Clears Resonance and the cast cooldown (world reload). Runes are saved state and stay. */
     public void reset() {
         resonance.reset();
-        leylineBreach.reset();
-        nullSpike.reset();
+        cooldown.reset();
     }
 
     /**
-     * The single cast path for all Arcanist spells: preview Resonance modifiers, pay the
-     * (possibly discounted) mana cost, execute, then commit the cast to Resonance.
-     * Mana is refunded when activation fails after payment (e.g. no ground target).
+     * The single cast path: preview Resonance modifiers, pay the INT-discounted mana cost, execute,
+     * then commit the cast to Resonance. Mana is refunded when activation fails after payment.
      */
-    private boolean castSpell(Player player, AbilitySpell spell, String abilityKey) {
-        if (!isUnlocked(player, abilityKey) || spell.isActive()) return false;
+    private boolean castSpell(Player player, AbilitySpell spell) {
+        if (!canCastRunes(player.getCharacterStats()) || spell.isActive()) return false;
 
         SpellCast cast = resonance.preview(spell.getMagicSchool());
-        float cost = spell.getBaseManaCost() * cast.manaCostMult();
+        float cost = SpellCost.manaPaid(spell.getBaseManaCost(),
+                player.getCharacterStats().getIntelligence(), cast.manaCostMult());
         if (!player.getManaController().trySpend(cost)) return false;
         if (!spell.tryActivate(player, cast)) {
             player.getManaController().refund(cost);
@@ -65,14 +71,20 @@ public class ArcanistAbilityController {
         return true;
     }
 
-    private boolean isUnlocked(Player player, String abilityKey) {
-        CharacterStats stats = player.getCharacterStats();
-        return stats.hasAbility(abilityKey);
+    /** An Arcanist as primary class (even before a first rank) or as any multiclass. */
+    public static boolean isArcanist(CharacterStats stats) {
+        return stats != null && (CLASS_ID.equals(stats.getSelectedClassId()) || stats.hasClass(CLASS_ID));
+    }
+
+    /**
+     * May cast runic spells: exactly the server's spawn rule (primary class Arcanist and the ability
+     * unlocked), so the server never refuses a cast whose runes were already spent.
+     */
+    public static boolean canCastRunes(CharacterStats stats) {
+        return stats != null && CLASS_ID.equals(stats.getSelectedClassId()) && stats.hasAbility(RUNIC_SPELLING_KEY);
     }
 
     public ResonanceTracker getResonance() { return resonance; }
 
-    public LeylineBreachAbility getLeylineBreach() { return leylineBreach; }
-
-    public NullSpikeAbility getNullSpike() { return nullSpike; }
+    public CastCooldown getCooldown() { return cooldown; }
 }

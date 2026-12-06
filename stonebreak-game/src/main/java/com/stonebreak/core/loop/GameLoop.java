@@ -188,7 +188,8 @@ public final class GameLoop {
             }
             // WORKBENCH_UI, INVENTORY_UI and CHARACTER_SHEET_UI: updateGameWorld ticks the inventory
             // and workbench screens once per frame (updating them here too ran them twice, #300).
-            case WORKBENCH_UI, INVENTORY_UI, CHARACTER_SHEET_UI -> { }
+            // RUNES_UI: the world runs on; the Runes screen has no clock of its own.
+            case WORKBENCH_UI, INVENTORY_UI, CHARACTER_SHEET_UI, RUNES_UI -> { }
             case PAUSED, STATISTICS, GLOSSARY -> {
                 if (isPauseMenuState() && !isWorldFrozenByMenu()) {
                     // The world runs on behind the pause screens (it does on the server, which

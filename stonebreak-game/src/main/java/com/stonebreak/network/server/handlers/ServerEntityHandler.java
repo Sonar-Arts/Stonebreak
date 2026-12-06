@@ -516,7 +516,18 @@ public final class ServerEntityHandler {
     /** Per-kind clamps on client-supplied sim params (hostile-client containment). */
     private static final float MAX_PARAM_DAMAGE = 100f;
     private static final float MAX_PARAM_DURATION = 120f;
-    private static final float MAX_PARAM_RADIUS = 16f;
+    // Runic spells have no length cap; these are only sanity bounds on what one cast may claim.
+    private static final float MAX_RUNE_DAMAGE = 400f;
+    private static final float MAX_RUNE_RADIUS = 24f;
+    private static final float MAX_RUNE_RANGE = 160f;
+
+    /** A rune spawn's element (param 0, a RuneType ordinal), or null when it is not an element. */
+    private static com.stonebreak.player.combat.magic.runes.RuneType runeElement(float[] params) {
+        if (params.length == 0) return null;
+        com.stonebreak.player.combat.magic.runes.RuneType t =
+            com.stonebreak.player.combat.magic.runes.RuneType.byOrdinal((int) params[0]);
+        return t != null && t.isElement() ? t : null;
+    }
     private static final float MAX_ARROW_SPEED = 60f;
 
     /**
@@ -552,7 +563,7 @@ public final class ServerEntityHandler {
         double dy = pkt.y() - sp.y();
         double dz = pkt.z() - sp.z();
         double distSq = dx * dx + dy * dy + dz * dz;
-        boolean zoneKind = pkt.kind() == com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_LEYLINE_BREACH
+        boolean zoneKind = pkt.kind() == com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_RUNE_ZONE
             || pkt.kind() == com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_CALTROP;
         if (distSq > (zoneKind ? MAX_ZONE_SPAWN_DIST_SQ : MAX_PROJECTILE_SPAWN_DIST_SQ)) {
             refuseSpawn(sp, arrow);
@@ -591,26 +602,28 @@ public final class ServerEntityHandler {
                 }
                 yield em.spawnFireBolt(pos, v.normalize());
             }
-            case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_NULL_SPIKE -> {
-                if (v.lengthSquared() < 1e-6f || params.length < 4) {
+            case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_RUNE_BOLT -> {
+                com.stonebreak.player.combat.magic.runes.RuneType element = runeElement(params);
+                if (v.lengthSquared() < 1e-6f || params.length < 6 || element == null) {
                     yield null;
                 }
-                yield em.spawnNullSpike(pos, v.normalize(),
-                    clamp(params[0], 0f, MAX_PARAM_DAMAGE),
-                    clamp(params[1], 0f, MAX_PARAM_DURATION),
-                    params[2] != 0f,
-                    clamp(params[3], 0f, MAX_PARAM_DAMAGE));
+                yield em.spawnRuneBolt(pos, v.normalize(), element,
+                    clamp(params[1], 0f, MAX_RUNE_DAMAGE),
+                    clamp(params[2], 0f, MAX_RUNE_RANGE),
+                    clamp(params[3], 0f, MAX_RUNE_RADIUS),
+                    clamp(params[4], 0f, MAX_PARAM_DURATION),
+                    clamp(params[5], 0f, MAX_RUNE_DAMAGE));
             }
-            case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_LEYLINE_BREACH -> {
-                if (params.length < 5) {
+            case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_RUNE_ZONE -> {
+                com.stonebreak.player.combat.magic.runes.RuneType element = runeElement(params);
+                if (params.length < 5 || element == null) {
                     yield null;
                 }
-                yield em.spawnLeylineBreachZone(pos,
-                    clamp(params[0], 0.5f, MAX_PARAM_RADIUS),
-                    clamp(params[1], 0f, MAX_PARAM_DAMAGE),
-                    clamp(params[2], 0f, MAX_PARAM_DAMAGE),
-                    clamp(params[3], 0f, MAX_PARAM_DURATION),
-                    params[4] != 0f);
+                yield em.spawnRuneZone(pos, element,
+                    clamp(params[2], 0.5f, MAX_RUNE_RADIUS),
+                    clamp(params[1], 0f, MAX_RUNE_DAMAGE),
+                    clamp(params[4], 0f, MAX_RUNE_DAMAGE),
+                    clamp(params[3], 0f, MAX_PARAM_DURATION));
             }
             case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_CALTROP -> {
                 if (params.length < 1) {
@@ -636,8 +649,8 @@ public final class ServerEntityHandler {
         return switch (kind) {
             case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_ARROW -> Loudness.RANGED_ATTACK;
             case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_FIRE_BOLT -> 6f;
-            case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_NULL_SPIKE -> 5f;
-            case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_LEYLINE_BREACH -> 7f;
+            case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_RUNE_BOLT -> 5f;
+            case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_RUNE_ZONE -> 7f;
             default -> 0f; // caltrops, and any kind without a voice yet
         };
     }

@@ -180,32 +180,36 @@ public final class PlayerConstants {
     public static final float ARCANIST_INT_DURATION_SCALING                = 0.015f; // duration scaling per INT point
     public static final float SPELLMARKED_BONUS_DAMAGE_MULT                = 0.35f; // +35% damage on the consuming arcane hit
 
-    // ── Arcanist: Leyline Breach ability ──────────────────────────────────────
-    public static final float LEYLINE_BREACH_MANA_COST            = 30f;
-    public static final float LEYLINE_BREACH_COOLDOWN             = 14f;
-    public static final float LEYLINE_BREACH_MAX_RANGE            = 18f;
-    public static final float LEYLINE_BREACH_RADIUS               = 5f;
-    public static final float LEYLINE_BREACH_DURATION             = 8f;
-    public static final float LEYLINE_BREACH_PULSE_INTERVAL       = 1.2f;
-    public static final float LEYLINE_BREACH_PULSE_BASE           = 18f;
-    public static final float LEYLINE_BREACH_PULL_FORCE           = 2.5f;
-    public static final float LEYLINE_BREACH_AMPLIFY_BONUS        = 0.20f; // +20% magical damage taken
-    public static final float LEYLINE_BREACH_AMPLIFY_DURATION     = 2.5f;
-    public static final float LEYLINE_BREACH_OVERLOAD_RADIUS_MULT = 1.7f;
-    public static final float LEYLINE_BREACH_OVERLOAD_PULL_MULT   = 2.2f;
-    public static final float LEYLINE_BREACH_OVERLOAD_DAMAGE_MULT = 1.8f;
-    public static final float LEYLINE_BREACH_ROOT_DURATION        = 2f;
-
-    // ── Arcanist: Null Spike ability ──────────────────────────────────────────
-    public static final float NULL_SPIKE_MANA_COST            = 15f;
-    public static final float NULL_SPIKE_COOLDOWN             = 8f;
-    public static final float NULL_SPIKE_MAX_RANGE            = 22f;
-    public static final float NULL_SPIKE_PROJECTILE_SPEED     = 28f;
-    public static final float NULL_SPIKE_BASE_DAMAGE          = 35f;
-    public static final float NULL_SPIKE_STACK_BONUS          = 0.09f; // +9% damage per Resonance stack at fire
-    public static final float NULL_SPIKE_SPELLMARKED_DURATION = 4f;    // doubled when Overloaded
-    public static final float NULL_SPIKE_BURST_DAMAGE         = 25f;
-    public static final float NULL_SPIKE_BURST_RADIUS         = 4f;
+    // ── Arcanist: Runes (Rules of Runes + Runic Spelling; all placeholders) ──
+    // Rest levers: levelling levers, read through RuneAllowance so talents can raise them.
+    public static final int   RUNE_DAILY_BATCH_SIZE       = 10;   // fresh runes generated per rest
+    public static final int   RUNE_STABILIZE_RATE_BASE    = 2;    // conversions into the permanent pool per rest
+    public static final int   RUNE_STABLE_CAPACITY_BASE   = 10;   // ceiling on stabilized runes held
+    public static final int   RUNE_SPELL_SLOTS            = 4;
+    // Costs: mana paid = max(floor, sum of rune costs × (1 − discount × (INT − 10))).
+    public static final float RUNE_INT_DISCOUNT_PER_POINT = 0.02f; // uncapped by design; only the floor bounds it
+    public static final float RUNE_MANA_FLOOR             = 2f;
+    public static final float RUNE_PATTERN_EDIT_MANA_COST = 10f;  // recrafting a slot's spelling
+    public static final int   RUNE_CRAFT_SPOT_RADIUS      = 4;    // blocks to a workbench/campfire to edit spellings
+    public static final float RUNE_CAST_COOLDOWN          = 0.5f; // shared by every slot
+    // Effects: every modifier copy adds the same increment (linear repeats).
+    public static final float RUNE_BASE_DAMAGE             = 20f;
+    public static final float RUNE_POWER_PER_COPY          = 0.5f; // +50% damage per Power rune
+    public static final float RUNE_PROJECTILE_RANGE_PER_COPY = 20f;
+    public static final float RUNE_PROJECTILE_SPEED        = 28f;
+    public static final float RUNE_RADIUS_PER_COPY         = 2f;
+    public static final float RUNE_SELF_BURST_RADIUS       = 2.5f; // a spell without Projectile bursts around the caster
+    public static final float RUNE_DURATION_PER_COPY       = 3f;   // seconds of lingering zone per Duration rune
+    public static final float RUNE_ZONE_PULSE_INTERVAL     = 1f;
+    public static final float RUNE_ZONE_PULSE_FRACTION     = 0.35f; // each zone pulse deals this share of the hit
+    public static final float RUNE_ZONE_MIN_RADIUS         = 2f;
+    public static final float RUNE_OVERLOAD_DAMAGE_MULT    = 1.5f;
+    public static final float RUNE_OVERLOAD_RADIUS_MULT    = 1.4f;
+    // Element effects (Fire, Water); the other elements deal plain arcane damage for now.
+    public static final float RUNE_FIRE_BURN_DURATION      = 3f;
+    public static final float RUNE_FIRE_BURN_DPS_FRACTION  = 0.25f; // burn damage per second, as a share of the hit
+    public static final float RUNE_WATER_SLOW_DURATION     = 2.5f;
+    public static final float RUNE_WATER_SLOW_MAGNITUDE    = 0.5f;  // 50% move-speed reduction
 
     // ── Illusionist: Doubt passive ────────────────────────────────────────────
     public static final int   ILLUSIONIST_DOUBT_MAX_STACKS         = 3;

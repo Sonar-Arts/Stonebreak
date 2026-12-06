@@ -72,9 +72,9 @@ class OwningEntityManagerTest {
     }
 
     @Test
-    void aLeylineZoneInAnUnboundWorldLeavesTheGameSingletonAlone() {
-        LeylineBreachZone zone = new LeylineBreachZone(world, new Vector3d(0, 64, 0),
-                4f, 1f, 1f, 10f, false);
+    void aRuneZoneInAnUnboundWorldLeavesTheGameSingletonAlone() {
+        RuneZone zone = new RuneZone(world, new Vector3d(0, 64, 0),
+                com.stonebreak.player.combat.magic.runes.RuneType.FIRE, 4f, 5f, 1f, 10f);
 
         zone.update(1.0f);
 

@@ -319,12 +319,14 @@ public final class ClassRegistry {
    * Pure INT backliner built around Resonance: casting spells of different magic schools
    * builds Resonance stacks (0-4); at 4 the Arcanist is Overloaded and the next cast
    * unleashes an empowered variant, consuming all stacks. Repeating the same school
-   * builds nothing — each consecutive repeat is cheaper but weaker. Spells cost mana
-   * (WIS-driven pool). A rank in a path unlocks that path's ability for casting
-   * (R = Leyline Breach, F = Null Spike).
+   * builds nothing — each consecutive repeat is cheaper but weaker. Spells are runic
+   * spellings: element first, then modifiers, inscribed onto spell slots from the rune
+   * pouch; each element rune is a pseudo-school. Casting costs the slot's runes plus mana
+   * (WIS-driven pool, discounted by INT). A rank in any path unlocks Runic Spelling
+   * (slots cast on Z / X / V / B, the pouch opens on G).
    *
    * <p>Icon paths are null until art lands; intended:
-   * /ui/abilities/arcanist/Leyline_Breach.png, Null_Spike.png, Resonance.png.</p>
+   * /ui/abilities/arcanist/Runic_Spelling.png, Resonance.png.</p>
    */
   private static PlayerClassDefinition arcanist() {
     return new PlayerClassDefinition(
@@ -335,38 +337,28 @@ public final class ClassRegistry {
             + "one school grows cheap but sloppy.",
         List.of(
             new ClassAbility(
-                "Leyline Breach",
-                "Tear open a leyline at a targeted spot. The breach persists on the ground, "
-                    + "pulsing arcane damage that leaves enemies Amplified (taking increased "
-                    + "magical damage) while a constant vortex drags them toward its center. "
-                    + "Conjuration school; costs mana.\n"
-                    + "Overloaded: the breach widens dramatically, the vortex strengthens, "
-                    + "pulses hit far harder, and everything caught inside is rooted.",
-                1,
-                null
-            ),
-            new ClassAbility(
-                "Null Spike",
-                "Fire a fast arcane bolt that damages the first enemy struck and Spellmarks "
-                    + "it: the next arcane spell to hit detonates the mark for bonus damage. "
-                    + "Damage rises with your Resonance stacks at the moment of firing. "
-                    + "Arcana school; costs mana.\n"
-                    + "Overloaded: the spike pierces every enemy in its line (marks last "
-                    + "twice as long) and detonates in a radial burst where it ends.",
+                "Runic Spelling",
+                "Build spells from runes: an element (Fire, Water, Electricity, Wind, Momentum, "
+                    + "Luminosity) followed by modifiers (Projectile, Radius, Duration, Power), each "
+                    + "copy adding the same again. Inscribe runes from your pouch onto a spell slot "
+                    + "to arm it; casting spends the runes plus mana (the sum of the runes' costs, "
+                    + "discounted by INT). Runes refresh when you rest at a campfire or sleep through "
+                    + "the night, where some can be stabilized for good.\n"
+                    + "Overloaded: the spell hits harder and wider.",
                 1,
                 null
             )
         ),
         null,
         new CorePassive("Resonance",
-            "Alternating Magic Schools builds toward a free Overloaded cast.", null),
+            "Alternating spell elements builds toward an empowered Overloaded cast.", null),
         List.of(
             path("arcanist", 0, 0, "Conjurer", "Leans into Conjuration: zones and summoned structures.",
                 node(PASSIVE, "Lingering Breach", "Leyline Breach persists 50% longer."),
                 node(ABILITY, "Arcane Lattice", "Conjure a barrier that blocks projectiles."),
                 node(MODIFIER, "Leyline Breach: Undertow", "The Breach pulls enemies toward its center."),
                 node(CAPSTONE, "Ley Nexus", "Two active Breaches link and damage anything between them.")),
-            path("arcanist", 1, 1, "Nullifier", "Leans into Arcana: strip and silence magic.",
+            path("arcanist", 1, 0, "Nullifier", "Leans into Arcana: strip and silence magic.",
                 node(PASSIVE, "Unravel", "Arcana hits remove one buff from the target."),
                 node(ABILITY, "Null Field", "An area where enemy spells cost more and cast slower."),
                 node(MODIFIER, "Null Spike: Pierce", "Null Spike passes through all targets in a line."),

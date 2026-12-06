@@ -33,10 +33,10 @@ final class GameplayKeyHandler {
 
     /**
      * Class ability casts on shared keys: R = Rampage (Berserker) / Snare (Ranger) /
-     * Leyline Breach (Arcanist) / Mirrored Deceit (Illusionist) / Shadow Step (Rogue),
-     * F = Skull Crusher / Culling Shot / Null Spike / Fracture / Caltrop Scatter.
-     * Every controller self-gates on the selected class and CP unlock, so each press
-     * acts through at most one class and is harmless for the others.
+     * Mirrored Deceit (Illusionist) / Shadow Step (Rogue), F = Skull Crusher / Culling Shot /
+     * Fracture / Caltrop Scatter; the Arcanist casts its spell slots on their own keys
+     * (Z/X/V/B by default). Every controller self-gates on the selected class and unlock, so
+     * each press acts through at most one class and is harmless for the others.
      */
     void pollClassAbilityKeys(Player player) {
         if (Game.getInstance().getState() != GameState.PLAYING) {
@@ -44,13 +44,15 @@ final class GameplayKeyHandler {
             // transition back into PLAYING still casts immediately.
             keys.reset(GameplayAction.ABILITY_PRIMARY);
             keys.reset(GameplayAction.ABILITY_SECONDARY);
+            for (int i = 0; GameplayAction.spellSlot(i) != null; i++) {
+                keys.reset(GameplayAction.spellSlot(i));
+            }
             return;
         }
 
         if (keys.pressedOnce(GameplayAction.ABILITY_PRIMARY)) {
             player.getBerserkerAbilities().tryCastRampage(player);
             player.getRangerAbilities().tryCastSnare(player);
-            player.getArcanistAbilities().tryCastLeylineBreach(player);
             player.getIllusionistAbilities().tryCastMirroredDeceit(player);
             player.getRogueAbilities().tryCastShadowStep(player);
         }
@@ -58,9 +60,14 @@ final class GameplayKeyHandler {
         if (keys.pressedOnce(GameplayAction.ABILITY_SECONDARY)) {
             player.getBerserkerAbilities().tryCastSkullCrusher(player, player.getRaycastEngine());
             player.getRangerAbilities().tryCastCullingShot(player);
-            player.getArcanistAbilities().tryCastNullSpike(player);
             player.getIllusionistAbilities().tryCastFracture(player);
             player.getRogueAbilities().tryCastCaltropScatter(player);
+        }
+
+        for (int i = 0; GameplayAction.spellSlot(i) != null; i++) {
+            if (keys.pressedOnce(GameplayAction.spellSlot(i))) {
+                player.getArcanistAbilities().tryCastSlot(player, i);
+            }
         }
     }
 

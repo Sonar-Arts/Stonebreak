@@ -95,7 +95,8 @@ class ClassTreeRulesTest {
     @Test
     void everyCoreAbilityComesFromAPath() {
         for (PlayerClassDefinition cls : ClassRegistry.ALL) {
-            assertEquals(2, cls.abilities().size(), cls.id());
+            // the Arcanist has one core ability, Runic Spelling: its spells are built from runes
+            assertEquals("arcanist".equals(cls.id()) ? 1 : 2, cls.abilities().size(), cls.id());
             for (int i = 0; i < cls.abilities().size(); i++) {
                 assertFalse(ClassRegistry.pathsGranting(ClassRegistry.coreKey(cls.id(), i)).isEmpty(),
                     cls.id() + " ability " + i + " has a path");
@@ -105,6 +106,8 @@ class ClassTreeRulesTest {
             .map(TalentPath::name).toList());
         assertEquals(List.of("Hunter", "Marksman"), ClassRegistry.pathsGranting("ranger:1").stream()
             .map(TalentPath::name).toList());
+        assertEquals(List.of("Conjurer", "Nullifier", "Overcharger"), ClassRegistry.pathsGranting("arcanist:0").stream()
+            .map(TalentPath::name).toList(), "every Arcanist path grants Runic Spelling");
     }
 
     @Test

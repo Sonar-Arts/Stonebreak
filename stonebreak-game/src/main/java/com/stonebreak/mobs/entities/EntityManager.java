@@ -455,26 +455,20 @@ public class EntityManager {
         return arrow;
     }
 
-    /**
-     * Spawns a Null Spike projectile aimed in the given direction. Damage, Spellmark
-     * duration, pierce, and burst damage are precomputed by the casting ability.
-     */
-    public NullSpikeProjectile spawnNullSpike(Vector3dc position, Vector3f direction,
-            float damagePerHit, float spellmarkDuration, boolean pierce, float burstDamage) {
-        NullSpikeProjectile spike = new NullSpikeProjectile(world, position, direction,
-            damagePerHit, spellmarkDuration, pierce, burstDamage);
-        queue(spike);
-        return spike;
+    /** Spawns a runic spell bolt; every number is precomputed by the cast ({@code RuneEffectCompiler}). */
+    public RuneBolt spawnRuneBolt(Vector3dc position, Vector3f direction,
+            com.stonebreak.player.combat.magic.runes.RuneType element, float damage, float range,
+            float radius, float zoneDuration, float pulseDamage) {
+        RuneBolt bolt = new RuneBolt(world, position, direction, element, damage, range, radius,
+            zoneDuration, pulseDamage);
+        queue(bolt);
+        return bolt;
     }
 
-    /**
-     * Spawns a Leyline Breach zone at a ground position. Radius, pull force, pulse
-     * damage, and duration are precomputed by the casting ability.
-     */
-    public LeylineBreachZone spawnLeylineBreachZone(Vector3dc position, float radius,
-            float pullForce, float pulseDamage, float duration, boolean overloaded) {
-        LeylineBreachZone zone = new LeylineBreachZone(world, position, radius,
-            pullForce, pulseDamage, duration, overloaded);
+    /** Spawns a runic spell's area: a burst, a blast, or a lingering zone ({@code duration} > 0). */
+    public RuneZone spawnRuneZone(Vector3dc position, com.stonebreak.player.combat.magic.runes.RuneType element,
+            float radius, float hitDamage, float pulseDamage, float duration) {
+        RuneZone zone = new RuneZone(world, position, element, radius, hitDamage, pulseDamage, duration);
         queue(zone);
         return zone;
     }

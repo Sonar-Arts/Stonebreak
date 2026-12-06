@@ -142,6 +142,9 @@ public final class WorldLifecycle {
                 cursorToInventory(game.getChestScreen().getController().getInputManager(), game);
                 game.getChestScreen().close();
             }
+            if (game.getRuneScreen() != null && game.getRuneScreen().isVisible()) {
+                game.getRuneScreen().close(); // nothing to hand back: a carried rune never left the pouch
+            }
             if (game.getInventoryScreen() != null) game.getInventoryScreen().returnHeldItemsToPlayer();
         } catch (RuntimeException e) {
             System.err.println("[WORLD-ISOLATION] Error returning crafting grids: " + e.getMessage());

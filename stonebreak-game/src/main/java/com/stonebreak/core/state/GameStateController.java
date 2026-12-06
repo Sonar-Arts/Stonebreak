@@ -199,7 +199,7 @@ public final class GameStateController {
                  WORLD_SELECT, CHARACTER_CREATION, TERRAIN_MAPPER, STATISTICS, GLOSSARY -> paused = true;
             // FOCUS_BATTLE keeps its own clock (GameLoop ticks FocusBattle instead of the world), so it
             // is never "paused"; opening the pause menu over it switches to PAUSED like any other state.
-            case PLAYING, INVENTORY_UI, RECIPE_BOOK_UI, CHARACTER_SHEET_UI, FURNACE_UI, CHEST_UI,
+            case PLAYING, INVENTORY_UI, RECIPE_BOOK_UI, CHARACTER_SHEET_UI, FURNACE_UI, CHEST_UI, RUNES_UI,
                  FOCUS_BATTLE -> paused = false;
         }
     }
@@ -389,6 +389,30 @@ public final class GameStateController {
         }
     }
 
+    /**
+     * Opens the Arcanist's Runes screen from live gameplay; nothing for anyone else. {@code source}
+     * says whether this may be a rest (a campfire, a slept-through night) or only the pouch.
+     */
+    public void openRuneScreen(com.stonebreak.ui.runes.RuneScreenController.Source source) {
+        com.stonebreak.ui.runes.RuneScreen runeScreen = game.getRuneScreen();
+        com.stonebreak.player.Player player = Game.getPlayer();
+        if (runeScreen != null && player != null && currentState == GameState.PLAYING && !paused
+                && com.stonebreak.player.combat.arcanist.ArcanistAbilityController.isArcanist(player.getCharacterStats())) {
+            setState(GameState.RUNES_UI);
+            runeScreen.open(source);
+        }
+    }
+
+    public void closeRuneScreen() {
+        com.stonebreak.ui.runes.RuneScreen runeScreen = game.getRuneScreen();
+        if (runeScreen != null && runeScreen.isVisible()) {
+            runeScreen.close();
+            if (currentState == GameState.RUNES_UI) {
+                setState(GameState.PLAYING);
+            }
+        }
+    }
+
     /** Enters the Focus battle state. Only from live gameplay; the coordinator owns everything else. */
     public void openFocusBattle() {
         if (currentState == GameState.PLAYING && !paused) {
@@ -500,6 +524,7 @@ public final class GameStateController {
         closeWorkbenchScreen();
         closeFurnaceScreen();
         closeChestScreen();
+        closeRuneScreen();
         endRpgSession();
         com.stonebreak.ui.saveChanges.SaveChangesDialog saveChangesDialog = game.getSaveChangesDialog();
         if (saveChangesDialog != null) {

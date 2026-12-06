@@ -18,9 +18,9 @@ import io.netty.buffer.ByteBuf;
  * <ul>
  *   <li>{@link #KIND_ARROW}: v = full velocity (speed encodes bow draw); no params</li>
  *   <li>{@link #KIND_FIRE_BOLT}: v = direction; no params</li>
- *   <li>{@link #KIND_NULL_SPIKE}: v = direction; params = [damagePerHit, spellmarkDuration, pierce(0/1), burstDamage]</li>
- *   <li>{@link #KIND_LEYLINE_BREACH}: (x,y,z) = zone center, v unused; params = [radius, pullForce, pulseDamage, duration, overloaded(0/1)]</li>
  *   <li>{@link #KIND_CALTROP}: (x,y,z) = ground pos, v unused; params = [duration]</li>
+ *   <li>{@link #KIND_RUNE_BOLT}: v = direction; params = [element, damage, range, radius, zoneDuration, pulseDamage]</li>
+ *   <li>{@link #KIND_RUNE_ZONE}: (x,y,z) = zone center, v unused; params = [element, damage, radius, duration, pulseDamage]</li>
  * </ul>
  *
  * <p>{@code seq} numbers an arrow ({@link SequencedIntent}): the client took the arrow out of
@@ -32,11 +32,14 @@ public record ProjectileSpawnC2S(byte kind, double x, double y, double z,
 
     public static final byte KIND_ARROW = 1;
     public static final byte KIND_FIRE_BOLT = 2;
-    public static final byte KIND_NULL_SPIKE = 3;
-    public static final byte KIND_LEYLINE_BREACH = 4;
+    // 3 and 4 were Null Spike and Leyline Breach (replaced by runic spells): never reuse them.
     public static final byte KIND_CALTROP = 5;
+    /** An Arcanist runic spell with Projectile runes. {@code element} is a RuneType ordinal. */
+    public static final byte KIND_RUNE_BOLT = 6;
+    /** An Arcanist runic spell's area at a point: a self-burst or a lingering zone. */
+    public static final byte KIND_RUNE_ZONE = 7;
 
-    /** Params bound (largest kind uses 5). */
+    /** Params bound (largest kind uses 6). */
     public static final int MAX_PARAMS = 8;
 
     /** An unnumbered launch. */

@@ -66,6 +66,8 @@ import java.util.function.Consumer;
  *       ({@link com.stonebreak.ui.runtime.contracts.CraftingContracts}, #300)</td></tr>
  *   <tr><td>{@code stonebreak:chest} 1</td><td>collection {@code chest} ({@code chest:0..26}) of the
  *       open chest ({@link com.stonebreak.ui.runtime.contracts.ChestContracts})</td></tr>
+ *   <tr><td>{@code stonebreak:runes} 1</td><td>root {@code runes}: the Arcanist's rune pouch, spell slots
+ *       and rest plan ({@link com.stonebreak.ui.runtime.contracts.RuneContracts})</td></tr>
  *   <tr><td>{@code stonebreak:player.character} 1, {@code stonebreak:screen.inventory} 1</td><td>root
  *       {@code character} (the inventory's side columns) and {@code .tab {tab}}
  *       ({@link com.stonebreak.ui.runtime.contracts.InventoryContracts}, #300)</td></tr>
@@ -226,7 +228,8 @@ public final class GameUiHost {
             com.stonebreak.ui.runtime.contracts.ModelSetupContracts.Services,
             com.stonebreak.ui.runtime.contracts.CharacterCreationContracts.Services,
             com.stonebreak.ui.runtime.contracts.CharacterSheetContracts.Services,
-            com.stonebreak.ui.runtime.contracts.BattleHudContracts.Services {
+            com.stonebreak.ui.runtime.contracts.BattleHudContracts.Services,
+            com.stonebreak.ui.runtime.contracts.RuneContracts.Services {
         void resume();
 
         void openStatistics();
@@ -356,6 +359,7 @@ public final class GameUiHost {
     private final SettingsMenuContracts settingsMenu;
     private final com.stonebreak.ui.runtime.contracts.CraftingContracts crafting;
     private final com.stonebreak.ui.runtime.contracts.ChestContracts chest;
+    private final com.stonebreak.ui.runtime.contracts.RuneContracts runes;
     private final com.stonebreak.ui.runtime.contracts.InventoryContracts inventoryScreen;
     private final com.stonebreak.ui.runtime.contracts.HudContracts hud;
     private final com.stonebreak.ui.runtime.contracts.CrosshairContracts crosshair;
@@ -400,6 +404,7 @@ public final class GameUiHost {
         worldSelect = new WorldSelectContracts(host, services);
         settingsMenu = new SettingsMenuContracts(host, services);
         chest = new com.stonebreak.ui.runtime.contracts.ChestContracts(host, services::openContainer);
+        runes = new com.stonebreak.ui.runtime.contracts.RuneContracts(host, services);
         crafting = new com.stonebreak.ui.runtime.contracts.CraftingContracts(host, services::openContainer,
             services::openRecipeBook);
         inventoryScreen = new com.stonebreak.ui.runtime.contracts.InventoryContracts(host, services);
@@ -635,6 +640,7 @@ public final class GameUiHost {
         ContainerSlotInput screen = services.openContainer();
         crafting.poll();
         chest.poll();
+        runes.poll();
         inventoryScreen.poll();
         hud.poll();
         crosshair.poll();
@@ -683,6 +689,7 @@ public final class GameUiHost {
         carried.set(SlotRecords.emptyStack());
         crafting.clear();
         chest.clear();
+        runes.clear();
         inventoryScreen.clear();
         hud.clear();
         worldHud.clear();
@@ -1434,6 +1441,29 @@ public final class GameUiHost {
             Game game = Game.getInstance();
             var screen = game == null ? null : game.getGlossaryScreen();
             return screen != null && screen.isVisible() ? screen : null;
+        }
+
+        @Override
+        public com.stonebreak.ui.runes.RuneScreenController runeScreen() {
+            Game game = Game.getInstance();
+            var screen = game == null ? null : game.getRuneScreen();
+            return screen != null && screen.isVisible() ? screen.getController() : null;
+        }
+
+        @Override
+        public String closeRuneScreen() {
+            if (runeScreen() == null) {
+                return "no runes screen is showing";
+            }
+            Game.getInstance().closeRuneScreen();
+            return null;
+        }
+
+        @Override
+        public int intelligence() {
+            var player = Game.getPlayer();
+            return player == null || player.getCharacterStats() == null ? 10
+                : player.getCharacterStats().getIntelligence();
         }
 
         @Override

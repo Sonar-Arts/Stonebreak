@@ -389,6 +389,23 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
 
     public boolean isSleeping() { return sleepingIn != null; }
 
+    private final com.stonebreak.player.sleep.NightRestWatcher nightRest =
+            new com.stonebreak.player.sleep.NightRestWatcher();
+    private Runnable onSleptThroughNight = () -> { };
+
+    /** Runs when this player wakes from a slept-through night (the Arcanist's rest, #runes). */
+    public void setOnSleptThroughNight(Runnable hook) {
+        this.onSleptThroughNight = hook == null ? () -> { } : hook;
+    }
+
+    /** Once per tick, after {@link #sleepTick}: notices a night slept through. */
+    void nightRestTick(float deltaTime) {
+        com.stonebreak.world.TimeOfDay time = com.stonebreak.core.Game.getTimeOfDay();
+        if (time != null && nightRest.update(isSleeping(), time.getDay(), deltaTime)) {
+            onSleptThroughNight.run();
+        }
+    }
+
     /**
      * Follows the server's word on whether this player is asleep, once per tick. Lying down steps into the bed's
      * cell (where the sleeping pose is authored from, and where the server expects a sleeper to stay) and shows the
@@ -652,6 +669,9 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
 
     // Arcanist
     public ArcanistAbilityController getArcanistAbilities() { return c.arcanistAbilities; }
+
+    /** The Arcanist's runes: the fresh and stable pools and the spell slots. */
+    public com.stonebreak.player.combat.magic.runes.RunePouch getRunePouch() { return c.runePouch; }
 
     // Illusionist
     public IllusionistAbilityController getIllusionistAbilities() { return c.illusionistAbilities; }

@@ -15,7 +15,7 @@ import org.joml.Vector3f;
  * flat-foots the first creature to step on it, then is consumed. The Rogue is immune by construction:
  * caltrops only test living entities (mobs), and the player is not one of them.
  *
- * <p>Detached from the caster and dumb, in the spirit of {@link LeylineBreachZone}: it owns only its
+ * <p>Detached from the caster and dumb, in the spirit of {@link RuneZone}: it owns only its
  * lifetime and the single contact check.</p>
  */
 public class CaltropCluster extends Entity {

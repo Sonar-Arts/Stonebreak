@@ -181,6 +181,7 @@ These apply to every row unless the row says otherwise.
 | workbench | screen | `ui.workbench.WorkbenchScreen` | per-world | migrated |
 | furnace | screen | `ui.furnace.FurnaceScreen` | per-world | migrated |
 | chest | screen | `ui.chest.ChestScreen` (document-native: `chest.sbui` from the start, no legacy renderer) | per-world | n/a |
+| runes | screen | `ui.runes.RuneScreen` (document-native: `runes.omui` from the start, no legacy renderer) | per-world | n/a |
 | recipe-book | overlay | `ui.recipeScreen.RecipeScreen` | per-world | migrated |
 | recipe-book-tooltip | tooltip | `ui.recipeScreen.RecipeScreen` (the document router tooltip) | per-world | migrated |
 | character-sheet | screen | `ui.characterScreen.CharacterScreen` | per-world | migrated |
@@ -1217,6 +1218,17 @@ These are never to be dropped. Each needs a host-code draw provider, a native sl
   `UiArchiveTool`: the crucible band replaced by a 9×3 `chest` grid bound to `stonebreak:chest` 1). There was never a
   legacy renderer to migrate from, so there is no fidelity baseline or MigrationGate; `ChestDocumentTest` opens the
   shipped document on a real `GameUiHost` and moves a stack through its slot addresses.
+
+### runes
+
+- **Owner:** `com.stonebreak.ui.runes.RuneScreen` with `RuneScreenController` (every rule; no GL) and the presentation
+  `RuneDocument`, bound to `stonebreak:runes` 1 (`RuneContracts`).
+- **Entry:** G (`UiToggleKeyHandler.pollRunePouchToggle`, the pouch only), an empty-handed right-click on a CAMPFIRE
+  (`WorldMouseHandler`, may rest), or waking from a slept-through night (`Player.nightRestTick`, may rest) →
+  `GSC.openRuneScreen`, Arcanists only. RUNES_UI is **unpaused**, like the chest; Escape and G close it.
+- **Status n/a:** born as a document (`screens/runes.omui`, hand-authored while the Open Mason MCP was offline: tabs
+  Pouch and Rest, fixed rows indexed into the `runes` root). There was never a legacy renderer to migrate from, so there is
+  no fidelity baseline or MigrationGate; `RuneDocumentTest` opens the shipped document on a real `GameUiHost`.
 
 ### recipe-book
 - **Kind:** overlay (full panel over the hotbar).

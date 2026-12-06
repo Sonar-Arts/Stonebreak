@@ -66,6 +66,7 @@ public final class GameScreens {
     private WorkbenchScreen workbenchScreen;
     private FurnaceScreen furnaceScreen;
     private com.stonebreak.ui.chest.ChestScreen chestScreen;
+    private com.stonebreak.ui.runes.RuneScreen runeScreen;
     private RecipeScreen recipeScreen;
 
     /**
@@ -202,6 +203,21 @@ public final class GameScreens {
         chestScreen = new com.stonebreak.ui.chest.ChestScreen(game, player.getInventory(), inputHandler);
         chestScreen.setPresentation(new com.stonebreak.ui.chest.ChestDocument(
                 com.stonebreak.ui.runtime.screens.DocumentScreenHost.get()));
+        runeScreen = new com.stonebreak.ui.runes.RuneScreen(new com.stonebreak.ui.runes.RuneScreenController(
+                new com.stonebreak.ui.runes.RuneScreenController.Context(
+                        player.getRunePouch(),
+                        player.getManaController(),
+                        () -> com.stonebreak.player.combat.magic.runes.RestParams.forCharacter(player.getCharacterStats()),
+                        () -> {
+                            var time = Game.getTimeOfDay();
+                            return time == null ? 0L : time.getDay();
+                        },
+                        () -> com.stonebreak.ui.runes.RuneCraftSpots.near(Game.getWorld(), player.getPosition(),
+                                com.stonebreak.player.PlayerConstants.RUNE_CRAFT_SPOT_RADIUS))));
+        runeScreen.setPresentation(new com.stonebreak.ui.runes.RuneDocument(
+                com.stonebreak.ui.runtime.screens.DocumentScreenHost.get()));
+        // Waking from a slept-through night is an Arcanist's rest.
+        player.setOnSleptThroughNight(() -> game.openRuneScreen(com.stonebreak.ui.runes.RuneScreenController.Source.BED));
         // The shipped workbench screen (#300), same rules.
         workbenchScreen.setPresentation(new com.stonebreak.ui.runtime.screens.ContainerDocument(
                 WorkbenchScreen.DOCUMENT_ID, com.stonebreak.ui.runtime.screens.DocumentScreenHost.get()));
@@ -302,6 +318,10 @@ public final class GameScreens {
 
     public com.stonebreak.ui.chest.ChestScreen chestScreen() {
         return chestScreen;
+    }
+
+    public com.stonebreak.ui.runes.RuneScreen runeScreen() {
+        return runeScreen;
     }
 
     public RecipeScreen recipeScreen() {

@@ -50,7 +50,8 @@
     "ccOutfit": "stonebreak:screen.character-creation",
     "characterSheet": "stonebreak:screen.character-sheet",
     "battleHud": "stonebreak:battle",
-    "debugFrame": "stonebreak:debug"
+    "debugFrame": "stonebreak:debug",
+    "runes": "stonebreak:runes"
   },
   "data": {
     "session": {
@@ -1914,6 +1915,439 @@
         7.17,
         7.5
       ]
+    },
+    "runes": {
+      "open": true,
+      "tab": "pouch",
+      "canRest": true,
+      "canEdit": true,
+      "message": "",
+      "mana": "Mana 42 / 60",
+      "carried": {
+        "shown": false,
+        "glyph": "",
+        "color": "#00000000"
+      },
+      "fresh": [
+        {
+          "id": "fresh:FIRE",
+          "name": "Fire",
+          "glyph": "Fi",
+          "color": "#E8572A",
+          "count": "3",
+          "has": true
+        },
+        {
+          "id": "fresh:WATER",
+          "name": "Water",
+          "glyph": "Wa",
+          "color": "#3C8DE0",
+          "count": "2",
+          "has": true
+        },
+        {
+          "id": "fresh:ELECTRICITY",
+          "name": "Electricity",
+          "glyph": "El",
+          "color": "#E8D23A",
+          "count": "0",
+          "has": false
+        },
+        {
+          "id": "fresh:WIND",
+          "name": "Wind",
+          "glyph": "Wi",
+          "color": "#9AD9B4",
+          "count": "0",
+          "has": false
+        },
+        {
+          "id": "fresh:MOMENTUM",
+          "name": "Momentum",
+          "glyph": "Mo",
+          "color": "#B07AD8",
+          "count": "0",
+          "has": false
+        },
+        {
+          "id": "fresh:LUMINOSITY",
+          "name": "Luminosity",
+          "glyph": "Lu",
+          "color": "#FFF4C8",
+          "count": "0",
+          "has": false
+        },
+        {
+          "id": "fresh:PROJECTILE",
+          "name": "Projectile",
+          "glyph": "Pr",
+          "color": "#B8B8B8",
+          "count": "3",
+          "has": true
+        },
+        {
+          "id": "fresh:RADIUS",
+          "name": "Radius",
+          "glyph": "Ra",
+          "color": "#B8B8B8",
+          "count": "0",
+          "has": false
+        },
+        {
+          "id": "fresh:DURATION",
+          "name": "Duration",
+          "glyph": "Du",
+          "color": "#B8B8B8",
+          "count": "2",
+          "has": true
+        },
+        {
+          "id": "fresh:POWER",
+          "name": "Power",
+          "glyph": "Po",
+          "color": "#B8B8B8",
+          "count": "0",
+          "has": false
+        }
+      ],
+      "stable": [
+        {
+          "id": "stable:FIRE",
+          "name": "Fire",
+          "glyph": "Fi",
+          "color": "#E8572A",
+          "count": "2",
+          "has": true
+        },
+        {
+          "id": "stable:WATER",
+          "name": "Water",
+          "glyph": "Wa",
+          "color": "#3C8DE0",
+          "count": "1",
+          "has": true
+        },
+        {
+          "id": "stable:ELECTRICITY",
+          "name": "Electricity",
+          "glyph": "El",
+          "color": "#E8D23A",
+          "count": "0",
+          "has": false
+        },
+        {
+          "id": "stable:WIND",
+          "name": "Wind",
+          "glyph": "Wi",
+          "color": "#9AD9B4",
+          "count": "0",
+          "has": false
+        },
+        {
+          "id": "stable:MOMENTUM",
+          "name": "Momentum",
+          "glyph": "Mo",
+          "color": "#B07AD8",
+          "count": "0",
+          "has": false
+        },
+        {
+          "id": "stable:LUMINOSITY",
+          "name": "Luminosity",
+          "glyph": "Lu",
+          "color": "#FFF4C8",
+          "count": "0",
+          "has": false
+        },
+        {
+          "id": "stable:PROJECTILE",
+          "name": "Projectile",
+          "glyph": "Pr",
+          "color": "#B8B8B8",
+          "count": "1",
+          "has": true
+        },
+        {
+          "id": "stable:RADIUS",
+          "name": "Radius",
+          "glyph": "Ra",
+          "color": "#B8B8B8",
+          "count": "0",
+          "has": false
+        },
+        {
+          "id": "stable:DURATION",
+          "name": "Duration",
+          "glyph": "Du",
+          "color": "#B8B8B8",
+          "count": "0",
+          "has": false
+        },
+        {
+          "id": "stable:POWER",
+          "name": "Power",
+          "glyph": "Po",
+          "color": "#B8B8B8",
+          "count": "1",
+          "has": true
+        }
+      ],
+      "palette": [
+        {
+          "id": "palette:FIRE",
+          "name": "Fire",
+          "glyph": "Fi",
+          "color": "#E8572A",
+          "count": "",
+          "has": true
+        },
+        {
+          "id": "palette:WATER",
+          "name": "Water",
+          "glyph": "Wa",
+          "color": "#3C8DE0",
+          "count": "",
+          "has": true
+        },
+        {
+          "id": "palette:ELECTRICITY",
+          "name": "Electricity",
+          "glyph": "El",
+          "color": "#E8D23A",
+          "count": "",
+          "has": true
+        },
+        {
+          "id": "palette:WIND",
+          "name": "Wind",
+          "glyph": "Wi",
+          "color": "#9AD9B4",
+          "count": "",
+          "has": true
+        },
+        {
+          "id": "palette:MOMENTUM",
+          "name": "Momentum",
+          "glyph": "Mo",
+          "color": "#B07AD8",
+          "count": "",
+          "has": true
+        },
+        {
+          "id": "palette:LUMINOSITY",
+          "name": "Luminosity",
+          "glyph": "Lu",
+          "color": "#FFF4C8",
+          "count": "",
+          "has": true
+        },
+        {
+          "id": "palette:PROJECTILE",
+          "name": "Projectile",
+          "glyph": "Pr",
+          "color": "#B8B8B8",
+          "count": "",
+          "has": true
+        },
+        {
+          "id": "palette:RADIUS",
+          "name": "Radius",
+          "glyph": "Ra",
+          "color": "#B8B8B8",
+          "count": "",
+          "has": true
+        },
+        {
+          "id": "palette:DURATION",
+          "name": "Duration",
+          "glyph": "Du",
+          "color": "#B8B8B8",
+          "count": "",
+          "has": true
+        },
+        {
+          "id": "palette:POWER",
+          "name": "Power",
+          "glyph": "Po",
+          "color": "#B8B8B8",
+          "count": "",
+          "has": true
+        }
+      ],
+      "slots": [
+        {
+          "id": "slot:0",
+          "key": "Z",
+          "name": "Fire + Projectile",
+          "runes": "[Fi] [Pr]",
+          "status": "ready",
+          "cost": "8 mana",
+          "armed": true,
+          "editing": false
+        },
+        {
+          "id": "slot:1",
+          "key": "X",
+          "name": "Water + Duration + Radius",
+          "runes": "[Wa] (Du) (Ra)",
+          "status": "1/3 inscribed",
+          "cost": "11 mana",
+          "armed": false,
+          "editing": true
+        },
+        {
+          "id": "slot:2",
+          "key": "V",
+          "name": "(no spelling)",
+          "runes": "",
+          "status": "empty",
+          "cost": "",
+          "armed": false,
+          "editing": false
+        },
+        {
+          "id": "slot:3",
+          "key": "B",
+          "name": "(no spelling)",
+          "runes": "",
+          "status": "empty",
+          "cost": "",
+          "armed": false,
+          "editing": false
+        }
+      ],
+      "draft": {
+        "text": "Water + Duration + Radius",
+        "cost": "11 mana",
+        "problem": ""
+      },
+      "rest": {
+        "rows": [
+          {
+            "id": "rest:FIRE",
+            "name": "Fire",
+            "glyph": "Fi",
+            "color": "#E8572A",
+            "candidates": "3",
+            "keep": "1",
+            "swapIn": "0",
+            "stored": "2",
+            "swapOut": "0",
+            "batch": "3"
+          },
+          {
+            "id": "rest:WATER",
+            "name": "Water",
+            "glyph": "Wa",
+            "color": "#3C8DE0",
+            "candidates": "2",
+            "keep": "0",
+            "swapIn": "0",
+            "stored": "1",
+            "swapOut": "0",
+            "batch": "2"
+          },
+          {
+            "id": "rest:ELECTRICITY",
+            "name": "Electricity",
+            "glyph": "El",
+            "color": "#E8D23A",
+            "candidates": "0",
+            "keep": "0",
+            "swapIn": "0",
+            "stored": "0",
+            "swapOut": "0",
+            "batch": "0"
+          },
+          {
+            "id": "rest:WIND",
+            "name": "Wind",
+            "glyph": "Wi",
+            "color": "#9AD9B4",
+            "candidates": "0",
+            "keep": "0",
+            "swapIn": "0",
+            "stored": "0",
+            "swapOut": "0",
+            "batch": "0"
+          },
+          {
+            "id": "rest:MOMENTUM",
+            "name": "Momentum",
+            "glyph": "Mo",
+            "color": "#B07AD8",
+            "candidates": "0",
+            "keep": "0",
+            "swapIn": "0",
+            "stored": "0",
+            "swapOut": "0",
+            "batch": "0"
+          },
+          {
+            "id": "rest:LUMINOSITY",
+            "name": "Luminosity",
+            "glyph": "Lu",
+            "color": "#FFF4C8",
+            "candidates": "0",
+            "keep": "0",
+            "swapIn": "0",
+            "stored": "0",
+            "swapOut": "0",
+            "batch": "0"
+          },
+          {
+            "id": "rest:PROJECTILE",
+            "name": "Projectile",
+            "glyph": "Pr",
+            "color": "#B8B8B8",
+            "candidates": "3",
+            "keep": "0",
+            "swapIn": "0",
+            "stored": "1",
+            "swapOut": "0",
+            "batch": "3"
+          },
+          {
+            "id": "rest:RADIUS",
+            "name": "Radius",
+            "glyph": "Ra",
+            "color": "#B8B8B8",
+            "candidates": "0",
+            "keep": "0",
+            "swapIn": "0",
+            "stored": "0",
+            "swapOut": "0",
+            "batch": "0"
+          },
+          {
+            "id": "rest:DURATION",
+            "name": "Duration",
+            "glyph": "Du",
+            "color": "#B8B8B8",
+            "candidates": "2",
+            "keep": "0",
+            "swapIn": "0",
+            "stored": "0",
+            "swapOut": "0",
+            "batch": "2"
+          },
+          {
+            "id": "rest:POWER",
+            "name": "Power",
+            "glyph": "Po",
+            "color": "#B8B8B8",
+            "candidates": "0",
+            "keep": "0",
+            "swapIn": "0",
+            "stored": "1",
+            "swapOut": "0",
+            "batch": "0"
+          }
+        ],
+        "summary": "Stabilize 1 / 2   Swaps 0 / 0   Stored 5 / 10   Tomorrow 10 / 10",
+        "problem": "",
+        "ready": true
+      }
     }
   },
   "editable": {
@@ -3666,6 +4100,78 @@
         "y": "number",
         "button": "number"
       }
+    },
+    "stonebreak:runes.pick": {
+      "contract": "stonebreak:runes",
+      "params": {
+        "pool": "string",
+        "index": "int"
+      },
+      "reentrancy": "parallel"
+    },
+    "stonebreak:runes.inscribe": {
+      "contract": "stonebreak:runes",
+      "params": {
+        "slot": "int"
+      },
+      "reentrancy": "parallel"
+    },
+    "stonebreak:runes.drop": {
+      "contract": "stonebreak:runes",
+      "reentrancy": "parallel"
+    },
+    "stonebreak:runes.tab": {
+      "contract": "stonebreak:runes",
+      "params": {
+        "tab": "string"
+      },
+      "reentrancy": "parallel"
+    },
+    "stonebreak:runes.edit": {
+      "contract": "stonebreak:runes",
+      "params": {
+        "slot": "int"
+      },
+      "reentrancy": "parallel"
+    },
+    "stonebreak:runes.draft-add": {
+      "contract": "stonebreak:runes",
+      "params": {
+        "index": "int"
+      },
+      "reentrancy": "parallel"
+    },
+    "stonebreak:runes.draft-remove": {
+      "contract": "stonebreak:runes",
+      "reentrancy": "parallel"
+    },
+    "stonebreak:runes.draft-clear": {
+      "contract": "stonebreak:runes",
+      "reentrancy": "parallel"
+    },
+    "stonebreak:runes.draft-save": {
+      "contract": "stonebreak:runes",
+      "reentrancy": "parallel"
+    },
+    "stonebreak:runes.draft-cancel": {
+      "contract": "stonebreak:runes",
+      "reentrancy": "parallel"
+    },
+    "stonebreak:runes.step": {
+      "contract": "stonebreak:runes",
+      "params": {
+        "column": "string",
+        "index": "int",
+        "delta": "int"
+      },
+      "reentrancy": "parallel"
+    },
+    "stonebreak:runes.rest": {
+      "contract": "stonebreak:runes",
+      "reentrancy": "parallel"
+    },
+    "stonebreak:runes.close": {
+      "contract": "stonebreak:runes"
     }
   }
 }

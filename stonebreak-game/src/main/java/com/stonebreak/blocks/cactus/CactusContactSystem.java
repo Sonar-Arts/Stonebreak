@@ -14,7 +14,7 @@ import com.stonebreak.world.World;
  * a render-only client never ticks it: mob shadows aren't damaged locally
  * (LivingEntityCombat forwards the intent instead of mutating).
  *
- * <p>Pulse pattern follows {@code LeylineBreachZone} (accumulate a timer, pulse on the
+ * <p>Pulse pattern follows {@code RuneZone} (accumulate a timer, pulse on the
  * interval, damage every entity in contact) and the entity scan of {@code CaltropCluster}.
  * The mobs' own 0.5 s i-frames align with the pulse interval, so a stationary cactus never
  * over-damages a mob that stays pressed against it — and the ENVIRONMENT source never

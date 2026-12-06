@@ -16,8 +16,6 @@ import com.stonebreak.mobs.entities.ItemDrop;
 import com.stonebreak.mobs.goblin.Goblin;
 import com.stonebreak.mobs.goblin.GoblinLoadout;
 import com.stonebreak.mobs.goose.Goose;
-import com.stonebreak.mobs.entities.LeylineBreachZone;
-import com.stonebreak.mobs.entities.NullSpikeProjectile;
 import com.stonebreak.mobs.sheep.Sheep;
 import com.stonebreak.network.packet.NetItemStack;
 import com.stonebreak.world.World;
@@ -55,10 +53,12 @@ public final class EntityReplicationRegistry {
                 ItemDrop drop = (ItemDrop) e;
                 yield NetItemStack.of(drop.getItemStack(), drop.getStackCount()).toMetadata();
             }
-            case LEYLINE_BREACH_ZONE -> {
-                LeylineBreachZone zone = (LeylineBreachZone) e;
-                yield zone.getRadius() + ":" + (zone.isOverloaded() ? 1 : 0);
+            // element:radius — the shadow draws the element's colour over the footprint.
+            case RUNE_ZONE -> {
+                com.stonebreak.mobs.entities.RuneZone zone = (com.stonebreak.mobs.entities.RuneZone) e;
+                yield zone.getElement().ordinal() + ":" + zone.getRadius();
             }
+            case RUNE_BOLT -> Integer.toString(((com.stonebreak.mobs.entities.RuneBolt) e).getElement().ordinal());
             case BOBBER -> Integer.toString(e.getOwnerPlayerId());
             case ILLUSION_DECOY -> {
                 // owner:angle:heldItemId — the shadow shows the item held at the cast.
@@ -95,17 +95,15 @@ public final class EntityReplicationRegistry {
             case ARROW -> new Arrow(world, pos, new Vector3f(0, 0, 1));
             case FIRE_BOLT -> new FireBolt(world, pos, new Vector3f(0, 0, 1));
             case VESTIGE_ORB -> new com.stonebreak.mobs.vestige.WillOWispOrb(world, pos, new Vector3f(0, 0, 1));
-            case NULL_SPIKE -> new NullSpikeProjectile(world, pos, new Vector3f(0, 0, 1), 0f, 0f, false, 0f);
+            case RUNE_BOLT -> new com.stonebreak.mobs.entities.RuneBolt(world, pos, new Vector3f(0, 0, 1),
+                    runeElement(metadata), 0f, 0f, 0f, 0f, 0f);
             case CALTROP_CLUSTER -> new CaltropCluster(world, pos, Float.MAX_VALUE);
-            case LEYLINE_BREACH_ZONE -> {
-                float radius = 3f;
-                boolean overloaded = false;
-                if (metadata != null && metadata.contains(":")) {
-                    String[] parts = metadata.split(":", 2);
-                    radius = parseFloat(parts[0], 3f);
-                    overloaded = parseInt(parts[1], 0) != 0;
-                }
-                yield new LeylineBreachZone(world, pos, radius, 0f, 0f, Float.MAX_VALUE, overloaded);
+            case RUNE_ZONE -> {
+                String[] parts = metadata != null ? metadata.split(":", 2) : new String[0];
+                float radius = parts.length > 1 ? parseFloat(parts[1], 3f) : 3f;
+                // Shadows skip update(): it lives until the server despawns it.
+                yield new com.stonebreak.mobs.entities.RuneZone(world, pos,
+                        runeElement(parts.length > 0 ? parts[0] : null), radius, 0f, 0f, Float.MAX_VALUE);
             }
             // Seats and oars arrive as the boat's visual state (EntityAnimS2C), not metadata.
             case DINGHY -> new com.stonebreak.vehicles.Dinghy(world, pos, 0f);
@@ -131,6 +129,13 @@ public final class EntityReplicationRegistry {
 
     private static String orDefault(String s, String fallback) {
         return (s == null || s.isBlank()) ? fallback : s;
+    }
+
+    /** The rune element of a spawn's metadata (its ordinal); Fire when missing or unknown. */
+    private static com.stonebreak.player.combat.magic.runes.RuneType runeElement(String s) {
+        com.stonebreak.player.combat.magic.runes.RuneType t =
+                com.stonebreak.player.combat.magic.runes.RuneType.byOrdinal(parseInt(s, 0));
+        return t != null && t.isElement() ? t : com.stonebreak.player.combat.magic.runes.RuneType.FIRE;
     }
 
     private static int parseInt(String s, int fallback) {

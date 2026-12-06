@@ -52,7 +52,8 @@ public final class FrameRenderer {
     /** In-game states that keep the crosshair/hotbar/chat HUD on screen. */
     private static final java.util.Set<GameState> HUD_STATES = java.util.EnumSet.of(
             GameState.PLAYING, GameState.PAUSED, GameState.INVENTORY_UI, GameState.RECIPE_BOOK_UI,
-            GameState.CHARACTER_SHEET_UI, GameState.FURNACE_UI, GameState.WORKBENCH_UI, GameState.CHEST_UI);
+            GameState.CHARACTER_SHEET_UI, GameState.FURNACE_UI, GameState.WORKBENCH_UI, GameState.CHEST_UI,
+            GameState.RUNES_UI);
 
     private final Window window;
     private final com.stonebreak.ui.runtime.DevDocumentOverlay devDocument =
@@ -426,7 +427,8 @@ public final class FrameRenderer {
         }
 
         // Furnace and workbench are drawn exclusively by renderFullscreenMenus.
-        if (state == GameState.FURNACE_UI || state == GameState.WORKBENCH_UI || state == GameState.CHEST_UI) {
+        if (state == GameState.FURNACE_UI || state == GameState.WORKBENCH_UI || state == GameState.CHEST_UI
+                || state == GameState.RUNES_UI) {
             return;
         }
 
@@ -479,6 +481,12 @@ public final class FrameRenderer {
             com.stonebreak.ui.chest.ChestScreen chest = game.getChestScreen();
             if (chest != null && chest.isVisible()) {
                 chest.render();
+            }
+        }
+        if (game.getState() == GameState.RUNES_UI) {
+            com.stonebreak.ui.runes.RuneScreen runes = game.getRuneScreen();
+            if (runes != null && runes.isVisible()) {
+                runes.render();
             }
         }
     }

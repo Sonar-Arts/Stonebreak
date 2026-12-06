@@ -8,8 +8,8 @@ import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
 
 /**
- * Emissive, additively blended cube visuals for effect entities: null spike,
- * leyline breach zone slab and caltrop clusters (the fire bolt is a fireball, see
+ * Emissive, additively blended cube visuals for effect entities: rune bolts, rune
+ * zone slabs (both tinted by their element) and caltrop clusters (the fire bolt is a fireball, see
  * {@link FireBoltRenderer}). Each type gets its
  * own flat-colour texture and outer-glow scale; the glow pass is drawn with the
  * cube VAO kept bound (issue #177).
@@ -17,11 +17,9 @@ import org.lwjgl.opengl.GL11;
 final class GlowCubeRenderer {
     private final SimpleCubePipeline pipeline;
 
-    // 1x1 violet texture for the null spike core.
-    private int nullSpikeTexture;
-
-    // 1x1 cyan texture for the leyline breach zone slab.
-    private int leylineZoneTexture;
+    // 1x1 element-coloured textures, by RuneType ordinal: opaque bolt cores and translucent zone slabs.
+    private final int[] runeBoltTextures = new int[com.stonebreak.player.combat.magic.runes.RuneType.values().length];
+    private final int[] runeZoneTextures = new int[runeBoltTextures.length];
 
     // 1x1 metallic texture for the Rogue's caltrop clusters.
     private int caltropTexture;
@@ -31,28 +29,33 @@ final class GlowCubeRenderer {
     }
 
     void initialize() {
-        // Arcane violet for the null spike core
-        nullSpikeTexture = SolidColorTexture.create(178, 102, 255, 255);
-        // Translucent arcane cyan for the zone slab (alpha matters under additive blend)
-        leylineZoneTexture = SolidColorTexture.create(64, 210, 255, 110);
+        for (com.stonebreak.player.combat.magic.runes.RuneType t : com.stonebreak.player.combat.magic.runes.RuneType.values()) {
+            int c = t.color();
+            int r = (c >> 16) & 0xFF, g = (c >> 8) & 0xFF, b = c & 0xFF;
+            runeBoltTextures[t.ordinal()] = SolidColorTexture.create(r, g, b, 255);
+            // Translucent slab (alpha matters under additive blend)
+            runeZoneTextures[t.ordinal()] = SolidColorTexture.create(r, g, b, 110);
+        }
         // Cool metallic steel with a faint emissive lift so clusters read in low light (additive blend).
         caltropTexture = SolidColorTexture.create(150, 160, 175, 200);
     }
 
     /** Whether this renderer draws the given entity type. */
     static boolean handles(EntityType type) {
-        return type == EntityType.NULL_SPIKE
-                || type == EntityType.LEYLINE_BREACH_ZONE
+        return type == EntityType.RUNE_BOLT
+                || type == EntityType.RUNE_ZONE
                 || type == EntityType.CALTROP_CLUSTER;
     }
 
     /** Dispatches an entity accepted by {@link #handles} to its glow-cube variant. */
     void render(Entity entity, Matrix4f viewMatrix, Matrix4f projectionMatrix, org.joml.Vector3dc cameraPos) {
         EntityType entityType = entity.getType();
-        if (entityType == EntityType.NULL_SPIKE) {
-            renderGlowCube(entity, nullSpikeTexture, 1.8f, viewMatrix, projectionMatrix, cameraPos);
-        } else if (entityType == EntityType.LEYLINE_BREACH_ZONE) {
-            renderGlowCube(entity, leylineZoneTexture, 1.0f, viewMatrix, projectionMatrix, cameraPos);
+        if (entity instanceof com.stonebreak.mobs.entities.RuneBolt bolt) {
+            renderGlowCube(entity, runeBoltTextures[bolt.getElement().ordinal()], 1.8f,
+                    viewMatrix, projectionMatrix, cameraPos);
+        } else if (entity instanceof com.stonebreak.mobs.entities.RuneZone zone) {
+            renderGlowCube(entity, runeZoneTextures[zone.getElement().ordinal()], 1.0f,
+                    viewMatrix, projectionMatrix, cameraPos);
         } else if (entityType == EntityType.CALTROP_CLUSTER) {
             renderGlowCube(entity, caltropTexture, 1.4f, viewMatrix, projectionMatrix, cameraPos);
         }
@@ -109,8 +112,10 @@ final class GlowCubeRenderer {
     }
 
     void cleanup() {
-        SolidColorTexture.delete(nullSpikeTexture);
-        SolidColorTexture.delete(leylineZoneTexture);
+        for (int i = 0; i < runeBoltTextures.length; i++) {
+            SolidColorTexture.delete(runeBoltTextures[i]);
+            SolidColorTexture.delete(runeZoneTextures[i]);
+        }
         SolidColorTexture.delete(caltropTexture);
     }
 }

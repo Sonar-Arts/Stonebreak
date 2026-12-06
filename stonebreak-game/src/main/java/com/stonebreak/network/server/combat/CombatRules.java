@@ -183,7 +183,6 @@ public final class CombatRules {
     private static Map<StatusEffectType, StatusIntentRule> buildStatusRules() {
         String berserker = BerserkerAbilityController.CLASS_ID;
         String ranger = RangerAbilityController.CLASS_ID;
-        String arcanist = ArcanistAbilityController.CLASS_ID;
         String illusionist = IllusionistAbilityController.CLASS_ID;
         String rogue = RogueAbilityController.CLASS_ID;
         float fractureMaxStun = ILLUSIONIST_FRACTURE_STUN_BASE
@@ -201,10 +200,10 @@ public final class CombatRules {
         m.put(StatusEffectType.ARMOR_BREAK, new StatusIntentRule(
             SKULLCRUSHER_ARMOR_BREAK_DURATION, SKULLCRUSHER_ARMOR_BREAK_MAGNITUDE, STATUS_INTENT_MAX_RANGE,
             Set.of(berserker)));
-        // Snare (studied Quarry gets the extension), overloaded Leyline Breach.
+        // Snare (studied Quarry gets the extension).
         m.put(StatusEffectType.ROOT, new StatusIntentRule(
-            Math.max(RANGER_SNARE_ROOT_DURATION + RANGER_SNARE_ROOT_EXTENSION, LEYLINE_BREACH_ROOT_DURATION), 0f,
-            STATUS_INTENT_MAX_RANGE, Set.of(ranger, arcanist)));
+            RANGER_SNARE_ROOT_DURATION + RANGER_SNARE_ROOT_EXTENSION, 0f,
+            STATUS_INTENT_MAX_RANGE, Set.of(ranger)));
         m.put(StatusEffectType.EXPOSED, new StatusIntentRule(
             RANGER_EXPOSED_DURATION, RANGER_EXPOSED_MAGNITUDE, STATUS_INTENT_MAX_RANGE, Set.of(ranger)));
         // Culling Shot, Rogue Momentum T2.
@@ -274,12 +273,13 @@ public final class CombatRules {
         // Staff: 0.4 s cast cooldown.
         ProjectileSpawnC2S.KIND_FIRE_BOLT, new ProjectileRule(
             EntityType.FIRE_BOLT, 16, 2, 2.5f / COOLDOWN_JITTER_ALLOWANCE, ItemType.STAFF.getId(), null, null),
-        ProjectileSpawnC2S.KIND_NULL_SPIKE, new ProjectileRule(
-            EntityType.NULL_SPIKE, 2, 1, 1f / (NULL_SPIKE_COOLDOWN * COOLDOWN_JITTER_ALLOWANCE), -1,
-            ArcanistAbilityController.CLASS_ID, ArcanistAbilityController.NULL_SPIKE_KEY),
-        ProjectileSpawnC2S.KIND_LEYLINE_BREACH, new ProjectileRule(
-            EntityType.LEYLINE_BREACH_ZONE, 2, 1, 1f / (LEYLINE_BREACH_COOLDOWN * COOLDOWN_JITTER_ALLOWANCE), -1,
-            ArcanistAbilityController.CLASS_ID, ArcanistAbilityController.LEYLINE_BREACH_KEY),
+        // Runic spells: every slot shares one short cooldown; a burst covers casting all slots in a row.
+        ProjectileSpawnC2S.KIND_RUNE_BOLT, new ProjectileRule(
+            EntityType.RUNE_BOLT, 8, RUNE_SPELL_SLOTS, 1f / (RUNE_CAST_COOLDOWN * COOLDOWN_JITTER_ALLOWANCE), -1,
+            ArcanistAbilityController.CLASS_ID, ArcanistAbilityController.RUNIC_SPELLING_KEY),
+        ProjectileSpawnC2S.KIND_RUNE_ZONE, new ProjectileRule(
+            EntityType.RUNE_ZONE, 16, RUNE_SPELL_SLOTS, 1f / (RUNE_CAST_COOLDOWN * COOLDOWN_JITTER_ALLOWANCE), -1,
+            ArcanistAbilityController.CLASS_ID, ArcanistAbilityController.RUNIC_SPELLING_KEY),
         ProjectileSpawnC2S.KIND_CALTROP, new ProjectileRule(
             EntityType.CALTROP_CLUSTER, MAX_LIVE_CALTROPS, CALTROP_CLUSTER_COUNT,
             CALTROP_CLUSTER_COUNT / (CALTROP_COOLDOWN * COOLDOWN_JITTER_ALLOWANCE), -1,

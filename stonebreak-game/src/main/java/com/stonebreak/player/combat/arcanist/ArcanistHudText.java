@@ -2,7 +2,7 @@ package com.stonebreak.player.combat.arcanist;
 
 import static com.stonebreak.player.PlayerConstants.ARCANIST_RESONANCE_MAX_STACKS;
 
-import com.stonebreak.player.combat.magic.AbilitySpell;
+import com.stonebreak.player.combat.magic.runes.SpellSlot;
 import com.stonebreak.player.combat.magic.MagicSchool;
 import com.stonebreak.player.combat.magic.SpellCast;
 
@@ -37,10 +37,24 @@ public final class ArcanistHudText {
         return school.getDisplayName() + " echo: -" + costOff + "% cost, -" + damageOff + "% damage";
     }
 
-    public static String spellStatus(String name, AbilitySpell spell) {
-        if (spell.isOnCooldown()) {
-            return String.format("%s: cooldown %.1fs", name, spell.getCooldownRemaining());
+    /**
+     * One spell slot: its key, spelling and readiness, e.g. "Z Fire+Pr+Ra: ready", "X Wa+Du: 1/2 runes",
+     * "V: empty".
+     */
+    public static String slotStatus(String key, SpellSlot slot, CastCooldown cooldown) {
+        if (!slot.hasPattern()) {
+            return key + ": empty";
         }
-        return name + ": ready";
+        StringBuilder name = new StringBuilder(slot.pattern().element().displayName());
+        for (int i = 1; i < slot.pattern().size(); i++) {
+            name.append('+').append(slot.pattern().get(i).glyph());
+        }
+        if (!slot.isArmed()) {
+            return key + " " + name + ": " + slot.filledCount() + "/" + slot.pattern().size() + " runes";
+        }
+        if (cooldown.active()) {
+            return String.format("%s %s: %.1fs", key, name, cooldown.remaining());
+        }
+        return key + " " + name + ": ready";
     }
 }

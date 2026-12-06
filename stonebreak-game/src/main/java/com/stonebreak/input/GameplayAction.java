@@ -6,11 +6,13 @@ import com.openmason.engine.input.ActionMap;
 
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_1;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_A;
+import static org.lwjgl.glfw.GLFW.GLFW_KEY_B;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_C;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_D;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_E;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_F;
+import static org.lwjgl.glfw.GLFW.GLFW_KEY_G;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_ALT;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_CONTROL;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SHIFT;
@@ -21,7 +23,10 @@ import static org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_SHIFT;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_S;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_SPACE;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_T;
+import static org.lwjgl.glfw.GLFW.GLFW_KEY_V;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_W;
+import static org.lwjgl.glfw.GLFW.GLFW_KEY_X;
+import static org.lwjgl.glfw.GLFW.GLFW_KEY_Z;
 
 /**
  * Stonebreak's polled gameplay actions (#96): the game declares the action set and its default keys,
@@ -41,10 +46,17 @@ public enum GameplayAction {
     /** Crouch, flight descent, and the stealth toggle (on its press). */
     CROUCH("move.crouch", GLFW_KEY_LEFT_CONTROL, GLFW_KEY_RIGHT_CONTROL),
     DODGE("combat.dodge", GLFW_KEY_LEFT_ALT),
-    /** Rampage / Snare / Leyline Breach / Mirrored Deceit / Shadow Step, by class. */
+    /** Rampage / Snare / Mirrored Deceit / Shadow Step, by class. */
     ABILITY_PRIMARY("combat.ability.primary", GLFW_KEY_R),
-    /** Skull Crusher / Culling Shot / Null Spike / Fracture / Caltrop Scatter, by class. */
+    /** Skull Crusher / Culling Shot / Fracture / Caltrop Scatter, by class. */
     ABILITY_SECONDARY("combat.ability.secondary", GLFW_KEY_F),
+    /** Arcanist: cast spell slot 1-4. */
+    SPELL_SLOT_1("combat.spell.1", GLFW_KEY_Z),
+    SPELL_SLOT_2("combat.spell.2", GLFW_KEY_X),
+    SPELL_SLOT_3("combat.spell.3", GLFW_KEY_V),
+    SPELL_SLOT_4("combat.spell.4", GLFW_KEY_B),
+    /** Arcanist: open the rune pouch (inscribe runes, edit spellings near a crafting spot). */
+    RUNE_POUCH("ui.runes", GLFW_KEY_G),
     /** Close the topmost surface, else toggle the pause menu. */
     PAUSE("ui.pause", GLFW_KEY_ESCAPE),
     INVENTORY("ui.inventory", GLFW_KEY_E),
@@ -80,6 +92,22 @@ public enum GameplayAction {
 
     /** Stable settings id ({@code "move.forward"}). */
     public String id() {
+        return id;
+    }
+
+    private static final GameplayAction[] SPELL_SLOTS = {SPELL_SLOT_1, SPELL_SLOT_2, SPELL_SLOT_3, SPELL_SLOT_4};
+
+    /** The cast action for spell slot {@code index} (0-based), or null past the last slot. */
+    public static GameplayAction spellSlot(int index) {
+        return index >= 0 && index < SPELL_SLOTS.length ? SPELL_SLOTS[index] : null;
+    }
+
+    /** The default key as a short label ("Z"), for HUD hints; the id for keys without one. */
+    public String defaultKeyName() {
+        int key = defaultKeys.length == 0 ? -1 : defaultKeys[0];
+        if ((key >= GLFW_KEY_A && key <= GLFW_KEY_Z) || (key >= GLFW_KEY_1 - 1 && key <= GLFW_KEY_1 + 8)) {
+            return String.valueOf((char) key);
+        }
         return id;
     }
 

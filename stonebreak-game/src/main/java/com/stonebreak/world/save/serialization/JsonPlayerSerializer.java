@@ -205,7 +205,10 @@ public class JsonPlayerSerializer {
             firstWeak = false;
         }
         json.append("]\n");
-        json.append("  }\n");
+        json.append("  },\n");
+
+        // Runes (Arcanist): one Jackson-written object, read back with Jackson (RunePouchJson).
+        json.append("  \"runes\": ").append(RunePouchJson.write(player.getRunes())).append("\n");
 
         json.append("}");
 
@@ -296,6 +299,12 @@ public class JsonPlayerSerializer {
                     () -> extractVariantsSeen(json), Map.of()));
                 builder.discoveredWeaknessEntityTypes(tolerant("discoveries.weaknessesDiscovered",
                     () -> extractWeaknessesDiscovered(json), Set.of()));
+            }
+
+            // Runes (backward-compat: missing block → empty pouch)
+            if (json.contains("\"runes\"")) {
+                builder.runes(tolerant("runes", () -> RunePouchJson.readFrom(json),
+                    com.stonebreak.player.combat.magic.runes.RunePouchSnapshot.EMPTY));
             }
 
             return builder.build();

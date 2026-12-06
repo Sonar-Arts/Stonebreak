@@ -248,6 +248,11 @@ final class WorldMouseHandler {
                 && com.stonebreak.blocks.meatrack.MeatRackInteraction.tryTake(
                         targetedBlockPos.x, targetedBlockPos.y, targetedBlockPos.z)) {
             // Empty-handed: took the food off the last filled hook.
+        } else if (targetedBlockType == BlockType.CAMPFIRE
+                && player.getInventory().getSelectedHotbarSlot().isEmpty()
+                && com.stonebreak.player.combat.arcanist.ArcanistAbilityController.isArcanist(player.getCharacterStats())) {
+            // Empty-handed Arcanist: rest by the fire (cooking with food in hand is handled before this).
+            Game.getInstance().openRuneScreen(com.stonebreak.ui.runes.RuneScreenController.Source.CAMPFIRE);
         } else if (targetedBlockType == BlockType.BED) {
             // Lie down (or get up): the server owns who is asleep and when the night passes.
             com.stonebreak.blocks.bed.BedInteraction.use(targetedBlockPos.x, targetedBlockPos.y, targetedBlockPos.z);

@@ -117,6 +117,7 @@ final class PlayerUpdatePipeline {
         com.stonebreak.player.sleep.Sleepers.Bed bed = player.sleepTick(com.stonebreak.player.sleep.Sleepers.of(
                 com.stonebreak.network.MultiplayerSession.localPlayerId()));
         boolean sleeping = bed != null;
+        player.nightRestTick(dt);
         bodyAnimation.orient(dt, state.getVelocity(), camera.getFront(), seated || sleeping,
                 sleeping ? bed.yaw() : seated ? player.getRiding().seatYaw() : 0f);
         bodyAnimation.animate(dt, player.stateFlags(), player.getHorizontalSpeed(), seated, sleeping,

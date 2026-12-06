@@ -143,9 +143,7 @@ public final class HudContracts {
         float maxStamina = p.getMaxStamina();
         String classId = p.getCharacterStats() == null ? "" : Objects.toString(p.getCharacterStats().getSelectedClassId(), "");
         // Arcanist as primary (even before its first rank) or as any multiclass
-        boolean mana = (ArcanistAbilityController.CLASS_ID.equals(classId)
-            || p.getCharacterStats() != null && p.getCharacterStats().hasClass(ArcanistAbilityController.CLASS_ID))
-            && p.getMaxMana() > 0;
+        boolean mana = ArcanistAbilityController.isArcanist(p.getCharacterStats()) && p.getMaxMana() > 0;
         float dodge = p.getDodge() == null ? 1f : Math.max(0f, Math.min(1f, p.getDodge().getCooldownProgress()));
         boolean tip = hotbar != null && hotbar.shouldShowTooltip() && hotbar.getTooltipText() != null;
         return new Snapshot(true, heartSize, (int) Math.ceil(p.getMaxHealth() / 2.0f), maxStamina > 0,

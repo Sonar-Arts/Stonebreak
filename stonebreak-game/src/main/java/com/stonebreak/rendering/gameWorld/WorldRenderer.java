@@ -898,7 +898,8 @@ public class WorldRenderer {
                 || currentState == GameState.RECIPE_BOOK_UI
                 || currentState == GameState.WORKBENCH_UI
                 || currentState == GameState.FURNACE_UI
-                || currentState == GameState.CHEST_UI;
+                || currentState == GameState.CHEST_UI
+                || currentState == GameState.RUNES_UI;
         if (isMenuPreview()) {
             renderPreviewBody(player);
             return;

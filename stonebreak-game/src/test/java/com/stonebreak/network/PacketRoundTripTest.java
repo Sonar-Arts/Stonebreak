@@ -352,8 +352,8 @@ class PacketRoundTripTest {
     @Test
     void projectileSpawnRoundTrips() {
         ProjectileSpawnC2S p = new ProjectileSpawnC2S(
-            ProjectileSpawnC2S.KIND_NULL_SPIKE, 1f, 65f, -3f, 0.5f, 0.1f, -0.8f,
-            new float[]{12.5f, 6f, 1f, 20f});
+            ProjectileSpawnC2S.KIND_RUNE_BOLT, 1f, 65f, -3f, 0.5f, 0.1f, -0.8f,
+            new float[]{0f, 12.5f, 40f, 2f, 6f, 4f});
         ProjectileSpawnC2S decoded = roundTrip(ProjectileSpawnC2S.CODEC, p);
         assertEquals(p.kind(), decoded.kind());
         assertEquals(p.x(), decoded.x());
