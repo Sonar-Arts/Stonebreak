@@ -7,8 +7,9 @@ import com.stonebreak.ui.inventoryScreen.core.InventoryLayoutCalculator;
 /**
  * Where the chest screen's slots sit, in device pixels: the furnace's panel, with the chest's
  * three rows of nine in the band under the title the furnace's crucible fills (exactly three slot
- * rows tall), lined up with the inventory grid below. Shared by hit-testing and slot addresses, and
- * mirrored by {@code chest.omui}'s layout script.
+ * rows tall), lined up with the inventory grid below. Shared by hit-testing and slot addresses only:
+ * the document's slots press by address, so {@code chest.omui} draws its own (tighter, centred)
+ * layout and nothing on screen follows these pixels.
  */
 final class ChestLayout {
 
