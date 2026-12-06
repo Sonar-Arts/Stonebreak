@@ -1030,7 +1030,9 @@ public final class GameUiHost {
          */
         private static boolean inWorld(String action) {
             if (Game.isInGameWorld()) {
-                return true;
+                // The settings sheet lies over the pause menu (its slide-out included): the menu is out of reach.
+                com.stonebreak.ui.settingsMenu.SettingsOverlay settings = Game.getInstance().getSettingsOverlay();
+                return settings == null || !settings.isShowing();
             }
             org.slf4j.LoggerFactory.getLogger(GameUiHost.class)
                 .info("[ui-host] pause action '{}' ignored: not in a world", action);

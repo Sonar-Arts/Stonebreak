@@ -26,7 +26,7 @@ public final class PauseMenuActions {
         game.openGlossaryScreen();
     }
 
-    /** Settings: a sheet over the pause menu, which stays (the game stays PAUSED) and makes room. */
+    /** Settings: a sheet over the pause menu, which stays underneath (the game stays PAUSED) and takes no clicks. */
     public static void openSettings(Game game) {
         com.stonebreak.ui.settingsMenu.SettingsOverlay settings = game.getSettingsOverlay();
         if (settings != null && game.getPauseMenu() != null && game.getPauseMenu().isVisible()) {

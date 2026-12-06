@@ -85,8 +85,8 @@ class PauseDocumentGateTest {
                 assertTrue(hits(stage, "#" + b, cx, r.y() + 0.5f) && hits(stage, "#" + b, cx, r.bottom() - 0.5f),
                     b + " hit region follows its new rect");
             }
-            assertEquals(35f * vp.uiScale(), stage.button("quit").rect().y() - quitOffline.y(), 1e-3,
-                "every button below the reflow moves 35 px x scale, as the legacy offsets do");
+            assertEquals(29f * vp.uiScale(), stage.button("quit").rect().y() - quitOffline.y(), 1e-3,
+                "the centred panel grows by one slot (46 + 12): every button below the reflow moves half of it");
         }
     }
 
