@@ -26,12 +26,13 @@ final class PlayerBodyAnimation {
     }
 
     /** Poses the body for this tick from the player's replicated-style state. */
-    void animate(float dt, short stateFlags, float horizontalSpeed, boolean seated, float headYaw, float headPitch,
-                 int heldKind, float bowDraw, PlayerBodyAnimator.Events events) {
+    void animate(float dt, short stateFlags, float horizontalSpeed, boolean seated, boolean sleeping, float headYaw,
+                 float headPitch, int heldKind, float bowDraw, PlayerBodyAnimator.Events events) {
         if (animator == null) {
             animator = PlayerBodyAnimator.player();
         }
         inputs.set(stateFlags, horizontalSpeed, seated, headYaw, headPitch).held(heldKind, bowDraw);
+        inputs.sleeping = sleeping;
         // The owner may see this body in first person (#462): the view layer only shapes that view, never the body.
         inputs.firstPerson = 1f;
         animator.update(dt, inputs, events);

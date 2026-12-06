@@ -113,9 +113,13 @@ final class PlayerUpdatePipeline {
 
         // Turn and pose the body (#457): the player graph, fed the flags this player replicates, so a remote copy
         // of it poses the same. Footsteps come from the pose (notifies, else the gait phase), before audio.
-        bodyAnimation.orient(dt, state.getVelocity(), camera.getFront(), seated,
-                seated ? player.getRiding().seatYaw() : 0f);
-        bodyAnimation.animate(dt, player.stateFlags(), player.getHorizontalSpeed(), seated,
+        // Asleep (the server said so): the body lies in its bed, turned to the bed's facing like a seat pins it.
+        com.stonebreak.player.sleep.Sleepers.Bed bed = player.sleepTick(com.stonebreak.player.sleep.Sleepers.of(
+                com.stonebreak.network.MultiplayerSession.localPlayerId()));
+        boolean sleeping = bed != null;
+        bodyAnimation.orient(dt, state.getVelocity(), camera.getFront(), seated || sleeping,
+                sleeping ? bed.yaw() : seated ? player.getRiding().seatYaw() : 0f);
+        bodyAnimation.animate(dt, player.stateFlags(), player.getHorizontalSpeed(), seated, sleeping,
                 player.getThirdPersonHeadYaw(), player.getThirdPersonHeadPitch(),
                 com.stonebreak.items.held.HeldKind.of(player.getHeldItem()).graphValue(),
                 player.isDrawingBow() ? player.getBowDrawProgress() : 0f, bodyEvents);

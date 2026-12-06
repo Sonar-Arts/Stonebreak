@@ -809,6 +809,7 @@ public final class ClientWorldView {
         playerHandler.onSessionEnd();
         com.stonebreak.player.PlayerLooks.setChangeSink(null);
         com.stonebreak.player.appearance.KnownLooks.clear();
+        com.stonebreak.player.sleep.Sleepers.clear();
         networkClient.shutdown();
         connection = null;
     }
@@ -856,6 +857,9 @@ public final class ClientWorldView {
             case PlayerHeldItemS2C h -> playerHandler.handleHeldItem(localPlayerId, h);
             case GiveItemS2C g -> playerHandler.handleGiveItem(g);
             case com.stonebreak.network.packet.player.PlayerPositionS2C pp -> playerHandler.handlePosition(pp);
+            case com.stonebreak.network.packet.player.PlayerSleepS2C sl ->
+                com.stonebreak.player.sleep.Sleepers.set(sl.playerId(), sl.sleeping()
+                        ? new com.stonebreak.player.sleep.Sleepers.Bed(sl.bedX(), sl.bedY(), sl.bedZ(), sl.yaw()) : null);
             case InventorySyncS2C s -> applyInventorySync(s);
             case com.stonebreak.network.packet.player.KillCreditS2C kc ->
                 playerHandler.handleKillCredit(kc, entityHandler.shadow(kc.targetNetworkId()));

@@ -106,8 +106,10 @@ public final class ProtocolVersion {
      *  35 = block meta (BlockMeta): state strings may carry a {@code ^facing=..,anim=..} segment - the generic SBO
      *  facing and the server-owned animation state, echoed whole in BlockStateS2C (a string with the segment
      *  replaces the cell's meta); ContainerViewC2S (43) tells the server a container screen opened/closed (a chest's
-     *  lid follows its viewers). */
-    public static final int CURRENT = 35;
+     *  lid follows its viewers).
+     *  36 = PlayerSleepS2C (41): a player lay down in a bed or got up, with the bed and its facing, so every client
+     *  poses that body asleep in it. */
+    public static final int CURRENT = 36;
 
     private ProtocolVersion() {}
 }

@@ -16,6 +16,12 @@ public final class PlayerPoseInputs {
     /** Body touching water ({@code PARTIALLY_IN_WATER}, or eyes under: {@code SWIMMING}). */
     public boolean inWater;
     public boolean seated;
+    /**
+     * Asleep in a bed (the graph's {@code sleep} state, clip slot {@code sleeping}): the body lies in the bed whose
+     * cell it stands in, empty-handed, its head left as the clip poses it. Not part of {@link #set}: the owner of the
+     * inputs sets it each frame ({@code Sleepers}).
+     */
+    public boolean sleeping;
     /** Flying ({@code FLYING}, #462): the body hovers (graph state {@code fly}, clip slot {@code floating}). */
     public boolean flying;
     /** Sneaking: stealth is the sneak mechanic ({@code STEALTHED}). */

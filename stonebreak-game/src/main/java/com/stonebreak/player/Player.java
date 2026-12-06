@@ -383,6 +383,29 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
 
     public boolean isThirdPerson() { return perspective == Perspective.THIRD_PERSON; }
 
+    /** The bed this player sleeps in (as the server announced it), or null. */
+    private com.stonebreak.player.sleep.Sleepers.Bed sleepingIn;
+    private Perspective perspectiveBeforeSleep;
+
+    public boolean isSleeping() { return sleepingIn != null; }
+
+    /**
+     * Follows the server's word on whether this player is asleep, once per tick. Lying down steps into the bed's
+     * cell (where the sleeping pose is authored from, and where the server expects a sleeper to stay) and shows the
+     * body from outside; getting up gives the view back. Returns the bed, or null.
+     */
+    com.stonebreak.player.sleep.Sleepers.Bed sleepTick(com.stonebreak.player.sleep.Sleepers.Bed bed) {
+        if (bed != null && sleepingIn == null) {
+            perspectiveBeforeSleep = perspective;
+            perspective = Perspective.THIRD_PERSON;
+            teleport(bed.centerX(), bed.y(), bed.centerZ());
+        } else if (bed == null && sleepingIn != null && perspectiveBeforeSleep != null) {
+            perspective = perspectiveBeforeSleep;
+        }
+        sleepingIn = bed;
+        return bed;
+    }
+
     /**
      * Lower-body facing as a model yaw (degrees; the model standard, {@code ModelFacing}). Tracks movement / look
      * direction, smoothed; the base yaw for the third-person body model.
@@ -427,7 +450,7 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
                 ? (short) (com.stonebreak.network.packet.player.PlayerStateFlags.FLYING
                         | com.stonebreak.network.packet.player.PlayerStateFlags.AIRBORNE)
                 : (short) com.stonebreak.network.packet.player.PlayerStateFlags.ON_GROUND;
-        bodyAnimation.animate(dt, flags, 0f, false,
+        bodyAnimation.animate(dt, flags, 0f, false, false,
                 orientation.getHeadYaw(com.openmason.engine.model.ModelFacing.yawToward(look.x, look.z)),
                 orientation.getHeadPitch(camera.getPitch()),
                 com.stonebreak.items.held.HeldKind.of(getHeldItem()).graphValue(), 0f,

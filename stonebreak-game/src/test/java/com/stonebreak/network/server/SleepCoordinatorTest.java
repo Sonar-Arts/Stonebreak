@@ -20,7 +20,7 @@ class SleepCoordinatorTest {
     private static final long NIGHT = TimeOfDay.MIDNIGHT;
 
     private static Body body(int id) {
-        return new Body(id, 10.5, 64, 11.5, 20f, true);
+        return new Body(id, 10.5, 64, 10.5, 20f, true); // lying in the bed's cell
     }
 
     private static Tick run(SleepCoordinator sleep, List<Body> bodies, int ticks) {
@@ -59,13 +59,15 @@ class SleepCoordinatorTest {
     @Test
     void theNightWaitsUntilEveryPlayerSleeps() {
         SleepCoordinator sleep = new SleepCoordinator();
-        List<Body> bodies = List.of(body(1), body(2));
+        BlockPos otherBed = new BlockPos(12, 64, 10);
+        Body ben = new Body(2, 12.5, 64, 10.5, 20f, true); // in the other bed's cell
+        List<Body> bodies = List.of(body(1), ben);
         sleep.use(body(1), BED, NIGHT);
         assertFalse(run(sleep, bodies, SleepCoordinator.FALL_ASLEEP_TICKS * 3).morning(),
             "one of two asleep never skips the night");
         assertTrue(sleep.isSleeping(1));
 
-        sleep.use(body(2), new BlockPos(12, 64, 10), NIGHT);
+        sleep.use(ben, otherBed, NIGHT);
         assertTrue(run(sleep, bodies, SleepCoordinator.FALL_ASLEEP_TICKS).morning());
     }
 
@@ -82,17 +84,34 @@ class SleepCoordinatorTest {
     void walkingAwayBeingHurtOrLosingTheBedWakesASleeper() {
         SleepCoordinator sleep = new SleepCoordinator();
         sleep.use(body(1), BED, NIGHT);
-        Body moved = new Body(1, 10.5, 64, 11.5 + SleepCoordinator.LEAVE_DISTANCE + 0.1, 20f, true);
+        assertTrue(sleep.tick(List.of(body(1)), NIGHT, p -> true).woken().isEmpty(), "settled in the bed");
+        Body moved = new Body(1, 10.5, 64, 10.5 + SleepCoordinator.LEAVE_DISTANCE + 0.1, 20f, true);
         assertEquals(List.of(1), sleep.tick(List.of(moved), NIGHT, p -> true).woken());
         assertFalse(sleep.isSleeping(1));
 
         sleep.use(body(1), BED, NIGHT);
-        Body hurt = new Body(1, 10.5, 64, 11.5, 18f, true);
+        Body hurt = new Body(1, 10.5, 64, 10.5, 18f, true);
         assertEquals(List.of(1), sleep.tick(List.of(hurt), NIGHT, p -> true).woken());
 
         sleep.use(body(1), BED, NIGHT);
         assertEquals(List.of(1), sleep.tick(List.of(body(1)), NIGHT, p -> false).woken());
         assertFalse(sleep.isSleeping(1));
+    }
+
+    @Test
+    void aNewSleeperHasAMomentToReachTheBed() {
+        SleepCoordinator sleep = new SleepCoordinator();
+        Body beside = new Body(1, 13.0, 64, 10.5, 20f, true); // still where it clicked from
+        sleep.use(beside, BED, NIGHT);
+        for (int i = 0; i < SleepCoordinator.SETTLE_TICKS; i++) {
+            assertTrue(sleep.tick(List.of(beside), NIGHT, p -> true).woken().isEmpty(), "tick " + i);
+        }
+        assertEquals(List.of(1), sleep.tick(List.of(beside), NIGHT, p -> true).woken(), "never arrived");
+
+        sleep.use(beside, BED, NIGHT);
+        sleep.tick(List.of(beside), NIGHT, p -> true);
+        assertTrue(sleep.tick(List.of(body(1)), NIGHT, p -> true).woken().isEmpty(), "arrived");
+        assertEquals(List.of(1), sleep.tick(List.of(beside), NIGHT, p -> true).woken(), "then walked off");
     }
 
     @Test

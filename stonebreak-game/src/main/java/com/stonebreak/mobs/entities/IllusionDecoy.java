@@ -157,4 +157,10 @@ public class IllusionDecoy extends RemotePlayer {
     protected int lookOwnerId() {
         return getOwnerPlayerId();
     }
+
+    /** A decoy copies its caster's look, not their sleep. */
+    @Override
+    protected com.stonebreak.player.sleep.Sleepers.Bed sleepBed() {
+        return null;
+    }
 }

@@ -557,6 +557,11 @@ public final class IntegratedServer {
         }
     }
 
+    /** Tells every client {@code playerId} is no longer asleep (its body stands up). */
+    private void announceAwake(int playerId) {
+        ctx.broadcast(new com.stonebreak.network.packet.player.PlayerSleepS2C(playerId, false, 0, 0, 0, 0f), false);
+    }
+
     /** The block-toggle intent on a bed: lie down at night, or get up. */
     private void useBed(ServerPlayer sp, com.openmason.engine.util.BlockPos bed) {
         ServerLevel level = ctx.serverLevel();
@@ -569,9 +574,19 @@ public final class IntegratedServer {
         }
         switch (sleep.use(body, bed, level.timeOfDay().getTicks())) {
             case NOT_NIGHT -> tell(sp, "You can only sleep at night.");
-            case GOT_UP -> tell(sp, "You get out of bed.");
+            case GOT_UP -> {
+                announceAwake(sp.playerId());
+                tell(sp, "You get out of bed.");
+            }
             case FELL_ASLEEP -> {
                 int needed = SleepCoordinator.needed(sleepBodies());
+                // The bed's facing is its front (the foot): the body lies turned that way, head on the pillow.
+                com.stonebreak.world.World world = ctx.world();
+                com.openmason.engine.model.Facing facing = world == null ? null
+                        : com.stonebreak.blocks.BlockMeta.facing(world.getRawBlockStateAt(bed.x(), bed.y(), bed.z()));
+                float yaw = (facing == null ? com.stonebreak.blocks.BlockMeta.AUTHORED_FRONT : facing).yawDegrees();
+                ctx.broadcast(new com.stonebreak.network.packet.player.PlayerSleepS2C(
+                        sp.playerId(), true, bed.x(), bed.y(), bed.z(), yaw), false);
                 tell(sp, "You lie down. Use the bed again or walk away to get up.");
                 tellAll(sp.username() + " is sleeping (" + sleep.sleeping() + "/" + needed + ").");
             }
@@ -587,6 +602,9 @@ public final class IntegratedServer {
         com.stonebreak.world.TimeOfDay time = level.timeOfDay();
         SleepCoordinator.Tick tick = sleep.tick(sleepBodies(), time.getTicks(),
                 bed -> world.getBlockAt(bed.x(), bed.y(), bed.z()) == com.stonebreak.blocks.BlockType.BED);
+        for (int id : tick.woken()) {
+            announceAwake(id);
+        }
         if (tick.morning()) {
             time.setTicks(SleepCoordinator.nextMorning(time.getTotalTicks()));
             TimeSyncS2C sync = currentTimeSync();
@@ -1661,7 +1679,10 @@ public final class IntegratedServer {
             // would overwrite the new session's fresher blob (takeover already saved it once).
             persistPlayer(sp);
             releaseContainerViews(sp);
-            sleep.remove(sp.playerId());
+            if (sleep.isSleeping(sp.playerId())) {
+                sleep.remove(sp.playerId());
+                announceAwake(sp.playerId());
+            }
             entityHandler.onPeerLeft(sp);
             vehicleHandler.onPeerLeft(sp, ctx);
             ctx.broadcast(new PlayerLeaveS2C(sp.playerId()), false);

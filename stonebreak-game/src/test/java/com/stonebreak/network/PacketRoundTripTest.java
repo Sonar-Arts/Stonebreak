@@ -674,6 +674,9 @@ class PacketRoundTripTest {
                 new com.stonebreak.network.packet.world.GoblinWatchS2C.Card("Band of 3 (no camp)", java.util.List.of())));
         assertEquals(watch, viaRegistry(reg, PLAY, CLIENTBOUND, watch));
         assertEquals(watch, roundTrip(com.stonebreak.network.packet.world.GoblinWatchS2C.CODEC, watch));
+
+        var sleep = new com.stonebreak.network.packet.player.PlayerSleepS2C(-7, true, 12, -40, 600, 270f);
+        assertEquals(sleep, roundTrip(com.stonebreak.network.packet.player.PlayerSleepS2C.CODEC, sleep));
         var off = com.stonebreak.network.packet.world.GoblinWatchS2C.off();
         assertEquals(off, roundTrip(com.stonebreak.network.packet.world.GoblinWatchS2C.CODEC, off));
     }

@@ -110,7 +110,7 @@ class PlayerHeadLookTest {
                 body.orient(DT, velocity, front, false, 0f);
                 PlayerBodyOrientation o = body.getBodyOrientation();
                 float headYaw = o.getHeadYaw(com.openmason.engine.model.ModelFacing.yawToward(front.x, front.z));
-                body.animate(DT, (short) PlayerStateFlags.ON_GROUND, WALK, false, headYaw,
+                body.animate(DT, (short) PlayerStateFlags.ON_GROUND, WALK, false, false, headYaw,
                         o.getHeadPitch(look.pitch()), 0, 0f, PlayerBodyAnimator.Events.NONE);
             }
             assertEquals(look.yaw(), body.getBodyOrientation()

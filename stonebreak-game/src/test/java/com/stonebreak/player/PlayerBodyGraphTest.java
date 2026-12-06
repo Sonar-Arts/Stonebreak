@@ -103,7 +103,7 @@ class PlayerBodyGraphTest {
             remote.setStateFlags(f.flags());
             remote.updateClientVisuals(DT);
             // The local player's own source: its replicated flags and speed, the head look of its orientation.
-            local.animate(DT, f.flags(), remote.getHorizontalSpeed(), false, remote.getHeadYaw(), remote.getHeadPitch(), 0, 0f,
+            local.animate(DT, f.flags(), remote.getHorizontalSpeed(), false, false, remote.getHeadYaw(), remote.getHeadPitch(), 0, 0f,
                     PlayerBodyAnimator.Events.NONE);
             JointPalette r = remote.bodyAnimator().palette();
             JointPalette l = local.animator().palette();

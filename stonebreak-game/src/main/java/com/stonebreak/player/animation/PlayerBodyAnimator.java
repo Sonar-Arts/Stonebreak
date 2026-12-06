@@ -198,11 +198,13 @@ public final class PlayerBodyAnimator implements AutoCloseable {
         if (set.grounded >= 0) g.setBool(set.grounded, in.grounded);
         if (set.inWater >= 0) g.setBool(set.inWater, in.inWater);
         if (set.seated >= 0) g.setBool(set.seated, in.seated);
+        if (set.sleeping >= 0) g.setBool(set.sleeping, in.sleeping);
         if (set.flying >= 0) g.setBool(set.flying, in.flying);
         if (set.crouched >= 0) g.setBool(set.crouched, in.crouched);
         if (set.attacking >= 0) g.setBool(set.attacking, attackLatch);
         if (set.action >= 0) g.setInt(set.action, in.action);
-        if (set.heldKind >= 0) g.setInt(set.heldKind, in.heldKind);
+        // asleep: no hold pose over the folded hands
+        if (set.heldKind >= 0) g.setInt(set.heldKind, in.sleeping ? 0 : in.heldKind);
         if (set.bowDraw >= 0) g.setFloat(set.bowDraw, in.bowDraw);
         if (set.gaitRate >= 0) g.setFloat(set.gaitRate, in.gaitRate);
         if (set.firstPerson >= 0) g.setFloat(set.firstPerson, in.firstPerson);
@@ -248,6 +250,12 @@ public final class PlayerBodyAnimator implements AutoCloseable {
         float dx = forward.x * cp;
         float dy = (float) Math.sin(pitch);
         float dz = forward.z * cp;
+        if (in.sleeping) {
+            // lying on its back the face points up: look there, so the aim leaves the head on the pillow
+            dx = 0f;
+            dy = 1f;
+            dz = 0f;
+        }
         Vector3f head = posed && set.headJoint >= 0 ? palette.worldMatrix(set.headJoint, scratch).getTranslation(origin)
                 : origin.set(set.headRest);
         g.setTarget(set.lookAt, AnimGraphInstance.TARGET_MODEL, head.x + dx * LOOK_DISTANCE, head.y + dy * LOOK_DISTANCE,

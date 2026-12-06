@@ -122,6 +122,11 @@ public class RemotePlayer extends LivingEntity {
 
     public int getPlayerId() { return playerId; }
 
+    /** The bed this player sleeps in, as the server announced it, or null. A decoy never sleeps. */
+    protected com.stonebreak.player.sleep.Sleepers.Bed sleepBed() {
+        return com.stonebreak.player.sleep.Sleepers.of(playerId);
+    }
+
     /** The known-looks revision this body is dressed in (#459); -1 = not dressed yet. */
     private int lookRevision = -1;
     /** {@link #lookRevision} of a body dressed in the default look while its own is unknown. */
@@ -250,7 +255,10 @@ public class RemotePlayer extends LivingEntity {
         lookModelYaw = com.openmason.engine.model.ModelFacing.yawToward(
                 (float) Math.cos(yawRad), (float) Math.sin(yawRad));
         com.stonebreak.vehicles.Rideable vehicle = getVehicle();
-        if (vehicle != null) {
+        com.stonebreak.player.sleep.Sleepers.Bed bed = sleepBed();
+        if (bed != null) {
+            bodyOrientation.seat(bed.yaw()); // asleep: lying in the bed, turned to its facing
+        } else if (vehicle != null) {
             bodyOrientation.seat(vehicle.seatYaw(getSeatIndex()));
         } else if (deltaTime > 0f) {
             velocityEstimate.set(dx / deltaTime, 0f, dz / deltaTime);
@@ -275,6 +283,7 @@ public class RemotePlayer extends LivingEntity {
         poseInputs.set(stateFlags, horizontalSpeed, getVehicle() != null, getHeadYaw(), getHeadPitch())
                 .held(com.stonebreak.items.held.HeldKind.of(heldItem).graphValue(),
                         bowDrawSeconds / com.stonebreak.player.combat.BowController.DRAW_DURATION);
+        poseInputs.sleeping = sleepBed() != null;
         footContact = false;
         bodyAnimator.update(deltaTime, poseInputs, bodyUpdateInterval(), bodyEvents);
         return footContact;

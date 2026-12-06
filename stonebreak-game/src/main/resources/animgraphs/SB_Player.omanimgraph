@@ -22,6 +22,10 @@
    "type": "bool"
   },
   {
+   "name": "sleeping",
+   "type": "bool"
+  },
+  {
    "name": "crouched",
    "type": "bool"
   },
@@ -71,6 +75,7 @@
   "falling",
   "landing",
   "sitting",
+  "sleeping",
   "attacking",
   "fp_idle",
   "fp_swing",
@@ -195,6 +200,11 @@
    "id": "sit",
    "type": "clip",
    "slot": "sitting"
+  },
+  {
+   "id": "sleep",
+   "type": "clip",
+   "slot": "sleeping"
   },
   {
    "id": "swimTread",
@@ -341,11 +351,41 @@
      "node": "sit"
     },
     {
+     "name": "sleep",
+     "node": "sleep"
+    },
+    {
      "name": "fly",
      "node": "hover"
     }
    ],
    "transitions": [
+    {
+     "from": "*",
+     "to": "sleep",
+     "conditions": [
+      {
+       "param": "sleeping"
+      }
+     ],
+     "priority": 12,
+     "blend": 0.45,
+     "mode": "inertialize"
+    },
+    {
+     "from": "sleep",
+     "to": "land",
+     "conditions": [
+      {
+       "param": "sleeping",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "priority": 12,
+     "blend": 0.4,
+     "mode": "inertialize"
+    },
     {
      "from": "*",
      "to": "sit",
@@ -2069,6 +2109,10 @@
    "fpSwingLeft": [
     -560.0,
     240.0
+   ],
+   "sleep": [
+    -1120.0,
+    360.0
    ]
   },
   "states": {

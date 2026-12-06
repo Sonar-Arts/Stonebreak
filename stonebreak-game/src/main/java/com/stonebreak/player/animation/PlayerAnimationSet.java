@@ -40,6 +40,8 @@ public final class PlayerAnimationSet {
     public static final String GROUNDED = "grounded";
     public static final String IN_WATER = "inWater";
     public static final String SEATED = "seated";
+    /** Asleep in a bed: the graph's {@code sleep} state lies the body down on the {@code sleeping} clip. */
+    public static final String SLEEPING = "sleeping";
     /** Flying (#462): the graph's {@code fly} state hovers on the {@code floating} clip. */
     public static final String FLYING = "flying";
     public static final String CROUCHED = "crouched";
@@ -80,7 +82,7 @@ public final class PlayerAnimationSet {
     private final AnimGraph graph;
     private final AnimClipDocument[] slotClips;
     private final boolean footstepNotifies;
-    final int speed, grounded, inWater, seated, flying, crouched, attacking;
+    final int speed, grounded, inWater, seated, sleeping, flying, crouched, attacking;
     final int heldKind, action, bowDraw;
     final int gaitNode;
     final int headJoint;
@@ -148,6 +150,7 @@ public final class PlayerAnimationSet {
         this.grounded = graph.param(GROUNDED);
         this.inWater = graph.param(IN_WATER);
         this.seated = graph.param(SEATED);
+        this.sleeping = graph.param(SLEEPING);
         this.flying = graph.param(FLYING);
         this.crouched = graph.param(CROUCHED);
         this.attacking = graph.param(ATTACKING);
