@@ -16,7 +16,7 @@ public class GoblinsCommand implements ChatCommand {
     @Override
     public void execute(String[] args, ChatMessageManager messageManager) {
         // Not reached in-world: executedOnServer() forwards the line to the server.
-        messageManager.addMessage("No server session — /goblins runs on the server.", ChatColors.RED);
+        messageManager.addMessage("No server session: /goblins runs on the server.", ChatColors.RED);
     }
 
     @Override

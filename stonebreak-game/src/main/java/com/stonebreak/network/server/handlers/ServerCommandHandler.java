@@ -114,7 +114,7 @@ public final class ServerCommandHandler {
             return;
         }
         sp.setInvincible(enable);
-        reply(sp, enable ? "Invincibility enabled — you take no damage." : "Invincibility disabled.");
+        reply(sp, enable ? "Invincibility enabled: you take no damage." : "Invincibility disabled.");
     }
 
     /**
@@ -159,7 +159,7 @@ public final class ServerCommandHandler {
             sp.send(sp.inventorySync(), false);
         }
         if (added < count) {
-            reply(sp, "Could not add all items — inventory may be full (added " + added + " of "
+            reply(sp, "Could not add all items: inventory may be full (added " + added + " of "
                 + count + ").");
         } else {
             reply(sp, "Gave " + count + "x " + item.getName() + " to player");

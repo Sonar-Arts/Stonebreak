@@ -41,7 +41,7 @@ public class WeatherCommand implements ChatCommand {
             return;
         }
         if (!com.stonebreak.network.MultiplayerSession.requestServerWeatherSet(mode, world)) {
-            messageManager.addMessage("Weather is server-controlled — only the host can set it.",
+            messageManager.addMessage("Weather is server-controlled: only the host can set it.",
                     ChatColors.RED);
             return;
         }

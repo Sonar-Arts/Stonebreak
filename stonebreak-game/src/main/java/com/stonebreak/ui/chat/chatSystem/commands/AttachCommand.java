@@ -91,7 +91,7 @@ public class AttachCommand implements ChatCommand {
         com.openmason.engine.rig.SocketSet hostSockets = HostSockets.of(target.asset(), EntityAsset.DEFAULT_VARIANT);
         if (hostSockets == null || hostSockets.find(socketName) < 0) {
             messageManager.addMessage("Unknown socket '" + socketName + "' on " + target.label()
-                    + " — /attach lists sockets", ChatColors.RED);
+                    + " (/attach lists sockets)", ChatColors.RED);
             return;
         }
 

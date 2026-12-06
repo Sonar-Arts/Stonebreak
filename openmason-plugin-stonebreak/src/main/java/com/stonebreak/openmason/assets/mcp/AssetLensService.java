@@ -424,7 +424,7 @@ public class AssetLensService {
         if (variant != null && !variant.isBlank()) {
             details.add("Variant: " + variant);
         }
-        details.add("Opens as an unsaved copy — the asset file itself is not touched.");
+        details.add("Opens as an unsaved copy: the asset file itself is not touched.");
         com.openmason.main.systems.mcp.approval.ApprovalGate.Decision decision;
         try {
             decision = gate.request(new com.openmason.main.systems.mcp.approval.ApprovalGate.ApprovalRequest(

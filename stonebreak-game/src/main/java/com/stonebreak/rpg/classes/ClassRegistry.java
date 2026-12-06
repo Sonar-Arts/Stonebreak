@@ -175,7 +175,7 @@ public final class ClassRegistry {
     return new PlayerClassDefinition(
         "berserker",
         "Berserker",
-        "A pure STR melee fighter who channels combat into Rage — building it by dealing "
+        "A pure STR melee fighter who channels combat into Rage, building it by dealing "
             + "and receiving blows, then unleashing it through devastating, tier-scaling abilities.",
         List.of(
             new ClassAbility(
@@ -185,7 +185,7 @@ public final class ClassRegistry {
                     + "T0: a short, moderate-damage charge.\n"
                     + "T1: the charge travels much farther.\n"
                     + "T2: leaves a burning trail behind you that damages enemies who linger in it.\n"
-                    + "T3: the charge widens to fill the passable width of the area — a full cleave "
+                    + "T3: the charge widens to fill the passable width of the area: a full cleave "
                     + "that staggers and knocks back everything it hits.",
                 1,
                 "/ui/abilities/berserker/Rampage.png"
@@ -197,8 +197,8 @@ public final class ClassRegistry {
                     + "T0: high single-target damage, no secondary effect.\n"
                     + "T1: the impact emits a damaging shockwave that radiates outward.\n"
                     + "T2: the shockwave also briefly stuns everything it hits.\n"
-                    + "T3: leaves a persistent crater that inflicts Armor Break — reduced damage "
-                    + "resistance — on enemies standing within it.",
+                    + "T3: leaves a persistent crater that inflicts Armor Break (reduced damage "
+                    + "resistance) on enemies standing within it.",
                 1,
                 "/ui/abilities/berserker/Skull_Crusher.png"
             )
@@ -337,8 +337,8 @@ public final class ClassRegistry {
             new ClassAbility(
                 "Leyline Breach",
                 "Tear open a leyline at a targeted spot. The breach persists on the ground, "
-                    + "pulsing arcane damage that leaves enemies Amplified — taking increased "
-                    + "magical damage — while a constant vortex drags them toward its center. "
+                    + "pulsing arcane damage that leaves enemies Amplified (taking increased "
+                    + "magical damage) while a constant vortex drags them toward its center. "
                     + "Conjuration school; costs mana.\n"
                     + "Overloaded: the breach widens dramatically, the vortex strengthens, "
                     + "pulses hit far harder, and everything caught inside is rooted.",
@@ -348,7 +348,7 @@ public final class ClassRegistry {
             new ClassAbility(
                 "Null Spike",
                 "Fire a fast arcane bolt that damages the first enemy struck and Spellmarks "
-                    + "it — the next arcane spell to hit detonates the mark for bonus damage. "
+                    + "it: the next arcane spell to hit detonates the mark for bonus damage. "
                     + "Damage rises with your Resonance stacks at the moment of firing. "
                     + "Arcana school; costs mana.\n"
                     + "Overloaded: the spike pierces every enemy in its line (marks last "
@@ -400,7 +400,7 @@ public final class ClassRegistry {
                 "Snare",
                 "Place a ground trap at a targeted spot. It arms after a short delay and "
                     + "persists until triggered (one trap at a time; placing another replaces it). "
-                    + "The victim is rooted in place and instantly studied — gaining 2 Study "
+                    + "The victim is rooted in place and instantly studied, gaining 2 Study "
                     + "stacks and becoming your Quarry if it wasn't already. Trapping a Quarry "
                     + "you have already studied roots it longer and leaves it Exposed, taking "
                     + "increased damage from all sources.",
@@ -413,7 +413,7 @@ public final class ClassRegistry {
                     + "be redirected. Scales with Study stacks on the target when it lands:\n"
                     + "0-1 stacks: strong damage and a Bleed.\n"
                     + "2 stacks: strikes the exposed weak point for bonus damage.\n"
-                    + "3 stacks (Marked Prey): a guaranteed critical that Cripples the target — "
+                    + "3 stacks (Marked Prey): a guaranteed critical that Cripples the target, "
                     + "and if the prey is already badly wounded, you dash forward to close the trap.",
                 1,
                 "/ui/abilities/ranger/Culling_Shot.png"
@@ -456,14 +456,14 @@ public final class ClassRegistry {
         "illusionist",
         "Illusionist",
         "An INT+CHA trickster who turns an enemy's own senses against them. Decoys and "
-            + "mind games sow Doubt — making foes hesitate, strike at phantoms, and finally "
+            + "mind games sow Doubt, making foes hesitate, strike at phantoms, and finally "
             + "shatter into panic that spreads to those around them.",
         List.of(
             new ClassAbility(
                 "Mirrored Deceit",
                 "Conjure two illusory doubles that fan out beside you and mirror your every "
                     + "move, baiting enemies into attacking the wrong target. Each decoy shatters "
-                    + "in a single hit — and the attacker that pops one is slowed, Revealed "
+                    + "in a single hit, and the attacker that pops one is slowed, Revealed "
                     + "through terrain, and left doubting what's real, gaining a stack of Doubt.",
                 1,
                 null
@@ -474,7 +474,7 @@ public final class ClassRegistry {
                     + "a duration that grows with its Doubt:\n"
                     + "1 stack: a brief stun.\n"
                     + "2 stacks: a longer stun, and the target lashes out at the nearest creature.\n"
-                    + "3 stacks (Bewildered): a full stun followed by panic — the target attacks "
+                    + "3 stacks (Bewildered): a full stun followed by panic: the target attacks "
                     + "friend and foe alike, spreading Doubt to those around it.",
                 1,
                 null

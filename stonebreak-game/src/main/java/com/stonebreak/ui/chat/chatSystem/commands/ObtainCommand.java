@@ -34,7 +34,7 @@ public class ObtainCommand implements ChatCommand {
         // Not reached in-world: executedOnServer() forwards the raw line and the SERVER
         // executes it against its own cheats flag and inventory (issue #334). Kept as a
         // fallback for no-session contexts only.
-        messageManager.addMessage("No server session — /obtain runs on the server.",
+        messageManager.addMessage("No server session: /obtain runs on the server.",
                 ChatColors.RED);
     }
 

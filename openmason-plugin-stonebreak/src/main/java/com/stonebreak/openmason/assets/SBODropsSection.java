@@ -385,7 +385,7 @@ public class SBODropsSection implements AutoCloseable {
             if (d.min.get() > d.max.get()) d.min.set(d.max.get());
             onDirty.run();
         }
-        if (ImGui.isItemHovered()) ImGui.setTooltip("Maximum count, inclusive — rolled uniformly (Ctrl+click to type)");
+        if (ImGui.isItemHovered()) ImGui.setTooltip("Maximum count, inclusive, rolled uniformly (Ctrl+click to type)");
         ImGui.popItemWidth();
 
         ImGui.sameLine();

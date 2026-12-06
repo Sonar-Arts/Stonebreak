@@ -172,7 +172,7 @@ public class TimeSetCommand implements ChatCommand {
     /** Sets the server's clock (it is authoritative) and the local one for instant feedback. */
     private boolean setAbsolute(long ticks, TimeOfDay timeOfDay, ChatMessageManager messageManager) {
         if (!com.stonebreak.network.MultiplayerSession.requestServerTimeSet(ticks)) {
-            messageManager.addMessage("Time is server-controlled — only the host can set it.",
+            messageManager.addMessage("Time is server-controlled: only the host can set it.",
                 ChatColors.RED);
             return false;
         }

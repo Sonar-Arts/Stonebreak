@@ -120,7 +120,7 @@ final class GamePropertiesSection implements AssetEditorSection<SBOFormat.Docume
     public String conflict() {
         NumericIdValidator.Result.Conflict c = currentConflict();
         return c == null ? null : "numeric_id_conflict: " + c.numericId() + " is taken by "
-                + c.existingObjectId() + " — change gameProperties.numericId";
+                + c.existingObjectId() + "; change gameProperties.numericId";
     }
 
     @Override

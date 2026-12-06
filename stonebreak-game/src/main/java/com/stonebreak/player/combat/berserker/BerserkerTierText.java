@@ -17,7 +17,7 @@ public final class BerserkerTierText {
             case NONE -> "Rampage: short charge, moderate damage";
             case T1   -> "Rampage: extended charge range";
             case T2   -> "Rampage: extended range + burning trail";
-            case T3   -> "Rampage: full-width cleave — stagger & knockback";
+            case T3   -> "Rampage: full-width cleave, stagger & knockback";
         };
     }
 

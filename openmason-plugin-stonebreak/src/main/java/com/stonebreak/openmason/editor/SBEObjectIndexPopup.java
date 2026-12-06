@@ -37,7 +37,7 @@ public final class SBEObjectIndexPopup {
 
         if (ModalDialogs.begin(POPUP_ID, 460)) {
             ImGui.text("Registered SBE entities: " + cached.size());
-            ImGui.textDisabled("Object IDs already in use — pick a unique one for new entities.");
+            ImGui.textDisabled("Object IDs already in use: pick a unique one for new entities.");
             ImGui.separator();
 
             int flags = ImGuiTableFlags.RowBg

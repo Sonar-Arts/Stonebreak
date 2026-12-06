@@ -48,7 +48,7 @@ public class CheatsCommand implements ChatCommand {
     /** Cheats are a per-world setting owned by the server; only the host may change them. */
     private void apply(boolean enabled, ChatMessageManager messageManager) {
         if (!Game.getInstance().applyCheatsToCurrentWorld(enabled)) {
-            messageManager.addMessage("Cheats are server-controlled — only the host can change them.",
+            messageManager.addMessage("Cheats are server-controlled: only the host can change them.",
                 ChatColors.RED);
             return;
         }
