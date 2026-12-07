@@ -109,7 +109,10 @@ long riverCells(const HydroRegion& r) {
 }  // namespace
 
 int main() {
-    std::setvbuf(stdout, nullptr, _IOLBF, 0);
+    /* Progress lines must reach the log if a check aborts. Unbuffered, not line-buffered: the Microsoft C runtime
+     * rejects _IOLBF with size 0 (it wants 2 <= size) through its invalid-parameter handler, which ends the process
+     * with 0xC0000409 before the first check runs. _IONBF ignores the size on every runtime. */
+    std::setvbuf(stdout, nullptr, _IONBF, 0);
     /* shapes 1-2: no lattice */
     for (const int shape : {1, 2}) {
         Gen gen(makeConfig(77, shape));
@@ -137,7 +140,7 @@ int main() {
             buildMs += r->buildMs;
             probeMs += r->probeMs;
             bytes = std::max(bytes, r->bytes());
-            boundary += r->boundaryCells;
+            boundary += static_cast<long>(r->boundaryCells);  /* a small count; long is 32 bits on Windows */
         }
     }
     std::sort(cands.begin(), cands.end(), [](const Cand& a, const Cand& b) { return a.rivers > b.rivers; });
