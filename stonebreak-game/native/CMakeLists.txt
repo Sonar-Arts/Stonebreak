@@ -13,6 +13,12 @@ project(stonebreak_native
         DESCRIPTION "Stonebreak native worldgen kernels"
         LANGUAGES C CXX)
 
+# Visual Studio builds one project at a time per core (--parallel) but compiles a project's files one by
+# one unless told otherwise; /MP compiles them in parallel too (this library, FastNoise2, the tests).
+if(MSVC)
+    add_compile_options(/MP)
+endif()
+
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
