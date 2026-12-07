@@ -34,8 +34,9 @@ import java.util.function.Function;
  *   <li>{@code slots}: the spell slots ({@code key}, {@code name}, {@code runes}, {@code status},
  *       {@code cost}, {@code armed}, {@code editing});</li>
  *   <li>{@code draft}: the spelling being edited ({@code text}, {@code cost}, {@code problem});</li>
- *   <li>{@code cantrip}: the chosen cantrip ({@code key}, {@code name}, {@code cost}) and one tile per
- *       element ({@code tiles}: {@code id}, {@code name}, {@code glyph}, {@code color}, {@code chosen});</li>
+ *   <li>{@code cantrip}: the chosen cantrip ({@code key}, {@code name}, {@code glyph}, {@code color},
+ *       {@code cost}), whether its drop-down is {@code open}, and one entry per element ({@code tiles}:
+ *       {@code id}, {@code name} ("Ember (Fire)"), {@code glyph}, {@code color}, {@code chosen});</li>
  *   <li>{@code rest}: the rest plan ({@code rows} per rune type with {@code candidates}, {@code keep},
  *       {@code swapIn}, {@code stored}, {@code swapOut}, {@code batch}; and {@code summary},
  *       {@code problem}, {@code ready}).</li>
@@ -43,8 +44,9 @@ import java.util.function.Function;
  * Slots fill themselves from the pouch ({@link com.stonebreak.player.combat.magic.runes.RunePouch}).
  * Actions {@code .tab} {tab},
  * {@code .edit} {slot}, {@code .draft-add} {index}, {@code .draft-remove}, {@code .draft-clear},
- * {@code .draft-save}, {@code .draft-cancel}, {@code .cantrip} {index} (an element's {@link RuneType}
- * ordinal), {@code .step} {column, index, delta}, {@code .rest},
+ * {@code .draft-save}, {@code .draft-cancel}, {@code .cantrip-list} (opens or closes the cantrip's
+ * drop-down), {@code .cantrip} {index} (an element's {@link RuneType} ordinal; closes the drop-down),
+ * {@code .step} {column, index, delta}, {@code .rest},
  * {@code .close}. Every action succeeds; what it did (or why not) shows in {@code message}.
  * {@link RuneScreenController} keeps every rule.
  */
@@ -66,7 +68,8 @@ public final class RuneContracts {
     static final DataType.Obj CANTRIP_TILE = DataType.object("id", DataType.string(), "name", DataType.string(),
         "glyph", DataType.string(), "color", DataType.string(), "chosen", DataType.bool());
     static final DataType.Obj CANTRIP = DataType.object("key", DataType.string(), "name", DataType.string(),
-        "cost", DataType.string(), "tiles", DataType.list(CANTRIP_TILE, "id"));
+        "glyph", DataType.string(), "color", DataType.string(), "cost", DataType.string(), "open", DataType.bool(),
+        "tiles", DataType.list(CANTRIP_TILE, "id"));
     static final DataType.Obj REST = DataType.object("rows", DataType.list(REST_ROW, "id"),
         "summary", DataType.string(), "problem", DataType.string(), "ready", DataType.bool());
     public static final DataType.Obj TYPE = type();
@@ -106,6 +109,7 @@ public final class RuneContracts {
         action(ui, "draft-clear", null, (c, a) -> c.draftClear());
         action(ui, "draft-save", null, (c, a) -> c.saveDraft());
         action(ui, "draft-cancel", null, (c, a) -> c.cancelEdit());
+        action(ui, "cantrip-list", null, (c, a) -> c.toggleCantripList());
         action(ui, "cantrip", indexArg, (c, a) -> c.chooseCantrip(RuneType.byOrdinal(integer(a, "index"))));
         action(ui, "step", DataType.object("column", DataType.string(), "index", DataType.integer(),
                 "delta", DataType.integer()),
@@ -155,7 +159,7 @@ public final class RuneContracts {
         }
         m.put("slots", new UiValue.Arr(slots));
         m.put("draft", draft(c, intelligence));
-        m.put("cantrip", cantrip(pouch.cantrip(), intelligence));
+        m.put("cantrip", cantrip(pouch.cantrip(), c.isCantripListOpen(), intelligence));
         m.put("rest", rest(c));
         return new UiValue.Obj(m);
     }
@@ -219,13 +223,13 @@ public final class RuneContracts {
             "problem", UiValue.of(problem == null ? "" : problem)));
     }
 
-    private static UiValue cantrip(RuneType chosen, int intelligence) {
+    private static UiValue cantrip(RuneType chosen, boolean open, int intelligence) {
         List<UiValue> tiles = new ArrayList<>();
         for (RuneType t : RuneType.values()) {
             if (!t.isElement()) continue;
             Map<String, UiValue> m = new LinkedHashMap<>();
             m.put("id", UiValue.of("cantrip:" + t.name()));
-            m.put("name", UiValue.of(Cantrip.displayName(t)));
+            m.put("name", UiValue.of(cantripName(t)));
             m.put("glyph", UiValue.of(t.glyph()));
             m.put("color", UiValue.of(hex(t.color())));
             m.put("chosen", UiValue.of(t == chosen));
@@ -233,10 +237,18 @@ public final class RuneContracts {
         }
         Map<String, UiValue> m = new LinkedHashMap<>();
         m.put("key", UiValue.of(GameplayAction.CAST_CANTRIP.defaultKeyName()));
-        m.put("name", UiValue.of(Cantrip.displayName(chosen) + " (" + chosen.displayName() + ")"));
+        m.put("name", UiValue.of(cantripName(chosen)));
+        m.put("glyph", UiValue.of(chosen.glyph()));
+        m.put("color", UiValue.of(hex(chosen.color())));
         m.put("cost", UiValue.of(Math.round(SpellCost.manaPaid(Cantrip.baseManaCost(), intelligence, 1f)) + " mana"));
+        m.put("open", UiValue.of(open));
         m.put("tiles", new UiValue.Arr(tiles));
         return new UiValue.Obj(m);
+    }
+
+    /** "Ember (Fire)". */
+    private static String cantripName(RuneType element) {
+        return Cantrip.displayName(element) + " (" + element.displayName() + ")";
     }
 
     private static UiValue rest(RuneScreenController c) {
@@ -285,7 +297,8 @@ public final class RuneContracts {
         m.put("draft", new UiValue.Obj(Map.of("text", UiValue.of(""), "cost", UiValue.of(""),
             "problem", UiValue.of(""))));
         m.put("cantrip", new UiValue.Obj(Map.of("key", UiValue.of(""), "name", UiValue.of(""),
-            "cost", UiValue.of(""), "tiles", new UiValue.Arr(List.of()))));
+            "glyph", UiValue.of(""), "color", UiValue.of(""), "cost", UiValue.of(""), "open", UiValue.of(false),
+            "tiles", new UiValue.Arr(List.of()))));
         m.put("rest", new UiValue.Obj(Map.of("rows", new UiValue.Arr(List.of()), "summary", UiValue.of(""),
             "problem", UiValue.of(""), "ready", UiValue.of(false))));
         return new UiValue.Obj(m);

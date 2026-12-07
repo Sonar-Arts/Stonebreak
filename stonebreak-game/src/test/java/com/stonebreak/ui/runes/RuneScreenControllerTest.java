@@ -141,4 +141,29 @@ class RuneScreenControllerTest {
         assertEquals("Cantrips need an element.", c.chooseCantrip(DURATION));
         assertEquals(WATER, pouch.cantrip());
     }
+
+    @Test
+    void theCantripDropDownOpensAndAPickClosesIt() {
+        c.open(Source.POUCH);
+        assertFalse(c.isCantripListOpen(), "the screen opens with the list shut");
+        c.toggleCantripList();
+        assertTrue(c.isCantripListOpen());
+        c.toggleCantripList();
+        assertFalse(c.isCantripListOpen(), "a second click on the cantrip shuts it");
+
+        c.toggleCantripList();
+        c.chooseCantrip(WIND);
+        assertEquals(WIND, pouch.cantrip(), "the pick replaces the cantrip");
+        assertFalse(c.isCantripListOpen(), "and closes the list");
+
+        c.toggleCantripList();
+        c.chooseCantrip(POWER);
+        assertTrue(c.isCantripListOpen(), "a refused pick leaves it open");
+        c.showTab(Tab.POUCH);
+        assertFalse(c.isCantripListOpen(), "changing tab shuts it");
+        c.toggleCantripList();
+        c.close();
+        c.open(Source.POUCH);
+        assertFalse(c.isCantripListOpen(), "reopening the screen starts shut");
+    }
 }

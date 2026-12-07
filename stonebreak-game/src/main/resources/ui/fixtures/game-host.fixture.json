@@ -2219,46 +2219,49 @@
       "cantrip": {
         "key": "G",
         "name": "Splash (Water)",
+        "glyph": "Wa",
+        "color": "#3C8DE0",
         "cost": "4 mana",
+        "open": false,
         "tiles": [
           {
             "id": "cantrip:FIRE",
-            "name": "Ember",
+            "name": "Ember (Fire)",
             "glyph": "Fi",
             "color": "#E8572A",
             "chosen": false
           },
           {
             "id": "cantrip:WATER",
-            "name": "Splash",
+            "name": "Splash (Water)",
             "glyph": "Wa",
             "color": "#3C8DE0",
             "chosen": true
           },
           {
             "id": "cantrip:ELECTRICITY",
-            "name": "Spark",
+            "name": "Spark (Electricity)",
             "glyph": "El",
             "color": "#E8D23A",
             "chosen": false
           },
           {
             "id": "cantrip:WIND",
-            "name": "Gust",
+            "name": "Gust (Wind)",
             "glyph": "Wi",
             "color": "#9AD9B4",
             "chosen": false
           },
           {
             "id": "cantrip:MOMENTUM",
-            "name": "Nudge",
+            "name": "Nudge (Momentum)",
             "glyph": "Mo",
             "color": "#B07AD8",
             "chosen": false
           },
           {
             "id": "cantrip:LUMINOSITY",
-            "name": "Glint",
+            "name": "Glint (Luminosity)",
             "glyph": "Lu",
             "color": "#FFF4C8",
             "chosen": false
@@ -4164,6 +4167,10 @@
       "params": {
         "index": "int"
       },
+      "reentrancy": "parallel"
+    },
+    "stonebreak:runes.cantrip-list": {
+      "contract": "stonebreak:runes",
       "reentrancy": "parallel"
     },
     "stonebreak:runes.cantrip": {

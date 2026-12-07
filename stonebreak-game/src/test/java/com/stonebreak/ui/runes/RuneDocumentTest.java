@@ -30,6 +30,7 @@ import org.junit.jupiter.api.Test;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -86,9 +87,12 @@ class RuneDocumentTest {
         }
     }
 
-    /** A click on a cantrip tile runs the code-behind, which chooses that element through the contract. */
+    /**
+     * The cantrip is a drop-down: a click on it opens the list through the contract, and a click on a
+     * row there chooses that element and closes the list.
+     */
     @Test
-    void aCantripTileClickedInTheDocumentChoosesIt() throws Exception {
+    void aCantripPickedFromTheDropDownReplacesIt() throws Exception {
         if (!CendaLua.isAvailable()) {
             assumeTrue(Boolean.getBoolean("ui.script.allowMissingNative"), "Cenda Lua host unavailable");
             throw new AssertionError("Cenda Lua host unavailable (scripts/openmason-local.sh)");
@@ -111,18 +115,30 @@ class RuneDocumentTest {
             settle(host, view);
             assertEquals(RuneType.FIRE, pouch.cantrip(), "a new pouch starts on Fire");
 
-            var tile = view.instance().q("#cant" + RuneType.WATER.ordinal()).rect();
-            float x = tile.x() + tile.width() / 2f;
-            float y = tile.y() + tile.height() / 2f;
-            view.input().pointerMove(x, y);
-            view.input().pointerDown(x, y, 0, 0);
-            view.input().pointerUp(x, y, 0, 0);
+            assertFalse(controller.isCantripListOpen());
+            click(view, "#cantrip");
             settle(host, view);
+            assertTrue(controller.isCantripListOpen(), "a click on the cantrip opens its list");
+            assertTrue(view.instance().q("#cantrip").hasClass("open"));
+            assertEquals(0f, view.instance().q("#cant" + RuneType.FIRE.ordinal()).rect().height(),
+                    "the chosen cantrip is not offered again");
 
+            click(view, "#cant" + RuneType.WATER.ordinal());
+            settle(host, view);
             assertEquals(RuneType.WATER, pouch.cantrip(), "chosen anywhere, no crafting spot needed");
-            assertTrue(view.instance().q("#cant" + RuneType.WATER.ordinal()).hasClass("chosen"));
+            assertFalse(controller.isCantripListOpen(), "a pick closes the list");
+            assertFalse(view.instance().q("#cantrip").hasClass("open"));
             GameUiDocuments.close(view);
         }
+    }
+
+    private static void click(UiDocumentView view, String selector) {
+        var r = view.instance().q(selector).rect();
+        float x = r.x() + r.width() / 2f;
+        float y = r.y() + r.height() / 2f;
+        view.input().pointerMove(x, y);
+        view.input().pointerDown(x, y, 0, 0);
+        view.input().pointerUp(x, y, 0, 0);
     }
 
     private static void settle(GameUiHost host, UiDocumentView view) {

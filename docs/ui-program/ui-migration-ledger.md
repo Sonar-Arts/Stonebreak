@@ -1228,9 +1228,10 @@ These are never to be dropped. Each needs a host-code draw provider, a native sl
   (`Player.nightRestTick`, may rest) → `GSC.openRuneScreen`, Arcanists only. RUNES_UI is **unpaused**, like the chest;
   Escape and H close it.
 - **Status n/a:** born as a document (`screens/runes.omui`, authored in Open Mason: tabs Pouch and Rest, fixed rows
-  indexed into the `runes` root; spell slots fill themselves from the pouch, so the screen has no drag-and-drop; a
-  Cantrip row on the Pouch tab, `#cant0..5`, picks the rune-free cantrip's element through `.cantrip` {index}, free and
-  anywhere). There was never a legacy renderer to migrate from, so there is
+  indexed into the `runes` root; spell slots fill themselves from the pouch, so the screen has no drag-and-drop; the
+  Pouch tab's cantrip, `#cantrip`, is a drop-down: a click toggles the list through `.cantrip-list`, whose rows
+  `#cant0..5` show every cantrip but the chosen one; a row picks that element through `.cantrip` {index} (free,
+  anywhere) and closes the list). There was never a legacy renderer to migrate from, so there is
   no fidelity baseline or MigrationGate; `RuneDocumentTest` opens the shipped document on a real `GameUiHost`.
 
 ### recipe-book

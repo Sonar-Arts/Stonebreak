@@ -54,6 +54,7 @@ public final class RuneScreenController {
     private RuneCounts swapOut = RuneCounts.EMPTY;
     private RuneCounts batch = RuneCounts.EMPTY;
     private String message = "";
+    private boolean cantripListOpen;
 
     public RuneScreenController(Context ctx) {
         this.ctx = ctx;
@@ -67,6 +68,7 @@ public final class RuneScreenController {
         editSlot = -1;
         draft.clear();
         clearPlan();
+        cantripListOpen = false;
         tab = canRest() ? Tab.REST : Tab.POUCH;
         message = source == Source.POUCH || canRest() ? "" : "You have already rested today.";
     }
@@ -84,14 +86,30 @@ public final class RuneScreenController {
                     : "You have already rested today.");
         }
         tab = next;
+        cantripListOpen = false;
         return say("");
     }
 
     // ── Pouch tab: the cantrip ────────────────────────────────────────────
 
-    /** Chooses the cantrip the cast key fires: any element, anywhere, free. */
+    /** True while the cantrip's drop-down list (the other cantrips to pick from) is showing. */
+    public boolean isCantripListOpen() {
+        return cantripListOpen;
+    }
+
+    /** Opens the cantrip's drop-down list, or closes it when it is already open. */
+    public String toggleCantripList() {
+        cantripListOpen = !cantripListOpen;
+        return say("");
+    }
+
+    /**
+     * Chooses the cantrip the cast key fires: any element, anywhere, free. Picking one from the
+     * drop-down replaces the current cantrip and closes the list.
+     */
     public String chooseCantrip(RuneType element) {
         if (!ctx.pouch().chooseCantrip(element)) return say("Cantrips need an element.");
+        cantripListOpen = false;
         return say("Cantrip: " + Cantrip.displayName(element) + " (" + element.displayName() + ")");
     }
 
