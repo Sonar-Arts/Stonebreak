@@ -1,0 +1,99 @@
+{
+  "format": "omui-sprites",
+  "version": 1,
+  "texture": "stonebreak:ui/textures/inventory_icons",
+  "width": 70,
+  "height": 28,
+  "sprites": [
+    {
+      "name": "boots",
+      "x": 42,
+      "y": 0,
+      "w": 14,
+      "h": 14,
+      "logicalWidth": 42,
+      "logicalHeight": 42,
+      "sampling": "nearest"
+    },
+    {
+      "name": "brace",
+      "x": 28,
+      "y": 14,
+      "w": 14,
+      "h": 14,
+      "logicalWidth": 42,
+      "logicalHeight": 42,
+      "sampling": "nearest"
+    },
+    {
+      "name": "chest",
+      "x": 14,
+      "y": 0,
+      "w": 14,
+      "h": 14,
+      "logicalWidth": 42,
+      "logicalHeight": 42,
+      "sampling": "nearest"
+    },
+    {
+      "name": "head",
+      "x": 0,
+      "y": 0,
+      "w": 14,
+      "h": 14,
+      "logicalWidth": 42,
+      "logicalHeight": 42,
+      "sampling": "nearest"
+    },
+    {
+      "name": "legs",
+      "x": 28,
+      "y": 0,
+      "w": 14,
+      "h": 14,
+      "logicalWidth": 42,
+      "logicalHeight": 42,
+      "sampling": "nearest"
+    },
+    {
+      "name": "neck",
+      "x": 0,
+      "y": 14,
+      "w": 14,
+      "h": 14,
+      "logicalWidth": 42,
+      "logicalHeight": 42,
+      "sampling": "nearest"
+    },
+    {
+      "name": "ring",
+      "x": 14,
+      "y": 14,
+      "w": 14,
+      "h": 14,
+      "logicalWidth": 42,
+      "logicalHeight": 42,
+      "sampling": "nearest"
+    },
+    {
+      "name": "status",
+      "x": 56,
+      "y": 0,
+      "w": 8,
+      "h": 8,
+      "logicalWidth": 24,
+      "logicalHeight": 24,
+      "sampling": "nearest"
+    },
+    {
+      "name": "trinket",
+      "x": 42,
+      "y": 14,
+      "w": 14,
+      "h": 14,
+      "logicalWidth": 42,
+      "logicalHeight": 42,
+      "sampling": "nearest"
+    }
+  ]
+}

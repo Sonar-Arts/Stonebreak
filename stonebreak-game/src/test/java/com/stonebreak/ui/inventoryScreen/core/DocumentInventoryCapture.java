@@ -81,8 +81,13 @@ public final class DocumentInventoryCapture implements MigrationGate.Renderer {
             input = InventoryFixtures.input(player);
             host = new GameUiHost(services(input, player, w, h, requests), MultiplayerSession.Mode.SINGLEPLAYER);
             providers = new GameDrawProviders(null, raster.backend()::getMinecraftTypeface);
+            // the paper doll's 3D figure is GL: the raster stage stands it in, as the character sheet's does
+            Map<String, com.openmason.engine.ui.runtime.paint.UiPaintHost.UiDrawProvider> drawn =
+                new java.util.HashMap<>(providers.providers());
+            drawn.put(com.stonebreak.ui.runtime.providers.EntityPreviewProvider.ID,
+                com.stonebreak.ui.fidelity.DocumentStage.NO_GL);
             view = GameUiDocuments.openBound(sbui, Map.of(), raster.backend()::getMinecraftTypeface,
-                providers.providers(), host.host(), null, new GameUiScriptServices(null), UiLayer.SCREEN);
+                drawn, host.host(), null, new GameUiScriptServices(null), UiLayer.SCREEN);
             view.input().setSettings(ContainerDocument.SETTINGS);
             masonry = new MasonryUI(raster.backend());
             settle();
@@ -187,6 +192,19 @@ public final class DocumentInventoryCapture implements MigrationGate.Renderer {
                 requests.add("tab:" + tab);
                 return null;
             }
+            // the Character tab's attribute arrows: the game's rule on the fixture's stats; refunds are recorded
+            @Override public String pressAbility(int index, int delta) {
+                if (delta > 0) {
+                    p.stats().incrementAbilityScore(index);
+                } else {
+                    p.stats().decrementAbilityScore(index);
+                }
+                return null;
+            }
+            @Override public String refundAbility(int index) {
+                requests.add("refund:" + index);
+                return null;
+            }
         };
     }
 
@@ -215,7 +233,7 @@ public final class DocumentInventoryCapture implements MigrationGate.Renderer {
     static Map<String, float[]> rects(Stage stage) {
         Map<String, float[]> out = new LinkedHashMap<>();
         put(out, "panel", stage.q("#panel"));
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 2; i++) {
             put(out, "tab" + i, stage.q("#tab" + i));
         }
         for (int i = 0; i < 4; i++) {

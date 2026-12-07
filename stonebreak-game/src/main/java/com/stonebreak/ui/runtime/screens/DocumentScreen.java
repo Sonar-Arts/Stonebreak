@@ -81,6 +81,7 @@ public final class DocumentScreen {
     private final Options options;
     private UiDocumentView view;
     private MasonryUI masonry;
+    private boolean primed;
     private UiAutoClick autoClick;
     private java.util.function.BooleanSupplier autoClickArmed = () -> true;
     private com.openmason.engine.ui.runtime.input.UiInputGate.Monitor inputGate;
@@ -144,6 +145,15 @@ public final class DocumentScreen {
 
     MasonryUI masonry() {
         return masonry;
+    }
+
+    /** True once the document ran a frame (scripts, bindings): what a paint needs to show it complete. */
+    boolean primed() {
+        return primed;
+    }
+
+    void primed(boolean p) {
+        this.primed = p;
     }
 
     void masonry(MasonryUI m) {

@@ -20,6 +20,7 @@
     "craftOutput": "stonebreak:crafting",
     "chest": "stonebreak:chest",
     "character": "stonebreak:player.character",
+    "progression": "stonebreak:player.progression",
     "hud": "stonebreak:hud",
     "hearts": "stonebreak:hud",
     "hurt": "stonebreak:hud",
@@ -648,6 +649,68 @@
         "fraction": 0.36666666666666664
       }
     },
+    "progression": {
+      "present": true,
+      "classLine": "Class: Adventurer",
+      "pools": [
+        {
+          "line": "ap",
+          "text": "AP: 27",
+          "dim": false
+        },
+        {
+          "line": "cp",
+          "text": "CP: 4",
+          "dim": false
+        },
+        {
+          "line": "sp",
+          "text": "SP: 3",
+          "dim": false
+        },
+        {
+          "line": "wtp",
+          "text": "WTP: 1",
+          "dim": false
+        },
+        {
+          "line": "fp",
+          "text": "FP: 1",
+          "dim": false
+        }
+      ],
+      "feats": [
+        {
+          "line": "0",
+          "text": "Double Jump",
+          "dim": false
+        }
+      ],
+      "str": {
+        "minus": true,
+        "plus": true
+      },
+      "dex": {
+        "minus": true,
+        "plus": true
+      },
+      "con": {
+        "minus": true,
+        "plus": true
+      },
+      "int": {
+        "minus": true,
+        "plus": true
+      },
+      "wis": {
+        "minus": true,
+        "plus": true
+      },
+      "cha": {
+        "minus": true,
+        "plus": true
+      }
+    },
     "hud": {
       "present": true,
       "heartSize": 28,
@@ -1046,7 +1109,7 @@
       "createDisabled": false,
       "warning": "WARNING! DaedalusTGM-Exp is experimental and starts local model services on first use",
       "error": "",
-      "modeLabel": "Mode: Height   ·   Terrain: Standard Generation",
+      "modeLabel": "Mode: Height   \u00b7   Terrain: Standard Generation",
       "hover": "(137, -61) = 33 blocks",
       "scale": "ONE_TO_FOUR",
       "scaleLabel": "Terrain Scale 1:4 (60 m blocks)",
@@ -1446,7 +1509,7 @@
       }
     },
     "characterSheet": {
-      "tab": "OVERVIEW",
+      "tab": "SKILLS",
       "open": true,
       "panel": {
         "x": 660,
@@ -1457,7 +1520,7 @@
       "tabs": [
         {
           "tab": "inventory",
-          "label": "Inventory",
+          "label": "Character",
           "rect": {
             "x": 786,
             "y": 260,
@@ -1467,8 +1530,8 @@
           "active": false
         },
         {
-          "tab": "character",
-          "label": "Character",
+          "tab": "talents",
+          "label": "Talents",
           "rect": {
             "x": 874,
             "y": 260,
@@ -1476,17 +1539,6 @@
             "h": 28
           },
           "active": true
-        },
-        {
-          "tab": "talents",
-          "label": "Talents",
-          "rect": {
-            "x": 962,
-            "y": 260,
-            "w": 84,
-            "h": 28
-          },
-          "active": false
         }
       ],
       "tabBaseline": 19.32,
@@ -1497,14 +1549,14 @@
             "label": "Class Abilities",
             "x": 10.0,
             "w": 191.3333,
-            "selected": true
+            "selected": false
           },
           {
             "sub": "skills",
             "label": "Skills",
             "x": 203.3333,
             "w": 191.3333,
-            "selected": false
+            "selected": true
           },
           {
             "sub": "feats",
@@ -1516,125 +1568,47 @@
         ],
         "baseline": 18.9
       },
-      "overview": {
-        "left": {
-          "x": 676,
-          "y": 308,
-          "w": 228,
-          "h": 170
-        },
-        "rightX": 916,
-        "rightW": 328,
-        "contentY": 308,
-        "classLine": "Class: Adventurer",
-        "featLines": [
+      "skills": {
+        "mode": "general",
+        "isGeneral": true,
+        "isWeapons": false,
+        "sp": "SP Available: 2",
+        "rows": [
           {
-            "line": "0",
-            "text": "(None)",
-            "dim": true
+            "skill": "s0",
+            "name": "Acrobatics",
+            "level": "Lvl: 0",
+            "description": "Acrobatics checks.",
+            "canInvest": true,
+            "tipTop": 368
+          },
+          {
+            "skill": "s1",
+            "name": "Alchemy",
+            "level": "Lvl: 1",
+            "description": "Alchemy checks.",
+            "canInvest": true,
+            "tipTop": 344
+          },
+          {
+            "skill": "s2",
+            "name": "Arcana",
+            "level": "Lvl: 0",
+            "description": "Arcana checks.",
+            "canInvest": true,
+            "tipTop": 320
+          },
+          {
+            "skill": "s3",
+            "name": "Athletics",
+            "level": "Lvl: 0",
+            "description": "Athletics checks.",
+            "canInvest": true,
+            "tipTop": 296
           }
         ],
-        "currencies": [
-          {
-            "line": "cp",
-            "text": "CP: 99"
-          },
-          {
-            "line": "sp",
-            "text": "SP: 99"
-          },
-          {
-            "line": "fp",
-            "text": "FP: 99"
-          },
-          {
-            "line": "ap",
-            "text": "AP: 27"
-          }
-        ],
-        "levelText": "Level 1",
-        "levelBaseline": 319.9,
-        "bar": {
-          "x": 916,
-          "y": 326,
-          "w": 328,
-          "h": 10
-        },
-        "barFill": 0,
-        "xpText": "0 / 200 xp",
-        "xpX": 1157,
-        "abilitiesY": 342,
-        "tiles": [
-          {
-            "tile": "t0",
-            "abbrev": "STR",
-            "score": "10",
-            "mod": "+0",
-            "minusEnabled": true,
-            "plusEnabled": true
-          },
-          {
-            "tile": "t1",
-            "abbrev": "DEX",
-            "score": "10",
-            "mod": "+0",
-            "minusEnabled": true,
-            "plusEnabled": true
-          },
-          {
-            "tile": "t2",
-            "abbrev": "CON",
-            "score": "10",
-            "mod": "+0",
-            "minusEnabled": true,
-            "plusEnabled": true
-          },
-          {
-            "tile": "t3",
-            "abbrev": "INT",
-            "score": "10",
-            "mod": "+0",
-            "minusEnabled": true,
-            "plusEnabled": true
-          },
-          {
-            "tile": "t4",
-            "abbrev": "WIS",
-            "score": "10",
-            "mod": "+0",
-            "minusEnabled": true,
-            "plusEnabled": true
-          },
-          {
-            "tile": "t5",
-            "abbrev": "CHA",
-            "score": "10",
-            "mod": "+0",
-            "minusEnabled": true,
-            "plusEnabled": true
-          }
-        ],
-        "barsY": 532,
-        "hearts": {
-          "shape": "heart",
-          "count": 10,
-          "filled": 10,
-          "size": 13,
-          "gap": 2,
-          "color": "#CC2222FF",
-          "dim": "#551111FF"
-        },
-        "hpText": "20/20",
-        "mana": {
-          "shape": "diamond",
-          "count": 10,
-          "filled": 0,
-          "size": 11,
-          "gap": 2,
-          "color": "#334466FF",
-          "dim": "#334466FF"
-        },
-        "slotSize": 34
+        "weapons": [],
+        "wtpHint": ""
       }
     },
     "battleHud": {
@@ -2782,7 +2756,7 @@
               "section": false,
               "first": false,
               "label": "Chunk Meshes",
-              "value": "1.42 GB  ·  6120",
+              "value": "1.42 GB  \u00b7  6120",
               "tone": "normal",
               "meter": true,
               "meterFraction": 0.62
@@ -3359,6 +3333,19 @@
         "tab": "string"
       }
     },
+    "stonebreak:player.progression.ability": {
+      "contract": "stonebreak:player.progression",
+      "params": {
+        "index": "number",
+        "delta": "number"
+      }
+    },
+    "stonebreak:player.progression.refund": {
+      "contract": "stonebreak:player.progression",
+      "params": {
+        "index": "number"
+      }
+    },
     "stonebreak:screen.intro.skip": {
       "contract": "stonebreak:screen.intro"
     },
@@ -3591,13 +3578,6 @@
       "contract": "stonebreak:screen.character-sheet",
       "params": {
         "sub": "string"
-      }
-    },
-    "stonebreak:screen.character-sheet.ability": {
-      "contract": "stonebreak:screen.character-sheet",
-      "params": {
-        "index": "number",
-        "delta": "number"
       }
     },
     "stonebreak:screen.character-sheet.class": {

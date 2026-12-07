@@ -47,7 +47,7 @@ class InventoryDocumentInteractionTest {
         Map.entry(Step.click("main6"), false),                            // pick them up again
         Map.entry(Step.click("str"), false),                              // over the right column: back to main6
         Map.entry(Step.click("main6"), false),                            // pick up again
-        Map.entry(Step.click("tab2"), false),                             // over a tab: back to main6
+        Map.entry(Step.click("tab1"), false),                             // over a tab: back to main6
         Map.entry(Step.shiftClick("output"), true),                       // shift: crafts all into the inventory
         Map.entry(Step.click("main1"), false),                            // pick up 8 stone
         Map.entry(Step.rightSweep("craft0", "craft1", "craft2", "craft1"), false), // one each, no revisit
@@ -159,19 +159,42 @@ class InventoryDocumentInteractionTest {
         try (DocumentInventoryCapture.Stage doc = new DocumentInventoryCapture.Stage(
                 GameUiDocuments.readScreen(InventoryScreen.DOCUMENT_ID), W, H, 1f, player())) {
             String before = state(doc.player, doc.input);
-            for (String target : List.of("tab0", "tab1", "tab2", "recipes")) {
+            for (String target : List.of("tab0", "tab1", "recipes")) {
                 float[] at = doc.centre(target);
                 doc.click(at[0], at[1], ContainerParity.LEFT, ContainerParity.SHIFT);
                 doc.click(at[0], at[1], ContainerParity.RIGHT, 0);
             }
             assertTrue(doc.requests.isEmpty(), "shift or right presses never switch tabs: " + doc.requests);
-            for (String target : List.of("tab0", "tab1", "tab2", "recipes")) {
+            for (String target : List.of("tab0", "tab1", "recipes")) {
                 float[] at = doc.centre(target);
                 doc.click(at[0], at[1], ContainerParity.LEFT, 0);
             }
             // the first tab is the inventory itself: the legacy strip never hit-tested it
-            assertEquals(List.of("tab:character", "tab:talents", "recipes"), doc.requests);
+            assertEquals(List.of("tab:talents", "recipes"), doc.requests);
             assertEquals(before, state(doc.player, doc.input), "switching moves nothing");
+        }
+    }
+
+    /** The merged Character tab: the attribute arrows run the progression rules, and never a slot press. */
+    @Test
+    void theAttributeArrowsSpendAndReturnPoints() throws Exception {
+        assumeTrue(CendaLua.isAvailable(), "Cenda Lua host unavailable");
+        try (DocumentInventoryCapture.Stage doc = new DocumentInventoryCapture.Stage(
+                GameUiDocuments.readScreen(InventoryScreen.DOCUMENT_ID), W, H, 1f, player())) {
+            String before = state(doc.player, doc.input);
+            int str = doc.player.stats().getAbilityScores()[0];
+            assumeTrue(doc.player.stats().getRemainingAp() > 0, "the fixture character has points to spend");
+            float[] plus = doc.centre("str-plus");
+            doc.click(plus[0], plus[1], ContainerParity.LEFT, 0);
+            doc.settle();
+            assertEquals(str + 1, doc.player.stats().getAbilityScores()[0], "the right arrow spends a point");
+            float[] minus = doc.centre("str-minus");
+            doc.click(minus[0], minus[1], ContainerParity.LEFT, 0);
+            doc.settle();
+            assertEquals(str, doc.player.stats().getAbilityScores()[0], "the left arrow takes it down");
+            doc.click(plus[0], plus[1], ContainerParity.RIGHT, 0);
+            assertEquals(List.of("refund:0"), doc.requests, "a right press asks for the session refund");
+            assertEquals(before, state(doc.player, doc.input), "the arrows never act on the slots");
         }
     }
 

@@ -280,7 +280,8 @@ public final class GameStateController {
         if (characterScreen.isVisible()) {
             closeCharacterScreen();
         } else {
-            openCharacterScreen();
+            // the Character tab is the inventory screen (paper doll, vitals, points, backpack)
+            toggleInventoryScreen();
         }
     }
 

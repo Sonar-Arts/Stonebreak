@@ -8,7 +8,10 @@ import com.openmason.engine.ui.data.HostContract;
 import com.openmason.engine.ui.data.UiHost;
 import com.stonebreak.player.CharacterStats;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -24,7 +27,16 @@ public final class InventoryContracts {
     public static final HostContract SCREEN = HostContract.of("stonebreak:screen.inventory", 2);
 
     /** The tab strip's tabs a click can switch to (the first, Inventory, is the screen itself). */
-    public static final List<String> TABS = List.of("character", "talents");
+    /**
+     * {@code stonebreak:player.progression} 1: what the merged Character tab spends and lists besides the
+     * {@link CharacterRecord}: root {@code progression} {@code {present, classLine, pools: [{line, text}],
+     * feats: [{line, text, dim}], str: {minus, plus}, dex, con, int, wis, cha}} (an arrow is offered while its
+     * flag is true), and the actions {@code .ability {index, delta}} (one point up or down, the legacy ability
+     * tiles' rule) and {@code .refund {index}} (takes back a point spent this panel session, never a saved one).
+     */
+    public static final HostContract PROGRESSION = HostContract.of("stonebreak:player.progression", 1);
+    /** The character sheet's only tab reached from the inventory (the Character tab is the inventory itself). */
+    public static final List<String> TABS = List.of("talents");
 
     /** The game behind the screen; actions return null on success or why they refused. */
     public interface Services {
@@ -37,11 +49,23 @@ public final class InventoryContracts {
         default String inventoryTab(String tab) {
             return "no inventory is showing";
         }
+
+        /** One ability point up ({@code delta > 0}) or down on ability {@code index} (0-5). */
+        default String pressAbility(int index, int delta) {
+            return "no character panel is open";
+        }
+
+        /** Takes back one point of ability {@code index} spent since the panel session opened. */
+        default String refundAbility(int index) {
+            return "no character panel is open";
+        }
     }
 
     private final Services services;
     private final DataCell character;
     private CharacterRecord last = CharacterRecord.NONE;
+    private final DataCell progression;
+    private UiValue lastProgression = NO_PROGRESSION;
 
     public InventoryContracts(UiHost ui, Services services) {
         this.services = services;
@@ -55,6 +79,72 @@ public final class InventoryContracts {
                 return problem == null ? CompletableFuture.completedFuture(UiValue.NULL)
                     : CompletableFuture.failedFuture(new IllegalArgumentException(problem));
             });
+        progression = ui.data().register("progression", new DataCell(DataType.ANY, NO_PROGRESSION), PROGRESSION);
+        ui.actions().register(ActionSpec.of(PROGRESSION.id() + ".ability", PROGRESSION,
+            DataType.object("index", DataType.number(), "delta", DataType.number()), DataType.ANY), (args, ctx) ->
+                done(services.pressAbility(number(args, "index"), number(args, "delta"))));
+        ui.actions().register(ActionSpec.of(PROGRESSION.id() + ".refund", PROGRESSION,
+            DataType.object("index", DataType.number()), DataType.ANY), (args, ctx) ->
+                done(services.refundAbility(number(args, "index"))));
+    }
+
+    private CompletableFuture<UiValue> done(String problem) {
+        poll();
+        return problem == null ? CompletableFuture.completedFuture(UiValue.NULL)
+            : CompletableFuture.failedFuture(new IllegalStateException(problem));
+    }
+
+    private static int number(UiValue args, String key) {
+        return args instanceof UiValue.Obj o && o.get(key) instanceof UiValue.Num n ? (int) n.value() : -1;
+    }
+
+    private static final UiValue NO_PROGRESSION = progression(null);
+
+    /** The {@code progression} root for a character (null: none). */
+    static UiValue progression(CharacterStats s) {
+        Map<String, UiValue> m = new LinkedHashMap<>();
+        m.put("present", UiValue.of(s != null));
+        m.put("classLine", UiValue.of(s == null ? "" : "Class: " + s.getCharacterClass()));
+        List<UiValue> pools = new ArrayList<>();
+        List<UiValue> feats = new ArrayList<>();
+        if (s != null) {
+            pools.add(line("ap", "AP: " + s.getRemainingAp(), false));
+            pools.add(line("cp", "CP: " + s.getRemainingCp(), false));
+            pools.add(line("sp", "SP: " + s.getRemainingSkillPoints(), false));
+            pools.add(line("wtp", "WTP: " + s.getRemainingWtp(), false));
+            pools.add(line("fp", "FP: " + s.getRemainingFeatPoints(), false));
+            List<String> owned = s.getFeats();
+            if (owned.isEmpty()) {
+                feats.add(line("0", "(None)", true));
+            } else {
+                // four lines fit the stat column: three feats and how many more (all of them are on Talents > Feats)
+                int shown = owned.size() <= 4 ? owned.size() : 3;
+                for (int i = 0; i < shown; i++) {
+                    feats.add(line(String.valueOf(i), owned.get(i), false));
+                }
+                if (owned.size() > shown) {
+                    feats.add(line("more", "+" + (owned.size() - shown) + " more", true));
+                }
+            }
+        }
+        m.put("pools", new UiValue.Arr(pools));
+        m.put("feats", new UiValue.Arr(feats));
+        int[] scores = s == null ? new int[6] : s.getAbilityScores();
+        for (int i = 0; i < CharacterRecord.ABILITIES.size(); i++) {
+            Map<String, UiValue> a = new LinkedHashMap<>();
+            a.put("minus", UiValue.of(s != null && scores[i] > 1));
+            a.put("plus", UiValue.of(s != null && s.getRemainingAp() > 0));
+            m.put(CharacterRecord.ABILITIES.get(i), new UiValue.Obj(a));
+        }
+        return new UiValue.Obj(m);
+    }
+
+    private static UiValue line(String key, String text, boolean dim) {
+        Map<String, UiValue> m = new LinkedHashMap<>();
+        m.put("line", UiValue.of(key));
+        m.put("text", UiValue.of(text));
+        m.put("dim", UiValue.of(dim));
+        return new UiValue.Obj(m);
     }
 
     /** UI thread, once per frame: republishes the character when anything shown changed. */
@@ -64,11 +154,18 @@ public final class InventoryContracts {
             last = now;
             character.set(now.value());
         }
+        UiValue p = progression(services.characterStats());
+        if (!p.equals(lastProgression)) {
+            lastProgression = p;
+            progression.set(p);
+        }
     }
 
     /** Back to no character (world left). */
     public void clear() {
         last = CharacterRecord.NONE;
         character.set(CharacterRecord.NONE.value());
+        lastProgression = NO_PROGRESSION;
+        progression.set(NO_PROGRESSION);
     }
 }

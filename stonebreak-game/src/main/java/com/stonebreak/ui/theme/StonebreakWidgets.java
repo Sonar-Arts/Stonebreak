@@ -21,6 +21,11 @@ public final class StonebreakWidgets {
     /** The bare type documents used while the slot was an engine built-in (schema 1.0). */
     public static final String ITEM_SLOT_LEGACY = "ItemSlot";
 
+    /**
+     * Style class of a slot whose well is drawn by the document (a {@code background-image} sprite, painted before
+     * the widget): the Masonry frame is skipped, hover and the selected-hotbar ring stay.
+     */
+    public static final String SKINNED_CLASS = "skinned";
     /** Version 1 = the engine built-in it replaces, property for property. */
     public static final WidgetDescriptor ITEM_SLOT_DESCRIPTOR = WidgetDescriptor.of(ITEM_SLOT, 1, false, false,
         "Masonry slot frame; a host draw provider paints the icon and count",
@@ -50,6 +55,7 @@ public final class StonebreakWidgets {
             frame.bounds(p.rect().x(), p.rect().y(), p.rect().width(), p.rect().height());
             frame.setHovered(p.element().hasState(UiElement.HOVER));
             frame.hotbarSelected(selectedSlot(p.element()));
+            frame.skinned(p.element().hasClass(SKINNED_CLASS));
             frame.render(p.masonry());
             p.provider().run();
         }, "cell", true);

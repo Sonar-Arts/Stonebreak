@@ -55,4 +55,18 @@ class InventoryDocumentGateTest {
                 DocumentInventoryCapture.shipped());
         GateAssert.passed(r);
     }
+
+    /**
+     * Opt-in ({@code -Dstonebreak.ui.inventory.refreeze=true}): re-records every baseline and the geometry from the
+     * shipped document. Only for a reviewed, intended change of the screen's look (2026-12-06: the
+     * bronze-framed container skin and the paper-doll layout).
+     */
+    @Test
+    void refreezeTheBaselines() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(Boolean.getBoolean("stonebreak.ui.inventory.refreeze"),
+            "opt-in re-freeze");
+        org.junit.jupiter.api.Assumptions.assumeTrue(com.openmason.engine.ui.cenda.CendaLua.isAvailable(),
+            "Cenda Lua host unavailable");
+        FrozenCaptures.forTests("inventory").record(cases(), DocumentInventoryCapture.shipped());
+    }
 }

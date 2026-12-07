@@ -29,10 +29,13 @@ public class MItemSlot extends MWidget {
     private static final int   SELECTED_RING = 0xCCFFCC55; // gold accent
 
     private boolean hotbarSelected;
+    private boolean skinned;
 
     // ─── Fluent setters ──────────────────────────────────────────────────────
 
     public MItemSlot hotbarSelected(boolean v) { this.hotbarSelected = v; return this; }
+    /** A skinned slot's well is its element's own background (a sprite); only hover and the ring are drawn here. */
+    public MItemSlot skinned(boolean v) { this.skinned = v; return this; }
 
     // Covariant returns so callers keep the concrete type when chaining.
     @Override public MItemSlot position(float x, float y)                 { super.position(x, y);     return this; }
@@ -46,13 +49,15 @@ public class MItemSlot extends MWidget {
         Canvas canvas = ui.canvas();
         if (canvas == null) return;
 
-        // Inverted bevel gives the inset/recessed appearance.
-        MPainter.stoneSurface(canvas, x, y, width, height, RADIUS,
-                FILL, BORDER,
-                INSET_SHADOW,  // drawn on top+left edge
-                INSET_LIGHT,   // drawn on bottom+right edge
-                0,             // no drop shadow for slots
-                MStyle.PANEL_NOISE_DARK, MStyle.PANEL_NOISE_LIGHT);
+        if (!skinned) {
+            // Inverted bevel gives the inset/recessed appearance.
+            MPainter.stoneSurface(canvas, x, y, width, height, RADIUS,
+                    FILL, BORDER,
+                    INSET_SHADOW,  // drawn on top+left edge
+                    INSET_LIGHT,   // drawn on bottom+right edge
+                    0,             // no drop shadow for slots
+                    MStyle.PANEL_NOISE_DARK, MStyle.PANEL_NOISE_LIGHT);
+        }
 
         if (hovered) {
             MPainter.fillRoundedRect(canvas, x + 1, y + 1, width - 2, height - 2, RADIUS, HOVER_OVERLAY);

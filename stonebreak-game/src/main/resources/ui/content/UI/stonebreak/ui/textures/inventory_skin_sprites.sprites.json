@@ -1,0 +1,242 @@
+{
+  "format": "omui-sprites",
+  "version": 1,
+  "texture": "stonebreak:ui/textures/inventory_skin",
+  "width": 64,
+  "height": 64,
+  "sprites": [
+    {
+      "name": "btn",
+      "x": 48,
+      "y": 32,
+      "w": 16,
+      "h": 16,
+      "logicalWidth": 48,
+      "logicalHeight": 48,
+      "slice": {
+        "left": 3,
+        "top": 3,
+        "right": 3,
+        "bottom": 3
+      },
+      "edges": "tile",
+      "center": "tile",
+      "sampling": "nearest"
+    },
+    {
+      "name": "btn_hover",
+      "x": 48,
+      "y": 48,
+      "w": 16,
+      "h": 16,
+      "logicalWidth": 48,
+      "logicalHeight": 48,
+      "slice": {
+        "left": 3,
+        "top": 3,
+        "right": 3,
+        "bottom": 3
+      },
+      "edges": "tile",
+      "center": "tile",
+      "sampling": "nearest"
+    },
+    {
+      "name": "frame",
+      "x": 0,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "logicalWidth": 96,
+      "logicalHeight": 96,
+      "slice": {
+        "left": 5,
+        "top": 5,
+        "right": 5,
+        "bottom": 5
+      },
+      "edges": "tile",
+      "center": "tile",
+      "sampling": "nearest"
+    },
+    {
+      "name": "plank",
+      "x": 48,
+      "y": 16,
+      "w": 16,
+      "h": 16,
+      "logicalWidth": 48,
+      "logicalHeight": 48,
+      "slice": {
+        "left": 3,
+        "top": 3,
+        "right": 3,
+        "bottom": 3
+      },
+      "edges": "tile",
+      "center": "tile",
+      "sampling": "nearest"
+    },
+    {
+      "name": "plaque",
+      "x": 32,
+      "y": 0,
+      "w": 32,
+      "h": 16,
+      "logicalWidth": 96,
+      "logicalHeight": 48,
+      "slice": {
+        "left": 5,
+        "top": 5,
+        "right": 5,
+        "bottom": 5
+      },
+      "edges": "tile",
+      "center": "tile",
+      "sampling": "nearest"
+    },
+    {
+      "name": "ring",
+      "x": 32,
+      "y": 32,
+      "w": 16,
+      "h": 16,
+      "logicalWidth": 48,
+      "logicalHeight": 48,
+      "slice": {
+        "left": 2,
+        "top": 2,
+        "right": 2,
+        "bottom": 2
+      },
+      "edges": "tile",
+      "center": "tile",
+      "sampling": "nearest"
+    },
+    {
+      "name": "slot",
+      "x": 0,
+      "y": 32,
+      "w": 16,
+      "h": 16,
+      "logicalWidth": 48,
+      "logicalHeight": 48,
+      "slice": {
+        "left": 3,
+        "top": 3,
+        "right": 3,
+        "bottom": 3
+      },
+      "edges": "tile",
+      "center": "tile",
+      "sampling": "nearest"
+    },
+    {
+      "name": "slot_hover",
+      "x": 16,
+      "y": 32,
+      "w": 16,
+      "h": 16,
+      "logicalWidth": 48,
+      "logicalHeight": 48,
+      "slice": {
+        "left": 3,
+        "top": 3,
+        "right": 3,
+        "bottom": 3
+      },
+      "edges": "tile",
+      "center": "tile",
+      "sampling": "nearest"
+    },
+    {
+      "name": "tab",
+      "x": 0,
+      "y": 48,
+      "w": 16,
+      "h": 16,
+      "logicalWidth": 48,
+      "logicalHeight": 48,
+      "slice": {
+        "left": 4,
+        "top": 4,
+        "right": 4,
+        "bottom": 2
+      },
+      "edges": "tile",
+      "center": "tile",
+      "sampling": "nearest"
+    },
+    {
+      "name": "tab_active",
+      "x": 32,
+      "y": 48,
+      "w": 16,
+      "h": 16,
+      "logicalWidth": 48,
+      "logicalHeight": 48,
+      "slice": {
+        "left": 4,
+        "top": 4,
+        "right": 4,
+        "bottom": 2
+      },
+      "edges": "tile",
+      "center": "tile",
+      "sampling": "nearest"
+    },
+    {
+      "name": "tab_hover",
+      "x": 16,
+      "y": 48,
+      "w": 16,
+      "h": 16,
+      "logicalWidth": 48,
+      "logicalHeight": 48,
+      "slice": {
+        "left": 4,
+        "top": 4,
+        "right": 4,
+        "bottom": 2
+      },
+      "edges": "tile",
+      "center": "tile",
+      "sampling": "nearest"
+    },
+    {
+      "name": "well",
+      "x": 32,
+      "y": 16,
+      "w": 16,
+      "h": 16,
+      "logicalWidth": 48,
+      "logicalHeight": 48,
+      "slice": {
+        "left": 3,
+        "top": 3,
+        "right": 3,
+        "bottom": 3
+      },
+      "edges": "tile",
+      "center": "tile",
+      "sampling": "nearest"
+    }
+  ],
+  "skins": [
+    {
+      "name": "btn_skin",
+      "normal": "btn",
+      "hover": "btn_hover"
+    },
+    {
+      "name": "slot_skin",
+      "normal": "slot",
+      "hover": "slot_hover"
+    },
+    {
+      "name": "tab_skin",
+      "normal": "tab",
+      "hover": "tab_hover"
+    }
+  ]
+}
