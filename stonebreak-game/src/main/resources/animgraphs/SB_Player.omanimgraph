@@ -145,7 +145,21 @@
    "id": "out",
    "type": "slot",
    "name": "fullBody",
-   "source": "layered"
+   "source": "castArm"
+  },
+  {
+   "id": "castArm",
+   "type": "slot",
+   "name": "castArm",
+   "source": "layered",
+   "mask": "armL"
+  },
+  {
+   "id": "fpCastArm",
+   "type": "slot",
+   "name": "fpCastArm",
+   "source": "fp",
+   "mask": "armL"
   },
   {
    "id": "idle",
@@ -1960,7 +1974,7 @@
    "base": "out",
    "layers": [
     {
-     "node": "fp",
+     "node": "fpCastArm",
      "mode": "override",
      "weightParam": "firstPerson",
      "view": "firstPerson"

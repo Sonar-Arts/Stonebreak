@@ -22,10 +22,11 @@ import java.util.Map;
  * <pre>
  * "runes": {"freshRunes": {"FIRE": 4}, "stableRunes": {"WATER": 2},
  *           "spellSlots": [{"spelling": ["FIRE", "PROJECTILE"], "inscribed": ["FRESH", null]}, {}],
- *           "lastRestDay": 12}
+ *           "lastRestDay": 12, "cantrip": "WATER"}
  * </pre>
  * Runes are saved by name. Reading is forgiving: unknown runes are dropped, an invalid spelling
- * empties its slot, and a missing or broken object reads as {@link RunePouchSnapshot#EMPTY}.
+ * empties its slot, a missing or non-element cantrip reads as the default (Fire), and a missing or
+ * broken object reads as {@link RunePouchSnapshot#EMPTY}.
  * Its keys are unique in the file, so the serializer's regex field readers never match inside it.
  */
 final class RunePouchJson {
@@ -53,6 +54,7 @@ final class RunePouchJson {
             });
         }
         root.put("lastRestDay", pouch.lastRestDay());
+        root.put("cantrip", pouch.cantrip().name());
         try {
             return MAPPER.writeValueAsString(root);
         } catch (IOException e) {
@@ -77,8 +79,9 @@ final class RunePouchJson {
             slots.add(readSlot(s));
         }
         long day = node.path("lastRestDay").asLong(RunePouchSnapshot.NEVER_RESTED);
+        RuneType cantrip = RuneType.byName(node.path("cantrip").asText(null));
         return new RunePouchSnapshot(readCounts(node.path("freshRunes")), readCounts(node.path("stableRunes")),
-                slots, day).sanitized();
+                slots, day, cantrip).sanitized();
     }
 
     private static SpellSlot readSlot(JsonNode s) {

@@ -35,7 +35,7 @@ final class GameplayKeyHandler {
      * Class ability casts on shared keys: R = Rampage (Berserker) / Snare (Ranger) /
      * Mirrored Deceit (Illusionist) / Shadow Step (Rogue), F = Skull Crusher / Culling Shot /
      * Fracture / Caltrop Scatter; the Arcanist casts its spell slots on their own keys
-     * (Z/X/V/B by default). Every controller self-gates on the selected class and unlock, so
+     * (Z/X/V/C by default) and its cantrip on G. Every controller self-gates on the selected class and unlock, so
      * each press acts through at most one class and is harmless for the others.
      */
     void pollClassAbilityKeys(Player player) {
@@ -47,6 +47,7 @@ final class GameplayKeyHandler {
             for (int i = 0; GameplayAction.spellSlot(i) != null; i++) {
                 keys.reset(GameplayAction.spellSlot(i));
             }
+            keys.reset(GameplayAction.CAST_CANTRIP);
             return;
         }
 
@@ -68,6 +69,9 @@ final class GameplayKeyHandler {
             if (keys.pressedOnce(GameplayAction.spellSlot(i))) {
                 player.getArcanistAbilities().tryCastSlot(player, i);
             }
+        }
+        if (keys.pressedOnce(GameplayAction.CAST_CANTRIP)) {
+            player.getArcanistAbilities().tryCastCantrip(player);
         }
     }
 

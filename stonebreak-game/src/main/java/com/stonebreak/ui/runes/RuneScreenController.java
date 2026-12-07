@@ -3,6 +3,7 @@ package com.stonebreak.ui.runes;
 import static com.stonebreak.player.PlayerConstants.RUNE_PATTERN_EDIT_MANA_COST;
 
 import com.stonebreak.player.combat.ManaController;
+import com.stonebreak.player.combat.magic.runes.Cantrip;
 import com.stonebreak.player.combat.magic.runes.RestLimits;
 import com.stonebreak.player.combat.magic.runes.RestParams;
 import com.stonebreak.player.combat.magic.runes.RestPlan;
@@ -23,7 +24,7 @@ import java.util.function.Supplier;
 /**
  * Everything the Runes screen does, with no drawing: the Pouch tab (see the runes and the spell
  * slots, which fill themselves from the pouch, and near a crafting spot edit a slot's spelling for
- * mana) and the Rest tab
+ * mana; choose the cantrip anywhere, for free) and the Rest tab
  * (designate stabilizations and swaps, choose tomorrow's batch, rest). Every rule of the runes
  * themselves lives in {@link RunePouch} and {@link RestResolver}; this class holds only what the
  * player is in the middle of. Each action returns null, or a message saying why it did nothing.
@@ -84,6 +85,14 @@ public final class RuneScreenController {
         }
         tab = next;
         return say("");
+    }
+
+    // ── Pouch tab: the cantrip ────────────────────────────────────────────
+
+    /** Chooses the cantrip the cast key fires: any element, anywhere, free. */
+    public String chooseCantrip(RuneType element) {
+        if (!ctx.pouch().chooseCantrip(element)) return say("Cantrips need an element.");
+        return say("Cantrip: " + Cantrip.displayName(element) + " (" + element.displayName() + ")");
     }
 
     // ── Pouch tab: editing spellings ──────────────────────────────────────

@@ -53,7 +53,7 @@ public final class ClientPlayerHandler {
         if (ps.playerId() == localPlayerId) {
             return;
         }
-        applyRemoteState(ps.playerId(), ps.x(), ps.y(), ps.z(), ps.yaw(), ps.pitch(), ps.flags());
+        applyRemoteState(ps.playerId(), ps.x(), ps.y(), ps.z(), ps.yaw(), ps.pitch(), ps.flags(), ps.gesture());
     }
 
     /** Players that LEFT (PlayerLeaveS2C) and haven't rejoined: late in-flight state packets
@@ -338,7 +338,8 @@ public final class ClientPlayerHandler {
         }
     }
 
-    private void applyRemoteState(int playerId, double x, double y, double z, float yaw, float pitch, short flags) {
+    private void applyRemoteState(int playerId, double x, double y, double z, float yaw, float pitch, short flags,
+                                  byte gesture) {
         // Droppable 20 Hz stream: while the world is rebuilding just drop the packet (the
         // next one is 50 ms away). Replay buffered joins first so the on-demand fallback
         // below never beats a real join to the spawn (it would lose the username).
@@ -367,6 +368,7 @@ public final class ClientPlayerHandler {
         if (rp != null) {
             rp.applyNetworkState(x, y, z, yaw, pitch);
             rp.setStateFlags(flags);
+            rp.setGesture(com.stonebreak.player.animation.PlayerGesture.fromWire(gesture));
         }
     }
 }

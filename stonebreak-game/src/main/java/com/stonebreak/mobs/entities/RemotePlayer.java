@@ -111,6 +111,16 @@ public class RemotePlayer extends LivingEntity {
         this.stateFlags = flags;
         receivedFirstState = true;
     }
+
+    /** The arm gesture this player plays (replicated with its state): its body starts the montage on the rise. */
+    private com.stonebreak.player.animation.PlayerGesture gesture = com.stonebreak.player.animation.PlayerGesture.NONE;
+    /** What the gesture shows in this body's hand (a gathering gust). */
+    private final com.stonebreak.mobs.entities.runes.GestureFx gestureFx =
+            new com.stonebreak.mobs.entities.runes.GestureFx();
+
+    public void setGesture(com.stonebreak.player.animation.PlayerGesture gesture) {
+        this.gesture = gesture != null ? gesture : com.stonebreak.player.animation.PlayerGesture.NONE;
+    }
     public short getStateFlags() { return stateFlags; }
 
     public RemotePlayer(World world, Vector3dc position, int playerId, String username) {
@@ -284,6 +294,7 @@ public class RemotePlayer extends LivingEntity {
                 .held(com.stonebreak.items.held.HeldKind.of(heldItem).graphValue(),
                         bowDrawSeconds / com.stonebreak.player.combat.BowController.DRAW_DURATION);
         poseInputs.sleeping = sleepBed() != null;
+        poseInputs.gesture = gesture;
         footContact = false;
         bodyAnimator.update(deltaTime, poseInputs, bodyUpdateInterval(), bodyEvents);
         return footContact;
@@ -300,6 +311,7 @@ public class RemotePlayer extends LivingEntity {
     @Override
     public void onRemovedFromWorld() {
         super.onRemovedFromWorld();
+        gestureFx.end();
         if (bodyAnimator != null) {
             bodyAnimator.close();
             bodyAnimator = null;
@@ -358,6 +370,9 @@ public class RemotePlayer extends LivingEntity {
         if (animateBody(deltaTime)) {
             com.stonebreak.audio.PlayerSounds.playStepAt(world, position);
         }
+        gestureFx.update(deltaTime, gesture, gesture == com.stonebreak.player.animation.PlayerGesture.NONE ? null
+                : com.stonebreak.rendering.models.entities.BodySockets.point(this,
+                        com.stonebreak.rendering.models.entities.BodySockets.PALM_LEFT, new Vector3d()), 1f);
     }
 
     @Override

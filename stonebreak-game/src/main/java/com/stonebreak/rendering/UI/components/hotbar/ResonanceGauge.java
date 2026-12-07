@@ -52,8 +52,11 @@ public final class ResonanceGauge implements ClassGauge {
             for (int i = 0; i < pouch.slotCount(); i++) {
                 String key = com.stonebreak.input.GameplayAction.spellSlot(i).defaultKeyName();
                 panel.line(null, ArcanistHudText.slotStatus(key, pouch.slot(i), arcanist.getCooldown()),
-                        spellColor, i + 1 < pouch.slotCount() ? GaugePanel.LINE_GAP : 0f);
+                        spellColor, GaugePanel.LINE_GAP);
             }
+            String cantripKey = com.stonebreak.input.GameplayAction.CAST_CANTRIP.defaultKeyName();
+            panel.line(null, ArcanistHudText.cantripStatus(cantripKey, pouch.cantrip(), arcanist.getCooldown()),
+                    spellColor, 0f);
         }
     }
 }

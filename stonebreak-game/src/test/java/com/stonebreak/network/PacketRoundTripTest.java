@@ -153,6 +153,12 @@ class PacketRoundTripTest {
         assertEquals(new PlayerStateC2S(1f, 2f, 3f, 90f, -10f, (byte) 0), roundTrip(PlayerStateC2S.CODEC, new PlayerStateC2S(1f, 2f, 3f, 90f, -10f, (byte) 0)));
         assertEquals(new PlayerStateC2S(1f, 2f, 3f, 90f, -10f, (short) 0x7FF), roundTrip(PlayerStateC2S.CODEC, new PlayerStateC2S(1f, 2f, 3f, 90f, -10f, (short) 0x7FF)));
         assertEquals(new PlayerStateS2C(4, 1f, 2f, 3f, 90f, -10f, (short) 0x5BF), roundTrip(PlayerStateS2C.CODEC, new PlayerStateS2C(4, 1f, 2f, 3f, 90f, -10f, (short) 0x5BF)));
+        // The arm gesture rides along as its own byte, past all 16 flag bits.
+        byte gust = com.stonebreak.player.animation.PlayerGesture.CAST_GUST.wire();
+        assertEquals(gust, roundTrip(PlayerStateC2S.CODEC, new PlayerStateC2S(1f, 2f, 3f, 0f, 0f, (short) -1, gust)).gesture());
+        assertEquals(gust, roundTrip(PlayerStateS2C.CODEC, new PlayerStateS2C(4, 1f, 2f, 3f, 0f, 0f, (short) -1, gust)).gesture());
+        assertEquals(com.stonebreak.player.animation.PlayerGesture.NONE,
+                com.stonebreak.player.animation.PlayerGesture.fromWire(99), "an unknown gesture is none");
         assertEquals(new HotbarSelectC2S(5), roundTrip(HotbarSelectC2S.CODEC, new HotbarSelectC2S(5)));
         for (com.stonebreak.mobs.entities.ai.AwarenessController.AwarenessState state
                 : com.stonebreak.mobs.entities.ai.AwarenessController.AwarenessState.values()) {

@@ -53,12 +53,17 @@ public final class EntityReplicationRegistry {
                 ItemDrop drop = (ItemDrop) e;
                 yield NetItemStack.of(drop.getItemStack(), drop.getStackCount()).toMetadata();
             }
-            // element:radius — the shadow draws the element's colour over the footprint.
+            // element:radius:duration:bursts(1|0):intensity — the shadow plays the element's FX over its area.
             case RUNE_ZONE -> {
                 com.stonebreak.mobs.entities.RuneZone zone = (com.stonebreak.mobs.entities.RuneZone) e;
-                yield zone.getElement().ordinal() + ":" + zone.getRadius();
+                yield zone.getElement().ordinal() + ":" + zone.getRadius() + ":" + zone.getDuration() + ":"
+                        + (zone.burstsOnArrival() ? 1 : 0) + ":" + zone.getVisualIntensity();
             }
-            case RUNE_BOLT -> Integer.toString(((com.stonebreak.mobs.entities.RuneBolt) e).getElement().ordinal());
+            // element:radius:intensity — the shadow's trail and the burst where it lands.
+            case RUNE_BOLT -> {
+                com.stonebreak.mobs.entities.RuneBolt bolt = (com.stonebreak.mobs.entities.RuneBolt) e;
+                yield bolt.getElement().ordinal() + ":" + bolt.getRadius() + ":" + bolt.getVisualIntensity();
+            }
             case BOBBER -> Integer.toString(e.getOwnerPlayerId());
             case ILLUSION_DECOY -> {
                 // owner:angle:heldItemId — the shadow shows the item held at the cast.
@@ -95,15 +100,23 @@ public final class EntityReplicationRegistry {
             case ARROW -> new Arrow(world, pos, new Vector3f(0, 0, 1));
             case FIRE_BOLT -> new FireBolt(world, pos, new Vector3f(0, 0, 1));
             case VESTIGE_ORB -> new com.stonebreak.mobs.vestige.WillOWispOrb(world, pos, new Vector3f(0, 0, 1));
-            case RUNE_BOLT -> new com.stonebreak.mobs.entities.RuneBolt(world, pos, new Vector3f(0, 0, 1),
-                    runeElement(metadata), 0f, 0f, 0f, 0f, 0f);
+            case RUNE_BOLT -> {
+                String[] parts = metadata != null ? metadata.split(":") : new String[0];
+                yield com.stonebreak.mobs.entities.RuneBolt.shadow(world, pos,
+                        runeElement(parts.length > 0 ? parts[0] : null),
+                        parts.length > 1 ? parseFloat(parts[1], 0f) : 0f,
+                        parts.length > 2 ? parseFloat(parts[2], 1f) : 1f);
+            }
             case CALTROP_CLUSTER -> new CaltropCluster(world, pos, Float.MAX_VALUE);
             case RUNE_ZONE -> {
-                String[] parts = metadata != null ? metadata.split(":", 2) : new String[0];
-                float radius = parts.length > 1 ? parseFloat(parts[1], 3f) : 3f;
+                String[] parts = metadata != null ? metadata.split(":") : new String[0];
                 // Shadows skip update(): it lives until the server despawns it.
-                yield new com.stonebreak.mobs.entities.RuneZone(world, pos,
-                        runeElement(parts.length > 0 ? parts[0] : null), radius, 0f, 0f, Float.MAX_VALUE);
+                yield com.stonebreak.mobs.entities.RuneZone.shadow(world, pos,
+                        runeElement(parts.length > 0 ? parts[0] : null),
+                        parts.length > 1 ? parseFloat(parts[1], 3f) : 3f,
+                        parts.length > 2 ? parseFloat(parts[2], 0f) : 0f,
+                        parts.length > 3 && parseInt(parts[3], 0) == 1,
+                        parts.length > 4 ? parseFloat(parts[4], 1f) : 1f);
             }
             // Seats and oars arrive as the boat's visual state (EntityAnimS2C), not metadata.
             case DINGHY -> new com.stonebreak.vehicles.Dinghy(world, pos, 0f);

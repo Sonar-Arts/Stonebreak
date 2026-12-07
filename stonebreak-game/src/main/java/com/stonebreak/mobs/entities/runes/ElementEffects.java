@@ -1,5 +1,6 @@
 package com.stonebreak.mobs.entities.runes;
 
+import static com.stonebreak.player.PlayerConstants.RUNE_BASE_DAMAGE;
 import static com.stonebreak.player.PlayerConstants.RUNE_FIRE_BURN_DPS_FRACTION;
 import static com.stonebreak.player.PlayerConstants.RUNE_FIRE_BURN_DURATION;
 import static com.stonebreak.player.PlayerConstants.RUNE_WATER_SLOW_DURATION;
@@ -12,7 +13,8 @@ import java.util.EnumMap;
 import java.util.Map;
 
 /**
- * The on-hit effect of each rune element. Fire burns and Water slows; the rest deal plain arcane
+ * The on-hit effect of each rune element. Fire burns (scaled by the hit) and Water slows (shorter
+ * for hits weaker than a base spell, i.e. cantrips); the rest deal plain arcane
  * damage until their effects are authored, each one a single entry here.
  */
 public final class ElementEffects {
@@ -22,11 +24,17 @@ public final class ElementEffects {
     static {
         EFFECTS.put(RuneType.FIRE, (target, damage) -> target.applyStatusEffect(
                 StatusEffectType.BURNING, RUNE_FIRE_BURN_DURATION, damage * RUNE_FIRE_BURN_DPS_FRACTION));
+        // A hit weaker than a base rune spell (a cantrip) slows for proportionally less time.
         EFFECTS.put(RuneType.WATER, (target, damage) -> target.applyStatusEffect(
-                StatusEffectType.CRIPPLE, RUNE_WATER_SLOW_DURATION, RUNE_WATER_SLOW_MAGNITUDE));
+                StatusEffectType.CRIPPLE, RUNE_WATER_SLOW_DURATION * strength(damage), RUNE_WATER_SLOW_MAGNITUDE));
     }
 
     private ElementEffects() {
+    }
+
+    /** A hit's strength against a base rune spell's, capped at full: 1 for every spelling. */
+    static float strength(float damage) {
+        return Math.min(1f, Math.max(0f, damage) / RUNE_BASE_DAMAGE);
     }
 
     /** The effect of {@code element}; {@link ElementEffect#NONE} when it has none yet. */

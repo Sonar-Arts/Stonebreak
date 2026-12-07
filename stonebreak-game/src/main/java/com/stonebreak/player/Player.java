@@ -86,6 +86,9 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
     /** What the current attack-animation action is ({@code PlayerStateFlags.ACTION_*}, #458). */
     private int actionKind = com.stonebreak.network.packet.player.PlayerStateFlags.ACTION_SWING;
     private final PlayerBodyAnimation bodyAnimation = new PlayerBodyAnimation();
+    /** What this player's cast gestures show in its hand (the Gust cantrip's gathering gust). */
+    private final com.stonebreak.mobs.entities.runes.GestureFx gestureFx =
+            new com.stonebreak.mobs.entities.runes.GestureFx();
     private final com.stonebreak.vehicles.PlayerRiding riding = new com.stonebreak.vehicles.PlayerRiding();
 
     public Player(World world) {
@@ -669,6 +672,23 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
 
     // Arcanist
     public ArcanistAbilityController getArcanistAbilities() { return c.arcanistAbilities; }
+
+    /** The arm gesture this player's body plays (a cast's wind-up), replicated with its state. */
+    public com.stonebreak.player.animation.PlayerGesture gesture() { return c.arcanistAbilities.gesture(); }
+
+    /** Shows this frame's gesture in the hand as this player sees it (after the body is posed). */
+    void updateGestureFx(float dt) {
+        com.stonebreak.player.animation.PlayerGesture g = gesture();
+        org.joml.Vector3d palm = g == com.stonebreak.player.animation.PlayerGesture.NONE ? null
+                : com.stonebreak.rendering.models.entities.BodySockets.viewedPoint(this,
+                        com.stonebreak.rendering.models.entities.BodySockets.PALM_LEFT, new org.joml.Vector3d());
+        boolean firstPerson = activeFirstPersonPose() != null;
+        if (palm != null && firstPerson) {
+            com.stonebreak.mobs.entities.runes.GestureFx.towardViewer(palm, camera.getPosition());
+        }
+        gestureFx.update(dt, g, palm,
+                firstPerson ? com.stonebreak.mobs.entities.runes.GestureFx.FIRST_PERSON_SCALE : 1f);
+    }
 
     /** The Arcanist's runes: the fresh and stable pools and the spell slots. */
     public com.stonebreak.player.combat.magic.runes.RunePouch getRunePouch() { return c.runePouch; }

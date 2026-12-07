@@ -3,13 +3,16 @@ package com.stonebreak.player.combat.arcanist;
 import com.stonebreak.player.CharacterStats;
 import com.stonebreak.player.Player;
 import com.stonebreak.player.PlayerConstants;
+import com.stonebreak.player.animation.PlayerGesture;
 import com.stonebreak.player.combat.magic.AbilitySpell;
 import com.stonebreak.player.combat.magic.SpellCast;
+import com.stonebreak.player.combat.magic.runes.RuneType;
 import com.stonebreak.player.combat.magic.runes.SpellCost;
 
 /**
  * Owns the Arcanist's runic spellcasting: the spell slots of the player's
- * {@link com.stonebreak.player.combat.magic.runes.RunePouch}, cast one key each, and the Resonance
+ * {@link com.stonebreak.player.combat.magic.runes.RunePouch}, cast one key each, the rune-free
+ * cantrip, and the Resonance
  * passive that reads each cast's element. Mirrors the controller-per-concern pattern used by
  * {@link com.stonebreak.player.combat.berserker.BerserkerAbilityController} and
  * {@link com.stonebreak.player.combat.ranger.RangerAbilityController}.
@@ -27,6 +30,8 @@ public class ArcanistAbilityController {
     private final ResonanceTracker resonance = new ResonanceTracker();
     private final CastCooldown cooldown = new CastCooldown(PlayerConstants.RUNE_CAST_COOLDOWN);
     private final RuneSpellLauncher launcher;
+    /** The Gust cantrip (Wind) winds up in the left hand before it flies ({@link PlayerGesture#CAST_GUST}). */
+    private final WindupLauncher gustLauncher;
 
     public ArcanistAbilityController() {
         this(NetworkRuneLauncher.INSTANCE);
@@ -34,10 +39,17 @@ public class ArcanistAbilityController {
 
     public ArcanistAbilityController(RuneSpellLauncher launcher) {
         this.launcher = launcher;
+        this.gustLauncher = new WindupLauncher(launcher, PlayerGesture.CAST_GUST);
     }
 
     public void update(float deltaTime, Player player) {
         cooldown.tick(deltaTime);
+        gustLauncher.tick(deltaTime, player);
+    }
+
+    /** The arm gesture the caster's body plays now (a cast's wind-up), {@link PlayerGesture#NONE} when none. */
+    public PlayerGesture gesture() {
+        return gustLauncher.gesture();
     }
 
     /** Casts spell slot {@code slot}; false when it cannot be cast (and then nothing is spent). */
@@ -46,10 +58,21 @@ public class ArcanistAbilityController {
         return castSpell(player, new RuneSlotSpell(player.getRunePouch(), slot, cooldown, launcher));
     }
 
+    /**
+     * Casts the chosen cantrip: mana only, never runes, so it works with every slot empty. Shares
+     * the slots' cooldown and feeds Resonance like any spell. False when it cannot be cast.
+     */
+    public boolean tryCastCantrip(Player player) {
+        RuneType element = player.getRunePouch().cantrip();
+        return castSpell(player, new CantripSpell(element, cooldown,
+                element == RuneType.WIND ? gustLauncher : launcher));
+    }
+
     /** Clears Resonance and the cast cooldown (world reload). Runes are saved state and stay. */
     public void reset() {
         resonance.reset();
         cooldown.reset();
+        gustLauncher.reset();
     }
 
     /**
@@ -57,7 +80,8 @@ public class ArcanistAbilityController {
      * then commit the cast to Resonance. Mana is refunded when activation fails after payment.
      */
     private boolean castSpell(Player player, AbilitySpell spell) {
-        if (!canCastRunes(player.getCharacterStats()) || spell.isActive()) return false;
+        // A spell still gathering in the hand holds every other cast until it has flown.
+        if (!canCastRunes(player.getCharacterStats()) || spell.isActive() || gustLauncher.winding()) return false;
 
         SpellCast cast = resonance.preview(spell.getMagicSchool());
         float cost = SpellCost.manaPaid(spell.getBaseManaCost(),

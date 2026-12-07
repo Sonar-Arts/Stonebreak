@@ -2202,7 +2202,7 @@
         },
         {
           "id": "slot:3",
-          "key": "B",
+          "key": "C",
           "name": "(no spelling)",
           "runes": "",
           "status": "empty",
@@ -2215,6 +2215,55 @@
         "text": "Water + Duration + Radius",
         "cost": "11 mana",
         "problem": ""
+      },
+      "cantrip": {
+        "key": "G",
+        "name": "Splash (Water)",
+        "cost": "4 mana",
+        "tiles": [
+          {
+            "id": "cantrip:FIRE",
+            "name": "Ember",
+            "glyph": "Fi",
+            "color": "#E8572A",
+            "chosen": false
+          },
+          {
+            "id": "cantrip:WATER",
+            "name": "Splash",
+            "glyph": "Wa",
+            "color": "#3C8DE0",
+            "chosen": true
+          },
+          {
+            "id": "cantrip:ELECTRICITY",
+            "name": "Spark",
+            "glyph": "El",
+            "color": "#E8D23A",
+            "chosen": false
+          },
+          {
+            "id": "cantrip:WIND",
+            "name": "Gust",
+            "glyph": "Wi",
+            "color": "#9AD9B4",
+            "chosen": false
+          },
+          {
+            "id": "cantrip:MOMENTUM",
+            "name": "Nudge",
+            "glyph": "Mo",
+            "color": "#B07AD8",
+            "chosen": false
+          },
+          {
+            "id": "cantrip:LUMINOSITY",
+            "name": "Glint",
+            "glyph": "Lu",
+            "color": "#FFF4C8",
+            "chosen": false
+          }
+        ]
       },
       "rest": {
         "rows": [
@@ -4111,6 +4160,13 @@
       "reentrancy": "parallel"
     },
     "stonebreak:runes.draft-add": {
+      "contract": "stonebreak:runes",
+      "params": {
+        "index": "int"
+      },
+      "reentrancy": "parallel"
+    },
+    "stonebreak:runes.cantrip": {
       "contract": "stonebreak:runes",
       "params": {
         "index": "int"

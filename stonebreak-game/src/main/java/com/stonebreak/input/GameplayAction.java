@@ -13,6 +13,7 @@ import static org.lwjgl.glfw.GLFW.GLFW_KEY_E;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_F;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_G;
+import static org.lwjgl.glfw.GLFW.GLFW_KEY_H;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_ALT;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_CONTROL;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SHIFT;
@@ -54,13 +55,15 @@ public enum GameplayAction {
     SPELL_SLOT_1("combat.spell.1", GLFW_KEY_Z),
     SPELL_SLOT_2("combat.spell.2", GLFW_KEY_X),
     SPELL_SLOT_3("combat.spell.3", GLFW_KEY_V),
-    SPELL_SLOT_4("combat.spell.4", GLFW_KEY_B),
-    /** Arcanist: open the rune pouch (inscribe runes, edit spellings near a crafting spot). */
-    RUNE_POUCH("ui.runes", GLFW_KEY_G),
+    SPELL_SLOT_4("combat.spell.4", GLFW_KEY_C),
+    /** Arcanist: cast the chosen cantrip (mana only, never runes). */
+    CAST_CANTRIP("combat.cantrip", GLFW_KEY_G),
+    /** Arcanist: open the Runes screen (spellings, cantrip, rest). */
+    RUNE_POUCH("ui.runes", GLFW_KEY_H),
     /** Close the topmost surface, else toggle the pause menu. */
     PAUSE("ui.pause", GLFW_KEY_ESCAPE),
     INVENTORY("ui.inventory", GLFW_KEY_E),
-    CHARACTER("ui.character", GLFW_KEY_C),
+    CHARACTER("ui.character", GLFW_KEY_B),
     CHAT("ui.chat", GLFW_KEY_T),
     DROP_ITEM("item.drop", GLFW_KEY_Q),
     HOTBAR_1("hotbar.1", GLFW_KEY_1),

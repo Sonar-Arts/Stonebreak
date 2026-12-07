@@ -282,6 +282,12 @@ public class Main {
                 maybeAutoDrop();
                 maybeAutoChest();
                 maybeAutoStairs();
+                if (com.stonebreak.core.dev.AutoSpells.tick(window.width(), window.height())) {
+                    requestClose();
+                }
+                if (com.stonebreak.core.dev.AutoGust.tick(window.width(), window.height())) {
+                    requestClose();
+                }
             }
         });
     }

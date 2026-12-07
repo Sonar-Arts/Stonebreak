@@ -205,6 +205,10 @@ public final class PlayerConstants {
     public static final float RUNE_ZONE_MIN_RADIUS         = 2f;
     public static final float RUNE_OVERLOAD_DAMAGE_MULT    = 1.5f;
     public static final float RUNE_OVERLOAD_RADIUS_MULT    = 1.4f;
+    // Cantrips: rune-free, mana-only element bolts (weak and cheap).
+    public static final float RUNE_CANTRIP_DAMAGE          = 6f;   // about a third of a rune spell
+    public static final float RUNE_CANTRIP_MANA_COST       = 4f;   // before the INT discount
+    public static final float RUNE_CANTRIP_RANGE           = 16f;
     // Element effects (Fire, Water); the other elements deal plain arcane damage for now.
     public static final float RUNE_FIRE_BURN_DURATION      = 3f;
     public static final float RUNE_FIRE_BURN_DPS_FRACTION  = 0.25f; // burn damage per second, as a share of the hit

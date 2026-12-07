@@ -8,8 +8,8 @@ import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
 
 /**
- * Emissive, additively blended cube visuals for effect entities: rune bolts, rune
- * zone slabs (both tinted by their element) and caltrop clusters (the fire bolt is a fireball, see
+ * Emissive, additively blended cube visuals for effect entities: rune bolt cores, rune
+ * zone slabs when particles are off (both tinted by their element; their FX are RuneSpellFx) and caltrop clusters (the fire bolt is a fireball, see
  * {@link FireBoltRenderer}). Each type gets its
  * own flat-colour texture and outer-glow scale; the glow pass is drawn with the
  * cube VAO kept bound (issue #177).
@@ -51,9 +51,19 @@ final class GlowCubeRenderer {
     void render(Entity entity, Matrix4f viewMatrix, Matrix4f projectionMatrix, org.joml.Vector3dc cameraPos) {
         EntityType entityType = entity.getType();
         if (entity instanceof com.stonebreak.mobs.entities.RuneBolt bolt) {
+            if (bolt.isImpacted()) {
+                return; // landed: only its burst is left to see
+            }
+            if (bolt.getElement() == com.stonebreak.player.combat.magic.runes.RuneType.WIND
+                    && com.stonebreak.fx.Fx.runtime() != null) {
+                return; // the gust is its trail's whirl: a solid cube in the vortex reads as a block, not wind
+            }
             renderGlowCube(entity, runeBoltTextures[bolt.getElement().ordinal()], 1.8f,
                     viewMatrix, projectionMatrix, cameraPos);
         } else if (entity instanceof com.stonebreak.mobs.entities.RuneZone zone) {
+            if (com.stonebreak.fx.Fx.runtime() != null) {
+                return; // the zone's rune circle FX shows its footprint; the slab is the particles-off fallback
+            }
             renderGlowCube(entity, runeZoneTextures[zone.getElement().ordinal()], 1.0f,
                     viewMatrix, projectionMatrix, cameraPos);
         } else if (entityType == EntityType.CALTROP_CLUSTER) {

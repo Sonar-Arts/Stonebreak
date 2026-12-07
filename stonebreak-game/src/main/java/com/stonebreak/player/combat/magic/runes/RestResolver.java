@@ -86,7 +86,7 @@ public final class RestResolver {
 
         List<SpellSlot> cleared = new ArrayList<>(pouch.slots().size());
         for (SpellSlot s : pouch.slots()) cleared.add(s.consumed());
-        return new RunePouchSnapshot(plan.batch(), stable, cleared, today);
+        return new RunePouchSnapshot(plan.batch(), stable, cleared, today, pouch.cantrip());
     }
 
     /** Up to {@code limit} of {@code wanted}, never more of a type than {@code available}; in type order. */

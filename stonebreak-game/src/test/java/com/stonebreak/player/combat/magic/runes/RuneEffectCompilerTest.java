@@ -50,4 +50,17 @@ class RuneEffectCompilerTest {
         assertEquals(plain.damage() * RUNE_OVERLOAD_DAMAGE_MULT, over.damage(), 1e-4);
         assertEquals(plain.radius() * RUNE_OVERLOAD_RADIUS_MULT, over.radius(), 1e-4);
     }
+
+    @Test
+    void aCantripIsAWeakSingleTargetBoltScaledLikeASpell() {
+        RuneEffect e = RuneEffectCompiler.compileCantrip(WATER, SpellCast.BASE, 0);
+        assertEquals(WATER, e.element());
+        assertTrue(e.isBolt());
+        assertEquals(RUNE_CANTRIP_RANGE, e.range(), 1e-5);
+        assertEquals(0f, e.radius(), 1e-5);
+        assertFalse(e.leavesZone());
+        assertEquals(RUNE_CANTRIP_DAMAGE, e.damage(), 1e-4);
+        assertEquals(RUNE_CANTRIP_DAMAGE * (1f + ARCANIST_INT_SCALING * 10),
+                RuneEffectCompiler.compileCantrip(FIRE, SpellCast.BASE, 10).damage(), 1e-4);
+    }
 }

@@ -22,6 +22,11 @@ public final class PlayerPoseInputs {
      * inputs sets it each frame ({@code Sleepers}).
      */
     public boolean sleeping;
+    /**
+     * The arm gesture playing (a cast's wind-up, {@link PlayerGesture}): its montages start on its rise. Not part of
+     * {@link #set}: the owner sets it each frame (the local player's spells, a remote player's replicated byte).
+     */
+    public PlayerGesture gesture = PlayerGesture.NONE;
     /** Flying ({@code FLYING}, #462): the body hovers (graph state {@code fly}, clip slot {@code floating}). */
     public boolean flying;
     /** Sneaking: stealth is the sneak mechanic ({@code STEALTHED}). */

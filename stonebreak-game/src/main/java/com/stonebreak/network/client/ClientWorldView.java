@@ -480,7 +480,7 @@ public final class ClientWorldView {
         float yaw = p.getCamera() != null ? p.getCamera().getYaw() : 0f;
         float pitch = p.getCamera() != null ? p.getCamera().getPitch() : 0f;
         short flags = p.stateFlags();  // also what this player's own body animates from (#457)
-        connection.send(new PlayerStateC2S(pos.x, pos.y, pos.z, yaw, pitch, flags), true);
+        connection.send(new PlayerStateC2S(pos.x, pos.y, pos.z, yaw, pitch, flags, p.gesture().wire()), true);
 
         if (p.getInventory() != null) {
             int slot = p.getInventory().getSelectedHotbarSlotIndex();

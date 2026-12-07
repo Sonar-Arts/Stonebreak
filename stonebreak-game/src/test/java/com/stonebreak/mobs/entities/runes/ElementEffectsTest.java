@@ -29,6 +29,17 @@ class ElementEffectsTest {
     }
 
     @Test
+    void aCantripHitSlowsForLessAndAStrongSpellNoLonger() {
+        LivingEntity cantrip = mock(LivingEntity.class);
+        ElementEffects.of(RuneType.WATER).apply(cantrip, RUNE_BASE_DAMAGE / 4f);
+        verify(cantrip).applyStatusEffect(StatusEffectType.CRIPPLE, RUNE_WATER_SLOW_DURATION / 4f,
+                RUNE_WATER_SLOW_MAGNITUDE);
+        LivingEntity strong = mock(LivingEntity.class);
+        ElementEffects.of(RuneType.WATER).apply(strong, RUNE_BASE_DAMAGE * 3f);
+        verify(strong).applyStatusEffect(StatusEffectType.CRIPPLE, RUNE_WATER_SLOW_DURATION, RUNE_WATER_SLOW_MAGNITUDE);
+    }
+
+    @Test
     void unauthoredElementsAndModifiersAddNothing() {
         assertSame(ElementEffect.NONE, ElementEffects.of(RuneType.WIND));
         assertSame(ElementEffect.NONE, ElementEffects.of(RuneType.POWER));

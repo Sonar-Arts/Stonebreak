@@ -1,6 +1,7 @@
 package com.stonebreak.player.animation;
 
 import com.openmason.engine.animgraph.AnimGraphInstance;
+import com.openmason.engine.anim.AnimClipDocument;
 import com.openmason.engine.rendering.model.draw.ModelAppearance;
 import com.openmason.engine.rig.JointPalette;
 import org.joml.Matrix4f;
@@ -103,6 +104,14 @@ public final class PlayerBodyAnimator implements AutoCloseable {
     /** Swings in the current combo (1 = the right jab; even = the left punch). */
     private int combo;
     private boolean posed;
+    /** Gesture montages blend in and out over these, seconds. */
+    static final float GESTURE_BLEND_IN = 0.15f;
+    static final float GESTURE_BLEND_OUT = 0.25f;
+    /** Per {@link PlayerGesture} (ordinal): its montage ids for the body / first-person slots, -1 = none. */
+    private final int[] gestureBodyMontage = new int[PlayerGesture.values().length];
+    private final int[] gestureViewMontage = new int[PlayerGesture.values().length];
+    /** The gesture this body is playing ({@link PlayerPoseInputs#gesture} as last seen). */
+    private PlayerGesture gesture = PlayerGesture.NONE;
     private boolean inGait;
     private double gaitProgress;
     private float gaitPhase;
@@ -115,9 +124,39 @@ public final class PlayerBodyAnimator implements AutoCloseable {
     public PlayerBodyAnimator(PlayerAnimationSet set, boolean bindClips) {
         this.set = set;
         this.instance = set.newInstance(bindClips);
+        for (PlayerGesture g : PlayerGesture.values()) {
+            gestureBodyMontage[g.ordinal()] = montage(set.castArmSlot, set.gestureClip(g, false), bindClips);
+            gestureViewMontage[g.ordinal()] = montage(set.fpCastArmSlot, set.gestureClip(g, true), bindClips);
+        }
         int channels = instance.morphWeights(AnimGraphInstance.VIEW_BODY, null);
         this.morphWeights = channels > 0 ? new float[channels] : null;
         appearance.setMorphWeights(morphWeights);
+    }
+
+    /** Registers {@code clip} as a montage of this body when its slot exists; its id, or -1. */
+    private int montage(int slot, AnimClipDocument clip, boolean bindClips) {
+        return bindClips && slot >= 0 && clip != null ? instance.addMontage(clip) : -1;
+    }
+
+    /**
+     * Starts {@code next}'s montages on its rise (from the start, on both arm slots), and blends out a gesture that
+     * ends before its clips do (one that ran to its end has already left the slot).
+     */
+    private void gesture(PlayerGesture next) {
+        if (next == null) next = PlayerGesture.NONE;
+        if (next == gesture) return;
+        gesture = next;
+        playGesture(set.castArmSlot, gestureBodyMontage[next.ordinal()]);
+        playGesture(set.fpCastArmSlot, gestureViewMontage[next.ordinal()]);
+    }
+
+    private void playGesture(int slot, int montage) {
+        if (slot < 0) return;
+        if (montage >= 0) {
+            instance.playMontage(slot, montage, 1f, GESTURE_BLEND_IN, GESTURE_BLEND_OUT, null);
+        } else if (instance.montageStatus(slot).montage() >= 0) {
+            instance.stopMontage(slot, GESTURE_BLEND_OUT);
+        }
     }
 
     /** The player character's body. */
@@ -187,6 +226,7 @@ public final class PlayerBodyAnimator implements AutoCloseable {
             }
         }
         holdLatch |= attacking || holdLeft > 0f || heldLoop;
+        gesture(in.gesture);
         if (posed && ++framesSince < Math.max(1, interval)) return false;
         evaluate(in, events);
         return true;

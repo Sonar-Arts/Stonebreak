@@ -129,4 +129,16 @@ class RuneScreenControllerTest {
         assertEquals(9, pouch.pool(RuneOrigin.STABILIZED).get(FIRE));
         assertEquals(1, pouch.pool(RuneOrigin.STABILIZED).get(WATER));
     }
+
+    @Test
+    void theCantripIsChosenAnywhereForFree() {
+        nearCraft.set(false);
+        c.open(Source.POUCH);
+        float before = mana.getMana();
+        assertEquals("Cantrip: Splash (Water)", c.chooseCantrip(WATER));
+        assertEquals(WATER, pouch.cantrip());
+        assertEquals(before, mana.getMana(), "choosing costs nothing");
+        assertEquals("Cantrips need an element.", c.chooseCantrip(DURATION));
+        assertEquals(WATER, pouch.cantrip());
+    }
 }

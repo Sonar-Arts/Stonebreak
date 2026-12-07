@@ -273,9 +273,10 @@ public final class CombatRules {
         // Staff: 0.4 s cast cooldown.
         ProjectileSpawnC2S.KIND_FIRE_BOLT, new ProjectileRule(
             EntityType.FIRE_BOLT, 16, 2, 2.5f / COOLDOWN_JITTER_ALLOWANCE, ItemType.STAFF.getId(), null, null),
-        // Runic spells: every slot shares one short cooldown; a burst covers casting all slots in a row.
+        // Runic spells: every slot (and the cantrip) shares one short cooldown; a burst covers
+        // casting all slots and the cantrip in a row. Only bolts: a cantrip is never a zone.
         ProjectileSpawnC2S.KIND_RUNE_BOLT, new ProjectileRule(
-            EntityType.RUNE_BOLT, 8, RUNE_SPELL_SLOTS, 1f / (RUNE_CAST_COOLDOWN * COOLDOWN_JITTER_ALLOWANCE), -1,
+            EntityType.RUNE_BOLT, 8, RUNE_SPELL_SLOTS + 1, 1f / (RUNE_CAST_COOLDOWN * COOLDOWN_JITTER_ALLOWANCE), -1,
             ArcanistAbilityController.CLASS_ID, ArcanistAbilityController.RUNIC_SPELLING_KEY),
         ProjectileSpawnC2S.KIND_RUNE_ZONE, new ProjectileRule(
             EntityType.RUNE_ZONE, 16, RUNE_SPELL_SLOTS, 1f / (RUNE_CAST_COOLDOWN * COOLDOWN_JITTER_ALLOWANCE), -1,

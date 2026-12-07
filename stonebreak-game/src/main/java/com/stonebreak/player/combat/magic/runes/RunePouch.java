@@ -37,6 +37,21 @@ public final class RunePouch {
         return state.pool(origin);
     }
 
+    /** The element of the chosen cantrip. */
+    public RuneType cantrip() {
+        return state.cantrip();
+    }
+
+    /**
+     * Chooses the cantrip the cast key fires. Free and allowed anywhere; no runes move.
+     * @return false (and nothing changes) when {@code element} is not an element rune
+     */
+    public boolean chooseCantrip(RuneType element) {
+        if (!Cantrip.isElement(element)) return false;
+        state = state.withCantrip(element);
+        return true;
+    }
+
     /** One rest per world day; a pouch that never rested may rest at once. */
     public boolean canRest(long today) {
         return state.lastRestDay() != today;

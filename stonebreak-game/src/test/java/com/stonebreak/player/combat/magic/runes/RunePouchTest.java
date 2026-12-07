@@ -115,4 +115,30 @@ class RunePouchTest {
         assertEquals(RunePouchSnapshot.MAX_COUNT, p.pool(FRESH).get(FIRE));
         assertEquals(com.stonebreak.player.PlayerConstants.RUNE_SPELL_SLOTS, p.slotCount());
     }
+
+    @Test
+    void theCantripIsAnyElementAndChoosingItMovesNoRunes() {
+        RunePouch p = pouch(RuneCounts.of(FIRE), RuneCounts.EMPTY);
+        assertEquals(FIRE, p.cantrip(), "a new pouch starts on Fire");
+        RunePouchSnapshot before = p.snapshot();
+
+        assertTrue(p.chooseCantrip(WATER));
+        assertEquals(WATER, p.cantrip());
+        assertEquals(before.withCantrip(WATER), p.snapshot(), "only the cantrip changed");
+
+        assertFalse(p.chooseCantrip(POWER), "a modifier is no cantrip");
+        assertFalse(p.chooseCantrip(null));
+        assertEquals(WATER, p.cantrip());
+        assertEquals(FIRE, before.withCantrip(RADIUS).cantrip(), "a stored modifier reads as the default");
+    }
+
+    @Test
+    void theCantripSurvivesARest() {
+        RunePouch p = new RunePouch();
+        p.chooseCantrip(MOMENTUM);
+        RestPlan plan = new RestPlan(null, null, RuneCounts.EMPTY.plus(FIRE, RestParams.BASE.batchSize()));
+        RunePouchSnapshot rested = RestResolver.resolve(p.snapshot(), plan, RestParams.BASE, 1L,
+                new java.util.SplittableRandom(1));
+        assertEquals(MOMENTUM, rested.cantrip());
+    }
 }

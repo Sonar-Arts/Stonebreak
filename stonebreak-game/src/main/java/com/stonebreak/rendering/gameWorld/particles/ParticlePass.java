@@ -106,7 +106,10 @@ public final class ParticlePass implements AutoCloseable {
         if (library.size() == 0) {
             library = ShippedFx.scanAndLoad();
         }
-        this.runtime = new FxRuntime(library, FxRuntime.DEFAULT_BUDGET, new GameFxHost(ShippedFx::library));
+        // The host resolves sounds against the runtime's OWN library: ShippedFx may install a newer one later (the
+        // bootstrap loads it again), and the systems this runtime plays are only found in the copy it was built from.
+        FxLibrary runtimeLibrary = library;
+        this.runtime = new FxRuntime(library, FxRuntime.DEFAULT_BUDGET, new GameFxHost(() -> runtimeLibrary));
         runtime.setCollider(collider);
         if ("off".equalsIgnoreCase(System.getProperty("stonebreak.fx.gpu", "auto").trim())) {
             runtime.particles().disableGpu(); // dev/A-B: GPU effects simulate on the CPU

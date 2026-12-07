@@ -86,6 +86,53 @@ class RuneDocumentTest {
         }
     }
 
+    /** A click on a cantrip tile runs the code-behind, which chooses that element through the contract. */
+    @Test
+    void aCantripTileClickedInTheDocumentChoosesIt() throws Exception {
+        if (!CendaLua.isAvailable()) {
+            assumeTrue(Boolean.getBoolean("ui.script.allowMissingNative"), "Cenda Lua host unavailable");
+            throw new AssertionError("Cenda Lua host unavailable (scripts/openmason-local.sh)");
+        }
+        SbuiArchive sbui = GameUiDocuments.readScreen("runes");
+        RunePouch pouch = new RunePouch();
+        RuneScreenController controller = new RuneScreenController(new RuneScreenController.Context(
+                pouch, new ManaController(50f, 0f), () -> RestParams.BASE, () -> 1L, () -> false));
+        controller.open(RuneScreenController.Source.POUCH);
+        GameUiHost host = new GameUiHost(services(controller, UiTestFixtures.emptyInventory()),
+                MultiplayerSession.Mode.SINGLEPLAYER);
+
+        try (UiRaster raster = new UiRaster(W, H, 1f);
+             GameDrawProviders providers = new GameDrawProviders((t, x, y, s) -> { },
+                 raster.backend()::getMinecraftTypeface)) {
+            host.drain();
+            UiDocumentView view = GameUiDocuments.openBound(sbui, Map.of(), raster.backend()::getMinecraftTypeface,
+                providers.providers(), host.host(), null, new GameUiScriptServices(null), UiLayer.SCREEN);
+            assertNotNull(view);
+            settle(host, view);
+            assertEquals(RuneType.FIRE, pouch.cantrip(), "a new pouch starts on Fire");
+
+            var tile = view.instance().q("#cant" + RuneType.WATER.ordinal()).rect();
+            float x = tile.x() + tile.width() / 2f;
+            float y = tile.y() + tile.height() / 2f;
+            view.input().pointerMove(x, y);
+            view.input().pointerDown(x, y, 0, 0);
+            view.input().pointerUp(x, y, 0, 0);
+            settle(host, view);
+
+            assertEquals(RuneType.WATER, pouch.cantrip(), "chosen anywhere, no crafting spot needed");
+            assertTrue(view.instance().q("#cant" + RuneType.WATER.ordinal()).hasClass("chosen"));
+            GameUiDocuments.close(view);
+        }
+    }
+
+    private static void settle(GameUiHost host, UiDocumentView view) {
+        for (int f = 0; f < 4; f++) {
+            host.drain();
+            GameUiDocuments.frame(view, 0.016, 0);
+            view.layout(W, H, 1f, 1f);
+        }
+    }
+
     private static void invoke(GameUiHost host, UiScope scope, CallSite site, String action, Map<String, UiValue> args) {
         var call = scope.invoke("stonebreak:runes." + action, new UiValue.Obj(args), site);
         host.drain();

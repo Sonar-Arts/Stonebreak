@@ -209,7 +209,7 @@ final class UiToggleKeyHandler {
         return player != null && player.isDead();
     }
 
-    /** C toggles the character sheet; closes an open inventory first so the two never stack. */
+    /** B toggles the character sheet; closes an open inventory first so the two never stack. */
     void pollCharacterToggle() {
         if (!pressed(GameplayAction.CHARACTER) || battleOwnsToggles()) {
             return;
@@ -257,7 +257,7 @@ final class UiToggleKeyHandler {
         game.toggleCharacterScreen();
     }
 
-    /** G toggles the Arcanist's rune pouch (the Runes screen, without a rest) from live gameplay. */
+    /** H toggles the Arcanist's rune pouch (the Runes screen, without a rest) from live gameplay. */
     void pollRunePouchToggle() {
         if (!pressed(GameplayAction.RUNE_POUCH) || battleOwnsToggles()) {
             return;

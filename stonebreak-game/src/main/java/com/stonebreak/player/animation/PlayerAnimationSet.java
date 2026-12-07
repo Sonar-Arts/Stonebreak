@@ -72,6 +72,10 @@ public final class PlayerAnimationSet {
     public static final String LOOK_AT = "lookAt";
     /** Play rate of the gait clips (#460): 1 for the player; a smaller body sets ground speed / clip speed. */
     public static final String GAIT_RATE = "gaitRate";
+    /** Montage slot of the body's left arm: a {@link PlayerGesture}'s body clip plays here, over everything else. */
+    public static final String CAST_ARM_SLOT = "castArm";
+    /** Montage slot of the first-person view's left arm: a gesture's first-person clip. */
+    public static final String FP_CAST_ARM_SLOT = "fpCastArm";
 
     private static volatile PlayerAnimationSet player;
 
@@ -87,6 +91,11 @@ public final class PlayerAnimationSet {
     final int gaitNode;
     final int headJoint;
     final int lookAt, gaitRate, firstPerson, actionHold, punchLeft;
+    /** Montage slots of {@link #CAST_ARM_SLOT} / {@link #FP_CAST_ARM_SLOT} (-1 = the graph has none). */
+    final int castArmSlot, fpCastArmSlot;
+    /** Per {@link PlayerGesture} (ordinal): its body and first-person clips, null where the asset has none. */
+    private final AnimClipDocument[] gestureBody = new AnimClipDocument[PlayerGesture.values().length];
+    private final AnimClipDocument[] gestureFirstPerson = new AnimClipDocument[PlayerGesture.values().length];
     /** The head joint's rest position, model space (the look origin before the first pose). */
     final Vector3f headRest = new Vector3f();
 
@@ -164,12 +173,37 @@ public final class PlayerAnimationSet {
         this.firstPerson = graph.param(FIRST_PERSON);
         this.actionHold = graph.param(ACTION_HOLD);
         this.punchLeft = graph.param(PUNCH_LEFT);
+        this.castArmSlot = graph.montageSlot(CAST_ARM_SLOT);
+        this.fpCastArmSlot = graph.montageSlot(FP_CAST_ARM_SLOT);
+        for (PlayerGesture g : PlayerGesture.values()) {
+            gestureBody[g.ordinal()] = optionalClip(asset, g.bodyClip());
+            gestureFirstPerson[g.ordinal()] = optionalClip(asset, g.firstPersonClip());
+        }
         if (headJoint >= 0) {
             Matrix4f[] world = new Matrix4f[rig.jointCount()];
             for (int i = 0; i < world.length; i++) world[i] = new Matrix4f();
             rig.restWorld(world, null);
             world[headJoint].getTranslation(headRest);
         }
+    }
+
+    /** The asset's clip {@code state}, or null when it has none (a gesture then plays nothing). */
+    private static AnimClipDocument optionalClip(EntityAsset asset, String state) {
+        byte[] bytes = state == null ? null : asset.clipBytesFor(state);
+        if (bytes == null) {
+            if (state != null) LOG.warn("{}: no clip '{}' (that gesture will not show)", asset.objectId(), state);
+            return null;
+        }
+        try {
+            return AnimClipDocument.read(bytes);
+        } catch (IOException e) {
+            throw new IllegalStateException(asset.objectId() + ": clip '" + state + "' does not read", e);
+        }
+    }
+
+    /** {@code gesture}'s clip for the body ({@code firstPerson} false) or the first-person view; null = none. */
+    public AnimClipDocument gestureClip(PlayerGesture gesture, boolean firstPerson) {
+        return (firstPerson ? gestureFirstPerson : gestureBody)[gesture.ordinal()];
     }
 
     private static AnimGraph readGraph(String path) {

@@ -7,9 +7,15 @@ import io.netty.buffer.ByteBuf;
 
 /**
  * Client → server: local player position + orientation + movement/action flags
- * ({@link PlayerStateFlags}), sent at 20 Hz.
+ * ({@link PlayerStateFlags}) and the arm gesture playing ({@code PlayerGesture.wire()}), sent at 20 Hz.
  */
-public record PlayerStateC2S(double x, double y, double z, float yaw, float pitch, short flags) implements Packet {
+public record PlayerStateC2S(double x, double y, double z, float yaw, float pitch, short flags, byte gesture)
+        implements Packet {
+
+    /** No gesture playing. */
+    public PlayerStateC2S(double x, double y, double z, float yaw, float pitch, short flags) {
+        this(x, y, z, yaw, pitch, flags, (byte) 0);
+    }
 
     public static final PacketCodec<PlayerStateC2S> CODEC = new PacketCodec<>() {
         @Override
@@ -18,13 +24,14 @@ public record PlayerStateC2S(double x, double y, double z, float yaw, float pitc
             out.writeFloat(p.yaw());
             out.writeFloat(p.pitch());
             out.writeShort(p.flags());
+            out.writeByte(p.gesture());
         }
 
         @Override
         public PlayerStateC2S decode(ByteBuf in) {
             return new PlayerStateC2S(
                 NetCoords.readPosition(in), NetCoords.readPosition(in), NetCoords.readPosition(in),
-                in.readFloat(), in.readFloat(), in.readShort());
+                in.readFloat(), in.readFloat(), in.readShort(), in.readByte());
         }
     };
 }

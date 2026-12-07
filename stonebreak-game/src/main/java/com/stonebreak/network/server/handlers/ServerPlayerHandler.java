@@ -88,7 +88,8 @@ public final class ServerPlayerHandler {
                 new PlayerJoinS2C(sp.playerId(), sp.username(), ps.x(), ps.y(), ps.z()), false);
         }
         ctx.broadcastExcept(sp,
-            new PlayerStateS2C(sp.playerId(), ps.x(), ps.y(), ps.z(), ps.yaw(), ps.pitch(), ps.flags()), true);
+            new PlayerStateS2C(sp.playerId(), ps.x(), ps.y(), ps.z(), ps.yaw(), ps.pitch(), ps.flags(),
+                ps.gesture()), true);
         return true;
     }
 

@@ -110,8 +110,13 @@ public final class ProtocolVersion {
      *  36 = PlayerSleepS2C (41): a player lay down in a bed or got up, with the bed and its facing, so every client
      *  poses that body asleep in it.
      *  37 = Arcanist runic spells: ProjectileSpawnC2S kinds 6 (RUNE_BOLT) and 7 (RUNE_ZONE) replace 3/4 (Null Spike,
-     *  Leyline Breach), and EntityType's NULL_SPIKE/LEYLINE_BREACH_ZONE ordinals now mean RUNE_BOLT/RUNE_ZONE. */
-    public static final int CURRENT = 37;
+     *  Leyline Breach), and EntityType's NULL_SPIKE/LEYLINE_BREACH_ZONE ordinals now mean RUNE_BOLT/RUNE_ZONE.
+     *  38 = rune spell FX: RUNE_BOLT spawn metadata is element:radius:intensity and RUNE_ZONE's
+     *  element:radius:duration:bursts:intensity (was element / element:radius), and a landed rune bolt replicates
+     *  its "Impact" visual state.
+     *  39 = PlayerStateC2S / PlayerStateS2C carry one more byte: the arm gesture playing (PlayerGesture, e.g. the
+     *  Gust cantrip's wind-up), so every copy of a body starts the cast montage on the same rise. */
+    public static final int CURRENT = 39;
 
     private ProtocolVersion() {}
 }

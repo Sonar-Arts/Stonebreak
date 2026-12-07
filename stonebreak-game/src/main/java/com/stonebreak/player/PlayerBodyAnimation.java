@@ -38,6 +38,11 @@ final class PlayerBodyAnimation {
         animator.update(dt, inputs, events);
     }
 
+    /** The arm gesture the next {@link #animate} poses (kept until changed; NONE = none). */
+    void setGesture(com.stonebreak.player.animation.PlayerGesture gesture) {
+        inputs.gesture = gesture != null ? gesture : com.stonebreak.player.animation.PlayerGesture.NONE;
+    }
+
     PlayerBodyOrientation getBodyOrientation() { return bodyOrientation; }
 
     /** The body's animator; null before the first tick. */

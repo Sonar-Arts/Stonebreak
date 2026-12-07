@@ -26,6 +26,7 @@ class RunePouchPersistenceTest {
                 .withLastRestDay(12));
         p.redesign(0, SpellPattern.of(FIRE, PROJECTILE));       // fills from the fresh pool
         p.redesign(2, SpellPattern.of(WATER, DURATION, RADIUS)); // stabilized Water + Duration; no Radius held
+        p.chooseCantrip(LUMINOSITY);
         return p.snapshot();
     }
 
@@ -58,11 +59,22 @@ class RunePouchPersistenceTest {
         String withRunes = json(PlayerData.builder().runes(sample()).build());
         String damaged = Pattern.compile("\"runes\"\\s*:\\s*\\{.*}(\\s*}\\s*)$", Pattern.DOTALL).matcher(withRunes)
                 .replaceFirst("\"runes\": {\"freshRunes\": {\"FIRE\": 5, \"BOGUS\": 2},"
-                        + " \"spellSlots\": [{\"spelling\": [\"PROJECTILE\"]}, {\"spelling\": [\"WATER\"]}]}$1");
+                        + " \"spellSlots\": [{\"spelling\": [\"PROJECTILE\"]}, {\"spelling\": [\"WATER\"]}],"
+                        + " \"cantrip\": \"POWER\"}$1");
         RunePouchSnapshot back = read(damaged).getRunes();
         assertEquals(RuneCounts.EMPTY.plus(FIRE, 5), back.fresh());
         assertFalse(back.slot(0).hasPattern(), "a spelling must open with its element");
         assertEquals(SpellPattern.of(WATER), back.slot(1).pattern());
         assertEquals(RunePouchSnapshot.NEVER_RESTED, back.lastRestDay());
+        assertEquals(FIRE, back.cantrip(), "a cantrip must be an element; Fire is the default");
+    }
+
+    @Test
+    void theCantripSurvivesASaveAndOldSavesStartOnFire() {
+        assertEquals(LUMINOSITY, read(json(PlayerData.builder().runes(sample()).build())).getRunes().cantrip());
+        String withRunes = json(PlayerData.builder().runes(sample()).build());
+        String old = withRunes.replaceFirst(",\\s*\"cantrip\"\\s*:\\s*\"LUMINOSITY\"", "");
+        assertFalse(old.contains("cantrip"), old);
+        assertEquals(FIRE, read(old).getRunes().cantrip());
     }
 }

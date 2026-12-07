@@ -9,4 +9,12 @@ public interface RuneSpellLauncher {
 
     /** Launches {@code effect} from {@code caster}; false when it could not be launched. */
     boolean launch(Player caster, RuneEffect effect);
+
+    /**
+     * Launches {@code effect} out of the caster's left hand (a wind-up gesture's release), aimed where the caster
+     * aims; a launcher that knows no hands launches it as {@link #launch} does.
+     */
+    default boolean launchFromHand(Player caster, RuneEffect effect) {
+        return launch(caster, effect);
+    }
 }

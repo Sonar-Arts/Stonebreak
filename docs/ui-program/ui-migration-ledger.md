@@ -1223,11 +1223,14 @@ These are never to be dropped. Each needs a host-code draw provider, a native sl
 
 - **Owner:** `com.stonebreak.ui.runes.RuneScreen` with `RuneScreenController` (every rule; no GL) and the presentation
   `RuneDocument`, bound to `stonebreak:runes` 1 (`RuneContracts`).
-- **Entry:** G (`UiToggleKeyHandler.pollRunePouchToggle`, the pouch only), an empty-handed right-click on a CAMPFIRE
-  (`WorldMouseHandler`, may rest), or waking from a slept-through night (`Player.nightRestTick`, may rest) →
-  `GSC.openRuneScreen`, Arcanists only. RUNES_UI is **unpaused**, like the chest; Escape and G close it.
+- **Entry:** H (`UiToggleKeyHandler.pollRunePouchToggle`, the pouch only; G is now the cantrip cast key), an
+  empty-handed right-click on a CAMPFIRE (`WorldMouseHandler`, may rest), or waking from a slept-through night
+  (`Player.nightRestTick`, may rest) → `GSC.openRuneScreen`, Arcanists only. RUNES_UI is **unpaused**, like the chest;
+  Escape and H close it.
 - **Status n/a:** born as a document (`screens/runes.omui`, authored in Open Mason: tabs Pouch and Rest, fixed rows
-  indexed into the `runes` root; spell slots fill themselves from the pouch, so the screen has no drag-and-drop). There was never a legacy renderer to migrate from, so there is
+  indexed into the `runes` root; spell slots fill themselves from the pouch, so the screen has no drag-and-drop; a
+  Cantrip row on the Pouch tab, `#cant0..5`, picks the rune-free cantrip's element through `.cantrip` {index}, free and
+  anywhere). There was never a legacy renderer to migrate from, so there is
   no fidelity baseline or MigrationGate; `RuneDocumentTest` opens the shipped document on a real `GameUiHost`.
 
 ### recipe-book
