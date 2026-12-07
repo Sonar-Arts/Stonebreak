@@ -197,12 +197,25 @@ public final class DocumentInventoryCapture implements MigrationGate.Renderer {
                 if (delta > 0) {
                     p.stats().incrementAbilityScore(index);
                 } else {
-                    p.stats().decrementAbilityScore(index);
+                    p.stats().refundSessionAbilityPoint(index, baseline);
                 }
                 return null;
             }
             @Override public String refundAbility(int index) {
                 requests.add("refund:" + index);
+                return null;
+            }
+            // Confirm: pending while the stats differ from the baseline the stage opened (or last confirmed) with
+            private com.stonebreak.player.CharacterStats.RpgSnapshot baseline = p.stats().snapshotRpgState();
+            @Override public int[] confirmedAbilityScores() {
+                return baseline.abilityScores();
+            }
+            @Override public boolean progressionPending() {
+                return p.stats().hasChangedSince(baseline);
+            }
+            @Override public String confirmProgression() {
+                baseline = p.stats().snapshotRpgState();
+                requests.add("confirm");
                 return null;
             }
         };

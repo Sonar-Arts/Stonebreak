@@ -29,10 +29,11 @@ public final class InventoryContracts {
     /** The tab strip's tabs a click can switch to (the first, Inventory, is the screen itself). */
     /**
      * {@code stonebreak:player.progression} 1: what the merged Character tab spends and lists besides the
-     * {@link CharacterRecord}: root {@code progression} {@code {present, classLine, pools: [{line, text}],
+     * {@link CharacterRecord}: root {@code progression} {@code {present, pending, classLine, pools: [{line, text}],
      * feats: [{line, text, dim}], str: {minus, plus}, dex, con, int, wis, cha}} (an arrow is offered while its
-     * flag is true), and the actions {@code .ability {index, delta}} (one point up or down, the legacy ability
-     * tiles' rule) and {@code .refund {index}} (takes back a point spent this panel session, never a saved one).
+     * flag is true; {@code minus} only while that ability holds an unconfirmed point), and the actions {@code .ability {index, delta}} (one point up or down, the legacy ability
+     * tiles' rule), {@code .refund {index}} (takes back a point spent this panel session, never a saved one) and
+     * {@code .confirm} (keeps the session's allocations; {@code pending} says there are any).
      */
     public static final HostContract PROGRESSION = HostContract.of("stonebreak:player.progression", 1);
     /** The character sheet's only tab reached from the inventory (the Character tab is the inventory itself). */
@@ -50,13 +51,32 @@ public final class InventoryContracts {
             return "no inventory is showing";
         }
 
-        /** One ability point up ({@code delta > 0}) or down on ability {@code index} (0-5). */
+        /**
+         * One ability point up ({@code delta > 0}) on ability {@code index} (0-5), or back down: in the game a
+         * point only comes back while it is unconfirmed (spent this panel session), never a confirmed or saved
+         * one. Lowering a score freely belongs to character creation.
+         */
         default String pressAbility(int index, int delta) {
             return "no character panel is open";
         }
 
         /** Takes back one point of ability {@code index} spent since the panel session opened. */
         default String refundAbility(int index) {
+            return "no character panel is open";
+        }
+
+        /** The ability scores as last confirmed (the panel session's baseline), or null when no session is open. */
+        default int[] confirmedAbilityScores() {
+            return null;
+        }
+
+        /** True while the panel session holds allocations that Confirm would keep. */
+        default boolean progressionPending() {
+            return false;
+        }
+
+        /** Keeps the panel session's allocations (the Confirm button). */
+        default String confirmProgression() {
             return "no character panel is open";
         }
     }
@@ -86,6 +106,8 @@ public final class InventoryContracts {
         ui.actions().register(ActionSpec.of(PROGRESSION.id() + ".refund", PROGRESSION,
             DataType.object("index", DataType.number()), DataType.ANY), (args, ctx) ->
                 done(services.refundAbility(number(args, "index"))));
+        ui.actions().register(ActionSpec.of(PROGRESSION.id() + ".confirm", PROGRESSION, DataType.object(),
+            DataType.ANY), (args, ctx) -> done(services.confirmProgression()));
     }
 
     private CompletableFuture<UiValue> done(String problem) {
@@ -98,12 +120,13 @@ public final class InventoryContracts {
         return args instanceof UiValue.Obj o && o.get(key) instanceof UiValue.Num n ? (int) n.value() : -1;
     }
 
-    private static final UiValue NO_PROGRESSION = progression(null);
+    private static final UiValue NO_PROGRESSION = progression(null, false, null);
 
     /** The {@code progression} root for a character (null: none). */
-    static UiValue progression(CharacterStats s) {
+    static UiValue progression(CharacterStats s, boolean pending, int[] confirmed) {
         Map<String, UiValue> m = new LinkedHashMap<>();
         m.put("present", UiValue.of(s != null));
+        m.put("pending", UiValue.of(s != null && pending));
         m.put("classLine", UiValue.of(s == null ? "" : "Class: " + s.getCharacterClass()));
         List<UiValue> pools = new ArrayList<>();
         List<UiValue> feats = new ArrayList<>();
@@ -132,7 +155,8 @@ public final class InventoryContracts {
         int[] scores = s == null ? new int[6] : s.getAbilityScores();
         for (int i = 0; i < CharacterRecord.ABILITIES.size(); i++) {
             Map<String, UiValue> a = new LinkedHashMap<>();
-            a.put("minus", UiValue.of(s != null && scores[i] > 1));
+            // only an unconfirmed point comes back: nothing is lowered below what was confirmed
+            a.put("minus", UiValue.of(s != null && confirmed != null && scores[i] > confirmed[i]));
             a.put("plus", UiValue.of(s != null && s.getRemainingAp() > 0));
             m.put(CharacterRecord.ABILITIES.get(i), new UiValue.Obj(a));
         }
@@ -154,7 +178,8 @@ public final class InventoryContracts {
             last = now;
             character.set(now.value());
         }
-        UiValue p = progression(services.characterStats());
+        UiValue p = progression(services.characterStats(), services.progressionPending(),
+            services.confirmedAbilityScores());
         if (!p.equals(lastProgression)) {
             lastProgression = p;
             progression.set(p);

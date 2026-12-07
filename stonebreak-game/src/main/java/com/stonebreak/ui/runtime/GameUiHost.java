@@ -1265,8 +1265,33 @@ public final class GameUiHost {
             if (delta > 0) {
                 stats.incrementAbilityScore(index);
             } else {
-                stats.decrementAbilityScore(index);
+                // never below what was confirmed: only a point spent this session comes back
+                stats.refundSessionAbilityPoint(index, Game.getInstance().getStateController().rpgSessionBaseline());
             }
+            return null;
+        }
+
+        @Override
+        public int[] confirmedAbilityScores() {
+            Game game = Game.getInstance();
+            com.stonebreak.player.CharacterStats.RpgSnapshot base = game == null || game.getStateController() == null
+                ? null : game.getStateController().rpgSessionBaseline();
+            return base == null ? null : base.abilityScores();
+        }
+
+        @Override
+        public boolean progressionPending() {
+            Game game = Game.getInstance();
+            return game != null && game.getStateController() != null
+                && game.getStateController().hasPendingRpgChanges();
+        }
+
+        @Override
+        public String confirmProgression() {
+            if (sessionStats() == null) {
+                return "no character panel is open";
+            }
+            Game.getInstance().getStateController().confirmRpgAllocations();
             return null;
         }
 

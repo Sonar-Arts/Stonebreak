@@ -79,13 +79,6 @@ public class CharacterController {
     Game.getInstance().switchToInventory();
   }
 
-  /** An ability tile's [+] ({@code delta > 0}) or [-]. */
-  public void pressAbility(int index, int delta) {
-    if (index < 0 || index >= 6) return;
-    if (delta > 0) stats.incrementAbilityScore(index);
-    else stats.decrementAbilityScore(index);
-  }
-
   /**
    * A right press: takes back one point of what is under the pointer, if it was spent since the
    * panel session opened. Saved points (the session's baseline) are never touched. {@code target}

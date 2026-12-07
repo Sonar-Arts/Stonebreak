@@ -191,10 +191,29 @@ class InventoryDocumentInteractionTest {
             float[] minus = doc.centre("str-minus");
             doc.click(minus[0], minus[1], ContainerParity.LEFT, 0);
             doc.settle();
-            assertEquals(str, doc.player.stats().getAbilityScores()[0], "the left arrow takes it down");
+            assertEquals(str, doc.player.stats().getAbilityScores()[0], "the left arrow takes an unconfirmed point back");
+            doc.click(minus[0], minus[1], ContainerParity.LEFT, 0);
+            doc.settle();
+            assertEquals(str, doc.player.stats().getAbilityScores()[0], "and never lowers a score below what was saved");
             doc.click(plus[0], plus[1], ContainerParity.RIGHT, 0);
             assertEquals(List.of("refund:0"), doc.requests, "a right press asks for the session refund");
             assertEquals(before, state(doc.player, doc.input), "the arrows never act on the slots");
+
+            // Confirm shows only while points are pending, and keeps them
+            assertTrue(doc.q("#confirm").isCollapsed(), "nothing pending: no Confirm button");
+            doc.click(plus[0], plus[1], ContainerParity.LEFT, 0);
+            doc.settle();
+            assertTrue(!doc.q("#confirm").isCollapsed(), "a spent point is pending");
+            float[] confirm = doc.centre("confirm");
+            doc.requests.clear();
+            doc.click(confirm[0], confirm[1], ContainerParity.LEFT, 0);
+            doc.settle();
+            assertEquals(List.of("confirm"), doc.requests);
+            assertEquals(str + 1, doc.player.stats().getAbilityScores()[0], "the confirmed point stays");
+            assertTrue(doc.q("#confirm").isCollapsed(), "confirmed: the button goes away");
+            doc.click(minus[0], minus[1], ContainerParity.LEFT, 0);
+            doc.settle();
+            assertEquals(str + 1, doc.player.stats().getAbilityScores()[0], "a confirmed point cannot be taken back");
         }
     }
 

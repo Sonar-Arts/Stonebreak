@@ -555,6 +555,23 @@ public final class GameStateController {
         return rpgSessionBaseline;
     }
 
+    /** True while the open panel session holds allocations not yet confirmed (the Character tab's Confirm button). */
+    public boolean hasPendingRpgChanges() {
+        return hasUnsavedChanges();
+    }
+
+    /**
+     * The Character tab's Confirm button (a placeholder until the level-up flow exists): keeps what was allocated
+     * this panel session. The session goes on from here, so those points are no longer refunded by a right press
+     * or by answering No to "Save changes?", and closing the panel right after asks nothing.
+     */
+    public void confirmRpgAllocations() {
+        if (rpgSessionBaseline == null) return;
+        com.stonebreak.player.Player player = Game.getPlayer();
+        if (player == null) return;
+        rpgSessionBaseline = player.getCharacterStats().snapshotRpgState();
+    }
+
     /** True when the player made RPG allocations since the panel session began. */
     private boolean hasUnsavedChanges() {
         if (rpgSessionBaseline == null) return false;

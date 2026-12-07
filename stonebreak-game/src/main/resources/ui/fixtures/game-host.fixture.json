@@ -651,6 +651,7 @@
     },
     "progression": {
       "present": true,
+      "pending": true,
       "classLine": "Class: Adventurer",
       "pools": [
         {
@@ -3345,6 +3346,9 @@
       "params": {
         "index": "number"
       }
+    },
+    "stonebreak:player.progression.confirm": {
+      "contract": "stonebreak:player.progression"
     },
     "stonebreak:screen.intro.skip": {
       "contract": "stonebreak:screen.intro"
