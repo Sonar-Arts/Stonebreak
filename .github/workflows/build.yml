@@ -56,6 +56,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: ./.github/actions/native-toolchain
+
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
