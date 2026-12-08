@@ -63,11 +63,7 @@ class CharacterSheetDocumentInteractionTest {
             CharacterStats stats = screen.getController().stats();
             var controller = screen.getController();
             try (DocumentStage stage = DocumentCharacterSheetCapture.stage(shipped, screen, 1920, 1080, 1f)) {
-                int str = stats.getAbilityScores()[2];
-                click(stage, "plus2");
-                assertEquals(str + 1, stats.getAbilityScores()[2]);
-
-                click(stage, "tab2");
+                click(stage, "tab1");
                 assertEquals(CharacterPanelTab.TALENTS, controller.getActiveTab());
                 assertEquals(TalentSubTab.CLASS_ABILITIES, controller.getTalentSubTab());
                 click(stage, "cls2");
@@ -148,8 +144,6 @@ class CharacterSheetDocumentInteractionTest {
                 click(stage, "talent0");
                 assertEquals(TalentSubTab.CLASS_ABILITIES, controller.getTalentSubTab());
                 click(stage, "tab1");
-                assertEquals(CharacterPanelTab.OVERVIEW, controller.getActiveTab());
-                click(stage, "tab2");
                 assertEquals(TalentSubTab.CLASS_ABILITIES, controller.getTalentSubTab(),
                     "the Talents tab reopens on the sub-tab last shown");
             }
@@ -172,17 +166,10 @@ class CharacterSheetDocumentInteractionTest {
             CharacterStats stats = screen.getController().stats();
             var controller = screen.getController();
             try (DocumentStage stage = DocumentCharacterSheetCapture.stage(shipped, screen, 1920, 1080, 1f)) {
-                click(stage, "plus2");
-                CharacterStats.RpgSnapshot saved = stats.snapshotRpgState(); // the point above is saved
+                CharacterStats.RpgSnapshot saved = stats.snapshotRpgState();
                 controller.setSessionBaseline(() -> saved);
-                int con = stats.getAbilityScores()[2];
-                click(stage, "plus2");
-                click(stage, "plus2", 1);
-                assertEquals(con, stats.getAbilityScores()[2], "the session's point comes back");
-                click(stage, "plus2", 1);
-                assertEquals(con, stats.getAbilityScores()[2], "the saved one does not");
 
-                click(stage, "tab2");
+                click(stage, "tab1");
                 click(stage, "cls2");
                 String monk = ClassRegistry.ALL.get(2).id();
                 int cp = stats.getRemainingCp();
@@ -228,7 +215,7 @@ class CharacterSheetDocumentInteractionTest {
                     com.stonebreak.network.MultiplayerSession.Mode.SINGLEPLAYER,
                     java.util.Map.of(com.stonebreak.ui.runtime.providers.EntityPreviewProvider.ID, DocumentStage.NO_GL))) {
                 stage.clickAt(960, 540);
-                assertEquals(CharacterPanelTab.OVERVIEW, screen.getController().getActiveTab());
+                assertEquals(CharacterPanelTab.TALENTS, screen.getController().getActiveTab());
                 assertEquals(java.util.List.of(), stage.services.calls);
             }
         }

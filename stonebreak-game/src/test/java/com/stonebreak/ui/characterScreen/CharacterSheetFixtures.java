@@ -32,14 +32,14 @@ public final class CharacterSheetFixtures {
     private CharacterSheetFixtures() {
     }
 
-    public static final List<String> STATES = List.of("overview-busy", "classes", "classes-shown", "classes-scrolled",
+    public static final List<String> STATES = List.of("classes-shown", "classes-scrolled",
         "classes-multi", "skills", "skills-weapons", "feats", "feats-selected", "feats-filtered");
-    public static final List<String> HOVERS = List.of("hover-tab0", "hover-tab2", "hover-tile1", "hover-plus2",
+    public static final List<String> HOVERS = List.of("hover-tab0", "hover-tab1",
         "hover-talent1", "hover-cls1", "hover-invest3", "hover-mode1", "hover-train1", "hover-feat0", "hover-level",
         "hover-general", "hover-acquire");
 
     public static List<FidelityCase> cases() {
-        List<FidelityCase> out = new ArrayList<>(FidelityCase.matrix("character-sheet", List.of("overview"),
+        List<FidelityCase> out = new ArrayList<>(FidelityCase.matrix("character-sheet", List.of("classes"),
             FidelityCase.STANDARD));
         for (String v : STATES) {
             out.add(new FidelityCase("character-sheet", v, FidelityCase.STANDARD.get(0)));
@@ -60,13 +60,12 @@ public final class CharacterSheetFixtures {
     public static String base(String variant) {
         String t = hover(variant);
         if (t.isEmpty()) return variant;
-        if (t.startsWith("tile") || t.startsWith("plus")) return "overview";
         if (t.startsWith("cls") || t.startsWith("talent")) return "classes-shown";
         if (t.startsWith("invest")) return "skills";
         if (t.startsWith("mode") || t.startsWith("train")) return "skills-weapons";
         if (t.startsWith("acquire")) return "feats-selected";
         if (t.startsWith("feat") || t.equals("level") || t.equals("general")) return "feats";
-        return "overview";
+        return "classes";
     }
 
     /** A sheet over fresh stats, its text measured with {@code backend}'s fonts. */
@@ -84,16 +83,6 @@ public final class CharacterSheetFixtures {
         var controller = screen.getController();
         String b = base(variant);
         switch (b) {
-            case "overview", "overview-busy" -> {
-                controller.setActiveTab(CharacterPanelTab.OVERVIEW);
-                if ("overview-busy".equals(b)) {
-                    stats.incrementAbilityScore(0);
-                    stats.incrementAbilityScore(2);
-                    stats.addXp(130);
-                    stats.acquireFeat(FeatRegistry.ALL.get(0).id());
-                    stats.investSkillPoint(SkillRegistry.ALL.get(0).id());
-                }
-            }
             case "classes" -> talents(controller, TalentSubTab.CLASS_ABILITIES);
             case "classes-shown" -> {
                 talents(controller, TalentSubTab.CLASS_ABILITIES);
@@ -160,7 +149,7 @@ public final class CharacterSheetFixtures {
         int tabH = TabStripLayout.tabHeight();
         int tabY = TabStripLayout.tabY(Math.round(p[1]));
         int startX = TabStripLayout.startX(w);
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 2; i++) {
             out.put("tab" + i, new float[]{startX + TabStripLayout.stride() * i, tabY, tabW, tabH});
         }
         CharacterController rc = screen.getController();
@@ -175,21 +164,6 @@ public final class CharacterSheetFixtures {
             p = new float[]{p[0], p[1] + 50f * s, p[2], p[3]}; // the panes start under the bar
         }
         switch (com.stonebreak.ui.runtime.contracts.CharacterSheetContracts.pane(rc)) {
-            case "OVERVIEW" -> {
-                float leftColX = p[0] + 16 * s;
-                float leftColW = p[2] * 0.38f;
-                float rightColX = leftColX + leftColW + 12f * s;
-                float contentY = p[1] + 20f * s;
-                float barH = Math.round(10 * s);
-                float barY = contentY + 14f * s + 4f * s;
-                float abilitiesY = barY + barH + 6f * s;
-                for (int i = 0; i < 6; i++) {
-                    float tx = rightColX + (i % 3) * (64f * s + 8f * s);
-                    float ty = abilitiesY + (i / 3) * (80f * s + 8f * s);
-                    out.put("tile" + i, new float[]{tx, ty, 64f * s, 80f * s});
-                    out.put("plus" + i, new float[]{tx + 64f * s - 16f * s - 2f, ty + 34f * s, 16f * s, 14f * s});
-                }
-            }
             case "CLASSES" -> {
                 float clipTop = p[1] + 20f * s + 30f * s;
                 for (int i = 0; i < ClassRegistry.ALL.size(); i++) {

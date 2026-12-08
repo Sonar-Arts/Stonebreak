@@ -40,17 +40,18 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * The in-game character sheet ({@code stonebreak:screen.character-sheet} 3: #301, v2 the Talents tab, v3 the class talent trees and weapon training, v4 the trees as a Grim Dawn style icon grid). {@link CharacterScreen}'s
+ * The in-game character sheet ({@code stonebreak:screen.character-sheet} 5: #301, v2 the Talents tab, v3 the class talent trees and weapon
+ * training, v4 the trees as a Grim Dawn style icon grid, v5 the overview pane merged into the inventory screen's
+ * Character tab: its points are {@code stonebreak:player.progression}). {@link CharacterScreen}'s
  * controller and its tab states are the sheet's state (stats, the class shown, scrolls, feat filters and selection);
- * the document shows them. One root {@code characterSheet}: the pane shown ({@code tab}: OVERVIEW, or the Talents
- * tab's CLASSES / SKILLS / FEATS), the {@code panel}, the shared tab strip (Inventory / Character / Talents) in window
- * pixels, the Talents tab's sub-tab bar ({@code talents}) and one record per pane with the sheet's derived values (a
+ * the document shows them. One root {@code characterSheet}: the pane shown ({@code tab}: the Talents tab's
+ * CLASSES / SKILLS / FEATS), the {@code panel}, the shared tab strip (Character = the inventory screen, Talents), the Talents tab's sub-tab bar ({@code talents}) and one record per pane with the sheet's derived values (a
  * scaled column split, wrapped description lines, the dirt pane, scrollbars, labels) — offsets that are plain
  * multiples of the UI scale are the document's own. The Talents panes sit {@link #TALENT_CONTENT_OFFSET} below the
  * panel top, under the sub-tab bar; their values are relative to that.
  *
- * <p>Actions: {@code .tab {tab}} (inventory, character, talents), {@code .talent {sub}} (class-abilities, skills,
- * feats), {@code .ability {index, delta}},
+ * <p>Actions: {@code .tab {tab}} (inventory, talents), {@code .talent {sub}} (class-abilities, skills,
+ * feats),
  * {@code .class {id}}, {@code .rank {key}} (one rank of a talent-tree node), {@code .hover {key}} (the node under
  * the pointer, "" for none: the tree's detail panel), {@code .skill {index}},
  * {@code .skill-mode {mode}} (general, weapons), {@code .train {group}} (a {@link WeaponGroup} name),
@@ -61,11 +62,12 @@ import java.util.concurrent.CompletableFuture;
  */
 public final class CharacterSheetContracts {
 
-    public static final HostContract SHEET = HostContract.of("stonebreak:screen.character-sheet", 4);
+    public static final HostContract SHEET = HostContract.of("stonebreak:screen.character-sheet", 5);
 
-    private static final String[] ABBREV = {"STR", "DEX", "CON", "INT", "WIS", "CHA"};
-    private static final String[] TAB_KEYS = {"inventory", "character", "talents"};
-    private static final String[] TAB_LABELS = {"Inventory", "Character", "Talents"};
+    // The strip is the merged window's: "Character" is the inventory screen (paper doll, vitals, points,
+    // backpack) and Talents is this sheet.
+    private static final String[] TAB_KEYS = {"inventory", "talents"};
+    private static final String[] TAB_LABELS = {"Character", "Talents"};
     private static final String[] TALENT_KEYS = {"class-abilities", "skills", "feats"};
     private static final String[] TALENT_LABELS = {"Class Abilities", "Skills", "Feats"};
 
@@ -102,7 +104,6 @@ public final class CharacterSheetContracts {
             var controller = c.getController();
             switch (str(a, "tab")) {
                 case "inventory" -> c.getController().openInventory();
-                case "character" -> controller.setActiveTab(CharacterPanelTab.OVERVIEW);
                 case "talents" -> controller.setActiveTab(CharacterPanelTab.TALENTS);
                 default -> {
                     return "no such tab";
@@ -116,10 +117,6 @@ public final class CharacterSheetContracts {
                 return "no such talent tab";
             }
             c.getController().setTalentSubTab(TalentSubTab.values()[i]);
-            return null;
-        });
-        action(ui, "ability", DataType.object("index", DataType.number(), "delta", DataType.number()), (c, a) -> {
-            c.getController().pressAbility((int) num(a, "index"), (int) Math.signum(num(a, "delta")));
             return null;
         });
         action(ui, "class", id, (c, a) -> {
@@ -200,7 +197,7 @@ public final class CharacterSheetContracts {
     }
 
     private static UiValue closed() {
-        return obj("tab", "OVERVIEW", "open", false);
+        return obj("tab", "CLASSES", "open", false);
     }
 
     // ── the sheet's geometry ──
@@ -211,7 +208,6 @@ public final class CharacterSheetContracts {
         float s = com.stonebreak.config.Settings.getInstance().getUiScale();
         float[] p = CharacterController.panel(w, h, s);
         Map<String, UiValue> m = new LinkedHashMap<>();
-        CharacterPanelTab tab = screen.getController().getActiveTab();
         String pane = pane(rc);
         m.put("tab", UiValue.of(pane));
         m.put("open", UiValue.of(true));
@@ -222,10 +218,7 @@ public final class CharacterSheetContracts {
         int tabY = TabStripLayout.tabY(Math.round(p[1]));
         int startX = TabStripLayout.startX(w);
         int stride = TabStripLayout.stride();
-        int activeIndex = switch (tab) {
-            case OVERVIEW -> 1;
-            case TALENTS -> 2;
-        };
+        int activeIndex = 1; // this sheet is the Talents tab; Character is the inventory screen
         List<UiValue> tabs = new ArrayList<>();
         for (int i = 0; i < TAB_KEYS.length; i++) {
             Map<String, UiValue> t = new LinkedHashMap<>();
@@ -242,7 +235,6 @@ public final class CharacterSheetContracts {
 
         Font meta = rc.fonts().getScaled(MStyle.FONT_META);
         switch (pane) {
-            case "OVERVIEW" -> m.put("overview", overview(stats, p, s, meta));
             case "CLASSES" -> m.put("classes", classes(rc.classes(), stats, p, s, meta));
             case "SKILLS" -> m.put("skills", skills(rc.skills(), stats, s));
             case "FEATS" -> m.put("feats", feats(rc.feats(), stats, p, s));
@@ -252,11 +244,8 @@ public final class CharacterSheetContracts {
         return new UiValue.Obj(m);
     }
 
-    /** The pane shown: OVERVIEW, or the Talents tab's sub-tab (CLASSES, SKILLS, FEATS). */
+    /** The pane shown: the Talents tab's sub-tab (CLASSES, SKILLS, FEATS). */
     public static String pane(CharacterController controller) {
-        if (controller.getActiveTab() == CharacterPanelTab.OVERVIEW) {
-            return "OVERVIEW";
-        }
         return switch (controller.getTalentSubTab()) {
             case CLASS_ABILITIES -> "CLASSES";
             case SKILLS -> "SKILLS";
@@ -280,75 +269,6 @@ public final class CharacterSheetContracts {
         float h = TALENT_SUB_BAR_H * s;
         // MTabBar draws its labels unscaled (scaleText off): FONT_META device px, baseline 0.35 of it below the middle
         return obj("slots", new UiValue.Arr(slots), "baseline", h / 2f + MStyle.FONT_META * 0.35f);
-    }
-
-    private static UiValue overview(CharacterStats stats, float[] p, float s, Font meta) {
-        Map<String, UiValue> o = new LinkedHashMap<>();
-        float pw = p[2];
-        float leftColW = pw * 0.38f;
-        float leftColX = p[0] + 16 * s;
-        float rightColX = leftColX + leftColW + 12f * s;
-        float rightColW = pw - leftColW - 44f * s;
-        float contentY = p[1] + 20f * s;
-        o.put("left", rect(leftColX, contentY, leftColW, 170f * s));
-        o.put("rightX", UiValue.of(rightColX));
-        o.put("rightW", UiValue.of(rightColW));
-        o.put("contentY", UiValue.of(contentY));
-        o.put("classLine", UiValue.of("Class: " + stats.getCharacterClass()));
-        List<String> feats = stats.getFeats();
-        List<UiValue> featLines = new ArrayList<>();
-        if (feats.isEmpty()) {
-            featLines.add(obj("line", "0", "text", "(None)", "dim", true));
-        } else {
-            for (int i = 0; i < Math.min(feats.size(), 6); i++) {
-                featLines.add(obj("line", String.valueOf(i), "text", feats.get(i), "dim", false));
-            }
-            if (feats.size() > 6) {
-                featLines.add(obj("line", "more", "text", "+" + (feats.size() - 6) + " more…", "dim", true));
-            }
-        }
-        o.put("featLines", new UiValue.Arr(featLines));
-        o.put("currencies", new UiValue.Arr(List.of(
-            obj("line", "cp", "text", "CP: " + stats.getRemainingCp()),
-            obj("line", "sp", "text", "SP: " + stats.getRemainingSkillPoints()),
-            obj("line", "wtp", "text", "WTP: " + stats.getRemainingWtp()),
-            obj("line", "fp", "text", "FP: " + stats.getRemainingFeatPoints()),
-            obj("line", "ap", "text", "AP: " + stats.getRemainingAp()))));
-        // the level widget
-        int xp = stats.getXp();
-        int xpMax = stats.getXpForNextLevel();
-        float fraction = xpMax > 0 ? Math.min(1f, (float) xp / xpMax) : 0f;
-        float barH = Math.round(10 * s);
-        float barY = contentY + MStyle.FONT_META * s + 4f * s;
-        o.put("levelText", UiValue.of("Level " + stats.getLevel()));
-        o.put("levelBaseline", UiValue.of(contentY + MStyle.FONT_META * 0.85f * s));
-        o.put("bar", rect(rightColX, barY, rightColW, barH));
-        o.put("barFill", UiValue.of(fraction > 0f ? rightColW * fraction : 0f));
-        String xpText = xp + " / " + xpMax + " xp";
-        o.put("xpText", UiValue.of(xpText));
-        o.put("xpX", UiValue.of(rightColX + rightColW - MPainter.measureWidth(meta, xpText)));
-        float abilitiesY = barY + barH + 6f * s;
-        o.put("abilitiesY", UiValue.of(abilitiesY));
-        int[] scores = stats.getAbilityScores();
-        List<UiValue> tiles = new ArrayList<>();
-        for (int i = 0; i < 6; i++) {
-            int mod = stats.getModifier(scores[i]);
-            tiles.add(obj("tile", "t" + i, "abbrev", ABBREV[i], "score", String.valueOf(scores[i]),
-                "mod", (mod >= 0 ? "+" : "") + mod, "minusEnabled", scores[i] > 1,
-                "plusEnabled", stats.getRemainingAp() > 0));
-        }
-        o.put("tiles", new UiValue.Arr(tiles));
-        float barSectionY = abilitiesY + 190f * s;
-        float hp = stats.getHealth();
-        float maxHp = stats.getMaxHealth();
-        o.put("barsY", UiValue.of(barSectionY));
-        o.put("hearts", obj("shape", "heart", "count", 10, "filled", maxHp > 0f ? (hp / maxHp) * 10f : 0f,
-            "size", 13, "gap", 2, "color", "#CC2222FF", "dim", "#551111FF"));
-        o.put("hpText", UiValue.of((int) hp + "/" + (int) maxHp));
-        o.put("mana", obj("shape", "diamond", "count", 10, "filled", 0, "size", 11, "gap", 2,
-            "color", "#334466FF", "dim", "#334466FF"));
-        o.put("slotSize", UiValue.of(Math.round(34 * s)));
-        return new UiValue.Obj(o);
     }
 
     private static UiValue classes(ClassesTab r, CharacterStats stats, float[] p, float s, Font meta) {

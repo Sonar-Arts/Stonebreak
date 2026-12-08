@@ -9,6 +9,9 @@ name: worldgen-native
 
 on:
   push:
+    # main only: a branch with an open pull request is already covered by pull_request below, and running
+    # both built every Dependabot branch twice.
+    branches: [main]
     paths:
       - "stonebreak-game/native/**"
       - "stonebreak-game/src/main/java/com/stonebreak/world/generation/**"
@@ -47,6 +50,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: ./.github/actions/native-toolchain
+
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -66,8 +71,10 @@ jobs:
 
       - name: Native tests (worldgen)
         working-directory: stonebreak-game/native
-        timeout-minutes: 10
-        run: ctest --preset release
+        # The tests are independent processes: run them side by side (the runners have 3 to 4 cores). Serial,
+        # the suite took 4 minutes on Linux and over 10 on Windows, which is slower per core.
+        timeout-minutes: 15
+        run: ctest --preset release --parallel 4
 
       - name: Skija runtime libraries (Linux)
         # libskija.so links libEGL/libGL even for CPU raster surfaces; the bare runner has neither.

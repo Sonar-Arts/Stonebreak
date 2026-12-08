@@ -1,13 +1,17 @@
 package com.stonebreak.world.voxel;
 
 import com.openmason.engine.voxel.world.BlockFlags;
+import com.openmason.engine.voxel.world.CendaVoxelWorld;
 import com.openmason.engine.voxel.world.CubeWorld;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.world.lighting.BlockOpacity;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /** What every block is to the native world: flags, fluid, face rules, and that a world accepts the table. */
 class StonebreakBlockTableTest {
@@ -75,5 +79,36 @@ class StonebreakBlockTableTest {
             w.setLayer(VoxelLayers.WATER, 1, 71, 1, VoxelLayers.waterToRaw(3));
             assertEquals(3, VoxelLayers.waterToGame(w.getLayer(VoxelLayers.WATER, 1, 71, 1)));
         }
+    }
+
+    /** Cutout faces of a row of leaf blocks along +X, meshed with the headless table and its face rules. */
+    private static int cutoutFacesOfRow(BlockType... row) {
+        assumeTrue(CendaVoxelWorld.hasMesher(), "library without the native mesher");
+        try (CubeWorld w = CubeWorld.create(-384, 640, BlockType.AIR.getId(), null)) {
+            StonebreakBlockTable.apply(w);
+            w.createCube(0, 0, 0, BlockType.AIR.getId());
+            for (int i = 0; i < row.length; i++) {
+                w.set(5 + i, 5, 5, row[i].getId());
+            }
+            return w.meshCube(0, 0, 0, 0).cutoutCount();
+        }
+    }
+
+    @Test
+    void differentLeafTypesDoNotDrawTheirSharedFace() {
+        // Two coplanar faces of different leaf types z-fought: unlike leaves cull like a single type does.
+        assumeTrue(BlockType.LEAVES.isTransparent(), "leaf transparency off: leaves are opaque cubes");
+        int same = cutoutFacesOfRow(BlockType.LEAVES, BlockType.LEAVES);
+        assertEquals(10, same, "control: one leaf type hides the shared plane");
+        List<Integer> ids = StonebreakBlockTable.leafIds();
+        assertTrue(ids.size() >= 5, "every leaf type is covered");
+        for (BlockType a : BlockType.values()) {
+            for (BlockType b : BlockType.values()) {
+                if (a != b && a.isLeaves() && b.isLeaves()) {
+                    assertEquals(same, cutoutFacesOfRow(a, b), a + " beside " + b);
+                }
+            }
+        }
+        assertEquals(6, cutoutFacesOfRow(BlockType.ELM_LEAVES), "a lone leaf keeps every face");
     }
 }

@@ -354,6 +354,7 @@ public final class DocumentScreenHost {
             }
             try {
                 GameUiDocuments.frame(s.view(), clock.uiDt(), clock.gameDt());
+                s.primed(true);
                 if (s.autoClick() != null && s.autoClickArmed()) {
                     s.autoClick().tick(s.view().instance(), s.view().input(), clock.uiDt());
                 }
@@ -393,6 +394,14 @@ public final class DocumentScreenHost {
             s.masonry(new MasonryUI(backend));
         }
         try {
+            if (!s.primed()) {
+                // A screen its owner paints is drawn before this frame's frame() pass: one opened this frame
+                // (a tab switch) would show a first frame without its scripts' placement and its bindings,
+                // blank or misplaced. Measure it and run that frame now, so the first paint is complete.
+                s.view().layout(width, height, uiScale, 1f);
+                GameUiDocuments.frame(s.view(), 0, 0);
+                s.primed(true);
+            }
             GameUiDocuments.render(s.view(), s.masonry(), width, height, uiScale);
             return true;
         } catch (RuntimeException e) {

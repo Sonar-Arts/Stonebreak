@@ -1,0 +1,28 @@
+# Windows native builds use the same build structure as Linux and macOS: a single-config generator
+# (Ninja) that compiles every file in parallel, instead of Visual Studio solutions, which build one
+# project at a time and were three to four times slower on the runners.
+#
+# The COMPILER stays Microsoft's (cl): the prebuilt Skia that MasonPaint links only exists for the
+# MSVC ABI, so GCC (MinGW) cannot be used on Windows. ilammy/msvc-dev-cmd puts cl and the Windows SDK
+# on the PATH; CMake reads the generator and compilers from the environment, so the configure and
+# build commands are the same on every platform. CC/CXX are set because the runner's PATH also has a
+# MinGW gcc, which CMake would otherwise pick under Ninja.
+#
+# A no-op on Linux and macOS. Use right after checkout, before anything runs cmake.
+name: Native toolchain
+description: On Windows, select Ninja + MSVC for CMake; nothing elsewhere.
+
+runs:
+  using: composite
+  steps:
+    - if: runner.os == 'Windows'
+      uses: ilammy/msvc-dev-cmd@v1
+      with:
+        arch: x64
+
+    - if: runner.os == 'Windows'
+      shell: bash
+      run: |
+        echo "CMAKE_GENERATOR=Ninja" >> "$GITHUB_ENV"
+        echo "CC=cl" >> "$GITHUB_ENV"
+        echo "CXX=cl" >> "$GITHUB_ENV"

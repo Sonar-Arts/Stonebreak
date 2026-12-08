@@ -6,21 +6,66 @@ package com.stonebreak.ui.settingsMenu.config;
  */
 public enum CategoryState {
     // ===== CATEGORIES =====
-    GENERAL(0, new SettingType[]{SettingType.RESOLUTION, SettingType.UI_SCALE}),
-    QUALITY(1, new SettingType[]{SettingType.LEAF_TRANSPARENCY, SettingType.COSMETIC_SHAPES, SettingType.WATER_SHADER, SettingType.CLOUDS_ENABLED, SettingType.GOD_RAYS, SettingType.BLOOM, SettingType.SHADOWS, SettingType.SHADOW_QUALITY, SettingType.SHADOW_DISTANCE, SettingType.SMOOTH_LIGHTING}),
-    PERFORMANCE(2, new SettingType[]{SettingType.RENDER_DISTANCE, SettingType.VERTICAL_RENDER_DISTANCE, SettingType.VSYNC, SettingType.MAX_FPS}),
-    ADVANCED(3, new SettingType[]{SettingType.LOD_ENABLED, SettingType.LOD_DISTANCE, SettingType.LOD_QUALITY, SettingType.PARTICLES, SettingType.PARTICLE_DENSITY}),
-    EXTRAS(4, new SettingType[]{SettingType.CROSSHAIR_STYLE, SettingType.CROSSHAIR_SIZE, SettingType.PLAYER_NAME_TAGS, SettingType.PAUSE_WORLD, SettingType.HIDE_ARM_WITH_HUD, SettingType.LIVE_MENU_BACKGROUND}),
-    AUDIO(5, new SettingType[]{SettingType.VOLUME, SettingType.MUSIC_VOLUME, SettingType.MUSIC_ENABLED});
-    
-    private final int index;
-    private final SettingType[] settings;
-    
-    CategoryState(int index, SettingType[] settings) {
-        this.index = index;
-        this.settings = settings;
+    GENERAL(0, group("", SettingType.RESOLUTION, SettingType.UI_SCALE)),
+    QUALITY(1,
+        group("WORLD", SettingType.LEAF_TRANSPARENCY, SettingType.COSMETIC_SHAPES, SettingType.WATER_SHADER,
+            SettingType.CLOUDS_ENABLED),
+        group("LIGHTING", SettingType.SMOOTH_LIGHTING, SettingType.GOD_RAYS, SettingType.BLOOM),
+        group("SHADOWS", SettingType.SHADOWS, SettingType.SHADOW_QUALITY, SettingType.SHADOW_DISTANCE)),
+    PERFORMANCE(2,
+        group("VIEW DISTANCE", SettingType.RENDER_DISTANCE, SettingType.VERTICAL_RENDER_DISTANCE),
+        group("FRAME RATE", SettingType.VSYNC, SettingType.MAX_FPS)),
+    ADVANCED(3,
+        group("LEVEL OF DETAIL", SettingType.LOD_ENABLED, SettingType.LOD_DISTANCE, SettingType.LOD_QUALITY),
+        group("PARTICLES", SettingType.PARTICLES, SettingType.PARTICLE_DENSITY)),
+    EXTRAS(4,
+        group("CROSSHAIR", SettingType.CROSSHAIR_STYLE, SettingType.CROSSHAIR_SIZE),
+        group("HUD", SettingType.PLAYER_NAME_TAGS, SettingType.HIDE_ARM_WITH_HUD),
+        group("MENUS", SettingType.PAUSE_WORLD, SettingType.LIVE_MENU_BACKGROUND)),
+    AUDIO(5, group("", SettingType.VOLUME, SettingType.MUSIC_VOLUME, SettingType.MUSIC_ENABLED));
+
+    /** A run of related rows under one subheader; a blank {@code title} draws no subheader. */
+    public record Group(String title, java.util.List<SettingType> settings) {
     }
-    
+
+    private static Group group(String title, SettingType... settings) {
+        return new Group(title, java.util.List.of(settings));
+    }
+
+    private final int index;
+    private final java.util.List<Group> groups;
+    private final SettingType[] settings;
+
+    CategoryState(int index, Group... groups) {
+        this.index = index;
+        this.groups = java.util.List.of(groups);
+        this.settings = this.groups.stream().flatMap(g -> g.settings().stream()).toArray(SettingType[]::new);
+    }
+
+    /** The category's rows in order, grouped under their subheaders. */
+    public java.util.List<Group> getGroups() {
+        return groups;
+    }
+
+    /**
+     * The subheader drawn above {@code type}'s row: its group's title when it is the group's first row
+     * {@link #getSettings() showing}, else "".
+     */
+    public String groupHeading(SettingType type) {
+        java.util.Set<SettingType> hidden = hiddenRows;
+        for (Group g : groups) {
+            for (SettingType t : g.settings()) {
+                if (!hidden.contains(t)) {
+                    if (t == type) {
+                        return g.title();
+                    }
+                    break;
+                }
+            }
+        }
+        return "";
+    }
+
     public int getIndex() {
         return index;
     }

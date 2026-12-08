@@ -25,4 +25,18 @@ class RecipeBookDocumentGateTest {
                 DocumentRecipeBookCapture.shipped());
         GateAssert.passed(r);
     }
+
+    /**
+     * Opt-in ({@code -Dstonebreak.ui.recipebook.refreeze=true}): re-records every baseline and the geometry from the
+     * shipped document. Only for a reviewed, intended change of the screen's look (2026-12-06: the
+     * bronze-framed container skin).
+     */
+    @Test
+    void refreezeTheBaselines() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(Boolean.getBoolean("stonebreak.ui.recipebook.refreeze"),
+            "opt-in re-freeze");
+        org.junit.jupiter.api.Assumptions.assumeTrue(com.openmason.engine.ui.cenda.CendaLua.isAvailable(),
+            "Cenda Lua host unavailable");
+        FrozenCaptures.forTests("recipe-book").record(RecipeBookFixtures.cases(), DocumentRecipeBookCapture.shipped());
+    }
 }

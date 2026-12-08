@@ -31,7 +31,7 @@ public class CharacterController {
   private Supplier<CharacterStats.RpgSnapshot> sessionBaseline = CharacterController::gameSessionBaseline;
 
   private boolean visible = false;
-  private CharacterPanelTab activeTab = CharacterPanelTab.OVERVIEW;
+  private CharacterPanelTab activeTab = CharacterPanelTab.TALENTS;
   private TalentSubTab talentSubTab = TalentSubTab.CLASS_ABILITIES;
 
   /** @param fonts the UI fonts the sheet's text is measured with */
@@ -77,13 +77,6 @@ public class CharacterController {
   /** The Inventory tab: closes the sheet and opens the inventory. */
   public void openInventory() {
     Game.getInstance().switchToInventory();
-  }
-
-  /** An ability tile's [+] ({@code delta > 0}) or [-]. */
-  public void pressAbility(int index, int delta) {
-    if (index < 0 || index >= 6) return;
-    if (delta > 0) stats.incrementAbilityScore(index);
-    else stats.decrementAbilityScore(index);
   }
 
   /**

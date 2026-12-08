@@ -433,11 +433,8 @@ public final class FrameRenderer {
         }
 
         if (state == GameState.CHARACTER_SHEET_UI && characterScreen != null && characterScreen.isVisible()) {
-            // Character screen is open — draw it, but keep the hotbar visible below.
+            // The Talents tab of the shared window: like the Character tab (the inventory), no HUD hotbar under it.
             characterScreen.render(width, height);
-            if (inventory != null) {
-                inventory.renderHotbar(width, height);
-            }
         } else if (inventory != null) {
             if (inventory.isVisible()) {
                 inventory.render(width, height);

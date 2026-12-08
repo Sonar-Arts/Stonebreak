@@ -48,4 +48,18 @@ class FurnaceDocumentGateTest {
             .run("furnace", cases(), FrozenCaptures.forTests("furnace").replay(), DocumentFurnaceCapture.shipped());
         assertTrue(r.passed(), r.table());
     }
+
+    /**
+     * Opt-in ({@code -Dstonebreak.ui.furnace.refreeze=true}): re-records every baseline and the geometry from the
+     * shipped document. Only for a reviewed, intended change of the screen's look (2026-12-06: the
+     * bronze-framed container skin).
+     */
+    @Test
+    void refreezeTheBaselines() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(Boolean.getBoolean("stonebreak.ui.furnace.refreeze"),
+            "opt-in re-freeze");
+        org.junit.jupiter.api.Assumptions.assumeTrue(com.openmason.engine.ui.cenda.CendaLua.isAvailable(),
+            "Cenda Lua host unavailable");
+        FrozenCaptures.forTests("furnace").record(cases(), DocumentFurnaceCapture.shipped());
+    }
 }

@@ -1037,7 +1037,9 @@ public final class GameUiHost {
          */
         private static boolean inWorld(String action) {
             if (Game.isInGameWorld()) {
-                return true;
+                // The settings sheet lies over the pause menu (its slide-out included): the menu is out of reach.
+                com.stonebreak.ui.settingsMenu.SettingsOverlay settings = Game.getInstance().getSettingsOverlay();
+                return settings == null || !settings.isShowing();
             }
             org.slf4j.LoggerFactory.getLogger(GameUiHost.class)
                 .info("[ui-host] pause action '{}' ignored: not in a world", action);
@@ -1245,12 +1247,68 @@ public final class GameUiHost {
             if (carrying()) {
                 return "a stack is on the cursor"; // the legacy strip ignored tabs while dragging
             }
-            // the legacy tab strip: straight to the sheet (no save prompt: the panel session carries over)
-            if ("character".equals(tab)) {
-                game.switchToCharacter();
-            } else {
-                game.openCharacterTab(com.stonebreak.rpg.CharacterPanelTab.TALENTS);
+            // straight to the sheet (no save prompt: the panel session carries over)
+            game.openCharacterTab(com.stonebreak.rpg.CharacterPanelTab.TALENTS);
+            return null;
+        }
+
+        /** The character while a panel session (inventory / sheet) is open: points are only spent there. */
+        private com.stonebreak.player.CharacterStats sessionStats() {
+            Game game = Game.getInstance();
+            Player p = Game.getPlayer();
+            return game == null || p == null || game.getStateController() == null
+                || !game.getStateController().isRpgSessionOpen() ? null : p.getCharacterStats();
+        }
+
+        @Override
+        public String pressAbility(int index, int delta) {
+            com.stonebreak.player.CharacterStats stats = sessionStats();
+            if (stats == null) {
+                return "no character panel is open";
             }
+            if (index < 0 || index >= 6) {
+                return "no such ability";
+            }
+            if (delta > 0) {
+                stats.incrementAbilityScore(index);
+            } else {
+                // never below what was confirmed: only a point spent this session comes back
+                stats.refundSessionAbilityPoint(index, Game.getInstance().getStateController().rpgSessionBaseline());
+            }
+            return null;
+        }
+
+        @Override
+        public int[] confirmedAbilityScores() {
+            Game game = Game.getInstance();
+            com.stonebreak.player.CharacterStats.RpgSnapshot base = game == null || game.getStateController() == null
+                ? null : game.getStateController().rpgSessionBaseline();
+            return base == null ? null : base.abilityScores();
+        }
+
+        @Override
+        public boolean progressionPending() {
+            Game game = Game.getInstance();
+            return game != null && game.getStateController() != null
+                && game.getStateController().hasPendingRpgChanges();
+        }
+
+        @Override
+        public String confirmProgression() {
+            if (sessionStats() == null) {
+                return "no character panel is open";
+            }
+            Game.getInstance().getStateController().confirmRpgAllocations();
+            return null;
+        }
+
+        @Override
+        public String refundAbility(int index) {
+            com.stonebreak.player.CharacterStats stats = sessionStats();
+            if (stats == null) {
+                return "no character panel is open";
+            }
+            stats.refundSessionAbilityPoint(index, Game.getInstance().getStateController().rpgSessionBaseline());
             return null;
         }
 

@@ -942,7 +942,7 @@ public class Main {
         player.getCamera().setPitch((float) Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
     }
 
-    // ─── Dev: -Dstonebreak.autoscreen=<seconds>:<inventory|workbench|chat|f3|recipes|character|creation|terrain|death> 
+    // ─── Dev: -Dstonebreak.autoscreen=<seconds>:<inventory|workbench|chat|f3|recipes|character|talents|creation|terrain|death> 
 
     private long autoScreenDeadlineNanos = -1;
     private boolean autoScreenDone;
@@ -999,9 +999,13 @@ public class Main {
             System.out.println("[autoscreen] opening the recipe book");
             Game.getInstance().toggleInventoryScreen();
             Game.getInstance().openRecipeBookScreen();
-        } else if (which.equals("character")) { // #301: the character sheet document
-            System.out.println("[autoscreen] opening the character sheet");
+        } else if (which.equals("character")) { // the Character key: the merged Character tab (the inventory)
+            System.out.println("[autoscreen] opening the Character tab");
             Game.getInstance().toggleCharacterScreen();
+        } else if (which.equals("talents")) { // #301: the character sheet document (the Talents tab)
+            System.out.println("[autoscreen] opening the Talents tab");
+            Game.getInstance().toggleInventoryScreen();
+            Game.getInstance().openCharacterTab(com.stonebreak.rpg.CharacterPanelTab.TALENTS);
         } else if (which.equals("creation") || which.equals("terrain")) { // #301: the two creation state documents
             System.out.println("[autoscreen] entering " + which);
             Game.getInstance().setState(which.equals("creation") ? GameState.CHARACTER_CREATION : GameState.TERRAIN_MAPPER);
