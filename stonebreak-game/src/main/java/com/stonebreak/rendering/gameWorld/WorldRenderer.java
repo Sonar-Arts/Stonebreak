@@ -616,7 +616,8 @@ public class WorldRenderer {
         // which is at the eye.
         if (cameraUnderwater) {
             underwaterRenderer.render(projectionMatrix, player.getViewMatrix(), cameraPos, waterSurface.y(),
-                    totalTime, keyDirection, ambientLightLevel);
+                    totalTime, keyDirection, ambientLightLevel, shadowMapRenderer, cloudRenderer.uniforms(),
+                    cloudShadowCache);
             checkGLError("After underwater pass");
         }
 
