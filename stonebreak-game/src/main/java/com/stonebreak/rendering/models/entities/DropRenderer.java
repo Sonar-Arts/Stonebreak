@@ -119,10 +119,10 @@ public class DropRenderer {
             int camX = (int) Math.floor(cameraPos.x());
             int camY = (int) Math.floor(cameraPos.y());
             int camZ = (int) Math.floor(cameraPos.z());
-            // Depth-scaled, so a drop dissolves at the same range as the
-            // seabed behind it (see UnderwaterFog).
+            // The water's volume is the underwater pass's, over the whole frame
+            // (see UnderwaterFog): the shader adds none of its own.
             if (world.isPositionUnderwater(camX, camY, camZ)) {
-                fogDensity = UnderwaterFog.density((float) cameraPos.y());
+                fogDensity = UnderwaterFog.SHADER_FOG_DENSITY;
             }
         }
         // Render space: the fragment stage differences it against fragPos.
@@ -193,10 +193,10 @@ public class DropRenderer {
             int camX = (int) Math.floor(cameraPos.x());
             int camY = (int) Math.floor(cameraPos.y());
             int camZ = (int) Math.floor(cameraPos.z());
-            // Depth-scaled, so a drop dissolves at the same range as the
-            // seabed behind it (see UnderwaterFog).
+            // The water's volume is the underwater pass's, over the whole frame
+            // (see UnderwaterFog): the shader adds none of its own.
             if (world.isPositionUnderwater(camX, camY, camZ)) {
-                fogDensity = UnderwaterFog.density((float) cameraPos.y());
+                fogDensity = UnderwaterFog.SHADER_FOG_DENSITY;
             }
         }
         // Render space: the fragment stage differences it against fragPos.
@@ -292,7 +292,7 @@ public class DropRenderer {
             // Apply fog if camera is underwater (affects all drops)
             if (cameraUnderwater) {
                 // Depth-scaled, matching the terrain/water fog (UnderwaterFog).
-                fogDensity = UnderwaterFog.density((float) cameraPos.y());
+                fogDensity = UnderwaterFog.SHADER_FOG_DENSITY;
             }
         }
 

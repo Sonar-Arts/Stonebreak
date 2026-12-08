@@ -33,9 +33,9 @@ final class FallbackCubeRenderer {
         if (world != null && cameraPos != null
                 && world.isPositionUnderwater((int) Math.floor(cameraPos.x()),
                         (int) Math.floor(cameraPos.y()), (int) Math.floor(cameraPos.z()))) {
-            // Scaled by depth, so an entity dissolves at the same range as the
-            // seabed behind it (see UnderwaterFog).
-            fogDensity = UnderwaterFog.density((float) cameraPos.y());
+            // The water's volume is the underwater pass's, over the whole frame
+            // (see UnderwaterFog): the shader adds none of its own.
+            fogDensity = UnderwaterFog.SHADER_FOG_DENSITY;
         } else if (cameraPos != null) {
             // Rain and snow fog, as the terrain behind the entity gets it.
             fogDensity = WeatherFog.density();

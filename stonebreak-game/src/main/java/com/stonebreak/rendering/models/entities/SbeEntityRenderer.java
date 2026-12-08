@@ -504,9 +504,9 @@ public final class SbeEntityRenderer {
         if (world != null && cameraPos != null
                 && world.isPositionUnderwater((long) Math.floor(cameraPos.x()),
                         (long) Math.floor(cameraPos.y()), (long) Math.floor(cameraPos.z()))) {
-            // Scaled by depth, so an entity dissolves at the same range as the
-            // seabed behind it (see UnderwaterFog).
-            fogDensity = UnderwaterFog.density((float) cameraPos.y());
+            // The water's volume is the underwater pass's, over the whole frame
+            // (see UnderwaterFog): the shader adds none of its own.
+            fogDensity = UnderwaterFog.SHADER_FOG_DENSITY;
         } else if (cameraPos != null && !uiPreviewLighting) {
             // Rain and snow fog, as the terrain behind the entity gets it.
             fogDensity = WeatherFog.density();

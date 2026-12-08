@@ -6,7 +6,6 @@ import com.openmason.engine.rendering.particles.ParticleRenderer;
 import com.openmason.engine.rendering.particles.ParticleSpriteLayout;
 import com.openmason.engine.rendering.particles.ParticleTextureArray;
 import com.openmason.engine.rendering.shaders.ShaderProgram;
-import com.stonebreak.blocks.waterSystem.WaterHeightUtil;
 import com.stonebreak.config.Settings;
 import com.stonebreak.fx.BlockParticleCollider;
 import com.stonebreak.fx.Fx;
@@ -19,14 +18,12 @@ import com.stonebreak.fx.bindings.LightAmbientSources;
 import com.stonebreak.fx.sbfx.ShippedFx;
 import com.stonebreak.player.Player;
 import com.stonebreak.rendering.gameWorld.SceneDepthCopy;
-import com.stonebreak.rendering.gameWorld.UnderwaterFog;
 import com.stonebreak.rendering.gameWorld.clouds.CloudRenderer;
 import com.stonebreak.rendering.gameWorld.clouds.CloudUniforms;
 import com.stonebreak.rendering.gameWorld.clouds.CloudsInFront;
 import com.stonebreak.rendering.gameWorld.weather.PrecipitationFog;
 import com.stonebreak.rendering.lighting.DynamicLights;
 import com.stonebreak.world.World;
-import com.stonebreak.world.operations.WorldConfiguration;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.slf4j.Logger;
@@ -49,7 +46,7 @@ import static org.lwjgl.opengl.GL11.GL_TEXTURE_2D;
  * <ol>
  *   <li>{@link #update} — after {@code DynamicLights.update}: ambient FX follow the light selection, then the
  *       simulation steps (precision anchor = the render origin, viewer = the camera).</li>
- *   <li>{@link #drawBehind} — before the water pass: culls, sorts, splits at sea level and uploads, then draws the
+ *   <li>{@link #drawBehind} — before the water pass: culls, sorts, splits at the water surface and uploads, then draws the
  *       particles on the far side of the water surface (under it, from above) so the water blends over them.</li>
  *   <li>{@link #drawFront} — after the water pass: the camera's side, over the water.</li>
  *   <li>{@link #drawFirstPerson} — after the first-person arms: FX held in the local player's hand
@@ -68,8 +65,6 @@ public final class ParticlePass implements AutoCloseable {
     private static final float MAX_DISTANCE = 160f;
     /** A frame longer than this is a hitch (load, alt-tab): step as if it were this long. */
     private static final float MAX_DT = 0.1f;
-    /** Ocean surface: the top source cell under sea level, at its source height. */
-    static final float SEA_SURFACE = WorldConfiguration.SEA_LEVEL - 1 + WaterHeightUtil.MAX_WATER_HEIGHT;
 
     private final PrecipitationFog precipitationFog;
     /** Clouds particles composite behind ({@link CloudsInFront}); null = none. */
@@ -213,7 +208,8 @@ public final class ParticlePass implements AutoCloseable {
      * before the water pass with the frame's lighting and fog.
      */
     public void drawBehind(Player player, Matrix4f projection, float ambientLight, boolean underwater,
-                           Vector3f distanceFogColor, float distanceFogStart, float distanceFogEnd) {
+                           Vector3f distanceFogColor, float distanceFogStart, float distanceFogEnd,
+                           float waterSurfaceY) {
         prepared = 0;
         drawing = false;
         // Caves: the camera's sky exposure dims the ambient part, as the sky light dims the walls around it.
@@ -229,10 +225,11 @@ public final class ParticlePass implements AutoCloseable {
         frame.camera(player.getViewMatrix(), projection, camRender.x, camRender.y, camRender.z)
                 .origin(RenderOrigin.blockX(), RenderOrigin.blockY(), RenderOrigin.blockZ())
                 .sprites(sprites)
-                .splitAtHeight(SEA_SURFACE);
+                // The split plane is render space; the surface is a world height.
+                .splitAtHeight(waterSurfaceY - RenderOrigin.blockY());
         if (underwater) {
-            frame.fogDensity = 3f / Math.max(1f, distanceFogEnd);
-            frame.fogColor.set(UnderwaterFog.COLOR);
+            // The water's volume is the underwater pass's, over the whole frame: no fog of the particles' own.
+            frame.fogDensity = 0f;
             fogStart = 0f;
             fogEnd = 0f;
         } else {

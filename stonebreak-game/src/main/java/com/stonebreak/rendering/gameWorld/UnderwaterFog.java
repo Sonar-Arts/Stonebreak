@@ -5,73 +5,53 @@ import org.joml.Vector3f;
 import com.stonebreak.world.operations.WorldConfiguration;
 
 /**
- * How far you can see underwater, in one place.
+ * What the passes that draw while the eye is underwater share.
  *
- * <p>Visibility closes in with depth: light runs out below you, so just under
- * the surface the water is nearly as clear as a fine day above it, and
- * {@link #FULL_DEPTH} blocks below sea level it is the short, murky reach the
- * fog has always had. Depth is measured against {@link
- * WorldConfiguration#SEA_LEVEL} rather than against the surface of whatever
- * body the camera is actually in — one subtraction, no upward scan. A river or
- * lake perched above sea level therefore reads as clear throughout, which is
- * the right look for one anyway.
+ * <p>The water's volume itself - light dying with distance, daylight scattered back, darker with depth, caustics
+ * and sun shafts - is ONE full-screen pass over the finished frame: the engine's underwater pass, driven by
+ * {@code water.UnderwaterRenderer} from the scene's depth. So every surface (terrain, mobs, drops, particles,
+ * the water's own underside) is fogged identically and gradually, and the shaders that draw them add no
+ * underwater fog of their own ({@link #SHADER_FOG_DENSITY}).
  *
- * <p>Two shapes of the same fog are served here, because the passes that draw
- * underwater don't agree on one: terrain and water take the linear
- * {@code smoothstep(start, end)} band the world shader applies to everything
- * else, while entities and drops take an {@code exp(-density · dist)} falloff.
- * {@link #density} is derived from {@link #end} so the two stay in step — a
- * mob dissolves at the same range as the seabed behind it.
+ * <p>Depth is measured against the surface of the body the camera is actually in ({@link #setSurface}, measured
+ * each frame by {@code water.WaterSurface}), so a mountain lake or a flooded cave darkens with its own depth;
+ * until a surface is set it is the world's sea level.
  */
 public final class UnderwaterFog {
 
     /**
-     * The colour the world fades to underwater, and the colour the frame's
-     * background is filled with there. Those two have to be the same value or
-     * the horizon fails to hide: fog saturates to this by {@link #end}, so
-     * anything behind it that is NOT this colour reads as a hole.
+     * The colour the frame's background is filled with underwater (the sky is not drawn there) and the colour the
+     * water's underside mirrors past the critical angle. The underwater pass replaces the background with the
+     * water's in-scattered light, so this only shows as that mirror.
      */
     public static final Vector3f COLOR = new Vector3f(0.05f, 0.2f, 0.35f);
 
-    /** Fog band just under the surface, in blocks. */
-    private static final float START_SHALLOW = 12.0f;
-    private static final float END_SHALLOW = 64.0f;
+    /** Underwater fog the world, entity and drop shaders apply themselves: none, the underwater pass does it. */
+    public static final float SHADER_FOG_DENSITY = 0.0f;
 
-    /** Fog band at {@link #FULL_DEPTH} and below, in blocks. */
-    private static final float START_DEEP = 4.0f;
-    private static final float END_DEEP = 20.0f;
-
-    /** Depth below sea level at which the murk is fully closed in. */
-    private static final float FULL_DEPTH = 24.0f;
-
-    /**
-     * Distance at which an {@code exp(-density · dist)} falloff has swallowed
-     * ~95% of a fragment, expressed as a multiple of {@code 1/density}. Ties
-     * {@link #density} to {@link #end}: at 20 blocks it gives the 0.15 the
-     * entity passes used to hardcode.
-     */
-    private static final float EXP_SATURATION = 3.0f;
+    /** World height of the surface above the camera: this frame's, or the sea's. */
+    private static volatile float surfaceY = WorldConfiguration.SEA_LEVEL;
 
     private UnderwaterFog() {
     }
 
-    /** 0 at the surface, 1 at {@link #FULL_DEPTH} and below. */
-    private static float murk(float cameraY) {
-        return Math.clamp((WorldConfiguration.SEA_LEVEL - cameraY) / FULL_DEPTH, 0.0f, 1.0f);
+    /** Sets the surface of the water the camera is in (world height), for this frame's passes. */
+    public static void setSurface(float worldY) {
+        surfaceY = worldY;
     }
 
-    /** Distance at which the fog starts to bite, in blocks. */
-    public static float start(float cameraY) {
-        return START_SHALLOW + (START_DEEP - START_SHALLOW) * murk(cameraY);
+    /** Back to the world's sea level (no world, tests). */
+    public static void resetSurface() {
+        surfaceY = WorldConfiguration.SEA_LEVEL;
     }
 
-    /** Distance at which the fog has saturated to {@link #COLOR}, in blocks. */
-    public static float end(float cameraY) {
-        return END_SHALLOW + (END_DEEP - END_SHALLOW) * murk(cameraY);
+    /** The surface the water's depth is measured against (world height). */
+    public static float surface() {
+        return surfaceY;
     }
 
-    /** The same visibility as an {@code exp(-density · dist)} falloff. */
-    public static float density(float cameraY) {
-        return EXP_SATURATION / end(cameraY);
+    /** How far under that surface a camera at {@code cameraY} is, in blocks (0 above it). */
+    public static float depth(float cameraY) {
+        return Math.max(surfaceY - cameraY, 0.0f);
     }
 }
