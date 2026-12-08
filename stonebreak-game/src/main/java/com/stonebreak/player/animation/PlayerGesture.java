@@ -10,10 +10,18 @@ public enum PlayerGesture {
 
     NONE(null, 0f, 0f),
     /**
-     * The Gust cantrip (Wind): the left hand stirs slow circles, palm up, while a gust gathers above it, then throws it
-     * forward at {@link #releaseSeconds()} (SB_Player states {@code cast_gust} / {@code fp_cast_gust}).
+     * The Gust cantrip (Wind): the left hand, out by the left shoulder, palms the gathering gust (palm up) and stirs slow
+     * circles, then pushes it forward at {@link #releaseSeconds()} (SB_Player states {@code cast_gust} /
+     * {@code fp_cast_gust}). The palm-up roll is shared between a keyed forearm roll and the wrist (~50/50), so neither
+     * joint twists past ~65 degrees.
      */
-    CAST_GUST("cast_gust", 0.6f, 0.9f);
+    CAST_GUST("cast_gust", 0.6f, 0.9f),
+    /**
+     * The Momentum cantrip (Speed buff): the left hand, palm up, opens and lifts while runes are conjured over it, then
+     * closes into a fist on them at {@link #releaseSeconds()}, when the buff takes hold (SB_Player states
+     * {@code cast_momentum} / {@code fp_cast_momentum}, authored in the OM project "Runes and spells").
+     */
+    CAST_MOMENTUM("cast_momentum", 0.75f, 1.0f);
 
     private final String clip;
     private final float releaseSeconds;
@@ -35,7 +43,7 @@ public enum PlayerGesture {
         return clip == null ? null : "fp_" + clip;
     }
 
-    /** Seconds from the start to the throw: where the clips release and the spell leaves the hand. */
+    /** Seconds from the start to the release: the spell leaves the hand (or, for a self-buff, takes hold). */
     public float releaseSeconds() {
         return releaseSeconds;
     }

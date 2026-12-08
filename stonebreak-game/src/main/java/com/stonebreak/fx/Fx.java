@@ -50,6 +50,34 @@ public final class Fx {
         return rt != null && enabled() ? rt : null;
     }
 
+    private static volatile FxRuntime firstPerson;
+
+    /**
+     * Installed by the particle pass: the runtime drawn WITH the first-person arms (after them, through their lens), for
+     * FX held in the local player's hand in first person. Everything else plays into {@link #runtime()}.
+     */
+    public static void installFirstPerson(FxRuntime next) {
+        firstPerson = next;
+    }
+
+    /** Removes {@code current} if it is still the installed first-person runtime. */
+    public static void uninstallFirstPerson(FxRuntime current) {
+        if (firstPerson == current) {
+            firstPerson = null;
+        }
+    }
+
+    /** The first-person runtime to play into, or null while FX are unavailable or switched off. */
+    public static FxRuntime firstPersonRuntime() {
+        FxRuntime rt = firstPerson;
+        return rt != null && enabled() ? rt : null;
+    }
+
+    /** Whether {@code rt} is an installed runtime (the world's or the first-person one). */
+    public static boolean isInstalled(FxRuntime rt) {
+        return rt != null && (rt == runtime || rt == firstPerson);
+    }
+
     private static volatile Boolean enabledOverride;
 
     /** The player's particle setting (or the test override). */

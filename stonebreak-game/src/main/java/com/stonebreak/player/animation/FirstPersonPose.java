@@ -5,6 +5,7 @@ import com.openmason.engine.rig.JointPalette;
 import com.openmason.engine.rig.RigPoser;
 import com.stonebreak.mobs.sbe.BodyMounts;
 import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
@@ -30,6 +31,7 @@ public final class FirstPersonPose implements AutoCloseable {
     private final JointPalette truePalette = new JointPalette();
     private final Matrix4f trueBase = new Matrix4f();
     private final Matrix4f scratch = new Matrix4f();
+    private final Matrix4f drawScratch = new Matrix4f();
     /** The held object's mount on the first-person hands (kept apart from the body's own mounts). */
     private final BodyMounts mounts = new BodyMounts();
     private PlayerBodyAnimator body;
@@ -82,6 +84,17 @@ public final class FirstPersonPose implements AutoCloseable {
     /** The first-person projection {@link #drawPalette()} is drawn with. */
     public Matrix4f projection() {
         return view.projection();
+    }
+
+    /**
+     * The projection that draws a TRUE render-space point (the {@link #truePalette()} hands), with the camera
+     * {@code viewMatrix}, where the arms are drawn - {@code projection . view . pull . inverse(view)}, the pull being a
+     * scale about the eye - into {@code dest}. An effect simulated at the true hand (the gust on the palm) drawn with
+     * it lands on the drawn hand, in the arms' depth slab, so the fingers in front still cover it.
+     */
+    public Matrix4f trueToDrawn(Matrix4fc viewMatrix, Matrix4f dest) {
+        Matrix4f inverseView = viewMatrix.invertAffine(drawScratch);
+        return dest.set(view.projection()).mul(viewMatrix).mul(view.pull()).mul(inverseView);
     }
 
     /** The rest eye the clips are authored around (model space). */

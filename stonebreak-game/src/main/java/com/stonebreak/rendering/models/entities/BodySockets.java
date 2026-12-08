@@ -9,6 +9,7 @@ import com.stonebreak.player.Player;
 import org.joml.Matrix4f;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
+import org.joml.Vector3fc;
 
 /**
  * Where a character socket of a player-shaped body is in the world: the same socket frames the held-item pass hangs
@@ -21,19 +22,46 @@ public final class BodySockets {
     /** The left palm (the left hand's grip). */
     public static final String PALM_LEFT = "grip_l";
 
+    /*
+     * The open left palm in the PALM_LEFT socket's frame (rest model axes, offsets from the socket), measured on
+     * SB_PlayerBody: the grip sits in the closed hand, ~2 cm behind the open palm, so things ON the palm (a cast's gust)
+     * are placed from the middle of the palm's surface and the way it faces (the side the thumb and fingertips curl to).
+     */
+    private static final Vector3fc PALM_LEFT_CENTRE = new Vector3f(0.055f, 0.0f, 0.035f);
+    private static final Vector3fc PALM_LEFT_FACING = new Vector3f(0.878f, -0.478f, 0.0f);
+
     private BodySockets() {
     }
 
     /** {@code socket}'s world position on the local player as seen, or null (no pose yet, no such socket). */
     public static Vector3d viewedPoint(Player player, String socket, Vector3d dest) {
+        return point(viewedBody(player), socket, dest);
+    }
+
+    /**
+     * The point {@code lift} blocks off the middle of the local player's open left palm, along the way the palm faces,
+     * on the body as seen (see {@link #viewedPoint}), or null. In first person this is where the hand really is: draw
+     * what sits there through {@link com.stonebreak.player.animation.FirstPersonPose#trueToDrawn} to land on the drawn
+     * hand.
+     */
+    public static Vector3d leftPalm(Player player, double lift, Vector3d dest) {
+        return palm(viewedBody(player), lift, dest);
+    }
+
+    /** {@link #leftPalm(Player, double, Vector3d)} on a remote player's or decoy's body. */
+    public static Vector3d leftPalm(RemotePlayer rp, double lift, Vector3d dest) {
+        return rp == null ? null : palm(PosedPlayerBody.of(rp), lift, dest);
+    }
+
+    /** The local player's body as seen: the first-person pose while it is drawn (the palette places it), else the body. */
+    private static PosedPlayerBody viewedBody(Player player) {
         if (player == null) return null;
         com.stonebreak.player.animation.FirstPersonPose pose = player.activeFirstPersonPose();
         if (pose != null) {
             // The palette carries the placement, so the base is identity (as HeldItemFrames' first-person body).
-            return point(new PosedPlayerBody(pose.set().asset(), pose.truePalette(), new Matrix4f(), null, null),
-                    socket, dest);
+            return new PosedPlayerBody(pose.set().asset(), pose.truePalette(), new Matrix4f(), null, null);
         }
-        return point(PosedPlayerBody.of(player), socket, dest);
+        return PosedPlayerBody.of(player);
     }
 
     /** {@code socket}'s world position on a remote player's or decoy's body, or null. */
@@ -42,11 +70,24 @@ public final class BodySockets {
     }
 
     static Vector3d point(PosedPlayerBody body, String socket, Vector3d dest) {
+        Matrix4f frame = frame(body, socket);
+        return frame == null ? null : RenderOrigin.toWorld(frame.getTranslation(new Vector3f()), dest);
+    }
+
+    static Vector3d palm(PosedPlayerBody body, double lift, Vector3d dest) {
+        Matrix4f frame = frame(body, PALM_LEFT);
+        if (frame == null) return null;
+        float l = (float) lift;
+        Vector3f p = new Vector3f(PALM_LEFT_CENTRE).fma(l, PALM_LEFT_FACING);
+        return RenderOrigin.toWorld(frame.transformPosition(p), dest);
+    }
+
+    /** {@code socket}'s frame on {@code body} (render space; its axes are the rest model's), or null. */
+    private static Matrix4f frame(PosedPlayerBody body, String socket) {
         if (body == null) return null;
         SocketSet sockets = HostSockets.of(body.asset(), EntityAsset.DEFAULT_VARIANT);
         int index = sockets == null ? -1 : sockets.find(socket);
         if (index < 0) return null;
-        Matrix4f frame = sockets.frame(index, body.palette(), body.base(), body.base(), new Matrix4f());
-        return frame == null ? null : RenderOrigin.toWorld(frame.getTranslation(new Vector3f()), dest);
+        return sockets.frame(index, body.palette(), body.base(), body.base(), new Matrix4f());
     }
 }

@@ -48,6 +48,11 @@ final class WindupLauncher implements RuneSpellLauncher {
         if (elapsed >= gesture.seconds() + REST_SECONDS) elapsed = -1f;
     }
 
+    /** True while the gesture plays or rests after playing: a new launch would be refused. */
+    boolean busy() {
+        return elapsed >= 0f;
+    }
+
     /** True while a spell is gathering in the hand (cast but not yet launched). */
     boolean winding() {
         return pending != null;

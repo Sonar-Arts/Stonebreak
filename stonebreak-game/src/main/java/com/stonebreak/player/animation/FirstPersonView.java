@@ -112,6 +112,11 @@ public final class FirstPersonView implements AutoCloseable {
         return firstPersonProjection;
     }
 
+    /** The pull {@link #compose} wrote: a world-space scale about the eye (the drawn arms = pull x the true arms). */
+    public Matrix4f pull() {
+        return pull;
+    }
+
     /** The first-person palette {@link #compose} wrote (world space, base and pull included). */
     public JointPalette palette() {
         return firstPerson;

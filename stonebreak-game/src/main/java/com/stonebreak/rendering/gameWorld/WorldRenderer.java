@@ -92,6 +92,8 @@ public class WorldRenderer {
     private final com.stonebreak.rendering.gameWorld.effects.WorldEffectsRenderer effectsRenderer;
     /** Open Mason FX (Stonebreak#436): simulation, ambient FX and the particle draw around the water pass. */
     private final com.stonebreak.rendering.gameWorld.particles.ParticlePass particlePass;
+    /** The first-person FX projection this frame ({@code FirstPersonPose.trueToDrawn}). */
+    private final org.joml.Matrix4f firstPersonFxProjection = new org.joml.Matrix4f();
     /** Near rain and snow as FX particles (the lanes keep the far ring); {@code -Dstonebreak.rain=lanes} = A/B. */
     private final PrecipitationFx precipitationFx;
 
@@ -943,6 +945,9 @@ public class WorldRenderer {
         World world = Game.getWorld();
         org.joml.Vector3d cameraPos = player.getCamera().getPosition();
         entityRenderer.renderFirstPersonBody(pose, player.getViewMatrix(), world, cameraPos);
+        // FX in the hand (a cast's gust on the palm) over the arms, through their lens.
+        particlePass.drawFirstPerson(player, player.getViewMatrix(),
+                pose.trueToDrawn(player.getViewMatrix(), firstPersonFxProjection));
         org.joml.Matrix4f frame = com.stonebreak.rendering.models.entities.HeldItemFrames.firstPerson(player,
                 new org.joml.Matrix4f());
         if (frame != null && dropRenderer != null) {

@@ -20,7 +20,8 @@ import java.util.List;
  * client AND the integrated server, which checks the class itself), then casts the real cantrip twice (first person,
  * then third person) through {@link ArcanistAbilityController#tryCastCantrip}, writing PNGs across each wind-up and
  * throw. Quits when done. OVERWRITES the player's class and stats: run it on a scratch copy of a world. Inert unless
- * set.
+ * set. {@code -Dstonebreak.autogust.element=MOMENTUM} casts another element's cantrip instead (Momentum: the
+ * conjure-and-fist gesture and its Speed buff).
  */
 public final class AutoGust {
 
@@ -57,7 +58,7 @@ public final class AutoGust {
             setUp = true;
             makeArcanist(player.getCharacterStats());
             server.executeOnTick(() -> server.worldContext().players().forEach(sp -> makeArcanist(sp.serverStats())));
-            player.getRunePouch().chooseCantrip(RuneType.WIND);
+            player.getRunePouch().chooseCantrip(RuneType.valueOf(System.getProperty("stonebreak.autogust.element", "WIND")));
             castNanos = now + 1_000_000_000L; // let the server apply the class before the first cast
             return false;
         }
@@ -84,9 +85,10 @@ public final class AutoGust {
             if (DevScreenshot.capture(file, width, height)) System.out.println("[autogust] wrote " + file);
             Vector3d palm = BodySockets.viewedPoint(player, BodySockets.PALM_LEFT, new Vector3d());
             var eye = player.getCamera().getPosition();
-            System.out.printf("[autogust] t=%.2f gesture=%s palm=%s eye=(%.2f,%.2f,%.2f)%n", t, player.gesture(),
-                    palm == null ? "null" : String.format("(%.2f,%.2f,%.2f)", palm.x, palm.y, palm.z),
-                    eye.x, eye.y, eye.z);
+            System.out.printf("[autogust] t=%.2f gesture=%s palm=%s eye=(%.2f,%.2f,%.2f) speed=%.1fs%n", t,
+                    player.gesture(), palm == null ? "null" : String.format("(%.2f,%.2f,%.2f)", palm.x, palm.y, palm.z),
+                    eye.x, eye.y, eye.z,
+                    player.getEffects().remaining(com.stonebreak.player.effects.PlayerEffectType.SPEED));
             shotsTaken++;
         }
         return false;

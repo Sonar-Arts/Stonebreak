@@ -87,6 +87,7 @@ final class PlayerUpdatePipeline {
 
         c.berserkerAbilities.update(dt, player);
         c.rangerAbilities.update(dt, player);
+        c.effects.tick(dt);
         c.arcanistAbilities.update(dt, player);
         c.illusionistAbilities.update(dt, player);
         c.rogueAbilities.update(dt, player);

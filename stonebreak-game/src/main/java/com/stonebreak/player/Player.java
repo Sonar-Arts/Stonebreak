@@ -119,6 +119,7 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
         float speedMultiplier = c.rangerAbilities.getSpeedMultiplier(this,
                 computeIntendedMoveDirection(forward, backward, left, right));
         speedMultiplier *= c.stealth.getMovementMultiplier(this); // stealth movement penalty
+        speedMultiplier *= c.effects.movementMultiplier(); // Speed (the Momentum cantrip)
         c.movement.processMovement(forward, backward, left, right, jump, shift, crouch, sprinting, speedMultiplier);
     }
 
@@ -276,7 +277,10 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
         // so environmental sources (fall, drowning) that call health.damage() directly count too.
     }
     public void heal(float amount) { c.health.heal(amount); }
-    public void respawn() { c.deathHandler.respawn(); }
+    public void respawn() {
+        c.deathHandler.respawn();
+        c.effects.clear(); // buffs end with the life they were cast in
+    }
 
     /**
      * Applies the server-owned health (issue #343; {@code PlayerHealthS2C}). A server-side
@@ -680,15 +684,15 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
     void updateGestureFx(float dt) {
         com.stonebreak.player.animation.PlayerGesture g = gesture();
         org.joml.Vector3d palm = g == com.stonebreak.player.animation.PlayerGesture.NONE ? null
-                : com.stonebreak.rendering.models.entities.BodySockets.viewedPoint(this,
-                        com.stonebreak.rendering.models.entities.BodySockets.PALM_LEFT, new org.joml.Vector3d());
+                : com.stonebreak.rendering.models.entities.BodySockets.leftPalm(this,
+                        com.stonebreak.mobs.entities.runes.GestureFx.ON_PALM, new org.joml.Vector3d());
         boolean firstPerson = activeFirstPersonPose() != null;
-        if (palm != null && firstPerson) {
-            com.stonebreak.mobs.entities.runes.GestureFx.towardViewer(palm, camera.getPosition());
-        }
         gestureFx.update(dt, g, palm,
-                firstPerson ? com.stonebreak.mobs.entities.runes.GestureFx.FIRST_PERSON_SCALE : 1f);
+                firstPerson ? com.stonebreak.mobs.entities.runes.GestureFx.FIRST_PERSON_SCALE : 1f, firstPerson);
     }
+
+    /** Timed buffs on this player (Speed from the Momentum cantrip). */
+    public com.stonebreak.player.effects.PlayerEffects getEffects() { return c.effects; }
 
     /** The Arcanist's runes: the fresh and stable pools and the spell slots. */
     public com.stonebreak.player.combat.magic.runes.RunePouch getRunePouch() { return c.runePouch; }

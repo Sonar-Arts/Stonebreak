@@ -209,6 +209,10 @@ public final class PlayerConstants {
     public static final float RUNE_CANTRIP_DAMAGE          = 6f;   // about a third of a rune spell
     public static final float RUNE_CANTRIP_MANA_COST       = 4f;   // before the INT discount
     public static final float RUNE_CANTRIP_RANGE           = 16f;
+    /** The Momentum cantrip (Nudge) buffs its caster instead of firing: Speed for this long, seconds. */
+    public static final float RUNE_MOMENTUM_SPEED_SECONDS  = 20f;
+    /** ...moving this much faster (a fraction: 0.4 = 40%, on top of sprinting). */
+    public static final float RUNE_MOMENTUM_SPEED_BONUS    = 0.4f;
     // Element effects (Fire, Water); the other elements deal plain arcane damage for now.
     public static final float RUNE_FIRE_BURN_DURATION      = 3f;
     public static final float RUNE_FIRE_BURN_DPS_FRACTION  = 0.25f; // burn damage per second, as a share of the hit

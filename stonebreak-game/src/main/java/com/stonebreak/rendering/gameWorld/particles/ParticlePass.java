@@ -52,6 +52,8 @@ import static org.lwjgl.opengl.GL11.GL_TEXTURE_2D;
  *   <li>{@link #drawBehind} — before the water pass: culls, sorts, splits at sea level and uploads, then draws the
  *       particles on the far side of the water surface (under it, from above) so the water blends over them.</li>
  *   <li>{@link #drawFront} — after the water pass: the camera's side, over the water.</li>
+ *   <li>{@link #drawFirstPerson} — after the first-person arms: FX held in the local player's hand
+ *       ({@link Fx#firstPersonRuntime()}), through the arms' lens so they sit in the drawn hand.</li>
  * </ol>
  * Particles light like the world (ambient dimmed in caves, torch lights) and fog like it (rain/snow fog, distance
  * fog, the underwater murk). The pass is free while nothing is alive (no depth copy, no draw).
@@ -76,6 +78,14 @@ public final class ParticlePass implements AutoCloseable {
     private int cloudBuffer, cloudDistance;
     private int savedCloudBuffer, savedCloudDistance;
     private final FxRuntime runtime;
+    /**
+     * FX in the local player's first-person hand (a cast's gust on the palm): simulated where the hand really is, drawn
+     * after the arms through their lens ({@link #drawFirstPerson}) - the arms draw over the world, which would hide them.
+     */
+    private final FxRuntime firstPersonRuntime;
+    /** Its own renderer (created on first use): a renderer's upload ring belongs to one system per frame. */
+    private ParticleRenderer firstPersonRenderer;
+    private final ParticleFrame firstPersonFrame = new ParticleFrame();
     private final BlockParticleCollider collider = new BlockParticleCollider();
     private final AmbientFx ambient = new AmbientFx();
     private final ParticleRenderer renderer;
@@ -118,7 +128,17 @@ public final class ParticlePass implements AutoCloseable {
         frame.maxDistance = MAX_DISTANCE;
         frame.uniforms = uniforms;
         Fx.install(runtime);
+        this.firstPersonRuntime = new FxRuntime(library, FIRST_PERSON_BUDGET, new GameFxHost(() -> runtimeLibrary));
+        firstPersonRuntime.particles().disableGpu(); // a handful of particles: no compute pass for them
+        firstPersonFrame.maxDistance = FIRST_PERSON_MAX_DISTANCE;
+        firstPersonFrame.uniforms = uniforms;
+        Fx.installFirstPerson(firstPersonRuntime);
     }
+
+    /** Particle budget of the first-person FX (what one hand holds). */
+    private static final int FIRST_PERSON_BUDGET = 2048;
+    /** First-person FX past this are culled (blocks): they are in the hand. */
+    private static final float FIRST_PERSON_MAX_DISTANCE = 4f;
 
     public FxRuntime runtime() {
         return runtime;
@@ -169,6 +189,7 @@ public final class ParticlePass implements AutoCloseable {
         if (world != lastWorld || (wasEnabled && !enabled)) {
             ambient.clear();
             runtime.clear();
+            firstPersonRuntime.clear();
             lastWorld = world;
         }
         wasEnabled = enabled;
@@ -182,6 +203,8 @@ public final class ParticlePass implements AutoCloseable {
         org.joml.Vector3d cam = player.getCamera().getPosition();
         ambient.sync(runtime, LightAmbientSources.INSTANCE, BlockFx::data, BlockFx::tint, cam.x, cam.y, cam.z);
         runtime.update(dt, cam.x, cam.y, cam.z, RenderOrigin.blockX(), RenderOrigin.blockY(), RenderOrigin.blockZ());
+        firstPersonRuntime.update(dt, cam.x, cam.y, cam.z,
+                RenderOrigin.blockX(), RenderOrigin.blockY(), RenderOrigin.blockZ());
         skyExposure = sampleSky(world, cam);
     }
 
@@ -193,6 +216,8 @@ public final class ParticlePass implements AutoCloseable {
                            Vector3f distanceFogColor, float distanceFogStart, float distanceFogEnd) {
         prepared = 0;
         drawing = false;
+        // Caves: the camera's sky exposure dims the ambient part, as the sky light dims the walls around it.
+        frame.ambient = ambientLight * (0.2f + 0.8f * skyExposure);
         // A system running GPU effects is prepared every frame even when idle: the engine moves its GPU effects to
         // the CPU for good once no renderer has stepped them for a few seconds.
         boolean gpu = runtime.particles().gpuEnabled();
@@ -205,8 +230,6 @@ public final class ParticlePass implements AutoCloseable {
                 .origin(RenderOrigin.blockX(), RenderOrigin.blockY(), RenderOrigin.blockZ())
                 .sprites(sprites)
                 .splitAtHeight(SEA_SURFACE);
-        // Caves: the camera's sky exposure dims the ambient part, as the sky light dims the walls around it.
-        frame.ambient = ambientLight * (0.2f + 0.8f * skyExposure);
         if (underwater) {
             frame.fogDensity = 3f / Math.max(1f, distanceFogEnd);
             frame.fogColor.set(UnderwaterFog.COLOR);
@@ -236,6 +259,35 @@ public final class ParticlePass implements AutoCloseable {
             renderer.drawFront();
             restoreClouds();
         }
+    }
+
+    /**
+     * Draws the first-person FX ({@link Fx#firstPersonRuntime()}) over the first-person arms. Call right after the arms,
+     * with the camera {@code view} and {@code trueToDrawn} ({@code FirstPersonPose.trueToDrawn}): what the FX simulate
+     * at the true hand is drawn on the drawn hand, depth-tested against it (no soft edges: the scene depth is the
+     * world's, not the arms').
+     */
+    public void drawFirstPerson(Player player, Matrix4f view, Matrix4f trueToDrawn) {
+        if (!Fx.enabled() || player == null || firstPersonRuntime.liveParticles() == 0) {
+            return;
+        }
+        if (firstPersonRenderer == null) {
+            firstPersonRenderer = new ParticleRenderer(ParticleShaderGlsl.extension());
+        }
+        ensureSprites();
+        player.getRenderPosition(camRender);
+        firstPersonFrame.camera(view, trueToDrawn, camRender.x, camRender.y, camRender.z)
+                .origin(RenderOrigin.blockX(), RenderOrigin.blockY(), RenderOrigin.blockZ())
+                .sprites(sprites)
+                .noSplit();
+        firstPersonFrame.ambient = frame.ambient;
+        firstPersonFrame.depthTexture = 0;
+        if (firstPersonRenderer.prepare(firstPersonRuntime.particles(), firstPersonFrame) == 0) {
+            return;
+        }
+        bindClouds();
+        firstPersonRenderer.drawAll();
+        restoreClouds();
     }
 
     /** Binds this frame's cloud buffer + distances on the {@link CloudsInFront} units (the water pass in between rebinds them). */
@@ -317,9 +369,14 @@ public final class ParticlePass implements AutoCloseable {
     @Override
     public void close() {
         Fx.uninstall(runtime);
+        Fx.uninstallFirstPerson(firstPersonRuntime);
         ambient.clear();
         runtime.close();
+        firstPersonRuntime.close();
         renderer.close();
+        if (firstPersonRenderer != null) {
+            firstPersonRenderer.close();
+        }
         if (sprites != null) {
             sprites.close();
         }

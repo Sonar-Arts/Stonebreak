@@ -10,14 +10,15 @@ import com.openmason.engine.ui.masonry.MStyle;
 /**
  * Arcanist Resonance gauge — header with the current stack count (or "OVERLOADED"), four
  * discrete Resonance pips (all switching to hot gold while Overloaded — the distinct visual
- * indicator), the live same-element echo line, and one status line per spell slot once runic
- * spelling is unlocked.
+ * indicator), the Speed buff's time left while it is on, the live same-element echo line, and
+ * one status line per spell slot once runic spelling is unlocked.
  */
 public final class ResonanceGauge implements ClassGauge {
 
     private static final int PIP_FILLED     = 0xDC9C50E8; // arcane violet
     private static final int PIP_OVERLOADED = 0xDCFFD24A; // hot gold — Overloaded
     private static final int LINE_GAP       = 8;
+    private static final int SPEED_COLOR    = 0xFFD8B0FF; // Momentum lilac — the Speed buff line
 
     @Override
     public String classId() {
@@ -36,6 +37,12 @@ public final class ResonanceGauge implements ClassGauge {
         int pipFill = overloaded ? PIP_OVERLOADED : PIP_FILLED;
         for (int i = 0; i < PlayerConstants.ARCANIST_RESONANCE_MAX_STACKS; i++) {
             panel.pip(i < stacks, pipFill);
+        }
+
+        // The Speed buff sits high in the panel: the slot lines below can run past a short window's bottom edge
+        String speed = ArcanistHudText.speedStatus(player.getEffects());
+        if (speed != null) {
+            panel.line(null, speed, SPEED_COLOR, LINE_GAP);
         }
 
         String sameSchool = ArcanistHudText.sameSchoolStatus(resonance);

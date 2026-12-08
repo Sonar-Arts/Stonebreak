@@ -66,6 +66,8 @@ final class PlayerControllers {
     final RogueAbilityController rogueAbilities;
     final DodgeController dodge;
     final StealthController stealth = new StealthController();
+    /** Timed buffs on the player (the Momentum cantrip's Speed); not saved. */
+    final com.stonebreak.player.effects.PlayerEffects effects = new com.stonebreak.player.effects.PlayerEffects();
     final com.stonebreak.player.combat.DamageFeedback damageFeedback = new com.stonebreak.player.combat.DamageFeedback();
 
     // Interaction
@@ -135,5 +137,7 @@ final class PlayerControllers {
         illusionistAbilities.reset();
         // Momentum and ability cooldowns reset; caltrop entities are gone with the old world
         rogueAbilities.reset();
+        // Buffs belong to the session they were cast in
+        effects.clear();
     }
 }

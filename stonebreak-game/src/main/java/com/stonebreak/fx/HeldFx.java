@@ -20,11 +20,15 @@ public final class HeldFx {
      * caller can set its parameters, or null when it did not play (FX off, not shipped, not the main thread).
      */
     public FxInstance start(String id, double x, double y, double z) {
+        return start(Fx.runtime(), id, x, y, z);
+    }
+
+    /** {@link #start(String, double, double, double)} into {@code runtime} (null = does not play). */
+    public FxInstance start(FxRuntime runtime, String id, double x, double y, double z) {
         if (!Fx.onMainThread()) {
             return null;
         }
         end(0f);
-        FxRuntime runtime = Fx.runtime();
         if (runtime == null) {
             return null;
         }
@@ -35,7 +39,7 @@ public final class HeldFx {
 
     /** The held instance while it still plays in the installed runtime, else null (nothing to move or set). */
     public FxInstance current() {
-        return instance != null && owner == Fx.installed() && instance.isAlive() ? instance : null;
+        return instance != null && Fx.isInstalled(owner) && instance.isAlive() ? instance : null;
     }
 
     /** True while an instance is held. */
@@ -52,7 +56,7 @@ public final class HeldFx {
             Fx.runOnMainThread(() -> end(fadeSeconds));
             return;
         }
-        if (owner != null && owner == Fx.installed()) {
+        if (Fx.isInstalled(owner)) {
             try {
                 instance.stop(fadeSeconds);
                 instance.release();

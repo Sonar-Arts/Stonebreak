@@ -7,6 +7,8 @@ import com.stonebreak.player.combat.magic.runes.RuneType;
 import com.stonebreak.player.combat.magic.runes.SpellSlot;
 import com.stonebreak.player.combat.magic.MagicSchool;
 import com.stonebreak.player.combat.magic.SpellCast;
+import com.stonebreak.player.effects.PlayerEffectType;
+import com.stonebreak.player.effects.PlayerEffects;
 
 /**
  * Live one-line summaries of the Arcanist's Resonance and spell state for HUD display
@@ -58,6 +60,12 @@ public final class ArcanistHudText {
             return String.format("%s %s: %.1fs", key, name, cooldown.remaining());
         }
         return key + " " + name + ": ready";
+    }
+
+    /** The Speed buff line (the Momentum cantrip's), e.g. "Speed: 14s"; null while it is off. */
+    public static String speedStatus(PlayerEffects effects) {
+        if (!effects.isActive(PlayerEffectType.SPEED)) return null;
+        return PlayerEffectType.SPEED.displayName() + ": " + (int) Math.ceil(effects.remaining(PlayerEffectType.SPEED)) + "s";
     }
 
     /** The cantrip line, e.g. "G Ember (Fire): ready" or "G Splash (Water): 0.3s". */

@@ -3,6 +3,7 @@ package com.stonebreak.player.combat.arcanist;
 import com.stonebreak.core.Game;
 import com.stonebreak.player.CharacterStats;
 import com.stonebreak.player.Player;
+import com.stonebreak.player.PlayerConstants;
 import com.stonebreak.player.animation.PlayerGesture;
 import com.stonebreak.player.combat.magic.MagicSchool;
 import com.stonebreak.player.combat.magic.runes.RuneCounts;
@@ -10,6 +11,7 @@ import com.stonebreak.player.combat.magic.runes.RuneEffect;
 import com.stonebreak.player.combat.magic.runes.RunePouchSnapshot;
 import com.stonebreak.player.combat.magic.runes.RuneType;
 import com.stonebreak.player.combat.magic.runes.SpellPattern;
+import com.stonebreak.player.effects.PlayerEffectType;
 import com.stonebreak.world.World;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
@@ -176,6 +178,39 @@ class ArcanistRuneCastTest {
             assertEquals(PlayerGesture.NONE, arcanist.gesture());
             assertTrue(arcanist.tryCastCantrip(p));
             assertEquals(PlayerGesture.CAST_GUST, arcanist.gesture(), "the next gust starts its gesture afresh");
+        });
+    }
+
+    @Test
+    void momentumClosesTheFistOnItsRunesForSpeed() {
+        withArcanist(true, p -> {
+            assertTrue(p.getRunePouch().chooseCantrip(RuneType.MOMENTUM));
+            ArcanistAbilityController arcanist = new ArcanistAbilityController((caster, e) -> launched.add(e));
+            float mana = p.getManaController().getMana();
+            float release = PlayerGesture.CAST_MOMENTUM.releaseSeconds();
+
+            assertTrue(arcanist.tryCastCantrip(p));
+            assertEquals(mana - 4f, p.getManaController().getMana(), 1e-4, "paid on the press");
+            assertEquals(PlayerGesture.CAST_MOMENTUM, arcanist.gesture());
+            assertFalse(p.getEffects().isActive(PlayerEffectType.SPEED), "not before the fist closes");
+
+            arcanist.update(release * 0.9f, p);
+            assertFalse(p.getEffects().isActive(PlayerEffectType.SPEED));
+            arcanist.update(release * 0.2f, p);
+            assertTrue(p.getEffects().isActive(PlayerEffectType.SPEED), "Speed when the fist closes");
+            assertEquals(PlayerConstants.RUNE_MOMENTUM_SPEED_SECONDS, p.getEffects().remaining(PlayerEffectType.SPEED),
+                    1e-4);
+            assertEquals(1f + PlayerConstants.RUNE_MOMENTUM_SPEED_BONUS, p.getEffects().movementMultiplier(), 1e-4);
+            assertTrue(launched.isEmpty(), "nothing flies: the buff is the spell");
+            assertEquals(MagicSchool.MOMENTUM, arcanist.getResonance().getLastSchoolCast());
+
+            arcanist.getCooldown().reset();
+            assertTrue(p.getRunePouch().chooseCantrip(RuneType.WIND));
+            assertFalse(arcanist.tryCastCantrip(p), "one arm: no gust while the fist still holds");
+
+            p.getEffects().tick(PlayerConstants.RUNE_MOMENTUM_SPEED_SECONDS);
+            assertFalse(p.getEffects().isActive(PlayerEffectType.SPEED), "it lasts 20 s");
+            assertEquals(1f, p.getEffects().movementMultiplier());
         });
     }
 

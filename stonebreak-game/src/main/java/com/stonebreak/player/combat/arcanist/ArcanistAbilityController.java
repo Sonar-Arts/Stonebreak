@@ -8,6 +8,8 @@ import com.stonebreak.player.combat.magic.AbilitySpell;
 import com.stonebreak.player.combat.magic.SpellCast;
 import com.stonebreak.player.combat.magic.runes.RuneType;
 import com.stonebreak.player.combat.magic.runes.SpellCost;
+import java.util.EnumMap;
+import java.util.Map;
 
 /**
  * Owns the Arcanist's runic spellcasting: the spell slots of the player's
@@ -30,8 +32,12 @@ public class ArcanistAbilityController {
     private final ResonanceTracker resonance = new ResonanceTracker();
     private final CastCooldown cooldown = new CastCooldown(PlayerConstants.RUNE_CAST_COOLDOWN);
     private final RuneSpellLauncher launcher;
-    /** The Gust cantrip (Wind) winds up in the left hand before it flies ({@link PlayerGesture#CAST_GUST}). */
-    private final WindupLauncher gustLauncher;
+    /**
+     * The cantrips cast with a left-hand gesture, by element: Gust (Wind) winds up before it flies
+     * ({@link PlayerGesture#CAST_GUST}); Momentum conjures runes and closes the fist on them for a Speed buff
+     * ({@link PlayerGesture#CAST_MOMENTUM}). Any other cantrip launches on the press.
+     */
+    private final Map<RuneType, WindupLauncher> windups = new EnumMap<>(RuneType.class);
 
     public ArcanistAbilityController() {
         this(NetworkRuneLauncher.INSTANCE);
@@ -39,17 +45,22 @@ public class ArcanistAbilityController {
 
     public ArcanistAbilityController(RuneSpellLauncher launcher) {
         this.launcher = launcher;
-        this.gustLauncher = new WindupLauncher(launcher, PlayerGesture.CAST_GUST);
+        windups.put(RuneType.WIND, new WindupLauncher(launcher, PlayerGesture.CAST_GUST));
+        windups.put(RuneType.MOMENTUM, new WindupLauncher(new SpeedBuffLauncher(), PlayerGesture.CAST_MOMENTUM));
     }
 
     public void update(float deltaTime, Player player) {
         cooldown.tick(deltaTime);
-        gustLauncher.tick(deltaTime, player);
+        for (WindupLauncher w : windups.values()) w.tick(deltaTime, player);
     }
 
     /** The arm gesture the caster's body plays now (a cast's wind-up), {@link PlayerGesture#NONE} when none. */
     public PlayerGesture gesture() {
-        return gustLauncher.gesture();
+        for (WindupLauncher w : windups.values()) {
+            PlayerGesture g = w.gesture();
+            if (g != PlayerGesture.NONE) return g;
+        }
+        return PlayerGesture.NONE;
     }
 
     /** Casts spell slot {@code slot}; false when it cannot be cast (and then nothing is spent). */
@@ -64,15 +75,29 @@ public class ArcanistAbilityController {
      */
     public boolean tryCastCantrip(Player player) {
         RuneType element = player.getRunePouch().cantrip();
-        return castSpell(player, new CantripSpell(element, cooldown,
-                element == RuneType.WIND ? gustLauncher : launcher));
+        WindupLauncher windup = windups.get(element);
+        // One arm, one gesture: another gesture still playing (its follow-through or rest) holds this one
+        if (windup != null && anyGestureBusy()) return false;
+        return castSpell(player, new CantripSpell(element, cooldown, windup != null ? windup : launcher));
     }
 
     /** Clears Resonance and the cast cooldown (world reload). Runes are saved state and stay. */
     public void reset() {
         resonance.reset();
         cooldown.reset();
-        gustLauncher.reset();
+        for (WindupLauncher w : windups.values()) w.reset();
+    }
+
+    /** True while a spell is gathering in the hand (cast but not yet launched). */
+    private boolean anyWinding() {
+        for (WindupLauncher w : windups.values()) if (w.winding()) return true;
+        return false;
+    }
+
+    /** True while any gesture plays or rests after playing. */
+    private boolean anyGestureBusy() {
+        for (WindupLauncher w : windups.values()) if (w.busy()) return true;
+        return false;
     }
 
     /**
@@ -81,7 +106,7 @@ public class ArcanistAbilityController {
      */
     private boolean castSpell(Player player, AbilitySpell spell) {
         // A spell still gathering in the hand holds every other cast until it has flown.
-        if (!canCastRunes(player.getCharacterStats()) || spell.isActive() || gustLauncher.winding()) return false;
+        if (!canCastRunes(player.getCharacterStats()) || spell.isActive() || anyWinding()) return false;
 
         SpellCast cast = resonance.preview(spell.getMagicSchool());
         float cost = SpellCost.manaPaid(spell.getBaseManaCost(),
