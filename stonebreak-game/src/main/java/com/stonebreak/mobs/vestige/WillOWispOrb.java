@@ -95,7 +95,7 @@ public final class WillOWispOrb extends FireBolt {
     /** It drifts through leaves as through air: a Vestige throws from the canopy it sees through. */
     @Override
     protected boolean passesThrough(BlockType block) {
-        return block == BlockType.AIR || block.isLeaves();
+        return super.passesThrough(block) || block.isLeaves();
     }
 
     /** Burns the first player it passes through. */

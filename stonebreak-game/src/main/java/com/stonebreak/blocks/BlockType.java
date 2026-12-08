@@ -474,6 +474,14 @@ public final class BlockType implements Item, IBlockType {
     }
 
     /**
+     * True for the plants arrows, bolts and spells fly through rather than stop at: tall grass,
+     * flowers, dead and blueberry bushes, saplings — cross-pane plants with no collision.
+     */
+    public boolean passesProjectiles() {
+        return isFlower() || this == BLUEBERRY_BUSH || this == CYPRESS_SAPLING || this == DRY_OAK_SAPLING;
+    }
+
+    /**
      * True for stair blocks: shaped (non-cube) SBO models that carry a facing
      * in their per-block state string and collide as a stepped profile rather
      * than a full cell.

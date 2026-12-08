@@ -110,7 +110,7 @@ public class RuneBolt extends Entity {
             Vector3d next = new Vector3d(position).fma(stepLen, direction);
             BlockType block = world.getBlockAt(
                     (int) Math.floor(next.x), (int) Math.floor(next.y), (int) Math.floor(next.z));
-            if (block != null && block != BlockType.AIR) {
+            if (block != null && block != BlockType.AIR && !block.passesProjectiles()) { // cuts through grass and flowers
                 land(null);
                 return;
             }

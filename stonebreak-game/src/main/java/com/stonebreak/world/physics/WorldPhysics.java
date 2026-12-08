@@ -41,7 +41,8 @@ import java.util.Objects;
  * states: snow answers its layer height, stairs their treads (as boxes, so a body meets the tread it
  * is really on), stalagmites the tiers of their model, every other block its collision height — all
  * {@link #SOLID} and {@link #PICK}. Blocks without collision but with something to aim at (flowers,
- * grass) are {@link #PICK} only. Animated cells (doors, torches) collide only as {@link #DOOR_CELL}
+ * grass) are {@link #PICK} only, and {@link #SHOT} too unless a projectile cuts through them
+ * ({@link BlockType#passesProjectiles()}: grass, flowers, saplings). Animated cells (doors, torches) collide only as {@link #DOOR_CELL}
  * (mobs and drops) and are aimed at and walked into through their posed model boxes —
  * {@link #PANEL} for doors, {@link #MODEL_PICK} for torches — kept as dynamic boxes. Shapes below a
  * full block (snow below 8 layers, slabs) are {@code SHAPE_PARTIAL}: the player climbs them up to a
@@ -85,6 +86,11 @@ public final class WorldPhysics implements AutoCloseable {
     public static final int LEAVES = 64;
     /** A trunk: what holds a canopy up. */
     public static final int LOG = 128;
+    /**
+     * A cell without collision that still stops a projectile (a bed, a campfire); every collidable
+     * cell already does as {@link #SOLID}. Plants a shot cuts through carry neither.
+     */
+    public static final int SHOT = 256;
 
     /** Fluid category of water. */
     public static final int WATER = 1;
@@ -97,8 +103,13 @@ public final class WorldPhysics implements AutoCloseable {
     public static final int PICK_MASK = PICK | PANEL | MODEL_PICK;
     /** Line of sight (cameras, hitscan): what can be aimed at, and scene colliders. */
     public static final int SIGHT_MASK = PICK_MASK | SCENE;
-    /** What a projectile stops at: any block, door cell or model. */
-    public static final int PROJECTILE_MASK = PICK | DOOR_CELL | PANEL | MODEL_PICK;
+    /**
+     * What a projectile stops at: any block but the plants it cuts through (tall grass, flowers,
+     * saplings), door cell, model or scene collider.
+     */
+    public static final int PROJECTILE_MASK = SOLID | SHOT | DOOR_CELL | PANEL | MODEL_PICK;
+    /** {@link #SIGHT_MASK}, but through those plants: how far a shot flies (aiming, hitscan) and a mob sees. */
+    public static final int SIGHT_THROUGH_PLANTS_MASK = SOLID | SHOT | PANEL | MODEL_PICK | SCENE;
 
     /** The player climbs anything up to half a block, partial shapes (snow, treads) up to a full block. */
     public static final float PLAYER_STEP = 0.5f;
@@ -286,7 +297,7 @@ public final class WorldPhysics implements AutoCloseable {
             // Partial only below a full block: a full 8-layer drift is a wall, as any full block.
             return h > 0f ? shapeId(new float[]{0, 0, 0, 1, Math.min(h, 1f), 1}, SOLID | PICK,
                     h < 1f ? PhysicsWorld.SHAPE_PARTIAL : 0)
-                : shapeId(unitCell(), PICK, 0);
+                : shapeId(unitCell(), PICK | SHOT, 0);
         }
         if (block.isStairs()) {
             // Not partial: each tread is within the ordinary half-block step from the one before it,
@@ -306,12 +317,13 @@ public final class WorldPhysics implements AutoCloseable {
         // Leaves and logs also carry their own category, which no collision mask includes: it only
         // lets the leaf-decay flood tell foliage from stone in the same cache.
         int tree = block.isLeaves() ? LEAVES : block.isLog() ? LOG : 0;
+        int shot = block.passesProjectiles() ? 0 : SHOT;
         int id;
         if (h > 0f) {
             id = shapeId(new float[]{0, 0, 0, 1, Math.min(h, 1f), 1}, SOLID | PICK | tree,
                 h < 1f ? PhysicsWorld.SHAPE_PARTIAL : 0);
         } else {
-            id = shapeId(unitCell(), PICK | tree, 0);
+            id = shapeId(unitCell(), PICK | shot | tree, 0);
         }
         simpleShape.put(block, id);
         return id;
@@ -331,7 +343,7 @@ public final class WorldPhysics implements AutoCloseable {
         }
         if (local.isEmpty()) {
             // An orphaned part (no anchor) still has a surface to aim at; it collides as nothing.
-            return shapeId(unitCell(), PICK, 0);
+            return shapeId(unitCell(), PICK | SHOT, 0);
         }
         if (local.size() > PhysicsWorld.SHAPE_MAX_BOXES) {
             local = local.subList(0, PhysicsWorld.SHAPE_MAX_BOXES);

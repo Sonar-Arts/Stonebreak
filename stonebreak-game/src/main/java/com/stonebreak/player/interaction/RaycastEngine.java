@@ -93,7 +93,8 @@ public class RaycastEngine {
         if (behind < 1e-3f) {
             return front;
         }
-        float hit = distanceToFirstSolid(cam, front, AIM_DISTANCE);
+        // Through tall grass and flowers, as the shot itself flies: aiming over them must not snap to them.
+        float hit = distanceThroughPlants(cam, front, AIM_DISTANCE, false);
         // Never aim at a point level with or behind the origin, or the shot swings sideways.
         float t = Math.max(hit == Float.MAX_VALUE ? AIM_DISTANCE : hit, behind + 1f);
         Vector3d aim = new Vector3d(front).mul(t).add(cam).sub(origin).normalize();
@@ -117,7 +118,7 @@ public class RaycastEngine {
         }
         toSource.div(length);
         Vector3f dir = new Vector3f((float) toSource.x, (float) toSource.y, (float) toSource.z);
-        boolean blocked = distanceToFirstSolid(eye, dir, (float) length) < length;
+        boolean blocked = distanceThroughPlants(eye, dir, (float) length, false) < length;
         return blocked ? eye : new Vector3d(source);
     }
 
@@ -178,7 +179,7 @@ public class RaycastEngine {
             }
         }
         if (closest == null) return null;
-        return distanceToFirstSolid(origin, direction, closestT) < closestT ? null : closest;
+        return distanceThroughPlants(origin, direction, closestT, false) < closestT ? null : closest;
     }
 
     /**
@@ -199,8 +200,23 @@ public class RaycastEngine {
      */
     public float distanceToFirstSolid(Vector3dc origin, Vector3fc direction, float maxDistance,
                                       boolean throughLeaves) {
+        return distanceToFirst(origin, direction, maxDistance, WorldPhysics.SIGHT_MASK, throughLeaves);
+    }
+
+    /**
+     * {@link #distanceToFirstSolid(Vector3dc, Vector3fc, float, boolean)}, but tall grass, flowers and
+     * saplings do not block ({@link com.stonebreak.blocks.BlockType#passesProjectiles()}): how far a
+     * shot flies, and how far a mob sees.
+     */
+    public float distanceThroughPlants(Vector3dc origin, Vector3fc direction, float maxDistance,
+                                       boolean throughLeaves) {
+        return distanceToFirst(origin, direction, maxDistance, WorldPhysics.SIGHT_THROUGH_PLANTS_MASK, throughLeaves);
+    }
+
+    private float distanceToFirst(Vector3dc origin, Vector3fc direction, float maxDistance, int mask,
+                                  boolean throughLeaves) {
         if (!throughLeaves) {
-            RayHit h = cast(origin, direction, maxDistance, WorldPhysics.SIGHT_MASK, 0);
+            RayHit h = cast(origin, direction, maxDistance, mask, 0);
             return h == null ? Float.MAX_VALUE : (float) h.distance;
         }
         float length = direction.length();
@@ -211,7 +227,7 @@ public class RaycastEngine {
         Vector3d from = new Vector3d(origin);
         float travelled = 0.0f;
         for (int leaves = 0; leaves < MAX_LEAF_CELLS && travelled < maxDistance; leaves++) {
-            RayHit h = cast(from, unit, maxDistance - travelled, WorldPhysics.SIGHT_MASK, 0);
+            RayHit h = cast(from, unit, maxDistance - travelled, mask, 0);
             if (h == null) {
                 return Float.MAX_VALUE;
             }

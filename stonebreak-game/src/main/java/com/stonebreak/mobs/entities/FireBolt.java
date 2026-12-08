@@ -181,9 +181,9 @@ public class FireBolt extends Entity {
     protected void steer(float deltaTime) {
     }
 
-    /** Whether the bolt flies on through {@code block} rather than bursting on it. */
+    /** Whether the bolt flies on through {@code block} rather than bursting on it: air and tall grass, flowers, saplings. */
     protected boolean passesThrough(BlockType block) {
-        return block == BlockType.AIR;
+        return block == BlockType.AIR || block.passesProjectiles();
     }
 
     /**

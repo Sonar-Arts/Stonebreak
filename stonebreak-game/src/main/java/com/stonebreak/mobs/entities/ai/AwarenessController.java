@@ -302,7 +302,7 @@ public class AwarenessController {
         return 0f;
     }
 
-    /** Whether nothing solid stands between the mob's eye and the player's chest. */
+    /** Whether nothing solid stands between the mob's eye and the player's chest; grass and flowers do not hide them. */
     private boolean lineOfSight(Vector3dc selfPos, Vector3dc playerPos) {
         Vector3d eye = new Vector3d(selfPos.x(), selfPos.y() + self.getType().getHeight() * 0.9f, selfPos.z());
         Vector3f dir = new Vector3f((float) (playerPos.x() - eye.x),
@@ -312,7 +312,7 @@ public class AwarenessController {
         if (losDist < 0.0001f) return true;
         dir.div(losDist);
         RaycastEngine ray = sightRay();
-        return ray == null || ray.distanceToFirstSolid(eye, dir, losDist) >= losDist;
+        return ray == null || ray.distanceThroughPlants(eye, dir, losDist, false) >= losDist;
     }
 
     /**
@@ -465,7 +465,7 @@ public class AwarenessController {
 
     /**
      * A ray marcher over the MOB's world — never the client player's, whose engine walks the
-     * render world from the main thread. Only {@code distanceToFirstSolid} is used, which needs
+     * render world from the main thread. Only {@code distanceThroughPlants} is used, which needs
      * nothing but the world. Null without a world: nothing there to block the view.
      */
     private RaycastEngine sightRay() {

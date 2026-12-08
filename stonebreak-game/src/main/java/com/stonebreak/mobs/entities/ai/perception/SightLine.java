@@ -7,7 +7,7 @@ import org.joml.Vector3f;
 
 /**
  * Whether a straight line between two points is clear of solid blocks — a mob's line of sight to
- * whatever it is looking at, a player or its prey.
+ * whatever it is looking at, a player or its prey. Tall grass, flowers and saplings do not block it.
  *
  * <p>Stateful only to reuse its {@link RaycastEngine}, rebuilt when the world changes; hold one per
  * looker and use it from that looker's tick thread.
@@ -37,6 +37,6 @@ public final class SightLine {
             ray = new RaycastEngine(null, null, world);
             rayWorld = world;
         }
-        return ray.distanceToFirstSolid(eye, dir.div(dist), dist, throughLeaves) >= dist;
+        return ray.distanceThroughPlants(eye, dir.div(dist), dist, throughLeaves) >= dist;
     }
 }
