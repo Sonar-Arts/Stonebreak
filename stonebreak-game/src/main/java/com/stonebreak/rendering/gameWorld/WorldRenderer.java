@@ -71,6 +71,9 @@ public class WorldRenderer {
     private final PrecipitationRenderer precipitationRenderer;
     private final LightningRenderer lightningRenderer;
     private final com.stonebreak.rendering.gameWorld.water.WaterRenderer waterRenderer;
+    private final com.stonebreak.rendering.gameWorld.water.UnderwaterRenderer underwaterRenderer;
+    private final com.stonebreak.rendering.gameWorld.water.WaterSurface waterSurface =
+            new com.stonebreak.rendering.gameWorld.water.WaterSurface();
     private final com.stonebreak.rendering.gameWorld.shadow.ShadowMapRenderer shadowMapRenderer;
     private final com.stonebreak.rendering.gameWorld.shadow.TorchShadowRenderer torchShadowRenderer;
     private final com.stonebreak.rendering.lighting.TorchIndirectLighting torchIndirectLighting =
@@ -137,6 +140,7 @@ public class WorldRenderer {
         this.fishingLineRenderer = new com.stonebreak.rendering.models.entities.FishingLineRenderer(shaderProgram, projectionMatrix);
         this.waterRenderer = new com.stonebreak.rendering.gameWorld.water.WaterRenderer();
         this.waterRenderer.setOctreeLod(octreeLodRenderer);
+        this.underwaterRenderer = new com.stonebreak.rendering.gameWorld.water.UnderwaterRenderer();
         this.effectsRenderer = new com.stonebreak.rendering.gameWorld.effects.WorldEffectsRenderer(
                 shaderProgram, projectionMatrix, entityRenderer);
         this.particlePass = new com.stonebreak.rendering.gameWorld.particles.ParticlePass(precipitationFog, cloudRenderer);
@@ -335,6 +339,11 @@ public class WorldRenderer {
         if (bench != null) bench.end(PrecipitationBench.Section.CLOUD_PREP);
         boolean cameraUnderwater = world.isPositionUnderwater(
                 (int) Math.floor(cameraPos.x), (int) Math.floor(cameraPos.y), (int) Math.floor(cameraPos.z));
+        // The surface of the water at the eye, measured from the world: what the murk deepens under and
+        // where the particle pass splits "under the water" from "over it".
+        waterSurface.update(world, cameraPos);
+        UnderwaterFog.setSurface(waterSurface.measured() && cameraUnderwater
+                ? waterSurface.y() : WorldConfiguration.SEA_LEVEL);
         // Rain and snow fog for every pass this frame; underwater the murk replaces it.
         WeatherFog.set(
                 cameraUnderwater ? 0f : weatherEffects.extinction(), weatherEffects.localFogColor(new Vector3f()));
@@ -408,8 +417,8 @@ public class WorldRenderer {
         // of the haze as the camera climbs.
         boolean fogSpherical = cameraUnderwater;
         if (cameraUnderwater) {
-            fogStart = UnderwaterFog.start((float) cameraPos.y);
-            fogEnd = UnderwaterFog.end((float) cameraPos.y);
+            // No shader fog underwater: the water's volume is one pass over the finished frame
+            // (underwaterRenderer, below), so terrain, mobs, particles and the surface all fade alike.
             fogColor = UnderwaterFog.COLOR;
         } else if (settings.getLodEnabled() && settings.getLodDistance() > 0) {
             fogStart = settings.getRenderDistance() * (float) WorldConfiguration.CHUNK_SIZE;
@@ -556,14 +565,15 @@ public class WorldRenderer {
         // made here, which holds the opaque scene.
         if (bench != null) bench.begin(PrecipitationBench.Section.FX_BEHIND);
         particlePass.drawBehind(player, projectionMatrix, ambientLightLevel, cameraUnderwater,
-                fogColor, fogStart, fogEnd);
+                fogColor, fogStart, fogEnd, waterSurface.y());
         if (bench != null) bench.end(PrecipitationBench.Section.FX_BEHIND);
         checkGLError("After particles behind water");
 
         if (bench != null) bench.begin(PrecipitationBench.Section.WATER);
         waterRenderer.render(cubeVisibility.waterBackToFront(), projectionMatrix, player.getViewMatrix(),
                 player.getCamera().getPosition(), totalTime, keyDirection,
-                ambientLightLevel, waterAnimationEnabled, fogColor, fogStart, fogEnd, fogSpherical,
+                ambientLightLevel, waterAnimationEnabled, skyColor, clearFogColor,
+                fogColor, fogStart, fogEnd, cameraUnderwater,
                 reusableLodWater, lodRegionBatcher, lodStamp, cloudRenderer.uniforms(),
                 cloudRenderer, precipitationFog, groundFog);
         if (bench != null) bench.end(PrecipitationBench.Section.WATER);
@@ -600,6 +610,15 @@ public class WorldRenderer {
         // effects behind a water surface are depth-occluded by the water prepass (physically
         // correct), and opaque blocks in front still occlude them via depth testing.
         effectsRenderer.renderAll(player);
+
+        // Underwater, the whole frame is seen through the water between it and the eye: extinction and
+        // in-scattered daylight by distance and depth, caustics on the bed, sun shafts. Before the arm,
+        // which is at the eye.
+        if (cameraUnderwater) {
+            underwaterRenderer.render(projectionMatrix, player.getViewMatrix(), cameraPos, waterSurface.y(),
+                    totalTime, keyDirection, ambientLightLevel);
+            checkGLError("After underwater pass");
+        }
 
         // Render player arm last to appear in front of entities
         renderPlayerArm(player);
@@ -1199,6 +1218,9 @@ public class WorldRenderer {
         torchIndirectLighting.close();
         if (shadowMapRenderer != null) {
             shadowMapRenderer.cleanup();
+        }
+        if (underwaterRenderer != null) {
+            underwaterRenderer.cleanup();
         }
         if (waterRenderer != null) {
             waterRenderer.cleanup();

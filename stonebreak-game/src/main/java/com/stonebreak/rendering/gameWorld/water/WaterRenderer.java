@@ -2,48 +2,37 @@ package com.stonebreak.rendering.gameWorld.water;
 
 import java.util.List;
 
+import com.openmason.engine.rendering.CendaRender;
+import com.openmason.engine.rendering.RenderOrigin;
 import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.openmason.engine.rendering.shaders.ShaderResourceLoader;
+import com.openmason.engine.rendering.water.WaterFrame;
+import com.openmason.engine.rendering.water.WaterShaderExtension;
+import com.openmason.engine.rendering.water.WaterShaderSource;
+import com.openmason.engine.voxel.mms.mmsCore.MmsQuadCodec;
 import com.openmason.engine.voxel.mms.mmsCore.MmsRenderableHandle;
+import com.openmason.engine.voxel.mms.mmsCore.MmsWaterShader;
+import com.stonebreak.rendering.gameWorld.UnderwaterFog;
 import com.stonebreak.rendering.gameWorld.regions.CubeDraw;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
-import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL30;
 
-import static org.lwjgl.opengl.GL11.*;
-
 /**
- * Dedicated water renderer — draws every chunk's water mesh with its own
- * shader in a single pass, replacing the old approach of redrawing the whole
- * chunk VAO with per-fragment water discards (world shader
- * {@code u_renderPass}/{@code u_translucentLayer}).
+ * Stonebreak's driver of the engine's water pass (OpenMason #124): the pass itself, its optics and its shaders are
+ * the engine's ({@link CendaRender.Water}, {@code /shaders/water/water_surface.frag}, the voxel vertex stage
+ * {@link MmsWaterShader}); this class supplies what is the game's - the look ({@link WaterLook}), the hooks into
+ * this world's sky, fogs and lights ({@code shaders/world/water_host.glsl}) and the meshes to draw.
  *
- * <p>Water geometry is built into a separate per-chunk mesh by
- * {@code MmsCcoAdapter} (see the water-mesh attribute semantics documented in
- * {@code shaders/water/water.vert}) and swapped by {@code MmsMeshPipeline}
- * alongside the atlas handle. The surface pattern is fully procedural in the
- * fragment shader — no texture binds, no CPU tile animation.
+ * <p>Water is shaded as ONE opaque layer from copies of the scene behind it: refracted and dimmed by its
+ * thickness where the eye looks into it, mirrored (screen-space reflections, the sky, the sun's glitter) where it
+ * looks across it. So every water mesh draws twice inside the pass: a depth round writes the nearest surface,
+ * then the colour round shades exactly that layer. Side effect: the nearest water surface's depth stays in the
+ * depth buffer, so passes drawn after this one are occluded by water in front of them, and anything that should
+ * be seen THROUGH water (transparent drops, the crack overlay, particles under the surface) draws before it.
  *
- * <p>Invoked by {@code WorldRenderer} after transparent drops; above water it
- * draws before the ice/glass pass (which blends over it), underwater after
- * it. Owns its shader, saves/restores all GL state
- * it touches. Face culling is disabled so the surface is visible from below
- * ({@code gl_FrontFacing} flips the normal in the fragment shader).
- *
- * <p>Draws in two sub-passes so water is self-occluding (like ice): a
- * depth-only prepass writes the nearest water surface, then the color pass
- * (depth writes off, LEQUAL) blends exactly one water layer — water faces are
- * never visible through other water. Side effect: the nearest water surface's
- * depth remains in the depth buffer, so passes drawn after this one are
- * correctly occluded by water in front of them (WorldRenderer orders
- * see-through-water content — transparent drops, crack overlay — before this
- * pass).
- *
- * <p>Before the prepass the opaque scene depth is copied into a texture, so
- * the fragment shader can measure how much water each eye ray crosses before
- * it reaches whatever lies behind the surface, and colour/fade by that
- * thickness (density) rather than by the column depth under the face.
+ * <p>Invoked by {@code WorldRenderer} after transparent drops; above water it draws before the ice/glass pass
+ * (which blends over it), underwater after it.
  */
 public class WaterRenderer {
 
@@ -75,75 +64,46 @@ public class WaterRenderer {
     }
 
     /**
-     * Texture unit of the opaque-scene depth copy. Must not share a unit with any
-     * sampler point_lights.glsl pulls in (5 = sun shadow map, 6 = torch shadow
-     * array, 7 = MMS quads, 8 = torch indirect atlas): two sampler types on one
-     * unit fail every water draw with GL_INVALID_OPERATION once torches are lit.
+     * Texture unit of the pass's scene depth copy. Must not share a unit with any sampler point_lights.glsl
+     * pulls in (5 = sun shadow map, 6 = torch shadow array, 7 = MMS quads, 8 = torch indirect atlas): two
+     * sampler types on one unit fail every water draw with GL_INVALID_OPERATION once torches are lit.
      */
     public static final int SCENE_DEPTH_TEXTURE_UNIT = 9;
-
-    /**
-     * The water surface pattern repeats every this many blocks (the shader gets the render origin modulo
-     * it, so its float math stays exact at any int64 coordinate). A multiple of {@code RenderOrigin.GRID}.
-     */
-    public static final int PATTERN_PERIOD = 4096;
-    /** Wave directions + wavenumbers: the host-side mirror of {@code gerstnerHeight} in water.vert. */
-    static final double[] WAVE_DIR_X = {0.800, -0.352, 0.981, -0.555, 0.148};
-    static final double[] WAVE_DIR_Z = {0.600, 0.936, -0.196, -0.832, 0.989};
-    static final double[] WAVE_K = {0.45, 0.70, 0.30, 1.10, 1.60};
+    /** Texture unit of the pass's scene colour copy (clear of every unit the water program's hooks sample). */
+    public static final int SCENE_COLOR_TEXTURE_UNIT = 42;
 
     private final ShaderProgram shader;
-    private final float[] wavePhase = new float[WAVE_K.length];
-    /** {@code uWavePhase[0]}'s location (-2 = not looked up yet, -1 = optimised out). */
-    private int wavePhaseLocation = -2;
-    private final Matrix4f invProjection = new Matrix4f();
-    private final com.stonebreak.rendering.gameWorld.SceneDepthCopy sceneDepth =
-            new com.stonebreak.rendering.gameWorld.SceneDepthCopy();
+    private final CendaRender.Water pass;
+    private final WaterFrame frame = new WaterFrame();
+    /** The water seen from inside, for the colour its underside mirrors. */
+    private final com.openmason.engine.rendering.water.UnderwaterSettings underwater = WaterLook.underwater();
 
     public WaterRenderer() {
         shader = new ShaderProgram();
         try {
-            shader.createVertexShader(loadWaterShader("/shaders/water/water.vert"));
-            shader.createFragmentShader(loadWaterShader("/shaders/water/water.frag"));
+            // The host hooks' includes resolve in this module (a lambda, so the lookup is the game's). They
+            // live under shaders/world: the engine's module owns the resource package shaders.water.
+            String hooks = ShaderResourceLoader.load("/shaders/world/water_host.glsl",
+                    path -> WaterRenderer.class.getResourceAsStream(path));
+            shader.createVertexShader(MmsWaterShader.vertexSource());
+            shader.createFragmentShader(WaterShaderSource.fragment(new WaterShaderExtension(hooks)));
             shader.link();
 
-            shader.createUniform("uProjection");
-            shader.createUniform("u_quads");
-            shader.bind();
-            shader.setUniform("u_quads", com.openmason.engine.voxel.mms.mmsCore.MmsQuadCodec.QUAD_TEXTURE_UNIT);
-            shader.unbind();
-            shader.createUniform("uView");
-            shader.createUniform("uTime");
-            shader.createUniform("uWavesEnabled");
-            shader.createUniform("uWaveFadeEnd");
-            shader.createUniform("uSunDirection");
-            shader.createUniform("uKeyLight");
-            shader.createUniform("uAmbientLight");
-            shader.createUniform("uCameraPos");
-            shader.createUniform("uFogColor");
-            shader.createUniform("uFogStart");
-            shader.createUniform("uFogEnd");
-            shader.createUniform("uFogSpherical");
+            // The octree LOD sets its nodes' fade itself (strict setter).
             shader.createUniform("uLodFade");
-            shader.createUniform("uSceneDepth");
-            shader.createUniform("uInvProjection");
-            shader.createUniform("uViewport");
             shader.bind();
-            shader.setUniform("uSceneDepth", SCENE_DEPTH_TEXTURE_UNIT);
+            shader.setInt(MmsWaterShader.QUADS_UNIFORM, MmsQuadCodec.QUAD_TEXTURE_UNIT);
             com.stonebreak.rendering.gameWorld.clouds.CloudsInFront.bindSampler(shader);
             shader.unbind();
         } catch (Exception e) {
             throw new RuntimeException("Failed to initialize water shader", e);
         }
-    }
-
-    /** Lambda (not a method reference) so the caller-sensitive lookup happens in this module. */
-    private static String loadWaterShader(String resourcePath) {
-        return ShaderResourceLoader.load(resourcePath, path -> WaterRenderer.class.getResourceAsStream(path));
+        pass = CendaRender.createWater();
+        pass.settings(WaterLook.settings());
     }
 
     /**
-     * Draws the water meshes of the given chunks (expected back-to-front —
+     * Draws the water meshes of the given chunks (expected back-to-front -
      * reuse the transparent pass's sorted list).
      *
      * @param chunksBackToFront chunks sorted farthest-first
@@ -153,13 +113,14 @@ public class WaterRenderer {
      * @param time              total elapsed time in seconds (drives waves/flow)
      * @param sunDirection      normalized key light direction: the sun, or the moon at night
      * @param ambientLight      ambient light level 0..1 from TimeOfDay
-     * @param wavesEnabled      water animation setting (freezes waves + scroll)
+     * @param wavesEnabled      water animation setting (freezes waves + ripples)
+     * @param skyColor          the sky's colour overhead, for reflections that leave the screen
+     * @param horizonColor      the clear horizon's colour, for the same
      * @param fogColor          atmospheric fog color (sky color from TimeOfDay)
      * @param fogStart          distance where fog begins (blocks)
      * @param fogEnd            distance of full fog; {@code <= fogStart} disables
-     * @param fogSpherical      measure those distances as a sphere around the
-     *                          eye instead of a vertical cylinder — true
-     *                          underwater, where the fog is a volume
+     * @param cameraUnderwater  the eye is inside the water: the fog is a volume, measured as a sphere around the
+     *                          eye instead of a vertical cylinder
      * @param lodWater          crossfading FastLOD water-sheet nodes for this frame
      *                          (nullable/empty when LOD is off); fully-faded sheets
      *                          come through {@code lodBatcher}'s buckets instead
@@ -176,7 +137,8 @@ public class WaterRenderer {
     public void render(List<CubeDraw> chunksBackToFront, Matrix4f projection, Matrix4f view,
                        org.joml.Vector3dc cameraPos, float time, Vector3f sunDirection,
                        float ambientLight, boolean wavesEnabled,
-                       Vector3f fogColor, float fogStart, float fogEnd, boolean fogSpherical,
+                       Vector3f skyColor, Vector3f horizonColor,
+                       Vector3f fogColor, float fogStart, float fogEnd, boolean cameraUnderwater,
                        List<LodWaterNode> lodWater,
                        com.stonebreak.rendering.gameWorld.fastlod.FastLodRegionBatcher lodBatcher,
                        int lodStamp,
@@ -184,138 +146,63 @@ public class WaterRenderer {
                        com.stonebreak.rendering.gameWorld.clouds.CloudRenderer cloudBuffer,
                        com.stonebreak.rendering.gameWorld.weather.PrecipitationFog precipitationFog,
                        com.stonebreak.rendering.gameWorld.fog.GroundFog groundFog) {
-        // Save GL state we touch.
-        boolean depthTestEnabled = glIsEnabled(GL_DEPTH_TEST);
-        boolean cullFaceEnabled = glIsEnabled(GL_CULL_FACE);
-        boolean blendEnabled = glIsEnabled(GL_BLEND);
-        boolean depthMaskEnabled = glGetBoolean(GL_DEPTH_WRITEMASK);
-        int currentDepthFunc = glGetInteger(GL_DEPTH_FUNC);
-        int currentBlendSrc = glGetInteger(GL_BLEND_SRC);
-        int currentBlendDst = glGetInteger(GL_BLEND_DST);
-        boolean polygonOffsetEnabled = glIsEnabled(GL_POLYGON_OFFSET_FILL);
-        float currentOffsetFactor = glGetFloat(GL_POLYGON_OFFSET_FACTOR);
-        float currentOffsetUnits = glGetFloat(GL_POLYGON_OFFSET_UNITS);
-
-        // Translucent water: depth-test against the world, standard alpha
-        // blend, no culling (underwater views see back faces).
-        glEnable(GL_DEPTH_TEST);
-        glDepthFunc(GL_LEQUAL);
-        glDisable(GL_CULL_FACE);
-        glEnable(GL_BLEND);
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        // Pull water fragments a hair toward the camera: water side faces lie
-        // exactly on cell-boundary planes shared with depth-written cutout
-        // geometry (leaf/glass side faces) and bottom faces can coincide with
-        // partial-block tops — without a bias those coplanar pairs z-fight as
-        // sparkling speckles. Sub-texel offset, invisible otherwise. Applied
-        // to both sub-passes below so their depths match exactly.
-        glEnable(GL_POLYGON_OFFSET_FILL);
-        glPolygonOffset(-1.0f, -1.0f);
-
-        // Snapshot the opaque depth before the prepass overwrites it with the
-        // water surface: the shader measures water thickness against it.
-        int previousActiveTexture = glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-        GL13.glActiveTexture(GL13.GL_TEXTURE0 + SCENE_DEPTH_TEXTURE_UNIT);
-        int previousTexture = glGetInteger(GL_TEXTURE_BINDING_2D);
-        sceneDepth.copy();
-
-        shader.bind();
-        // The clouds are already over the scene, so water blending on top would
-        // paint over cloud lying in front of it (seen from above the clouds);
-        // the shader composites itself behind that cloud instead.
-        var previousCloudTexture =
-                com.stonebreak.rendering.gameWorld.clouds.CloudsInFront.enable(shader, cloudBuffer);
-        shader.setUniform("uProjection", projection);
-        shader.setUniform("uInvProjection", invProjection.set(projection).invert());
-        shader.setUniform("uViewport", sceneDepth.viewport());
-        shader.setUniform("uView", view);
-        shader.setUniform("uTime", time);
-        shader.setUniform("uWavesEnabled", wavesEnabled);
+        frame.originX = RenderOrigin.blockX();
+        frame.originY = RenderOrigin.blockY();
+        frame.originZ = RenderOrigin.blockZ();
+        frame.projection.set(projection);
+        frame.view.set(view);
+        // Render space, to difference against the render-space mesh positions.
+        RenderOrigin.toRender(cameraPos, frame.camera);
+        frame.time = time;
+        frame.sunDirection.set(sunDirection);
+        frame.sunColor.set(com.stonebreak.rendering.lighting.SceneLight.keyLight());
+        frame.ambient = ambientLight;
+        frame.skyHorizon.set(horizonColor);
+        frame.skyZenith.set(skyColor);
+        frame.fogColor.set(fogColor);
+        frame.fogStart = fogStart;
+        frame.fogEnd = fogEnd;
+        // What the underside mirrors past the critical angle: the water's own in-scattered light on a long
+        // downward look from the eye's depth, so the mirror sits in the water around it.
+        float[] fog = CendaRender.underwaterFog(underwater, UnderwaterFog.depth((float) cameraPos.y()), -0.35f,
+                4096f);
+        for (int c = 0; c < 3; c++) {
+            float lit = underwater.scatterColor[c] * (0.55f * ambientLight + 0.3f * ambientLight);
+            frame.underwaterColor.setComponent(c, lit * (float) Math.pow(fog[3 + c], 1.0 / 2.2));
+        }
         // Waves fade to zero at the edge of the near-chunk range so wavy near water
         // meets the flat FastLOD sea sheets (which carry no displacement) seamlessly.
-        shader.setUniform("uWaveFadeEnd",
-            com.stonebreak.config.Settings.getInstance().getRenderDistance()
-                * (float) com.stonebreak.world.operations.WorldConfiguration.CHUNK_SIZE);
-        shader.setUniform("uSunDirection", sunDirection);
-        shader.setUniform("uKeyLight", com.stonebreak.rendering.lighting.SceneLight.keyLight());
-        shader.setUniform("uAmbientLight", ambientLight);
+        frame.waveFadeEnd = com.stonebreak.config.Settings.getInstance().getRenderDistance()
+                * (float) com.stonebreak.world.operations.WorldConfiguration.CHUNK_SIZE;
+        frame.flags = (wavesEnabled ? WaterFrame.WAVES : 0)
+                | (cameraUnderwater ? WaterFrame.UNDERWATER | WaterFrame.FOG_SPHERICAL : 0);
+        frame.sceneDepthUnit = SCENE_DEPTH_TEXTURE_UNIT;
+        frame.sceneColorUnit = SCENE_COLOR_TEXTURE_UNIT;
+
+        // The pass copies the scene (colour and depth, before any water), sets its GL state and uniforms and
+        // leaves the program current for the game's hooks.
+        pass.begin(shader.getProgramId(), frame);
+        // The clouds are already over the scene, so water drawn on top would paint over cloud lying in front of
+        // it (seen from above the clouds); the fog hook composites it behind that cloud instead.
+        var previousCloudTexture =
+                com.stonebreak.rendering.gameWorld.clouds.CloudsInFront.enable(shader, cloudBuffer);
         com.stonebreak.rendering.lighting.DynamicLights.applyTo(shader);
         clouds.applyTo(shader);
-        // Render space, to difference against the render-space mesh position...
-        shader.setUniform("uCameraPos",
-            com.openmason.engine.rendering.RenderOrigin.toRender(cameraPos, new org.joml.Vector3f()));
-        // ...and the origin itself, for the wave/flow lattices, which are world-space functions and must
-        // not slide when the origin steps: exact per-wave phases and the origin modulo the pattern period.
-        long ox = com.openmason.engine.rendering.RenderOrigin.blockX();
-        long oy = com.openmason.engine.rendering.RenderOrigin.blockY();
-        long oz = com.openmason.engine.rendering.RenderOrigin.blockZ();
-        shader.setVec3("uRenderOrigin", new org.joml.Vector3f(
-            Math.floorMod(ox, PATTERN_PERIOD), Math.floorMod(oy, PATTERN_PERIOD), Math.floorMod(oz, PATTERN_PERIOD)));
-        wavePhases(ox, oz, wavePhase);
-        if (wavePhaseLocation == -2) {
-            wavePhaseLocation = org.lwjgl.opengl.GL20.glGetUniformLocation(shader.getProgramId(), "uWavePhase");
-        }
-        if (wavePhaseLocation >= 0) {
-            org.lwjgl.opengl.GL20.glUniform1fv(wavePhaseLocation, wavePhase);
-        }
-        shader.setUniform("uFogColor", fogColor);
         com.stonebreak.rendering.gameWorld.SunsetFog.applyTo(shader);
-        shader.setUniform("uFogStart", fogStart);
-        shader.setUniform("uFogEnd", fogEnd);
-        shader.setUniform("uFogSpherical", fogSpherical);
         precipitationFog.applyTo(shader);
         groundFog.applyTo(shader);
 
-        // Two sub-passes make water self-occluding, like ice: looking through
-        // water never shows other water faces (flowing step faces, far walls,
-        // sealed junction overlaps).
-        //
-        // Pass 1 — depth-only prepass: writes the nearest water surface into
-        // the depth buffer (no color output). LOD sheets participate so far
-        // water self-occludes exactly like native water; their dither discard
-        // runs here too, keeping both sub-passes' depths consistent.
-        glColorMask(false, false, false, false);
-        glDepthMask(true);
+        // Depth round: the nearest water surface into the depth buffer (no colour). LOD sheets take part, so
+        // far water self-occludes exactly like near water; their dissolve discards here too, keeping both
+        // rounds' coverage the same.
         drawWaterMeshes(chunksBackToFront, lodWater, lodBatcher, lodStamp);
-
-        // Pass 2 — color pass: no depth writes; LEQUAL passes only fragments
-        // on that nearest surface, so exactly one water layer blends.
-        glColorMask(true, true, true, true);
-        glDepthMask(false);
+        // Colour round: only fragments on that nearest surface pass, so exactly one water layer is shaded.
+        pass.colorStage();
         drawWaterMeshes(chunksBackToFront, lodWater, lodBatcher, lodStamp);
 
         GL30.glBindVertexArray(0);
-
         com.stonebreak.rendering.gameWorld.clouds.CloudsInFront.disable(shader, previousCloudTexture);
-        shader.unbind();
-
-        // Restore GL state.
-        glBindTexture(GL_TEXTURE_2D, previousTexture);
-        GL13.glActiveTexture(previousActiveTexture);
-        if (depthTestEnabled) {
-            glEnable(GL_DEPTH_TEST);
-        } else {
-            glDisable(GL_DEPTH_TEST);
-        }
-        if (cullFaceEnabled) {
-            glEnable(GL_CULL_FACE);
-        } else {
-            glDisable(GL_CULL_FACE);
-        }
-        if (blendEnabled) {
-            glEnable(GL_BLEND);
-            glBlendFunc(currentBlendSrc, currentBlendDst);
-        } else {
-            glDisable(GL_BLEND);
-        }
-        glDepthMask(depthMaskEnabled);
-        glDepthFunc(currentDepthFunc);
-        if (polygonOffsetEnabled) {
-            glEnable(GL_POLYGON_OFFSET_FILL);
-        } else {
-            glDisable(GL_POLYGON_OFFSET_FILL);
-        }
-        glPolygonOffset(currentOffsetFactor, currentOffsetUnits);
+        pass.end();
     }
 
     /** The octree LOD renderer whose drawn nodes' water tops join the water pass (null = none). */
@@ -331,7 +218,7 @@ public class WaterRenderer {
         // Native chunks render fully solid; the depth prepass makes draw order
         // between water meshes irrelevant (only the nearest layer survives),
         // so LOD sheets can simply follow the chunk list.
-        shader.setUniform("uLodFade", 1.0f);
+        pass.fade(1.0f);
         if (com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.isEnabled()) {
             // One multidraw per 3D region holding WATERQUAD16 geometry, list order kept per region.
             com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.getInstance()
@@ -355,40 +242,21 @@ public class WaterRenderer {
         float boundFade = 1.0f;
         for (LodWaterNode node : lodWater) {
             if (node.fade() != boundFade) {
-                shader.setUniform("uLodFade", node.fade());
+                pass.fade(node.fade());
                 boundFade = node.fade();
             }
             node.render();
         }
         if (boundFade != 1.0f) {
-            shader.setUniform("uLodFade", 1.0f);
+            pass.fade(1.0f);
         }
     }
 
-    /**
-     * Per-wave phase of an exact int64 origin: {@code (ox * dirX + oz * dirZ) * k} modulo 2 pi, in double.
-     * The phase error grows like |origin| * 1e-16 rad - 1e-4 rad at 2^40 blocks - so the lattice never visibly
-     * jumps when the origin steps; the shader adds render-space positions (within a few hundred blocks).
-     */
-    static void wavePhases(long ox, long oz, float[] out) {
-        for (int i = 0; i < out.length; i++) {
-            double a = mod2Pi((double) ox * (WAVE_DIR_X[i] * WAVE_K[i]))
-                + mod2Pi((double) oz * (WAVE_DIR_Z[i] * WAVE_K[i]));
-            out[i] = (float) mod2Pi(a);
-        }
-    }
-
-    static double mod2Pi(double v) {
-        double twoPi = 2.0 * Math.PI;
-        double r = v % twoPi;
-        return r < 0 ? r + twoPi : r;
-    }
-
-    /** Releases the shader and depth copy. Water mesh handles are owned by their chunks. */
+    /** Releases the shader and the pass. Water mesh handles are owned by their chunks. */
     public void cleanup() {
         if (shader != null) {
             shader.cleanup();
         }
-        sceneDepth.cleanup();
+        pass.close();
     }
 }
