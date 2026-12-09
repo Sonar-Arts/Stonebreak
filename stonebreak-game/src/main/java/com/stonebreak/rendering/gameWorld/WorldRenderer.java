@@ -336,8 +336,11 @@ public class WorldRenderer {
         cloudRenderer.prepareFrame(weather, cameraPos, keyDirection,
                 com.stonebreak.config.Settings.getInstance().getCloudsEnabled());
         // The shadow column cache, from the uniforms just prepared, before any receiver is set up.
-        cloudShadowCache.build(cloudRenderer.uniforms(), player.getRenderPosition(cloudCacheEye),
-                world.getConfig().getHorizontalRenderRadiusBlocks());
+        // (Not while they read the clouds' light volume instead: cloud_shadow.glsl.)
+        if (!cloudRenderer.uniforms().volumeShadows()) {
+            cloudShadowCache.build(cloudRenderer.uniforms(), player.getRenderPosition(cloudCacheEye),
+                    world.getConfig().getHorizontalRenderRadiusBlocks());
+        }
         if (bench != null) bench.end(PrecipitationBench.Section.CLOUD_PREP);
         boolean cameraUnderwater = world.isPositionUnderwater(
                 (int) Math.floor(cameraPos.x), (int) Math.floor(cameraPos.y), (int) Math.floor(cameraPos.z));

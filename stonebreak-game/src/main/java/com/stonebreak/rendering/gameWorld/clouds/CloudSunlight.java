@@ -25,14 +25,14 @@ import org.joml.Vector3f;
  *       channel's cube root. The cube root stands in for exposure until the scene is HDR:
  *       a 20x dimmer beam reads only ~3x darker, as the eye adapts.</li>
  * </ul>
- * {@link #bake} writes that over the heights the clouds use, for {@code clouds_march.frag}
+ * {@link #bake} writes that over the heights the clouds use, for {@code clouds_module.glsl}
  * to read from a small 1D texture instead of evaluating it per sample.
  */
 public final class CloudSunlight {
 
-    /** Texels in the table (clouds_march.frag KEY_LUT_TEXELS). */
+    /** Texels in the table (clouds_module.glsl KEY_LUT_TEXELS). */
     public static final int TEXELS = 32;
-    /** The cirrus sheet's block height (clouds_march.frag CIRRUS_Y). */
+    /** The cirrus sheet's block height (clouds_module.glsl CIRRUS_Y). */
     public static final float CIRRUS_Y = 560f;
     /** Virtual altitudes (metres) of the cloud slab's bottom and top, and of the cirrus. */
     static final float SLAB_BASE_M = 1500f, SLAB_TOP_M = 4000f, CIRRUS_M = 9000f;
