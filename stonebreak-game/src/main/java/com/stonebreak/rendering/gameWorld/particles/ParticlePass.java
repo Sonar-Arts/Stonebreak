@@ -87,7 +87,6 @@ public final class ParticlePass implements AutoCloseable {
     private boolean wasEnabled = true;
     private int prepared;
     private float skyExposure = 1f;
-    private float fogStart, fogEnd;
     /** Game time of the last spawn into a GPU-simulated effect (GPU particles are not in the CPU live count). */
     private float lastGpuSpawn = Float.NEGATIVE_INFINITY;
     private float now;
@@ -204,12 +203,9 @@ public final class ParticlePass implements AutoCloseable {
         if (underwater) {
             // The water's volume is the underwater pass's, over the whole frame: no fog of the particles' own.
             frame.fogDensity = 0f;
-            fogStart = 0f;
-            fogEnd = 0f;
         } else {
+            // The far dissolve's distances are the engine's fog block's (off underwater); its colour is ours.
             frame.fogDensity = 0f;
-            fogStart = distanceFogStart;
-            fogEnd = distanceFogEnd;
             fogColor.set(distanceFogColor);
         }
         prepared = renderer.prepare(runtime.particles(), frame);
@@ -288,10 +284,7 @@ public final class ParticlePass implements AutoCloseable {
 
     private void applyUniforms(ShaderProgram shader) {
         DynamicLights.applyTo(shader);
-        precipitationFog.applyTo(shader);
         shader.setFloat("u_sbSkyExposure", skyExposure);
-        shader.setFloat("u_sbFogStart", fogStart);
-        shader.setFloat("u_sbFogEnd", fogEnd);
         shader.setVec3("u_sbFogColor", fogColor);
         CloudsInFront.bindSampler(shader);
         shader.setBool("u_cloudsInFront", cloudBuffer != 0 && cloudDistance != 0);

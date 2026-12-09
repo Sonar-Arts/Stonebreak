@@ -1,5 +1,11 @@
 package com.stonebreak.world;
 
+import com.openmason.engine.atmosphere.CelestialClock;
+import com.openmason.engine.atmosphere.CelestialModel;
+import com.openmason.engine.atmosphere.CelestialSettings;
+import com.openmason.engine.atmosphere.CelestialState;
+import com.openmason.engine.atmosphere.MasonAtmosphere;
+import com.openmason.engine.atmosphere.SkyTrack;
 import org.joml.Vector3f;
 
 /**
@@ -14,7 +20,12 @@ import org.joml.Vector3f;
  * <p>Threading: one thread writes a given clock (the server tick thread for the server's,
  * the game thread for a client's). Reads of the time are safe from any thread. The save
  * thread stamps the server's clock while it ticks, so the clock is kept as one absolute
- * {@code volatile long} and the day and tick are always read from the same value.
+ * atomic value and the day and tick are always read from the same instant.
+ *
+ * <p>The clock, the sun's and the moon's paths and the curve arithmetic are the ENGINE's native celestial
+ * model ({@link CelestialModel}, {@link CelestialClock}; OpenMason #125). This class is Stonebreak's side of
+ * it: the values (day length, latitude, twilight, the month, the ambient curve: {@link #celestial()},
+ * {@link #AMBIENT_CURVE}), the clock names and what saves and commands use.
  */
 public class TimeOfDay {
 
@@ -55,12 +66,19 @@ public class TimeOfDay {
      * the warp crossed it in 25 s.
      */
     public static final float TWILIGHT_DILATION = 0.4f;
-    private static final float SIN_LAT = (float) Math.sin(Math.toRadians(LATITUDE_DEG));
-    private static final float COS_LAT = (float) Math.cos(Math.toRadians(LATITUDE_DEG));
     /** Sun elevation (degrees) from which the ambient light is full day. */
     private static final float FULL_DAY_ELEVATION = 15f;
     /** Ambient light with the sun on the horizon, and at its lowest, at midnight. */
     public static final float HORIZON_AMBIENT = 0.3f, MIDNIGHT_AMBIENT = 0.15f;
+    /**
+     * The ambient light level by the sun's elevation (degrees), as data for the engine: {@link #MIDNIGHT_AMBIENT}
+     * with the sun at its lowest (latitude − 90°), rising with the sun's HEIGHT (linear in the sine) to
+     * {@link #HORIZON_AMBIENT} on the horizon, then with its angle to full day {@value #FULL_DAY_ELEVATION}° up.
+     */
+    public static final SkyTrack AMBIENT_CURVE = SkyTrack.of(
+            SkyTrack.key(LATITUDE_DEG - 90f, MIDNIGHT_AMBIENT),
+            SkyTrack.key(0f, HORIZON_AMBIENT, SkyTrack.Ease.LINEAR_SINE),
+            SkyTrack.key(FULL_DAY_ELEVATION, 1f, SkyTrack.Ease.LINEAR));
 
     // Time of day milestones
     public static final int DAWN = 0;           // 6:00 AM
@@ -70,21 +88,44 @@ public class TimeOfDay {
     public static final int DUSK = 12000;       // 6:00 PM
     public static final int MIDNIGHT = 18000;   // 12:00 AM
 
-    // Absolute time: day × TICKS_PER_DAY + tick. The day only matters to the moon:
-    // the day/night cycle itself is the same every day.
-    private volatile long totalTicks = DAWN;
+    /** Days from one new moon to the next ({@link MoonCycle#CYCLE_DAYS}; here so the model owns no cycle). */
+    static final int MOON_CYCLE_DAYS = 8;
 
-    // Fractional-tick carry between updates. Without it, sub-tick updates (ticksToAdd < 1,
-    // i.e. any step shorter than 1/tick-rate seconds — every frame, and the 20 Hz server
-    // step since the day was lengthened past 20 ticks/s) truncate to zero and time never
-    // advances.
-    private float subTick = 0.0f;
+    /** The engine's celestial model with Stonebreak's values: built on first use (it needs the native library). */
+    private static final class Sky {
+        static final CelestialModel MODEL = new CelestialModel(settings());
+    }
 
-    // Time progression speed multiplier (1.0 = normal speed)
-    private float timeSpeed = 1.0f;
+    private static CelestialSettings settings() {
+        CelestialSettings s = MasonAtmosphere.celestialDefaults();
+        s.maxDay = MAX_DAY;
+        s.ticksPerDay = TICKS_PER_DAY;
+        s.dayLengthSeconds = DAY_LENGTH_SECONDS;
+        s.latitudeDeg = LATITUDE_DEG;
+        s.declinationDeg = 0f; // the equinox path, all year
+        s.twilightDilation = TWILIGHT_DILATION;
+        s.maxSpeed = MAX_TIME_SPEED;
+        s.moonCycleDays = MOON_CYCLE_DAYS;
+        // Each night is centred on one phase: day d's midnight is phase d / cycle.
+        s.moonEpochDays = MIDNIGHT / (double) TICKS_PER_DAY;
+        return s;
+    }
 
-    // Whether time is frozen
-    private boolean frozen = false;
+    /** Stonebreak's sky: the engine's celestial model built from this class's values. */
+    public static CelestialModel celestial() {
+        return Sky.MODEL;
+    }
+
+    /**
+     * The sky at one clock value, kept because every pass and many mobs ask within a tick. The absolute time
+     * (day × TICKS_PER_DAY + tick, with the fraction of a tick carried between updates) lives in the engine's
+     * clock; the day only matters to the moon, the day/night cycle itself is the same every day.
+     */
+    private record Moment(long total, CelestialState sky, float ambient) {
+    }
+
+    private final CelestialClock clock;
+    private volatile Moment moment;
 
     /**
      * Creates a new TimeOfDay system starting at dawn.
@@ -98,7 +139,7 @@ public class TimeOfDay {
      * (day × {@link #TICKS_PER_DAY} + tick; anything under a day is day 0).
      */
     public TimeOfDay(long startTicks) {
-        setTicks(startTicks);
+        clock = new CelestialClock(celestial(), startTicks);
     }
 
     /** Whether {@code ticks} is a valid absolute time: 0 to {@link #MAX_TOTAL_TICKS}. */
@@ -131,20 +172,10 @@ public class TimeOfDay {
      * @param deltaTime Time elapsed since last update in seconds
      */
     public void update(float deltaTime) {
-        if (!Float.isFinite(deltaTime) || deltaTime < 0.0f) {
-            // A NaN here would poison subTick and stop the clock for good.
-            throw new IllegalArgumentException("deltaTime must be finite and >= 0, got " + deltaTime);
-        }
-        if (!frozen) {
-            float ticksPerSecond = (TICKS_PER_DAY / DAY_LENGTH_SECONDS) * timeSpeed;
-            float ticksToAdd = ticksPerSecond * deltaTime + subTick;
-
-            long whole = (long) ticksToAdd;
-            subTick = ticksToAdd - whole;
-            if (whole != 0) {
-                store(totalTicks + whole);
-            }
-        }
+        // The engine carries the fraction of a tick between updates: without it, steps shorter than a
+        // tick (every frame, and the 20 Hz server step) would truncate to zero and time never advance.
+        // It refuses a NaN, which would stop the clock for good, and a step past the last tick.
+        clock.advance(deltaTime);
     }
 
     /** Client-side error above which {@link #nudgeTo} snaps instead of converging. */
@@ -159,46 +190,14 @@ public class TimeOfDay {
      * The day follows the server's: whichever day puts this clock nearest its sample.
      */
     public void nudgeTo(long serverTicks) {
-        requireValidTotalTicks(serverTicks);
-        long target = Math.floorMod(serverTicks, TICKS_PER_DAY);
-        long tick = getTicks();
-        long delta = target - tick;
-        // Shortest wrapped distance, so 23900 -> 100 converges forward across midnight.
-        if (delta > TICKS_PER_DAY / 2) {
-            delta -= TICKS_PER_DAY;
-        } else if (delta < -TICKS_PER_DAY / 2) {
-            delta += TICKS_PER_DAY;
-        }
-        if (Math.abs(delta) > SNAP_THRESHOLD_TICKS) {
-            snapTo(serverTicks);
-            return;
-        }
-        if (delta != 0) {
-            long step = Math.round(delta * CONVERGE_FRACTION);
-            if (step == 0) {
-                step = Long.signum(delta); // always make progress on tiny error
-            }
-            tick = Math.floorMod(tick + step, TICKS_PER_DAY);
-        }
-        long day = Math.floorDiv(serverTicks - tick + TICKS_PER_DAY / 2, TICKS_PER_DAY);
-        if (day < 0) {
-            // Behind a server still on its first ticks: there is no day before day 0.
-            snapTo(serverTicks);
-            return;
-        }
-        store(day * TICKS_PER_DAY + tick);
-    }
-
-    private void snapTo(long ticks) {
-        store(ticks);
-        subTick = 0.0f;
+        clock.nudgeTo(serverTicks, SNAP_THRESHOLD_TICKS, CONVERGE_FRACTION);
     }
 
     /**
      * Gets the current time in ticks (0-23999).
      */
     public long getTicks() {
-        return totalTicks % TICKS_PER_DAY;
+        return clock.total() % TICKS_PER_DAY;
     }
 
     /**
@@ -207,34 +206,39 @@ public class TimeOfDay {
      * @throws IllegalArgumentException if {@code ticks} is outside 0 to {@link #MAX_TOTAL_TICKS}
      */
     public void setTicks(long ticks) {
-        snapTo(ticks);
+        clock.set(ticks);
     }
 
     /** Sets the time of day (wrapped into 0-23999), staying on the current day. */
     public void setTimeOfDayTicks(long ticks) {
-        snapTo(getDay() * TICKS_PER_DAY + Math.floorMod(ticks, TICKS_PER_DAY));
+        clock.setTimeOfDay(ticks);
     }
 
     /** Whole days elapsed since the world began. */
     public long getDay() {
-        return totalTicks / TICKS_PER_DAY;
+        return clock.total() / TICKS_PER_DAY;
     }
 
     /** Absolute time: day × {@link #TICKS_PER_DAY} + tick. What saves and the network carry. */
     public long getTotalTicks() {
-        return totalTicks;
+        return clock.total();
     }
 
-    private void store(long ticks) {
-        requireValidTotalTicks(ticks);
-        totalTicks = ticks;
-    }
-
-    private static void requireValidTotalTicks(long ticks) {
-        if (!isValidTotalTicks(ticks)) {
-            throw new IllegalArgumentException(
-                "world time must be 0.." + MAX_TOTAL_TICKS + " ticks, got " + ticks);
+    /** The sky now, from the engine's model: resolved once per clock value. */
+    private Moment moment() {
+        long total = clock.total();
+        Moment m = moment;
+        if (m == null || m.total() != total) {
+            CelestialState sky = celestial().at(total);
+            m = new Moment(total, sky, AMBIENT_CURVE.eval(sky.sunElevationDeg())[0]);
+            moment = m;
         }
+        return m;
+    }
+
+    /** The engine's view of the sky now: sun, moon, pole, the moon's phase. */
+    public CelestialState sky() {
+        return moment().sky();
     }
 
     /**
@@ -248,7 +252,7 @@ public class TimeOfDay {
      * Gets the time speed multiplier.
      */
     public float getTimeSpeed() {
-        return timeSpeed;
+        return clock.speed();
     }
 
     /**
@@ -257,25 +261,21 @@ public class TimeOfDay {
      * @throws IllegalArgumentException unless {@link #isValidTimeSpeed}
      */
     public void setTimeSpeed(float speed) {
-        if (!isValidTimeSpeed(speed)) {
-            throw new IllegalArgumentException(
-                "timeSpeed must be 0.." + MAX_TIME_SPEED + ", got " + speed);
-        }
-        this.timeSpeed = speed;
+        clock.speed(speed);
     }
 
     /**
      * Freezes or unfreezes time progression.
      */
     public void setFrozen(boolean frozen) {
-        this.frozen = frozen;
+        clock.frozen(frozen);
     }
 
     /**
      * Checks if time is frozen.
      */
     public boolean isFrozen() {
-        return frozen;
+        return clock.frozen();
     }
 
     /**
@@ -284,7 +284,8 @@ public class TimeOfDay {
      * and is lowest, below the north horizon, at midnight. See {@link #directionAt}.
      */
     public Vector3f getSunDirection() {
-        return directionAt(getNormalizedTime());
+        CelestialState sky = moment().sky();
+        return new Vector3f(sky.sunX(), sky.sunY(), sky.sunZ());
     }
 
     /**
@@ -298,9 +299,8 @@ public class TimeOfDay {
      * progress is first warped by {@link #TWILIGHT_DILATION} ({@link #skyAngle}).
      */
     public static Vector3f directionAt(float dayProgress) {
-        float h = skyAngle(dayProgress);
-        float cosH = (float) Math.cos(h);
-        return new Vector3f((float) Math.sin(h), COS_LAT * cosH, SIN_LAT * cosH);
+        float[] d = celestial().direction(dayProgress);
+        return new Vector3f(d[0], d[1], d[2]);
     }
 
     /**
@@ -311,9 +311,7 @@ public class TimeOfDay {
      * the horizon crossings.
      */
     public static float skyAngle(float dayProgress) {
-        double p = dayProgress - Math.floor(dayProgress);
-        p -= TWILIGHT_DILATION * Math.sin(4.0 * Math.PI * p) / (4.0 * Math.PI);
-        return (float) (2.0 * Math.PI * (p - 0.25));
+        return celestial().skyAngle(dayProgress);
     }
 
     /**
@@ -321,7 +319,8 @@ public class TimeOfDay {
      * (right-handed) turn about it carries the sun forward along its path.
      */
     public static Vector3f celestialPole() {
-        return new Vector3f(0f, SIN_LAT, -COS_LAT);
+        float[] p = celestial().pole();
+        return new Vector3f(p[0], p[1], p[2]);
     }
 
     /**
@@ -331,18 +330,13 @@ public class TimeOfDay {
      * @return Light level from 0.0 (darkest night) to 1.0 (brightest day)
      */
     public float getAmbientLightLevel() {
-        return ambientAt(getSunDirection().y);
+        return moment().ambient();
     }
 
     /** {@link #getAmbientLightLevel} for a sun whose direction has height {@code sunY}. */
     public static float ambientAt(float sunY) {
         float elevation = (float) Math.toDegrees(Math.asin(Math.clamp(sunY, -1f, 1f)));
-        if (elevation >= 0f) {
-            return HORIZON_AMBIENT + (1f - HORIZON_AMBIENT) * Math.min(elevation / FULL_DAY_ELEVATION, 1f);
-        }
-        // Below the horizon, by how far down the sun is of the most it can be (−cos φ at midnight).
-        float depth = Math.min(-sunY / COS_LAT, 1f);
-        return HORIZON_AMBIENT - (HORIZON_AMBIENT - MIDNIGHT_AMBIENT) * depth;
+        return AMBIENT_CURVE.eval(elevation)[0];
     }
 
     /**

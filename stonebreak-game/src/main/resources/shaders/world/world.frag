@@ -19,9 +19,10 @@ out vec4 fragColor;
 #include "/shaders/clouds/cloud_shadow.glsl"
 // Ice and glass draw after the clouds are composited; this keeps them behind them.
 #include "/shaders/clouds/clouds_in_front.glsl"
-#include "/shaders/weather/precip_fog.glsl"
+// The engine's fog model, with the Shade's ground fog as its host layer.
+#define MASON_FOG_HOST_LAYER
+#include "/shaders/atmosphere/fog.glsl"
 #include "/shaders/world/ground_fog.glsl"
-#include "/shaders/world/sunset_fog.glsl"
 
 uniform sampler2D texture_sampler;
 // Block texture array — sampled when u_useTextureArray is true.
@@ -52,18 +53,6 @@ uniform float u_playerLight;
 // per-vertex light with one probe at the block. Both off (false / -1) for everything else.
 uniform bool u_derivedNormals;
 uniform float u_lightAt;
-// Atmospheric distance fog (fog-to-sky at the LOD outer ring).
-// Disabled whenever u_fogEnd <= u_fogStart.
-uniform vec3 u_fogColor;
-uniform float u_fogStart;
-uniform float u_fogEnd;
-// Whether that fog is measured as a SPHERE around the eye rather than as a
-// vertical cylinder. Underwater it must be: the CPU reuses these same
-// uniforms for a 4..20 block murky fog, and a cylinder leaves the sea floor
-// below you and the surface above you arriving unfogged. Above water it stays
-// false, where the cylinder is what makes a distant peak fade with its base
-// instead of pulling clear of the haze as you climb toward it.
-uniform bool u_fogSpherical;
 // FastLOD crossfade opacity (1.0 = solid). <1 engages the
 // screen-door dither below so LOD nodes dissolve over/under the
 // native chunk mesh without blending or depth artifacts.
@@ -235,31 +224,12 @@ void main() {
             }
         }
 
-        // Atmospheric distance fog — dissolves the far LOD ring into
-        // the sky. Horizontal distance so tall peaks fade with their
-        // bases, except underwater (u_fogSpherical), where the fog is a
-        // volume around the eye and up/down must fade like sideways does;
-        // skipped for player-held geometry (arm-local fragPos) and
-        // disabled by the CPU (fogEnd=0) when LOD is off.
+        // Everything between the eye and the fragment, in one call (engine /shaders/atmosphere/fog.glsl,
+        // its values in the MasonFog block): the height haze, rain and snow, the far LOD ring's
+        // dissolve into the sky behind it, and the Shade's ground fog on top (ground_fog.glsl's host
+        // layer). Skipped for player-held geometry (arm-local fragPos).
         if (!u_isUIElement && u_playerLight < 0.0) {
-            float fogF = 0.0;
-            if (u_fogEnd > u_fogStart) {
-                float fogDist = u_fogSpherical
-                        ? length(fragPos - u_viewPos)
-                        : length(fragPos.xz - u_viewPos.xz);
-                fogF = smoothstep(u_fogStart, u_fogEnd, fogDist);
-            }
-            // Fogged on screen (sunset_fog.glsl fogToScreen). Not underwater: the murk
-            // fills the frame as it is cleared, unconverted, and the fog must match it.
-            bool onScreen = !u_fogSpherical;
-            vec3 fogged = onScreen ? fogToScreen(fragColor.rgb) : fragColor.rgb;
-            // With the rain and snow in front of the fragment, and the sky's
-            // own where the distance fog dissolves it into the sky.
-            fogged = applyPrecipFog(fogged, u_viewPos, fragPos - u_viewPos,
-                    horizonFogColor(u_fogColor, fragPos - u_viewPos), fogF);
-            // The Shade's night fog lying on the ground in front of it.
-            fogged = applyGroundFog(fogged, u_viewPos, fragPos - u_viewPos);
-            fragColor.rgb = onScreen ? fogFromScreen(fogged) : fogged;
+            fragColor.rgb = masonApplyFog(fragColor.rgb, fragPos - u_viewPos);
             // Only the translucent pass turns this on (WorldRenderer).
             fragColor.rgb = behindClouds(fragColor.rgb, u_viewPos, fragPos);
         }

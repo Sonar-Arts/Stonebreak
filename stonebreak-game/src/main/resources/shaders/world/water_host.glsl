@@ -13,16 +13,17 @@
 #include "/shaders/clouds/cloud_shadow.glsl"
 // The clouds are composited BEFORE water draws; this keeps it behind them.
 #include "/shaders/clouds/clouds_in_front.glsl"
-#include "/shaders/weather/precip_fog.glsl"
+// The engine's fog model, with the Shade's ground fog as its host layer.
+#define MASON_FOG_HOST_LAYER
+#include "/shaders/atmosphere/fog.glsl"
 #include "/shaders/world/ground_fog.glsl"
-#include "/shaders/world/sunset_fog.glsl"
 
 // The sky where a reflection ray leaves the screen: the horizon's fog colour (with the sunset's
 // gold, the Earth's shadow and the sun's aureole on it) rising to the zenith. Both are painted
 // as what the screen shows, so they are brought back to scene values for the tone map.
 vec3 waterSky(vec3 dir) {
-    vec3 horizon = horizonFogColor(uSkyHorizon, dir);
-    return fogFromScreen(mix(horizon, uSkyZenith, smoothstep(0.02, 0.60, dir.y)));
+    vec3 horizon = masonFogHorizonFrom(uSkyHorizon, dir);
+    return masonFogPaintToScene(mix(horizon, uSkyZenith, smoothstep(0.02, 0.60, dir.y)));
 }
 
 // Direct sun (or moon): dimmed by whatever cloud lies between it and the water.
@@ -36,26 +37,12 @@ vec3 waterLocalLight(vec3 color, vec3 albedo, vec3 pos, vec3 normal) {
             pointLightContribution(pos, normal, pointLightWeight(uAmbientLight, 1.0, 1.0)));
 }
 
-// Distance fog toward the sky colour, then rain and snow, measured exactly as the world shader
-// measures it, so water and the terrain around it fade together. Near water and the LOD's far
-// water share this shader, so the handover needs no colour matching.
+// Everything between the eye and the water, exactly as the world shader fogs the terrain around
+// it (the engine's fog model: height haze, rain and snow, the far dissolve; the Shade's ground fog
+// as its host layer), so water and land fade together. Near water and the LOD's far water share
+// this shader, so the handover needs no colour matching.
 vec3 waterFog(vec3 color, vec3 pos) {
-    float fogF = 0.0;
-    if (uFogEnd > uFogStart) {
-        float fogDist = uFogSpherical
-                ? length(pos - uCameraPos)
-                : length(pos.xz - uCameraPos.xz);
-        fogF = smoothstep(uFogStart, uFogEnd, fogDist);
-    }
-    // Fogged on screen, as the world shader does (sunset_fog.glsl fogToScreen); not
-    // underwater, where the murk fills the frame unconverted.
-    bool onScreen = !uFogSpherical;
-    if (onScreen) color = fogToScreen(color);
-    color = applyPrecipFog(color, uCameraPos, pos - uCameraPos,
-            horizonFogColor(uFogColor, pos - uCameraPos), fogF);
-    // The Shade's night fog lying on the ground in front of it.
-    color = applyGroundFog(color, uCameraPos, pos - uCameraPos);
-    if (onScreen) color = fogFromScreen(color);
+    color = masonApplyFog(color, pos - uCameraPos);
     // Behind the cloud in front of the surface (seen from above the clouds).
     return behindClouds(color, uCameraPos, pos);
 }

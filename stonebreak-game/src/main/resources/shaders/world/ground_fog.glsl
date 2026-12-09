@@ -85,3 +85,15 @@ vec3 applyGroundFog(vec3 color, vec3 eye, vec3 toPoint) {
     vec4 f = groundFog(eye, toPoint / max(d, 1e-4), d);
     return color * f.a + f.rgb;
 }
+
+// As the host layer of the engine's fog (/shaders/atmosphere/fog.glsl, included first by a stage
+// that defines MASON_FOG_HOST_LAYER): laid over the engine's fog, in the space it mixes in.
+#ifdef MASON_FOG_HOST_LAYER
+bool masonFogHostActive() {
+    return u_groundFogEnabled;
+}
+
+vec3 masonFogHostLayer(vec3 color, vec3 toPoint) {
+    return applyGroundFog(color, masonFogEye(), toPoint);
+}
+#endif

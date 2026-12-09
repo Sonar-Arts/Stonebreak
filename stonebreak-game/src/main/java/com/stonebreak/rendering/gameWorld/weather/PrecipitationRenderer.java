@@ -232,7 +232,6 @@ public final class PrecipitationRenderer {
         CloudsInFront.bindSampler(shader);
         CloudsInFront.Bindings previousClouds = CloudsInFront.enable(shader, cloudRenderer);
         shader.setVec2("u_cloudOffset", clouds.cloudOffset());
-        fog.applyTo(shader);
         shader.setMat4("uProjection", projection);
         shader.setMat4("uView", view);
         // Radians per pixel: the projection's vertical scale is 1 / tan(fov / 2).

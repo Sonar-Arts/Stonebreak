@@ -188,8 +188,6 @@ public class WaterRenderer {
                 com.stonebreak.rendering.gameWorld.clouds.CloudsInFront.enable(shader, cloudBuffer);
         com.stonebreak.rendering.lighting.DynamicLights.applyTo(shader);
         clouds.applyTo(shader);
-        com.stonebreak.rendering.gameWorld.SunsetFog.applyTo(shader);
-        precipitationFog.applyTo(shader);
         groundFog.applyTo(shader);
 
         // Depth round: the nearest water surface into the depth buffer (no colour). LOD sheets take part, so

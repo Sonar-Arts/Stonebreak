@@ -5,7 +5,6 @@ import com.openmason.engine.rendering.postfx.RenderTarget;
 import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.openmason.engine.rendering.shaders.ShaderResourceLoader;
 import com.stonebreak.world.weather.CloudType;
-import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL30;
@@ -15,9 +14,10 @@ import static org.lwjgl.opengl.GL11.*;
 /**
  * Rain and snow fog: a haze around the camera while it is in the weather, as
  * thick as the rain or snow there ({@link WeatherEffects#extinction}) and gone
- * above the clouds. Shaders that include {@code precip_fog.glsl} take it
- * ({@link #applyTo}): terrain, water and clouds. {@link #renderSky} veils the
- * sky, and {@link #sunVisibility} tells the god rays how much sky shows through it.
+ * above the clouds. It is the MEDIUM of the engine's fog model ({@code /shaders/atmosphere/fog.glsl}):
+ * {@code AtmosphereFog} hands the engine its density, depth and colour once a frame, and terrain, water,
+ * mobs and clouds take it from the fog block. {@link #renderSky} veils the sky, and {@link #sunVisibility}
+ * tells the god rays how much sky shows through it.
  *
  * <p>It used to hang under every distant raining cloud as a volume, but seen
  * from outside those shafts were hard-edged grey columns; the user had them
@@ -37,7 +37,7 @@ public final class PrecipitationFog {
      * heaviest rain's visibility, so in a downpour the sky is hidden and in a
      * drizzle it shows through.
      */
-    private static final float DEPTH = 2f * WeatherEffects.HEAVY_RAIN_VISIBILITY;
+    public static final float DEPTH = 2f * WeatherEffects.HEAVY_RAIN_VISIBILITY;
 
     private final ShaderProgram skyShader;
     private final ShaderProgram visibilityShader;
@@ -46,7 +46,6 @@ public final class PrecipitationFog {
     private boolean enabled;
     private float density;
     private final Vector3f color = new Vector3f();
-    private final Matrix4f invViewProj = new Matrix4f();
     private final int[] viewport = new int[4];
 
     public PrecipitationFog() {
@@ -85,8 +84,18 @@ public final class PrecipitationFog {
         effects.localFogColor(color);
     }
 
-    /** Fogs the sky just drawn: each pixel by its whole ray through the fog. */
-    public void renderSky(Matrix4f projection, Matrix4f view, Vector3f cameraRenderPos) {
+    /** The fog's extinction per block round the camera this frame; 0 for none. */
+    public float density() {
+        return density;
+    }
+
+    /** The light the fog scatters toward the eye. */
+    public Vector3f color() {
+        return color;
+    }
+
+    /** Fogs the sky just drawn: each pixel by its whole ray through the fog (the fog block's sky veil). */
+    public void renderSky() {
         if (!enabled) return;
         boolean depthTest = glIsEnabled(GL_DEPTH_TEST);
         boolean blend = glIsEnabled(GL_BLEND);
@@ -99,9 +108,6 @@ public final class PrecipitationFog {
         glBlendFunc(GL_ONE, GL_SRC_ALPHA);
 
         skyShader.bind();
-        applyTo(skyShader);
-        skyShader.setMat4("u_invViewProj", invViewProj.set(projection).mul(view).invert());
-        skyShader.setVec3("u_camPos", cameraRenderPos);
         quad.draw();
         skyShader.unbind();
 
@@ -117,7 +123,7 @@ public final class PrecipitationFog {
      * texture (alpha) at half the current viewport's resolution. With no fog it is
      * the cloud's own transmittance texture (0 for none); call after the clouds.
      */
-    public int sunVisibility(int cloudTransmittance, Matrix4f projection, Matrix4f view, Vector3f cameraRenderPos) {
+    public int sunVisibility(int cloudTransmittance) {
         if (!enabled) return cloudTransmittance;
         glGetIntegerv(GL_VIEWPORT, viewport);
         int width = Math.max(1, viewport[2] / 2), height = Math.max(1, viewport[3] / 2);
@@ -138,9 +144,6 @@ public final class PrecipitationFog {
         glDisable(GL_BLEND);
         visibility.bind();
         visibilityShader.bind();
-        applyTo(visibilityShader);
-        visibilityShader.setMat4("u_invViewProj", invViewProj.set(projection).mul(view).invert());
-        visibilityShader.setVec3("u_camPos", cameraRenderPos);
         glBindTexture(GL_TEXTURE_2D, cloudTransmittance);
         visibilityShader.setInt("u_cloudTransmittance", 0);
         visibilityShader.setBool("u_hasClouds", cloudTransmittance != 0);
@@ -155,15 +158,6 @@ public final class PrecipitationFog {
         if (depthTest) glEnable(GL_DEPTH_TEST);
         if (blend) glEnable(GL_BLEND);
         return visibility.getColorTexture();
-    }
-
-    /** Sets the {@code precip_fog.glsl} uniforms on a BOUND shader. */
-    public void applyTo(ShaderProgram shader) {
-        shader.setBool("u_precipFogEnabled", enabled);
-        if (!enabled) return;
-        shader.setFloat("u_precipFogDensity", density);
-        shader.setFloat("u_precipFogDepth", DEPTH);
-        shader.setVec3("u_precipFogColor", color);
     }
 
     public void cleanup() {
