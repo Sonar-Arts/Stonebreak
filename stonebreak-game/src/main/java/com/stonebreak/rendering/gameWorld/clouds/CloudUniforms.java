@@ -132,6 +132,38 @@ public final class CloudUniforms {
     private float shapeRise;
     private float detailRise;
 
+    /** Unit the clouds' light volume is bound on for every receiver (its second cascade takes the next). */
+    public static final int LIGHT_VOLUME_TEXTURE_UNIT = 43;
+    /** {@code -Dstonebreak.clouds.volumeShadows=false}: receivers take cloud shadows from the cloud field's columns. */
+    private static final boolean VOLUME_SHADOWS =
+            !"false".equalsIgnoreCase(System.getProperty("stonebreak.clouds.volumeShadows"));
+    /** The engine pass whose light volume receivers read cloud shadows from; null without one. */
+    private com.openmason.engine.rendering.CendaRender.Volume lightVolume;
+    /** The light the volume was last baked toward. */
+    private final Vector3f lightVolumeKey = new Vector3f();
+    private boolean lightVolumeBaked;
+
+    /** The engine pass that owns the clouds' light volume (null: the legacy march, no volume). */
+    void lightVolume(com.openmason.engine.rendering.CendaRender.Volume volume) {
+        this.lightVolume = volume;
+        this.lightVolumeBaked = false;
+    }
+
+    /** The volume was baked this frame toward {@code key}; false = it holds nothing usable (clouds off). */
+    void lightVolumeBaked(boolean baked, Vector3f key) {
+        this.lightVolumeBaked = baked;
+        if (baked) lightVolumeKey.set(key).normalize();
+    }
+
+    /**
+     * Whether receivers read cloud shadows from the light volume this frame: it is baked, and toward the light
+     * the shadows are cast by (the march's key light and the world's differ for a few minutes around sunset).
+     */
+    public boolean volumeShadows() {
+        return VOLUME_SHADOWS && lightVolume != null && lightVolumeBaked && shadowsEnabled
+                && lightVolumeKey.dot(sunDir) > 0.9998f;
+    }
+
     void prepare(int mapTexture, int weatherTexture, int terrainTexture, int terrainFlowTexture, int cellsTexture,
                  double renderToCloudX, double renderToCloudZ, double renderToWorldX, double renderToWorldZ,
                  Vector3f sunDirection, boolean shadowsEnabled) {
@@ -242,6 +274,17 @@ public final class CloudUniforms {
         shader.setFloat("u_cloudShadowY", SHADOW_Y);
         shader.setVec2("u_cloudLean", LEAN);
         shader.setFloat("u_cloudLeanPivot", CloudField.SHEAR_PIVOT_Y);
+        // cloud_shadow.glsl's light volume: its 3D samplers always get their own units, so they never alias a
+        // 2D sampler on unit 0, and the volume itself when it holds this frame's shadows.
+        boolean volume = volumeShadows();
+        shader.setBool("u_cloudVolumeShadows", volume);
+        if (lightVolume != null) {
+            lightVolume.bindLight(shader.getProgramId(), LIGHT_VOLUME_TEXTURE_UNIT);
+        } else {
+            shader.setInt("uVolLight0", LIGHT_VOLUME_TEXTURE_UNIT);
+            shader.setInt("uVolLight1", LIGHT_VOLUME_TEXTURE_UNIT + 1);
+            shader.setInt("uVolLightCascades", 0);
+        }
     }
 
     /**

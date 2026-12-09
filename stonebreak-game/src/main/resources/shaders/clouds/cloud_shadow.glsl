@@ -4,6 +4,8 @@
 // Requires cloud_field.glsl. Multiply into DIRECT light only (diffuse,
 // specular), never ambient, exactly like csmShadowFactor.
 
+#include "/shaders/volume/volume_light.glsl"
+
 uniform bool u_cloudShadowsEnabled;
 uniform vec3 u_cloudSunDir;     // normalized, toward the sun
 uniform float u_cloudShadowY;   // altitude the sun ray is projected to
@@ -80,8 +82,25 @@ float cloudShadowExact(vec3 renderPos) {
     return cloudShadowRing(renderPos, false);
 }
 
-// The shadow: exact near the camera, through the column cache (when bound) beyond u_cloudCacheNear.
+// The clouds' light volume (the engine's volumetrics pass, volume_light.glsl) is bound and was
+// baked toward u_cloudSunDir: the shadow is read from it (CloudUniforms.applyTo).
+uniform bool u_cloudVolumeShadows;
+// Share of the volume's optical depth the ground's shadow takes. The march draws a cloud's body
+// DENSITY_SCALE (4) times as dense as its column says, to make up for what erosion carves off
+// its fringe; the column shadow never did, so under a medium cloud the ground kept a third of
+// its sunlight (what such a cloud scatters down, in effect). At full depth every cloud blacked
+// the ground out and the whole landscape under a broken sky went dark.
+const float CLOUD_VOLUME_SHADOW = 0.25;
+
+// The shadow. From the light volume when it is bound: the optical depth of the clouds actually
+// drawn, billows and all, along the sun's ray to this point, in one or two taps (its texels,
+// 8 blocks near the eye, are the penumbra). Otherwise from the cloud field's columns: exact
+// near the camera, through the column cache (when bound) beyond u_cloudCacheNear.
 float cloudShadow(vec3 renderPos) {
+    if (u_cloudVolumeShadows) {
+        if (!u_cloudShadowsEnabled || u_cloudSunDir.y < 0.05) return 1.0;
+        return volLightTransmittance(renderPos, CLOUD_VOLUME_SHADOW);
+    }
     if (!u_cloudCacheEnabled) return cloudShadowRing(renderPos, false);
     float d = length(renderPos.xz - u_cloudCacheEye.xz);
     if (d <= u_cloudCacheNear) return cloudShadowRing(renderPos, false);

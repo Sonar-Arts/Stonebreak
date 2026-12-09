@@ -48,6 +48,21 @@ final class CloudLod {
         return enabled ? LEVEL2_CELLS * quality.blocksPerCell() : NEVER;
     }
 
+    /** Ray distance where the engine pass's medium quality (C1) begins for {@code quality}. */
+    static float medium(FastLodQuality quality) {
+        return start1(quality != null ? quality : FastLodQuality.DEFAULT, ENABLED);
+    }
+
+    /** Ray distance where the engine pass's low quality (C2) begins for {@code quality}. */
+    static float low(FastLodQuality quality) {
+        return start2(quality != null ? quality : FastLodQuality.DEFAULT, ENABLED);
+    }
+
+    /** Whether the levels are tinted ({@code -Dstonebreak.clouds.lodDebug}). */
+    static boolean debug() {
+        return DEBUG;
+    }
+
     /**
      * Sets the march's level uniforms on a BOUND shader. {@code detailMean} is the detail noise's
      * {@link CloudNoise#mean}, which C2 uses in place of the noise far out.
