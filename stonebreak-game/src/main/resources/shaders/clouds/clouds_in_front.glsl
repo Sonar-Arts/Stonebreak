@@ -10,7 +10,7 @@
 // — the surface composited behind the cloud. Only the cloud nearer than the
 // surface is in front of it: the buffer holds every cloud along the ray, and
 // compositing cloud lying BEHIND a window or lake in front of it drew the cloud
-// over the glass and water. The march's cloud distance (clouds_march.frag's
+// over the glass and water. The march's cloud distance (the engine pass's
 // second output) says which side of the surface the cloud is on. Set by
 // CloudsInFront (Java).
 uniform sampler2D u_cloudBuffer;
@@ -23,7 +23,7 @@ uniform vec4 u_cloudViewport;       // x, y, width, height of the scene
 // eye and pos in the same space (render space).
 vec3 behindClouds(vec3 color, vec3 eye, vec3 pos) {
     if (!u_cloudsInFront) return color;
-    // The same test clouds_composite.frag makes: a surface the ray reaches
+    // The same test the engine pass's composite makes: a surface the ray reaches
     // before it enters a cloud layer has no cloud in front of it, though the
     // buffer holds the cloud behind it (a window looking at the sky).
     vec3 ray = pos - eye;

@@ -43,7 +43,7 @@ public final class LightningRenderer {
     private static final int SEGMENTS = 16;
     private static final int FLOATS_PER_VERTEX = 4;
     private static final int MAX_BOLTS = 8;
-    /** Most flashes the cloud shader lights at once ({@code u_flashes} in clouds_march.frag). */
+    /** Most flashes the cloud shader lights at once ({@code u_flashes} in clouds_module.glsl). */
     public static final int MAX_FLASHES = 4;
     /** How far into the storm cloud, above its base, the flash glows from. */
     private static final float FLASH_DEPTH = 32f;

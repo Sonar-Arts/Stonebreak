@@ -143,7 +143,7 @@ public final class CloudUniforms {
     private final Vector3f lightVolumeKey = new Vector3f();
     private boolean lightVolumeBaked;
 
-    /** The engine pass that owns the clouds' light volume (null: the legacy march, no volume). */
+    /** The engine pass that owns the clouds' light volume ({@link CloudRenderer} hands it over once built). */
     void lightVolume(com.openmason.engine.rendering.CendaRender.Volume volume) {
         this.lightVolume = volume;
         this.lightVolumeBaked = false;
