@@ -174,6 +174,32 @@ const float MID_DECK_FLIP = 0.02; // mirrored by CloudRenderer.DECK_FLIP
 const float SKY_OCCLUSION = 0.5;
 const float SKY_OCCLUSION_MAX = 0.6;
 
+// The corona: cloud between the eye and the sun. Droplets scatter most of their light within
+// a few degrees of straight on, so thin cloud in front of the sun does not just dim its disc,
+// it glows: a glare round the sun that softens the disc's edge, and a silver lining along the
+// rim of a thick cloud, where the light has little cloud left to cross. Thick cloud hides the
+// sun outright (the pass ends an opaque ray at zero transmittance).
+//
+// Modelled as Unreal Engine's volumetric clouds light theirs (Hillaire 2020, after Wrenninge
+// 2013): a forward-peaked Henyey-Greenstein phase, and multiple scattering as octaves of single
+// scattering, each adding CORONA_CONTRIBUTION of the last, dimmed by CORONA_OCCLUSION of its
+// optical depth and CORONA_ECCENTRICITY as forward-peaked (0.5 each, Unreal's defaults). The
+// first octave is the sharp glare of light scattered once, gone after an optical depth or so;
+// the later ones still mark where the sun stands behind a thicker veil.
+//
+// Unreal sums all its cloud light in scene units and lets the tone map roll it off. Here the
+// cloud's body keeps its own exposure curve (below), which tops out at paper white, so the
+// corona is the part of that light added past the curve, as light: without it the brightest
+// thing in the sky after the sun was a grey disc of cloud across it.
+const float CORONA_G = 0.9;             // the first octave's asymmetry: a lobe ~15 degrees across
+const float CORONA = 0.007;             // strength, in scene units per unit of key light
+const float CORONA_CONTRIBUTION = 0.5;
+const float CORONA_OCCLUSION = 0.5;
+const float CORONA_ECCENTRICITY = 0.5;
+// Most a sample's corona may add: through a thin veil dead centre the first octave's peak would
+// otherwise outshine the disc it surrounds.
+const float CORONA_MAX = 2.0;
+
 // The scene is not tone-mapped, so cloud light gets its own exposure curve:
 // sunlit tops approach white while the greys of shaded sides and bases survive
 // instead of clipping into a flat white sheet.
@@ -239,7 +265,7 @@ float flashAt(vec3 p) {
 // it rains nothing and casts no shadow, so nothing on the CPU mirrors it.
 // Returns rgb = light (premultiplied), a = opacity.
 vec4 cirrusLayer(vec3 ro, vec3 rd, float tLimit, float across, float pixelAngle,
-                 float cosTheta, vec3 sunLight, vec3 ambient, vec3 haze, out float tc) {
+                 float cosTheta, vec3 sunLight, vec3 ambient, vec3 haze, float corona, out float tc) {
     tc = (CIRRUS_Y - ro.y) / rd.y;
     if (rd.y <= 1e-4 || tc <= 0.0 || tc >= tLimit) return vec4(0.0);
     float dist = tc * across;
@@ -270,12 +296,15 @@ vec4 cirrusLayer(vec3 ro, vec3 rd, float tLimit, float across, float pixelAngle,
     // Ice scatters strongly forward: bright toward the sun, faint away from it.
     vec3 lit = CIRRUS_ALBEDO * (sunLight * cloudPhase(cosTheta, 1.0) * 0.8 + ambient * 1.1);
     lit = 1.0 - exp(-EXPOSURE * lit);
-    lit = mix(lit, haze, 0.65 * smoothstep(0.0, u_fadeEnd, dist));
+    float hazed = 0.65 * smoothstep(0.0, u_fadeEnd, dist);
+    // Ice in front of the sun glows round it, as the cloud below does (`corona` is coronaAt).
+    lit = mix(lit, haze, hazed) + sunLight * (corona * (1.0 - hazed));
     return vec4(lit * alpha, alpha);
 }
 
 // What the lighting needs to know about a view ray, the same for all its samples.
 struct RayLight {
+    vec3 corona;        // the corona's three octaves toward the eye, before occlusion (coronaAt)
     vec3 phase;         // of the three scattering orders
     float powder;       // how strongly powder darkens
     float falloff;      // sunsetFalloff
@@ -289,6 +318,13 @@ float sunScatter(RayLight ray, float od) {
     return ray.phase.x * exp(-od) + 0.5 * ray.phase.y * exp(-0.35 * od) + 0.25 * ray.phase.z * exp(-0.12 * od);
 }
 
+// The corona a sample sends to the eye, per unit of key light, with optical depth `od` of
+// cloud between it and the light (see CORONA_G).
+float coronaAt(RayLight ray, float od) {
+    float o = CORONA_OCCLUSION;
+    return min(ray.corona.x * exp(-od) + ray.corona.y * exp(-o * od) + ray.corona.z * exp(-o * o * od), CORONA_MAX);
+}
+
 // How much powder darkening a sample of extinction `ext` keeps its light through (1 = none).
 float powderAt(RayLight ray, float ext) {
     return mix(1.0, 1.0 - exp(-ext * 16.0), ray.powder);
@@ -298,14 +334,17 @@ float powderAt(RayLight ray, float ext) {
 // clouds, the mid deck and its virga are lit by this one model. `sun` is
 // sunScatter, `powder` is powderAt, `skyLit` the share of the skylight that
 // reaches the sample, `far` how far out it is as a share of its layer's fade
-// distance.
-vec3 sampleLight(RayLight ray, vec3 p, float albedo, float powder, float sun, float skyLit, float far) {
-    vec3 sunLight = keyLightAt(p.y) * ray.falloff;
+// distance, `corona` is coronaAt.
+vec3 sampleLight(RayLight ray, vec3 p, float albedo, float powder, float sun, float skyLit, float far,
+                 float corona) {
+    vec3 key = keyLightAt(p.y);
+    vec3 sunLight = key * ray.falloff;
     vec3 lit = albedo * (sunLight * sun * powder + ray.ambient * skyLit);
     lit += FLASH_COLOR * flashAt(p);
     lit = 1.0 - exp(-EXPOSURE * lit);
-    // Aerial perspective, like the terrain's distance fog.
-    return mix(lit, ray.haze, 0.65 * smoothstep(0.0, 1.0, far));
+    // Aerial perspective, like the terrain's distance fog; the haze dims the corona too.
+    float hazed = 0.65 * smoothstep(0.0, 1.0, far);
+    return mix(lit, ray.haze, hazed) + key * (corona * (1.0 - hazed));
 }
 
 // Optical depth of the mid deck from p along unit direction `dir`, reusing the
@@ -361,9 +400,10 @@ void marchVirga(vec3 ro, vec3 rd, float t0, float t1, float across, float pixelA
         float deckDepth;
         float ext = virgaAt(p, rd * ds, t * pixelAngle, deckDepth);
         if (ext <= 0.0) continue;
-        float shaded = sunScatter(ray, min(deckDepth / slope, u_midDeckShadow));
+        float above = min(deckDepth / slope, u_midDeckShadow);
+        float shaded = sunScatter(ray, above);
         vec3 lit = sampleLight(ray, p, u_virga.w, 1.0, mix(unshaded, shaded, fromAbove), deckSkyLight(deckDepth),
-                t * across / u_midDeckFade.y);
+                t * across / u_midDeckFade.y, coronaAt(ray, fromAbove * above));
         gatherDeck(g, lit, ext * ds, t, t * across, level);
         if (g.transmittance < MIN_TRANSMITTANCE) break;
     }
@@ -394,11 +434,19 @@ void marchMidDeck(vec3 ro, vec3 rd, float t0, float t1, float across, float pixe
         float footprint = t * pixelAngle * slant;
         MidDeckSample m = midDeckAt(s, p, footprint, true);
         if (m.ext <= 0.0) continue;
-        float sun = 0.0;
-        if (fromAbove > 0.0) sun += fromAbove * sunScatter(ray, midDeckOpticalDepth(s, p, above, footprint));
-        if (fromAbove < 1.0) sun += (1.0 - fromAbove) * sunScatter(ray, midDeckOpticalDepth(s, p, below, footprint));
+        float sun = 0.0, corona = 0.0;
+        if (fromAbove > 0.0) {
+            float od = midDeckOpticalDepth(s, p, above, footprint);
+            sun += fromAbove * sunScatter(ray, od);
+            corona += fromAbove * coronaAt(ray, od);
+        }
+        if (fromAbove < 1.0) {
+            float od = midDeckOpticalDepth(s, p, below, footprint);
+            sun += (1.0 - fromAbove) * sunScatter(ray, od);
+            corona += (1.0 - fromAbove) * coronaAt(ray, od);
+        }
         vec3 lit = sampleLight(ray, p, u_midDeckOptics.z, powderAt(ray, m.ext), sun, deckSkyLight(m.above),
-                t * across / u_midDeckFade.y);
+                t * across / u_midDeckFade.y, corona);
         gatherDeck(g, lit, m.ext * ds, t, t * across, level);
         if (g.transmittance < MIN_TRANSMITTANCE) break;
     }
@@ -464,6 +512,9 @@ VolHostRay volRayBegin(VolRay ray) {
     // Multiple scattering (Wrenninge's octaves): each order is weaker, reaches deeper into the
     // cloud and scatters more evenly.
     h.light.phase = vec3(cloudPhase(h.cosTheta, 1.0), cloudPhase(h.cosTheta, 0.5), cloudPhase(h.cosTheta, 0.25));
+    float e = CORONA_ECCENTRICITY, c = CORONA_CONTRIBUTION;
+    h.light.corona = CORONA * vec3(hg(h.cosTheta, CORONA_G), c * hg(h.cosTheta, CORONA_G * e),
+            c * c * hg(h.cosTheta, CORONA_G * e * e));
     // Powder: seen with the sun behind you, a cloud's thin edges and creases have gathered less
     // scattered light than its body, so they read darker. Gone when looking toward the sun.
     h.light.powder = 0.6 * (0.5 - 0.5 * h.cosTheta);
@@ -497,7 +548,7 @@ vec3 volShade(VolRay ray, VolHostRay host, VolSite v, VolSample vs, vec3 p, floa
             * mix(1.0 - SKY_OCCLUSION_MAX, 1.0, exp(-SKY_OCCLUSION * depth.g));
     // An anvil is thin ice, so like the cirrus it takes no powder darkening.
     vec3 lit = sampleLight(host.light, p, s.albedo, mix(powderAt(host.light, vs.extinction), 1.0, s.anvil), sun,
-            skyLit, t * ray.across / u_fadeEnd);
+            skyLit, t * ray.across / u_fadeEnd, coronaAt(host.light, depth.r));
     if (u_cloudLodDebug && quality > VOL_QUALITY_FULL) {
         lit = mix(lit, quality == VOL_QUALITY_MEDIUM ? vec3(0.1, 0.9, 0.1) : vec3(0.9, 0.1, 0.1), 0.5);
     }
@@ -521,7 +572,8 @@ void volAfter(VolRay ray, VolHostRay host, inout VolGathered g) {
     if (g.transmittance >= MIN_TRANSMITTANCE && ray.origin.y < CIRRUS_Y) {
         float tc;
         vec4 ci = cirrusLayer(ray.origin, ray.dir, ray.tLimit, ray.across, ray.pixelAngle, host.cosTheta,
-                keyLightAt(CIRRUS_Y) * host.light.falloff, host.light.ambient, host.light.haze, tc);
+                keyLightAt(CIRRUS_Y) * host.light.falloff, host.light.ambient, host.light.haze,
+                coronaAt(host.light, 0.0), tc);
         if (ci.a > 0.0) {
             float added = g.transmittance * ci.a;
             g.light += g.transmittance * ci.rgb;
