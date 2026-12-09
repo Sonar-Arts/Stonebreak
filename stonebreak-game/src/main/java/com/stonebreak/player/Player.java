@@ -119,7 +119,7 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
         float speedMultiplier = c.rangerAbilities.getSpeedMultiplier(this,
                 computeIntendedMoveDirection(forward, backward, left, right));
         speedMultiplier *= c.stealth.getMovementMultiplier(this); // stealth movement penalty
-        speedMultiplier *= c.effects.movementMultiplier(); // Speed (the Momentum cantrip)
+        speedMultiplier *= c.effects.movementMultiplier(); // Speed (the Surge cantrip)
         c.movement.processMovement(forward, backward, left, right, jump, shift, crouch, sprinting, speedMultiplier);
     }
 
@@ -691,7 +691,7 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
                 firstPerson ? com.stonebreak.mobs.entities.runes.GestureFx.FIRST_PERSON_SCALE : 1f, firstPerson);
     }
 
-    /** Timed buffs on this player (Speed from the Momentum cantrip). */
+    /** Timed buffs on this player (Speed from the Surge cantrip). */
     public com.stonebreak.player.effects.PlayerEffects getEffects() { return c.effects; }
 
     /** The Arcanist's runes: the fresh and stable pools and the spell slots. */

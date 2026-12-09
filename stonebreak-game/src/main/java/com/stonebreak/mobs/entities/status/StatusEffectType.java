@@ -60,5 +60,11 @@ public enum StatusEffectType {
      * The Vestige has dimmed its eyes: veiled, they no longer glow through, so a player tracking it
      * loses it entirely. {@code magnitude} is unused. Replicated so clients draw the eyes dark.
      */
-    EYES_DARK
+    EYES_DARK,
+    /**
+     * Rotting from a Blight rune spell: damage-over-time. {@code magnitude} is damage per second.
+     * Server-applied only (rune spells are simulated there). The 16th type: it fills the 16-bit
+     * replicated bitset ({@link StatusEffectBits#WIRE_BITS}).
+     */
+    BLIGHTED
 }

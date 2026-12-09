@@ -81,6 +81,7 @@ final class LivingEntityStatusEffects {
 
         float burningTickDamage = 0f;
         float bleedTickDamage = 0f;
+        float blightTickDamage = 0f;
         Iterator<StatusEffect> it = statusEffects.iterator();
         while (it.hasNext()) {
             StatusEffect effect = it.next();
@@ -91,6 +92,9 @@ final class LivingEntityStatusEffects {
             if (dotTick && effect.getType() == StatusEffectType.BLEED) {
                 bleedTickDamage += effect.getMagnitude() * StatusEffect.DOT_TICK_INTERVAL;
             }
+            if (dotTick && effect.getType() == StatusEffectType.BLIGHTED) {
+                blightTickDamage += effect.getMagnitude() * StatusEffect.DOT_TICK_INTERVAL;
+            }
             if (effect.isExpired()) {
                 it.remove();
             }
@@ -98,13 +102,15 @@ final class LivingEntityStatusEffects {
 
         // Combine concurrent DOT ticks into a single damage() call — the 0.5s
         // invulnerability window would otherwise swallow the second application.
-        float totalTickDamage = burningTickDamage + bleedTickDamage;
+        float totalTickDamage = burningTickDamage + bleedTickDamage + blightTickDamage;
         if (totalTickDamage > 0f && owner.alive) {
             DamageSource source;
-            if (bleedTickDamage <= 0f) {
+            if (totalTickDamage == burningTickDamage) {
                 source = DamageSource.FIRE;
-            } else if (burningTickDamage <= 0f) {
+            } else if (totalTickDamage == bleedTickDamage) {
                 source = DamageSource.BLEED;
+            } else if (totalTickDamage == blightTickDamage) {
+                source = DamageSource.ARCANE; // a rune's rot: magical, so Amplified applies
             } else {
                 source = DamageSource.UNKNOWN;
             }

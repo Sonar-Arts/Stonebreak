@@ -17,11 +17,11 @@ public enum PlayerGesture {
      */
     CAST_GUST("cast_gust", 0.6f, 0.9f),
     /**
-     * The Momentum cantrip (Speed buff): the left hand, palm up, opens and lifts while runes are conjured over it, then
+     * The Surge cantrip (Kinetic; Speed buff): the left hand, palm up, opens and lifts while runes are conjured over it, then
      * closes into a fist on them at {@link #releaseSeconds()}, when the buff takes hold (SB_Player states
-     * {@code cast_momentum} / {@code fp_cast_momentum}, authored in the OM project "Runes and spells").
+     * {@code cast_kinetic} / {@code fp_cast_kinetic}, authored in the OM project "Runes and spells").
      */
-    CAST_MOMENTUM("cast_momentum", 0.75f, 1.0f);
+    CAST_KINETIC("cast_kinetic", 0.75f, 1.0f);
 
     private final String clip;
     private final float releaseSeconds;

@@ -3,19 +3,23 @@ package com.stonebreak.player.combat.magic.runes;
 import com.stonebreak.player.combat.magic.MagicSchool;
 
 /**
- * Every rune the game knows. The six elements are the Rules of Runes set; each is also a
- * Resonance pseudo-school. Modifiers shape the element's effect and repeat linearly. A new
+ * Every rune the game knows. The seven elements are the Rules of Runes set (plus Blight); each is
+ * also a Resonance pseudo-school. Modifiers shape the element's effect and repeat linearly. A new
  * rune is a new constant (plus, for an element, an effect in the effect registry).
  *
- * <p>Saved by {@link #name()}, sent over the network by {@link #ordinal()}: append, never reorder.</p>
+ * <p>Saved by {@link #name()} (a renamed rune keeps its old name as an alias in {@link #byName}),
+ * sent over the network by {@link #ordinal()}. The elements stay first and contiguous, because the
+ * Runes screen indexes its tiles and cantrip rows by ordinal; inserting or reordering constants
+ * changes the wire, so it needs a protocol bump.</p>
  */
 public enum RuneType {
     FIRE("Fire", RuneFamily.ELEMENT, 5f, MagicSchool.FIRE, 0xFFE8572A, "Fi"),
     WATER("Water", RuneFamily.ELEMENT, 5f, MagicSchool.WATER, 0xFF3C8DE0, "Wa"),
     ELECTRICITY("Electricity", RuneFamily.ELEMENT, 5f, MagicSchool.ELECTRICITY, 0xFFE8D23A, "El"),
     WIND("Wind", RuneFamily.ELEMENT, 5f, MagicSchool.WIND, 0xFF9AD9B4, "Wi"),
-    MOMENTUM("Momentum", RuneFamily.ELEMENT, 5f, MagicSchool.MOMENTUM, 0xFFB07AD8, "Mo"),
+    KINETIC("Kinetic", RuneFamily.ELEMENT, 5f, MagicSchool.KINETIC, 0xFFB07AD8, "Ki"),
     LUMINOSITY("Luminosity", RuneFamily.ELEMENT, 5f, MagicSchool.LUMINOSITY, 0xFFFFF4C8, "Lu"),
+    BLIGHT("Blight", RuneFamily.ELEMENT, 5f, MagicSchool.BLIGHT, 0xFF8FA83A, "Bl"),
 
     PROJECTILE("Projectile", RuneFamily.MODIFIER, 3f, null, 0xFFB8B8B8, "Pr"),
     RADIUS("Radius", RuneFamily.MODIFIER, 3f, null, 0xFFB8B8B8, "Ra"),
@@ -56,9 +60,13 @@ public enum RuneType {
     /** Short label drawn on the rune's tile. */
     public String glyph() { return glyph; }
 
-    /** The rune with this saved name, or null when unknown (a rune since removed). */
+    /**
+     * The rune with this saved name, or null when unknown (a rune since removed). Old saves name
+     * Kinetic by its former name, Momentum.
+     */
     public static RuneType byName(String name) {
         if (name == null) return null;
+        if (name.equals("MOMENTUM")) return KINETIC;
         for (RuneType t : values()) {
             if (t.name().equals(name)) return t;
         }

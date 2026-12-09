@@ -1942,9 +1942,9 @@
           "has": false
         },
         {
-          "id": "fresh:MOMENTUM",
-          "name": "Momentum",
-          "glyph": "Mo",
+          "id": "fresh:KINETIC",
+          "name": "Kinetic",
+          "glyph": "Ki",
           "color": "#B07AD8",
           "count": "0",
           "has": false
@@ -1954,6 +1954,14 @@
           "name": "Luminosity",
           "glyph": "Lu",
           "color": "#FFF4C8",
+          "count": "0",
+          "has": false
+        },
+        {
+          "id": "fresh:BLIGHT",
+          "name": "Blight",
+          "glyph": "Bl",
+          "color": "#8FA83A",
           "count": "0",
           "has": false
         },
@@ -2024,9 +2032,9 @@
           "has": false
         },
         {
-          "id": "stable:MOMENTUM",
-          "name": "Momentum",
-          "glyph": "Mo",
+          "id": "stable:KINETIC",
+          "name": "Kinetic",
+          "glyph": "Ki",
           "color": "#B07AD8",
           "count": "0",
           "has": false
@@ -2036,6 +2044,14 @@
           "name": "Luminosity",
           "glyph": "Lu",
           "color": "#FFF4C8",
+          "count": "0",
+          "has": false
+        },
+        {
+          "id": "stable:BLIGHT",
+          "name": "Blight",
+          "glyph": "Bl",
+          "color": "#8FA83A",
           "count": "0",
           "has": false
         },
@@ -2106,9 +2122,9 @@
           "has": true
         },
         {
-          "id": "palette:MOMENTUM",
-          "name": "Momentum",
-          "glyph": "Mo",
+          "id": "palette:KINETIC",
+          "name": "Kinetic",
+          "glyph": "Ki",
           "color": "#B07AD8",
           "count": "",
           "has": true
@@ -2120,6 +2136,14 @@
           "color": "#FFF4C8",
           "count": "",
           "has": true
+        },
+        {
+          "id": "palette:BLIGHT",
+          "name": "Blight",
+          "glyph": "Bl",
+          "color": "#8FA83A",
+          "count": "0",
+          "has": false
         },
         {
           "id": "palette:PROJECTILE",
@@ -2238,9 +2262,9 @@
             "chosen": false
           },
           {
-            "id": "cantrip:MOMENTUM",
-            "name": "Nudge (Momentum)",
-            "glyph": "Mo",
+            "id": "cantrip:KINETIC",
+            "name": "Surge (Kinetic)",
+            "glyph": "Ki",
             "color": "#B07AD8",
             "chosen": false
           },
@@ -2249,6 +2273,13 @@
             "name": "Glint (Luminosity)",
             "glyph": "Lu",
             "color": "#FFF4C8",
+            "chosen": false
+          },
+          {
+            "id": "cantrip:BLIGHT",
+            "name": "Rot (Blight)",
+            "glyph": "Bl",
+            "color": "#8FA83A",
             "chosen": false
           }
         ]
@@ -2304,9 +2335,9 @@
             "batch": "0"
           },
           {
-            "id": "rest:MOMENTUM",
-            "name": "Momentum",
-            "glyph": "Mo",
+            "id": "rest:KINETIC",
+            "name": "Kinetic",
+            "glyph": "Ki",
             "color": "#B07AD8",
             "candidates": "0",
             "keep": "0",
@@ -2320,6 +2351,18 @@
             "name": "Luminosity",
             "glyph": "Lu",
             "color": "#FFF4C8",
+            "candidates": "0",
+            "keep": "0",
+            "swapIn": "0",
+            "stored": "0",
+            "swapOut": "0",
+            "batch": "0"
+          },
+          {
+            "id": "rest:BLIGHT",
+            "name": "Blight",
+            "glyph": "Bl",
+            "color": "#8FA83A",
             "candidates": "0",
             "keep": "0",
             "swapIn": "0",

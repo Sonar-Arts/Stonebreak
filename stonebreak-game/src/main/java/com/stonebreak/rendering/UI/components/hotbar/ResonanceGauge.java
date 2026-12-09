@@ -18,7 +18,7 @@ public final class ResonanceGauge implements ClassGauge {
     private static final int PIP_FILLED     = 0xDC9C50E8; // arcane violet
     private static final int PIP_OVERLOADED = 0xDCFFD24A; // hot gold — Overloaded
     private static final int LINE_GAP       = 8;
-    private static final int SPEED_COLOR    = 0xFFD8B0FF; // Momentum lilac — the Speed buff line
+    private static final int SPEED_COLOR    = 0xFFD8B0FF; // Kinetic lilac — the Speed buff line
 
     @Override
     public String classId() {

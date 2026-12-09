@@ -115,8 +115,11 @@ public final class ProtocolVersion {
      *  element:radius:duration:bursts:intensity (was element / element:radius), and a landed rune bolt replicates
      *  its "Impact" visual state.
      *  39 = PlayerStateC2S / PlayerStateS2C carry one more byte: the arm gesture playing (PlayerGesture, e.g. the
-     *  Gust cantrip's wind-up), so every copy of a body starts the cast montage on the same rise. */
-    public static final int CURRENT = 39;
+     *  Gust cantrip's wind-up), so every copy of a body starts the cast montage on the same rise.
+     *  40 = the Blight rune: RuneType gains BLIGHT after LUMINOSITY, so the modifier ordinals (rune spawn metadata,
+     *  slot spellings) moved up one; MOMENTUM is now KINETIC (same ordinal; PlayerGesture CAST_KINETIC); the
+     *  replicated status bitset gains BLIGHTED (bit 15, the last of its 16). */
+    public static final int CURRENT = 40;
 
     private ProtocolVersion() {}
 }

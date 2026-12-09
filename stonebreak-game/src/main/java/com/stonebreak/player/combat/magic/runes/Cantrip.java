@@ -22,8 +22,9 @@ public final class Cantrip {
         NAMES.put(RuneType.WATER, "Splash");
         NAMES.put(RuneType.ELECTRICITY, "Spark");
         NAMES.put(RuneType.WIND, "Gust");
-        NAMES.put(RuneType.MOMENTUM, "Nudge");
+        NAMES.put(RuneType.KINETIC, "Surge");
         NAMES.put(RuneType.LUMINOSITY, "Glint");
+        NAMES.put(RuneType.BLIGHT, "Rot");
     }
 
     private Cantrip() {

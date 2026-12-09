@@ -41,6 +41,17 @@ class LivingEntityStatusEffectTest {
     }
 
     @Test
+    void blightRotsLikeTheOtherDots() {
+        StubMob mob = new StubMob(EntityType.COW);
+        float startHealth = mob.getHealth();
+
+        mob.applyStatusEffect(StatusEffectType.BLIGHTED, 6f, 2f);
+        mob.updateStatusEffects(1.1f); // one full DOT tick elapses
+
+        assertEquals(startHealth - 2f, mob.getHealth(), 1e-3f, "BLIGHTED deals its magnitude each second");
+    }
+
+    @Test
     void aPotencyDebuffIsNeverWeakenedByReapplication() {
         StubMob mob = new StubMob(EntityType.COW);
         mob.applyStatusEffect(StatusEffectType.CRIPPLE, 3f, 0.6f);

@@ -70,6 +70,21 @@ class RunePouchPersistenceTest {
     }
 
     @Test
+    void momentumFromAnOldSaveReadsAsKinetic() {
+        String withRunes = json(PlayerData.builder().runes(sample()).build());
+        String old = Pattern.compile("\"runes\"\\s*:\\s*\\{.*}(\\s*}\\s*)$", Pattern.DOTALL).matcher(withRunes)
+                .replaceFirst("\"runes\": {\"freshRunes\": {\"MOMENTUM\": 2},"
+                        + " \"stableRunes\": {\"MOMENTUM\": 1},"
+                        + " \"spellSlots\": [{\"spelling\": [\"MOMENTUM\", \"PROJECTILE\"]}],"
+                        + " \"cantrip\": \"MOMENTUM\"}$1");
+        RunePouchSnapshot back = read(old).getRunes();
+        assertEquals(KINETIC, back.cantrip(), "Momentum was renamed Kinetic");
+        assertEquals(SpellPattern.of(KINETIC, PROJECTILE), back.slot(0).pattern());
+        assertEquals(RuneCounts.EMPTY.plus(KINETIC, 2), back.fresh());
+        assertEquals(RuneCounts.EMPTY.plus(KINETIC, 1), back.stable());
+    }
+
+    @Test
     void theCantripSurvivesASaveAndOldSavesStartOnFire() {
         assertEquals(LUMINOSITY, read(json(PlayerData.builder().runes(sample()).build())).getRunes().cantrip());
         String withRunes = json(PlayerData.builder().runes(sample()).build());

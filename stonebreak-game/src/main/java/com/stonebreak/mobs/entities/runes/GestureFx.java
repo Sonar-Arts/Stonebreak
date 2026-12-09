@@ -9,7 +9,7 @@ import org.joml.Vector3dc;
 
 /**
  * What a body's cast gesture shows in its hand while it winds up: the Gust cantrip's gust gathering on the open
- * left palm ({@value #GUST_GATHER}), or the Momentum cantrip's runes conjured there ({@value #MOMENTUM_GATHER}), grown
+ * left palm ({@value #GUST_GATHER}), or the Surge cantrip's (Kinetic) runes conjured there ({@value #KINETIC_GATHER}), grown
  * by its {@value #PARAM_CHARGE} parameter as the wind-up nears the release and let go (fading) at the release, when
  * the bolt takes over (or the fist closes on the runes). One per body (the local player, each remote
  * player); client-only, main thread, a no-op while FX are off.
@@ -19,10 +19,10 @@ public final class GestureFx {
     /** The gathering gust: a whirl and wind streaks over the palm (shipped {@code SB_Rune_Wind_Gather.sbfx}). */
     public static final String GUST_GATHER = "stonebreak:rune_wind_gather";
     /**
-     * The Momentum cantrip's runes: sigils circling over the palm until the fist closes on them (shipped
-     * {@code SB_Rune_Momentum_Gather.sbfx}).
+     * The Surge cantrip's (Kinetic) runes: sigils circling over the palm until the fist closes on them (shipped
+     * {@code SB_Rune_Kinetic_Gather.sbfx}).
      */
-    public static final String MOMENTUM_GATHER = "stonebreak:rune_momentum_gather";
+    public static final String KINETIC_GATHER = "stonebreak:rune_kinetic_gather";
     /** Float parameter: 0 at the start of the wind-up, 1 at the throw. */
     public static final String PARAM_CHARGE = "charge";
     /** Float parameter: the gust's size multiplier (1 as authored). */
@@ -93,7 +93,7 @@ public final class GestureFx {
     static String gatherFx(PlayerGesture gesture) {
         return switch (gesture) {
             case CAST_GUST -> GUST_GATHER;
-            case CAST_MOMENTUM -> MOMENTUM_GATHER;
+            case CAST_KINETIC -> KINETIC_GATHER;
             case NONE -> null;
         };
     }

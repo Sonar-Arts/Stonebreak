@@ -34,8 +34,8 @@ public class ArcanistAbilityController {
     private final RuneSpellLauncher launcher;
     /**
      * The cantrips cast with a left-hand gesture, by element: Gust (Wind) winds up before it flies
-     * ({@link PlayerGesture#CAST_GUST}); Momentum conjures runes and closes the fist on them for a Speed buff
-     * ({@link PlayerGesture#CAST_MOMENTUM}). Any other cantrip launches on the press.
+     * ({@link PlayerGesture#CAST_GUST}); Surge (Kinetic) conjures runes and closes the fist on them for a Speed buff
+     * ({@link PlayerGesture#CAST_KINETIC}). Any other cantrip launches on the press.
      */
     private final Map<RuneType, WindupLauncher> windups = new EnumMap<>(RuneType.class);
 
@@ -46,7 +46,7 @@ public class ArcanistAbilityController {
     public ArcanistAbilityController(RuneSpellLauncher launcher) {
         this.launcher = launcher;
         windups.put(RuneType.WIND, new WindupLauncher(launcher, PlayerGesture.CAST_GUST));
-        windups.put(RuneType.MOMENTUM, new WindupLauncher(new SpeedBuffLauncher(), PlayerGesture.CAST_MOMENTUM));
+        windups.put(RuneType.KINETIC, new WindupLauncher(new SpeedBuffLauncher(), PlayerGesture.CAST_KINETIC));
     }
 
     public void update(float deltaTime, Player player) {

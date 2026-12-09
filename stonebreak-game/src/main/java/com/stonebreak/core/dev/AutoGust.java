@@ -20,7 +20,7 @@ import java.util.List;
  * client AND the integrated server, which checks the class itself), then casts the real cantrip twice (first person,
  * then third person) through {@link ArcanistAbilityController#tryCastCantrip}, writing PNGs across each wind-up and
  * throw. Quits when done. OVERWRITES the player's class and stats: run it on a scratch copy of a world. Inert unless
- * set. {@code -Dstonebreak.autogust.element=MOMENTUM} casts another element's cantrip instead (Momentum: the
+ * set. {@code -Dstonebreak.autogust.element=KINETIC} casts another element's cantrip instead (Kinetic's Surge: the
  * conjure-and-fist gesture and its Speed buff).
  */
 public final class AutoGust {

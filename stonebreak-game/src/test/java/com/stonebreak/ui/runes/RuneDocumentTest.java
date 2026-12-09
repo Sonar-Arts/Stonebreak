@@ -128,6 +128,13 @@ class RuneDocumentTest {
             assertEquals(RuneType.WATER, pouch.cantrip(), "chosen anywhere, no crafting spot needed");
             assertFalse(controller.isCantripListOpen(), "a pick closes the list");
             assertFalse(view.instance().q("#cantrip").hasClass("open"));
+
+            // the last element's row (Blight) picks it too
+            click(view, "#cantrip");
+            settle(host, view);
+            click(view, "#cant" + RuneType.BLIGHT.ordinal());
+            settle(host, view);
+            assertEquals(RuneType.BLIGHT, pouch.cantrip(), "every element has a row, Blight included");
             GameUiDocuments.close(view);
         }
     }

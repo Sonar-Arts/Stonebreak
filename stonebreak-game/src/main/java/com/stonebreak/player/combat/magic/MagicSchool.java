@@ -5,7 +5,7 @@ package com.stonebreak.player.combat.magic;
  * Resonance passive (stacks build by varying schools across casts) and will be
  * referenced by future spellcasting classes (Illusionist, Bard, ...).
  *
- * <p>The last six are pseudo-schools, one per rune element: a runic spell belongs to the
+ * <p>The last seven are pseudo-schools, one per rune element: a runic spell belongs to the
  * school of its element rune, so Resonance reads the element of whatever is cast
  * ({@link com.stonebreak.player.combat.magic.runes.RuneType#school()}).</p>
  */
@@ -22,8 +22,9 @@ public enum MagicSchool {
     WATER("Water", "Rune element: drenches and slows"),
     ELECTRICITY("Electricity", "Rune element: shocks"),
     WIND("Wind", "Rune element: gusts"),
-    MOMENTUM("Momentum", "Rune element: force in motion"),
-    LUMINOSITY("Luminosity", "Rune element: light");
+    KINETIC("Kinetic", "Rune element: force in motion"),
+    LUMINOSITY("Luminosity", "Rune element: light"),
+    BLIGHT("Blight", "Rune element: rot and decay");
 
     private final String displayName;
     private final String description;

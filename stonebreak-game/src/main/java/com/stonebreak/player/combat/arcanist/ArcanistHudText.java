@@ -62,7 +62,7 @@ public final class ArcanistHudText {
         return key + " " + name + ": ready";
     }
 
-    /** The Speed buff line (the Momentum cantrip's), e.g. "Speed: 14s"; null while it is off. */
+    /** The Speed buff line (the Surge cantrip's), e.g. "Speed: 14s"; null while it is off. */
     public static String speedStatus(PlayerEffects effects) {
         if (!effects.isActive(PlayerEffectType.SPEED)) return null;
         return PlayerEffectType.SPEED.displayName() + ": " + (int) Math.ceil(effects.remaining(PlayerEffectType.SPEED)) + "s";

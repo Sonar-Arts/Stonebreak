@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import static com.stonebreak.player.PlayerConstants.*;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyFloat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -37,6 +38,16 @@ class ElementEffectsTest {
         LivingEntity strong = mock(LivingEntity.class);
         ElementEffects.of(RuneType.WATER).apply(strong, RUNE_BASE_DAMAGE * 3f);
         verify(strong).applyStatusEffect(StatusEffectType.CRIPPLE, RUNE_WATER_SLOW_DURATION, RUNE_WATER_SLOW_MAGNITUDE);
+    }
+
+    @Test
+    void blightRotsLongerAndWeakerThanABurn() {
+        LivingEntity target = mock(LivingEntity.class);
+        ElementEffects.of(RuneType.BLIGHT).apply(target, 20f);
+        verify(target).applyStatusEffect(StatusEffectType.BLIGHTED, RUNE_BLIGHT_ROT_DURATION,
+                20f * RUNE_BLIGHT_ROT_DPS_FRACTION);
+        assertTrue(RUNE_BLIGHT_ROT_DURATION > RUNE_FIRE_BURN_DURATION, "a rot outlasts a burn");
+        assertTrue(RUNE_BLIGHT_ROT_DPS_FRACTION < RUNE_FIRE_BURN_DPS_FRACTION, "and bites less per second");
     }
 
     @Test

@@ -1,6 +1,8 @@
 package com.stonebreak.mobs.entities.runes;
 
 import static com.stonebreak.player.PlayerConstants.RUNE_BASE_DAMAGE;
+import static com.stonebreak.player.PlayerConstants.RUNE_BLIGHT_ROT_DPS_FRACTION;
+import static com.stonebreak.player.PlayerConstants.RUNE_BLIGHT_ROT_DURATION;
 import static com.stonebreak.player.PlayerConstants.RUNE_FIRE_BURN_DPS_FRACTION;
 import static com.stonebreak.player.PlayerConstants.RUNE_FIRE_BURN_DURATION;
 import static com.stonebreak.player.PlayerConstants.RUNE_WATER_SLOW_DURATION;
@@ -13,8 +15,9 @@ import java.util.EnumMap;
 import java.util.Map;
 
 /**
- * The on-hit effect of each rune element. Fire burns (scaled by the hit) and Water slows (shorter
- * for hits weaker than a base spell, i.e. cantrips); the rest deal plain arcane
+ * The on-hit effect of each rune element. Fire burns and Blight rots (both scaled by the hit; the
+ * rot lasts longer and bites less per second), and Water slows (shorter for hits weaker than a base
+ * spell, i.e. cantrips); the rest deal plain arcane
  * damage until their effects are authored, each one a single entry here.
  */
 public final class ElementEffects {
@@ -27,6 +30,8 @@ public final class ElementEffects {
         // A hit weaker than a base rune spell (a cantrip) slows for proportionally less time.
         EFFECTS.put(RuneType.WATER, (target, damage) -> target.applyStatusEffect(
                 StatusEffectType.CRIPPLE, RUNE_WATER_SLOW_DURATION * strength(damage), RUNE_WATER_SLOW_MAGNITUDE));
+        EFFECTS.put(RuneType.BLIGHT, (target, damage) -> target.applyStatusEffect(
+                StatusEffectType.BLIGHTED, RUNE_BLIGHT_ROT_DURATION, damage * RUNE_BLIGHT_ROT_DPS_FRACTION));
     }
 
     private ElementEffects() {

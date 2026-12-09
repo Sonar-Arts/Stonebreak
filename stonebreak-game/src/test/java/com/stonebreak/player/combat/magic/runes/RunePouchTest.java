@@ -135,10 +135,10 @@ class RunePouchTest {
     @Test
     void theCantripSurvivesARest() {
         RunePouch p = new RunePouch();
-        p.chooseCantrip(MOMENTUM);
+        p.chooseCantrip(KINETIC);
         RestPlan plan = new RestPlan(null, null, RuneCounts.EMPTY.plus(FIRE, RestParams.BASE.batchSize()));
         RunePouchSnapshot rested = RestResolver.resolve(p.snapshot(), plan, RestParams.BASE, 1L,
                 new java.util.SplittableRandom(1));
-        assertEquals(MOMENTUM, rested.cantrip());
+        assertEquals(KINETIC, rested.cantrip());
     }
 }

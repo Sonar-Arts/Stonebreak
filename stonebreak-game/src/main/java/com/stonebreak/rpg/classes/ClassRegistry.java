@@ -338,8 +338,8 @@ public final class ClassRegistry {
         List.of(
             new ClassAbility(
                 "Runic Spelling",
-                "Build spells from runes: an element (Fire, Water, Electricity, Wind, Momentum, "
-                    + "Luminosity) followed by modifiers (Projectile, Radius, Duration, Power), each "
+                "Build spells from runes: an element (Fire, Water, Electricity, Wind, Kinetic, "
+                    + "Luminosity, Blight) followed by modifiers (Projectile, Radius, Duration, Power), each "
                     + "copy adding the same again. Inscribe runes from your pouch onto a spell slot "
                     + "to arm it; casting spends the runes plus mana (the sum of the runes' costs, "
                     + "discounted by INT). Runes refresh when you rest at a campfire or sleep through "
