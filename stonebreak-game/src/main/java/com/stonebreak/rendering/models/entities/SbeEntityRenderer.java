@@ -34,8 +34,6 @@ import java.util.Map;
 
 import static org.lwjgl.system.MemoryUtil.memAlloc;
 import static org.lwjgl.system.MemoryUtil.memFree;
-import com.stonebreak.rendering.gameWorld.UnderwaterFog;
-import com.stonebreak.rendering.gameWorld.weather.WeatherFog;
 
 /**
  * Entity-blind renderer for SBE-driven mobs.
@@ -207,8 +205,7 @@ public final class SbeEntityRenderer {
 
             uniform sampler2D textureSampler;
             uniform vec3 cameraPos;
-            uniform float underwaterFogDensity;
-            uniform vec3 underwaterFogColor;
+            uniform bool u_worldFog; // false for UI previews: no air between the eye and the figure
             uniform float u_ambientLight;
             uniform vec3 u_sunDirection;
             uniform float u_entityLight;
@@ -224,6 +221,10 @@ public final class SbeEntityRenderer {
             + com.openmason.engine.rendering.shadow.ShadowGlsl.FUNCTIONS
             + com.stonebreak.rendering.lighting.PointLightGlsl.UNIFORMS
             + com.stonebreak.rendering.lighting.PointLightGlsl.FUNCTIONS
+            // The engine's fog model (its values come from the frame's fog block, not uniforms), with the
+            // Shade's ground fog as its host layer.
+            + "#define MASON_FOG_HOST_LAYER\n"
+            + com.openmason.engine.rendering.shaders.ShaderResourceLoader.load("/shaders/atmosphere/fog.glsl")
             + GroundFog.glsl()
             + """
             void main() {
@@ -252,15 +253,13 @@ public final class SbeEntityRenderer {
                 vec3 glow = texColor.rgb * 1.6;
                 lit = mix(lit, glow, u_emissive);
 
-                if (underwaterFogDensity > 0.0) {
-                    float dist = length(FragWorldPos - cameraPos);
-                    float fogFactor = clamp(exp(-underwaterFogDensity * dist), 0.0, 1.0);
-                    FragColor = mix(vec4(underwaterFogColor, texColor.a), vec4(lit, texColor.a), fogFactor);
-                } else {
-                    FragColor = vec4(lit, texColor.a);
+                FragColor = vec4(lit, texColor.a);
+                // Everything between the eye and the creature, as the terrain behind it gets it: the
+                // height haze, rain and snow, the far dissolve, and the Shade's night fog on top.
+                // (Underwater the water's volume is the underwater pass's, over the whole frame.)
+                if (u_worldFog) {
+                    FragColor.rgb = masonApplyFog(FragColor.rgb, FragWorldPos - cameraPos);
                 }
-                // The Shade's night fog, as the terrain behind the creature gets it.
-                FragColor.rgb = applyGroundFog(FragColor.rgb, cameraPos, FragWorldPos - cameraPos);
                 // Glowing parts cut through the fog — eyes in the dark.
                 FragColor.rgb = mix(FragColor.rgb, glow, u_emissive * 0.5);
 
@@ -284,8 +283,7 @@ public final class SbeEntityRenderer {
             shader.createUniform("projection");
             shader.createUniform("textureSampler");
             shader.createUniform("cameraPos");
-            shader.createUniform("underwaterFogDensity");
-            shader.createUniform("underwaterFogColor");
+            shader.createUniform("u_worldFog");
             shader.createUniform("u_jointPalette");
             shader.createUniform("u_skinned");
             shader.createUniform("u_skinInfluences");
@@ -499,27 +497,14 @@ public final class SbeEntityRenderer {
         shader.setUniform("projection", projectionMatrix);
         shader.setUniform("textureSampler", 0);
 
-        float fogDensity = 0.0f;
-        Vector3f fogColor = new Vector3f(0.1f, 0.3f, 0.5f);
-        if (world != null && cameraPos != null
-                && world.isPositionUnderwater((long) Math.floor(cameraPos.x()),
-                        (long) Math.floor(cameraPos.y()), (long) Math.floor(cameraPos.z()))) {
-            // The water's volume is the underwater pass's, over the whole frame
-            // (see UnderwaterFog): the shader adds none of its own.
-            fogDensity = UnderwaterFog.SHADER_FOG_DENSITY;
-        } else if (cameraPos != null && !uiPreviewLighting) {
-            // Rain and snow fog, as the terrain behind the entity gets it.
-            fogDensity = WeatherFog.density();
-            WeatherFog.color(fogColor);
-        }
-        // cameraPos arrives in world coordinates (the underwater probe above needs
-        // it that way); the shader differences it against a render-space fragment
-        // position, so it crosses over here.
+        // cameraPos arrives in world coordinates; the shader differences it against a
+        // render-space fragment position, so it crosses over here.
         shader.setUniform("cameraPos", cameraPos != null
                 ? RenderOrigin.toRender(cameraPos, new Vector3f())
                 : new Vector3f());
-        shader.setUniform("underwaterFogDensity", fogDensity);
-        shader.setUniform("underwaterFogColor", fogColor);
+        // The air between the eye and the entity is the frame's fog block's (AtmosphereFog); a UI
+        // preview has none.
+        shader.setUniform("u_worldFog", cameraPos != null && !uiPreviewLighting);
         if (groundFog != null && !uiPreviewLighting) {
             groundFog.applyTo(shader);
         } else {
@@ -779,7 +764,7 @@ public final class SbeEntityRenderer {
     }
 
     /** Layered flat-coloured variant — see {@link #render(EntityAsset, String, AnimState,
-     * Vector3f, float, Vector3f, Matrix4f, Matrix4f, com.stonebreak.world.World, Vector3f,
+     * Vector3f, float, Vector3f, Matrix4f, Matrix4f, com.stonebreak.world.World, org.joml.Vector3dc,
      * float, float)}. */
     public void renderColored(EntityAsset asset, String variantName, AnimState anim,
                               Vector3f position, float yawDegrees,
@@ -792,7 +777,7 @@ public final class SbeEntityRenderer {
     /**
      * Matrix-based flat-coloured entry point — see the matrix-based
      * {@link #render(EntityAsset, String, AnimState, Matrix4f, Matrix4f,
-     * Matrix4f, com.stonebreak.world.World, Vector3f, float, float)}.
+     * Matrix4f, com.stonebreak.world.World, org.joml.Vector3dc, float, float)}.
      */
     public void renderColored(EntityAsset asset, String variantName, AnimState anim,
                               Matrix4f baseMatrix, Matrix4f viewMatrix, Matrix4f projectionMatrix,

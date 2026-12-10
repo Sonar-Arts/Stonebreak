@@ -27,7 +27,7 @@
 // forward, so the low, dim, reddened beam lines the clouds near the sun in gold, and the
 // clouds opposite send back far less of it. There the blue dusk sky lights them instead, and
 // they read pastel pink to grey (sunsetFalloff). Haze and skylight follow the sky behind each
-// cloud, gold only where it is gold (sunset_fog.glsl).
+// cloud, gold only where it is gold (the engine's fog.glsl masonFogHorizonFrom).
 //
 // Above the slab hangs the mid deck (mid_deck.glsl, marchMidDeck): a thin band of altostratus
 // and altocumulus with clear air between it and the low clouds, and pale trails of virga under
@@ -97,9 +97,8 @@ float volLightEntry(vec3 p, vec3 dir, int light) {
 
 #ifndef VOL_LIGHT_BAKE
 
-#include "/shaders/weather/precip_fog.glsl"
+#include "/shaders/atmosphere/fog.glsl"
 #include "/shaders/world/ground_fog.glsl"
-#include "/shaders/world/sunset_fog.glsl"
 
 uniform vec3 u_sunColor;        // the key light on the cirrus, the highest cloud (its warmth gates sunsetFalloff)
 // The key light by height (CloudSunlight): u_keyLutBottom..u_keyLutTop in
@@ -520,8 +519,8 @@ VolHostRay volRayBegin(VolRay ray) {
     h.light.powder = 0.6 * (0.5 - 0.5 * h.cosTheta);
     h.light.falloff = sunsetFalloff(h.cosTheta);
     // The sky behind the cloud, and the light it casts on it.
-    h.light.haze = horizonFogColor(u_hazeColor, rd);
-    h.light.ambient = mix(u_ambientClear, u_ambientColor, min(sunsetFogWeight(rd), 1.0));
+    h.light.haze = masonFogHorizonFrom(u_hazeColor, rd);
+    h.light.ambient = mix(u_ambientClear, u_ambientColor, min(masonSunsetWeight(rd), 1.0));
     return h;
 }
 
@@ -591,7 +590,7 @@ void volAfter(VolRay ray, VolHostRay host, inout VolGathered g) {
 // fog (WeatherEffects), so the rain stays behind the cloud. The Shade's ground fog the same
 // way, so cloud seen from inside it is fogged like the sky around it (ground_fog_sky.frag).
 void volFinish(VolRay ray, VolHostRay host, inout VolGathered g) {
-    vec4 fog = precipFog(ray.origin, ray.dir, host.tFog);
+    vec4 fog = masonFogMedium(host.tFog);
     g.light = g.light * fog.a + fog.rgb * (1.0 - g.transmittance);
     fog = groundFog(ray.origin, ray.dir, host.tFog);
     g.light = g.light * fog.a + fog.rgb * (1.0 - g.transmittance);

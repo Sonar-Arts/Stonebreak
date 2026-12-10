@@ -1,5 +1,8 @@
 package com.stonebreak.rendering.lighting;
 
+import com.openmason.engine.atmosphere.CelestialState;
+import com.openmason.engine.atmosphere.SkyCurves;
+import com.openmason.engine.atmosphere.SkyTrack;
 import com.stonebreak.world.MoonCycle;
 import com.stonebreak.world.TimeOfDay;
 import org.joml.Vector3f;
@@ -226,6 +229,33 @@ public record SkyLight(
      */
     static final float PAINTED_FROM = 22f, PAINTED_FULL = 12f, PAINTED_UNTIL = -6f, PAINTED_GONE = -12f;
 
+    /**
+     * The sky's colour by the sun's elevation, as data for the engine's sky model (OpenMason #125): the night
+     * (astronomical dusk, moonless: the engine moves that key toward the full-moon colour by the moon's light),
+     * nautical and civil twilight, the day, each eased into from the stop before.
+     */
+    private static SkyTrack ramp(Vector3f night, Vector3f nautical, Vector3f civil, Vector3f day) {
+        return SkyTrack.of(
+                SkyTrack.key(ASTRONOMICAL, night.x, night.y, night.z, SkyTrack.Ease.LINEAR),
+                SkyTrack.key(NAUTICAL, nautical.x, nautical.y, nautical.z, SkyTrack.Ease.SMOOTH),
+                SkyTrack.key(CIVIL, civil.x, civil.y, civil.z, SkyTrack.Ease.SMOOTH),
+                SkyTrack.key(DAY, day.x, day.y, day.z, SkyTrack.Ease.SMOOTH));
+    }
+
+    private static float[] rgb(Vector3f c) {
+        return new float[] {c.x, c.y, c.z};
+    }
+
+    /** Built on first use: the engine's native library evaluates them. */
+    private static final class Curves {
+        static final SkyCurves SKY = new SkyCurves(TimeOfDay.AMBIENT_CURVE,
+                ramp(NEW_MOON_ZENITH, NAUTICAL_ZENITH, CIVIL_ZENITH, DAY_ZENITH),
+                ramp(NEW_MOON_HORIZON, NAUTICAL_HORIZON, CIVIL_HORIZON, DAY_HORIZON),
+                rgb(FULL_MOON_ZENITH), rgb(FULL_MOON_HORIZON),
+                // The moon lights the sky only while it is up, and fully only once clear of the horizon.
+                -0.05f, 0.2f);
+    }
+
     private static SkyLight last;
     private static long lastTicks = Long.MIN_VALUE;
 
@@ -261,13 +291,14 @@ public record SkyLight(
     static SkyLight compute(Vector3f sunDir, Vector3f moonDir, float phase, float dayAmbient) {
         float sunElevation = (float) Math.toDegrees(Math.asin(Math.clamp(sunDir.y, -1f, 1f)));
 
-        // The moon lights the sky only while it is up, and fully only once clear of the horizon.
-        float moonLight = MoonCycle.relativeBrightness(phase) * smoothstep(-0.05f, 0.2f, moonDir.y);
-        Vector3f nightZenith = lerp(NEW_MOON_ZENITH, FULL_MOON_ZENITH, moonLight);
-        Vector3f nightHorizon = lerp(NEW_MOON_HORIZON, FULL_MOON_HORIZON, moonLight);
-
-        Vector3f zenith = ramp(sunElevation, nightZenith, NAUTICAL_ZENITH, CIVIL_ZENITH, DAY_ZENITH);
-        Vector3f horizon = ramp(sunElevation, nightHorizon, NAUTICAL_HORIZON, CIVIL_HORIZON, DAY_HORIZON);
+        // The engine's sky model: the moon's light, and the palette's ramps at this sun (Curves).
+        SkyCurves.Light light = Curves.SKY.at(new CelestialState(0L, 0L, 0f, 0f,
+                sunDir.x, sunDir.y, sunDir.z, moonDir.x, moonDir.y, moonDir.z, 0f, 0f, 0f,
+                sunElevation, phase, MoonCycle.elongation(phase), MoonCycle.illuminatedFraction(phase),
+                MoonCycle.relativeBrightness(phase)));
+        float moonLight = light.moonLight();
+        Vector3f zenith = new Vector3f(light.zenith());
+        Vector3f horizon = new Vector3f(light.horizon());
 
         // The golden hour: grown in like the pre-moon sunset as the sun nears the
         // horizon, then drawn back toward it once it is down. At dawn, the same backwards.
@@ -415,17 +446,6 @@ public record SkyLight(
         return lerp(SUNSET_H_AWAY, SUNSET_H_SUN, 0.5f + 0.5f * toward);
     }
 
-
-    /** Night → nautical → civil → day across the sun's elevation in degrees. */
-    private static Vector3f ramp(float elevation, Vector3f night, Vector3f nautical, Vector3f civil, Vector3f day) {
-        if (elevation <= NAUTICAL) {
-            return lerp(night, nautical, smoothstep(ASTRONOMICAL, NAUTICAL, elevation));
-        }
-        if (elevation <= CIVIL) {
-            return lerp(nautical, civil, smoothstep(NAUTICAL, CIVIL, elevation));
-        }
-        return lerp(civil, day, smoothstep(CIVIL, DAY, elevation));
-    }
 
     /** Rec. 601-ish weights, as the weather code measures brightness. */
     public static float luminance(Vector3f c) {

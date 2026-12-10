@@ -46,7 +46,7 @@ class WorldShaderSourceTest {
                 "u_isText", "u_transformUVsForItem", "u_atlasUVOffset", "u_atlasUVScale", "u_renderPass",
                 "u_isUIElement", "u_cameraPos", "u_underwaterFogDensity", "u_underwaterFogColor",
                 "u_ambientLight", "u_sunDirection", "u_viewPos", "u_playerLight", "u_lodFade",
-                "u_fogColor", "u_fogStart", "u_fogEnd", "u_shadowMap", "u_shadowsEnabled" }) {
+                "u_shadowMap", "u_shadowsEnabled" }) {
             assertTrue(combined.contains("uniform ") && combined.contains(uniform),
                     "shader source is missing uniform " + uniform);
         }

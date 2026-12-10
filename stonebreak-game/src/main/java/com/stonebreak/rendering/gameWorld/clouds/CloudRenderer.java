@@ -8,7 +8,7 @@ import com.openmason.engine.rendering.shaders.ShaderResourceLoader;
 import com.openmason.engine.rendering.volume.VolumeFrame;
 import com.openmason.engine.rendering.volume.VolumeSettings;
 import com.openmason.engine.rendering.volume.VolumeSources;
-import com.stonebreak.rendering.gameWorld.SunsetFog;
+import com.stonebreak.rendering.gameWorld.fog.SunsetFog;
 import com.stonebreak.rendering.gameWorld.fog.GroundFog;
 import com.stonebreak.rendering.gameWorld.weather.PrecipitationFog;
 import com.stonebreak.rendering.lighting.SkyLight;
@@ -312,8 +312,6 @@ public final class CloudRenderer {
         march.setVec3("u_ambientColor", ambientColor(sky, skyColor, ambientLight, ambientColor));
         march.setVec3("u_ambientClear", ambientColor(sky, clearSkyColor, ambientLight, ambientClear));
         march.setVec3("u_hazeColor", clearSkyColor);
-        SunsetFog.applyTo(march);
-        fog.applyTo(march);
         groundFog.applyTo(march);
         march.setFloat("u_fadeStart", fadeStart);
         march.setFloat("u_fadeEnd", fadeEnd);

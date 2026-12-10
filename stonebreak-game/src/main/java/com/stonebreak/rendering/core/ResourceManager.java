@@ -104,17 +104,7 @@ public class ResourceManager {
         // pass sets it per node and restores 1.0 before the next pass.
         shaderProgram.createUniform("u_lodFade");
         shaderProgram.setUniform("u_lodFade", 1.0f);
-        // Atmospheric distance fog — fogEnd <= fogStart disables; WorldRenderer
-        // sets these per frame (sky color + LOD ring bounds).
-        shaderProgram.createUniform("u_fogColor");
-        shaderProgram.createUniform("u_fogStart");
-        shaderProgram.createUniform("u_fogEnd");
-        // Cylinder by default (atmospheric haze); the underwater fog turns this
-        // on so the volume closes in overhead and underfoot too.
-        shaderProgram.createUniform("u_fogSpherical");
-        shaderProgram.setUniform("u_fogStart", 0.0f);
-        shaderProgram.setUniform("u_fogEnd", 0.0f);
-        shaderProgram.setUniform("u_fogSpherical", false);
+        // Fog: the engine's fog block (/shaders/atmosphere/fog.glsl), no uniforms of this program's.
         // Shadow map sampler MUST be moved off unit 0 immediately: it is a
         // sampler2DArrayShadow, and leaving it on the same unit as the 2D
         // texture_sampler makes every draw GL_INVALID_OPERATION on strict

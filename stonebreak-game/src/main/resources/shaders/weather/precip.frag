@@ -7,7 +7,7 @@
 // between it and the eye like everything else. Cloud nearer than the lane
 // hides it (clouds_in_front.glsl): rain drew over the clouds before.
 
-#include "/shaders/weather/precip_fog.glsl"
+#include "/shaders/atmosphere/fog.glsl"
 #include "/shaders/clouds/clouds_in_front.glsl"
 
 in vec2 vUv;
@@ -49,7 +49,7 @@ void main() {
     float fade = smoothstep(uFade.x, uFade.y, vDist) * (1.0 - smoothstep(uRadius * 0.6, uRadius, vDist));
     float coverage = min(uDensity * width / drawn, 1.0);
     float alpha = across * along * intensity * mix(0.32, 0.9, snow) * fade * coverage
-            * precipFog(vec3(0.0), vec3(0.0, 1.0, 0.0), vEyeDist).a;
+            * masonFogMedium(vEyeDist).a;
     if (alpha < 0.01) discard;
 
     vec3 color = mix(vec3(0.62, 0.68, 0.78), vec3(0.96), snow) * mix(0.25, 1.0, clamp(uAmbient, 0.0, 1.0));
