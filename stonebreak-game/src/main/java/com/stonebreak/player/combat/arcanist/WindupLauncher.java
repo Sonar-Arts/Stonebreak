@@ -43,7 +43,7 @@ final class WindupLauncher implements RuneSpellLauncher {
         if (pending != null && elapsed >= gesture.releaseSeconds()) {
             RuneEffect effect = pending;
             pending = null;
-            inner.launchFromHand(caster, effect);
+            inner.launchFromHand(caster, effect, gesture.hand());
         }
         if (elapsed >= gesture.seconds() + REST_SECONDS) elapsed = -1f;
     }

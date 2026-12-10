@@ -42,12 +42,13 @@ final class GlowCubeRenderer {
 
     /**
      * Elements whose rune bolt is drawn by its trail FX alone while particles are on: the gust is its trail's whirl,
-     * and rot is a knot of murk (a blight stains, it doesn't glow; the additive cube read as a yellow square flashing
-     * over the caster's view as it left the hand).
+     * rot is a knot of murk (a blight stains, it doesn't glow; the additive cube read as a yellow square flashing
+     * over the caster's view as it left the hand), and a spark is a crackling ball of arcs (a cube in it read as an orb).
      */
     static boolean trailIsTheBolt(com.stonebreak.player.combat.magic.runes.RuneType element) {
         return element == com.stonebreak.player.combat.magic.runes.RuneType.WIND
-                || element == com.stonebreak.player.combat.magic.runes.RuneType.BLIGHT;
+                || element == com.stonebreak.player.combat.magic.runes.RuneType.BLIGHT
+                || element == com.stonebreak.player.combat.magic.runes.RuneType.ELECTRICITY;
     }
 
     /** Whether this renderer draws the given entity type. */

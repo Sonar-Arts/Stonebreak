@@ -200,6 +200,37 @@ class ArcanistRuneCastTest {
     }
 
     @Test
+    void sparkSnapsThenFiresOffTheFingerGun() {
+        withArcanist(true, p -> {
+            assertTrue(p.getRunePouch().chooseCantrip(RuneType.ELECTRICITY));
+            List<PlayerGesture.Hand> hands = new ArrayList<>();
+            ArcanistAbilityController arcanist = new ArcanistAbilityController(new RuneSpellLauncher() {
+                @Override
+                public boolean launch(Player caster, RuneEffect e) {
+                    return launched.add(e);
+                }
+
+                @Override
+                public boolean launchFromHand(Player caster, RuneEffect e, PlayerGesture.Hand hand) {
+                    hands.add(hand);
+                    return launched.add(e);
+                }
+            });
+            float release = PlayerGesture.CAST_SPARK.releaseSeconds();
+
+            assertTrue(arcanist.tryCastCantrip(p));
+            assertEquals(PlayerGesture.CAST_SPARK, arcanist.gesture());
+            arcanist.update(release * 0.95f, p);
+            assertTrue(launched.isEmpty(), "the snap comes first");
+            arcanist.update(release * 0.1f, p);
+            assertEquals(1, launched.size(), "fired as the finger gun points");
+            assertEquals(RuneType.ELECTRICITY, launched.get(0).element());
+            assertEquals(List.of(PlayerGesture.Hand.INDEX_TIP), hands, "off the fingertip, not the palm");
+            assertEquals(PlayerGesture.CAST_SPARK, arcanist.gesture(), "the point is held after the shot");
+        });
+    }
+
+    @Test
     void surgeClosesTheFistOnItsRunesForSpeed() {
         withArcanist(true, p -> {
             assertTrue(p.getRunePouch().chooseCantrip(RuneType.KINETIC));

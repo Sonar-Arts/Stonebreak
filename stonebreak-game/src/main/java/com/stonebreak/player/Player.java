@@ -684,8 +684,7 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
     void updateGestureFx(float dt) {
         com.stonebreak.player.animation.PlayerGesture g = gesture();
         org.joml.Vector3d palm = g == com.stonebreak.player.animation.PlayerGesture.NONE ? null
-                : com.stonebreak.rendering.models.entities.BodySockets.leftPalm(this,
-                        com.stonebreak.mobs.entities.runes.GestureFx.ON_PALM, new org.joml.Vector3d());
+                : com.stonebreak.mobs.entities.runes.GestureFx.gatherPoint(this, g, new org.joml.Vector3d());
         boolean firstPerson = activeFirstPersonPose() != null;
         gestureFx.update(dt, g, palm,
                 firstPerson ? com.stonebreak.mobs.entities.runes.GestureFx.FIRST_PERSON_SCALE : 1f, firstPerson);

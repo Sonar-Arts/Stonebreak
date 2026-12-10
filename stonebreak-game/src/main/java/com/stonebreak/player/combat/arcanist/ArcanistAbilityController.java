@@ -36,7 +36,8 @@ public class ArcanistAbilityController {
      * The cantrips cast with a left-hand gesture, by element: Gust (Wind) winds up before it flies
      * ({@link PlayerGesture#CAST_GUST}); Surge (Kinetic) conjures runes and closes the fist on them for a Speed buff
      * ({@link PlayerGesture#CAST_KINETIC}); Rot (Blight) strains its grip around the rot and lets it go
-     * ({@link PlayerGesture#CAST_ROT}). Any other cantrip launches on the press.
+     * ({@link PlayerGesture#CAST_ROT}); Spark (Electricity) snaps and fires off the tip of a finger gun
+     * ({@link PlayerGesture#CAST_SPARK}). Any other cantrip launches on the press.
      */
     private final Map<RuneType, WindupLauncher> windups = new EnumMap<>(RuneType.class);
 
@@ -49,6 +50,7 @@ public class ArcanistAbilityController {
         windups.put(RuneType.WIND, new WindupLauncher(launcher, PlayerGesture.CAST_GUST));
         windups.put(RuneType.KINETIC, new WindupLauncher(new SpeedBuffLauncher(), PlayerGesture.CAST_KINETIC));
         windups.put(RuneType.BLIGHT, new WindupLauncher(launcher, PlayerGesture.CAST_ROT));
+        windups.put(RuneType.ELECTRICITY, new WindupLauncher(launcher, PlayerGesture.CAST_SPARK));
     }
 
     public void update(float deltaTime, Player player) {

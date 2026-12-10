@@ -10,7 +10,8 @@ import org.joml.Vector3dc;
 /**
  * What a body's cast gesture shows in its hand while it winds up: the Gust cantrip's gust gathering on the open
  * left palm ({@value #GUST_GATHER}), the Surge cantrip's (Kinetic) runes conjured there ({@value #KINETIC_GATHER}), or the Rot
- * cantrip's (Blight) murk held in the curling fingers ({@value #BLIGHT_GATHER}), grown
+ * cantrip's (Blight) murk held in the curling fingers ({@value #BLIGHT_GATHER}), or the Spark cantrip's (Electricity)
+ * sparks crackling by the palm from the snap on ({@value #SPARK_GATHER}), grown
  * by its {@value #PARAM_CHARGE} parameter as the wind-up nears the release and let go (fading) at the release, when
  * the bolt takes over (or the fist closes on the runes). One per body (the local player, each remote
  * player); client-only, main thread, a no-op while FX are off.
@@ -29,6 +30,11 @@ public final class GestureFx {
      * tightens as the grip closes (shipped {@code SB_Rune_Blight_Gather.sbfx}).
      */
     public static final String BLIGHT_GATHER = "stonebreak:rune_blight_gather";
+    /**
+     * The Spark cantrip's (Electricity) charge: a tight ball of sparks that crackles into being close to the palm on
+     * the snap and rides the swing into the finger gun (shipped {@code SB_Rune_Electricity_Gather.sbfx}); the bolt leaves the fingertip.
+     */
+    public static final String SPARK_GATHER = "stonebreak:rune_electricity_gather";
     /** Float parameter: 0 at the start of the wind-up, 1 at the throw. */
     public static final String PARAM_CHARGE = "charge";
     /** Float parameter: the gust's size multiplier (1 as authored). */
@@ -43,6 +49,8 @@ public final class GestureFx {
      * through the wind-up): the whirl rests on the palm.
      */
     public static final double ON_PALM = 0.04;
+    /** How far past the index fingertip a gathering reaching for it aims, blocks (clear of the finger). */
+    public static final double PAST_FINGERTIP = 0.02;
     private static final float FADE = 0.12f;
 
     private final HeldFx held = new HeldFx();
@@ -71,6 +79,7 @@ public final class GestureFx {
             held.end(FADE);
             return;
         }
+        if (time < gesture.gatherFromSeconds()) return; // not yet: it shows up later in the wind-up (the Spark's snap)
         if (firstPerson != this.firstPerson) {
             held.end(0f); // the view changed mid-gesture: the gust moves to the other pass
             this.firstPerson = firstPerson;
@@ -85,7 +94,9 @@ public final class GestureFx {
         } else {
             fx.move(x, y, z);
         }
-        FxParams.setFloat(fx, fx.system(), PARAM_CHARGE, Math.clamp(time / gesture.releaseSeconds(), 0f, 1f));
+        float from = gesture.gatherFromSeconds();
+        FxParams.setFloat(fx, fx.system(), PARAM_CHARGE,
+                Math.clamp((time - from) / (gesture.releaseSeconds() - from), 0f, 1f));
         FxParams.setFloat(fx, fx.system(), PARAM_SCALE, scale);
     }
 
@@ -101,7 +112,22 @@ public final class GestureFx {
             case CAST_GUST -> GUST_GATHER;
             case CAST_KINETIC -> KINETIC_GATHER;
             case CAST_ROT -> BLIGHT_GATHER;
+            case CAST_SPARK -> SPARK_GATHER;
             case NONE -> null;
         };
+    }
+
+    /** Where {@code gesture}'s gathering sits in the local player's left hand as seen (its gather reach), or null. */
+    public static org.joml.Vector3d gatherPoint(com.stonebreak.player.Player player, PlayerGesture gesture,
+                                                org.joml.Vector3d dest) {
+        return com.stonebreak.rendering.models.entities.BodySockets.leftHand(player, gesture.gatherReach(), ON_PALM,
+                PAST_FINGERTIP, dest);
+    }
+
+    /** {@link #gatherPoint(com.stonebreak.player.Player, PlayerGesture, org.joml.Vector3d)} on a remote body. */
+    public static org.joml.Vector3d gatherPoint(com.stonebreak.mobs.entities.RemotePlayer rp, PlayerGesture gesture,
+                                                org.joml.Vector3d dest) {
+        return com.stonebreak.rendering.models.entities.BodySockets.leftHand(rp, gesture.gatherReach(), ON_PALM,
+                PAST_FINGERTIP, dest);
     }
 }

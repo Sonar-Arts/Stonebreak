@@ -5,6 +5,7 @@ import com.stonebreak.mobs.entities.EntityManager;
 import com.stonebreak.network.MultiplayerSession;
 import com.stonebreak.network.packet.entity.ProjectileSpawnC2S;
 import com.stonebreak.player.Player;
+import com.stonebreak.player.animation.PlayerGesture;
 import com.stonebreak.player.combat.magic.runes.RuneEffect;
 import com.stonebreak.rendering.models.entities.BodySockets;
 import org.joml.Vector3d;
@@ -43,12 +44,16 @@ public final class NetworkRuneLauncher implements RuneSpellLauncher {
     }
 
     /**
-     * A bolt leaves the left palm as the caster sees it (first-person hand, else the body's), aimed to cross the
-     * crosshair line at the bolt's reach so it lands where the eye aims; without a posed hand, from the eye.
+     * A bolt leaves the left hand as the caster sees it (first-person hand, else the body's): the palm, or the index
+     * fingertip of a finger gun; aimed to cross the crosshair line at the bolt's reach so it lands where the eye aims;
+     * without a posed hand, from the eye.
      */
     @Override
-    public boolean launchFromHand(Player caster, RuneEffect e) {
-        Vector3d palm = e.isBolt() ? BodySockets.viewedPoint(caster, BodySockets.PALM_LEFT, new Vector3d()) : null;
+    public boolean launchFromHand(Player caster, RuneEffect e, PlayerGesture.Hand hand) {
+        Vector3d palm = !e.isBolt() ? null
+                : hand == PlayerGesture.Hand.INDEX_TIP
+                ? BodySockets.leftIndexTip(caster, FINGERTIP_MUZZLE, new Vector3d())
+                : BodySockets.viewedPoint(caster, BodySockets.PALM_LEFT, new Vector3d());
         if (palm == null) return launch(caster, e);
         Vector3f aim = caster.getRaycastEngine().aimDirection();
         float reach = Math.max(e.range(), HAND_AIM_MIN_REACH);
@@ -59,6 +64,9 @@ public final class NetworkRuneLauncher implements RuneSpellLauncher {
         if (dir.lengthSquared() < 1e-6f) return launch(caster, e);
         return launchBolt(palm, dir.normalize(), e);
     }
+
+    /** How far past the index fingertip a finger gun's bolt starts, blocks (clear of the drawn finger). */
+    private static final double FINGERTIP_MUZZLE = 0.03;
 
     /** Where a hand-launched bolt's aim crosses the crosshair line at the least, blocks (short-reach spells). */
     private static final float HAND_AIM_MIN_REACH = 8f;

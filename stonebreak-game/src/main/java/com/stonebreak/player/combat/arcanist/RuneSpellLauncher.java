@@ -1,6 +1,7 @@
 package com.stonebreak.player.combat.arcanist;
 
 import com.stonebreak.player.Player;
+import com.stonebreak.player.animation.PlayerGesture;
 import com.stonebreak.player.combat.magic.runes.RuneEffect;
 
 /** Puts a cast runic spell into the world. The seam that keeps the cast path free of networking. */
@@ -11,10 +12,11 @@ public interface RuneSpellLauncher {
     boolean launch(Player caster, RuneEffect effect);
 
     /**
-     * Launches {@code effect} out of the caster's left hand (a wind-up gesture's release), aimed where the caster
-     * aims; a launcher that knows no hands launches it as {@link #launch} does.
+     * Launches {@code effect} out of the caster's left hand (a wind-up gesture's release) at {@code hand} (the palm, or
+     * a finger gun's fingertip), aimed where the caster aims; a launcher that knows no hands launches it as
+     * {@link #launch} does.
      */
-    default boolean launchFromHand(Player caster, RuneEffect effect) {
+    default boolean launchFromHand(Player caster, RuneEffect effect, PlayerGesture.Hand hand) {
         return launch(caster, effect);
     }
 }

@@ -371,8 +371,7 @@ public class RemotePlayer extends LivingEntity {
             com.stonebreak.audio.PlayerSounds.playStepAt(world, position);
         }
         gestureFx.update(deltaTime, gesture, gesture == com.stonebreak.player.animation.PlayerGesture.NONE ? null
-                : com.stonebreak.rendering.models.entities.BodySockets.leftPalm(this,
-                        com.stonebreak.mobs.entities.runes.GestureFx.ON_PALM, new Vector3d()), 1f, false);
+                : com.stonebreak.mobs.entities.runes.GestureFx.gatherPoint(this, gesture, new Vector3d()), 1f, false);
     }
 
     @Override
