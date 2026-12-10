@@ -13,17 +13,28 @@ public final class StatusEffect {
     private float remainingDuration;
     private float magnitude;
     private float tickAccumulator;
+    /** The player credited with this effect's DOT ticks (damage number, kill XP), or {@link #NO_CREDIT}. */
+    private int creditPlayerId;
+
+    /** {@link #getCreditPlayerId()} of an effect no player is credited with (environment, mobs). */
+    public static final int NO_CREDIT = -1;
 
     public StatusEffect(StatusEffectType type, float duration, float magnitude) {
+        this(type, duration, magnitude, NO_CREDIT);
+    }
+
+    public StatusEffect(StatusEffectType type, float duration, float magnitude, int creditPlayerId) {
         this.type = type;
         this.remainingDuration = duration;
         this.magnitude = magnitude;
         this.tickAccumulator = 0f;
+        this.creditPlayerId = creditPlayerId;
     }
 
     public StatusEffectType getType() { return type; }
     public float getMagnitude() { return magnitude; }
     public boolean isExpired() { return remainingDuration <= 0f; }
+    public int getCreditPlayerId() { return creditPlayerId; }
 
     /**
      * Reapplies this effect: the remaining duration is extended (never shortened) and the
@@ -34,6 +45,14 @@ public final class StatusEffect {
     public void refresh(float duration, float magnitude) {
         this.remainingDuration = Math.max(this.remainingDuration, duration);
         this.magnitude = magnitude;
+    }
+
+    /** As {@link #refresh(float, float)}; a credited re-application also takes over the credit. */
+    public void refresh(float duration, float magnitude, int creditPlayerId) {
+        refresh(duration, magnitude);
+        if (creditPlayerId != NO_CREDIT) {
+            this.creditPlayerId = creditPlayerId;
+        }
     }
 
     /** Advances the effect's clock. Returns true once per elapsed DOT tick interval (for DOT effects). */

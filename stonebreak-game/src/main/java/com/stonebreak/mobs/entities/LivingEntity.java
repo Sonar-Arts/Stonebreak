@@ -305,6 +305,18 @@ public abstract class LivingEntity extends Entity {
         return combat.damage(amount, source, source.defaultDamageType(), NO_WEAPON, null, true, kind);
     }
 
+    /**
+     * One damage-over-time tick (burn, bleed, rot). It has an invulnerability window of its own, so a
+     * tick and a direct hit of the same source never swallow each other. Never credits the local
+     * player: on the server this ticks the real mob, where that would resolve the HOST's Player.
+     */
+    void damageOverTime(float amount, DamageSource source) {
+        combat.damage(amount, source, source.defaultDamageType(), DOT_TICK, null, false, HitKind.ABILITY);
+    }
+
+    /** The {@code weaponId} of a {@link #damageOverTime} tick: its own invulnerability key. */
+    static final int DOT_TICK = -2;
+
     /** Applies already-multiplied damage to health via {@link Entity#damage} (may trigger death). */
     void applyBaseDamage(float effectiveAmount) {
         super.damage(effectiveAmount);
@@ -324,13 +336,21 @@ public abstract class LivingEntity extends Entity {
      * ({@link #applyNetworkStatus}).
      */
     public void applyStatusEffect(StatusEffectType type, float duration, float magnitude) {
+        applyStatusEffect(type, duration, magnitude, com.stonebreak.mobs.entities.status.StatusEffect.NO_CREDIT);
+    }
+
+    /**
+     * As {@link #applyStatusEffect(StatusEffectType, float, float)}, crediting a DOT's ticks to the player
+     * {@code creditPlayerId} (server-side: the caster sees each tick's number and gets the kill).
+     */
+    public void applyStatusEffect(StatusEffectType type, float duration, float magnitude, int creditPlayerId) {
         if (isNetworkShadow()) {
             if (alive && statusEffects.shouldForward(type, duration, magnitude, System.nanoTime())) {
                 com.stonebreak.network.MultiplayerSession.onLocalEntityStatusEffect(this, type, duration, magnitude);
             }
             return;
         }
-        statusEffects.apply(type, duration, magnitude);
+        statusEffects.apply(type, duration, magnitude, creditPlayerId);
     }
 
     /** The active status effects as a {@link com.stonebreak.mobs.entities.status.StatusEffectBits} set. */
@@ -621,6 +641,28 @@ public abstract class LivingEntity extends Entity {
             footsteps.updateSounds(this); // stride from the interpolated position
         }
         animateGraphBody(deltaTime);
+        puffRot(deltaTime);
+    }
+
+    /** Seconds between the rot puffs of a creature a Blight spell is eating at. */
+    static final float ROT_PUFF_INTERVAL = 0.6f;
+    private float rotPuffTimer;
+
+    /** Client shadow: while the server says it is rotting (BLIGHTED), puffs of rot rise off it until it is cleansed. */
+    private void puffRot(float deltaTime) {
+        if (!hasStatusEffect(StatusEffectType.BLIGHTED)) {
+            rotPuffTimer = 0f; // the first puff of a new rot comes at once
+            return;
+        }
+        rotPuffTimer -= deltaTime;
+        if (rotPuffTimer > 0f) return;
+        rotPuffTimer = ROT_PUFF_INTERVAL;
+        java.util.concurrent.ThreadLocalRandom rng = java.util.concurrent.ThreadLocalRandom.current();
+        double spread = Math.max(0.05, width * 0.4); // nextDouble needs a non-empty range
+        com.stonebreak.mobs.entities.runes.RuneSpellFx.rot(
+                position.x + rng.nextDouble(-spread, spread),
+                position.y + height * rng.nextDouble(0.3, 0.9),
+                position.z + rng.nextDouble(-spread, spread));
     }
 
     /**

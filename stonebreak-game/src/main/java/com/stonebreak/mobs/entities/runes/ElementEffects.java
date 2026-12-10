@@ -25,13 +25,14 @@ public final class ElementEffects {
     private static final Map<RuneType, ElementEffect> EFFECTS = new EnumMap<>(RuneType.class);
 
     static {
-        EFFECTS.put(RuneType.FIRE, (target, damage) -> target.applyStatusEffect(
-                StatusEffectType.BURNING, RUNE_FIRE_BURN_DURATION, damage * RUNE_FIRE_BURN_DPS_FRACTION));
+        EFFECTS.put(RuneType.FIRE, (target, damage, credit) -> target.applyStatusEffect(
+                StatusEffectType.BURNING, RUNE_FIRE_BURN_DURATION, damage * RUNE_FIRE_BURN_DPS_FRACTION, credit));
         // A hit weaker than a base rune spell (a cantrip) slows for proportionally less time.
-        EFFECTS.put(RuneType.WATER, (target, damage) -> target.applyStatusEffect(
+        EFFECTS.put(RuneType.WATER, (target, damage, credit) -> target.applyStatusEffect(
                 StatusEffectType.CRIPPLE, RUNE_WATER_SLOW_DURATION * strength(damage), RUNE_WATER_SLOW_MAGNITUDE));
-        EFFECTS.put(RuneType.BLIGHT, (target, damage) -> target.applyStatusEffect(
-                StatusEffectType.BLIGHTED, RUNE_BLIGHT_ROT_DURATION, damage * RUNE_BLIGHT_ROT_DPS_FRACTION));
+        // The rot runs its full time (refreshed by each new hit) and only then is cleansed.
+        EFFECTS.put(RuneType.BLIGHT, (target, damage, credit) -> target.applyStatusEffect(
+                StatusEffectType.BLIGHTED, RUNE_BLIGHT_ROT_DURATION, damage * RUNE_BLIGHT_ROT_DPS_FRACTION, credit));
     }
 
     private ElementEffects() {

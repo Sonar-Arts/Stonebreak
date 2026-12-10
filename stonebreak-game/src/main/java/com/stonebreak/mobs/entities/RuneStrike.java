@@ -7,7 +7,8 @@ import org.joml.Vector3dc;
 import java.util.Set;
 
 /**
- * How a runic spell hurts: arcane damage credited to the caster, then the element's effect.
+ * How a runic spell hurts: arcane damage credited to the caster, then the element's effect (its
+ * damage over time credited to the caster too).
  * Shared by the bolt and the zone so both hit the same way.
  */
 final class RuneStrike {
@@ -19,7 +20,7 @@ final class RuneStrike {
     static void hit(Entity source, LivingEntity target, RuneType element, float damage) {
         if (target == null || !target.isAlive() || !target.isPlayerAttackable() || damage <= 0f) return;
         ProjectileDamage.deal(source, target, damage, LivingEntity.DamageSource.ARCANE);
-        ElementEffects.of(element).apply(target, damage);
+        ElementEffects.of(element).apply(target, damage, source.getOwnerPlayerId());
     }
 
     /** Strikes every creature within {@code radius} of {@code center}, except those in {@code skip}. */

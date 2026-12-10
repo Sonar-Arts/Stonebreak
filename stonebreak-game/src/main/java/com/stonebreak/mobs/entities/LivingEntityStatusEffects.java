@@ -4,6 +4,7 @@ import com.stonebreak.mobs.entities.LivingEntity.DamageSource;
 import com.stonebreak.mobs.entities.status.StatusEffect;
 import com.stonebreak.mobs.entities.status.StatusEffectBits;
 import com.stonebreak.mobs.entities.status.StatusEffectType;
+import com.stonebreak.network.MultiplayerSession;
 import com.stonebreak.player.PlayerConstants;
 
 import java.util.ArrayList;
@@ -47,16 +48,20 @@ final class LivingEntityStatusEffects {
         this.owner = owner;
     }
 
-    /** Applies (or refreshes) a timed debuff. Same-type effects are refreshed rather than stacked. */
-    void apply(StatusEffectType type, float duration, float magnitude) {
+    /**
+     * Applies (or refreshes) a timed debuff. Same-type effects are refreshed rather than stacked.
+     *
+     * @param creditPlayerId the player its DOT ticks are credited to, or {@link StatusEffect#NO_CREDIT}
+     */
+    void apply(StatusEffectType type, float duration, float magnitude, int creditPlayerId) {
         if (!owner.alive) return;
         for (StatusEffect existing : statusEffects) {
             if (existing.getType() == type) {
-                existing.refresh(duration, resolveRefreshMagnitude(existing, magnitude));
+                existing.refresh(duration, resolveRefreshMagnitude(existing, magnitude), creditPlayerId);
                 return;
             }
         }
-        statusEffects.add(new StatusEffect(type, duration, magnitude));
+        statusEffects.add(new StatusEffect(type, duration, magnitude, creditPlayerId));
     }
 
     /**
@@ -82,18 +87,24 @@ final class LivingEntityStatusEffects {
         float burningTickDamage = 0f;
         float bleedTickDamage = 0f;
         float blightTickDamage = 0f;
+        // The player credited with this tick: the one behind its largest credited share.
+        int creditPlayerId = StatusEffect.NO_CREDIT;
+        float creditShare = 0f;
         Iterator<StatusEffect> it = statusEffects.iterator();
         while (it.hasNext()) {
             StatusEffect effect = it.next();
             boolean dotTick = effect.tick(deltaTime);
-            if (dotTick && effect.getType() == StatusEffectType.BURNING) {
-                burningTickDamage += effect.getMagnitude() * StatusEffect.DOT_TICK_INTERVAL;
+            float tickDamage = dotTick && isDot(effect.getType())
+                    ? effect.getMagnitude() * StatusEffect.DOT_TICK_INTERVAL : 0f;
+            switch (effect.getType()) {
+                case BURNING -> burningTickDamage += tickDamage;
+                case BLEED -> bleedTickDamage += tickDamage;
+                case BLIGHTED -> blightTickDamage += tickDamage;
+                default -> { }
             }
-            if (dotTick && effect.getType() == StatusEffectType.BLEED) {
-                bleedTickDamage += effect.getMagnitude() * StatusEffect.DOT_TICK_INTERVAL;
-            }
-            if (dotTick && effect.getType() == StatusEffectType.BLIGHTED) {
-                blightTickDamage += effect.getMagnitude() * StatusEffect.DOT_TICK_INTERVAL;
+            if (tickDamage > creditShare && effect.getCreditPlayerId() != StatusEffect.NO_CREDIT) {
+                creditShare = tickDamage;
+                creditPlayerId = effect.getCreditPlayerId();
             }
             if (effect.isExpired()) {
                 it.remove();
@@ -114,10 +125,20 @@ final class LivingEntityStatusEffects {
             } else {
                 source = DamageSource.UNKNOWN;
             }
-            // Never credits the local player: on the server this ticks the real mob, where
-            // the 2-arg path would resolve the HOST's client Player from the tick thread.
-            owner.damage(totalTickDamage, source, null, false);
+            float healthBefore = owner.getHealth();
+            owner.damageOverTime(totalTickDamage, source);
+            float dealt = healthBefore - Math.max(0f, owner.getHealth());
+            if (dealt > 0f && creditPlayerId != StatusEffect.NO_CREDIT) {
+                // On the server the caster sees the tick's number and is credited with the kill
+                // (a no-op without a server; there is no remote caster to tell).
+                MultiplayerSession.sendKillCredit(creditPlayerId, owner, dealt, !owner.alive, source);
+            }
         }
+    }
+
+    private static boolean isDot(StatusEffectType type) {
+        return type == StatusEffectType.BURNING || type == StatusEffectType.BLEED
+                || type == StatusEffectType.BLIGHTED;
     }
 
     /** Removes any active status effect of the given type (no-op if absent). */

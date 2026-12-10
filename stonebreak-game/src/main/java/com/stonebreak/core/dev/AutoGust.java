@@ -25,8 +25,8 @@ import java.util.List;
  */
 public final class AutoGust {
 
-    /** Seconds after each cast to shoot. */
-    private static final float[] SHOTS = {0.08f, 0.25f, 0.45f, 0.58f, 0.66f, 0.8f, 1.1f};
+    /** When to shoot after each cast, as fractions of the cast gesture's length (wind-up, release, follow-through). */
+    private static final float[] SHOTS = {0.06f, 0.2f, 0.45f, 0.7f, 0.78f, 0.82f, 0.88f, 1.0f};
     private static final float CAST_SPACING = 3.0f;
     private static final List<Player.Perspective> VIEWS = List.of(Player.Perspective.FIRST_PERSON, Player.Perspective.THIRD_PERSON);
 
@@ -35,6 +35,8 @@ public final class AutoGust {
     private static int view = -1;
     private static long castNanos;
     private static int shotsTaken;
+    /** The cast gesture's length, seconds (1 when the cast played none). */
+    private static float gestureSeconds = 1f;
     private static boolean done;
 
     private AutoGust() {
@@ -76,12 +78,13 @@ public final class AutoGust {
             castNanos = now;
             shotsTaken = 0;
             boolean cast = player.getArcanistAbilities().tryCastCantrip(player);
+            gestureSeconds = player.gesture().seconds() > 0f ? player.gesture().seconds() : 1f;
             System.out.println("[autogust] " + VIEWS.get(view) + " cast=" + cast + " gesture=" + player.gesture());
             return false;
         }
-        if (shotsTaken < SHOTS.length && t >= SHOTS[shotsTaken]) {
+        if (shotsTaken < SHOTS.length && t >= SHOTS[shotsTaken] * gestureSeconds) {
             String name = VIEWS.get(view) == Player.Perspective.FIRST_PERSON ? "fp" : "tp";
-            String file = Path.of(dir, String.format("%s_%.2fs.png", name, SHOTS[shotsTaken])).toString();
+            String file = Path.of(dir, String.format("%s_%.2fs.png", name, SHOTS[shotsTaken] * gestureSeconds)).toString();
             if (DevScreenshot.capture(file, width, height)) System.out.println("[autogust] wrote " + file);
             Vector3d palm = BodySockets.viewedPoint(player, BodySockets.PALM_LEFT, new Vector3d());
             var eye = player.getCamera().getPosition();

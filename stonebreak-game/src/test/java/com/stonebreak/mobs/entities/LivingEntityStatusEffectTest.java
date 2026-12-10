@@ -1,6 +1,8 @@
 package com.stonebreak.mobs.entities;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.stonebreak.mobs.entities.status.StatusEffectType;
 import org.junit.jupiter.api.Test;
@@ -49,6 +51,30 @@ class LivingEntityStatusEffectTest {
         mob.updateStatusEffects(1.1f); // one full DOT tick elapses
 
         assertEquals(startHealth - 2f, mob.getHealth(), 1e-3f, "BLIGHTED deals its magnitude each second");
+    }
+
+    @Test
+    void aDirectArcaneHitDoesNotSwallowTheRotTick() {
+        StubMob mob = new StubMob(EntityType.COW);
+        float startHealth = mob.getHealth();
+
+        mob.applyStatusEffect(StatusEffectType.BLIGHTED, 6f, 2f);
+        mob.damage(3f, LivingEntity.DamageSource.ARCANE); // the next spell lands just before the tick
+        mob.updateStatusEffects(1.1f);
+
+        assertEquals(startHealth - 5f, mob.getHealth(), 1e-3f,
+                "a rot tick has its own invulnerability window: the spell's must not eat it");
+    }
+
+    @Test
+    void aRotRunsItsFullTimeThenIsCleansed() {
+        StubMob mob = new StubMob(EntityType.COW);
+        mob.applyStatusEffect(StatusEffectType.BLIGHTED, 6f, 0f);
+
+        mob.updateStatusEffects(5.9f);
+        assertTrue(mob.hasStatusEffect(StatusEffectType.BLIGHTED), "still rotting before its time is up");
+        mob.updateStatusEffects(0.2f);
+        assertFalse(mob.hasStatusEffect(StatusEffectType.BLIGHTED), "cleansed once its time is up");
     }
 
     @Test

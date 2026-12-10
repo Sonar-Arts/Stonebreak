@@ -40,6 +40,16 @@ final class GlowCubeRenderer {
         caltropTexture = SolidColorTexture.create(150, 160, 175, 200);
     }
 
+    /**
+     * Elements whose rune bolt is drawn by its trail FX alone while particles are on: the gust is its trail's whirl,
+     * and rot is a knot of murk (a blight stains, it doesn't glow; the additive cube read as a yellow square flashing
+     * over the caster's view as it left the hand).
+     */
+    static boolean trailIsTheBolt(com.stonebreak.player.combat.magic.runes.RuneType element) {
+        return element == com.stonebreak.player.combat.magic.runes.RuneType.WIND
+                || element == com.stonebreak.player.combat.magic.runes.RuneType.BLIGHT;
+    }
+
     /** Whether this renderer draws the given entity type. */
     static boolean handles(EntityType type) {
         return type == EntityType.RUNE_BOLT
@@ -54,9 +64,8 @@ final class GlowCubeRenderer {
             if (bolt.isImpacted()) {
                 return; // landed: only its burst is left to see
             }
-            if (bolt.getElement() == com.stonebreak.player.combat.magic.runes.RuneType.WIND
-                    && com.stonebreak.fx.Fx.runtime() != null) {
-                return; // the gust is its trail's whirl: a solid cube in the vortex reads as a block, not wind
+            if (trailIsTheBolt(bolt.getElement()) && com.stonebreak.fx.Fx.runtime() != null) {
+                return; // its trail FX is the bolt: a glowing cube in it reads as a block (or a flash), not the spell
             }
             renderGlowCube(entity, runeBoltTextures[bolt.getElement().ordinal()], 1.8f,
                     viewMatrix, projectionMatrix, cameraPos);

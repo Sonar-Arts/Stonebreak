@@ -21,7 +21,14 @@ public enum PlayerGesture {
      * closes into a fist on them at {@link #releaseSeconds()}, when the buff takes hold (SB_Player states
      * {@code cast_kinetic} / {@code fp_cast_kinetic}, authored in the OM project "Runes and spells").
      */
-    CAST_KINETIC("cast_kinetic", 0.75f, 1.0f);
+    CAST_KINETIC("cast_kinetic", 0.75f, 1.0f),
+    /**
+     * The Rot cantrip (Blight): the left hand rises beside the face, palm turned in, fingers curled around the
+     * gathering rot, and strains them slowly (trembling harder) toward a clench; at {@link #releaseSeconds()} the palm
+     * turns away and the grip lets go, fingers flung open, as the bolt leaves the hand (SB_Player states
+     * {@code cast_rot} / {@code fp_cast_rot}, authored in the OM project "Runes and spells").
+     */
+    CAST_ROT("cast_rot", 1.1f, 1.4f);
 
     private final String clip;
     private final float releaseSeconds;

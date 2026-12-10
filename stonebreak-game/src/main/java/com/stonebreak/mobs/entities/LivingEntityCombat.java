@@ -27,7 +27,8 @@ final class LivingEntityCombat {
     /**
      * What an invulnerability window blocks: further hits from the same weapon. Melee is keyed
      * on the item swung, so switching weapons lands a fresh hit; everything else (arrows, fire,
-     * abilities, bleed ticks) on its source alone ({@link LivingEntity#NO_WEAPON}).
+     * abilities) on its source alone ({@link LivingEntity#NO_WEAPON}); damage-over-time ticks on
+     * {@link LivingEntity#DOT_TICK}, so a tick and a direct hit never block each other.
      */
     private record HitKey(DamageSource source, int weaponId) {}
 
@@ -118,7 +119,7 @@ final class LivingEntityCombat {
         HitKey key = new HitKey(source, weaponId);
         if (!owner.alive || invulnerability.containsKey(key)) return false;
         float effectiveAmount = amount * owner.getIncomingDamageMultiplier(source) * resistance;
-        if (source == DamageSource.ARCANE) {
+        if (source == DamageSource.ARCANE && weaponId != LivingEntity.DOT_TICK) { // a mark waits for a spell hit
             effectiveAmount *= owner.statusEffects().consumeSpellmark();
         }
         owner.applyBaseDamage(effectiveAmount);

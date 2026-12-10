@@ -77,4 +77,13 @@ class StatusEffectTest {
                 "a reapplication must adopt the latest magnitude (issue #232) — an "
                 + "Illusionist's hesitation must rise to 3 stacks, not stay at one");
     }
+
+    @Test
+    void aCreditedReapplicationTakesTheCreditAndAnUncreditedOneKeepsIt() {
+        StatusEffect effect = new StatusEffect(StatusEffectType.BLIGHTED, 6f, 1f, 7);
+        effect.refresh(6f, 1f, StatusEffect.NO_CREDIT);
+        assertEquals(7, effect.getCreditPlayerId(), "an uncredited refresh keeps the caster's credit");
+        effect.refresh(6f, 1f, 9);
+        assertEquals(9, effect.getCreditPlayerId(), "the latest caster takes the credit");
+    }
 }

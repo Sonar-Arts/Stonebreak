@@ -90,6 +90,17 @@ public final class RuneSpellFx {
         }
     }
 
+    /**
+     * One puff of rot rising off a creature a Blight spell is eating at ({@code (x, y, z)} on its body), puffed
+     * over and over while the rot lasts, so it shows until it is cleansed.
+     */
+    public static void rot(double x, double y, double z) {
+        oneShot(id(RuneType.BLIGHT, Kind.MOTE), x, y, z, Float.NaN, ROT_INTENSITY);
+    }
+
+    /** How strong a {@link #rot} puff looks: a small one, the rot ticks are small. */
+    static final float ROT_INTENSITY = 0.5f;
+
     /** A zone's damage pulse: motes scattered over its area (the circle and sound pulse in the zone FX itself). */
     public static void pulse(RuneType element, double x, double y, double z, float radius, float intensity) {
         motes(element, x, y, z, radius, intensity, moteCount(radius, PULSE_MOTES_PER_AREA, MAX_PULSE_MOTES));

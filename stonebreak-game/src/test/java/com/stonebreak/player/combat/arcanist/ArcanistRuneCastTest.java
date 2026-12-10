@@ -182,6 +182,24 @@ class ArcanistRuneCastTest {
     }
 
     @Test
+    void rotStrainsInTheGripThenFliesOnTheRelease() {
+        withArcanist(true, p -> {
+            assertTrue(p.getRunePouch().chooseCantrip(RuneType.BLIGHT));
+            ArcanistAbilityController arcanist = new ArcanistAbilityController((caster, e) -> launched.add(e));
+            float release = PlayerGesture.CAST_ROT.releaseSeconds();
+
+            assertTrue(arcanist.tryCastCantrip(p));
+            assertEquals(PlayerGesture.CAST_ROT, arcanist.gesture());
+            arcanist.update(release * 0.95f, p);
+            assertTrue(launched.isEmpty(), "the rot strains in the grip first");
+            arcanist.update(release * 0.1f, p);
+            assertEquals(1, launched.size(), "let go at the release");
+            assertEquals(RuneType.BLIGHT, launched.get(0).element());
+            assertEquals(PlayerGesture.CAST_ROT, arcanist.gesture(), "the follow-through still plays");
+        });
+    }
+
+    @Test
     void surgeClosesTheFistOnItsRunesForSpeed() {
         withArcanist(true, p -> {
             assertTrue(p.getRunePouch().chooseCantrip(RuneType.KINETIC));
