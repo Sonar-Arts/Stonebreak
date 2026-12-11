@@ -520,6 +520,8 @@ public final class ServerEntityHandler {
     private static final float MAX_RUNE_DAMAGE = 400f;
     private static final float MAX_RUNE_RADIUS = 24f;
     private static final float MAX_RUNE_RANGE = 160f;
+    /** Most one Ember flame sweep may deal (a strong caster's sweep is a few points). */
+    private static final float MAX_RUNE_FLAME_DAMAGE = 30f;
 
     /** A rune spawn's element (param 0, a RuneType ordinal), or null when it is not an element. */
     private static com.stonebreak.player.combat.magic.runes.RuneType runeElement(float[] params) {
@@ -572,7 +574,7 @@ public final class ServerEntityHandler {
         // Held item / class + unlocked ability, live cap per owner, then the spawn budget
         // (mirrors the client cooldown) — #339.
         if (!rule.allows(sp.inventory().heldItemId(), sp.serverStats())
-                || countOwned(em, sp.playerId(), rule.liveType()) >= rule.maxLive()
+                || (rule.liveType() != null && countOwned(em, sp.playerId(), rule.liveType()) >= rule.maxLive())
                 || !sp.combat().tryProjectile(pkt.kind(), rule, System.nanoTime())) {
             refuseSpawn(sp, arrow);
             return;
@@ -625,6 +627,16 @@ public final class ServerEntityHandler {
                     clamp(params[4], 0f, MAX_RUNE_DAMAGE),
                     clamp(params[3], 0f, MAX_PARAM_DURATION));
             }
+            case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_RUNE_FLAME -> {
+                // Burns at once; spawns nothing (so no credit routing below: the sweep credits the caster itself).
+                if (v.lengthSquared() > 1e-6f && params.length >= 1) {
+                    com.stonebreak.mobs.entities.RuneFlameSweep.sweep(ctx.world(), em, sp.playerId(), pos,
+                        v.normalize(), clamp(params[0], 0f, MAX_RUNE_FLAME_DAMAGE));
+                    NoiseBus.emitIn(ctx.world(), new org.joml.Vector3d(sp.x(), sp.y(), sp.z()),
+                        sp.quieted(launchLoudness(pkt.kind())));
+                }
+                yield null;
+            }
             case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_CALTROP -> {
                 if (params.length < 1) {
                     yield null;
@@ -651,6 +663,7 @@ public final class ServerEntityHandler {
             case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_FIRE_BOLT -> 6f;
             case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_RUNE_BOLT -> 5f;
             case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_RUNE_ZONE -> 7f;
+            case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_RUNE_FLAME -> 6f;
             default -> 0f; // caltrops, and any kind without a voice yet
         };
     }

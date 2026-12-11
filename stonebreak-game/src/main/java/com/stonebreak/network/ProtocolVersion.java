@@ -118,8 +118,10 @@ public final class ProtocolVersion {
      *  Gust cantrip's wind-up), so every copy of a body starts the cast montage on the same rise.
      *  40 = the Blight rune: RuneType gains BLIGHT after LUMINOSITY, so the modifier ordinals (rune spawn metadata,
      *  slot spellings) moved up one; MOMENTUM is now KINETIC (same ordinal; PlayerGesture CAST_KINETIC); the
-     *  replicated status bitset gains BLIGHTED (bit 15, the last of its 16). */
-    public static final int CURRENT = 40;
+     *  replicated status bitset gains BLIGHTED (bit 15, the last of its 16).
+     *  41 = the Ember cantrip's flamethrower: PlayerGesture gains CAST_EMBER and the looping CAST_EMBER_HOLD (gesture
+     *  bytes 5 and 6), and ProjectileSpawnC2S gains KIND_RUNE_FLAME (a flame sweep, nothing spawned). */
+    public static final int CURRENT = 41;
 
     private ProtocolVersion() {}
 }

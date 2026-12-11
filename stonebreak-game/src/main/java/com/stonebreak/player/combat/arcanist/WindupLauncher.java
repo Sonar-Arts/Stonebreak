@@ -11,7 +11,7 @@ import com.stonebreak.player.combat.magic.runes.RuneEffect;
  * until the first gesture has played out and rested {@link #REST_SECONDS}, so every copy of the body (a remote
  * player's sees it through state packets) sees it end before the next one starts it again.
  */
-final class WindupLauncher implements RuneSpellLauncher {
+final class WindupLauncher implements GestureLauncher {
 
     /** Seconds after a gesture ends before the next may start (several player-state packets carry the end). */
     static final float REST_SECONDS = 0.15f;
@@ -37,7 +37,8 @@ final class WindupLauncher implements RuneSpellLauncher {
     }
 
     /** Advances the gesture; at its release the spell leaves the caster's hand. */
-    void tick(float deltaTime, Player caster) {
+    @Override
+    public void tick(float deltaTime, Player caster) {
         if (elapsed < 0f) return;
         if (Float.isFinite(deltaTime) && deltaTime > 0f) elapsed += deltaTime;
         if (pending != null && elapsed >= gesture.releaseSeconds()) {
@@ -48,23 +49,23 @@ final class WindupLauncher implements RuneSpellLauncher {
         if (elapsed >= gesture.seconds() + REST_SECONDS) elapsed = -1f;
     }
 
-    /** True while the gesture plays or rests after playing: a new launch would be refused. */
-    boolean busy() {
+    @Override
+    public boolean busy() {
         return elapsed >= 0f;
     }
 
-    /** True while a spell is gathering in the hand (cast but not yet launched). */
-    boolean winding() {
+    @Override
+    public boolean winding() {
         return pending != null;
     }
 
-    /** The gesture the caster's body plays now ({@link PlayerGesture#NONE} when none). */
-    PlayerGesture gesture() {
+    @Override
+    public PlayerGesture gesture() {
         return elapsed >= 0f && elapsed < gesture.seconds() ? gesture : PlayerGesture.NONE;
     }
 
-    /** Drops a wind-up in progress (world reload): nothing launches. */
-    void reset() {
+    @Override
+    public void reset() {
         pending = null;
         elapsed = -1f;
     }

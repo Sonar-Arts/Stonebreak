@@ -86,6 +86,7 @@ public class InputHandler {
             // An open chat owns all input; its own key/char callbacks handle everything.
             ChatSystem chatSystem = Game.getInstance().getChatSystem();
             if (chatSystem != null && chatSystem.isOpen()) {
+                player.getArcanistAbilities().setCantripHeld(false); // typing puts a held flame out
                 return;
             }
 

@@ -281,6 +281,12 @@ public final class CombatRules {
         ProjectileSpawnC2S.KIND_RUNE_ZONE, new ProjectileRule(
             EntityType.RUNE_ZONE, 16, RUNE_SPELL_SLOTS, 1f / (RUNE_CAST_COOLDOWN * COOLDOWN_JITTER_ALLOWANCE), -1,
             ArcanistAbilityController.CLASS_ID, ArcanistAbilityController.RUNIC_SPELLING_KEY),
+        // The Ember cantrip's flame: one sweep per flame tick while the cast key is held; nothing lives on (no
+        // entity type to cap), the budget alone bounds it.
+        ProjectileSpawnC2S.KIND_RUNE_FLAME, new ProjectileRule(
+            null, Integer.MAX_VALUE, 3,
+            1f / (com.stonebreak.player.PlayerConstants.RUNE_EMBER_FLAME_TICK * COOLDOWN_JITTER_ALLOWANCE), -1,
+            ArcanistAbilityController.CLASS_ID, ArcanistAbilityController.RUNIC_SPELLING_KEY),
         ProjectileSpawnC2S.KIND_CALTROP, new ProjectileRule(
             EntityType.CALTROP_CLUSTER, MAX_LIVE_CALTROPS, CALTROP_CLUSTER_COUNT,
             CALTROP_CLUSTER_COUNT / (CALTROP_COOLDOWN * COOLDOWN_JITTER_ALLOWANCE), -1,

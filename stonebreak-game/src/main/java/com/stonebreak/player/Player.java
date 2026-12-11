@@ -686,8 +686,17 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
         org.joml.Vector3d palm = g == com.stonebreak.player.animation.PlayerGesture.NONE ? null
                 : com.stonebreak.mobs.entities.runes.GestureFx.gatherPoint(this, g, new org.joml.Vector3d());
         boolean firstPerson = activeFirstPersonPose() != null;
+        // The flame (Ember's) blows along the ray its sweeps burn along.
+        org.joml.Vector3d flameFrom = null;
+        org.joml.Vector3f flameDir = null;
+        if (com.stonebreak.mobs.entities.runes.GestureFx.throwsFlame(g)) {
+            flameFrom = new org.joml.Vector3d();
+            flameDir = com.stonebreak.player.combat.arcanist.NetworkRuneLauncher.flameRay(this, flameFrom,
+                    new org.joml.Vector3f());
+        }
         gestureFx.update(dt, g, palm,
-                firstPerson ? com.stonebreak.mobs.entities.runes.GestureFx.FIRST_PERSON_SCALE : 1f, firstPerson);
+                firstPerson ? com.stonebreak.mobs.entities.runes.GestureFx.FIRST_PERSON_SCALE : 1f, firstPerson,
+                flameFrom, flameDir);
     }
 
     /** Timed buffs on this player (Speed from the Surge cantrip). */

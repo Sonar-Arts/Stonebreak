@@ -146,14 +146,20 @@ public final class PlayerBodyAnimator implements AutoCloseable {
         if (next == null) next = PlayerGesture.NONE;
         if (next == gesture) return;
         gesture = next;
-        playGesture(set.castArmSlot, gestureBodyMontage[next.ordinal()]);
-        playGesture(set.fpCastArmSlot, gestureViewMontage[next.ordinal()]);
+        playGesture(set.castArmSlot, gestureBodyMontage[next.ordinal()], next.loops());
+        playGesture(set.fpCastArmSlot, gestureViewMontage[next.ordinal()], next.loops());
     }
 
-    private void playGesture(int slot, int montage) {
+    /** A clip without section notifies is one section of this name (anim_graph.h). */
+    private static final String MONTAGE_DEFAULT_SECTION = "default";
+
+    private void playGesture(int slot, int montage, boolean loops) {
         if (slot < 0) return;
         if (montage >= 0) {
             instance.playMontage(slot, montage, 1f, GESTURE_BLEND_IN, GESTURE_BLEND_OUT, null);
+            // A looping gesture (a channel's hold) links its section to itself: it never reaches its end, so it never
+            // blends out on its own - the next gesture (or NONE) takes the slot.
+            if (loops) instance.setMontageNext(slot, MONTAGE_DEFAULT_SECTION, MONTAGE_DEFAULT_SECTION);
         } else if (instance.montageStatus(slot).montage() >= 0) {
             instance.stopMontage(slot, GESTURE_BLEND_OUT);
         }

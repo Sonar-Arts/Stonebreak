@@ -6,6 +6,7 @@ import com.stonebreak.fx.FxParams;
 import com.stonebreak.fx.HeldFx;
 import com.stonebreak.player.animation.PlayerGesture;
 import org.joml.Vector3dc;
+import org.joml.Vector3fc;
 
 /**
  * What a body's cast gesture shows in its hand while it winds up: the Gust cantrip's gust gathering on the open
@@ -35,6 +36,19 @@ public final class GestureFx {
      * the snap and rides the swing into the finger gun (shipped {@code SB_Rune_Electricity_Gather.sbfx}); the bolt leaves the fingertip.
      */
     public static final String SPARK_GATHER = "stonebreak:rune_electricity_gather";
+    /**
+     * The Ember cantrip's (Fire) rune condensing in the curling fingers: a tight, brightening knot of flame held at the
+     * palm through the wind-up (shipped {@code SB_Rune_Fire_Gather.sbfx}).
+     */
+    public static final String EMBER_GATHER = "stonebreak:rune_fire_gather";
+    /**
+     * The Ember cantrip's flame: a jet out of the palm along the aim, from the wind-up's release for as long as the
+     * caster holds it ({@link PlayerGesture#CAST_EMBER_HOLD}); shipped {@code SB_Rune_Fire_Jet.sbfx}, aimed by its
+     * {@value #PARAM_DIRECTION} parameter.
+     */
+    public static final String EMBER_JET = "stonebreak:rune_fire_jet";
+    /** Vector parameter: the way a jet blows (unit, world). */
+    public static final String PARAM_DIRECTION = "direction";
     /** Float parameter: 0 at the start of the wind-up, 1 at the throw. */
     public static final String PARAM_CHARGE = "charge";
     /** Float parameter: the gust's size multiplier (1 as authored). */
@@ -54,6 +68,8 @@ public final class GestureFx {
     private static final float FADE = 0.12f;
 
     private final HeldFx held = new HeldFx();
+    /** The flame jet: separate from the gathering, it lives across the wind-up's switch into the hold. */
+    private final HeldFx jet = new HeldFx();
     private PlayerGesture gesture = PlayerGesture.NONE;
     /** Whether the held gust plays in the first-person FX. */
     private boolean firstPerson;
@@ -66,6 +82,17 @@ public final class GestureFx {
      * gust plays into the first-person FX, drawn with the arms (the hand is drawn over the world, which would hide it).
      */
     public void update(float deltaTime, PlayerGesture current, Vector3dc palm, float scale, boolean firstPerson) {
+        update(deltaTime, current, palm, scale, firstPerson, null, null);
+    }
+
+    /**
+     * {@link #update(float, PlayerGesture, Vector3dc, float, boolean)}, plus the flame of a channelled gesture (the
+     * Ember cantrip's) leaving {@code flameFrom} along {@code flameDir} (unit; either null = not known this frame: the
+     * flame stays where it was). The flame plays in the world FX even in first person: it reaches far past the hand,
+     * whose drawn copy hides its root.
+     */
+    public void update(float deltaTime, PlayerGesture current, Vector3dc palm, float scale, boolean firstPerson,
+                       Vector3dc flameFrom, Vector3fc flameDir) {
         if (current == null) current = PlayerGesture.NONE;
         if (current != gesture) {
             held.end(FADE);
@@ -74,6 +101,7 @@ public final class GestureFx {
         } else if (Float.isFinite(deltaTime) && deltaTime > 0f) {
             time += deltaTime;
         }
+        updateJet(flameFrom, flameDir, firstPerson ? FIRST_PERSON_JET_SCALE : 1f);
         String id = gatherFx(gesture);
         if (id == null || time >= gesture.releaseSeconds()) {
             held.end(FADE);
@@ -100,10 +128,46 @@ public final class GestureFx {
         FxParams.setFloat(fx, fx.system(), PARAM_SCALE, scale);
     }
 
-    /** Lets the gathering go at once (the body left the world). */
+    /** Lets the gathering (and any flame) go at once (the body left the world). */
     public void end() {
         held.end(FADE);
+        jet.end(FADE);
         gesture = PlayerGesture.NONE;
+    }
+
+    /**
+     * {@link #PARAM_SCALE} of the flame in first person: its root is a hand's width from the eye there, where the
+     * authored tongues would fill the lower view.
+     */
+    public static final float FIRST_PERSON_JET_SCALE = 0.7f;
+
+    /** True when {@code gesture} throws flame at some point (the caller then passes where it would blow). */
+    public static boolean throwsFlame(PlayerGesture gesture) {
+        return gesture == PlayerGesture.CAST_EMBER || gesture == PlayerGesture.CAST_EMBER_HOLD;
+    }
+
+    /** True while {@code gesture}, {@code seconds} in, throws flame (from the Ember wind-up's release on). */
+    public static boolean flaming(PlayerGesture gesture, float seconds) {
+        return gesture == PlayerGesture.CAST_EMBER_HOLD
+                || (gesture == PlayerGesture.CAST_EMBER && seconds >= gesture.releaseSeconds());
+    }
+
+    private void updateJet(Vector3dc from, Vector3fc dir, float scale) {
+        if (!flaming(gesture, time)) {
+            jet.end(FADE);
+            return;
+        }
+        if (from == null || dir == null) return;
+        FxInstance fx = jet.current();
+        if (fx == null) {
+            if (jet.isActive()) return; // played out early (FX swapped): don't restart mid-flame
+            fx = jet.start(Fx.runtime(), EMBER_JET, from.x(), from.y(), from.z());
+            if (fx == null) return;
+        } else {
+            fx.move(from.x(), from.y(), from.z());
+        }
+        if (fx.paramIndex(PARAM_DIRECTION) >= 0) fx.setParam(PARAM_DIRECTION, dir.x(), dir.y(), dir.z());
+        FxParams.setFloat(fx, fx.system(), PARAM_SCALE, scale);
     }
 
     /** The FX gathering in the hand during {@code gesture}'s wind-up, or null. */
@@ -113,7 +177,8 @@ public final class GestureFx {
             case CAST_KINETIC -> KINETIC_GATHER;
             case CAST_ROT -> BLIGHT_GATHER;
             case CAST_SPARK -> SPARK_GATHER;
-            case NONE -> null;
+            case CAST_EMBER -> EMBER_GATHER;
+            case CAST_EMBER_HOLD, NONE -> null;
         };
     }
 

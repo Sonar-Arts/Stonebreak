@@ -263,6 +263,103 @@ class ArcanistRuneCastTest {
         });
     }
 
+    /** Records the Ember cantrip's flame sweeps (damage each). */
+    private static final class FlameRecorder implements RuneSpellLauncher {
+        final List<Float> sweeps = new ArrayList<>();
+        final List<RuneEffect> bolts = new ArrayList<>();
+
+        @Override
+        public boolean launch(Player caster, RuneEffect e) {
+            return bolts.add(e);
+        }
+
+        @Override
+        public boolean flame(Player caster, float damage) {
+            return sweeps.add(damage);
+        }
+    }
+
+    /** Steps the controller {@code seconds} in 0.05 s frames, the cast key held or not. */
+    private static void hold(ArcanistAbilityController arcanist, Player p, boolean held, float seconds) {
+        for (float t = 0f; t < seconds - 1e-4f; t += 0.05f) {
+            arcanist.setCantripHeld(held);
+            arcanist.update(0.05f, p);
+        }
+    }
+
+    @Test
+    void emberWindsUpThenBurnsWhileHeldDrainingMana() {
+        withArcanist(true, p -> {
+            assertEquals(RuneType.FIRE, p.getRunePouch().cantrip(), "Ember is the default cantrip");
+            FlameRecorder fire = new FlameRecorder();
+            ArcanistAbilityController arcanist = new ArcanistAbilityController(fire);
+            float mana = p.getManaController().getMana();
+            float release = PlayerGesture.CAST_EMBER.releaseSeconds();
+
+            assertTrue(arcanist.tryCastCantrip(p));
+            assertEquals(mana - 4f, p.getManaController().getMana(), 1e-4, "the cast is paid on the press");
+            assertEquals(PlayerGesture.CAST_EMBER, arcanist.gesture());
+            hold(arcanist, p, true, release - 0.1f);
+            assertTrue(fire.sweeps.isEmpty(), "the rune condenses first");
+            assertEquals(mana - 4f, p.getManaController().getMana(), 1e-4, "no drain before the flame");
+
+            hold(arcanist, p, true, 0.15f);
+            assertEquals(1, fire.sweeps.size(), "the first lick leaves with the push");
+            float cantripHit = com.stonebreak.player.combat.magic.runes.RuneEffectCompiler.compileCantrip(RuneType.FIRE,
+                    new ResonanceTracker().preview(MagicSchool.FIRE), 10).damage();
+            assertEquals(cantripHit * PlayerConstants.RUNE_EMBER_FLAME_DAMAGE_FRACTION, fire.sweeps.get(0), 1e-4,
+                    "each sweep is a share of the cantrip's hit");
+            assertEquals(PlayerGesture.CAST_EMBER, arcanist.gesture(), "the push settles before the hold loops");
+
+            float before = p.getManaController().getMana();
+            hold(arcanist, p, true, 1.0f);
+            assertEquals(PlayerGesture.CAST_EMBER_HOLD, arcanist.gesture(), "held: the hold loops");
+            assertEquals(1 + 5, fire.sweeps.size(), 1, "a sweep every flame tick");
+            assertEquals(PlayerConstants.RUNE_EMBER_FLAME_MANA_PER_SECOND, before - p.getManaController().getMana(),
+                    0.5f, "the flame drains mana while it burns");
+            assertTrue(fire.bolts.isEmpty(), "no bolt: the flame is the spell");
+
+            arcanist.getCooldown().reset();
+            assertTrue(p.getRunePouch().chooseCantrip(RuneType.WIND));
+            assertFalse(arcanist.tryCastCantrip(p), "one arm: no gust while the flame burns");
+            assertTrue(p.getRunePouch().chooseCantrip(RuneType.FIRE));
+
+            int sweeps = fire.sweeps.size();
+            hold(arcanist, p, false, 0.05f);
+            assertEquals(PlayerGesture.NONE, arcanist.gesture(), "let go: the flame goes out");
+            hold(arcanist, p, false, 1f);
+            assertEquals(sweeps, fire.sweeps.size());
+            float after = p.getManaController().getMana();
+            assertTrue(arcanist.tryCastCantrip(p), "free to cast again once the arm has rested");
+            assertTrue(p.getManaController().getMana() < after, "paid again (Resonance's echo may discount it)");
+        });
+    }
+
+    @Test
+    void anEmberTapStillThrowsAShortFlameAndAnEmptyPoolPutsItOut() {
+        withArcanist(true, p -> {
+            FlameRecorder fire = new FlameRecorder();
+            ArcanistAbilityController arcanist = new ArcanistAbilityController(fire);
+            assertTrue(arcanist.tryCastCantrip(p));
+            hold(arcanist, p, false, PlayerGesture.CAST_EMBER.releaseSeconds() + 1f);
+            int expected = 1 + (int) (PlayerConstants.RUNE_EMBER_FLAME_MIN_SECONDS
+                    / PlayerConstants.RUNE_EMBER_FLAME_TICK);
+            assertEquals(expected, fire.sweeps.size(), 1, "a tap throws the shortest flame (the cast was paid)");
+            assertEquals(PlayerGesture.NONE, arcanist.gesture());
+
+            arcanist.getCooldown().reset();
+            fire.sweeps.clear();
+            assertTrue(arcanist.tryCastCantrip(p));
+            hold(arcanist, p, true, PlayerGesture.CAST_EMBER.releaseSeconds() + 0.1f);
+            p.getManaController().trySpend(p.getManaController().getMana() - 0.5f); // all but half a point
+            hold(arcanist, p, true, 0.5f);
+            assertEquals(PlayerGesture.NONE, arcanist.gesture(), "out of mana: the flame goes out, key or no key");
+            int sweeps = fire.sweeps.size();
+            hold(arcanist, p, true, 1f);
+            assertEquals(sweeps, fire.sweeps.size());
+        });
+    }
+
     @Test
     void aCantripIsWeakerThanASpellAndNeedsRunicSpelling() {
         withArcanist(false, p -> {
@@ -272,6 +369,7 @@ class ArcanistRuneCastTest {
         });
         withArcanist(true, p -> {
             arm(p);
+            assertTrue(p.getRunePouch().chooseCantrip(RuneType.WATER)); // a bolt on the press (Fire's is a flame)
             ArcanistAbilityController arcanist = new ArcanistAbilityController((caster, e) -> launched.add(e));
             assertTrue(arcanist.tryCastSlot(p, 0));
             arcanist.getCooldown().reset();

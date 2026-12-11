@@ -21,6 +21,7 @@ import io.netty.buffer.ByteBuf;
  *   <li>{@link #KIND_CALTROP}: (x,y,z) = ground pos, v unused; params = [duration]</li>
  *   <li>{@link #KIND_RUNE_BOLT}: v = direction; params = [element, damage, range, radius, zoneDuration, pulseDamage]</li>
  *   <li>{@link #KIND_RUNE_ZONE}: (x,y,z) = zone center, v unused; params = [element, damage, radius, duration, pulseDamage]</li>
+ *   <li>{@link #KIND_RUNE_FLAME}: (x,y,z) = the caster's palm, v = the flame's direction; params = [damage]</li>
  * </ul>
  *
  * <p>{@code seq} numbers an arrow ({@link SequencedIntent}): the client took the arrow out of
@@ -38,6 +39,11 @@ public record ProjectileSpawnC2S(byte kind, double x, double y, double z,
     public static final byte KIND_RUNE_BOLT = 6;
     /** An Arcanist runic spell's area at a point: a self-burst or a lingering zone. */
     public static final byte KIND_RUNE_ZONE = 7;
+    /**
+     * One tick of the Ember cantrip's flame (a held flamethrower): the server burns what the cone reaches at once
+     * ({@code RuneFlameSweep}); nothing is spawned (every client draws the flame from the caster's gesture).
+     */
+    public static final byte KIND_RUNE_FLAME = 8;
 
     /** Params bound (largest kind uses 6). */
     public static final int MAX_PARAMS = 8;

@@ -37,9 +37,10 @@ public class ArcanistAbilityController {
      * ({@link PlayerGesture#CAST_GUST}); Surge (Kinetic) conjures runes and closes the fist on them for a Speed buff
      * ({@link PlayerGesture#CAST_KINETIC}); Rot (Blight) strains its grip around the rot and lets it go
      * ({@link PlayerGesture#CAST_ROT}); Spark (Electricity) snaps and fires off the tip of a finger gun
-     * ({@link PlayerGesture#CAST_SPARK}). Any other cantrip launches on the press.
+     * ({@link PlayerGesture#CAST_SPARK}); Ember (Fire) condenses its rune and throws a flame that burns while the cast
+     * key is held ({@link PlayerGesture#CAST_EMBER}, {@link FlameChannel}). Any other cantrip launches on the press.
      */
-    private final Map<RuneType, WindupLauncher> windups = new EnumMap<>(RuneType.class);
+    private final Map<RuneType, GestureLauncher> windups = new EnumMap<>(RuneType.class);
 
     public ArcanistAbilityController() {
         this(NetworkRuneLauncher.INSTANCE);
@@ -51,16 +52,17 @@ public class ArcanistAbilityController {
         windups.put(RuneType.KINETIC, new WindupLauncher(new SpeedBuffLauncher(), PlayerGesture.CAST_KINETIC));
         windups.put(RuneType.BLIGHT, new WindupLauncher(launcher, PlayerGesture.CAST_ROT));
         windups.put(RuneType.ELECTRICITY, new WindupLauncher(launcher, PlayerGesture.CAST_SPARK));
+        windups.put(RuneType.FIRE, new FlameChannel(launcher));
     }
 
     public void update(float deltaTime, Player player) {
         cooldown.tick(deltaTime);
-        for (WindupLauncher w : windups.values()) w.tick(deltaTime, player);
+        for (GestureLauncher w : windups.values()) w.tick(deltaTime, player);
     }
 
     /** The arm gesture the caster's body plays now (a cast's wind-up), {@link PlayerGesture#NONE} when none. */
     public PlayerGesture gesture() {
-        for (WindupLauncher w : windups.values()) {
+        for (GestureLauncher w : windups.values()) {
             PlayerGesture g = w.gesture();
             if (g != PlayerGesture.NONE) return g;
         }
@@ -79,28 +81,36 @@ public class ArcanistAbilityController {
      */
     public boolean tryCastCantrip(Player player) {
         RuneType element = player.getRunePouch().cantrip();
-        WindupLauncher windup = windups.get(element);
+        GestureLauncher windup = windups.get(element);
         // One arm, one gesture: another gesture still playing (its follow-through or rest) holds this one
         if (windup != null && anyGestureBusy()) return false;
         return castSpell(player, new CantripSpell(element, cooldown, windup != null ? windup : launcher));
+    }
+
+    /**
+     * Whether the cantrip's cast key is held down this frame: a channelled cantrip (Ember's flame) lasts while it is.
+     * Call every frame (false outside gameplay).
+     */
+    public void setCantripHeld(boolean held) {
+        for (GestureLauncher w : windups.values()) w.setHeld(held);
     }
 
     /** Clears Resonance and the cast cooldown (world reload). Runes are saved state and stay. */
     public void reset() {
         resonance.reset();
         cooldown.reset();
-        for (WindupLauncher w : windups.values()) w.reset();
+        for (GestureLauncher w : windups.values()) w.reset();
     }
 
     /** True while a spell is gathering in the hand (cast but not yet launched). */
     private boolean anyWinding() {
-        for (WindupLauncher w : windups.values()) if (w.winding()) return true;
+        for (GestureLauncher w : windups.values()) if (w.winding()) return true;
         return false;
     }
 
     /** True while any gesture plays or rests after playing. */
     private boolean anyGestureBusy() {
-        for (WindupLauncher w : windups.values()) if (w.busy()) return true;
+        for (GestureLauncher w : windups.values()) if (w.busy()) return true;
         return false;
     }
 

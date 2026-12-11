@@ -30,6 +30,8 @@ public class RemotePlayer extends LivingEntity {
     private final int playerId;
     private final String username;
     private float pitch;
+    /** The replicated camera yaw, degrees, as sent (the body's own yaw is smoothed and may lag behind it). */
+    private float lookYaw;
     /** Block/item id this remote player is currently holding. 0 = empty/air. */
     private volatile int heldItemId;
     /**
@@ -227,6 +229,7 @@ public class RemotePlayer extends LivingEntity {
      * the position is set immediately.
      */
     public void applyNetworkState(double x, double y, double z, float yaw, float pitch) {
+        this.lookYaw = yaw;
         com.stonebreak.network.client.NetworkInterpolator interp = getInterpolator();
         if (interp != null) {
             interp.receive(x, y, z, yaw, pitch, this);
@@ -370,8 +373,26 @@ public class RemotePlayer extends LivingEntity {
         if (animateBody(deltaTime)) {
             com.stonebreak.audio.PlayerSounds.playStepAt(world, position);
         }
-        gestureFx.update(deltaTime, gesture, gesture == com.stonebreak.player.animation.PlayerGesture.NONE ? null
-                : com.stonebreak.mobs.entities.runes.GestureFx.gatherPoint(this, gesture, new Vector3d()), 1f, false);
+        Vector3d palm = gesture == com.stonebreak.player.animation.PlayerGesture.NONE ? null
+                : com.stonebreak.mobs.entities.runes.GestureFx.gatherPoint(this, gesture, new Vector3d());
+        org.joml.Vector3f flameDir = palm != null
+                && com.stonebreak.mobs.entities.runes.GestureFx.throwsFlame(gesture) ? flameDirection(palm) : null;
+        gestureFx.update(deltaTime, gesture, palm, 1f, false, palm, flameDir);
+    }
+
+    /**
+     * Where this player's flame blows from {@code palm}: toward the point on its look line (the replicated camera
+     * yaw/pitch, {@code Camera}'s convention) at the flame's reach, as its own client aims it.
+     */
+    private org.joml.Vector3f flameDirection(Vector3d palm) {
+        double yawR = Math.toRadians(lookYaw), pitchR = Math.toRadians(pitch);
+        double reach = com.stonebreak.player.PlayerConstants.RUNE_EMBER_FLAME_RANGE;
+        double eyeY = position.y + com.stonebreak.player.PlayerCharacter.get().eyeHeight();
+        org.joml.Vector3f dir = new org.joml.Vector3f(
+                (float) (position.x + Math.cos(yawR) * Math.cos(pitchR) * reach - palm.x),
+                (float) (eyeY + Math.sin(pitchR) * reach - palm.y),
+                (float) (position.z + Math.sin(yawR) * Math.cos(pitchR) * reach - palm.z));
+        return dir.lengthSquared() < 1e-6f ? null : dir.normalize();
     }
 
     @Override

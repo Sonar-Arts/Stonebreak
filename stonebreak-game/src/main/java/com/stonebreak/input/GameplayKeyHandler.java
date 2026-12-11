@@ -48,6 +48,7 @@ final class GameplayKeyHandler {
                 keys.reset(GameplayAction.spellSlot(i));
             }
             keys.reset(GameplayAction.CAST_CANTRIP);
+            player.getArcanistAbilities().setCantripHeld(false); // a menu opened mid-flame puts it out
             return;
         }
 
@@ -73,6 +74,9 @@ final class GameplayKeyHandler {
         if (keys.pressedOnce(GameplayAction.CAST_CANTRIP)) {
             player.getArcanistAbilities().tryCastCantrip(player);
         }
+        // A channelled cantrip (Ember's flame) burns while the key stays down.
+        player.getArcanistAbilities().setCantripHeld(keys.held(GameplayAction.CAST_CANTRIP)
+                || com.stonebreak.core.dev.AutoGust.holdingCantrip());
     }
 
     /** Runs the PLAYING-state per-frame input: movement, flight, breaking, hotbar keys. */

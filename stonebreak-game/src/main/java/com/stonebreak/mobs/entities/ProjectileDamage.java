@@ -23,7 +23,17 @@ public final class ProjectileDamage {
     /** Deal {@code amount} from {@code projectile} to {@code target} with correct credit. */
     public static void deal(Entity projectile, LivingEntity target, float amount,
                             LivingEntity.DamageSource source) {
-        boolean localFallback = Game.getWorld() == projectile.getWorld();
+        deal(projectile.getWorld(), projectile.getOwnerPlayerId(), target, amount, source);
+    }
+
+    /**
+     * Deal {@code amount} to {@code target} in {@code world} from a spell with no entity of its own (the Ember
+     * cantrip's flame sweep), crediting player {@code ownerPlayerId} (-1 = nobody) as {@link #deal(Entity,
+     * LivingEntity, float, LivingEntity.DamageSource)} credits a projectile's owner.
+     */
+    public static void deal(com.stonebreak.world.World world, int ownerPlayerId, LivingEntity target, float amount,
+                            LivingEntity.DamageSource source) {
+        boolean localFallback = Game.getWorld() == world;
         float healthBefore = target.getHealth();
         target.damage(amount, source, null, localFallback);
         float dealt = healthBefore - Math.max(0f, target.getHealth());
@@ -35,10 +45,10 @@ public final class ProjectileDamage {
             if (player != null && dealt > 0f && source == LivingEntity.DamageSource.ARROW) {
                 player.getRangerAbilities().onPlayerArrowHit(player, target);
             }
-        } else if (projectile.getOwnerPlayerId() >= 0) {
+        } else if (ownerPlayerId >= 0) {
             if (dealt > 0f) {
                 com.stonebreak.network.MultiplayerSession.sendKillCredit(
-                    projectile.getOwnerPlayerId(), target, dealt, !target.isAlive(), source);
+                    ownerPlayerId, target, dealt, !target.isAlive(), source);
             }
         }
     }

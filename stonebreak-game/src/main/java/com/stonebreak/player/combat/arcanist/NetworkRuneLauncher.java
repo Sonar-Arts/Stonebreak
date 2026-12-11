@@ -54,15 +54,55 @@ public final class NetworkRuneLauncher implements RuneSpellLauncher {
                 : hand == PlayerGesture.Hand.INDEX_TIP
                 ? BodySockets.leftIndexTip(caster, FINGERTIP_MUZZLE, new Vector3d())
                 : BodySockets.viewedPoint(caster, BodySockets.PALM_LEFT, new Vector3d());
-        if (palm == null) return launch(caster, e);
+        Vector3f dir = palm == null ? null : aimFrom(caster, palm, Math.max(e.range(), HAND_AIM_MIN_REACH));
+        if (dir == null) return launch(caster, e);
+        return launchBolt(palm, dir, e);
+    }
+
+    /**
+     * One flame sweep from the left palm as the caster sees it, aimed to cross the crosshair line at the flame's
+     * reach; from just ahead of the eye when no hand is posed. The server burns what it reaches (a local sweep when
+     * there is no session).
+     */
+    @Override
+    public boolean flame(Player caster, float damage) {
+        Vector3d from = new Vector3d();
+        Vector3f dir = flameRay(caster, from, new Vector3f());
+        if (MultiplayerSession.sendProjectileSpawn(ProjectileSpawnC2S.KIND_RUNE_FLAME, from, dir, damage)) {
+            return true;
+        }
+        EntityManager em = Game.getEntityManager();
+        if (em == null) return false;
+        com.stonebreak.mobs.entities.RuneFlameSweep.sweep(Game.getWorld(), em, -1, from, dir, damage);
+        return true;
+    }
+
+    /**
+     * Where the caster's held flame leaves ({@code from}: the left palm as seen, else just ahead of the eye) and its
+     * unit direction ({@code dir}, returned): toward the crosshair line at the flame's reach. Shared by the sweep
+     * and the flame's look, so the fire drawn is the fire that burns.
+     */
+    public static Vector3f flameRay(Player caster, Vector3d from, Vector3f dir) {
+        Vector3d palm = BodySockets.viewedPoint(caster, BodySockets.PALM_LEFT, new Vector3d());
+        Vector3f aimed = palm == null ? null
+                : aimFrom(caster, palm, com.stonebreak.player.PlayerConstants.RUNE_EMBER_FLAME_RANGE);
+        if (aimed != null) {
+            from.set(palm);
+            return dir.set(aimed);
+        }
         Vector3f aim = caster.getRaycastEngine().aimDirection();
-        float reach = Math.max(e.range(), HAND_AIM_MIN_REACH);
+        from.set(caster.getRaycastEngine().eyeOrigin()).add(aim.x * 0.5, aim.y * 0.5, aim.z * 0.5);
+        return dir.set(aim).normalize();
+    }
+
+    /** Unit direction from {@code hand} to the point {@code reach} out along the crosshair line; null at zero length. */
+    private static Vector3f aimFrom(Player caster, Vector3d hand, float reach) {
+        Vector3f aim = caster.getRaycastEngine().aimDirection();
         Vector3d target = new Vector3d(caster.getRaycastEngine().eyeOrigin()).add(aim.x * reach, aim.y * reach,
                 aim.z * reach);
-        Vector3f dir = new Vector3f((float) (target.x - palm.x), (float) (target.y - palm.y),
-                (float) (target.z - palm.z));
-        if (dir.lengthSquared() < 1e-6f) return launch(caster, e);
-        return launchBolt(palm, dir.normalize(), e);
+        Vector3f dir = new Vector3f((float) (target.x - hand.x), (float) (target.y - hand.y),
+                (float) (target.z - hand.z));
+        return dir.lengthSquared() < 1e-6f ? null : dir.normalize();
     }
 
     /** How far past the index fingertip a finger gun's bolt starts, blocks (clear of the drawn finger). */

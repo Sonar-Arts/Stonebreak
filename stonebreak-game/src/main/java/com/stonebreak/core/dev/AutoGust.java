@@ -21,7 +21,8 @@ import java.util.List;
  * then third person) through {@link ArcanistAbilityController#tryCastCantrip}, writing PNGs across each wind-up and
  * throw. Quits when done. OVERWRITES the player's class and stats: run it on a scratch copy of a world. Inert unless
  * set. {@code -Dstonebreak.autogust.element=KINETIC} casts another element's cantrip instead (Kinetic's Surge: the
- * conjure-and-fist gesture and its Speed buff).
+ * conjure-and-fist gesture and its Speed buff). {@code -Dstonebreak.autogust.hold=<s>} holds the cast key that long
+ * after each cast (Fire's Ember: the flame burns while held) and spreads the shots over the hold.
  */
 public final class AutoGust {
 
@@ -38,8 +39,17 @@ public final class AutoGust {
     /** The cast gesture's length, seconds (1 when the cast played none). */
     private static float gestureSeconds = 1f;
     private static boolean done;
+    /** Seconds the cast key is held after each cast (0 = a tap). */
+    private static float holdSeconds;
+    /** True while the run holds the cast key down (read by the gameplay keys each frame). */
+    private static boolean holding;
 
     private AutoGust() {
+    }
+
+    /** True while the run is holding the cantrip's cast key down (a channelled cantrip burns on). */
+    public static boolean holdingCantrip() {
+        return holding;
     }
 
     /** Call before the buffer swap each frame; true once the run has finished (close the game). */
@@ -66,7 +76,8 @@ public final class AutoGust {
         }
         double t = (now - castNanos) / 1e9;
         if (t < 0) return false;
-        if (view < 0 || t >= CAST_SPACING) {
+        holding = view >= 0 && t < holdSeconds;
+        if (view < 0 || t >= Math.max(CAST_SPACING, gestureSeconds + 1.0)) {
             view++;
             if (view >= VIEWS.size()) {
                 done = true;
@@ -77,8 +88,11 @@ public final class AutoGust {
             player.getCamera().setPitch(-4f);
             castNanos = now;
             shotsTaken = 0;
+            holdSeconds = Float.parseFloat(System.getProperty("stonebreak.autogust.hold", "0"));
+            holding = holdSeconds > 0f;
             boolean cast = player.getArcanistAbilities().tryCastCantrip(player);
-            gestureSeconds = player.gesture().seconds() > 0f ? player.gesture().seconds() : 1f;
+            gestureSeconds = holdSeconds > 0f ? holdSeconds + 0.3f
+                    : player.gesture().seconds() > 0f ? player.gesture().seconds() : 1f;
             System.out.println("[autogust] " + VIEWS.get(view) + " cast=" + cast + " gesture=" + player.gesture());
             return false;
         }
@@ -88,8 +102,8 @@ public final class AutoGust {
             if (DevScreenshot.capture(file, width, height)) System.out.println("[autogust] wrote " + file);
             Vector3d palm = BodySockets.viewedPoint(player, BodySockets.PALM_LEFT, new Vector3d());
             var eye = player.getCamera().getPosition();
-            System.out.printf("[autogust] t=%.2f gesture=%s palm=%s eye=(%.2f,%.2f,%.2f) speed=%.1fs%n", t,
-                    player.gesture(), palm == null ? "null" : String.format("(%.2f,%.2f,%.2f)", palm.x, palm.y, palm.z),
+            System.out.printf("[autogust] t=%.2f gesture=%s mana=%.1f palm=%s eye=(%.2f,%.2f,%.2f) speed=%.1fs%n", t,
+                    player.gesture(), player.getManaController().getMana(), palm == null ? "null" : String.format("(%.2f,%.2f,%.2f)", palm.x, palm.y, palm.z),
                     eye.x, eye.y, eye.z,
                     player.getEffects().remaining(com.stonebreak.player.effects.PlayerEffectType.SPEED));
             shotsTaken++;
