@@ -65,6 +65,8 @@ public final class EntityReplicationRegistry {
                 yield bolt.getElement().ordinal() + ":" + bolt.getRadius() + ":" + bolt.getVisualIntensity();
             }
             case BOBBER -> Integer.toString(e.getOwnerPlayerId());
+            // owner:secondsLeft — the caster's client draws its own orb; everyone's clock starts where the server's is.
+            case LIGHT_ORB -> e.getOwnerPlayerId() + ":" + ((com.stonebreak.mobs.entities.LightOrb) e).getSecondsLeft();
             case ILLUSION_DECOY -> {
                 // owner:angle:heldItemId — the shadow shows the item held at the cast.
                 IllusionDecoy decoy = (IllusionDecoy) e;
@@ -124,6 +126,14 @@ public final class EntityReplicationRegistry {
                 FishingBobber bobber = new FishingBobber(world, pos, new Vector3f(0, 0, 1));
                 bobber.setOwnerPlayerId(parseInt(metadata, -1));
                 yield bobber;
+            }
+            case LIGHT_ORB -> {
+                String[] parts = metadata != null ? metadata.split(":") : new String[0];
+                yield com.stonebreak.mobs.entities.LightOrb.shadow(world, pos,
+                        parts.length > 0 ? parseInt(parts[0], -1) : -1,
+                        parts.length > 1 ? parseFloat(parts[1],
+                                com.stonebreak.player.PlayerConstants.RUNE_LIGHT_ORB_SECONDS)
+                                : com.stonebreak.player.PlayerConstants.RUNE_LIGHT_ORB_SECONDS);
             }
             case ILLUSION_DECOY -> {
                 // No mirror source: the server moves the decoy, the shadow follows the network.

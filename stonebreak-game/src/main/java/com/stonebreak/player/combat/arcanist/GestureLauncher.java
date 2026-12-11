@@ -6,7 +6,7 @@ import com.stonebreak.player.animation.PlayerGesture;
 /**
  * A cantrip cast with a left-hand {@link PlayerGesture}: the cast path launches into it on the press (paid and
  * committed then) and it plays the gesture out over the following frames - a one-shot wind-up that throws at its
- * release ({@link WindupLauncher}) or a channel that lasts while the cast key is held ({@link FlameChannel}).
+ * release ({@link WindupLauncher}) or a channel that lasts while the cast key is held ({@link ConeChannel}).
  */
 interface GestureLauncher extends RuneSpellLauncher {
 

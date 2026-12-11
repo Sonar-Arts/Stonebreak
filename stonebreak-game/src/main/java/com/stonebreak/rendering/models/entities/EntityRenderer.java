@@ -118,6 +118,10 @@ public class EntityRenderer {
 
         EntityType entityType = entity.getType();
 
+        if (entityType == EntityType.LIGHT_ORB) {
+            return; // the Glint cantrip's orb is its FX (and its light) alone
+        }
+
         if (entityType == EntityType.REMOTE_PLAYER
                 && entity instanceof com.stonebreak.mobs.entities.RemotePlayer rp) {
             // Untextured fallback hue is stable per remote player (same scheme as the cylinder). The pose is the

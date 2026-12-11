@@ -122,25 +122,26 @@ class ArcanistRuneCastTest {
     @Test
     void aCantripCastsWithNoRunesAndPaysOnlyMana() {
         withArcanist(true, p -> {
-            assertTrue(p.getRunePouch().chooseCantrip(RuneType.WATER));
+            // Gust (Wind): a bolt thrown at the gesture's release (every cantrip now has a gesture).
+            assertTrue(p.getRunePouch().chooseCantrip(RuneType.WIND));
             RunePouchSnapshot before = p.getRunePouch().snapshot();
             ArcanistAbilityController arcanist = new ArcanistAbilityController((caster, e) -> launched.add(e));
             float mana = p.getManaController().getMana();
 
             assertTrue(arcanist.tryCastCantrip(p), "no runes needed");
+            assertEquals(mana - 4f, p.getManaController().getMana(), 1e-4, "4 mana at INT 10");
+            assertEquals(before, p.getRunePouch().snapshot(), "the pouch is untouched");
+            assertEquals(MagicSchool.WIND, arcanist.getResonance().getLastSchoolCast());
+            assertFalse(arcanist.tryCastCantrip(p), "the shared cooldown runs");
+            assertFalse(arcanist.tryCastSlot(p, 0), "and blocks the slots too");
+
+            arcanist.update(PlayerGesture.CAST_GUST.releaseSeconds() + 0.05f, p);
             assertEquals(1, launched.size());
             RuneEffect e = launched.get(0);
-            assertEquals(RuneType.WATER, e.element());
+            assertEquals(RuneType.WIND, e.element());
             assertTrue(e.isBolt());
             assertEquals(0f, e.radius(), "single target");
             assertFalse(e.leavesZone());
-            assertEquals(mana - 4f, p.getManaController().getMana(), 1e-4, "4 mana at INT 10");
-            assertEquals(before, p.getRunePouch().snapshot(), "the pouch is untouched");
-            assertEquals(MagicSchool.WATER, arcanist.getResonance().getLastSchoolCast());
-
-            assertFalse(arcanist.tryCastCantrip(p), "the shared cooldown runs");
-            assertFalse(arcanist.tryCastSlot(p, 0), "and blocks the slots too");
-            assertEquals(1, launched.size());
         });
     }
 
@@ -263,9 +264,10 @@ class ArcanistRuneCastTest {
         });
     }
 
-    /** Records the Ember cantrip's flame sweeps (damage each). */
+    /** Records a channelled cantrip's cone sweeps (damage each, and which cone). */
     private static final class FlameRecorder implements RuneSpellLauncher {
         final List<Float> sweeps = new ArrayList<>();
+        final List<com.stonebreak.player.combat.magic.runes.RuneCone> cones = new ArrayList<>();
         final List<RuneEffect> bolts = new ArrayList<>();
 
         @Override
@@ -274,7 +276,8 @@ class ArcanistRuneCastTest {
         }
 
         @Override
-        public boolean flame(Player caster, float damage) {
+        public boolean cone(Player caster, com.stonebreak.player.combat.magic.runes.RuneCone cone, float damage) {
+            cones.add(cone);
             return sweeps.add(damage);
         }
     }
@@ -361,6 +364,43 @@ class ArcanistRuneCastTest {
     }
 
     @Test
+    void splashCatchesItsRuneThenSpraysWhileHeldDrainingMana() {
+        withArcanist(true, p -> {
+            assertTrue(p.getRunePouch().chooseCantrip(RuneType.WATER));
+            FlameRecorder water = new FlameRecorder();
+            ArcanistAbilityController arcanist = new ArcanistAbilityController(water);
+            float mana = p.getManaController().getMana();
+            float release = PlayerGesture.CAST_SPLASH.releaseSeconds();
+            assertTrue(PlayerGesture.CAST_SPLASH.landSeconds() > 0f
+                    && PlayerGesture.CAST_SPLASH.landSeconds() < release, "the rune lands in the palm before the spray");
+
+            assertTrue(arcanist.tryCastCantrip(p));
+            assertEquals(mana - 4f, p.getManaController().getMana(), 1e-4, "the cast is paid on the press");
+            assertEquals(PlayerGesture.CAST_SPLASH, arcanist.gesture());
+            hold(arcanist, p, true, release - 0.1f);
+            assertTrue(water.sweeps.isEmpty(), "the rune lands and is clenched first");
+
+            hold(arcanist, p, true, 0.15f);
+            assertEquals(1, water.sweeps.size(), "the spray starts as the hand opens");
+            assertEquals(com.stonebreak.player.combat.magic.runes.RuneCone.SPRAY, water.cones.get(0));
+            float cantripHit = com.stonebreak.player.combat.magic.runes.RuneEffectCompiler.compileCantrip(
+                    RuneType.WATER, new ResonanceTracker().preview(MagicSchool.WATER), 10).damage();
+            assertEquals(cantripHit * PlayerConstants.RUNE_SPLASH_SPRAY_DAMAGE_FRACTION, water.sweeps.get(0), 1e-4,
+                    "each sweep is a share of the cantrip's hit");
+
+            float before = p.getManaController().getMana();
+            hold(arcanist, p, true, 1.0f);
+            assertEquals(PlayerGesture.CAST_SPLASH_HOLD, arcanist.gesture(), "held: the hold loops");
+            assertEquals(PlayerConstants.RUNE_SPLASH_SPRAY_MANA_PER_SECOND, before - p.getManaController().getMana(),
+                    0.5f, "the spray drains mana while it runs");
+            assertTrue(water.bolts.isEmpty(), "no bolt: the spray is the spell");
+
+            hold(arcanist, p, false, 0.05f);
+            assertEquals(PlayerGesture.NONE, arcanist.gesture(), "let go: the spray stops");
+        });
+    }
+
+    @Test
     void aCantripIsWeakerThanASpellAndNeedsRunicSpelling() {
         withArcanist(false, p -> {
             ArcanistAbilityController arcanist = new ArcanistAbilityController((caster, e) -> launched.add(e));
@@ -369,11 +409,12 @@ class ArcanistRuneCastTest {
         });
         withArcanist(true, p -> {
             arm(p);
-            assertTrue(p.getRunePouch().chooseCantrip(RuneType.WATER)); // a bolt on the press (Fire's is a flame)
+            assertTrue(p.getRunePouch().chooseCantrip(RuneType.WIND)); // a bolt, thrown at the gust's release
             ArcanistAbilityController arcanist = new ArcanistAbilityController((caster, e) -> launched.add(e));
             assertTrue(arcanist.tryCastSlot(p, 0));
             arcanist.getCooldown().reset();
             assertTrue(arcanist.tryCastCantrip(p));
+            arcanist.update(PlayerGesture.CAST_GUST.releaseSeconds() + 0.05f, p);
             assertTrue(launched.get(1).damage() < launched.get(0).damage() / 2f);
             assertTrue(launched.get(1).range() < launched.get(0).range());
         });

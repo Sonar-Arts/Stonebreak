@@ -12,7 +12,8 @@ import org.joml.Vector3fc;
  * What a body's cast gesture shows in its hand while it winds up: the Gust cantrip's gust gathering on the open
  * left palm ({@value #GUST_GATHER}), the Surge cantrip's (Kinetic) runes conjured there ({@value #KINETIC_GATHER}), or the Rot
  * cantrip's (Blight) murk held in the curling fingers ({@value #BLIGHT_GATHER}), or the Spark cantrip's (Electricity)
- * sparks crackling by the palm from the snap on ({@value #SPARK_GATHER}), grown
+ * sparks crackling by the palm from the snap on ({@value #SPARK_GATHER}), or the Splash cantrip's (Water) rune, dropping
+ * from above into the open palm ({@value #SPLASH_GATHER}), grown
  * by its {@value #PARAM_CHARGE} parameter as the wind-up nears the release and let go (fading) at the release, when
  * the bolt takes over (or the fist closes on the runes). One per body (the local player, each remote
  * player); client-only, main thread, a no-op while FX are off.
@@ -47,6 +48,34 @@ public final class GestureFx {
      * {@value #PARAM_DIRECTION} parameter.
      */
     public static final String EMBER_JET = "stonebreak:rune_fire_jet";
+    /**
+     * The Splash cantrip's (Water) rune: a spinning water sigil round a churning orb, shedding drips. It drops from
+     * {@link #DROP_HEIGHT} above the open palm and lands in it ({@link PlayerGesture#landSeconds()}), then rides in
+     * the fist until the spray (shipped {@code SB_Rune_Water_Gather.sbfx}).
+     */
+    public static final String SPLASH_GATHER = "stonebreak:rune_water_gather";
+    /**
+     * The Splash cantrip's spray: a widening cone of water out of the open palm along the aim, from the wind-up's
+     * release for as long as the caster holds it ({@link PlayerGesture#CAST_SPLASH_HOLD}); shipped
+     * {@code SB_Rune_Water_Spray.sbfx}, aimed by its {@value #PARAM_DIRECTION} parameter.
+     */
+    public static final String SPLASH_SPRAY = "stonebreak:rune_water_spray";
+    /**
+     * How far above the palm a dropping rune appears, blocks (world up): it falls from there, slowing, and lands in
+     * the palm (in first person it enters near the top of the view).
+     */
+    static final double DROP_HEIGHT = 0.4;
+    /**
+     * The Glint cantrip's (Luminosity) light rune climbing the caster's arm: a shimmering sigil carried up a
+     * counter-clockwise helix from the shoulder to the index fingertip through the finger circles
+     * ({@link PlayerGesture#CLIMB_START_SECONDS} to {@link PlayerGesture#CLIMB_END_SECONDS}), then held on the
+     * fingertip until the orb leaves it (shipped {@code SB_Rune_Luminosity_Climb.sbfx}).
+     */
+    public static final String LIGHT_CLIMB = "stonebreak:rune_luminosity_climb";
+    /** Turns the light rune makes round the arm on its way up. */
+    static final double CLIMB_TURNS = 3.0;
+    /** How far off the arm's line the light rune circles at the shoulder, blocks (none at the fingertip). */
+    static final double CLIMB_RADIUS = 0.075;
     /** Vector parameter: the way a jet blows (unit, world). */
     public static final String PARAM_DIRECTION = "direction";
     /** Float parameter: 0 at the start of the wind-up, 1 at the throw. */
@@ -68,8 +97,13 @@ public final class GestureFx {
     private static final float FADE = 0.12f;
 
     private final HeldFx held = new HeldFx();
-    /** The flame jet: separate from the gathering, it lives across the wind-up's switch into the hold. */
+    /** The cone (flame or spray): separate from the gathering, it lives across the wind-up's switch into the hold. */
     private final HeldFx jet = new HeldFx();
+    /** The FX the cone plays ({@link #EMBER_JET} or {@link #SPLASH_SPRAY}), or null when none has started. */
+    private String jetId;
+    /** The Glint cantrip's light rune on the arm: separate from the gathering, it rides the arm, not the palm. */
+    private final HeldFx climb = new HeldFx();
+    private boolean climbFirstPerson;
     private PlayerGesture gesture = PlayerGesture.NONE;
     /** Whether the held gust plays in the first-person FX. */
     private boolean firstPerson;
@@ -86,13 +120,23 @@ public final class GestureFx {
     }
 
     /**
-     * {@link #update(float, PlayerGesture, Vector3dc, float, boolean)}, plus the flame of a channelled gesture (the
-     * Ember cantrip's) leaving {@code flameFrom} along {@code flameDir} (unit; either null = not known this frame: the
-     * flame stays where it was). The flame plays in the world FX even in first person: it reaches far past the hand,
-     * whose drawn copy hides its root.
+     * {@link #update(float, PlayerGesture, Vector3dc, float, boolean)}, plus the cone of a channelled gesture (the
+     * Ember's flame, the Splash's spray) leaving {@code coneFrom} along {@code coneDir} (unit; either null = not known
+     * this frame: the cone stays where it was). The cone plays in the world FX even in first person: it reaches far
+     * past the hand, whose drawn copy hides its root.
      */
     public void update(float deltaTime, PlayerGesture current, Vector3dc palm, float scale, boolean firstPerson,
-                       Vector3dc flameFrom, Vector3fc flameDir) {
+                       Vector3dc coneFrom, Vector3fc coneDir) {
+        update(deltaTime, current, palm, scale, firstPerson, coneFrom, coneDir, null);
+    }
+
+    /**
+     * {@link #update(float, PlayerGesture, Vector3dc, float, boolean, Vector3dc, Vector3fc)}, plus the body's left
+     * {@code arm} this frame (null = not known: what climbs it waits), up which the Glint cantrip's light rune climbs.
+     */
+    public void update(float deltaTime, PlayerGesture current, Vector3dc palm, float scale, boolean firstPerson,
+                       Vector3dc coneFrom, Vector3fc coneDir,
+                       com.stonebreak.rendering.models.entities.BodySockets.LeftArm arm) {
         if (current == null) current = PlayerGesture.NONE;
         if (current != gesture) {
             held.end(FADE);
@@ -101,7 +145,8 @@ public final class GestureFx {
         } else if (Float.isFinite(deltaTime) && deltaTime > 0f) {
             time += deltaTime;
         }
-        updateJet(flameFrom, flameDir, firstPerson ? FIRST_PERSON_JET_SCALE : 1f);
+        updateJet(coneFrom, coneDir, firstPerson ? FIRST_PERSON_JET_SCALE : 1f);
+        updateClimb(arm, scale, firstPerson);
         String id = gatherFx(gesture);
         if (id == null || time >= gesture.releaseSeconds()) {
             held.end(FADE);
@@ -132,6 +177,7 @@ public final class GestureFx {
     public void end() {
         held.end(FADE);
         jet.end(FADE);
+        climb.end(FADE);
         gesture = PlayerGesture.NONE;
     }
 
@@ -141,33 +187,116 @@ public final class GestureFx {
      */
     public static final float FIRST_PERSON_JET_SCALE = 0.7f;
 
-    /** True when {@code gesture} throws flame at some point (the caller then passes where it would blow). */
-    public static boolean throwsFlame(PlayerGesture gesture) {
-        return gesture == PlayerGesture.CAST_EMBER || gesture == PlayerGesture.CAST_EMBER_HOLD;
+    /**
+     * True when {@code gesture} throws a cone (flame or spray) at some point (the caller then passes where it would
+     * blow).
+     */
+    public static boolean throwsCone(PlayerGesture gesture) {
+        return gesture != null && gesture.cone() != null;
     }
 
-    /** True while {@code gesture}, {@code seconds} in, throws flame (from the Ember wind-up's release on). */
-    public static boolean flaming(PlayerGesture gesture, float seconds) {
-        return gesture == PlayerGesture.CAST_EMBER_HOLD
-                || (gesture == PlayerGesture.CAST_EMBER && seconds >= gesture.releaseSeconds());
+    /**
+     * True while {@code gesture}, {@code seconds} in, throws its cone (from the wind-up's release on, all through the
+     * hold).
+     */
+    public static boolean coneRunning(PlayerGesture gesture, float seconds) {
+        return throwsCone(gesture) && (gesture.loops() || seconds >= gesture.releaseSeconds());
+    }
+
+    /** The FX of {@code gesture}'s cone, or null. */
+    static String coneFx(PlayerGesture gesture) {
+        if (!throwsCone(gesture)) return null;
+        return switch (gesture.cone()) {
+            case FLAME -> EMBER_JET;
+            case SPRAY -> SPLASH_SPRAY;
+        };
     }
 
     private void updateJet(Vector3dc from, Vector3fc dir, float scale) {
-        if (!flaming(gesture, time)) {
+        String id = coneRunning(gesture, time) ? coneFx(gesture) : null;
+        if (id == null || !id.equals(jetId)) {
             jet.end(FADE);
-            return;
+            jetId = null;
+            if (id == null) return;
         }
         if (from == null || dir == null) return;
         FxInstance fx = jet.current();
         if (fx == null) {
-            if (jet.isActive()) return; // played out early (FX swapped): don't restart mid-flame
-            fx = jet.start(Fx.runtime(), EMBER_JET, from.x(), from.y(), from.z());
+            if (jet.isActive() && id.equals(jetId)) return; // played out early (FX swapped): don't restart mid-cone
+            fx = jet.start(Fx.runtime(), id, from.x(), from.y(), from.z());
             if (fx == null) return;
+            jetId = id;
         } else {
             fx.move(from.x(), from.y(), from.z());
         }
         if (fx.paramIndex(PARAM_DIRECTION) >= 0) fx.setParam(PARAM_DIRECTION, dir.x(), dir.y(), dir.z());
         FxParams.setFloat(fx, fx.system(), PARAM_SCALE, scale);
+    }
+
+    /**
+     * The Glint cantrip's light rune: up the arm through the finger circles, then on the fingertip until the orb
+     * leaves it at the release.
+     */
+    private void updateClimb(com.stonebreak.rendering.models.entities.BodySockets.LeftArm arm, float scale,
+                             boolean firstPerson) {
+        if (gesture != PlayerGesture.CAST_LIGHT || time < PlayerGesture.CLIMB_START_SECONDS
+                || time >= gesture.releaseSeconds()) {
+            climb.end(FADE);
+            return;
+        }
+        if (firstPerson != climbFirstPerson) {
+            climb.end(0f); // the view changed mid-climb: the rune moves to the other pass
+            climbFirstPerson = firstPerson;
+        }
+        if (arm == null) return;
+        float s = Math.clamp((time - PlayerGesture.CLIMB_START_SECONDS)
+                / (PlayerGesture.CLIMB_END_SECONDS - PlayerGesture.CLIMB_START_SECONDS), 0f, 1f);
+        org.joml.Vector3d p = climbPoint(arm, s * s * (3f - 2f * s), new org.joml.Vector3d());
+        FxInstance fx = climb.current();
+        if (fx == null) {
+            if (climb.isActive()) return; // it played out early (FX swapped): don't restart mid-climb
+            fx = climb.start(firstPerson ? Fx.firstPersonRuntime() : Fx.runtime(), LIGHT_CLIMB, p.x, p.y, p.z);
+            if (fx == null) return;
+        } else {
+            fx.move(p.x, p.y, p.z);
+        }
+        FxParams.setFloat(fx, fx.system(), PARAM_SCALE, scale);
+    }
+
+    /**
+     * Where the light rune is {@code s} (0..1) of the way up {@code arm}: along the line shoulder, elbow, wrist,
+     * fingertip by length, circling it {@value #CLIMB_TURNS} times counter-clockwise as seen looking down the arm
+     * toward the hand, on a circle that narrows from {@value #CLIMB_RADIUS} at the shoulder to nothing at the tip.
+     */
+    static org.joml.Vector3d climbPoint(com.stonebreak.rendering.models.entities.BodySockets.LeftArm arm, double s,
+                                        org.joml.Vector3d dest) {
+        org.joml.Vector3dc[] joints = {arm.shoulder(), arm.elbow(), arm.wrist(), arm.tip()};
+        double total = 0;
+        double[] lengths = new double[joints.length - 1];
+        for (int i = 0; i < lengths.length; i++) {
+            lengths[i] = joints[i].distance(joints[i + 1]);
+            total += lengths[i];
+        }
+        double along = Math.clamp(s, 0.0, 1.0) * total;
+        int seg = 0;
+        while (seg < lengths.length - 1 && along > lengths[seg]) {
+            along -= lengths[seg];
+            seg++;
+        }
+        org.joml.Vector3d dir = new org.joml.Vector3d(joints[seg + 1]).sub(joints[seg]);
+        double len = dir.length();
+        if (len < 1e-6) return dest.set(joints[seg + 1]);
+        dir.div(len);
+        dest.set(joints[seg]).fma(Math.min(along, len), dir);
+        // Off-line axes: world up squared off the bone (any perpendicular for a vertical bone), then the
+        // counter-clockwise quarter turn about the bone as seen looking along it (a turn about -dir).
+        org.joml.Vector3d a = new org.joml.Vector3d(0, 1, 0).fma(-dir.y, dir);
+        if (a.lengthSquared() < 1e-6) a.set(1, 0, 0).fma(-dir.x, dir);
+        a.normalize();
+        org.joml.Vector3d b = new org.joml.Vector3d(dir).negate().cross(a);
+        double angle = CLIMB_TURNS * 2 * Math.PI * s;
+        double r = CLIMB_RADIUS * (1.0 - s);
+        return dest.fma(r * Math.cos(angle), a).fma(r * Math.sin(angle), b);
     }
 
     /** The FX gathering in the hand during {@code gesture}'s wind-up, or null. */
@@ -178,21 +307,43 @@ public final class GestureFx {
             case CAST_ROT -> BLIGHT_GATHER;
             case CAST_SPARK -> SPARK_GATHER;
             case CAST_EMBER -> EMBER_GATHER;
-            case CAST_EMBER_HOLD, NONE -> null;
+            case CAST_SPLASH -> SPLASH_GATHER;
+            case CAST_EMBER_HOLD, CAST_SPLASH_HOLD, CAST_LIGHT, NONE -> null; // the light rune climbs the arm instead
         };
     }
 
-    /** Where {@code gesture}'s gathering sits in the local player's left hand as seen (its gather reach), or null. */
-    public static org.joml.Vector3d gatherPoint(com.stonebreak.player.Player player, PlayerGesture gesture,
-                                                org.joml.Vector3d dest) {
-        return com.stonebreak.rendering.models.entities.BodySockets.leftHand(player, gesture.gatherReach(), ON_PALM,
-                PAST_FINGERTIP, dest);
+    /**
+     * Where {@code gesture}'s gathering sits on the local player as seen: in the left hand (its gather reach), or, for
+     * a rune dropping into the palm, above it on its way down; null when not known.
+     */
+    public org.joml.Vector3d gatherPoint(com.stonebreak.player.Player player, PlayerGesture gesture,
+                                         org.joml.Vector3d dest) {
+        return dropped(gesture, com.stonebreak.rendering.models.entities.BodySockets.leftHand(player,
+                gesture.gatherReach(), ON_PALM, PAST_FINGERTIP, dest));
     }
 
     /** {@link #gatherPoint(com.stonebreak.player.Player, PlayerGesture, org.joml.Vector3d)} on a remote body. */
-    public static org.joml.Vector3d gatherPoint(com.stonebreak.mobs.entities.RemotePlayer rp, PlayerGesture gesture,
-                                                org.joml.Vector3d dest) {
-        return com.stonebreak.rendering.models.entities.BodySockets.leftHand(rp, gesture.gatherReach(), ON_PALM,
-                PAST_FINGERTIP, dest);
+    public org.joml.Vector3d gatherPoint(com.stonebreak.mobs.entities.RemotePlayer rp, PlayerGesture gesture,
+                                         org.joml.Vector3d dest) {
+        return dropped(gesture, com.stonebreak.rendering.models.entities.BodySockets.leftHand(rp,
+                gesture.gatherReach(), ON_PALM, PAST_FINGERTIP, dest));
+    }
+
+    /** {@code hand} raised by how high {@code g}'s dropping rune still is this frame (unchanged after the landing). */
+    private org.joml.Vector3d dropped(PlayerGesture g, org.joml.Vector3d hand) {
+        float seconds = g == gesture ? time : 0f; // a new gesture's clock restarts this frame
+        return hand == null ? null : hand.add(0, dropHeight(g, seconds), 0);
+    }
+
+    /**
+     * How far above the palm {@code g}'s rune is {@code seconds} in: {@link #DROP_HEIGHT} when it appears
+     * ({@link PlayerGesture#gatherFromSeconds()}), easing down to rest in the palm at
+     * {@link PlayerGesture#landSeconds()}; 0 for a gesture whose spell gathers in the hand.
+     */
+    static double dropHeight(PlayerGesture g, float seconds) {
+        float land = g.landSeconds(), from = g.gatherFromSeconds();
+        if (land <= from) return 0.0;
+        double left = 1.0 - Math.clamp((seconds - from) / (land - from), 0f, 1f);
+        return DROP_HEIGHT * left * left;
     }
 }

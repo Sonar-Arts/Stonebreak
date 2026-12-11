@@ -684,19 +684,23 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
     void updateGestureFx(float dt) {
         com.stonebreak.player.animation.PlayerGesture g = gesture();
         org.joml.Vector3d palm = g == com.stonebreak.player.animation.PlayerGesture.NONE ? null
-                : com.stonebreak.mobs.entities.runes.GestureFx.gatherPoint(this, g, new org.joml.Vector3d());
+                : gestureFx.gatherPoint(this, g, new org.joml.Vector3d());
         boolean firstPerson = activeFirstPersonPose() != null;
-        // The flame (Ember's) blows along the ray its sweeps burn along.
-        org.joml.Vector3d flameFrom = null;
-        org.joml.Vector3f flameDir = null;
-        if (com.stonebreak.mobs.entities.runes.GestureFx.throwsFlame(g)) {
-            flameFrom = new org.joml.Vector3d();
-            flameDir = com.stonebreak.player.combat.arcanist.NetworkRuneLauncher.flameRay(this, flameFrom,
-                    new org.joml.Vector3f());
+        // A cone (Ember's flame, Splash's spray) blows along the ray its sweeps strike along.
+        org.joml.Vector3d coneFrom = null;
+        org.joml.Vector3f coneDir = null;
+        if (com.stonebreak.mobs.entities.runes.GestureFx.throwsCone(g)) {
+            coneFrom = new org.joml.Vector3d();
+            coneDir = com.stonebreak.player.combat.arcanist.NetworkRuneLauncher.coneRay(this, g.cone().range(),
+                    coneFrom, new org.joml.Vector3f());
         }
+        // The Glint cantrip's light rune climbs the arm.
+        com.stonebreak.rendering.models.entities.BodySockets.LeftArm arm =
+                g == com.stonebreak.player.animation.PlayerGesture.CAST_LIGHT
+                        ? com.stonebreak.rendering.models.entities.BodySockets.leftArm(this) : null;
         gestureFx.update(dt, g, palm,
                 firstPerson ? com.stonebreak.mobs.entities.runes.GestureFx.FIRST_PERSON_SCALE : 1f, firstPerson,
-                flameFrom, flameDir);
+                coneFrom, coneDir, arm);
     }
 
     /** Timed buffs on this player (Speed from the Surge cantrip). */

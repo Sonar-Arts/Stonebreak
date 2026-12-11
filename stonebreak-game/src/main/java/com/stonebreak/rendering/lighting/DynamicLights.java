@@ -44,6 +44,8 @@ public final class DynamicLights {
     private static final float CHEST_FRACTION = 0.7f;
     /** Distant, unshadowed lights; matches {@code MAX_FAR_POINT_LIGHTS} in far_lights.glsl. */
     public static final int MAX_FAR_LIGHTS = 64;
+    /** An orb of light dimmer than this (just summoned, or nearly out) lights nothing. */
+    private static final float MIN_ORB_BRIGHTNESS = 0.02f;
     private static final NearestLightSources nearest =
             new NearestLightSources(PointLightGlsl.MAX_LIGHTS + MAX_FAR_LIGHTS);
     private static final Vector3d[] positions = new Vector3d[PointLightGlsl.MAX_LIGHTS];
@@ -155,6 +157,12 @@ public final class DynamicLights {
                     if (distance <= MAX_DISTANCE_SQ) nearest.offer(rp, distance);
                 }
             }
+            // The Glint cantrip's orbs of light (#runes): each where it is seen, as bright as it shines.
+            for (com.stonebreak.mobs.entities.LightOrb orb : com.stonebreak.mobs.entities.LightOrb.lit()) {
+                if (!orb.isAlive() || orb.shownBrightness() < MIN_ORB_BRIGHTNESS) continue;
+                float distance = (float) orb.shownPosition(scratch).distanceSquared(cameraPos);
+                if (distance <= MAX_DISTANCE_SQ) nearest.offer(orb, distance);
+            }
             if (held) {
                 heldTorchPosition(world, player, positions[count]);
                 addLight(TorchLight.PROFILE, totalTime);
@@ -169,7 +177,13 @@ public final class DynamicLights {
                 float elapsed;
                 BlockType sourceBlock;
                 long sourceKey;
-                if (nearest.holder(i) instanceof RemotePlayer rp) {
+                if (nearest.holder(i) instanceof com.stonebreak.mobs.entities.LightOrb orb) {
+                    orb.shownPosition(out);
+                    profile = LightOrbLight.profile(orb.shownBrightness());
+                    sourceBlock = null; // nothing to start ambient FX on
+                    sourceKey = com.stonebreak.fx.bindings.AmbientSources.holderKey(-1 - orb.getNetworkId());
+                    elapsed = totalTime + (orb.getNetworkId() & 0xFF) / 256f * profile.period();
+                } else if (nearest.holder(i) instanceof RemotePlayer rp) {
                     remoteTorchPosition(world, rp, out);
                     if (near) holders[count] = rp;
                     profile = TorchLight.PROFILE;

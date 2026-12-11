@@ -39,6 +39,11 @@ public final class BodySockets {
     /** The left index finger's last bone: its tail is the fingertip (a finger gun's muzzle). */
     public static final String INDEX_TIP_LEFT = "index_distal_l";
 
+    /** The left arm's bones, from the shoulder down (their heads are the shoulder, the elbow and the wrist). */
+    public static final String UPPER_ARM_LEFT = "upper_arm_l", LOWER_ARM_LEFT = "lower_arm_l", HAND_LEFT = "hand_l";
+    /** Per rig, every joint's rest head frame (model space). */
+    private static final Map<Rig, Matrix4f[]> REST_HEADS = Collections.synchronizedMap(new WeakHashMap<>());
+
     /** Per rig, joint {@value #INDEX_TIP_LEFT}'s rest tail frame (model space), or null when the rig has no such bone. */
     private static final Map<Rig, Matrix4f> INDEX_TIP_REST = Collections.synchronizedMap(new WeakHashMap<>());
     /** Marks a rig without the bone in {@link #INDEX_TIP_REST} (the map holds no nulls it can tell from "not read"). */
@@ -95,6 +100,56 @@ public final class BodySockets {
      */
     public static Vector3d leftIndexTip(Player player, double lift, Vector3d dest) {
         return indexTip(viewedBody(player), lift, dest);
+    }
+
+    /**
+     * The local player's left arm as seen (see {@link #viewedPoint}): shoulder, elbow, wrist and index fingertip, or
+     * null when not known (no pose, a rig without those bones). What climbs the arm (the Glint cantrip's rune) follows
+     * it.
+     */
+    public static LeftArm leftArm(Player player) {
+        return arm(viewedBody(player));
+    }
+
+    /** {@link #leftArm(Player)} on a remote player's or decoy's body. */
+    public static LeftArm leftArm(RemotePlayer rp) {
+        return rp == null ? null : arm(PosedPlayerBody.of(rp));
+    }
+
+    /** The left arm's joints, world: the heads of the upper arm, forearm and hand bones, and the index fingertip. */
+    public record LeftArm(Vector3d shoulder, Vector3d elbow, Vector3d wrist, Vector3d tip) {
+    }
+
+    private static LeftArm arm(PosedPlayerBody body) {
+        Vector3d shoulder = jointHead(body, UPPER_ARM_LEFT, new Vector3d());
+        Vector3d elbow = jointHead(body, LOWER_ARM_LEFT, new Vector3d());
+        Vector3d wrist = jointHead(body, HAND_LEFT, new Vector3d());
+        Vector3d tip = indexTip(body, 0.0, new Vector3d());
+        return shoulder == null || elbow == null || wrist == null || tip == null ? null
+                : new LeftArm(shoulder, elbow, wrist, tip);
+    }
+
+    /**
+     * Joint {@code name}'s head on {@code body} (where the bone starts: a shoulder, an elbow, a wrist): its rest head
+     * carried by its skin matrix and the body's base, as {@link #indexTip} carries the fingertip; null when unknown.
+     */
+    static Vector3d jointHead(PosedPlayerBody body, String name, Vector3d dest) {
+        if (body == null) return null;
+        SocketSet sockets = HostSockets.of(body.asset(), EntityAsset.DEFAULT_VARIANT);
+        Rig rig = sockets == null ? null : sockets.rig();
+        if (rig == null) return null;
+        int joint = rig.find(name);
+        if (joint < 0 || joint >= body.palette().count()) return null;
+        Matrix4f[] heads = REST_HEADS.computeIfAbsent(rig, r -> {
+            Matrix4f[] world = new Matrix4f[r.jointCount()];
+            r.restWorld(world, null);
+            return world;
+        });
+        if (joint >= heads.length || heads[joint] == null) return null;
+        Vector3f p = heads[joint].getTranslation(new Vector3f());
+        body.palette().skinMatrix(joint, new Matrix4f()).transformPosition(p);
+        body.base().transformPosition(p);
+        return RenderOrigin.toWorld(p, dest);
     }
 
     /** The local player's body as seen: the first-person pose while it is drawn (the palette places it), else the body. */

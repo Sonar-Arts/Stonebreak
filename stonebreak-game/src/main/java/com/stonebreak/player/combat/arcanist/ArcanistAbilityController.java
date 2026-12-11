@@ -6,6 +6,7 @@ import com.stonebreak.player.PlayerConstants;
 import com.stonebreak.player.animation.PlayerGesture;
 import com.stonebreak.player.combat.magic.AbilitySpell;
 import com.stonebreak.player.combat.magic.SpellCast;
+import com.stonebreak.player.combat.magic.runes.RuneCone;
 import com.stonebreak.player.combat.magic.runes.RuneType;
 import com.stonebreak.player.combat.magic.runes.SpellCost;
 import java.util.EnumMap;
@@ -38,7 +39,11 @@ public class ArcanistAbilityController {
      * ({@link PlayerGesture#CAST_KINETIC}); Rot (Blight) strains its grip around the rot and lets it go
      * ({@link PlayerGesture#CAST_ROT}); Spark (Electricity) snaps and fires off the tip of a finger gun
      * ({@link PlayerGesture#CAST_SPARK}); Ember (Fire) condenses its rune and throws a flame that burns while the cast
-     * key is held ({@link PlayerGesture#CAST_EMBER}, {@link FlameChannel}). Any other cantrip launches on the press.
+     * key is held ({@link PlayerGesture#CAST_EMBER}, {@link ConeChannel}); Splash (Water) snatches its rune out of the
+     * air and sprays a cone of water from the open hand while the cast key is held ({@link PlayerGesture#CAST_SPLASH});
+     * Glint (Luminosity) circles a fingertip while its rune climbs the arm, then points an orb of light up to the top
+     * right of the view ({@link PlayerGesture#CAST_LIGHT}, {@link LightOrbLauncher}). Any other cantrip launches on the
+     * press.
      */
     private final Map<RuneType, GestureLauncher> windups = new EnumMap<>(RuneType.class);
 
@@ -52,7 +57,11 @@ public class ArcanistAbilityController {
         windups.put(RuneType.KINETIC, new WindupLauncher(new SpeedBuffLauncher(), PlayerGesture.CAST_KINETIC));
         windups.put(RuneType.BLIGHT, new WindupLauncher(launcher, PlayerGesture.CAST_ROT));
         windups.put(RuneType.ELECTRICITY, new WindupLauncher(launcher, PlayerGesture.CAST_SPARK));
-        windups.put(RuneType.FIRE, new FlameChannel(launcher));
+        windups.put(RuneType.FIRE, new ConeChannel(launcher, RuneCone.FLAME, PlayerGesture.CAST_EMBER,
+                PlayerGesture.CAST_EMBER_HOLD));
+        windups.put(RuneType.WATER, new ConeChannel(launcher, RuneCone.SPRAY, PlayerGesture.CAST_SPLASH,
+                PlayerGesture.CAST_SPLASH_HOLD));
+        windups.put(RuneType.LUMINOSITY, new WindupLauncher(new LightOrbLauncher(), PlayerGesture.CAST_LIGHT));
     }
 
     public void update(float deltaTime, Player player) {
@@ -88,7 +97,8 @@ public class ArcanistAbilityController {
     }
 
     /**
-     * Whether the cantrip's cast key is held down this frame: a channelled cantrip (Ember's flame) lasts while it is.
+     * Whether the cantrip's cast key is held down this frame: a channelled cantrip (Ember's flame, Splash's spray) lasts
+     * while it is.
      * Call every frame (false outside gameplay).
      */
     public void setCantripHeld(boolean held) {

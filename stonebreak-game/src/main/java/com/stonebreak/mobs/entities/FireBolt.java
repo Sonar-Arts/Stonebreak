@@ -123,6 +123,7 @@ public class FireBolt extends Entity {
         } else {
             Vector3d stop = new Vector3d(position).fma(travel * reach, direction);
             // Entity collision — whatever is on the stretch it actually flew.
+            putOutLights(position, stop);
             boolean struck = strike(position, stop);
             position.set(stop);
             if (struck || reach < 1.0f) {
@@ -157,6 +158,7 @@ public class FireBolt extends Entity {
                 impact();
                 return true;
             }
+            putOutLights(position, newPos);
             boolean struck = strike(position, newPos);
             position.set(newPos);
             if (struck) {
@@ -184,6 +186,11 @@ public class FireBolt extends Entity {
     /** Whether the bolt flies on through {@code block} rather than bursting on it: air and tall grass, flowers, saplings. */
     protected boolean passesThrough(BlockType block) {
         return block == BlockType.AIR || block.passesProjectiles();
+    }
+
+    /** Puts out any Glint orb of light on the stretch {@code from → to} (it flies on through). */
+    private void putOutLights(Vector3dc from, Vector3dc to) {
+        LightOrb.shatterAlong(OwningEntityManager.of(this), from, to, HIT_MARGIN, getOwnerPlayerId());
     }
 
     /**

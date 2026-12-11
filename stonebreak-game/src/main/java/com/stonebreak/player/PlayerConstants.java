@@ -213,6 +213,14 @@ public final class PlayerConstants {
     public static final float RUNE_KINETIC_SPEED_SECONDS   = 20f;
     /** ...moving this much faster (a fraction: 0.4 = 40%, on top of sprinting). */
     public static final float RUNE_KINETIC_SPEED_BONUS     = 0.4f;
+    // The Luminosity cantrip (Glint) summons an orb of light that floats by its caster's head (the top right of the
+    // first-person view), trailing their movement. A recast while it shines refreshes its time; a projectile or a
+    // melee blow from anyone else puts it out.
+    public static final float RUNE_LIGHT_ORB_SECONDS          = 30f;
+    /** The orb dims over its last this-many seconds. */
+    public static final float RUNE_LIGHT_ORB_FADE_SECONDS     = 5f;
+    /** The orb brightens from nothing to full over this long after it leaves the fingertip. */
+    public static final float RUNE_LIGHT_ORB_BRIGHTEN_SECONDS = 1.5f;
     // The Fire cantrip (Ember) is a held flamethrower: the cast (press) pays the cantrip's cost and winds up; the
     // flame then burns while the cast key is held, draining mana, sweeping a short cone every tick.
     public static final float RUNE_EMBER_FLAME_MANA_PER_SECOND = 8f;    // before the INT discount; ~6 s from 50 mana
@@ -221,6 +229,14 @@ public final class PlayerConstants {
     public static final float RUNE_EMBER_FLAME_RANGE           = 6f;    // blocks from the palm
     public static final float RUNE_EMBER_FLAME_HALF_ANGLE      = 15f;   // degrees off the aim
     public static final float RUNE_EMBER_FLAME_MIN_SECONDS     = 0.4f;  // a tap still throws this much flame
+    // The Water cantrip (Splash) is a held spray, channelled as the flame is: the hand snatches the rune out of the
+    // air, then sprays a wider, weaker cone for as long as the cast key is held; every soaked creature is slowed.
+    public static final float RUNE_SPLASH_SPRAY_MANA_PER_SECOND = 8f;   // before the INT discount
+    public static final float RUNE_SPLASH_SPRAY_TICK            = 0.2f; // seconds between sweeps (one server spawn each)
+    public static final float RUNE_SPLASH_SPRAY_DAMAGE_FRACTION = 0.2f; // each sweep's hit, as a share of the cantrip's
+    public static final float RUNE_SPLASH_SPRAY_RANGE           = 6f;   // blocks from the palm
+    public static final float RUNE_SPLASH_SPRAY_HALF_ANGLE      = 20f;  // degrees off the aim
+    public static final float RUNE_SPLASH_SPRAY_MIN_SECONDS     = 0.4f; // a tap still throws this much spray
     // Element effects (Fire, Water, Blight); the other elements deal plain arcane damage for now.
     public static final float RUNE_FIRE_BURN_DURATION      = 3f;
     public static final float RUNE_FIRE_BURN_DPS_FRACTION  = 0.25f; // burn damage per second, as a share of the hit

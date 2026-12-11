@@ -73,6 +73,10 @@ final class WorldMouseHandler {
             // a swing passes through them to whatever stands behind.
             LivingEntity target = player.getRaycastEngine().raycastEntity(
                     em.getLivingEntities().stream().filter(Player::isCombatTarget).toList());
+            // Someone else's Glint orb of light in front of the target (or with nothing behind it) is put out.
+            if (com.stonebreak.mobs.entities.LightOrbStrike.tryMelee(player, em, target)) {
+                return;
+            }
             if (target != null) {
                 player.attackEntity(target);
             } else {

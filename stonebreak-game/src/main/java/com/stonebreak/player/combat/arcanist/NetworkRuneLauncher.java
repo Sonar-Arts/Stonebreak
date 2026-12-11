@@ -6,6 +6,7 @@ import com.stonebreak.network.MultiplayerSession;
 import com.stonebreak.network.packet.entity.ProjectileSpawnC2S;
 import com.stonebreak.player.Player;
 import com.stonebreak.player.animation.PlayerGesture;
+import com.stonebreak.player.combat.magic.runes.RuneCone;
 import com.stonebreak.player.combat.magic.runes.RuneEffect;
 import com.stonebreak.rendering.models.entities.BodySockets;
 import org.joml.Vector3d;
@@ -60,32 +61,32 @@ public final class NetworkRuneLauncher implements RuneSpellLauncher {
     }
 
     /**
-     * One flame sweep from the left palm as the caster sees it, aimed to cross the crosshair line at the flame's
-     * reach; from just ahead of the eye when no hand is posed. The server burns what it reaches (a local sweep when
-     * there is no session).
+     * One sweep of a channelled cone (flame or spray) from the left palm as the caster sees it, aimed to cross the
+     * crosshair line at the cone's reach; from just ahead of the eye when no hand is posed. The server strikes what it
+     * reaches (a local sweep when there is no session).
      */
     @Override
-    public boolean flame(Player caster, float damage) {
+    public boolean cone(Player caster, RuneCone cone, float damage) {
         Vector3d from = new Vector3d();
-        Vector3f dir = flameRay(caster, from, new Vector3f());
-        if (MultiplayerSession.sendProjectileSpawn(ProjectileSpawnC2S.KIND_RUNE_FLAME, from, dir, damage)) {
+        Vector3f dir = coneRay(caster, cone.range(), from, new Vector3f());
+        if (MultiplayerSession.sendProjectileSpawn(ProjectileSpawnC2S.KIND_RUNE_CONE, from, dir, damage,
+                cone.element().ordinal())) {
             return true;
         }
         EntityManager em = Game.getEntityManager();
         if (em == null) return false;
-        com.stonebreak.mobs.entities.RuneFlameSweep.sweep(Game.getWorld(), em, -1, from, dir, damage);
+        com.stonebreak.mobs.entities.RuneConeSweep.sweep(Game.getWorld(), em, -1, cone, from, dir, damage);
         return true;
     }
 
     /**
-     * Where the caster's held flame leaves ({@code from}: the left palm as seen, else just ahead of the eye) and its
-     * unit direction ({@code dir}, returned): toward the crosshair line at the flame's reach. Shared by the sweep
-     * and the flame's look, so the fire drawn is the fire that burns.
+     * Where the caster's channelled cone leaves ({@code from}: the left palm as seen, else just ahead of the eye) and
+     * its unit direction ({@code dir}, returned): toward the crosshair line at the cone's {@code reach}. Shared by the
+     * sweep and the cone's look, so the flame or spray drawn is the one that strikes.
      */
-    public static Vector3f flameRay(Player caster, Vector3d from, Vector3f dir) {
+    public static Vector3f coneRay(Player caster, float reach, Vector3d from, Vector3f dir) {
         Vector3d palm = BodySockets.viewedPoint(caster, BodySockets.PALM_LEFT, new Vector3d());
-        Vector3f aimed = palm == null ? null
-                : aimFrom(caster, palm, com.stonebreak.player.PlayerConstants.RUNE_EMBER_FLAME_RANGE);
+        Vector3f aimed = palm == null ? null : aimFrom(caster, palm, reach);
         if (aimed != null) {
             from.set(palm);
             return dir.set(aimed);

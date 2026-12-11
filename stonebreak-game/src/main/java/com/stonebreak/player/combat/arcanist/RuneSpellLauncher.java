@@ -21,10 +21,11 @@ public interface RuneSpellLauncher {
     }
 
     /**
-     * One tick of a held flame (the Ember cantrip) out of the caster's left palm toward where it aims, burning what
-     * it reaches for {@code damage}; false when it could not be sent (a launcher that knows no flame sends none).
+     * One sweep of a channelled {@code cone} (the Ember's flame, the Splash's spray) out of the caster's left palm
+     * toward where it aims, striking what it reaches for {@code damage}; false when it could not be sent (a launcher
+     * that knows no cones sends none).
      */
-    default boolean flame(Player caster, float damage) {
+    default boolean cone(Player caster, com.stonebreak.player.combat.magic.runes.RuneCone cone, float damage) {
         return false;
     }
 }

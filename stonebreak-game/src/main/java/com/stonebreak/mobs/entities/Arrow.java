@@ -91,6 +91,9 @@ public class Arrow extends Entity {
             }
         }
 
+        // A Glint orb of light on the path goes out; the arrow flies on through it.
+        LightOrb.shatterAlong(OwningEntityManager.of(this), lastPosition, position, ENTITY_HIT_MARGIN,
+                getOwnerPlayerId());
         if (shooter != null ? strikePlayer() || strikeMob() : strikeEntity()) {
             alive = false;
             return;

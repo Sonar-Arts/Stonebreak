@@ -115,6 +115,9 @@ public enum EntityType {
     // hull footprint DinghyPhysics collides with — hit tests use the oriented hull instead.
     DINGHY("Dinghy", 3.0f, 0.0f, 0.5f, 1.4f, 1.4f, 0.0f, false, "stonebreak:dinghy"),
 
+    // The Arcanist's Glint cantrip: a summoned orb of light floating by its caster's head (drawn by its FX alone).
+    LIGHT_ORB("Light Orb", 1.0f, 0.0f, 0.4f, 0.4f, 0.4f, 0.0f, false, null),
+
     // Future entities can be added here
     ;
 
@@ -307,7 +310,7 @@ public enum EntityType {
         return switch (this) {
             case COW, SHEEP, CHICKEN, GOOSE, GOBLIN, VESTIGE, BLOCK_DROP, ITEM_DROP,
                  ARROW, FIRE_BOLT, VESTIGE_ORB, RUNE_BOLT, RUNE_ZONE,
-                 CALTROP_CLUSTER, BOBBER, ILLUSION_DECOY, DINGHY -> true;
+                 CALTROP_CLUSTER, BOBBER, ILLUSION_DECOY, DINGHY, LIGHT_ORB -> true;
             case REMOTE_PLAYER -> false;
         };
     }

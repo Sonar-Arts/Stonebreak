@@ -114,6 +114,8 @@ public class RuneBolt extends Entity {
                 land(null);
                 return;
             }
+            // A Glint orb of light on the path goes out; the bolt flies on through it.
+            LightOrb.shatterAlong(em, position, next, 0f, getOwnerPlayerId());
             position.set(next);
             distanceTraveled += stepLen;
             if (distanceTraveled >= range) {

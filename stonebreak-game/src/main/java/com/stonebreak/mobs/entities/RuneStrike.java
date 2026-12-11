@@ -9,7 +9,7 @@ import java.util.Set;
 /**
  * How a runic spell hurts: arcane damage credited to the caster, then the element's effect (its
  * damage over time credited to the caster too).
- * Shared by the bolt, the zone and the Ember flame ({@link RuneFlameSweep}) so all hit the same way.
+ * Shared by the bolt, the zone and the channelled cones ({@link RuneConeSweep}: flame, spray) so all hit the same way.
  */
 final class RuneStrike {
 

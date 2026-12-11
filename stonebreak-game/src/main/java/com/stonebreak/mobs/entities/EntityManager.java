@@ -473,6 +473,23 @@ public class EntityManager {
         return zone;
     }
 
+    /** Summons the Glint cantrip's orb of light at {@code position}, following its caster's {@code anchor}. */
+    public LightOrb spawnLightOrb(Vector3dc position, LightOrb.Anchor anchor) {
+        LightOrb orb = new LightOrb(world, position, anchor);
+        queue(orb);
+        return orb;
+    }
+
+    /** The live, unshattered orb of light {@code playerId} has out (pending spawns included), or null. */
+    public LightOrb lightOrbOf(int playerId) {
+        for (Entity e : getAllEntitiesIncludingPending()) {
+            if (e instanceof LightOrb orb && orb.isAlive() && !orb.isShattered() && orb.getOwnerPlayerId() == playerId) {
+                return orb;
+            }
+        }
+        return null;
+    }
+
     /**
      * Spawns a Rogue caltrop cluster at a ground position that flat-foots the first creature to step
      * on it, expiring after {@code duration} seconds if untriggered.

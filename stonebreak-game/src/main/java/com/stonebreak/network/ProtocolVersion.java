@@ -120,8 +120,14 @@ public final class ProtocolVersion {
      *  slot spellings) moved up one; MOMENTUM is now KINETIC (same ordinal; PlayerGesture CAST_KINETIC); the
      *  replicated status bitset gains BLIGHTED (bit 15, the last of its 16).
      *  41 = the Ember cantrip's flamethrower: PlayerGesture gains CAST_EMBER and the looping CAST_EMBER_HOLD (gesture
-     *  bytes 5 and 6), and ProjectileSpawnC2S gains KIND_RUNE_FLAME (a flame sweep, nothing spawned). */
-    public static final int CURRENT = 41;
+     *  bytes 5 and 6), and ProjectileSpawnC2S gains KIND_RUNE_FLAME (a flame sweep, nothing spawned).
+     *  42 = the Glint cantrip's orb of light: PlayerGesture gains CAST_LIGHT (gesture byte 7), ProjectileSpawnC2S
+     *  gains KIND_LIGHT_ORB (9), and EntityType gains LIGHT_ORB (spawn metadata owner:secondsLeft; visual state
+     *  "Lit:<refreshes>" / "Shatter").
+     *  43 = the Splash cantrip's spray: PlayerGesture gains CAST_SPLASH and the looping CAST_SPLASH_HOLD (gesture
+     *  bytes 8 and 9), and KIND_RUNE_FLAME (8) becomes KIND_RUNE_CONE, whose params gain the cone's element
+     *  ([damage, element]: Fire = the flame, Water = the spray). */
+    public static final int CURRENT = 43;
 
     private ProtocolVersion() {}
 }

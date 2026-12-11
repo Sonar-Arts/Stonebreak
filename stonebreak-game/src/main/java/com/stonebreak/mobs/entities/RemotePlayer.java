@@ -374,19 +374,24 @@ public class RemotePlayer extends LivingEntity {
             com.stonebreak.audio.PlayerSounds.playStepAt(world, position);
         }
         Vector3d palm = gesture == com.stonebreak.player.animation.PlayerGesture.NONE ? null
-                : com.stonebreak.mobs.entities.runes.GestureFx.gatherPoint(this, gesture, new Vector3d());
-        org.joml.Vector3f flameDir = palm != null
-                && com.stonebreak.mobs.entities.runes.GestureFx.throwsFlame(gesture) ? flameDirection(palm) : null;
-        gestureFx.update(deltaTime, gesture, palm, 1f, false, palm, flameDir);
+                : gestureFx.gatherPoint(this, gesture, new Vector3d());
+        // A cone leaves the palm itself (the gathering point may be a rune still waiting in the air).
+        Vector3d coneFrom = com.stonebreak.mobs.entities.runes.GestureFx.throwsCone(gesture)
+                ? com.stonebreak.rendering.models.entities.BodySockets.leftPalm(this,
+                        com.stonebreak.mobs.entities.runes.GestureFx.ON_PALM, new Vector3d()) : null;
+        org.joml.Vector3f coneDir = coneFrom != null ? coneDirection(coneFrom, gesture.cone().range()) : null;
+        com.stonebreak.rendering.models.entities.BodySockets.LeftArm arm =
+                gesture == com.stonebreak.player.animation.PlayerGesture.CAST_LIGHT
+                        ? com.stonebreak.rendering.models.entities.BodySockets.leftArm(this) : null;
+        gestureFx.update(deltaTime, gesture, palm, 1f, false, coneFrom, coneDir, arm);
     }
 
     /**
-     * Where this player's flame blows from {@code palm}: toward the point on its look line (the replicated camera
-     * yaw/pitch, {@code Camera}'s convention) at the flame's reach, as its own client aims it.
+     * Where this player's cone (flame or spray) blows from {@code palm}: toward the point on its look line (the
+     * replicated camera yaw/pitch, {@code Camera}'s convention) at the cone's {@code reach}, as its own client aims it.
      */
-    private org.joml.Vector3f flameDirection(Vector3d palm) {
+    private org.joml.Vector3f coneDirection(Vector3d palm, double reach) {
         double yawR = Math.toRadians(lookYaw), pitchR = Math.toRadians(pitch);
-        double reach = com.stonebreak.player.PlayerConstants.RUNE_EMBER_FLAME_RANGE;
         double eyeY = position.y + com.stonebreak.player.PlayerCharacter.get().eyeHeight();
         org.joml.Vector3f dir = new org.joml.Vector3f(
                 (float) (position.x + Math.cos(yawR) * Math.cos(pitchR) * reach - palm.x),

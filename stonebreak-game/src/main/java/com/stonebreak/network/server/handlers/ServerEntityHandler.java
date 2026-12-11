@@ -299,6 +299,10 @@ public final class ServerEntityHandler {
      */
     public void handleEntityDamage(ServerPlayer sp, EntityDamageC2S pkt, ServerWorldContext ctx) {
         Entity e = entity(pkt.targetNetworkId());
+        if (e instanceof com.stonebreak.mobs.entities.LightOrb orb) {
+            hitLightOrb(sp, orb, pkt);
+            return;
+        }
         if (!(e instanceof LivingEntity le) || !le.isAlive()) {
             return; // unknown id (despawn raced the hit) or already dead — drop silently
         }
@@ -364,6 +368,22 @@ public final class ServerEntityHandler {
                 ServerHealthHandler.applyLifesteal(sp, dealt);
             }
         }
+    }
+
+    /**
+     * A melee blow at a Glint orb of light puts it out: within the player's reach of the server's orb, on the swing
+     * cooldown, and never the player's own orb (the caster cannot snuff their own light by a stray swing).
+     */
+    private static void hitLightOrb(ServerPlayer sp, com.stonebreak.mobs.entities.LightOrb orb, EntityDamageC2S pkt) {
+        if (!orb.isAlive() || orb.isShattered() || !sp.isLiveInWorld()
+                || HitKind.fromWire(pkt.hitKind()) != HitKind.MELEE
+                || orb.getOwnerPlayerId() == sp.playerId()
+                || !CombatRules.withinMeleeReach(sp.x(), sp.y(), sp.z(), orb.getBoundingBox())
+                || !sp.combat().tryMelee(System.nanoTime())) {
+            return;
+        }
+        orb.shatter();
+        NoiseBus.emitIn(orb.getWorld(), orb.getPosition(), sp.quieted(Loudness.MELEE_ATTACK));
     }
 
     /**
@@ -520,8 +540,8 @@ public final class ServerEntityHandler {
     private static final float MAX_RUNE_DAMAGE = 400f;
     private static final float MAX_RUNE_RADIUS = 24f;
     private static final float MAX_RUNE_RANGE = 160f;
-    /** Most one Ember flame sweep may deal (a strong caster's sweep is a few points). */
-    private static final float MAX_RUNE_FLAME_DAMAGE = 30f;
+    /** Most one cone sweep (Ember's flame, Splash's spray) may deal (a strong caster's sweep is a few points). */
+    private static final float MAX_RUNE_CONE_DAMAGE = 30f;
 
     /** A rune spawn's element (param 0, a RuneType ordinal), or null when it is not an element. */
     private static com.stonebreak.player.combat.magic.runes.RuneType runeElement(float[] params) {
@@ -627,15 +647,27 @@ public final class ServerEntityHandler {
                     clamp(params[4], 0f, MAX_RUNE_DAMAGE),
                     clamp(params[3], 0f, MAX_PARAM_DURATION));
             }
-            case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_RUNE_FLAME -> {
-                // Burns at once; spawns nothing (so no credit routing below: the sweep credits the caster itself).
-                if (v.lengthSquared() > 1e-6f && params.length >= 1) {
-                    com.stonebreak.mobs.entities.RuneFlameSweep.sweep(ctx.world(), em, sp.playerId(), pos,
-                        v.normalize(), clamp(params[0], 0f, MAX_RUNE_FLAME_DAMAGE));
+            case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_RUNE_CONE -> {
+                // Strikes at once; spawns nothing (so no credit routing below: the sweep credits the caster itself).
+                com.stonebreak.player.combat.magic.runes.RuneCone cone = params.length < 2 ? null
+                    : com.stonebreak.player.combat.magic.runes.RuneCone.of(
+                        com.stonebreak.player.combat.magic.runes.RuneType.byOrdinal((int) params[1]));
+                if (cone != null && v.lengthSquared() > 1e-6f) {
+                    com.stonebreak.mobs.entities.RuneConeSweep.sweep(ctx.world(), em, sp.playerId(), cone, pos,
+                        v.normalize(), clamp(params[0], 0f, MAX_RUNE_CONE_DAMAGE));
                     NoiseBus.emitIn(ctx.world(), new org.joml.Vector3d(sp.x(), sp.y(), sp.z()),
                         sp.quieted(launchLoudness(pkt.kind())));
                 }
                 yield null;
+            }
+            case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_LIGHT_ORB -> {
+                // One orb per caster: a recast while it shines refreshes it (nothing new is spawned).
+                com.stonebreak.mobs.entities.LightOrb shining = em.lightOrbOf(sp.playerId());
+                if (shining != null) {
+                    shining.refresh();
+                    yield null;
+                }
+                yield em.spawnLightOrb(pos, lightOrbAnchor(sp, ctx));
             }
             case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_CALTROP -> {
                 if (params.length < 1) {
@@ -654,6 +686,21 @@ public final class ServerEntityHandler {
     }
 
     /**
+     * What a player's orb of light follows on the server: the player's reported eye and look, while the player is
+     * still this world's (not left, not dead).
+     */
+    private static com.stonebreak.mobs.entities.LightOrb.Anchor lightOrbAnchor(ServerPlayer sp, ServerWorldContext ctx) {
+        return (eye, look) -> {
+            if (ctx.player(sp.playerId()) != sp || sp.isDead()) {
+                return false;
+            }
+            eye.set(sp.x(), sp.y() + com.stonebreak.player.PlayerCharacter.get().eyeHeight(), sp.z());
+            look.set(com.stonebreak.mobs.entities.runes.LightOrbFollow.look(sp.yaw(), sp.pitch()));
+            return true;
+        };
+    }
+
+    /**
      * How loud loosing each projectile is at the shooter (#321). Spells vary; caltrops are
      * scattered without a sound, so they never give a Rogue away.
      */
@@ -663,7 +710,8 @@ public final class ServerEntityHandler {
             case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_FIRE_BOLT -> 6f;
             case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_RUNE_BOLT -> 5f;
             case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_RUNE_ZONE -> 7f;
-            case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_RUNE_FLAME -> 6f;
+            case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_RUNE_CONE -> 6f;
+            case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_LIGHT_ORB -> 3f;
             default -> 0f; // caltrops, and any kind without a voice yet
         };
     }
