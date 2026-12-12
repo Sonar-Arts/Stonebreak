@@ -4,6 +4,7 @@ import com.openmason.engine.net.protocol.Packet;
 import com.openmason.engine.net.server.ServerConnection;
 import com.openmason.engine.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
+import com.stonebreak.blocks.container.ChestRegistry;
 import com.stonebreak.blocks.furnace.FurnaceState;
 import com.stonebreak.blocks.furnace.FurnaceStateRegistry;
 import com.stonebreak.blocks.workbench.WorkbenchState;
@@ -12,6 +13,7 @@ import com.stonebreak.crafting.CraftingManager;
 import com.stonebreak.crafting.Recipe;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;
+import com.stonebreak.mobs.goblin.food.StackFoodStore;
 import com.stonebreak.network.packet.player.ContainerActionC2S;
 import com.stonebreak.network.packet.player.StatCreditS2C;
 import com.stonebreak.network.packet.player.InventorySyncS2C;
@@ -439,5 +441,76 @@ class ContainerActionServerTest {
         assertTrue(furnace.getFuel().isEmpty(), "nothing was written into the broken furnace");
         assertTrue(bob.inventory().carried().isEmpty());
         assertEquals(8, bob.inventory().countOf(BlockType.WOOD.getId()), "the stack is Bob's again");
+    }
+
+    // ─── Chests (a player's or a goblin camp's: the camp's stash is the chest's own slots) ───
+
+    private static final BlockPos CHEST_POS = new BlockPos(10, 64, 13);
+
+    private ItemStack[] chestHolding(ItemStack stack) {
+        ChestRegistry chests = new ChestRegistry();
+        when(world.getChestRegistry()).thenReturn(chests);
+        when(world.getBlockAt(CHEST_POS.x(), CHEST_POS.y(), CHEST_POS.z())).thenReturn(BlockType.CHEST);
+        ItemStack[] slots = chests.getOrCreate(CHEST_POS).getSlots();
+        slots[0] = stack;
+        return slots;
+    }
+
+    private static ContainerActionC2S chestAction(byte region, int slot, byte act) {
+        return new ContainerActionC2S(CHEST_POS.x(), CHEST_POS.y(), CHEST_POS.z(),
+                ContainerActionC2S.ContainerKind.CHEST, region, (byte) slot, act, (short) 0, false);
+    }
+
+    @Test
+    void aStackTakenFromAGoblinChestIsThePlayersAndGoneFromTheStash() {
+        ItemStack[] slots = chestHolding(new ItemStack(BlockType.WOOD, 5));
+        StackFoodStore stash = new StackFoodStore(slots);
+
+        assertTrue(processor.apply(alice, chestAction(ContainerActionC2S.Region.CHEST_SLOTS, 0,
+                ContainerActionC2S.Action.TAKE_ALL), ctx));
+        assertTrue(stash.isEmpty(), "the camp's stash lost the stack");
+        assertTrue(processor.apply(alice, chestAction(ContainerActionC2S.Region.PLAYER_MAIN, 4,
+                ContainerActionC2S.Action.PUT_ALL), ctx));
+
+        assertEquals(5, alice.inventory().countOf(BlockType.WOOD.getId()));
+        assertTrue(alice.inventory().carried().isEmpty());
+    }
+
+    @Test
+    void shiftClickAndTakeOneTakeFromAChest() {
+        ItemStack[] slots = chestHolding(new ItemStack(BlockType.WOOD, 5));
+
+        assertTrue(processor.apply(alice, chestAction(ContainerActionC2S.Region.CHEST_SLOTS, 0,
+                ContainerActionC2S.Action.TAKE_ONE), ctx));
+        assertEquals(1, alice.inventory().carried().getCount());
+        assertEquals(4, slots[0].getCount());
+
+        assertTrue(processor.apply(alice, chestAction(ContainerActionC2S.Region.CHEST_SLOTS, 0,
+                ContainerActionC2S.Action.QUICK_MOVE), ctx));
+        assertEquals(4, alice.inventory().countOf(BlockType.WOOD.getId()));
+        assertTrue(slots[0].isEmpty());
+    }
+
+    @Test
+    void aCarriedStackGoesIntoAChestSlot() {
+        ItemStack[] slots = chestHolding(new ItemStack(BlockType.WOOD, 5));
+        seedPlayer(alice, BlockType.STONE.getId(), 8);
+
+        assertTrue(processor.apply(alice, chestAction(ContainerActionC2S.Region.PLAYER_HOTBAR, 0,
+                ContainerActionC2S.Action.TAKE_ALL), ctx));
+        assertTrue(processor.apply(alice, chestAction(ContainerActionC2S.Region.CHEST_SLOTS, 1,
+                ContainerActionC2S.Action.PUT_ALL), ctx));
+
+        assertEquals(8, slots[1].getCount());
+        assertTrue(alice.inventory().carried().isEmpty());
+    }
+
+    @Test
+    void anUnknownRegionIsRefused() {
+        chestHolding(new ItemStack(BlockType.WOOD, 5));
+        for (byte region : new byte[]{-1, ContainerActionC2S.Region.CHEST_SLOTS + 1, 127}) {
+            assertTrue(!processor.apply(alice, chestAction(region, 0,
+                    ContainerActionC2S.Action.TAKE_ALL), ctx), "region " + region);
+        }
     }
 }

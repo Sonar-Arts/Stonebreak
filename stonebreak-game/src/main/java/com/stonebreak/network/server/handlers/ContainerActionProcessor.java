@@ -858,12 +858,10 @@ public final class ContainerActionProcessor {
                 || action == ContainerActionC2S.Action.BALANCE;
     }
 
+    /** Action and count only: {@link #regionMatchesKind} lists the legal regions and refuses any other. */
     private boolean validRanges(ContainerActionC2S a) {
-        return a.region() >= 0 && a.region() <= ContainerActionC2S.Region.INV_CRAFT_OUT
-                && a.action() >= 0 && a.action() <= ContainerActionC2S.Action.DROP_CARRIED
-                && a.count() >= 0
-                && (a.originRegion() == ContainerActionC2S.Region.NONE
-                    || (a.originRegion() >= 0 && a.originRegion() <= ContainerActionC2S.Region.INV_CRAFT_OUT));
+        return a.action() >= 0 && a.action() <= ContainerActionC2S.Action.DROP_CARRIED
+                && a.count() >= 0;
     }
 
     /** {@code from} region slots added into {@code to} region (hotbar/main only). */
