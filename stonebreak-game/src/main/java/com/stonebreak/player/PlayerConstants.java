@@ -230,12 +230,13 @@ public final class PlayerConstants {
     public static final float RUNE_EMBER_FLAME_HALF_ANGLE      = 15f;   // degrees off the aim
     public static final float RUNE_EMBER_FLAME_MIN_SECONDS     = 0.4f;  // a tap still throws this much flame
     // The Water cantrip (Splash) is a held spray, channelled as the flame is: the hand snatches the rune out of the
-    // air, then sprays a wider, weaker cone for as long as the cast key is held; every soaked creature is slowed.
+    // air, then sprays a shorter, wider, weaker cone for as long as the cast key is held; every soaked creature is
+    // slowed. The numbers match the drawn spray (SB_Rune_Water_Spray.sbfx): retune both together.
     public static final float RUNE_SPLASH_SPRAY_MANA_PER_SECOND = 8f;   // before the INT discount
     public static final float RUNE_SPLASH_SPRAY_TICK            = 0.2f; // seconds between sweeps (one server spawn each)
     public static final float RUNE_SPLASH_SPRAY_DAMAGE_FRACTION = 0.2f; // each sweep's hit, as a share of the cantrip's
-    public static final float RUNE_SPLASH_SPRAY_RANGE           = 6f;   // blocks from the palm
-    public static final float RUNE_SPLASH_SPRAY_HALF_ANGLE      = 20f;  // degrees off the aim
+    public static final float RUNE_SPLASH_SPRAY_RANGE           = 4f;   // blocks from the palm
+    public static final float RUNE_SPLASH_SPRAY_HALF_ANGLE      = 32f;  // degrees off the aim
     public static final float RUNE_SPLASH_SPRAY_MIN_SECONDS     = 0.4f; // a tap still throws this much spray
     // Element effects (Fire, Water, Blight); the other elements deal plain arcane damage for now.
     public static final float RUNE_FIRE_BURN_DURATION      = 3f;

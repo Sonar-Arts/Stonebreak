@@ -40,10 +40,12 @@ class RuneConeSweepTest {
     }
 
     @Test
-    void theSprayIsWiderThanTheFlame() {
+    void theSprayIsShorterAndWiderThanTheFlame() {
         assertTrue(RuneCone.SPRAY.halfAngle() > RuneCone.FLAME.halfAngle());
-        assertFalse(hit(RuneCone.FLAME, 2.6, 1.5, -5), "past the flame's edge");
-        assertTrue(hit(RuneCone.SPRAY, 2.6, 1.5, -5), "inside the spray's");
+        assertFalse(hit(RuneCone.FLAME, 2.4, 1.5, -3.5), "past the flame's edge");
+        assertTrue(hit(RuneCone.SPRAY, 2.4, 1.5, -3.5), "inside the spray's");
+        assertTrue(hit(RuneCone.FLAME, 0, 1.5, -5.5), "within the flame's reach");
+        assertFalse(hit(RuneCone.SPRAY, 0, 1.5, -5.5), "past the spray's");
     }
 
     @Test
