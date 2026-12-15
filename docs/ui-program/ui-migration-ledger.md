@@ -1231,7 +1231,9 @@ These are never to be dropped. Each needs a host-code draw provider, a native sl
   indexed into the `runes` root; spell slots fill themselves from the pouch, so the screen has no drag-and-drop; the
   Pouch tab's cantrip, `#cantrip`, is a drop-down: a click toggles the list through `.cantrip-list`, whose rows
   `#cant0..5` show every cantrip but the chosen one; a row picks that element through `.cantrip` {index} (free,
-  anywhere) and closes the list). There was never a legacy renderer to migrate from, so there is
+  anywhere) and closes the list). Since 2026-12-15 it wears the inventory-skin kit of the character sheet, workbench,
+  chest and furnace (gold frame, `RUNES` plaque with the mana on it, sheet tabs above the frame, wells, stone buttons)
+  and has no Close button. There was never a legacy renderer to migrate from, so there is
   no fidelity baseline or MigrationGate; `RuneDocumentTest` opens the shipped document on a real `GameUiHost`.
 
 ### recipe-book
