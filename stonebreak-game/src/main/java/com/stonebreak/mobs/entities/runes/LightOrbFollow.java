@@ -24,7 +24,7 @@ public final class LightOrbFollow {
     }
 
     /** Where the orb rests, in the view's own axes from the eye, blocks: ahead, to the right, up. */
-    static final double AHEAD = 1.1, RIGHT = 0.7, UP = 0.42;
+    static final double AHEAD = 1.5, RIGHT = 0.7, UP = 0.42;
     /** The spring's natural frequency, rad/s: it settles in about two thirds of a second (smooth, not frantic). */
     static final double OMEGA = 4.5;
     /** How fast the eye-velocity estimate follows the eye, 1/s (smooths a 20 Hz report into a steady drift). */
@@ -87,11 +87,13 @@ public final class LightOrbFollow {
             double h = Math.min(MAX_STEP, left);
             left -= h;
             // x'' = w^2 (target - x) + 2w (targetVelocity - x'): critically damped, fed the eye's own velocity.
+            // Position moves first and the spring then pulls from where it landed: integrating velocity first would
+            // leave the orb resting one step (v * h) ahead of a steadily moving spot.
+            position.fma(h, velocity);
             double ax = OMEGA * OMEGA * (target.x - position.x) + 2 * OMEGA * (eyeVelocity.x - velocity.x);
             double ay = OMEGA * OMEGA * (target.y - position.y) + 2 * OMEGA * (eyeVelocity.y - velocity.y);
             double az = OMEGA * OMEGA * (target.z - position.z) + 2 * OMEGA * (eyeVelocity.z - velocity.z);
             velocity.add(ax * h, ay * h, az * h);
-            position.fma(h, velocity);
         }
         // A sharp about-turn draws the orb's straight path through the caster's head: keep it out at arm's length.
         Vector3d fromEye = new Vector3d(position).sub(eye);
@@ -115,7 +117,7 @@ public final class LightOrbFollow {
         Vector3d u = new Vector3d(right).cross(f).normalize();
         for (double s = 1.0; ; s *= 0.6) {
             dest.set(eye).fma(AHEAD * s, f).fma(RIGHT * s, right).fma(UP * s, u);
-            if (solid == null || s < 0.3 || !solid.at(dest.x, dest.y, dest.z)) return dest;
+            if (solid == null || s < 0.2 || !solid.at(dest.x, dest.y, dest.z)) return dest;
         }
     }
 

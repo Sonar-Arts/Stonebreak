@@ -67,7 +67,7 @@ class LightOrbFollowTest {
     void aSpotInsideAWallIsPulledTowardTheEye() {
         Vector3d eye = new Vector3d(0.5, 65.6, 0.5);
         LightOrbFollow f = new LightOrbFollow(new Vector3d(eye));
-        // A wall from z <= -0.3 on: the full spot (1.1 ahead) is inside it.
+        // A wall from z <= -0.3 on: the full spot (1.5 ahead) is inside it.
         Vector3d spot = f.spot(eye, AHEAD_NEG_Z, (x, y, z) -> z <= -0.3, new Vector3d());
         assertTrue(spot.z > -0.3, "out of the wall: " + spot);
         assertTrue(spot.x > eye.x && spot.y > eye.y, "still up and to the right");
