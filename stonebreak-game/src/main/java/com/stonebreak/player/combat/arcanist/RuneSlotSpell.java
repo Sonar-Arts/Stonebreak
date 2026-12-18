@@ -4,7 +4,7 @@ import com.stonebreak.player.Player;
 import com.stonebreak.player.combat.magic.AbilitySpell;
 import com.stonebreak.player.combat.magic.MagicSchool;
 import com.stonebreak.player.combat.magic.SpellCast;
-import com.stonebreak.player.combat.magic.runes.RuneEffectCompiler;
+import com.stonebreak.player.combat.magic.runes.RuneCast;
 import com.stonebreak.player.combat.magic.runes.RunePouch;
 import com.stonebreak.player.combat.magic.runes.SpellSlot;
 
@@ -12,7 +12,8 @@ import com.stonebreak.player.combat.magic.runes.SpellSlot;
  * One spell slot seen as an {@link AbilitySpell}, so it goes through the Arcanist's single cast
  * path. Its school is its element's pseudo-school; its base cost is the sum of its runes. It can
  * only be cast while armed (every rune inscribed) and off the shared cooldown. Casting launches
- * the compiled effect and consumes the slot's runes; the spelling stays for re-arming.
+ * the spell and consumes the slot's runes; the spelling stays for re-arming. A spell with a held step is then kept
+ * going by {@link HeldCast}.
  */
 final class RuneSlotSpell implements AbilitySpell {
 
@@ -20,12 +21,17 @@ final class RuneSlotSpell implements AbilitySpell {
     private final int index;
     private final CastCooldown cooldown;
     private final RuneSpellLauncher launcher;
+    private final HeldCast held;
+    private final int castId;
 
-    RuneSlotSpell(RunePouch pouch, int index, CastCooldown cooldown, RuneSpellLauncher launcher) {
+    RuneSlotSpell(RunePouch pouch, int index, CastCooldown cooldown, RuneSpellLauncher launcher, HeldCast held,
+                  int castId) {
         this.pouch = pouch;
         this.index = index;
         this.cooldown = cooldown;
         this.launcher = launcher;
+        this.held = held;
+        this.castId = castId;
     }
 
     private SpellSlot slot() {
@@ -62,9 +68,11 @@ final class RuneSlotSpell implements AbilitySpell {
     public boolean tryActivate(Player player, SpellCast cast) {
         if (isActive()) return false;
         int intelligence = player.getCharacterStats().getIntelligence();
-        if (!launcher.launch(player, RuneEffectCompiler.compile(slot().pattern(), cast, intelligence))) {
+        RuneCast spell = RuneCast.of(castId, slot().pattern(), cast, intelligence);
+        if (!launcher.cast(player, spell)) {
             return false;
         }
+        held.begin(index, spell);
         pouch.consume(index);
         cooldown.start();
         return true;

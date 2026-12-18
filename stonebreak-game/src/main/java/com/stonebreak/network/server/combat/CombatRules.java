@@ -266,6 +266,21 @@ public final class CombatRules {
     public static final int MAX_LIVE_CALTROPS =
             CALTROP_CLUSTER_COUNT * (int) Math.ceil(CALTROP_DURATION / CALTROP_COOLDOWN);
 
+    // Spell slots (RuneCastC2S): every slot shares one short cooldown, a burst covers casting them all in a row; a held
+    // spell's further volleys and sweeps come at most at the shortest held interval.
+    public static final int RUNE_CAST_BURST = RUNE_SPELL_SLOTS + 1;
+    public static final float RUNE_CAST_REFILL_PER_SECOND = 1f / (RUNE_CAST_COOLDOWN * COOLDOWN_JITTER_ALLOWANCE);
+    public static final int RUNE_REPEAT_BURST = 4;
+    public static final float RUNE_REPEAT_REFILL_PER_SECOND = 1f / (RUNE_HELD_MIN_INTERVAL * COOLDOWN_JITTER_ALLOWANCE);
+    /** Most bolts and areas one player may have out: a few full volleys or rings, and every slot lingering. */
+    public static final int MAX_LIVE_RUNE_BOLTS = 96;
+    public static final int MAX_LIVE_RUNE_ZONES = 32;
+
+    /** An Arcanist with Runic Spelling unlocked — the client's own gate. */
+    public static boolean mayCastRunes(CharacterStats stats) {
+        return ArcanistAbilityController.canCastRunes(stats);
+    }
+
     private static final Map<Byte, ProjectileRule> PROJECTILE_RULES = Map.of(
         // Bow: one arrow per release after a minimum draw (0.25 s).
         ProjectileSpawnC2S.KIND_ARROW, new ProjectileRule(
@@ -273,13 +288,9 @@ public final class CombatRules {
         // Staff: 0.4 s cast cooldown.
         ProjectileSpawnC2S.KIND_FIRE_BOLT, new ProjectileRule(
             EntityType.FIRE_BOLT, 16, 2, 2.5f / COOLDOWN_JITTER_ALLOWANCE, ItemType.STAFF.getId(), null, null),
-        // Runic spells: every slot (and the cantrip) shares one short cooldown; a burst covers
-        // casting all slots and the cantrip in a row. Only bolts: a cantrip is never a zone.
+        // A cantrip's bolt, on the cooldown it shares with the spell slots. The live cap counts the slots' bolts too.
         ProjectileSpawnC2S.KIND_RUNE_BOLT, new ProjectileRule(
-            EntityType.RUNE_BOLT, 8, RUNE_SPELL_SLOTS + 1, 1f / (RUNE_CAST_COOLDOWN * COOLDOWN_JITTER_ALLOWANCE), -1,
-            ArcanistAbilityController.CLASS_ID, ArcanistAbilityController.RUNIC_SPELLING_KEY),
-        ProjectileSpawnC2S.KIND_RUNE_ZONE, new ProjectileRule(
-            EntityType.RUNE_ZONE, 16, RUNE_SPELL_SLOTS, 1f / (RUNE_CAST_COOLDOWN * COOLDOWN_JITTER_ALLOWANCE), -1,
+            EntityType.RUNE_BOLT, MAX_LIVE_RUNE_BOLTS, RUNE_SPELL_SLOTS + 1, 1f / (RUNE_CAST_COOLDOWN * COOLDOWN_JITTER_ALLOWANCE), -1,
             ArcanistAbilityController.CLASS_ID, ArcanistAbilityController.RUNIC_SPELLING_KEY),
         // A channelled cantrip's cone (Ember's flame, Splash's spray): one sweep per tick while the cast key is held;
         // nothing lives on (no entity type to cap), the budget alone bounds it.

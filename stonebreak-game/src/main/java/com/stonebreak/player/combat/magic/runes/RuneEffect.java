@@ -1,24 +1,52 @@
 package com.stonebreak.player.combat.magic.runes;
 
-/**
- * A runic spell resolved into numbers: what one cast does in the world. Built by
- * {@link RuneEffectCompiler}; carried to the server in the spawn intent.
- *
- * @param element      the element rune, which picks the on-hit effect
- * @param damage       damage of the hit (impact or burst)
- * @param range        how far the bolt flies; 0 means no bolt, the spell bursts at the caster
- * @param radius       area of the hit; 0 means a single target
- * @param zoneDuration seconds a lingering zone stays after the hit; 0 means none
- * @param pulseDamage  damage of each zone pulse
- */
-public record RuneEffect(RuneType element, float damage, float range, float radius,
-                         float zoneDuration, float pulseDamage) {
+import java.util.List;
 
-    public boolean isBolt() {
-        return range > 0f;
+/**
+ * One step of a runic spell resolved into numbers: what it does in the world. Built by {@link RuneEffectCompiler}.
+ *
+ * @param elements    the elements it strikes with; the hit's damage is shared between their effects
+ * @param form        its shape
+ * @param damage      damage of each hit (one bolt's, the blast's, one stream sweep's)
+ * @param bolts       bolts in one volley; 0 when it does not fly
+ * @param range       how far each bolt flies, blocks
+ * @param pierce      enemies each bolt punches through before it lands
+ * @param radius      area of the hit; 0 means a single target
+ * @param linger      seconds an area stays by itself after the hit (after the release, when held)
+ * @param pulseDamage damage of each pulse while an area stays or is held
+ * @param interval    seconds between an area's pulses, or between a held step's volleys or sweeps
+ * @param held        whether it lasts while the cast key is down
+ * @param knockback   push away from the centre of the area; 0 = none
+ */
+public record RuneEffect(List<RuneType> elements, SpellStep.Form form, float damage, int bolts, float range, int pierce,
+                         float radius, float linger, float pulseDamage, float interval, boolean held,
+                         float knockback) {
+
+    public RuneEffect {
+        elements = List.copyOf(elements);
     }
 
+    /** A plain single-target bolt (a cantrip's). */
+    public static RuneEffect bolt(RuneType element, float damage, float range) {
+        return new RuneEffect(List.of(element), SpellStep.Form.BOLT, damage, 1, range, 0, 0f, 0f, 0f, 1f, false, 0f);
+    }
+
+    /** The leading element: the one that names its look where only one can show. */
+    public RuneType element() {
+        return elements.get(0);
+    }
+
+    public boolean isBolt() {
+        return form == SpellStep.Form.BOLT;
+    }
+
+    /** Whether its area pulses on by itself for a while. */
     public boolean leavesZone() {
-        return zoneDuration > 0f;
+        return linger > 0f;
+    }
+
+    /** True for a held area: the one kind of step its caster steers. */
+    public boolean heldArea() {
+        return held && form == SpellStep.Form.BLAST;
     }
 }

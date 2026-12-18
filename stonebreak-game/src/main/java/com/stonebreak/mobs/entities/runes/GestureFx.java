@@ -209,6 +209,9 @@ public final class GestureFx {
         return switch (gesture.cone()) {
             case FLAME -> EMBER_JET;
             case SPRAY -> SPLASH_SPRAY;
+            // No stream FX of their own yet: a bolt's trail, launched the way the stream blows.
+            case ARCS, GALE, FORCE, RAYS, MIASMA ->
+                    RuneSpellFx.id(gesture.cone().element(), RuneSpellFx.Kind.TRAIL);
         };
     }
 
@@ -308,7 +311,8 @@ public final class GestureFx {
             case CAST_SPARK -> SPARK_GATHER;
             case CAST_EMBER -> EMBER_GATHER;
             case CAST_SPLASH -> SPLASH_GATHER;
-            case CAST_EMBER_HOLD, CAST_SPLASH_HOLD, CAST_LIGHT, NONE -> null; // the light rune climbs the arm instead
+            case CAST_EMBER_HOLD, CAST_SPLASH_HOLD, STREAM_ELECTRICITY_HOLD, STREAM_WIND_HOLD, STREAM_KINETIC_HOLD,
+                 STREAM_LUMINOSITY_HOLD, STREAM_BLIGHT_HOLD, CAST_LIGHT, NONE -> null; // the light rune climbs the arm instead
         };
     }
 

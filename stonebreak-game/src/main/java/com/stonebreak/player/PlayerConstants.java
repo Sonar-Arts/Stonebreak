@@ -205,6 +205,35 @@ public final class PlayerConstants {
     public static final float RUNE_ZONE_MIN_RADIUS         = 2f;
     public static final float RUNE_OVERLOAD_DAMAGE_MULT    = 1.5f;
     public static final float RUNE_OVERLOAD_RADIUS_MULT    = 1.4f;
+    // Rune order (SpellGrammar): what a modifier does depends on where it stands around the shape runes.
+    public static final float RUNE_RANGE_PER_DURATION      = 20f;  // Duration after Projectile: blocks of extra flight
+    public static final float RUNE_MULTI_BOLT_DAMAGE       = 0.75f; // each bolt's share when Projectile repeats
+    public static final float RUNE_MULTI_BOLT_SPREAD       = 5f;   // degrees between bolts flying side by side
+    public static final int   RUNE_MAX_BOLTS               = 16;   // sanity bound on one volley
+    public static final int   RUNE_RING_BOLTS              = 8;    // Radius then Projectile: bolts in every direction
+    public static final int   RUNE_RING_BOLTS_PER_COPY     = 4;    // ...per extra Radius (or Projectile) rune
+    public static final int   RUNE_MAX_RING_BOLTS          = 32;   // sanity bound on one ring
+    public static final float RUNE_RING_BOLT_DAMAGE        = 0.5f; // each ring bolt's share of the hit
+    public static final float RUNE_RING_RANGE              = 12f;
+    public static final int   RUNE_PIERCE_PER_POWER        = 3;    // Power after Projectile: enemies a bolt punches through
+    public static final float RUNE_KNOCKBACK_PER_POWER     = 5f;   // Power after Radius: push away from the centre
+    public static final float RUNE_WIND_PUSH               = 5f;   // a full-strength Wind hit's push
+    public static final float RUNE_PUSH_LIFT               = 0.5f; // upward share of any rune push
+    // Held spells (Duration before the shape): drain mana and last while the cast key is down.
+    public static final float RUNE_HELD_MANA_FRACTION      = 0.6f; // of the spelling's base cost, per second
+    public static final float RUNE_HELD_DAMAGE             = 0.5f; // each repeated volley's share of the hit
+    public static final float RUNE_HELD_BOLT_INTERVAL      = 0.5f; // seconds between volleys; each Duration copy divides it
+    public static final float RUNE_HELD_RING_INTERVAL      = 1f;
+    public static final float RUNE_HELD_MIN_INTERVAL       = 0.1f;
+    public static final float RUNE_STREAM_DAMAGE           = 0.15f; // each sweep's share of the hit
+    public static final float RUNE_STREAM_TICK             = 0.2f;
+    public static final float RUNE_STREAM_RANGE            = 6f;   // streams of elements with no cone cantrip
+    public static final float RUNE_STREAM_HALF_ANGLE       = 18f;  // degrees off the aim
+    public static final float RUNE_HELD_MIN_SECONDS        = 1f;   // a held area lasts this long even when let go early
+    public static final float RUNE_HOLD_REPORT_INTERVAL    = 0.25f; // how often the caster reports the key still down
+    public static final float RUNE_HOLD_TIMEOUT            = 1f;   // silence after which the server lets a held spell go
+    public static final float RUNE_ZONE_CRAWL_SPEED        = 2f;   // blocks per second a held area is steered at
+    public static final float RUNE_ZONE_SINK_SPEED         = 6f;   // ...and sinks at while nothing is under it
     // Cantrips: rune-free, mana-only element bolts (weak and cheap).
     public static final float RUNE_CANTRIP_DAMAGE          = 6f;   // about a third of a rune spell
     public static final float RUNE_CANTRIP_MANA_COST       = 4f;   // before the INT discount

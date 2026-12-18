@@ -11,12 +11,14 @@ import static org.junit.jupiter.api.Assertions.*;
 class SpellPatternTest {
 
     @Test
-    void aSpellingOpensWithItsOneElementThenModifiers() {
+    void aSpellingOpensWithAnElementAndMoreMayFollow() {
         assertNull(SpellPattern.validate(List.of(FIRE)));
         assertNull(SpellPattern.validate(List.of(FIRE, PROJECTILE, POWER, POWER)));
         assertNotNull(SpellPattern.validate(List.of()));
         assertNotNull(SpellPattern.validate(List.of(PROJECTILE, FIRE)), "element must come first");
-        assertNotNull(SpellPattern.validate(List.of(FIRE, WATER)), "exactly one element");
+        assertNull(SpellPattern.validate(List.of(FIRE, WATER)), "fused");
+        assertNull(SpellPattern.validate(List.of(FIRE, PROJECTILE, ELECTRICITY, DURATION, RADIUS)), "chained");
+        assertNotNull(SpellPattern.validate(java.util.Collections.nCopies(SpellPattern.MAX_RUNES + 1, FIRE)));
         assertNotNull(SpellPattern.validate(Arrays.asList(FIRE, null)));
     }
 

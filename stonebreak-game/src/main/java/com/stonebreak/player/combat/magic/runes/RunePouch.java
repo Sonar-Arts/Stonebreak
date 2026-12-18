@@ -1,6 +1,7 @@
 package com.stonebreak.player.combat.magic.runes;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -16,6 +17,8 @@ import java.util.List;
 public final class RunePouch {
 
     private RunePouchSnapshot state = RunePouchSnapshot.EMPTY;
+    /** /infinite runes (cheats): every spelling is armed and casts use up nothing. Never saved. */
+    private boolean infinite;
 
     public RunePouchSnapshot snapshot() {
         return state;
@@ -29,8 +32,22 @@ public final class RunePouch {
         return state.slots().size();
     }
 
+    /**
+     * The slot as it can be cast now. With infinite runes every position of its spelling reads as
+     * filled; the runes the player really has stay as they are in {@link #snapshot}.
+     */
     public SpellSlot slot(int i) {
-        return state.slot(i);
+        SpellSlot slot = state.slot(i);
+        if (!infinite || slot.isArmed() || !slot.hasPattern()) return slot;
+        return new SpellSlot(slot.pattern(), Collections.nCopies(slot.pattern().size(), RuneOrigin.FRESH));
+    }
+
+    public boolean isInfinite() {
+        return infinite;
+    }
+
+    public void setInfinite(boolean infinite) {
+        this.infinite = infinite;
     }
 
     public RuneCounts pool(RuneOrigin origin) {
@@ -57,8 +74,12 @@ public final class RunePouch {
         return state.lastRestDay() != today;
     }
 
-    /** The slot's runes are spent on a cast; its spelling stays and refills from the pools. */
+    /**
+     * The slot's runes are spent on a cast; its spelling stays and refills from the pools. Infinite
+     * runes are never spent.
+     */
     public void consume(int slot) {
+        if (infinite) return;
         state = refilled(state.withSlot(slot, state.slot(slot).consumed()));
     }
 

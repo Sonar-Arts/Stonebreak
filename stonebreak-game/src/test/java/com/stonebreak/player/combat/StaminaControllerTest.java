@@ -175,4 +175,20 @@ class StaminaControllerTest {
         sc.setSprinting(false);
         assertFalse(sc.isSprinting());
     }
+
+    @Test
+    void infiniteStaminaNeverDrainsUntilTurnedOff() {
+        assertTrue(sc.consume(60f));
+        sc.setInfinite(true);
+        sc.setSprinting(true);
+        sc.update(1000f);
+        assertTrue(sc.canAfford(MAX_STAMINA * 10f));
+        assertTrue(sc.consume(MAX_STAMINA * 10f));
+        assertEquals(MAX_STAMINA, sc.getStamina(), 1e-4f);
+
+        sc.setInfinite(false);
+        assertFalse(sc.canAfford(MAX_STAMINA * 10f));
+        sc.update(1f);
+        assertEquals(MAX_STAMINA - STAMINA_DRAIN_RATE, sc.getStamina(), 1e-4f);
+    }
 }

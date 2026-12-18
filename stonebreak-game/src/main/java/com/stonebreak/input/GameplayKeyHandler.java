@@ -48,7 +48,7 @@ final class GameplayKeyHandler {
                 keys.reset(GameplayAction.spellSlot(i));
             }
             keys.reset(GameplayAction.CAST_CANTRIP);
-            player.getArcanistAbilities().setCantripHeld(false); // a menu opened mid-flame puts it out
+            player.getArcanistAbilities().releaseHeldKeys(); // a menu opened mid-flame puts it out
             return;
         }
 
@@ -70,6 +70,8 @@ final class GameplayKeyHandler {
             if (keys.pressedOnce(GameplayAction.spellSlot(i))) {
                 player.getArcanistAbilities().tryCastSlot(player, i);
             }
+            // A held spell lasts while its slot's key stays down.
+            player.getArcanistAbilities().setSlotHeld(i, keys.held(GameplayAction.spellSlot(i)));
         }
         if (keys.pressedOnce(GameplayAction.CAST_CANTRIP)) {
             player.getArcanistAbilities().tryCastCantrip(player);

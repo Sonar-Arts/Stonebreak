@@ -394,7 +394,7 @@ class CombatIntentServerTest {
     private static ProjectileSpawnC2S runeBolt(float element, float damage) {
         return new ProjectileSpawnC2S(ProjectileSpawnC2S.KIND_RUNE_BOLT,
                 PLAYER_POS.x, PLAYER_POS.y + 1.5f, PLAYER_POS.z, 0f, 0f, 1f,
-                new float[]{element, damage, 40f, 0f, 0f, 0f});
+                new float[]{element, damage, 16f});
     }
 
     @Test
@@ -403,15 +403,14 @@ class CombatIntentServerTest {
         handler.handleProjectileSpawn(player(null), runeBolt(0f, 20f), s.ctx());
         handler.handleProjectileSpawn(player(com.stonebreak.player.combat.arcanist.ArcanistAbilityController.CLASS_ID),
                 runeBolt(0f, 20f), s.ctx());
-        verify(s.em(), never()).spawnRuneBolt(any(), any(), any(), anyFloat(), anyFloat(), anyFloat(), anyFloat(),
-                anyFloat());
+        verify(s.em(), never()).spawnRuneBolt(any(), any(), any());
 
         ServerPlayer arcanist = player(com.stonebreak.player.combat.arcanist.ArcanistAbilityController.CLASS_ID,
                 com.stonebreak.player.combat.arcanist.ArcanistAbilityController.RUNIC_SPELLING_KEY);
         handler.handleProjectileSpawn(arcanist, runeBolt(0f, 20f), s.ctx());
         verify(s.em(), times(1)).spawnRuneBolt(any(), any(),
-                org.mockito.ArgumentMatchers.eq(com.stonebreak.player.combat.magic.runes.RuneType.FIRE),
-                org.mockito.ArgumentMatchers.eq(20f), anyFloat(), anyFloat(), anyFloat(), anyFloat());
+                org.mockito.ArgumentMatchers.eq(com.stonebreak.player.combat.magic.runes.RuneEffect.bolt(
+                        com.stonebreak.player.combat.magic.runes.RuneType.FIRE, 20f, 16f)));
     }
 
     @Test
@@ -422,13 +421,59 @@ class CombatIntentServerTest {
         float projectile = com.stonebreak.player.combat.magic.runes.RuneType.PROJECTILE.ordinal();
         handler.handleProjectileSpawn(arcanist, runeBolt(projectile, 20f), s.ctx());
         handler.handleProjectileSpawn(arcanist, runeBolt(99f, 20f), s.ctx());
-        verify(s.em(), never()).spawnRuneBolt(any(), any(), any(), anyFloat(), anyFloat(), anyFloat(), anyFloat(),
-                anyFloat());
+        verify(s.em(), never()).spawnRuneBolt(any(), any(), any());
 
         handler.handleProjectileSpawn(arcanist, runeBolt(1f, 1_000_000f), s.ctx());
         verify(s.em()).spawnRuneBolt(any(), any(),
-                org.mockito.ArgumentMatchers.eq(com.stonebreak.player.combat.magic.runes.RuneType.WATER),
-                org.mockito.ArgumentMatchers.floatThat(d -> d <= 400f), anyFloat(), anyFloat(), anyFloat(), anyFloat());
+                org.mockito.ArgumentMatchers.argThat(e ->
+                        e.element() == com.stonebreak.player.combat.magic.runes.RuneType.WATER && e.damage() <= 100f));
+    }
+
+    private static com.stonebreak.network.packet.entity.RuneCastC2S runeCast(int castId, double x,
+            com.stonebreak.player.combat.magic.runes.RuneType... runes) {
+        return new com.stonebreak.network.packet.entity.RuneCastC2S(castId, x, PLAYER_POS.y + 1.5, PLAYER_POS.z,
+                0f, 0f, 1f, 1_000f, false, List.of(runes));
+    }
+
+    @Test
+    void spellSlotsNeedAnArcanistANearbyOriginAndAValidSpelling() {
+        var runes = new ServerRuneHandler();
+        var fire = com.stonebreak.player.combat.magic.runes.RuneType.FIRE;
+        var projectile = com.stonebreak.player.combat.magic.runes.RuneType.PROJECTILE;
+        Spawning s = spawning();
+        ServerPlayer arcanist = player(com.stonebreak.player.combat.arcanist.ArcanistAbilityController.CLASS_ID,
+                com.stonebreak.player.combat.arcanist.ArcanistAbilityController.RUNIC_SPELLING_KEY);
+        runes.handleCast(player(null), runeCast(1, PLAYER_POS.x, fire, projectile), s.ctx());
+        runes.handleCast(arcanist, runeCast(1, PLAYER_POS.x + 50, fire, projectile), s.ctx());
+        runes.handleCast(arcanist, runeCast(1, PLAYER_POS.x, projectile, fire), s.ctx());
+        verify(s.em(), never()).addEntity(any());
+
+        runes.handleCast(arcanist, runeCast(1, PLAYER_POS.x, fire, projectile), s.ctx());
+        verify(s.em(), times(1)).addEntity(org.mockito.ArgumentMatchers.argThat(e ->
+                e instanceof com.stonebreak.mobs.entities.RuneBolt b && b.getOwnerPlayerId() == arcanist.playerId()
+                        && b.getVisualIntensity() < 2f)); // the claimed x1000 damage is not believed
+    }
+
+    @Test
+    void aHeldVolleyOutpacesTheCastCooldownButOnlyWhileItsKeyIsDown() {
+        var runes = new ServerRuneHandler();
+        var spelling = new com.stonebreak.player.combat.magic.runes.RuneType[]{
+                com.stonebreak.player.combat.magic.runes.RuneType.FIRE,
+                com.stonebreak.player.combat.magic.runes.RuneType.DURATION,
+                com.stonebreak.player.combat.magic.runes.RuneType.PROJECTILE};
+        Spawning s = spawning();
+        ServerPlayer arcanist = player(com.stonebreak.player.combat.arcanist.ArcanistAbilityController.CLASS_ID,
+                com.stonebreak.player.combat.arcanist.ArcanistAbilityController.RUNIC_SPELLING_KEY);
+        for (int id = 1; id <= 12; id++) { // the cast budget runs out...
+            runes.handleCast(arcanist, runeCast(id, PLAYER_POS.x, spelling), s.ctx());
+        }
+        int casts = com.stonebreak.network.server.combat.CombatRules.RUNE_CAST_BURST;
+        verify(s.em(), times(casts)).addEntity(any());
+        runes.handleCast(arcanist, runeCast(casts, PLAYER_POS.x, spelling), s.ctx()); // ...the held one goes on
+        verify(s.em(), times(casts + 1)).addEntity(any());
+        runes.handleHold(arcanist, new com.stonebreak.network.packet.entity.RuneHoldC2S(casts, false), s.ctx());
+        runes.handleCast(arcanist, runeCast(casts, PLAYER_POS.x, spelling), s.ctx());
+        verify(s.em(), times(casts + 1)).addEntity(any());
     }
 
     @Test

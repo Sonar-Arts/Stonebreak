@@ -4,11 +4,14 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * A runic spelling: an ordered string of runes. The grammar (Runic Spelling) is fixed: the
- * element rune opens it, exactly one element per player spelling, modifiers follow in listed
- * order, repeats are legal and there is no length cap; the mana cost is the only limiter.
+ * A runic spelling: an ordered string of runes, read left to right ({@link SpellGrammar}). It opens with an element;
+ * more elements may follow, fusing with or chaining onto the one before. Repeats are legal and mana is the only real
+ * limiter; {@link #MAX_RUNES} only bounds what travels over the network.
  */
 public record SpellPattern(List<RuneType> runes) {
+
+    /** The longest spelling that can be written, far past any mana pool. */
+    public static final int MAX_RUNES = 64;
 
     public SpellPattern {
         String error = validate(runes);
@@ -24,9 +27,7 @@ public record SpellPattern(List<RuneType> runes) {
             if (r == null) return "A spelling has an unknown rune.";
         }
         if (!runes.get(0).isElement()) return "A spelling opens with its element rune.";
-        for (int i = 1; i < runes.size(); i++) {
-            if (runes.get(i).isElement()) return "A spelling carries exactly one element rune.";
-        }
+        if (runes.size() > MAX_RUNES) return "A spelling holds at most " + MAX_RUNES + " runes.";
         return null;
     }
 
@@ -34,6 +35,7 @@ public record SpellPattern(List<RuneType> runes) {
         return new SpellPattern(List.of(runes));
     }
 
+    /** The element it opens with: the one Resonance reads. */
     public RuneType element() {
         return runes.get(0);
     }
@@ -46,7 +48,7 @@ public record SpellPattern(List<RuneType> runes) {
         return runes.get(i);
     }
 
-    /** Copies of {@code type} in the spelling: modifiers scale linearly with this. */
+    /** Copies of {@code type} in the spelling: see {@link SpellGrammar} for what each does. */
     public int count(RuneType type) {
         int n = 0;
         for (RuneType t : runes) if (t == type) n++;

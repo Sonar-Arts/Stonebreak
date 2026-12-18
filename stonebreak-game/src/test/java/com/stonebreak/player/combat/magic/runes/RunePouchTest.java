@@ -141,4 +141,23 @@ class RunePouchTest {
                 new java.util.SplittableRandom(1));
         assertEquals(KINETIC, rested.cantrip());
     }
+
+    @Test
+    void infiniteRunesArmEverySpellingAndSpendNothing() {
+        RunePouch p = pouch(RuneCounts.of(FIRE), RuneCounts.of(WATER));
+        p.redesign(0, SpellPattern.of(FIRE));
+        p.redesign(1, SpellPattern.of(WIND, PROJECTILE)); // the pouch has neither
+        RunePouchSnapshot owned = p.snapshot();
+
+        p.setInfinite(true);
+        assertTrue(p.slot(0).isArmed() && p.slot(1).isArmed());
+        assertFalse(p.slot(2).isArmed(), "a slot with no spelling has nothing to cast");
+        p.consume(0);
+        p.consume(1);
+        assertEquals(owned, p.snapshot(), "what is saved is what the player owns: none spent, none made up");
+
+        p.setInfinite(false);
+        assertTrue(p.slot(0).isArmed());
+        assertFalse(p.slot(1).isArmed(), "back to the runes the player has");
+    }
 }

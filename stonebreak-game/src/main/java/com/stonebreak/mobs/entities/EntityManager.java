@@ -455,22 +455,12 @@ public class EntityManager {
         return arrow;
     }
 
-    /** Spawns a runic spell bolt; every number is precomputed by the cast ({@code RuneEffectCompiler}). */
+    /** Spawns one bolt of a runic spell; every number is precomputed by the cast ({@code RuneEffectCompiler}). */
     public RuneBolt spawnRuneBolt(Vector3dc position, Vector3f direction,
-            com.stonebreak.player.combat.magic.runes.RuneType element, float damage, float range,
-            float radius, float zoneDuration, float pulseDamage) {
-        RuneBolt bolt = new RuneBolt(world, position, direction, element, damage, range, radius,
-            zoneDuration, pulseDamage);
+            com.stonebreak.player.combat.magic.runes.RuneEffect effect) {
+        RuneBolt bolt = new RuneBolt(world, position, direction, effect);
         queue(bolt);
         return bolt;
-    }
-
-    /** Spawns a runic spell's area: a burst, a blast, or a lingering zone ({@code duration} > 0). */
-    public RuneZone spawnRuneZone(Vector3dc position, com.stonebreak.player.combat.magic.runes.RuneType element,
-            float radius, float hitDamage, float pulseDamage, float duration) {
-        RuneZone zone = new RuneZone(world, position, element, radius, hitDamage, pulseDamage, duration);
-        queue(zone);
-        return zone;
     }
 
     /** Summons the Glint cantrip's orb of light at {@code position}, following its caster's {@code anchor}. */

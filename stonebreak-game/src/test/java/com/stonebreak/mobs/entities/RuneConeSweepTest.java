@@ -49,9 +49,12 @@ class RuneConeSweepTest {
     }
 
     @Test
-    void eachConeIsItsElementsCantrip() {
+    void everyElementHasItsCone() {
         assertEquals(RuneCone.FLAME, RuneCone.of(RuneType.FIRE));
         assertEquals(RuneCone.SPRAY, RuneCone.of(RuneType.WATER));
-        assertNull(RuneCone.of(RuneType.WIND));
+        for (RuneType t : RuneType.values()) {
+            if (t.isElement()) assertEquals(t, RuneCone.of(t).element(), "every element can stream");
+            else assertNull(RuneCone.of(t));
+        }
     }
 }

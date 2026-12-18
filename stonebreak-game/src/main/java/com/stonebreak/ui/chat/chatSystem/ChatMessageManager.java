@@ -13,7 +13,8 @@ import java.util.List;
 public class ChatMessageManager {
     private static final int MAX_MESSAGES = 100;
     private static final int MAX_VISIBLE_MESSAGES = 10;
-    private static final int MAX_HISTORY_MESSAGES = 20;
+    /** Lines an open chat can scroll back through. Must hold all of /help, which is over 40 lines. */
+    private static final int MAX_HISTORY_MESSAGES = 100;
 
     private final List<ChatMessage> messages;
     private final List<ChatMessage> chatHistory;
@@ -147,7 +148,7 @@ public class ChatMessageManager {
 
     /**
      * Get history messages with scroll offset (up to MAX_VISIBLE_MESSAGES)
-     * Used when chat is open to display from the 20-message history
+     * Used when chat is open to display from the history
      */
     private List<ChatMessage> getHistoryMessages(int scrollOffset) {
         List<ChatMessage> visible = new ArrayList<>();

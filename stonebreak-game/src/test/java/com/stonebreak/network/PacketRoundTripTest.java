@@ -332,6 +332,18 @@ class PacketRoundTripTest {
     }
 
     @Test
+    void runeSpellPackets() {
+        var runes = java.util.List.of(com.stonebreak.player.combat.magic.runes.RuneType.FIRE,
+            com.stonebreak.player.combat.magic.runes.RuneType.PROJECTILE,
+            com.stonebreak.player.combat.magic.runes.RuneType.WIND);
+        var cast = new com.stonebreak.network.packet.entity.RuneCastC2S(7, 1.5, 65, -3.25, 0f, 0.6f, 0.8f, 0.9f,
+            true, runes);
+        assertEquals(cast, roundTrip(com.stonebreak.network.packet.entity.RuneCastC2S.CODEC, cast));
+        var hold = new com.stonebreak.network.packet.entity.RuneHoldC2S(7, true);
+        assertEquals(hold, roundTrip(com.stonebreak.network.packet.entity.RuneHoldC2S.CODEC, hold));
+    }
+
+    @Test
     void positionCellAndOffsetEncodingIsCompactAndRejectsBadOffsets() {
         ByteBuf buf = Unpooled.buffer();
         try {

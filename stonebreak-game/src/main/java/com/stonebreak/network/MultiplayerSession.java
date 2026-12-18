@@ -325,6 +325,19 @@ public final class MultiplayerSession {
     }
 
     /**
+     * A runic spell intent ({@code RuneCastC2S}, {@code RuneHoldC2S}): the SERVER plays the spell out. Returns false
+     * when there is no live client connection (caller plays it locally).
+     */
+    public static boolean sendRuneSpell(com.openmason.engine.net.protocol.Packet packet) {
+        ClientWorldView c = getClient();
+        if (c == null || c.isDisconnected()) {
+            return false;
+        }
+        c.sendRuneSpell(packet);
+        return true;
+    }
+
+    /**
      * Fishing-rod use (issue #341): the SERVER casts or reels in, rolls any catch and spawns
      * it in the server world. Numbered — the caller predicts the rod state flip on its mirror
      * and the server answers with a sync. Returns false when there is no live connection.

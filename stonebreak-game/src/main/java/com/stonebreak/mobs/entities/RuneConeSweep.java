@@ -9,7 +9,7 @@ import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
 /**
- * One tick of a channelled cantrip's cone ({@link RuneCone}: the Ember's flame, the Splash's spray): strikes every
+ * One tick of a channelled cone ({@link RuneCone}: the Ember's flame, the Splash's spray, a spell slot's stream): strikes every
  * creature in the cone off the caster's palm that it can reach (no solid block between), each struck as a rune hit is
  * ({@link RuneStrike}: arcane damage, then the element's effect - the flame burns, the spray slows). No entity: the
  * cone is drawn on every client from the caster's replicated gesture, and the server runs one sweep per
@@ -31,6 +31,14 @@ public final class RuneConeSweep {
      */
     public static int sweep(World world, EntityManager em, int ownerPlayerId, RuneCone cone, Vector3dc origin,
                             Vector3fc direction, float damage) {
+        return cone == null ? 0 : sweep(world, em, ownerPlayerId, cone, java.util.List.of(cone.element()), origin,
+                direction, damage);
+    }
+
+    /** {@link #sweep(World, EntityManager, int, RuneCone, Vector3dc, Vector3fc, float)} striking with {@code elements}. */
+    public static int sweep(World world, EntityManager em, int ownerPlayerId, RuneCone cone,
+                            java.util.List<com.stonebreak.player.combat.magic.runes.RuneType> elements,
+                            Vector3dc origin, Vector3fc direction, float damage) {
         if (world == null || em == null || cone == null || damage <= 0f || direction.lengthSquared() < 1e-6f) return 0;
         Vector3f dir = new Vector3f(direction).normalize();
         double tan = Math.tan(Math.toRadians(cone.halfAngle()));
@@ -42,7 +50,7 @@ public final class RuneConeSweep {
             centre.set(p.x, p.y + le.getHeight() * 0.5, p.z);
             if (!inCone(origin, dir, tan, cone.range(), centre, le.getWidth(), le.getHeight())) continue;
             if (!clearLine(world, origin, centre)) continue;
-            RuneStrike.hit(world, ownerPlayerId, le, cone.element(), damage);
+            RuneStrike.hit(world, ownerPlayerId, le, elements, damage, origin);
             struck++;
         }
         return struck;

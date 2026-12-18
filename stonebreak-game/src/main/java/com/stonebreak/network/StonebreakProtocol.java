@@ -141,6 +141,10 @@ public final class StonebreakProtocol {
                 com.stonebreak.network.packet.player.PlayerAppearanceC2S.CODEC);
         r.register(PLAY, SERVERBOUND, 43, com.stonebreak.network.packet.player.ContainerViewC2S.class,
                 com.stonebreak.network.packet.player.ContainerViewC2S.CODEC);
+        r.register(PLAY, SERVERBOUND, 44, com.stonebreak.network.packet.entity.RuneCastC2S.class,
+                com.stonebreak.network.packet.entity.RuneCastC2S.CODEC);
+        r.register(PLAY, SERVERBOUND, 45, com.stonebreak.network.packet.entity.RuneHoldC2S.class,
+                com.stonebreak.network.packet.entity.RuneHoldC2S.CODEC);
 
         // ── clientbound (S2C) ──────────────────────────────────────────────
         r.register(PLAY, CLIENTBOUND, 1, CubeDataS2C.class, CubeDataS2C.CODEC);

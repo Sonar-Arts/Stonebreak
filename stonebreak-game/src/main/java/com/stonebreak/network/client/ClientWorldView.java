@@ -729,6 +729,14 @@ public final class ClientWorldView {
         return false;
     }
 
+    /** Any runic spell intent (see {@code RuneCastC2S}, {@code RuneHoldC2S}). */
+    public void sendRuneSpell(com.openmason.engine.net.protocol.Packet packet) {
+        ClientConnection conn = connection;
+        if (conn != null && conn.isActive()) {
+            conn.send(packet, false);
+        }
+    }
+
     /** Projectile / ability-entity launch intent (see {@code ProjectileSpawnC2S}). */
     public void sendProjectileSpawn(byte kind, org.joml.Vector3dc pos, Vector3f v, float... params) {
         ClientConnection conn = connection;

@@ -77,6 +77,11 @@ public final class ServerPlayer {
             new com.stonebreak.network.server.combat.CombatLimiter();
     public com.stonebreak.network.server.combat.CombatLimiter combat() { return combat; }
 
+    /** The cast key of this player's held rune spell, as it last reported it. */
+    private final com.stonebreak.mobs.entities.runes.RuneHold runeHold =
+            new com.stonebreak.mobs.entities.runes.RuneHold();
+    public com.stonebreak.mobs.entities.runes.RuneHold runeHold() { return runeHold; }
+
     /** A handshake arrived (its saved record may still be loading); a repeat is ignored. */
     private boolean handshakeRequested;
     public boolean handshakeRequested() { return handshakeRequested; }

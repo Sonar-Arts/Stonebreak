@@ -80,7 +80,13 @@ public enum PlayerGesture {
      * LOOPS for as long as the caster holds the cast key and has the mana (SB_Player states {@code cast_splash_hold}
      * / {@code fp_cast_splash_hold}, one {@link #seconds()} cycle each).
      */
-    CAST_SPLASH_HOLD("cast_splash_hold", 0f, 1.0f, Hand.PALM, 0f, 0f, true, RuneCone.SPRAY, 0f);
+    CAST_SPLASH_HOLD("cast_splash_hold", 0f, 1.0f, Hand.PALM, 0f, 0f, true, RuneCone.SPRAY, 0f),
+    /** A spell slot's held streams of the elements with no cone cantrip: the Ember's held-out arm, each its own cone. */
+    STREAM_ELECTRICITY_HOLD(RuneCone.ARCS),
+    STREAM_WIND_HOLD(RuneCone.GALE),
+    STREAM_KINETIC_HOLD(RuneCone.FORCE),
+    STREAM_LUMINOSITY_HOLD(RuneCone.RAYS),
+    STREAM_BLIGHT_HOLD(RuneCone.MIASMA);
 
     /** Seconds into {@link #CAST_LIGHT} when the light rune starts up the arm (the circles begin). */
     public static final float CLIMB_START_SECONDS = 0.25f;
@@ -104,6 +110,10 @@ public enum PlayerGesture {
     private final boolean loops;
     private final RuneCone cone;
     private final float landSeconds;
+
+    PlayerGesture(RuneCone stream) {
+        this("cast_ember_hold", 0f, 1.0f, Hand.PALM, 0f, 0f, true, stream, 0f);
+    }
 
     PlayerGesture(String clip, float releaseSeconds, float seconds) {
         this(clip, releaseSeconds, seconds, Hand.PALM, 0f, 0f, false, null, 0f);
@@ -191,6 +201,12 @@ public enum PlayerGesture {
     /** The whole gesture, seconds (the clips' length): the follow-through ends here (one cycle, when it loops). */
     public float seconds() {
         return seconds;
+    }
+
+    /** The looping gesture that holds {@code cone}, or {@link #NONE}. */
+    public static PlayerGesture holdOf(RuneCone cone) {
+        for (PlayerGesture g : values()) if (g.loops && g.cone == cone) return g;
+        return NONE;
     }
 
     /** The network form (one byte of the player state). */

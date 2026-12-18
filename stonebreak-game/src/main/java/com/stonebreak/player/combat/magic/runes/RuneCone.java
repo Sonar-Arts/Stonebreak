@@ -12,10 +12,14 @@ import static com.stonebreak.player.PlayerConstants.RUNE_SPLASH_SPRAY_MANA_PER_S
 import static com.stonebreak.player.PlayerConstants.RUNE_SPLASH_SPRAY_MIN_SECONDS;
 import static com.stonebreak.player.PlayerConstants.RUNE_SPLASH_SPRAY_RANGE;
 import static com.stonebreak.player.PlayerConstants.RUNE_SPLASH_SPRAY_TICK;
+import static com.stonebreak.player.PlayerConstants.RUNE_STREAM_HALF_ANGLE;
+import static com.stonebreak.player.PlayerConstants.RUNE_STREAM_RANGE;
+import static com.stonebreak.player.PlayerConstants.RUNE_STREAM_TICK;
 
 /**
- * A cantrip channelled as a cone off the left palm for as long as the cast key is held: the Ember's flame (Fire)
- * and the Splash's spray (Water). The caster drains {@link #manaPerSecond()} and sends one sweep every
+ * A cone channelled off the left palm for as long as the cast key is held. Fire and Water have cantrips that are
+ * cones (the Ember's flame, the Splash's spray); every element has one for spell slots' streams (an element with
+ * Duration and no shape rune), which take only its shape from here. A cantrip's caster drains {@link #manaPerSecond()} and sends one sweep every
  * {@link #tick()}; the server strikes what lies within {@link #range()} and {@link #halfAngle()} of the aim with the
  * element's hit. One cone per element, sent over the network as its element.
  */
@@ -24,7 +28,12 @@ public enum RuneCone {
     FLAME(RuneType.FIRE, RUNE_EMBER_FLAME_MANA_PER_SECOND, RUNE_EMBER_FLAME_TICK, RUNE_EMBER_FLAME_DAMAGE_FRACTION,
             RUNE_EMBER_FLAME_RANGE, RUNE_EMBER_FLAME_HALF_ANGLE, RUNE_EMBER_FLAME_MIN_SECONDS),
     SPRAY(RuneType.WATER, RUNE_SPLASH_SPRAY_MANA_PER_SECOND, RUNE_SPLASH_SPRAY_TICK, RUNE_SPLASH_SPRAY_DAMAGE_FRACTION,
-            RUNE_SPLASH_SPRAY_RANGE, RUNE_SPLASH_SPRAY_HALF_ANGLE, RUNE_SPLASH_SPRAY_MIN_SECONDS);
+            RUNE_SPLASH_SPRAY_RANGE, RUNE_SPLASH_SPRAY_HALF_ANGLE, RUNE_SPLASH_SPRAY_MIN_SECONDS),
+    ARCS(RuneType.ELECTRICITY),
+    GALE(RuneType.WIND),
+    FORCE(RuneType.KINETIC),
+    RAYS(RuneType.LUMINOSITY),
+    MIASMA(RuneType.BLIGHT);
 
     private final RuneType element;
     private final float manaPerSecond;
@@ -43,6 +52,11 @@ public enum RuneCone {
         this.range = range;
         this.halfAngle = halfAngle;
         this.minSeconds = minSeconds;
+    }
+
+    /** A cone only spell slots channel (no cantrip): its shape alone matters. */
+    RuneCone(RuneType element) {
+        this(element, 0f, RUNE_STREAM_TICK, 0f, RUNE_STREAM_RANGE, RUNE_STREAM_HALF_ANGLE, 0f);
     }
 
     /** The element whose hit each sweep strikes with (and the cone's network form). */
@@ -80,7 +94,7 @@ public enum RuneCone {
         return minSeconds;
     }
 
-    /** The cone channelled with {@code element}'s cantrip, or null when that cantrip is not a cone. */
+    /** The cone of {@code element}, or null when it is not an element. */
     public static RuneCone of(RuneType element) {
         for (RuneCone c : values()) if (c.element == element) return c;
         return null;

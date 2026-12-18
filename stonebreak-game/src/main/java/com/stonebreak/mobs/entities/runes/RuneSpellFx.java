@@ -86,7 +86,8 @@ public final class RuneSpellFx {
         boolean area = radius > 0f;
         oneShot(id(element, Kind.BURST), x, y, z, area ? radius : SINGLE_TARGET_RADIUS, intensity);
         if (area) {
-            motes(element, x, y, z, radius, intensity, moteCount(radius, BURST_MOTES_PER_AREA, MAX_BURST_MOTES));
+            motes(element, x, y, z, radius, intensity, moteCount(radius, BURST_MOTES_PER_AREA, MAX_BURST_MOTES),
+                    false);
         }
     }
 
@@ -101,9 +102,13 @@ public final class RuneSpellFx {
     /** How strong a {@link #rot} puff looks: a small one, the rot ticks are small. */
     static final float ROT_INTENSITY = 0.5f;
 
-    /** A zone's damage pulse: motes scattered over its area (the circle and sound pulse in the zone FX itself). */
-    public static void pulse(RuneType element, double x, double y, double z, float radius, float intensity) {
-        motes(element, x, y, z, radius, intensity, moteCount(radius, PULSE_MOTES_PER_AREA, MAX_PULSE_MOTES));
+    /**
+     * A zone's damage pulse: motes scattered over its area (the circle and sound pulse in the zone FX itself), or
+     * through the {@code dome} over it.
+     */
+    public static void pulse(RuneType element, double x, double y, double z, float radius, float intensity,
+                             boolean dome) {
+        motes(element, x, y, z, radius, intensity, moteCount(radius, PULSE_MOTES_PER_AREA, MAX_PULSE_MOTES), dome);
     }
 
     /** Sets a zone FX's parameters once it plays (the handle is the caller's {@link com.stonebreak.fx.HeldFx}'s). */
@@ -123,7 +128,7 @@ public final class RuneSpellFx {
     }
 
     private static void motes(RuneType element, double x, double y, double z, float radius, float intensity,
-                              int count) {
+                              int count, boolean dome) {
         if (Fx.runtime() == null) {
             return;
         }
@@ -134,7 +139,8 @@ public final class RuneSpellFx {
             // Uniform over the disc: radius from the square root of a uniform draw.
             double r = reach * Math.sqrt(rng.nextDouble());
             double a = rng.nextDouble() * Math.PI * 2.0;
-            oneShot(id, x + Math.cos(a) * r, y, z + Math.sin(a) * r, Float.NaN, intensity);
+            double up = dome ? rng.nextDouble() * Math.sqrt(reach * reach - r * r) : 0.0;
+            oneShot(id, x + Math.cos(a) * r, y + up, z + Math.sin(a) * r, Float.NaN, intensity);
         }
     }
 

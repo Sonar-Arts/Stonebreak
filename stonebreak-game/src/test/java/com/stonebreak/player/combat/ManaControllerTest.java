@@ -92,4 +92,18 @@ class ManaControllerTest {
 
         assertEquals(70f, mana.getMana(), 1e-4f);
     }
+
+    @Test
+    void infiniteManaIsFreeAndFullUntilTurnedOff() {
+        assertTrue(mana.trySpend(60f));
+        mana.setInfinite(true);
+        assertEquals(MAX, mana.getMana(), 1e-4f, "turning it on fills the pool");
+        assertTrue(mana.trySpend(MAX * 10f), "any cost is affordable");
+        assertEquals(MAX, mana.getMana(), 1e-4f);
+
+        mana.setInfinite(false);
+        assertFalse(mana.trySpend(MAX * 10f));
+        assertTrue(mana.trySpend(30f));
+        assertEquals(MAX - 30f, mana.getMana(), 1e-4f);
+    }
 }

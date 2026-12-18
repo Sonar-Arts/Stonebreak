@@ -535,11 +535,9 @@ public final class ServerEntityHandler {
     private static final float MAX_ZONE_SPAWN_DIST_SQ = 32f * 32f;
     /** Per-kind clamps on client-supplied sim params (hostile-client containment). */
     private static final float MAX_PARAM_DAMAGE = 100f;
-    private static final float MAX_PARAM_DURATION = 120f;
-    // Runic spells have no length cap; these are only sanity bounds on what one cast may claim.
-    private static final float MAX_RUNE_DAMAGE = 400f;
-    private static final float MAX_RUNE_RADIUS = 24f;
-    private static final float MAX_RUNE_RANGE = 160f;
+    /** Sanity bounds on what one cantrip bolt may claim (spell slots are compiled by the server: RuneCastC2S). */
+    private static final float MAX_RUNE_DAMAGE = 100f;
+    private static final float MAX_RUNE_RANGE = 32f;
     /** Most one cone sweep (Ember's flame, Splash's spray) may deal (a strong caster's sweep is a few points). */
     private static final float MAX_RUNE_CONE_DAMAGE = 30f;
 
@@ -585,8 +583,7 @@ public final class ServerEntityHandler {
         double dy = pkt.y() - sp.y();
         double dz = pkt.z() - sp.z();
         double distSq = dx * dx + dy * dy + dz * dz;
-        boolean zoneKind = pkt.kind() == com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_RUNE_ZONE
-            || pkt.kind() == com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_CALTROP;
+        boolean zoneKind = pkt.kind() == com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_CALTROP;
         if (distSq > (zoneKind ? MAX_ZONE_SPAWN_DIST_SQ : MAX_PROJECTILE_SPAWN_DIST_SQ)) {
             refuseSpawn(sp, arrow);
             return;
@@ -626,26 +623,11 @@ public final class ServerEntityHandler {
             }
             case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_RUNE_BOLT -> {
                 com.stonebreak.player.combat.magic.runes.RuneType element = runeElement(params);
-                if (v.lengthSquared() < 1e-6f || params.length < 6 || element == null) {
+                if (v.lengthSquared() < 1e-6f || params.length < 3 || element == null) {
                     yield null;
                 }
-                yield em.spawnRuneBolt(pos, v.normalize(), element,
-                    clamp(params[1], 0f, MAX_RUNE_DAMAGE),
-                    clamp(params[2], 0f, MAX_RUNE_RANGE),
-                    clamp(params[3], 0f, MAX_RUNE_RADIUS),
-                    clamp(params[4], 0f, MAX_PARAM_DURATION),
-                    clamp(params[5], 0f, MAX_RUNE_DAMAGE));
-            }
-            case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_RUNE_ZONE -> {
-                com.stonebreak.player.combat.magic.runes.RuneType element = runeElement(params);
-                if (params.length < 5 || element == null) {
-                    yield null;
-                }
-                yield em.spawnRuneZone(pos, element,
-                    clamp(params[2], 0.5f, MAX_RUNE_RADIUS),
-                    clamp(params[1], 0f, MAX_RUNE_DAMAGE),
-                    clamp(params[4], 0f, MAX_RUNE_DAMAGE),
-                    clamp(params[3], 0f, MAX_PARAM_DURATION));
+                yield em.spawnRuneBolt(pos, v.normalize(), com.stonebreak.player.combat.magic.runes.RuneEffect.bolt(
+                    element, clamp(params[1], 0f, MAX_RUNE_DAMAGE), clamp(params[2], 0f, MAX_RUNE_RANGE)));
             }
             case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_RUNE_CONE -> {
                 // Strikes at once; spawns nothing (so no credit routing below: the sweep credits the caster itself).
@@ -667,7 +649,7 @@ public final class ServerEntityHandler {
                     shining.refresh();
                     yield null;
                 }
-                yield em.spawnLightOrb(pos, lightOrbAnchor(sp, ctx));
+                yield em.spawnLightOrb(pos, casterView(sp, ctx));
             }
             case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_CALTROP -> {
                 if (params.length < 1) {
@@ -686,10 +668,10 @@ public final class ServerEntityHandler {
     }
 
     /**
-     * What a player's orb of light follows on the server: the player's reported eye and look, while the player is
-     * still this world's (not left, not dead).
+     * What a player's orb of light and held rune areas follow on the server: the player's reported eye and look, while
+     * the player is still this world's (not left, not dead).
      */
-    private static com.stonebreak.mobs.entities.LightOrb.Anchor lightOrbAnchor(ServerPlayer sp, ServerWorldContext ctx) {
+    static com.stonebreak.mobs.entities.LightOrb.Anchor casterView(ServerPlayer sp, ServerWorldContext ctx) {
         return (eye, look) -> {
             if (ctx.player(sp.playerId()) != sp || sp.isDead()) {
                 return false;
@@ -709,7 +691,6 @@ public final class ServerEntityHandler {
             case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_ARROW -> Loudness.RANGED_ATTACK;
             case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_FIRE_BOLT -> 6f;
             case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_RUNE_BOLT -> 5f;
-            case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_RUNE_ZONE -> 7f;
             case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_RUNE_CONE -> 6f;
             case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_LIGHT_ORB -> 3f;
             default -> 0f; // caltrops, and any kind without a voice yet
@@ -723,7 +704,7 @@ public final class ServerEntityHandler {
     }
 
     /** Live entities of {@code type} launched by {@code playerId} — queued spawns included (a caltrop fan lands in one tick). */
-    private static int countOwned(EntityManager em, int playerId, EntityType type) {
+    static int countOwned(EntityManager em, int playerId, EntityType type) {
         int n = 0;
         for (Entity e : em.getAllEntitiesIncludingPending()) {
             if (e.getType() == type && e.getOwnerPlayerId() == playerId && e.isAlive()) {

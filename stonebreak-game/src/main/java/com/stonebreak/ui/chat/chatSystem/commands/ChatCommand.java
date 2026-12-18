@@ -29,7 +29,7 @@ public interface ChatCommand {
 
     /**
      * Alternate names this command also answers to (e.g. "tp" for "teleport").
-     * Aliases are usable and autocompletable, but only {@link #getName()} is listed by /help.
+     * Aliases are usable and autocompletable; /help shows them on their command's line.
      */
     default List<String> getAliases() {
         return Collections.emptyList();

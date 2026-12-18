@@ -126,8 +126,13 @@ public final class ProtocolVersion {
      *  "Lit:<refreshes>" / "Shatter").
      *  43 = the Splash cantrip's spray: PlayerGesture gains CAST_SPLASH and the looping CAST_SPLASH_HOLD (gesture
      *  bytes 8 and 9), and KIND_RUNE_FLAME (8) becomes KIND_RUNE_CONE, whose params gain the cone's element
-     *  ([damage, element]: Fire = the flame, Water = the spray). */
-    public static final int CURRENT = 43;
+     *  ([damage, element]: Fire = the flame, Water = the spray).
+     *  44 = rune order: RuneCastC2S (44) sends a spell slot's spelling, which the server compiles and plays out step by
+     *  step, and RuneHoldC2S (45) its held cast key. ProjectileSpawnC2S loses KIND_RUNE_ZONE (7) and KIND_RUNE_BOLT is
+     *  [element, damage, range]. RUNE_BOLT spawn metadata is elements:radius:intensity:lead and RUNE_ZONE's
+     *  elements:radius:linger:interval:held:bursts:intensity:owner:cast. PlayerGesture gains the streams' looping holds
+     *  (gesture bytes 10-14). */
+    public static final int CURRENT = 44;
 
     private ProtocolVersion() {}
 }

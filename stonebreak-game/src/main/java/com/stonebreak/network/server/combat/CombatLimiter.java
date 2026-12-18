@@ -60,6 +60,21 @@ public final class CombatLimiter {
         return statusIntents.tryTake(nowNanos);
     }
 
+    private final TokenBucket runeCasts = new TokenBucket(
+            CombatRules.RUNE_CAST_BURST, CombatRules.RUNE_CAST_REFILL_PER_SECOND);
+    private final TokenBucket runeRepeats = new TokenBucket(
+            CombatRules.RUNE_REPEAT_BURST, CombatRules.RUNE_REPEAT_REFILL_PER_SECOND);
+
+    /** Spends one spell-slot cast. */
+    public boolean tryRuneCast(long nowNanos) {
+        return runeCasts.tryTake(nowNanos);
+    }
+
+    /** Spends one further volley or sweep of a held spell. */
+    public boolean tryRuneRepeat(long nowNanos) {
+        return runeRepeats.tryTake(nowNanos);
+    }
+
     /** Spends one spawn of {@code kind} from its rule's budget. */
     public boolean tryProjectile(byte kind, CombatRules.ProjectileRule rule, long nowNanos) {
         return projectileSpawns

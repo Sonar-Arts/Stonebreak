@@ -101,7 +101,7 @@ class ChatMessageManagerTest {
             manager.addMessage("Msg " + i);
         }
 
-        // When chat is open, getVisibleMessages uses chatHistory (max 20)
+        // When chat is open, getVisibleMessages uses chatHistory
         List<ChatMessage> visible = manager.getVisibleMessages(true, 0);
         assertTrue(visible.size() <= 10,
             "visible messages must never exceed MAX_VISIBLE_MESSAGES (10), was " + visible.size());

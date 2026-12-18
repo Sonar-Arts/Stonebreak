@@ -11,6 +11,7 @@ import com.stonebreak.player.combat.magic.runes.RestResolver;
 import com.stonebreak.player.combat.magic.runes.RuneCounts;
 import com.stonebreak.player.combat.magic.runes.RunePouch;
 import com.stonebreak.player.combat.magic.runes.RuneType;
+import com.stonebreak.player.combat.magic.runes.SpellDescriber;
 import com.stonebreak.player.combat.magic.runes.SpellPattern;
 import com.stonebreak.player.combat.magic.runes.SpellSlot;
 
@@ -127,20 +128,20 @@ public final class RuneScreenController {
         draft.clear();
         SpellPattern p = ctx.pouch().slot(slot).pattern();
         if (p != null) draft.addAll(p.runes());
-        return say("");
+        return sayDraft();
     }
 
     public String draftAdd(RuneType type) {
         if (editSlot < 0) return say("Choose a slot to edit first.");
         if (type == null) return say("No such rune.");
         draft.add(type);
-        return say("");
+        return sayDraft();
     }
 
     public String draftRemoveLast() {
         if (editSlot < 0 || draft.isEmpty()) return say("");
         draft.remove(draft.size() - 1);
-        return say("");
+        return sayDraft();
     }
 
     public String draftClear() {
@@ -314,6 +315,12 @@ public final class RuneScreenController {
             out = out.minus(types[i], Math.min(out.get(types[i]), out.total() - max));
         }
         return out;
+    }
+
+    /** Shows what the draft would do, in words; an invalid or empty draft says nothing here. */
+    private String sayDraft() {
+        message = draft.isEmpty() || draftProblem() != null ? "" : SpellDescriber.describe(new SpellPattern(draft));
+        return null; // what it does is no refusal
     }
 
     private boolean validSlot(int slot) {

@@ -94,6 +94,8 @@ public final class IntegratedServer {
     private final ServerChatHandler chatHandler;
     private final ServerFishingHandler fishingHandler = new ServerFishingHandler();
     private final ServerIllusionHandler illusionHandler = new ServerIllusionHandler();
+    private final com.stonebreak.network.server.handlers.ServerRuneHandler runeHandler =
+        new com.stonebreak.network.server.handlers.ServerRuneHandler();
     private final com.stonebreak.network.server.handlers.ServerVehicleHandler vehicleHandler;
     /** Server-owned player health, death and respawn (issue #343). */
     private final com.stonebreak.network.server.handlers.ServerHealthHandler healthHandler;
@@ -835,6 +837,8 @@ public final class IntegratedServer {
                 entityHandler.handleEntityShear(sp, es, ctx);
             case com.stonebreak.network.packet.entity.ProjectileSpawnC2S ps2 ->
                 entityHandler.handleProjectileSpawn(sp, ps2, ctx);
+            case com.stonebreak.network.packet.entity.RuneCastC2S rc -> runeHandler.handleCast(sp, rc, ctx);
+            case com.stonebreak.network.packet.entity.RuneHoldC2S rh -> runeHandler.handleHold(sp, rh, ctx);
             case PlayerPrefsC2S pp -> handlePlayerPrefs(sp, pp);
             case ViewDistanceC2S vd -> {
                 sp.setViewDistanceChunks(vd.chunks());
@@ -866,6 +870,7 @@ public final class IntegratedServer {
                 || packet instanceof com.stonebreak.network.packet.player.PlayerDamageC2S
                 || packet instanceof com.stonebreak.network.packet.entity.EntityKnockbackC2S
                 || packet instanceof com.stonebreak.network.packet.entity.ProjectileSpawnC2S
+                || packet instanceof com.stonebreak.network.packet.entity.RuneCastC2S
                 || packet instanceof com.stonebreak.network.packet.entity.DecoyCastC2S;
     }
 

@@ -14,8 +14,11 @@ public class HelpCommand implements ChatCommand {
     @Override
     public void execute(String[] args, ChatMessageManager messageManager) {
         // Get all commands from the executor
-        Map<String, ChatCommand> commands = Game.getInstance().getChatSystem().getCommandExecutor().getCommands();
+        list(Game.getInstance().getChatSystem().getCommandExecutor().getCommands(), messageManager);
+    }
 
+    /** Prints every command once, by name. */
+    static void list(Map<String, ChatCommand> commands, ChatMessageManager messageManager) {
         messageManager.addMessage("=== Available Commands ===", ChatColors.CYAN);
 
         // Sort commands alphabetically for better readability
@@ -25,7 +28,9 @@ public class HelpCommand implements ChatCommand {
             .sorted(Map.Entry.comparingByKey())
             .forEach(entry -> {
                 ChatCommand command = entry.getValue();
-                String commandInfo = "/" + command.getName() + " - " + command.getDescription();
+                StringBuilder names = new StringBuilder("/" + command.getName());
+                command.getAliases().forEach(alias -> names.append(", /").append(alias));
+                String commandInfo = names + " - " + command.getDescription();
 
                 // Mark cheat-only commands in red
                 if (command.requiresCheats()) {
@@ -35,7 +40,8 @@ public class HelpCommand implements ChatCommand {
                 }
             });
 
-        messageManager.addMessage("======================", ChatColors.CYAN);
+        // The closed chat shows only the last few lines of this
+        messageManager.addMessage("=== Open chat and scroll up to see them all ===", ChatColors.CYAN);
     }
 
     @Override

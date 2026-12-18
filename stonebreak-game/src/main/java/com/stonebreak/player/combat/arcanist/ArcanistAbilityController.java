@@ -9,6 +9,9 @@ import com.stonebreak.player.combat.magic.SpellCast;
 import com.stonebreak.player.combat.magic.runes.RuneCone;
 import com.stonebreak.player.combat.magic.runes.RuneType;
 import com.stonebreak.player.combat.magic.runes.SpellCost;
+import com.stonebreak.player.combat.magic.runes.SpellGrammar;
+import com.stonebreak.player.combat.magic.runes.SpellPattern;
+import com.stonebreak.player.combat.magic.runes.SpellStep;
 import java.util.EnumMap;
 import java.util.Map;
 
@@ -33,6 +36,9 @@ public class ArcanistAbilityController {
     private final ResonanceTracker resonance = new ResonanceTracker();
     private final CastCooldown cooldown = new CastCooldown(PlayerConstants.RUNE_CAST_COOLDOWN);
     private final RuneSpellLauncher launcher;
+    /** The spell slot held down, if its spell has something to hold. */
+    private final HeldCast held;
+    private int lastCastId;
     /**
      * The cantrips cast with a left-hand gesture, by element: Gust (Wind) winds up before it flies
      * ({@link PlayerGesture#CAST_GUST}); Surge (Kinetic) conjures runes and closes the fist on them for a Speed buff
@@ -53,6 +59,7 @@ public class ArcanistAbilityController {
 
     public ArcanistAbilityController(RuneSpellLauncher launcher) {
         this.launcher = launcher;
+        this.held = new HeldCast(launcher);
         windups.put(RuneType.WIND, new WindupLauncher(launcher, PlayerGesture.CAST_GUST));
         windups.put(RuneType.KINETIC, new WindupLauncher(new SpeedBuffLauncher(), PlayerGesture.CAST_KINETIC));
         windups.put(RuneType.BLIGHT, new WindupLauncher(launcher, PlayerGesture.CAST_ROT));
@@ -67,6 +74,7 @@ public class ArcanistAbilityController {
     public void update(float deltaTime, Player player) {
         cooldown.tick(deltaTime);
         for (GestureLauncher w : windups.values()) w.tick(deltaTime, player);
+        held.tick(deltaTime, player);
     }
 
     /** The arm gesture the caster's body plays now (a cast's wind-up), {@link PlayerGesture#NONE} when none. */
@@ -75,13 +83,20 @@ public class ArcanistAbilityController {
             PlayerGesture g = w.gesture();
             if (g != PlayerGesture.NONE) return g;
         }
-        return PlayerGesture.NONE;
+        return held.gesture();
     }
 
     /** Casts spell slot {@code slot}; false when it cannot be cast (and then nothing is spent). */
     public boolean tryCastSlot(Player player, int slot) {
         if (slot < 0 || slot >= player.getRunePouch().slotCount()) return false;
-        return castSpell(player, new RuneSlotSpell(player.getRunePouch(), slot, cooldown, launcher));
+        SpellPattern pattern = player.getRunePouch().slot(slot).pattern();
+        // A stream needs the arm: a gesture still playing holds it.
+        if (pattern != null && anyGestureBusy()
+                && SpellGrammar.parse(pattern).get(0).form() == SpellStep.Form.STREAM) {
+            return false;
+        }
+        return castSpell(player, new RuneSlotSpell(player.getRunePouch(), slot, cooldown, launcher, held,
+                ++lastCastId));
     }
 
     /**
@@ -105,10 +120,25 @@ public class ArcanistAbilityController {
         for (GestureLauncher w : windups.values()) w.setHeld(held);
     }
 
+    /**
+     * Whether spell slot {@code slot}'s cast key is held down this frame: a spell with a held step lasts while it is.
+     * Call every frame for every slot (false outside gameplay).
+     */
+    public void setSlotHeld(int slot, boolean down) {
+        held.setHeld(slot, down);
+    }
+
+    /** Lets every held key go (a menu or the chat took the keyboard). */
+    public void releaseHeldKeys() {
+        setCantripHeld(false);
+        for (int i = 0; i < PlayerConstants.RUNE_SPELL_SLOTS; i++) setSlotHeld(i, false);
+    }
+
     /** Clears Resonance and the cast cooldown (world reload). Runes are saved state and stay. */
     public void reset() {
         resonance.reset();
         cooldown.reset();
+        held.reset();
         for (GestureLauncher w : windups.values()) w.reset();
     }
 
@@ -129,8 +159,11 @@ public class ArcanistAbilityController {
      * then commit the cast to Resonance. Mana is refunded when activation fails after payment.
      */
     private boolean castSpell(Player player, AbilitySpell spell) {
-        // A spell still gathering in the hand holds every other cast until it has flown.
-        if (!canCastRunes(player.getCharacterStats()) || spell.isActive() || anyWinding()) return false;
+        // A spell still gathering in the hand, or held, makes every other cast wait.
+        if (!canCastRunes(player.getCharacterStats()) || spell.isActive() || anyWinding()
+                || held.active()) {
+            return false;
+        }
 
         SpellCast cast = resonance.preview(spell.getMagicSchool());
         float cost = SpellCost.manaPaid(spell.getBaseManaCost(),

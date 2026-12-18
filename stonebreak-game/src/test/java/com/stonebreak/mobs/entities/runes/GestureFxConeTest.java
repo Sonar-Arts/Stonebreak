@@ -17,6 +17,11 @@ class GestureFxConeTest {
         assertEquals(GestureFx.EMBER_JET, GestureFx.coneFx(PlayerGesture.CAST_EMBER_HOLD));
         assertEquals(GestureFx.SPLASH_SPRAY, GestureFx.coneFx(PlayerGesture.CAST_SPLASH));
         assertEquals(GestureFx.SPLASH_SPRAY, GestureFx.coneFx(PlayerGesture.CAST_SPLASH_HOLD));
+        assertEquals("stonebreak:rune_wind_trail", GestureFx.coneFx(PlayerGesture.STREAM_WIND_HOLD));
+        for (com.stonebreak.player.combat.magic.runes.RuneCone cone
+                : com.stonebreak.player.combat.magic.runes.RuneCone.values()) {
+            assertEquals(cone, PlayerGesture.holdOf(cone).cone(), "a stream of it has an arm to come from");
+        }
         assertNull(GestureFx.coneFx(PlayerGesture.CAST_GUST));
         assertNull(GestureFx.coneFx(PlayerGesture.NONE));
     }

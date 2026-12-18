@@ -19,8 +19,7 @@ import io.netty.buffer.ByteBuf;
  *   <li>{@link #KIND_ARROW}: v = full velocity (speed encodes bow draw); no params</li>
  *   <li>{@link #KIND_FIRE_BOLT}: v = direction; no params</li>
  *   <li>{@link #KIND_CALTROP}: (x,y,z) = ground pos, v unused; params = [duration]</li>
- *   <li>{@link #KIND_RUNE_BOLT}: v = direction; params = [element, damage, range, radius, zoneDuration, pulseDamage]</li>
- *   <li>{@link #KIND_RUNE_ZONE}: (x,y,z) = zone center, v unused; params = [element, damage, radius, duration, pulseDamage]</li>
+ *   <li>{@link #KIND_RUNE_BOLT}: v = direction; params = [element, damage, range]</li>
  *   <li>{@link #KIND_RUNE_CONE}: (x,y,z) = the caster's palm, v = the cone's direction; params = [damage, element]</li>
  *   <li>{@link #KIND_LIGHT_ORB}: (x,y,z) = the caster's fingertip, v unused; no params</li>
  * </ul>
@@ -34,12 +33,11 @@ public record ProjectileSpawnC2S(byte kind, double x, double y, double z,
 
     public static final byte KIND_ARROW = 1;
     public static final byte KIND_FIRE_BOLT = 2;
-    // 3 and 4 were Null Spike and Leyline Breach (replaced by runic spells): never reuse them.
+    // 3 and 4 were Null Spike and Leyline Breach (replaced by runic spells), 7 a rune spell's area (RuneCastC2S
+    // casts whole spells now): never reuse them.
     public static final byte KIND_CALTROP = 5;
-    /** An Arcanist runic spell with Projectile runes. {@code element} is a RuneType ordinal. */
+    /** An Arcanist cantrip's bolt (spell slots cast through {@link RuneCastC2S}). {@code element} is a RuneType ordinal. */
     public static final byte KIND_RUNE_BOLT = 6;
-    /** An Arcanist runic spell's area at a point: a self-burst or a lingering zone. */
-    public static final byte KIND_RUNE_ZONE = 7;
     /**
      * One tick of a channelled cantrip's cone (the Ember's flame, the Splash's spray; {@code element}, a RuneType
      * ordinal, names which): the server strikes what the cone reaches at once ({@code RuneConeSweep}); nothing is
@@ -52,7 +50,7 @@ public record ProjectileSpawnC2S(byte kind, double x, double y, double z,
      */
     public static final byte KIND_LIGHT_ORB = 9;
 
-    /** Params bound (largest kind uses 6). */
+    /** Params bound (largest kind uses 3). */
     public static final int MAX_PARAMS = 8;
 
     /** An unnumbered launch. */

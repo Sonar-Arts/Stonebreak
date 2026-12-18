@@ -74,7 +74,9 @@ class OwningEntityManagerTest {
     @Test
     void aRuneZoneInAnUnboundWorldLeavesTheGameSingletonAlone() {
         RuneZone zone = new RuneZone(world, new Vector3d(0, 64, 0),
-                com.stonebreak.player.combat.magic.runes.RuneType.FIRE, 4f, 5f, 1f, 10f);
+                com.stonebreak.player.combat.magic.runes.RuneCast.of(1, com.stonebreak.player.combat.magic.runes
+                        .SpellPattern.of(com.stonebreak.player.combat.magic.runes.RuneType.FIRE),
+                        com.stonebreak.player.combat.magic.SpellCast.BASE, 0).plan().first());
 
         zone.update(1.0f);
 

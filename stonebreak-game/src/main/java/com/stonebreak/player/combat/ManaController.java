@@ -9,6 +9,8 @@ public class ManaController {
     private float mana;
     private float maxMana;
     private float regenRate;
+    /** /infinite mana (cheats): spends are free and the pool stays full. Never saved. */
+    private boolean infinite;
 
     public ManaController(float maxMana, float regenRate) {
         this.maxMana = maxMana;
@@ -17,14 +19,23 @@ public class ManaController {
     }
 
     public void update(float dt) {
-        mana = Math.min(maxMana, mana + regenRate * dt);
+        mana = infinite ? maxMana : Math.min(maxMana, mana + regenRate * dt);
     }
 
     public float getMana()    { return mana; }
     public float getMaxMana() { return maxMana; }
 
+    public boolean isInfinite() { return infinite; }
+
+    /** Turning it on also fills the pool. */
+    public void setInfinite(boolean infinite) {
+        this.infinite = infinite;
+        if (infinite) mana = maxMana;
+    }
+
     /** Deducts the cost if affordable. Returns false (and deducts nothing) otherwise. */
     public boolean trySpend(float cost) {
+        if (infinite) return true;
         if (mana < cost) return false;
         mana -= cost;
         return true;

@@ -53,6 +53,20 @@ class RuneScreenControllerTest {
     }
 
     @Test
+    void theDraftSaysWhatItDoes() {
+        c.open(Source.POUCH);
+        c.beginEdit(0);
+        for (var rune : new com.stonebreak.player.combat.magic.runes.RuneType[]{
+                FIRE, PROJECTILE, ELECTRICITY, DURATION, RADIUS}) {
+            assertNull(c.draftAdd(rune));
+        }
+        assertEquals("Fire bolt, then electricity area (held, steered).", c.message());
+        c.draftRemoveLast();
+        c.draftRemoveLast();
+        assertEquals("Fire bolt, then electricity burst.", c.message());
+    }
+
+    @Test
     void anInvalidDraftIsNotSaved() {
         c.open(Source.POUCH);
         c.beginEdit(0);

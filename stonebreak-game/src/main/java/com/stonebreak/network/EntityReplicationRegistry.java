@@ -53,16 +53,20 @@ public final class EntityReplicationRegistry {
                 ItemDrop drop = (ItemDrop) e;
                 yield NetItemStack.of(drop.getItemStack(), drop.getStackCount()).toMetadata();
             }
-            // element:radius:duration:bursts(1|0):intensity — the shadow plays the element's FX over its area.
+            // elements:radius:linger:interval:held(1|0):bursts(1|0):intensity:owner:cast — the shadow plays the elements'
+            // FX over its area; the owner's client drains its mana while its held area is out.
             case RUNE_ZONE -> {
                 com.stonebreak.mobs.entities.RuneZone zone = (com.stonebreak.mobs.entities.RuneZone) e;
-                yield zone.getElement().ordinal() + ":" + zone.getRadius() + ":" + zone.getDuration() + ":"
-                        + (zone.burstsOnArrival() ? 1 : 0) + ":" + zone.getVisualIntensity();
+                yield elements(zone.getElements()) + ":" + zone.getRadius() + ":" + zone.getLinger() + ":"
+                        + zone.getPulseInterval() + ":" + (zone.isHeld() ? 1 : 0) + ":"
+                        + (zone.burstsOnArrival() ? 1 : 0) + ":" + zone.getVisualIntensity() + ":"
+                        + zone.getOwnerPlayerId() + ":" + zone.getCastId();
             }
-            // element:radius:intensity — the shadow's trail and the burst where it lands.
+            // elements:radius:intensity:lead(1|0) — the shadow's trail and the burst where it lands.
             case RUNE_BOLT -> {
                 com.stonebreak.mobs.entities.RuneBolt bolt = (com.stonebreak.mobs.entities.RuneBolt) e;
-                yield bolt.getElement().ordinal() + ":" + bolt.getRadius() + ":" + bolt.getVisualIntensity();
+                yield elements(bolt.getElements()) + ":" + bolt.getRadius() + ":" + bolt.getVisualIntensity() + ":"
+                        + (bolt.leadsVolley() ? 1 : 0);
             }
             case BOBBER -> Integer.toString(e.getOwnerPlayerId());
             // owner:secondsLeft — the caster's client draws its own orb; everyone's clock starts where the server's is.
@@ -105,20 +109,26 @@ public final class EntityReplicationRegistry {
             case RUNE_BOLT -> {
                 String[] parts = metadata != null ? metadata.split(":") : new String[0];
                 yield com.stonebreak.mobs.entities.RuneBolt.shadow(world, pos,
-                        runeElement(parts.length > 0 ? parts[0] : null),
+                        runeElements(parts.length > 0 ? parts[0] : null),
                         parts.length > 1 ? parseFloat(parts[1], 0f) : 0f,
-                        parts.length > 2 ? parseFloat(parts[2], 1f) : 1f);
+                        parts.length > 2 ? parseFloat(parts[2], 1f) : 1f,
+                        parts.length <= 3 || parseInt(parts[3], 1) == 1);
             }
             case CALTROP_CLUSTER -> new CaltropCluster(world, pos, Float.MAX_VALUE);
             case RUNE_ZONE -> {
                 String[] parts = metadata != null ? metadata.split(":") : new String[0];
                 // Shadows skip update(): it lives until the server despawns it.
-                yield com.stonebreak.mobs.entities.RuneZone.shadow(world, pos,
-                        runeElement(parts.length > 0 ? parts[0] : null),
+                com.stonebreak.mobs.entities.RuneZone zone = com.stonebreak.mobs.entities.RuneZone.shadow(world, pos,
+                        runeElements(parts.length > 0 ? parts[0] : null),
                         parts.length > 1 ? parseFloat(parts[1], 3f) : 3f,
                         parts.length > 2 ? parseFloat(parts[2], 0f) : 0f,
-                        parts.length > 3 && parseInt(parts[3], 0) == 1,
-                        parts.length > 4 ? parseFloat(parts[4], 1f) : 1f);
+                        parts.length > 3 ? Math.max(0.05f, parseFloat(parts[3], 1f)) : 1f,
+                        parts.length > 4 && parseInt(parts[4], 0) == 1,
+                        parts.length > 5 && parseInt(parts[5], 0) == 1,
+                        parts.length > 6 ? parseFloat(parts[6], 1f) : 1f);
+                zone.setOwnerPlayerId(parts.length > 7 ? parseInt(parts[7], -1) : -1);
+                zone.setCastId(parts.length > 8 ? parseInt(parts[8], 0) : 0);
+                yield zone;
             }
             // Seats and oars arrive as the boat's visual state (EntityAnimS2C), not metadata.
             case DINGHY -> new com.stonebreak.vehicles.Dinghy(world, pos, 0f);
@@ -154,11 +164,21 @@ public final class EntityReplicationRegistry {
         return (s == null || s.isBlank()) ? fallback : s;
     }
 
-    /** The rune element of a spawn's metadata (its ordinal); Fire when missing or unknown. */
-    private static com.stonebreak.player.combat.magic.runes.RuneType runeElement(String s) {
-        com.stonebreak.player.combat.magic.runes.RuneType t =
-                com.stonebreak.player.combat.magic.runes.RuneType.byOrdinal(parseInt(s, 0));
-        return t != null && t.isElement() ? t : com.stonebreak.player.combat.magic.runes.RuneType.FIRE;
+    /** Rune elements as their ordinals, e.g. {@code 0,2}. */
+    private static String elements(java.util.List<com.stonebreak.player.combat.magic.runes.RuneType> elements) {
+        return elements.stream().map(t -> Integer.toString(t.ordinal()))
+                .collect(java.util.stream.Collectors.joining(","));
+    }
+
+    /** The rune elements of a spawn's metadata ({@link #elements}); Fire when there is none it knows. */
+    private static java.util.List<com.stonebreak.player.combat.magic.runes.RuneType> runeElements(String s) {
+        java.util.List<com.stonebreak.player.combat.magic.runes.RuneType> found = new java.util.ArrayList<>();
+        for (String part : s == null ? new String[0] : s.split(",")) {
+            com.stonebreak.player.combat.magic.runes.RuneType t =
+                    com.stonebreak.player.combat.magic.runes.RuneType.byOrdinal(parseInt(part, -1));
+            if (t != null && t.isElement()) found.add(t);
+        }
+        return found.isEmpty() ? java.util.List.of(com.stonebreak.player.combat.magic.runes.RuneType.FIRE) : found;
     }
 
     private static int parseInt(String s, int fallback) {

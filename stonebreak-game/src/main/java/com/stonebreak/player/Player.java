@@ -10,6 +10,7 @@ import com.stonebreak.items.weapon.WeaponStats;
 import com.stonebreak.player.combat.BowController;
 import com.stonebreak.player.combat.ManaController;
 import com.stonebreak.player.combat.RageTier;
+import com.stonebreak.player.combat.StaminaController;
 import com.stonebreak.player.combat.arcanist.ArcanistAbilityController;
 import com.stonebreak.player.combat.berserker.BerserkerAbilityController;
 import com.stonebreak.player.combat.dodge.DodgeController;
@@ -260,6 +261,7 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
     public float getMana()       { return c.mana.getMana(); }
     public float getMaxMana()    { return c.mana.getMaxMana(); }
     public ManaController getManaController() { return c.mana; }
+    public StaminaController getStaminaController() { return c.stamina; }
 
     // Health / death
     public float getHealth() { return c.health.getHealth(); }
