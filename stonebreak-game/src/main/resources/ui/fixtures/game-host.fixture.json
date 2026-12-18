@@ -306,6 +306,8 @@
       "cloudsEnabled": true,
       "godRaysEnabled": true,
       "bloomEnabled": true,
+      "ambientOcclusionEnabled": false,
+      "antiAliasingEnabled": false,
       "shadowsEnabled": true,
       "playerNameTagsEnabled": true,
       "pauseSingleplayerWorld": false,

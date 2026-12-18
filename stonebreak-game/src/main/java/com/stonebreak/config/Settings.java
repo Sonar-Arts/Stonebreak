@@ -24,6 +24,10 @@ public class Settings {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     /** {@code -Dstonebreak.bloom=off}: the sun's glow off for this run only (see {@link #isBloomActive()}). */
     private static final boolean BLOOM_DEV_OFF = "off".equalsIgnoreCase(System.getProperty("stonebreak.bloom"));
+    /** {@code -Dstonebreak.ao=on|off}: screen-space ambient occlusion forced for this run only (captures, A/B). */
+    private static final String AO_DEV = System.getProperty("stonebreak.ao", "");
+    /** {@code -Dstonebreak.aa=on|off}: anti-aliasing (FXAA) forced for this run only (captures, A/B). */
+    private static final String AA_DEV = System.getProperty("stonebreak.aa", "");
     
     // Default settings
     private int windowWidth = 1280;
@@ -57,8 +61,12 @@ public class Settings {
     private boolean waterShaderEnabled = true;
     private boolean cloudsEnabled = true;
     private boolean godRaysEnabled = true;
-    /** The sun's glow: the painted sky's aureole round it (golden hour to blue hour), the land haze that matches it and the god-ray pass. */
+    /** The sun's glow: the painted sky's aureole round it (golden hour to blue hour), the land haze that matches it and the god-ray pass, and the post stack's bloom (OpenMason #127). */
     private boolean bloomEnabled = true;
+    /** Screen-space ambient occlusion over the terrain's ambient light (engine post stack, OpenMason #127). Off by default. */
+    private boolean ambientOcclusionEnabled = false;
+    /** Anti-aliasing of the world image (FXAA, engine post stack, OpenMason #127). Off by default. */
+    private boolean antiAliasingEnabled = false;
     private boolean shadowsEnabled = true;
 
     // HUD / multiplayer — show floating username tags above remote players' heads.
@@ -203,6 +211,9 @@ public class Settings {
             boolField("cloudsEnabled", Settings::getCloudsEnabled, Settings::setCloudsEnabled),
             boolField("godRaysEnabled", Settings::getGodRaysEnabled, Settings::setGodRaysEnabled),
             boolField("bloomEnabled", Settings::getBloomEnabled, Settings::setBloomEnabled),
+            boolField("ambientOcclusionEnabled", Settings::getAmbientOcclusionEnabled,
+                Settings::setAmbientOcclusionEnabled),
+            boolField("antiAliasingEnabled", Settings::getAntiAliasingEnabled, Settings::setAntiAliasingEnabled),
             boolField("shadowsEnabled", Settings::getShadowsEnabled, Settings::setShadowsEnabled),
             boolField("playerNameTagsEnabled", Settings::getPlayerNameTagsEnabled, Settings::setPlayerNameTagsEnabled),
             boolField("pauseSingleplayerWorld", Settings::getPauseSingleplayerWorld, Settings::setPauseSingleplayerWorld),
@@ -431,6 +442,31 @@ public class Settings {
         return bloomEnabled && !BLOOM_DEV_OFF;
     }
 
+    public boolean getAmbientOcclusionEnabled() { return ambientOcclusionEnabled; }
+    public boolean getAntiAliasingEnabled() { return antiAliasingEnabled; }
+
+    /**
+     * Whether screen-space ambient occlusion runs this session: the saved setting unless
+     * {@code -Dstonebreak.ao=on|off} forces it for this run only. Never saved.
+     */
+    public boolean isAmbientOcclusionActive() {
+        return devOverride(AO_DEV, ambientOcclusionEnabled);
+    }
+
+    /**
+     * Whether anti-aliasing (FXAA) runs this session: the saved setting unless {@code -Dstonebreak.aa=on|off}
+     * forces it for this run only. Never saved.
+     */
+    public boolean isAntiAliasingActive() {
+        return devOverride(AA_DEV, antiAliasingEnabled);
+    }
+
+    private static boolean devOverride(String value, boolean saved) {
+        if ("on".equalsIgnoreCase(value) || "true".equalsIgnoreCase(value)) return true;
+        if ("off".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value)) return false;
+        return saved;
+    }
+
     public boolean getShadowsEnabled() { return shadowsEnabled; }
     public boolean getPlayerNameTagsEnabled() { return playerNameTagsEnabled; }
     public boolean getPauseSingleplayerWorld() { return pauseSingleplayerWorld; }
@@ -537,6 +573,14 @@ public class Settings {
 
     public void setBloomEnabled(boolean bloomEnabled) {
         this.bloomEnabled = bloomEnabled;
+    }
+
+    public void setAmbientOcclusionEnabled(boolean ambientOcclusionEnabled) {
+        this.ambientOcclusionEnabled = ambientOcclusionEnabled;
+    }
+
+    public void setAntiAliasingEnabled(boolean antiAliasingEnabled) {
+        this.antiAliasingEnabled = antiAliasingEnabled;
     }
 
     public void setShadowsEnabled(boolean shadowsEnabled) {

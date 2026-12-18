@@ -9,7 +9,10 @@ in float v_isTranslucent;
 in float v_light;
 in float v_layer;
 in float v_viewDepth;
-out vec4 fragColor;
+layout(location = 0) out vec4 fragColor;
+// The engine post stack's ambient capture (OpenMason #127): location 1, a draw buffer only while
+// WorldRenderer captures the opaque terrain for ambient occlusion.
+#include "/shaders/postfx/ambient_out.glsl"
 
 #include "/shaders/shadow/csm_uniforms.glsl"
 #include "/shaders/lighting/point_lights.glsl"
@@ -53,6 +56,8 @@ uniform float u_playerLight;
 // per-vertex light with one probe at the block. Both off (false / -1) for everything else.
 uniform bool u_derivedNormals;
 uniform float u_lightAt;
+// On while the opaque terrain is captured for ambient occlusion: write the ambient share to location 1.
+uniform bool u_ambientCapture;
 // FastLOD crossfade opacity (1.0 = solid). <1 engages the
 // screen-door dither below so LOD nodes dissolve over/under the
 // native chunk mesh without blending or depth artifacts.
@@ -71,6 +76,7 @@ const float LOD_BAYER[16] = float[16](
     15.0,  7.0, 13.0,  5.0);
 
 void main() {
+    masonAmbientOut = vec4(0.0);  // nothing captured unless the lit opaque path below says otherwise
     // FastLOD crossfade: per-pixel screen-door discard. Only LOD
     // node draws ever set u_lodFade below 1.0, so this costs one
     // coherent branch for all other geometry. Covers the LOD
@@ -173,6 +179,11 @@ void main() {
 
         // Combine lighting components
         vec3 result = ambient + diffuse + specular;
+        // Ambient capture: the same light without the ambient term, carried through every step after
+        // (world light, torches, fog), so the ambient share of the final colour is the difference.
+        bool captureAmbient = u_ambientCapture && u_renderPass == 0 && u_playerLight < 0.0
+                && !u_groundFogAtPoint;
+        vec3 lessAmbient = diffuse + specular;
 
         // World light — per-vertex by default. Player-held geometry (arm, held item)
         // overrides via u_playerLight so it shades with whatever cell the player is in.
@@ -184,6 +195,7 @@ void main() {
         // it light or the two stack into pitch-black corners.
         float worldLightFactor = mix(0.30, 1.0, worldLight);
         result *= worldLightFactor;
+        lessAmbient *= worldLightFactor;
 
         // Dynamic point lights (torches) add on top of the baked/sun terms so
         // they light caves and night. Player-held geometry has no world-space
@@ -193,6 +205,7 @@ void main() {
             vec3 torch = pointLightContribution(fragPos, norm, torchWeight)
                     + farLightContribution(fragPos, norm, torchWeight);
             result = applyPointLight(result, textureColor.rgb, torch);
+            if (captureAmbient) lessAmbient = applyPointLight(lessAmbient, textureColor.rgb, torch);
         }
 
         if (v_isAlphaTested > 0.5 || u_forceAlphaTest) {
@@ -230,6 +243,7 @@ void main() {
         // layer). Skipped for player-held geometry (arm-local fragPos).
         if (!u_isUIElement && u_playerLight < 0.0) {
             fragColor.rgb = masonApplyFog(fragColor.rgb, fragPos - u_viewPos);
+            if (captureAmbient) lessAmbient = masonApplyFog(lessAmbient, fragPos - u_viewPos);
             // Only the translucent pass turns this on (WorldRenderer).
             fragColor.rgb = behindClouds(fragColor.rgb, u_viewPos, fragPos);
         }
@@ -242,7 +256,9 @@ void main() {
 
             // Blend fragment color with fog color, preserving alpha
             fragColor = mix(vec4(u_underwaterFogColor, fragColor.a), fragColor, fogFactor);
+            if (captureAmbient) lessAmbient = mix(u_underwaterFogColor, lessAmbient, fogFactor);
         }
+        if (captureAmbient) masonWriteAmbient(fragColor.rgb - lessAmbient);
     }
 
     // Drops and held items (DropRenderer): their model rides in viewMatrix, so

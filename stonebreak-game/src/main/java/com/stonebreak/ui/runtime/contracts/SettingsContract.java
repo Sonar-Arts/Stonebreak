@@ -110,6 +110,10 @@ public final class SettingsContract {
             (s, v) -> s.setGodRaysEnabled(b(v)), null, Live.READ_LIVE);
         add("bloomEnabled", DataType.bool(), s -> UiValue.of(s.getBloomEnabled()),
             (s, v) -> s.setBloomEnabled(b(v)), null, Live.READ_LIVE);
+        add("ambientOcclusionEnabled", DataType.bool(), s -> UiValue.of(s.getAmbientOcclusionEnabled()),
+            (s, v) -> s.setAmbientOcclusionEnabled(b(v)), null, Live.READ_LIVE);
+        add("antiAliasingEnabled", DataType.bool(), s -> UiValue.of(s.getAntiAliasingEnabled()),
+            (s, v) -> s.setAntiAliasingEnabled(b(v)), null, Live.READ_LIVE);
         add("shadowsEnabled", DataType.bool(), s -> UiValue.of(s.getShadowsEnabled()),
             (s, v) -> s.setShadowsEnabled(b(v)), null, Live.READ_LIVE);
         add("playerNameTagsEnabled", DataType.bool(), s -> UiValue.of(s.getPlayerNameTagsEnabled()),

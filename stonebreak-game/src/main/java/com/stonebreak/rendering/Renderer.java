@@ -81,6 +81,10 @@ public class Renderer {
 
     // Post-processing (scene FBO + screen-space effects, e.g. god rays)
     private final PostProcessingPipeline postPipeline;
+    /** The engine's post-stack defaults (every effect off); {@link PostLook} builds on them. */
+    private final com.openmason.engine.rendering.postfx.PostFxSettings postDefaults;
+    /** The switches the post stack was last given (bit 0 bloom, 1 AO, 2 AA); -1 = never. */
+    private int postSwitches = -1;
 
 
     /**
@@ -99,6 +103,7 @@ public class Renderer {
 
         postPipeline = new PostProcessingPipeline(width, height);
         postPipeline.addEffect(new GodRaysEffect());
+        postDefaults = postPipeline.settings();
 
         displayMeshes = new BlockDisplayMeshes();
         blockRenderer = new BlockRenderer();
@@ -149,6 +154,7 @@ public class Renderer {
                                          configManager.getProjectionMatrix(),
                                          blockRenderer, entityRenderer, dropRenderer,
                                          animatedBlockRenderer);
+        worldRenderer.setPostPipeline(postPipeline);
         
         overlayRenderer = new OverlayRenderer();
     }
@@ -492,6 +498,7 @@ public class Renderer {
                 : null;
         // Shafts take the sun's colour: white by day, reddening as it sets.
         org.joml.Vector3f sunColor = sky != null ? sky.sunColor() : new org.joml.Vector3f(1f);
+        updatePostSettings(settings);
         postPipeline.beginFrame();
         worldRenderer.renderWorld(world, player, totalTime);
         postPipeline.endFrame(new PostFxFrameParams(
@@ -503,6 +510,20 @@ public class Renderer {
                 godRayStrength > 0.001f ? worldRenderer.skyTransmittanceTexture(player) : 0,
                 sky != null ? sky.exposure() : com.stonebreak.rendering.lighting.SkyLight.DAY_EXPOSURE,
                 sky != null ? sky.nightAdaptation() : 0f));
+    }
+
+    /**
+     * Hands the post stack the effects the settings turn on (OpenMason #127): bloom with the sun's glow (the
+     * Bloom setting), ambient occlusion, anti-aliasing. Only when a switch changed.
+     */
+    private void updatePostSettings(com.stonebreak.config.Settings settings) {
+        boolean bloom = settings.isBloomActive() && !com.stonebreak.battletest.BattleTestSession.isActive();
+        boolean ao = settings.isAmbientOcclusionActive();
+        boolean aa = settings.isAntiAliasingActive();
+        int switches = (bloom ? 1 : 0) | (ao ? 2 : 0) | (aa ? 4 : 0);
+        if (switches == postSwitches) return;
+        postSwitches = switches;
+        postPipeline.setSettings(com.stonebreak.rendering.pipeline.PostLook.settings(postDefaults, bloom, ao, aa));
     }
 
     /**

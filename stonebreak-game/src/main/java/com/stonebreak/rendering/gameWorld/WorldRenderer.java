@@ -109,6 +109,8 @@ public class WorldRenderer {
     private final CubeVisibility cubeVisibility = new CubeVisibility();
     /** Fog-coloured boxes for visible cubes that are not loaded yet. */
     private final CubeProxyRenderer proxyRenderer = new CubeProxyRenderer();
+    /** The engine post stack the frame draws into (ambient capture + AO, OpenMason #127); null in tests. */
+    private com.openmason.engine.rendering.postfx.PostProcessingPipeline postPipeline;
     /** Render-space camera clip matrix of this frame. */
     private final Matrix4f cameraViewProj = new Matrix4f();
     private final List<com.stonebreak.rendering.gameWorld.water.WaterRenderer.LodWaterNode> reusableLodWater = new ArrayList<>();
@@ -185,6 +187,11 @@ public class WorldRenderer {
             }
         }
         return frameRemotePlayers;
+    }
+
+    /** The post stack this renderer's frames draw into (ambient capture + AO); null leaves both off. */
+    public void setPostPipeline(com.openmason.engine.rendering.postfx.PostProcessingPipeline postPipeline) {
+        this.postPipeline = postPipeline;
     }
 
     public void renderWorld(World world, Player player, float totalTime) {
@@ -444,8 +451,22 @@ public class WorldRenderer {
         cullCubes(world, player);
 
         // Render opaque pass (atlas + stamps of the visible cubes), then the proxies for what is missing.
+        // With ambient occlusion on, the terrain also writes its ambient light (world.frag, location 1)
+        // for the post stack, which takes the occluded share out once the opaque terrain is down.
+        boolean ambientOcclusion = postPipeline != null && postPipeline.isAmbientOcclusionActive();
         if (bench != null) bench.begin(PrecipitationBench.Section.OPAQUE);
-        renderOpaquePass();
+        if (ambientOcclusion) {
+            postPipeline.beginAmbientCapture();
+            shaderProgram.setUniform("u_ambientCapture", true);
+        }
+        try {
+            renderOpaquePass();
+        } finally {
+            if (ambientOcclusion) {
+                shaderProgram.setUniform("u_ambientCapture", false);
+                postPipeline.endAmbientCapture();
+            }
+        }
         if (bench != null) bench.end(PrecipitationBench.Section.OPAQUE);
         proxyRenderer.render(cubeVisibility,
                 com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.getInstance(),
@@ -481,6 +502,12 @@ public class WorldRenderer {
         if (bench != null) bench.begin(PrecipitationBench.Section.OCTREE);
         octreeLodRenderer.drawTerrain(shaderProgram, cameraViewProj);
         if (bench != null) bench.end(PrecipitationBench.Section.OCTREE);
+
+        // Screen-space ambient occlusion over the terrain's captured ambient light, before the ground
+        // fog fogs it and before anything reads the scene back (water, translucents). State-neutral.
+        if (ambientOcclusion) {
+            postPipeline.applyAmbientOcclusion(projectionMatrix);
+        }
 
         // The Shade's ground fog over the sky and the opaque terrain, once per pixel from
         // the depth buffer; everything drawn from here on fogs itself.

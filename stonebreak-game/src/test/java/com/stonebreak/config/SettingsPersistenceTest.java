@@ -42,6 +42,8 @@ class SettingsPersistenceTest {
         s.setCloudsEnabled(false);
         s.setGodRaysEnabled(false);
         s.setBloomEnabled(false);
+        s.setAmbientOcclusionEnabled(true);
+        s.setAntiAliasingEnabled(true);
         s.setShadowsEnabled(false);
         s.setPlayerNameTagsEnabled(false);
         s.setPauseSingleplayerWorld(true);
@@ -131,6 +133,13 @@ class SettingsPersistenceTest {
         assertEquals(first.toJson(), second.toJson());
     }
 
+    /** Ambient occlusion and anti-aliasing (the engine post stack, OpenMason #127) are off for a new player. */
+    @Test
+    void ambientOcclusionAndAntiAliasingStartOff() {
+        Settings fresh = new Settings();
+        assertTrue(!fresh.getAmbientOcclusionEnabled() && !fresh.getAntiAliasingEnabled());
+    }
+
     /**
      * Each row writes and reads the same key, so the serialised tree must carry one
      * field per persisted setting — a duplicated key would silently collapse two rows.
@@ -138,7 +147,8 @@ class SettingsPersistenceTest {
     @Test
     void serialisedTreeHasOneFieldPerSetting() {
         ObjectNode tree = fullyPopulated().toJson();
-        assertEquals(45, tree.size());
+        assertEquals(47, tree.size());
+        assertTrue(tree.has("ambientOcclusionEnabled") && tree.has("antiAliasingEnabled"));
         assertTrue(tree.has("cosmeticShapes") && !tree.has("connectedShapes"));
         assertTrue(tree.has("verticalRenderDistance"));
         assertTrue(tree.has("preferredLook"));

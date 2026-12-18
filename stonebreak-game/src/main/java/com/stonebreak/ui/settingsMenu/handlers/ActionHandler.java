@@ -57,6 +57,8 @@ public class ActionHandler {
             case CLOUDS_ENABLED -> toggleClouds();
             case GOD_RAYS -> toggleGodRays();
             case BLOOM -> toggleBloom();
+            case AMBIENT_OCCLUSION -> toggleAmbientOcclusion();
+            case ANTI_ALIASING -> toggleAntiAliasing();
             case SHADOWS -> toggleShadows();
             case SHADOW_QUALITY -> stateManager.getShadowQualityButton().toggle();
             case SHADOW_DISTANCE -> {} // Shadow distance handled by mouse/keyboard interaction
@@ -337,6 +339,16 @@ public class ActionHandler {
         boolean now = !settings.getBloomEnabled();
         settings.setBloomEnabled(now);
         System.out.println("Bloom toggled to: " + (now ? "ON" : "OFF"));
+    }
+
+    /** Toggles screen-space ambient occlusion (the engine post stack's, over the terrain's ambient light). */
+    public void toggleAmbientOcclusion() {
+        settings.setAmbientOcclusionEnabled(!settings.getAmbientOcclusionEnabled());
+    }
+
+    /** Toggles anti-aliasing of the world image (FXAA). */
+    public void toggleAntiAliasing() {
+        settings.setAntiAliasingEnabled(!settings.getAntiAliasingEnabled());
     }
 
     /**

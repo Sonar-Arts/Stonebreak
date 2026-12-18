@@ -12,7 +12,7 @@
 networking	stonebreak-game	com/stonebreak/network/**/*Test
 lighting	stonebreak-game	com/stonebreak/rendering/lighting/**/*Test,com/stonebreak/world/lighting/**/*Test
 cearl	stonebreak-game	com/stonebreak/rendering/vram/**/*Test
-shaders	stonebreak-game	com/stonebreak/rendering/core/**/*Test
+shaders	stonebreak-game	com/stonebreak/rendering/core/**/*Test,com/stonebreak/rendering/pipeline/**/*Test
 
 # ---- game ----
 formats	stonebreak-formats	com/stonebreak/format/**/*Test

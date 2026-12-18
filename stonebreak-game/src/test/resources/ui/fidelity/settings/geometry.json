@@ -470,6 +470,8 @@
         "row2" : [ 1626.0, 316.0, 250.0, 36.0 ],
         "row3" : [ 798.0, 412.0, 1092.0, 52.0 ],
         "row4" : [ 1680.0, 478.0, 196.0, 24.0 ],
+        "row5" : [ 798.0, 568.0, 1092.0, 52.0 ],
+        "row6" : [ 798.0, 620.0, 1092.0, 52.0 ],
         "viewport" : [ 798.0, 152.0, 1092.0, 833.0 ]
       },
       "hits" : {
@@ -485,7 +487,9 @@
         "row1" : [ 1680.0, 270.0, 196.0, 24.0 ],
         "row2" : [ 1626.0, 316.0, 250.0, 36.0 ],
         "row3" : [ 798.0, 412.0, 1092.0, 51.99997 ],
-        "row4" : [ 1680.0, 478.0, 196.0, 24.0 ]
+        "row4" : [ 1680.0, 478.0, 196.0, 24.0 ],
+        "row5" : [ 798.0, 568.0, 1092.0, 51.99994 ],
+        "row6" : [ 798.0, 620.0, 1092.0, 52.0 ]
       },
       "actions" : {
         "apply" : "stonebreak:screen.settings.press apply",
@@ -500,7 +504,9 @@
         "row1" : "stonebreak:screen.settings.press row1",
         "row2" : "stonebreak:screen.settings.press row2",
         "row3" : "stonebreak:screen.settings.press row3",
-        "row4" : "stonebreak:screen.settings.press row4"
+        "row4" : "stonebreak:screen.settings.press row4",
+        "row5" : "stonebreak:screen.settings.press row5",
+        "row6" : "stonebreak:screen.settings.press row6"
       }
     },
     "settings-extras_1920x1080_s1" : {

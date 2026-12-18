@@ -50,6 +50,8 @@ public final class SettingsMenu {
                 actionHandler::toggleClouds,
                 actionHandler::toggleGodRays,
                 actionHandler::toggleBloom,
+                actionHandler::toggleAmbientOcclusion,
+                actionHandler::toggleAntiAliasing,
                 actionHandler::toggleShadows,
                 actionHandler::onShadowQualityChange,
                 actionHandler::onShadowDistanceChange,
