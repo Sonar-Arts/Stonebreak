@@ -55,7 +55,9 @@ public final class ServerRuneHandler {
         if (cast == null) {
             SpellCast mods = new SpellCast(1f,
                     Math.clamp(pkt.damageMult(), ARCANIST_SAME_SCHOOL_MIN_DAMAGE_MULTIPLIER, 1f), pkt.overloaded(), 0);
-            cast = RuneCast.of(pkt.castId(), new SpellPattern(pkt.runes()), mods, sp.serverStats().getIntelligence());
+            // Compiled by the server, then bounded: it cannot see the caster's mana, runes or Resonance.
+            cast = CombatRules.boundRuneCast(
+                    RuneCast.of(pkt.castId(), new SpellPattern(pkt.runes()), mods, sp.serverStats().getIntelligence()));
             if (cast.plan().held()) hold.begin(cast, now);
         } else {
             hold.report(pkt.castId(), true, now);

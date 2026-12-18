@@ -305,9 +305,15 @@ public class LightOrb extends Entity {
         orbFx.end(FX_FADE);
     }
 
-    /** Every orb a client draws (main thread; DynamicLights ranks their lights with the torches). */
+    /**
+     * Every orb a client draws (main thread; DynamicLights ranks their lights with the torches). An orb of a world no
+     * longer drawn (left for the menu or another world: the manager's teardown never removes live entities) or one
+     * gone out is dropped here, so it neither lights the next world nor keeps the old one alive.
+     */
     public static Iterable<LightOrb> lit() {
+        World drawn = com.stonebreak.core.Game.getWorld();
         synchronized (LIT) {
+            LIT.removeIf(orb -> !orb.isAlive() || orb.world != drawn);
             return java.util.List.copyOf(LIT);
         }
     }

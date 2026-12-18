@@ -407,10 +407,10 @@ class CombatIntentServerTest {
 
         ServerPlayer arcanist = player(com.stonebreak.player.combat.arcanist.ArcanistAbilityController.CLASS_ID,
                 com.stonebreak.player.combat.arcanist.ArcanistAbilityController.RUNIC_SPELLING_KEY);
-        handler.handleProjectileSpawn(arcanist, runeBolt(0f, 20f), s.ctx());
+        handler.handleProjectileSpawn(arcanist, runeBolt(0f, 6f), s.ctx());
         verify(s.em(), times(1)).spawnRuneBolt(any(), any(),
                 org.mockito.ArgumentMatchers.eq(com.stonebreak.player.combat.magic.runes.RuneEffect.bolt(
-                        com.stonebreak.player.combat.magic.runes.RuneType.FIRE, 20f, 16f)));
+                        com.stonebreak.player.combat.magic.runes.RuneType.FIRE, 6f, 16f)));
     }
 
     @Test
@@ -424,9 +424,30 @@ class CombatIntentServerTest {
         verify(s.em(), never()).spawnRuneBolt(any(), any(), any());
 
         handler.handleProjectileSpawn(arcanist, runeBolt(1f, 1_000_000f), s.ctx());
+        float cantrip = CombatRules.maxCantripDamage(com.stonebreak.player.combat.magic.runes.RuneType.WATER,
+                arcanist.serverStats());
         verify(s.em()).spawnRuneBolt(any(), any(),
                 org.mockito.ArgumentMatchers.argThat(e ->
-                        e.element() == com.stonebreak.player.combat.magic.runes.RuneType.WATER && e.damage() <= 100f));
+                        e.element() == com.stonebreak.player.combat.magic.runes.RuneType.WATER
+                                && e.damage() == cantrip)); // the cantrip formula, not the claimed number
+    }
+
+    @Test
+    void aSpellingStackedPastAnyManaPoolIsBoundedByTheServer() {
+        var runes = new ServerRuneHandler();
+        Spawning s = spawning();
+        ServerPlayer arcanist = player(com.stonebreak.player.combat.arcanist.ArcanistAbilityController.CLASS_ID,
+                com.stonebreak.player.combat.arcanist.ArcanistAbilityController.RUNIC_SPELLING_KEY);
+        var spelling = new java.util.ArrayList<com.stonebreak.player.combat.magic.runes.RuneType>();
+        spelling.add(com.stonebreak.player.combat.magic.runes.RuneType.FIRE);
+        for (int i = 1; i < com.stonebreak.player.combat.magic.runes.SpellPattern.MAX_RUNES; i++) {
+            spelling.add(com.stonebreak.player.combat.magic.runes.RuneType.RADIUS);
+        }
+        runes.handleCast(arcanist, new com.stonebreak.network.packet.entity.RuneCastC2S(1, PLAYER_POS.x,
+                PLAYER_POS.y + 1.5, PLAYER_POS.z, 0f, 0f, 1f, 1f, true, spelling), s.ctx());
+        verify(s.em(), times(1)).addEntity(org.mockito.ArgumentMatchers.argThat(e ->
+                e instanceof com.stonebreak.mobs.entities.RuneZone z
+                        && z.getRadius() <= CombatRules.MAX_RUNE_RADIUS));
     }
 
     private static com.stonebreak.network.packet.entity.RuneCastC2S runeCast(int castId, double x,

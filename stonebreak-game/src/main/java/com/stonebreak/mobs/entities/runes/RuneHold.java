@@ -28,11 +28,18 @@ public final class RuneHold {
     }
 
     /**
-     * The caster's report on {@code castId}; one for another cast than the one held is stale and ignored.
+     * The caster's report on {@code castId}; one for another cast than the one held is stale and ignored. A release of
+     * the held cast still lets it go after the key fell silent (a hitch or lag spike past the timeout): the spell's
+     * further steps were paid for, so they must not be lost. Each cast is let go once.
      *
      * @return the spell this report let go, or null when it let none go
      */
     public RuneCast report(int castId, boolean holding, long nowNanos) {
+        if (!holding && down && cast != null && cast.id() == castId) {
+            down = false;
+            lastReport = nowNanos;
+            return cast;
+        }
         if (!holding(castId, nowNanos)) return null;
         down = holding;
         lastReport = nowNanos;

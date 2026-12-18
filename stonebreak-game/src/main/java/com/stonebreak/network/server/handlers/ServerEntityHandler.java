@@ -535,11 +535,11 @@ public final class ServerEntityHandler {
     private static final float MAX_ZONE_SPAWN_DIST_SQ = 32f * 32f;
     /** Per-kind clamps on client-supplied sim params (hostile-client containment). */
     private static final float MAX_PARAM_DAMAGE = 100f;
-    /** Sanity bounds on what one cantrip bolt may claim (spell slots are compiled by the server: RuneCastC2S). */
-    private static final float MAX_RUNE_DAMAGE = 100f;
+    /**
+     * Sanity bound on how far one cantrip bolt may claim to fly (spell slots are compiled by the server: RuneCastC2S).
+     * Its damage is held to the cantrip formula ({@link CombatRules#maxCantripDamage}).
+     */
     private static final float MAX_RUNE_RANGE = 32f;
-    /** Most one cone sweep (Ember's flame, Splash's spray) may deal (a strong caster's sweep is a few points). */
-    private static final float MAX_RUNE_CONE_DAMAGE = 30f;
 
     /** A rune spawn's element (param 0, a RuneType ordinal), or null when it is not an element. */
     private static com.stonebreak.player.combat.magic.runes.RuneType runeElement(float[] params) {
@@ -627,16 +627,20 @@ public final class ServerEntityHandler {
                     yield null;
                 }
                 yield em.spawnRuneBolt(pos, v.normalize(), com.stonebreak.player.combat.magic.runes.RuneEffect.bolt(
-                    element, clamp(params[1], 0f, MAX_RUNE_DAMAGE), clamp(params[2], 0f, MAX_RUNE_RANGE)));
+                    element, clamp(params[1], 0f, CombatRules.maxCantripDamage(element, sp.serverStats())),
+                    clamp(params[2], 0f, MAX_RUNE_RANGE)));
             }
             case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_RUNE_CONE -> {
                 // Strikes at once; spawns nothing (so no credit routing below: the sweep credits the caster itself).
                 com.stonebreak.player.combat.magic.runes.RuneCone cone = params.length < 2 ? null
                     : com.stonebreak.player.combat.magic.runes.RuneCone.of(
                         com.stonebreak.player.combat.magic.runes.RuneType.byOrdinal((int) params[1]));
-                if (cone != null && v.lengthSquared() > 1e-6f) {
+                // Only a cantrip's cone (Ember, Splash), at most the cantrip's sweep for this caster's INT: the stream
+                // cones of spell slots come compiled by the server through RuneCastC2S.
+                float maxSweep = CombatRules.maxConeSweepDamage(cone, sp.serverStats());
+                if (maxSweep > 0f && v.lengthSquared() > 1e-6f) {
                     com.stonebreak.mobs.entities.RuneConeSweep.sweep(ctx.world(), em, sp.playerId(), cone, pos,
-                        v.normalize(), clamp(params[0], 0f, MAX_RUNE_CONE_DAMAGE));
+                        v.normalize(), clamp(params[0], 0f, maxSweep));
                     NoiseBus.emitIn(ctx.world(), new org.joml.Vector3d(sp.x(), sp.y(), sp.z()),
                         sp.quieted(launchLoudness(pkt.kind())));
                 }

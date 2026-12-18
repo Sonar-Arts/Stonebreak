@@ -74,6 +74,11 @@ public enum RuneCone {
         return tick;
     }
 
+    /** Whether a cantrip channels it (the Ember's flame, the Splash's spray); the others are spell slots' streams. */
+    public boolean isCantrip() {
+        return damageFraction > 0f;
+    }
+
     /** Each sweep's hit, as a share of the cantrip's. */
     public float damageFraction() {
         return damageFraction;

@@ -281,6 +281,68 @@ public final class CombatRules {
         return ArcanistAbilityController.canCastRunes(stats);
     }
 
+    // What one compiled spell-slot step may do. The server compiles the client's spelling itself but cannot see its
+    // mana, runes or Resonance, so a spelling stacked past any mana pool (SpellPattern.MAX_RUNES copies of one
+    // modifier) or a false Overload is bounded here. Generous: far past what a real mana pool pays for.
+    public static final float MAX_RUNE_DAMAGE = 400f;
+    public static final float MAX_RUNE_RADIUS = 24f;
+    public static final float MAX_RUNE_LINGER = 120f;
+    public static final float MAX_RUNE_RANGE = 160f;
+    public static final int MAX_RUNE_PIERCE = 8 * RUNE_PIERCE_PER_POWER;
+    public static final float MAX_RUNE_KNOCKBACK = 8 * RUNE_KNOCKBACK_PER_POWER;
+
+    /** {@code cast} with every step held to the bounds above; the cast itself when nothing exceeds them. */
+    public static com.stonebreak.player.combat.magic.runes.RuneCast boundRuneCast(
+            com.stonebreak.player.combat.magic.runes.RuneCast cast) {
+        List<com.stonebreak.player.combat.magic.runes.RuneEffect> steps = cast.plan().steps().stream()
+                .map(CombatRules::boundRuneEffect).toList();
+        if (steps.equals(cast.plan().steps())) return cast;
+        return new com.stonebreak.player.combat.magic.runes.RuneCast(cast.id(), cast.pattern(), cast.mods(),
+                new com.stonebreak.player.combat.magic.runes.SpellPlan(steps));
+    }
+
+    /**
+     * One step held to the bounds. A stream sweep and an area's pulse are shares of the hit, so their caps are the same
+     * shares of {@link #MAX_RUNE_DAMAGE}.
+     */
+    public static com.stonebreak.player.combat.magic.runes.RuneEffect boundRuneEffect(
+            com.stonebreak.player.combat.magic.runes.RuneEffect e) {
+        float maxHit = e.form() == com.stonebreak.player.combat.magic.runes.SpellStep.Form.STREAM
+                ? MAX_RUNE_DAMAGE * RUNE_STREAM_DAMAGE : MAX_RUNE_DAMAGE;
+        return new com.stonebreak.player.combat.magic.runes.RuneEffect(e.elements(), e.form(),
+                Math.clamp(e.damage(), 0f, maxHit),
+                e.bolts(),
+                Math.clamp(e.range(), 0f, MAX_RUNE_RANGE),
+                Math.clamp(e.pierce(), 0, MAX_RUNE_PIERCE),
+                Math.clamp(e.radius(), 0f, MAX_RUNE_RADIUS),
+                Math.clamp(e.linger(), 0f, MAX_RUNE_LINGER),
+                Math.clamp(e.pulseDamage(), 0f, MAX_RUNE_DAMAGE * RUNE_ZONE_PULSE_FRACTION),
+                Math.max(e.interval(), RUNE_HELD_MIN_INTERVAL),
+                e.held(),
+                Math.clamp(e.knockback(), 0f, MAX_RUNE_KNOCKBACK));
+    }
+
+    /**
+     * The most a cantrip of {@code element} may deal per hit for a caster with {@code stats}: the cantrip formula at
+     * full Resonance and Overloaded (the client's own number is never above it).
+     */
+    public static float maxCantripDamage(com.stonebreak.player.combat.magic.runes.RuneType element,
+                                         CharacterStats stats) {
+        int intelligence = stats == null ? 0 : stats.getIntelligence();
+        return com.stonebreak.player.combat.magic.runes.RuneEffectCompiler.compileCantrip(element,
+                new com.stonebreak.player.combat.magic.SpellCast(1f, 1f, true, 0), intelligence).damage();
+    }
+
+    /**
+     * The most one sweep of {@code cone} may deal, or 0 when it is not a cantrip's cone (the stream cones of spell
+     * slots are cast through RuneCastC2S and compiled by the server, never sent as sweeps).
+     */
+    public static float maxConeSweepDamage(com.stonebreak.player.combat.magic.runes.RuneCone cone,
+                                           CharacterStats stats) {
+        if (cone == null || !cone.isCantrip()) return 0f;
+        return maxCantripDamage(cone.element(), stats) * cone.damageFraction();
+    }
+
     private static final Map<Byte, ProjectileRule> PROJECTILE_RULES = Map.of(
         // Bow: one arrow per release after a minimum draw (0.25 s).
         ProjectileSpawnC2S.KIND_ARROW, new ProjectileRule(
