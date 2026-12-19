@@ -202,7 +202,8 @@ public final class FocusBattle implements BattleScreenHost {
      */
     private static String arenaRefusal() {
         if (BattleTestSession.isActive()) {
-            return null;
+            return com.stonebreak.battletest.FiringRange.isActive()
+                    ? "Leave the firing range first: /firingrange leave." : null;
         }
         if (com.stonebreak.network.MultiplayerSession.getMode()
                 != com.stonebreak.network.MultiplayerSession.Mode.SINGLEPLAYER) {
@@ -242,13 +243,14 @@ public final class FocusBattle implements BattleScreenHost {
             }
             BattleTestSession session = BattleTestSession.current();
             Player player = Game.getPlayer();
-            if (session == null || player == null) {
+            if (session == null || player == null
+                    || !(session.world() instanceof com.stonebreak.battletest.BattleTestWorld arenaWorld)) {
                 return "Load a world before starting a Focus battle.";
             }
 
             session.reset(); // park the live player on the cyan ring
             FocusBattle battle = new FocusBattle(session,
-                    BattleStageLayouts.fromArena(session.world().arena()), screen, player);
+                    BattleStageLayouts.fromArena(arenaWorld.arena()), screen, player);
             battle.beginEncounter(false);
             battle.swirl.begin(still); // takes ownership of the still
             // ~30 MB synchronous decode: pay it here, hidden behind the frozen frame, not on whichever

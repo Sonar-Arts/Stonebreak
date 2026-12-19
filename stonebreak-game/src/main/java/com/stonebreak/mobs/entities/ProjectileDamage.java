@@ -33,9 +33,18 @@ public final class ProjectileDamage {
      */
     public static void deal(com.stonebreak.world.World world, int ownerPlayerId, LivingEntity target, float amount,
                             LivingEntity.DamageSource source) {
+        deal(world, ownerPlayerId, target, amount, source, LivingEntity.NO_WEAPON);
+    }
+
+    /**
+     * As {@link #deal(com.stonebreak.world.World, int, LivingEntity, float, LivingEntity.DamageSource)}, with the
+     * invulnerability window of {@code hitKey} (e.g. {@link LivingEntity#CHAIN_JUMP}) rather than a direct hit's.
+     */
+    public static void deal(com.stonebreak.world.World world, int ownerPlayerId, LivingEntity target, float amount,
+                            LivingEntity.DamageSource source, int hitKey) {
         boolean localFallback = Game.getWorld() == world;
         float healthBefore = target.getHealth();
-        target.damage(amount, source, null, localFallback);
+        target.damage(amount, source, source.defaultDamageType(), hitKey, null, localFallback);
         float dealt = healthBefore - Math.max(0f, target.getHealth());
         if (localFallback) {
             // No server to send a KillCreditS2C (the battle-test arena): the local player shot

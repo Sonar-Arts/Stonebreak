@@ -885,6 +885,10 @@ public final class ClientWorldView {
             case com.stonebreak.network.packet.entity.EntityAwarenessS2C aw -> entityHandler.applyAwareness(aw);
             case com.stonebreak.network.packet.world.SoundEventS2C se ->
                 com.stonebreak.network.client.handlers.ClientSoundHandler.apply(se);
+            case com.stonebreak.network.packet.entity.RuneArcS2C arc ->
+                com.stonebreak.mobs.entities.runes.RuneSpellFx.arc(
+                    new org.joml.Vector3d(arc.fromX(), arc.fromY(), arc.fromZ()),
+                    new org.joml.Vector3d(arc.toX(), arc.toY(), arc.toZ()));
             case com.stonebreak.network.packet.player.PlayerHealthS2C ph ->
                 playerHandler.handleHealth(localPlayerId, ph);
             case com.stonebreak.network.packet.player.PlayerKnockbackS2C kb -> playerHandler.handleKnockback(kb);

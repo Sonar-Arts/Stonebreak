@@ -5,6 +5,7 @@ import static com.stonebreak.player.PlayerConstants.RUNE_ZONE_PULSE_INTERVAL;
 
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.fx.HeldFx;
+import com.stonebreak.mobs.entities.runes.KineticReach;
 import com.stonebreak.mobs.entities.runes.RuneSpellFx;
 import com.stonebreak.mobs.entities.runes.ZoneCrawl;
 import com.stonebreak.player.combat.magic.runes.RuneEffect;
@@ -73,10 +74,13 @@ public class RuneZone extends Entity {
         this(world, position, effect, true, effect.interval(), RuneSpellFx.intensity(effect.damage()));
     }
 
-    /** What {@code bolt} leaves where it landed: the bolt struck already, so it only pulses. */
-    static RuneZone leftBy(RuneBolt bolt, RuneEffect effect) {
+    /**
+     * What {@code bolt} leaves where it landed: the bolt struck already, so it only pulses, for {@code pulseDamage}
+     * (the effect's, after the way the bolt flew).
+     */
+    static RuneZone leftBy(RuneBolt bolt, RuneEffect effect, float pulseDamage) {
         RuneEffect left = new RuneEffect(effect.elements(), effect.form(), 0f, 0, 0f, 0, effect.radius(),
-                effect.linger(), effect.pulseDamage(), RUNE_ZONE_PULSE_INTERVAL, false, 0f);
+                effect.linger(), pulseDamage, RUNE_ZONE_PULSE_INTERVAL, false, 0f);
         RuneZone zone = new RuneZone(bolt.getWorld(), bolt.getPosition(), left, false, RUNE_ZONE_PULSE_INTERVAL,
                 RuneSpellFx.intensity(effect.damage()));
         zone.setOwnerPlayerId(bolt.getOwnerPlayerId());
@@ -136,8 +140,7 @@ public class RuneZone extends Entity {
         if (!struck) {
             struck = true;
             if (burstsOnArrival) {
-                RuneStrike.area(this, em, position, effect.radius(), effect.elements(), effect.damage(),
-                        effect.knockback());
+                strike(em, effect.damage(), effect.knockback());
             }
         }
         if (!released) {
@@ -154,8 +157,18 @@ public class RuneZone extends Entity {
         pulseTimer += deltaTime;
         while (pulseTimer >= pulseInterval) {
             pulseTimer -= pulseInterval;
-            RuneStrike.area(this, em, position, effect.radius(), effect.elements(), effect.pulseDamage(), 0f);
+            strike(em, effect.pulseDamage(), 0f);
         }
+    }
+
+    /**
+     * Strikes everything inside. Kinetic's hit grows with the distance from the centre, unless a bolt left this area:
+     * its way already counted when it landed.
+     */
+    private void strike(EntityManager em, float damage, float knockback) {
+        RuneStrike.HitDamage hit = effect.form().flies() ? distance -> damage
+                : distance -> KineticReach.damage(effect.elements(), damage, distance, effect.radius());
+        RuneStrike.area(this, em, position, effect.radius(), effect.elements(), hit, knockback);
     }
 
     /** One tick of a held area: crawls where its caster looks. False once let go (or never held). */
@@ -238,6 +251,11 @@ public class RuneZone extends Entity {
                 RuneSpellFx.pulse(element, x, y, z, radius, intensity, effect.held());
             }
         }
+    }
+
+    @Override
+    public void updateSceneVisuals(float deltaTime) {
+        updateClientVisuals(deltaTime);
     }
 
     private void endZoneFx() {

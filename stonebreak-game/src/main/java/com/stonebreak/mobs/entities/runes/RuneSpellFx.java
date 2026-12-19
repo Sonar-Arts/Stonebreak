@@ -8,6 +8,8 @@ import com.stonebreak.fx.Fx;
 import com.stonebreak.fx.FxParams;
 import com.stonebreak.fx.FxRuntime;
 import com.stonebreak.player.combat.magic.runes.RuneType;
+import org.joml.Vector3d;
+import org.joml.Vector3dc;
 
 import java.util.Locale;
 import java.util.concurrent.ThreadLocalRandom;
@@ -25,8 +27,9 @@ import java.util.concurrent.ThreadLocalRandom;
  *       refilled with motes each pulse;</li>
  *   <li>Projectile: a {@link Kind#TRAIL} behind the bolt, the {@link Kind#BURST} where it lands.</li>
  * </ul>
- * Client-side only (FX are cosmetic): called from network shadows on the main thread; a no-op elsewhere or while
- * FX are off.
+ * Electricity's jump between soaked creatures is a line of its motes ({@link #arc}).
+ * Client-side only (FX are cosmetic): called from network shadows and the arc packet on the main thread; a no-op
+ * elsewhere or while FX are off.
  */
 public final class RuneSpellFx {
 
@@ -109,6 +112,32 @@ public final class RuneSpellFx {
     public static void pulse(RuneType element, double x, double y, double z, float radius, float intensity,
                              boolean dome) {
         motes(element, x, y, z, radius, intensity, moteCount(radius, PULSE_MOTES_PER_AREA, MAX_PULSE_MOTES), dome);
+    }
+
+    /** Blocks between the sparks of an {@link #arc} (a mote's sparks spread about this wide), and their cap. */
+    static final double ARC_SPACING = 0.5;
+    static final int MAX_ARC_MOTES = 24;
+    /** How far the sparks of an arc stray from the straight line, blocks: it reads as lightning, not a beam. */
+    private static final double ARC_JITTER = 0.15;
+
+    /** Electricity jumping from {@code from} to {@code to}: its sparks in a crackling line between them. */
+    public static void arc(Vector3dc from, Vector3dc to) {
+        if (Fx.runtime() == null) {
+            return;
+        }
+        ThreadLocalRandom rng = ThreadLocalRandom.current();
+        Vector3d at = new Vector3d();
+        int count = arcMotes(from.distance(to));
+        for (int i = 0; i < count; i++) {
+            from.lerp(to, (i + 0.5) / count, at).add(rng.nextDouble(-ARC_JITTER, ARC_JITTER),
+                    rng.nextDouble(-ARC_JITTER, ARC_JITTER), rng.nextDouble(-ARC_JITTER, ARC_JITTER));
+            oneShot(id(RuneType.ELECTRICITY, Kind.MOTE), at.x, at.y, at.z, Float.NaN, 1f);
+        }
+    }
+
+    /** How many motes draw an arc of {@code length} blocks, at least 2. */
+    static int arcMotes(double length) {
+        return (int) Math.clamp((long) Math.ceil(length / ARC_SPACING), 2L, (long) MAX_ARC_MOTES);
     }
 
     /** Sets a zone FX's parameters once it plays (the handle is the caller's {@link com.stonebreak.fx.HeldFx}'s). */

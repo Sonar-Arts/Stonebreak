@@ -446,11 +446,14 @@ class PacketRoundTripTest {
 
     @Test
     void entityStatusRoundTripsEveryEffectBitAndQuantizesHealth() {
-        int all = com.stonebreak.mobs.entities.status.StatusEffectBits.sanitize(0xFFFF);
+        int all = com.stonebreak.mobs.entities.status.StatusEffectBits.sanitize(0xFFFF_FFFF);
         var st = roundTrip(com.stonebreak.network.packet.entity.EntityStatusS2C.CODEC,
             new com.stonebreak.network.packet.entity.EntityStatusS2C(12, 0.3f, all));
         assertEquals(12, st.networkId());
         assertEquals(all, st.statusBits(), "every effect's bit survives the wire");
+        assertEquals(0x8001_0000, roundTrip(com.stonebreak.network.packet.entity.EntityStatusS2C.CODEC,
+            new com.stonebreak.network.packet.entity.EntityStatusS2C(1, 1f, 0x8001_0000)).statusBits(),
+            "all 32 bits of the field");
         assertEquals(0.3f, st.healthFraction(), 1e-4f);
         assertEquals(1f, roundTrip(com.stonebreak.network.packet.entity.EntityStatusS2C.CODEC,
             new com.stonebreak.network.packet.entity.EntityStatusS2C(1, 1f, 0)).healthFraction());
@@ -460,6 +463,13 @@ class PacketRoundTripTest {
         assertEquals(1f, roundTrip(com.stonebreak.network.packet.entity.EntityStatusS2C.CODEC,
             new com.stonebreak.network.packet.entity.EntityStatusS2C(1, 7f, 0)).healthFraction(),
             "over-full clamps to full");
+    }
+
+    @Test
+    void runeArcRoundTrips() {
+        var arc = new com.stonebreak.network.packet.entity.RuneArcS2C(-12.25, 64.5, 1_000_000.75, -9.5, 65.125, 1_000_003);
+        assertEquals(arc, roundTrip(com.stonebreak.network.packet.entity.RuneArcS2C.CODEC, arc));
+        assertEquals(arc, viaRegistry(StonebreakProtocol.registry(), PLAY, CLIENTBOUND, arc));
     }
 
     @Test

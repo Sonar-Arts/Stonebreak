@@ -2,6 +2,7 @@ package com.stonebreak.world;
 
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.mobs.entities.EntityType;
+import org.joml.Vector3dc;
 
 /**
  * Where a world reports authoritative simulation mutations so they can be replicated.
@@ -23,6 +24,8 @@ import com.stonebreak.mobs.entities.EntityType;
  *       never play into the client's mixer itself (#340)</li>
  *   <li><b>states</b> — a block state string the simulation writes with a block it builds (a goblin
  *       camp's spiked wall), echoed as {@code BlockStateS2C} behind the block batches</li>
+ *   <li><b>runeArcs</b> — an Electricity rune's jump between two creatures, drawn by the players near it
+ *       ({@code RuneArcS2C})</li>
  * </ul>
  *
  * <p>All fields are volatile: sinks are installed on the main thread and read from the sim thread.</p>
@@ -56,11 +59,18 @@ public final class ServerMutationSinks {
         void onServerEntitySound(EntityType type, String event, double x, double y, double z);
     }
 
+    @FunctionalInterface
+    public interface RuneArcSink {
+        /** Electricity jumped from {@code from} to {@code to}. */
+        void onServerRuneArc(Vector3dc from, Vector3dc to);
+    }
+
     private volatile BlockSink blocks;
     private volatile SnowSink snow;
     private volatile WaterSink water;
     private volatile SoundSink sounds;
     private volatile StateSink states;
+    private volatile RuneArcSink runeArcs;
 
     public void setBlockSink(BlockSink sink) {
         this.blocks = sink;
@@ -80,6 +90,15 @@ public final class ServerMutationSinks {
 
     public void setStateSink(StateSink sink) {
         this.states = sink;
+    }
+
+    public void setRuneArcSink(RuneArcSink sink) {
+        this.runeArcs = sink;
+    }
+
+    /** The rune-arc sink, or null on client/render worlds. */
+    public RuneArcSink runeArcs() {
+        return runeArcs;
     }
 
     /** The block-state sink, or null on client/render worlds. */

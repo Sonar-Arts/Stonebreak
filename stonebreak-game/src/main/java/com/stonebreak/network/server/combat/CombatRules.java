@@ -226,7 +226,8 @@ public final class CombatRules {
         // Any class's stealth opener; Shadow Step.
         m.put(StatusEffectType.FLAT_FOOTED, new StatusIntentRule(
             FLAT_FOOTED_DURATION, 0f, SHADOW_STEP_RANGE + ABILITY_LATENCY_MARGIN, Set.of()));
-        // AMPLIFIED / SPELLMARKED: applied by server-simulated zones/projectiles only.
+        // AMPLIFIED / SPELLMARKED / BLIGHTED / SOAKED: applied by server-simulated zones/projectiles only, so
+        // clients may not (a rule here is permission to apply it from a client).
         return m;
     }
 

@@ -66,6 +66,29 @@ class RuneScreenControllerTest {
         assertEquals("Fire bolt, then electricity burst.", c.message());
     }
 
+    private String described(com.stonebreak.player.combat.magic.runes.RuneType... runes) {
+        c.open(Source.POUCH);
+        c.beginEdit(0);
+        c.draftClear();
+        for (var rune : runes) assertNull(c.draftAdd(rune));
+        return c.message();
+    }
+
+    @Test
+    void theDraftWarnsWhenItsFireBurnsAwayItsOwnRot() {
+        String note = "Fire burns away this spell's rot.";
+        assertTrue(described(BLIGHT, FIRE).endsWith(". " + note), c.message());
+        assertFalse(described(FIRE, BLIGHT).contains(note), "only Blight before Fire");
+        assertFalse(described(BLIGHT, PROJECTILE, FIRE, RADIUS).contains(note), "two steps, not one fused hit");
+    }
+
+    @Test
+    void powerReadsAsWhatKineticDoesWithIt() {
+        assertTrue(described(KINETIC, PROJECTILE, POWER).contains("pierces and pushes along"), c.message());
+        assertTrue(described(KINETIC, RADIUS, POWER).contains("pulls in"), c.message());
+        assertTrue(described(FIRE, RADIUS, POWER).contains("throws back"), c.message());
+    }
+
     @Test
     void anInvalidDraftIsNotSaved() {
         c.open(Source.POUCH);

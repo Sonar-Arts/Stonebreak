@@ -19,6 +19,10 @@ public final class BattleTestWorld extends World {
         return arena;
     }
     @Override
+    public boolean isScene() {
+        return true;
+    }
+    @Override
     public BlockType getBlockAt(long x, long y, long z) {
         return BlockType.AIR;
     }

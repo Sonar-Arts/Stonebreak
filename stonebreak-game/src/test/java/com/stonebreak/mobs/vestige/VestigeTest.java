@@ -146,6 +146,23 @@ class VestigeTest {
     }
 
     @Test
+    void revealedItCannotSlipIntoTheVeilUntilTheMarkWearsOff() {
+        Rig rig = rig(playerAt(new Vector3d(-20f, 64f, 0.5f)));
+        Vestige vestige = new Vestige(rig.world(), new Vector3d(-5f, 64f, 0.5f));
+        vestige.applyStatusEffect(StatusEffectType.REVEALED, 1f, 0f);
+        for (int i = 0; i < 10; i++) {
+            vestige.update(TICK);
+            assertFalse(vestige.isVeiled(), "stared at, but marked");
+        }
+        for (int i = 0; i < 15; i++) {
+            vestige.update(TICK);
+        }
+        assertFalse(vestige.isRevealed());
+        vestige.veil(5f);
+        assertTrue(vestige.isVeiled(), "the mark is gone: the veil closes again");
+    }
+
+    @Test
     void aGlimpseIsNotEnoughButAVictimWhoKeepsItInViewIsSlipped() {
         // Looking 40 degrees off it: on their screen, not what they are looking at.
         double off = Math.toRadians(40);

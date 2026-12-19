@@ -186,9 +186,14 @@ public class Vestige extends LivingEntity {
         return shade;
     }
 
-    /** Wraps it in the veil for {@code seconds}. */
+    /** Wraps it in the veil for {@code seconds}; nothing while it is {@linkplain #isRevealed() revealed}. */
     void veil(float seconds) {
         applyStatusEffect(StatusEffectType.VEILED, seconds, 0f);
+    }
+
+    /** Whether something (a Luminosity rune) marked it: the veil will not close around it until that wears off. */
+    boolean isRevealed() {
+        return hasStatusEffect(StatusEffectType.REVEALED);
     }
 
     public boolean isVeiled() {

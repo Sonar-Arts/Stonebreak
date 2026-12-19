@@ -959,7 +959,7 @@ public final class ServerEntityHandler {
     }
 
     private static long statusKey(float healthFraction, int statusBits) {
-        return ((long) EntityStatusS2C.quantize(healthFraction) << 32) | (statusBits & 0xFFFFL);
+        return ((long) EntityStatusS2C.quantize(healthFraction) << 32) | (statusBits & 0xFFFF_FFFFL);
     }
 
     /** The current animation-state packet for an entity, or null if it has no AI-driven state. */

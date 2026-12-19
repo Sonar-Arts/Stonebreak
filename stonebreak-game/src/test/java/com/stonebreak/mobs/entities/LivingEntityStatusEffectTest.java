@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.stonebreak.mobs.entities.status.StatusEffectType;
+import com.stonebreak.player.PlayerConstants;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -75,6 +76,38 @@ class LivingEntityStatusEffectTest {
         assertTrue(mob.hasStatusEffect(StatusEffectType.BLIGHTED), "still rotting before its time is up");
         mob.updateStatusEffects(0.2f);
         assertFalse(mob.hasStatusEffect(StatusEffectType.BLIGHTED), "cleansed once its time is up");
+    }
+
+    @Test
+    void burningClearsRotAndKeepsItOffWhileItLasts() {
+        StubMob mob = new StubMob(EntityType.COW);
+        mob.applyStatusEffect(StatusEffectType.BLIGHTED, 6f, 0f);
+        mob.applyStatusEffect(StatusEffectType.BURNING, 2f, 0f);
+        assertTrue(mob.hasStatusEffect(StatusEffectType.BURNING));
+        assertFalse(mob.hasStatusEffect(StatusEffectType.BLIGHTED), "fire burns the rot away, whoever lit it");
+
+        mob.applyStatusEffect(StatusEffectType.BLIGHTED, 6f, 0f);
+        assertEquals(!PlayerConstants.RUNE_BURNING_BLOCKS_ROT, mob.hasStatusEffect(StatusEffectType.BLIGHTED));
+
+        mob.updateStatusEffects(2.1f);
+        mob.applyStatusEffect(StatusEffectType.BLIGHTED, 6f, 0f);
+        assertTrue(mob.hasStatusEffect(StatusEffectType.BLIGHTED), "the fire is out: it can rot again");
+    }
+
+    @Test
+    void aRevealedCreatureLosesItsVeilAndCannotTakeItUpAgain() {
+        StubMob mob = new StubMob(EntityType.COW);
+        mob.applyStatusEffect(StatusEffectType.VEILED, 10f, 0f);
+        mob.applyStatusEffect(StatusEffectType.EYES_DARK, 10f, 0f);
+        mob.applyStatusEffect(StatusEffectType.REVEALED, 3f, 0f);
+        assertFalse(mob.hasStatusEffect(StatusEffectType.VEILED));
+        assertFalse(mob.hasStatusEffect(StatusEffectType.EYES_DARK));
+
+        mob.applyStatusEffect(StatusEffectType.VEILED, 10f, 0f);
+        assertFalse(mob.hasStatusEffect(StatusEffectType.VEILED));
+        mob.updateStatusEffects(3.1f);
+        mob.applyStatusEffect(StatusEffectType.VEILED, 10f, 0f);
+        assertTrue(mob.hasStatusEffect(StatusEffectType.VEILED), "the mark has worn off");
     }
 
     @Test

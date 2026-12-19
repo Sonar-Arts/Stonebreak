@@ -216,7 +216,7 @@ public final class PlayerConstants {
     public static final float RUNE_RING_BOLT_DAMAGE        = 0.5f; // each ring bolt's share of the hit
     public static final float RUNE_RING_RANGE              = 12f;
     public static final int   RUNE_PIERCE_PER_POWER        = 3;    // Power after Projectile: enemies a bolt punches through
-    public static final float RUNE_KNOCKBACK_PER_POWER     = 5f;   // Power after Radius: push away from the centre
+    public static final float RUNE_KNOCKBACK_PER_POWER     = 5f;   // Power after Radius: push away from the centre (Kinetic: toward it)
     public static final float RUNE_WIND_PUSH               = 5f;   // a full-strength Wind hit's push
     public static final float RUNE_PUSH_LIFT               = 0.5f; // upward share of any rune push
     // Held spells (Duration before the shape): drain mana and last while the cast key is down.
@@ -267,14 +267,27 @@ public final class PlayerConstants {
     public static final float RUNE_SPLASH_SPRAY_RANGE           = 4f;   // blocks from the palm
     public static final float RUNE_SPLASH_SPRAY_HALF_ANGLE      = 32f;  // degrees off the aim
     public static final float RUNE_SPLASH_SPRAY_MIN_SECONDS     = 0.4f; // a tap still throws this much spray
-    // Element effects (Fire, Water, Blight); the other elements deal plain arcane damage for now.
+    // Element effects, on top of the hit's arcane damage. Fire burns and stops rot.
     public static final float RUNE_FIRE_BURN_DURATION      = 3f;
     public static final float RUNE_FIRE_BURN_DPS_FRACTION  = 0.25f; // burn damage per second, as a share of the hit
+    /** While a creature burns it cannot be blighted (a burn clears the rot already on it either way). */
+    public static final boolean RUNE_BURNING_BLOCKS_ROT    = true;
     // Blight rots: longer and weaker per second than a burn (0.9 of the hit over 6 s vs Fire's 0.75 over 3 s).
     public static final float RUNE_BLIGHT_ROT_DURATION     = 6f;
     public static final float RUNE_BLIGHT_ROT_DPS_FRACTION = 0.15f; // rot damage per second, as a share of the hit
     public static final float RUNE_WATER_SLOW_DURATION     = 2.5f;
     public static final float RUNE_WATER_SLOW_MAGNITUDE    = 0.5f;  // 50% move-speed reduction
+    public static final float RUNE_WATER_SOAK_DURATION     = 6f;    // soaked: Electricity jumps between soaked creatures
+    // Electricity jumps from a soaked creature it hits to the nearest other soaked one, and on from there.
+    public static final float RUNE_ELECTRIC_CHAIN_RANGE    = 6f;    // blocks one jump reaches
+    public static final int   RUNE_ELECTRIC_CHAIN_MAX_JUMPS = 4;
+    public static final float RUNE_ELECTRIC_CHAIN_FALLOFF  = 0.75f; // each jump's damage, as a share of the one before
+    public static final float RUNE_LUMINOSITY_REVEAL_DURATION = 8f; // outlined through terrain, and cannot hide
+    // Kinetic hits harder the further it has come: its damage goes from the near to the far multiplier over the range.
+    public static final float RUNE_KINETIC_NEAR_MULT       = 0.5f;
+    public static final float RUNE_KINETIC_FAR_MULT        = 1.5f;
+    // Power after Projectile: a Kinetic bolt knocks what it pierces along its path, this much per creature it can pierce.
+    public static final float RUNE_KINETIC_PUSH_PER_PIERCE = 1.5f;
 
     // ── Illusionist: Doubt passive ────────────────────────────────────────────
     public static final int   ILLUSIONIST_DOUBT_MAX_STACKS         = 3;

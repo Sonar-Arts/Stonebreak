@@ -209,6 +209,10 @@ public final class IntegratedServer {
         // near it (issue #344); the tick thread never plays into the host client's mixer (#340).
         level.world().serverSinks().setSoundSink((type, event, x, y, z) -> ServerSounds.sendNear(ctx,
             com.stonebreak.network.packet.world.SoundEventS2C.entity(type.ordinal(), event, x, y, z), null));
+        // An Electricity rune's jump between soaked creatures → RuneArcS2C to the players near it.
+        level.world().serverSinks().setRuneArcSink((from, to) -> ServerSounds.sendNear(ctx,
+            new com.stonebreak.network.packet.entity.RuneArcS2C(from.x(), from.y(), from.z(), to.x(), to.y(), to.z()),
+            from.x(), from.y(), from.z(), null));
         // Furnace state-string changes (lit flips, contents, cook progress) → BlockStateS2C.
         // The registry dedups (fires only on actual string change), so idle furnaces are free.
         // Queued behind the block batches: a placement's first state write happens in the

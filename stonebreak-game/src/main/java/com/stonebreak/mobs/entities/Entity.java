@@ -361,6 +361,12 @@ public abstract class Entity implements com.stonebreak.mobs.sbe.MountHost {
     public void updateClientVisuals(float deltaTime) { }
 
     /**
+     * Plays what a client shadow would show of this entity ({@link #updateClientVisuals}, {@link #applyNetworkState}),
+     * after {@link #update}, in a world that is simulated where it is drawn ({@link World#isScene}). No-op by default.
+     */
+    public void updateSceneVisuals(float deltaTime) { }
+
+    /**
      * Simple bounding box class for collision detection.
      */
     public static class BoundingBox {

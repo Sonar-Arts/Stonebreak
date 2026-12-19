@@ -233,7 +233,7 @@ public class FireBolt extends Entity {
     }
 
     private boolean drawsParticles() {
-        return world == null || world.isRenderOnly();
+        return world == null || world.isRenderOnly() || world.isScene();
     }
 
     /**

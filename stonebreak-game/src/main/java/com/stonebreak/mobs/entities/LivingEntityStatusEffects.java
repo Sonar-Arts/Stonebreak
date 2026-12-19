@@ -51,10 +51,21 @@ final class LivingEntityStatusEffects {
     /**
      * Applies (or refreshes) a timed debuff. Same-type effects are refreshed rather than stacked.
      *
+     * <p>Two effects undo others, whatever applied them: fire ({@link StatusEffectType#BURNING}) burns rot away, and
+     * what is {@link StatusEffectType#REVEALED} loses its veil. While they last, neither takes hold again.
+     *
      * @param creditPlayerId the player its DOT ticks are credited to, or {@link StatusEffect#NO_CREDIT}
      */
     void apply(StatusEffectType type, float duration, float magnitude, int creditPlayerId) {
-        if (!owner.alive) return;
+        if (!owner.alive || keptOff(type)) return;
+        switch (type) {
+            case BURNING -> remove(StatusEffectType.BLIGHTED);
+            case REVEALED -> {
+                remove(StatusEffectType.VEILED);
+                remove(StatusEffectType.EYES_DARK);
+            }
+            default -> { }
+        }
         for (StatusEffect existing : statusEffects) {
             if (existing.getType() == type) {
                 existing.refresh(duration, resolveRefreshMagnitude(existing, magnitude), creditPlayerId);
@@ -62,6 +73,15 @@ final class LivingEntityStatusEffects {
             }
         }
         statusEffects.add(new StatusEffect(type, duration, magnitude, creditPlayerId));
+    }
+
+    /** Whether an active effect keeps {@code type} from taking hold. */
+    private boolean keptOff(StatusEffectType type) {
+        return switch (type) {
+            case BLIGHTED -> PlayerConstants.RUNE_BURNING_BLOCKS_ROT && has(StatusEffectType.BURNING);
+            case VEILED, EYES_DARK -> has(StatusEffectType.REVEALED);
+            default -> false;
+        };
     }
 
     /**

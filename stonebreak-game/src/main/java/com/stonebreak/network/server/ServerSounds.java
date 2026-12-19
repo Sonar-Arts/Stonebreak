@@ -1,5 +1,6 @@
 package com.stonebreak.network.server;
 
+import com.openmason.engine.net.protocol.Packet;
 import com.stonebreak.network.packet.world.SoundEventS2C;
 
 /**
@@ -25,12 +26,18 @@ public final class ServerSounds {
      * from.
      */
     public static void sendNear(ServerWorldContext ctx, SoundEventS2C sound, ServerPlayer except) {
+        sendNear(ctx, sound, sound.x(), sound.y(), sound.z(), except);
+    }
+
+    /** As {@link #sendNear(ServerWorldContext, SoundEventS2C, ServerPlayer)}, for any cosmetic event at a position. */
+    public static void sendNear(ServerWorldContext ctx, Packet event, double x, double y, double z,
+                                ServerPlayer except) {
         for (ServerPlayer sp : ctx.players()) {
             if (sp == except || !sp.handshakeDone() || sp.lastStateNs() == 0L) {
                 continue;
             }
-            if (inRange(sp.x(), sp.y(), sp.z(), sound.x(), sound.y(), sound.z())) {
-                sp.send(sound, true);
+            if (inRange(sp.x(), sp.y(), sp.z(), x, y, z)) {
+                sp.send(event, true);
             }
         }
     }

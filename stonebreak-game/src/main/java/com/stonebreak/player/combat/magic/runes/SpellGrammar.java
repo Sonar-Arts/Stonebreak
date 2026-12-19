@@ -12,7 +12,7 @@ import java.util.List;
  *       explodes, Radius then Projectile a ring of bolts.</li>
  *   <li>Duration and Power before the first shape (or with no shape) change the cast: held, harder. After a shape they
  *       change the nearest shape on their left: Projectile flies further / punches through, Radius stays / throws
- *       back. A ring is all bolts, so there they always act on the bolts.</li>
+ *       back (Kinetic: pulls in). A ring is all bolts, so there they always act on the bolts.</li>
  * </ul>
  * Pure.
  */

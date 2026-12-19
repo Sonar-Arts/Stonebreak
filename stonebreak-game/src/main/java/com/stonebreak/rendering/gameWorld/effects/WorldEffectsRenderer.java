@@ -70,7 +70,7 @@ public final class WorldEffectsRenderer {
 
     /**
      * A through-terrain wireframe box around every living entity carrying the REVEALED status
-     * (Illusionist decoy hit). Depth testing is off so the outline shows through walls.
+     * (an Illusionist's decoy hit, a Luminosity rune). Depth testing is off so the outline shows through walls.
      */
     private void renderRevealedOutlines(Player player) {
         EntityManager entities = Game.getEntityManager();

@@ -2,6 +2,7 @@ package com.stonebreak.player.combat.stealth;
 
 import com.stonebreak.player.Player;
 import com.stonebreak.player.PlayerConstants;
+import com.stonebreak.player.effects.PlayerEffectType;
 
 /**
  * Universal toggleable stealth mode available to every player class (not a class ability).
@@ -12,7 +13,8 @@ import com.stonebreak.player.PlayerConstants;
  * (re-entry cooldown) -> INACTIVE}. Toggling off is immediate; entry has a delay during which
  * the player is still visible/detectable and which is cancelled by taking damage. Stealth breaks
  * instantly on attacking or taking damage, after which a re-entry cooldown must elapse before it
- * can be toggled on again.</p>
+ * can be toggled on again. A {@linkplain PlayerEffectType#REVEALED revealed} player, whatever the
+ * class, cannot enter stealth, and being revealed breaks it.</p>
  */
 public class StealthController {
 
@@ -28,11 +30,12 @@ public class StealthController {
     /**
      * Toggles stealth. Turning on from {@code INACTIVE} begins the entry delay; turning off from
      * {@code ENTERING}/{@code STEALTHED} is immediate. Ignored while {@code BROKEN} (the re-entry
-     * cooldown must expire first).
+     * cooldown must expire first) and, when turning on, while revealed.
      */
     public void toggle(Player player) {
         switch (state) {
             case INACTIVE -> {
+                if (isRevealed(player)) return;
                 entryRemaining = PlayerConstants.STEALTH_ENTRY_DELAY;
                 state = State.ENTERING;
             }
@@ -44,6 +47,10 @@ public class StealthController {
     // ── Per-frame update ──────────────────────────────────────────────────────
 
     public void update(float deltaTime, Player player) {
+        if ((state == State.ENTERING || state == State.STEALTHED) && isRevealed(player)) {
+            enterBroken(player);
+            return;
+        }
         switch (state) {
             case ENTERING -> {
                 entryRemaining -= deltaTime;
@@ -130,6 +137,10 @@ public class StealthController {
 
     /** Duration FLAT_FOOTED lasts when applied to an unaware target, per the player's class. */
     public float getFlatFootedDuration(Player player) { return config(player).flatFootedDuration(); }
+
+    private static boolean isRevealed(Player player) {
+        return player.getEffects().isActive(PlayerEffectType.REVEALED);
+    }
 
     private static StealthConfig config(Player player) {
         return StealthConfig.forClass(player.getCharacterStats());

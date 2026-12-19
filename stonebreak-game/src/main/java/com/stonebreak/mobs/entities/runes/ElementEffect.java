@@ -1,20 +1,18 @@
 package com.stonebreak.mobs.entities.runes;
 
 import com.stonebreak.mobs.entities.LivingEntity;
-import org.joml.Vector3dc;
 
 /** What a rune element does to a creature it hits, on top of the hit's damage. */
 @FunctionalInterface
 public interface ElementEffect {
 
-    /** Plain damage: elements whose effect is not authored yet. */
-    ElementEffect NONE = (target, damage, creditPlayerId, from) -> { };
+    /** Nothing on top of the damage: Kinetic, whose identity is the hit itself, and whatever is no element. */
+    ElementEffect NONE = (target, damage, hit) -> { };
 
     /**
      * @param target the creature hit (already damaged)
      * @param damage the hit's damage, which effects may scale from
-     * @param creditPlayerId the caster, credited with any damage over time (negative: nobody)
-     * @param from   where the hit comes from (pushes go away from it); may be null
+     * @param hit    who cast it, where it came from and who else is near
      */
-    void apply(LivingEntity target, float damage, int creditPlayerId, Vector3dc from);
+    void apply(LivingEntity target, float damage, RuneHit hit);
 }

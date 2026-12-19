@@ -6,13 +6,14 @@ package com.stonebreak.mobs.entities.status;
  * Every packet that names an effect (the client's status intent, the server's replicated
  * status) goes through here, so the id space has a single owner.
  *
- * <p>The bitset is sent as an unsigned 16-bit field; {@link #WIRE_BITS} is that width. Adding
- * a 17th effect type needs a wider field (and a protocol bump) — a test pins the count.
+ * <p>The bitset is sent as a 32-bit field; {@link #WIRE_BITS} is that width, and the {@code int} it is
+ * held in. Adding a 33rd effect type needs a wider field and type (and a protocol bump) — a test pins
+ * the count.
  */
 public final class StatusEffectBits {
 
     /** Width of the replicated bitset on the wire. */
-    public static final int WIRE_BITS = 16;
+    public static final int WIRE_BITS = 32;
 
     private static final StatusEffectType[] TYPES = StatusEffectType.values();
 
@@ -40,6 +41,6 @@ public final class StatusEffectBits {
 
     /** Drops bits no known effect occupies (hostile/garbled input). */
     public static int sanitize(int bits) {
-        return bits & ((1 << TYPES.length) - 1);
+        return bits & (int) ((1L << TYPES.length) - 1); // long: an int shift by 32 would be a shift by 0
     }
 }

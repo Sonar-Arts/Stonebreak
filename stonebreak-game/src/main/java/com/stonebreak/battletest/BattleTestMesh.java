@@ -128,7 +128,7 @@ public record BattleTestMesh(float[] vertices, int authoredTriangles) {
     private static Vector3f at(BattleTestArena.Spawn s, double a, float r, float y) {
         return new Vector3f(s.x() + (float) Math.cos(a) * r, y, s.z() + (float) Math.sin(a) * r);
     }
-    private static final class Builder {
+    static final class Builder {
         private float[] data = new float[1 << 20];
         private int size;
         void triangle(Vector3f a, Vector3f b, Vector3f c, float[] color) {

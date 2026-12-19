@@ -156,6 +156,9 @@ public class EntityManager {
                 } else {
                     collision.applyEntityPhysics(entity, deltaTime);
                 }
+                if (world != null && world.isScene() && entity.isAlive()) {
+                    entity.updateSceneVisuals(deltaTime);
+                }
             } else {
                 // Dead entities leave at the end of this update (removal is deferred natively).
                 removeEntity(entity);

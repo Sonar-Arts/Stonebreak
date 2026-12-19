@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The status-effect wire mapping (#339/#371): ids are stable and unique, and every effect fits
- * the replicated bitset's field. Adding a 17th effect type fails here first — the field (and
+ * the replicated bitset's field. Adding a 33rd effect type fails here first — the field (and
  * the protocol version) has to grow with it.
  */
 class StatusEffectBitsTest {
@@ -20,11 +20,9 @@ class StatusEffectBitsTest {
         assertTrue(StatusEffectType.values().length <= StatusEffectBits.WIRE_BITS,
                 "StatusEffectType has " + StatusEffectType.values().length + " values; the wire bitset holds "
                         + StatusEffectBits.WIRE_BITS + " — widen EntityStatusS2C.statusBits and bump the protocol");
-        int all = 0;
-        for (StatusEffectType type : StatusEffectType.values()) {
-            all |= StatusEffectBits.bit(type);
-        }
-        assertEquals(all, all & 0xFFFF, "all bits survive the unsigned 16-bit field");
+        assertEquals(Integer.SIZE, StatusEffectBits.WIRE_BITS, "the set is held and sent as an int");
+        assertEquals(17, StatusEffectType.values().length, "a new type goes at the END, with a protocol bump");
+        assertEquals(16, StatusEffectBits.wireId(StatusEffectType.SOAKED), "the first past the old 16-bit field");
     }
 
     @Test
@@ -42,7 +40,7 @@ class StatusEffectBitsTest {
 
     @Test
     void unknownBitsAreDropped() {
-        int bits = StatusEffectBits.sanitize(0xFFFF);
+        int bits = StatusEffectBits.sanitize(0xFFFF_FFFF);
         for (StatusEffectType type : StatusEffectType.values()) {
             assertTrue(StatusEffectBits.has(bits, type));
         }

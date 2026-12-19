@@ -317,6 +317,12 @@ public abstract class LivingEntity extends Entity {
     /** The {@code weaponId} of a {@link #damageOverTime} tick: its own invulnerability key. */
     static final int DOT_TICK = -2;
 
+    /**
+     * The {@code weaponId} of an Electricity rune's jump: its own invulnerability key, so a jump landing just before
+     * the spell itself reaches a creature does not swallow that stronger hit.
+     */
+    public static final int CHAIN_JUMP = -3;
+
     /** Applies already-multiplied damage to health via {@link Entity#damage} (may trigger death). */
     void applyBaseDamage(float effectiveAmount) {
         super.damage(effectiveAmount);
@@ -640,6 +646,13 @@ public abstract class LivingEntity extends Entity {
         if (footsteps != null) {
             footsteps.updateSounds(this); // stride from the interpolated position
         }
+        animateGraphBody(deltaTime);
+        puffRot(deltaTime);
+    }
+
+    /** {@link #update} already ran the clocks here: only the body's pose and the rot are left to a shadow. */
+    @Override
+    public void updateSceneVisuals(float deltaTime) {
         animateGraphBody(deltaTime);
         puffRot(deltaTime);
     }

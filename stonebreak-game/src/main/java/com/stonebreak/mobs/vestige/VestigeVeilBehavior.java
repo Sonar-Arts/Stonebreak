@@ -36,7 +36,7 @@ final class VestigeVeilBehavior extends VestigeBehavior {
     @Override
     public boolean canStart(AiContext context) {
         VestigeSenses senses = senses();
-        if (mind().mode() != VestigeMind.Mode.STALK || !mind().veilReady() || vestige.isVeiled()
+        if (mind().mode() != VestigeMind.Mode.STALK || !mind().veilReady() || vestige.isVeiled() || vestige.isRevealed()
                 || !senses.hasVictim() || senses.inView() || senses.distance() > MAX_RANGE) {
             return false;
         }

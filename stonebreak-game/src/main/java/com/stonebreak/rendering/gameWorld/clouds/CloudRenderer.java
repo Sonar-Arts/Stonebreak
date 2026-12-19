@@ -170,6 +170,12 @@ public final class CloudRenderer {
         return ShaderResourceLoader.load(path, p -> CloudRenderer.class.getResourceAsStream(p));
     }
 
+    /** A frame without a sky (a scene world): nothing drawn this frame may composite behind the last one's clouds. */
+    public void skipFrame() {
+        drawnThisFrame = false;
+        historyValid = false;
+    }
+
     /**
      * Updates the map and this frame's uniforms. Call before any shader that
      * receives cloud shadows is set up; with {@code enabled} false (setting

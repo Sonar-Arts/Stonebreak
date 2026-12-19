@@ -131,8 +131,10 @@ public final class ProtocolVersion {
      *  step, and RuneHoldC2S (45) its held cast key. ProjectileSpawnC2S loses KIND_RUNE_ZONE (7) and KIND_RUNE_BOLT is
      *  [element, damage, range]. RUNE_BOLT spawn metadata is elements:radius:intensity:lead and RUNE_ZONE's
      *  elements:radius:linger:interval:held:bursts:intensity:owner:cast. PlayerGesture gains the streams' looping holds
-     *  (gesture bytes 10-14). */
-    public static final int CURRENT = 44;
+     *  (gesture bytes 10-14).
+     *  45 = rune element identities: EntityStatusS2C's status bitset is 32 bits wide (was 16, all taken) and gains
+     *  SOAKED (bit 16), and RuneArcS2C (42) draws an Electricity rune's jump between two soaked creatures. */
+    public static final int CURRENT = 45;
 
     private ProtocolVersion() {}
 }

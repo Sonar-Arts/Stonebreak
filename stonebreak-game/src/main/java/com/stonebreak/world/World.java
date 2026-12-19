@@ -598,6 +598,14 @@ public class World {
         return mode == Mode.CLIENT;
     }
 
+    /**
+     * True for a scene (the battle arena, the firing range): a world this client both simulates and draws, with no
+     * server and no client shadows, so its entities play their own visuals ({@code Entity.updateSceneVisuals}).
+     */
+    public boolean isScene() {
+        return false;
+    }
+
     /** True for the authoritative world (server mode or a detached test world): sims run here. */
     public boolean isAuthoritative() {
         return mode != Mode.CLIENT;

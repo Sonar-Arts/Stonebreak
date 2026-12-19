@@ -87,6 +87,20 @@ public final class AtmosphereFog {
         fog.update(frame);
     }
 
+    /** Clear air: no fog of any kind this frame (a scene world, which has no weather of its own). */
+    public void clear(Vector3f eyeRender) {
+        set(frame.eye, eyeRender);
+        frame.distanceStart = 0f;
+        frame.distanceEnd = 0f;
+        frame.flags = 0;
+        zero(frame.sunsetGold);
+        zero(frame.aureole);
+        frame.twilightBand = 0f;
+        frame.hazeScale = 0f;
+        frame.mediumDensity = 0f;
+        fog.update(frame);
+    }
+
     /** Buffer uploads so far (a frame equal to the last uploads nothing). */
     public long uploads() {
         return fog.uploads();

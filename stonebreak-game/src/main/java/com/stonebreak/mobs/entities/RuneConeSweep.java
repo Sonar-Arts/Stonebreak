@@ -1,6 +1,7 @@
 package com.stonebreak.mobs.entities;
 
 import com.stonebreak.blocks.BlockType;
+import com.stonebreak.mobs.entities.runes.KineticReach;
 import com.stonebreak.player.combat.magic.runes.RuneCone;
 import com.stonebreak.world.World;
 import org.joml.Vector3d;
@@ -45,12 +46,17 @@ public final class RuneConeSweep {
         int struck = 0;
         Vector3d centre = new Vector3d();
         for (LivingEntity le : em.getLivingEntities()) {
-            if (!le.isAlive() || !le.isPlayerAttackable()) continue;
+            if (!le.isAlive()) continue;
             Vector3d p = le.getPosition();
             centre.set(p.x, p.y + le.getHeight() * 0.5, p.z);
             if (!inCone(origin, dir, tan, cone.range(), centre, le.getWidth(), le.getHeight())) continue;
             if (!clearLine(world, origin, centre)) continue;
-            RuneStrike.hit(world, ownerPlayerId, le, elements, damage, origin);
+            if (!RuneStrike.strikes(le)) {
+                RuneStrike.cleanse(le, elements);
+                continue;
+            }
+            RuneStrike.hit(world, ownerPlayerId, le, elements,
+                    KineticReach.damage(elements, damage, origin.distance(centre), cone.range()), origin);
             struck++;
         }
         return struck;

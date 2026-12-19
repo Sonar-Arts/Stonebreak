@@ -60,6 +60,15 @@ class RuneSpellFxTest {
     }
 
     @Test
+    void anArcIsDrawnAllTheWayWithMoreSparksTheLongerItIsUpToTheCap() {
+        assertEquals(2, RuneSpellFx.arcMotes(0));
+        double reach = com.stonebreak.player.PlayerConstants.RUNE_ELECTRIC_CHAIN_RANGE;
+        int full = RuneSpellFx.arcMotes(reach);
+        assertTrue(reach / full <= RuneSpellFx.ARC_SPACING, "no gaps at a full jump: " + full);
+        assertEquals(RuneSpellFx.MAX_ARC_MOTES, RuneSpellFx.arcMotes(1e6));
+    }
+
+    @Test
     void intensityIsTheHitAgainstABaseSpellClamped() {
         assertEquals(1f, RuneSpellFx.intensity(com.stonebreak.player.PlayerConstants.RUNE_BASE_DAMAGE), 1e-6f);
         assertEquals(RuneSpellFx.MIN_INTENSITY, RuneSpellFx.intensity(0f), 1e-6f);

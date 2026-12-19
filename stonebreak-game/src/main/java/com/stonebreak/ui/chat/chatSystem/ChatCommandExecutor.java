@@ -45,6 +45,7 @@ public class ChatCommandExecutor {
         registerCommand(new TeleportCommand());
         registerCommand(new BattleTestCommand());
         registerCommand(new BattleCommand());
+        registerCommand(new FiringRangeCommand());
         registerCommand(new LevelCommand());
         registerCommand(new WeatherCommand());
         registerCommand(new PvpCommand());

@@ -1,9 +1,12 @@
 package com.stonebreak.mobs.entities;
 
+import static com.stonebreak.player.PlayerConstants.RUNE_KINETIC_PUSH_PER_PIERCE;
 import static com.stonebreak.player.PlayerConstants.RUNE_PROJECTILE_SPEED;
+import static com.stonebreak.player.PlayerConstants.RUNE_PUSH_LIFT;
 
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.fx.TrailFx;
+import com.stonebreak.mobs.entities.runes.KineticReach;
 import com.stonebreak.mobs.entities.runes.RuneSpellFx;
 import com.stonebreak.player.combat.magic.runes.RuneEffect;
 import com.stonebreak.player.combat.magic.runes.RuneType;
@@ -24,7 +27,7 @@ import java.util.Set;
  * the first creature or block it meets (after punching through as many creatures as it pierces), or where its range
  * runs out. Landing strikes the creature hit (no radius) or everything within the radius, leaves a lingering
  * {@link RuneZone} there if the spell has one, and tells the spell ({@link #onEnd}) so its next step goes off.
- * All numbers are precomputed by the cast.
+ * All numbers are precomputed by the cast; a Kinetic bolt's hits grow with the way it has flown.
  *
  * <p>Looks: the element's {@link RuneSpellFx} cast flash where it leaves, its trail in flight and its burst where
  * it lands, sized by the spell's radius and strength. Drawn copies only (client shadows): after landing the bolt
@@ -148,15 +151,32 @@ public class RuneBolt extends Entity {
             }
             if (em == null) continue;
             for (Entity e : em.getEntitiesInRange(position, HIT_RADIUS)) {
-                if (!(e instanceof LivingEntity le) || !RuneStrike.strikes(le) || pierced.contains(le)) continue;
+                if (!(e instanceof LivingEntity le) || pierced.contains(le)) continue;
+                if (!RuneStrike.strikes(le)) {
+                    RuneStrike.cleanse(le, effect.elements()); // it flies on through an ally
+                    continue;
+                }
                 if (pierced.size() >= effect.pierce()) {
                     land(le);
                     return;
                 }
                 pierced.add(le);
-                RuneStrike.hit(this, le, effect.elements(), effect.damage(), behind());
+                RuneStrike.hit(this, le, effect.elements(), overTheWay(effect.damage()), behind());
+                pushAlong(le);
             }
         }
+    }
+
+    /** {@code damage} of a hit landing now: Kinetic's grows with the way flown. */
+    private float overTheWay(float damage) {
+        return KineticReach.damage(effect.elements(), damage, distanceTraveled, effect.range());
+    }
+
+    /** Kinetic: what the bolt punches through is knocked along its path, harder the more it can pierce. */
+    private void pushAlong(LivingEntity pierced) {
+        if (!effect.elements().contains(RuneType.KINETIC)) return;
+        float push = RUNE_KINETIC_PUSH_PER_PIERCE * effect.pierce();
+        pierced.applyKnockback(new Vector3f(direction.x, 0f, direction.z), push, push * RUNE_PUSH_LIFT);
     }
 
     /** A point just behind the bolt: where its hit comes from, so a push goes the way it flies. */
@@ -168,14 +188,15 @@ public class RuneBolt extends Entity {
     private void land(LivingEntity target) {
         impacted = true;
         EntityManager em = OwningEntityManager.of(this);
+        float damage = overTheWay(effect.damage());
         if (effect.radius() > 0f) {
-            RuneStrike.area(this, em, position, effect.radius(), effect.elements(), effect.damage(),
+            RuneStrike.area(this, em, position, effect.radius(), effect.elements(), distance -> damage,
                     effect.knockback());
         } else {
-            RuneStrike.hit(this, target, effect.elements(), effect.damage(), behind());
+            RuneStrike.hit(this, target, effect.elements(), damage, behind());
         }
         if (em != null && effect.leavesZone()) {
-            em.addEntity(RuneZone.leftBy(this, effect));
+            em.addEntity(RuneZone.leftBy(this, effect, overTheWay(effect.pulseDamage())));
         }
         onEnd.at(new Vector3d(position), direction);
     }
@@ -231,6 +252,12 @@ public class RuneBolt extends Entity {
             }
         }
         lastShadowPos.set(position);
+    }
+
+    @Override
+    public void updateSceneVisuals(float deltaTime) {
+        updateClientVisuals(deltaTime);
+        applyNetworkState(networkVisualState());
     }
 
     @Override

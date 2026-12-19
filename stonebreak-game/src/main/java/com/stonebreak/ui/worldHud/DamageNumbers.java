@@ -20,7 +20,8 @@ public class DamageNumbers {
     private static final float VY_BASE    = -200f;
     private static final float VY_VARY    =   50f;
     private static final float VX_RANGE   =   70f;
-    private static final int   MAX_ACTIVE = 30;
+    /** Enough for a spell striking every target of the firing range at once, and its damage over time after it. */
+    private static final int   MAX_ACTIVE = 128;
 
     private final List<DamageNumber> active = new ArrayList<>();
     private final java.util.Random random = new java.util.Random();
@@ -70,7 +71,7 @@ public class DamageNumbers {
             float fontSize = Math.min(28f + n.damage * 1.5f, 44f);
 
             float baseline = sy + fontSize * 0.35f;
-            String text = String.valueOf((int) n.damage);
+            String text = text(n.damage);
 
             int textColor   = (int)(alpha * 255)         << 24 | 0x00FFFFFF;
             int shadowColor = (int)(alpha * 153)         << 24 | 0x001A1A1A;
@@ -78,6 +79,12 @@ public class DamageNumbers {
             out.add(WorldMarker.text(WorldMarker.id(WorldMarker.Kind.DAMAGE, n), WorldMarker.Kind.DAMAGE, sx, baseline,
                 text, fontSize, textColor, shadowColor));
         }
+    }
+
+    /** Whole points, as ever; a hit of less than one point (a weak burn's tick) shows its tenths rather than 0. */
+    static String text(float damage) {
+        return damage > 0f && damage < 1f ? String.format(java.util.Locale.ROOT, "%.1f", damage)
+                : String.valueOf((int) damage);
     }
 
     private static final class DamageNumber {

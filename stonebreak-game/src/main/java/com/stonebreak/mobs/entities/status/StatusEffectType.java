@@ -36,8 +36,9 @@ public enum StatusEffectType {
      */
     SHAKEN,
     /**
-     * Marks an enemy as visible through terrain to the owning Illusionist. {@code magnitude} is
-     * unused; the presence of the effect drives the through-terrain render outline.
+     * Marks a creature as visible through terrain (an Illusionist's destroyed decoy, a Luminosity rune).
+     * {@code magnitude} is unused; the presence of the effect drives the through-terrain render outline.
+     * What is revealed cannot hide: it strips {@link #VEILED} and {@link #EYES_DARK} and keeps them off.
      */
     REVEALED,
     /**
@@ -63,8 +64,13 @@ public enum StatusEffectType {
     EYES_DARK,
     /**
      * Rotting from a Blight rune spell: damage-over-time. {@code magnitude} is damage per second.
-     * Server-applied only (rune spells are simulated there). The 16th type: it fills the 16-bit
-     * replicated bitset ({@link StatusEffectBits#WIRE_BITS}).
+     * Server-applied only (rune spells are simulated there). Fire burns it away: {@link #BURNING}
+     * clears it and, while it burns, keeps it off.
      */
-    BLIGHTED
+    BLIGHTED,
+    /**
+     * Soaked by a Water rune: Electricity jumps between soaked creatures. {@code magnitude} unused.
+     * Refreshes on reapplication.
+     */
+    SOAKED
 }

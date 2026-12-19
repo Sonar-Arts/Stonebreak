@@ -194,6 +194,9 @@ public class WorldRenderer {
         this.postPipeline = postPipeline;
     }
 
+    /** A scene's particles fade into nothing: there is no fog there. */
+    private static final Vector3f SCENE_FOG_COLOR = new Vector3f();
+
     public void renderWorld(World world, Player player, float totalTime) {
         // First person (#462): the arms' pose for this frame, before the lights, the rod line and the staff read it.
         updateFirstPersonPose(player);
@@ -204,6 +207,10 @@ public class WorldRenderer {
             torchIndirectLighting.suspend();
             com.stonebreak.rendering.lighting.DynamicLights.update(
                     world, player, player.getCamera().getPosition(), totalTime);
+            particlePass.update(world, player, totalTime);
+            // No sky, weather or water in a scene: drop what the last world frame left of them.
+            cloudRenderer.skipFrame();
+            atmosphereFog.clear(player.getRenderPosition(new Vector3f()));
             // The arena scene mesh is baked in ABSOLUTE world coordinates (arena.json and the
             // authored OMO), so it must not be drawn through the RenderOrigin-rebased view matrix
             // the rest of the frame uses: as soon as the camera leaves the origin's 64-block cell —
@@ -218,6 +225,9 @@ public class WorldRenderer {
             renderEntities(player);
             com.stonebreak.battle.stage.BattleActors.renderIfActive(entityRenderer, projectionMatrix, player.getViewMatrix());
             effectsRenderer.renderAll(player);
+            particlePass.drawBehind(player, projectionMatrix, 1f, false, SCENE_FOG_COLOR, 0f, 0f,
+                    WorldConfiguration.MIN_Y);
+            particlePass.drawFront();
             renderPlayerArm(player);
             return;
         }

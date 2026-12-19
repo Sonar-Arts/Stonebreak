@@ -4,7 +4,7 @@ import java.util.EnumMap;
 import java.util.Map;
 
 /**
- * The timed effects on the player (buffs such as {@link PlayerEffectType#SPEED}). Applying an
+ * The timed effects on the player (a buff such as {@link PlayerEffectType#SPEED}, or a mark). Applying an
  * effect that is already on refreshes it: the time left becomes the longer of the two, and the
  * stronger magnitude wins. Not saved: effects end with a world change or a respawn.
  */

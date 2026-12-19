@@ -15,7 +15,7 @@ import java.util.List;
  * @param linger      Duration copies after Radius: the area stays by itself
  * @param power       Power copies before the shape (or with none): damage
  * @param pierce      Power copies after Projectile: punches through
- * @param force       Power copies after Radius: throws back
+ * @param force       Power copies after Radius: throws back (Kinetic: pulls in)
  */
 public record SpellStep(List<RuneType> elements, Form form, int bolts, int radius, int hold, int range, int linger,
                         int power, int pierce, int force) {

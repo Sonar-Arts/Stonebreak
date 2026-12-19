@@ -10,7 +10,7 @@ import io.netty.buffer.ByteBuf;
  * spawn when not at the default (full health, no effects) and then only on change.
  *
  * <p>Wire: the fraction is quantized to an unsigned 16-bit value ({@link #quantize}); the
- * bitset is an unsigned 16-bit field ({@code StatusEffectBits.WIRE_BITS}).
+ * bitset is a 32-bit field ({@code StatusEffectBits.WIRE_BITS}).
  *
  * @param healthFraction health / maxHealth, 0..1
  * @param statusBits     bit {@code StatusEffectBits.wireId(type)} set per active effect
@@ -37,13 +37,12 @@ public record EntityStatusS2C(int networkId, float healthFraction, int statusBit
         public void encode(ByteBuf out, EntityStatusS2C p) {
             out.writeInt(p.networkId());
             out.writeShort(quantize(p.healthFraction()));
-            out.writeShort(p.statusBits() & 0xFFFF);
+            out.writeInt(p.statusBits());
         }
 
         @Override
         public EntityStatusS2C decode(ByteBuf in) {
-            return new EntityStatusS2C(in.readInt(), dequantize(in.readUnsignedShort()),
-                    in.readUnsignedShort());
+            return new EntityStatusS2C(in.readInt(), dequantize(in.readUnsignedShort()), in.readInt());
         }
     };
 }

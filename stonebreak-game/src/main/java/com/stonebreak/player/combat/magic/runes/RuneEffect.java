@@ -7,7 +7,8 @@ import java.util.List;
  *
  * @param elements    the elements it strikes with; the hit's damage is shared between their effects
  * @param form        its shape
- * @param damage      damage of each hit (one bolt's, the blast's, one stream sweep's)
+ * @param damage      damage of each hit (one bolt's, the blast's, one stream sweep's); Kinetic's is scaled by distance
+ *                    when it lands
  * @param bolts       bolts in one volley; 0 when it does not fly
  * @param range       how far each bolt flies, blocks
  * @param pierce      enemies each bolt punches through before it lands
@@ -16,7 +17,7 @@ import java.util.List;
  * @param pulseDamage damage of each pulse while an area stays or is held
  * @param interval    seconds between an area's pulses, or between a held step's volleys or sweeps
  * @param held        whether it lasts while the cast key is down
- * @param knockback   push away from the centre of the area; 0 = none
+ * @param knockback   push away from the centre of the area (Kinetic: toward it); 0 = none
  */
 public record RuneEffect(List<RuneType> elements, SpellStep.Form form, float damage, int bolts, float range, int pierce,
                          float radius, float linger, float pulseDamage, float interval, boolean held,
