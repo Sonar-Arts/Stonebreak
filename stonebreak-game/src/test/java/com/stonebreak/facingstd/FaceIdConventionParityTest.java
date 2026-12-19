@@ -37,6 +37,16 @@ class FaceIdConventionParityTest {
 
     private static final String RESOURCE = "/facing-std/face-ids-frozen.json";
 
+    /**
+     * Blocks whose art was changed or added AFTER the renumbering: the capture proves the relabelling drew nothing
+     * differently, and these have no old-convention picture to compare with (their new look is intended). Each
+     * entry names why; a block listed here that no longer differs from (or is missing in) the capture fails the
+     * test, so the list never outlives its reason.
+     */
+    private static final Map<String, String> AUTHORED_AFTER = Map.of(
+            "CHEST", "remodelled lid (4ead5ec7c) + its two top faces' UVs rebaked into their mapping region",
+            "BED", "new block (788c175e9)");
+
     @Test
     void everyBlockDrawsEveryStateExactlyAsBeforeTheRenumbering() throws Exception {
         Map<String, String> raw = new TreeMap<>();
@@ -57,14 +67,30 @@ class FaceIdConventionParityTest {
         }
         assertTrue(frozen.size() > 100, "cases frozen: " + frozen.size());
         List<String> problems = new ArrayList<>();
+        java.util.Set<String> excused = new java.util.TreeSet<>();
         for (Map.Entry<String, String> e : frozen.entrySet()) {
             String have = now.get(e.getKey());
             if (e.getValue().equals(have) || samePictureNorthSouth(e.getKey(), e.getValue(), raw)) continue;
+            if (have != null && AUTHORED_AFTER.containsKey(block(e.getKey()))) {
+                excused.add(block(e.getKey()));
+                continue;
+            }
             problems.add(e.getKey() + (have == null ? " (missing)" : ""));
         }
-        for (String k : now.keySet()) if (!frozen.containsKey(k)) problems.add(k + " (new)");
+        for (String k : now.keySet()) {
+            if (frozen.containsKey(k)) continue;
+            if (AUTHORED_AFTER.containsKey(block(k))) excused.add(block(k));
+            else problems.add(k + " (new)");
+        }
+        for (String b : AUTHORED_AFTER.keySet()) {
+            if (!excused.contains(b)) problems.add(b + " is listed as authored after the renumbering but matches the capture");
+        }
         assertTrue(problems.isEmpty(), problems.size() + " of " + frozen.size() + " cases differ: "
                 + problems.subList(0, Math.min(20, problems.size())));
+    }
+
+    private static String block(String key) {
+        return key.substring(0, key.indexOf('/'));
     }
 
     /**

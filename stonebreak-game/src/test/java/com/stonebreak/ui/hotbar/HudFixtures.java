@@ -8,6 +8,7 @@ import com.stonebreak.player.Player;
 import com.stonebreak.player.combat.arcanist.ArcanistAbilityController;
 import com.stonebreak.player.combat.arcanist.ResonanceTracker;
 import com.stonebreak.player.combat.dodge.DodgeController;
+import com.stonebreak.player.effects.PlayerEffects;
 import com.stonebreak.ui.hotbar.core.HealthHeartsLayout;
 import com.stonebreak.ui.HotbarScreen;
 import com.stonebreak.ui.hotbar.core.HotbarLayoutCalculator;
@@ -97,6 +98,8 @@ public final class HudFixtures {
         when(p.getMaxMana()).thenReturn(maxMana);
         when(p.getCharacterStats()).thenReturn(stats);
         when(p.getArcanistAbilities()).thenReturn(arcanist);
+        // No timed effects: the Arcanist gauge asks for the Speed buff's line (null while it is off)
+        when(p.getEffects()).thenReturn(new PlayerEffects());
         DodgeController d = mock(DodgeController.class);
         when(d.getCooldownProgress()).thenReturn(dodge);
         when(p.getDodge()).thenReturn(d);

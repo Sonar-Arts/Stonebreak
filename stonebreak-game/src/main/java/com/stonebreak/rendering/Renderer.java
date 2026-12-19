@@ -84,7 +84,11 @@ public class Renderer {
     /** The engine's post-stack defaults (every effect off); {@link PostLook} builds on them. */
     private final com.openmason.engine.rendering.postfx.PostFxSettings postDefaults;
     /** The switches the post stack was last given (bit 0 bloom, 1 AO, 2 AA); -1 = never. */
-    private int postSwitches = -1;
+    private String postSwitches = "";
+    /** This frame's TAA jitter (NDC), (0, 0) unless TAA is on. */
+    private final float[] taaJitter = new float[2];
+    /** The world the TAA history belongs to: a new world drops it. */
+    private World lastTemporalWorld;
 
 
     /**
@@ -499,8 +503,19 @@ public class Renderer {
         // Shafts take the sun's colour: white by day, reddening as it sets.
         org.joml.Vector3f sunColor = sky != null ? sky.sunColor() : new org.joml.Vector3f(1f);
         updatePostSettings(settings);
+        // TAA: every scene draw this frame takes the frame's sub-pixel jitter through the shared projection; the
+        // post stack reprojects its history with the unjittered camera. (0, 0) unless TAA is on.
+        postPipeline.taaJitter(taaJitter);
+        configManager.setProjectionJitter(taaJitter[0], taaJitter[1]);
+        if (world != lastTemporalWorld) {
+            postPipeline.resetHistory();
+            lastTemporalWorld = world;
+        }
         postPipeline.beginFrame();
         worldRenderer.renderWorld(world, player, totalTime);
+        postPipeline.setTemporalCamera(configManager.getUnjitteredProjectionMatrix(), player.getViewMatrix(),
+                com.openmason.engine.rendering.RenderOrigin.blockX(), com.openmason.engine.rendering.RenderOrigin.blockY(),
+                com.openmason.engine.rendering.RenderOrigin.blockZ());
         postPipeline.endFrame(new PostFxFrameParams(
                 player.getViewMatrix(),
                 configManager.getProjectionMatrix(),
@@ -510,6 +525,8 @@ public class Renderer {
                 godRayStrength > 0.001f ? worldRenderer.skyTransmittanceTexture(player) : 0,
                 sky != null ? sky.exposure() : com.stonebreak.rendering.lighting.SkyLight.DAY_EXPOSURE,
                 sky != null ? sky.nightAdaptation() : 0f));
+        // Whatever draws after the world (overlays, the UI) draws unjittered.
+        configManager.setProjectionJitter(0f, 0f);
     }
 
     /**
@@ -519,11 +536,17 @@ public class Renderer {
     private void updatePostSettings(com.stonebreak.config.Settings settings) {
         boolean bloom = settings.isBloomActive() && !com.stonebreak.battletest.BattleTestSession.isActive();
         boolean ao = settings.isAmbientOcclusionActive();
-        boolean aa = settings.isAntiAliasingActive();
-        int switches = (bloom ? 1 : 0) | (ao ? 2 : 0) | (aa ? 4 : 0);
-        if (switches == postSwitches) return;
+        String aa = settings.antiAliasingMode();
+        String toneMapping = settings.toneMappingMode();
+        String switches = bloom + "/" + ao + "/" + aa + "/" + toneMapping;
+        if (switches.equals(postSwitches)) return;
         postSwitches = switches;
-        postPipeline.setSettings(com.stonebreak.rendering.pipeline.PostLook.settings(postDefaults, bloom, ao, aa));
+        postPipeline.setSettings(com.stonebreak.rendering.pipeline.PostLook.settings(postDefaults, bloom, ao, aa,
+                toneMapping));
+        // The sky and the fog paint colours as the screen shows them and take them back through the curve's
+        // inverse: they follow the curve the final pass draws with.
+        int mapper = com.stonebreak.rendering.pipeline.PostLook.toneMapper(toneMapping);
+        worldRenderer.setToneMapper(mapper);
     }
 
     /**

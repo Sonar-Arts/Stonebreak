@@ -26,8 +26,15 @@ public class Settings {
     private static final boolean BLOOM_DEV_OFF = "off".equalsIgnoreCase(System.getProperty("stonebreak.bloom"));
     /** {@code -Dstonebreak.ao=on|off}: screen-space ambient occlusion forced for this run only (captures, A/B). */
     private static final String AO_DEV = System.getProperty("stonebreak.ao", "");
-    /** {@code -Dstonebreak.aa=on|off}: anti-aliasing (FXAA) forced for this run only (captures, A/B). */
+    /** {@code -Dstonebreak.aa=off|fxaa|smaa|taa} (on = fxaa): anti-aliasing forced for this run only (captures, A/B). */
     private static final String AA_DEV = System.getProperty("stonebreak.aa", "");
+    /** {@code -Dstonebreak.tonemap=aces|agx}: the tone curve forced for this run only (captures, A/B). */
+    private static final String TONEMAP_DEV = System.getProperty("stonebreak.tonemap", "");
+
+    /** The anti-aliasing modes, in the settings button's order: off, FXAA, SMAA, TAA. */
+    public static final String[] ANTI_ALIASING_MODES = {"off", "fxaa", "smaa", "taa"};
+    /** The tone curves, in the settings button's order: ACES, AgX. */
+    public static final String[] TONE_MAPPINGS = {"aces", "agx"};
     
     // Default settings
     private int windowWidth = 1280;
@@ -66,7 +73,8 @@ public class Settings {
     /** Screen-space ambient occlusion over the terrain's ambient light (engine post stack, OpenMason #127). Off by default. */
     private boolean ambientOcclusionEnabled = false;
     /** Anti-aliasing of the world image (FXAA, engine post stack, OpenMason #127). Off by default. */
-    private boolean antiAliasingEnabled = false;
+    private String antiAliasing = "off";
+    private String toneMapping = "aces";
     private boolean shadowsEnabled = true;
 
     // HUD / multiplayer — show floating username tags above remote players' heads.
@@ -213,7 +221,8 @@ public class Settings {
             boolField("bloomEnabled", Settings::getBloomEnabled, Settings::setBloomEnabled),
             boolField("ambientOcclusionEnabled", Settings::getAmbientOcclusionEnabled,
                 Settings::setAmbientOcclusionEnabled),
-            boolField("antiAliasingEnabled", Settings::getAntiAliasingEnabled, Settings::setAntiAliasingEnabled),
+            stringField("antiAliasing", Settings::getAntiAliasing, Settings::setAntiAliasing),
+            stringField("toneMapping", Settings::getToneMapping, Settings::setToneMapping),
             boolField("shadowsEnabled", Settings::getShadowsEnabled, Settings::setShadowsEnabled),
             boolField("playerNameTagsEnabled", Settings::getPlayerNameTagsEnabled, Settings::setPlayerNameTagsEnabled),
             boolField("pauseSingleplayerWorld", Settings::getPauseSingleplayerWorld, Settings::setPauseSingleplayerWorld),
@@ -443,7 +452,10 @@ public class Settings {
     }
 
     public boolean getAmbientOcclusionEnabled() { return ambientOcclusionEnabled; }
-    public boolean getAntiAliasingEnabled() { return antiAliasingEnabled; }
+    /** The saved anti-aliasing mode, one of {@link #ANTI_ALIASING_MODES}. */
+    public String getAntiAliasing() { return antiAliasing; }
+    /** The saved tone curve, one of {@link #TONE_MAPPINGS}. */
+    public String getToneMapping() { return toneMapping; }
 
     /**
      * Whether screen-space ambient occlusion runs this session: the saved setting unless
@@ -454,11 +466,28 @@ public class Settings {
     }
 
     /**
-     * Whether anti-aliasing (FXAA) runs this session: the saved setting unless {@code -Dstonebreak.aa=on|off}
-     * forces it for this run only. Never saved.
+     * The anti-aliasing mode this session ({@link #ANTI_ALIASING_MODES}): the saved setting unless
+     * {@code -Dstonebreak.aa=off|fxaa|smaa|taa} forces one for this run only ({@code on} = fxaa). Never saved.
      */
-    public boolean isAntiAliasingActive() {
-        return devOverride(AA_DEV, antiAliasingEnabled);
+    public String antiAliasingMode() {
+        String dev = AA_DEV.toLowerCase(java.util.Locale.ROOT);
+        if ("on".equals(dev) || "true".equals(dev)) return "fxaa";
+        if ("false".equals(dev)) return "off";
+        return indexOf(ANTI_ALIASING_MODES, dev) >= 0 ? dev : antiAliasing;
+    }
+
+    /**
+     * The tone curve this session ({@link #TONE_MAPPINGS}): the saved setting unless {@code -Dstonebreak.tonemap=
+     * aces|agx} forces one for this run only. Never saved.
+     */
+    public String toneMappingMode() {
+        String dev = TONEMAP_DEV.toLowerCase(java.util.Locale.ROOT);
+        return indexOf(TONE_MAPPINGS, dev) >= 0 ? dev : toneMapping;
+    }
+
+    private static int indexOf(String[] values, String value) {
+        for (int i = 0; i < values.length; i++) if (values[i].equals(value)) return i;
+        return -1;
     }
 
     private static boolean devOverride(String value, boolean saved) {
@@ -579,8 +608,24 @@ public class Settings {
         this.ambientOcclusionEnabled = ambientOcclusionEnabled;
     }
 
-    public void setAntiAliasingEnabled(boolean antiAliasingEnabled) {
-        this.antiAliasingEnabled = antiAliasingEnabled;
+    /** Sets the anti-aliasing mode (one of {@link #ANTI_ALIASING_MODES}; anything else is off). Applies live. */
+    public void setAntiAliasing(String mode) {
+        String m = mode == null ? "" : mode.toLowerCase(java.util.Locale.ROOT);
+        if (indexOf(ANTI_ALIASING_MODES, m) < 0) {
+            logger.warn("Invalid anti-aliasing mode '{}'; defaulting to off", mode);
+            m = "off";
+        }
+        this.antiAliasing = m;
+    }
+
+    /** Sets the tone curve (one of {@link #TONE_MAPPINGS}; anything else is ACES). Applies live. */
+    public void setToneMapping(String curve) {
+        String c = curve == null ? "" : curve.toLowerCase(java.util.Locale.ROOT);
+        if (indexOf(TONE_MAPPINGS, c) < 0) {
+            logger.warn("Invalid tone mapping '{}'; defaulting to aces", curve);
+            c = "aces";
+        }
+        this.toneMapping = c;
     }
 
     public void setShadowsEnabled(boolean shadowsEnabled) {

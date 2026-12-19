@@ -43,7 +43,8 @@ class SettingsPersistenceTest {
         s.setGodRaysEnabled(false);
         s.setBloomEnabled(false);
         s.setAmbientOcclusionEnabled(true);
-        s.setAntiAliasingEnabled(true);
+        s.setAntiAliasing("taa");
+        s.setToneMapping("agx");
         s.setShadowsEnabled(false);
         s.setPlayerNameTagsEnabled(false);
         s.setPauseSingleplayerWorld(true);
@@ -133,11 +134,32 @@ class SettingsPersistenceTest {
         assertEquals(first.toJson(), second.toJson());
     }
 
-    /** Ambient occlusion and anti-aliasing (the engine post stack, OpenMason #127) are off for a new player. */
+    /**
+     * Ambient occlusion and anti-aliasing (the engine post stack, OpenMason #127) are off for a new player, and the
+     * tone curve is ACES (the look the game always had).
+     */
     @Test
     void ambientOcclusionAndAntiAliasingStartOff() {
         Settings fresh = new Settings();
-        assertTrue(!fresh.getAmbientOcclusionEnabled() && !fresh.getAntiAliasingEnabled());
+        assertTrue(!fresh.getAmbientOcclusionEnabled());
+        assertEquals("off", fresh.getAntiAliasing());
+        assertEquals("aces", fresh.getToneMapping());
+    }
+
+    /** The modes persist by name; an unknown name falls back instead of breaking the setting. */
+    @Test
+    void antiAliasingAndToneMappingTakeOnlyTheirNames() {
+        Settings s = new Settings();
+        for (String mode : Settings.ANTI_ALIASING_MODES) {
+            s.setAntiAliasing(mode.toUpperCase(java.util.Locale.ROOT));
+            assertEquals(mode, s.getAntiAliasing());
+        }
+        s.setAntiAliasing("msaa");
+        assertEquals("off", s.getAntiAliasing());
+        s.setToneMapping("AgX");
+        assertEquals("agx", s.getToneMapping());
+        s.setToneMapping("reinhard");
+        assertEquals("aces", s.getToneMapping());
     }
 
     /**
@@ -147,8 +169,9 @@ class SettingsPersistenceTest {
     @Test
     void serialisedTreeHasOneFieldPerSetting() {
         ObjectNode tree = fullyPopulated().toJson();
-        assertEquals(47, tree.size());
-        assertTrue(tree.has("ambientOcclusionEnabled") && tree.has("antiAliasingEnabled"));
+        assertEquals(48, tree.size());
+        assertTrue(tree.has("ambientOcclusionEnabled") && tree.has("antiAliasing") && tree.has("toneMapping"));
+        assertTrue(!tree.has("antiAliasingEnabled"));
         assertTrue(tree.has("cosmeticShapes") && !tree.has("connectedShapes"));
         assertTrue(tree.has("verticalRenderDistance"));
         assertTrue(tree.has("preferredLook"));

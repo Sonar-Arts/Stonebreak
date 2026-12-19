@@ -194,6 +194,15 @@ public class WorldRenderer {
         this.postPipeline = postPipeline;
     }
 
+    /**
+     * The tone curve the post stack draws with ({@code PostFxSettings.TONEMAPPER_*}): the sky and the fog paint their
+     * colours as the screen shows them and take them back through its inverse.
+     */
+    public void setToneMapper(int toneMapper) {
+        skyRenderer.setToneMapper(toneMapper);
+        atmosphereFog.setToneMapper(toneMapper);
+    }
+
     public void renderWorld(World world, Player player, float totalTime) {
         // First person (#462): the arms' pose for this frame, before the lights, the rod line and the staff read it.
         updateFirstPersonPose(player);

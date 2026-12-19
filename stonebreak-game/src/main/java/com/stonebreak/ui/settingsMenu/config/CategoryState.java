@@ -18,7 +18,8 @@ public enum CategoryState {
     ADVANCED(3,
         group("LEVEL OF DETAIL", SettingType.LOD_ENABLED, SettingType.LOD_DISTANCE, SettingType.LOD_QUALITY),
         group("PARTICLES", SettingType.PARTICLES, SettingType.PARTICLE_DENSITY),
-        group("POST-PROCESSING", SettingType.AMBIENT_OCCLUSION, SettingType.ANTI_ALIASING)),
+        group("POST-PROCESSING", SettingType.AMBIENT_OCCLUSION, SettingType.ANTI_ALIASING,
+            SettingType.TONE_MAPPING)),
     EXTRAS(4,
         group("CROSSHAIR", SettingType.CROSSHAIR_STYLE, SettingType.CROSSHAIR_SIZE),
         group("HUD", SettingType.PLAYER_NAME_TAGS, SettingType.HIDE_ARM_WITH_HUD),
@@ -167,7 +168,8 @@ public enum CategoryState {
         COSMETIC_SHAPES(31),
         BLOOM(32),
         AMBIENT_OCCLUSION(33),
-        ANTI_ALIASING(34);
+        ANTI_ALIASING(34),
+        TONE_MAPPING(35);
         
         private final int index;
         

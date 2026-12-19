@@ -99,7 +99,10 @@ public final class InputHandler {
             case GOD_RAYS -> { if (direction != 0) actionHandler.toggleGodRays(); }
             case BLOOM -> { if (direction != 0) actionHandler.toggleBloom(); }
             case AMBIENT_OCCLUSION -> { if (direction != 0) actionHandler.toggleAmbientOcclusion(); }
-            case ANTI_ALIASING -> { if (direction != 0) actionHandler.toggleAntiAliasing(); }
+            case ANTI_ALIASING -> adjustChoice(stateManager.getAntiAliasingButton(),
+                SettingsConfig.ANTI_ALIASING_NAMES.length, direction, actionHandler::applyAntiAliasing);
+            case TONE_MAPPING -> adjustChoice(stateManager.getToneMappingButton(),
+                SettingsConfig.TONE_MAPPING_NAMES.length, direction, actionHandler::applyToneMapping);
             case SHADOWS -> { if (direction != 0) actionHandler.toggleShadows(); }
             case SHADOW_QUALITY -> adjustShadowQuality(direction);
             case SHADOW_DISTANCE -> adjustSlider(stateManager.getShadowDistanceSlider(), direction * SettingsConfig.SHADOW_DISTANCE_STEP);
@@ -159,6 +162,18 @@ public final class InputHandler {
             int next = Math.max(0, Math.min(max, currentIndex + direction));
             settings.setShadowQuality(SettingsConfig.SHADOW_QUALITY_VALUES[next]);
             stateManager.setSelectedShadowQualityIndex(next);
+            dropdown.setSelectedIndex(next);
+        }
+    }
+
+    /** Left / right on a dropdown row: moves the open list's highlight, else steps the setting itself. */
+    private void adjustChoice(MDropdown dropdown, int count, int direction, java.util.function.IntConsumer apply) {
+        if (direction == 0) return;
+        if (dropdown.isOpen()) {
+            dropdown.adjustSelection(direction);
+        } else {
+            int next = Math.max(0, Math.min(count - 1, dropdown.selectedIndex() + direction));
+            apply.accept(next);
             dropdown.setSelectedIndex(next);
         }
     }

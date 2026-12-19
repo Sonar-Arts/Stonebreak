@@ -29,17 +29,29 @@ public final class PostLook {
     static final float AO_FADE_END = 64f;
     static final int AO_QUALITY = 1;
 
-    // Anti-aliasing: FXAA at its high preset.
+    // Anti-aliasing: FXAA and SMAA at their high presets; TAA with the Catmull-Rom history.
     static final int AA_QUALITY = 2;
     static final float FXAA_SUBPIXEL = 0.75f;
+    // TAA keeps 90% of a still pixel's history each frame (about ten frames of supersampling).
+    static final float TAA_FEEDBACK = 0.9f;
+    // The first-person layer (arms, held item) is drawn into a depth slab at 0.10-0.15 blocks (FirstPersonView:
+    // the world near plane x 1.5); it moves with the camera, so TAA reads its history where it was on screen
+    // instead of reprojecting it as world. No world surface comes that close (the near plane is 0.1, collision
+    // keeps the eye farther from walls).
+    static final float TAA_NEAR = 0.2f;
 
     private PostLook() {
     }
 
-    /** The post stack's settings for these switches, from the engine's {@code defaults} (every effect off). */
+    /**
+     * The post stack's settings for these switches, from the engine's {@code defaults} (every effect off):
+     * {@code antiAliasing} one of {@code Settings.ANTI_ALIASING_MODES} (off, fxaa, smaa, taa), {@code toneMapping}
+     * one of {@code Settings.TONE_MAPPINGS} (aces, agx).
+     */
     public static PostFxSettings settings(PostFxSettings defaults, boolean bloom, boolean ambientOcclusion,
-                                          boolean antiAliasing) {
+                                          String antiAliasing, String toneMapping) {
         PostFxSettings s = defaults.copy();
+        s.tonemapper = toneMapper(toneMapping);
         s.bloom = bloom;
         s.bloomQuality = BLOOM_QUALITY;
         s.bloomThreshold = BLOOM_THRESHOLD;
@@ -55,9 +67,21 @@ public final class PostLook {
         s.aoBias = AO_BIAS;
         s.aoFadeStart = AO_FADE_START;
         s.aoFadeEnd = AO_FADE_END;
-        s.aa = antiAliasing ? PostFxSettings.AA_FXAA : PostFxSettings.AA_NONE;
+        s.aa = switch (antiAliasing == null ? "off" : antiAliasing) {
+            case "fxaa" -> PostFxSettings.AA_FXAA;
+            case "smaa" -> PostFxSettings.AA_SMAA;
+            case "taa" -> PostFxSettings.AA_TAA;
+            default -> PostFxSettings.AA_NONE;
+        };
         s.aaQuality = AA_QUALITY;
         s.fxaaSubpixel = FXAA_SUBPIXEL;
+        s.taaFeedback = TAA_FEEDBACK;
+        s.taaNear = TAA_NEAR;
         return s;
+    }
+
+    /** The engine's tone curve for a {@code Settings.TONE_MAPPINGS} name (ACES unless "agx"). */
+    public static int toneMapper(String toneMapping) {
+        return "agx".equals(toneMapping) ? PostFxSettings.TONEMAPPER_AGX : PostFxSettings.TONEMAPPER_ACES;
     }
 }
