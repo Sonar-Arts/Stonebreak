@@ -10,6 +10,7 @@ import org.lwjgl.opengl.GL30;
 
 import static org.lwjgl.opengl.GL11.*;
 
+import com.openmason.engine.rendering.lighting.MasonLights;
 import com.openmason.engine.rendering.shadow.CascadeCalculator;
 import com.openmason.engine.rendering.shadow.CascadedShadowMap;
 import com.openmason.engine.rendering.shadow.ShadowCascade;
@@ -41,34 +42,26 @@ public final class ShadowMapRenderer {
     /** Texture unit the shadow map array lives on (0=2D atlas, 1=block array). */
     public static final int SHADOW_TEXTURE_UNIT = 5;
 
-    /** Below this sun elevation (y of the sun direction) shadows are fully faded out. */
-    private static final float SUN_FADE_START = 0.02f;
-    /** Elevation span over which shadows fade in above {@link #SUN_FADE_START}. */
-    private static final float SUN_FADE_RANGE = 0.10f;
-    /** Light-direction dot below which the shadow light has jumped (sun → moon), not crept. */
-    private static final float KEY_JUMP_DOT = 0.99f;
-
     /**
-     * Frames between updates per cascade. Near shadows track the camera every
-     * frame; the mid and far cascades cover much larger, slower-changing volumes
-     * and tolerate a 2/4-frame refresh. Phases are offset so no frame re-renders
-     * more than two cascades.
+     * When each cascade re-renders (OpenMason #131, the engine's {@link MasonLights.SunSchedule}), on the game's
+     * values: shadows fade in from a key-light elevation of 0.02 over 0.10; a direction dot below 0.99 is a jump
+     * (sun to moon); near shadows track the camera every frame while the mid and far cascades, which cover much
+     * larger, slower-changing volumes, refresh every 2 / 4 frames on offset phases (no frame re-renders more than
+     * two); a stale cascade refreshes early when the camera moved 5% of its radius (at least a block) or turned
+     * past a 0.999 dot (~2.5 degrees).
      */
-    private static final int[] CASCADE_UPDATE_INTERVAL = {1, 2, 4};
-    private static final int[] CASCADE_UPDATE_PHASE = {0, 1, 2};
-    /** Camera translation (as a fraction of cascade radius) that forces an early refresh. */
-    private static final float STALE_MOVE_FRACTION = 0.05f;
-    /** Camera forward-vector dot below which a stale cascade refreshes early (~2.5°). */
-    private static final float STALE_TURN_DOT = 0.999f;
+    private static final MasonLights.SunSettings SCHEDULE = new MasonLights.SunSettings(
+            ShadowSettings.CASCADE_COUNT, new int[] {1, 2, 4, 1}, new int[] {0, 1, 2, 0},
+            0.05f, 1.0f, 0.999f, 0.02f, 0.10f, 0.99f);
 
     private ShadowSettings settings;
     private CascadedShadowMap shadowMap;
     private final CascadeCalculator calculator = new CascadeCalculator();
     private final ShadowCascade[] cascades = new ShadowCascade[ShadowSettings.CASCADE_COUNT];
     private final boolean[] updateMask = new boolean[ShadowSettings.CASCADE_COUNT];
-    private final org.joml.Vector3d[] lastUpdatePos = new org.joml.Vector3d[ShadowSettings.CASCADE_COUNT];
-    private final Vector3f[] lastUpdateFwd = new Vector3f[ShadowSettings.CASCADE_COUNT];
+    private final float[] radii = new float[ShadowSettings.CASCADE_COUNT];
     private final Vector3f cameraForward = new Vector3f();
+    private MasonLights.SunSchedule schedule;
     private final ShaderProgram depthShader;
     private final Matrix4f projectionMatrix;
     private final BlockTextureArray blockTextureArray;
@@ -76,8 +69,6 @@ public final class ShadowMapRenderer {
     private final int[] savedViewport = new int[4];
 
     private boolean active;
-    private boolean needsFullRefresh = true;
-    private long frameIndex;
     private float effectiveStrength;
     private String appliedQuality;
     private int appliedDistance;
@@ -92,8 +83,6 @@ public final class ShadowMapRenderer {
         this.shadowMap = new CascadedShadowMap(settings.resolution(), ShadowSettings.CASCADE_COUNT);
         for (int i = 0; i < cascades.length; i++) {
             cascades[i] = new ShadowCascade();
-            lastUpdatePos[i] = new org.joml.Vector3d();
-            lastUpdateFwd[i] = new Vector3f(0, 0, -1);
         }
         this.depthShader = ChunkShadowShader.create();
     }
@@ -125,7 +114,6 @@ public final class ShadowMapRenderer {
         settings = next;
         appliedQuality = quality;
         appliedDistance = distance;
-        needsFullRefresh = true;
         System.out.println("Shadow quality applied: " + quality + " (" + next.resolution()
                 + "px, " + distance + " blocks)");
     }
@@ -146,25 +134,21 @@ public final class ShadowMapRenderer {
             return;
         }
         com.stonebreak.config.Settings userSettings = com.stonebreak.config.Settings.getInstance();
-        if (!userSettings.getShadowsEnabled()) {
-            needsFullRefresh = true; // Map contents go stale while the pass is off.
-            return;
-        }
-        float elevationFade = Math.clamp((sunDirection.y - SUN_FADE_START) / SUN_FADE_RANGE, 0.0f, 1.0f);
-        if (elevationFade <= 0.0f) {
-            needsFullRefresh = true;
-            return; // Sun (or moon) below the horizon — no shadows.
-        }
+        if (schedule == null) schedule = MasonLights.SunSchedule.create(SCHEDULE);
+        boolean settingsChanged = !userSettings.getShadowQuality().equals(appliedQuality)
+                || userSettings.getShadowDistance() != appliedDistance;
+        // Off, or the sun (or moon) below the horizon: no shadows, and the map's contents go stale.
+        player.getViewMatrix().positiveZ(cameraForward).negate();
+        org.joml.Vector3d anchor = player.getPosition();
+        for (int i = 0; i < cascades.length; i++) radii[i] = cascades[i].radius;
+        MasonLights.SunPlan plan = schedule.schedule(userSettings.getShadowsEnabled(), settingsChanged,
+                sunDirection.x, sunDirection.y, sunDirection.z, cameraForward.x, cameraForward.y, cameraForward.z,
+                anchor.x, anchor.y, anchor.z, radii);
+        if (!plan.active()) return;
         refreshQualitySettings(userSettings);
-        effectiveStrength = settings.strength() * elevationFade;
-        // The light only creeps between frames, except when the key light hands
-        // over from the sun to the moon: then every cascade is from the wrong side.
-        if (sunDir.dot(sunDirection.x, sunDirection.y, sunDirection.z) < KEY_JUMP_DOT * sunDirection.length()) {
-            needsFullRefresh = true;
-        }
+        effectiveStrength = settings.strength() * plan.fade();
         sunDir.set(sunDirection).normalize();
-
-        computeUpdateMask(player);
+        for (int i = 0; i < cascades.length; i++) updateMask[i] = plan.update(i);
         // Cascades are fitted in RENDER space from the camera-relative view (small
         // floats at any world coordinate) while the texel snap stays anchored to the
         // absolute world (the engine computes the origin's light-space residue
@@ -225,11 +209,8 @@ public final class ShadowMapRenderer {
                         cascades[i].centerWorldExact, cascades[i].radius);
             }
 
-            lastUpdatePos[i].set(player.getPosition());
-            lastUpdateFwd[i].set(cameraForward);
         }
         shadowMap.endShadowPass();
-        frameIndex++;
 
         glDisable(GL_POLYGON_OFFSET_FILL);
         glPolygonOffset(0.0f, 0.0f);
@@ -257,36 +238,15 @@ public final class ShadowMapRenderer {
     /** Suspend receivers while a separate scene is drawn; refresh all cascades when the world resumes. */
     public void suspend() {
         active = false;
-        needsFullRefresh = true;
+        if (schedule != null) schedule.invalidate();
     }
 
     public boolean isActive() {
         return active;
     }
 
-    /**
-     * Decides which cascades re-render this frame. Each cascade refreshes on its
-     * staggered interval, but a stale cascade refreshes immediately if the camera
-     * moved or turned enough that its old fit could miss the current view — so
-     * savings accrue during normal play without visible lag during fast motion.
-     */
-    private void computeUpdateMask(Player player) {
-        player.getViewMatrix().positiveZ(cameraForward).negate();
-        org.joml.Vector3d pos = player.getPosition();
-        for (int i = 0; i < cascades.length; i++) {
-            if (needsFullRefresh || frameIndex % CASCADE_UPDATE_INTERVAL[i] == CASCADE_UPDATE_PHASE[i]) {
-                updateMask[i] = true;
-                continue;
-            }
-            float moved = (float) lastUpdatePos[i].distance(pos);
-            float turned = lastUpdateFwd[i].dot(cameraForward);
-            updateMask[i] = moved > Math.max(1.0f, cascades[i].radius * STALE_MOVE_FRACTION)
-                    || turned < STALE_TURN_DOT;
-        }
-        needsFullRefresh = false;
-    }
-
     public void cleanup() {
+        if (schedule != null) { schedule.close(); schedule = null; }
         shadowMap.close();
         depthShader.cleanup();
     }

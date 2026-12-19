@@ -2,14 +2,13 @@ package com.stonebreak.rendering.gameWorld.particles;
 
 import com.openmason.engine.rendering.particles.ParticleShaderExtension;
 import com.openmason.engine.rendering.shaders.ShaderResourceLoader;
-import com.stonebreak.rendering.lighting.PointLightGlsl;
 
 /**
  * The game's GLSL for the engine particle shader (Stonebreak#436), spliced into its vertex shader — both hooks run
  * per quad corner, never per fragment:
  * <ul>
  *   <li>{@code particleLight}: the scene ambient (already scaled for caves by the pass), plus this frame's torch
- *       point lights ({@code DynamicLights} uploads the same {@code u_pointLight*} arrays the world shader reads),
+ *       point lights (the engine's {@code MasonLights} block {@code DynamicLights} publishes, which the world shader reads),
  *       omnidirectional and unshadowed — particles are tiny and have no surface normal. Same falloff curve, the
  *       same daylight suppression and the same soft cap as {@code point_lights.glsl}.</li>
  *   <li>{@code particleColor}: the rain/snow fog (the engine's fog block, shared with every world surface) and
@@ -28,12 +27,13 @@ public final class ParticleShaderGlsl {
     static final String CLOUD_LAYERS = ShaderResourceLoader.load("/shaders/clouds/cloud_layers.glsl",
             path -> ParticleShaderGlsl.class.getResourceAsStream(path));
 
+    /** The engine's light block ({@code /shaders/lighting/light_block.glsl}): the frame's point lights. */
+    static final String LIGHT_BLOCK = ShaderResourceLoader.load("/shaders/lighting/light_block.glsl");
+
     static final String GLSL = """
             // ---- Stonebreak particle hooks (ParticleShaderGlsl) ----
-            #define SB_MAX_POINT_LIGHTS %d
-            uniform int u_pointLightCount;
-            uniform vec4 u_pointLightPos[SB_MAX_POINT_LIGHTS];   // xyz = render-space position, w = radius
-            uniform vec4 u_pointLightColor[SB_MAX_POINT_LIGHTS]; // rgb = colour * intensity
+            %s
+            #define SB_MAX_POINT_LIGHTS MAX_POINT_LIGHTS
             uniform float u_sbSkyExposure;   // how open to the sky the camera is (0 = cave, 1 = outdoors)
             uniform vec3 u_sbFogColor;       // what the far dissolve fades a particle into
             // clouds_in_front.glsl's inputs (CloudsInFront units); u_cloudsInFront false = no clouds this frame.
@@ -95,7 +95,7 @@ public final class ParticleShaderGlsl {
                 rgb = mix(rgb, u_sbFogColor * color.a, masonFogFar(toP));
                 return sbBehindClouds(vec4(rgb, color.a), renderPos);
             }
-            """.formatted(PointLightGlsl.MAX_LIGHTS, CLOUD_LAYERS, FOG);
+            """.formatted(LIGHT_BLOCK, CLOUD_LAYERS, FOG);
 
     private ParticleShaderGlsl() {
     }

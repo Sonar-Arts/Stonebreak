@@ -1,6 +1,6 @@
 package com.stonebreak.rendering.lighting;
 
-import com.openmason.engine.rendering.shadow.PointShadowProjection;
+import com.openmason.engine.rendering.lighting.MasonLights;
 import com.openmason.engine.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.anim.AnimatedBlockRegistry;
@@ -87,13 +87,13 @@ class BlockLightSourceTest {
         // Unturned, the mouth (the front) is on -Z; the light must be in the air cell in front of it,
         // or the furnace's own voxel occludes it in the shadow and bounce passes.
         assertEquals(FURNACE.z() - 1, (int) Math.floor(p.z));
-        assertTrue(FURNACE.z() - p.z > PointShadowProjection.NEAR, "clear of the face");
+        assertTrue(FURNACE.z() - p.z > MasonLights.PointShadowSettings.defaults().nearPlane(), "clear of the face");
 
         // Facing south (turned toward a placer south of it), the light moves with the mouth.
         when(world.getBlockFacing(FURNACE.x(), FURNACE.y(), FURNACE.z())).thenReturn(com.openmason.engine.model.Facing.SOUTH);
         Vector3f s = BlockLightSource.FURNACE.emitterPosition(world, FURNACE, new Vector3f());
         assertEquals(FURNACE.z() + 1, (int) Math.floor(s.z));
-        assertTrue(s.z - (FURNACE.z() + 1) > PointShadowProjection.NEAR, "clear of the face");
+        assertTrue(s.z - (FURNACE.z() + 1) > MasonLights.PointShadowSettings.defaults().nearPlane(), "clear of the face");
     }
 
     @Test

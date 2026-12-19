@@ -1,5 +1,7 @@
 package com.stonebreak.rendering.lighting;
 
+import com.openmason.engine.rendering.lighting.MasonLights;
+
 /**
  * How a point light glows: its tint, peak radiance and flicker pulse. Reach is not
  * part of a profile — every light shares {@link PointLightGlsl#RADIUS}, because the
@@ -18,20 +20,18 @@ package com.stonebreak.rendering.lighting;
  */
 public record LightProfile(float red, float green, float blue, float peak, float period, float floor) {
 
-    /** Intensity multiplier in {@code [floor, 1]} for the given loop-elapsed time. */
+    /** Intensity multiplier in {@code [floor, 1]} for the given loop-elapsed time (the engine's flicker). */
     public float intensity(float elapsed) {
-        return floor + (1f - floor) * pulse(elapsed);
+        return MasonLights.intensity(elapsed, period, floor);
     }
 
     /**
-     * The eased pulse in {@code [0, 1]} for the given loop-elapsed time: 0 at the loop ends, 1 at its midpoint.
-     * For the torch this is the ember's authored swell (the {@code flicker} clip's ease-in-out scale keys), so
-     * anything that follows it — the light, the ambient FX's {@code pulse} parameter — stays on the model's beat.
+     * The eased pulse in {@code [0, 1]} for the given loop-elapsed time: 0 at the loop ends, 1 at its midpoint
+     * (the engine's {@link MasonLights#pulse}, the same one the light block's intensity uses). For the torch this is
+     * the ember's authored swell (the {@code flicker} clip's ease-in-out scale keys), so anything that follows it —
+     * the light, the ambient FX's {@code pulse} parameter — stays on the model's beat.
      */
     public float pulse(float elapsed) {
-        float t = elapsed / period;
-        t -= (float) Math.floor(t);
-        float tri = t < 0.5f ? t * 2f : 2f - t * 2f;          // 0 → 1 → 0 across the loop
-        return tri * tri * (3f - 2f * tri);                     // ease-in-out
+        return MasonLights.pulse(elapsed, period);
     }
 }

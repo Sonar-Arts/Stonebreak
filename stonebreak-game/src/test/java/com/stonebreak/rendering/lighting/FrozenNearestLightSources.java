@@ -5,17 +5,22 @@ import com.stonebreak.mobs.entities.Entity;
 import java.util.Arrays;
 
 /**
- * Bounded, reusable nearest-source selection; no full-world sorting or candidate allocations.
+ * FROZEN COPY - never edit. {@code NearestLightSources} as it was before OpenMason #131 moved light selection into
+ * the engine ({@code git show HEAD:stonebreak-game/src/main/java/com/stonebreak/rendering/lighting/NearestLightSources.java}
+ * at the port, 2026-12-19); only the class name changed. {@link DynamicLightsParityTest} proves the native selection
+ * against it.
+ *
+ * <p>Bounded, reusable nearest-source selection; no full-world sorting or candidate allocations.
  * A source is either a placed light block or an entity holding a light (another player's torch).
  */
-final class NearestLightSources {
+final class FrozenNearestLightSources {
     private final BlockPos[] positions;
     private final Entity[] holders;
     private final float[] distances;
     private int size;
     private int limit;
 
-    NearestLightSources(int capacity) {
+    FrozenNearestLightSources(int capacity) {
         positions = new BlockPos[capacity];
         holders = new Entity[capacity];
         distances = new float[capacity];

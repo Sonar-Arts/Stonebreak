@@ -1,39 +1,23 @@
 package com.stonebreak.rendering.lighting;
 
-import com.openmason.engine.rendering.shaders.ShaderResourceLoader;
+import com.openmason.engine.rendering.lighting.MasonLights;
 
 /**
- * The dynamic point-light GLSL snippet as Java strings, for renderers that
- * assemble their shader source inline (the SBE entity renderer). File-backed
- * shaders include the same source directly:
- * {@code #include "/shaders/lighting/point_lights.glsl"}.
- *
- * <p>{@link #UNIFORMS} and {@link #FUNCTIONS} are split so the uniforms can be
- * declared ahead of any other shared block; both are loaded from the single
- * resource file so there is exactly one definition of the lighting math.
+ * The game's side of the engine's point lights (OpenMason #131): the shading GLSL is the engine's
+ * ({@code /shaders/lighting/point_lights.glsl}, {@link com.openmason.engine.rendering.lighting.PointLightGlsl}),
+ * spliced inline by renderers that assemble their shader source (the SBE entity renderer); file-backed shaders
+ * include it directly. What stays here is the game's value: every light's reach.
  */
 public final class PointLightGlsl {
 
-    public static final String PATH = "/shaders/lighting/point_lights.glsl";
-
-    /** Bounded nearest-light budget; every selected light has a shadow-map slot. */
-    public static final int MAX_LIGHTS = 16;
+    /** Near lights with a shadow and bounce slot (the engine block's {@code MAX_POINT_LIGHTS}). */
+    public static final int MAX_LIGHTS = MasonLights.MAX_NEAR;
 
     /** Reach of every point light, blocks; the shadow projection and bounce volumes are sized to it. */
     public static final float RADIUS = 9.5f;
 
-    public static final String UNIFORMS;
-    public static final String FUNCTIONS;
-
-    static {
-        String source = ShaderResourceLoader.load(PATH, path -> PointLightGlsl.class.getResourceAsStream(path));
-        int split = source.indexOf("vec3 pointLightContribution");
-        if (split < 0) {
-            throw new IllegalStateException("point_lights.glsl: missing pointLightContribution()");
-        }
-        UNIFORMS = source.substring(0, split) + "\n";
-        FUNCTIONS = source.substring(split) + "\n";
-    }
+    /** The engine's point_lights.glsl with its includes resolved (the light block, shadows, bounce). */
+    public static final String SOURCE = com.openmason.engine.rendering.lighting.PointLightGlsl.SOURCE;
 
     private PointLightGlsl() {}
 }
