@@ -66,22 +66,38 @@ class CubeVisibilityWalkTest {
                 assertTrue(visibility.missingY(i) <= 1, "only cubes below the surface are unknown");
             }
 
-            // Warm up (JIT + buffer growth), then the best window of frames must allocate nothing.
+            // Warm up (JIT + buffer growth), then the best window of frames must allocate nothing beyond what the
+            // engine's bare native walk allocates in this JVM. In a fresh JVM that is nothing; deep into the full
+            // suite the JDK's shared downcall adapters have seen every other test's native calls and no longer
+            // scalar-replace their temporaries, so the bare call itself allocates (~144 B, measured 2026-12-19:
+            // the meter alone costs ~850 B there). The walk must add nothing on top of it.
+            float[] planes = new float[24];
+            for (int p = 0; p < 6; p++) planes[p * 4 + 3] = 1f;
+            com.openmason.engine.voxel.world.VisibleCubeBuffers raw =
+                    new com.openmason.engine.voxel.world.VisibleCubeBuffers();
             for (int f = 0; f < 300; f++) {
                 visibility.update(voxels, regions, viewProj, camX, camY, camZ, 256);
+                voxels.visibleCubes(0, 3, 0, visibility.walkRadius(), planes, raw);
             }
             int grows = visibility.bufferGrowCount();
             long m0 = allocated();
             long meterCost = allocated() - m0;
             long best = Long.MAX_VALUE;
+            long bareBest = Long.MAX_VALUE;
             for (int w = 0; w < 5; w++) {
                 long before = allocated();
                 for (int f = 0; f < 50; f++) {
                     visibility.update(voxels, regions, viewProj, camX, camY, camZ, 256);
                 }
                 best = Math.min(best, Math.max(0L, allocated() - before - meterCost));
+                before = allocated();
+                for (int f = 0; f < 50; f++) {
+                    voxels.visibleCubes(0, 3, 0, visibility.walkRadius(), planes, raw);
+                }
+                bareBest = Math.min(bareBest, Math.max(0L, allocated() - before - meterCost));
             }
-            assertEquals(0L, best, "bytes allocated by the best window of 50 warm walks");
+            assertTrue(best <= bareBest, "bytes allocated by the best window of 50 warm walks: " + best
+                    + ", by 50 bare native walks: " + bareBest);
             assertEquals(grows, visibility.bufferGrowCount(), "steady walks never regrow the buffers");
         }
     }

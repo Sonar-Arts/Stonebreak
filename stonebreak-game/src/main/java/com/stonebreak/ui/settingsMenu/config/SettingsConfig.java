@@ -81,6 +81,17 @@ public final class SettingsConfig {
     public static final float MIN_LOD_DISTANCE = com.stonebreak.world.operations.WorldConfiguration.MIN_LOD_RANGE;
     public static final float MAX_LOD_DISTANCE = com.stonebreak.world.operations.WorldConfiguration.MAX_LOD_RANGE;
 
+    /** Anti-aliasing modes as the dropdown shows them, in {@code Settings.ANTI_ALIASING_MODES} order. */
+    public static final String[] ANTI_ALIASING_NAMES = {"Off", "FXAA", "SMAA", "TAA"};
+    /** Tone curves as the dropdown shows them, in {@code Settings.TONE_MAPPINGS} order. */
+    public static final String[] TONE_MAPPING_NAMES = {"ACES", "AgX"};
+
+    /** The index of {@code value} in {@code values}, 0 when absent. */
+    public static int indexOf(String[] values, String value) {
+        for (int i = 0; i < values.length; i++) if (values[i].equals(value)) return i;
+        return 0;
+    }
+
     /** Distant-terrain fidelity presets, in {@link com.stonebreak.world.fastlod.FastLodQuality} order. */
     public static final String[] LOD_QUALITY_VALUES;
     public static final String[] LOD_QUALITY_NAMES;

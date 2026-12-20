@@ -58,7 +58,8 @@ public class ActionHandler {
             case GOD_RAYS -> toggleGodRays();
             case BLOOM -> toggleBloom();
             case AMBIENT_OCCLUSION -> toggleAmbientOcclusion();
-            case ANTI_ALIASING -> toggleAntiAliasing();
+            case ANTI_ALIASING -> stateManager.getAntiAliasingButton().toggle();
+            case TONE_MAPPING -> stateManager.getToneMappingButton().toggle();
             case SHADOWS -> toggleShadows();
             case SHADOW_QUALITY -> stateManager.getShadowQualityButton().toggle();
             case SHADOW_DISTANCE -> {} // Shadow distance handled by mouse/keyboard interaction
@@ -346,9 +347,22 @@ public class ActionHandler {
         settings.setAmbientOcclusionEnabled(!settings.getAmbientOcclusionEnabled());
     }
 
-    /** Toggles anti-aliasing of the world image (FXAA). */
-    public void toggleAntiAliasing() {
-        settings.setAntiAliasingEnabled(!settings.getAntiAliasingEnabled());
+    /** The anti-aliasing dropdown's pick (off, FXAA, SMAA, TAA). Applies live. */
+    public void onAntiAliasingChange() {
+        applyAntiAliasing(stateManager.getAntiAliasingButton().selectedIndex());
+    }
+
+    public void applyAntiAliasing(int index) {
+        settings.setAntiAliasing(com.stonebreak.config.Settings.ANTI_ALIASING_MODES[index]);
+    }
+
+    /** The tone-mapping dropdown's pick (ACES, AgX). Applies live. */
+    public void onToneMappingChange() {
+        applyToneMapping(stateManager.getToneMappingButton().selectedIndex());
+    }
+
+    public void applyToneMapping(int index) {
+        settings.setToneMapping(com.stonebreak.config.Settings.TONE_MAPPINGS[index]);
     }
 
     /**

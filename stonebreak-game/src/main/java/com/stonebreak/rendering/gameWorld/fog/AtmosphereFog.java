@@ -25,6 +25,14 @@ public final class AtmosphereFog {
     private final MasonAtmosphere.Fog fog;
     private final FogFrame frame = new FogFrame();
 
+    /**
+     * The final pass's tone curve ({@code FogFrame.TONE_MAPPER_*}): fog colours authored as the screen shows them go
+     * through it and back. Set when the setting changes; kept across frames.
+     */
+    public void setToneMapper(int toneMapper) {
+        frame.toneMapper = toneMapper;
+    }
+
     /** Needs the GL context current. */
     public AtmosphereFog() {
         fog = MasonAtmosphere.createFog(BINDING);

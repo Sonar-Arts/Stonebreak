@@ -13,7 +13,14 @@ import com.openmason.engine.voxel.mms.mmsRegion.MmsRegionMeshHandle;
  */
 public final class CubeDraw {
 
+    private static final java.util.concurrent.atomic.AtomicLong IDENTITIES = new java.util.concurrent.atomic.AtomicLong();
+
     public final long cx, cy, cz;
+    /**
+     * This instance's mesh identity: unique per instance (never reused), so a remesh, an unload or a reload is
+     * a new identity. The engine's point-shadow terrain cache compares lists of them.
+     */
+    public final long identity = IDENTITIES.incrementAndGet();
     /** Mesh revision ({@code cv_gpu_mesh.revision}). */
     public final long revision;
     MmsRegionMeshHandle opaque;

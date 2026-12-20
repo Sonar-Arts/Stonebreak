@@ -1,10 +1,10 @@
 package com.stonebreak.rendering.gameWorld.shadow;
 
-import com.openmason.engine.rendering.shadow.CascadedShadowMap;
-import com.openmason.engine.rendering.shadow.PointShadowProjection;
+import com.openmason.engine.rendering.lighting.MasonLights;
 import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.openmason.engine.rendering.shaders.ShaderResourceLoader;
 import com.stonebreak.rendering.lighting.PointLightGlsl;
+import com.stonebreak.world.operations.WorldConfiguration;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.AfterEach;
@@ -17,19 +17,43 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL33.*;
 
-/** Real per-light depth maps + production lighting math, read back without 8-bit clipping. */
+/**
+ * Real per-light depth maps + production lighting math, read back without 8-bit clipping. The depth maps are drawn
+ * by the engine's native point-shadow pass ({@link MasonLights.PointShadows}, OpenMason #131) and the lights read
+ * from its {@code MasonLights} block, so a light's shadow and bounce slot is its index in the published list. Each
+ * "frame" plans the lights, draws the static scene into the cached terrain layers of refreshing lights and the moving
+ * object onto the live copies, then publishes the same list, as the game does every frame.
+ */
 class MultiLightShadowRenderTest {
     private static final float RADIUS = 9.5f;
+    /** The game's light-block values (DynamicLights): the soft cap and the ambient range of daylight suppression. */
+    private static final float SOFT_CAP = 0.95f, NIGHT_AMBIENT = 0.3f, DAY_AMBIENT = 1f;
     private static final Vector3f LEFT = new Vector3f(-2, 3, -2);
     private static final Vector3f RIGHT = new Vector3f(2, 3, -2);
     private static final Vector3f ALBEDO = new Vector3f(.8f, .6f, .4f);
     private static final Vector3f BASE = new Vector3f(.08f, .06f, .04f);
     private static final Vector3f OPEN = new Vector3f(0, 0, -3);
+    private static final Vector3f WARM = new Vector3f(1, .25f, .05f);
+    private static final Vector3f COOL = new Vector3f(.1f, .3f, 1);
+    private static final Vector3f WHITE = new Vector3f(1);
     private static final int LAST_SLOT = PointLightGlsl.MAX_LIGHTS - 1;
+    private static final int[] BOX_INDICES = {0,1,2, 0,2,3, 4,6,5, 4,7,6, 0,4,5, 0,5,1,
+            3,2,6, 3,6,7, 0,3,7, 0,7,4, 1,5,6, 1,6,2};
     private long window;
     private int vao, vbo, colorFbo, colorTexture;
     private ShaderProgram caster, receiver;
-    private CascadedShadowMap shadows;
+    private MasonLights.PointShadows shadows;
+    private MasonLights.Block block;
+    private MasonLights.Indirect indirect;
+
+    /** The published list, in slot order. */
+    private final Vector3f[] positions = new Vector3f[PointLightGlsl.MAX_LIGHTS];
+    private final Vector3f[] colors = new Vector3f[PointLightGlsl.MAX_LIGHTS];
+    private int lightCount;
+    /** Static geometry (cached per light) and the moving object (drawn every frame); null = none. */
+    private float[] terrain, object;
+    /** Whether the last frame redrew any light's cached terrain. */
+    private boolean lastFrameRefreshed;
 
     @BeforeEach
     void createContextAndScene() {
@@ -54,7 +78,8 @@ class MultiLightShadowRenderTest {
                 }
                 """);
         receiver.createFragmentShader("#version 330 core\n"
-                + ShaderResourceLoader.load(PointLightGlsl.PATH, p -> MultiLightShadowRenderTest.class.getResourceAsStream(p))
+                + ShaderResourceLoader.load("/shaders/lighting/point_lights.glsl",
+                        p -> MultiLightShadowRenderTest.class.getResourceAsStream(p))
                 + """
                 uniform vec3 samplePosition, sampleNormal, baseLight, albedo;
                 uniform float ambient, skyExposure, sunVisibility;
@@ -62,10 +87,12 @@ class MultiLightShadowRenderTest {
                 out vec4 color;
                 void main() {
                     if (composite == 2) {
+                        // The first and the last slot's visibility (the two sources of most tests).
+                        const int last = MAX_POINT_LIGHTS - 1;
                         color = vec4(pointShadowVisibility(samplePosition, sampleNormal,
                                 u_pointLightPos[0].xyz, 9.5, int(u_pointLightColor[0].w)),
                                 pointShadowVisibility(samplePosition, sampleNormal,
-                                u_pointLightPos[1].xyz, 9.5, int(u_pointLightColor[1].w)), 0, 1);
+                                u_pointLightPos[last].xyz, 9.5, int(u_pointLightColor[last].w)), 0, 1);
                         return;
                     }
                     vec3 torch = pointLightContribution(samplePosition, sampleNormal,
@@ -74,10 +101,10 @@ class MultiLightShadowRenderTest {
                 }
                 """);
         receiver.link();
+        block = MasonLights.Block.create(MasonLights.BINDING);
+        block.attach(receiver.getProgramId(), MasonLights.POINT_SHADOW_UNIT, MasonLights.INDIRECT_UNIT);
+        block.setFlags(true, false);
         receiver.bind();
-        receiver.setInt("u_pointShadowMap", 6);
-        receiver.setInt("u_pointIndirectMap", 8);
-        receiver.setInt("u_pointShadowsEnabled", 1);
         receiver.setFloat("ambient", .3f);
         receiver.setFloat("skyExposure", 1);
         receiver.setFloat("sunVisibility", 1);
@@ -94,7 +121,7 @@ class MultiLightShadowRenderTest {
         glVertexAttrib4f(5, 0, 0, 0, 1);
         glDisable(GL_CULL_FACE);
         glDisable(GL_BLEND);
-        shadows = new CascadedShadowMap(128, PointLightGlsl.MAX_LIGHTS * 6);
+        shadows = MasonLights.PointShadows.create(settings(128));
 
         colorTexture = glGenTextures();
         glBindTexture(GL_TEXTURE_2D, colorTexture);
@@ -112,7 +139,9 @@ class MultiLightShadowRenderTest {
     @AfterEach
     void cleanup() {
         if (window == 0) return;
+        if (indirect != null) indirect.close();
         if (shadows != null) shadows.close();
+        if (block != null) block.close();
         if (caster != null) caster.cleanup();
         if (receiver != null) receiver.cleanup();
         glDeleteFramebuffers(colorFbo);
@@ -124,6 +153,13 @@ class MultiLightShadowRenderTest {
         glfwDestroyWindow(window);
         glfwTerminate();
         assertEquals(GL_NO_ERROR, error);
+    }
+
+    /** The production pass settings ({@code TorchShadowRenderer}): its capacity, reach and caster bias. */
+    private static MasonLights.PointShadowSettings settings(int resolution) {
+        MasonLights.PointShadowSettings d = MasonLights.PointShadowSettings.defaults();
+        return new MasonLights.PointShadowSettings(PointLightGlsl.MAX_LIGHTS, resolution, RADIUS, d.nearPlane(),
+                WorldConfiguration.CUBE_EDGE, 1f, 1f);
     }
 
     @Test
@@ -159,15 +195,19 @@ class MultiLightShadowRenderTest {
 
         setLights(false, true, false);
         Vector3f rightOnly = sample(leftShadow, false);
-        setLights(true, true, true);
-        receiver.setInt("u_pointLightCount", 1);
-        assertColor(rightOnly, sample(leftShadow, false), "removing a source preserves the remaining source's shadow slot");
+        // The left source goes away: the right one is now the only light (slot 0), and its shadow follows it.
+        lightCount = 1;
+        positions[0] = new Vector3f(RIGHT);
+        colors[0] = new Vector3f(COOL);
+        frame();
+        assertColor(rightOnly, sample(leftShadow, false), "removing a source preserves the remaining source's shadow");
         assertColor(new Vector3f(), sample(rightShadow, false), "removed sources cannot leave residual illumination");
 
-        renderObject(10); // Same two sources, but the moving caster leaves their paths.
         setLights(true, true, false);
+        renderObject(10); // Same two sources, but the moving caster leaves their paths.
+        assertFalse(lastFrameRefreshed, "still sources keep their terrain cached; only the caster is redrawn");
         Vector3f moved = sample(leftShadow, false);
-        receiver.setInt("u_pointShadowsEnabled", 0);
+        block.setFlags(false, false);
         assertColor(sample(leftShadow, false), moved, "neither source retains the object's old shadow");
     }
 
@@ -178,12 +218,12 @@ class MultiLightShadowRenderTest {
         float[] room = {-3,0,-3, 3,0,-3, 3,4,-3, -3,4,-3,
                 -3,0,3, 3,0,3, 3,4,3, -3,4,3};
         for (int resolution : new int[]{128, 256, 512}) {
-            shadows.close();
-            shadows = new CascadedShadowMap(resolution, PointLightGlsl.MAX_LIGHTS * 6);
-            renderBox(room, left, right);
+            shadows.setSettings(settings(resolution));
+            terrain = boxVertices(room);
+            object = null;
+            setPair(left, right);
+            assertTrue(lastFrameRefreshed, "new settings redraw the cached terrain");
             receiver.bind();
-            setLight(0, left, new Vector3f(1), 0);
-            setLight(1, right, new Vector3f(1), LAST_SLOT);
             // Every surface in an empty convex room sees both sources. Include grazing
             // angles and cube-face transitions; receivers are also present in the depth map.
             for (int axis = 0; axis < 3; axis++) for (int side = 0; side < 2; side++) {
@@ -209,43 +249,47 @@ class MultiLightShadowRenderTest {
         setLights(true, false, false);
         Vector3f point = new Vector3f(1.5f, 0, 1.5f);
         assertColor(new Vector3f(), sample(point, false), "object blocks direct light");
-        int size = com.openmason.engine.rendering.lighting.IndirectLightAtlas.SIZE;
-        Vector3f origin = new Vector3f((float) Math.floor(LEFT.x) - 11,
-                (float) Math.floor(LEFT.y) - 11, (float) Math.floor(LEFT.z) - 11);
-        var volume = new com.openmason.engine.voxel.lighting.IndirectLightVolume(size);
+        int size = MasonLights.INDIRECT_SIZE;
+        indirect = MasonLights.Indirect.create(PointLightGlsl.MAX_LIGHTS);
+        assertTrue(indirect.check(0, LEFT.x, LEFT.y, LEFT.z, 1), "a new slot asks for its cells");
+        int ox = indirect.originX(), oy = indirect.originY(), oz = indirect.originZ();
+        assertEquals((int) Math.floor(LEFT.x) - 11, ox);
+        assertEquals((int) Math.floor(LEFT.y) - 11, oy);
+        assertEquals((int) Math.floor(LEFT.z) - 11, oz);
+        byte[] cells = new byte[MasonLights.INDIRECT_CELLS];
         for (int z = 0; z < size; z++) for (int y = 0; y < size; y++) for (int x = 0; x < size; x++) {
-            int wx = (int) origin.x + x, wy = (int) origin.y + y, wz = (int) origin.z + z;
+            int wx = ox + x, wy = oy + y, wz = oz + z;
             // Conservative voxelization of the box, plus the floor it stands on.
             boolean solid = wy < 0 || (wx >= -1 && wx <= 0 && wz >= -1 && wz <= 0 && wy < 2);
-            volume.setCell(x, y, z, solid, solid);
+            cells[(z * size + y) * size + x] = solid ? MasonLights.CELL_SOLID : MasonLights.CELL_OPEN;
         }
-        volume.rebuild(LEFT.x - origin.x, LEFT.y - origin.y, LEFT.z - origin.z, RADIUS);
-        try (var atlas = new com.openmason.engine.rendering.lighting.IndirectLightAtlas()) {
-            atlas.upload(0, volume.data());
-            atlas.upload(LAST_SLOT, new float[size * size * size]);
-            atlas.bind(8);
-            receiver.setInt("u_pointIndirectEnabled", 1);
-            Vector3f fill = sample(point, false);
-            assertTrue(fill.x > .0001f, "warm bounce reaches the direct shadow around the corner");
-            assertTrue(fill.x < .1f, "reflected light stays dim");
-            assertTrue(fill.x > fill.y && fill.y > fill.z, "bounce retains its source's warm color");
+        assertTrue(indirect.submit(0, cells, RADIUS));
+        // The last slot's source sees nothing to reflect off: its volume is dark.
+        assertTrue(indirect.check(LAST_SLOT, RIGHT.x, RIGHT.y, RIGHT.z, 1));
+        assertTrue(indirect.submit(LAST_SLOT, new byte[MasonLights.INDIRECT_CELLS], RADIUS));
+        indirect.bind(MasonLights.INDIRECT_UNIT);
+        block.setFlags(true, true);
+        Vector3f fill = sample(point, false);
+        assertTrue(fill.x > .0001f, "warm bounce reaches the direct shadow around the corner");
+        assertTrue(fill.x < .1f, "reflected light stays dim");
+        assertTrue(fill.x > fill.y && fill.y > fill.z, "bounce retains its source's warm color");
 
-            setLights(false, true, false);
-            Vector3f rightOnly = sample(point, false);
-            receiver.setInt("u_pointIndirectEnabled", 0);
-            assertColor(rightOnly, sample(point, false), "slot zero's bounce cannot leak into the other light");
+        setLights(false, true, false);
+        Vector3f rightOnly = sample(point, false);
+        block.setFlags(true, false);
+        assertColor(rightOnly, sample(point, false), "slot zero's bounce cannot leak into the other light");
 
-            // An unbroken wall must stop both seeding and propagation into its far side.
-            for (int z = 0; z < size; z++) for (int y = 0; y < size; y++) for (int x = 0; x < size; x++) {
-                boolean wall = origin.x + x == 0;
-                volume.setCell(x, y, z, wall, wall);
-            }
-            volume.rebuild(LEFT.x - origin.x, LEFT.y - origin.y, LEFT.z - origin.z, RADIUS);
-            atlas.upload(0, volume.data());
-            setLights(true, false, false);
-            receiver.setInt("u_pointIndirectEnabled", 1);
-            assertColor(new Vector3f(), sample(point, false), "no indirect light through a sealed wall");
+        // An unbroken wall must stop both seeding and propagation into its far side.
+        assertTrue(indirect.check(0, LEFT.x, LEFT.y, LEFT.z, 2), "a new world revision asks for the cells again");
+        for (int z = 0; z < size; z++) for (int y = 0; y < size; y++) for (int x = 0; x < size; x++) {
+            boolean wall = ox + x == 0;
+            cells[(z * size + y) * size + x] = wall ? MasonLights.CELL_SOLID : MasonLights.CELL_OPEN;
         }
+        assertTrue(indirect.submit(0, cells, RADIUS), "changed cells rebuild the volume");
+        indirect.bind(MasonLights.INDIRECT_UNIT);
+        setLights(true, false, false);
+        block.setFlags(true, true);
+        assertColor(new Vector3f(), sample(point, false), "no indirect light through a sealed wall");
     }
 
     @Test
@@ -259,9 +303,6 @@ class MultiLightShadowRenderTest {
         for (Vector3f[] lights : placements) {
             renderObject(0, lights[0], lights[1]);
             receiver.bind();
-            receiver.setInt("u_pointLightCount", 2);
-            setLight(0, lights[0], new Vector3f(1), 0);
-            setLight(1, lights[1], new Vector3f(1), LAST_SLOT);
             for (int x = -12; x <= 12; x++) {
                 for (int z = -12; z <= 12; z++) {
                     Vector3f point = new Vector3f(x * .25f, 0, z * .25f);
@@ -294,9 +335,6 @@ class MultiLightShadowRenderTest {
         Vector3f right = new Vector3f(1.5f, .6f, 0);
         renderObject(0, left, right);
         receiver.bind();
-        receiver.setInt("u_pointLightCount", 2);
-        setLight(0, left, new Vector3f(1), 0);
-        setLight(1, right, new Vector3f(1), LAST_SLOT);
         Vector3f[] points = {new Vector3f(-.45f, .8f, 0), new Vector3f(.45f, .8f, 0),
                 new Vector3f(0, .8f, -.45f), new Vector3f(0, .8f, .45f), new Vector3f(0, 1.6f, 0)};
         Vector3f[] normals = {new Vector3f(-1, 0, 0), new Vector3f(1, 0, 0),
@@ -311,10 +349,12 @@ class MultiLightShadowRenderTest {
 
     @Test
     void directLightDoesNotInventDiffuseFillOnBackFacingSurfaces() {
+        block.setFlags(false, false);
+        lightCount = 1;
+        positions[0] = new Vector3f(LEFT);
+        colors[0] = new Vector3f(WHITE);
+        frame();
         receiver.bind();
-        receiver.setInt("u_pointShadowsEnabled", 0);
-        receiver.setInt("u_pointLightCount", 1);
-        setLight(0, LEFT, new Vector3f(1), 0);
         Vector3f towardLight = new Vector3f(LEFT).sub(OPEN).normalize();
         receiver.setVec3("sampleNormal", towardLight);
         float facing = sample(OPEN, false).x;
@@ -344,14 +384,18 @@ class MultiLightShadowRenderTest {
 
     @Test
     void clusteredLightsApproachTheCeilingWithoutFlatteningShadowContrast() {
-        receiver.bind();
-        receiver.setInt("u_pointShadowsEnabled", 0);
-        for (int i = 0; i < PointLightGlsl.MAX_LIGHTS; i++) setLight(i, LEFT, new Vector3f(4), 0);
-        receiver.setInt("u_pointLightCount", 0);
+        block.setFlags(false, false);
+        for (int i = 0; i < PointLightGlsl.MAX_LIGHTS; i++) {
+            positions[i] = new Vector3f(LEFT);
+            colors[i] = new Vector3f(4);
+        }
+        lightCount = 0;
+        frame();
         assertColor(BASE, sample(OPEN, true), "no lights preserve the base lighting");
         Vector3f previous = new Vector3f(BASE);
         for (int count : new int[]{1, 2, 3, PointLightGlsl.MAX_LIGHTS}) {
-            receiver.setInt("u_pointLightCount", count);
+            lightCount = count;
+            frame();
             Vector3f current = sample(OPEN, true);
             for (int channel = 0; channel < 3; channel++) {
                 assertTrue(current.get(channel) > previous.get(channel) + .0001f,
@@ -361,6 +405,7 @@ class MultiLightShadowRenderTest {
             previous.set(current);
         }
         Vector3f brightSun = new Vector3f(.9f, .8f, .5f);
+        receiver.bind();
         receiver.setVec3("baseLight", brightSun);
         assertColor(brightSun, sample(OPEN, true), "torches cannot darken existing brighter sunlight");
     }
@@ -368,8 +413,9 @@ class MultiLightShadowRenderTest {
     @Test
     void sunlightAndTorchShadowsStayIndependent() {
         setLights(true, true, false);
-        receiver.setInt("u_pointShadowsEnabled", 0);
+        block.setFlags(false, false);
         Vector3f night = sample(OPEN, false);
+        receiver.bind();
         receiver.setFloat("ambient", 1);
         assertColor(new Vector3f(), sample(OPEN, false), "direct noon sunlight suppresses torch boost");
         assertColor(BASE, sample(OPEN, true), "torch suppression preserves existing sunlight");
@@ -382,17 +428,83 @@ class MultiLightShadowRenderTest {
         assertColor(night, sample(OPEN, false), "caves receive torchlight regardless of time of day");
     }
 
+    /**
+     * The two sources in the first and the last slot (also exercising the last shadow / bounce slot), lit or dark;
+     * {@code reverse} swaps their slots. Distinct colors expose cross-source shadow/slot errors.
+     */
     private void setLights(boolean left, boolean right, boolean reverse) {
-        receiver.bind();
-        receiver.setInt("u_pointLightCount", 2);
-        // Distinct colors expose cross-source shadow/slot errors; also exercise the last atlas slot.
-        setLight(reverse ? 1 : 0, LEFT, left ? new Vector3f(1, .25f, .05f) : new Vector3f(), 0);
-        setLight(reverse ? 0 : 1, RIGHT, right ? new Vector3f(.1f, .3f, 1) : new Vector3f(), LAST_SLOT);
+        place(reverse ? RIGHT : LEFT, reverse ? LEFT : RIGHT);
+        colors[reverse ? LAST_SLOT : 0] = left ? new Vector3f(WARM) : new Vector3f();
+        colors[reverse ? 0 : LAST_SLOT] = right ? new Vector3f(COOL) : new Vector3f();
+        frame();
     }
 
-    private void setLight(int index, Vector3f position, Vector3f color, int slot) {
-        receiver.setVec4("u_pointLightPos[" + index + "]", new org.joml.Vector4f(position, RADIUS));
-        receiver.setVec4("u_pointLightColor[" + index + "]", new org.joml.Vector4f(color, slot));
+    /** White sources at {@code first} (slot 0) and {@code last} (the last slot). */
+    private void setPair(Vector3f first, Vector3f last) {
+        place(first, last);
+        frame();
+    }
+
+    /**
+     * A full list: {@code first} in slot 0, {@code last} in the last slot, both white; the slots between hold dark
+     * lights parked out of the scene's reach.
+     */
+    private void place(Vector3f first, Vector3f last) {
+        lightCount = PointLightGlsl.MAX_LIGHTS;
+        for (int i = 0; i < lightCount; i++) {
+            positions[i] = new Vector3f(0, 40 + 2 * i, 0);
+            colors[i] = new Vector3f();
+        }
+        positions[0] = new Vector3f(first);
+        positions[LAST_SLOT] = new Vector3f(last);
+        colors[0] = new Vector3f(WHITE);
+        colors[LAST_SLOT] = new Vector3f(WHITE);
+    }
+
+    /**
+     * One frame: plans the lights' shadows, draws the static scene into the cached terrain of refreshing lights and
+     * the moving object onto every face's live copy, and publishes the same list (slot = index).
+     */
+    private void frame() {
+        lastFrameRefreshed = false;
+        if (lightCount > 0) {
+            float[] render = new float[lightCount * 3];
+            for (int i = 0; i < lightCount; i++) {
+                render[i * 3] = positions[i].x;
+                render[i * 3 + 1] = positions[i].y;
+                render[i * 3 + 2] = positions[i].z;
+            }
+            shadows.clearCubes();
+            shadows.clearCasters();
+            shadows.plan(0, 0, 0, render, lightCount);
+            shadows.begin();
+            try {
+                for (int i = 0; i < lightCount; i++) {
+                    for (int face = 0; face < MasonLights.SHADOW_FACES; face++) {
+                        MasonLights.View plan = shadows.view(i, face);
+                        Matrix4f viewProjection = new Matrix4f().set(plan.viewProjection());
+                        assertEquals(i * MasonLights.SHADOW_FACES + face, plan.layer());
+                        if (plan.refresh()) {
+                            lastFrameRefreshed = true;
+                            shadows.terrain(i, face);
+                            if (terrain != null) drawBox(terrain, viewProjection);
+                        }
+                        shadows.casters(i, face);
+                        if (object != null) drawBox(object, viewProjection);
+                    }
+                }
+            } finally {
+                shadows.end(MasonLights.POINT_SHADOW_UNIT);
+            }
+        }
+        block.clearLights();
+        for (int i = 0; i < lightCount; i++) {
+            Vector3f p = positions[i], c = colors[i];
+            // Peak 1 and a flat flicker (floor 1): the block carries exactly the color.
+            block.addLight(p.x, p.y, p.z, c.x, c.y, c.z, 1f, 1f, 1f, 0f, false);
+        }
+        block.publish(0, 0, 0, RADIUS, SOFT_CAP, NIGHT_AMBIENT, DAY_AMBIENT);
+        for (int i = 0; i < lightCount; i++) assertEquals(i, block.slot(i), "a near light's slot is its index");
     }
 
     private Vector3f sample(Vector3f position, boolean composite) {
@@ -416,40 +528,37 @@ class MultiLightShadowRenderTest {
         renderObject(offsetX, LEFT, RIGHT);
     }
 
+    /** One world-space box, drawn unchanged from both lights' perspectives as the frame's moving caster. */
     private void renderObject(float offsetX, Vector3f left, Vector3f right) {
-        // One world-space box, rendered unchanged from both lights' perspectives.
         float[] corners = {-.45f, 0, -.45f, .45f, 0, -.45f, .45f, 1.6f, -.45f, -.45f, 1.6f, -.45f,
                 -.45f, 0, .45f, .45f, 0, .45f, .45f, 1.6f, .45f, -.45f, 1.6f, .45f};
         for (int i = 0; i < corners.length; i += 3) corners[i] += offsetX;
-        renderBox(corners, left, right);
+        object = boxVertices(corners);
+        Vector3f[] keepColors = colors.clone();
+        boolean samePair = lightCount == PointLightGlsl.MAX_LIGHTS && left.equals(positions[0])
+                && right.equals(positions[LAST_SLOT]);
+        place(left, right);
+        if (samePair) System.arraycopy(keepColors, 0, colors, 0, colors.length);
+        frame();
     }
 
-    private void renderBox(float[] corners, Vector3f left, Vector3f right) {
-        int[] indices = {0,1,2, 0,2,3, 4,6,5, 4,7,6, 0,4,5, 0,5,1,
-                3,2,6, 3,6,7, 0,3,7, 0,7,4, 1,5,6, 1,6,2};
-        float[] vertices = new float[indices.length * 3];
-        for (int i = 0; i < indices.length; i++) {
-            for (int axis = 0; axis < 3; axis++) vertices[i * 3 + axis] = corners[indices[i] * 3 + axis];
+    private static float[] boxVertices(float[] corners) {
+        float[] vertices = new float[BOX_INDICES.length * 3];
+        for (int i = 0; i < BOX_INDICES.length; i++) {
+            for (int axis = 0; axis < 3; axis++) vertices[i * 3 + axis] = corners[BOX_INDICES[i] * 3 + axis];
         }
+        return vertices;
+    }
+
+    /** Draws a box into the bound depth layer with the production caster shader (the pass sets the caster bias). */
+    private void drawBox(float[] vertices, Matrix4f viewProjection) {
         glBindBuffer(GL_ARRAY_BUFFER, vbo);
         glBufferData(GL_ARRAY_BUFFER, vertices, GL_STREAM_DRAW);
         glEnable(GL_DEPTH_TEST);
         glDepthMask(true);
-        // Match the production TorchShadowRenderer's caster bias as well as its shader.
-        glEnable(GL_POLYGON_OFFSET_FILL);
-        glPolygonOffset(1f, 1f);
         caster.bind();
-        Matrix4f projection = PointShadowProjection.projection(RADIUS, new Matrix4f());
-        for (int source = 0; source < 2; source++) {
-            int slot = source == 0 ? 0 : LAST_SLOT;
-            for (int face = 0; face < 6; face++) {
-                shadows.beginCascade(slot * 6 + face);
-                Matrix4f view = PointShadowProjection.view(source == 0 ? left : right, face, new Matrix4f());
-                caster.setUniform("u_lightViewProj", new Matrix4f(projection).mul(view));
-                glDrawArrays(GL_TRIANGLES, 0, indices.length);
-            }
-        }
-        shadows.bindForSampling(6);
+        caster.setUniform("u_lightViewProj", viewProjection);
+        glDrawArrays(GL_TRIANGLES, 0, BOX_INDICES.length);
     }
 
     private static void assertColor(Vector3f expected, Vector3f actual, String message) {

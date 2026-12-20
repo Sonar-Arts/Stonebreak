@@ -1,10 +1,10 @@
 package com.stonebreak.rendering.gameWorld.shadow;
 
-import com.openmason.engine.rendering.shadow.CascadedShadowMap;
-import com.openmason.engine.rendering.shadow.PointShadowProjection;
+import com.openmason.engine.rendering.lighting.MasonLights;
 import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.openmason.engine.rendering.shaders.ShaderResourceLoader;
 import com.stonebreak.rendering.models.entities.SbeEntityRenderer;
+import com.stonebreak.world.operations.WorldConfiguration;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
@@ -16,8 +16,14 @@ import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL33.*;
 import static org.mockito.Mockito.*;
 
-/** Opt-in hidden-window GL proof, including production shader compilation and depth-copy behavior. */
+/**
+ * Opt-in hidden-window GL proof, including production shader compilation and depth-copy behavior. The depth views,
+ * the cached terrain layers and the live caster copies are the engine's native pass ({@link MasonLights.PointShadows},
+ * OpenMason #131); the receivers read the engine's light block ({@link MasonLights.Block}).
+ */
 class TorchShadowRenderTest {
+    private static final float RADIUS = 9.5f;
+
     @Test
     void allDirectionsOccludeAndMovingShadowsDoNotLeaveTrails() {
         assumeTrue(Boolean.getBoolean("stonebreak.lighting.gl"));
@@ -37,6 +43,8 @@ class TorchShadowRenderTest {
             verifyLiveCasterScheduling();
             assertEquals(GL_NO_ERROR, glGetError());
         } finally {
+            // The shared block's buffer dies with this context: let the next context create its own.
+            if (MasonLights.isAvailable()) MasonLights.Block.shared().close();
             GL.setCapabilities(null);
             glfwDestroyWindow(window);
             glfwTerminate();
@@ -56,6 +64,7 @@ class TorchShadowRenderTest {
         boolean enabled = settings.getShadowsEnabled();
         String quality = settings.getShadowQuality();
         ShaderProgram receiver = new ShaderProgram();
+        float[] block = new float[MasonLights.BLOCK_FLOATS];
         try (TorchShadowRenderer renderer = new TorchShadowRenderer(textures)) {
             settings.setShadowsEnabled(true);
             settings.setShadowQuality("LOW");
@@ -78,8 +87,10 @@ class TorchShadowRenderTest {
                 assertEquals(0, glGetInteger(GL_DRAW_FRAMEBUFFER_BINDING));
                 receiver.bind();
                 com.stonebreak.rendering.lighting.DynamicLights.applyTo(receiver);
-                assertEquals(1, glGetUniformi(receiver.getProgramId(), glGetUniformLocation(receiver.getProgramId(), "u_pointLightCount")));
-                assertEquals(1, glGetUniformi(receiver.getProgramId(), glGetUniformLocation(receiver.getProgramId(), "u_pointShadowsEnabled")));
+                assertAttached(receiver, MasonLights.Block.shared());
+                MasonLights.Block.shared().readBlock(block);
+                assertEquals(1, header(block, 0), "u_pointLightCount");
+                assertEquals(1, header(block, 2), "u_pointShadowsEnabled");
                 receiver.unbind();
             }
             // The stationary light/terrain is cached on frame two, but moving actors still
@@ -91,7 +102,8 @@ class TorchShadowRenderTest {
             renderer.render(world, null, entities, animated, 2);
             receiver.bind();
             com.stonebreak.rendering.lighting.DynamicLights.applyTo(receiver);
-            assertEquals(0, glGetUniformi(receiver.getProgramId(), glGetUniformLocation(receiver.getProgramId(), "u_pointShadowsEnabled")));
+            MasonLights.Block.shared().readBlock(block);
+            assertEquals(0, header(block, 2), "u_pointShadowsEnabled");
         } finally {
             receiver.cleanup();
             settings.setShadowsEnabled(enabled);
@@ -100,15 +112,36 @@ class TorchShadowRenderTest {
         }
     }
 
+    /** Header int {@code i} of the block (x near count, y far count, z shadows, w bounce): int bits in a float slot. */
+    private static int header(float[] block, int i) {
+        return Float.floatToRawIntBits(block[i]);
+    }
+
+    /** The program reads its lights from the block's binding point, and that point holds the block's buffer. */
+    private static void assertAttached(ShaderProgram program, MasonLights.Block block) {
+        int index = glGetUniformBlockIndex(program.getProgramId(), "MasonLights");
+        assertNotEquals(GL_INVALID_INDEX, index, "receiver declares the MasonLights block");
+        assertEquals(MasonLights.BINDING,
+                glGetActiveUniformBlocki(program.getProgramId(), index, GL_UNIFORM_BLOCK_BINDING));
+        assertEquals(block.buffer(), glGetIntegeri(GL_UNIFORM_BUFFER_BINDING, MasonLights.BINDING));
+    }
+
     private static void compileReceivers() {
-        for (String name : new String[]{"world/world", "water/water"}) {
-            ShaderProgram shader = new ShaderProgram();
-            try {
-                shader.createVertexShader(resource("/shaders/" + name + ".vert"));
-                shader.createFragmentShader(resource("/shaders/" + name + ".frag"));
-                shader.link();
-            } finally { shader.cleanup(); }
-        }
+        ShaderProgram world = new ShaderProgram();
+        try {
+            world.createVertexShader(resource("/shaders/world/world.vert"));
+            world.createFragmentShader(resource("/shaders/world/world.frag"));
+            world.link();
+        } finally { world.cleanup(); }
+        // The water program is the engine's (OM#124) with the game's host hooks, as WaterRenderer builds it.
+        ShaderProgram water = new ShaderProgram();
+        try {
+            water.createVertexShader(com.openmason.engine.voxel.mms.mmsCore.MmsWaterShader.vertexSource());
+            water.createFragmentShader(com.openmason.engine.rendering.water.WaterShaderSource.fragment(
+                    new com.openmason.engine.rendering.water.WaterShaderExtension(
+                            resource("/shaders/world/water_host.glsl"))));
+            water.link();
+        } finally { water.cleanup(); }
         SbeEntityRenderer entities = new SbeEntityRenderer();
         try { entities.initialize(); } finally { entities.cleanup(); }
     }
@@ -117,12 +150,37 @@ class TorchShadowRenderTest {
         return ShaderResourceLoader.load(path, p -> TorchShadowRenderTest.class.getResourceAsStream(p));
     }
 
+    /** The production pass settings ({@code TorchShadowRenderer}) for one light at LOW quality. */
+    private static MasonLights.PointShadowSettings settings() {
+        MasonLights.PointShadowSettings d = MasonLights.PointShadowSettings.defaults();
+        return new MasonLights.PointShadowSettings(1, 128, RADIUS, d.nearPlane(), WorldConfiguration.CUBE_EDGE, 1f, 1f);
+    }
+
+    /** The documented face view: lookAt(light, light + axis, up) for +X, -X, +Y, -Y, +Z, -Z. */
+    private static Matrix4f referenceView(Vector3f p, int face) {
+        Matrix4f out = new Matrix4f();
+        return switch (face) {
+            case 0 -> out.setLookAt(p.x, p.y, p.z, p.x + 1, p.y, p.z, 0, -1, 0);
+            case 1 -> out.setLookAt(p.x, p.y, p.z, p.x - 1, p.y, p.z, 0, -1, 0);
+            case 2 -> out.setLookAt(p.x, p.y, p.z, p.x, p.y + 1, p.z, 0, 0, 1);
+            case 3 -> out.setLookAt(p.x, p.y, p.z, p.x, p.y - 1, p.z, 0, 0, -1);
+            case 4 -> out.setLookAt(p.x, p.y, p.z, p.x, p.y, p.z + 1, 0, -1, 0);
+            case 5 -> out.setLookAt(p.x, p.y, p.z, p.x, p.y, p.z - 1, 0, -1, 0);
+            default -> throw new IllegalArgumentException("face " + face);
+        };
+    }
+
+    private static void assertMatrix(Matrix4f expected, Matrix4f actual, String message) {
+        float[] e = expected.get(new float[16]), a = actual.get(new float[16]);
+        for (int i = 0; i < 16; i++) assertEquals(e[i], a[i], 1e-5f, message + " element " + i);
+    }
+
     private static void verifyDepthAndMotion() {
         ShaderProgram caster = ChunkShadowShader.create();
         ShaderProgram receiver = new ShaderProgram();
         int vao = glGenVertexArrays(), vbo = glGenBuffers();
-        try (CascadedShadowMap terrain = new CascadedShadowMap(128, 6);
-             CascadedShadowMap live = new CascadedShadowMap(128, 6)) {
+        try (MasonLights.PointShadows shadows = MasonLights.PointShadows.create(settings());
+             MasonLights.Block block = MasonLights.Block.create(MasonLights.BINDING)) {
             receiver.createVertexShader("""
                     #version 330 core
                     void main() {
@@ -142,9 +200,9 @@ class TorchShadowRenderTest {
                     }
                     """);
             receiver.link();
-            receiver.bind();
-            receiver.setInt("u_pointShadowMap", 6);
-            receiver.setInt("u_pointShadowsEnabled", 1);
+            block.attach(receiver.getProgramId(), MasonLights.POINT_SHADOW_UNIT, MasonLights.INDIRECT_UNIT);
+            block.publish(0, 0, 0, RADIUS, 0.95f, 0.3f, 1f);
+            block.setFlags(true, false);
             glBindVertexArray(vao);
             glBindBuffer(GL_ARRAY_BUFFER, vbo);
             glVertexAttribPointer(0, 3, GL_FLOAT, false, 0, 0);
@@ -152,16 +210,30 @@ class TorchShadowRenderTest {
             glVertexAttrib4f(5, 0, 0, 0, 1); // production attribute-based position path
             glDisable(GL_CULL_FACE);
             glDisable(GL_BLEND);
-            Matrix4f projection = PointShadowProjection.projection(9.5f, new Matrix4f());
             Vector3f origin = new Vector3f();
-            for (int face = 0; face < 6; face++) {
-                terrain.beginCascade(face);
-                drawBlocker(caster, projection, PointShadowProjection.view(origin, face, new Matrix4f()), 1f);
-                terrain.copyLayerTo(face, live);
+            float[] light = {origin.x, origin.y, origin.z};
+            Matrix4f projection = new Matrix4f().setPerspective((float) Math.PI / 2f, 1f, 0.05f, RADIUS);
+            Matrix4f[] views = new Matrix4f[MasonLights.SHADOW_FACES];
+
+            // Frame 1: the light has no cached terrain, so every face redraws it (the stationary wall).
+            shadows.plan(0, 0, 0, light, 1);
+            shadows.begin();
+            for (int face = 0; face < MasonLights.SHADOW_FACES; face++) {
+                MasonLights.View plan = shadows.view(0, face);
+                assertTrue(plan.refresh(), "first frame draws face " + face + "'s terrain");
+                assertEquals(face, plan.layer());
+                views[face] = new Matrix4f().set(plan.view());
+                assertMatrix(referenceView(origin, face), views[face], "view of face " + face);
+                assertMatrix(projection, new Matrix4f().set(plan.projection()), "projection of face " + face);
+                Matrix4f viewProjection = new Matrix4f().set(plan.viewProjection());
+                assertMatrix(new Matrix4f(projection).mul(views[face]), viewProjection, "view-projection " + face);
+                shadows.terrain(0, face);
+                drawBlocker(caster, viewProjection, views[face], 1f);
+                shadows.casters(0, face);
             }
-            live.bindForSampling(6);
+            shadows.end(MasonLights.POINT_SHADOW_UNIT);
             for (int face = 0; face < 6; face++) {
-                Matrix4f inverse = PointShadowProjection.view(origin, face, new Matrix4f()).invert();
+                Matrix4f inverse = new Matrix4f(views[face]).invert();
                 assertVisibility(receiver, inverse.transformPosition(new Vector3f(0, 0, -3)), false);
                 assertVisibility(receiver, inverse.transformPosition(new Vector3f(0, 0, -1)), true);
                 assertVisibility(receiver, inverse.transformPosition(new Vector3f(2.7f, 0, -3)), true);
@@ -170,18 +242,19 @@ class TorchShadowRenderTest {
                         "finite filtering footprint softens the silhouette on face " + face);
             }
 
-            // A moving caster now covers the previously open edge of +X. Re-copying terrain
-            // next frame must erase its old shadow while preserving the stationary wall.
-            Matrix4f view = PointShadowProjection.view(origin, 0, new Matrix4f());
-            terrain.copyLayerTo(0, live);
-            drawBlocker(caster, projection, view, 2f);
-            Vector3f edge = new Matrix4f(view).invert().transformPosition(new Vector3f(2.7f, 0, -3));
+            // Frame 2: a moving caster now covers the previously open edge of +X, drawn onto a copy of the
+            // cached terrain (which is not redrawn: the light did not move).
+            long refreshes = shadows.refreshes();
+            Vector3f edge = new Matrix4f(views[0]).invert().transformPosition(new Vector3f(2.7f, 0, -3));
+            renderCasterFrame(shadows, light, caster, 2f);
             assertVisibility(receiver, edge, false);
-            terrain.copyLayerTo(0, live);
+            // Frame 3: the caster left. Re-copying the cached terrain must erase its old shadow while
+            // preserving the stationary wall.
+            renderCasterFrame(shadows, light, caster, 0f);
+            assertEquals(refreshes, shadows.refreshes(), "the stationary terrain stays cached");
             assertVisibility(receiver, edge, true);
             assertVisibility(receiver, new Vector3f(3, 0, 0), false);
-            receiver.bind();
-            receiver.setInt("u_pointShadowsEnabled", 0);
+            block.setFlags(false, false);
             assertVisibility(receiver, new Vector3f(3, 0, 0), true);
         } finally {
             glBindVertexArray(0);
@@ -192,7 +265,23 @@ class TorchShadowRenderTest {
         }
     }
 
-    private static void drawBlocker(ShaderProgram caster, Matrix4f projection, Matrix4f view, float halfSize) {
+    /** A frame with a cached light: every face copies its terrain, the +X face also gets the moving caster. */
+    private static void renderCasterFrame(MasonLights.PointShadows shadows, float[] light, ShaderProgram caster,
+                                          float halfSize) {
+        shadows.plan(0, 0, 0, light, 1);
+        shadows.begin();
+        for (int face = 0; face < MasonLights.SHADOW_FACES; face++) {
+            MasonLights.View plan = shadows.view(0, face);
+            assertFalse(plan.refresh(), "a still light keeps face " + face + "'s terrain cached");
+            Matrix4f view = new Matrix4f().set(plan.view());
+            Matrix4f viewProjection = new Matrix4f().set(plan.viewProjection());
+            shadows.casters(0, face);
+            if (face == 0 && halfSize > 0) drawBlocker(caster, viewProjection, view, halfSize);
+        }
+        shadows.end(MasonLights.POINT_SHADOW_UNIT);
+    }
+
+    private static void drawBlocker(ShaderProgram caster, Matrix4f viewProjection, Matrix4f view, float halfSize) {
         Matrix4f inverse = new Matrix4f(view).invert();
         float[] vertices = new float[18];
         int[] corners = {0, 1, 2, 0, 2, 3};
@@ -206,7 +295,7 @@ class TorchShadowRenderTest {
         glEnable(GL_DEPTH_TEST);
         glDepthMask(true);
         caster.bind();
-        caster.setUniform("u_lightViewProj", new Matrix4f(projection).mul(view));
+        caster.setUniform("u_lightViewProj", viewProjection);
         glDrawArrays(GL_TRIANGLES, 0, 6);
     }
 

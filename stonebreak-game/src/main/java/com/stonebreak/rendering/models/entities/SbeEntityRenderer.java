@@ -219,8 +219,8 @@ public final class SbeEntityRenderer {
             + ModelNormalGlsl.FRAGMENT
             + com.openmason.engine.rendering.shadow.ShadowGlsl.UNIFORMS
             + com.openmason.engine.rendering.shadow.ShadowGlsl.FUNCTIONS
-            + com.stonebreak.rendering.lighting.PointLightGlsl.UNIFORMS
-            + com.stonebreak.rendering.lighting.PointLightGlsl.FUNCTIONS
+            // The engine's point lights (OpenMason #131): the frame's MasonLights block, shadows and bounce.
+            + com.stonebreak.rendering.lighting.PointLightGlsl.SOURCE
             // The engine's fog model (its values come from the frame's fog block, not uniforms), with the
             // Shade's ground fog as its host layer.
             + "#define MASON_FOG_HOST_LAYER\n"

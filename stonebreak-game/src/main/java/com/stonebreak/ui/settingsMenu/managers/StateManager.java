@@ -41,7 +41,8 @@ public final class StateManager {
     private MButton godRaysButton;
     private MButton bloomButton;
     private MButton ambientOcclusionButton;
-    private MButton antiAliasingButton;
+    private MDropdown antiAliasingButton;
+    private MDropdown toneMappingButton;
     private MButton shadowsButton;
     private MDropdown shadowQualityButton;
     private MSlider shadowDistanceSlider;
@@ -86,6 +87,7 @@ public final class StateManager {
             case BLOOM            -> bloomButton;
             case AMBIENT_OCCLUSION -> ambientOcclusionButton;
             case ANTI_ALIASING    -> antiAliasingButton;
+            case TONE_MAPPING     -> toneMappingButton;
             case SHADOWS          -> shadowsButton;
             case SHADOW_QUALITY   -> shadowQualityButton;
             case SHADOW_DISTANCE  -> shadowDistanceSlider;
@@ -120,7 +122,7 @@ public final class StateManager {
     /** The open dropdown (at most one is), or null. */
     public MDropdown openDropdown() {
         for (MDropdown d : new MDropdown[]{resolutionButton, crosshairStyleButton,
-                shadowQualityButton, lodQualityButton}) {
+                shadowQualityButton, lodQualityButton, antiAliasingButton, toneMappingButton}) {
             if (d != null && d.isOpen()) return d;
         }
         return null;
@@ -236,7 +238,12 @@ public final class StateManager {
         godRaysButton = new MButton(godRaysLabel()).size(bw, bh);
         bloomButton = new MButton(bloomLabel()).size(bw, bh);
         ambientOcclusionButton = new MButton(ambientOcclusionLabel()).size(bw, bh);
-        antiAliasingButton = new MButton(antiAliasingLabel()).size(bw, bh);
+        antiAliasingButton = new MDropdown("Anti-Aliasing", SettingsConfig.ANTI_ALIASING_NAMES).itemHeight(dih);
+        antiAliasingButton.size(bw, bh);
+        antiAliasingButton.setSelectedIndex(antiAliasingIndex());
+        toneMappingButton = new MDropdown("Tone Mapping", SettingsConfig.TONE_MAPPING_NAMES).itemHeight(dih);
+        toneMappingButton.size(bw, bh);
+        toneMappingButton.setSelectedIndex(toneMappingIndex());
         shadowsButton = new MButton(shadowsLabel()).size(bw, bh);
 
         shadowQualityButton = new MDropdown("Shadow Quality", SettingsConfig.SHADOW_QUALITY_NAMES).itemHeight(dih);
@@ -301,7 +308,8 @@ public final class StateManager {
         for (MWidget w : new MWidget[]{
                 applyButton, backButton, resolutionButton, crosshairStyleButton,
                 volumeSlider, musicVolumeSlider, musicEnabledButton, crosshairSizeSlider, playerNameTagsButton, pauseWorldButton, hideArmWithHudButton, liveMenuBackgroundButton, leafTransparencyButton, cosmeticShapesButton, waterShaderButton,
-                cloudsButton, godRaysButton, bloomButton, ambientOcclusionButton, antiAliasingButton, shadowsButton,
+                cloudsButton, godRaysButton, bloomButton, ambientOcclusionButton, antiAliasingButton, toneMappingButton,
+                shadowsButton,
                 shadowQualityButton, shadowDistanceSlider,
                 smoothLightingButton, particlesButton, particleDensitySlider, renderDistanceSlider, verticalRenderDistanceSlider, lodDistanceSlider,
                 lodEnabledButton, lodQualityButton, vsyncButton, maxFpsSlider, uiScaleSlider, keepUiScaleButton, revertUiScaleButton}) {
@@ -341,7 +349,8 @@ public final class StateManager {
         godRaysButton.size(bw, bh);
         bloomButton.size(bw, bh);
         ambientOcclusionButton.size(bw, bh);
-        antiAliasingButton.size(bw, bh);
+        antiAliasingButton.size(bw, bh).itemHeight(dih);
+        toneMappingButton.size(bw, bh).itemHeight(dih);
         shadowsButton.size(bw, bh);
         shadowQualityButton.size(bw, bh).itemHeight(dih);
         shadowDistanceSlider.size(sw, sh);
@@ -380,7 +389,8 @@ public final class StateManager {
                              Runnable leafTransparencyAction, Runnable cosmeticShapesAction,
                              Runnable waterShaderAction,
                              Runnable cloudsAction, Runnable godRaysAction, Runnable bloomAction,
-                             Runnable ambientOcclusionAction, Runnable antiAliasingAction, Runnable shadowsAction,
+                             Runnable ambientOcclusionAction, Runnable antiAliasingAction,
+                             Runnable toneMappingAction, Runnable shadowsAction,
                              Runnable shadowQualityAction,
                              java.util.function.Consumer<Float> shadowDistanceAction,
                              Runnable smoothLightingAction,
@@ -415,7 +425,8 @@ public final class StateManager {
         godRaysButton.setOnClick(godRaysAction);
         bloomButton.setOnClick(bloomAction);
         ambientOcclusionButton.setOnClick(ambientOcclusionAction);
-        antiAliasingButton.setOnClick(antiAliasingAction);
+        antiAliasingButton.setOnSelectionChanged(antiAliasingAction);
+        toneMappingButton.setOnSelectionChanged(toneMappingAction);
         shadowsButton.setOnClick(shadowsAction);
         shadowQualityButton.setOnSelectionChanged(shadowQualityAction);
         shadowDistanceSlider.setOnChange(shadowDistanceAction);
@@ -474,6 +485,7 @@ public final class StateManager {
         bloomButton.setSelected(false);
         ambientOcclusionButton.setSelected(false);
         antiAliasingButton.setSelected(false);
+        toneMappingButton.setSelected(false);
         shadowsButton.setSelected(false);
         shadowQualityButton.setSelected(false);
         shadowDistanceSlider.setSelected(false);
@@ -495,6 +507,8 @@ public final class StateManager {
         if (crosshairStyleButton != null) crosshairStyleButton.close();
         if (shadowQualityButton != null) shadowQualityButton.close();
         if (lodQualityButton != null) lodQualityButton.close();
+        if (antiAliasingButton != null) antiAliasingButton.close();
+        if (toneMappingButton != null) toneMappingButton.close();
     }
 
     public void setSelectedCategory(CategoryState category) {
@@ -545,6 +559,7 @@ public final class StateManager {
         bloomButton.setText(bloomLabel());
         ambientOcclusionButton.setText(ambientOcclusionLabel());
         antiAliasingButton.setText(antiAliasingLabel());
+        toneMappingButton.setText(toneMappingLabel());
         shadowsButton.setText(shadowsLabel());
         shadowQualityButton.setText("Shadow Quality: " + SettingsConfig.SHADOW_QUALITY_NAMES[selectedShadowQualityIndex]);
         shadowDistanceSlider.setLabel(shadowDistanceLabel());
@@ -610,7 +625,19 @@ public final class StateManager {
     }
 
     private String antiAliasingLabel() {
-        return "Anti-Aliasing: " + (settings.getAntiAliasingEnabled() ? "ON" : "OFF");
+        return "Anti-Aliasing: " + SettingsConfig.ANTI_ALIASING_NAMES[antiAliasingIndex()];
+    }
+
+    private String toneMappingLabel() {
+        return "Tone Mapping: " + SettingsConfig.TONE_MAPPING_NAMES[toneMappingIndex()];
+    }
+
+    private int antiAliasingIndex() {
+        return SettingsConfig.indexOf(com.stonebreak.config.Settings.ANTI_ALIASING_MODES, settings.getAntiAliasing());
+    }
+
+    private int toneMappingIndex() {
+        return SettingsConfig.indexOf(com.stonebreak.config.Settings.TONE_MAPPINGS, settings.getToneMapping());
     }
 
     private String shadowsLabel() {
@@ -732,7 +759,8 @@ public final class StateManager {
     public MButton getGodRaysButton() { return godRaysButton; }
     public MButton getBloomButton() { return bloomButton; }
     public MButton getAmbientOcclusionButton() { return ambientOcclusionButton; }
-    public MButton getAntiAliasingButton() { return antiAliasingButton; }
+    public MDropdown getAntiAliasingButton() { return antiAliasingButton; }
+    public MDropdown getToneMappingButton() { return toneMappingButton; }
     public MButton getShadowsButton() { return shadowsButton; }
     public MDropdown getShadowQualityButton() { return shadowQualityButton; }
     public MDropdown getLodQualityButton() { return lodQualityButton; }

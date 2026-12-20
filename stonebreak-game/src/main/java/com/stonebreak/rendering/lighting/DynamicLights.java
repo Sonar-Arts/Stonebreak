@@ -1,6 +1,7 @@
 package com.stonebreak.rendering.lighting;
 
 import com.openmason.engine.rendering.RenderOrigin;
+import com.openmason.engine.rendering.lighting.MasonLights;
 import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.openmason.engine.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
@@ -12,18 +13,15 @@ import com.stonebreak.player.Camera;
 import com.stonebreak.player.Player;
 import com.stonebreak.rendering.models.blocks.AnimatedBlockRenderer;
 import com.stonebreak.world.World;
-import org.joml.Matrix4f;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.joml.Vector3f;
-import org.lwjgl.BufferUtils;
 
-import java.nio.FloatBuffer;
+import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Map;
+import java.util.Collections;
+import java.util.Set;
 import java.util.WeakHashMap;
-
-import static org.lwjgl.opengl.GL20.*;
 
 /**
  * Render-thread snapshot shared by terrain, water and entity lighting, in two tiers ranked
@@ -31,9 +29,16 @@ import static org.lwjgl.opengl.GL20.*;
  * 64 blocks, each with a point shadow and bounce light. The far tier is the next
  * {@link #MAX_FAR_LIGHTS}, unshadowed, which keeps torches lit past that reach and on the
  * FastLOD terrain of unloaded chunks ({@link RememberedLights}); only the world shader reads it.
+ *
+ * <p>The ranking, the tiers, the flicker and the shaders' light block are the engine's (OpenMason #131,
+ * {@link MasonLights}): this class lists the game's candidates (placed {@link BlockLightSource}s, the ones
+ * remembered in unloaded cubes, torches other players carry, orbs of light), turns the selected ones into lights
+ * (emission point, {@link LightProfile}, phase) and keeps the per-slot facts its consumers read (holders, source
+ * blocks, keys, pulses).
  */
 public final class DynamicLights {
-    private static final float MAX_DISTANCE_SQ = 64f * 64f;
+    /** Near-tier reach and carried lights' cut, blocks. */
+    private static final float LOCAL_REACH = 64f;
     /** Held-torch ember offset in the camera's own basis (right hand, below the view axis). */
     private static final float HELD_FORWARD = 0.35f;
     private static final float HELD_RIGHT = 0.30f;
@@ -42,12 +47,24 @@ public final class DynamicLights {
     private static final float FLAME_ABOVE_TIP = 0.02f;
     /** A held torch falls back to its holder's chest (this much of their height) when the flame is in a wall. */
     private static final float CHEST_FRACTION = 0.7f;
-    /** Distant, unshadowed lights; matches {@code MAX_FAR_POINT_LIGHTS} in far_lights.glsl. */
-    public static final int MAX_FAR_LIGHTS = 64;
+    /** Distant, unshadowed lights; the engine block's far capacity ({@code MAX_FAR_POINT_LIGHTS}). */
+    public static final int MAX_FAR_LIGHTS = MasonLights.MAX_FAR;
     /** An orb of light dimmer than this (just summoned, or nearly out) lights nothing. */
     private static final float MIN_ORB_BRIGHTNESS = 0.02f;
-    private static final NearestLightSources nearest =
-            new NearestLightSources(PointLightGlsl.MAX_LIGHTS + MAX_FAR_LIGHTS);
+    /** The summed torchlight's ceiling (x albedo) and the ambient range over which daylight suppresses it. */
+    static final float SOFT_CAP = 0.95f;
+    static final float NIGHT_AMBIENT = 0.3f;
+    static final float DAY_AMBIENT = 1.0f;
+    private static final MasonLights.SelectSettings SELECT =
+            new MasonLights.SelectSettings(PointLightGlsl.MAX_LIGHTS, MAX_FAR_LIGHTS, LOCAL_REACH);
+    /** Candidate tie classes: placed (and remembered) blocks before carried lights at equal distance. */
+    private static final int TIE_BLOCK = 0;
+    private static final int TIE_CARRIED = 1;
+
+    private static MasonLights.Selector selector;
+    private static MasonLights.LightBuffer lights;
+    /** What each candidate is: a placed source's BlockPos, a RememberedLights.Light, or the Entity carrying it. */
+    private static final ArrayList<Object> candidates = new ArrayList<>();
     private static final Vector3d[] positions = new Vector3d[PointLightGlsl.MAX_LIGHTS];
     /** Who carries each light: a remote player for their held torch, null otherwise. */
     private static final Entity[] holders = new Entity[PointLightGlsl.MAX_LIGHTS];
@@ -62,46 +79,31 @@ public final class DynamicLights {
     private static final float[] pulses = new float[PointLightGlsl.MAX_LIGHTS];
     private static final Vector3d scratch = new Vector3d();
     private static final Vector3f emitterScratch = new Vector3f();
-    private static final Vector3f renderScratch = new Vector3f();
-    private static final FloatBuffer positionData = BufferUtils.createFloatBuffer(PointLightGlsl.MAX_LIGHTS * 4);
-    private static final FloatBuffer colorData = BufferUtils.createFloatBuffer(PointLightGlsl.MAX_LIGHTS * 4);
-    private static final FloatBuffer farPositionData = BufferUtils.createFloatBuffer(MAX_FAR_LIGHTS * 4);
-    private static final FloatBuffer farColorData = BufferUtils.createFloatBuffer(MAX_FAR_LIGHTS * 4);
-    private static final Map<ShaderProgram, Upload> uploads = new WeakHashMap<>();
+    /** Programs already pointed at the engine's light block and sampler units. */
+    private static final Set<ShaderProgram> attached = Collections.newSetFromMap(new WeakHashMap<>());
     private static int count;
     private static int farCount;
     private static long frame;
+    private static long publishedFrame = -1;
     private static boolean held;
     private static boolean shadowsEnabled;
     private static boolean indirectEnabled;
-
-    /** Cached locations and last uploaded frame; repeated entity draws need no light uploads. */
-    private static final class Upload {
-        final int countLocation, positionLocation, colorLocation, shadowLocation, samplerLocation;
-        final int indirectLocation, indirectSamplerLocation;
-        final int farCountLocation, farPositionLocation, farColorLocation;
-        long frame = -1;
-        Upload(ShaderProgram shader) {
-            int program = shader.getProgramId();
-            countLocation = glGetUniformLocation(program, "u_pointLightCount");
-            positionLocation = glGetUniformLocation(program, "u_pointLightPos[0]");
-            colorLocation = glGetUniformLocation(program, "u_pointLightColor[0]");
-            shadowLocation = glGetUniformLocation(program, "u_pointShadowsEnabled");
-            samplerLocation = glGetUniformLocation(program, "u_pointShadowMap");
-            indirectLocation = glGetUniformLocation(program, "u_pointIndirectEnabled");
-            indirectSamplerLocation = glGetUniformLocation(program, "u_pointIndirectMap");
-            // -1 in shaders without far_lights.glsl (water, entities); GL ignores those uploads.
-            farCountLocation = glGetUniformLocation(program, "u_farLightCount");
-            farPositionLocation = glGetUniformLocation(program, "u_farLightPos[0]");
-            farColorLocation = glGetUniformLocation(program, "u_farLightColor[0]");
-        }
-    }
+    private static boolean flagsShadows;
+    private static boolean flagsIndirect;
+    private static boolean noneBound;
 
     static {
         for (int i = 0; i < positions.length; i++) positions[i] = new Vector3d();
     }
 
     private DynamicLights() {}
+
+    private static void ensureNative() {
+        if (selector == null) {
+            selector = MasonLights.Selector.create();
+            lights = MasonLights.LightBuffer.create();
+        }
+    }
 
     /** {@link #update(World, Player, Vector3dc, float, Iterable)} without other players' torches. */
     public static void update(World world, Player player, Vector3dc cameraPos, float totalTime) {
@@ -117,6 +119,7 @@ public final class DynamicLights {
      */
     public static void update(World world, Player player, Vector3dc cameraPos, float totalTime,
                               Iterable<RemotePlayer> remotePlayers) {
+        ensureNative();
         frame++;
         count = 0;
         farCount = 0;
@@ -125,65 +128,53 @@ public final class DynamicLights {
         shadowsEnabled = false;
         indirectEnabled = false;
         held = world != null && player != null && !player.getCamera().isCinematicActive() && isHoldingTorch(player);
-        positionData.clear();
-        colorData.clear();
-        farPositionData.clear();
-        farColorData.clear();
-        int nearLimit = PointLightGlsl.MAX_LIGHTS - (held ? 1 : 0);
-        nearest.clear(nearLimit + MAX_FAR_LIGHTS);
+        lights.clear();
         if (world != null && cameraPos != null) {
+            selector.clear();
+            candidates.clear();
             for (BlockLightSource source : BlockLightSource.VALUES) {
                 for (BlockPos pos : source.candidates(world)) {
-                    float distance = distanceSquared(pos, cameraPos);
-                    // Reject sources that can't make the list before querying blocks or parsing their state.
-                    if (nearest.wouldAccept(distance) && source.isEmitting(world, pos)) {
-                        nearest.offer(pos, distance);
-                    }
+                    if (source.isEmitting(world, pos)) offerBlock(pos, pos);
                 }
             }
             RememberedLights remembered = world.getRememberedLights();
             if (remembered != null) {
-                for (RememberedLights.Light[] lights : remembered.chunks()) {
-                    for (RememberedLights.Light light : lights) {
-                        nearest.offer(light.pos(), distanceSquared(light.pos(), cameraPos));
-                    }
+                for (RememberedLights.Light[] cube : remembered.chunks()) {
+                    for (RememberedLights.Light light : cube) offerBlock(light.pos(), light);
                 }
             }
             if (remotePlayers != null) {
                 for (RemotePlayer rp : remotePlayers) {
                     if (!isHoldingTorch(rp) || !com.stonebreak.rendering.models.entities.EntityRenderer
                             .isInRenderableChunk(rp, world)) continue;
-                    float distance = (float) heldFlame(rp, scratch).distanceSquared(cameraPos);
-                    if (distance <= MAX_DISTANCE_SQ) nearest.offer(rp, distance);
+                    offerCarried(heldFlame(rp, scratch), rp);
                 }
             }
             // The Glint cantrip's orbs of light (#runes): each where it is seen, as bright as it shines.
             for (com.stonebreak.mobs.entities.LightOrb orb : com.stonebreak.mobs.entities.LightOrb.lit()) {
                 if (!orb.isAlive() || orb.shownBrightness() < MIN_ORB_BRIGHTNESS) continue;
-                float distance = (float) orb.shownPosition(scratch).distanceSquared(cameraPos);
-                if (distance <= MAX_DISTANCE_SQ) nearest.offer(orb, distance);
+                offerCarried(orb.shownPosition(scratch), orb);
             }
+            int selected = selector.select(SELECT, cameraPos.x(), cameraPos.y(), cameraPos.z(), held ? 1 : 0);
             if (held) {
                 heldTorchPosition(world, player, positions[count]);
-                addLight(TorchLight.PROFILE, totalTime);
+                addNear(positions[count], TorchLight.PROFILE, totalTime, null, 0L);
             }
-            for (int i = 0; i < nearest.size(); i++) {
-                // Sorted by distance, so once one light is far every later one is too.
-                boolean near = i < nearLimit && nearest.distance(i) <= MAX_DISTANCE_SQ;
-                // Near slots left empty by distant lights leave the list longer than the far tier.
-                if (!near && farCount == MAX_FAR_LIGHTS) break;
+            for (int i = 0; i < selected; i++) {
+                boolean near = selector.near(i);
                 Vector3d out = near ? positions[count] : scratch;
                 LightProfile profile;
                 float elapsed;
                 BlockType sourceBlock;
                 long sourceKey;
-                if (nearest.holder(i) instanceof com.stonebreak.mobs.entities.LightOrb orb) {
+                Object candidate = candidates.get(selector.candidate(i));
+                if (candidate instanceof com.stonebreak.mobs.entities.LightOrb orb) {
                     orb.shownPosition(out);
                     profile = LightOrbLight.profile(orb.shownBrightness());
                     sourceBlock = null; // nothing to start ambient FX on
                     sourceKey = com.stonebreak.fx.bindings.AmbientSources.holderKey(-1 - orb.getNetworkId());
                     elapsed = totalTime + (orb.getNetworkId() & 0xFF) / 256f * profile.period();
-                } else if (nearest.holder(i) instanceof RemotePlayer rp) {
+                } else if (candidate instanceof RemotePlayer rp) {
                     remoteTorchPosition(world, rp, out);
                     if (near) holders[count] = rp;
                     profile = TorchLight.PROFILE;
@@ -192,14 +183,15 @@ public final class DynamicLights {
                     // Each holder flickers on its own phase, as placed torches do.
                     elapsed = totalTime + (rp.getPlayerId() & 0xFF) / 256f * profile.period();
                 } else {
-                    BlockPos pos = nearest.get(i);
-                    RememberedLights.Light light = remembered != null ? remembered.find(pos) : null;
-                    if (light != null) {
+                    BlockPos pos;
+                    if (candidate instanceof RememberedLights.Light light) {
+                        pos = light.pos();
                         out.set(light.x(), light.y(), light.z());
                         profile = light.source().profile();
                         // Its chunk is unloaded: nothing there to start ambient FX on.
                         sourceBlock = null;
                     } else {
+                        pos = (BlockPos) candidate;
                         sourceBlock = world.getBlockAt(pos.x(), pos.y(), pos.z());
                         BlockLightSource source = BlockLightSource.of(sourceBlock);
                         if (source == null) continue;
@@ -211,26 +203,26 @@ public final class DynamicLights {
                 }
                 if (near) {
                     // Ambient FX (#437) follow the near tier only.
-                    sourceBlocks[count] = sourceBlock;
-                    sourceKeys[count] = sourceKey;
-                    addLight(profile, elapsed);
+                    if (count < PointLightGlsl.MAX_LIGHTS) addNear(out, profile, elapsed, sourceBlock, sourceKey);
                 } else {
-                    putLight(farPositionData, farColorData, out, profile, elapsed, 0f);
+                    addLight(out, profile, elapsed, true);
                     farCount++;
                 }
             }
         }
-        positionData.flip();
-        colorData.flip();
-        farPositionData.flip();
-        farColorData.flip();
     }
 
-    private static float distanceSquared(BlockPos pos, Vector3dc cameraPos) {
-        double dx = pos.x() + 0.5 - cameraPos.x();
-        double dy = pos.y() + 0.5 - cameraPos.y();
-        double dz = pos.z() + 0.5 - cameraPos.z();
-        return (float) (dx * dx + dy * dy + dz * dz);
+    /** A placed (or remembered) source, ranked from its cell's centre. */
+    private static void offerBlock(BlockPos pos, Object candidate) {
+        selector.add(pos.x() + 0.5, pos.y() + 0.5, pos.z() + 0.5, TIE_BLOCK, pos.x(), pos.y(), pos.z(), 0);
+        candidates.add(candidate);
+    }
+
+    /** A light an entity carries: only lit within the local reach; ties broken by identity, as before. */
+    private static void offerCarried(Vector3d at, Entity holder) {
+        selector.add(at.x, at.y, at.z, TIE_CARRIED, System.identityHashCode(holder), 0L, 0L,
+                MasonLights.CANDIDATE_LOCAL);
+        candidates.add(holder);
     }
 
     /**
@@ -308,22 +300,21 @@ public final class DynamicLights {
     }
 
     /** A near light at {@code positions[count]}, whose shadow slot is its index. */
-    private static void addLight(LightProfile profile, float elapsed) {
+    private static void addNear(Vector3dc at, LightProfile profile, float elapsed, BlockType sourceBlock,
+                                long sourceKey) {
+        sourceBlocks[count] = sourceBlock;
+        sourceKeys[count] = sourceKey;
         pulses[count] = profile.pulse(elapsed);
-        putLight(positionData, colorData, positions[count], profile, elapsed, count);
+        addLight(at, profile, elapsed, false);
         count++;
     }
 
-    private static void putLight(FloatBuffer posOut, FloatBuffer colorOut, Vector3dc world,
-                                 LightProfile profile, float elapsed, float slot) {
-        // positions[] stay in world space (double: shadow views, indirect volumes and cube lookups
-        // want that); the uniform goes up in render space, because the shaders subtract it from a
-        // render-space fragment position. The origin is fixed for the frame before update() runs
-        // (Renderer.renderWorld).
-        Vector3f p = RenderOrigin.toRender(world, renderScratch);
-        posOut.put(p.x).put(p.y).put(p.z).put(PointLightGlsl.RADIUS);
-        float k = profile.peak() * profile.intensity(elapsed);
-        colorOut.put(profile.red() * k).put(profile.green() * k).put(profile.blue() * k).put(slot);
+    private static void addLight(Vector3dc world, LightProfile profile, float elapsed, boolean far) {
+        // World position (double); the engine turns it into render space at publish, because the
+        // shaders subtract it from a render-space fragment position. The origin is fixed for the
+        // frame before update() runs (Renderer.renderWorld).
+        lights.add(world.x(), world.y(), world.z(), profile.red(), profile.green(), profile.blue(), profile.peak(),
+                profile.period(), profile.floor(), elapsed, far);
     }
 
     /** Whether a player figure (a remote player or a decoy) is alive and holding a torch. */
@@ -389,50 +380,50 @@ public final class DynamicLights {
     public static void enableShadows() { shadowsEnabled = true; }
     public static void enableIndirectLight() { indirectEnabled = true; }
 
-    /** Two packed array uploads per shader per frame, regardless of entity/draw count. */
+    /**
+     * Makes the frame's lights visible to {@code shader}: points it at the engine's light block once, publishes
+     * the frame's lights once a frame (one buffer upload shared by every program, whatever the draw count) and
+     * brings the block's shadow / bounce flags up to date. Needs the GL context.
+     */
     public static void applyTo(ShaderProgram shader) {
         if (shader == null) return;
-        Upload upload = uploads.computeIfAbsent(shader, Upload::new);
-        if (upload.frame == frame) return;
-        glUniform1i(upload.countLocation, count);
-        if (count > 0) {
-            glUniform4fv(upload.positionLocation, positionData);
-            glUniform4fv(upload.colorLocation, colorData);
+        MasonLights.Block block = MasonLights.Block.shared();
+        if (attached.add(shader)) block.attach(shader.getProgramId(), POINT_SHADOW_TEXTURE_UNIT, INDIRECT_TEXTURE_UNIT);
+        if (publishedFrame != frame) {
+            ensureNative();
+            block.publish(lights, RenderOrigin.blockX(), RenderOrigin.blockY(), RenderOrigin.blockZ(),
+                    PointLightGlsl.RADIUS, SOFT_CAP, NIGHT_AMBIENT, DAY_AMBIENT);
+            publishedFrame = frame;
+            noneBound = false;
         }
-        glUniform1i(upload.shadowLocation, shadowsEnabled ? 1 : 0);
-        glUniform1i(upload.samplerLocation, POINT_SHADOW_TEXTURE_UNIT);
-        glUniform1i(upload.indirectLocation, indirectEnabled ? 1 : 0);
-        glUniform1i(upload.indirectSamplerLocation, INDIRECT_TEXTURE_UNIT);
-        glUniform1i(upload.farCountLocation, farCount);
-        if (farCount > 0) {
-            glUniform4fv(upload.farPositionLocation, farPositionData);
-            glUniform4fv(upload.farColorLocation, farColorData);
+        if (flagsShadows != shadowsEnabled || flagsIndirect != indirectEnabled) {
+            block.setFlags(shadowsEnabled, indirectEnabled);
+            flagsShadows = shadowsEnabled;
+            flagsIndirect = indirectEnabled;
         }
-        upload.frame = frame;
+        if (noneBound) {
+            block.bind(false);
+            noneBound = false;
+        }
     }
 
     /**
-     * No point lights, torch shadows or bounce light — for draws outside the world
-     * (UI model previews). Drops the per-frame cache so the next {@link #applyTo}
-     * re-uploads this frame's lights instead of trusting the zeroed uniforms.
+     * No point lights, torch shadows or bounce light — for draws outside the world (UI model previews): the
+     * engine's empty block takes the binding point until the next {@link #applyTo}.
      */
     public static void applyNoneTo(ShaderProgram shader) {
         if (shader == null) return;
-        Upload upload = uploads.computeIfAbsent(shader, Upload::new);
-        glUniform1i(upload.countLocation, 0);
-        glUniform1i(upload.shadowLocation, 0);
-        // Samplers keep their own units even while unused: two sampler types on one unit
-        // (these defaulting to the albedo's unit 0) fail every draw on strict drivers.
-        glUniform1i(upload.samplerLocation, POINT_SHADOW_TEXTURE_UNIT);
-        glUniform1i(upload.indirectLocation, 0);
-        glUniform1i(upload.indirectSamplerLocation, INDIRECT_TEXTURE_UNIT);
-        glUniform1i(upload.farCountLocation, 0);
-        upload.frame = -1;
+        MasonLights.Block block = MasonLights.Block.shared();
+        if (attached.add(shader)) block.attach(shader.getProgramId(), POINT_SHADOW_TEXTURE_UNIT, INDIRECT_TEXTURE_UNIT);
+        if (!noneBound) {
+            block.bind(true);
+            noneBound = true;
+        }
     }
 
     /** Separate from the sun map (5), pulled quads (7), block textures (0/1) and water's scene depth (9). */
-    public static final int POINT_SHADOW_TEXTURE_UNIT = 6;
-    public static final int INDIRECT_TEXTURE_UNIT = 8;
+    public static final int POINT_SHADOW_TEXTURE_UNIT = MasonLights.POINT_SHADOW_UNIT;
+    public static final int INDIRECT_TEXTURE_UNIT = MasonLights.INDIRECT_UNIT;
 
     /** Light level supplied to the player's arm/item, whose vertices aren't in world space. */
     public static float heldTorchLight() { return 0.9f; }
