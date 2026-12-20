@@ -504,10 +504,8 @@ public final class FrameRenderer {
 
         PauseMenu pauseMenu = game.getPauseMenu();
         if (pauseMenu != null && pauseMenu.isVisible()) {
-            menus.add(new ModalMenu(com.stonebreak.ui.pauseMenu.PauseDocument.ID, () -> {
-                pauseMenu.render(width, height);
-                renderer.getUIRenderer().renderPauseMenuDepthCurtain();
-            }));
+            menus.add(new ModalMenu(com.stonebreak.ui.pauseMenu.PauseDocument.ID,
+                    () -> pauseMenu.render(width, height)));
         }
         com.stonebreak.ui.settingsMenu.SettingsOverlay settings = game.getSettingsOverlay();
         if (settings != null) {

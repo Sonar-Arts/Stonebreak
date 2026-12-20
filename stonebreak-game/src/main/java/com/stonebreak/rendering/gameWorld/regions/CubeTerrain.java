@@ -11,15 +11,12 @@ import org.slf4j.LoggerFactory;
 
 import java.util.HashMap;
 import java.util.Iterator;
-import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Binds the rendered {@link World} to the cube region renderer: the world's stream events
  * ({@link CubeEvents}) feed {@link ChunkRegionRenderer} - REMESHED meshes upload (or drop when empty),
- * UNLOADED cubes free their meshes, COLUMN_READY / UNREADY drive the FastLOD handover (enable bits here,
- * node fades in the LOD pass through {@link #addColumnListener}).
+ * UNLOADED cubes free their meshes, COLUMN_READY / UNREADY drive the FastLOD handover (enable bits).
  *
  * <p>Attach once per rendered world ({@link #attach}, idempotent - the world renderer calls it every frame).
  * Attaching a new world detaches the previous one, frees every mesh and asks the new world's stream to re-mesh
@@ -48,7 +45,6 @@ public final class CubeTerrain implements CubeEvents.MeshConsumer, CubeEvents.Un
         long backoffNs = RETRY_FIRST_NS;
     }
 
-    private final List<CubeEvents.ColumnReadinessListener> columnListeners = new CopyOnWriteArrayList<>();
     private World world;
     private Thread glThread;
     private boolean warnedThread;
@@ -63,23 +59,9 @@ public final class CubeTerrain implements CubeEvents.MeshConsumer, CubeEvents.Un
         INSTANCE.retryFailedUploads(System.nanoTime());
     }
 
-    /** Cubes waiting to have a failed mesh upload retried (debug overlay / tests). */
-    public static int pendingUploadRetries() {
-        return INSTANCE.failedUploads.size();
-    }
-
     /** The world the renderer currently consumes, or null. */
     public static World attached() {
         return INSTANCE.world;
-    }
-
-    /** FastLOD hook: column readiness of the attached world, after the renderer's own enable update. */
-    public static void addColumnListener(CubeEvents.ColumnReadinessListener listener) {
-        INSTANCE.columnListeners.add(listener);
-    }
-
-    public static void removeColumnListener(CubeEvents.ColumnReadinessListener listener) {
-        INSTANCE.columnListeners.remove(listener);
     }
 
     private void bind(World next) {
@@ -240,9 +222,6 @@ public final class CubeTerrain implements CubeEvents.MeshConsumer, CubeEvents.Un
         if (ChunkRegionRenderer.isEnabled()) {
             ChunkRegionRenderer.getInstance().setColumnReady(cx, cz, true);
         }
-        for (CubeEvents.ColumnReadinessListener l : columnListeners) {
-            l.onColumnReady(w, cx, cz);
-        }
     }
 
     @Override
@@ -252,9 +231,6 @@ public final class CubeTerrain implements CubeEvents.MeshConsumer, CubeEvents.Un
         }
         if (ChunkRegionRenderer.isEnabled()) {
             ChunkRegionRenderer.getInstance().setColumnReady(cx, cz, false);
-        }
-        for (CubeEvents.ColumnReadinessListener l : columnListeners) {
-            l.onColumnUnready(w, cx, cz);
         }
     }
 }

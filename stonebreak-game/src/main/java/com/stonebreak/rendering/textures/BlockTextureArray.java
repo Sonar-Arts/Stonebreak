@@ -78,7 +78,6 @@ public class BlockTextureArray {
     private final Map<BlockType, Map<String, Map<Integer, Float>>> stateAuthoredFaceLayers = new IdentityHashMap<>();
 
     /** Decoded ARGB pixels of every layer, retained for UI icon creation. */
-    private final List<int[]> layerPixels;
 
     /**
      * Builds the block texture array from all SBO-backed blocks.
@@ -183,7 +182,6 @@ public class BlockTextureArray {
         }
 
         this.layerCount = layers.size();
-        this.layerPixels = layers;
 
         int maxLayers = GL11.glGetInteger(GL30.GL_MAX_ARRAY_TEXTURE_LAYERS);
         if (layerCount > maxLayers) {
@@ -523,27 +521,9 @@ public class BlockTextureArray {
         return getBlockFaceLayer(block, stateName, mmsFace);
     }
 
-    /** Layer index of the animated water texture. */
-    public int getWaterLayer() {
-        return waterLayer;
-    }
-
     /** Layer index of the magenta error texture. */
     public int getErrorLayer() {
         return errorLayer;
-    }
-
-    /**
-     * Returns the decoded 16x16 ARGB pixels of one layer, for UI icon
-     * rendering (the Skija UI backend builds images from this).
-     *
-     * @return a 256-element ARGB array, or {@code null} for an invalid layer
-     */
-    public int[] getLayerPixels(int layer) {
-        if (layer < 0 || layer >= layerCount) {
-            return null;
-        }
-        return layerPixels.get(layer);
     }
 
     /** Releases the GL texture. */

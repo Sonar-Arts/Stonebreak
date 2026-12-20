@@ -121,11 +121,6 @@ public class Renderer {
         }
 
         uiRenderer = new UIRenderer();
-        uiRenderer.init();
-        uiRenderer.initializeDepthCurtainRenderer(resourceManager.getShaderProgram(), 
-                                                 configManager.getWindowWidth(), 
-                                                 configManager.getWindowHeight(), 
-                                                 configManager.getProjectionMatrix());
         uiRenderer.initializeBlockIconRenderer(displayMeshes, blockTextureArray, sboHandMeshRegistry, configManager.getWindowHeight());
 
         com.openmason.engine.ui.masonry.MasonryEnvironment.installClipboard(
@@ -384,22 +379,6 @@ public class Renderer {
     public EntityRenderer getEntityRenderer() {
         return entityRenderer;
     }
-    
-    /**
-     * Get the block renderer sub-component.
-     * @return BlockRenderer instance
-     */
-    public BlockRenderer getBlockRenderer() {
-        return blockRenderer;
-    }
-    
-    /**
-     * Get the drop renderer sub-component.
-     * @return DropRenderer instance
-     */
-    public DropRenderer getDropRenderer() {
-        return dropRenderer;
-    }
 
     // ============ UI RENDERER PROXY METHODS ============
     
@@ -599,9 +578,6 @@ public class Renderer {
         }
 
         // Cleanup specialized renderers
-        if (uiRenderer != null) {
-            uiRenderer.cleanup();
-        }
         if (skijaBackend != null) {
             // Cleanup is best-effort on shutdown — swallow failures to avoid masking any
             // earlier error that caused the shutdown path to be reached.

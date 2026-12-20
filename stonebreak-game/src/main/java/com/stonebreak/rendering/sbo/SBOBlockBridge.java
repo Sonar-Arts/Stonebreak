@@ -3,7 +3,6 @@ package com.stonebreak.rendering.sbo;
 import com.openmason.engine.format.oma.OMAReader;
 import com.openmason.engine.format.oma.ParsedAnimClip;
 import com.openmason.engine.format.omo.OMOReader;
-import com.stonebreak.format.sbo.SBOFormat;
 import com.stonebreak.format.sbo.SBOParseResult;
 import com.stonebreak.blocks.BlockType;
 import org.slf4j.Logger;
@@ -129,37 +128,15 @@ public class SBOBlockBridge {
     }
 
     /**
-     * True when the BlockType's SBO embeds at least one animation clip (1.6+).
-     * Cheap manifest check — no clip decoding happens here. The renderer uses
-     * this to decide whether a block needs the dynamic (entity-style) draw
-     * path instead of being baked statically into the chunk mesh.
-     */
-    public boolean hasStateAnimations(BlockType blockType) {
-        SBOParseResult result = sboByBlockType.get(blockType);
-        return result != null && result.hasAnimations();
-    }
-
-    /**
-     * The animation ref (metadata snapshot incl. the resolved loop flag) for a
-     * BlockType's state, or {@code null} when that state has no clip (1.6+).
-     * {@code loop() == false} means play-once-and-hold (door open/close);
-     * {@code true} means wrap forever (fan spin, machine idle).
-     */
-    public SBOFormat.AnimationRef getStateAnimationRef(BlockType blockType, String stateName) {
-        SBOParseResult result = sboByBlockType.get(blockType);
-        return (result != null && stateName != null) ? result.animationFor(stateName) : null;
-    }
-
-    /**
      * The parsed animation clip for a BlockType's state, or {@code null} when
      * the state has no clip or it fails to decode (1.6+). Decoded lazily from
      * the embedded {@code .omanim} bytes and cached. The clip's tracks key by
      * partId with part-name hints, ready for {@code AnimSampler}/{@code
      * AnimLayering} exactly like SBE entity clips.
      *
-     * <p>Note: the clip's own {@code loop()} flag is superseded by
-     * {@link #getStateAnimationRef}'s loop flag, which carries the authored
-     * loop/play-once choice from the export.
+     * <p>Note: the clip's own {@code loop()} flag is superseded by the SBO
+     * state's animation ref, which carries the authored loop/play-once choice
+     * from the export.
      */
     public ParsedAnimClip getStateClip(BlockType blockType, String stateName) {
         SBOParseResult result = sboByBlockType.get(blockType);

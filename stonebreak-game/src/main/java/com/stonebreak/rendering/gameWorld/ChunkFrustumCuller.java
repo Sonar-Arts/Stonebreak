@@ -1,8 +1,6 @@
 package com.stonebreak.rendering.gameWorld;
 
 import com.openmason.engine.rendering.RenderOrigin;
-import com.stonebreak.world.chunk.Cube;
-import com.stonebreak.world.operations.WorldConfiguration;
 import org.joml.FrustumIntersection;
 import org.joml.Matrix4f;
 
@@ -34,17 +32,6 @@ public class ChunkFrustumCuller {
     public void update(Matrix4f projectionMatrix, Matrix4f viewMatrix) {
         projectionMatrix.mul(viewMatrix, projectionViewMatrix);
         frustum.set(projectionViewMatrix);
-    }
-
-    /**
-     * Returns true if any part of the cube's 32^3 box is inside the frustum (render space on all axes).
-     */
-    public boolean isCubeVisible(Cube cube) {
-        float minX = RenderOrigin.relativeX(cube.minX());
-        float minY = RenderOrigin.relativeY(cube.minY());
-        float minZ = RenderOrigin.relativeZ(cube.minZ());
-        float edge = WorldConfiguration.CUBE_EDGE;
-        return frustum.testAab(minX, minY, minZ, minX + edge, minY + edge, minZ + edge);
     }
 
     /**

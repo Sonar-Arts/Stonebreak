@@ -46,7 +46,6 @@ public final class CubeVisibility {
     private final Vector4f plane = new Vector4f();
     private final FrustumIntersection frustum = new FrustumIntersection();
     private final List<CubeDraw> visible = new ArrayList<>();
-    private final List<CubeDraw> backToFront = new ArrayList<>();
     private final List<CubeDraw> translucent = new ArrayList<>();
     private final List<CubeDraw> water = new ArrayList<>();
     private final VisibleCubeBuffers buffers = new VisibleCubeBuffers();
@@ -169,7 +168,6 @@ public final class CubeVisibility {
     }
 
     private void sortBackToFront(double camX, double camY, double camZ) {
-        backToFront.clear();
         translucent.clear();
         water.clear();
         int count = visible.size();
@@ -190,7 +188,6 @@ public final class CubeVisibility {
         Arrays.sort(sortKeys, 0, count);
         for (int i = count - 1; i >= 0; i--) {
             CubeDraw d = visible.get((int) sortKeys[i]);
-            backToFront.add(d);
             if (d.hasTranslucent()) translucent.add(d);
             if (d.hasWater()) water.add(d);
         }
@@ -204,11 +201,6 @@ public final class CubeVisibility {
     /** Drawable visible cubes, walk order (near to far). */
     public List<CubeDraw> visible() {
         return visible;
-    }
-
-    /** Visible cubes, farthest first. */
-    public List<CubeDraw> backToFront() {
-        return backToFront;
     }
 
     /** Visible cubes holding translucent quads, farthest first. */

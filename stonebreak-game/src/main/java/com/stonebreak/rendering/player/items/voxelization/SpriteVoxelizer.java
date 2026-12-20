@@ -7,10 +7,6 @@ import com.openmason.engine.rendering.sprite.SpriteVoxels;
 import com.openmason.engine.rendering.sprite.VoxelData;
 import com.openmason.engine.format.omt.OMTReader;
 import com.openmason.engine.format.omt.OMTArchive;
-import org.joml.Vector3f;
-import org.joml.Vector4f;
-import org.joml.Quaternionf;
-import org.joml.AxisAngle4f;
 
 import javax.imageio.ImageIO;
 import java.awt.AlphaComposite;
@@ -328,98 +324,5 @@ public class SpriteVoxelizer {
      */
     public static void clearCache() {
         spriteCache.clear();
-    }
-
-    /**
-     * Gets information about a voxelized sprite for debugging.
-     */
-    public static String getVoxelizationInfo(ItemType itemType) {
-        VoxelizationResult result = voxelizeSpriteWithPalette(itemType);
-        BufferedImage sprite = loadSprite(itemType);
-
-        if (sprite == null || !result.isValid()) {
-            return "No voxelization data available for " + itemType.getName();
-        }
-
-        return String.format("Voxelized %s: %dx%d sprite -> %d voxels (%d colors)",
-            itemType.getName(),
-            sprite.getWidth(),
-            sprite.getHeight(),
-            result.getVoxels().size(),
-            result.getColorPalette().getColorCount());
-    }
-
-    /**
-     * Tests voxelization for all supported items and prints results.
-     * Useful for debugging and verifying the system works correctly.
-     */
-    public static void testVoxelization() {
-        System.out.println("=== Sprite Voxelization Test ===");
-
-        for (ItemType itemType : ItemType.values()) {
-            if (isVoxelizable(itemType)) {
-                try {
-                    String info = getVoxelizationInfo(itemType);
-                    System.out.println(info);
-
-                    // Try to create voxel data to ensure no exceptions
-                    VoxelizationResult result = voxelizeSpriteWithPalette(itemType);
-                    if (!result.getVoxels().isEmpty()) {
-                        VoxelData firstVoxel = result.getVoxels().get(0);
-                        System.out.println("  First voxel: " + firstVoxel);
-                        System.out.println("  Palette colors: " + result.getColorPalette().getColorCount());
-                    }
-                } catch (Exception e) {
-                    System.err.println("Error voxelizing " + itemType.getName() + ": " + e.getMessage());
-                }
-            }
-        }
-
-        System.out.println("=== Test Complete ===");
-    }
-
-    /**
-     * Main method for standalone testing of the voxelization system.
-     * Can be run independently to debug sprite loading issues.
-     */
-    public static void main(String[] args) {
-        System.out.println("=== Standalone Sprite Voxelizer Test ===");
-
-        // Test each item individually
-        ItemType[] testItems = {ItemType.STICK, ItemType.WOODEN_PICKAXE, ItemType.WOODEN_AXE};
-
-        for (ItemType itemType : testItems) {
-            System.out.println("\n--- Testing " + itemType.getName() + " ---");
-
-            // Test if path is defined
-            String path = getSpritePathForItem(itemType);
-            System.out.println("Sprite path: " + path);
-
-            if (path == null) {
-                System.err.println("No sprite path defined!");
-                continue;
-            }
-
-            // Test sprite loading
-            BufferedImage sprite = loadSprite(itemType);
-            if (sprite == null) {
-                System.err.println("Failed to load sprite!");
-                continue;
-            }
-
-            System.out.println("Sprite loaded: " + sprite.getWidth() + "x" + sprite.getHeight() + " (type=" + sprite.getType() + ")");
-
-            // Test voxelization with palette
-            VoxelizationResult result = voxelizeSpriteWithPalette(itemType);
-            System.out.println("Voxels generated: " + result.getVoxels().size());
-            System.out.println("Palette colors: " + (result.getColorPalette() != null ? result.getColorPalette().getColorCount() : 0));
-
-            if (!result.getVoxels().isEmpty()) {
-                VoxelData first = result.getVoxels().get(0);
-                System.out.println("First voxel: " + first);
-            }
-        }
-
-        System.out.println("\n=== Standalone Test Complete ===");
     }
 }

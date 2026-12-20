@@ -5,13 +5,10 @@ import com.openmason.engine.rendering.blockdisplay.BlockDisplayMeshes;
 import com.openmason.engine.rendering.blockdisplay.DisplayMesh;
 import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.stonebreak.rendering.textures.BlockTextureArray;
-import com.stonebreak.rendering.UI.UIRenderer;
 import org.joml.Matrix4f;
-import org.lwjgl.BufferUtils;
 import org.lwjgl.system.MemoryStack;
 
 import java.nio.ByteBuffer;
-import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 
 import static org.lwjgl.opengl.GL11.*;
@@ -29,7 +26,6 @@ public class BlockIconRenderer {
     private final BlockDisplayMeshes displayMeshes;
     private final BlockTextureArray blockTextureArray;
     private final com.stonebreak.rendering.sbo.SBOHandMeshRegistry sboHandMeshRegistry;
-    private final UIRenderer uiRenderer;
     private final int windowHeight;
 
     /** Per-block-type cube meshes for 3D icons, textured from the block texture array. */
@@ -37,11 +33,10 @@ public class BlockIconRenderer {
 
     public BlockIconRenderer(BlockDisplayMeshes displayMeshes, BlockTextureArray blockTextureArray,
                              com.stonebreak.rendering.sbo.SBOHandMeshRegistry sboHandMeshRegistry,
-                             UIRenderer uiRenderer, int windowHeight) {
+                             int windowHeight) {
         this.displayMeshes = displayMeshes;
         this.blockTextureArray = blockTextureArray;
         this.sboHandMeshRegistry = sboHandMeshRegistry;
-        this.uiRenderer = uiRenderer;
         this.windowHeight = windowHeight;
     }
 
@@ -96,36 +91,6 @@ public class BlockIconRenderer {
         // Render the 3D block — flowers use their SBO cross geometry, cubes
         // use the cube mesh; both handled inside render3DBlockIcon.
         render3DBlockIcon(shaderProgram, type, screenSlotX, screenSlotY, screenSlotWidth, screenSlotHeight, textureAtlas, isDraggedItem);
-    }
-    
-    /**
-     * Renders flower blocks as flat 2D textures by delegating to UI renderer.
-     */
-    private void renderFlowerIcon(ShaderProgram shaderProgram, BlockType type, int screenSlotX, int screenSlotY,
-                                 int screenSlotWidth, int screenSlotHeight, BlockTextureArray textureAtlas) {
-        // Get current matrices from shader for restoration after UI rendering
-        float[] projArray = new float[16];
-        float[] viewArray = new float[16];
-        
-        // Get the current matrices from the shader program uniforms
-        try {
-            shaderProgram.getUniformMatrix4fv("projectionMatrix", projArray);
-            shaderProgram.getUniformMatrix4fv("viewMatrix", viewArray);
-        } catch (Exception e) {
-            // Fallback to identity matrices if getting uniforms fails
-            new Matrix4f().identity().get(projArray);
-            new Matrix4f().identity().get(viewArray);
-        }
-        
-        // Convert arrays to FloatBuffers for the UIRenderer method
-        FloatBuffer projBuffer = BufferUtils.createFloatBuffer(16);
-        FloatBuffer viewBuffer = BufferUtils.createFloatBuffer(16);
-        projBuffer.put(projArray).flip();
-        viewBuffer.put(viewArray).flip();
-        
-        // Delegate to UI renderer's flat 2D item drawing functionality
-        uiRenderer.drawFlat2DItemInSlot(shaderProgram, type, screenSlotX, screenSlotY, screenSlotWidth, screenSlotHeight,
-                                      blockTextureArray, projBuffer, viewBuffer);
     }
     
     /**

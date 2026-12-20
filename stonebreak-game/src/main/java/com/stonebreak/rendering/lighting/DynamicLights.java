@@ -424,7 +424,4 @@ public final class DynamicLights {
     /** Separate from the sun map (5), pulled quads (7), block textures (0/1) and water's scene depth (9). */
     public static final int POINT_SHADOW_TEXTURE_UNIT = MasonLights.POINT_SHADOW_UNIT;
     public static final int INDIRECT_TEXTURE_UNIT = MasonLights.INDIRECT_UNIT;
-
-    /** Light level supplied to the player's arm/item, whose vertices aren't in world space. */
-    public static float heldTorchLight() { return 0.9f; }
 }

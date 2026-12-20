@@ -4,7 +4,6 @@ import com.openmason.engine.entity.model.EntityAsset;
 import com.stonebreak.mobs.sbe.SbeEntityRegistry;
 import com.stonebreak.vehicles.Dinghy;
 import org.joml.Matrix4f;
-import org.joml.Vector3f;
 
 /**
  * Draws a dinghy from its SBE asset in the rest pose, with each oar turned by the boat's

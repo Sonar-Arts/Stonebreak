@@ -188,18 +188,6 @@ public class DebugRenderer {
     }
 
     /**
-     * Renders a single sound emitter with optional color override.
-     * @param emitter The sound emitter to render
-     * @param color Custom color for this emitter (null to use default yellow)
-     * @param debugMode Whether debug mode is enabled
-     */
-    public void renderSingleSoundEmitter(SoundEmitter emitter, Vector3f color, boolean debugMode) {
-        if (soundEmitterRenderer != null) {
-            soundEmitterRenderer.renderSingleEmitter(emitter, color, debugMode);
-        }
-    }
-
-    /**
      * Cleanup method to free OpenGL resources.
      * Should be called when the renderer is no longer needed.
      */

@@ -1,7 +1,5 @@
 package com.stonebreak.rendering.gameWorld.shadow;
 
-import java.util.ArrayList;
-import java.util.List;
 
 import org.joml.Matrix4f;
 import org.joml.Vector3f;

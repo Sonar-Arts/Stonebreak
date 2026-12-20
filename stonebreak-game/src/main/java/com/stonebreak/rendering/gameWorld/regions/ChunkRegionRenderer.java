@@ -780,11 +780,6 @@ public final class ChunkRegionRenderer {
         return publishedCommands;
     }
 
-    /** Column-era name kept for the F3 row: cube meshes have no per-chunk legacy draws (always 0). */
-    public int publishedLegacyDraws() {
-        return 0;
-    }
-
     public int publishedGpuRegionDraws() {
         return publishedGpuRegionDraws;
     }

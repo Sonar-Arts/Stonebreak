@@ -157,11 +157,6 @@ public class WorldRenderer {
         this.particlePass = new com.stonebreak.rendering.gameWorld.particles.ParticlePass(precipitationFog, cloudRenderer);
         this.precipitationFx = new PrecipitationFx(particlePass);
     }
-
-    /** The FX pass (F3 statistics). */
-    public com.stonebreak.rendering.gameWorld.particles.ParticlePass getParticlePass() {
-        return particlePass;
-    }
     
     /**
      * Renders the 3D world including chunks, entities, and world effects.
@@ -841,11 +836,6 @@ public class WorldRenderer {
                 cubeVisibility.visible().size(), cubeVisibility.walkFrame(), cubeVisibility.missingCount(),
                 cubeVisibility.missingTotal(), proxyRenderer.lastDrawn(), cubeVisibility.lastWalkNanos(),
                 regions.hiddenByHandover(), regions.handover(), cubeVisibility.walkActive()));
-    }
-
-    /** The camera pass's visibility state (F3 / tests). */
-    public CubeVisibility cubeVisibility() {
-        return cubeVisibility;
     }
 
     /** Proxies drawn last frame (F3). */

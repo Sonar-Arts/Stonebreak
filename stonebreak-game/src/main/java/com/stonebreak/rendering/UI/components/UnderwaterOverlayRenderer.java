@@ -2,7 +2,6 @@ package com.stonebreak.rendering.UI.components;
 
 import com.stonebreak.player.Player;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL20;
 
 /**
  * Renders a blue overlay effect when the player is underwater.

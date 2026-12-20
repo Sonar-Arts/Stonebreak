@@ -41,13 +41,6 @@ public class OverlayRenderer {
     }
 
     /**
-     * Get the underwater overlay renderer for access to underwater effects.
-     */
-    public UnderwaterOverlayRenderer getUnderwaterOverlayRenderer() {
-        return underwaterOverlayRenderer;
-    }
-
-    /**
      * Cleanup method to release any resources.
      */
     public void cleanup() {

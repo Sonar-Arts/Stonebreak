@@ -15,16 +15,11 @@ import com.stonebreak.rendering.player.items.ItemMeshes;
 import com.stonebreak.world.World;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
-import org.joml.Vector2f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
-import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL13;
-import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
 
-import java.nio.FloatBuffer;
-import java.nio.IntBuffer;
 import java.util.List;
 
 import static org.lwjgl.opengl.GL11.*;
@@ -755,50 +750,6 @@ public class DropRenderer {
     private boolean isTransparentBlock(BlockType blockType) {
         // Use the BlockType's isTransparent() method which handles leaf transparency setting
         return blockType.isTransparent();
-    }
-    
-    /**
-     * Gets statistics about the voxelized item drop rendering.
-     */
-    public String getVoxelizationStatistics() {
-        return voxelizedSpriteRenderer.getStatistics();
-    }
-
-    /**
-     * Checks if an item type uses voxelized rendering for drops.
-     */
-    public boolean usesVoxelizedRendering(ItemType itemType) {
-        return SpriteVoxelizer.isVoxelizable(itemType);
-    }
-
-    /**
-     * Tests the drop rendering system including voxelization.
-     */
-    public void testDropRendering() {
-        System.out.println("=== Drop Renderer Test ===");
-
-        // Test voxelization system
-        voxelizedSpriteRenderer.testVoxelizedRendering();
-
-        // Test positioning adjustments for voxelized items
-        System.out.println("\nTesting voxelized item drop positioning:");
-        System.out.println("  Base VoxelizedSpriteRenderer Y offset: " + VoxelizedSpriteRenderer.getBaseTranslation().y + "f");
-        System.out.println("  Drop Y compensation offset: 1.3f");
-        System.out.println("  Final effective Y offset for drops: " + (VoxelizedSpriteRenderer.getBaseTranslation().y + 1.3f) + "f");
-        System.out.println("  Result: Item drops should float ~0.2f units above their base position");
-        System.out.println("  Using instance-specific transforms to avoid interference with hand-held items");
-
-        // Report which items use which rendering method
-        System.out.println("\nItem Drop Rendering Methods:");
-        for (ItemType itemType : ItemType.values()) {
-            if (usesVoxelizedRendering(itemType)) {
-                System.out.println("  " + itemType.getName() + ": 3D Voxelized (with positioning adjustment)");
-            } else {
-                System.out.println("  " + itemType.getName() + ": 2D Billboard Fallback");
-            }
-        }
-
-        System.out.println("=== Drop Renderer Test Complete ===");
     }
 
     /**

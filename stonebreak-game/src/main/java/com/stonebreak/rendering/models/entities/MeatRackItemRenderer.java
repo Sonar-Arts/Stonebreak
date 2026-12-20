@@ -8,7 +8,6 @@ import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.world.World;
 import org.joml.Matrix4f;
-import org.joml.Vector3f;
 
 /**
  * Draws the food hanging on meat racks: each filled hook shows its food's voxelized sprite under

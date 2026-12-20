@@ -212,24 +212,6 @@ public class SoundEmitterRenderer {
     }
 
     /**
-     * Gets the default color used for sound emitter wireframes.
-     *
-     * @return The default yellow color vector
-     */
-    public static Vector3f getDefaultColor() {
-        return new Vector3f(EMITTER_COLOR);
-    }
-
-    /**
-     * Gets the size of the triangle used to represent sound emitters.
-     *
-     * @return The triangle size
-     */
-    public static float getTriangleSize() {
-        return TRIANGLE_SIZE;
-    }
-
-    /**
      * Cleanup method to free OpenGL resources.
      * Should be called when the renderer is no longer needed.
      */

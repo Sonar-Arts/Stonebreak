@@ -8,8 +8,6 @@ import org.joml.Vector4f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL13;
-import org.lwjgl.opengl.GL20;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -381,31 +379,6 @@ public class VoxelizedSpriteRenderer {
     }
 
     /**
-     * The model transform {@link #renderVoxelizedSprite(ItemType, String)} draws under with this instance's
-     * current adjustments (a fresh matrix), for callers that place the same sprite another way (an item's
-     * generated mesh drawn where its voxels would be).
-     */
-    public Matrix4f currentSpriteTransform() {
-        return createSpriteTransform();
-    }
-
-    /**
-     * Builds the base sprite model transform — identical to
-     * {@link #createSpriteTransform()} with zero instance adjustments. Exposed so
-     * other systems (e.g. the fishing line) can locate a held item's geometry in
-     * the same eye space the sprite is rendered in.
-     */
-    public static Matrix4f getBaseSpriteTransform() {
-        Matrix4f transform = new Matrix4f();
-        transform.translate(BASE_TRANSLATION);
-        transform.scale(BASE_SCALE);
-        transform.rotateX((float) Math.toRadians(BASE_ROTATION.x));
-        transform.rotateY((float) Math.toRadians(BASE_ROTATION.y));
-        transform.rotateZ((float) Math.toRadians(BASE_ROTATION.z));
-        return transform;
-    }
-
-    /**
      * Gets the current model matrix from the shader.
      */
     private Matrix4f getCurrentModelMatrix() {
@@ -463,44 +436,6 @@ public class VoxelizedSpriteRenderer {
     }
 
     /**
-     * Gets statistics about the voxel renderer for debugging.
-     */
-    public String getStatistics() {
-        int totalVoxels = 0;
-        int totalIndices = 0;
-        int totalColors = 0;
-
-        for (Map.Entry<SpriteVoxelizer.SpriteKey, SpriteVoxelizer.VoxelizationResult> entry : voxelizationCache.entrySet()) {
-            SpriteVoxelizer.VoxelizationResult result = entry.getValue();
-            totalVoxels += result.getVoxels().size();
-            if (result.getColorPalette() != null) {
-                totalColors += result.getColorPalette().getColorCount();
-            }
-        }
-
-        for (Map.Entry<SpriteVoxelizer.SpriteKey, VoxelMesh> entry : meshCache.entrySet()) {
-            if (entry.getValue().isCreated()) {
-                totalIndices += entry.getValue().getIndexCount();
-            }
-        }
-
-        return String.format("VoxelizedSpriteRenderer: %d items cached, %d total voxels, %d total colors, %d total indices",
-            meshCache.size(), totalVoxels, totalColors, totalIndices);
-    }
-
-    /**
-     * Checks if an item type has a cached mesh.
-     */
-    public boolean hasCachedMesh(ItemType itemType) {
-        return hasCachedMesh(itemType, null);
-    }
-
-    public boolean hasCachedMesh(ItemType itemType, String state) {
-        SpriteVoxelizer.SpriteKey key = SpriteVoxelizer.SpriteKey.of(itemType, state);
-        return meshCache.containsKey(key) && meshCache.get(key).isCreated();
-    }
-
-    /**
      * Clears all cached meshes, palettes, and voxel data.
      * Useful for resource management or when switching render modes.
      */
@@ -523,25 +458,6 @@ public class VoxelizedSpriteRenderer {
         SpriteVoxelizer.clearCache();
 
         logger.debug("Cleared voxel renderer cache");
-    }
-
-    /**
-     * Tests the voxelized rendering system by preloading and reporting on all items.
-     * This can be called during game initialization to verify everything works.
-     */
-    public void testVoxelizedRendering() {
-        System.out.println("=== Voxelized Sprite Renderer Test ===");
-
-        // Test sprite voxelization first
-        SpriteVoxelizer.testVoxelization();
-
-        // Preload all meshes and report results
-        preloadAllVoxelMeshes();
-
-        // Print final statistics
-        System.out.println(getStatistics());
-
-        System.out.println("=== Voxelized Renderer Test Complete ===");
     }
 
     /**

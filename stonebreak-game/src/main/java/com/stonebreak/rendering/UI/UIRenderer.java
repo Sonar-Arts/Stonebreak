@@ -1,6 +1,5 @@
 package com.stonebreak.rendering.UI;
 
-import java.nio.FloatBuffer;
 import com.stonebreak.rendering.textures.BlockTextureArray;
 
 import com.stonebreak.blocks.BlockType;
@@ -8,7 +7,6 @@ import com.stonebreak.ui.chat.ChatSystem;
 import com.openmason.engine.rendering.blockdisplay.BlockDisplayMeshes;
 import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.stonebreak.ui.crosshair.CrosshairSettings;
-import com.stonebreak.rendering.UI.components.OpenGLQuadRenderer;
 import com.stonebreak.rendering.UI.menus.BlockIconRenderer;
 
 /**
@@ -23,30 +21,6 @@ public class UIRenderer {
     private final com.stonebreak.ui.crosshair.Crosshair crosshair = new com.stonebreak.ui.crosshair.Crosshair();
     private final com.stonebreak.ui.worldHud.WorldHud worldHud = new com.stonebreak.ui.worldHud.WorldHud();
     private final com.stonebreak.ui.chat.ChatDocument chatDocument = new com.stonebreak.ui.chat.ChatDocument();
-    private OpenGLQuadRenderer openGLQuadRenderer;
-
-    public UIRenderer() {
-        openGLQuadRenderer = new OpenGLQuadRenderer();
-    }
-
-    public void init() {
-        openGLQuadRenderer.initialize();
-    }
-
-    /**
-     * Initializes the depth curtain renderer with the necessary parameters from the main renderer.
-     * This should be called after the main renderer has been set up.
-     * @param shaderProgram The main shader program
-     * @param windowWidth Current window width
-     * @param windowHeight Current window height
-     * @param projectionMatrix The 3D projection matrix
-     */
-    public void initializeDepthCurtainRenderer(ShaderProgram shaderProgram,
-                                               int windowWidth, int windowHeight,
-                                               org.joml.Matrix4f projectionMatrix) {
-        openGLQuadRenderer.initializeDepthCurtainRenderer(shaderProgram, windowWidth, windowHeight, projectionMatrix);
-    }
-
     /**
      * Initializes the block icon renderer with the necessary dependencies.
      * This should be called after the main renderer and block renderer have been set up.
@@ -57,7 +31,7 @@ public class UIRenderer {
                                             com.stonebreak.rendering.textures.BlockTextureArray blockTextureArray,
                                             com.stonebreak.rendering.sbo.SBOHandMeshRegistry sboHandMeshRegistry,
                                             int windowHeight) {
-        this.blockIconRenderer = new BlockIconRenderer(displayMeshes, blockTextureArray, sboHandMeshRegistry, this, windowHeight);
+        this.blockIconRenderer = new BlockIconRenderer(displayMeshes, blockTextureArray, sboHandMeshRegistry, windowHeight);
     }
 
     // ===== Chat Rendering Delegation =====
@@ -65,18 +39,6 @@ public class UIRenderer {
     /** Paints the chat document (#301). */
     public void renderChat(ChatSystem chatSystem, int windowWidth, int windowHeight) {
         chatDocument.paint(() -> chatSystem, windowWidth, windowHeight);
-    }
-
-    // ===== OpenGL Quad Rendering Delegation =====
-
-    public void drawFlat2DItemInSlot(ShaderProgram shaderProgram,
-                                     com.stonebreak.blocks.BlockType type,
-                                     int screenSlotX, int screenSlotY,
-                                     int screenSlotWidth, int screenSlotHeight,
-                                     com.stonebreak.rendering.textures.BlockTextureArray blockTextureArray,
-                                     FloatBuffer projectionMatrixBuffer,
-                                     FloatBuffer viewMatrixBuffer) {
-        openGLQuadRenderer.drawFlat2DItemInSlot(shaderProgram, type, screenSlotX, screenSlotY, screenSlotWidth, screenSlotHeight, blockTextureArray, projectionMatrixBuffer, viewMatrixBuffer);
     }
 
     /**
@@ -97,12 +59,6 @@ public class UIRenderer {
             throw new IllegalStateException("BlockIconRenderer not initialized. Call initializeBlockIconRenderer() first.");
         }
         blockIconRenderer.draw3DItemInSlot(shaderProgram, type, screenSlotX, screenSlotY, screenSlotWidth, screenSlotHeight, textureAtlas);
-    }
-
-    // ===== Depth Curtain Rendering Delegation =====
-
-    public void renderPauseMenuDepthCurtain() {
-        openGLQuadRenderer.renderPauseMenuDepthCurtain();
     }
 
     // ===== Crosshair Rendering Delegation =====
@@ -139,19 +95,4 @@ public class UIRenderer {
         return crosshair;
     }
 
-    // ===== Getter Methods =====
-
-    /**
-     * Get the block icon renderer for rendering block icons in tooltip layer.
-     */
-    public BlockIconRenderer getBlockIconRenderer() {
-        return blockIconRenderer;
-    }
-
-    public void cleanup() {
-        // Cleanup OpenGL quad renderer
-        if (openGLQuadRenderer != null) {
-            openGLQuadRenderer.cleanup();
-        }
-    }
 }

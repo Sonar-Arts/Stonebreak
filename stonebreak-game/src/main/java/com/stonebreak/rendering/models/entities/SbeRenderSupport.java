@@ -3,7 +3,6 @@ package com.stonebreak.rendering.models.entities;
 import com.stonebreak.mobs.entities.LivingEntity;
 import com.openmason.engine.entity.model.EntityAsset;
 import com.openmason.engine.entity.model.EntityGeometry;
-import org.joml.Vector3f;
 
 /**
  * Stateless helpers shared by the SBE-driven entity sub-renderers: the mob
