@@ -2,11 +2,14 @@ package com.stonebreak.battletest;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.openmason.engine.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.items.weapon.DamageType;
 import com.stonebreak.mobs.entities.EntityManager;
 import com.stonebreak.mobs.entities.LivingEntity;
 import com.stonebreak.mobs.entities.status.StatusEffectType;
+import com.stonebreak.player.PlayerConstants;
+import com.stonebreak.ui.runes.RuneCraftSpots;
 import java.util.List;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
@@ -84,6 +87,16 @@ class FiringRangeTest {
         assertTrue(world.physics().overlaps(-0.3, 12.5, -0.3, 0.3, 13.5, 0.3,
             com.stonebreak.world.physics.WorldPhysics.PLAYER_MASK));
         assertEquals(1, world.surfaceY(0, 0));
+    }
+
+    @Test
+    void aCampfireByTheStartIsThereToChangeSpellsAt() {
+        var world = stage.world();
+        var fire = new BlockPos(FiringRangeWorld.FIRE_X, FiringRangeWorld.FLOOR_Y, FiringRangeWorld.FIRE_Z);
+        assertEquals(BlockType.CAMPFIRE, world.getBlockAt(fire.x(), fire.y(), fire.z()));
+        assertTrue(world.getAnimatedBlockRegistry().positions().contains(fire), "listed, so it is drawn and lit");
+        assertTrue(RuneCraftSpots.near(world, new Vector3d(stage.playerSpawn().position()),
+            PlayerConstants.RUNE_CRAFT_SPOT_RADIUS));
     }
 
     @Test

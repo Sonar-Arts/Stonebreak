@@ -10,7 +10,8 @@ import org.joml.Vector3f;
 /**
  * The firing range's disposable world: a closed room. Floor and walls are real (unbreakable) blocks, so bodies, shots
  * and spells meet them as they meet any ground; they are drawn by the scene's mesh. The ceiling is only a collider: a
- * block there would put the room, and everyone in it, in the dark.
+ * block there would put the room, and everyone in it, in the dark. A campfire by the start is where an Arcanist changes
+ * spells.
  */
 final class FiringRangeWorld extends World {
 
@@ -18,6 +19,9 @@ final class FiringRangeWorld extends World {
     static final int HALF_SIZE = 36;
     /** Where feet stand, and the underside of the ceiling. */
     static final int FLOOR_Y = 1, CEILING_Y = 13;
+
+    /** The campfire's cell: behind the player's start and within reach of it. It is low: targets show over it. */
+    static final int FIRE_X = 1, FIRE_Z = 2;
 
     private static final List<float[]> CEILING =
         List.of(new float[] {-HALF_SIZE, CEILING_Y, -HALF_SIZE, HALF_SIZE, CEILING_Y + 1, HALF_SIZE});
@@ -32,6 +36,8 @@ final class FiringRangeWorld extends World {
                 }
             }
         }
+        // Through the block-change funnel, not raw: that is what lists the fire for drawing, light and flames.
+        super.setBlockAt(FIRE_X, FLOOR_Y, FIRE_Z, BlockType.CAMPFIRE, false, null);
         setSpawnPosition(0f, FLOOR_Y, 0f);
     }
 

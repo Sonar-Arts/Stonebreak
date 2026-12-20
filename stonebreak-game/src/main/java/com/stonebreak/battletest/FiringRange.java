@@ -35,7 +35,7 @@ public final class FiringRange {
     public static String enter() throws java.io.IOException {
         String refusal = BattleTestSession.begin("firingrange", FiringRange::stage);
         return refusal != null ? refusal : "Firing range: a ring of goblins every " + RING_SPACING + " m out to "
-            + RINGS * RING_SPACING + " m. /firingrange leave returns.";
+            + RINGS * RING_SPACING + " m, and a campfire behind you to change spells at. /firingrange leave returns.";
     }
 
     /** Whether the player is in the range now. */

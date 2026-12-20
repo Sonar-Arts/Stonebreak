@@ -223,6 +223,7 @@ public class WorldRenderer {
                     player.getCamera().getPosition(), totalTime);
             battleWasRendered = true;
             renderEntities(player);
+            renderAnimatedBlocks(world, player, totalTime);
             com.stonebreak.battle.stage.BattleActors.renderIfActive(entityRenderer, projectionMatrix, player.getViewMatrix());
             effectsRenderer.renderAll(player);
             particlePass.drawBehind(player, projectionMatrix, 1f, false, SCENE_FOG_COLOR, 0f, 0f,
@@ -532,10 +533,7 @@ public class WorldRenderer {
 
         // Animated blocks (doors etc.) draw entity-style right after the mobs:
         // they depth-sort against opaque terrain and water still blends over them.
-        if (animatedBlockRenderer != null) {
-            animatedBlockRenderer.render(world, player.getViewMatrix(), projectionMatrix,
-                    player.getCamera().getPosition(), totalTime);
-        }
+        renderAnimatedBlocks(world, player, totalTime);
 
         // Render opaque drops BEFORE the transparent pass so they write depth
         // Water can then occlude them properly (water renders with glDepthMask(false))
@@ -1154,6 +1152,14 @@ public class WorldRenderer {
     private boolean isDropEntity(com.stonebreak.mobs.entities.Entity entity) {
         return entity instanceof com.stonebreak.mobs.entities.BlockDrop ||
                entity instanceof com.stonebreak.mobs.entities.ItemDrop;
+    }
+
+    /** Blocks whose model plays a clip (doors, torches, campfires): drawn per frame, like entities. */
+    private void renderAnimatedBlocks(World world, Player player, float totalTime) {
+        if (animatedBlockRenderer != null) {
+            animatedBlockRenderer.render(world, player.getViewMatrix(), projectionMatrix,
+                    player.getCamera().getPosition(), totalTime);
+        }
     }
 
     /**
