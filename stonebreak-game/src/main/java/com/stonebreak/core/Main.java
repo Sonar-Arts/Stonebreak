@@ -98,6 +98,12 @@ public class Main {
                 .swapInterval(0)
                 .build());
         window.addResizeListener(this::onFramebufferResized);
+        // The resolution setting follows a window resized by hand, so Apply never puts the old size back.
+        window.addWindowSizeListener((width, height) -> {
+            if (width > 0 && height > 0) { // a minimised window can report 0x0
+                settings.setResolution(width, height);
+            }
+        });
         window.setCloseHandler(() -> {
             logger.debug("Window close requested - initiating shutdown...");
             if (frameLoop != null) {

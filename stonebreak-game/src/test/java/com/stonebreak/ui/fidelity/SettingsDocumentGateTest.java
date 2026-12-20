@@ -76,6 +76,25 @@ class SettingsDocumentGateTest {
     }
 
     @Test
+    void aWindowResizedByHandShowsAsTheCustomChoice() throws Exception {
+        DeathDocumentGateTest.requireLua();
+        try (DocumentSettingsCapture.Stage stage = DocumentSettingsCapture.stage(at("general"))) {
+            stage.services.settingsLive.add("press");
+            Settings s = Settings.getInstance();
+            s.setResolution(1437, 812); // what the window's size listener does
+            stage.services.settingsMenu.tick();
+            stage.settle();
+            stage.click("row0-select");
+            assertEquals("Custom (1437x812)",
+                com.openmason.engine.ui.runtime.UiTexts.label(stage.q("#row0-item7-text")));
+            assertTrue(stage.q("#row0-item7").classes().contains("current"));
+
+            assertEquals(List.of("stonebreak:screen.settings.press item7"), stage.click("row0-item7"));
+            assertEquals("1437x812", s.getCurrentResolutionString());
+        }
+    }
+
+    @Test
     void aToggleFlipsFromAnywhereOnItsRow() throws Exception {
         DeathDocumentGateTest.requireLua();
         try (DocumentSettingsCapture.Stage stage = DocumentSettingsCapture.stage(at("quality"))) {

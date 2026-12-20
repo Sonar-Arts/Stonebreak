@@ -158,6 +158,8 @@ public class Settings {
         {2560, 1440},    // 3,686,400 pixels
         {3840, 2160}     // 8,294,400 pixels
     };
+    /** The last size that is not a preset, kept while a preset is chosen so it can be picked again; null = none. */
+    private int[] customResolution;
     
     /** Package-private so tests can build a defaults-only instance without touching disk. */
     Settings() {
@@ -767,27 +769,49 @@ public class Settings {
     }
 
     // Helper methods
-    public static int[][] getAvailableResolutions() {
-        return RESOLUTIONS;
+    /** The presets, then the custom size (a window resized by hand) when there is one. */
+    public int[][] getAvailableResolutions() {
+        int[] custom = presetIndex() < 0 ? new int[] {windowWidth, windowHeight} : customResolution;
+        if (custom == null) {
+            return RESOLUTIONS;
+        }
+        int[][] all = java.util.Arrays.copyOf(RESOLUTIONS, RESOLUTIONS.length + 1);
+        all[RESOLUTIONS.length] = custom;
+        return all;
+    }
+
+    /** True when entry {@code index} of {@link #getAvailableResolutions()} is the custom size, not a preset. */
+    public static boolean isCustomResolution(int index) {
+        return index == RESOLUTIONS.length;
     }
     
     public String getCurrentResolutionString() {
         return windowWidth + "x" + windowHeight;
     }
     
+    /** The current size's place in {@link #getAvailableResolutions()}. */
     public int getCurrentResolutionIndex() {
+        int preset = presetIndex();
+        return preset >= 0 ? preset : RESOLUTIONS.length;
+    }
+
+    /** The preset matching the current size, or -1 when the size is custom. */
+    private int presetIndex() {
         for (int i = 0; i < RESOLUTIONS.length; i++) {
             if (RESOLUTIONS[i][0] == windowWidth && RESOLUTIONS[i][1] == windowHeight) {
                 return i;
             }
         }
-        return 0; // Default to first resolution if not found
+        return -1;
     }
     
     public void setResolutionByIndex(int index) {
-        if (index >= 0 && index < RESOLUTIONS.length) {
-            windowWidth = RESOLUTIONS[index][0];
-            windowHeight = RESOLUTIONS[index][1];
+        int[][] available = getAvailableResolutions();
+        if (index >= 0 && index < available.length) {
+            if (presetIndex() < 0) {
+                customResolution = new int[] {windowWidth, windowHeight};
+            }
+            setResolution(available[index][0], available[index][1]);
         }
     }
 }

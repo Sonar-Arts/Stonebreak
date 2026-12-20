@@ -27,7 +27,7 @@ public final class SettingsFixtures {
     public static UiValue.Obj pin() {
         Settings s = Settings.getInstance();
         UiValue.Obj before = SettingsContract.read(s);
-        s.setResolutionByIndex(4);
+        s.setResolution(1920, 1080); // not by index: that would remember a custom size and list it
         s.setMasterVolume(0.8f);
         s.setMusicVolume(0.45f);
         s.setMusicEnabled(true);

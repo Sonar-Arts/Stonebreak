@@ -128,7 +128,7 @@ public final class InputHandler {
             stateManager.setSelectedResolutionIndex(dropdown.selectedIndex());
         } else {
             int currentIndex = settings.getCurrentResolutionIndex();
-            int max = Settings.getAvailableResolutions().length - 1;
+            int max = settings.getAvailableResolutions().length - 1;
             int next = Math.max(0, Math.min(max, currentIndex + direction));
             settings.setResolutionByIndex(next);
             stateManager.setSelectedResolutionIndex(next);

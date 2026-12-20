@@ -200,8 +200,7 @@ public final class StateManager {
         applyButton = new MButton("Apply Settings").size(bw, bh);
         backButton = new MButton("Back").size(bw, bh);
 
-        String[] resolutionStrings = toResolutionStrings(Settings.getAvailableResolutions());
-        resolutionButton = new MDropdown("Resolution", resolutionStrings).itemHeight(dih);
+        resolutionButton = new MDropdown("Resolution", resolutionNames()).itemHeight(dih);
         resolutionButton.size(bw, bh);
         resolutionButton.setSelectedIndex(selectedResolutionIndex);
 
@@ -450,12 +449,22 @@ public final class StateManager {
         }
     }
 
-    private static String[] toResolutionStrings(int[][] resolutions) {
+    private String[] resolutionNames() {
+        int[][] resolutions = settings.getAvailableResolutions();
         String[] out = new String[resolutions.length];
         for (int i = 0; i < resolutions.length; i++) {
-            out[i] = resolutions[i][0] + "x" + resolutions[i][1];
+            String size = resolutions[i][0] + "x" + resolutions[i][1];
+            out[i] = Settings.isCustomResolution(i) ? "Custom (" + size + ")" : size;
         }
         return out;
+    }
+
+    /** The window can be resized while the menu is open: the list and its selection follow the setting. */
+    private void refreshResolution() {
+        resolutionButton.setItems(resolutionNames());
+        selectedResolutionIndex = settings.getCurrentResolutionIndex();
+        resolutionButton.setSelectedIndex(selectedResolutionIndex);
+        resolutionButton.setText("Resolution: " + settings.getCurrentResolutionString());
     }
 
     // ─────────────────────────────────────────────── Category state
@@ -544,7 +553,7 @@ public final class StateManager {
     // ─────────────────────────────────────────────── Label refresh
 
     public void refreshLabels() {
-        resolutionButton.setText("Resolution: " + settings.getCurrentResolutionString());
+        refreshResolution();
         crosshairStyleButton.setText("Crosshair: " + SettingsConfig.CROSSHAIR_STYLE_NAMES[selectedCrosshairStyleIndex]);
         musicEnabledButton.setText(musicEnabledLabel());
         playerNameTagsButton.setText(playerNameTagsLabel());

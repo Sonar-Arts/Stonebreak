@@ -347,4 +347,21 @@ class SettingsPersistenceTest {
         var map = com.openmason.engine.ui.runtime.input.UiActionMap.fromWire(loaded.getUiBindings());
         assertEquals(com.openmason.engine.ui.runtime.input.UiAction.CANCEL, map.actionForKey(66, 0));
     }
+
+    @Test
+    void aResizedWindowBecomesTheCustomResolution() {
+        Settings s = new Settings();
+        int presets = s.getAvailableResolutions().length;
+        assertFalse(Settings.isCustomResolution(s.getCurrentResolutionIndex()), "the default is a preset");
+
+        s.setResolution(1437, 812);
+        int custom = s.getCurrentResolutionIndex();
+        assertTrue(Settings.isCustomResolution(custom));
+        assertEquals(presets + 1, s.getAvailableResolutions().length);
+
+        s.setResolutionByIndex(1);
+        assertEquals("1280x720", s.getCurrentResolutionString());
+        s.setResolutionByIndex(custom);
+        assertEquals("1437x812", s.getCurrentResolutionString(), "the custom size can be picked again");
+    }
 }
