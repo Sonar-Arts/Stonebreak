@@ -81,7 +81,7 @@ public class Renderer {
 
     // Post-processing (scene FBO + screen-space effects, e.g. god rays)
     private final PostProcessingPipeline postPipeline;
-    /** The engine's post-stack defaults (every effect off); {@link PostLook} builds on them. */
+    /** The engine's post-stack defaults (every effect off); {@link com.stonebreak.rendering.pipeline.PostLook} builds on them. */
     private final com.openmason.engine.rendering.postfx.PostFxSettings postDefaults;
     /** The switches the post stack was last given (bit 0 bloom, 1 AO, 2 AA); -1 = never. */
     private String postSwitches = "";
