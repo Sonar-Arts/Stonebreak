@@ -90,6 +90,10 @@ public class ArcanistAbilityController {
     public boolean tryCastSlot(Player player, int slot) {
         if (slot < 0 || slot >= player.getRunePouch().slotCount()) return false;
         SpellPattern pattern = player.getRunePouch().slot(slot).pattern();
+        // Held in talons: only a spell that is all area goes off (an empty slot does nothing anyway).
+        if (pattern != null && !SpellGrammar.isAreaSpell(pattern) && player.getConstrained().refuses(player)) {
+            return false;
+        }
         // A stream needs the arm: a gesture still playing holds it.
         if (pattern != null && anyGestureBusy()
                 && SpellGrammar.parse(pattern).get(0).form() == SpellStep.Form.STREAM) {
@@ -104,6 +108,7 @@ public class ArcanistAbilityController {
      * the slots' cooldown and feeds Resonance like any spell. False when it cannot be cast.
      */
     public boolean tryCastCantrip(Player player) {
+        if (player.getConstrained().refuses(player)) return false;
         RuneType element = player.getRunePouch().cantrip();
         GestureLauncher windup = windups.get(element);
         // One arm, one gesture: another gesture still playing (its follow-through or rest) holds this one
@@ -132,6 +137,12 @@ public class ArcanistAbilityController {
     public void releaseHeldKeys() {
         setCantripHeld(false);
         for (int i = 0; i < PlayerConstants.RUNE_SPELL_SLOTS; i++) setSlotHeld(i, false);
+    }
+
+    /** Breaks off whatever is being cast: a gesture throws nothing more, a held spell is let go. */
+    public void interrupt(Player player) {
+        for (GestureLauncher w : windups.values()) w.reset();
+        held.interrupt(player);
     }
 
     /** Clears Resonance and the cast cooldown (world reload). Runes are saved state and stay. */

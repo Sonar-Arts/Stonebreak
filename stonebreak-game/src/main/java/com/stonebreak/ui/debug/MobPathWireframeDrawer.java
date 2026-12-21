@@ -230,14 +230,15 @@ public final class MobPathWireframeDrawer {
         MobBehaviorState state = mob.getAI() != null
                 ? mob.getAI().getCurrentState() : MobBehaviorState.IDLE;
         return switch (state) {
-            case IDLE                -> new Vector4f(0.25f, 0.85f, 1.0f, 1.0f); // cyan
+            case IDLE, SLEEPING      -> new Vector4f(0.25f, 0.85f, 1.0f, 1.0f); // cyan
             case WANDERING           -> new Vector4f(0.30f, 1.0f, 0.35f, 1.0f); // green
             case GRAZING, WING_FLAP  -> new Vector4f(1.0f, 0.80f, 0.20f, 1.0f); // amber
             case SWIMMING            -> new Vector4f(0.20f, 0.55f, 1.0f, 1.0f); // blue
-            case FLYING              -> new Vector4f(1.0f, 0.45f, 0.15f, 1.0f); // orange
-            case STAB, SMASH, DRAW_BOW, RELEASE_BOW, WOOSH, CAST, SCRATCH
+            case FLYING, GLIDING     -> new Vector4f(1.0f, 0.45f, 0.15f, 1.0f); // orange
+            case STAB, SMASH, DRAW_BOW, RELEASE_BOW, WOOSH, CAST, SCRATCH,
+                 SWOOP, CARRY, PECK
                                      -> new Vector4f(1.0f, 0.20f, 0.20f, 1.0f); // red: attacking
-            case PEEK, JERK_BACK, DISSOLVE
+            case PEEK, JERK_BACK, DISSOLVE, THREAT
                                      -> new Vector4f(0.75f, 0.40f, 1.0f, 1.0f); // violet: a scare
         };
     }

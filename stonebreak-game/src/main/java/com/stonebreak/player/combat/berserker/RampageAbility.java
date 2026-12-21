@@ -131,6 +131,11 @@ public class RampageAbility {
         }
     }
 
+    /** Cuts a charge short (its cooldown starts); fire already on the ground burns on. */
+    public void interrupt() {
+        if (state == State.CHARGING) endCharge();
+    }
+
     private void endCharge() {
         state = State.COOLDOWN;
         cooldownRemaining = RAMPAGE_COOLDOWN;

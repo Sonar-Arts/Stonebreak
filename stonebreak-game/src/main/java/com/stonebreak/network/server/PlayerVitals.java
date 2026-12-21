@@ -100,7 +100,7 @@ public final class PlayerVitals {
         if (!(amount > 0f) || health <= 0f) {
             return 0f;
         }
-        if (PlayerHealthS2C.isCombat(cause) && nowNs < dodgeWindowEndNs) {
+        if (PlayerHealthS2C.isCombat(cause) && isDodging(nowNs)) {
             return 0f;
         }
         float taken = Math.min(amount, health);
@@ -149,6 +149,11 @@ public final class PlayerVitals {
         return nowNs < protectionUntilNs;
     }
 
+    /** Inside an honoured dodge's i-frames. */
+    public boolean isDodging(long nowNs) {
+        return nowNs < dodgeWindowEndNs;
+    }
+
     /** Whether a broadcast is owed; clears the mark ({@link #takeCause} reads what caused it). */
     public boolean takeDirty() {
         boolean was = dirty;
@@ -174,7 +179,7 @@ public final class PlayerVitals {
      * and spawn protection cost nothing. Water anywhere in the fall, a seat, or a teleport-sized
      * jump between reports starts the measurement over.
      *
-     * @param seated riding a vehicle (no fall while seated)
+     * @param seated riding a vehicle or held in talons (no fall while carried)
      */
     public float onStateReport(double x, double y, double z, short flags, boolean seated, long nowNs) {
         if (!hasLastReport) {

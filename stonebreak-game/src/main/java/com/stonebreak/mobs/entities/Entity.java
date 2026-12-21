@@ -349,7 +349,7 @@ public abstract class Entity implements com.stonebreak.mobs.sbe.MountHost {
 
     /**
      * Discrete visual state a non-mob entity replicates through {@code EntityAnimS2C} (a fire
-     * bolt's impact), or null. Mobs replicate their AI behaviour state instead.
+     * bolt's impact), or null. Mobs replicate their AI behaviour state instead, unless they say more here.
      */
     public String networkVisualState() { return null; }
 

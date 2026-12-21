@@ -1,10 +1,15 @@
 package com.stonebreak.network.server;
 
+import com.stonebreak.items.weapon.CombatRolls;
 import com.stonebreak.items.weapon.DamageRoll;
+import com.stonebreak.mobs.entities.EntityAttributes;
 import com.stonebreak.mobs.entities.ai.behavior.PlayerLocator;
 import com.stonebreak.mobs.entities.ai.perception.SightLine;
 import com.stonebreak.network.packet.player.PlayerHealthS2C;
+import com.stonebreak.network.packet.player.PlayerStateFlags;
 import com.stonebreak.network.server.handlers.ServerHealthHandler;
+import com.stonebreak.player.combat.magic.runes.RuneCast;
+import com.stonebreak.vehicles.Rideable;
 import com.stonebreak.world.World;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
@@ -12,6 +17,7 @@ import org.joml.Vector3f;
 
 import java.util.Collection;
 import java.util.function.Consumer;
+import java.util.function.IntPredicate;
 
 /**
  * The connected roster as mob AI sees it: every player standing in the authoritative world, the
@@ -35,10 +41,15 @@ public final class ServerPlayerLocator implements PlayerLocator {
     /** A blow never reaches a player further than this, whatever the behaviour asked for. */
     static final float MAX_MELEE_DISTANCE = 6f;
 
+    /** {@link ServerPlayer#gameMode()} of a creative player. */
+    private static final int CREATIVE = 1;
+
     private final Collection<ServerPlayer> roster;
     /** Whose world sight is marched through; null (tests) sees through everything. */
     private final ServerWorldContext ctx;
     private final ServerHealthHandler health;
+    /** Whether player {@code id} is asleep in a bed. */
+    private final IntPredicate asleep;
 
     private final SightLine sight = new SightLine();
 
@@ -50,9 +61,16 @@ public final class ServerPlayerLocator implements PlayerLocator {
     /** A locator whose hits land on the server-owned health in {@code health}. */
     public ServerPlayerLocator(Collection<ServerPlayer> roster, ServerWorldContext ctx,
                                ServerHealthHandler health) {
+        this(roster, ctx, health, id -> false);
+    }
+
+    /** A locator that also knows who sleeps: nobody is carried off out of their bed. */
+    public ServerPlayerLocator(Collection<ServerPlayer> roster, ServerWorldContext ctx,
+                               ServerHealthHandler health, IntPredicate asleep) {
         this.roster = roster;
         this.ctx = ctx;
         this.health = health;
+        this.asleep = asleep;
     }
 
     @Override
@@ -192,6 +210,59 @@ public final class ServerPlayerLocator implements PlayerLocator {
         return false;
     }
 
+    // ─── Carrying players off ───────────────────────────────────────────────────
+
+    /** Out of reach: observers, whoever flies, spectates or plays creative, sits in a boat, sleeps,
+     *  is held already, dodges, or is still under spawn protection. */
+    @Override
+    public boolean canSeizePlayer(int id) {
+        ServerPlayer player = live(id);
+        long now = System.nanoTime();
+        return player != null && player.isMobTargetable()
+                && !PlayerStateFlags.has(player.movementFlags(), PlayerStateFlags.FLYING)
+                && !player.spectator() && player.gameMode() != CREATIVE
+                && player.seatedVehicle() == null && player.captor() == null && !asleep.test(id)
+                && !player.vitals().isProtected(now) && !player.vitals().isDodging(now);
+    }
+
+    @Override
+    public boolean playerSaves(int id, int dc) {
+        ServerPlayer player = live(id);
+        return player == null || CombatRolls.save(dc,
+                EntityAttributes.getModifier(player.serverStats().getDexterity()));
+    }
+
+    /** What they were in the middle of ends here: a held spell is let go, mining stops. */
+    @Override
+    public boolean seizePlayer(int id, Rideable captor) {
+        if (captor == null || !captor.isAlive() || !canSeizePlayer(id)) {
+            return false;
+        }
+        ServerPlayer player = live(id);
+        player.setCaptor(captor);
+        long now = System.nanoTime();
+        RuneCast held = player.runeHold().cast();
+        if (held != null) {
+            player.runeHold().report(held.id(), false, now); // its further steps are lost with it
+        }
+        player.finishBreak(now);
+        return true;
+    }
+
+    @Override
+    public boolean holdsPlayer(int id, Rideable captor) {
+        ServerPlayer player = live(id);
+        return player != null && captor != null && player.captor() == captor;
+    }
+
+    @Override
+    public void releasePlayer(int id, Rideable captor) {
+        ServerPlayer player = live(id);
+        if (player != null && player.captor() == captor) {
+            player.setCaptor(null);
+        }
+    }
+
     private static double distanceSq(ServerPlayer player, Vector3dc from) {
         double dx = player.x() - from.x();
         double dy = player.y() - from.y();
@@ -201,9 +272,10 @@ public final class ServerPlayerLocator implements PlayerLocator {
 
     /** Live player {@code id}; {@link #NEAREST} means the one nearest {@code from}. */
     private ServerPlayer byId(int id, Vector3dc from) {
-        if (id == NEAREST) {
-            return nearest(from);
-        }
+        return id == NEAREST ? nearest(from) : live(id);
+    }
+
+    private ServerPlayer live(int id) {
         for (ServerPlayer player : roster) {
             if (player.playerId() == id && player.isLiveInWorld()) {
                 return player;

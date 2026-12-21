@@ -1433,6 +1433,21 @@ public final class ServerBlockHandler {
                 new int[]{(((lx << 8) | (ly << 4) | lz) << 16) | current}), false);
     }
 
+    /** Undoes a refused edit on its sender's side: the real block, and what the edit spent. */
+    void refuseChange(ServerPlayer sp, BlockChangeC2S c, ServerWorldContext ctx) {
+        sendRevert(sp, c.x(), c.y(), c.z(), ctx);
+        syncInventory(sp);
+    }
+
+    /** Undoes a refused snow layer on its sender's side. */
+    void refuseSnowLayer(ServerPlayer sp, com.stonebreak.network.packet.world.SnowLayerC2S s, ServerWorldContext ctx) {
+        World world = ctx.world();
+        if (world != null && world.getSnowLayerManager() != null && WorldConfiguration.inBounds(s.y())) {
+            sendSnowRevert(sp, s.x(), s.y(), s.z(), world);
+        }
+        syncInventory(sp);
+    }
+
     private void sendRevert(ServerPlayer sp, int x, int y, int z, ServerWorldContext ctx) {
         World world = ctx.world();
         if (world == null || !WorldConfiguration.inBounds(y)) {

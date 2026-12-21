@@ -1453,6 +1453,9 @@ These are never to be dropped. Each needs a host-code draw provider, a native sl
 - **Gate:** `ui.fidelity.HudDocumentGateTest` (21 cases, 0 px); input pass-through `ui.hotbar.HudDocumentInputTest`;
   per-frame cost `ui.hotbar.HudUpdateCostTest` (a bar changing every frame: about 0.23 ms mean; an unchanged frame
   republishes nothing).
+- **Constrained cue (2026-12-20):** `stonebreak:hud` 3 adds root `constrained` (`ui.hotbar.core.ConstrainedCue`) for a player held in a Dire
+  Vulture's talons: dimmed slots with `images/claw` on the selected one, a status chip, a shake and message per refusal, and
+  `images/talons_{left,right}` in first person. Tests: `ConstrainedCueTest`, `ConstrainedHudTest`.
 ### hud-health-hearts
 - **Kind:** hud. Owner: `rendering.UI.components.hotbar.HealthHeartsRenderer`, inside hotbar Phase A. Always shown with the hotbar.
 - **Assets:** `/ui/shared/stonebreak/ui/hud/heart_{empty,half,full}.sbt` via MTextureRegistry (moved from `/ui/HUD/Health Icon/` in #300 so the document shares the file).

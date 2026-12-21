@@ -26,6 +26,7 @@ import com.stonebreak.network.server.ServerPlayer;
 import com.stonebreak.network.server.ServerSounds;
 import com.stonebreak.network.server.ServerWorldContext;
 import com.stonebreak.network.server.combat.CombatRules;
+import com.stonebreak.vehicles.Rideable;
 import com.stonebreak.world.World;
 
 import java.util.function.BiConsumer;
@@ -65,13 +66,17 @@ public final class ServerHealthHandler {
 
     // ─── Inputs ─────────────────────────────────────────────────────────────────
 
-    /** An accepted state report: lands any fall it ends. */
+    /** An accepted state report: lands any fall it ends, and frees a captive it finds far from its captor. */
     public void onPlayerState(ServerPlayer sp, short flags, long nowNs, ServerWorldContext ctx) {
         if (!sp.isLiveInWorld()) {
             return;
         }
+        Rideable captor = sp.captor();
+        if (captor != null && Rideable.isBeyond(captor, sp.x(), sp.y(), sp.z())) {
+            sp.setCaptor(null); // teleported out of its grip
+        }
         float fall = sp.vitals().onStateReport(sp.x(), sp.y(), sp.z(), flags,
-                sp.seatedVehicle() != null, nowNs);
+                sp.seatedVehicle() != null || sp.isConstrained(), nowNs);
         if (fall > 0f) {
             hurt(sp, fall, PlayerHealthS2C.CAUSE_FALL, nowNs, ctx);
         }
@@ -298,6 +303,7 @@ public final class ServerHealthHandler {
     void kill(ServerPlayer sp, ServerWorldContext ctx) {
         sp.setDead(true);
         sp.vitals().markDirty();
+        sp.setCaptor(null);
         onDeath.accept(sp, ctx);
         ServerPlayerHandler.scatterInventory(sp, ctx);
         NoiseBus.emitIn(ctx.world(), new org.joml.Vector3d(sp.x(), sp.y(), sp.z()), Loudness.DEATH); // #321

@@ -136,8 +136,11 @@ public final class ProtocolVersion {
      *  SOAKED (bit 16), and RuneArcS2C (42) draws an Electricity rune's jump between two soaked creatures.
      *  46 = damage dice: EntityDamageC2S, PlayerDamageC2S and KillCreditS2C carry whether the hit was a critical, and
      *  KillCreditS2C whether a saving throw halved it. A cantrip's damage in ProjectileSpawnC2S is the average of its dice,
-     *  without the INT modifier, which the server adds. */
-    public static final int CURRENT = 46;
+     *  without the INT modifier, which the server adds.
+     *  47 = the Dire Vulture: EntityType gains DIRE_VULTURE and DIRE_VULTURE_CHICK, and a vulture's visual state is its
+     *  clip name, then {@code ;<seat token>} for whoever is in its talons (SeatToken), as a boat names its riders;
+     *  EntityAnimS2C knows its Walk and Threat clips and the chick's Sleep. */
+    public static final int CURRENT = 47;
 
     private ProtocolVersion() {}
 }

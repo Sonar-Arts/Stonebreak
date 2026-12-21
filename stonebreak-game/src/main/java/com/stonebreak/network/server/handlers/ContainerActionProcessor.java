@@ -178,7 +178,7 @@ public final class ContainerActionProcessor {
 
     // ─── Refusal echo: sync, no mutation ─────────────────────────────────────────
 
-    private void refuse(ServerPlayer sp, ContainerActionC2S a, ServerWorldContext ctx) {
+    void refuse(ServerPlayer sp, ContainerActionC2S a, ServerWorldContext ctx) {
         sp.send(sp.inventorySync(), false);
         echoContainer(sp, a, ctx);
     }

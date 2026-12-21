@@ -512,7 +512,8 @@ public class EntitySpawner {
         long y = (long) Math.floor(position.y());
         long z = (long) Math.floor(position.z());
         return switch (type) {
-            case COW, CHICKEN, SHEEP, GOOSE, GOBLIN, VESTIGE -> isValidGroundSpawn(x, y, z, position);
+            case COW, CHICKEN, SHEEP, GOOSE, GOBLIN, VESTIGE,
+                 DIRE_VULTURE, DIRE_VULTURE_CHICK -> isValidGroundSpawn(x, y, z, position);
             default -> false;
         };
     }

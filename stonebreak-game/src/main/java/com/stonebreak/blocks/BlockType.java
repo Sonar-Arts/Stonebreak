@@ -172,6 +172,8 @@ public final class BlockType implements Item, IBlockType {
     public static final BlockType BED = fromRegistry("stonebreak:bed", "BED");
     public static final BlockType MEAT_RACK = fromRegistry("stonebreak:meat_rack", "MEAT_RACK");
     public static final BlockType PALISADE = fromRegistry("stonebreak:palisade", "PALISADE");
+    /** A Dire Vulture nest, laid three by three; breaking the middle one ends the nest (mobs.vulture.nest). */
+    public static final BlockType VULTURE_NEST = fromRegistry("stonebreak:vulture_nest", "VULTURE_NEST");
 
     // ----- Promote any SBO entries that didn't match a static-final field
     //       above. New SBOs dropped into sbo/blocks/ become BlockType

@@ -118,6 +118,13 @@ public final class ItemType implements Item {
     public static final ItemType RAW_GOOSE = fromRegistry("stonebreak:raw_goose", "RAW_GOOSE");
     public static final ItemType COOKED_GOOSE = fromRegistry("stonebreak:cooked_goose", "COOKED_GOOSE");
 
+    public static final ItemType RAW_VULTURE = fromRegistry("stonebreak:raw_vulture", "RAW_VULTURE");
+    public static final ItemType COOKED_VULTURE = fromRegistry("stonebreak:cooked_vulture", "COOKED_VULTURE");
+
+    /** Off a Dire Vulture and out of its nest (mobs.vulture). */
+    public static final ItemType VULTURE_FEATHER = fromRegistry("stonebreak:vulture_feather", "VULTURE_FEATHER");
+    public static final ItemType BONE = fromRegistry("stonebreak:bone", "BONE");
+
     // ----- SBO state name constants for the wooden bucket. ----------------
 
     public static final String BUCKET_STATE_EMPTY = "sb_wooden_bucket_empty";

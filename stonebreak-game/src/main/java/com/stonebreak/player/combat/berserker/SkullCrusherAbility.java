@@ -93,8 +93,7 @@ public class SkullCrusherAbility {
                 windupRemaining -= deltaTime;
                 if (windupRemaining <= 0f) {
                     impact(player);
-                    state = State.COOLDOWN;
-                    cooldownRemaining = SKULLCRUSHER_COOLDOWN;
+                    startCooldown();
                 }
             }
             case COOLDOWN -> {
@@ -106,6 +105,16 @@ public class SkullCrusherAbility {
             case IDLE -> { }
         }
         updateCraterZones(deltaTime);
+    }
+
+    /** Breaks off a slam still winding up (its cooldown starts); craters stay. */
+    public void interrupt() {
+        if (state == State.WINDUP) startCooldown();
+    }
+
+    private void startCooldown() {
+        state = State.COOLDOWN;
+        cooldownRemaining = SKULLCRUSHER_COOLDOWN;
     }
 
     private void impact(Player player) {

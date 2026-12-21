@@ -6,9 +6,12 @@ import com.openmason.engine.physics.PhysicsIntegrator;
 import com.openmason.engine.physics.PhysicsWorld;
 import com.openmason.engine.physics.RayHit;
 import com.openmason.engine.util.BlockPos;
+import com.stonebreak.blocks.BlockFacing;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.anim.AnimatedBlockRegistry;
 import com.stonebreak.blocks.anim.AnimatedBlockShapes;
+import com.stonebreak.blocks.multipart.MultipartRegistry;
+import com.stonebreak.blocks.multipart.MultipartShape;
 import com.stonebreak.blocks.stairs.StairShape;
 import com.stonebreak.blocks.stalagmite.Stalagmite;
 import com.stonebreak.blocks.stalagmite.StalagmiteShape;
@@ -39,7 +42,8 @@ import java.util.Objects;
  *
  * <p><b>Shapes.</b> A cell's shape follows the same rules {@link com.stonebreak.blocks.BlockShape}
  * states: snow answers its layer height, stairs their treads (as boxes, so a body meets the tread it
- * is really on), stalagmites the tiers of their model, every other block its collision height — all
+ * is really on), stalagmites the tiers of their model, a neighbour-shaped nest the boxes
+ * it has among its neighbours, every other block its collision height — all
  * {@link #SOLID} and {@link #PICK}. Blocks without collision but with something to aim at (flowers,
  * grass) are {@link #PICK} only, and {@link #SHOT} too unless a projectile cuts through them
  * ({@link BlockType#passesProjectiles()}: grass, flowers, saplings). Animated cells (doors, torches) collide only as {@link #DOOR_CELL}
@@ -308,6 +312,13 @@ public final class WorldPhysics implements AutoCloseable {
         }
         if (block == BlockType.LIMESTONE_STALAGMITE) {
             return stalagmiteShape(Math.toIntExact(x), Math.toIntExact(y), Math.toIntExact(z));
+        }
+        // A block its neighbours shape (a vulture nest: low floor, rim on its outer sides) collides as
+        // BlockShape says it stands. The spiked wall, which also turns, stays the full cell it has been.
+        MultipartShape multipart = BlockFacing.isOrientable(block) ? null : MultipartRegistry.of(block);
+        if (multipart != null && multipart.hasBoxes()) {
+            float[] boxes = multipart.boxes(multipart.evaluate(world::getBlockAt, x, y, z));
+            return boxes.length > 0 ? shapeId(boxes, SOLID | PICK, 0) : shapeId(unitCell(), PICK | SHOT, 0);
         }
         Integer cached = simpleShape.get(block);
         if (cached != null) {

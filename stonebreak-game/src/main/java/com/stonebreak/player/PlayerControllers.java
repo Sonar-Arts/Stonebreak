@@ -66,6 +66,7 @@ final class PlayerControllers {
     final RogueAbilityController rogueAbilities;
     final DodgeController dodge;
     final StealthController stealth = new StealthController();
+    final com.stonebreak.player.combat.ConstrainedGuard constrained = new com.stonebreak.player.combat.ConstrainedGuard();
     /** Timed buffs on the player (the Surge cantrip's Speed); not saved. */
     final com.stonebreak.player.effects.PlayerEffects effects = new com.stonebreak.player.effects.PlayerEffects();
     final com.stonebreak.player.combat.DamageFeedback damageFeedback = new com.stonebreak.player.combat.DamageFeedback();

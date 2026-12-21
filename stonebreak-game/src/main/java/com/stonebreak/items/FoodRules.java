@@ -42,7 +42,9 @@ public final class FoodRules {
                     Map.entry(ItemType.RAW_CHICKEN, new FoodValue(2.0f, 1, false)),
                     Map.entry(ItemType.COOKED_CHICKEN, new FoodValue(5.0f, 1, true)),
                     Map.entry(ItemType.RAW_GOOSE, new FoodValue(2.0f, 1, false)),
-                    Map.entry(ItemType.COOKED_GOOSE, new FoodValue(5.0f, 1, true)));
+                    Map.entry(ItemType.COOKED_GOOSE, new FoodValue(5.0f, 1, true)),
+                    Map.entry(ItemType.RAW_VULTURE, new FoodValue(2.0f, 2, false)),
+                    Map.entry(ItemType.COOKED_VULTURE, new FoodValue(6.0f, 2, true)));
             table = t;
         }
         return t;
@@ -94,7 +96,8 @@ public final class FoodRules {
                     ItemType.RAW_MUTTON, ItemType.COOKED_MUTTON,
                     ItemType.RAW_BEEF, ItemType.COOKED_BEEF,
                     ItemType.RAW_CHICKEN, ItemType.COOKED_CHICKEN,
-                    ItemType.RAW_GOOSE, ItemType.COOKED_GOOSE);
+                    ItemType.RAW_GOOSE, ItemType.COOKED_GOOSE,
+                    ItemType.RAW_VULTURE, ItemType.COOKED_VULTURE);
             cookedTable = m;
         }
         return item instanceof ItemType type ? m.get(type) : null;

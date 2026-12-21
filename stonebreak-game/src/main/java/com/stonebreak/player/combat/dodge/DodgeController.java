@@ -133,9 +133,18 @@ public class DodgeController {
     }
 
     private void completeDash(Player player) {
+        startCooldown();
+        fireDodgeSuccess(player);
+    }
+
+    /** Cuts a dash short: the cooldown starts, but it was no successful dodge. */
+    public void interrupt() {
+        if (state == State.DASHING) startCooldown();
+    }
+
+    private void startCooldown() {
         state = State.COOLDOWN;
         cooldownRemaining = DODGE_COOLDOWN;
-        fireDodgeSuccess(player);
     }
 
     private void fireDodgeSuccess(Player player) {

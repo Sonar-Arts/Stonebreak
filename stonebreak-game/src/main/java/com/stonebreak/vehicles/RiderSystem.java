@@ -5,6 +5,7 @@ import com.stonebreak.mobs.entities.IllusionDecoy;
 import com.stonebreak.mobs.entities.LivingEntity;
 import com.stonebreak.mobs.entities.RemotePlayer;
 import com.stonebreak.mobs.entities.ai.MobBehaviorState;
+import com.stonebreak.player.PlayerConstants;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
 
@@ -48,25 +49,25 @@ public final class RiderSystem {
     }
 
     /**
-     * Client tick: bind the shadows named by each boat's seat tokens, then seat them.
+     * Client tick: bind the shadows named by each vehicle's seat tokens, then seat them.
      * {@code entityByNetworkId} resolves a replicated entity's shadow; {@code localPlayerId}
      * is skipped (the local player seats itself).
      */
     public static void updateClient(List<Entity> entities, IntFunction<Entity> entityByNetworkId,
                                     int localPlayerId) {
         for (Entity e : entities) {
-            if (e.getVehicle() instanceof Dinghy boat && !stillNamedBy(boat, e)) {
+            if (e.getVehicle() != null && !stillNamedBy(e.getVehicle(), e)) {
                 e.setVehicle(null, -1);
             }
         }
         for (Entity e : entities) {
-            if (!(e instanceof Dinghy boat) || !boat.isAlive()) {
+            if (!(e instanceof Rideable vehicle) || !vehicle.isAlive()) {
                 continue;
             }
-            for (int seat = 0; seat < boat.seatCount(); seat++) {
-                Entity rider = resolve(boat.seatToken(seat), entities, entityByNetworkId, localPlayerId);
-                if (rider != null && rider.getVehicle() != boat) {
-                    rider.setVehicle(boat, seat);
+            for (int seat = 0; seat < vehicle.seatCount(); seat++) {
+                Entity rider = resolve(vehicle.seatToken(seat), entities, entityByNetworkId, localPlayerId);
+                if (rider != null && rider.getVehicle() != vehicle) {
+                    rider.setVehicle(vehicle, seat);
                 }
             }
         }
@@ -87,7 +88,7 @@ public final class RiderSystem {
             }
             int seat = rider.getSeatIndex();
             vehicle.seatPosition(seat, seatPos);
-            rider.setPosition(seatPos.x, seatPos.y + seatOffset(rider), seatPos.z);
+            rider.setPosition(seatPos.x, seatPos.y + seatOffset(vehicle, rider), seatPos.z);
             rider.setVelocity(AT_REST);
             if (!(rider instanceof RemotePlayer)) {
                 // A player's yaw is its look; its figure takes the body facing from the seat.
@@ -96,12 +97,22 @@ public final class RiderSystem {
         }
     }
 
-    /** Vertical offset from the bench top to a rider's position: players sit, mobs stand on it. */
-    static float seatOffset(Entity rider) {
+    /**
+     * Vertical offset from the seat point to a rider's position. On a bench players sit and mobs
+     * stand; in a captor's grip both hang below it by their own height.
+     */
+    static float seatOffset(Rideable vehicle, Entity rider) {
         if (rider instanceof RemotePlayer) {
-            return -PLAYER_SIT_DROP;
+            return playerOffset(vehicle);
         }
-        return rider instanceof LivingEntity living ? living.getLegHeight() : 0f;
+        // A mob's position is its hip, a leg above its feet.
+        float feetToPosition = rider instanceof LivingEntity living ? living.getLegHeight() : 0f;
+        return vehicle.isCaptor() ? feetToPosition - rider.getHeight() : feetToPosition;
+    }
+
+    /** Vertical offset from {@code vehicle}'s seat point to a player's feet. */
+    static float playerOffset(Rideable vehicle) {
+        return vehicle.isCaptor() ? -PlayerConstants.PLAYER_HEIGHT : -PLAYER_SIT_DROP;
     }
 
     /**
@@ -132,12 +143,12 @@ public final class RiderSystem {
                 && a.minZ < b.maxZ && a.maxZ > b.minZ;
     }
 
-    private static boolean stillNamedBy(Dinghy boat, Entity rider) {
+    private static boolean stillNamedBy(Rideable vehicle, Entity rider) {
         int seat = rider.getSeatIndex();
-        if (!boat.isAlive() || seat < 0 || seat >= boat.seatCount()) {
+        if (!vehicle.isAlive() || seat < 0 || seat >= vehicle.seatCount()) {
             return false;
         }
-        String token = boat.seatToken(seat);
+        String token = vehicle.seatToken(seat);
         if (rider instanceof RemotePlayer rp) {
             return SeatToken.playerId(token) == rp.getPlayerId();
         }

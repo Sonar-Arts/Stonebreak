@@ -102,6 +102,8 @@ public final class IntegratedServer {
     private final com.stonebreak.network.server.handlers.ServerVehicleHandler vehicleHandler;
     /** Server-owned player health, death and respawn (issue #343). */
     private final com.stonebreak.network.server.handlers.ServerHealthHandler healthHandler;
+    /** What a player held in talons may not do. */
+    private final com.stonebreak.network.server.handlers.ConstrainedIntents constrainedIntents;
     /** Server-owned player looks (#459). */
     private final com.stonebreak.network.server.handlers.ServerAppearanceHandler appearanceHandler =
             new com.stonebreak.network.server.handlers.ServerAppearanceHandler();
@@ -160,6 +162,8 @@ public final class IntegratedServer {
         this.healthHandler = new com.stonebreak.network.server.handlers.ServerHealthHandler(vehicleHandler::onPeerLeft);
         this.playerHandler = new ServerPlayerHandler();
         this.chatHandler = new ServerChatHandler();
+        this.constrainedIntents = new com.stonebreak.network.server.handlers.ConstrainedIntents(
+                blockHandler, entityHandler, playerHandler.containerActions());
     }
 
     /**
@@ -193,7 +197,8 @@ public final class IntegratedServer {
         // Same direction for mob AI: the world's mobs flee from / pursue the connected roster,
         // remote players included, instead of the client's local player (#340).
         // Hostile mobs land their blows and arrows on the roster through it too (#343).
-        level.world().setPlayerLocator(new ServerPlayerLocator(ctx.players(), ctx, healthHandler));
+        level.world().setPlayerLocator(new ServerPlayerLocator(ctx.players(), ctx, healthHandler,
+                sleep::isSleeping));
 
         // Replication funnel for authoritative SIM block mutations (water flow etc.):
         // installed on the HEADLESS world only, so server-side chunk.setBlock writes reach
@@ -795,6 +800,9 @@ public final class IntegratedServer {
         // than it. Handlers that debit, refuse or queue all act within this dispatch.
         if (packet instanceof com.stonebreak.network.packet.SequencedIntent intent) {
             sp.recordActionSeq(intent.seq());
+        }
+        if (constrainedIntents.refuse(sp, packet, ctx)) {
+            return;
         }
         if (isCombatIntent(packet)) {
             // Fighting closes any respec window: spends used in combat are committed (#421).

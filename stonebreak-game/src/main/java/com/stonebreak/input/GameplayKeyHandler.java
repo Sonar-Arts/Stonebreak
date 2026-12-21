@@ -24,6 +24,8 @@ final class GameplayKeyHandler {
     // Stealth toggles on the crouch action going down while either of its keys is
     // held (held state, not a per-key edge), so that state is tracked here directly.
     private boolean stealthKeyHeld;
+    /** Whether the player was held in talons last frame. */
+    private boolean wasCaptive;
 
     GameplayKeyHandler(ActionKeys<GameplayAction> keys, InputState mouse, HotbarSelector hotbar) {
         this.keys = keys;
@@ -52,14 +54,14 @@ final class GameplayKeyHandler {
             return;
         }
 
-        if (keys.pressedOnce(GameplayAction.ABILITY_PRIMARY)) {
+        if (keys.pressedOnce(GameplayAction.ABILITY_PRIMARY) && !player.getConstrained().refuses(player)) {
             player.getBerserkerAbilities().tryCastRampage(player);
             player.getRangerAbilities().tryCastSnare(player);
             player.getIllusionistAbilities().tryCastMirroredDeceit(player);
             player.getRogueAbilities().tryCastShadowStep(player);
         }
 
-        if (keys.pressedOnce(GameplayAction.ABILITY_SECONDARY)) {
+        if (keys.pressedOnce(GameplayAction.ABILITY_SECONDARY) && !player.getConstrained().refuses(player)) {
             player.getBerserkerAbilities().tryCastSkullCrusher(player, player.getRaycastEngine());
             player.getRangerAbilities().tryCastCullingShot(player);
             player.getIllusionistAbilities().tryCastFracture(player);
@@ -90,6 +92,24 @@ final class GameplayKeyHandler {
         boolean jump = keys.held(GameplayAction.JUMP);
         boolean shift = keys.held(GameplayAction.SPRINT);
         boolean crouch = keys.held(GameplayAction.CROUCH);
+
+        // Held in talons: walking keys do nothing; getting out, dodging, sneaking and swinging are refused.
+        if (player.getRiding().isCaptive()) {
+            boolean crouchPressed = crouch && !stealthKeyHeld;
+            stealthKeyHeld = crouch;
+            // Every edge is read, so a key still down when they are let go is not a new press then.
+            boolean struggles = keys.pressedOnce(GameplayAction.SPRINT) | keys.pressedOnce(GameplayAction.DODGE)
+                    | crouchPressed | mouse.isDown(InputCodes.MOUSE_BUTTON_LEFT);
+            // What was already down as the talons closed (running away, say) is no attempt to get out.
+            if (struggles && wasCaptive) {
+                player.getConstrained().refuses(player);
+            }
+            wasCaptive = true;
+            player.stopBreakingBlock();
+            hotbar.pollNumberKeys(keys);
+            return;
+        }
+        wasCaptive = false;
 
         // Seated in a vehicle: WASD pulls the oars (in the rower's seat), Shift gets out. No
         // walking, dodging, stealth or flight from a seat.

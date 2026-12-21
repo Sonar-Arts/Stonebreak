@@ -57,6 +57,9 @@ class SpriteFrontParityTest {
     /** Half a turn about +Y: the old sprite layout onto the new. */
     static final Matrix4fc TURN = new Matrix4f().rotationY((float) Math.PI);
     private static final float EPS = 1e-4f;
+    /** Items added after the capture: they have no old picture to compare with. */
+    private static final java.util.Set<String> ADDED_AFTER =
+            java.util.Set.of("BONE", "VULTURE_FEATHER", "RAW_VULTURE", "COOKED_VULTURE");
 
     @Test
     void everySpriteItemDrawsWhereItDidEverywhereItIsDrawn() throws Exception {
@@ -84,7 +87,9 @@ class SpriteFrontParityTest {
             if (have == null) problems.add(e.getKey() + " (missing)");
             else if (!sameNumbers(e.getValue(), have)) problems.add(e.getKey());
         }
-        for (String k : now.keySet()) if (!frozen.containsKey(k)) problems.add(k + " (new)");
+        for (String k : now.keySet()) {
+            if (!frozen.containsKey(k) && !ADDED_AFTER.contains(k.split("/")[1])) problems.add(k + " (new)");
+        }
         assertTrue(problems.isEmpty(), problems.size() + " of " + frozen.size() + " cases differ: "
                 + problems.subList(0, Math.min(25, problems.size())));
     }

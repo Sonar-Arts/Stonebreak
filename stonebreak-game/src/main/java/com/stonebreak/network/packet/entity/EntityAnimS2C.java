@@ -38,6 +38,8 @@ public record EntityAnimS2C(int networkId, String state) implements Packet {
         "idle", "walking", "flying",
         "Impact", "cast", "float", "bite",
         "Float", "PeekLean", "JerkBack", "Woosh", "Cast", "Scratch", "Dissolve",
+        "Flap", "Glide", "Swoop", "Carry", "Peck",
+        "Walk", "Threat", "Sleep",
     };
     /** Tag byte for a state outside {@link #KNOWN_STATES}; a string follows. */
     static final int STRING_TAG = 0xFF;

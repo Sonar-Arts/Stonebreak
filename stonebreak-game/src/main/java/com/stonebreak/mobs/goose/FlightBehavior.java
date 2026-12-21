@@ -7,6 +7,7 @@ import com.stonebreak.mobs.entities.ai.MobBehaviorState;
 import com.stonebreak.mobs.entities.ai.behavior.AiContext;
 import com.stonebreak.mobs.entities.ai.behavior.Behavior;
 import com.stonebreak.mobs.entities.ai.nav.AirPathAgent;
+import com.stonebreak.mobs.entities.ai.nav.AirProbe;
 import com.stonebreak.mobs.entities.ai.nav.GroundProbe;
 import com.stonebreak.world.operations.WorldConfiguration;
 import org.joml.Vector3d;
@@ -367,7 +368,7 @@ public final class FlightBehavior implements Behavior {
         liftingOff = true;
         takeoffTimer = 0.0f;
         Vector3d position = goose.getPosition();
-        double coverTop = OpenSkyEscape.localCoverTop(goose.getWorld(), position, TAKEOFF_COVER_RADIUS);
+        double coverTop = AirProbe.localCoverTop(goose.getWorld(), position, TAKEOFF_COVER_RADIUS);
         double lift = Math.max(TAKEOFF_LIFT_CLEARANCE, coverTop + TAKEOFF_COVER_MARGIN - position.y);
         liftTargetY = position.y + Math.min(lift, TAKEOFF_MAX_LIFT);
     }

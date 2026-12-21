@@ -32,12 +32,19 @@ public final class MobStateMapping {
                 case WANDERING -> "walking";
                 // Standing, grazing, flapping and floating all render as the goose's idle pose.
                 case IDLE, GRAZING, WING_FLAP, SWIMMING, STAB, SMASH, DRAW_BOW, RELEASE_BOW,
-                     PEEK, JERK_BACK, WOOSH, CAST, SCRATCH, DISSOLVE -> "idle";
+                     PEEK, JERK_BACK, WOOSH, CAST, SCRATCH, DISSOLVE,
+                     GLIDING, SWOOP, CARRY, PECK, THREAT, SLEEPING -> "idle";
             };
         }
         if (type == EntityType.VESTIGE && (behaviorState == MobBehaviorState.WANDERING
                 || behaviorState == MobBehaviorState.FLYING || behaviorState == MobBehaviorState.SWIMMING)) {
             return "Float"; // no legs: whatever moves it, it drifts
+        }
+        if (type == EntityType.DIRE_VULTURE && behaviorState == MobBehaviorState.FLYING) {
+            return "Flap";
+        }
+        if (type == EntityType.DIRE_VULTURE && behaviorState == MobBehaviorState.WANDERING) {
+            return "Walk"; // the hop from claw to claw round its nest
         }
         return switch (behaviorState) {
             case WANDERING, FLYING, SWIMMING -> "Walking";
@@ -54,6 +61,12 @@ public final class MobStateMapping {
             case CAST -> "Cast";
             case SCRATCH -> "Scratch";
             case DISSOLVE -> "Dissolve";
+            case GLIDING -> "Glide";
+            case SWOOP -> "Swoop";
+            case CARRY -> "Carry";
+            case PECK -> "Peck";
+            case THREAT -> "Threat";
+            case SLEEPING -> "Sleep";
         };
     }
 
@@ -87,6 +100,14 @@ public final class MobStateMapping {
             case "Cast" -> MobBehaviorState.CAST;
             case "Scratch" -> MobBehaviorState.SCRATCH;
             case "Dissolve" -> MobBehaviorState.DISSOLVE;
+            case "Flap" -> MobBehaviorState.FLYING;
+            case "Glide" -> MobBehaviorState.GLIDING;
+            case "Swoop" -> MobBehaviorState.SWOOP;
+            case "Carry" -> MobBehaviorState.CARRY;
+            case "Peck" -> MobBehaviorState.PECK;
+            case "Walk" -> MobBehaviorState.WANDERING;
+            case "Threat" -> MobBehaviorState.THREAT;
+            case "Sleep" -> MobBehaviorState.SLEEPING;
             default -> MobBehaviorState.IDLE;
         };
     }

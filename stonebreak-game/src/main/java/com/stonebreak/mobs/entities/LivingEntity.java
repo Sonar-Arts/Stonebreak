@@ -61,6 +61,8 @@ public abstract class LivingEntity extends Entity {
     /** Client: the graph-animated body (#460), built on the first visual update of a graph-animated type. */
     private com.stonebreak.mobs.sbe.MobBodyAnimator bodyAnimator;
     private boolean bodyAnimatorUnavailable;
+    /** Client: the body of a mob whose named clips fade into each other ({@link #clipFadeSeconds}). */
+    private com.stonebreak.mobs.sbe.ClipBodyAnimator clipBody;
     private final Vector3d graphPrevPosition = new Vector3d();
 
     /**
@@ -696,11 +698,16 @@ public abstract class LivingEntity extends Entity {
      * (the server never draws), from the replicated behaviour state and the interpolated displacement.
      */
     private void animateGraphBody(float deltaTime) {
-        if (mobAI == null || bodyAnimatorUnavailable) return;
+        if (mobAI == null) return;
+        if (bodyAnimatorUnavailable) {
+            animateClipBody(deltaTime);
+            return;
+        }
         if (bodyAnimator == null) {
             com.stonebreak.mobs.sbe.MobAnimationSet set = com.stonebreak.mobs.sbe.MobAnimationSet.of(getType());
             if (set == null) {
                 bodyAnimatorUnavailable = true;
+                animateClipBody(deltaTime);
                 return;
             }
             bodyAnimator = new com.stonebreak.mobs.sbe.MobBodyAnimator(set);
@@ -723,6 +730,36 @@ public abstract class LivingEntity extends Entity {
         }
     }
 
+    /** How long one named clip takes to become the next, in seconds; 0 cuts from one to the other. */
+    protected float clipFadeSeconds() {
+        return 0f;
+    }
+
+    /** Poses a mob on named clips that fade into each other; nothing for one whose clips cut. */
+    private void animateClipBody(float deltaTime) {
+        float fade = clipFadeSeconds();
+        if (fade <= 0f) return;
+        if (clipBody == null) {
+            com.openmason.engine.entity.model.EntityAsset asset =
+                    com.stonebreak.mobs.sbe.SbeEntityRegistry.get(getType().getSbeObjectId());
+            if (asset == null) return;
+            clipBody = new com.stonebreak.mobs.sbe.ClipBodyAnimator(asset, getTextureVariant(), fade);
+        }
+        clipBody.update(deltaTime, com.stonebreak.mobs.sbe.MobStateMapping.sbeState(getType(), mobAI.getCurrentState()),
+                mobAI.clipTime());
+    }
+
+    /** This frame's pose in model space, or null for a mob drawn straight from its named clip. */
+    public com.openmason.engine.rig.JointPalette posedBody() {
+        if (graphBody() != null) return graphBody().palette();
+        return clipBody != null ? clipBody.palette() : null;
+    }
+
+    /** What the graph says of the look of {@link #posedBody}; null for the plain one. */
+    public com.openmason.engine.rendering.model.draw.ModelAppearance bodyAppearance() {
+        return graphBody() != null ? graphBody().appearance() : null;
+    }
+
     /** This mob's graph-animated body (#460), or null: not graph-animated, or not posed on this side yet. */
     public com.stonebreak.mobs.sbe.MobBodyAnimator graphBody() {
         return bodyAnimator != null && bodyAnimator.posed() ? bodyAnimator : null;
@@ -730,6 +767,10 @@ public abstract class LivingEntity extends Entity {
 
     @Override
     public void onRemovedFromWorld() {
+        if (clipBody != null) {
+            clipBody.close();
+            clipBody = null;
+        }
         if (bodyAnimator != null) {
             bodyAnimator.close();
             bodyAnimator = null;

@@ -48,6 +48,23 @@ class NetworkInterpolatorTest {
         assertEquals(1f, shadow.getPosition().x, 1e-4f);
     }
 
+    /** Moves carry the yaw wrapped, the 2 s resync raw: a circling bird used to spin a whole turn at each resync. */
+    @Test
+    void aYawWholeTurnsAwayIsTurnedToTheShortWay() {
+        for (float raw = -4000f; raw <= 4000f; raw += 37f) {
+            for (float step : new float[] {-5f, 5f}) {
+                Shadow shadow = new Shadow();
+                NetworkInterpolator interp = new NetworkInterpolator();
+                long start = System.nanoTime();
+                interp.seed(0f, 0f, 0f, raw % 360f, 0f);
+                interp.receive(0f, 0f, 0f, raw + step, shadow);
+                interp.apply(shadow, start + PERIOD + PERIOD / 2);
+                float turned = shadow.getYaw() - raw % 360f;
+                assertEquals(step / 2f, turned, 0.5f, "from " + raw + " by " + step);
+            }
+        }
+    }
+
     @Test
     void aBurstOfSnapshotsPlaysOutEvenly() {
         Shadow shadow = new Shadow();

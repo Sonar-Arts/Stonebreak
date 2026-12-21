@@ -12,8 +12,8 @@ import org.joml.Vector4f;
  * from the registry by the type's object id, clip name from
  * {@link com.stonebreak.mobs.sbe.MobStateMapping}, clip time from
  * {@code MobAI.clipTime}, and ground anchoring so the feet rest on the collision
- * ground. A graph-animated mob (#460, {@code LivingEntity.graphBody()}) draws its
- * graph palette instead, in every pass. Provides the lit colour draw (plus socket attachments), the
+ * ground. A mob posed ahead of the draw ({@code LivingEntity.posedBody()}: a graph, #460, or fading clips) draws that
+ * palette instead, in every pass. Provides the lit colour draw (plus socket attachments), the
  * flat-colour depth-only draw, the debug wireframe, and the glossary preview.
  * New mobs need no renderer changes at all.
  */
@@ -46,11 +46,12 @@ final class SbeMobRenderer {
     }
 
     /**
-     * A graph-animated mob's palette (#460) and its render-space base matrix, or null for a mob posed by named
-     * clips. Every pass below draws this one pose.
+     * The render-space base matrix of a mob posed ahead of the draw ({@link LivingEntity#posedBody}: an animation
+     * graph, #460, or clips that fade into each other), or null for one drawn from its named clip. Every pass below
+     * draws the one pose.
      */
-    private static Matrix4f graphBase(LivingEntity mob, com.openmason.engine.entity.model.EntityAsset asset) {
-        if (mob.graphBody() == null) return null;
+    private static Matrix4f posedBase(LivingEntity mob, com.openmason.engine.entity.model.EntityAsset asset) {
+        if (mob.posedBody() == null) return null;
         return SbePoseSolver.baseMatrix(SbeRenderSupport.groundAnchoredPosition(mob, asset), mob.getRotation().y,
                 mob.getScale());
     }
@@ -60,12 +61,12 @@ final class SbeMobRenderer {
                 com.stonebreak.world.World world, org.joml.Vector3dc cameraPos) {
         EntityType entityType = mob.getType();
         com.openmason.engine.entity.model.EntityAsset asset = assetFor(entityType);
-        Matrix4f base = graphBase(mob, asset);
+        Matrix4f base = posedBase(mob, asset);
         if (base != null) {
-            com.openmason.engine.rig.JointPalette posed = mob.graphBody().palette();
+            com.openmason.engine.rig.JointPalette posed = mob.posedBody();
             sbeEntityRenderer.setLook(lookOf(mob, cameraPos));
             sbeEntityRenderer.renderPosed(asset, mob.getTextureVariant(), posed, base, viewMatrix, projectionMatrix,
-                    world, cameraPos, mob.graphBody().appearance());
+                    world, cameraPos, mob.bodyAppearance());
             sbeEntityRenderer.setLook(SbeEntityRenderer.Look.NONE);
             attachmentRenderer.renderPosed(mob.mountsIfAny(), asset, mob.getTextureVariant(), posed, base,
                     viewMatrix, projectionMatrix, world, cameraPos);
@@ -125,10 +126,10 @@ final class SbeMobRenderer {
     void renderColored(LivingEntity mob, Matrix4f viewMatrix, Matrix4f projectionMatrix, Vector4f color) {
         EntityType type = mob.getType();
         com.openmason.engine.entity.model.EntityAsset asset = assetFor(type);
-        Matrix4f base = graphBase(mob, asset);
+        Matrix4f base = posedBase(mob, asset);
         if (base != null) {
-            sbeEntityRenderer.renderColoredPosed(asset, mob.getTextureVariant(), mob.graphBody().palette(), base,
-                    viewMatrix, projectionMatrix, color, mob.graphBody().appearance());
+            sbeEntityRenderer.renderColoredPosed(asset, mob.getTextureVariant(), mob.posedBody(), base,
+                    viewMatrix, projectionMatrix, color, mob.bodyAppearance());
             return;
         }
         sbeEntityRenderer.renderColored(
@@ -144,10 +145,10 @@ final class SbeMobRenderer {
     void renderWireframe(LivingEntity mob, Matrix4f viewMatrix, Matrix4f projectionMatrix, Vector4f color) {
         EntityType entityType = mob.getType();
         com.openmason.engine.entity.model.EntityAsset asset = assetFor(entityType);
-        Matrix4f base = graphBase(mob, asset);
+        Matrix4f base = posedBase(mob, asset);
         if (base != null) {
-            sbeEntityRenderer.renderWireframePosed(asset, mob.getTextureVariant(), mob.graphBody().palette(), base,
-                    viewMatrix, projectionMatrix, color, mob.graphBody().appearance());
+            sbeEntityRenderer.renderWireframePosed(asset, mob.getTextureVariant(), mob.posedBody(), base,
+                    viewMatrix, projectionMatrix, color, mob.bodyAppearance());
             return;
         }
         sbeEntityRenderer.renderWireframe(

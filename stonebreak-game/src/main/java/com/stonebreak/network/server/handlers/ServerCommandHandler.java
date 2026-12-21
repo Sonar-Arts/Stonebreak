@@ -45,6 +45,7 @@ public final class ServerCommandHandler {
             case "obtain" -> handleObtain(sp, parts, ctx);
             case "spawn" -> handleSpawn(sp, parts, ctx);
             case "goblins" -> handleGoblins(sp, parts, ctx);
+            case "nest" -> handleNest(sp, parts, ctx);
             case "pvp" -> handlePvp(sp, parts, ctx);
             case "invincible" -> handleInvincible(sp, parts, ctx);
             default -> {
@@ -330,9 +331,81 @@ public final class ServerCommandHandler {
                 nearest.fire().y(), nearest.fire().z(), added, nearest.population()));
     }
 
+    /** How far ahead of a player on the ground /nest here lays the nest, so it is not laid into their legs. */
+    private static final double NEST_AHEAD = 4.0;
+
+    /**
+     * /nest — the nearest loaded Dire Vulture nest: where it is, its birds and when its dead come back.
+     * /nest here — lays one, birds and all, in any biome: under the sender when they fly, a few blocks
+     * ahead of them when they stand on the ground (cheats only, like {@code /goblins}).
+     */
+    private void handleNest(ServerPlayer sp, String[] parts, ServerWorldContext ctx) {
+        ServerLevel level = ctx.serverLevel();
+        if (level == null || !level.cheatsEnabled()) {
+            reply(sp, "Cheats are not enabled on this world.");
+            return;
+        }
+        if (parts.length >= 2 && !parts[1].equalsIgnoreCase("here")) {
+            reply(sp, "Usage: /nest [here]");
+            return;
+        }
+        var world = ctx.world();
+        if (world == null) {
+            return;
+        }
+        com.stonebreak.mobs.vulture.nest.VultureNest nest;
+        if (parts.length >= 2) {
+            nest = layNest(sp, world);
+            if (nest == null) {
+                replyAndLog("nest", sp, "No nest can go there: it takes a nearly flat, dry, natural 3x3 under the open sky.");
+                return;
+            }
+        } else {
+            nest = world.vultureNests().nearest(new org.joml.Vector3d(sp.x(), sp.y(), sp.z()));
+            if (nest == null) {
+                replyAndLog("nest", sp, "No vulture nest is loaded. They stand on high ground in the stony peaks.");
+                return;
+            }
+        }
+        var c = nest.centre();
+        double dx = c.x() + 0.5 - sp.x();
+        double dz = c.z() + 0.5 - sp.z();
+        long due = nest.ticksToRespawn();
+        replyAndLog("nest", sp, String.format("Vulture nest at %d %d %d (%d blocks away): %s, %d/%d chicks%s.",
+                c.x(), c.y(), c.z(), Math.round(Math.sqrt(dx * dx + dz * dz)), adultState(nest),
+                nest.chicksAlive(), nest.brood(), due >= 0 ? ", whole again in " + due + " ticks" : ""));
+    }
+
+    private static com.stonebreak.mobs.vulture.nest.VultureNest layNest(ServerPlayer sp,
+                                                                         com.stonebreak.world.World world) {
+        double x = sp.x();
+        double z = sp.z();
+        if (sp.y() < world.surfaceY((long) Math.floor(x), (long) Math.floor(z)) + 2.0) {
+            double yaw = Math.toRadians(sp.yaw());
+            x += Math.cos(yaw) * NEST_AHEAD;
+            z += Math.sin(yaw) * NEST_AHEAD;
+        }
+        return world.vultureNests().foundAt((int) Math.floor(x), (int) Math.floor(z));
+    }
+
+    private static String adultState(com.stonebreak.mobs.vulture.nest.VultureNest nest) {
+        if (!nest.adultLives()) {
+            return "adult dead";
+        }
+        if (nest.adult() == null) {
+            return "adult alive, not out yet";
+        }
+        var ai = nest.adult().getAI();
+        return "adult " + (ai != null ? ai.getCurrentState().name().toLowerCase(java.util.Locale.ROOT) : "alive");
+    }
+
     /** A /goblins line also goes to the server log, where a scripted run can read it. */
     private static void replyAndLog(ServerPlayer sp, String message) {
-        System.out.println("[goblins] " + message);
+        replyAndLog("goblins", sp, message);
+    }
+
+    private static void replyAndLog(String command, ServerPlayer sp, String message) {
+        System.out.println("[" + command + "] " + message);
         reply(sp, message);
     }
 

@@ -88,6 +88,11 @@ public class RangerAbilityController {
             : 1f;
     }
 
+    /** Breaks off an ability in the middle of being carried out; a trap already set stays. */
+    public void interrupt() {
+        cullingShot.interrupt();
+    }
+
     /** Clears Quarry, trap, and ability state (world reload — entity references go stale). */
     public void reset() {
         quarry.reset();

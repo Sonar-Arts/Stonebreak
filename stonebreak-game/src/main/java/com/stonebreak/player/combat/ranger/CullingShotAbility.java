@@ -97,6 +97,11 @@ public class CullingShotAbility {
         }
     }
 
+    /** Breaks off a channel or dash; its cooldown starts. */
+    public void interrupt() {
+        if (state == State.CHANNELING || state == State.DASHING) endDash();
+    }
+
     /** Cancels any channel/dash and clears the cooldown (world reload). */
     public void reset() {
         state = State.IDLE;

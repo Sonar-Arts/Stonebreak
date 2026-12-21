@@ -110,6 +110,11 @@ final class HeldCast {
         return PlayerGesture.holdOf(RuneCone.of(cast.plan().first().element()));
     }
 
+    /** Lets the spell go now, whatever the key does. */
+    void interrupt(Player caster) {
+        if (cast != null) end(caster);
+    }
+
     /** Drops the hold without a word (world reload). */
     void reset() {
         cast = null;

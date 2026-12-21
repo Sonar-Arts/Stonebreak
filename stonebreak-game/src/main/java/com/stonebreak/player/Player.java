@@ -199,6 +199,7 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
      * usually not loaded yet; physics re-establishes it once terrain arrives.
      */
     public void teleport(double x, double y, double z) {
+        riding.onTeleport(this, x, y, z);
         setPosition(x, y, z);
         state.getVelocity().set(0, 0, 0);
         state.setPreviousY(y);
@@ -211,6 +212,9 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
 
     /** Seat state: in a vehicle, WASD rows and the body sits (see {@link com.stonebreak.vehicles.PlayerRiding}). */
     public com.stonebreak.vehicles.PlayerRiding getRiding() { return riding; }
+
+    /** What the player may not do while held in a Dire Vulture's talons, and the cue when they try. */
+    public com.stonebreak.player.combat.ConstrainedGuard getConstrained() { return c.constrained; }
     public Inventory getInventory() { return inventory; }
     public Matrix4f getViewMatrix() { return camera.getViewMatrix(); }
 

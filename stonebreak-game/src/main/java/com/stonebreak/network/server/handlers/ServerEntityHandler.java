@@ -137,6 +137,9 @@ public final class ServerEntityHandler {
 
     /** EntityManager listener hook: an entity was removed from the authoritative world. */
     public void onEntityDespawned(Entity e, ServerWorldContext ctx) {
+        if (e instanceof com.stonebreak.vehicles.Rideable r && r.isCaptor()) {
+            e.setAlive(false); // out of the world (despawned, unloaded): it holds nobody any more
+        }
         int id = e.getNetworkId();
         if (id < 0) {
             return;
@@ -514,6 +517,13 @@ public final class ServerEntityHandler {
             return;
         }
         sheep.shear();
+    }
+
+    /** Tells {@code sp} how entity {@code networkId} really looks: undoes a shearing it predicted. */
+    void echoVariant(ServerPlayer sp, int networkId) {
+        if (entity(networkId) instanceof LivingEntity living) {
+            sp.send(new EntityVariantS2C(networkId, living.getTextureVariant()), false);
+        }
     }
 
     /**

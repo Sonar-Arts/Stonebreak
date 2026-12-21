@@ -34,6 +34,7 @@ public class ChatCommandExecutor {
         registerCommand(new ObtainCommand());
         registerCommand(new SpawnCommand());
         registerCommand(new GoblinsCommand());
+        registerCommand(new NestCommand());
         registerCommand(new SpawnSoundEmitCommand());
         registerCommand(new Test3DAudioCommand());
         registerCommand(new Test3DNearCommand());

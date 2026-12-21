@@ -37,6 +37,11 @@ public record SpellStep(List<RuneType> elements, Form form, int bolts, int radiu
         public boolean flies() {
             return this == BOLT || this == RING;
         }
+
+        /** Whether the step strikes an area where it stands: nothing is aimed or thrown. */
+        public boolean isArea() {
+            return this == BURST || this == BLAST;
+        }
     }
 
     public SpellStep {
