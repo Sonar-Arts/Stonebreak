@@ -4,18 +4,21 @@ import com.openmason.engine.audio.SoundSystem;
 import com.stonebreak.core.Game;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.mobs.entities.EntityManager;
+import com.stonebreak.mobs.entities.HitKind;
+import com.stonebreak.mobs.entities.LivingEntity;
 import com.stonebreak.mobs.entities.RemotePlayer;
 import com.stonebreak.network.client.NetworkInterpolator;
 import com.stonebreak.network.packet.player.GiveItemS2C;
+import com.stonebreak.network.packet.player.KillCreditS2C;
 import com.stonebreak.network.packet.player.PlayerHeldItemS2C;
 import com.stonebreak.network.packet.player.PlayerJoinS2C;
 import com.stonebreak.network.packet.player.PlayerLeaveS2C;
 import com.stonebreak.network.packet.player.PlayerStateS2C;
 import com.stonebreak.player.Player;
-import org.joml.Vector3f;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import org.joml.Vector3d;
 
 /**
  * Client-side: spawns/despawns {@link RemotePlayer} cylinders for other peers, applies
@@ -226,22 +229,22 @@ public final class ClientPlayerHandler {
      *
      * @param target the hit entity's shadow on this client (by the credit's network id), or null
      */
-    public void handleKillCredit(com.stonebreak.network.packet.player.KillCreditS2C k,
+    public void handleKillCredit(KillCreditS2C k,
                                  com.stonebreak.mobs.entities.Entity target) {
         Player local = Game.getPlayer();
         if (local == null) {
             return;
         }
-        com.stonebreak.mobs.entities.LivingEntity.DamageSource[] sources =
-                com.stonebreak.mobs.entities.LivingEntity.DamageSource.values();
-        com.stonebreak.mobs.entities.LivingEntity.DamageSource source =
+        LivingEntity.DamageSource[] sources =
+                LivingEntity.DamageSource.values();
+        LivingEntity.DamageSource source =
                 k.sourceOrdinal() >= 0 && k.sourceOrdinal() < sources.length
                         ? sources[k.sourceOrdinal()]
-                        : com.stonebreak.mobs.entities.LivingEntity.DamageSource.UNKNOWN;
+                        : LivingEntity.DamageSource.UNKNOWN;
         com.stonebreak.player.combat.HitResultFeedback.apply(local,
-                target instanceof com.stonebreak.mobs.entities.LivingEntity le ? le : null,
-                source, com.stonebreak.mobs.entities.HitKind.fromWire(k.hitKind()),
-                k.damageDealt(), k.killed(), new org.joml.Vector3d(k.x(), k.y(), k.z()));
+                target instanceof LivingEntity le ? le : null,
+                source, HitKind.fromWire(k.hitKind()),
+                k.damageDealt(), k.killed(), k.crit(), k.saved(), new Vector3d(k.x(), k.y(), k.z()));
         local.getStats().addDamageDealt(k.damageDealt());
         if (k.killed()) {
             local.getStats().incrementEntitiesKilled();
@@ -308,7 +311,7 @@ public final class ClientPlayerHandler {
             // rostered at spawn before its player reported state, whose droppable state
             // stream was then discarded under our own join chunk burst. Small offsets are
             // left to the 20 Hz stream; repositioning mid-walk would visibly hitch.
-            org.joml.Vector3d cur = existing.getPosition();
+            Vector3d cur = existing.getPosition();
             double dx = cur.x - x, dy = cur.y - y, dz = cur.z - z;
             if (dx * dx + dy * dy + dz * dz > 4.0f) {
                 NetworkInterpolator interp = existing.getInterpolator();
@@ -318,7 +321,7 @@ public final class ClientPlayerHandler {
             }
             return;
         }
-        RemotePlayer rp = new RemotePlayer(Game.getWorld(), new org.joml.Vector3d(x, y, z), playerId, username);
+        RemotePlayer rp = new RemotePlayer(Game.getWorld(), new Vector3d(x, y, z), playerId, username);
         rp.setNetworkShadow(true);
         NetworkInterpolator interp = new NetworkInterpolator();
         interp.seed(x, y, z, 0f, 0f);

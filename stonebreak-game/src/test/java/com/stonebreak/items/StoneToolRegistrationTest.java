@@ -51,7 +51,11 @@ class StoneToolRegistrationTest {
 
     @Test
     void stoneToolsOutdamageTheirWoodenCounterparts() {
-        assertTrue(ItemType.STONE_AXE.getDamage() > ItemType.WOODEN_AXE.getDamage());
-        assertTrue(ItemType.STONE_PICKAXE.getDamage() > ItemType.WOODEN_PICKAXE.getDamage());
+        assertTrue(averageDamage(ItemType.STONE_AXE) > averageDamage(ItemType.WOODEN_AXE));
+        assertTrue(averageDamage(ItemType.STONE_PICKAXE) > averageDamage(ItemType.WOODEN_PICKAXE));
+    }
+
+    private static float averageDamage(ItemType item) {
+        return com.stonebreak.items.weapon.WeaponRules.statsFor(item).dice().average();
     }
 }

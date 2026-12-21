@@ -1,5 +1,7 @@
 package com.stonebreak.mobs.vestige;
 
+import com.stonebreak.gameplay.DamageDice;
+import com.stonebreak.items.weapon.CombatRolls;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.mobs.entities.EntityType;
 import com.stonebreak.mobs.entities.FireBolt;
@@ -27,7 +29,7 @@ public final class WillOWispOrb extends FireBolt {
     static final float HIT_RADIUS = 0.45f;
 
     private final int victimId;
-    private final float damage;
+    private final DamageDice dice;
     private final float burnSeconds;
     private final float burnDps;
 
@@ -36,14 +38,14 @@ public final class WillOWispOrb extends FireBolt {
 
     /** A shadow or a stray orb: flies straight, hurts nobody in particular. */
     public WillOWispOrb(World world, Vector3dc position, Vector3f direction) {
-        this(world, position, direction, PlayerLocator.NEAREST, 0f, 0f, 0f);
+        this(world, position, direction, PlayerLocator.NEAREST, DamageDice.flat(0f), 0f, 0f);
     }
 
     public WillOWispOrb(World world, Vector3dc position, Vector3f direction, int victimId,
-                        float damage, float burnSeconds, float burnDps) {
+                        DamageDice dice, float burnSeconds, float burnDps) {
         super(world, position, direction);
         this.victimId = victimId;
-        this.damage = damage;
+        this.dice = dice;
         this.burnSeconds = burnSeconds;
         this.burnDps = burnDps;
     }
@@ -102,7 +104,7 @@ public final class WillOWispOrb extends FireBolt {
     @Override
     protected boolean strike(Vector3dc from, Vector3dc to) {
         PlayerLocator players = roster();
-        if (players == null || !players.hitPlayerAt(to, HIT_RADIUS, damage, -1)) {
+        if (players == null || !players.hitPlayerAt(to, HIT_RADIUS, CombatRolls.attack(dice), -1)) {
             return false;
         }
         players.ignitePlayerAt(to, HIT_RADIUS, burnSeconds, burnDps);

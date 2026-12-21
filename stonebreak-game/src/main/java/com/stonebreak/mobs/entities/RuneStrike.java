@@ -1,10 +1,14 @@
 package com.stonebreak.mobs.entities;
 
 import static com.stonebreak.player.PlayerConstants.RUNE_PUSH_LIFT;
+import static com.stonebreak.player.PlayerConstants.RUNE_SAVE_DC;
 
+import com.stonebreak.items.weapon.CombatRolls;
+import com.stonebreak.items.weapon.DamageRoll;
 import com.stonebreak.mobs.entities.runes.ElementEffects;
 import com.stonebreak.mobs.entities.runes.RuneHit;
 import com.stonebreak.mobs.entities.status.StatusEffectType;
+import com.stonebreak.player.combat.magic.runes.RuneEffect;
 import com.stonebreak.player.combat.magic.runes.RuneType;
 import com.stonebreak.world.World;
 import org.joml.Vector3dc;
@@ -18,56 +22,113 @@ import java.util.List;
  * from its part of the damage.
  * Shared by the bolt, the zone and the channelled cones ({@link RuneConeSweep}: flame, spray) so all hit the same way.
  *
+ * <p>Whatever strikes an area rolls its damage once for everyone in it, and each creature then rolls 1d20 plus its DEX
+ * modifier to save: it takes half and none of the side effects. A bolt's own hit allows no save.
+ *
  * <p>A player or ally a spell may not strike it passes by, except that Fire burns the rot off them ({@link #cleanse}).
  */
 public final class RuneStrike {
 
-    /** What a hit deals to a creature this many blocks from where it goes off. */
+    /** What a creature this many blocks from where an area hit goes off takes of it: 1 = the damage rolled. */
     @FunctionalInterface
-    interface HitDamage {
+    interface Reach {
         float at(double distance);
+    }
+
+    /**
+     * One hit of a spell, whoever it strikes.
+     *
+     * @param elements  the elements it strikes with
+     * @param average   average of the dice it rolls; its elements' effects scale from this, whatever was rolled
+     * @param bonus     flat damage on top of the dice
+     * @param saveDc    what a creature's saving throw must reach, or {@link #NO_SAVE}
+     * @param repeating one of many hits in a row (a spray's sweep, an area's pulse): it never crits, and does nothing
+     *                  at all to a creature still invulnerable from the last one
+     */
+    record Blow(List<RuneType> elements, float average, int bonus, int saveDc, boolean repeating) {
+
+        static final int NO_SAVE = 0;
+
+        /** What a bolt of {@code e} does to the creature it flies into. */
+        static Blow direct(RuneEffect e) {
+            return new Blow(e.elements(), e.damage(), e.intModifier(), NO_SAVE, false);
+        }
+
+        /** What {@code e} does to everything in its area when it goes off. */
+        static Blow blast(RuneEffect e) {
+            return new Blow(e.elements(), e.damage(), e.intModifier(), RUNE_SAVE_DC + e.intModifier(), false);
+        }
+
+        /** One pulse of the area {@code e} leaves or holds: dice only. */
+        static Blow pulse(RuneEffect e) {
+            return new Blow(e.elements(), e.pulseDamage(), 0, RUNE_SAVE_DC + e.intModifier(), true);
+        }
+
+        /** One sweep of a channelled cone. */
+        static Blow sweep(List<RuneType> elements, float average, int intModifier) {
+            return new Blow(elements, average, intModifier, RUNE_SAVE_DC + intModifier, true);
+        }
+
+        DamageRoll roll() {
+            return repeating ? CombatRolls.tick(average, bonus) : CombatRolls.spell(average, bonus);
+        }
     }
 
     private RuneStrike() {
     }
 
+    /** {@link #hit(World, int, LivingEntity, Blow, DamageRoll, float, Vector3dc)} from a spell entity. */
+    static boolean hit(Entity source, LivingEntity target, Blow blow, DamageRoll roll, float reach, Vector3dc from) {
+        return hit(source.getWorld(), source.getOwnerPlayerId(), target, blow, roll, reach, from);
+    }
+
     /**
-     * Strikes one creature, if it may be struck.
+     * Strikes one creature for player {@code ownerPlayerId} (-1 = nobody), if it may be struck, with what {@code blow}
+     * rolled: at least 1 damage.
      *
-     * @param from where the hit comes from: pushes go away from it
+     * @param reach multiplies the roll for the way the hit came ({@link com.stonebreak.mobs.entities.runes.KineticReach})
+     * @param from  where the hit comes from: pushes go away from it
+     * @return whether its side effects took hold: false when it saved, or a repeating hit did not land
      */
-    static void hit(Entity source, LivingEntity target, List<RuneType> elements, float damage, Vector3dc from) {
-        hit(source.getWorld(), source.getOwnerPlayerId(), target, elements, damage, from);
+    static boolean hit(World world, int ownerPlayerId, LivingEntity target, Blow blow, DamageRoll roll, float reach,
+                       Vector3dc from) {
+        if (!strikes(target) || blow.average() <= 0f) return false;
+        DamageRoll taken = new DamageRoll(Math.max(1f, Math.round(roll.amount() * reach)), roll.crit());
+        if (blow.saveDc() != Blow.NO_SAVE && CombatRolls.save(blow.saveDc(), dexModifier(target))) {
+            taken = taken.halved();
+        }
+        float dealt = ProjectileDamage.deal(world, ownerPlayerId, target, taken, LivingEntity.DamageSource.ARCANE);
+        if (taken.saved() || (blow.repeating() && dealt <= 0f)) return false;
+        RuneHit hit = new RuneHit(world, ownerPlayerId, from);
+        for (RuneType element : blow.elements()) {
+            ElementEffects.of(element).apply(target, blow.average() * reach / blow.elements().size(), hit);
+        }
+        return true;
     }
 
-    /** Strikes one creature for player {@code ownerPlayerId} (-1 = nobody) with no spell entity (a flame sweep). */
-    static void hit(World world, int ownerPlayerId, LivingEntity target, List<RuneType> elements,
-                    float damage, Vector3dc from) {
-        if (!strikes(target) || damage <= 0f) return;
-        ProjectileDamage.deal(world, ownerPlayerId, target, damage, LivingEntity.DamageSource.ARCANE);
-        RuneHit hit = new RuneHit(world, ownerPlayerId, from);
-        for (RuneType element : elements) {
-            ElementEffects.of(element).apply(target, damage / elements.size(), hit);
-        }
+    private static int dexModifier(LivingEntity target) {
+        EntityAttributes attributes = target.getType().getAttributes();
+        return attributes == null ? 0 : EntityAttributes.getModifier(attributes.dex());
     }
 
     /**
-     * Strikes every creature within {@code radius} of {@code center}, throwing it back by {@code knockback} - or, with
-     * Kinetic, pulling it in by as much. Those it may not strike are {@link #cleanse cleansed}.
+     * Strikes every creature whose model comes within {@code radius} of {@code center} with one roll of {@code blow},
+     * throwing those that fail their save back by {@code knockback} - or, with Kinetic, pulling them in by as much.
+     * Those it may not strike are {@link #cleanse cleansed}.
      */
-    static void area(Entity source, EntityManager em, Vector3dc center, float radius,
-                     List<RuneType> elements, HitDamage damage, float knockback) {
+    static void area(Entity source, EntityManager em, Vector3dc center, float radius, Blow blow, Reach reach,
+                     float knockback) {
         if (em == null) return;
-        double outward = elements.contains(RuneType.KINETIC) ? -1.0 : 1.0;
+        DamageRoll roll = blow.roll();
+        double outward = blow.elements().contains(RuneType.KINETIC) ? -1.0 : 1.0;
         for (LivingEntity le : em.getLivingEntities()) {
-            double distance = le.getPosition().distance(center);
+            double distance = le.getHitBox().distanceTo(center); // to the model, wherever on it the blast goes off
             if (distance > radius) continue;
             if (!strikes(le)) {
-                cleanse(le, elements);
+                cleanse(le, blow.elements());
                 continue;
             }
-            hit(source, le, elements, damage.at(distance), center);
-            if (knockback > 0f) {
+            if (hit(source, le, blow, roll, reach.at(distance), center) && knockback > 0f) {
                 le.applyKnockback(new Vector3f((float) (outward * (le.getPosition().x - center.x())), 0f,
                         (float) (outward * (le.getPosition().z - center.z()))), knockback, knockback * RUNE_PUSH_LIFT);
             }

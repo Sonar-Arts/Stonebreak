@@ -2,7 +2,9 @@ package com.stonebreak.player.combat.arcanist;
 
 import com.stonebreak.core.Game;
 import com.stonebreak.mobs.entities.Entity;
+import com.stonebreak.mobs.entities.EntityAttributes;
 import com.stonebreak.mobs.entities.EntityManager;
+import com.stonebreak.mobs.entities.RuneConeSweep;
 import com.stonebreak.mobs.entities.RuneSpellRunner;
 import com.stonebreak.mobs.entities.RuneZone;
 import com.stonebreak.mobs.entities.runes.RuneHold;
@@ -139,7 +141,8 @@ public final class NetworkRuneLauncher implements RuneSpellLauncher {
         }
         EntityManager em = Game.getEntityManager();
         if (em == null) return false;
-        com.stonebreak.mobs.entities.RuneConeSweep.sweep(Game.getWorld(), em, -1, cone, from, dir, damage);
+        RuneConeSweep.sweep(Game.getWorld(), em, -1, cone, from, dir, damage,
+                EntityAttributes.getModifier(caster.getCharacterStats().getIntelligence()));
         return true;
     }
 

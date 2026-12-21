@@ -1,6 +1,8 @@
 package com.stonebreak.network.server;
 
 import com.openmason.engine.net.protocol.Packet;
+import com.stonebreak.mobs.entities.HitKind;
+import com.stonebreak.mobs.entities.LivingEntity;
 import com.stonebreak.network.ProtocolVersion;
 import com.openmason.engine.net.server.NetworkServer;
 import com.openmason.engine.net.server.ServerConnection;
@@ -11,6 +13,7 @@ import com.stonebreak.mobs.entities.Entity;
 import com.stonebreak.mobs.entities.EntitySpawner;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.network.StonebreakProtocol;
+import com.stonebreak.network.packet.player.PlayerDamageC2S;
 import com.stonebreak.rpg.backgrounds.BackgroundRegistry;
 import com.stonebreak.rpg.classes.ClassRegistry;
 import com.stonebreak.rpg.feats.FeatRegistry;
@@ -44,11 +47,11 @@ import com.stonebreak.network.server.handlers.ServerEntityHandler;
 import com.stonebreak.network.server.handlers.ServerFishingHandler;
 import com.stonebreak.network.server.handlers.ServerIllusionHandler;
 import com.stonebreak.network.server.handlers.ServerPlayerHandler;
-import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import org.joml.Vector3d;
 
 /**
  * The world-authoritative integrated server. Wraps the engine {@link NetworkServer} and
@@ -287,7 +290,7 @@ public final class IntegratedServer {
         for (ServerPlayer sp : roster) {
             if (!sp.handshakeDone() || sp.lastStateNs() == 0L) continue;
             out.add(new EntitySpawner.SpawnAnchor(
-                new org.joml.Vector3d(sp.x(), sp.y(), sp.z()), sp.viewDistanceChunks(), sp.isLiveInWorld(), sp.playerId()));
+                new Vector3d(sp.x(), sp.y(), sp.z()), sp.viewDistanceChunks(), sp.isLiveInWorld(), sp.playerId()));
         }
         return out;
     }
@@ -729,7 +732,7 @@ public final class IntegratedServer {
                 continue;
             }
             var cards = GoblinWatch.cards(ctx.world(), ctx.entityManager(),
-                new org.joml.Vector3d(sp.x(), sp.y(), sp.z()));
+                new Vector3d(sp.x(), sp.y(), sp.z()));
             sp.send(new com.stonebreak.network.packet.world.GoblinWatchS2C(true, cards), true); // droppable: the next one replaces it
         }
     }
@@ -827,7 +830,7 @@ public final class IntegratedServer {
                     healthHandler.onPlayerState(sp, ps.flags(), receivedNs, ctx); // falls (#343)
                 }
             }
-            case com.stonebreak.network.packet.player.PlayerDamageC2S pd -> healthHandler.handlePlayerDamage(sp, pd, ctx);
+            case PlayerDamageC2S pd -> healthHandler.handlePlayerDamage(sp, pd, ctx);
             case com.stonebreak.network.packet.player.PlayerAppearanceC2S pa ->
                 appearanceHandler.handle(sp, pa, ctx, receivedNs);
             case HotbarSelectC2S h -> playerHandler.handleHotbarSelect(sp, h, ctx);
@@ -871,7 +874,7 @@ public final class IntegratedServer {
      */
     static boolean isCombatIntent(Packet packet) {
         return packet instanceof EntityDamageC2S
-                || packet instanceof com.stonebreak.network.packet.player.PlayerDamageC2S
+                || packet instanceof PlayerDamageC2S
                 || packet instanceof com.stonebreak.network.packet.entity.EntityKnockbackC2S
                 || packet instanceof com.stonebreak.network.packet.entity.ProjectileSpawnC2S
                 || packet instanceof com.stonebreak.network.packet.entity.RuneCastC2S
@@ -1132,7 +1135,7 @@ public final class IntegratedServer {
 
     /** Send the full welcome snapshot (welcome, time, roster, snapshots, saved data). */
     private void sendWelcomeSnapshot(ServerPlayer sp) {
-        org.joml.Vector3d spawn = ctx.spawn();
+        Vector3d spawn = ctx.spawn();
 
         // 1. Welcome: who you are + the seed + the authoritative spawn.
         sp.send(new WelcomeS2C(sp.playerId(), ctx.worldSeed(), ctx.generatorType(), ctx.terrainScale(), ctx.climateLayout(),
@@ -1299,7 +1302,7 @@ public final class IntegratedServer {
         sp.acceptBaseline(fresh);
         sp.setHealth(fresh.getHealth());
         sp.setAppearance(com.stonebreak.player.appearance.PlayerAppearance.defaults(), false);
-        org.joml.Vector3d pos = fresh.getPosition();
+        Vector3d pos = fresh.getPosition();
         sp.seedTransform(pos.x, pos.y, pos.z, fresh.getRotation().x, fresh.getRotation().y);
     }
 
@@ -1512,12 +1515,12 @@ public final class IntegratedServer {
         sp.setGameMode(data.getGameMode());
         // The stored transform, so a save before the first PlayerStateC2S keeps it (the
         // persistence blob reads the cached transform, which was (0,0,0) until then).
-        org.joml.Vector3d pos = data.getPosition();
+        Vector3d pos = data.getPosition();
         if (data.getHealth() <= 0f) {
             // Saved dead: back at the world spawn with full health, as the client respawns it
             // on load (StateConverter.applyPlayerData) — never alive at 0 HP at the corpse.
             sp.setHealth(sp.serverStats().computeMaxHealth());
-            org.joml.Vector3d spawn = ctx.spawn();
+            Vector3d spawn = ctx.spawn();
             sp.seedTransform(spawn.x, spawn.y, spawn.z, data.getRotation().x, data.getRotation().y);
         } else {
             sp.setHealth(data.getHealth());
@@ -1714,13 +1717,14 @@ public final class IntegratedServer {
     }
 
     /** Server-side: forward projectile hit/kill credit to the launching player's client. */
-    public void sendKillCreditTo(int playerId, com.stonebreak.mobs.entities.LivingEntity victim,
+    public void sendKillCreditTo(int playerId, LivingEntity victim,
                                  float dealt, boolean killed,
-                                 com.stonebreak.mobs.entities.LivingEntity.DamageSource source) {
+                                 LivingEntity.DamageSource source,
+                                 com.stonebreak.items.weapon.DamageRoll roll) {
         ServerPlayer sp = ctx.player(playerId);
         if (sp != null) {
             entityHandler.sendKillCredit(sp, victim, dealt, killed, source,
-                    com.stonebreak.mobs.entities.HitKind.PROJECTILE);
+                    HitKind.PROJECTILE, roll);
         }
     }
 

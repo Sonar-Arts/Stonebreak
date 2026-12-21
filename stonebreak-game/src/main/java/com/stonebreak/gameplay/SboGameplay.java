@@ -342,17 +342,16 @@ public record SboGameplay(
      *                     {@code two_handed}, {@code ranged}, ...); never blank
      * @param damageType   kind of damage a hit deals ({@code slashing},
      *                     {@code piercing}, {@code blunt}, ...); never blank
-     * @param damage       base damage per hit, {@code >= 0}
+     * @param dice         damage dice rolled per hit, written {@code "1d8+1"}; a section with only the
+     *                     older {@code damage} number reads as that much flat damage
      * @param swingSeconds base seconds between hits, {@code > 0}
      */
-    public record WeaponData(String group, String damageType, float damage, float swingSeconds) {
+    public record WeaponData(String group, String damageType, DamageDice dice, float swingSeconds) {
 
         public WeaponData {
             group = normalizeName(group, "group");
             damageType = normalizeName(damageType, "damageType");
-            if (!Float.isFinite(damage) || damage < 0f) {
-                throw new IllegalArgumentException("damage must be >= 0, got " + damage);
-            }
+            Objects.requireNonNull(dice, "dice cannot be null");
             if (!Float.isFinite(swingSeconds) || swingSeconds <= 0f) {
                 throw new IllegalArgumentException("swingSeconds must be > 0, got " + swingSeconds);
             }
@@ -385,7 +384,7 @@ public record SboGameplay(
      * @param durability      optional uses before breaking ({@code >= 1});
      *                        {@code null} = unspecified. Not read by the game yet.
      * @param attackDamage    optional melee damage ({@code >= 0}); {@code null}
-     *                        = unspecified. Superseded by {@link WeaponData#damage()}
+     *                        = unspecified. Superseded by {@link WeaponData#dice()}
      *                        (1.10); not read by the game.
      */
     public record ToolData(

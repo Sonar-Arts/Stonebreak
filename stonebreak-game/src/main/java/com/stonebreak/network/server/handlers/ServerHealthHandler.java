@@ -1,5 +1,7 @@
 package com.stonebreak.network.server.handlers;
 
+import com.stonebreak.items.weapon.CombatRolls;
+import com.stonebreak.items.weapon.DamageRoll;
 import com.stonebreak.audio.EntitySounds;
 import com.stonebreak.blocks.cactus.CactusContactRules;
 import com.stonebreak.blocks.palisade.SpikeContactRules;
@@ -25,7 +27,6 @@ import com.stonebreak.network.server.ServerSounds;
 import com.stonebreak.network.server.ServerWorldContext;
 import com.stonebreak.network.server.combat.CombatRules;
 import com.stonebreak.world.World;
-import org.joml.Vector3f;
 
 import java.util.function.BiConsumer;
 
@@ -90,7 +91,7 @@ public final class ServerHealthHandler {
             vitals.applyMaxHealth(sp.serverStats().computeMaxHealth());
             float burn = vitals.onBurnTick(dt);
             if (burn > 0f) {
-                hurt(sp, burn, PlayerHealthS2C.CAUSE_MOB, nowNs, ctx);
+                hurt(sp, CombatRolls.tick(burn, 0).amount(), PlayerHealthS2C.CAUSE_MOB, nowNs, ctx);
             }
             if (world != null) {
                 double half = PLAYER_WIDTH / 2.0;
@@ -177,7 +178,7 @@ public final class ServerHealthHandler {
                 return;
             }
             cap = CombatRules.maxMeleeDamage(attacker.inventory().heldItemId(),
-                    attacker.serverStats().getSelectedClassId());
+                    attacker.serverStats().getSelectedClassId(), hit.crit());
         } else if (kind == HitKind.ABILITY) {
             CombatRules.AbilityHitProfile profile =
                     CombatRules.abilityProfile(attacker.serverStats().getSelectedClassId());
@@ -186,7 +187,7 @@ public final class ServerHealthHandler {
                     || !attacker.combat().tryAbilityHit(profile, now)) {
                 return;
             }
-            cap = profile.maxDamage();
+            cap = profile.maxDamage(hit.crit());
             if (hit.sourceOrdinal() == LivingEntity.DamageSource.ARCANE.ordinal()) {
                 source = LivingEntity.DamageSource.ARCANE;
             }
@@ -201,7 +202,7 @@ public final class ServerHealthHandler {
             knockback(target, new org.joml.Vector3d(attacker.x(), attacker.y(), attacker.z()), PVP_MELEE_KNOCKBACK);
             applyLifesteal(attacker, dealt);
         }
-        credit(attacker, target, dealt, source, kind);
+        credit(attacker, target, dealt, source, kind, hit.crit());
     }
 
     /**
@@ -210,15 +211,15 @@ public final class ServerHealthHandler {
      *
      * @return whether the arrow is spent
      */
-    public boolean hitByPlayerProjectile(ServerPlayer shooter, ServerPlayer target, float amount,
+    public boolean hitByPlayerProjectile(ServerPlayer shooter, ServerPlayer target, DamageRoll roll,
                                          ServerWorldContext ctx) {
         ServerLevel level = ctx.serverLevel();
         if (level == null || !level.pvpEnabled()) {
             return false;
         }
-        float dealt = hurt(target, amount, PlayerHealthS2C.CAUSE_PLAYER, System.nanoTime(), ctx);
+        float dealt = hurt(target, roll.amount(), PlayerHealthS2C.CAUSE_PLAYER, System.nanoTime(), ctx);
         if (dealt > 0f && shooter != null) {
-            credit(shooter, target, dealt, LivingEntity.DamageSource.ARROW, HitKind.PROJECTILE);
+            credit(shooter, target, dealt, LivingEntity.DamageSource.ARROW, HitKind.PROJECTILE, roll.crit());
         }
         return true;
     }
@@ -328,9 +329,9 @@ public final class ServerHealthHandler {
 
     /** The attacker's result for a hit on another player: number, Rage, lifesteal on their side. */
     private static void credit(ServerPlayer attacker, ServerPlayer target, float dealt,
-                               LivingEntity.DamageSource source, HitKind kind) {
+                               LivingEntity.DamageSource source, HitKind kind, boolean crit) {
         attacker.send(new KillCreditS2C(EntityType.REMOTE_PLAYER.ordinal(), dealt, target.isDead(), 0, -1,
-                (byte) source.ordinal(), kind.wireId(),
+                (byte) source.ordinal(), kind.wireId(), crit, false,
                 target.x(), target.y() + com.stonebreak.player.PlayerCharacter.get().eyeHeight(), target.z()), false);
     }
 

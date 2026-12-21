@@ -1,5 +1,7 @@
 package com.stonebreak.player;
 
+import com.stonebreak.gameplay.DamageDice;
+
 /**
  * Shared constants for the Player subsystem. Centralized to avoid duplication across
  * the master controller and its delegated subsystems.
@@ -83,7 +85,6 @@ public final class PlayerConstants {
     // Flat-footed + crit
     public static final float FLAT_FOOTED_DURATION      = 3.0f;  // base; Rogue overrides via class config
     public static final float FLAT_FOOTED_CRIT_BONUS    = 0.45f; // base; Rogue overrides to 1.0 via class config
-    public static final float PLAYER_CRIT_MULTIPLIER    = 2.0f;  // generic crit damage multiplier
 
     // Bleed (reuses StatusEffectType.BLEED; DOT interval fixed at 1.0s in StatusEffect)
     public static final float STEALTH_BLEED_DAMAGE_PER_TICK = 3f;   // magnitude = damage per second
@@ -112,7 +113,7 @@ public final class PlayerConstants {
     public static final float RAMPAGE_BASE_RANGE            = 5f;
     public static final float RAMPAGE_T1_RANGE              = 9f;
     public static final float RAMPAGE_SPEED                 = 14f;
-    public static final float RAMPAGE_DAMAGE                = 6f;
+    public static final DamageDice RAMPAGE_DICE              = DamageDice.parse("2d4+1");
     public static final float RAMPAGE_HIT_RADIUS            = 1.2f;
     public static final float RAMPAGE_TRAIL_WAYPOINT_GAP    = 0.75f; // distance between trail zones
     public static final float RAMPAGE_TRAIL_TICK_DAMAGE     = 2f;    // burning DOT per second
@@ -125,10 +126,10 @@ public final class PlayerConstants {
 
     // ── Berserker: Skull Crusher ability ──────────────────────────────────────
     public static final float SKULLCRUSHER_WINDUP_DURATION       = 1.1f;
-    public static final float SKULLCRUSHER_DAMAGE                = 14f;
+    public static final DamageDice SKULLCRUSHER_DICE              = DamageDice.parse("4d6");
     public static final float SKULLCRUSHER_RANGE                 = 5f;
     public static final float SKULLCRUSHER_SHOCKWAVE_RADIUS      = 4f;
-    public static final float SKULLCRUSHER_SHOCKWAVE_DAMAGE      = 5f;
+    public static final DamageDice SKULLCRUSHER_SHOCKWAVE_DICE    = DamageDice.parse("2d4");
     public static final float SKULLCRUSHER_STUN_DURATION         = 1.5f;
     public static final float SKULLCRUSHER_CRATER_RADIUS         = 4.5f;
     public static final float SKULLCRUSHER_CRATER_DURATION       = 6f;
@@ -144,7 +145,6 @@ public final class PlayerConstants {
     public static final float RANGER_PREY_LOW_HP_FRACTION     = 0.30f;
     public static final float RANGER_PREY_SPEED_BONUS         = 0.30f; // +30% move speed toward low-HP Marked Prey
     public static final float RANGER_PREY_SPEED_TOWARD_DOT    = 0.5f;  // move dir · prey bearing ≥ this counts as "toward"
-    public static final float RANGER_CRIT_MULTIPLIER          = 2.0f;  // guaranteed crit at Marked Prey
 
     // ── Ranger: Snare ability ─────────────────────────────────────────────────
     public static final float RANGER_SNARE_PLACE_RANGE       = 12f;
@@ -160,7 +160,7 @@ public final class PlayerConstants {
     // ── Ranger: Culling Shot ability ──────────────────────────────────────────
     public static final float RANGER_CULLING_CHANNEL_TIME    = 0.9f;
     public static final float RANGER_CULLING_RANGE           = 40f;
-    public static final float RANGER_CULLING_BASE_DAMAGE     = 10f;
+    public static final DamageDice RANGER_CULLING_DICE      = DamageDice.parse("3d6");
     public static final float RANGER_CULLING_WEAKPOINT_BONUS = 6f;
     public static final float RANGER_CULLING_COOLDOWN        = 7f;
     public static final float RANGER_BLEED_DURATION          = 5f;
@@ -176,7 +176,6 @@ public final class PlayerConstants {
     public static final float ARCANIST_SAME_SCHOOL_MAX_COST_REDUCTION      = 0.35f; // cap at 35% cost reduction
     public static final float ARCANIST_SAME_SCHOOL_DAMAGE_PENALTY_PER_CAST = 0.10f; // 10% weaker per consecutive same-school cast
     public static final float ARCANIST_SAME_SCHOOL_MIN_DAMAGE_MULTIPLIER   = 0.50f; // floor at 50% damage
-    public static final float ARCANIST_INT_SCALING                         = 0.04f; // damage scaling per INT point
     public static final float ARCANIST_INT_DURATION_SCALING                = 0.015f; // duration scaling per INT point
     public static final float SPELLMARKED_BONUS_DAMAGE_MULT                = 0.35f; // +35% damage on the consuming arcane hit
 
@@ -193,8 +192,10 @@ public final class PlayerConstants {
     public static final int   RUNE_CRAFT_SPOT_RADIUS      = 4;    // blocks to a workbench/campfire to edit spellings
     public static final float RUNE_CAST_COOLDOWN          = 0.5f; // shared by every slot
     // Effects: every modifier copy adds the same increment (linear repeats).
-    public static final float RUNE_BASE_DAMAGE             = 20f;
-    public static final float RUNE_POWER_PER_COPY          = 0.5f; // +50% damage per Power rune
+    public static final float RUNE_BASE_DAMAGE             = 13f;  // average of its dice: 2d12 (DamageDice.near)
+    public static final float RUNE_POWER_PER_COPY          = 0.5f; // +50% damage per Power rune: 1d12
+    // What a creature's 1d20 + DEX modifier must reach to halve an area hit, plus the caster's INT modifier.
+    public static final int   RUNE_SAVE_DC                 = 10;
     public static final float RUNE_PROJECTILE_RANGE_PER_COPY = 20f;
     public static final float RUNE_PROJECTILE_SPEED        = 28f;
     public static final float RUNE_RADIUS_PER_COPY         = 2f;
@@ -225,7 +226,7 @@ public final class PlayerConstants {
     public static final float RUNE_HELD_BOLT_INTERVAL      = 0.5f; // seconds between volleys; each Duration copy divides it
     public static final float RUNE_HELD_RING_INTERVAL      = 1f;
     public static final float RUNE_HELD_MIN_INTERVAL       = 0.1f;
-    public static final float RUNE_STREAM_DAMAGE           = 0.15f; // each sweep's share of the hit
+    public static final float RUNE_STREAM_DAMAGE           = 0.35f; // each sweep's share of the hit: 1d8, a little over a cantrip's
     public static final float RUNE_STREAM_TICK             = 0.2f;
     public static final float RUNE_STREAM_RANGE            = 6f;   // streams of elements with no cone cantrip
     public static final float RUNE_STREAM_HALF_ANGLE       = 18f;  // degrees off the aim
@@ -235,7 +236,8 @@ public final class PlayerConstants {
     public static final float RUNE_ZONE_CRAWL_SPEED        = 2f;   // blocks per second a held area is steered at
     public static final float RUNE_ZONE_SINK_SPEED         = 6f;   // ...and sinks at while nothing is under it
     // Cantrips: rune-free, mana-only element bolts (weak and cheap).
-    public static final float RUNE_CANTRIP_DAMAGE          = 6f;   // about a third of a rune spell
+    public static final float RUNE_CANTRIP_DAMAGE          = 4.5f; // average of its die: 1d8
+    public static final float RUNE_CANTRIP_SWEEP_DAMAGE    = 3.5f; // ...of each sweep of a channelled one (Ember, Splash): 1d6
     public static final float RUNE_CANTRIP_MANA_COST       = 4f;   // before the INT discount
     public static final float RUNE_CANTRIP_RANGE           = 16f;
     /** The Kinetic cantrip (Surge) buffs its caster instead of firing: Speed for this long, seconds. */
@@ -254,7 +256,6 @@ public final class PlayerConstants {
     // flame then burns while the cast key is held, draining mana, sweeping a short cone every tick.
     public static final float RUNE_EMBER_FLAME_MANA_PER_SECOND = 8f;    // before the INT discount; ~6 s from 50 mana
     public static final float RUNE_EMBER_FLAME_TICK            = 0.2f;  // seconds between sweeps (one server spawn each)
-    public static final float RUNE_EMBER_FLAME_DAMAGE_FRACTION = 0.3f;  // each sweep's hit, as a share of the cantrip's
     public static final float RUNE_EMBER_FLAME_RANGE           = 6f;    // blocks from the palm
     public static final float RUNE_EMBER_FLAME_HALF_ANGLE      = 15f;   // degrees off the aim
     public static final float RUNE_EMBER_FLAME_MIN_SECONDS     = 0.4f;  // a tap still throws this much flame
@@ -263,7 +264,6 @@ public final class PlayerConstants {
     // slowed. The numbers match the drawn spray (SB_Rune_Water_Spray.sbfx): retune both together.
     public static final float RUNE_SPLASH_SPRAY_MANA_PER_SECOND = 8f;   // before the INT discount
     public static final float RUNE_SPLASH_SPRAY_TICK            = 0.2f; // seconds between sweeps (one server spawn each)
-    public static final float RUNE_SPLASH_SPRAY_DAMAGE_FRACTION = 0.2f; // each sweep's hit, as a share of the cantrip's
     public static final float RUNE_SPLASH_SPRAY_RANGE           = 4f;   // blocks from the palm
     public static final float RUNE_SPLASH_SPRAY_HALF_ANGLE      = 32f;  // degrees off the aim
     public static final float RUNE_SPLASH_SPRAY_MIN_SECONDS     = 0.4f; // a tap still throws this much spray

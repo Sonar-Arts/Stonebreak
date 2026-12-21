@@ -88,8 +88,13 @@ class CombatIntentServerTest {
     }
 
     private static EntityDamageC2S hit(Entity target, float amount, LivingEntity.DamageSource source, HitKind kind) {
+        return hit(target, amount, source, kind, false);
+    }
+
+    private static EntityDamageC2S hit(Entity target, float amount, LivingEntity.DamageSource source, HitKind kind,
+                                       boolean crit) {
         return new EntityDamageC2S(target.getNetworkId(), amount, (byte) source.ordinal(),
-                (byte) source.defaultDamageType().ordinal(), kind.wireId());
+                (byte) source.defaultDamageType().ordinal(), kind.wireId(), crit);
     }
 
     private static List<Packet> sent(ServerPlayer sp) {
@@ -178,13 +183,28 @@ class CombatIntentServerTest {
         ServerPlayer sp = player(null); // empty hand: the fist
         StubMob mob = mobAt(1.5f);
         float before = mob.getHealth();
-        float fistCap = CombatRules.maxMeleeDamage(sp.inventory().heldItemId(), null);
+        float fistCap = CombatRules.maxMeleeDamage(sp.inventory().heldItemId(), null, false);
         assertTrue(fistCap < before, "test needs a mob that survives the capped hit");
 
         handler.handleEntityDamage(sp, hit(mob, 1000f, LivingEntity.DamageSource.PLAYER, HitKind.MELEE), ctx);
 
         assertEquals(before - fistCap, mob.getHealth(), 1e-4f, "the claim is capped at the fist's best legal hit");
-        assertTrue(CombatRules.maxMeleeDamage(ItemType.SWORD.getId(), null) > fistCap, "a sword raises the cap");
+        assertTrue(CombatRules.maxMeleeDamage(ItemType.SWORD.getId(), null, false) > fistCap, "a sword raises the cap");
+    }
+
+    @Test
+    void aCritMayDealItsDoubledDiceAndIsReportedAsOne() {
+        ServerPlayer sp = player(null);
+        StubMob mob = mobAt(1.5f);
+        float before = mob.getHealth();
+        float critCap = CombatRules.maxMeleeDamage(sp.inventory().heldItemId(), null, true);
+        assertEquals(2f * CombatRules.maxMeleeDamage(sp.inventory().heldItemId(), null, false), critCap, 1e-4f,
+                "a fist is all dice");
+
+        handler.handleEntityDamage(sp, hit(mob, 1000f, LivingEntity.DamageSource.PLAYER, HitKind.MELEE, true), ctx);
+
+        assertEquals(before - critCap, mob.getHealth(), 1e-4f);
+        assertTrue(sent(sp).stream().anyMatch(p -> p instanceof KillCreditS2C k && k.crit()));
     }
 
     @Test
@@ -241,7 +261,7 @@ class CombatIntentServerTest {
         StubMob mob = mobAt(20f);
         float before = mob.getHealth();
         handler.handleEntityDamage(sp, hit(mob, 1000f, LivingEntity.DamageSource.PLAYER, HitKind.ABILITY), ctx);
-        assertEquals(Math.max(0f, before - profile.maxDamage()), Math.max(0f, mob.getHealth()), 1e-4f);
+        assertEquals(Math.max(0f, before - profile.maxDamage(false)), Math.max(0f, mob.getHealth()), 1e-4f);
     }
 
     @Test
@@ -407,10 +427,10 @@ class CombatIntentServerTest {
 
         ServerPlayer arcanist = player(com.stonebreak.player.combat.arcanist.ArcanistAbilityController.CLASS_ID,
                 com.stonebreak.player.combat.arcanist.ArcanistAbilityController.RUNIC_SPELLING_KEY);
-        handler.handleProjectileSpawn(arcanist, runeBolt(0f, 6f), s.ctx());
+        handler.handleProjectileSpawn(arcanist, runeBolt(0f, 4.5f), s.ctx());
         verify(s.em(), times(1)).spawnRuneBolt(any(), any(),
                 org.mockito.ArgumentMatchers.eq(com.stonebreak.player.combat.magic.runes.RuneEffect.bolt(
-                        com.stonebreak.player.combat.magic.runes.RuneType.FIRE, 6f, 16f)));
+                        com.stonebreak.player.combat.magic.runes.RuneType.FIRE, 4.5f, 16f, 0)));
     }
 
     @Test
@@ -424,12 +444,26 @@ class CombatIntentServerTest {
         verify(s.em(), never()).spawnRuneBolt(any(), any(), any());
 
         handler.handleProjectileSpawn(arcanist, runeBolt(1f, 1_000_000f), s.ctx());
-        float cantrip = CombatRules.maxCantripDamage(com.stonebreak.player.combat.magic.runes.RuneType.WATER,
-                arcanist.serverStats());
+        float cantrip = CombatRules.maxCantripDamage(com.stonebreak.player.combat.magic.runes.RuneType.WATER);
         verify(s.em()).spawnRuneBolt(any(), any(),
                 org.mockito.ArgumentMatchers.argThat(e ->
                         e.element() == com.stonebreak.player.combat.magic.runes.RuneType.WATER
                                 && e.damage() == cantrip)); // the cantrip formula, not the claimed number
+    }
+
+    @Test
+    void aCantripsIntBonusIsTheServersOwn() {
+        Spawning s = spawning();
+        ServerPlayer arcanist = player(com.stonebreak.player.combat.arcanist.ArcanistAbilityController.CLASS_ID,
+                com.stonebreak.player.combat.arcanist.ArcanistAbilityController.RUNIC_SPELLING_KEY);
+        for (int i = 0; i < 6; i++) {
+            arcanist.serverStats().decrementAbilityScore(0); // no points to spend otherwise
+            arcanist.serverStats().incrementAbilityScore(3);
+        }
+        assertEquals(16, arcanist.serverStats().getIntelligence());
+        handler.handleProjectileSpawn(arcanist, runeBolt(1f, 4.5f), s.ctx());
+        verify(s.em()).spawnRuneBolt(any(), any(),
+                org.mockito.ArgumentMatchers.argThat(e -> e.damage() == 4.5f && e.intModifier() == 3));
     }
 
     @Test

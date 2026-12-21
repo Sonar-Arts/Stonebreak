@@ -133,8 +133,11 @@ public final class ProtocolVersion {
      *  elements:radius:linger:interval:held:bursts:intensity:owner:cast. PlayerGesture gains the streams' looping holds
      *  (gesture bytes 10-14).
      *  45 = rune element identities: EntityStatusS2C's status bitset is 32 bits wide (was 16, all taken) and gains
-     *  SOAKED (bit 16), and RuneArcS2C (42) draws an Electricity rune's jump between two soaked creatures. */
-    public static final int CURRENT = 45;
+     *  SOAKED (bit 16), and RuneArcS2C (42) draws an Electricity rune's jump between two soaked creatures.
+     *  46 = damage dice: EntityDamageC2S, PlayerDamageC2S and KillCreditS2C carry whether the hit was a critical, and
+     *  KillCreditS2C whether a saving throw halved it. A cantrip's damage in ProjectileSpawnC2S is the average of its dice,
+     *  without the INT modifier, which the server adds. */
+    public static final int CURRENT = 46;
 
     private ProtocolVersion() {}
 }

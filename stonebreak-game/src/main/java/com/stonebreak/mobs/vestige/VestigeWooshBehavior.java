@@ -1,5 +1,6 @@
 package com.stonebreak.mobs.vestige;
 
+import com.stonebreak.items.weapon.CombatRolls;
 import com.stonebreak.mobs.entities.ai.MobBehaviorState;
 import com.stonebreak.mobs.entities.ai.behavior.AiContext;
 import org.joml.Vector3d;
@@ -125,7 +126,7 @@ final class VestigeWooshBehavior extends VestigeBehavior {
                 APPROACH_SPEED, context.deltaTime(), false);
         if (!landed && elapsed >= STRIKE_IMPACT) {
             landed = true;
-            context.hurtTarget(tuning().wooshDamage(), STRIKE_KNOCKBACK);
+            context.hurtTarget(CombatRolls.attack(tuning().wooshDice()).amount(), STRIKE_KNOCKBACK);
             mind().frighten(tuning().wooshGain());
             vestige.veil(tuning().veilSeconds());
         }

@@ -7,6 +7,7 @@ import com.stonebreak.audio.MobSounds;
 import com.stonebreak.player.Player;
 import com.stonebreak.world.World;
 import com.stonebreak.items.ItemStack;
+import com.stonebreak.items.weapon.DamageRoll;
 import com.stonebreak.items.weapon.DamageType;
 import com.stonebreak.mobs.entities.ai.AwarenessController;
 import com.stonebreak.mobs.entities.ai.MobAI;
@@ -292,8 +293,19 @@ public abstract class LivingEntity extends Entity {
      */
     public boolean damage(float amount, DamageSource source, DamageType type, int weaponId,
                           Vector3dc attackerPos, boolean creditLocalPlayer) {
+        return damage(DamageRoll.plain(amount), source, type, weaponId, attackerPos, creditLocalPlayer);
+    }
+
+    /** An attack's {@link DamageRoll} as an ability hit of the local player. */
+    public boolean damage(DamageRoll roll, DamageSource source) {
+        return damage(roll, source, source.defaultDamageType(), NO_WEAPON, null, true);
+    }
+
+    /** As {@link #damage(float, DamageSource, DamageType, int, Vector3dc, boolean)}, from a roll that may be a crit. */
+    public boolean damage(DamageRoll roll, DamageSource source, DamageType type, int weaponId,
+                          Vector3dc attackerPos, boolean creditLocalPlayer) {
         HitKind kind = weaponId != NO_WEAPON ? HitKind.MELEE : HitKind.ABILITY;
-        return combat.damage(amount, source, type, weaponId, attackerPos, creditLocalPlayer, kind);
+        return combat.damage(roll, source, type, weaponId, attackerPos, creditLocalPlayer, kind);
     }
 
     /**
@@ -302,7 +314,7 @@ public abstract class LivingEntity extends Entity {
      * profile). Off a shadow it behaves like {@link #damage(float, DamageSource)}.
      */
     public boolean damage(float amount, DamageSource source, HitKind kind) {
-        return combat.damage(amount, source, source.defaultDamageType(), NO_WEAPON, null, true, kind);
+        return combat.damage(DamageRoll.plain(amount), source, source.defaultDamageType(), NO_WEAPON, null, true, kind);
     }
 
     /**
@@ -311,7 +323,8 @@ public abstract class LivingEntity extends Entity {
      * player: on the server this ticks the real mob, where that would resolve the HOST's Player.
      */
     void damageOverTime(float amount, DamageSource source) {
-        combat.damage(amount, source, source.defaultDamageType(), DOT_TICK, null, false, HitKind.ABILITY);
+        combat.damage(DamageRoll.plain(amount), source, source.defaultDamageType(), DOT_TICK, null, false,
+                HitKind.ABILITY);
     }
 
     /** The {@code weaponId} of a {@link #damageOverTime} tick: its own invulnerability key. */

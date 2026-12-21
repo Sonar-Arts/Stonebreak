@@ -1,5 +1,7 @@
 package com.stonebreak.mobs.vestige;
 
+import com.stonebreak.gameplay.DamageDice;
+
 /**
  * Every number that decides how a Vestige plays, in one place, so balancing it is editing a record
  * rather than hunting through behaviours. Times are seconds, distances blocks, damage hit points.
@@ -29,7 +31,7 @@ package com.stonebreak.mobs.vestige;
  * @param wooshBackTurnedMoving    the same, for a victim on the move (easier to sneak up on)
  * @param wooshMaxFranticness      victim turn rate (degrees per second) above which it daren't Woosh
  * @param wooshStartRange          furthest it starts sneaking up from
- * @param wooshDamage              the Woosh's sting
+ * @param wooshDice                the Woosh's sting
  * @param peekBandMin              nearest it peeks from
  * @param peekBandMax              furthest it peeks from
  * @param lurkBandMin              nearest it lurks while stalking
@@ -40,14 +42,14 @@ package com.stonebreak.mobs.vestige;
  * @param cornerRange              a victim this close when a flight fails has it cornered
  * @param cornerFightSeconds       how long a cornered Vestige fights before trying to get away again
  * @param scratchReach             how close the victim must be to be scratched
- * @param scratchDamage            the scratch's damage
+ * @param scratchDice              the scratch's damage
  * @param meleeBreakRange          in an attack, closer than this and it breaks away
  * @param meleeBreakCooldown       seconds between breaking away
  * @param kiteDistance             how far it tries to keep from the victim in an attack
  * @param castIntervalMin          least time between fireballs
  * @param castIntervalMax          most time between fireballs
  * @param castRange                furthest it throws from
- * @param orbDamage                a fireball's hit
+ * @param orbDice                  a fireball's hit
  * @param orbBurnSeconds           how long a fireball leaves its victim burning
  * @param orbBurnDps               the burn's damage per second
  * @param dawnFog                  night fog below this and the Vestige leaves for the day
@@ -61,13 +63,13 @@ public record VestigeTuning(
         float veilSeconds,
         float spottedRange, float spottedMemory,
         float wooshBackTurned, float wooshBackTurnedMoving, float wooshMaxFranticness,
-        float wooshStartRange, float wooshDamage,
+        float wooshStartRange, DamageDice wooshDice,
         float peekBandMin, float peekBandMax, float lurkBandMin, float lurkBandMax,
         float trackedBandMin, float trackedBandMax, float evadeCooldown,
         float cornerRange, float cornerFightSeconds,
-        float scratchReach, float scratchDamage, float meleeBreakRange, float meleeBreakCooldown,
+        float scratchReach, DamageDice scratchDice, float meleeBreakRange, float meleeBreakCooldown,
         float kiteDistance, float castIntervalMin, float castIntervalMax, float castRange,
-        float orbDamage, float orbBurnSeconds, float orbBurnDps,
+        DamageDice orbDice, float orbBurnSeconds, float orbBurnDps,
         float dawnFog) {
 
     public static final VestigeTuning DEFAULT = new VestigeTuning(
@@ -79,12 +81,12 @@ public record VestigeTuning(
             10f,
             6f, 30f,
             1.5f, 1.0f, 90f,
-            27f, 1.5f,
+            27f, DamageDice.parse("1d2"),
             12f, 24f, 15f, 30f,
             20f, 34f, 4f,
             10f, 5f,
-            2.2f, 2.0f, 3.0f, 6f,
+            2.2f, DamageDice.parse("1d4"), 3.0f, 6f,
             10f, 2.5f, 3.5f, 33f,
-            3.0f, 3.0f, 0.5f,
+            DamageDice.parse("1d6"), 3.0f, 0.5f,
             0.2f);
 }

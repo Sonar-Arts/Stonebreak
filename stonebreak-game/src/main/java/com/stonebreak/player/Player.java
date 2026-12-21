@@ -5,6 +5,8 @@ import com.stonebreak.items.Inventory;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.items.weapon.WeaponGroup;
+import com.stonebreak.items.weapon.CombatRolls;
+import com.stonebreak.items.weapon.DamageRoll;
 import com.stonebreak.items.weapon.WeaponRules;
 import com.stonebreak.items.weapon.WeaponStats;
 import com.stonebreak.player.combat.BowController;
@@ -63,8 +65,6 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
 
     // Per-tick orchestration
     private final PlayerUpdatePipeline updatePipeline;
-
-    private final java.util.Random critRandom = new java.util.Random();
 
     // Statistics
     private final PlayerStats stats = new PlayerStats();
@@ -591,9 +591,8 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
             return;
         }
         WeaponStats weapon = getHeldWeapon();
-        float damageDealt = weapon.damage() * getMeleeDamageMultiplier();
 
-        // Stealth opener: striking an unaware enemy leaves it flat-footed (so the crit roll below,
+        // Stealth opener: striking an unaware enemy leaves it flat-footed (so the attack roll below,
         // and any follow-up hit within the window, gains bonus crit chance). On a shadow the
         // effect goes to the server, so this hit's own roll reads the opener directly.
         AwarenessController awareness = target.getAwareness();
@@ -604,14 +603,14 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
                     c.stealth.getFlatFootedDuration(this), 0f);
         }
 
-        // Crit-chance roll. Base chance is 0 today; a flat-footed target adds the class crit bonus
-        // (Rogue = 1.0 → guaranteed). On a crit, scale by the generic crit multiplier, then let the
-        // Rogue's Momentum (if any) amplify it further and apply its tier debuff.
-        float critChance = opener || target.hasStatusEffect(StatusEffectType.FLAT_FOOTED)
+        // Roll the weapon's dice. A flat-footed target adds the class crit bonus to the usual crit
+        // chance (Rogue = 1.0 → guaranteed). Rage scales the total, and on a crit the Rogue's
+        // Momentum (if any) amplifies it further and applies its tier debuff.
+        float bonusCrit = opener || target.hasStatusEffect(StatusEffectType.FLAT_FOOTED)
                 ? c.stealth.getFlatFootedCritBonus(this) : 0f;
-        if (critChance > 0f && critRandom.nextFloat() < critChance) {
-            damageDealt *= PlayerConstants.PLAYER_CRIT_MULTIPLIER;
-            damageDealt *= c.rogueAbilities.onCritLanded(this, target);
+        DamageRoll roll = CombatRolls.attack(weapon.dice(), bonusCrit).times(getMeleeDamageMultiplier());
+        if (roll.crit()) {
+            roll = roll.times(c.rogueAbilities.onCritLanded(this, target));
         }
 
         // Invulnerability after a hit only blocks the same weapon; keyed on the held item's id,
@@ -619,7 +618,7 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
         ItemStack held = inventory.getSelectedHotbarSlot();
         int weaponId = held.isEmpty() ? BlockType.AIR.getId() : held.getBlockTypeId();
         float healthBefore = target.getHealth();
-        if (!target.damage(damageDealt, LivingEntity.DamageSource.PLAYER, weapon.damageType(), weaponId)) {
+        if (!target.damage(roll, LivingEntity.DamageSource.PLAYER, weapon.damageType(), weaponId, null, true)) {
             return; // i-frames or a dead target: nothing pays out, stealth holds
         }
         // Attacking breaks stealth — except a strike on an unaware target, which keeps it if the

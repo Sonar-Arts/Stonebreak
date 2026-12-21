@@ -132,7 +132,7 @@ class RespecWindowTest {
                 .build();
         assertNotNull(report(sp, true, spent));
 
-        assertTrue(IntegratedServer.isCombatIntent(new EntityDamageC2S(1, 2f, (byte) 0, (byte) 0, (byte) 0)));
+        assertTrue(IntegratedServer.isCombatIntent(new EntityDamageC2S(1, 2f, (byte) 0, (byte) 0, (byte) 0, false)));
         sp.commitSpends(); // what routePlay does for that intent
 
         assertFalse(sp.respecWindowOpen());

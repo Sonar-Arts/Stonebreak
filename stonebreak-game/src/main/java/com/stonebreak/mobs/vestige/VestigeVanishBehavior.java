@@ -1,5 +1,6 @@
 package com.stonebreak.mobs.vestige;
 
+import com.stonebreak.items.weapon.CombatRolls;
 import com.stonebreak.mobs.entities.ai.MobBehaviorState;
 import com.stonebreak.mobs.entities.ai.behavior.AiContext;
 import org.joml.Vector3d;
@@ -132,7 +133,7 @@ final class VestigeVanishBehavior extends VestigeBehavior {
                 if (!landed && elapsed >= SCRATCH_IMPACT) {
                     landed = true;
                     if (senses().distance() <= tuning().scratchReach() * REACH_GRACE) {
-                        context.hurtTarget(tuning().scratchDamage(), SCRATCH_KNOCKBACK);
+                        context.hurtTarget(CombatRolls.attack(tuning().scratchDice()).amount(), SCRATCH_KNOCKBACK);
                     }
                 }
                 if (elapsed >= SCRATCH_SECONDS) {

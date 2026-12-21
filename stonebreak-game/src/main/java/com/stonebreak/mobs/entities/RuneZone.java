@@ -80,7 +80,8 @@ public class RuneZone extends Entity {
      */
     static RuneZone leftBy(RuneBolt bolt, RuneEffect effect, float pulseDamage) {
         RuneEffect left = new RuneEffect(effect.elements(), effect.form(), 0f, 0, 0f, 0, effect.radius(),
-                effect.linger(), pulseDamage, RUNE_ZONE_PULSE_INTERVAL, false, 0f);
+                effect.linger(), pulseDamage, RUNE_ZONE_PULSE_INTERVAL, false, 0f,
+                effect.intModifier());
         RuneZone zone = new RuneZone(bolt.getWorld(), bolt.getPosition(), left, false, RUNE_ZONE_PULSE_INTERVAL,
                 RuneSpellFx.intensity(effect.damage()));
         zone.setOwnerPlayerId(bolt.getOwnerPlayerId());
@@ -95,7 +96,7 @@ public class RuneZone extends Entity {
     public static RuneZone shadow(World world, Vector3dc position, List<RuneType> elements, float radius, float linger,
                                   float interval, boolean held, boolean burstsOnArrival, float intensity) {
         return new RuneZone(world, position, new RuneEffect(elements, SpellStep.Form.BLAST, 0f, 0, 0f, 0, radius,
-                linger, 0f, interval, held, 0f), burstsOnArrival, interval, intensity);
+                linger, 0f, interval, held, 0f, 0), burstsOnArrival, interval, intensity);
     }
 
     private RuneZone(World world, Vector3dc position, RuneEffect effect, boolean burstsOnArrival, float pulseInterval,
@@ -140,7 +141,7 @@ public class RuneZone extends Entity {
         if (!struck) {
             struck = true;
             if (burstsOnArrival) {
-                strike(em, effect.damage(), effect.knockback());
+                strike(em, RuneStrike.Blow.blast(effect), effect.knockback());
             }
         }
         if (!released) {
@@ -157,7 +158,7 @@ public class RuneZone extends Entity {
         pulseTimer += deltaTime;
         while (pulseTimer >= pulseInterval) {
             pulseTimer -= pulseInterval;
-            strike(em, effect.pulseDamage(), 0f);
+            strike(em, RuneStrike.Blow.pulse(effect), 0f);
         }
     }
 
@@ -165,10 +166,10 @@ public class RuneZone extends Entity {
      * Strikes everything inside. Kinetic's hit grows with the distance from the centre, unless a bolt left this area:
      * its way already counted when it landed.
      */
-    private void strike(EntityManager em, float damage, float knockback) {
-        RuneStrike.HitDamage hit = effect.form().flies() ? distance -> damage
-                : distance -> KineticReach.damage(effect.elements(), damage, distance, effect.radius());
-        RuneStrike.area(this, em, position, effect.radius(), effect.elements(), hit, knockback);
+    private void strike(EntityManager em, RuneStrike.Blow blow, float knockback) {
+        RuneStrike.Reach reach = effect.form().flies() ? distance -> 1f
+                : distance -> KineticReach.multiplier(effect.elements(), distance, effect.radius());
+        RuneStrike.area(this, em, position, effect.radius(), blow, reach, knockback);
     }
 
     /** One tick of a held area: crawls where its caster looks. False once let go (or never held). */

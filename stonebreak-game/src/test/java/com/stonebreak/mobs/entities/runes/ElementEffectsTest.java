@@ -91,9 +91,9 @@ class ElementEffectsTest {
         assertEquals(RUNE_KINETIC_FAR_MULT, KineticReach.multiplier(20, 20), 1e-6f);
         assertEquals(RUNE_KINETIC_FAR_MULT, KineticReach.multiplier(30, 20), 1e-6f, "never past the far one");
         assertEquals(RUNE_KINETIC_NEAR_MULT, KineticReach.multiplier(5, 0), 1e-6f, "no range, no way to gather force");
-        assertEquals(10f, KineticReach.damage(List.of(RuneType.FIRE), 10f, 20, 20), 1e-6f, "only Kinetic");
-        assertEquals(10f * RUNE_KINETIC_FAR_MULT,
-                KineticReach.damage(List.of(RuneType.FIRE, RuneType.KINETIC), 10f, 20, 20), 1e-5f, "fused too");
+        assertEquals(1f, KineticReach.multiplier(List.of(RuneType.FIRE), 20, 20), 1e-6f, "only Kinetic");
+        assertEquals(RUNE_KINETIC_FAR_MULT,
+                KineticReach.multiplier(List.of(RuneType.FIRE, RuneType.KINETIC), 20, 20), 1e-5f, "fused too");
     }
 
     @Test

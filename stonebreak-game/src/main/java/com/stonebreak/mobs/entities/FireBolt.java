@@ -1,5 +1,7 @@
 package com.stonebreak.mobs.entities;
 
+import com.stonebreak.gameplay.DamageDice;
+import com.stonebreak.items.weapon.CombatRolls;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.rendering.Renderer;
 import com.stonebreak.fx.Fx;
@@ -20,7 +22,7 @@ public class FireBolt extends Entity {
     /** Sub-step of a bolt that flies through some blocks ({@link #flyThrough}). */
     private static final float COLLISION_STEP = 0.25f;
     private static final float MAX_AGE    = 5.0f;
-    private static final float DAMAGE     = 8.0f;
+    private static final DamageDice DAMAGE = DamageDice.parse("2d6+1");
     // Body boxes are grown by the bolt's half-size when it sweeps through them.
     private static final float HIT_MARGIN = 0.15f;
     /** How long an impacted bolt stays: the longest trail/burst particle's life. */
@@ -205,7 +207,7 @@ public class FireBolt extends Entity {
         if (hit == null) {
             return false;
         }
-        ProjectileDamage.deal(this, hit, DAMAGE, LivingEntity.DamageSource.FIRE);
+        ProjectileDamage.deal(this, hit, CombatRolls.attack(DAMAGE), LivingEntity.DamageSource.FIRE);
         return true;
     }
 

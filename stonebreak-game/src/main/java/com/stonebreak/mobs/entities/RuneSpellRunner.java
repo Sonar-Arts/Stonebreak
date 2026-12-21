@@ -72,7 +72,7 @@ public final class RuneSpellRunner {
             case RING -> ring(e, at, direction, next);
             case BURST, BLAST -> area(e, at, next);
             case STREAM -> RuneConeSweep.sweep(world, entities, caster.playerId(), RuneCone.of(e.element()),
-                    e.elements(), at, direction, e.damage());
+                    e.elements(), at, direction, e.damage(), e.intModifier());
         }
     }
 

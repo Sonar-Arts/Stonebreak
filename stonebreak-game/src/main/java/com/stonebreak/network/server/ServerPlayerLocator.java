@@ -1,5 +1,6 @@
 package com.stonebreak.network.server;
 
+import com.stonebreak.items.weapon.DamageRoll;
 import com.stonebreak.mobs.entities.ai.behavior.PlayerLocator;
 import com.stonebreak.mobs.entities.ai.perception.SightLine;
 import com.stonebreak.network.packet.player.PlayerHealthS2C;
@@ -149,7 +150,7 @@ public final class ServerPlayerLocator implements PlayerLocator {
     }
 
     @Override
-    public boolean hitPlayerAt(Vector3dc point, float margin, float amount, int ownerPlayerId) {
+    public boolean hitPlayerAt(Vector3dc point, float margin, DamageRoll roll, int ownerPlayerId) {
         if (health == null) {
             return false;
         }
@@ -159,9 +160,9 @@ public final class ServerPlayerLocator implements PlayerLocator {
                 continue;
             }
             if (ownerPlayerId >= 0) {
-                return health.hitByPlayerProjectile(ctx.player(ownerPlayerId), player, amount, ctx);
+                return health.hitByPlayerProjectile(ctx.player(ownerPlayerId), player, roll, ctx);
             }
-            health.hurt(player, amount, PlayerHealthS2C.CAUSE_MOB, System.nanoTime(), ctx);
+            health.hurt(player, roll.amount(), PlayerHealthS2C.CAUSE_MOB, System.nanoTime(), ctx);
             return true;
         }
         return false;

@@ -1,5 +1,6 @@
 package com.stonebreak.mobs.entities.ai.behavior;
 
+import com.stonebreak.items.weapon.CombatRolls;
 import com.stonebreak.mobs.entities.ai.MobBehaviorState;
 import com.stonebreak.mobs.entities.ai.perception.Loudness;
 import com.stonebreak.mobs.entities.ai.perception.NoiseBus;
@@ -84,7 +85,7 @@ public final class MeleeAttackBehavior implements Behavior {
                 NoiseBus.emitIn(context.world(), context.entity().getPosition(), Loudness.MELEE_ATTACK, context.entity());
             }
             if (context.distanceTo(target.position(context)) <= weapon.reach() * REACH_GRACE) {
-                target.hurt(context, weapon.damage(), weapon.knockback());
+                target.hurt(context, CombatRolls.attack(weapon.dice()).amount(), weapon.knockback());
             }
         }
     }

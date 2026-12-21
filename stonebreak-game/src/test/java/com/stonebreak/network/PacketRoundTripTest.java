@@ -196,8 +196,8 @@ class PacketRoundTripTest {
         assertEquals(new ChatMessageS2C(1, "bob", "hi"), roundTrip(ChatMessageS2C.CODEC, new ChatMessageS2C(1, "bob", "hi")));
         assertEquals(new EntitySpawnS2C(9, 1, 1f, 2f, 3f, 90f, "variant"), roundTrip(EntitySpawnS2C.CODEC, new EntitySpawnS2C(9, 1, 1f, 2f, 3f, 90f, "variant")));
         assertEquals(new EntityDespawnS2C(9), roundTrip(EntityDespawnS2C.CODEC, new EntityDespawnS2C(9)));
-        assertEquals(new EntityDamageC2S(9, 4.5f, (byte) 1, (byte) 2, (byte) 0), roundTrip(EntityDamageC2S.CODEC, new EntityDamageC2S(9, 4.5f, (byte) 1, (byte) 2, (byte) 0)));
-        assertEquals(new EntityDamageC2S(9, 4.5f, (byte) 9, (byte) 2, (byte) 1), roundTrip(EntityDamageC2S.CODEC, new EntityDamageC2S(9, 4.5f, (byte) 9, (byte) 2, (byte) 1)));
+        assertEquals(new EntityDamageC2S(9, 4.5f, (byte) 1, (byte) 2, (byte) 0, true), roundTrip(EntityDamageC2S.CODEC, new EntityDamageC2S(9, 4.5f, (byte) 1, (byte) 2, (byte) 0, true)));
+        assertEquals(new EntityDamageC2S(9, 4.5f, (byte) 9, (byte) 2, (byte) 1, false), roundTrip(EntityDamageC2S.CODEC, new EntityDamageC2S(9, 4.5f, (byte) 9, (byte) 2, (byte) 1, false)));
         assertEquals(new EntityMoveS2C(9, (short) 1, (short) 2, (short) 3, (short) 900), roundTrip(EntityMoveS2C.CODEC, new EntityMoveS2C(9, (short) 1, (short) 2, (short) 3, (short) 900)));
         assertEquals(new EntityTeleportS2C(9, 1f, 2f, 3f, 90f), roundTrip(EntityTeleportS2C.CODEC, new EntityTeleportS2C(9, 1f, 2f, 3f, 90f)));
         assertEquals(new EntityAnimS2C(9, "Grazing"), roundTrip(EntityAnimS2C.CODEC, new EntityAnimS2C(9, "Grazing")));
@@ -249,8 +249,8 @@ class PacketRoundTripTest {
             roundTrip(InventorySyncS2C.CODEC, new InventorySyncS2C("B:1:3|I:20:2|B:0:0", 7_000)));
         assertEquals(new BlockStateS2C(10, 64, -5, "workbench:grid=", 300_000),
             roundTrip(BlockStateS2C.CODEC, new BlockStateS2C(10, 64, -5, "workbench:grid=", 300_000)));
-        assertEquals(new KillCreditS2C(2, 7.5f, true, 15, 42, (byte) 7, (byte) 2, 1f, 65.5f, -3f), roundTrip(KillCreditS2C.CODEC, new KillCreditS2C(2, 7.5f, true, 15, 42, (byte) 7, (byte) 2, 1f, 65.5f, -3f)));
-        assertEquals(new KillCreditS2C(0, 1f, false, 0, -1, (byte) 1, (byte) 0, 0f, 0f, 0f), roundTrip(KillCreditS2C.CODEC, new KillCreditS2C(0, 1f, false, 0, -1, (byte) 1, (byte) 0, 0f, 0f, 0f)));
+        assertEquals(new KillCreditS2C(2, 7.5f, true, 15, 42, (byte) 7, (byte) 2, true, false, 1f, 65.5f, -3f), roundTrip(KillCreditS2C.CODEC, new KillCreditS2C(2, 7.5f, true, 15, 42, (byte) 7, (byte) 2, true, false, 1f, 65.5f, -3f)));
+        assertEquals(new KillCreditS2C(0, 1f, false, 0, -1, (byte) 1, (byte) 0, false, true, 0f, 0f, 0f), roundTrip(KillCreditS2C.CODEC, new KillCreditS2C(0, 1f, false, 0, -1, (byte) 1, (byte) 0, false, true, 0f, 0f, 0f)));
         assertEquals(new com.stonebreak.network.packet.player.StatCreditS2C(com.stonebreak.network.packet.player.StatCreditS2C.STAT_ITEMS_CRAFTED, 64),
                 roundTrip(com.stonebreak.network.packet.player.StatCreditS2C.CODEC,
                         new com.stonebreak.network.packet.player.StatCreditS2C(com.stonebreak.network.packet.player.StatCreditS2C.STAT_ITEMS_CRAFTED, 64)));
@@ -311,7 +311,7 @@ class PacketRoundTripTest {
             new com.stonebreak.network.packet.player.PlayerLifeC2S(false, x, y, z));
         assertEquals(x, life.x(), 1e-6);
         KillCreditS2C credit = roundTrip(KillCreditS2C.CODEC,
-            new KillCreditS2C(1, 2f, false, 0, 5, (byte) 0, (byte) 0, x, y, z));
+            new KillCreditS2C(1, 2f, false, 0, 5, (byte) 0, (byte) 0, false, false, x, y, z));
         assertEquals(z, credit.z(), 1e-6);
         ProjectileSpawnC2S shot = roundTrip(ProjectileSpawnC2S.CODEC, new ProjectileSpawnC2S(
             ProjectileSpawnC2S.KIND_ARROW, x, y, z, 0f, 30f, 0f, new float[0], 4));
@@ -650,7 +650,7 @@ class PacketRoundTripTest {
         assertEquals(new WelcomeS2C(1, 2L, TerrainGeneratorType.STANDARD, 3f, 4f, 5f), viaRegistry(reg, PLAY, CLIENTBOUND, new WelcomeS2C(1, 2L, TerrainGeneratorType.STANDARD, 3f, 4f, 5f)));
         assertEquals(new BlockChangeC2S(1, 2, 3, (short) 4, (short) 5), viaRegistry(reg, PLAY, SERVERBOUND, new BlockChangeC2S(1, 2, 3, (short) 4, (short) 5)));
         assertEquals(new PlayerLeaveS2C(8), viaRegistry(reg, PLAY, CLIENTBOUND, new PlayerLeaveS2C(8)));
-        assertEquals(new EntityDamageC2S(9, 4.5f, (byte) 1, (byte) 2, (byte) 1), viaRegistry(reg, PLAY, SERVERBOUND, new EntityDamageC2S(9, 4.5f, (byte) 1, (byte) 2, (byte) 1)));
+        assertEquals(new EntityDamageC2S(9, 4.5f, (byte) 1, (byte) 2, (byte) 1, false), viaRegistry(reg, PLAY, SERVERBOUND, new EntityDamageC2S(9, 4.5f, (byte) 1, (byte) 2, (byte) 1, false)));
         assertEquals(new com.stonebreak.network.packet.entity.EntityStatusEffectC2S(9, (byte) 1, 1.5f, 0f),
             viaRegistry(reg, PLAY, SERVERBOUND, new com.stonebreak.network.packet.entity.EntityStatusEffectC2S(9, (byte) 1, 1.5f, 0f)));
         assertEquals(new com.stonebreak.network.packet.entity.EntityStatusS2C(9, 1f, 0x41),
@@ -688,7 +688,7 @@ class PacketRoundTripTest {
         assertEquals(knockback, viaRegistry(reg, PLAY, CLIENTBOUND, knockback));
         var pvp = new com.stonebreak.network.packet.world.PvpStateS2C(true);
         assertEquals(pvp, viaRegistry(reg, PLAY, CLIENTBOUND, pvp));
-        var hit = new com.stonebreak.network.packet.player.PlayerDamageC2S(77, 6.5f, (byte) 1, (byte) 2, (byte) 0);
+        var hit = new com.stonebreak.network.packet.player.PlayerDamageC2S(77, 6.5f, (byte) 1, (byte) 2, (byte) 0, true);
         assertEquals(hit, viaRegistry(reg, PLAY, SERVERBOUND, hit));
     }
 

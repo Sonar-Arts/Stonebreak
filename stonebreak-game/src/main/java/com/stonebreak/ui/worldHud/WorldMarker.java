@@ -12,7 +12,9 @@ import org.joml.Vector4f;
  * {@link Kind#AWARENESS}, {@link Kind#NAMETAG}) are centred on {@code x} with their baseline at
  * {@code y}, at {@code size} (logical px: the font follows the UI scale), in {@code color} over
  * {@code shadow}. {@link Kind#PREY} anchors at its diamond's centre with {@code text} its name and
- * {@code fraction} its health; {@link Kind#TRAP} is a square of half-size {@code half} in {@code color}.
+ * {@code fraction} its health; {@link Kind#TRAP} is a square of half-size {@code half} in {@code color};
+ * {@link Kind#CRIT} is the burst behind a critical hit's number, centred, of half-size {@code half} and opacity
+ * {@code fraction}.
  *
  * @param id identity for list rows: the kind and its source (an entity, a damage number)
  */
@@ -20,7 +22,7 @@ public record WorldMarker(String id, Kind kind, float x, float y, String text, f
                           float fraction, float half) {
 
     public enum Kind {
-        DAMAGE, PREY, TRAP, DOUBT, AWARENESS, NAMETAG;
+        CRIT, DAMAGE, PREY, TRAP, DOUBT, AWARENESS, NAMETAG;
 
         public String wire() {
             return name().toLowerCase(java.util.Locale.ROOT);
@@ -30,6 +32,11 @@ public record WorldMarker(String id, Kind kind, float x, float y, String text, f
     public static WorldMarker text(String id, Kind kind, float x, float baseline, String text, float size, int color,
                                    int shadow) {
         return new WorldMarker(id, kind, x, baseline, text, size, color, shadow, 0f, 0f);
+    }
+
+    /** A critical hit's burst, centred on {@code x}/{@code y}. */
+    public static WorldMarker crit(String id, float x, float y, float half, float opacity) {
+        return new WorldMarker(id, Kind.CRIT, x, y, "", 0f, 0, 0, opacity, half);
     }
 
     /** Identity of a marker of {@code kind} sourced from {@code source} (an entity, a damage number). */

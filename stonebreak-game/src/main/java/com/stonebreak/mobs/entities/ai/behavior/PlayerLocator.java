@@ -1,5 +1,6 @@
 package com.stonebreak.mobs.entities.ai.behavior;
 
+import com.stonebreak.items.weapon.DamageRoll;
 import com.stonebreak.mobs.entities.Entity;
 import com.stonebreak.mobs.entities.ai.perception.Loudness;
 import com.stonebreak.world.World;
@@ -62,7 +63,7 @@ public interface PlayerLocator {
      * @param ownerPlayerId the player who shot it, or -1 for a mob's shot
      * @return whether a player took the hit (the projectile is spent)
      */
-    default boolean hitPlayerAt(Vector3dc point, float margin, float amount, int ownerPlayerId) {
+    default boolean hitPlayerAt(Vector3dc point, float margin, DamageRoll roll, int ownerPlayerId) {
         return false;
     }
 
@@ -232,8 +233,8 @@ public interface PlayerLocator {
             }
 
             @Override
-            public boolean hitPlayerAt(Vector3dc point, float margin, float amount, int ownerPlayerId) {
-                return players().hitPlayerAt(point, margin, amount, ownerPlayerId);
+            public boolean hitPlayerAt(Vector3dc point, float margin, DamageRoll roll, int ownerPlayerId) {
+                return players().hitPlayerAt(point, margin, roll, ownerPlayerId);
             }
 
             @Override

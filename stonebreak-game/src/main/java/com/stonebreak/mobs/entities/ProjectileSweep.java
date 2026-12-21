@@ -3,6 +3,9 @@ package com.stonebreak.mobs.entities;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.function.Predicate;
 
 /**
@@ -44,5 +47,29 @@ public final class ProjectileSweep {
             }
         }
         return closest;
+    }
+
+    /** A living entity a segment passes through, and how far along it the segment enters it (0 = start, 1 = end). */
+    public record Crossing(LivingEntity entity, float t) {}
+
+    /**
+     * Every living entity {@code hittable} accepts whose hitbox, grown by {@code margin}, the segment
+     * {@code from → to} enters, nearest first: for a projectile that punches through some of them.
+     */
+    public static List<Crossing> along(EntityManager em, Vector3dc from, Vector3dc to, float margin,
+                                       Predicate<LivingEntity> hittable) {
+        Vector3d dir = new Vector3d(to).sub(from);
+        List<Crossing> crossings = new ArrayList<>();
+        for (LivingEntity le : em.getLivingEntities()) {
+            if (!hittable.test(le)) {
+                continue;
+            }
+            float t = le.getHitBox().expand(margin).rayIntersect(from, dir);
+            if (t <= 1.0f) {
+                crossings.add(new Crossing(le, t));
+            }
+        }
+        crossings.sort(Comparator.comparingDouble(Crossing::t));
+        return crossings;
     }
 }

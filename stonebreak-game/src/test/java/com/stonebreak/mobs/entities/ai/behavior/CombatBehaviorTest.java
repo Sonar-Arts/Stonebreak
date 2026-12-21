@@ -16,6 +16,8 @@ import com.stonebreak.mobs.entities.combat.WeaponProfile;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.joml.Vector3f;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -33,6 +35,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * what the player sees and what they feel agree.
  */
 class CombatBehaviorTest {
+
+    @BeforeEach
+    void everyDieShowsThree() {
+        com.stonebreak.items.weapon.FixedRolls.install(3, false);
+    }
+
+    @AfterEach
+    void restoreDice() {
+        com.stonebreak.items.weapon.FixedRolls.restore();
+    }
 
     private static final float DT = 1.0f / 60.0f;
 
@@ -176,7 +188,7 @@ class CombatBehaviorTest {
         while (melee.shouldContinue(context)) {
             step(melee);
         }
-        assertEquals(List.of(dagger().damage()), players.hits, "exactly one hit per swing");
+        assertEquals(List.of(3f), players.hits, "exactly one hit per swing");
         assertEquals(dagger().knockback(), players.lastKnockback);
     }
 
@@ -214,12 +226,12 @@ class CombatBehaviorTest {
 
     // ── Ranged ──────────────────────────────────────────────────────────────
 
-    private record Shot(Vector3dc origin, Vector3f velocity, float damage) {}
+    private record Shot(Vector3dc origin, Vector3f velocity, com.stonebreak.gameplay.DamageDice dice) {}
 
     private final List<Shot> shots = new ArrayList<>();
     private final ArrowLauncher recordShots =
-            (LivingEntity shooter, Vector3dc origin, Vector3f velocity, float damage) ->
-                    shots.add(new Shot(origin, velocity, damage));
+            (LivingEntity shooter, Vector3dc origin, Vector3f velocity, com.stonebreak.gameplay.DamageDice dice) ->
+                    shots.add(new Shot(origin, velocity, dice));
 
     @Test
     void aDrawNeedsThePlayerInRangeAndInSight() {
@@ -253,7 +265,7 @@ class CombatBehaviorTest {
         assertEquals(MobBehaviorState.RELEASE_BOW, ranged.animationState());
 
         Shot shot = shots.getFirst();
-        assertEquals(bow().damage(), shot.damage());
+        assertEquals(bow().dice(), shot.dice());
         assertEquals(bow().arrowSpeed(), shot.velocity().length(), 1e-3f);
         assertTrue(shot.velocity().z < 0, "flies toward the player");
         assertTrue(shot.velocity().y > 0, "lifted to cancel the drop over the flight");
@@ -293,7 +305,7 @@ class CombatBehaviorTest {
         MeleeAttackBehavior melee = new MeleeAttackBehavior(dagger(), AttackTarget.playerFirst(prey));
         assertTrue(melee.canStart(context));
         runToEnd(melee, 5f);
-        assertEquals(List.of(dagger().damage()), prey.hits);
+        assertEquals(List.of(3f), prey.hits);
         assertTrue(players.hits.isEmpty());
     }
 
@@ -309,7 +321,7 @@ class CombatBehaviorTest {
         awareness.applyReplicatedState(AwarenessController.AwarenessState.ALERTED);
         MeleeAttackBehavior melee = new MeleeAttackBehavior(dagger(), target);
         runToEnd(melee, 5f);
-        assertEquals(List.of(dagger().damage()), players.hits, "the player takes the blow");
+        assertEquals(List.of(3f), players.hits, "the player takes the blow");
         assertTrue(prey.hits.isEmpty());
     }
 

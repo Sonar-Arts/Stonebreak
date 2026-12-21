@@ -1,9 +1,7 @@
 package com.stonebreak.items;
 
 import com.stonebreak.gameplay.SboGameplay;
-import com.stonebreak.format.sbo.SBOFormat;
 import com.stonebreak.items.registry.ItemRegistry;
-import com.stonebreak.items.weapon.WeaponRules;
 
 import java.util.Collection;
 import java.util.Collections;
@@ -332,13 +330,6 @@ public final class ItemType implements Item {
     /** Health restored by eating this item; zero when it is not edible. See {@link FoodRules}. */
     public float getHealAmount() {
         return FoodRules.heal(this);
-    }
-
-    /**
-     * Returns the base melee damage this item deals when used to attack.
-     */
-    public float getDamage() {
-        return WeaponRules.statsFor(this).damage();
     }
 
     /**

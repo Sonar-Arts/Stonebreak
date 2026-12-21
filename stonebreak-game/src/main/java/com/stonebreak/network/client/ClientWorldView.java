@@ -750,15 +750,15 @@ public final class ClientWorldView {
     }
 
     /** Local hit on a replicated entity: forward the damage intent to the authoritative server. */
-    public void sendEntityDamage(int targetNetworkId, float amount,
+    public void sendEntityDamage(int targetNetworkId, com.stonebreak.items.weapon.DamageRoll roll,
                                  com.stonebreak.mobs.entities.LivingEntity.DamageSource source,
                                  com.stonebreak.items.weapon.DamageType type,
                                  com.stonebreak.mobs.entities.HitKind kind) {
-        if (connection == null || targetNetworkId < 0 || amount <= 0f) {
+        if (connection == null || targetNetworkId < 0 || roll.amount() <= 0f) {
             return;
         }
-        connection.send(new EntityDamageC2S(targetNetworkId, amount, (byte) source.ordinal(),
-                (byte) type.ordinal(), kind.wireId()), false);
+        connection.send(new EntityDamageC2S(targetNetworkId, roll.amount(), (byte) source.ordinal(),
+                (byte) type.ordinal(), kind.wireId(), roll.crit()), false);
     }
 
     /** Local ability status effect on a replicated entity: forward it to the authoritative server. */

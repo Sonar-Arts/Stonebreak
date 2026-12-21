@@ -18,9 +18,11 @@ import io.netty.buffer.ByteBuf;
  * @param hitKind         {@code HitKind} wire id (MELEE / ABILITY; PROJECTILE is refused). A MELEE
  *                        hit keys the target's invulnerability window on the item the SERVER holds
  *                        for this player, so only that weapon is blocked
+ * @param crit            whether the client rolled a critical hit: the server caps {@code amount} at what
+ *                        such a roll can deal, and echoes it in {@code KillCreditS2C}
  */
 public record EntityDamageC2S(int targetNetworkId, float amount, byte sourceOrdinal, byte typeOrdinal,
-                              byte hitKind)
+                              byte hitKind, boolean crit)
         implements Packet {
 
     public static final PacketCodec<EntityDamageC2S> CODEC = new PacketCodec<>() {
@@ -31,12 +33,13 @@ public record EntityDamageC2S(int targetNetworkId, float amount, byte sourceOrdi
             out.writeByte(p.sourceOrdinal());
             out.writeByte(p.typeOrdinal());
             out.writeByte(p.hitKind());
+            out.writeBoolean(p.crit());
         }
 
         @Override
         public EntityDamageC2S decode(ByteBuf in) {
             return new EntityDamageC2S(in.readInt(), in.readFloat(), in.readByte(), in.readByte(),
-                    in.readByte());
+                    in.readByte(), in.readBoolean());
         }
     };
 }

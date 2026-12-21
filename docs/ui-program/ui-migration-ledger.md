@@ -1708,6 +1708,7 @@ These are never to be dropped. Each needs a host-code draw provider, a native sl
 - **Entry:** PLAYING only (FR:301-303, 327-329). Spawned in `mobs/entities/LivingEntityCombat.java:86-90` (predicted raw amount for network shadows) and :110-113 (authoritative).
 - **Layout:** projected `proj×view`, culled when behind or off-screen, no depth test. Font `min(28+1.5·dmg,44)`, not uiScaled.
 - **Time:** `update(Game.getDeltaTime())` called **from the render path** (FR:328), so numbers freeze outside PLAYING. Life 0.75 s, screen-pixel gravity 640 px/s².
+- **Critical hits (2026-12-19):** a `crit` marker (image `images/crit_burst`, half-size `half`, opacity `fraction`) right before its number, which is 1.35x larger and lives 1.1 s. Test: `DamageNumbersCritTest`.
 - **Fixtures:** none.
 - **Fidelity:** `world-hud/world-hud-mixed_1280x720_s0_75` `world-hud/world-hud-mixed_1920x1080_s1` `world-hud/world-hud-mixed_1921x1081_s1_25` `world-hud/world-hud-mixed_3840x2160_s2` `world-hud/world-hud-texts_1920x1080_s1`
 - **Migration (#301; migrated, legacy removed in #302):** the six world-space renderers became one document, `ui/documents/world_hud.sbui`

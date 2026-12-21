@@ -406,6 +406,14 @@ public abstract class Entity implements com.stonebreak.mobs.sbe.MountHost {
                    point.z() >= minZ && point.z() <= maxZ;
         }
 
+        /** How far {@code point} is from the nearest part of this box: 0 inside it. */
+        public double distanceTo(Vector3dc point) {
+            double dx = Math.max(0.0, Math.max(minX - point.x(), point.x() - maxX));
+            double dy = Math.max(0.0, Math.max(minY - point.y(), point.y() - maxY));
+            double dz = Math.max(0.0, Math.max(minZ - point.z(), point.z() - maxZ));
+            return Math.sqrt(dx * dx + dy * dy + dz * dz);
+        }
+
         /** This box grown by {@code margin} on every side. */
         public BoundingBox expand(double margin) {
             return new BoundingBox(minX - margin, minY - margin, minZ - margin,

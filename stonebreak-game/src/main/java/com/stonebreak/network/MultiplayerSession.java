@@ -7,14 +7,18 @@ import com.stonebreak.core.Game;
 import com.stonebreak.core.GameState;
 import com.stonebreak.mobs.entities.Entity;
 import com.stonebreak.mobs.entities.EntityManager;
+import com.stonebreak.mobs.entities.HitKind;
+import com.stonebreak.mobs.entities.LivingEntity;
 import com.stonebreak.network.client.ClientWorldView;
 import com.stonebreak.network.packet.NetItemStack;
 import com.stonebreak.network.packet.player.ContainerActionC2S;
+import com.stonebreak.network.packet.player.PlayerDamageC2S;
 import com.stonebreak.network.server.IntegratedServer;
 import com.stonebreak.network.server.ServerLevel;
 import com.stonebreak.network.server.ServerPlayer;
 import com.stonebreak.player.Player;
 import com.stonebreak.world.save.util.StateConverter;
+import org.joml.Vector3d;
 import org.joml.Vector3f;
 
 /**
@@ -171,12 +175,13 @@ public final class MultiplayerSession {
      * Server-tick-thread hook from {@code ProjectileDamage}: credit a projectile hit/kill
      * back to the player who launched it. No-op without an integrated server.
      */
-    public static void sendKillCredit(int ownerPlayerId, com.stonebreak.mobs.entities.LivingEntity victim,
+    public static void sendKillCredit(int ownerPlayerId, LivingEntity victim,
                                       float dealt, boolean killed,
-                                      com.stonebreak.mobs.entities.LivingEntity.DamageSource source) {
+                                      LivingEntity.DamageSource source,
+                                      com.stonebreak.items.weapon.DamageRoll roll) {
         IntegratedServer s = com.stonebreak.battletest.BattleTestSession.isActive() ? null : server;
         if (s != null) {
-            s.sendKillCreditTo(ownerPlayerId, victim, dealt, killed, source);
+            s.sendKillCreditTo(ownerPlayerId, victim, dealt, killed, source, roll);
         }
     }
 
@@ -909,13 +914,13 @@ public final class MultiplayerSession {
      * entity — forwards the damage intent (its damage type and hit kind) to the authoritative
      * server via the local client.
      */
-    public static void onLocalEntityDamage(Entity target, float amount,
-                                           com.stonebreak.mobs.entities.LivingEntity.DamageSource source,
+    public static void onLocalEntityDamage(Entity target, com.stonebreak.items.weapon.DamageRoll roll,
+                                           LivingEntity.DamageSource source,
                                            com.stonebreak.items.weapon.DamageType type,
-                                           com.stonebreak.mobs.entities.HitKind kind) {
+                                           HitKind kind) {
         ClientWorldView c = getClient();
         if (c != null && target != null && target.getNetworkId() >= 0) {
-            c.sendEntityDamage(target.getNetworkId(), amount, source, type, kind);
+            c.sendEntityDamage(target.getNetworkId(), roll, source, type, kind);
         }
     }
 
@@ -924,14 +929,14 @@ public final class MultiplayerSession {
      * network id, so the intent names the player; the server refuses it unless the world
      * allows PvP. The applied result comes back as {@code KillCreditS2C}.
      */
-    public static void onLocalPlayerDamage(int targetPlayerId, float amount,
-                                           com.stonebreak.mobs.entities.LivingEntity.DamageSource source,
+    public static void onLocalPlayerDamage(int targetPlayerId, com.stonebreak.items.weapon.DamageRoll roll,
+                                           LivingEntity.DamageSource source,
                                            com.stonebreak.items.weapon.DamageType type,
-                                           com.stonebreak.mobs.entities.HitKind kind) {
+                                           HitKind kind) {
         ClientWorldView c = getClient();
         if (c != null && !c.isDisconnected()) {
-            c.sendPlayerDamage(new com.stonebreak.network.packet.player.PlayerDamageC2S(targetPlayerId, amount,
-                    (byte) source.ordinal(), (byte) type.ordinal(), kind.wireId()));
+            c.sendPlayerDamage(new PlayerDamageC2S(targetPlayerId, roll.amount(),
+                    (byte) source.ordinal(), (byte) type.ordinal(), kind.wireId(), roll.crit()));
         }
     }
 
@@ -990,7 +995,7 @@ public final class MultiplayerSession {
      * (a client-world entity must never walk the server roster, #341).
      */
     public static int tryServerPickup(Vector3f pos, float range, NetItemStack stack) {
-        return tryServerPickup(new org.joml.Vector3d(pos.x, pos.y, pos.z), range, stack);
+        return tryServerPickup(new Vector3d(pos.x, pos.y, pos.z), range, stack);
     }
 
     /** {@link #tryServerPickup(Vector3f, float, NetItemStack)} at a double world position (#445). */

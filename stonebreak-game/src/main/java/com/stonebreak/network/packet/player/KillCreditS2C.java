@@ -23,23 +23,26 @@ import io.netty.buffer.ByteBuf;
  * @param targetNetworkId   victim's network id (-1 when it has none)
  * @param sourceOrdinal     {@code LivingEntity.DamageSource} ordinal the server applied
  * @param hitKind           {@code HitKind} wire id of the hit
+ * @param crit              whether the hit was a critical (its number shows the burst)
+ * @param saved             whether the victim's saving throw halved it (its number is small and grey)
  * @param x                 damage-number anchor (victim head height); carried rather than read
  * @param y                 from the shadow because a lethal hit can despawn it first
  * @param z
  */
 public record KillCreditS2C(int entityTypeOrdinal, float damageDealt, boolean killed, int xpReward,
-                            int targetNetworkId, byte sourceOrdinal, byte hitKind,
+                            int targetNetworkId, byte sourceOrdinal, byte hitKind, boolean crit, boolean saved,
                             double x, double y, double z) implements Packet {
 
     /** Credit for a hit of {@code source}/{@code kind} that landed on {@code victim}, anchored at its head. */
     public static KillCreditS2C forHit(com.stonebreak.mobs.entities.LivingEntity victim, float dealt,
                                        boolean killed,
                                        com.stonebreak.mobs.entities.LivingEntity.DamageSource source,
-                                       com.stonebreak.mobs.entities.HitKind kind) {
+                                       com.stonebreak.mobs.entities.HitKind kind,
+                                       com.stonebreak.items.weapon.DamageRoll roll) {
         org.joml.Vector3d p = victim.getPosition();
         return new KillCreditS2C(victim.getType().ordinal(), dealt, killed,
             killed ? victim.getXpReward() : 0, victim.getNetworkId(),
-            (byte) source.ordinal(), kind.wireId(),
+            (byte) source.ordinal(), kind.wireId(), roll.crit(), roll.saved(),
             p.x, p.y + victim.getHeight() * 0.9f, p.z);
     }
 
@@ -53,13 +56,16 @@ public record KillCreditS2C(int entityTypeOrdinal, float damageDealt, boolean ki
             out.writeInt(p.targetNetworkId());
             out.writeByte(p.sourceOrdinal());
             out.writeByte(p.hitKind());
+            out.writeBoolean(p.crit());
+            out.writeBoolean(p.saved());
             NetCoords.writePosition(out, p.x(), p.y(), p.z());
         }
 
         @Override
         public KillCreditS2C decode(ByteBuf in) {
             return new KillCreditS2C(in.readInt(), in.readFloat(), in.readBoolean(), in.readInt(),
-                in.readInt(), in.readByte(), in.readByte(), NetCoords.readPosition(in), NetCoords.readPosition(in), NetCoords.readPosition(in));
+                in.readInt(), in.readByte(), in.readByte(), in.readBoolean(), in.readBoolean(),
+                NetCoords.readPosition(in), NetCoords.readPosition(in), NetCoords.readPosition(in));
         }
     };
 }

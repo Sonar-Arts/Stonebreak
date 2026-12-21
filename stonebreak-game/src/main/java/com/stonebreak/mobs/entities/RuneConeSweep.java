@@ -1,6 +1,7 @@
 package com.stonebreak.mobs.entities;
 
 import com.stonebreak.blocks.BlockType;
+import com.stonebreak.items.weapon.DamageRoll;
 import com.stonebreak.mobs.entities.runes.KineticReach;
 import com.stonebreak.player.combat.magic.runes.RuneCone;
 import com.stonebreak.world.World;
@@ -27,36 +28,40 @@ public final class RuneConeSweep {
     }
 
     /**
-     * Strikes what {@code cone} from {@code origin} along {@code direction} reaches, for {@code damage} each,
-     * credited to player {@code ownerPlayerId} (-1 = nobody). Returns how many creatures it struck.
+     * Strikes what {@code cone} from {@code origin} along {@code direction} reaches, with one roll of dice
+     * averaging {@code damage} plus {@code intModifier}, credited to player {@code ownerPlayerId} (-1 = nobody).
+     * Returns how many creatures it reached.
      */
     public static int sweep(World world, EntityManager em, int ownerPlayerId, RuneCone cone, Vector3dc origin,
-                            Vector3fc direction, float damage) {
+                            Vector3fc direction, float damage, int intModifier) {
         return cone == null ? 0 : sweep(world, em, ownerPlayerId, cone, java.util.List.of(cone.element()), origin,
-                direction, damage);
+                direction, damage, intModifier);
     }
 
-    /** {@link #sweep(World, EntityManager, int, RuneCone, Vector3dc, Vector3fc, float)} striking with {@code elements}. */
+    /** As {@link #sweep(World, EntityManager, int, RuneCone, Vector3dc, Vector3fc, float, int)}, with {@code elements}. */
     public static int sweep(World world, EntityManager em, int ownerPlayerId, RuneCone cone,
                             java.util.List<com.stonebreak.player.combat.magic.runes.RuneType> elements,
-                            Vector3dc origin, Vector3fc direction, float damage) {
+                            Vector3dc origin, Vector3fc direction, float damage, int intModifier) {
         if (world == null || em == null || cone == null || damage <= 0f || direction.lengthSquared() < 1e-6f) return 0;
         Vector3f dir = new Vector3f(direction).normalize();
         double tan = Math.tan(Math.toRadians(cone.halfAngle()));
         int struck = 0;
+        RuneStrike.Blow blow = RuneStrike.Blow.sweep(elements, damage, intModifier);
+        DamageRoll roll = blow.roll();
         Vector3d centre = new Vector3d();
         for (LivingEntity le : em.getLivingEntities()) {
             if (!le.isAlive()) continue;
-            Vector3d p = le.getPosition();
-            centre.set(p.x, p.y + le.getHeight() * 0.5, p.z);
-            if (!inCone(origin, dir, tan, cone.range(), centre, le.getWidth(), le.getHeight())) continue;
+            Entity.BoundingBox model = le.getHitBox(); // the model, as bolts and arrows see it
+            centre.set(model.minX + model.maxX, model.minY + model.maxY, model.minZ + model.maxZ).mul(0.5);
+            float width = (float) Math.max(model.maxX - model.minX, model.maxZ - model.minZ);
+            if (!inCone(origin, dir, tan, cone.range(), centre, width, (float) (model.maxY - model.minY))) continue;
             if (!clearLine(world, origin, centre)) continue;
             if (!RuneStrike.strikes(le)) {
                 RuneStrike.cleanse(le, elements);
                 continue;
             }
-            RuneStrike.hit(world, ownerPlayerId, le, elements,
-                    KineticReach.damage(elements, damage, origin.distance(centre), cone.range()), origin);
+            RuneStrike.hit(world, ownerPlayerId, le, blow, roll,
+                    KineticReach.multiplier(elements, origin.distance(centre), cone.range()), origin);
             struck++;
         }
         return struck;
