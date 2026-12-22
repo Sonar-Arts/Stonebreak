@@ -418,7 +418,24 @@ public final class ClientWorldView {
         }
     }
 
+    /**
+     * The panel's Confirm button: sends a closing (non-provisional) report although the panel is
+     * still open, so the server commits what was allocated so far. The next periodic report
+     * reopens the refund window from there.
+     */
+    public void commitPlayerPrefs() {
+        if (serverCanAcceptPrefs()) {
+            sendPlayerPrefsNow(false);
+        }
+    }
+
     private void sendPlayerPrefsNow() {
+        // Provisional while the save-or-discard panel is open: the server lets this
+        // report's spends be undone until a closing report commits them (#421).
+        sendPlayerPrefsNow(Game.getInstance().getStateController().isRpgSessionOpen());
+    }
+
+    private void sendPlayerPrefsNow(boolean provisional) {
         Player p = Game.getPlayer();
         if (p == null || connection == null) {
             return;
@@ -436,9 +453,6 @@ public final class ClientWorldView {
                 return;
             }
             int seq = prefsSequencer.nextSeq(p.getCharacterStats().getLedgerVersion());
-            // Provisional while the save-or-discard panel is open: the server lets this
-            // report's spends be undone until a closing report commits them (#421).
-            boolean provisional = Game.getInstance().getStateController().isRpgSessionOpen();
             connection.send(new PlayerPrefsC2S(seq, provisional, text), false);
         } catch (Exception e) {
             System.err.println("[CLIENT] Failed to send player prefs: " + e.getMessage());
