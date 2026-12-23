@@ -89,10 +89,10 @@ public final class ClientWeather implements AutoCloseable {
         TerrainRelief.Sample r = reliefAt(worldX, worldZ);
         WeatherBias bias = biasAt(worldX, worldZ).plus(TerrainFlow.pileup(r), 0f);
         double cx = CloudField.cloudX(worldX, weatherSeconds), cz = CloudField.cloudZ(worldZ, weatherSeconds);
-        CloudField.Channels ch = field.sample(cx, cz);
+        CloudField.Channels ch = field.sample(cx, cz, weatherSeconds, bias.instability());
         TerrainFlow.Flow flow = TerrainFlow.around(r, CloudField.mass(ch, bias));
         if (flow != TerrainFlow.Flow.NONE) {
-            ch = field.sample(cx + flow.shiftX(), cz + flow.shiftZ());
+            ch = field.sample(cx + flow.shiftX(), cz + flow.shiftZ(), weatherSeconds, bias.instability());
             bias = bias.plus(flow.coverage(), 0f);
         }
         return aboveGround(CloudField.resolve(ch, bias), r.height());

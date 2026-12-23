@@ -212,6 +212,7 @@ public final class CloudRenderer {
         terrainMap.update(weather.relief(), cameraWorldPos.x(), cameraWorldPos.z());
         GL13.glActiveTexture(previousUnit);
         // cloud = world - drift = render + origin - drift
+        uniforms.prepareLife(map.lifeTexture(), s);
         uniforms.prepare(map.texture(), weatherMap.texture(), terrainMap.heightTexture(), terrainMap.flowTexture(),
                 cells.texture(),
                 RenderOrigin.blockX() - CloudField.driftX(s),

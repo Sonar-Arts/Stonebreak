@@ -57,6 +57,8 @@ public final class CloudUniforms {
      */
     static final int CLOUD_CELLS_TEXTURE_UNIT = 40;
     static final int SITE_CACHE_D_TEXTURE_UNIT = 41;
+    /** Unit of the cloud map's second texture (42 is the water's scene colour, 43 and 44 the light volume). */
+    static final int CLOUD_MAP_LIFE_TEXTURE_UNIT = 45;
     /** Blocks per wrap of {@code u_cloudOffset} (and of the cloud map). */
     public static final int MAP_PERIOD_BLOCKS = CloudMap.PERIOD_BLOCKS;
 
@@ -117,6 +119,20 @@ public final class CloudUniforms {
         }
     }
 
+    private static final Vector4f LIFT = new Vector4f(CloudField.LIFT_MIN, CloudField.LIFT_MAX,
+            CloudField.LIFT_INSTABILITY, CloudField.LIFT_WETNESS);
+    private static final Vector2f STATURE = new Vector2f(CloudField.STABLE_HEIGHT, CloudField.UNSTABLE_HEIGHT);
+    private static final Vector2f BUILD_RAMP = new Vector2f(CloudField.STABLE_BUILD_RAMP,
+            CloudField.UNSTABLE_BUILD_RAMP);
+    private static final Vector3f[] SIZES = new Vector3f[3];
+
+    static {
+        for (int day = 0; day < SIZES.length; day++) SIZES[day] = new Vector3f(CloudField.sizes(day));
+    }
+
+    private int mapLifeTexture;
+    private final Vector4f life = new Vector4f();
+    private final Vector2f lifePuff = new Vector2f();
     private final Vector2f offset = new Vector2f();
     private final Vector2f worldOffset = new Vector2f();
     private final Vector3f sunDir = new Vector3f(0f, 1f, 0f);
@@ -181,6 +197,14 @@ public final class CloudUniforms {
         this.shadowsEnabled = shadowsEnabled;
     }
 
+    /** How far the clouds' life has turned this frame ({@link CloudField.Life}), and the map it turns. */
+    void prepareLife(int mapLifeTexture, double weatherSeconds) {
+        this.mapLifeTexture = mapLifeTexture;
+        CloudField.Life l = CloudField.Life.at(weatherSeconds);
+        life.set(l.heapCos(), l.heapSin(), l.cloudCos(), l.cloudSin());
+        lifePuff.set(l.puffCos(), l.puffSin());
+    }
+
     /** The noise that carves the cloud's body this frame, and how far each has risen. */
     void prepareShape(int shapeNoise, int detailNoise, int curlNoise, float shapeRise, float detailRise) {
         this.shapeNoise = shapeNoise;
@@ -228,6 +252,7 @@ public final class CloudUniforms {
     public void applyTo(ShaderProgram shader) {
         int previous = org.lwjgl.opengl.GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
         bind(CLOUD_MAP_TEXTURE_UNIT, mapTexture);
+        bind(CLOUD_MAP_LIFE_TEXTURE_UNIT, mapLifeTexture);
         bind(WEATHER_MAP_TEXTURE_UNIT, weatherTexture);
         bind(TERRAIN_MAP_TEXTURE_UNIT, terrainTexture);
         bind(TERRAIN_FLOW_TEXTURE_UNIT, terrainFlowTexture);
@@ -235,6 +260,17 @@ public final class CloudUniforms {
         GL13.glActiveTexture(previous);
 
         shader.setInt("u_cloudMap", CLOUD_MAP_TEXTURE_UNIT);
+        shader.setInt("u_cloudMapLife", CLOUD_MAP_LIFE_TEXTURE_UNIT);
+        shader.setVec4("u_cloudLife", life);
+        shader.setVec2("u_cloudLifePuff", lifePuff);
+        shader.setVec3("u_cloudSizesStable", SIZES[0]);
+        shader.setVec3("u_cloudSizesOrdinary", SIZES[1]);
+        shader.setVec3("u_cloudSizesUnstable", SIZES[2]);
+        shader.setFloat("u_cloudSizeSpread", CloudField.sizeSpread());
+        shader.setVec2("u_cloudStature", STATURE);
+        shader.setVec4("u_cloudLift", LIFT);
+        shader.setFloat("u_cloudLiftFairWetness", CloudField.LIFT_FAIR_WETNESS);
+        shader.setFloat("u_cloudCeiling", CloudType.slabTop());
         shader.setVec2("u_cloudOffset", offset);
         shader.setInt("u_weatherMap", WEATHER_MAP_TEXTURE_UNIT);
         shader.setFloat("u_weatherTexel", WeatherMap.TEXEL_BLOCKS);
@@ -250,6 +286,7 @@ public final class CloudUniforms {
         shader.setFloat("u_cloudBiasSpan", CloudField.COVERAGE_BIAS_SPAN);
         shader.setFloat("u_cloudEdge", CloudField.COVERAGE_EDGE);
         shader.setFloat("u_cloudDomeRamp", CloudField.DOME_RAMP);
+        shader.setVec2("u_cloudBuildRamp", BUILD_RAMP);
         shader.setFloat("u_cloudOrganisation", CloudField.ORGANISATION_WEIGHT);
         shader.setVec4("u_cloudOrganised", ORGANISED);
         shader.setVec2("u_cloudOrganisedLift", ORGANISED_LIFT);

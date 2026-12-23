@@ -32,11 +32,6 @@ const float DENSITY_SCALE = 4.0;
 // cluster of billows, not a sheer plank. The gaps are thin sheets between
 // noise cells, so they read as creases, never see-through holes.
 const float SHAPE_EROSION = 1.2;
-// Cover above the noise's floor that reaches full density: small, so a cloud
-// has a crisp, billowed surface instead of a soft fog around a smooth core.
-const float EROSION_EDGE = 0.25;
-// How much of the eroded body the detail noise may eat.
-const float DETAIL_EROSION = 0.5;
 // Thinnest a cloud body is drawn, blocks: a column the map only just grows is
 // still a sheet of cloud, not a film the noise erodes to nothing.
 const float MIN_THICKNESS = 12.0;
@@ -49,15 +44,35 @@ const float SHEET_STRETCH = 4.0;
 // (blocks) starts to mix in the turret channel (twice the billows' size), and
 // this tall is built of turrets as far as TURRET_MAX allows; more so toward
 // its top, which is where towers bulge.
-const float TURRET_H0 = 40.0;
+const float TURRET_H0 = 24.0;
 const float TURRET_H1 = 120.0;
 const float TURRET_MAX = 0.75;
+// Turrets lie on a lattice of their own, turned with the wind frame and larger than the
+// billows' tile, so the two never line up again within sight. Wind-frame units; divides the
+// map period, so the wrap does not show.
+const float TURRET_TILE = 512.0;
+// A cloud shows its age. Growing, it is solid cauliflower with a hard edge; fading, dry air has
+// eaten into it and it goes soft and ragged. Each as (fading, growing).
+// AGE_EDGE: cover above the noise's floor that reaches full density. Small, so a cloud has a
+// crisp, billowed surface instead of a soft fog around a smooth core.
+const vec2 AGE_EDGE = vec2(0.42, 0.16);
+// How much of the eroded body the detail noise may eat.
+const vec2 AGE_DETAIL = vec2(0.72, 0.38);
+const vec2 AGE_EROSION = vec2(1.12, 0.92);  // of SHAPE_EROSION
 // Curl noise bends the lookups (blocks at full curl): the body's a little, so
 // billows are not laid out on the noise's lattice, the frayed edges' more, so
 // wisps swirl like turbulent air instead of pitting in round cells
 // (Schneider 2015). The frayed edges at the base swirl most.
 const float SHAPE_CURL = 8.0;
-const float DETAIL_CURL = 14.0;
+const float DETAIL_CURL = 10.0;
+// The billows repeat every u_shapeTile blocks, and one level row of clouds is cut from the same
+// slice of them, so every cloud had its neighbour's lumps. A slow swell, NOISE_WARP times the
+// curl and WARP_TILES of its tiles across, slides the lookups sideways and up and down the
+// volume by tens of blocks from one cloud to the next, so each is cut from a different part.
+// Its slope stays under a third: steeper would stretch the billows.
+const float NOISE_WARP = 5.0;
+const float WARP_TILES = 16.0;
+const float WARP_RISE = 0.8;    // its up-and-down part, against its sideways ones
 // (The curl is read once per column, with the site: per sample it was a
 // dependent fetch in front of every noise read, ~8% of the march.)
 // Sides, not brims. A column's height grows with the square of its coverage
@@ -136,7 +151,14 @@ struct CloudSite {
     float bottom;   // the column's cloud base and top: each type's, weighted by its share
     float top;
     float deck;     // 0..1: how far an inversion has levelled it (CloudColumn.deck)
+    float growth;   // 0..1: fading, standing, growing (CloudColumn.growth)
 };
+
+// The curl over a column plus the slow swell (NOISE_WARP), in units of curl.
+vec2 cloudNoiseWarp(vec2 cloudXZ) {
+    return textureLod(u_curlNoise, cloudXZ / u_curlTile, 0.0).rg
+            + NOISE_WARP * textureLod(u_curlNoise, cloudXZ / (u_curlTile * WARP_TILES), 0.0).rg;
+}
 
 CloudSite cloudSiteAt(vec2 renderXZ) {
     CloudSite site;
@@ -152,7 +174,8 @@ CloudSite cloudSiteAt(vec2 renderXZ) {
     site.at = renderXZ;
     site.groundRead = true;
     site.cached = false;
-    site.curl = textureLod(u_curlNoise, site.xz / u_curlTile, 0.0).rg;
+    site.curl = cloudNoiseWarp(site.xz);
+    site.growth = site.col.growth;
     site.anvil = vec2(0.0);
     float wet = site.col.wet;
     // Optics blend across the type boundaries in wetness, so a cloud crossing
@@ -165,14 +188,15 @@ CloudSite cloudSiteAt(vec2 renderXZ) {
     site.albedo = dot(u_cloudTypeAlbedo, site.weights);
     vec4 h = u_cloudTypeHeight;
     float storm = smoothstep(u_cloudWetSplits.z, u_cloudWetSplits.z + u_cloudTowerRamp, wet);
-    site.heights = vec4(h.x, h.y, h.z, h.z + (h.w - h.z) * storm);
+    site.heights = vec4(h.xy * site.col.stature, h.z, h.z + (h.w - h.z) * storm);
+    vec4 bases = u_cloudTypeBase + vec4(vec2(site.col.lift), vec2(max(site.col.lift, 0.0)));
     float build = max(site.col.build, RIM_WALL * sqrt(site.col.density));
     // A storm's updraft rises until the tropopause stops it: the tower reaches
     // its full height across most of its breadth (a broad, flat top for the
     // anvil to spread from) instead of peaking over its core like a cumulus
     // dome, which drew storm towers as mountain spires.
     build = mix(build, smoothstep(0.0, STORM_PLATEAU, build), site.weights.w);
-    vec4 tops = u_cloudTypeBase + max(site.heights * build, vec4(MIN_THICKNESS));
+    vec4 tops = min(bases + max(site.heights * build, vec4(MIN_THICKNESS)), vec4(u_cloudCeiling));
     // Under an inversion every type's top goes to the same lid (Inversion.height,
     // as cloudResolve has it), so the levelled deck has one flat top.
 #ifdef NO_INVERSION
@@ -180,10 +204,10 @@ CloudSite cloudSiteAt(vec2 renderXZ) {
 #else
     site.deck = site.col.deck;
 #endif
-    vec4 capped = u_cloudTypeBase + (vec4(site.col.lid) - u_cloudTypeBase)
+    vec4 capped = bases + (vec4(site.col.lid) - bases)
             * (u_inversionShape.w + (1.0 - u_inversionShape.w) * site.col.density);
     tops = mix(tops, capped, site.deck);
-    site.bottom = dot(site.weights, u_cloudTypeBase);
+    site.bottom = dot(site.weights, bases);
     site.top = max(dot(site.weights, tops), site.bottom + MIN_THICKNESS);
     float fringe = 1.0 - site.col.density;
     site.bottom += RIM_ROUND * fringe * fringe * (site.top - site.bottom);
@@ -201,7 +225,7 @@ uniform bool u_siteCacheOn;
 uniform sampler2D u_siteCacheA;     // bottom, top, density, wetness
 uniform sampler2D u_siteCacheB;     // flow shift xz, anvil mass, anvil mass * top (mipmapped)
 uniform sampler2D u_siteCacheC;     // anvil amount, anvil top, curl xz (built from B's mips)
-uniform sampler2D u_siteCacheD;     // how far an inversion's deck has formed
+uniform sampler2D u_siteCacheD;     // how far an inversion's deck has formed, growth
 uniform vec4 u_siteCacheOrigin;     // xy = near grid's (0, 0) corner, zw = far grid's (render space)
 uniform vec2 u_siteCacheSpan;       // blocks per side: near, far
 uniform float u_siteCacheTexels;    // texels per grid side
@@ -209,7 +233,8 @@ uniform float u_siteCacheTexels;    // texels per grid side
 const float SITE_CACHE_BLEND = 0.05;
 
 // The site from cached values at unleaned position u.
-CloudSite cloudSiteFromCache(vec2 u, vec4 a, vec2 flow, vec4 c, float deck) {
+CloudSite cloudSiteFromCache(vec2 u, vec4 a, vec2 flow, vec4 c, vec2 deckGrowth) {
+    float deck = deckGrowth.x;
     CloudSite site;
     site.col.density = a.z;
     site.col.wet = a.w;
@@ -221,6 +246,10 @@ CloudSite cloudSiteFromCache(vec2 u, vec4 a, vec2 flow, vec4 c, float deck) {
     site.col.albedo = 0.0;
     site.col.type = cloudTypeOf(a.w);
     site.deck = deck;
+    site.growth = deckGrowth.y;
+    site.col.growth = deckGrowth.y;
+    site.col.lift = 0.0;
+    site.col.stature = 1.0;
     site.col.deck = deck;
     site.col.lid = a.y;
     site.ground = 0.0;
@@ -242,7 +271,7 @@ CloudSite cloudSiteFromCache(vec2 u, vec4 a, vec2 flow, vec4 c, float deck) {
 }
 
 // Reads the cache at unleaned position u; false outside both grids.
-bool cloudSiteCached(vec2 u, out vec4 a, out vec2 flow, out vec4 c, out float deck) {
+bool cloudSiteCached(vec2 u, out vec4 a, out vec2 flow, out vec4 c, out vec2 deck) {
     float h = 0.5 / u_siteCacheTexels;
     vec2 fF = (u - u_siteCacheOrigin.zw) / u_siteCacheSpan.y;
     float eF = min(min(fF.x, fF.y), min(1.0 - fF.x, 1.0 - fF.y));
@@ -265,13 +294,14 @@ bool cloudSiteCached(vec2 u, out vec4 a, out vec2 flow, out vec4 c, out float de
     // The flow shift only matters where there is cloud to carve, and the deck
     // where there is cloud to level: clear columns (most of a march) skip both.
     flow = vec2(0.0);
-    deck = 0.0;
-#ifndef NO_INVERSION
+    deck = vec2(0.0, 0.5);
     if (a.z > 0.0) {
-        deck = textureLod(u_siteCacheD, uv, 0.0).r;
-        if (w > 0.0 && w < 1.0) deck = mix(textureLod(u_siteCacheD, uvF, 0.0).r, deck, w);
-    }
+        deck = textureLod(u_siteCacheD, uv, 0.0).rg;
+        if (w > 0.0 && w < 1.0) deck = mix(textureLod(u_siteCacheD, uvF, 0.0).rg, deck, w);
+#ifdef NO_INVERSION
+        deck.x = 0.0;
 #endif
+    }
     if (a.z > 0.0 || c.x > 0.0) {
         flow = textureLod(u_siteCacheB, uv, 0.0).rg;
         if (w > 0.0 && w < 1.0) flow = mix(textureLod(u_siteCacheB, uvF, 0.0).rg, flow, w);
@@ -288,7 +318,7 @@ CloudSite cloudSiteAtHeight(vec2 xz, float y) {
     CloudSite site;
     vec4 a, c;
     vec2 flow;
-    float deck;
+    vec2 deck;
     if (u_siteCacheOn && cloudSiteCached(u, a, flow, c, deck)) {
         site = cloudSiteFromCache(u, a, flow, c, deck);
     } else {
@@ -338,7 +368,7 @@ const float ANVIL_FIBRE_DEPTH = 192.0;  // blocks of height over which the fibre
 const float ANVIL_FIBRE_CURL = 20.0;    // blocks the curl noise bends them
 // Share of SHAPE_EROSION the fibres carve with: over 1 together, so even a
 // solid heart is streaked. The carving is soft (ANVIL_SOFT, against
-// EROSION_EDGE): ice has no crisp edge.
+// AGE_EDGE): ice has no crisp edge.
 const float ANVIL_EROSION = 1.0;
 const float ANVIL_SOFT = 0.6;
 // Tower cloud (cover, before erosion) from which it shuts the anvil's ice out,
@@ -481,19 +511,28 @@ CloudSample cloudBodyAnvilMode(CloudSite site, float y, float footprint, int det
     // into separate puffs toward its edges and domes at its top. Scaling the
     // body by the noise instead punched see-through holes into the heart.
     vec2 curl = site.curl;
-    vec3 q = vec3(site.xz.x, y - u_shapeRise, site.xz.y) + vec3(curl.x, 0.0, curl.y) * SHAPE_CURL;
+    vec3 q = vec3(site.xz.x, y - u_shapeRise, site.xz.y)
+            + vec3(curl.x, (curl.x - curl.y) * WARP_RISE, curl.y) * SHAPE_CURL;
+    // Sheets are always in a slow balance: only heaped cloud shows its age.
+    float age = mix(site.growth, 0.5, sheet);
     float shape = 0.5;
     // Blended, not swapped: switching noise where sheet and cumulus meet cut a
     // hard seam through the cloud.
     if (sheet < 1.0 && s.anvil < 1.0) {
-        vec2 rg = textureLod(u_shapeNoise, q / u_shapeTile, noiseLod(u_shapeNoise, u_shapeTile, footprint)).rg;
+        shape = textureLod(u_shapeNoise, q / u_shapeTile, noiseLod(u_shapeNoise, u_shapeTile, footprint)).r;
         // Billows, turrets mixed in with the column's height. Two independent
         // noises mixed average toward 0.5, which the erosion would read as a
         // smoother cloud: the spread is restored.
         float turret = TURRET_MAX * smoothstep(TURRET_H0, TURRET_H1, site.top - site.bottom)
                 * mix(0.6, 1.0, s.height);
-        float spread = inversesqrt((1.0 - turret) * (1.0 - turret) + turret * turret);
-        shape = clamp(0.5 + (mix(rg.r, rg.g, turret) - 0.5) * spread, 0.0, 1.0);
+        if (turret > 0.0) {
+            float tile = TURRET_TILE / u_windFrame.z;
+            vec3 w = vec3(u_windFrame.x * q.x + u_windFrame.y * q.z, q.y * u_windFrame.z,
+                    u_windFrame.x * q.z - u_windFrame.y * q.x) / TURRET_TILE;
+            float big = textureLod(u_shapeNoise, w, noiseLod(u_shapeNoise, tile, footprint)).g;
+            float spread = inversesqrt((1.0 - turret) * (1.0 - turret) + turret * turret);
+            shape = clamp(0.5 + (mix(shape, big, turret) - 0.5) * spread, 0.0, 1.0);
+        }
     }
     if (sheet > 0.0 && s.anvil < 1.0) {
         vec3 qs = vec3(q.x / SHEET_STRETCH, q.y, q.z / SHEET_STRETCH);
@@ -505,9 +544,10 @@ CloudSample cloudBodyAnvilMode(CloudSite site, float y, float footprint, int det
     // An anvil is carved by its fibres, softly. An inversion's deck is carved
     // less, or it would be full of holes (see DECK_EROSION), but only where it is
     // solid: the thin rims of its open cells fray as ever.
-    float floorAt = (1.0 - shape) * SHAPE_EROSION * mix(1.0, ANVIL_EROSION, s.anvil)
+    float floorAt = (1.0 - shape) * SHAPE_EROSION * mix(AGE_EROSION.x, AGE_EROSION.y, age)
+            * mix(1.0, ANVIL_EROSION, s.anvil)
             * mix(1.0, DECK_EROSION, site.deck * c.density);
-    float d = clamp((body - floorAt) / mix(EROSION_EDGE, ANVIL_SOFT, s.anvil), 0.0, 1.0);
+    float d = clamp((body - floorAt) / mix(mix(AGE_EDGE.x, AGE_EDGE.y, age), ANVIL_SOFT, s.anvil), 0.0, 1.0);
     if (detailMode != DETAIL_OFF && d > 0.0) {
         float n = u_detailMean;
         if (detail) {
@@ -517,7 +557,7 @@ CloudSample cloudBodyAnvilMode(CloudSite site, float y, float footprint, int det
         }
         // Wisps (the noise) at the base, billows (its inverse) toward the top.
         n = mix(n, 1.0 - n, clamp(s.height * 3.0, 0.0, 1.0));
-        d = clamp(remap(d, n * DETAIL_EROSION, 1.0, 0.0, 1.0), 0.0, 1.0);
+        d = clamp(remap(d, n * mix(AGE_DETAIL.x, AGE_DETAIL.y, age), 1.0, 0.0, 1.0), 0.0, 1.0);
     }
     s.density = d;
     return s;

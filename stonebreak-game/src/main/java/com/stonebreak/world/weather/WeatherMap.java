@@ -11,7 +11,7 @@ import java.util.Arrays;
  *
  * <p>The single source of local weather for both sides: rain and lightning
  * {@link #sample} it here, and the renderer uploads {@link #coverage},
- * {@link #wetness} and {@link #inversion} for the clouds, which filter them the
+ * {@link #wetness}, {@link #inversion} and {@link #instability} for the clouds, which filter them the
  * same bilinear way.</p>
  */
 public final class WeatherMap {
@@ -27,6 +27,7 @@ public final class WeatherMap {
     private final float[] coverage = new float[SIZE * SIZE];
     private final float[] wetness = new float[SIZE * SIZE];
     private final float[] inversion = new float[SIZE * SIZE];
+    private final float[] instability = new float[SIZE * SIZE];
     /** Cell each texel holds, or {@link Long#MIN_VALUE} when empty. */
     private final long[] cell = new long[SIZE * SIZE];
     private float strongestInversion;
@@ -74,6 +75,7 @@ public final class WeatherMap {
                 coverage[idx] += (b.coverage() - coverage[idx]) * t;
                 wetness[idx] += (b.wetness() - wetness[idx]) * t;
                 inversion[idx] += (b.inversion() - inversion[idx]) * t;
+                instability[idx] += (b.instability() - instability[idx]) * t;
                 strongest = Math.max(strongest, inversion[idx]);
             }
         }
@@ -96,7 +98,8 @@ public final class WeatherMap {
         return new WeatherBias(
                 w00 * coverage[a] + w10 * coverage[b] + w01 * coverage[c] + w11 * coverage[d],
                 w00 * wetness[a] + w10 * wetness[b] + w01 * wetness[c] + w11 * wetness[d],
-                w00 * inversion[a] + w10 * inversion[b] + w01 * inversion[c] + w11 * inversion[d]);
+                w00 * inversion[a] + w10 * inversion[b] + w01 * inversion[c] + w11 * inversion[d],
+                w00 * instability[a] + w10 * instability[b] + w01 * instability[c] + w11 * instability[d]);
     }
 
     private static int index(long ci, long cj) {
@@ -114,6 +117,10 @@ public final class WeatherMap {
 
     public float[] inversion() {
         return inversion;
+    }
+
+    public float[] instability() {
+        return instability;
     }
 
     /** Changes every refresh, so the GPU copy knows when to re-upload. */

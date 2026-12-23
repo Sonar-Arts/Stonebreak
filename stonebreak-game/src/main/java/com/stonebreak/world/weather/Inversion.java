@@ -85,7 +85,7 @@ public final class Inversion {
 
     /** {@code bias}, with its inversion replaced by {@code forced} unless that is NaN. */
     static WeatherBias force(WeatherBias bias, float forced) {
-        return Float.isNaN(forced) ? bias : new WeatherBias(bias.coverage(), bias.wetness(), forced);
+        return Float.isNaN(forced) ? bias : new WeatherBias(bias.coverage(), bias.wetness(), forced, bias.instability());
     }
 
     /**
@@ -139,7 +139,7 @@ public final class Inversion {
      * Mirrored inside {@code cloudResolve}, and by {@code cloudSiteAt} in
      * cloud_shape.glsl for the cloud as drawn.
      */
-    static float height(float natural, int baseY, float density, float lid, float deck) {
+    static float height(float natural, float baseY, float density, float lid, float deck) {
         float capped = (lid - baseY) * (EDGE_RISE + (1f - EDGE_RISE) * density);
         return natural + (capped - natural) * deck;
     }

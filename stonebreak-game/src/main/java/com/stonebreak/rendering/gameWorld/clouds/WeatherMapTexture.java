@@ -9,7 +9,7 @@ import static org.lwjgl.opengl.GL11.*;
 import static org.lwjgl.opengl.GL30.GL_RGBA16F;
 
 /**
- * The GPU copy of a {@link WeatherMap}: RGB = coverage, wetness and inversion bias (A unused), in the
+ * The GPU copy of a {@link WeatherMap}: RGBA = coverage, wetness and inversion bias and instability, in the
  * map's own toroidal layout (GL_REPEAT, bilinear — the filter
  * {@link WeatherMap#sample} reproduces). Re-uploaded whole when the map refreshes.
  */
@@ -36,9 +36,12 @@ final class WeatherMapTexture {
         if (map == uploaded && map.version() == uploadedVersion) return;
         uploaded = map;
         uploadedVersion = map.version();
-        float[] coverage = map.coverage(), wetness = map.wetness(), inversion = map.inversion();
+        float[] coverage = map.coverage(), wetness = map.wetness(), inversion = map.inversion(),
+                instability = map.instability();
         data.clear();
-        for (int i = 0; i < coverage.length; i++) data.put(coverage[i]).put(wetness[i]).put(inversion[i]).put(0f);
+        for (int i = 0; i < coverage.length; i++) {
+            data.put(coverage[i]).put(wetness[i]).put(inversion[i]).put(instability[i]);
+        }
         data.flip();
         glBindTexture(GL_TEXTURE_2D, texture);
         glPixelStorei(GL_UNPACK_ALIGNMENT, 4);

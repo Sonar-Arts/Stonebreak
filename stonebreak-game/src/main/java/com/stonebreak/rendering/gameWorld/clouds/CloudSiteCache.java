@@ -27,8 +27,8 @@ import org.lwjgl.opengl.GL30;
  *       cloud map's own cell size.</li>
  * </ul>
  * Both live side by side in RGBA16F textures ({@value #SIZE} x 2 wide): A = bottom, top, density, wetness;
- * B = terrain-flow shift, anvil mass, anvil mass * top; C = anvil amount, anvil top, curl xz. A fourth, R8, is
- * D = how far an inversion has levelled the column into a deck. The noise that carves
+ * B = terrain-flow shift, anvil mass, anvil mass * top; C = anvil amount, anvil top, curl xz. A fourth, RG8, is
+ * D = how far an inversion has levelled the column into a deck, and whether its cloud is growing or fading. The noise that carves
  * the body is still read per sample, at full detail, so the clouds keep every billow; only the smooth column is
  * interpolated.
  *
@@ -59,8 +59,8 @@ final class CloudSiteCache {
     private static final int MAX_LEVEL = 4;
     /** Frames between far-grid rebuilds while its origin holds. */
     static final int FAR_EVERY = 4;
-    /** A, B with its mip chain (4/3), C at 8 bytes a texel (RGBA16F), D at 1 (R8). */
-    private static final long BYTES = (long) (SIZE * 2L * SIZE * (8 * (1 + 4.0 / 3 + 1) + 1));
+    /** A, B with its mip chain (4/3), C at 8 bytes a texel (RGBA16F), D at 2 (RG8). */
+    private static final long BYTES = (long) (SIZE * 2L * SIZE * (8 * (1 + 4.0 / 3 + 1) + 2));
     private int frame;
     private boolean farBuilt;
     private float farX = Float.NaN, farZ = Float.NaN;
@@ -198,7 +198,7 @@ final class CloudSiteCache {
             shaderC.createFragmentShader(load("/shaders/clouds/cloud_site_cache_c.frag"));
             shaderC.link();
             target = new RenderTarget(SIZE * 2, SIZE, false, GL30.GL_RGBA16F, GL30.GL_RGBA16F);
-            targetC = new RenderTarget(SIZE * 2, SIZE, false, GL30.GL_RGBA16F, GL30.GL_R8);
+            targetC = new RenderTarget(SIZE * 2, SIZE, false, GL30.GL_RGBA16F, GL30.GL_RG8);
             int previous = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
             // A, C and D: read bilinearly (an extra attachment, as D is, starts out unfiltered). B: level 0 bilinearly, its mips per level (textureLod n).
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, target.getExtraColorTexture());

@@ -11,12 +11,19 @@ import java.util.List;
  * clock and the {@link WeatherMode}, never cloud data, and every client agrees.
  *
  * <p>The field lives in <em>cloud space</em>: world space minus the wind drift.
- * Each {@link #CELL}-block cloud-space cell carries four bias-independent noise
- * channels ({@link #raw}); {@link #sample} filters them smoothly between cells
- * (as the GPU does), and {@link #resolve} turns them into a {@link CloudColumn}
- * under the current {@link WeatherBias}. The renderer uploads the raw channels
- * and resolves on the GPU ({@code cloud_field.glsl}), so changing weather never
- * re-uploads the map — it only changes uniforms.</p>
+ * Each {@link #CELL}-block cloud-space cell carries eight noise channels that
+ * depend on neither the weather nor the time ({@link #raw}, {@link #rawLife});
+ * {@link #sample} filters them smoothly between cells (as the GPU does) and
+ * mixes them into the {@link Channels} of a moment, and {@link #resolve} turns
+ * those into a {@link CloudColumn} under the current {@link WeatherBias}. The
+ * renderer uploads the raw channels and does the rest on the GPU
+ * ({@code cloud_field.glsl}), so neither changing weather nor passing time ever
+ * re-uploads the maps — they only change uniforms.</p>
+ *
+ * <p>Clouds live and die where they drift ({@link Life}): each of the three
+ * sizes of cloud noise is a pair of fields turned into each other over time, so
+ * the pattern never repeats itself in step and yet, at every moment, has the
+ * same statistics (which is what the weather is calibrated on).</p>
  */
 public final class CloudField {
 
@@ -56,13 +63,18 @@ public final class CloudField {
     public static final float COVERAGE_BIAS_SPAN = 0.42f;
     /** Noise range over which a column fades from wisp to full density. */
     public static final float COVERAGE_EDGE = 0.14f;
-    /**
-     * Noise range over which a column grows to its full height. Wider than
-     * {@link #COVERAGE_EDGE}, so a cloud domes up toward the middle of its noise
-     * blob instead of every full-density cell reaching the same flat top. The
-     * height goes with the square of the ramp, so only a cloud's core towers.
-     */
+    /** Noise range over which a cloud system gathers {@link #mass}. */
     public static final float DOME_RAMP = 0.55f;
+    /**
+     * Noise range over which a column grows to its full height, on a stable and
+     * an unstable day. Wider than {@link #COVERAGE_EDGE}, so a cloud domes up
+     * toward the middle of its noise blob instead of every full-density cell
+     * reaching the same flat top. The height goes with the square of the ramp,
+     * so on a stable day only a large cloud's core rises at all, while on an
+     * unstable one most clouds heap up.
+     */
+    public static final float STABLE_BUILD_RAMP = 0.65f;
+    public static final float UNSTABLE_BUILD_RAMP = 0.32f;
     /**
      * Wetness range past {@link CloudType#CUMULONIMBUS_MIN_WETNESS} over which a
      * storm grows from nimbostratus height to its full tower. Wetness is the
@@ -72,11 +84,46 @@ public final class CloudField {
     public static final float TOWER_RAMP = 0.12f;
 
     /**
-     * Cumulus scale: individual clouds, a few hundred blocks across. Thresholded
-     * fractal noise gives many small clouds and few large ones, like the
-     * observed power law of cloud sizes (exponent about 1.7).
+     * The three sizes of cumulus noise: heaps some 400 blocks across, ordinary
+     * clouds of 170, and puffs of 60. Mixed ({@link #sizeMix}) and thresholded
+     * they give many small clouds and few large ones, like the observed power
+     * law of cloud sizes (exponent about 1.7).
      */
-    private static final float COVERAGE_SCALE = 1f / 14f;
+    private static final float HEAP_SCALE = 1f / 34f;
+    private static final float CLOUD_SCALE = 1f / 14f;
+    private static final float PUFF_SCALE = 1f / 5f;
+    /**
+     * Seconds of weather time in which each size's pair of fields turns once
+     * ({@link Life}). On a day of puffs a cloud stands 4 to 5 minutes, on an
+     * ordinary one about 7, on a day of heaps about 10. No two are multiples of
+     * each other, so the sky they make together does not come round again.
+     */
+    static final double HEAP_TURN_SECONDS = 1510.0;
+    static final double CLOUD_TURN_SECONDS = 620.0;
+    static final double PUFF_TURN_SECONDS = 340.0;
+    /**
+     * Shares of heaps, clouds and puffs in the cumulus noise of a stable, an
+     * ordinary and an unstable day ({@link #sizeMix}).
+     */
+    private static final float[][] SIZES = {{0.10f, 0.50f, 0.75f}, {0.45f, 1.00f, 0.35f}, {1.00f, 0.50f, 0.25f}};
+    /** Spread the mixed sizes are scaled to, against that of one: keeps the cover of a sky whatever its sizes. */
+    private static final float SIZE_SPREAD = 0.85f;
+
+    /** Height of the fair-weather clouds on the most stable and most unstable day, against {@link CloudType}'s. */
+    public static final float STABLE_HEIGHT = 0.45f;
+    public static final float UNSTABLE_HEIGHT = 1.5f;
+    /**
+     * How far the cloud base sits from {@link CloudType}'s, blocks: the lowest,
+     * and the highest. Air has to rise farther to condense the drier it is, and
+     * hot, unstable days are the dry ones ({@link #lift}).
+     */
+    public static final float LIFT_MIN = -12f;
+    public static final float LIFT_MAX = 32f;
+    /** Lift an unstable day adds over a stable one, and moist air takes off per unit of wetness bias. */
+    public static final float LIFT_INSTABILITY = 44f;
+    public static final float LIFT_WETNESS = 40f;
+    /** Wetness bias of fair weather (CLOUDY's), at which moisture moves the base neither way. */
+    public static final float LIFT_FAIR_WETNESS = -0.2f;
     /**
      * Mesoscale organisation, about two kilometres: clouds come in fields with
      * clear stretches between them instead of an even scatter.
@@ -106,8 +153,6 @@ public final class CloudField {
     private static final float WETNESS_SCALE = 1f / 200f;
     /** Share of the cumulus noise in the wetness channel. */
     public static final float WETNESS_CELL_WEIGHT = 0.3f;
-    /** Smooth across cells, so tops vary gently instead of stepping per cell. */
-    private static final float DETAIL_SCALE = 1f / 9f;
     /** Spreads the fractal noise (which clusters near 0) over most of [0, 1]. */
     private static final float NOISE_GAIN = 1.7f;
 
@@ -140,18 +185,24 @@ public final class CloudField {
     private static final float AUTO_INVERSION_MOIST = 0.1f;
     /** How far past the first, and short of the second, it takes to come in fully. */
     private static final float AUTO_INVERSION_RAMP = 0.25f;
+    /**
+     * The character of the days: instability wanders about its mode's middle at
+     * the pace of a game day, in every mode, so two cloudy days are not alike.
+     * An inversion's lid goes with stable air.
+     */
+    private static final float INSTABILITY_PERIOD = 4000f;
+    private static final float INSTABILITY_SWING = 1.6f;
+    private static final float INSTABILITY_CAPPED = 0.5f;
 
     private final NoiseGenerator coverage;
     private final NoiseGenerator organisation;
     private final NoiseGenerator wetness;
-    private final NoiseGenerator detail;
     private final NoiseGenerator climate;
 
     public CloudField(long worldSeed) {
-        this.coverage = new NoiseGenerator(worldSeed ^ 0x434C4F5544L, 4, 0.5, 2.0);
+        this.coverage = new NoiseGenerator(worldSeed ^ 0x434C4F5544L, 2, 0.5, 2.0);
         this.organisation = new NoiseGenerator(worldSeed ^ 0x4F5247L, 2, 0.5, 2.0);
         this.wetness = new NoiseGenerator(worldSeed ^ 0x5745545BL, 2, 0.5, 2.0);
-        this.detail = new NoiseGenerator(worldSeed ^ 0x44455441L, 2, 0.5, 2.0);
         this.climate = new NoiseGenerator(worldSeed ^ 0x434C494DL, 2, 0.5, 2.0);
     }
 
@@ -177,11 +228,11 @@ public final class CloudField {
     // --- Raw channels ----------------------------------------------------------
 
     /**
-     * The channels of a cloud field position, each 0..1. They are the separate
-     * noises, not yet mixed: {@link #resolve} mixes them by how organised the
-     * system is, which depends on the weather.
+     * The channels of a cloud field position at a moment, each 0..1. The cumulus
+     * and the organisation are not yet mixed: {@link #resolve} does that by how
+     * organised the system is, which depends on the weather.
      *
-     * @param cumulus      individual clouds, a few hundred blocks across
+     * @param cumulus      individual clouds, of the sizes the day makes ({@link #sizeMix})
      * @param wetness      large-scale moisture: which type the clouds are
      * @param detail       gentle variation of the tops
      * @param organisation mesoscale organisation: smooth over kilometres, so
@@ -193,61 +244,120 @@ public final class CloudField {
     public record Channels(float cumulus, float wetness, float detail, float organisation, float cell) {}
 
     /**
-     * The noise channels of a cloud-space cell, quantised to bytes and packed
-     * as {@code 0xAABBGGRR} (R = cumulus, G = wetness, B = detail,
-     * A = organisation; see {@link Channels}) — the exact bytes the GPU map
-     * holds, so CPU and GPU resolve the same values.
+     * How far each size's pair of fields has turned at a moment: the weights
+     * (cos, sin) of its two fields. A sum with those weights of two independent
+     * fields of equal spread keeps that spread at every angle, so clouds form
+     * and dissolve everywhere all the time while the cover of the sky stays what
+     * the weather makes it.
      */
-    public int raw(int cellX, int cellZ) {
-        int c = toByte(coverage.noise(cellX * COVERAGE_SCALE, cellZ * COVERAGE_SCALE));
-        int w = toByte(wetness.noise(cellX * WETNESS_SCALE, cellZ * WETNESS_SCALE));
-        int d = toByte(detail.noise(cellX * DETAIL_SCALE, cellZ * DETAIL_SCALE));
-        int m = toByte(organisation.noise(cellX * ORGANISATION_SCALE, cellZ * ORGANISATION_SCALE));
-        return c | (w << 8) | (d << 16) | (m << 24);
+    public record Life(float heapCos, float heapSin, float cloudCos, float cloudSin, float puffCos, float puffSin) {
+        public static Life at(double weatherSeconds) {
+            double h = angle(weatherSeconds, HEAP_TURN_SECONDS), c = angle(weatherSeconds, CLOUD_TURN_SECONDS),
+                    p = angle(weatherSeconds, PUFF_TURN_SECONDS);
+            return new Life((float) Math.cos(h), (float) Math.sin(h), (float) Math.cos(c), (float) Math.sin(c),
+                    (float) Math.cos(p), (float) Math.sin(p));
+        }
+
+        private static double angle(double seconds, double turn) {
+            return 2.0 * Math.PI * (seconds / turn - Math.floor(seconds / turn));
+        }
     }
 
     /**
-     * A packed {@link #raw} cell as channels. It has no position, so it takes an average
-     * spot in the stratocumulus cells. Use {@link #sample} or {@link #channelsAt} where an
-     * {@link Inversion} may be at work.
+     * The first four noise channels of a cloud-space cell, quantised to bytes
+     * and packed as {@code 0xAABBGGRR} (R and B = the pair of heap fields,
+     * G = wetness, A = organisation; see {@link Channels}) — the exact bytes the
+     * GPU map holds, so CPU and GPU resolve the same values.
      */
-    public static Channels unpack(int raw) {
-        return unpack(raw, CloudCells.AVERAGE);
+    public int raw(int cellX, int cellZ) {
+        int h1 = toByte(coverage.noise(cellX * HEAP_SCALE + 311.7f, cellZ * HEAP_SCALE - 97.3f));
+        int w = toByte(wetness.noise(cellX * WETNESS_SCALE, cellZ * WETNESS_SCALE));
+        int h2 = toByte(coverage.noise(cellX * HEAP_SCALE - 643.1f, cellZ * HEAP_SCALE + 429.9f));
+        int m = toByte(organisation.noise(cellX * ORGANISATION_SCALE, cellZ * ORGANISATION_SCALE));
+        return h1 | (w << 8) | (h2 << 16) | (m << 24);
     }
 
-    private static Channels unpack(int raw, float cell) {
-        return new Channels((raw & 0xFF) / 255f, ((raw >>> 8) & 0xFF) / 255f,
-                ((raw >>> 16) & 0xFF) / 255f, ((raw >>> 24) & 0xFF) / 255f, cell);
+    /** The other four, packed alike: R, G = the pair of cloud fields, B, A = the pair of puff fields. */
+    public int rawLife(int cellX, int cellZ) {
+        int c1 = toByte(coverage.noise(cellX * CLOUD_SCALE, cellZ * CLOUD_SCALE));
+        int c2 = toByte(coverage.noise(cellX * CLOUD_SCALE + 523.3f, cellZ * CLOUD_SCALE + 871.9f));
+        int p1 = toByte(coverage.noise(cellX * PUFF_SCALE - 157.9f, cellZ * PUFF_SCALE + 733.1f));
+        int p2 = toByte(coverage.noise(cellX * PUFF_SCALE + 997.7f, cellZ * PUFF_SCALE - 389.3f));
+        return c1 | (c2 << 8) | (p1 << 16) | (p2 << 24);
     }
 
-    /** The channels in the middle of a cloud-space cell, unfiltered. */
-    public Channels channelsAt(int cellX, int cellZ) {
-        return unpack(raw(cellX, cellZ), CloudCells.sample((cellX + 0.5) * CELL, (cellZ + 0.5) * CELL));
+    /**
+     * Weights of the heap, cloud and puff noise on a day of {@code instability},
+     * scaled so their mix spreads alike whatever the shares. Mirrored by
+     * {@code cloudSizeMix} in cloud_field.glsl.
+     */
+    static float[] sizeMix(float instability) {
+        float u = Math.clamp(instability, 0f, 1f) * 2f;
+        float[] a = SIZES[u < 1f ? 0 : 1], b = SIZES[u < 1f ? 1 : 2];
+        float f = u < 1f ? u : u - 1f;
+        float h = a[0] + (b[0] - a[0]) * f, c = a[1] + (b[1] - a[1]) * f, p = a[2] + (b[2] - a[2]) * f;
+        float k = SIZE_SPREAD / (float) Math.sqrt(h * h + c * c + p * p);
+        return new float[]{h * k, c * k, p * k};
+    }
+
+    /** The shares of a stable, an ordinary and an unstable day, for the shaders. */
+    public static float[] sizes(int day) {
+        return SIZES[day].clone();
+    }
+
+    /** The size spread {@link #sizeMix} scales to, for the shaders. */
+    public static float sizeSpread() {
+        return SIZE_SPREAD;
+    }
+
+    /**
+     * Mixes filtered raw channels (0..255) into the {@link Channels} of a moment.
+     * Mirrored by {@code cloudRawAt} in cloud_field.glsl.
+     */
+    private static Channels mix(float h1, float w, float h2, float m, float c1, float c2, float p1, float p2,
+                                float cell, Life life, float instability) {
+        float heap = life.heapCos * (h1 / 255f - 0.5f) + life.heapSin * (h2 / 255f - 0.5f);
+        float cloud = life.cloudCos * (c1 / 255f - 0.5f) + life.cloudSin * (c2 / 255f - 0.5f);
+        float puff = life.puffCos * (p1 / 255f - 0.5f) + life.puffSin * (p2 / 255f - 0.5f);
+        float[] k = sizeMix(instability);
+        float cumulus = Math.clamp(0.5f + k[0] * heap + k[1] * cloud + k[2] * puff, 0f, 1f);
+        return new Channels(cumulus, w / 255f, Math.clamp(0.5f + puff, 0f, 1f), m / 255f, cell);
+    }
+
+    /** The channels in the middle of a cloud-space cell at a moment, unfiltered. */
+    public Channels channelsAt(int cellX, int cellZ, double weatherSeconds, float instability) {
+        int a = raw(cellX, cellZ), b = rawLife(cellX, cellZ);
+        return mix(a & 0xFF, (a >>> 8) & 0xFF, (a >>> 16) & 0xFF, (a >>> 24) & 0xFF,
+                b & 0xFF, (b >>> 8) & 0xFF, (b >>> 16) & 0xFF, (b >>> 24) & 0xFF,
+                CloudCells.sample((cellX + 0.5) * CELL, (cellZ + 0.5) * CELL), Life.at(weatherSeconds), instability);
     }
 
     /**
      * The channels at cloud-space position ({@code cloudX}, {@code cloudZ}),
-     * blocks, through a cubic B-spline over the cells: smooth in value and
-     * slope, so nothing follows the cell grid. Mirrored by
-     * {@code cloudMapCubic} in cloud_field.glsl. The stratocumulus cells come
-     * from {@link CloudCells} at the same position ({@code cloudCellAt}).
+     * blocks, at {@code weatherSeconds} on a day of {@code instability}, through
+     * a cubic B-spline over the cells: smooth in value and slope, so nothing
+     * follows the cell grid. Mirrored by {@code cloudRawAt} in cloud_field.glsl.
+     * The stratocumulus cells come from {@link CloudCells} at the same position
+     * ({@code cloudCellAt}).
      */
-    public Channels sample(double cloudX, double cloudZ) {
+    public Channels sample(double cloudX, double cloudZ, double weatherSeconds, float instability) {
         double u = cloudX / CELL - 0.5, v = cloudZ / CELL - 0.5;
         long i0 = (long) Math.floor(u), j0 = (long) Math.floor(v);
         float[] wu = bspline((float) (u - i0)), wv = bspline((float) (v - j0));
-        float c = 0f, w = 0f, d = 0f, m = 0f;
+        float[] sum = new float[8];
         for (int b = 0; b < 4; b++) {
             for (int a = 0; a < 4; a++) {
                 float k = wu[a] * wv[b];
-                int raw = raw((int) (i0 - 1 + a), (int) (j0 - 1 + b));
-                c += k * (raw & 0xFF);
-                w += k * ((raw >>> 8) & 0xFF);
-                d += k * ((raw >>> 16) & 0xFF);
-                m += k * ((raw >>> 24) & 0xFF);
+                int cx = (int) (i0 - 1 + a), cz = (int) (j0 - 1 + b);
+                int raw = raw(cx, cz), life = rawLife(cx, cz);
+                for (int c = 0; c < 4; c++) {
+                    sum[c] += k * ((raw >>> (8 * c)) & 0xFF);
+                    sum[4 + c] += k * ((life >>> (8 * c)) & 0xFF);
+                }
             }
         }
-        return new Channels(c / 255f, w / 255f, d / 255f, m / 255f, CloudCells.sample(cloudX, cloudZ));
+        return mix(sum[0], sum[1], sum[2], sum[3], sum[4], sum[5], sum[6], sum[7],
+                CloudCells.sample(cloudX, cloudZ), Life.at(weatherSeconds), instability);
     }
 
     /** Cubic B-spline weights of the four cells around fraction {@code f}. */
@@ -273,14 +383,19 @@ public final class CloudField {
     }
 
     /**
-     * Resolves a packed {@link #raw} cell under {@code bias}. Like {@link #unpack}, it has no
-     * position, so it takes an average spot in the stratocumulus cells: under an
-     * {@link Inversion} it misses the open cells' holes and the lid's relief, so it differs from
-     * the cloud as drawn. Resolve {@link #sample} or {@link #channelsAt} where an inversion may
-     * be at work.
+     * How far the cloud base here sits from its type's, blocks: high in dry,
+     * unstable air, low in moist, stable air. It reads only the weather, which
+     * is smooth over kilometres, so no cloud slopes. Rain clouds never sink
+     * below their own base. Mirrored by {@code cloudLift} in cloud_field.glsl.
      */
-    public static CloudColumn resolve(int raw, WeatherBias bias) {
-        return resolve(unpack(raw), bias);
+    public static float lift(WeatherBias bias) {
+        return Math.clamp(LIFT_INSTABILITY * (bias.instability() - 0.5f)
+                - LIFT_WETNESS * (bias.wetness() - LIFT_FAIR_WETNESS), LIFT_MIN, LIFT_MAX);
+    }
+
+    /** Height of the fair-weather clouds here against their type's. Mirrored by {@code cloudStature}. */
+    public static float stature(WeatherBias bias) {
+        return STABLE_HEIGHT + (UNSTABLE_HEIGHT - STABLE_HEIGHT) * Math.clamp(bias.instability(), 0f, 1f);
     }
 
     /**
@@ -348,17 +463,24 @@ public final class CloudField {
         if (density <= 0f) return CloudColumn.CLEAR;
 
         CloudType type = CloudType.forWetness(wet);
+        // An inversion's lid caps a deck whose base is where it always is.
+        float lift = lift(bias) * (1f - deck);
+        if (type.precipitates) lift = Math.max(lift, 0f);
+        float base = type.baseY + lift;
         float height = type.maxHeight;
+        if (!type.precipitates) height *= stature(bias);
         if (type.storm) {
             float floor = CloudType.NIMBOSTRATUS.maxHeight;
             float min = CloudType.CUMULONIMBUS_MIN_WETNESS;
             height = floor + (height - floor) * smoothstep(min, min + TOWER_RAMP, wet);
         }
-        float dome = smoothstep(t, t + DOME_RAMP, c);
+        float ramp = STABLE_BUILD_RAMP + (UNSTABLE_BUILD_RAMP - STABLE_BUILD_RAMP) * Math.clamp(bias.instability(), 0f, 1f);
+        float dome = smoothstep(t, t + ramp, c);
         float build = dome * dome * (0.75f + 0.25f * ch.detail());
-        float tall = Inversion.height(height * build, type.baseY, density, Inversion.lid(ch.cell(), open), deck);
+        float tall = Inversion.height(Math.min(height * build, CloudType.slabTop() - base), base, density, Inversion.lid(ch.cell(), open), deck);
         int voxels = Math.max(1, (int) Math.floor(tall / VOXEL + 0.5f));
-        return new CloudColumn(density, type, type.baseY, type.baseY + voxels * VOXEL, build, wet);
+        int baseY = Math.round(base / VOXEL) * VOXEL;
+        return new CloudColumn(density, type, baseY, Math.min(baseY + voxels * VOXEL, CloudType.slabTop()), build, wet);
     }
 
     /**
@@ -407,7 +529,8 @@ public final class CloudField {
 
     /** The column above world position ({@code worldX}, {@code worldZ}), smoothly filtered, terrain aside. */
     public CloudColumn columnAt(double worldX, double worldZ, double weatherSeconds, WeatherBias bias) {
-        return resolve(sample(cloudX(worldX, weatherSeconds), cloudZ(worldZ, weatherSeconds)), bias);
+        return resolve(sample(cloudX(worldX, weatherSeconds), cloudZ(worldZ, weatherSeconds), weatherSeconds,
+                bias.instability()), bias);
     }
 
     /**
@@ -419,7 +542,17 @@ public final class CloudField {
      */
     public WeatherBias bias(WeatherMode mode, double worldX, double worldZ, double weatherSeconds) {
         WeatherBias bias = mode == WeatherMode.AUTO ? autoBias(worldX, worldZ, weatherSeconds) : mode.fixedBias();
-        return Inversion.force(bias, Inversion.FORCED);
+        return Inversion.force(new WeatherBias(bias.coverage(), bias.wetness(), bias.inversion(),
+                instability(bias, worldX, worldZ, weatherSeconds)), Inversion.FORCED);
+    }
+
+    /** The character of the day here: wanders about {@code bias}'s own instability. */
+    private float instability(WeatherBias bias, double worldX, double worldZ, double weatherSeconds) {
+        float rx = (float) ((worldX - driftX(weatherSeconds)) / REGION_BLOCKS);
+        float rz = (float) ((worldZ - driftZ(weatherSeconds)) / REGION_BLOCKS);
+        float free = Math.clamp(bias.instability() + INSTABILITY_SWING
+                * climate.noise3D(rx + 57.43f, rz + 83.19f, (float) (weatherSeconds / INSTABILITY_PERIOD)), 0f, 1f);
+        return free * (1f - INSTABILITY_CAPPED * smoothstep(Inversion.ONSET, Inversion.FULL, bias.inversion()));
     }
 
     private WeatherBias autoBias(double worldX, double worldZ, double weatherSeconds) {

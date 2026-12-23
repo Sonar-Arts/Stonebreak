@@ -7,23 +7,24 @@ package com.stonebreak.world.weather;
  *
  * <p>Fair cloudy weather has a moderate inversion, but a weaker one than a stratocumulus deck
  * needs ({@link Inversion#ONSET}), so CLOUDY stays a sky of separate clouds. Rain and storms have
- * next to none, because their convection breaks it.</p>
+ * next to none, because their convection breaks it. The instability is the middle of what the
+ * mode's days wander around ({@link CloudField#bias}).</p>
  */
 public enum WeatherMode {
-    //       coverage  wetness  inversion
-    CLEAR   (-1.00f,   -0.40f,  0.00f),
-    CLOUDY  ( 0.25f,   -0.20f,  0.40f),
-    RAIN    ( 0.55f,    0.05f,  0.10f),
-    STORM   ( 0.75f,    0.30f,  0.05f),
-    AUTO    ( 0.00f,    0.00f,  0.00f);
+    //       coverage  wetness  inversion  instability
+    CLEAR   (-1.00f,   -0.40f,  0.00f,     0.40f),
+    CLOUDY  ( 0.25f,   -0.20f,  0.40f,     0.50f),
+    RAIN    ( 0.55f,    0.05f,  0.10f,     0.40f),
+    STORM   ( 0.75f,    0.30f,  0.05f,     0.80f),
+    AUTO    ( 0.00f,    0.00f,  0.00f,     0.50f);
 
     private final WeatherBias fixedBias;
 
-    WeatherMode(float coverage, float wetness, float inversion) {
-        this.fixedBias = new WeatherBias(coverage, wetness, inversion);
+    WeatherMode(float coverage, float wetness, float inversion, float instability) {
+        this.fixedBias = new WeatherBias(coverage, wetness, inversion, instability);
     }
 
-    /** The bias this mode pins; meaningless for {@link #AUTO}. */
+    /** The bias this mode pins (its instability is a middle, see above); meaningless for {@link #AUTO}. */
     WeatherBias fixedBias() {
         return fixedBias;
     }
