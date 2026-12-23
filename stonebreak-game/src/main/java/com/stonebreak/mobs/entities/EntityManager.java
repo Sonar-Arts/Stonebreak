@@ -428,6 +428,8 @@ public class EntityManager {
             case SHEEP -> new com.stonebreak.mobs.sheep.Sheep(world, position);
             case GOBLIN -> new com.stonebreak.mobs.goblin.Goblin(world, position);
             case VESTIGE -> new com.stonebreak.mobs.vestige.Vestige(world, position);
+            case DIRE_VULTURE -> new com.stonebreak.mobs.vulture.DireVulture(world, position);
+            case DIRE_VULTURE_CHICK -> new com.stonebreak.mobs.vulture.VultureChick(world, position);
             // Sheep always spawn with wool (the "default" fallback): unlike cows, a
             // random variant pick here would spawn ~half of them already sheared
             // now that "Sheared" is a registered appearance variant.

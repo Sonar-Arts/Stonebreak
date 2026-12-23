@@ -310,7 +310,7 @@ class ArcanistRuneCastTest {
             assertEquals(1, fire.sweeps.size(), "the first lick leaves with the push");
             float cantripHit = com.stonebreak.player.combat.magic.runes.RuneEffectCompiler.compileCantrip(RuneType.FIRE,
                     new ResonanceTracker().preview(MagicSchool.FIRE), 10).damage();
-            assertEquals(cantripHit * PlayerConstants.RUNE_EMBER_FLAME_DAMAGE_FRACTION, fire.sweeps.get(0), 1e-4,
+            assertEquals(cantripHit * com.stonebreak.player.combat.magic.runes.RuneCone.FLAME.damageFraction(), fire.sweeps.get(0), 1e-4,
                     "each sweep is a share of the cantrip's hit");
             assertEquals(PlayerGesture.CAST_EMBER, arcanist.gesture(), "the push settles before the hold loops");
 
@@ -385,7 +385,7 @@ class ArcanistRuneCastTest {
             assertEquals(com.stonebreak.player.combat.magic.runes.RuneCone.SPRAY, water.cones.get(0));
             float cantripHit = com.stonebreak.player.combat.magic.runes.RuneEffectCompiler.compileCantrip(
                     RuneType.WATER, new ResonanceTracker().preview(MagicSchool.WATER), 10).damage();
-            assertEquals(cantripHit * PlayerConstants.RUNE_SPLASH_SPRAY_DAMAGE_FRACTION, water.sweeps.get(0), 1e-4,
+            assertEquals(cantripHit * com.stonebreak.player.combat.magic.runes.RuneCone.SPRAY.damageFraction(), water.sweeps.get(0), 1e-4,
                     "each sweep is a share of the cantrip's hit");
 
             float before = p.getManaController().getMana();

@@ -45,7 +45,8 @@ class FaceIdConventionParityTest {
      */
     private static final Map<String, String> AUTHORED_AFTER = Map.of(
             "CHEST", "remodelled lid (4ead5ec7c) + its two top faces' UVs rebaked into their mapping region",
-            "BED", "new block (788c175e9)");
+            "BED", "new block (788c175e9)",
+            "VULTURE_NEST", "new block (the Dire Vulture's nest, 2026-12-21)");
 
     @Test
     void everyBlockDrawsEveryStateExactlyAsBeforeTheRenumbering() throws Exception {

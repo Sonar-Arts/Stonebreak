@@ -11,7 +11,7 @@ public interface ElementEffect {
 
     /**
      * @param target the creature hit (already damaged)
-     * @param damage the hit's damage, which effects may scale from
+     * @param damage the average of the hit's dice, which effects may scale from
      * @param hit    who cast it, where it came from and who else is near
      */
     void apply(LivingEntity target, float damage, RuneHit hit);

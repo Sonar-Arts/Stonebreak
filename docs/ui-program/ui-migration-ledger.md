@@ -1453,6 +1453,9 @@ These are never to be dropped. Each needs a host-code draw provider, a native sl
 - **Gate:** `ui.fidelity.HudDocumentGateTest` (21 cases, 0 px); input pass-through `ui.hotbar.HudDocumentInputTest`;
   per-frame cost `ui.hotbar.HudUpdateCostTest` (a bar changing every frame: about 0.23 ms mean; an unchanged frame
   republishes nothing).
+- **Constrained cue (2026-12-20):** `stonebreak:hud` 3 adds root `constrained` (`ui.hotbar.core.ConstrainedCue`) for a player held in a Dire
+  Vulture's talons: dimmed slots with `images/claw` on the selected one, a status chip, a shake and message per refusal, and
+  `images/talons_{left,right}` in first person. Tests: `ConstrainedCueTest`, `ConstrainedHudTest`.
 ### hud-health-hearts
 - **Kind:** hud. Owner: `rendering.UI.components.hotbar.HealthHeartsRenderer`, inside hotbar Phase A. Always shown with the hotbar.
 - **Assets:** `/ui/shared/stonebreak/ui/hud/heart_{empty,half,full}.sbt` via MTextureRegistry (moved from `/ui/HUD/Health Icon/` in #300 so the document shares the file).
@@ -1708,6 +1711,7 @@ These are never to be dropped. Each needs a host-code draw provider, a native sl
 - **Entry:** PLAYING only (FR:301-303, 327-329). Spawned in `mobs/entities/LivingEntityCombat.java:86-90` (predicted raw amount for network shadows) and :110-113 (authoritative).
 - **Layout:** projected `proj×view`, culled when behind or off-screen, no depth test. Font `min(28+1.5·dmg,44)`, not uiScaled.
 - **Time:** `update(Game.getDeltaTime())` called **from the render path** (FR:328), so numbers freeze outside PLAYING. Life 0.75 s, screen-pixel gravity 640 px/s².
+- **Critical hits (2026-12-19):** a `crit` marker (image `images/crit_burst`, half-size `half`, opacity `fraction`) right before its number, which is 1.35x larger and lives 1.1 s. Test: `DamageNumbersCritTest`.
 - **Fixtures:** none.
 - **Fidelity:** `world-hud/world-hud-mixed_1280x720_s0_75` `world-hud/world-hud-mixed_1920x1080_s1` `world-hud/world-hud-mixed_1921x1081_s1_25` `world-hud/world-hud-mixed_3840x2160_s2` `world-hud/world-hud-texts_1920x1080_s1`
 - **Migration (#301; migrated, legacy removed in #302):** the six world-space renderers became one document, `ui/documents/world_hud.sbui`

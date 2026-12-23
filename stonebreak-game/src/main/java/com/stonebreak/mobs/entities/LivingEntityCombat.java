@@ -7,6 +7,7 @@ import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.joml.Vector3f;
 import com.stonebreak.core.Game;
+import com.stonebreak.items.weapon.DamageRoll;
 import com.stonebreak.items.weapon.DamageType;
 import com.stonebreak.mobs.entities.LivingEntity.DamageSource;
 import com.stonebreak.network.MultiplayerSession;
@@ -84,6 +85,7 @@ final class LivingEntityCombat {
      * {@code SoundEventS2C}, so hits the server rejects (i-frames, range) show nothing. (Mutating the shadow would also
      * wedge it permanently invulnerable — shadows never tick, so i-frames would never expire.)
      *
+     * @param roll              the damage, and whether it was a critical hit (shown with its number)
      * @param weaponId          item id of the melee weapon swung, or {@link LivingEntity#NO_WEAPON};
      *                          the invulnerability window only blocks that same weapon
      * @param attackerPos       authoritative attacker position for knockback direction, or
@@ -96,15 +98,16 @@ final class LivingEntityCombat {
      *         e.g. a remote player, means it was dropped), applied for a local entity
      *         (false when dead or invulnerable to this weapon)
      */
-    boolean damage(float amount, DamageSource source, DamageType type, int weaponId,
+    boolean damage(DamageRoll roll, DamageSource source, DamageType type, int weaponId,
                    Vector3dc attackerPos, boolean creditLocalPlayer, HitKind kind) {
+        float amount = roll.amount();
         Vector3d position = owner.position;
         float resistance = owner.getType().resistance(type);
         if (owner.isNetworkShadow()) {
             if (owner instanceof RemotePlayer rp && rp.isPlayerAttackable() && amount > 0f) {
                 // PvP (#343): players have no network id; the intent names the player and the
                 // server applies it to their server-owned health, if the world allows PvP.
-                MultiplayerSession.onLocalPlayerDamage(rp.getPlayerId(), amount, source, type, kind);
+                MultiplayerSession.onLocalPlayerDamage(rp.getPlayerId(), roll, source, type, kind);
                 return true;
             }
             if (owner.getNetworkId() < 0 || !(amount > 0f)) {
@@ -113,7 +116,7 @@ final class LivingEntityCombat {
             // No predicted damage number / hurt voice: the server may refuse the hit
             // (range, cooldown, the real mob's i-frames). The number comes from its result
             // (KillCreditS2C); the voice from the hit itself, replicated to everyone near.
-            MultiplayerSession.onLocalEntityDamage(owner, amount, source, type, kind);
+            MultiplayerSession.onLocalEntityDamage(owner, roll, source, type, kind);
             return true;
         }
         HitKey key = new HitKey(source, weaponId);
@@ -129,7 +132,7 @@ final class LivingEntityCombat {
         // the attacker's number comes back with the server's KillCreditS2C instead.
         if (Game.getWorld() == owner.world) {
             DamageNumbers.getInstance().spawn(
-                position.x, position.y + owner.height * 0.9f, position.z, effectiveAmount);
+                position.x, position.y + owner.height * 0.9f, position.z, effectiveAmount, roll.crit(), roll.saved());
         }
         // Data-driven voice: plays only when the entity's SBE declares a hurt/death sound
         // event (SBE 1.4+). Played here in a rendered world; from the server world it is

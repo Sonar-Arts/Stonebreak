@@ -118,6 +118,18 @@ public final class ServerPlayer {
         return boat != null && boat.isAlive() && boat.seatOfPlayer(playerId()) >= 0 ? boat : null;
     }
 
+    /** What seized this player; it still holds them while it lives and names them. */
+    private volatile com.stonebreak.vehicles.Rideable captor;
+    /** Null lets the player go. */
+    public void setCaptor(com.stonebreak.vehicles.Rideable captor) { this.captor = captor; }
+    /** What holds this player against their will now, or null. */
+    public com.stonebreak.vehicles.Rideable captor() {
+        com.stonebreak.vehicles.Rideable by = captor;
+        return by != null && by.isAlive() && by.heldPlayer() == playerId() ? by : null;
+    }
+    /** Held in talons: may only cast area spells ({@code ConstrainedIntents}). */
+    public boolean isConstrained() { return captor() != null; }
+
     /** One-shot notice delivered to the player after the welcome (e.g. a save set aside). */
     private volatile String joinNotice;
     public String joinNotice() { return joinNotice; }

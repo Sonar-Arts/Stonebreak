@@ -87,7 +87,7 @@ class RuneCastBoundsTest {
         for (RuneType element : RuneType.values()) {
             if (!element.isElement()) continue;
             float strongest = RuneEffectCompiler.compileCantrip(element, OVERLOADED, intelligence).damage();
-            assertEquals(strongest, CombatRules.maxCantripDamage(element, stats));
+            assertEquals(strongest, CombatRules.maxCantripDamage(element));
             assertTrue(RuneEffectCompiler.compileCantrip(element, PLAIN, intelligence).damage() <= strongest);
         }
     }
@@ -96,7 +96,7 @@ class RuneCastBoundsTest {
     void onlyTheCantripConesMaySweepAndNoHarderThanTheChannel() {
         var stats = new com.stonebreak.player.CharacterStats(null);
         for (RuneCone cone : RuneCone.values()) {
-            float max = CombatRules.maxConeSweepDamage(cone, stats);
+            float max = CombatRules.maxConeSweepDamage(cone);
             if (cone == RuneCone.FLAME || cone == RuneCone.SPRAY) {
                 // What ConeChannel sends: the cantrip's damage times the cone's share.
                 float channel = RuneEffectCompiler.compileCantrip(cone.element(), OVERLOADED, stats.getIntelligence())
@@ -106,6 +106,6 @@ class RuneCastBoundsTest {
                 assertEquals(0f, max, cone + " is a spell slot's stream, never a sweep intent");
             }
         }
-        assertEquals(0f, CombatRules.maxConeSweepDamage(null, stats));
+        assertEquals(0f, CombatRules.maxConeSweepDamage(null));
     }
 }

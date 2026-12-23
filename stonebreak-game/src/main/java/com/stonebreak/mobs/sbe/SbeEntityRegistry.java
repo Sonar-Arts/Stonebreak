@@ -57,6 +57,7 @@ public final class SbeEntityRegistry {
         BY_OBJECT_ID.clear();
         com.stonebreak.audio.EntitySounds.invalidate();
         com.stonebreak.fx.bindings.EntityFx.invalidate();
+        com.stonebreak.mobs.entities.ModelBounds.invalidate();
         for (String resourcePath : discover()) {
             try {
                 EntityAsset asset = GameSbeAssets.load(resourcePath);

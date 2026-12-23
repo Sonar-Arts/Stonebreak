@@ -1,7 +1,6 @@
 package com.stonebreak.player.combat.magic.runes;
 
 import static com.stonebreak.player.PlayerConstants.ARCANIST_INT_DURATION_SCALING;
-import static com.stonebreak.player.PlayerConstants.ARCANIST_INT_SCALING;
 import static com.stonebreak.player.PlayerConstants.RUNE_BASE_DAMAGE;
 import static com.stonebreak.player.PlayerConstants.RUNE_CANTRIP_DAMAGE;
 import static com.stonebreak.player.PlayerConstants.RUNE_CANTRIP_RANGE;
@@ -32,6 +31,7 @@ import static com.stonebreak.player.PlayerConstants.RUNE_ZONE_MIN_RADIUS;
 import static com.stonebreak.player.PlayerConstants.RUNE_ZONE_PULSE_FRACTION;
 import static com.stonebreak.player.PlayerConstants.RUNE_ZONE_PULSE_INTERVAL;
 
+import com.stonebreak.mobs.entities.EntityAttributes;
 import com.stonebreak.player.combat.magic.SpellCast;
 
 import java.util.ArrayList;
@@ -56,7 +56,7 @@ public final class RuneEffectCompiler {
     }
 
     private static RuneEffect effect(SpellStep s, boolean opening, SpellCast cast, int intelligence) {
-        float damage = scaledDamage(RUNE_BASE_DAMAGE * (1f + RUNE_POWER_PER_COPY * s.power()), cast, intelligence);
+        float damage = scaledDamage(RUNE_BASE_DAMAGE * (1f + RUNE_POWER_PER_COPY * s.power()), cast);
         float linger = s.linger() * RUNE_DURATION_PER_COPY * (1f + ARCANIST_INT_DURATION_SCALING * intelligence);
         // A stream leaves a hand, and only the opening step has one: further on it is a small held area.
         SpellStep.Form form = s.form() == SpellStep.Form.STREAM && !opening ? SpellStep.Form.BLAST : s.form();
@@ -99,21 +99,21 @@ public final class RuneEffectCompiler {
         // A held volley's blasts pulse at their own pace: only the volleys come at the held interval.
         float pulseDamage = pulses ? damage * RUNE_ZONE_PULSE_FRACTION : 0f;
         return new RuneEffect(s.elements(), form, damage, bolts, range, pierce, radius, linger, pulseDamage, interval,
-                s.held(), s.force() * RUNE_KNOCKBACK_PER_POWER);
+                s.held(), s.force() * RUNE_KNOCKBACK_PER_POWER, EntityAttributes.getModifier(intelligence));
     }
 
     /**
-     * A cantrip of {@code element}: a weak single-target bolt with no zone. Its damage scales with
-     * INT, Resonance and Overload exactly like a spelling's; Overload widens nothing (it has no area).
+     * A cantrip of {@code element}: a weak single-target bolt with no zone. INT, Resonance and Overload
+     * change its roll exactly like a spelling's; Overload widens nothing (it has no area).
      */
     public static RuneEffect compileCantrip(RuneType element, SpellCast cast, int intelligence) {
-        return RuneEffect.bolt(element, scaledDamage(RUNE_CANTRIP_DAMAGE, cast, intelligence), RUNE_CANTRIP_RANGE);
+        return RuneEffect.bolt(element, scaledDamage(RUNE_CANTRIP_DAMAGE, cast), RUNE_CANTRIP_RANGE,
+                EntityAttributes.getModifier(intelligence));
     }
 
-    /** {@code base} damage after the caster's INT, the cast's Resonance multiplier and Overload. */
-    private static float scaledDamage(float base, SpellCast cast, int intelligence) {
+    /** The {@code base} average of the dice after the cast's Resonance multiplier and Overload. INT adds to the roll. */
+    private static float scaledDamage(float base, SpellCast cast) {
         return base
-                * (1f + ARCANIST_INT_SCALING * intelligence)
                 * cast.damageMult()
                 * (cast.overloaded() ? RUNE_OVERLOAD_DAMAGE_MULT : 1f);
     }

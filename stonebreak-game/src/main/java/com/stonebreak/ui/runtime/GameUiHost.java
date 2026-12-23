@@ -71,8 +71,8 @@ import java.util.function.Consumer;
  *   <tr><td>{@code stonebreak:player.character} 1, {@code stonebreak:screen.inventory} 1</td><td>root
  *       {@code character} (the inventory's side columns) and {@code .tab {tab}}
  *       ({@link com.stonebreak.ui.runtime.contracts.InventoryContracts}, #300)</td></tr>
- *   <tr><td>{@code stonebreak:hud} 1</td><td>root {@code hud} and collection {@code hearts}: the
- *       HUD around the hotbar ({@link com.stonebreak.ui.runtime.contracts.HudContracts}, #300)</td></tr>
+ *   <tr><td>{@code stonebreak:hud} 3</td><td>roots {@code hud}, {@code hurt} and {@code constrained} and
+ *       collection {@code hearts}: the HUD around the hotbar ({@link com.stonebreak.ui.runtime.contracts.HudContracts}, #300)</td></tr>
  *   <tr><td>{@code stonebreak:world.hud} 1</td><td>collection {@code worldMarkers} and root {@code stealth}:
  *       the world-anchored HUD, published right before it paints
  *       ({@link com.stonebreak.ui.runtime.contracts.WorldHudContracts}, #301)</td></tr>
@@ -853,6 +853,10 @@ public final class GameUiHost {
                 if (i < 0 || i >= Inventory.HOTBAR_SIZE) {
                     return CompletableFuture.failedFuture(new IllegalArgumentException(
                         "hotbar index must be 0-" + (Inventory.HOTBAR_SIZE - 1)));
+                }
+                Player held = Game.getPlayer();
+                if (held != null && i != inv.getSelectedHotbarSlotIndex() && held.getConstrained().refuses(held)) {
+                    return done(UiValue.NULL); // in talons the hotbar is locked; the HUD shows it
                 }
                 inv.setSelectedHotbarSlotIndex(i);
                 return done(UiValue.NULL);

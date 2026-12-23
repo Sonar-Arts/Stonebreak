@@ -1,5 +1,6 @@
 package com.stonebreak.mobs.entities;
 
+import com.stonebreak.items.weapon.DamageRoll;
 import com.stonebreak.items.weapon.DamageType;
 import com.stonebreak.network.MultiplayerSession;
 import com.stonebreak.player.Player;
@@ -39,8 +40,8 @@ public final class LightOrbStrike {
         if (hit == null) return false;
         if (creature != null && creature.getHitBox().rayIntersect(eye, dir) < nearest) return false;
         if (hit.isNetworkShadow()) {
-            MultiplayerSession.onLocalEntityDamage(hit, 1f, LivingEntity.DamageSource.PLAYER, DamageType.BLUNT,
-                    HitKind.MELEE);
+            MultiplayerSession.onLocalEntityDamage(hit, DamageRoll.plain(1f), LivingEntity.DamageSource.PLAYER,
+                    DamageType.BLUNT, HitKind.MELEE);
         } else {
             hit.shatter();
         }

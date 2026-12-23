@@ -100,7 +100,8 @@ class MobStateMappingTest {
                 MobBehaviorState.STAB, MobBehaviorState.SMASH,
                 MobBehaviorState.DRAW_BOW, MobBehaviorState.RELEASE_BOW,
                 MobBehaviorState.PEEK, MobBehaviorState.JERK_BACK, MobBehaviorState.WOOSH,
-                MobBehaviorState.CAST, MobBehaviorState.SCRATCH, MobBehaviorState.DISSOLVE);
+                MobBehaviorState.CAST, MobBehaviorState.SCRATCH, MobBehaviorState.DISSOLVE,
+                MobBehaviorState.PECK, MobBehaviorState.THREAT); // the vulture's wing beats, then its held spread
         for (MobBehaviorState state : MobBehaviorState.values()) {
             assertEquals(oneShots.contains(state), state.isOneShot(), state.name());
         }

@@ -5,6 +5,7 @@ import static com.stonebreak.player.PlayerConstants.RUNE_ELECTRIC_CHAIN_MAX_JUMP
 import static com.stonebreak.player.PlayerConstants.RUNE_ELECTRIC_CHAIN_RANGE;
 
 import com.stonebreak.core.Game;
+import com.stonebreak.items.weapon.CombatRolls;
 import com.stonebreak.mobs.entities.LivingEntity;
 import com.stonebreak.mobs.entities.ProjectileDamage;
 import com.stonebreak.mobs.entities.RuneStrike;
@@ -27,7 +28,7 @@ final class ElectricChain {
     private ElectricChain() {
     }
 
-    /** Chains on from {@code first}, which the spell just hit for {@code damage}; nothing when it is not soaked. */
+    /** Chains on from {@code first}, just hit by dice averaging {@code damage}; nothing when it is not soaked. */
     static void from(LivingEntity first, float damage, RuneHit hit) {
         if (!first.hasStatusEffect(StatusEffectType.SOAKED)) return;
         List<LivingEntity> creatures = hit.creatures();
@@ -40,8 +41,8 @@ final class ElectricChain {
             visited.add(next);
             damage *= RUNE_ELECTRIC_CHAIN_FALLOFF;
             float healthBefore = next.getHealth();
-            ProjectileDamage.deal(hit.world(), hit.creditPlayerId(), next, damage, LivingEntity.DamageSource.ARCANE,
-                    LivingEntity.CHAIN_JUMP);
+            ProjectileDamage.deal(hit.world(), hit.creditPlayerId(), next, CombatRolls.spell(damage, 0),
+                    LivingEntity.DamageSource.ARCANE, LivingEntity.CHAIN_JUMP);
             // A jump onto a creature still invulnerable from the last one runs on, but shows nothing: a spell striking
             // a crowd starts a chain from everyone in it.
             if (next.getHealth() < healthBefore) showArc(hit.world(), at, next);

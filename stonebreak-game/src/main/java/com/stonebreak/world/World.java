@@ -144,6 +144,8 @@ public class World {
     private final com.stonebreak.blocks.campfire.CampfireRegistry campfireRegistry;
     /** Goblin camps in this world; only ever populated on authoritative worlds. */
     private final com.stonebreak.mobs.goblin.camp.CampRegistry goblinCamps;
+    /** Dire Vulture nests in this world; only ever populated on authoritative worlds. */
+    private final com.stonebreak.mobs.vulture.nest.VultureNestRegistry vultureNests;
     // Per-world crafting-table grids (issue #307), same two-world split as the furnaces.
     private final com.stonebreak.blocks.workbench.WorkbenchStateRegistry workbenchRegistry =
             new com.stonebreak.blocks.workbench.WorkbenchStateRegistry();
@@ -474,6 +476,8 @@ public class World {
         this.campfireRegistry = new com.stonebreak.blocks.campfire.CampfireRegistry(smelting);
         // Eager: it must be the fires' anchor before the first cube carrying a camp installs.
         this.goblinCamps = new com.stonebreak.mobs.goblin.camp.CampRegistry(this);
+        // Eager too: it listens for the cubes that carry its nests.
+        this.vultureNests = new com.stonebreak.mobs.vulture.nest.VultureNestRegistry(this);
         this.snowLayerManager.setMutationListener((x, y, z, layers) -> {
             invalidatePhysicsCell(x, y, z);
             Cube cube = getCubeAt(x, y, z);
@@ -875,6 +879,7 @@ public class World {
                 return;
             }
             saveBlockStates();
+            vultureNests.saveLedger();
             stream.saveAll();
             // The owner thread may have registered a state id (and written it into a cube the save just
             // encoded) while the store saved: write the table again when it grew.
@@ -963,6 +968,7 @@ public class World {
         furnaceRegistry.tick(this, deltaTime);
         campfireRegistry.tick(this, deltaTime);
         goblinCamps.tick(deltaTime);
+        vultureNests.tick(deltaTime);
     }
 
     /**
@@ -1969,6 +1975,7 @@ public class World {
                 // Table before the records that reference it; stream close = save everything + store flush.
                 synchronized (commitLock) {
                     saveBlockStates();
+                    vultureNests.saveLedger();
                     stream.close();
                 }
             } else {

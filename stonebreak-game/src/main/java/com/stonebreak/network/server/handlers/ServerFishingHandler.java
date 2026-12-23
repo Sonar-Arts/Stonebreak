@@ -81,7 +81,7 @@ public final class ServerFishingHandler {
     }
 
     /**
-     * Retires bobbers whose owner left (or was replaced by a reconnect) and forgets bobbers
+     * Retires bobbers whose owner left (or was replaced by a reconnect) or was carried off, and forgets bobbers
      * that are gone from the world, reeling the owner's rods back in so the client's rod
      * never stays "cast" with nothing on the line.
      */
@@ -90,7 +90,7 @@ public final class ServerFishingHandler {
         while (it.hasNext()) {
             Cast c = it.next().getValue();
             boolean ownerHere = ctx.player(c.owner().playerId()) == c.owner();
-            if (ownerHere && c.bobber().isAlive()) {
+            if (ownerHere && c.bobber().isAlive() && !c.owner().isConstrained()) {
                 continue;
             }
             c.bobber().setAlive(false);

@@ -1,9 +1,7 @@
 package com.stonebreak.items;
 
 import com.stonebreak.gameplay.SboGameplay;
-import com.stonebreak.format.sbo.SBOFormat;
 import com.stonebreak.items.registry.ItemRegistry;
-import com.stonebreak.items.weapon.WeaponRules;
 
 import java.util.Collection;
 import java.util.Collections;
@@ -119,6 +117,13 @@ public final class ItemType implements Item {
     public static final ItemType COOKED_CHICKEN = fromRegistry("stonebreak:cooked_chicken", "COOKED_CHICKEN");
     public static final ItemType RAW_GOOSE = fromRegistry("stonebreak:raw_goose", "RAW_GOOSE");
     public static final ItemType COOKED_GOOSE = fromRegistry("stonebreak:cooked_goose", "COOKED_GOOSE");
+
+    public static final ItemType RAW_VULTURE = fromRegistry("stonebreak:raw_vulture", "RAW_VULTURE");
+    public static final ItemType COOKED_VULTURE = fromRegistry("stonebreak:cooked_vulture", "COOKED_VULTURE");
+
+    /** Off a Dire Vulture and out of its nest (mobs.vulture). */
+    public static final ItemType VULTURE_FEATHER = fromRegistry("stonebreak:vulture_feather", "VULTURE_FEATHER");
+    public static final ItemType BONE = fromRegistry("stonebreak:bone", "BONE");
 
     // ----- SBO state name constants for the wooden bucket. ----------------
 
@@ -332,13 +337,6 @@ public final class ItemType implements Item {
     /** Health restored by eating this item; zero when it is not edible. See {@link FoodRules}. */
     public float getHealAmount() {
         return FoodRules.heal(this);
-    }
-
-    /**
-     * Returns the base melee damage this item deals when used to attack.
-     */
-    public float getDamage() {
-        return WeaponRules.statsFor(this).damage();
     }
 
     /**

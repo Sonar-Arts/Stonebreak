@@ -53,12 +53,14 @@ public final class DocumentHudCapture implements MigrationGate.Renderer {
         public final UiDocumentView view;
         final MasonryUI masonry;
         final float scale;
+        /** The HUD's clock, which only a test moves. */
+        public double seconds;
 
         public Stage(SbuiArchive sbui, int w, int h, float scale, HudFixtures.Hud hud) throws Exception {
             raster = new UiRaster(w, h, scale);
             this.scale = scale;
             this.hud = hud;
-            host = new GameUiHost(services(hud), MultiplayerSession.Mode.SINGLEPLAYER);
+            host = new GameUiHost(services(hud, () -> seconds), MultiplayerSession.Mode.SINGLEPLAYER);
             providers = new GameDrawProviders(null, raster.backend()::getMinecraftTypeface, hud::player);
             view = GameUiDocuments.openBound(sbui, Map.of(), raster.backend()::getMinecraftTypeface,
                 providers.providers(), host.host(), null, new GameUiScriptServices(null), UiLayer.HUD);
@@ -95,6 +97,10 @@ public final class DocumentHudCapture implements MigrationGate.Renderer {
     }
 
     public static GameUiHost.Services services(HudFixtures.Hud hud) {
+        return services(hud, () -> 0);
+    }
+
+    static GameUiHost.Services services(HudFixtures.Hud hud, java.util.function.DoubleSupplier seconds) {
         return new GameUiHost.Services() {
             @Override public void resume() { }
             @Override public void openStatistics() { }
@@ -109,6 +115,7 @@ public final class DocumentHudCapture implements MigrationGate.Renderer {
             @Override public Inventory inventory() { return hud.inventory(); }
             @Override public Player hudPlayer() { return hud.player(); }
             @Override public HotbarScreen hotbarScreen() { return hud.hotbar(); }
+            @Override public double hudSeconds() { return seconds.getAsDouble(); }
         };
     }
 

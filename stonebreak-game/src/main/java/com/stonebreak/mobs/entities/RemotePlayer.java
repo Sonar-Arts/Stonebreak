@@ -293,7 +293,9 @@ public class RemotePlayer extends LivingEntity {
         // speeds its own draw; the estimate only shapes this body's pose).
         bowDrawSeconds = com.stonebreak.network.packet.player.PlayerStateFlags.has(stateFlags,
                 com.stonebreak.network.packet.player.PlayerStateFlags.DRAWING_BOW) ? bowDrawSeconds + deltaTime : 0f;
-        poseInputs.set(stateFlags, horizontalSpeed, getVehicle() != null, getHeadYaw(), getHeadPitch())
+        // Held in talons they hang; only in a boat do they sit.
+        boolean sitting = getVehicle() != null && !getVehicle().isCaptor();
+        poseInputs.set(stateFlags, horizontalSpeed, sitting, getHeadYaw(), getHeadPitch())
                 .held(com.stonebreak.items.held.HeldKind.of(heldItem).graphValue(),
                         bowDrawSeconds / com.stonebreak.player.combat.BowController.DRAW_DURATION);
         poseInputs.sleeping = sleepBed() != null;

@@ -19,7 +19,6 @@ class WeaponRulesTest {
         WeaponStats sword = WeaponRules.statsFor(ItemType.SWORD);
         assertEquals(WeaponGroup.ONE_HANDED, sword.group());
         assertEquals(DamageType.SLASHING, sword.damageType());
-        assertEquals(6.0f, sword.damage());
     }
 
     @Test
@@ -37,11 +36,20 @@ class WeaponRulesTest {
     }
 
     @Test
-    void shippedDamageIsPreserved() {
-        assertEquals(4.0f, ItemType.WAR_AXE.getDamage());
-        assertEquals(4.0f, ItemType.WOODEN_AXE.getDamage());
-        assertEquals(5.0f, ItemType.STONE_AXE.getDamage());
-        assertEquals(2.0f, ItemType.STONE_PICKAXE.getDamage());
+    void shippedDice() {
+        assertEquals("1d2", WeaponStats.UNARMED.dice().toString());
+        assertEquals("1d4", dice("stonebreak:dagger"));
+        assertEquals("1d6", dice("stonebreak:staff"));
+        assertEquals("1d6", dice("stonebreak:sword"));
+        assertEquals("1d10", dice("stonebreak:patty_smacker"));
+        assertEquals("1d12", dice("stonebreak:war_axe"));
+        assertEquals("1d8", WeaponRules.statsFor(ItemType.WOODEN_AXE).dice().toString());
+        assertEquals("1d8+1", WeaponRules.statsFor(ItemType.STONE_AXE).dice().toString());
+        assertEquals("1d4+1", WeaponRules.statsFor(ItemType.STONE_PICKAXE).dice().toString());
+    }
+
+    private static String dice(String objectId) {
+        return WeaponRules.statsFor(ItemType.getByObjectId(objectId)).dice().toString();
     }
 
     @Test

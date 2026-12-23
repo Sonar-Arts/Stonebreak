@@ -47,6 +47,9 @@ final class HotbarSelector {
         }
         Player player = Game.getPlayer();
         if (player != null && player.getInventory() != null) {
+            if (index != current() && player.getConstrained().refuses(player)) {
+                return; // held in talons: the hotbar is locked
+            }
             player.getInventory().setSelectedHotbarSlotIndex(index);
         }
     }

@@ -116,7 +116,7 @@ abstract class VestigeBehavior implements Behavior {
         Vector3f direction = new Vector3f((float) (target.x - origin.x),
                 (float) (target.y + PlayerLocator.CHEST_HEIGHT - origin.y), (float) (target.z - origin.z)).normalize();
         manager.addEntity(new WillOWispOrb(context.world(), origin, direction, vestige.lockedTargetPlayerId(),
-                tuning().orbDamage(), tuning().orbBurnSeconds(), tuning().orbBurnDps()));
+                tuning().orbDice(), tuning().orbBurnSeconds(), tuning().orbBurnDps()));
     }
 
     /**

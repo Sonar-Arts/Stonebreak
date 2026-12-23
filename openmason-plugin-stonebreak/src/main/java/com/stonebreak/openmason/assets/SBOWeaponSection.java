@@ -1,8 +1,8 @@
 package com.stonebreak.openmason.assets;
 
+import com.stonebreak.gameplay.DamageDice;
 import com.stonebreak.gameplay.SboGameplay;
 import com.openmason.main.systems.menus.dialogs.EditorWidgets;
-import com.stonebreak.format.sbo.SBOFormat;
 import com.openmason.main.systems.themes.utils.ThemedWidgets;
 import imgui.ImGui;
 import imgui.type.ImBoolean;
@@ -28,7 +28,7 @@ public class SBOWeaponSection {
     private final ImBoolean enabled = new ImBoolean(false);
     private final ImString group = new ImString(64);
     private final ImString damageType = new ImString(64);
-    private final ImFloat damage = new ImFloat(1.0f);
+    private final ImString dice = new ImString(16);
     private final ImFloat swingSeconds = new ImFloat(0.5f);
     private final Runnable onDirty;
 
@@ -40,7 +40,7 @@ public class SBOWeaponSection {
         enabled.set(data != null);
         group.set(data != null ? data.group() : "");
         damageType.set(data != null ? data.damageType() : "");
-        damage.set(data != null ? data.damage() : 1.0f);
+        dice.set(data != null ? data.dice().toString() : "1d6");
         swingSeconds.set(data != null ? data.swingSeconds() : 0.5f);
     }
 
@@ -50,7 +50,7 @@ public class SBOWeaponSection {
      */
     public SboGameplay.WeaponData toWeaponData() {
         if (!enabled.get()) return null;
-        return new SboGameplay.WeaponData(group.get(), damageType.get(), damage.get(), swingSeconds.get());
+        return new SboGameplay.WeaponData(group.get(), damageType.get(), DamageDice.parse(dice.get()), swingSeconds.get());
     }
 
     /** {@code null} when the form can be saved; otherwise the first blocking problem. */
@@ -58,7 +58,11 @@ public class SBOWeaponSection {
         if (!enabled.get()) return null;
         if (group.get().isBlank()) return "Weapon: a weapon group is required (e.g. one_handed)";
         if (damageType.get().isBlank()) return "Weapon: a damage type is required (e.g. slashing)";
-        if (!(damage.get() >= 0f)) return "Weapon: damage must be 0 or more";
+        try {
+            DamageDice.parse(dice.get());
+        } catch (IllegalArgumentException ex) {
+            return "Weapon: damage dice must look like 1d8 or 1d8+1";
+        }
         if (!(swingSeconds.get() > 0f)) return "Weapon: swing time must be greater than 0";
         return null;
     }
@@ -74,15 +78,13 @@ public class SBOWeaponSection {
 
         ThemedWidgets.sectionLabel("Strength");
         ImGui.pushItemWidth(EditorWidgets.NUMERIC_ID_WIDTH);
-        if (ImGui.inputFloat("Damage", damage, 0.5f, 1f, "%.1f")) {
-            if (damage.get() < 0f) damage.set(0f);
-            onDirty.run();
-        }
+        if (ImGui.inputTextWithHint("Damage Dice", "e.g. 1d8+1", dice)) onDirty.run();
         if (ImGui.inputFloat("Swing Seconds", swingSeconds, 0.05f, 0.1f, "%.2f")) {
             if (swingSeconds.get() < 0.05f) swingSeconds.set(0.05f);
             onDirty.run();
         }
         ImGui.popItemWidth();
+        ImGui.textDisabled("Dice rolled per hit, plus a flat bonus; a critical hit doubles the dice.");
         ImGui.textDisabled("Seconds between hits for a Trained wielder; other ranks scale it.");
     }
 

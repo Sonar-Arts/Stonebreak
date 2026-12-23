@@ -51,7 +51,8 @@ public class EntitySightingTracker {
         for (LivingEntity entity : entityManager.getLivingEntities()) {
             EntityType type = entity.getType();
             if (type != EntityType.COW && type != EntityType.SHEEP && type != EntityType.CHICKEN
-                    && type != EntityType.GOBLIN && type != EntityType.VESTIGE) continue;
+                    && type != EntityType.GOBLIN && type != EntityType.VESTIGE
+                    && type != EntityType.DIRE_VULTURE && type != EntityType.DIRE_VULTURE_CHICK) continue;
             // A veiled vestige is a pair of eyes in the fog, not a sighting.
             if (entity.hasStatusEffect(com.stonebreak.mobs.entities.status.StatusEffectType.VEILED)) continue;
 
@@ -79,7 +80,7 @@ public class EntitySightingTracker {
             case COW -> entity instanceof Cow cow ? cow.getTextureVariant() : "default";
             case SHEEP -> entity instanceof com.stonebreak.mobs.sheep.Sheep sheep
                 ? sheep.getTextureVariant() : "default";
-            case CHICKEN, GOBLIN, VESTIGE -> "default";
+            case CHICKEN, GOBLIN, VESTIGE, DIRE_VULTURE, DIRE_VULTURE_CHICK -> "default";
             default -> null;
         };
     }

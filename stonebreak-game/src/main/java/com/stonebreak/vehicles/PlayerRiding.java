@@ -12,6 +12,8 @@ import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.joml.Vector3f;
 
+import java.util.List;
+
 /**
  * The local player's side of riding. Boarding is the server's call: a right-click asks for a
  * seat, and the player sits once the boat's replicated seats name it. While seated the player
@@ -21,6 +23,10 @@ import org.joml.Vector3f;
  *
  * <p>Getting out is predicted: the player stands up at once and the stale seat token that may
  * still name it for a moment is ignored.
+ *
+ * <p>A {@linkplain Rideable#isCaptor() captor} asks nobody: once its seat names the player they hang
+ * from it, whatever they were doing, until the seat names them no more or the captor is gone. They
+ * are let go where they are, falling.
  */
 public final class PlayerRiding {
 
@@ -50,9 +56,20 @@ public final class PlayerRiding {
     private float resumeAge;
     /** The pending board request is the saved seat's: hold still until it is answered. */
     private boolean resumedBoard;
+    /** What holds the player against their will, or null. */
+    private Rideable captor;
+    /** The captor they got away from before its seat stopped naming them (death, a teleport). */
+    private Rideable escapedFrom;
+    private float escapedAge;
 
+    /** Seated in a boat. */
     public boolean isRiding() {
         return boat != null;
+    }
+
+    /** Held in something's talons: the one source of truth for the local player being constrained. */
+    public boolean isCaptive() {
+        return captor != null;
     }
 
     public Dinghy getVehicle() {
@@ -67,14 +84,17 @@ public final class PlayerRiding {
         return boat != null && seat == Dinghy.DRIVER_SEAT;
     }
 
-    /** Body facing (model space) while seated. */
+    /** Body facing (model space) while seated or held. */
     public float seatYaw() {
+        if (captor != null) {
+            return captor.seatYaw(0);
+        }
         return boat != null ? boat.seatYaw(seat) : 0f;
     }
 
     /** Ask the server for a seat in {@code dinghy}. */
     public void requestBoard(Dinghy dinghy) {
-        if (boat != null || dinghy == null || dinghy.getNetworkId() < 0) {
+        if (boat != null || captor != null || dinghy == null || dinghy.getNetworkId() < 0) {
             return;
         }
         pending = dinghy;
@@ -115,14 +135,18 @@ public final class PlayerRiding {
     }
 
     /**
-     * One tick, before the player's own physics. Returns true while seated — the caller then
-     * skips gravity/collision; the player is already on its seat.
+     * One tick, before the player's own physics. Returns true while seated or held — the caller
+     * then skips gravity/collision; the player is already on its seat.
      */
     public boolean tick(Player player, float dt) {
         int me = MultiplayerSession.localPlayerId();
+        EntityManager entities = Game.getEntityManager();
+        if (tickHeld(player, entities != null ? entities.getAllEntities() : List.of(), me, dt)) {
+            return true;
+        }
         if (leftBoat != null) {
             leftAge += dt;
-            if (leftAge > LEAVE_GRACE || seatNaming(leftBoat, me) < 0) {
+            if (leftAge > LEAVE_GRACE || Rideable.seatNaming(leftBoat, me) < 0) {
                 leftBoat = null;
             }
         }
@@ -137,7 +161,7 @@ public final class PlayerRiding {
         }
         if (pending != null) {
             pendingAge += dt;
-            int s = seatNaming(pending, me);
+            int s = Rideable.seatNaming(pending, me);
             if (s >= 0 && pending != leftBoat) {
                 boat = pending;
                 seat = s;
@@ -161,7 +185,7 @@ public final class PlayerRiding {
             requestDismount(player);
             return false;
         }
-        int s = seatNaming(boat, me);
+        int s = Rideable.seatNaming(boat, me);
         if (!boat.isAlive() || s < 0) {
             standUp(player); // the server stood us up: the boat broke, or someone else took the seat
             return false;
@@ -199,8 +223,97 @@ public final class PlayerRiding {
         return true;
     }
 
+    // ─── Held against their will ─────────────────────────────────────────────
+
+    /**
+     * Follows the captors' replicated seats: hangs the player from the one that names them, lets
+     * them drop when none does. Returns whether they are held.
+     */
+    boolean tickHeld(Player player, List<Entity> entities, int me, float dt) {
+        if (escapedFrom != null) {
+            escapedAge += dt;
+            if (escapedAge > LEAVE_GRACE || Rideable.seatNaming(escapedFrom, me) < 0) {
+                escapedFrom = null;
+            }
+        }
+        Rideable holder = captorNaming(entities, me, escapedFrom);
+        if (holder == null) {
+            if (captor != null) {
+                drop(player);
+            }
+            return false;
+        }
+        if (captor == null) {
+            if (boat != null) {
+                leaveBoat();
+            }
+            pending = null;
+            resumeAt = null;
+            captor = holder;
+            player.getConstrained().onSeized(player);
+        }
+        captor = holder;
+        // Bring the captor to this frame first (the manager interpolates later), or the player trails it.
+        if (captor instanceof Entity body && body.getInterpolator() != null) {
+            body.getInterpolator().apply(body);
+        }
+        Vector3d grip = captor.seatPosition(0, new Vector3d());
+        player.setPosition(grip.x, grip.y + RiderSystem.playerOffset(captor), grip.z);
+        player.getVelocity().zero();
+        player.setOnGround(false);
+        return true;
+    }
+
+    /**
+     * The player is out of the captor's hold before its seat says so: they died, or something else
+     * moved them. Its stale seat is not believed again for a moment. Nothing when they are not held.
+     */
+    public void escape(Player player) {
+        if (captor == null) {
+            return;
+        }
+        escapedFrom = captor;
+        escapedAge = 0f;
+        drop(player);
+    }
+
+    /** The player is being moved to {@code (x, y, z)}: far enough away, that ends any hold on them. */
+    public void onTeleport(Player player, double x, double y, double z) {
+        if (captor != null && Rideable.isBeyond(captor, x, y, z)) {
+            escape(player);
+        }
+    }
+
+    /** Lets the player go in place: they fall from here. */
+    private void drop(Player player) {
+        captor = null;
+        player.getVelocity().zero();
+        // A slot picked just as the talons closed was refused by the server: say which one it is.
+        MultiplayerSession.sendHotbarSelect(player.getInventory().getSelectedHotbarSlotIndex());
+    }
+
+    /** The captor among {@code entities} whose seat names player {@code me}, {@code ignored} aside, or null. */
+    private static Rideable captorNaming(List<Entity> entities, int me, Rideable ignored) {
+        if (me < 0) {
+            return null;
+        }
+        for (Entity e : entities) {
+            if (e instanceof Rideable r && r.isCaptor() && r != ignored && r.isAlive()
+                    && Rideable.seatNaming(r, me) >= 0) {
+                return r;
+            }
+        }
+        return null;
+    }
+
     /** Leaves the seat locally and puts the player beside the boat (or on it, when walled in). */
     private void standUp(Player player) {
+        Vector3d spot = exitSpot(leaveBoat(), Game.getWorld());
+        player.teleport(spot.x, spot.y, spot.z);
+    }
+
+    /** Gives the seat up locally; returns the boat left. */
+    private Dinghy leaveBoat() {
         Dinghy from = boat;
         if (from.isLocallyControlled()) {
             from.setLocallyControlled(false);
@@ -210,8 +323,7 @@ public final class PlayerRiding {
         input = OarInput.IDLE;
         leftBoat = from;
         leftAge = 0f;
-        Vector3d spot = exitSpot(from, Game.getWorld());
-        player.teleport(spot.x, spot.y, spot.z);
+        return from;
     }
 
     /** Beside the hull (left, then right), else standing on it. */
@@ -256,17 +368,5 @@ public final class PlayerRiding {
             }
         }
         return best;
-    }
-
-    private static int seatNaming(Dinghy dinghy, int playerId) {
-        if (playerId < 0) {
-            return -1;
-        }
-        for (int s = 0; s < dinghy.seatCount(); s++) {
-            if (SeatToken.playerId(dinghy.seatToken(s)) == playerId) {
-                return s;
-            }
-        }
-        return -1;
     }
 }

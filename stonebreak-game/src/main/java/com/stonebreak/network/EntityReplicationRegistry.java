@@ -93,6 +93,8 @@ public final class EntityReplicationRegistry {
             case GOOSE -> new Goose(world, pos);
             case GOBLIN -> new Goblin(world, pos, GoblinLoadout.decode(metadata));
             case VESTIGE -> new com.stonebreak.mobs.vestige.Vestige(world, pos);
+            case DIRE_VULTURE -> new com.stonebreak.mobs.vulture.DireVulture(world, pos);
+            case DIRE_VULTURE_CHICK -> new com.stonebreak.mobs.vulture.VultureChick(world, pos);
             case BLOCK_DROP -> {
                 BlockType bt = BlockType.getById(parseInt(metadata, 0));
                 yield new BlockDrop(world, pos, bt != null ? bt : BlockType.AIR);

@@ -20,6 +20,11 @@ public record ModelBounds(float minX, float maxX, float minY, float maxY, float 
     /** Measured once per model variant; an absent value means no model is registered. */
     private static final Map<String, Optional<ModelBounds>> CACHE = new ConcurrentHashMap<>();
 
+    /** Forgets every measured model: the registry reloaded, and one that was missing may be there now. */
+    public static void invalidate() {
+        CACHE.clear();
+    }
+
     /** The bounds of the registered SBE model {@code objectId} in {@code variant}, or null without one. */
     public static ModelBounds of(String objectId, String variant) {
         if (objectId == null) {

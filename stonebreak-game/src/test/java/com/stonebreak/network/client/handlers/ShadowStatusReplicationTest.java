@@ -155,7 +155,7 @@ class ShadowStatusReplicationTest {
 
             // A damage hit is forwarded with its kind and shows nothing until the server answers.
             cow.damage(2f, LivingEntity.DamageSource.PLAYER, com.stonebreak.mobs.entities.HitKind.MELEE);
-            session.verify(() -> MultiplayerSession.onLocalEntityDamage(eq(cow), eq(2f),
+            session.verify(() -> MultiplayerSession.onLocalEntityDamage(eq(cow), eq(com.stonebreak.items.weapon.DamageRoll.plain(2f)),
                     eq(LivingEntity.DamageSource.PLAYER), eq(LivingEntity.DamageSource.PLAYER.defaultDamageType()),
                     eq(com.stonebreak.mobs.entities.HitKind.MELEE)));
             assertEquals(cow.getMaxHealth(), cow.getHealth());

@@ -1,6 +1,8 @@
 package com.stonebreak.mobs.entities;
 
 import com.stonebreak.mobs.sbe.SbeEntityRegistry;
+import com.stonebreak.player.combat.magic.runes.RuneEffect;
+import com.stonebreak.player.combat.magic.runes.RuneType;
 import com.stonebreak.world.World;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
@@ -16,10 +18,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * Arrows and fire bolts hit a creature anywhere on its body, at any draw strength, on the
+ * Arrows, fire bolts and rune bolts hit a creature anywhere on its body, at any draw strength, on the
  * server's 20 Hz tick.
  *
- * <p>Both used to test a radius around the entity's position — its feet — so a goblin's chest
+ * <p>All three used to test a radius around the entity's position — its feet — so a goblin's chest
  * and every chicken's head were unhittable, and a full-draw arrow (2.25 blocks per tick)
  * skipped clean past most mobs between ticks.
  */
@@ -93,6 +95,41 @@ class ProjectileHitTest {
         assertEquals(List.of(), misses);
     }
 
+    private static boolean runeBoltHits(Range r, float startX, float y) {
+        RuneBolt bolt = new RuneBolt(r.world(), new Vector3d(startX, y, 0f), new Vector3f(1f, 0f, 0f),
+                RuneEffect.bolt(RuneType.FIRE, 4.5f, 12f, 0));
+        float before = r.mob().getHealth();
+        for (int i = 0; i < 40 && bolt.isAlive(); i++) {
+            bolt.update(TICK);
+        }
+        return r.mob().getHealth() < before;
+    }
+
+    @Test
+    void runeBoltsHitEveryPartOfEveryCreature() {
+        List<String> misses = new ArrayList<>();
+        for (EntityType type : EntityType.GLOSSARY_TYPES) {
+            for (float fraction : BODY_HEIGHTS) {
+                Range r = range(type);
+                if (!runeBoltHits(r, -4f, bodyHeight(r.mob(), fraction))) {
+                    misses.add(type + " at " + fraction + " of its height");
+                }
+            }
+        }
+        assertEquals(List.of(), misses);
+    }
+
+    /** A rune bolt is a ball a quarter block across: its edge brushing the top of a model is a hit. */
+    @Test
+    void aRuneBoltBrushingTheTopOfAModelHitsIt() {
+        for (EntityType type : EntityType.GLOSSARY_TYPES) {
+            Range r = range(type);
+            float top = (float) r.mob().getHitBox().maxY;
+            assertTrue(runeBoltHits(r, -4f, top + 0.1f), type + " brushed");
+            assertTrue(!runeBoltHits(range(type), -4f, top + 0.2f), type + " hit by a bolt flying clear of it");
+        }
+    }
+
     @Test
     void fireBoltsHitEveryPartOfEveryCreature() {
         List<String> misses = new ArrayList<>();
@@ -139,6 +176,7 @@ class ProjectileHitTest {
             float overhead = (float) (r.mob().getHitBox().maxY + 0.5f);
             assertTrue(!arrowHits(r, -6f, overhead, 45f), type + " hit by an arrow passing overhead");
             assertTrue(!boltHits(r, -4f, overhead), type + " hit by a bolt passing overhead");
+            assertTrue(!runeBoltHits(r, -4f, overhead), type + " hit by a rune bolt passing overhead");
         }
     }
 }

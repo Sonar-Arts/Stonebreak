@@ -44,7 +44,20 @@ public enum MobBehaviorState {
     /** One-shot claw swipe. */
     SCRATCH,
     /** One-shot coming apart into smoke; the mob is gone when it ends. */
-    DISSOLVE;
+    DISSOLVE,
+    /** Airborne on still wings, soaring (the Dire Vulture on the lookout). */
+    GLIDING,
+    /** Stooping on prey, talons first. */
+    SWOOP,
+    /** Flying heavily with prey in the talons. */
+    CARRY,
+    /** One-shot jab of the beak (a Dire Vulture chick). */
+    PECK,
+    /** Beats its wings, then draws up tall with them spread, warning off whoever comes near (a Dire Vulture at
+     * its nest); played once from the start of the warning. */
+    THREAT,
+    /** Asleep where it sits (a Dire Vulture chick while its parent stands guard). */
+    SLEEPING;
 
     /**
      * Whether the state's clip plays through once rather than looping. One-shot clips are sampled
@@ -53,7 +66,8 @@ public enum MobBehaviorState {
     public boolean isOneShot() {
         return switch (this) {
             case WING_FLAP, STAB, SMASH, DRAW_BOW, RELEASE_BOW,
-                 PEEK, JERK_BACK, WOOSH, CAST, SCRATCH, DISSOLVE -> true;
+                 PEEK, JERK_BACK, WOOSH, CAST, SCRATCH, DISSOLVE, PECK,
+                 THREAT -> true; // the wing beats come once, then the spread is held
             default -> false;
         };
     }

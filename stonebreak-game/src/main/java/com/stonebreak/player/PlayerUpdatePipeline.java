@@ -55,6 +55,7 @@ final class PlayerUpdatePipeline {
     void update() {
         updateDamageFeedback();
         if (c.health.isDead()) {
+            player.getRiding().escape(player); // nothing holds the dead
             c.deathHandler.processDeathIfNeeded();
             return;
         }
@@ -63,8 +64,10 @@ final class PlayerUpdatePipeline {
 
         // Don't fall through terrain that hasn't streamed in yet (async client render world). If
         // the chunk under us isn't rendered — an empty placeholder, or not arrived — hold
-        // position instead of dropping into the void. Flight/spectator move freely (no fall).
-        if (!c.flight.isFlying() && !c.spectator.isActive() && !isGroundChunkReady()) {
+        // position instead of dropping into the void. Flight/spectator move freely (no fall), and
+        // whoever is carried has no fall to stop.
+        if (!c.flight.isFlying() && !c.spectator.isActive() && !player.getRiding().isCaptive()
+                && !isGroundChunkReady()) {
             state.getVelocity().set(0f, 0f, 0f);
             Vector3d hp = state.getPosition();
             camera.setPosition(hp.x, hp.y + com.stonebreak.player.PlayerCharacter.get().eyeHeight(), hp.z);
@@ -72,12 +75,14 @@ final class PlayerUpdatePipeline {
         }
 
         c.health.updateSpawnProtection(dt, state.isOnGround());
-        // Seated: the vehicle carries the body (and, rowing, the player moves the vehicle).
-        boolean seated = player.getRiding().tick(player, dt);
-        if (!seated) {
+        // Carried: a vehicle has the body, sitting in it (and, rowing, the player moves the vehicle)
+        // or hanging from its talons.
+        boolean carried = player.getRiding().tick(player, dt);
+        boolean seated = carried && !player.getRiding().isCaptive();
+        if (!carried) {
             updateBodyPhysics(dt);
         } else {
-            c.swimming.updateWaterState(); // boarded from a swim: the eyes are dry now
+            c.swimming.updateWaterState(); // carried out of a swim: the eyes are dry now
             Game.getSoundSystem().setEnvironmentGain(1.0f);
             Game.getSoundSystem().setEnvironmentLowPass(0f);
         }
@@ -119,8 +124,8 @@ final class PlayerUpdatePipeline {
                 com.stonebreak.network.MultiplayerSession.localPlayerId()));
         boolean sleeping = bed != null;
         player.nightRestTick(dt);
-        bodyAnimation.orient(dt, state.getVelocity(), camera.getFront(), seated || sleeping,
-                sleeping ? bed.yaw() : seated ? player.getRiding().seatYaw() : 0f);
+        bodyAnimation.orient(dt, state.getVelocity(), camera.getFront(), carried || sleeping,
+                sleeping ? bed.yaw() : carried ? player.getRiding().seatYaw() : 0f);
         bodyAnimation.setGesture(player.gesture());
         bodyAnimation.animate(dt, player.stateFlags(), player.getHorizontalSpeed(), seated, sleeping,
                 player.getThirdPersonHeadYaw(), player.getThirdPersonHeadPitch(),
@@ -132,7 +137,7 @@ final class PlayerUpdatePipeline {
             com.stonebreak.audio.AudioSpace.setListener(Game.getSoundSystem(), p, camera.getFront(), camera.getUp());
         }
 
-        c.fallDamage.update(c.flight.isFlying() || seated);
+        c.fallDamage.update(c.flight.isFlying() || carried); // a fall starts where they are let go
         // Cactus contact: eighth heart every 0.5 s while a spiky cell touches the
         // body — same flight gate as fall damage, next to it in the sequence.
         c.cactusContact.update(dt, c.flight.isFlying());

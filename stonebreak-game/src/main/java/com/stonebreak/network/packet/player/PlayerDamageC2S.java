@@ -16,9 +16,11 @@ import io.netty.buffer.ByteBuf;
  * @param sourceOrdinal  ordinal of {@code LivingEntity.DamageSource}
  * @param typeOrdinal    ordinal of {@code DamageType}
  * @param hitKind        {@code HitKind} wire id (MELEE / ABILITY)
+ * @param crit            whether the client rolled a critical hit: the server caps {@code amount} at what
+ *                        such a roll can deal, and echoes it in {@code KillCreditS2C}
  */
 public record PlayerDamageC2S(int targetPlayerId, float amount, byte sourceOrdinal, byte typeOrdinal,
-                              byte hitKind) implements Packet {
+                              byte hitKind, boolean crit) implements Packet {
 
     public static final PacketCodec<PlayerDamageC2S> CODEC = new PacketCodec<>() {
         @Override
@@ -28,12 +30,13 @@ public record PlayerDamageC2S(int targetPlayerId, float amount, byte sourceOrdin
             out.writeByte(p.sourceOrdinal());
             out.writeByte(p.typeOrdinal());
             out.writeByte(p.hitKind());
+            out.writeBoolean(p.crit());
         }
 
         @Override
         public PlayerDamageC2S decode(ByteBuf in) {
             return new PlayerDamageC2S(in.readInt(), in.readFloat(), in.readByte(), in.readByte(),
-                    in.readByte());
+                    in.readByte(), in.readBoolean());
         }
     };
 }

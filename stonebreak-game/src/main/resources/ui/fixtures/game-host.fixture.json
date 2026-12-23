@@ -24,6 +24,7 @@
     "hud": "stonebreak:hud",
     "hearts": "stonebreak:hud",
     "hurt": "stonebreak:hud",
+    "constrained": "stonebreak:hud",
     "crosshair": "stonebreak:crosshair",
     "worldMarkers": "stonebreak:world.hud",
     "stealth": "stonebreak:world.hud",
@@ -745,6 +746,13 @@
       "flash": 0.8,
       "lowHealth": 0,
       "vignette": 0.8
+    },
+    "constrained": {
+      "held": false,
+      "talons": false,
+      "shake": 0,
+      "sway": 0,
+      "message": 0
     },
     "crosshair": {
       "style": "SIMPLE_CROSS",

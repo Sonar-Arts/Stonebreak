@@ -349,7 +349,7 @@ public abstract class Entity implements com.stonebreak.mobs.sbe.MountHost {
 
     /**
      * Discrete visual state a non-mob entity replicates through {@code EntityAnimS2C} (a fire
-     * bolt's impact), or null. Mobs replicate their AI behaviour state instead.
+     * bolt's impact), or null. Mobs replicate their AI behaviour state instead, unless they say more here.
      */
     public String networkVisualState() { return null; }
 
@@ -404,6 +404,14 @@ public abstract class Entity implements com.stonebreak.mobs.sbe.MountHost {
             return point.x() >= minX && point.x() <= maxX &&
                    point.y() >= minY && point.y() <= maxY &&
                    point.z() >= minZ && point.z() <= maxZ;
+        }
+
+        /** How far {@code point} is from the nearest part of this box: 0 inside it. */
+        public double distanceTo(Vector3dc point) {
+            double dx = Math.max(0.0, Math.max(minX - point.x(), point.x() - maxX));
+            double dy = Math.max(0.0, Math.max(minY - point.y(), point.y() - maxY));
+            double dz = Math.max(0.0, Math.max(minZ - point.z(), point.z() - maxZ));
+            return Math.sqrt(dx * dx + dy * dy + dz * dz);
         }
 
         /** This box grown by {@code margin} on every side. */

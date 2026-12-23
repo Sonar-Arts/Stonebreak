@@ -46,6 +46,9 @@ final class WorldMouseHandler {
         }
 
         if (action == GLFW_PRESS) {
+            if (player.getConstrained().refuses(player)) {
+                return; // held in talons: no swing, no use, no sorting
+            }
             if (button == GLFW_MOUSE_BUTTON_LEFT) {
                 handleAttack(player);
             } else if (button == GLFW_MOUSE_BUTTON_RIGHT) {

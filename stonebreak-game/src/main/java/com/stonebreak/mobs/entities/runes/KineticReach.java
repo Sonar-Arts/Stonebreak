@@ -14,13 +14,13 @@ public final class KineticReach {
     }
 
     /**
-     * {@code damage} after the way it came, when Kinetic is among {@code elements}; {@code damage} itself otherwise.
+     * What a hit's damage is multiplied by for the way it came, when Kinetic is among {@code elements}; 1 otherwise.
      *
      * @param distance  blocks the hit travelled
      * @param fullRange blocks the spell step reaches; further hits count as the full range
      */
-    public static float damage(List<RuneType> elements, float damage, double distance, double fullRange) {
-        return elements.contains(RuneType.KINETIC) ? damage * multiplier(distance, fullRange) : damage;
+    public static float multiplier(List<RuneType> elements, double distance, double fullRange) {
+        return elements.contains(RuneType.KINETIC) ? multiplier(distance, fullRange) : 1f;
     }
 
     static float multiplier(double distance, double fullRange) {

@@ -1,5 +1,6 @@
 package com.stonebreak.mobs.entities.ai.behavior;
 
+import com.stonebreak.items.weapon.DamageRoll;
 import com.stonebreak.mobs.entities.Entity;
 import com.stonebreak.mobs.entities.ai.perception.Loudness;
 import com.stonebreak.world.World;
@@ -62,7 +63,7 @@ public interface PlayerLocator {
      * @param ownerPlayerId the player who shot it, or -1 for a mob's shot
      * @return whether a player took the hit (the projectile is spent)
      */
-    default boolean hitPlayerAt(Vector3dc point, float margin, float amount, int ownerPlayerId) {
+    default boolean hitPlayerAt(Vector3dc point, float margin, DamageRoll roll, int ownerPlayerId) {
         return false;
     }
 
@@ -157,6 +158,39 @@ public interface PlayerLocator {
         return false;
     }
 
+    /**
+     * Whether player {@code id} could be carried off now: alive, not flying or spectating, not asleep,
+     * not in a boat, not already held. False by default: nobody to hold.
+     */
+    default boolean canSeizePlayer(int id) {
+        return false;
+    }
+
+    /** Player {@code id}'s dexterity saving throw: 1d20 + DEX modifier against {@code dc}. */
+    default boolean playerSaves(int id, int dc) {
+        return true;
+    }
+
+    /**
+     * Holds player {@code id} in {@code captor} (a {@linkplain com.stonebreak.vehicles.Rideable#isCaptor
+     * captor}, whose replicated seat must name them from now on): they are constrained until
+     * {@link #releasePlayer}, or until the captor is gone.
+     *
+     * @return whether they are held
+     */
+    default boolean seizePlayer(int id, com.stonebreak.vehicles.Rideable captor) {
+        return false;
+    }
+
+    /** Whether {@code captor} still holds player {@code id} (they have not died or left). */
+    default boolean holdsPlayer(int id, com.stonebreak.vehicles.Rideable captor) {
+        return false;
+    }
+
+    /** Lets player {@code id} go; nothing when {@code captor} does not hold them. */
+    default void releasePlayer(int id, com.stonebreak.vehicles.Rideable captor) {
+    }
+
     /** Height above a player's feet that ranged attackers aim at and sight on. */
     float CHEST_HEIGHT = 1.1f;
 
@@ -232,8 +266,8 @@ public interface PlayerLocator {
             }
 
             @Override
-            public boolean hitPlayerAt(Vector3dc point, float margin, float amount, int ownerPlayerId) {
-                return players().hitPlayerAt(point, margin, amount, ownerPlayerId);
+            public boolean hitPlayerAt(Vector3dc point, float margin, DamageRoll roll, int ownerPlayerId) {
+                return players().hitPlayerAt(point, margin, roll, ownerPlayerId);
             }
 
             @Override
@@ -244,6 +278,31 @@ public interface PlayerLocator {
             @Override
             public boolean ignitePlayerAt(Vector3dc point, float margin, float seconds, float damagePerSecond) {
                 return players().ignitePlayerAt(point, margin, seconds, damagePerSecond);
+            }
+
+            @Override
+            public boolean canSeizePlayer(int id) {
+                return players().canSeizePlayer(id);
+            }
+
+            @Override
+            public boolean playerSaves(int id, int dc) {
+                return players().playerSaves(id, dc);
+            }
+
+            @Override
+            public boolean seizePlayer(int id, com.stonebreak.vehicles.Rideable captor) {
+                return players().seizePlayer(id, captor);
+            }
+
+            @Override
+            public boolean holdsPlayer(int id, com.stonebreak.vehicles.Rideable captor) {
+                return players().holdsPlayer(id, captor);
+            }
+
+            @Override
+            public void releasePlayer(int id, com.stonebreak.vehicles.Rideable captor) {
+                players().releasePlayer(id, captor);
             }
 
             private PlayerLocator players() {

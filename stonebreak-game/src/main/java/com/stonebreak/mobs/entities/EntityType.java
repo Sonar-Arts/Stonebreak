@@ -118,11 +118,32 @@ public enum EntityType {
     // The Arcanist's Glint cantrip: a summoned orb of light floating by its caster's head (drawn by its FX alone).
     LIGHT_ORB("Light Orb", 1.0f, 0.0f, 0.4f, 0.4f, 0.4f, 0.0f, false, null),
 
-    // Future entities can be added here
+    // Hostile, the stony peaks' hunter (mobs.vulture). STR sets the save its grab is dodged with
+    // (VultureTuning.GRAB_SAVE_DC). The box is the body: the 5.5-block wings are not hit or collided with.
+    DIRE_VULTURE("Dire Vulture",
+        new EntityAttributes(16, 14, 20, 4, 14, 6),
+        1.4f, 1.0f, 1.6f, 0.0f, "stonebreak:dire_vulture",
+        LivingEntity.DamageSource.ARROW,
+        "Hollow bones and a wide spread of wing: hard to miss once it commits to the dive.",
+        new String[]{"Default"},
+        new String[]{"Swoop", "Snatch"},
+        Map.of(DamageType.PIERCING, 1.25f)),
+    // Goblin-sized, never leaves the nest it hatched in, pecks whatever is in there with it.
+    DIRE_VULTURE_CHICK("Dire Vulture Chick",
+        new EntityAttributes(6, 6, 5, 2, 8, 4),
+        1.35f, 0.7f, 0.7f, 0.0f, "stonebreak:dire_vulture_chick",
+        LivingEntity.DamageSource.FIRE,
+        "All fluff and appetite; the down burns like tinder.",
+        new String[]{"Default"},
+        new String[]{"Peck"},
+        Map.of(DamageType.FIRE, 1.5f)),
+
+    // Add new types here, at the end: a type goes over the wire by its ordinal.
     ;
 
     /** Entity types that appear as cards in the Glossary screen. */
-    public static final EntityType[] GLOSSARY_TYPES = {COW, SHEEP, CHICKEN, GOOSE, GOBLIN, VESTIGE};
+    public static final EntityType[] GLOSSARY_TYPES = {COW, SHEEP, CHICKEN, GOOSE, GOBLIN, VESTIGE,
+        DIRE_VULTURE, DIRE_VULTURE_CHICK};
 
     /**
      * The spawnable mob ({@link #GLOSSARY_TYPES}) named by enum name (COW) or display name
@@ -310,7 +331,8 @@ public enum EntityType {
         return switch (this) {
             case COW, SHEEP, CHICKEN, GOOSE, GOBLIN, VESTIGE, BLOCK_DROP, ITEM_DROP,
                  ARROW, FIRE_BOLT, VESTIGE_ORB, RUNE_BOLT, RUNE_ZONE,
-                 CALTROP_CLUSTER, BOBBER, ILLUSION_DECOY, DINGHY, LIGHT_ORB -> true;
+                 CALTROP_CLUSTER, BOBBER, ILLUSION_DECOY, DINGHY, LIGHT_ORB,
+                 DIRE_VULTURE, DIRE_VULTURE_CHICK -> true;
             case REMOTE_PLAYER -> false;
         };
     }

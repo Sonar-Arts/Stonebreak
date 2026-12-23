@@ -5,6 +5,7 @@ import com.openmason.engine.physics.PhysicsWorld;
 import com.stonebreak.mobs.entities.PhysicsFrame;
 import com.stonebreak.world.World;
 import com.stonebreak.world.physics.WorldPhysics;
+import org.joml.Vector3dc;
 
 /**
  * Small local airspace queries for flying behaviours — is this bit of sky clear, and how high is
@@ -56,5 +57,32 @@ public final class AirProbe {
         long ox = PhysicsFrame.originX(p), oy = PhysicsFrame.originY(p), oz = PhysicsFrame.originZ(p);
         return NavProbes.columnPeak(p, x - ox, z - oz, fromY - oy, PEAK_SCAN_RANGE,
                 WorldPhysics.MOB_MASK) + oy;
+    }
+
+    /**
+     * Whether there is something solid above a body standing at {@code feet} — a canopy, a roof, an
+     * overhang. Open sky is nothing solid within the scan range above the top of the body.
+     */
+    public static boolean isCovered(World world, Vector3dc feet, float bodyHeight) {
+        double peak = columnPeak(world, feet.x(), feet.z(), feet.y());
+        return peak != Double.NEGATIVE_INFINITY && peak > feet.y() + bodyHeight;
+    }
+
+    /**
+     * The highest solid top within {@code radius} blocks of a point, or the point's own height when
+     * the air around it is clear — how high a bird launching here must lift before it can safely
+     * start moving sideways.
+     */
+    public static double localCoverTop(World world, Vector3dc feet, int radius) {
+        double top = feet.y();
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) {
+                double peak = columnPeak(world, feet.x() + dx, feet.z() + dz, feet.y());
+                if (peak != Double.NEGATIVE_INFINITY) {
+                    top = Math.max(top, peak);
+                }
+            }
+        }
+        return top;
     }
 }

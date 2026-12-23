@@ -2,6 +2,7 @@ package com.stonebreak.openmason.assets.mcp;
 
 import com.stonebreak.items.ToolMiningRules;
 import com.stonebreak.mobs.sbe.SbeEntityKind;
+import com.stonebreak.gameplay.DamageDice;
 import com.stonebreak.gameplay.SboGameplay;
 import com.stonebreak.openmason.assets.AtlasSlots;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -306,8 +307,8 @@ public final class AssetExportBuilder {
     }
 
     /**
-     * Melee-weapon section (SBO 1.10): {@code {group, damageType, damage,
-     * swingSeconds}}; {@code null} = not a weapon.
+     * Melee-weapon section (SBO 1.10): {@code {group, damageType, dice: "1d8+1",
+     * swingSeconds}} (a plain {@code damage} number = flat damage); {@code null} = not a weapon.
      */
     public static SboGameplay.WeaponData weapon(JsonNode w) {
         if (w == null || w.isNull()) {
@@ -317,7 +318,8 @@ public final class AssetExportBuilder {
             return new SboGameplay.WeaponData(
                     text(w, "group", ""),
                     text(w, "damageType", ""),
-                    (float) w.path("damage").asDouble(-1),
+                    w.hasNonNull("dice") ? DamageDice.parse(w.get("dice").asText())
+                            : DamageDice.flat((float) w.path("damage").asDouble(-1)),
                     (float) w.path("swingSeconds").asDouble(0));
         } catch (IllegalArgumentException ex) {
             throw new IllegalArgumentException("invalid_params: weapon — " + ex.getMessage(), ex);
@@ -584,7 +586,7 @@ public final class AssetExportBuilder {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("group", weapon.group());
         out.put("damageType", weapon.damageType());
-        out.put("damage", weapon.damage());
+        out.put("dice", weapon.dice().toString());
         out.put("swingSeconds", weapon.swingSeconds());
         return out;
     }

@@ -31,12 +31,15 @@ public final class HitResultFeedback {
     /**
      * @param target the hit entity's copy on this client, or null when it is gone already
      * @param kind   null for an unknown wire value (feedback only)
+     * @param crit   whether it was a critical hit
+     * @param saved  whether the target's saving throw halved it
      * @param anchor where the damage number shows (the victim's head, as the server saw it)
      */
     public static void apply(Player player, LivingEntity target, LivingEntity.DamageSource source,
-                             HitKind kind, float dealt, boolean killed, Vector3dc anchor) {
+                             HitKind kind, float dealt, boolean killed, boolean crit, boolean saved, Vector3dc anchor) {
         // DamageNumbers keeps float world coordinates (UI-owned); narrowed at that boundary only.
-        DamageNumbers.getInstance().spawn((float) anchor.x(), (float) anchor.y(), (float) anchor.z(), dealt);
+        DamageNumbers.getInstance().spawn((float) anchor.x(), (float) anchor.y(), (float) anchor.z(), dealt, crit,
+                saved);
         if (player == null) {
             return;
         }
@@ -55,8 +58,8 @@ public final class HitResultFeedback {
 
     /** Float-anchor form kept for callers not yet on double positions (network). */
     public static void apply(Player player, LivingEntity target, LivingEntity.DamageSource source,
-                             HitKind kind, float dealt, boolean killed, Vector3fc anchor) {
-        apply(player, target, source, kind, dealt, killed,
+                             HitKind kind, float dealt, boolean killed, boolean crit, boolean saved, Vector3fc anchor) {
+        apply(player, target, source, kind, dealt, killed, crit, saved,
                 new org.joml.Vector3d(anchor.x(), anchor.y(), anchor.z()));
     }
 }

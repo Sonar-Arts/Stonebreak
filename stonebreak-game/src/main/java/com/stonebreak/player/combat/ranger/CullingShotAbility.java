@@ -4,8 +4,7 @@ import static com.stonebreak.player.PlayerConstants.RANGER_BLEED_DPS;
 import static com.stonebreak.player.PlayerConstants.RANGER_BLEED_DURATION;
 import static com.stonebreak.player.PlayerConstants.RANGER_CRIPPLE_DURATION;
 import static com.stonebreak.player.PlayerConstants.RANGER_CRIPPLE_MAGNITUDE;
-import static com.stonebreak.player.PlayerConstants.RANGER_CRIT_MULTIPLIER;
-import static com.stonebreak.player.PlayerConstants.RANGER_CULLING_BASE_DAMAGE;
+import static com.stonebreak.player.PlayerConstants.RANGER_CULLING_DICE;
 import static com.stonebreak.player.PlayerConstants.RANGER_CULLING_CHANNEL_TIME;
 import static com.stonebreak.player.PlayerConstants.RANGER_CULLING_COOLDOWN;
 import static com.stonebreak.player.PlayerConstants.RANGER_CULLING_RANGE;
@@ -15,6 +14,8 @@ import static com.stonebreak.player.PlayerConstants.RANGER_DASH_SPEED;
 import static com.stonebreak.player.PlayerConstants.RANGER_PREY_LOW_HP_FRACTION;
 import static com.stonebreak.player.PlayerConstants.RANGER_STUDY_MAX_STACKS;
 
+import com.stonebreak.gameplay.DamageDice;
+import com.stonebreak.items.weapon.CombatRolls;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.core.Game;
 import com.stonebreak.mobs.entities.EntityManager;
@@ -96,6 +97,11 @@ public class CullingShotAbility {
         }
     }
 
+    /** Breaks off a channel or dash; its cooldown starts. */
+    public void interrupt() {
+        if (state == State.CHANNELING || state == State.DASHING) endDash();
+    }
+
     /** Cancels any channel/dash and clears the cooldown (world reload). */
     public void reset() {
         state = State.IDLE;
@@ -124,16 +130,11 @@ public class CullingShotAbility {
         boolean lowHpAtImpact = hit.getMaxHealth() > 0f
             && hit.getHealth() / hit.getMaxHealth() < RANGER_PREY_LOW_HP_FRACTION;
 
-        // Single damage() call: the weak-point bonus and the guaranteed crit multiplier
-        // resolve together (crit applied exactly once — there is no other crit system).
-        float damage = RANGER_CULLING_BASE_DAMAGE;
-        if (stacks >= 2) {
-            damage += RANGER_CULLING_WEAKPOINT_BONUS;
-        }
-        if (stacks >= RANGER_STUDY_MAX_STACKS) {
-            damage *= RANGER_CRIT_MULTIPLIER;
-        }
-        hit.damage(damage, LivingEntity.DamageSource.PLAYER);
+        // One roll: the weak-point bonus is flat (a crit doubles the dice only), and Marked Prey
+        // makes the crit certain.
+        DamageDice dice = stacks >= 2 ? RANGER_CULLING_DICE.plus(RANGER_CULLING_WEAKPOINT_BONUS) : RANGER_CULLING_DICE;
+        float bonusCrit = stacks >= RANGER_STUDY_MAX_STACKS ? 1f : 0f;
+        hit.damage(CombatRolls.attack(dice, bonusCrit), LivingEntity.DamageSource.PLAYER);
 
         hit.applyStatusEffect(StatusEffectType.BLEED, RANGER_BLEED_DURATION, RANGER_BLEED_DPS);
         if (stacks >= RANGER_STUDY_MAX_STACKS) {

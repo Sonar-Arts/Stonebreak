@@ -191,8 +191,17 @@ final class UiToggleKeyHandler {
                 || game.getState() == GameState.RUNES_UI) {
             return;
         }
+        if (constrained()) {
+            return;
+        }
 
         game.toggleInventoryScreen();
+    }
+
+    /** Held in talons: nothing that holds items opens, and none is dropped. Shows the refusal. */
+    private static boolean constrained() {
+        Player player = Game.getPlayer();
+        return player != null && player.getConstrained().refuses(player);
     }
 
     /**
@@ -248,6 +257,9 @@ final class UiToggleKeyHandler {
         if (state != GameState.PLAYING && state != GameState.INVENTORY_UI) {
             return;
         }
+        if (constrained()) {
+            return;
+        }
 
         InventoryScreen inventoryScreen = game.getInventoryScreen();
         if (inventoryScreen != null && inventoryScreen.isVisible()) {
@@ -272,6 +284,9 @@ final class UiToggleKeyHandler {
         }
         ChatSystem chatSystem = game.getChatSystem();
         if (chatSystem != null && chatSystem.isOpen()) {
+            return;
+        }
+        if (constrained()) {
             return;
         }
         game.openRuneScreen(com.stonebreak.ui.runes.RuneScreenController.Source.POUCH);
@@ -324,7 +339,7 @@ final class UiToggleKeyHandler {
         }
 
         Player player = Game.getPlayer();
-        if (player != null) {
+        if (player != null && !player.getConstrained().refuses(player)) {
             com.stonebreak.util.DropUtil.dropSingleItemFromPlayer(player);
         }
     }

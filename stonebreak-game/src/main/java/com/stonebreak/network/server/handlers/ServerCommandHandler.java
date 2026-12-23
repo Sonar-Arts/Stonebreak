@@ -24,6 +24,8 @@ public final class ServerCommandHandler {
 
     private static final int MAX_OBTAIN_COUNT = 999;
     private static final int MAX_SPAWN_COUNT = 50;
+    /** Highest level /level sets: keeps the granted point totals far from int overflow. */
+    private static final int MAX_LEVEL = 1000;
     /** Distance ahead of the player (along its look direction) that /spawn places mobs. */
     private static final float SPAWN_DISTANCE = 3.0f;
 
@@ -47,6 +49,7 @@ public final class ServerCommandHandler {
             case "goblins" -> handleGoblins(sp, parts, ctx);
             case "pvp" -> handlePvp(sp, parts, ctx);
             case "invincible" -> handleInvincible(sp, parts, ctx);
+            case "level" -> handleLevel(sp, parts, ctx);
             default -> {
                 return false;
             }
@@ -115,6 +118,38 @@ public final class ServerCommandHandler {
         }
         sp.setInvincible(enable);
         reply(sp, enable ? "Invincibility enabled: you take no damage." : "Invincibility disabled.");
+    }
+
+    /**
+     * /level [level] — shows or sets the sender's level. Set on the SERVER's stats, which own level
+     * and the point pools (#334), so the points it grants can be spent and saved; the client
+     * follows from the progression echo. Needs the SERVER's cheats flag.
+     */
+    private void handleLevel(ServerPlayer sp, String[] args, ServerWorldContext ctx) {
+        ServerLevel level = ctx.serverLevel();
+        if (level == null || !level.cheatsEnabled()) {
+            reply(sp, "Cheats are not enabled on this world.");
+            return;
+        }
+        if (args.length < 2) {
+            reply(sp, "Current level: " + sp.serverStats().getLevel() + ". Usage: /level <level>");
+            return;
+        }
+        int newLevel;
+        try {
+            newLevel = Integer.parseInt(args[1]);
+        } catch (NumberFormatException e) {
+            reply(sp, "Invalid level: " + args[1]);
+            return;
+        }
+        if (newLevel < 1 || newLevel > MAX_LEVEL) {
+            reply(sp, "Level must be between 1 and " + MAX_LEVEL);
+            return;
+        }
+        sp.serverStats().setLevel(newLevel);
+        sp.refreshProgressionBaseline();
+        sp.sendProgression();
+        reply(sp, "Level set to " + newLevel);
     }
 
     /**

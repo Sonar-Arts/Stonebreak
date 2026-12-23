@@ -1,13 +1,16 @@
 package com.stonebreak.network.server.handlers;
 
 import com.openmason.engine.net.protocol.codec.EntityDeltaCodec;
+import com.stonebreak.items.weapon.DamageRoll;
 import com.stonebreak.items.weapon.DamageType;
 import com.stonebreak.mobs.entities.Entity;
+import com.stonebreak.mobs.entities.EntityAttributes;
 import com.stonebreak.mobs.entities.EntityManager;
 import com.stonebreak.mobs.entities.EntityType;
 import com.stonebreak.mobs.entities.HitKind;
 import com.stonebreak.mobs.entities.LivingEntity;
 import com.stonebreak.mobs.entities.RemotePlayer;
+import com.stonebreak.mobs.entities.RuneConeSweep;
 import com.stonebreak.mobs.entities.ai.AwarenessController;
 import com.stonebreak.mobs.entities.ai.perception.Loudness;
 import com.stonebreak.mobs.entities.ai.perception.NoiseBus;
@@ -24,10 +27,12 @@ import com.stonebreak.network.packet.entity.EntitySpawnS2C;
 import com.stonebreak.network.packet.entity.EntityStatusS2C;
 import com.stonebreak.network.packet.entity.EntityTeleportS2C;
 import com.stonebreak.network.packet.entity.EntityVariantS2C;
+import com.stonebreak.network.packet.player.KillCreditS2C;
 import com.stonebreak.network.server.ServerPlayer;
 import com.stonebreak.network.server.ServerWorldContext;
 import com.stonebreak.network.server.combat.CombatRules;
 import com.openmason.engine.net.protocol.Packet;
+import org.joml.Vector3d;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
@@ -132,6 +137,9 @@ public final class ServerEntityHandler {
 
     /** EntityManager listener hook: an entity was removed from the authoritative world. */
     public void onEntityDespawned(Entity e, ServerWorldContext ctx) {
+        if (e instanceof com.stonebreak.vehicles.Rideable r && r.isCaptor()) {
+            e.setAlive(false); // out of the world (despawned, unloaded): it holds nobody any more
+        }
         int id = e.getNetworkId();
         if (id < 0) {
             return;
@@ -326,7 +334,7 @@ public final class ServerEntityHandler {
                 return;
             }
             cap = CombatRules.maxMeleeDamage(sp.inventory().heldItemId(),
-                    sp.serverStats().getSelectedClassId());
+                    sp.serverStats().getSelectedClassId(), pkt.crit());
             source = LivingEntity.DamageSource.PLAYER;
         } else if (kind == HitKind.ABILITY) {
             CombatRules.AbilityHitProfile profile =
@@ -336,7 +344,7 @@ public final class ServerEntityHandler {
                     || !sp.combat().tryAbilityHit(profile, now)) {
                 return;
             }
-            cap = profile.maxDamage();
+            cap = profile.maxDamage(pkt.crit());
             if (source != LivingEntity.DamageSource.ARCANE) {
                 source = LivingEntity.DamageSource.PLAYER;
             }
@@ -355,7 +363,8 @@ public final class ServerEntityHandler {
         float healthBefore = le.getHealth();
         boolean caughtUnaware = le.getAwareness() != null && le.getAwareness().caughtUnaware();
         sp.recordHit(pkt.targetNetworkId(), now);
-        le.damage(amount, source, type, weaponId, new org.joml.Vector3d(sp.x(), sp.y(), sp.z()), false);
+        DamageRoll roll = new DamageRoll(amount, pkt.crit());
+        le.damage(roll, source, type, weaponId, new Vector3d(sp.x(), sp.y(), sp.z()), false);
         float dealt = healthBefore - Math.max(0f, le.getHealth());
         if (dealt > 0f) {
             // The blow is heard (#321) — unless it killed a victim that never saw it coming: then
@@ -363,7 +372,7 @@ public final class ServerEntityHandler {
             if (le.isAlive() || !caughtUnaware) {
                 NoiseBus.emitIn(le.getWorld(), le.getPosition(), sp.quieted(Loudness.MELEE_ATTACK));
             }
-            sendKillCredit(sp, le, dealt, !le.isAlive(), source, kind);
+            sendKillCredit(sp, le, dealt, !le.isAlive(), source, kind, roll);
             if (kind == HitKind.MELEE) {
                 ServerHealthHandler.applyLifesteal(sp, dealt);
             }
@@ -420,7 +429,7 @@ public final class ServerEntityHandler {
     }
 
     private static float distanceSq(ServerPlayer sp, Entity e) {
-        org.joml.Vector3d p = e.getPosition();
+        Vector3d p = e.getPosition();
         double dx = p.x - sp.x();
         double dy = p.y - sp.y();
         double dz = p.z - sp.z();
@@ -492,7 +501,7 @@ public final class ServerEntityHandler {
             sp.send(new EntityVariantS2C(pkt.targetNetworkId(), sheep.getTextureVariant()), false);
             return;
         }
-        org.joml.Vector3d p = e.getPosition();
+        Vector3d p = e.getPosition();
         float dx = (float) (p.x - sp.x());
         float dy = (float) (p.y - sp.y());
         float dz = (float) (p.z - sp.z());
@@ -510,25 +519,40 @@ public final class ServerEntityHandler {
         sheep.shear();
     }
 
+    /** Tells {@code sp} how entity {@code networkId} really looks: undoes a shearing it predicted. */
+    void echoVariant(ServerPlayer sp, int networkId) {
+        if (entity(networkId) instanceof LivingEntity living) {
+            sp.send(new EntityVariantS2C(networkId, living.getTextureVariant()), false);
+        }
+    }
+
     /**
      * Server-side kill credit from an OWNED hit or projectile (see {@code ProjectileDamage}):
      * grants the victim's XP reward to the player's SERVER-owned progression (issue #334 —
      * level/xp can only come from server-granted kills) and forwards the stat credit to
      * the client. The packet's {@code xpReward} is display-only; the client mirror is
      * corrected by the ProgressS2C echo on level-up.
+     *
+     * <p>Every way a player hurts a mob ends here, so this is also where the mob learns who it was
+     * ({@link LivingEntity#onHurtByPlayer}).
      */
     public void sendKillCredit(ServerPlayer sp, LivingEntity victim, float dealt, boolean killed,
-                               LivingEntity.DamageSource source, HitKind kind) {
+                               LivingEntity.DamageSource source, HitKind kind, DamageRoll roll) {
         // Carries the target's network id, source and kind: the attacker's damage number,
         // hurt sound, Rage/lifesteal (melee) and Quarry (arrows) run off this result (#371/#374).
-        com.stonebreak.network.packet.player.KillCreditS2C credit =
-            com.stonebreak.network.packet.player.KillCreditS2C.forHit(victim, dealt, killed, source, kind);
+        KillCreditS2C credit = KillCreditS2C.forHit(victim, dealt, killed, source, kind, roll);
         if (credit.xpReward() > 0) {
             sp.serverStats().addXp(credit.xpReward());
             sp.sendProgression();
         }
         sp.send(credit, false);
+        if (sp.isMobTargetable() && !sp.spectator() && sp.gameMode() != CREATIVE) {
+            victim.onHurtByPlayer(sp.playerId());
+        }
     }
+
+    /** {@link ServerPlayer#gameMode()} of a creative player. */
+    private static final int CREATIVE = 1;
 
     /** Spawn position must be near the claiming player (zones cast at range get more slack). */
     private static final float MAX_PROJECTILE_SPAWN_DIST_SQ = 8f * 8f;
@@ -596,7 +620,7 @@ public final class ServerEntityHandler {
             refuseSpawn(sp, arrow);
             return;
         }
-        org.joml.Vector3d pos = new org.joml.Vector3d(pkt.x(), pkt.y(), pkt.z());
+        Vector3d pos = new Vector3d(pkt.x(), pkt.y(), pkt.z());
         Vector3f v = new Vector3f(pkt.vx(), pkt.vy(), pkt.vz());
         float[] params = pkt.params();
         Entity spawned = switch (pkt.kind()) {
@@ -627,21 +651,21 @@ public final class ServerEntityHandler {
                     yield null;
                 }
                 yield em.spawnRuneBolt(pos, v.normalize(), com.stonebreak.player.combat.magic.runes.RuneEffect.bolt(
-                    element, clamp(params[1], 0f, CombatRules.maxCantripDamage(element, sp.serverStats())),
-                    clamp(params[2], 0f, MAX_RUNE_RANGE)));
+                    element, clamp(params[1], 0f, CombatRules.maxCantripDamage(element)),
+                    clamp(params[2], 0f, MAX_RUNE_RANGE), intModifier(sp)));
             }
             case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_RUNE_CONE -> {
                 // Strikes at once; spawns nothing (so no credit routing below: the sweep credits the caster itself).
                 com.stonebreak.player.combat.magic.runes.RuneCone cone = params.length < 2 ? null
                     : com.stonebreak.player.combat.magic.runes.RuneCone.of(
                         com.stonebreak.player.combat.magic.runes.RuneType.byOrdinal((int) params[1]));
-                // Only a cantrip's cone (Ember, Splash), at most the cantrip's sweep for this caster's INT: the stream
+                // Only a cantrip's cone (Ember, Splash), at most the cantrip's sweep: the stream
                 // cones of spell slots come compiled by the server through RuneCastC2S.
-                float maxSweep = CombatRules.maxConeSweepDamage(cone, sp.serverStats());
+                float maxSweep = CombatRules.maxConeSweepDamage(cone);
                 if (maxSweep > 0f && v.lengthSquared() > 1e-6f) {
-                    com.stonebreak.mobs.entities.RuneConeSweep.sweep(ctx.world(), em, sp.playerId(), cone, pos,
-                        v.normalize(), clamp(params[0], 0f, maxSweep));
-                    NoiseBus.emitIn(ctx.world(), new org.joml.Vector3d(sp.x(), sp.y(), sp.z()),
+                    RuneConeSweep.sweep(ctx.world(), em, sp.playerId(), cone, pos,
+                        v.normalize(), clamp(params[0], 0f, maxSweep), intModifier(sp));
+                    NoiseBus.emitIn(ctx.world(), new Vector3d(sp.x(), sp.y(), sp.z()),
                         sp.quieted(launchLoudness(pkt.kind())));
                 }
                 yield null;
@@ -667,7 +691,7 @@ public final class ServerEntityHandler {
         if (spawned != null) {
             // Route hit/kill credit for this projectile back to the launching player.
             spawned.setOwnerPlayerId(sp.playerId());
-            NoiseBus.emitIn(ctx.world(), new org.joml.Vector3d(sp.x(), sp.y(), sp.z()), sp.quieted(launchLoudness(pkt.kind())));
+            NoiseBus.emitIn(ctx.world(), new Vector3d(sp.x(), sp.y(), sp.z()), sp.quieted(launchLoudness(pkt.kind())));
         }
     }
 
@@ -699,6 +723,11 @@ public final class ServerEntityHandler {
             case com.stonebreak.network.packet.entity.ProjectileSpawnC2S.KIND_LIGHT_ORB -> 3f;
             default -> 0f; // caltrops, and any kind without a voice yet
         };
+    }
+
+    /** What the caster's INT adds to a cantrip's roll, from the server's own stats. */
+    private static int intModifier(ServerPlayer sp) {
+        return EntityAttributes.getModifier(sp.serverStats().getIntelligence());
     }
 
     private static void refuseSpawn(ServerPlayer sp, boolean arrow) {

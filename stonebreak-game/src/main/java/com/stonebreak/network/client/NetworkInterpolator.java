@@ -158,8 +158,11 @@ public final class NetworkInterpolator {
     public double targetY() { return latestY; }
     public double targetZ() { return latestZ; }
 
+    /**
+     * The short way round, however many whole turns lie between the two: a mob's yaw is never wrapped, so one that
+     * circles runs far past 360, and moves carry it wrapped while the periodic resync carries it as it is.
+     */
     private static float lerpAngle(float fromDeg, float toDeg, float t) {
-        float diff = ((toDeg - fromDeg + 540f) % 360f) - 180f;
-        return fromDeg + diff * t;
+        return fromDeg + (float) Math.IEEEremainder(toDeg - fromDeg, 360.0) * t;
     }
 }

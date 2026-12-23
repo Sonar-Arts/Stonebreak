@@ -1,5 +1,7 @@
 package com.stonebreak.mobs.entities;
 
+import com.stonebreak.items.weapon.CombatRolls;
+import com.stonebreak.items.weapon.DamageRoll;
 import com.stonebreak.mobs.entities.LivingEntity.DamageSource;
 import com.stonebreak.mobs.entities.status.StatusEffect;
 import com.stonebreak.mobs.entities.status.StatusEffectBits;
@@ -146,12 +148,13 @@ final class LivingEntityStatusEffects {
                 source = DamageSource.UNKNOWN;
             }
             float healthBefore = owner.getHealth();
-            owner.damageOverTime(totalTickDamage, source);
+            owner.damageOverTime(CombatRolls.tick(totalTickDamage, 0).amount(), source);
             float dealt = healthBefore - Math.max(0f, owner.getHealth());
             if (dealt > 0f && creditPlayerId != StatusEffect.NO_CREDIT) {
                 // On the server the caster sees the tick's number and is credited with the kill
                 // (a no-op without a server; there is no remote caster to tell).
-                MultiplayerSession.sendKillCredit(creditPlayerId, owner, dealt, !owner.alive, source);
+                MultiplayerSession.sendKillCredit(creditPlayerId, owner, dealt, !owner.alive, source,
+                        DamageRoll.plain(dealt));
             }
         }
     }

@@ -1,6 +1,7 @@
 package com.stonebreak.mobs.entities;
 
 import com.stonebreak.core.Game;
+import com.stonebreak.items.weapon.DamageRoll;
 
 /**
  * Damage application for projectile/ability entities, attribution-aware for the two-world
@@ -20,31 +21,33 @@ public final class ProjectileDamage {
 
     private ProjectileDamage() {}
 
-    /** Deal {@code amount} from {@code projectile} to {@code target} with correct credit. */
-    public static void deal(Entity projectile, LivingEntity target, float amount,
+    /** Deal {@code roll} from {@code projectile} to {@code target} with correct credit. */
+    public static void deal(Entity projectile, LivingEntity target, DamageRoll roll,
                             LivingEntity.DamageSource source) {
-        deal(projectile.getWorld(), projectile.getOwnerPlayerId(), target, amount, source);
+        deal(projectile.getWorld(), projectile.getOwnerPlayerId(), target, roll, source);
     }
 
     /**
-     * Deal {@code amount} to {@code target} in {@code world} from a spell with no entity of its own (the Ember
+     * Deal {@code roll} to {@code target} in {@code world} from a spell with no entity of its own (the Ember
      * cantrip's flame sweep), crediting player {@code ownerPlayerId} (-1 = nobody) as {@link #deal(Entity,
-     * LivingEntity, float, LivingEntity.DamageSource)} credits a projectile's owner.
+     * LivingEntity, DamageRoll, LivingEntity.DamageSource)} credits a projectile's owner. Returns the health it cost.
      */
-    public static void deal(com.stonebreak.world.World world, int ownerPlayerId, LivingEntity target, float amount,
+    public static float deal(com.stonebreak.world.World world, int ownerPlayerId, LivingEntity target, DamageRoll roll,
                             LivingEntity.DamageSource source) {
-        deal(world, ownerPlayerId, target, amount, source, LivingEntity.NO_WEAPON);
+        return deal(world, ownerPlayerId, target, roll, source, LivingEntity.NO_WEAPON);
     }
 
     /**
-     * As {@link #deal(com.stonebreak.world.World, int, LivingEntity, float, LivingEntity.DamageSource)}, with the
+     * As {@link #deal(com.stonebreak.world.World, int, LivingEntity, DamageRoll, LivingEntity.DamageSource)}, with the
      * invulnerability window of {@code hitKey} (e.g. {@link LivingEntity#CHAIN_JUMP}) rather than a direct hit's.
+     *
+     * @return the health it cost; 0 when the target was still invulnerable
      */
-    public static void deal(com.stonebreak.world.World world, int ownerPlayerId, LivingEntity target, float amount,
+    public static float deal(com.stonebreak.world.World world, int ownerPlayerId, LivingEntity target, DamageRoll roll,
                             LivingEntity.DamageSource source, int hitKey) {
         boolean localFallback = Game.getWorld() == world;
         float healthBefore = target.getHealth();
-        target.damage(amount, source, source.defaultDamageType(), hitKey, null, localFallback);
+        target.damage(roll, source, source.defaultDamageType(), hitKey, null, localFallback);
         float dealt = healthBefore - Math.max(0f, target.getHealth());
         if (localFallback) {
             // No server to send a KillCreditS2C (the battle-test arena): the local player shot
@@ -57,8 +60,9 @@ public final class ProjectileDamage {
         } else if (ownerPlayerId >= 0) {
             if (dealt > 0f) {
                 com.stonebreak.network.MultiplayerSession.sendKillCredit(
-                    ownerPlayerId, target, dealt, !target.isAlive(), source);
+                    ownerPlayerId, target, dealt, !target.isAlive(), source, roll);
             }
         }
+        return dealt;
     }
 }

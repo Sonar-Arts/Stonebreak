@@ -44,7 +44,9 @@ public final class InventorySyncApplier {
         if (!com.stonebreak.network.SlotIntentSeq.isCurrent(ack)) {
             return false;
         }
-        apply(player, payload, !selectionSeeded);
+        // Held in talons the hotbar is locked: a selection the server refused goes back to its slot.
+        apply(player, payload, !selectionSeeded
+                || com.stonebreak.player.combat.ConstrainedGuard.isConstrained(player));
         selectionSeeded = true;
         return true;
     }

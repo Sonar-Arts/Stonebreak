@@ -16,13 +16,15 @@ public final class EntityAnimResolver {
     }
 
     /**
-     * The SBE animation-state name for {@code entity}, or {@code null} if the entity has no
-     * AI-driven animation state (drops, projectiles, remote players, etc.).
+     * The state {@code entity} replicates: its own {@link Entity#networkVisualState} (a Dire Vulture's
+     * clip and whoever is in its talons), else the animation-state name its AI is in; {@code null} for
+     * one with neither (drops, remote players, etc.).
      */
     public static String sbeState(Entity entity) {
-        if (entity instanceof LivingEntity living && living.getAI() != null) {
+        String own = entity.networkVisualState();
+        if (own == null && entity instanceof LivingEntity living && living.getAI() != null) {
             return MobStateMapping.sbeState(living.getType(), living.getAI().getCurrentState());
         }
-        return entity.networkVisualState();
+        return own;
     }
 }

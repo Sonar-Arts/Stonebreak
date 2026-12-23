@@ -43,6 +43,12 @@ public class BerserkerAbilityController {
         return skullCrusher.tryActivate(player, raycastEngine, tierAtCast);
     }
 
+    /** Breaks off an ability in the middle of being carried out. */
+    public void interrupt() {
+        rampage.interrupt();
+        skullCrusher.interrupt();
+    }
+
     /** True while either ability is mid-execution and should override normal player movement input. */
     public boolean isMovementLocked() {
         return rampage.isActive() || skullCrusher.isWindingUp();

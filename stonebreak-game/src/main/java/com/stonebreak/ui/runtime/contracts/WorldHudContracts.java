@@ -18,11 +18,13 @@ import java.util.Map;
  * The world-anchored HUD ({@code stonebreak:world.hud} 1, #301): what is drawn over the 3D view in
  * PLAYING, as typed data.
  * <ul>
- *   <li>collection {@code worldMarkers} (identity {@code marker}), in paint order (damage numbers, the Ranger's
- *       prey and snare, Doubt counts, awareness glyphs, name tags): {@code kind} (damage, prey, trap, doubt,
+ *   <li>collection {@code worldMarkers} (identity {@code marker}), in paint order (damage numbers, each crit's
+ *       burst first, the Ranger's prey and snare, Doubt counts, awareness glyphs, name tags): {@code kind} (crit,
+ *       damage, prey, trap, doubt,
  *       awareness, nametag), {@code x}/{@code y} in device px of the window, {@code text}, {@code size}
- *       (font, logical px), {@code color}, {@code shadow} ({@code #RRGGBBAA}), {@code fraction} (prey health)
- *       and {@code half} (snare half-size, device px). See {@link WorldMarker} for each kind's anchor.</li>
+ *       (font, logical px), {@code color}, {@code shadow} ({@code #RRGGBBAA}), {@code fraction} (prey health,
+ *       crit burst opacity) and {@code half} (snare and burst half-size, device px). See {@link WorldMarker} for
+ *       each kind's anchor.</li>
  *   <li>root {@code stealth}: {@code shown}, {@code label}, {@code color}, {@code cooling}, {@code fraction}
  *       (the re-entry bar, 1 → 0).</li>
  * </ul>

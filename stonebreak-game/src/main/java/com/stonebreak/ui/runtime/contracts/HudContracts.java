@@ -6,8 +6,11 @@ import com.openmason.engine.ui.data.DataCollection;
 import com.openmason.engine.ui.data.DataType;
 import com.openmason.engine.ui.data.HostContract;
 import com.openmason.engine.ui.data.UiHost;
+import com.stonebreak.config.Settings;
 import com.stonebreak.player.Player;
+import com.stonebreak.player.combat.ConstrainedGuard;
 import com.stonebreak.player.combat.arcanist.ArcanistAbilityController;
+import com.stonebreak.ui.hotbar.core.ConstrainedCue;
 import com.stonebreak.ui.hotbar.core.HealthHeartsLayout;
 import com.stonebreak.ui.HotbarScreen;
 
@@ -18,7 +21,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * The gameplay HUD around the hotbar ({@code stonebreak:hud} 1, #300), as the HUD document reads it:
+ * The gameplay HUD around the hotbar ({@code stonebreak:hud} 3, #300), as the HUD document reads it:
  * <ul>
  *   <li>root {@code hud}: {@code present}, {@code heartSize} (device px, the heart sprite's native size
  *       snapped near 28), {@code hearts} (how many: 2 HP each), {@code stamina}/{@code mana} {@code {shown, fraction}} (mana only for the
@@ -30,14 +33,17 @@ import java.util.Objects;
  *   <li>root {@code hurt} (version 2): the damage vignette's 0..1 intensities from
  *       {@link com.stonebreak.player.combat.DamageFeedback}: {@code flash} (a hit, fading),
  *       {@code lowHealth} (the heartbeat pulse under 30% health) and {@code vignette} (the two combined;
- *       what the HUD document's {@code stonebreak:screen-vignette} provider is bound to).</li>
+ *       what the HUD document's {@code stonebreak:screen-vignette} provider is bound to);</li>
+ *   <li>root {@code constrained} (version 3): the cue of a player held in a Dire Vulture's talons, a
+ *       {@link ConstrainedCue.State}: {@code held}, {@code talons} (they reach into view: first person),
+ *       {@code shake} and {@code sway} (-1..1) and {@code message} (the refusal message's opacity).</li>
  * </ul>
  * Hotbar slots are the {@code stonebreak:hotbar} contract. Republished only when a shown value
  * changed (a regenerating bar changes every frame: that is the HUD's high-frequency path).
  */
 public final class HudContracts {
 
-    public static final HostContract HUD = HostContract.of("stonebreak:hud", 2);
+    public static final HostContract HUD = HostContract.of("stonebreak:hud", 3);
 
     private static final DataType.Obj BAR = DataType.object("shown", DataType.bool(), "fraction", DataType.number());
     public static final DataType.Obj TYPE = DataType.object("present", DataType.bool(), "heartSize", DataType.integer(),
@@ -48,6 +54,8 @@ public final class HudContracts {
             "slot", DataType.integer()));
     public static final DataType.Obj HURT = DataType.object("flash", DataType.number(),
         "lowHealth", DataType.number(), "vignette", DataType.number());
+    public static final DataType.Obj CONSTRAINED = DataType.object("held", DataType.bool(), "talons", DataType.bool(),
+        "shake", DataType.number(), "sway", DataType.number(), "message", DataType.number());
     /** Hurt values are published in steps of this size (a fade does not republish every frame for nothing). */
     private static final float HURT_STEP = 1f / 256f;
     public static final DataType.ListOf HEARTS = DataType.list(
@@ -69,6 +77,11 @@ public final class HudContracts {
         default int heartSize() {
             return HealthHeartsLayout.heartSize();
         }
+
+        /** Seconds, from any origin: what the constrained cue is timed by. */
+        default double hudSeconds() {
+            return System.nanoTime() / 1e9;
+        }
     }
 
     /** What the HUD shows, as primitives: equal snapshots publish nothing. */
@@ -82,6 +95,9 @@ public final class HudContracts {
     private final DataCell hurt;
     private int lastFlash = -1;
     private int lastLow = -1;
+    private final DataCell constrained;
+    private final ConstrainedCue cue = new ConstrainedCue();
+    private ConstrainedCue.State lastCue = ConstrainedCue.State.FREE;
     private final DataCollection hearts = new DataCollection(HEARTS);
     private Snapshot last;
     private String[] heartStates = new String[0];
@@ -92,6 +108,7 @@ public final class HudContracts {
         cell = ui.data().register("hud", new DataCell(TYPE, value(empty())), HUD);
         ui.data().register("hearts", hearts, HUD);
         hurt = ui.data().register("hurt", new DataCell(HURT, hurtValue(0, 0)), HUD);
+        constrained = ui.data().register("constrained", new DataCell(CONSTRAINED, constrainedValue(lastCue)), HUD);
     }
 
     /** UI thread, once per frame. An unchanged HUD allocates only its snapshot. */
@@ -107,6 +124,7 @@ public final class HudContracts {
         }
         publishHearts(p);
         publishHurt(p);
+        publishConstrained(p);
     }
 
     /** Back to no player (world left). */
@@ -116,6 +134,25 @@ public final class HudContracts {
         heartStates = new String[0];
         hearts.setAll(List.of());
         publishHurt(null);
+        publishConstrained(null);
+    }
+
+    /** The cue of being held in talons, republished while it moves. */
+    private void publishConstrained(Player p) {
+        ConstrainedGuard guard = p == null ? null : p.getConstrained();
+        boolean held = guard != null && ConstrainedGuard.isConstrained(p);
+        ConstrainedCue.State now = cue.at(services.hudSeconds(), held, held ? guard.refusals() : 0,
+            held && !p.isThirdPerson(), !Settings.getInstance().isReducedMotion());
+        if (!now.equals(lastCue)) {
+            lastCue = now;
+            constrained.set(constrainedValue(now));
+        }
+    }
+
+    private static UiValue.Obj constrainedValue(ConstrainedCue.State s) {
+        return new UiValue.Obj(Map.of("held", UiValue.of(s.held()), "talons", UiValue.of(s.talons()),
+            "shake", SettingsContract.exact(s.shake()), "sway", SettingsContract.exact(s.sway()),
+            "message", SettingsContract.exact(s.message())));
     }
 
     /** The damage vignette's intensities, republished when either moved by a {@link #HURT_STEP}. */

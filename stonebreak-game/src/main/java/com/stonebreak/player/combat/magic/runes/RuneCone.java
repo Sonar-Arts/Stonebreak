@@ -1,12 +1,12 @@
 package com.stonebreak.player.combat.magic.runes;
 
-import static com.stonebreak.player.PlayerConstants.RUNE_EMBER_FLAME_DAMAGE_FRACTION;
+import static com.stonebreak.player.PlayerConstants.RUNE_CANTRIP_DAMAGE;
+import static com.stonebreak.player.PlayerConstants.RUNE_CANTRIP_SWEEP_DAMAGE;
 import static com.stonebreak.player.PlayerConstants.RUNE_EMBER_FLAME_HALF_ANGLE;
 import static com.stonebreak.player.PlayerConstants.RUNE_EMBER_FLAME_MANA_PER_SECOND;
 import static com.stonebreak.player.PlayerConstants.RUNE_EMBER_FLAME_MIN_SECONDS;
 import static com.stonebreak.player.PlayerConstants.RUNE_EMBER_FLAME_RANGE;
 import static com.stonebreak.player.PlayerConstants.RUNE_EMBER_FLAME_TICK;
-import static com.stonebreak.player.PlayerConstants.RUNE_SPLASH_SPRAY_DAMAGE_FRACTION;
 import static com.stonebreak.player.PlayerConstants.RUNE_SPLASH_SPRAY_HALF_ANGLE;
 import static com.stonebreak.player.PlayerConstants.RUNE_SPLASH_SPRAY_MANA_PER_SECOND;
 import static com.stonebreak.player.PlayerConstants.RUNE_SPLASH_SPRAY_MIN_SECONDS;
@@ -25,9 +25,11 @@ import static com.stonebreak.player.PlayerConstants.RUNE_STREAM_TICK;
  */
 public enum RuneCone {
 
-    FLAME(RuneType.FIRE, RUNE_EMBER_FLAME_MANA_PER_SECOND, RUNE_EMBER_FLAME_TICK, RUNE_EMBER_FLAME_DAMAGE_FRACTION,
+    FLAME(RuneType.FIRE, RUNE_EMBER_FLAME_MANA_PER_SECOND, RUNE_EMBER_FLAME_TICK,
+            RUNE_CANTRIP_SWEEP_DAMAGE / RUNE_CANTRIP_DAMAGE,
             RUNE_EMBER_FLAME_RANGE, RUNE_EMBER_FLAME_HALF_ANGLE, RUNE_EMBER_FLAME_MIN_SECONDS),
-    SPRAY(RuneType.WATER, RUNE_SPLASH_SPRAY_MANA_PER_SECOND, RUNE_SPLASH_SPRAY_TICK, RUNE_SPLASH_SPRAY_DAMAGE_FRACTION,
+    SPRAY(RuneType.WATER, RUNE_SPLASH_SPRAY_MANA_PER_SECOND, RUNE_SPLASH_SPRAY_TICK,
+            RUNE_CANTRIP_SWEEP_DAMAGE / RUNE_CANTRIP_DAMAGE,
             RUNE_SPLASH_SPRAY_RANGE, RUNE_SPLASH_SPRAY_HALF_ANGLE, RUNE_SPLASH_SPRAY_MIN_SECONDS),
     ARCS(RuneType.ELECTRICITY),
     GALE(RuneType.WIND),

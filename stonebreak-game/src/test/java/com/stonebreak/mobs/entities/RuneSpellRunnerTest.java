@@ -1,5 +1,6 @@
 package com.stonebreak.mobs.entities;
 
+import com.stonebreak.items.weapon.FixedRolls;
 import com.stonebreak.mobs.entities.runes.RuneHold;
 import com.stonebreak.mobs.entities.status.StatusEffectType;
 import com.stonebreak.player.combat.magic.SpellCast;
@@ -11,6 +12,7 @@ import com.stonebreak.world.TestWorld;
 import com.stonebreak.world.operations.WorldConfiguration;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -39,8 +41,24 @@ class RuneSpellRunnerTest {
     /** High over the test world: nothing solid in the way. */
     private final Vector3d at = new Vector3d(0.5, 200, 0.5);
 
+    /** INT 10: nothing added to a roll, and a save needs 10. */
+    private static final int INT = 10;
+    /** What every die shows, the d20 of a save too: a cow (-3) never makes it. */
+    private static final int FACE = 4;
+
+    @AfterEach
+    void restoreDice() {
+        FixedRolls.restore();
+    }
+
+    /** A hit of a spell whose dice average {@code damage}. */
+    private static float rolled(double damage) {
+        return FixedRolls.rolled((float) damage, FACE);
+    }
+
     @BeforeEach
     void bind() {
+        FixedRolls.install(FACE, false);
         world.setEntityManager(em);
         doAnswer(i -> spawned.add(i.getArgument(0))).when(em).addEntity(any());
         when(em.getLivingEntities()).thenReturn(mobs);
@@ -49,7 +67,11 @@ class RuneSpellRunnerTest {
     }
 
     private RuneCast cast(RuneType... runes) {
-        RuneCast cast = RuneCast.of(1, SpellPattern.of(runes), SpellCast.BASE, 0);
+        return castWith(INT, runes);
+    }
+
+    private RuneCast castWith(int intelligence, RuneType... runes) {
+        RuneCast cast = RuneCast.of(1, SpellPattern.of(runes), SpellCast.BASE, intelligence);
         if (cast.plan().held()) hold.begin(cast, System.nanoTime());
         RuneSpellRunner.cast(world, em, cast, new RuneSpellRunner.Caster(CASTER, (eye, look) -> {
             eye.set(at);
@@ -170,7 +192,7 @@ class RuneSpellRunnerTest {
         StubMob far = sturdy(9, 0);
         cast(FIRE, PROJECTILE, POWER);
         run(0.6f);
-        assertEquals(RUNE_BASE_DAMAGE, lost(near), 1e-3);
+        assertEquals(rolled(RUNE_BASE_DAMAGE), lost(near), 1e-3);
         assertEquals(lost(near), lost(far), 1e-3);
     }
 
@@ -188,9 +210,9 @@ class RuneSpellRunnerTest {
         float damage = cast(ELECTRICITY, PROJECTILE).plan().first().damage();
         run(0.6f);
 
-        assertEquals(damage, lost(first), 1e-3, "the chain never comes back");
-        assertEquals(damage * RUNE_ELECTRIC_CHAIN_FALLOFF, lost(second), 1e-3);
-        assertEquals(damage * RUNE_ELECTRIC_CHAIN_FALLOFF * RUNE_ELECTRIC_CHAIN_FALLOFF, lost(third), 1e-3);
+        assertEquals(rolled(damage), lost(first), 1e-3, "the chain never comes back");
+        assertEquals(rolled(damage * RUNE_ELECTRIC_CHAIN_FALLOFF), lost(second), 1e-3);
+        assertEquals(rolled(damage * RUNE_ELECTRIC_CHAIN_FALLOFF * RUNE_ELECTRIC_CHAIN_FALLOFF), lost(third), 1e-3);
         assertEquals(0f, lost(dry), "nearer, but not soaked");
         assertEquals(0f, lost(outOfReach));
         assertEquals(2, arcs.size(), "one arc a jump");
@@ -228,7 +250,7 @@ class RuneSpellRunnerTest {
         soak(first, second, friend);
         float damage = cast(FIRE, ELECTRICITY, PROJECTILE).plan().first().damage();
         run(0.6f);
-        assertEquals(damage / 2 * RUNE_ELECTRIC_CHAIN_FALLOFF, lost(second), 1e-3);
+        assertEquals(rolled(damage / 2 * RUNE_ELECTRIC_CHAIN_FALLOFF), lost(second), 1e-3);
         assertFalse(second.hasStatusEffect(StatusEffectType.BURNING), "the fire stays behind");
         assertEquals(0f, lost(friend));
     }
@@ -238,9 +260,9 @@ class RuneSpellRunnerTest {
         StubMob a = sturdy(1, 0);
         StubMob b = sturdy(0, 1);
         soak(a, b);
-        float damage = cast(ELECTRICITY, RADIUS).plan().first().damage();
+        float hit = rolled(cast(ELECTRICITY, RADIUS).plan().first().damage());
         run(0.1f);
-        assertTrue(lost(a) >= damage - 1e-3 && lost(b) >= damage - 1e-3, lost(a) + ", " + lost(b));
+        assertTrue(lost(a) >= hit && lost(b) >= hit, lost(a) + ", " + lost(b));
     }
 
     @Test
@@ -248,7 +270,7 @@ class RuneSpellRunnerTest {
         StubMob cow = sturdy(5, 0);
         cast(BLIGHT, FIRE, PROJECTILE);
         run(0.4f);
-        assertTrue(lost(cow) >= RUNE_BASE_DAMAGE);
+        assertTrue(lost(cow) >= rolled(RUNE_BASE_DAMAGE));
         assertTrue(cow.hasStatusEffect(StatusEffectType.BURNING));
         assertFalse(cow.hasStatusEffect(StatusEffectType.BLIGHTED));
     }
@@ -276,7 +298,7 @@ class RuneSpellRunnerTest {
         cast(FIRE, PROJECTILE);
         run(0.6f);
         assertOnlyCleansed(friend);
-        assertEquals(RUNE_BASE_DAMAGE, lost(foe), 1e-3);
+        assertEquals(rolled(RUNE_BASE_DAMAGE), lost(foe), 1e-3);
     }
 
     @Test
@@ -293,7 +315,7 @@ class RuneSpellRunnerTest {
         friend.applyStatusEffect(StatusEffectType.BLIGHTED, 30f, 1f);
         Vector3f aim = new Vector3f(1, 0, 0);
         Vector3d palm = new Vector3d(at).add(-2, 0.5, 0);
-        assertEquals(0, RuneConeSweep.sweep(world, em, CASTER, RuneCone.FLAME, List.of(FIRE), palm, aim, 5f));
+        assertEquals(0, RuneConeSweep.sweep(world, em, CASTER, RuneCone.FLAME, List.of(FIRE), palm, aim, 5f, 0));
         assertOnlyCleansed(friend);
     }
 
@@ -303,7 +325,7 @@ class RuneSpellRunnerTest {
         cast(LUMINOSITY, PROJECTILE);
         run(0.4f);
         assertTrue(cow.hasStatusEffect(StatusEffectType.REVEALED));
-        assertEquals(RUNE_BASE_DAMAGE, lost(cow), 1e-3, "no bonus damage");
+        assertEquals(rolled(RUNE_BASE_DAMAGE), lost(cow), 1e-3, "no bonus damage");
     }
 
     @Test
@@ -312,8 +334,9 @@ class RuneSpellRunnerTest {
         StubMob far = sturdy(15, 0);
         var bolt = cast(KINETIC, PROJECTILE, POWER).plan().first();
         run(1f);
-        assertEquals(bolt.damage() * kinetic(3 / bolt.range()), lost(near), 1.5);
-        assertEquals(bolt.damage() * kinetic(15 / bolt.range()), lost(far), 1.5);
+        double reach = 1; // it strikes a little short of their middles, and whole points are dealt
+        assertEquals(rolled(bolt.damage()) * kinetic(3 / bolt.range()), lost(near), reach);
+        assertEquals(rolled(bolt.damage()) * kinetic(15 / bolt.range()), lost(far), reach);
         assertTrue(lost(near) < lost(far));
     }
 
@@ -323,8 +346,50 @@ class RuneSpellRunnerTest {
         StubMob edge = sturdy(0, 2);
         var burst = cast(KINETIC, RADIUS).plan().first();
         run(0.1f);
-        assertEquals(burst.damage() * kinetic(0.2 / burst.radius()), lost(near), 0.1);
-        assertEquals(burst.damage() * kinetic(2 / burst.radius()), lost(edge), 0.1);
+        // Measured to the nearest part of each one's model: the burst goes off inside the near one.
+        assertEquals(Math.round(rolled(burst.damage()) * kinetic(0)), lost(near));
+        assertEquals(Math.round(rolled(burst.damage()) * kinetic(edge.getHitBox().distanceTo(at) / burst.radius())),
+                lost(edge));
+    }
+
+    /** A goblin {@code x} blocks ahead, standing so that the line bolts fly on is {@code above} its model's top. */
+    private StubMob goblinUnderTheLine(double x, double above) {
+        StubMob goblin = new StubMob(EntityType.GOBLIN, new Vector3d(at.x + x, at.y, at.z), world);
+        double top = goblin.getHitBox().maxY;
+        goblin.setPosition(new Vector3d(at.x + x, at.y - (top - at.y) - above, at.z));
+        return sturdy(goblin);
+    }
+
+    @Test
+    void aBoltHitsWhereverItTouchesTheModelNotOnlyAtItsFeet() {
+        StubMob probe = new StubMob(EntityType.GOBLIN, new Vector3d(at), world);
+        Entity.BoundingBox box = probe.getHitBox();
+        double height = box.maxY - box.minY;
+        StubMob head = goblinUnderTheLine(4, -0.1 * height); // the bolt flies through its head
+        StubMob grazed = goblinUnderTheLine(4, 0.08);          // the bolt's edge brushes its top
+        StubMob under = goblinUnderTheLine(4, 0.3);            // clear below the bolt
+        var bolt = cast(FIRE, PROJECTILE, POWER, POWER).plan().first(); // pierces: one bolt meets all three
+        run(0.6f);
+        assertTrue(bolt.pierce() >= 2, "the test needs a bolt that flies on");
+        assertEquals(rolled(bolt.damage()), lost(head), 1e-3, "through the head");
+        assertTrue(lost(grazed) > 0f, "brushed");
+        assertEquals(0f, lost(under), "passed over");
+    }
+
+    @Test
+    void aBlastReachesAModelItTouchesWhereverItsFeetAre() {
+        StubMob probe = new StubMob(EntityType.GOBLIN, new Vector3d(at), world);
+        double height = probe.getHitBox().maxY - probe.getHitBox().minY;
+        var burst = cast(FIRE, RADIUS).plan().first();
+        mobs.clear();
+        StubMob below = goblinUnderTheLine(0, burst.radius() - 0.5); // its feet are further than the radius
+        StubMob beyond = goblinUnderTheLine(0.5, burst.radius() + 0.5);
+        assertTrue(burst.radius() - 0.5 + height > burst.radius(), "the test needs its feet out of reach");
+        spawned.clear();
+        cast(FIRE, RADIUS);
+        run(0.1f);
+        assertTrue(lost(below) > 0f, "its head was in the blast");
+        assertEquals(0f, lost(beyond));
     }
 
     private static double kinetic(double way) {
@@ -350,5 +415,116 @@ class RuneSpellRunnerTest {
             float z = beside.getVelocity().z;
             assertTrue(element == KINETIC ? z < 0f : z > 0f, element + ": " + z);
         }
+    }
+
+    /** Makes its save when the d20 shows 12 (DEX 12: +1), which a cow (DEX 4: -3) fails. */
+    private StubMob nimble(double x, double z) {
+        return sturdy(new StubMob(EntityType.GOBLIN, new Vector3d(at.x + x, at.y, at.z + z), world));
+    }
+
+    @Test
+    void everyoneInABlastTakesTheSameRollAndASaveHalvesIt() {
+        com.stonebreak.items.weapon.CombatRolls.useRandom(new java.util.Random(11));
+        boolean someSaved = false, someDidNot = false;
+        for (int i = 0; i < 40; i++) {
+            mobs.clear();
+            for (double z = -1.5; z <= 1.5; z += 0.5) nimble(0, z);
+            cast(LUMINOSITY, RADIUS);
+            run(0.1f);
+            float full = mobs.stream().map(RuneSpellRunnerTest::lost).max(Float::compare).orElseThrow();
+            for (LivingEntity mob : mobs) {
+                boolean saved = !mob.hasStatusEffect(StatusEffectType.REVEALED);
+                someSaved |= saved;
+                someDidNot |= !saved;
+                if (!saved) assertEquals(full, lost(mob), "one roll for the blast");
+                else assertTrue(lost(mob) == full || lost(mob) == Math.max(1, (int) (full / 2)), lost(mob) + " of " + full);
+            }
+        }
+        assertTrue(someSaved && someDidNot, "each rolls a save of its own");
+    }
+
+    @Test
+    void aSaveHalvesTheHitAndSparesItsSideEffects() {
+        FixedRolls.install(12, false);
+        StubMob cow = sturdy(0, 1.5);
+        StubMob goblin = nimble(0, -1.5);
+        cast(FIRE, RADIUS, POWER);
+        run(0.1f);
+        assertEquals(24f, lost(cow));
+        assertTrue(cow.hasStatusEffect(StatusEffectType.BURNING));
+        assertTrue(cow.getVelocity().z > 0f);
+        assertEquals(12f, lost(goblin));
+        assertFalse(goblin.hasStatusEffect(StatusEffectType.BURNING));
+        assertEquals(0f, goblin.getVelocity().z, 1e-6f, "not thrown either");
+    }
+
+    @Test
+    void thereIsNoSaveAgainstABoltUnlessItExplodes() {
+        FixedRolls.install(12, false);
+        StubMob goblin = nimble(5, 0);
+        cast(FIRE, PROJECTILE);
+        run(0.4f);
+        assertEquals(24f, lost(goblin));
+        assertTrue(goblin.hasStatusEffect(StatusEffectType.BURNING));
+        mobs.clear();
+        StubMob other = nimble(5, 0);
+        cast(FIRE, PROJECTILE, RADIUS);
+        run(0.4f);
+        assertEquals(12f, lost(other));
+    }
+
+    @Test
+    void intAddsToTheRollOnceAndToWhatASaveNeeds() {
+        FixedRolls.install(12, false);
+        StubMob goblin = nimble(5, 0);
+        castWith(20, FIRE, PROJECTILE);
+        run(0.4f);
+        assertEquals(24f + 5f, lost(goblin));
+        mobs.clear();
+        StubMob other = nimble(5, 0);
+        castWith(20, FIRE, PROJECTILE, RADIUS);
+        run(0.4f);
+        assertEquals(24f + 5f, lost(other), "13 saves against INT 10's DC of 10, not INT 20's of 15");
+    }
+
+    @Test
+    void aWeakCastersHitStillDealsSomething() {
+        FixedRolls.install(1, false);
+        StubMob cow = sturdy(5, 0);
+        castWith(1, FIRE, PROJECTILE);
+        run(0.4f);
+        assertEquals(1f, lost(cow), "2d12 showing 1s, less 5");
+    }
+
+    private void sweep(RuneType element) {
+        RuneConeSweep.sweep(world, em, CASTER, RuneCone.of(element), new Vector3d(at).add(0, 0.5, 0),
+                new Vector3f(1, 0, 0), RUNE_CANTRIP_SWEEP_DAMAGE, 2);
+    }
+
+    @Test
+    void aSweepAddsIntButDoesNothingToACreatureStillInvulnerable() {
+        StubMob cow = sturdy(2, 0);
+        sweep(WATER);
+        assertEquals(FACE + 2f, lost(cow));
+        assertTrue(cow.hasStatusEffect(StatusEffectType.SOAKED));
+        cow.removeStatusEffect(StatusEffectType.SOAKED);
+        sweep(WATER);
+        assertEquals(FACE + 2f, lost(cow), "swallowed");
+        assertFalse(cow.hasStatusEffect(StatusEffectType.SOAKED), "with all it carried");
+    }
+
+    @Test
+    void aLingeringPulseRollsItsDiceAloneAndAllowsASave() {
+        FixedRolls.install(12, false);
+        StubMob blasted = nimble(0, 0.5);
+        castWith(12, LUMINOSITY, RADIUS, DURATION); // DC 11
+        run(0.1f);
+        assertEquals(12f, lost(blasted), "24 + 1, halved down");
+        mobs.clear();
+        StubMob goblin = nimble(0, 0.5); // a stub's invulnerability never runs out
+        StubMob cow = sturdy(0, -0.5);
+        run(1.05f);
+        assertEquals(8f / 2, lost(goblin), "a pulse: 1d8 with no bonus, halved");
+        assertEquals(8f, lost(cow));
     }
 }

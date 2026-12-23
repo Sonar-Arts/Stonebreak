@@ -11,7 +11,7 @@ class WeaponTooltipTest {
 
     @Test
     void weaponsListTheirStats() {
-        assertEquals("Sword (One-Handed, Slashing, 6 dmg)", WeaponTooltip.text(ItemType.SWORD));
+        assertEquals("Sword (One-Handed, Slashing, 1d6)", WeaponTooltip.text(ItemType.SWORD));
     }
 
     @Test

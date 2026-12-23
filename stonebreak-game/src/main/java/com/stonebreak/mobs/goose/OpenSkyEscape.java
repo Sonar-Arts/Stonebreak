@@ -75,31 +75,9 @@ final class OpenSkyEscape {
     private int routeLength;
     private int cursor;
 
-    /**
-     * Whether there is something solid above the goose — a canopy, a branch, an overhang. Open sky is
-     * nothing solid within the probe's range above the top of the body.
-     */
+    /** Whether there is something solid above the goose; see {@link AirProbe#isCovered}. */
     static boolean isCovered(World world, Vector3dc feet, float bodyHeight) {
-        double peak = AirProbe.columnPeak(world, feet.x(), feet.z(), feet.y());
-        return peak != Double.NEGATIVE_INFINITY && peak > feet.y() + bodyHeight;
-    }
-
-    /**
-     * The highest solid top within {@code radius} blocks of a point, or the point's own height when
-     * the air around it is clear — how high a goose launching here must lift before it can safely
-     * start moving sideways.
-     */
-    static double localCoverTop(World world, Vector3dc feet, int radius) {
-        double top = feet.y();
-        for (int dx = -radius; dx <= radius; dx++) {
-            for (int dz = -radius; dz <= radius; dz++) {
-                double peak = AirProbe.columnPeak(world, feet.x() + dx, feet.z() + dz, feet.y());
-                if (peak != Double.NEGATIVE_INFINITY) {
-                    top = Math.max(top, peak);
-                }
-            }
-        }
-        return top;
+        return AirProbe.isCovered(world, feet, bodyHeight);
     }
 
     /**

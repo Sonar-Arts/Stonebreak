@@ -1,6 +1,8 @@
 package com.stonebreak.mobs.entities;
 
 import com.stonebreak.core.Game;
+import com.stonebreak.gameplay.DamageDice;
+import com.stonebreak.items.weapon.CombatRolls;
 import com.stonebreak.items.weapon.DamageType;
 import com.stonebreak.mobs.entities.ai.behavior.PlayerLocator;
 import com.stonebreak.player.combat.BowController;
@@ -18,8 +20,9 @@ import org.joml.Vector3f;
 public class Arrow extends Entity {
 
     private static final float MAX_AGE    = 10.0f;
-    private static final float BASE_DAMAGE = 5.0f;
-    private static final float MAX_DAMAGE  = 15.0f;
+    /** A player's arrow, and the flat damage a full draw adds to it. */
+    private static final DamageDice DAMAGE = DamageDice.parse("1d8");
+    private static final int DRAW_BONUS = 6;
     private static final float HIT_RADIUS  = 0.4f;
     /** Body boxes are grown by this much when a player's arrow sweeps through them. */
     private static final float ENTITY_HIT_MARGIN = 0.1f;
@@ -36,8 +39,8 @@ public class Arrow extends Entity {
 
     /** The mob that loosed this arrow, or null for a player's arrow. */
     private LivingEntity shooter;
-    /** Damage a mob's arrow does to the player it hits. */
-    private float mobArrowDamage;
+    /** Damage dice of a mob's arrow. */
+    private DamageDice mobArrowDice = DamageDice.flat(0f);
     /** Unit flight direction for drawing; see {@link #heading()}. */
     private final Vector3f heading = new Vector3f();
     /** Where {@link #heading()} last saw the arrow, or null before its first call. */
@@ -58,11 +61,11 @@ public class Arrow extends Entity {
 
     /**
      * Marks this as a mob's arrow: it flies through its shooter and other mobs (no friendly
-     * fire), and hurts the player it strikes for {@code damage}.
+     * fire), and rolls {@code dice} against whoever it strikes.
      */
-    public Arrow firedBy(LivingEntity shooter, float damage) {
+    public Arrow firedBy(LivingEntity shooter, DamageDice dice) {
         this.shooter = shooter;
-        this.mobArrowDamage = damage;
+        this.mobArrowDice = dice;
         return this;
     }
 
@@ -113,12 +116,12 @@ public class Arrow extends Entity {
     private boolean strikePlayer() {
         PlayerLocator players = roster();
         if (players != null) {
-            return players.hitPlayerAt(position, HIT_RADIUS, mobArrowDamage, -1);
+            return players.hitPlayerAt(position, HIT_RADIUS, CombatRolls.attack(mobArrowDice), -1);
         }
         if (!hitsLocalPlayer()) {
             return false;
         }
-        Game.getPlayer().damage(mobArrowDamage);
+        Game.getPlayer().damage(CombatRolls.attack(mobArrowDice).amount());
         return true;
     }
 
@@ -137,7 +140,7 @@ public class Arrow extends Entity {
         if (le == null) {
             return false;
         }
-        le.damage(mobArrowDamage, LivingEntity.DamageSource.MOB, DamageType.PIERCING,
+        le.damage(CombatRolls.attack(mobArrowDice).amount(), LivingEntity.DamageSource.MOB, DamageType.PIERCING,
                 shooter.getPosition(), false);
         return true;
     }
@@ -152,17 +155,17 @@ public class Arrow extends Entity {
             return false;
         }
         float speedRatio = launchSpeed > 0 ? Math.min(launchSpeed / BowController.MAX_ARROW_SPEED, 1.0f) : 0.0f;
-        float damage = BASE_DAMAGE + (MAX_DAMAGE - BASE_DAMAGE) * speedRatio;
+        DamageDice dice = DAMAGE.plus(Math.round(DRAW_BONUS * speedRatio));
         LivingEntity le = ProjectileSweep.firstHit(em, lastPosition, position, ENTITY_HIT_MARGIN);
         if (le == null) {
             // Another player, where the world allows PvP (#343); never the shooter.
             PlayerLocator players = roster();
             return players != null && getOwnerPlayerId() >= 0
-                    && players.hitPlayerAt(position, ENTITY_HIT_MARGIN, damage, getOwnerPlayerId());
+                    && players.hitPlayerAt(position, ENTITY_HIT_MARGIN, CombatRolls.attack(dice), getOwnerPlayerId());
         }
         // The hit result goes to the shooter (KillCreditS2C with the target's network id
         // and ARROW source); their client builds Quarry/Study from it.
-        ProjectileDamage.deal(this, le, damage, LivingEntity.DamageSource.ARROW);
+        ProjectileDamage.deal(this, le, CombatRolls.attack(dice), LivingEntity.DamageSource.ARROW);
         return true;
     }
 

@@ -319,7 +319,8 @@ public final class SboGameplayCodec implements FormatExtensionCodec<SboGameplay>
             return new SboGameplay.WeaponData(
                     w.has("group") ? w.get("group").asText() : "",
                     w.has("damageType") ? w.get("damageType").asText() : "",
-                    w.has("damage") ? (float) w.get("damage").asDouble() : -1f,
+                    w.hasNonNull("dice") ? DamageDice.parse(w.get("dice").asText())
+                            : DamageDice.flat(w.has("damage") ? (float) w.get("damage").asDouble() : -1f),
                     w.has("swingSeconds") ? (float) w.get("swingSeconds").asDouble() : 0f);
         } catch (IllegalArgumentException ex) {
             logger.warn("Ignoring invalid weapon block in manifest: {}", ex.getMessage());
@@ -544,6 +545,6 @@ public final class SboGameplayCodec implements FormatExtensionCodec<SboGameplay>
 
     private static ObjectNode encode(SboGameplay.WeaponData w) {
         return JSON.createObjectNode().put("group", w.group()).put("damageType", w.damageType())
-                .put("damage", w.damage()).put("swingSeconds", w.swingSeconds());
+                .put("dice", w.dice().toString()).put("swingSeconds", w.swingSeconds());
     }
 }

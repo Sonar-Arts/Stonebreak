@@ -6,6 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.stonebreak.mobs.entities.status.StatusEffectType;
 import com.stonebreak.player.PlayerConstants;
+import com.stonebreak.items.weapon.FixedRolls;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -16,6 +19,17 @@ import org.junit.jupiter.api.Test;
  * application's value.
  */
 class LivingEntityStatusEffectTest {
+
+    /** A two-point tick is a d4, so every die showing 2 deals exactly the effect's magnitude. */
+    @BeforeEach
+    void everyDieShowsTwo() {
+        FixedRolls.install(2, false);
+    }
+
+    @AfterEach
+    void restoreDice() {
+        FixedRolls.restore();
+    }
 
     @Test
     void reapplicationUpdatesMagnitudeNotJustDuration() {
@@ -31,6 +45,7 @@ class LivingEntityStatusEffectTest {
 
     @Test
     void reapplicationTicksAtTheNewDotRate() {
+        FixedRolls.install(12, false); // every die shows its most: a d4 for one point a second, a d10 for five
         StubMob mob = new StubMob(EntityType.COW);
         float startHealth = mob.getHealth();
 
@@ -39,7 +54,7 @@ class LivingEntityStatusEffectTest {
 
         mob.updateStatusEffects(1.1f); // one full DOT tick elapses
 
-        assertEquals(startHealth - 1f, mob.getHealth(), 1e-3f,
+        assertEquals(startHealth - 4f, mob.getHealth(), 1e-3f,
                 "BLEED must tick at the latest refreshed magnitude (1 DPS), not the first (5 DPS)");
     }
 

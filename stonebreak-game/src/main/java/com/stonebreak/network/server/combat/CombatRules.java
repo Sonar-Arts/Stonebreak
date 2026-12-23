@@ -2,7 +2,9 @@ package com.stonebreak.network.server.combat;
 
 import static com.stonebreak.player.PlayerConstants.*;
 
+import com.stonebreak.gameplay.DamageDice;
 import com.stonebreak.items.ItemType;
+import com.stonebreak.items.weapon.WeaponRules;
 import com.stonebreak.mobs.entities.Entity;
 import com.stonebreak.mobs.entities.EntityType;
 import com.stonebreak.mobs.entities.status.StatusEffectType;
@@ -11,6 +13,7 @@ import com.stonebreak.player.CharacterStats;
 import com.stonebreak.player.combat.arcanist.ArcanistAbilityController;
 import com.stonebreak.player.combat.berserker.BerserkerAbilityController;
 import com.stonebreak.player.combat.illusionist.IllusionistAbilityController;
+import com.stonebreak.player.combat.magic.SpellCast;
 import com.stonebreak.player.combat.ranger.RangerAbilityController;
 import com.stonebreak.player.combat.rogue.RogueAbilityController;
 import com.stonebreak.player.interaction.RaycastEngine;
@@ -60,24 +63,15 @@ public final class CombatRules {
             / (1f + RAGE_T2_ATTACK_SPEED_BONUS) * SWING_JITTER_ALLOWANCE * 1_000_000_000L);
 
     /**
-     * Strongest melee multiplier any class can stack on a weapon's base damage: Rage T1+ and a
-     * crit. The client applies the Rage bonus whatever the class, so the cap does too.
-     */
-    public static final float MAX_MELEE_MULTIPLIER = (1f + RAGE_T1_DAMAGE_BONUS) * PLAYER_CRIT_MULTIPLIER;
-
-    /** Base melee damage of the item the server says is held — the client's {@code Player.getAttackDamage} rule. */
-    public static float weaponBaseDamage(int heldItemId) {
-        ItemType item = ItemType.getById(heldItemId);
-        return item != null ? item.getDamage() : 1.0f;
-    }
-
-    /**
      * Largest melee hit the server accepts with {@code heldItemId} in hand from a {@code classId}
-     * character: a Rogue's crit may also spend full Momentum ({@code RogueAbilityController.onCritLanded}).
+     * character: the weapon's dice at their highest (doubled for a {@code crit}) under Rage, whose
+     * bonus the client applies whatever the class. A Rogue's crit may also spend full Momentum
+     * ({@code RogueAbilityController.onCritLanded}).
      */
-    public static float maxMeleeDamage(int heldItemId, String classId) {
-        float momentum = RogueAbilityController.CLASS_ID.equals(classId) ? MOMENTUM_T3_MULTIPLIER : 1f;
-        return weaponBaseDamage(heldItemId) * MAX_MELEE_MULTIPLIER * momentum;
+    public static float maxMeleeDamage(int heldItemId, String classId, boolean crit) {
+        float momentum = crit && RogueAbilityController.CLASS_ID.equals(classId) ? MOMENTUM_T3_MULTIPLIER : 1f;
+        return WeaponRules.statsFor(ItemType.getById(heldItemId)).dice().max(crit)
+                * (1f + RAGE_T1_DAMAGE_BONUS) * momentum;
     }
 
     /** True when the target's box is within melee reach of the player's eye at {@code (px,py,pz)} (feet). */
@@ -120,14 +114,23 @@ public final class CombatRules {
     /**
      * What one class's abilities may claim per hit.
      *
-     * @param maxDamage       cap on one ability hit
+     * @param dice            the abilities' damage dice; one hit is capped at the strongest one's highest roll
      * @param maxRange        player position → target position (blocks)
      * @param burst           hits accepted back to back (an AoE sweep)
      * @param refillPerSecond sustained hit rate
      * @param abilityKeys     at least one of these must be unlocked (CP spent)
      */
-    public record AbilityHitProfile(float maxDamage, float maxRange, int burst, float refillPerSecond,
+    public record AbilityHitProfile(List<DamageDice> dice, float maxRange, int burst, float refillPerSecond,
                                     List<String> abilityKeys) {
+        /** Cap on one ability hit: the highest roll, with the dice doubled for a {@code crit}. */
+        public float maxDamage(boolean crit) {
+            float max = 0f;
+            for (DamageDice d : dice) {
+                max = Math.max(max, d.max(crit));
+            }
+            return max;
+        }
+
         public boolean unlockedFor(CharacterStats stats) {
             for (String key : abilityKeys) {
                 if (stats.hasAbility(key)) {
@@ -141,14 +144,14 @@ public final class CombatRules {
     private static final Map<String, AbilityHitProfile> ABILITY_PROFILES = Map.of(
         // Rampage (charge + T3 cleave) and Skull Crusher (slam + shockwave).
         BerserkerAbilityController.CLASS_ID, new AbilityHitProfile(
-            Math.max(SKULLCRUSHER_DAMAGE, Math.max(RAMPAGE_DAMAGE, SKULLCRUSHER_SHOCKWAVE_DAMAGE)),
+            List.of(SKULLCRUSHER_DICE, RAMPAGE_DICE, SKULLCRUSHER_SHOCKWAVE_DICE),
             Math.max(RAMPAGE_T1_RANGE + RAMPAGE_MAX_CLEAVE_HALF_WIDTH,
                      SKULLCRUSHER_RANGE + SKULLCRUSHER_SHOCKWAVE_RADIUS) + ABILITY_LATENCY_MARGIN,
             16, 2f,
             List.of(BerserkerAbilityController.RAMPAGE_KEY, BerserkerAbilityController.SKULL_CRUSHER_KEY)),
-        // Culling Shot: weak-point bonus, then the Marked Prey crit.
+        // Culling Shot with its weak-point bonus.
         RangerAbilityController.CLASS_ID, new AbilityHitProfile(
-            (RANGER_CULLING_BASE_DAMAGE + RANGER_CULLING_WEAKPOINT_BONUS) * RANGER_CRIT_MULTIPLIER,
+            List.of(RANGER_CULLING_DICE.plus(RANGER_CULLING_WEAKPOINT_BONUS)),
             RANGER_CULLING_RANGE + ABILITY_LATENCY_MARGIN,
             2, 1f / (RANGER_CULLING_COOLDOWN * COOLDOWN_JITTER_ALLOWANCE),
             List.of(RangerAbilityController.CULLING_SHOT_KEY)));
@@ -285,7 +288,7 @@ public final class CombatRules {
     // What one compiled spell-slot step may do. The server compiles the client's spelling itself but cannot see its
     // mana, runes or Resonance, so a spelling stacked past any mana pool (SpellPattern.MAX_RUNES copies of one
     // modifier) or a false Overload is bounded here. Generous: far past what a real mana pool pays for.
-    public static final float MAX_RUNE_DAMAGE = 400f;
+    public static final float MAX_RUNE_DAMAGE = 200f; // average of the dice
     public static final float MAX_RUNE_RADIUS = 24f;
     public static final float MAX_RUNE_LINGER = 120f;
     public static final float MAX_RUNE_RANGE = 160f;
@@ -320,28 +323,26 @@ public final class CombatRules {
                 Math.clamp(e.pulseDamage(), 0f, MAX_RUNE_DAMAGE * RUNE_ZONE_PULSE_FRACTION),
                 Math.max(e.interval(), RUNE_HELD_MIN_INTERVAL),
                 e.held(),
-                Math.clamp(e.knockback(), 0f, MAX_RUNE_KNOCKBACK));
+                Math.clamp(e.knockback(), 0f, MAX_RUNE_KNOCKBACK),
+                e.intModifier());
     }
 
     /**
-     * The most a cantrip of {@code element} may deal per hit for a caster with {@code stats}: the cantrip formula at
-     * full Resonance and Overloaded (the client's own number is never above it).
+     * The most the dice of a cantrip of {@code element} may average: the cantrip formula at full Resonance and
+     * Overloaded (the client's own number is never above it). The server adds the INT modifier it knows itself.
      */
-    public static float maxCantripDamage(com.stonebreak.player.combat.magic.runes.RuneType element,
-                                         CharacterStats stats) {
-        int intelligence = stats == null ? 0 : stats.getIntelligence();
+    public static float maxCantripDamage(com.stonebreak.player.combat.magic.runes.RuneType element) {
         return com.stonebreak.player.combat.magic.runes.RuneEffectCompiler.compileCantrip(element,
-                new com.stonebreak.player.combat.magic.SpellCast(1f, 1f, true, 0), intelligence).damage();
+                new SpellCast(1f, 1f, true, 0), 0).damage();
     }
 
     /**
-     * The most one sweep of {@code cone} may deal, or 0 when it is not a cantrip's cone (the stream cones of spell
-     * slots are cast through RuneCastC2S and compiled by the server, never sent as sweeps).
+     * The most the dice of one sweep of {@code cone} may average, or 0 when it is not a cantrip's cone (the stream cones
+     * of spell slots are cast through RuneCastC2S and compiled by the server, never sent as sweeps).
      */
-    public static float maxConeSweepDamage(com.stonebreak.player.combat.magic.runes.RuneCone cone,
-                                           CharacterStats stats) {
+    public static float maxConeSweepDamage(com.stonebreak.player.combat.magic.runes.RuneCone cone) {
         if (cone == null || !cone.isCantrip()) return 0f;
-        return maxCantripDamage(cone.element(), stats) * cone.damageFraction();
+        return maxCantripDamage(cone.element()) * cone.damageFraction();
     }
 
     private static final Map<Byte, ProjectileRule> PROJECTILE_RULES = Map.of(

@@ -6,7 +6,6 @@ import com.stonebreak.mobs.entities.ai.perception.Loudness;
 import com.stonebreak.mobs.entities.ai.perception.NoiseBus;
 import com.stonebreak.mobs.entities.combat.WeaponProfile;
 import org.joml.Vector3d;
-import org.joml.Vector3dc;
 import org.joml.Vector3f;
 
 import java.util.EnumSet;
@@ -137,7 +136,7 @@ public final class RangedAttackBehavior implements Behavior {
         aim.add((float) context.random().nextGaussian() * weapon.spread(),
                 (float) context.random().nextGaussian() * weapon.spread(),
                 (float) context.random().nextGaussian() * weapon.spread()).normalize(weapon.arrowSpeed());
-        launcher.launch(context.entity(), new Vector3d(origin), new Vector3f(aim), weapon.damage());
+        launcher.launch(context.entity(), new Vector3d(origin), new Vector3f(aim), weapon.dice());
         if (target.noisy(context)) {
             NoiseBus.emitIn(context.world(), context.entity().getPosition(), Loudness.RANGED_ATTACK, context.entity());
         }

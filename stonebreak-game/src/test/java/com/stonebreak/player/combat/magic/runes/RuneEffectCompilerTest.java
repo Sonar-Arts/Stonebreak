@@ -1,5 +1,6 @@
 package com.stonebreak.player.combat.magic.runes;
 
+import com.stonebreak.gameplay.DamageDice;
 import com.stonebreak.player.combat.magic.SpellCast;
 import com.stonebreak.player.combat.magic.runes.SpellStep.Form;
 import org.junit.jupiter.api.Test;
@@ -134,7 +135,34 @@ class RuneEffectCompilerTest {
         assertEquals(0f, e.radius(), 1e-5);
         assertFalse(e.leavesZone());
         assertEquals(RUNE_CANTRIP_DAMAGE, e.damage(), 1e-4);
-        assertEquals(RUNE_CANTRIP_DAMAGE * (1f + ARCANIST_INT_SCALING * 10),
-                RuneEffectCompiler.compileCantrip(FIRE, SpellCast.BASE, 10).damage(), 1e-4);
+    }
+
+    @Test
+    void intIsAFlatModifierNotMoreDice() {
+        for (int[] scoreAndModifier : new int[][]{{8, -1}, {10, 0}, {15, 2}, {20, 5}}) {
+            RuneEffect spell = RuneEffectCompiler.compile(SpellPattern.of(FIRE), SpellCast.BASE, scoreAndModifier[0]).first();
+            RuneEffect cantrip = RuneEffectCompiler.compileCantrip(FIRE, SpellCast.BASE, scoreAndModifier[0]);
+            assertEquals(RUNE_BASE_DAMAGE, spell.damage(), 1e-4);
+            assertEquals(RUNE_CANTRIP_DAMAGE, cantrip.damage(), 1e-4);
+            assertEquals(scoreAndModifier[1], spell.intModifier());
+            assertEquals(scoreAndModifier[1], cantrip.intModifier());
+        }
+    }
+
+    @Test
+    void theDiceEachKindOfSpellRolls() {
+        assertEquals("2d12", dice(one(FIRE)));
+        assertEquals("3d12", dice(one(FIRE, POWER)));
+        assertEquals("4d12", dice(one(FIRE, POWER, POWER)));
+        assertEquals("2d8", dice(one(FIRE, PROJECTILE, PROJECTILE)));
+        assertEquals("1d12", dice(one(FIRE, RADIUS, PROJECTILE)));
+        assertEquals("1d8", dice(one(FIRE, DURATION)), "a stream's sweep, over the cantrip's 1d6");
+        assertEquals("1d8", DamageDice.near(one(FIRE, RADIUS, DURATION).pulseDamage()).toString());
+        assertEquals("1d8", dice(RuneEffectCompiler.compileCantrip(WIND, SpellCast.BASE, 10)));
+        assertEquals("1d6", DamageDice.near(RUNE_CANTRIP_DAMAGE * RuneCone.FLAME.damageFraction()).toString());
+    }
+
+    private static String dice(RuneEffect e) {
+        return DamageDice.near(e.damage()).toString();
     }
 }

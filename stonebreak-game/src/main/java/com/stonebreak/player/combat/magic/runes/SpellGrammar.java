@@ -42,6 +42,14 @@ public final class SpellGrammar {
         return List.copyOf(steps);
     }
 
+    /**
+     * Whether every step of {@code pattern} is an area, so it can be cast without a free arm: the only
+     * spells a player held in talons may cast. The client and the server both ask here.
+     */
+    public static boolean isAreaSpell(SpellPattern pattern) {
+        return parse(pattern).stream().allMatch(step -> step.form().isArea());
+    }
+
     private static SpellStep step(List<RuneType> elements, List<RuneType> modifiers) {
         int bolts = 0, radius = 0, hold = 0, range = 0, linger = 0, power = 0, pierce = 0, force = 0;
         RuneType first = null; // the shape that names the form

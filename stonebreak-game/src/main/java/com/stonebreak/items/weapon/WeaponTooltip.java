@@ -6,8 +6,8 @@ import com.stonebreak.items.ItemType;
 import java.util.Locale;
 
 /**
- * Tooltip text for an item: its name, plus the weapon group, damage type and damage
- * when it is a weapon ("Sword (One-Handed, Slashing, 6 dmg)").
+ * Tooltip text for an item: its name, plus the weapon group, damage type and damage dice
+ * when it is a weapon ("Sword (One-Handed, Slashing, 1d6)").
  */
 public final class WeaponTooltip {
 
@@ -23,11 +23,7 @@ public final class WeaponTooltip {
         if (w == WeaponStats.UNARMED) {
             return name;
         }
-        return String.format(Locale.ROOT, "%s (%s, %s, %s dmg)", name, w.group().getDisplayName(),
-                w.damageType().getDisplayName(), number(w.damage()));
-    }
-
-    private static String number(float value) {
-        return value == Math.rint(value) ? String.valueOf((int) value) : String.format(Locale.ROOT, "%.1f", value);
+        return String.format(Locale.ROOT, "%s (%s, %s, %s)", name, w.group().getDisplayName(),
+                w.damageType().getDisplayName(), w.dice());
     }
 }

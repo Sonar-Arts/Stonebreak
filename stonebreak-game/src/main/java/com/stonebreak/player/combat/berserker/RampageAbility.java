@@ -1,6 +1,7 @@
 package com.stonebreak.player.combat.berserker;
 
 import com.stonebreak.blocks.BlockType;
+import com.stonebreak.items.weapon.CombatRolls;
 import com.stonebreak.core.Game;
 import com.stonebreak.mobs.entities.EntityManager;
 import com.stonebreak.mobs.entities.LivingEntity;
@@ -130,6 +131,11 @@ public class RampageAbility {
         }
     }
 
+    /** Cuts a charge short (its cooldown starts); fire already on the ground burns on. */
+    public void interrupt() {
+        if (state == State.CHARGING) endCharge();
+    }
+
     private void endCharge() {
         state = State.COOLDOWN;
         cooldownRemaining = RAMPAGE_COOLDOWN;
@@ -162,7 +168,8 @@ public class RampageAbility {
                 // Knockback and stagger only follow a hit that counted. On a network shadow the
                 // knockback goes to the server (EntityKnockbackC2S), which accepts it right
                 // after this player's accepted hit on the same target.
-                if (!entity.damage(RAMPAGE_DAMAGE, LivingEntity.DamageSource.PLAYER) || tier != RageTier.T3) {
+                boolean landed = entity.damage(CombatRolls.attack(RAMPAGE_DICE), LivingEntity.DamageSource.PLAYER);
+                if (!landed || tier != RageTier.T3) {
                     continue;
                 }
                 Vector3f knockbackDir = perpendicular.lengthSquared() > 0.0001f

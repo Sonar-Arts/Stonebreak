@@ -83,7 +83,7 @@ class ServerHealthHandlerTest {
 
     private static PlayerDamageC2S melee(ServerPlayer target, float amount) {
         return new PlayerDamageC2S(target.playerId(), amount, (byte) LivingEntity.DamageSource.PLAYER.ordinal(),
-                (byte) 0, HitKind.MELEE.wireId());
+                (byte) 0, HitKind.MELEE.wireId(), false);
     }
 
     // ─── mobs ───────────────────────────────────────────────────────────────────
@@ -115,8 +115,8 @@ class ServerHealthHandlerTest {
         ServerPlayer target = player(1, 0f);
         ServerPlayer bystander = player(2, 3f);
 
-        assertTrue(locator.hitPlayerAt(new org.joml.Vector3d(0.1f, 65f, 0f), 0.4f, 4f, -1));
-        assertFalse(locator.hitPlayerAt(new org.joml.Vector3d(10f, 65f, 0f), 0.4f, 4f, -1), "inside nobody");
+        assertTrue(locator.hitPlayerAt(new org.joml.Vector3d(0.1f, 65f, 0f), 0.4f, com.stonebreak.items.weapon.DamageRoll.plain(4f), -1));
+        assertFalse(locator.hitPlayerAt(new org.joml.Vector3d(10f, 65f, 0f), 0.4f, com.stonebreak.items.weapon.DamageRoll.plain(4f), -1), "inside nobody");
 
         assertEquals(16f, target.health());
         assertEquals(20f, bystander.health());
@@ -128,7 +128,7 @@ class ServerHealthHandlerTest {
         World world = mock(World.class); // getBlockAt → null: nothing to stop the arrow
         when(world.getPlayerLocator()).thenReturn(locator);
         StubMob goblin = new StubMob(EntityType.GOBLIN, new org.joml.Vector3d(0f, 64f, 0f), world);
-        Arrow arrow = new Arrow(world, new org.joml.Vector3d(5f, 65f, 0f), new Vector3f(1f, 0f, 0f)).firedBy(goblin, 4f);
+        Arrow arrow = new Arrow(world, new org.joml.Vector3d(5f, 65f, 0f), new Vector3f(1f, 0f, 0f)).firedBy(goblin, com.stonebreak.gameplay.DamageDice.flat(4f));
 
         arrow.update(0.01f);
 
@@ -156,7 +156,7 @@ class ServerHealthHandlerTest {
         ServerPlayer target = player(2, 1.5f);
 
         health.handlePlayerDamage(attacker, melee(target, 1f), ctx);
-        boolean arrowSpent = locator.hitPlayerAt(new org.joml.Vector3d(1.5f, 65f, 0f), 0.1f, 4f, attacker.playerId());
+        boolean arrowSpent = locator.hitPlayerAt(new org.joml.Vector3d(1.5f, 65f, 0f), 0.1f, com.stonebreak.items.weapon.DamageRoll.plain(4f), attacker.playerId());
 
         assertEquals(20f, target.health());
         assertFalse(arrowSpent, "the arrow flies on");
@@ -185,7 +185,7 @@ class ServerHealthHandlerTest {
         ServerPlayer attacker = player(1, 0f);
         ServerPlayer target = player(2, 1.5f);
         float cap = com.stonebreak.network.server.combat.CombatRules.maxMeleeDamage(
-                attacker.inventory().heldItemId(), attacker.serverStats().getSelectedClassId());
+                attacker.inventory().heldItemId(), attacker.serverStats().getSelectedClassId(), false);
 
         health.handlePlayerDamage(attacker, melee(target, 500f), ctx);
 
@@ -211,9 +211,9 @@ class ServerHealthHandlerTest {
         ServerPlayer shooter = player(1, 0f);
         ServerPlayer target = player(2, 5f);
 
-        assertFalse(locator.hitPlayerAt(new org.joml.Vector3d(0f, 65f, 0f), 0.1f, 4f, shooter.playerId()),
+        assertFalse(locator.hitPlayerAt(new org.joml.Vector3d(0f, 65f, 0f), 0.1f, com.stonebreak.items.weapon.DamageRoll.plain(4f), shooter.playerId()),
                 "an arrow leaving the bow is inside its shooter");
-        assertTrue(locator.hitPlayerAt(new org.joml.Vector3d(5f, 65f, 0f), 0.1f, 4f, shooter.playerId()));
+        assertTrue(locator.hitPlayerAt(new org.joml.Vector3d(5f, 65f, 0f), 0.1f, com.stonebreak.items.weapon.DamageRoll.plain(4f), shooter.playerId()));
 
         assertEquals(20f, shooter.health());
         assertEquals(16f, target.health());

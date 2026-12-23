@@ -1,7 +1,6 @@
 package com.stonebreak.items.weapon;
 
 import com.stonebreak.gameplay.SboGameplay;
-import com.stonebreak.format.sbo.SBOFormat;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.items.registry.ItemRegistry;
 import org.slf4j.Logger;
@@ -17,7 +16,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>Data-driven (SBO 1.10, authored in Open Mason's SBO editor): a weapon's
  * item SBO carries a {@code weapon} section ({@link SboGameplay.WeaponData}:
- * group, damage type, damage and swing seconds). Any item without one —
+ * group, damage type, damage dice and swing seconds). Any item without one —
  * blocks, materials, food — strikes like a bare fist ({@link WeaponStats#UNARMED}),
  * as does a section naming a group or damage type the game does not know.
  */
@@ -56,7 +55,7 @@ public final class WeaponRules {
             return Optional.of(new WeaponStats(
                     WeaponGroup.valueOf(w.group().toUpperCase(Locale.ROOT)),
                     DamageType.valueOf(w.damageType().toUpperCase(Locale.ROOT)),
-                    w.damage(),
+                    w.dice(),
                     w.swingSeconds()));
         } catch (IllegalArgumentException ex) {
             logger.warn("Ignoring weapon data for {} (group '{}', damage type '{}'): {}",
