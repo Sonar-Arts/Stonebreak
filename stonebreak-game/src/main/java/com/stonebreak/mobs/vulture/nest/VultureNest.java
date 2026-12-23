@@ -181,33 +181,33 @@ public final class VultureNest implements VultureHome {
         chicks.clear();
     }
 
-    /* ── As /nest tells it ───────────────────────────────────── */
+    /* ── How it stands ───────────────────────────────────────── */
 
     /** The middle one of its nine blocks. */
-    public BlockPos centre() {
+    BlockPos centre() {
         return centre;
     }
 
-    public boolean adultLives() {
+    boolean adultLives() {
         return adultLives;
     }
 
     /** The adult out in the world, or null. */
-    public DireVulture adult() {
+    DireVulture adult() {
         return adult;
     }
 
-    public int chicksAlive() {
+    int chicksAlive() {
         return chicksAlive;
     }
 
     /** How many chicks it has when whole. */
-    public int brood() {
+    int brood() {
         return brood;
     }
 
     /** World ticks until its dead birds are due back, or -1 when none is dead. */
-    public long ticksToRespawn() {
+    long ticksToRespawn() {
         long now = world.worldTicks();
         return !isShort() ? -1L
                 : lastLoss < 0L ? NestTuning.RESPAWN_TICKS

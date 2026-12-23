@@ -118,7 +118,7 @@ public final class VultureNestRegistry implements CubeEvents.InstallListener, Cu
     }
 
     /** The loaded nest nearest {@code from} that still stands, or null. */
-    public VultureNest nearest(Vector3dc from) {
+    VultureNest nearest(Vector3dc from) {
         VultureNest nearest = null;
         for (VultureNest nest : nests.values()) {
             if (nest.stands() && (nearest == null
@@ -135,7 +135,7 @@ public final class VultureNestRegistry implements CubeEvents.InstallListener, Cu
      *
      * @return the nest, or null when the ground does not take one
      */
-    public VultureNest foundAt(int x, int z) {
+    VultureNest foundAt(int x, int z) {
         if (!isReadyAround(x >> 5, z >> 5)) {
             return null;
         }

@@ -1873,11 +1873,6 @@ public class World {
         return goblinCamps;
     }
 
-    /** This world's Dire Vulture nests (server-side); never null. */
-    public com.stonebreak.mobs.vulture.nest.VultureNestRegistry vultureNests() {
-        return vultureNests;
-    }
-
     /** This world's chests, PER-WORLD like {@link #getWorkbenchRegistry()}. */
     public com.stonebreak.blocks.container.ChestRegistry getChestRegistry() {
         return chestRegistry;
