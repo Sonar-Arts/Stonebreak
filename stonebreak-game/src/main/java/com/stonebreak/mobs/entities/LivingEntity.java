@@ -612,6 +612,14 @@ public abstract class LivingEntity extends Entity {
     public abstract void onDamage(float damage, DamageSource source);
 
     /**
+     * Server: a hit, projectile, spell or lingering effect of player {@code playerId} cost it health,
+     * maybe its last. Comes after {@link #onDamage}, which does not know whose blow it was; never for
+     * a player mobs cannot go for (creative, an observer).
+     */
+    public void onHurtByPlayer(int playerId) {
+    }
+
+    /**
      * Called when the entity dies.
      */
     @Override

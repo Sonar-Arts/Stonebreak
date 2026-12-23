@@ -122,6 +122,26 @@ class CombatIntentServerTest {
     }
 
     @Test
+    void aMobLearnsWhoHurtItUnlessTheyAreInCreative() {
+        List<Integer> culprits = new ArrayList<>();
+        StubMob mob = new StubMob(EntityType.COW, new org.joml.Vector3d(PLAYER_POS.x + 2, PLAYER_POS.y, PLAYER_POS.z)) {
+            @Override
+            public void onHurtByPlayer(int playerId) {
+                culprits.add(playerId);
+            }
+        };
+        handler.onEntitySpawned(mob, ctx);
+        ServerPlayer sp = player(null);
+        handler.handleEntityDamage(sp, hit(mob, 1f, LivingEntity.DamageSource.PLAYER, HitKind.MELEE), ctx);
+        assertEquals(List.of(sp.playerId()), culprits);
+
+        sp.setGameMode(1);
+        handler.sendKillCredit(sp, mob, 1f, false, LivingEntity.DamageSource.ARROW, HitKind.PROJECTILE,
+                com.stonebreak.items.weapon.DamageRoll.plain(1f));
+        assertEquals(1, culprits.size(), "nobody mobs can go for");
+    }
+
+    @Test
     void playerShapedTargetsTakeNoPlayerHitsOrEffects() {
         // A decoy is a replicated server entity now (#341); until PvP exists (#343/#374) no
         // player's hit or ability effect may land on it (or on a remote player).

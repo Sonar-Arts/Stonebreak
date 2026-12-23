@@ -131,6 +131,22 @@ class VultureHuntFlightTest {
         assertEquals(State.RECOVER, state());
     }
 
+    /** Farther off than it used to look at all, and brought all the way back. */
+    @Test
+    void preyFarFromTheNestIsFetchedToo() {
+        FixedRolls.install(1, false);
+        for (int x = HALF + 1; x <= 160; x++) {
+            for (int z = -20; z <= 20; z++) {
+                world.setBlockAt(x, GROUND, z, BlockType.GRASS);
+            }
+        }
+        Sheep sheep = sheepAt(135, 0);
+        assertTrue(runUntil(sheep::isRiding, 240f), "never caught it; " + state() + " at " + vulture.getPosition());
+        assertTrue(sheep.getX() > 100, "caught at " + sheep.getPosition());
+        assertTrue(runUntil(() -> !sheep.isRiding(), 90f), "never let it go; at " + vulture.getPosition());
+        assertTrue(Math.hypot(sheep.getX() - 0.5, sheep.getZ() - 0.5) <= 1.5, "not over the nest");
+    }
+
     @Test
     void preyThatSavesIsGrazedAndStaysOnTheGround() {
         FixedRolls.install(20, false);

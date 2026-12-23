@@ -84,6 +84,13 @@ public final class VultureNest implements VultureHome {
         lastLoss = world.worldTicks();
     }
 
+    @Override
+    public void chickHurt(int playerId) {
+        if (adult != null && adult.isAlive()) {
+            adult.avenge(playerId);
+        }
+    }
+
     /* ── As its registry runs it ─────────────────────────────── */
 
     /** Whether its middle block, which must be loaded, is still there. */

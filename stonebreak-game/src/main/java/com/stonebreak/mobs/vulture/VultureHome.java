@@ -20,4 +20,8 @@ public interface VultureHome {
 
     /** {@code bird} died; called once. */
     void birdDied(com.stonebreak.mobs.entities.LivingEntity bird);
+
+    /** Player {@code playerId} hurt or killed a chick of this nest: its adult, if any, hears it cry. */
+    default void chickHurt(int playerId) {
+    }
 }

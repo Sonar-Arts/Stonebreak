@@ -96,6 +96,11 @@ public class DireVulture extends LivingEntity implements Rideable {
         return makeshift;
     }
 
+    /** Server: player {@code playerId} hurt one of its chicks. It takes them and drops them far off. */
+    public void avenge(int playerId) {
+        hunt.avenge(new PlayerPrey(players, playerId));
+    }
+
     /** What it is up to; for tests. */
     VultureHuntBehavior hunt() {
         return hunt;

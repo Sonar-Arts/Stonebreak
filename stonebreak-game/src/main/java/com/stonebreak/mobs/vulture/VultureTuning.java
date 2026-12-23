@@ -20,7 +20,7 @@ public final class VultureTuning {
     public static final int HUNT_UNTIL = TimeOfDay.SUNSET;
 
     /** How far from the nest it looks for prey, in blocks. */
-    public static final float HUNT_RADIUS = 80f;
+    public static final float HUNT_RADIUS = 160f;
     /** Out of sight or under a roof this long and the prey has got away. */
     public static final float LOSE_SECONDS = 10f;
     /** Prey that got away is left alone this long. */
@@ -48,16 +48,18 @@ public final class VultureTuning {
     /** How high above its nest it circles on the lookout, how wide, and how long over one spot. */
     static final float SCOUT_HEIGHT = 22f;
     static final float SCOUT_CIRCLE = 14f;
-    static final float SCOUT_SPOT_SECONDS = 18f;
+    static final float SCOUT_SPOT_SECONDS = 26f;
     /** How far from the nest the spots it circles over lie: from there it sees to the edge of its ground. */
     static final float SCOUT_SPOT_RADIUS = HUNT_RADIUS * 0.6f;
 
     /** How high above its prey it hangs while lining up, and how wide it circles there. */
     static final float STALK_HEIGHT = 18f;
     static final float STALK_CIRCLE = 9f;
+    /** Blocks it may still be higher than that for each block it has yet to go over the ground. */
+    static final float STALK_SLANT = 0.4f;
     /** It follows prey at least this long before it dives, and gives up after this long without a chance to. */
     static final float STALK_MIN_SECONDS = 2.5f;
-    static final float STALK_MAX_SECONDS = 45f;
+    static final float STALK_MAX_SECONDS = 60f;
     /** It dives from this close, measured over the ground, and at least this far above. */
     static final float DIVE_RANGE = 26f;
     static final float DIVE_MIN_HEIGHT = 6f;
@@ -101,6 +103,10 @@ public final class VultureTuning {
     /** How far from the nest it carries an intruder: at least, and at most. */
     static final float EVICT_MIN_RANGE = 8f;
     static final float EVICT_RANGE = 28f;
+    /** How far from the nest it carries whoever hurt a chick, and how much farther at least if it caught
+     * them far out. */
+    static final float AVENGE_RANGE = 64f;
+    static final float AVENGE_MIN_HAUL = 24f;
     /** How far over the nest it climbs to carry them out. */
     static final float EVICT_CLIMB = 4f;
     /** A fall this long kills from full health: half a heart a block past the first four (FallDamageHandler). */

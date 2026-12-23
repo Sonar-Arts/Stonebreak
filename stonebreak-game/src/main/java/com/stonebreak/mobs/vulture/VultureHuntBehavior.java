@@ -18,9 +18,10 @@ import org.joml.Vector3f;
 /**
  * A vulture's whole day: roosting on its nest and guarding it, scouting, stalking, diving, carrying prey
  * home and recovering. At home outside the hunting hours it walks its rounds; a player who comes near is
- * warned off, and one who will not go is taken and thrown off the peak. {@link VultureMind} decides which; this carries it out through {@link VultureWings} and
- * tells the mind how it went. One behaviour rather than several, because the phases hand over the
- * same prey and the same flight.
+ * warned off, and one who will not go is taken and thrown off the peak. One who hurts a chick it goes for
+ * from wherever it is, and does not stop until it has dropped them far from the nest. {@link VultureMind}
+ * decides which; this carries it out through {@link VultureWings} and tells the mind how it went.
+ * One behaviour rather than several, because the phases hand over the same prey and the same flight.
  */
 final class VultureHuntBehavior implements Behavior {
 
@@ -65,7 +66,7 @@ final class VultureHuntBehavior implements Behavior {
     private final GuardRounds rounds;
     private float shriekIn;
 
-    /** The state the flight is set up for; behind {@link VultureMind#state} by up to a tick. */
+    /** The state the flight is set up for, behind {@link VultureMind#state} by up to a tick; null to set it up afresh. */
     private VultureMind.State flying = VultureMind.State.ROOST;
 
     private final Vector3d perch = new Vector3d();
@@ -88,6 +89,8 @@ final class VultureHuntBehavior implements Behavior {
 
     private double nearest;
     private float stalledFor;
+    /** How far from the nest the intruder in its talons is taken. */
+    private double evictRange;
     private float settingDownFor;
     private boolean settingDown;
 
@@ -99,6 +102,20 @@ final class VultureHuntBehavior implements Behavior {
 
     VultureMind mind() {
         return mind;
+    }
+
+    /**
+     * A chick cried out under {@code culprit}'s blow: it goes for them, letting go of an animal it was
+     * bringing home. A player in its talons it deals with first.
+     */
+    void avenge(Prey culprit) {
+        if (vulture.heldEntity() != null) {
+            vulture.openTalons();
+            mind.breakOff();
+        }
+        if (mind.avenge(culprit)) {
+            flying = null;
+        }
     }
 
     @Override
@@ -116,6 +133,7 @@ final class VultureHuntBehavior implements Behavior {
         VultureHome home = vulture.den();
         perch.set(home.perch());
         wings.setHaven(perch);
+        mind.forget(culprit -> culprit.feet(feet) == null);
         mind.tick(deltaTime, isHuntingTime(context.world()), home.stands());
         if (mind.state() != flying) {
             enter(mind.state(), context);
@@ -137,10 +155,11 @@ final class VultureHuntBehavior implements Behavior {
         wings.land();
     }
 
-    /** Struck at home, it goes for whoever is about its nest; anywhere else it climbs away first. */
+    /** Struck at home, it goes for whoever is about its nest; anywhere else it climbs away first, unless
+     *  it is after someone who hurt a chick. */
     @Override
     public void onDamaged(AiContext context, float damage) {
-        if (mind.state() == VultureMind.State.ROOST && !wings.airborne()) {
+        if (mind.state() == VultureMind.State.ROOST && !wings.airborne() && !mind.avenging()) {
             Prey near = nearestIntruder(context);
             if (near != null) {
                 mind.defend(near);
@@ -210,7 +229,10 @@ final class VultureHuntBehavior implements Behavior {
                 settingDownFor = 0f;
                 if (mind.guarding()) {
                     Vector3d position = vulture.getPosition();
-                    EvictionCourse.outward(context.world(), perch, position, spot);
+                    evictRange = mind.avenging()
+                            ? Math.max(VultureTuning.AVENGE_RANGE, distanceOver(perch) + VultureTuning.AVENGE_MIN_HAUL)
+                            : VultureTuning.EVICT_RANGE;
+                    EvictionCourse.outward(context.world(), perch, position, evictRange, spot);
                     altitude = Math.max(position.y, perch.y + VultureTuning.EVICT_CLIMB);
                 }
             }
@@ -273,7 +295,8 @@ final class VultureHuntBehavior implements Behavior {
 
     /**
      * Whether someone at the nest took its attention: one it went for before, still about, it goes for
-     * again at once; anyone else it warns once it stands on the nest.
+     * again at once, and one who hurt a chick wherever they are; anyone else it warns once it stands on
+     * the nest.
      */
     private boolean watchForIntruders(AiContext context, boolean home, float deltaTime) {
         lookIn -= deltaTime;
@@ -283,7 +306,7 @@ final class VultureHuntBehavior implements Behavior {
         lookIn = LOOK_INTERVAL;
         Prey provoked = mind.intruder();
         if (provoked != null) {
-            if (!isNearNest(provoked, VultureTuning.CALM_RADIUS)) {
+            if (!mind.avenging() && !isNearNest(provoked, VultureTuning.CALM_RADIUS)) {
                 mind.calm(); // gone
             } else if (provoked.seizable()) {
                 mind.defend(provoked);
@@ -350,7 +373,7 @@ final class VultureHuntBehavior implements Behavior {
 
     private void scout(AiContext context, VultureHome home, float deltaTime) {
         spotFor -= deltaTime;
-        if (spotFor <= 0f) {
+        if (spotFor <= 0f || wings.skyEndsToward(spot)) { // nor does it wait at the edge of the known world
             spotFor = VultureTuning.SCOUT_SPOT_SECONDS;
             double angle = context.random().nextFloat() * Math.PI * 2.0;
             double out = VultureTuning.SCOUT_SPOT_RADIUS * Math.sqrt(context.random().nextFloat());
@@ -406,11 +429,15 @@ final class VultureHuntBehavior implements Behavior {
             lookIn = LOOK_INTERVAL;
             exposed = isExposed(prey);
         }
+        boolean guarding = mind.guarding();
+        boolean avenging = mind.avenging();
         if (exposed) {
             spot.set(feet);
+        } else if (avenging) {
+            spot.set(feet.x, spot.y, feet.z); // in hiding: it stays overhead until they come out
         }
-        boolean guarding = mind.guarding();
-        if (guarding ? !isNearNest(prey, VultureTuning.CALM_RADIUS) : !isOnHuntingGround(feet, GROUND_SLACK)) {
+        if (!avenging && (guarding ? !isNearNest(prey, VultureTuning.CALM_RADIUS)
+                : !isOnHuntingGround(feet, GROUND_SLACK))) {
             mind.giveUp();
             return;
         }
@@ -419,7 +446,10 @@ final class VultureHuntBehavior implements Behavior {
             return;
         }
         float above = guarding ? VultureTuning.DEFEND_HEIGHT : VultureTuning.STALK_HEIGHT;
-        wings.orbit(spot, VultureTuning.STALK_CIRCLE, spot.y + above, VultureTuning.STALK_SPEED, deltaTime);
+        // From far off it comes down to them on a slant: straight down first, it would lose sight of them.
+        double slant = Math.max(0f, distanceOver(spot) - VultureTuning.DIVE_RANGE) * VultureTuning.STALK_SLANT;
+        double height = Math.clamp(vulture.getY(), spot.y + above, spot.y + above + slant);
+        wings.orbit(spot, VultureTuning.STALK_CIRCLE, height, VultureTuning.STALK_SPEED, deltaTime);
         if (exposed && mind.seconds() >= VultureTuning.STALK_MIN_SECONDS
                 && distanceOver(feet) <= VultureTuning.DIVE_RANGE
                 && vulture.getY() - grabHeight(prey) >= VultureTuning.DIVE_MIN_HEIGHT
@@ -552,7 +582,7 @@ final class VultureHuntBehavior implements Behavior {
     /**
      * An intruder in its talons: out from the nest over the lowest ground, and let go once the fall
      * would kill, or at the end of the way out, or where it can get no farther. Never over water if it
-     * can help it.
+     * can help it. Whoever hurt a chick it always takes the whole way.
      */
     private void evict(float deltaTime) {
         Vector3d position = vulture.getPosition();
@@ -562,7 +592,8 @@ final class VultureHuntBehavior implements Behavior {
         double ground = EvictionCourse.groundBelow(world, position.x, preyFeet, position.z);
         boolean deadly = preyFeet - ground >= VultureTuning.KILLING_FALL
                 && !EvictionCourse.isWater(world, position.x, ground, position.z);
-        if ((out >= VultureTuning.EVICT_MIN_RANGE && deadly) || out >= VultureTuning.EVICT_RANGE - 1.0
+        boolean farEnough = out >= VultureTuning.EVICT_MIN_RANGE && deadly && !mind.avenging();
+        if (farEnough || out >= evictRange - 1.0
                 || stalled(position.distance(spot.x, altitude, spot.z), deltaTime)) {
             letGo();
             return;

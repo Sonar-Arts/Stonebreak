@@ -32,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class VultureGuardTest {
 
     private static final int GROUND = 63;
-    private static final int MEADOW = 48;
+    private static final int MEADOW = 80;
     private static final int MESA = 12;
     private static final int TOP = GROUND + 20;
     private static final float DT = 0.05f;
@@ -41,6 +41,7 @@ class VultureGuardTest {
     private EntityManager entities;
     private DireVulture vulture;
     private final Intruder player = new Intruder();
+    private long clock = TimeOfDay.MIDNIGHT;
 
     /** The nest in the middle of the mesa top. */
     private static final class MesaNest implements VultureHome {
@@ -152,7 +153,7 @@ class VultureGuardTest {
                 }
             }
         }
-        world.setWorldTicksSource(() -> TimeOfDay.MIDNIGHT);
+        world.setWorldTicksSource(() -> clock);
         world.setPlayerLocator(player);
         entities = new EntityManager(world);
         world.setEntityManager(entities);
@@ -255,5 +256,56 @@ class VultureGuardTest {
         player.standAt(3.5, 3.5);
         assertTrue(runUntil(() -> player.hits >= 2, 90f), "came only " + player.hits + " times; " + state());
         assertEquals(null, player.captor);
+    }
+
+    /** Shot from out on the meadow, past anything it would warn off. */
+    @Test
+    void whoeverHurtsAChickIsTakenFromFarOffAndDroppedFarFromTheNest() {
+        FixedRolls.install(1, false);
+        runUntil(() -> false, 1f);
+        player.feet.set(40.5, GROUND + 1, 0.5);
+        runUntil(() -> false, 2f);
+        assertEquals(State.ROOST, state(), "too far off to mind");
+
+        vulture.avenge(Intruder.ID);
+        assertTrue(runUntil(() -> player.captor != null, 60f), "never took them; " + state() + " at " + vulture.getPosition());
+        assertTrue(runUntil(() -> player.droppedAt != null, 60f), "never dropped them; at " + vulture.getPosition());
+
+        Vector3d drop = player.droppedAt;
+        assertTrue(Math.hypot(drop.x - 0.5, drop.z - 0.5) >= VultureTuning.AVENGE_RANGE - 2, "let go near by, at " + drop);
+        assertTrue(drop.y >= TOP, "let go low, at " + drop);
+        assertFalse(vulture.hunt().mind().guarding(), "still after them");
+    }
+
+    @Test
+    void hidingUnderARoofOnlyPutsItOff() {
+        FixedRolls.install(1, false);
+        clock = TimeOfDay.NOON;
+        for (int x = 25; x <= 35; x++) {
+            for (int z = -5; z <= 5; z++) {
+                world.setBlockAt(x, GROUND + 4, z, BlockType.STONE);
+            }
+        }
+        player.feet.set(30.5, GROUND + 1, 0.5);
+        vulture.avenge(Intruder.ID);
+        assertFalse(runUntil(() -> player.captor != null, VultureTuning.STALK_MAX_SECONDS + 20f), "through a roof");
+        assertTrue(vulture.hunt().mind().avenging(), "it gave up; " + state());
+        player.feet.set(30.5, GROUND + 1, 20.5);
+        assertTrue(runUntil(() -> player.captor != null, 40f), "never took them; " + state() + " at " + vulture.getPosition());
+    }
+
+    @Test
+    void anAnimalOnItsWayHomeIsDroppedForWhoeverHurtAChick() {
+        FixedRolls.install(1, false);
+        clock = TimeOfDay.NOON;
+        com.stonebreak.mobs.sheep.Sheep sheep = new com.stonebreak.mobs.sheep.Sheep(world, new Vector3d(24.5, GROUND + 1, 6.5));
+        sheep.setPosition(24.5, GROUND + 1 + sheep.getLegHeight(), 6.5);
+        entities.addEntity(sheep);
+        assertTrue(runUntil(sheep::isRiding, 120f), "never caught it; " + state());
+        player.feet.set(30.5, GROUND + 1, 0.5);
+        vulture.avenge(Intruder.ID);
+        assertFalse(sheep.isRiding());
+        assertEquals(State.STALK, state());
+        assertTrue(runUntil(() -> player.captor != null, 60f), "never took them; " + state());
     }
 }

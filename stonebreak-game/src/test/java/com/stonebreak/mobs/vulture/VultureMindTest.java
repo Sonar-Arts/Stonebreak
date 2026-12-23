@@ -237,4 +237,85 @@ class VultureMindTest {
         assertEquals(State.RECOVER, mind.state());
         assertNull(mind.intruder());
     }
+
+    // ─── Avenging a chick ────────────────────────────────────────────────────
+
+    private void throwOff() {
+        mind.dive();
+        mind.grabbed();
+        mind.delivered();
+    }
+
+    @Test
+    void whoeverHurtsAChickIsWhatItGoesForWhateverItWasDoing() {
+        stalk();
+        assertTrue(mind.avenge(player));
+        assertEquals(State.STALK, mind.state());
+        assertSame(player, mind.prey());
+        assertTrue(mind.avenging());
+        assertFalse(mind.avenge(player), "a second blow does not start the chase again");
+    }
+
+    @Test
+    void nothingButThrowingThemOffEndsIt() {
+        stalk();
+        mind.avenge(player);
+        watch(VultureTuning.STALK_MAX_SECONDS + VultureTuning.LOSE_SECONDS, false); // hidden all the while
+        pass(1f, false, true); // sunset
+        mind.hurt();
+        pass(1f, false, false); // even its nest broken
+        assertEquals(State.STALK, mind.state());
+        assertSame(player, mind.prey());
+
+        mind.dive();
+        mind.breakOff(); // dodged
+        pass(VultureTuning.DEFEND_RECOVER_SECONDS + 0.1f);
+        assertEquals(State.STALK, mind.state(), "at them again");
+        throwOff();
+        assertFalse(mind.avenging());
+        assertNull(mind.intruder());
+        assertTrue(mind.ignores(player), "settled: it does not hunt them straight after");
+    }
+
+    @Test
+    void eachWhoHurtAChickHasTheirTurn() {
+        Prey other = new FakePrey();
+        pass(DT);
+        mind.avenge(player);
+        assertFalse(mind.avenge(other));
+        assertSame(player, mind.prey());
+        throwOff();
+        assertSame(other, mind.intruder());
+        pass(VultureTuning.DEFEND_RECOVER_SECONDS + 0.1f);
+        assertEquals(State.STALK, mind.state());
+        assertSame(other, mind.prey());
+    }
+
+    @Test
+    void theOneInItsTalonsIsTakenAwayInsteadOfHome() {
+        carry();
+        assertTrue(mind.avenge(sheep));
+        assertEquals(State.CARRY, mind.state());
+        assertTrue(mind.guarding());
+    }
+
+    @Test
+    void anotherInItsTalonsIsBroughtHomeFirst() {
+        carry();
+        assertFalse(mind.avenge(player));
+        assertFalse(mind.guarding(), "still a meal");
+        mind.delivered();
+        pass(VultureTuning.DEFEND_RECOVER_SECONDS + 0.1f);
+        assertSame(player, mind.prey());
+    }
+
+    @Test
+    void theDeadAreForgotten() {
+        pass(DT);
+        mind.avenge(player);
+        mind.forget(who -> who == player);
+        assertFalse(mind.guarding());
+        mind.lostPrey();
+        assertEquals(State.SCOUT, mind.state());
+    }
 }

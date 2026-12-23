@@ -1,7 +1,10 @@
 package com.stonebreak.mobs.vulture;
 
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * What a vulture is up to, and when that changes. Only decisions live here: {@link VultureHuntBehavior}
@@ -15,6 +18,10 @@ import java.util.Map;
  * <p>Guarding reuses the hunt's stalk, dive and carry: what differs is the {@linkplain #intruder()
  * intruder}, set while it defends the nest. Carried then, a player is thrown off the peak, not fed to
  * the chicks.
+ *
+ * <p>A player who hurts a chick is held a grudge against ({@link #avenge}): it drops what it is doing and
+ * goes for them, and neither hiding, distance, sunset nor blows make it stop. Only throwing them off
+ * settles it, or their death.
  */
 final class VultureMind {
 
@@ -43,6 +50,8 @@ final class VultureMind {
     private Prey prey;
     /** Who it defends the nest from, until they go or are thrown off; null when nobody provoked it. */
     private Prey intruder;
+    /** Who hurt its chicks and has not been thrown off for it yet, in the order they did. */
+    private final Set<Prey> grudges = new LinkedHashSet<>();
     /** How long the prey has been out of sight or under a roof without a break. */
     private float unseen;
     /** Prey left alone, and for how many seconds yet. */
@@ -72,6 +81,11 @@ final class VultureMind {
         return intruder != null;
     }
 
+    /** Whether the one it is after hurt a chick: it does not let them go. */
+    boolean avenging() {
+        return intruder != null && grudges.contains(intruder);
+    }
+
     boolean ignores(Prey candidate) {
         return ignored.containsKey(candidate);
     }
@@ -82,7 +96,7 @@ final class VultureMind {
         ignored.replaceAll((who, left) -> left - deltaTime);
         ignored.values().removeIf(left -> left <= 0f);
 
-        if (!homeStands && state != State.CARRY && state != State.LEAVE) {
+        if (!homeStands && !avenging() && state != State.CARRY && state != State.LEAVE) {
             become(State.LEAVE);
             return;
         }
@@ -104,7 +118,9 @@ final class VultureMind {
             }
             case RECOVER -> {
                 recoverFor -= deltaTime;
-                if (recoverFor <= 0f) {
+                if (recoverFor <= 0f && avenging()) {
+                    defend(intruder);
+                } else if (recoverFor <= 0f) {
                     become(huntingHour && !guarding() ? State.SCOUT : State.ROOST);
                 }
             }
@@ -124,6 +140,41 @@ final class VultureMind {
         unseen = 0f;
     }
 
+    /**
+     * {@code who} hurt a chick: it goes for them now, whatever else it was after. With somebody in its
+     * talons already, or another grudge to settle, it does that first.
+     *
+     * @return whether its course changed: a new stalk, or a carry that no longer goes to the nest
+     */
+    boolean avenge(Prey who) {
+        boolean busy = avenging();
+        if (!grudges.add(who) || state == State.LEAVE) {
+            return false;
+        }
+        if (who.equals(prey) && (state == State.STALK || state == State.SWOOP || state == State.CARRY)) {
+            intruder = who; // after them already
+            return state == State.CARRY;
+        }
+        if (busy || state == State.CARRY) {
+            return false;
+        }
+        defend(who);
+        return true;
+    }
+
+    /** Drops its grudges against whoever is {@code gone}: dead, or no longer in the world. */
+    void forget(Predicate<Prey> gone) {
+        boolean avenging = avenging();
+        grudges.removeIf(gone);
+        if (avenging && !avenging()) {
+            intruder = nextGrudge();
+        }
+    }
+
+    private Prey nextGrudge() {
+        return grudges.isEmpty() ? null : grudges.iterator().next();
+    }
+
     /** The intruder has gone (or there never was one past a warning): back to its rounds. */
     void calm() {
         intruder = null;
@@ -138,13 +189,14 @@ final class VultureMind {
 
     /**
      * How the stalk goes. Prey out of sight or under a roof for {@link VultureTuning#LOSE_SECONDS}, or
-     * that never gave a chance to dive, has got away.
+     * that never gave a chance to dive, has got away; one who hurt a chick never does.
      *
      * @param exposed in plain sight, under open sky
      */
     void watch(float deltaTime, boolean exposed) {
         unseen = exposed ? 0f : unseen + deltaTime;
-        if (unseen >= VultureTuning.LOSE_SECONDS || seconds >= VultureTuning.STALK_MAX_SECONDS) {
+        if (!avenging()
+                && (unseen >= VultureTuning.LOSE_SECONDS || seconds >= VultureTuning.STALK_MAX_SECONDS)) {
             giveUp();
         }
     }
@@ -178,25 +230,32 @@ final class VultureMind {
 
     /** The dive missed, was dodged or was broken off, or the prey got out of the talons. */
     void breakOff() {
+        if (!guarding()) {
+            intruder = nextGrudge();
+        }
         recover(guarding() ? VultureTuning.DEFEND_RECOVER_SECONDS : VultureTuning.RECOVER_SECONDS);
     }
 
     /** The prey was let go over the nest (or, unable to get there, elsewhere); an intruder, off the peak. */
     void delivered() {
-        if (guarding()) {
-            intruder = null;
-            recover(VultureTuning.RECOVER_SECONDS);
-            return;
+        boolean evicted = guarding();
+        if (evicted) {
+            grudges.remove(intruder);
         }
         ignore(prey);
-        recover(VultureTuning.FED_SECONDS);
+        intruder = nextGrudge();
+        recover(guarding() ? VultureTuning.DEFEND_RECOVER_SECONDS
+                : evicted ? VultureTuning.RECOVER_SECONDS : VultureTuning.FED_SECONDS);
     }
 
     /**
      * It was hit: it climbs away to try again, unless it has its talons full. Hit while it warns, it
-     * goes for whoever it was warning.
+     * goes for whoever it was warning. Nothing drives it off whoever hurt a chick.
      */
     void hurt() {
+        if (avenging()) {
+            return;
+        }
         if (state == State.WARN) {
             defend(prey);
         } else if (state == State.RECOVER) {

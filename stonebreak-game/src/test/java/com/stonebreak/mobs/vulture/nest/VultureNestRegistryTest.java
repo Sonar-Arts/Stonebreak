@@ -134,6 +134,19 @@ class VultureNestRegistryTest {
         return nest;
     }
 
+    /** The adult is off hunting; a chick is hurt, even killed, and it knows by whom. */
+    @Test
+    void aChicksCryReachesTheAdultOfItsNest() {
+        VultureNest nest = founded();
+        player = new Vector3d(nest.perch()).add(40, 0, 0);
+        VultureChick chick = (VultureChick) birds().stream().filter(b -> b instanceof VultureChick).findFirst().orElseThrow();
+        entities.update(TICK);
+        assertEquals("Hunt:ROOST", nest.adult().getAI().activeBehaviorName());
+        chick.damage(1000f);
+        chick.onHurtByPlayer(3);
+        assertEquals("Hunt:STALK", nest.adult().getAI().activeBehaviorName());
+    }
+
     private Cube cubeOf(BlockPos p) {
         return world.getCubeAt(p.x(), p.y(), p.z());
     }

@@ -112,6 +112,14 @@ public class VultureChick extends LivingEntity {
         }
     }
 
+    /** Its cry brings its parent down on them, wherever that is. */
+    @Override
+    public void onHurtByPlayer(int playerId) {
+        if (home != null) {
+            home.chickHurt(playerId);
+        }
+    }
+
     @Override
     protected void onDeath() {
         if (mobAI != null) {

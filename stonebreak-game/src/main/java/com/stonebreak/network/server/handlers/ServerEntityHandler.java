@@ -532,6 +532,9 @@ public final class ServerEntityHandler {
      * level/xp can only come from server-granted kills) and forwards the stat credit to
      * the client. The packet's {@code xpReward} is display-only; the client mirror is
      * corrected by the ProgressS2C echo on level-up.
+     *
+     * <p>Every way a player hurts a mob ends here, so this is also where the mob learns who it was
+     * ({@link LivingEntity#onHurtByPlayer}).
      */
     public void sendKillCredit(ServerPlayer sp, LivingEntity victim, float dealt, boolean killed,
                                LivingEntity.DamageSource source, HitKind kind, DamageRoll roll) {
@@ -543,7 +546,13 @@ public final class ServerEntityHandler {
             sp.sendProgression();
         }
         sp.send(credit, false);
+        if (sp.isMobTargetable() && !sp.spectator() && sp.gameMode() != CREATIVE) {
+            victim.onHurtByPlayer(sp.playerId());
+        }
     }
+
+    /** {@link ServerPlayer#gameMode()} of a creative player. */
+    private static final int CREATIVE = 1;
 
     /** Spawn position must be near the claiming player (zones cast at range get more slack). */
     private static final float MAX_PROJECTILE_SPAWN_DIST_SQ = 8f * 8f;
