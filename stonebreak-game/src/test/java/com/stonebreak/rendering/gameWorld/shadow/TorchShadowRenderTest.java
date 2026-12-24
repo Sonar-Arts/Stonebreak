@@ -3,6 +3,7 @@ package com.stonebreak.rendering.gameWorld.shadow;
 import com.openmason.engine.rendering.lighting.MasonLights;
 import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.openmason.engine.rendering.shaders.ShaderResourceLoader;
+import com.openmason.engine.voxel.terrain.ShadowPass;
 import com.stonebreak.rendering.models.entities.SbeEntityRenderer;
 import com.stonebreak.world.operations.WorldConfiguration;
 import org.joml.Matrix4f;
@@ -17,7 +18,7 @@ import static org.lwjgl.opengl.GL33.*;
 import static org.mockito.Mockito.*;
 
 /**
- * Opt-in hidden-window GL proof, including production shader compilation and depth-copy behavior. The depth views,
+ * Opt-in hidden-window GL proof, including receiver shader compilation, depth-copy behavior and who is asked to cast. The depth views,
  * the cached terrain layers and the live caster copies are the engine's native pass ({@link MasonLights.PointShadows},
  * OpenMason #131); the receivers read the engine's light block ({@link MasonLights.Block}).
  */
@@ -57,7 +58,6 @@ class TorchShadowRenderTest {
         when(world.getAnimatedBlockRegistry()).thenReturn(registry);
         when(registry.positions()).thenReturn(java.util.Set.of(new com.openmason.engine.util.BlockPos(0, 0, 0)));
         when(world.getBlockAt(0, 0, 0)).thenReturn(com.stonebreak.blocks.BlockType.TORCH_PLACED);
-        var entities = mock(com.stonebreak.rendering.models.entities.EntityRenderer.class);
         var animated = mock(com.stonebreak.rendering.models.blocks.AnimatedBlockRenderer.class);
         var textures = mock(com.stonebreak.rendering.textures.BlockTextureArray.class);
         var settings = com.stonebreak.config.Settings.getInstance();
@@ -65,7 +65,9 @@ class TorchShadowRenderTest {
         String quality = settings.getShadowQuality();
         ShaderProgram receiver = new ShaderProgram();
         float[] block = new float[MasonLights.BLOCK_FLOATS];
-        try (TorchShadowRenderer renderer = new TorchShadowRenderer(textures)) {
+        int[] posed = new int[3];
+        try (ShadowCasters casters = new ShadowCasters();
+             TorchShadowRenderer renderer = new TorchShadowRenderer(textures, casters)) {
             settings.setShadowsEnabled(true);
             settings.setShadowQuality("LOW");
             receiver.createVertexShader("#version 330 core\nvoid main(){gl_Position=vec4(0,0,0,1);}");
@@ -75,10 +77,14 @@ class TorchShadowRenderTest {
             receiver.link();
             for (int frame = 0; frame < 2; frame++) {
                 com.stonebreak.rendering.lighting.DynamicLights.update(world, null, new org.joml.Vector3d(), frame);
+                casters.begin();
+                casters.add(null, 2, .5, .5, .5f, 0f, ShadowPass.POINT, (pass, caster) -> posed[0]++);
+                casters.add(null, 2, .5, .5, .5f, 0f, ShadowPass.SUN, (pass, caster) -> posed[1]++);
+                casters.add(null, 40, .5, .5, .5f, 0f, ShadowPass.POINT, (pass, caster) -> posed[2]++);
                 glViewport(2, 3, 17, 19);
                 glEnable(GL_BLEND);
                 glDisable(GL_DEPTH_TEST);
-                renderer.render(world, null, entities, animated, frame);
+                renderer.render(world, null, animated, frame);
                 int[] viewport = new int[4];
                 glGetIntegerv(GL_VIEWPORT, viewport);
                 assertArrayEquals(new int[]{2, 3, 17, 19}, viewport);
@@ -93,13 +99,13 @@ class TorchShadowRenderTest {
                 assertEquals(1, header(block, 2), "u_pointShadowsEnabled");
                 receiver.unbind();
             }
-            // The stationary light/terrain is cached on frame two, but moving actors still
-            // render into every face on BOTH frames, independently of daylight.
-            verify(entities, times(12)).renderShadowCasters(isNull(), any(), any(), any(), any(), eq(9.5f), any());
-            verify(animated, times(12)).renderShadowCasters(eq(world), any(), any(), any(), eq(9.5f), anyFloat(), any());
+            // The stationary light/terrain is cached on frame two, but what moves near the torch is posed and drawn on
+            // BOTH frames, independently of daylight; what is the sun's or out of reach is not even posed.
+            assertArrayEquals(new int[] {2, 0, 0}, posed);
+            verify(animated, times(2)).addShadowCasters(eq(casters), any(), eq(world), any(), eq(1), anyFloat());
             settings.setShadowsEnabled(false);
             com.stonebreak.rendering.lighting.DynamicLights.update(world, null, new org.joml.Vector3d(), 2);
-            renderer.render(world, null, entities, animated, 2);
+            renderer.render(world, null, animated, 2);
             receiver.bind();
             com.stonebreak.rendering.lighting.DynamicLights.applyTo(receiver);
             MasonLights.Block.shared().readBlock(block);
@@ -176,7 +182,7 @@ class TorchShadowRenderTest {
     }
 
     private static void verifyDepthAndMotion() {
-        ShaderProgram caster = ChunkShadowShader.create();
+        ShaderProgram caster = DepthShader.create();
         ShaderProgram receiver = new ShaderProgram();
         int vao = glGenVertexArrays(), vbo = glGenBuffers();
         try (MasonLights.PointShadows shadows = MasonLights.PointShadows.create(settings());
@@ -207,7 +213,6 @@ class TorchShadowRenderTest {
             glBindBuffer(GL_ARRAY_BUFFER, vbo);
             glVertexAttribPointer(0, 3, GL_FLOAT, false, 0, 0);
             glEnableVertexAttribArray(0);
-            glVertexAttrib4f(5, 0, 0, 0, 1); // production attribute-based position path
             glDisable(GL_CULL_FACE);
             glDisable(GL_BLEND);
             Vector3f origin = new Vector3f();

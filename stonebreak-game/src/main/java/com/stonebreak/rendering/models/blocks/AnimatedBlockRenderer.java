@@ -5,6 +5,7 @@ import com.openmason.engine.format.omo.OMOReader;
 import com.stonebreak.format.sbo.SBOFormat;
 import com.stonebreak.format.sbo.SBOParseResult;
 import com.openmason.engine.util.BlockPos;
+import com.openmason.engine.voxel.terrain.ShadowPass;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.anim.AnimatedBlockRegistry;
 import com.stonebreak.blocks.door.DoorState;
@@ -56,7 +57,6 @@ public final class AnimatedBlockRenderer {
 
     private static final float MAX_RENDER_DISTANCE = 96f;
     private static final float MAX_RENDER_DISTANCE_SQ = MAX_RENDER_DISTANCE * MAX_RENDER_DISTANCE;
-    private static final org.joml.Vector4f SHADOW_COLOR = new org.joml.Vector4f(1f);
     private final org.joml.FrustumIntersection frustum = new org.joml.FrustumIntersection();
     private final Matrix4f viewProjection = new Matrix4f();
 
@@ -120,18 +120,33 @@ public final class AnimatedBlockRenderer {
      */
     public void render(World world, Matrix4f viewMatrix, Matrix4f projectionMatrix,
                        org.joml.Vector3dc cameraPos, float totalTime) {
-        renderBlocks(world, viewMatrix, projectionMatrix, cameraPos, totalTime, MAX_RENDER_DISTANCE_SQ, null);
+        renderBlocks(world, viewMatrix, projectionMatrix, cameraPos, totalTime);
     }
 
     /**
-     * Live door/animated-block shadows. Emissive torches are excluded to avoid enclosing their light.
-     * {@code beforeFirst} runs once before the first caster is drawn, not at all when none is.
+     * Adds the blocks near {@code count} torches at {@code lights} to the casters: doors and chests throw live shadows.
+     * Torches don't, they would enclose their own light, and a campfire is excluded from the light it holds: that sits
+     * inside its log teepee and flame planes, which would black out nearly every ray.
      */
-    public void renderShadowCasters(World world, Matrix4f view, Matrix4f projection,
-                                    org.joml.Vector3dc lightPosition, float radius, float totalTime,
-                                    Runnable beforeFirst) {
-        float reach = radius + MODEL_RADIUS; // include models extending beyond their anchor cell
-        renderBlocks(world, view, projection, lightPosition, totalTime, reach * reach, beforeFirst);
+    public void addShadowCasters(com.stonebreak.rendering.gameWorld.shadow.ShadowCasters casters,
+                                 ShadowPass.Exclusions exclusions, World world, org.joml.Vector3d[] lights, int count,
+                                 float totalTime) {
+        if (bridge == null || world == null) return;
+        resolve(world);
+        double reach = com.stonebreak.rendering.lighting.PointLightGlsl.RADIUS + MODEL_RADIUS;
+        for (Placed block : placed) {
+            if (block.torch) continue;
+            BlockPos pos = block.pos;
+            double x = pos.x() + 0.5, y = pos.y() + 1.0, z = pos.z() + 0.5;
+            boolean lit = false;
+            for (int i = 0; i < count && !lit; i++) lit = lights[i].distanceSquared(x, y, z) <= reach * reach;
+            if (!lit) continue;
+            followState(world, block, totalTime);
+            int caster = casters.add(null, x, y, z, MODEL_RADIUS, 0f, ShadowPass.POINT,
+                    (pass, index) -> sbeRenderer.cast(pass, index, block.asset, instanceOf(block, totalTime)));
+            if (block.type != BlockType.CAMPFIRE) continue;
+            for (int i = 0; i < count; i++) if (holdsPoint(pos, lights[i])) exclusions.add(i, caster);
+        }
     }
 
     /** A tracked block as it stands: everything that only changes when the block itself does. */
@@ -235,9 +250,7 @@ public final class AnimatedBlockRenderer {
     }
 
     private void renderBlocks(World world, Matrix4f viewMatrix, Matrix4f projectionMatrix,
-                              org.joml.Vector3dc cameraPos, float totalTime, float distanceSquared,
-                              Runnable beforeFirstShadow) {
-        boolean shadow = beforeFirstShadow != null;
+                              org.joml.Vector3dc cameraPos, float totalTime) {
         if (bridge == null || world == null) return;
         resolve(world);
         if (placed.isEmpty()) return;
@@ -249,31 +262,20 @@ public final class AnimatedBlockRenderer {
             float dx = pos.x() + 0.5f - (float) cameraPos.x();
             float dy = pos.y() + 0.5f - (float) cameraPos.y();
             float dz = pos.z() + 0.5f - (float) cameraPos.z();
-            if (dx * dx + dy * dy + dz * dz > distanceSquared) continue;
+            if (dx * dx + dy * dy + dz * dz > MAX_RENDER_DISTANCE_SQ) continue;
             // Before the frustum test: a door opened behind the camera must have finished when it comes into view.
             followState(world, block, totalTime);
             if (!frustum.testSphere(
                     com.openmason.engine.rendering.RenderOrigin.relativeX((long) pos.x()) + .5f,
                     com.openmason.engine.rendering.RenderOrigin.relativeY((long) pos.y()) + 1f,
                     com.openmason.engine.rendering.RenderOrigin.relativeZ((long) pos.z()) + .5f, MODEL_RADIUS)) continue;
-            if (shadow && block.torch) continue;
-            // A campfire's light sits inside its own log teepee and flame planes, so drawing
-            // them would black out nearly every ray — it never shadows its own fire. Other
-            // campfires still cast for this light. In the shadow pass cameraPos is the light.
-            if (shadow && block.type == BlockType.CAMPFIRE && holdsPoint(pos, cameraPos)) continue;
-
             SbeEntityRenderer.Instance instance = instanceOf(block, totalTime);
-            if (!shadow) instance.light(SbeEntityRenderer.sampleEntityLight(world, block.anchor));
+            instance.light(SbeEntityRenderer.sampleEntityLight(world, block.anchor));
             instances.computeIfAbsent(block.asset, a -> new java.util.ArrayList<>()).add(instance);
         }
-        if (shadow && instances.values().stream().anyMatch(all -> !all.isEmpty())) beforeFirstShadow.run();
         instances.forEach((asset, all) -> {
             if (all.isEmpty()) return;
-            if (shadow) {
-                sbeRenderer.renderInstancesColored(asset, all, viewMatrix, projectionMatrix, SHADOW_COLOR);
-            } else {
-                sbeRenderer.renderInstances(asset, all, viewMatrix, projectionMatrix, cameraPos);
-            }
+            sbeRenderer.renderInstances(asset, all, viewMatrix, projectionMatrix, cameraPos);
             all.clear();
         });
     }

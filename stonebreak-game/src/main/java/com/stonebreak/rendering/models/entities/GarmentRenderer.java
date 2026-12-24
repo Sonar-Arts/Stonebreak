@@ -63,14 +63,13 @@ final class GarmentRenderer {
         }
     }
 
-    /** Flat-coloured draws (the shadow casters' depth-only route). */
-    void renderColored(PosedPlayerBody body, Matrix4f view, Matrix4f projection, Vector4f color) {
+    /** Gives a shadow caster the body's garments. */
+    void cast(com.openmason.engine.voxel.terrain.ShadowPass pass, int caster, PosedPlayerBody body) {
         ModelAppearance appearance = appearanceOf(body);
         for (BodyMounts.Garment g : garmentsOf(body)) {
             JointPalette palette = paletteFor(g, body);
             if (palette != null) {
-                sbeEntityRenderer.renderColoredPosed(g.asset(), g.variant(), palette, body.base(), view, projection,
-                        color, appearance);
+                sbeEntityRenderer.castPosed(pass, caster, g.asset(), g.variant(), palette, body.base(), appearance);
             }
         }
     }

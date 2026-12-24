@@ -76,6 +76,28 @@ final class SbeDrawPlan {
         materialIds = Set.copyOf(usedMaterials);
     }
 
+    private int[] wholeModel;
+
+    /**
+     * The index ranges (first, count: a pair each) of the parts {@code appearance} shows, for a pass that looks at no
+     * material: neighbours merged, mostly into one range for the whole model.
+     */
+    int[] depthRanges(EntityGeometry geometry, ModelAppearance appearance) {
+        List<EntityPart> all = geometry.parts();
+        boolean whole = true;
+        for (int i = 0; whole && appearance != null && i < all.size(); i++) whole = appearance.partVisible(i);
+        if (whole && wholeModel != null) return wholeModel;
+        var merged = new IndexedDrawBatch.Builder();
+        for (int i = 0; i < all.size(); i++) {
+            if (!whole && !appearance.partVisible(i)) continue;
+            for (IndexedDrawBatch b : forPart(all.get(i)).untextured()) merged.add(0, b.indexStart(), b.indexCount());
+        }
+        int[] ranges = merged.build().stream().flatMapToInt(b -> java.util.stream.IntStream.of(b.indexStart(), b.indexCount()))
+                .toArray();
+        if (whole) wholeModel = ranges;
+        return ranges;
+    }
+
     PartBatches forPart(EntityPart part) {
         return parts.get(part);
     }

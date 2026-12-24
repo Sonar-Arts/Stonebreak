@@ -18,7 +18,7 @@ import org.joml.Vector4f;
  * arrows through {@link ArrowRenderer}, which queues the arrow item's sprite for the
  * drop pass; the bobber and anything else through {@link BobberRenderer} and
  * {@link FallbackCubeRenderer}, which draw via the shared {@link SimpleCubePipeline}.
- * The depth-only shadow pass is {@link EntityShadowCasterRenderer}.
+ * What casts shadows is {@link EntityShadowCasters}.
  */
 public class EntityRenderer {
     private boolean initialized = false;
@@ -45,8 +45,7 @@ public class EntityRenderer {
     private final FireBoltRenderer fireBoltRenderer = new FireBoltRenderer();
     private final BobberRenderer bobberRenderer = new BobberRenderer(sbeEntityRenderer, fallbackCubeRenderer);
     private final DinghyRenderer dinghyRenderer = new DinghyRenderer(sbeEntityRenderer, fallbackCubeRenderer);
-    private final EntityShadowCasterRenderer shadowCasterRenderer =
-            new EntityShadowCasterRenderer(sbeEntityRenderer, mobRenderer);
+    private final EntityShadowCasters shadowCasters = new EntityShadowCasters(sbeEntityRenderer, mobRenderer);
 
     /**
      * Held items the mob pass posed on sockets this frame, for the drop pass to draw
@@ -85,7 +84,7 @@ public class EntityRenderer {
     public void modelsReloaded() {
         sbeEntityRenderer.forgetModels();
         playerFigureRenderer.modelsReloaded();
-        shadowCasterRenderer.modelsReloaded();
+        shadowCasters.modelsReloaded();
         bobberRenderer.modelsReloaded();
     }
 
@@ -351,30 +350,10 @@ public class EntityRenderer {
         }
     }
 
-    /**
-     * Depth-only shadow-caster pass: draws every shadow-casting entity through
-     * the SBE flat-colored path into the currently bound shadow framebuffer.
-     * The shadow FBO has no color attachment, so only depth lands — the flat
-     * color is discarded. The light's matrices stand in for view/projection. Leaves out {@code excluded} — the figure carrying the light being rendered, whose body
-     * sits on top of its own torch.
-     */
-    public void renderShadowCasters(com.stonebreak.player.Player player, Entity excluded,
-                                    Matrix4f lightView, Matrix4f lightProj,
-                                    org.joml.Vector3dc cascadeCenter, float cascadeRadius) {
-        renderShadowCasters(player, excluded, lightView, lightProj, cascadeCenter, cascadeRadius, null);
-    }
-
-    /** ... and {@code beforeFirst} runs once before the first caster is drawn, not at all when none is. */
-    public void renderShadowCasters(com.stonebreak.player.Player player, Entity excluded,
-                                    Matrix4f lightView, Matrix4f lightProj,
-                                    org.joml.Vector3dc cascadeCenter, float cascadeRadius, Runnable beforeFirst) {
-        if (!initialized) return;
-        shadowCasterRenderer.render(player, excluded, lightView, lightProj, cascadeCenter, cascadeRadius, beforeFirst);
-    }
-
-    /** Collect casters once before rendering any of the frame's sun/torch shadow views. */
-    public void prepareShadowCasters(com.stonebreak.world.World world) {
-        if (initialized) shadowCasterRenderer.prepare(world);
+    /** Adds everything of {@code world} that casts a shadow, and {@code player}'s body, for this frame's sun and torches. */
+    public void addShadowCasters(com.stonebreak.rendering.gameWorld.shadow.ShadowCasters casters,
+                                 com.stonebreak.world.World world, com.stonebreak.player.Player player) {
+        if (initialized) shadowCasters.addTo(casters, world, player);
     }
 
     /**

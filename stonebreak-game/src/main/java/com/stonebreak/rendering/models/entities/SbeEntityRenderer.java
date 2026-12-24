@@ -17,6 +17,7 @@ import com.openmason.engine.rendering.model.draw.ModelNormalGlsl;
 import com.openmason.engine.rendering.model.draw.ModelSkinGlsl;
 import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.openmason.engine.rig.JointPalette;
+import com.openmason.engine.voxel.terrain.ShadowPass;
 import com.stonebreak.rendering.gameWorld.fog.GroundFog;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -59,7 +60,7 @@ import static org.lwjgl.system.MemoryUtil.memFree;
  * <p>Shape keys (OpenMason #171, {@link ModelMorphGlsl}): a model with morph targets uploads them once; every draw
  * uploads its weights (the posed body's {@link ModelAppearance#morphWeights()} from its animation graph, else the
  * named clips' morph tracks, else the defaults) and the vertex shaders morph the rest position and normal before
- * skinning - in the lit, flat (shadow caster) and wireframe passes alike. Vertex-group masks (#172): an appearance's
+ * skinning - in the lit, flat, shadow and wireframe passes alike. Vertex-group masks (#172): an appearance's
  * hidden / kept groups cut the batches down to the visible ranges ({@link SbeDrawPlan#forAppearance}), every pass.
  *
  * <p>GPU resources are uploaded lazily, per asset, on first render (on the GL
@@ -675,35 +676,37 @@ public final class SbeEntityRenderer {
         endLit(before);
     }
 
-    /** {@link #renderInstances} for a depth-only pass: flat {@code color}, no textures ({@link #renderColored}). */
-    public void renderInstancesColored(EntityAsset asset, java.util.List<Instance> instances, Matrix4f viewMatrix,
-                                       Matrix4f projectionMatrix, Vector4f color) {
-        VariantGpu gpu = instances.isEmpty() || !initialized || wireShader == null ? null
-                : resolveVariantGpu(asset, EntityAsset.DEFAULT_VARIANT);
+    // ─── Shadow casters: the engine's shadow pass draws them, from the buffers uploaded here ─────────
+
+    /** Gives a shadow caster this model in a pose computed ahead (see {@link #renderPosed}). */
+    public void castPosed(ShadowPass pass, int caster, EntityAsset asset, String variantName, JointPalette posed,
+                          Matrix4f baseMatrix, ModelAppearance appearance) {
+        VariantGpu gpu = posed == null || asset == null || !initialized ? null : resolveVariantGpu(asset, variantName);
         if (gpu == null) return;
-        GL13.glActiveTexture(GL13.GL_TEXTURE0);
-        GlState before = new GlState(GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM), GL13.GL_TEXTURE0, 0,
-                GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING), GL11.glIsEnabled(GL11.GL_CULL_FACE));
-        GL11.glEnable(GL11.GL_DEPTH_TEST);
-        GL11.glDepthFunc(GL11.GL_LESS);
-        GL11.glDisable(GL11.GL_CULL_FACE);
-        wireShader.bind();
-        wireShader.setUniform("view", viewMatrix);
-        wireShader.setUniform("projection", projectionMatrix);
-        wireShader.setUniform("color", color);
-        GL30.glBindVertexArray(gpu.mesh.vao());
-        forEachInstanceBatch(wireShader, gpu, asset, instances, count -> {
-            for (EntityPart part : asset.geometryFor(EntityAsset.DEFAULT_VARIANT).parts()) {
-                for (IndexedDrawBatch batch : gpu.drawPlan.forPart(part).untextured()) {
-                    GL31.glDrawElementsInstanced(GL11.GL_TRIANGLES, batch.indexCount(), GL11.GL_UNSIGNED_INT,
-                            batch.byteOffset(), count);
-                }
-            }
-        });
-        GL30.glBindVertexArray(before.vertexArray());
-        wireShader.unbind();
-        if (before.cullFace()) GL11.glEnable(GL11.GL_CULL_FACE);
-        GL20.glUseProgram(before.program());
+        EntityGeometry geometry = asset.geometryFor(variantName);
+        pass.addModel(caster, gpu.mesh, gpu.drawPlan.forAppearance(appearance).depthRanges(geometry, appearance), posed,
+                baseMatrix, morphWeights(gpu, geometry, asset, null, appearance));
+    }
+
+    /** Gives a shadow caster this model, posed by {@code anim} under {@code baseMatrix} (render space). */
+    public void cast(ShadowPass pass, int caster, EntityAsset asset, String variantName, AnimState anim, Matrix4f baseMatrix) {
+        VariantGpu gpu = asset == null || !initialized ? null : resolveVariantGpu(asset, variantName);
+        if (gpu == null) return;
+        EntityGeometry geometry = asset.geometryFor(variantName);
+        SbePoseSolver.pose(geometry, asset, anim, baseMatrix, 0f, 0f, null, palette);
+        pass.addModel(caster, gpu.mesh, gpu.drawPlan.depthRanges(geometry, null), palette, null,
+                morphWeights(gpu, geometry, asset, anim, null));
+    }
+
+    /** Gives a shadow caster this model as {@link #renderInstances} draws {@code one}. */
+    public void cast(ShadowPass pass, int caster, EntityAsset asset, Instance one) {
+        VariantGpu gpu = !initialized ? null : resolveVariantGpu(asset, EntityAsset.DEFAULT_VARIANT);
+        if (gpu == null) return;
+        EntityGeometry geometry = asset.geometryFor(EntityAsset.DEFAULT_VARIANT);
+        int[] ranges = gpu.drawPlan.depthRanges(geometry, null);
+        pose(geometry, asset, one);
+        if (one.kept != null) pass.addModel(caster, gpu.mesh, ranges, one.kept, null, null);
+        else pass.addModel(caster, gpu.mesh, ranges, palette, null, null);
     }
 
     /**
@@ -724,13 +727,7 @@ public final class SbeEntityRenderer {
             int joints = 0, count = 0;
             for (; next < instances.size(); next++, count++) {
                 Instance one = instances.get(next);
-                if (one.kept == null) {
-                    SbePoseSolver.pose(geometry, asset, one.anim, one.base, 0f, 0f, null, palette);
-                    joints = palette.count();
-                    if (one.still) palette.skinBuffer().get(one.kept = new float[16 * joints]);
-                } else {
-                    joints = one.kept.length / 16;
-                }
+                joints = pose(geometry, asset, one);
                 if (count > 0 && (count + 1) * joints > MAX_INSTANCED_JOINTS) break;
                 instancePalettes = withRoom(instancePalettes, 16 * joints);
                 if (one.kept != null) instancePalettes.put(one.kept);
@@ -746,6 +743,15 @@ public final class SbeEntityRenderer {
         }
         program.setInt("u_jointStride", 0);
         endSkin(program);
+    }
+
+    /** The instance's pose: in {@code one.kept} if it is kept, else in {@link #palette}. Returns its joints. */
+    private int pose(EntityGeometry geometry, EntityAsset asset, Instance one) {
+        if (one.kept != null) return one.kept.length / 16;
+        SbePoseSolver.pose(geometry, asset, one.anim, one.base, 0f, 0f, null, palette);
+        int joints = palette.count();
+        if (one.still) palette.skinBuffer().get(one.kept = new float[16 * joints]);
+        return joints;
     }
 
     private static java.nio.FloatBuffer withRoom(java.nio.FloatBuffer buffer, int floats) {
@@ -908,8 +914,7 @@ public final class SbeEntityRenderer {
     }
 
     /**
-     * {@link #renderColoredPosed} with the body's appearance: the shadow casters draw the same morphed, masked
-     * silhouette as the figure.
+     * {@link #renderColored} in a pose computed ahead, with the body's appearance.
      */
     public void renderColoredPosed(EntityAsset asset, String variantName, JointPalette posed,
                                    Matrix4f baseMatrix, Matrix4f viewMatrix, Matrix4f projectionMatrix,
@@ -1002,20 +1007,29 @@ public final class SbeEntityRenderer {
 
     /**
      * Uploads this draw's shape-key weights and switches the bound {@code program}'s morphing on (OpenMason #171);
-     * false (nothing done) for a model without morph targets. Weights: the appearance's (a graph body's read-back),
-     * else - for a clip-posed draw - the named clips' morph tracks at the clip time ({@link ModelPoseSolver#morphWeights},
-     * the same fold as the joints), else the targets' defaults.
+     * false (nothing done) for a model without morph targets.
      */
     private boolean beginMorphs(ShaderProgram program, VariantGpu gpu, EntityGeometry geometry, EntityAsset asset,
                                 AnimState anim, ModelAppearance appearance) {
-        if (!gpu.mesh.hasMorphs()) return false;
+        return gpu.mesh.hasMorphs()
+                && gpu.mesh.beginMorphs(program, morphWeights(gpu, geometry, asset, anim, appearance));
+    }
+
+    /**
+     * A draw's shape-key weights: the appearance's (a graph body's read-back), else - for a clip-posed draw - the named
+     * clips' morph tracks at the clip time ({@link ModelPoseSolver#morphWeights}, the same fold as the joints), else null
+     * for the targets' defaults.
+     */
+    private float[] morphWeights(VariantGpu gpu, EntityGeometry geometry, EntityAsset asset, AnimState anim,
+                                 ModelAppearance appearance) {
+        if (!gpu.mesh.hasMorphs()) return null;
         float[] weights = appearance != null ? appearance.morphWeights() : null;
         if (weights == null && anim != null) {
             clipMorphWeights = ModelPoseSolver.morphWeights(geometry, SbePoseSolver.clipLayers(asset, anim),
                     clipMorphWeights);
             weights = clipMorphWeights;
         }
-        return gpu.mesh.beginMorphs(program, weights);
+        return weights;
     }
 
     /** Every part's untextured batches (flat / wireframe passes; skinning already bound). */

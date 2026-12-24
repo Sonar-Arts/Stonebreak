@@ -147,23 +147,20 @@ final class SbeMobRenderer {
         return mob instanceof com.stonebreak.mobs.vestige.Vestige vestige && vestige.isVeiled();
     }
 
-    /** Flat-colored draw with the same bindings as {@link #render} (shadow-caster pass). */
-    void renderColored(LivingEntity mob, Matrix4f viewMatrix, Matrix4f projectionMatrix, Vector4f color) {
+    /** Gives a shadow caster the mob's model in the pose {@link #render} draws. */
+    void cast(com.openmason.engine.voxel.terrain.ShadowPass pass, int caster, LivingEntity mob) {
         EntityType type = mob.getType();
         com.openmason.engine.entity.model.EntityAsset asset = assetFor(type);
         Matrix4f base = posedBase(mob, asset);
         if (base != null) {
-            sbeEntityRenderer.renderColoredPosed(asset, mob.getTextureVariant(), mob.posedBody(), base,
-                    viewMatrix, projectionMatrix, color, mob.bodyAppearance());
+            sbeEntityRenderer.castPosed(pass, caster, asset, mob.getTextureVariant(), mob.posedBody(), base,
+                    mob.bodyAppearance());
             return;
         }
-        sbeEntityRenderer.renderColored(
-                asset,
-                mob.getTextureVariant(),
-                stateName(type, mob),
-                clipTime(mob),
-                SbeRenderSupport.groundAnchoredPosition(mob, asset), mob.getRotation().y, mob.getScale(),
-                viewMatrix, projectionMatrix, color);
+        sbeEntityRenderer.cast(pass, caster, asset, mob.getTextureVariant(),
+                com.stonebreak.mobs.sbe.AnimState.single(stateName(type, mob), clipTime(mob)),
+                SbePoseSolver.baseMatrix(SbeRenderSupport.groundAnchoredPosition(mob, asset), mob.getRotation().y,
+                        mob.getScale()));
     }
 
     /** Debug wireframe with the same bindings as {@link #render}, so it tracks the model exactly. */

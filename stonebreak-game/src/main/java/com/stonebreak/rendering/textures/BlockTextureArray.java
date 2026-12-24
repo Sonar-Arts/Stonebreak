@@ -486,6 +486,11 @@ public class BlockTextureArray {
         return layerCount;
     }
 
+    /** The GL texture, for passes that bind it themselves. */
+    public int textureId() {
+        return textureId;
+    }
+
     /** Binds the texture array to the currently active texture unit. */
     public void bind() {
         GL11.glBindTexture(GL30.GL_TEXTURE_2D_ARRAY, textureId);

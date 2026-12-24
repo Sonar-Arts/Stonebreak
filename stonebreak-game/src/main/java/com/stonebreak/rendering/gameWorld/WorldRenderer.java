@@ -83,6 +83,8 @@ public class WorldRenderer {
     private final com.stonebreak.rendering.gameWorld.water.UnderwaterRenderer underwaterRenderer;
     private final com.stonebreak.rendering.gameWorld.water.WaterSurface waterSurface =
             new com.stonebreak.rendering.gameWorld.water.WaterSurface();
+    private final com.stonebreak.rendering.gameWorld.shadow.ShadowCasters shadowCasters =
+            new com.stonebreak.rendering.gameWorld.shadow.ShadowCasters();
     private final com.stonebreak.rendering.gameWorld.shadow.ShadowMapRenderer shadowMapRenderer;
     private final com.stonebreak.rendering.gameWorld.shadow.TorchShadowRenderer torchShadowRenderer;
     private final com.stonebreak.rendering.lighting.TorchIndirectLighting torchIndirectLighting =
@@ -147,7 +149,7 @@ public class WorldRenderer {
         this.precipitationRenderer = new PrecipitationRenderer();
         this.lightningRenderer = new LightningRenderer();
         this.shadowMapRenderer =
-                new com.stonebreak.rendering.gameWorld.shadow.ShadowMapRenderer(projectionMatrix, blockTextureArray);
+                new com.stonebreak.rendering.gameWorld.shadow.ShadowMapRenderer(projectionMatrix, blockTextureArray, shadowCasters);
         if (entityRenderer != null) {
             entityRenderer.setShadowMapRenderer(shadowMapRenderer);
             entityRenderer.setGroundFog(groundFog);
@@ -155,7 +157,8 @@ public class WorldRenderer {
         if (animatedBlockRenderer != null) {
             animatedBlockRenderer.setShadowMapRenderer(shadowMapRenderer);
         }
-        this.torchShadowRenderer = new com.stonebreak.rendering.gameWorld.shadow.TorchShadowRenderer(blockTextureArray);
+        this.torchShadowRenderer = new com.stonebreak.rendering.gameWorld.shadow.TorchShadowRenderer(blockTextureArray,
+                shadowCasters);
         this.lodRenderPass = new FastLodRenderPass(lodDepthPass);
         this.fishingLineRenderer = new com.stonebreak.rendering.models.entities.FishingLineRenderer(shaderProgram, projectionMatrix);
         this.waterRenderer = new com.stonebreak.rendering.gameWorld.water.WaterRenderer();
@@ -473,15 +476,16 @@ public class WorldRenderer {
 
     /** Sun cascades, torch point shadows and the torches' bounce light. */
     private void drawShadows() {
-        if (entityRenderer != null) entityRenderer.prepareShadowCasters(frame.world);
+        shadowCasters.begin();
+        if (entityRenderer != null) entityRenderer.addShadowCasters(shadowCasters, frame.world, frame.player);
         Perf.begin("shadows.bounce");
         torchIndirectLighting.update(frame.world);
         Perf.end("shadows.bounce");
         Perf.begin("shadows.sun");
-        shadowMapRenderer.renderShadowPass(frame.world, frame.player, frame.keyDirection, entityRenderer);
+        shadowMapRenderer.renderShadowPass(frame.world, frame.player, frame.keyDirection);
         Perf.end("shadows.sun");
         Perf.begin("shadows.torch");
-        torchShadowRenderer.render(frame.world, frame.player, entityRenderer, animatedBlockRenderer, frame.totalTime);
+        torchShadowRenderer.render(frame.world, frame.player, animatedBlockRenderer, frame.totalTime);
         Perf.end("shadows.torch");
     }
 
@@ -1298,6 +1302,7 @@ public class WorldRenderer {
         if (shadowMapRenderer != null) {
             shadowMapRenderer.cleanup();
         }
+        shadowCasters.close();
         if (underwaterRenderer != null) {
             underwaterRenderer.cleanup();
         }

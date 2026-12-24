@@ -10,8 +10,10 @@ import com.openmason.engine.format.oma.ParsedAnimClip;
 import com.openmason.engine.format.oma.ParsedAnimTrack;
 import com.openmason.engine.format.oma.ParsedKeyframe;
 import com.openmason.engine.rendering.lighting.MasonLights;
+import com.openmason.engine.rendering.shadow.ShadowCascade;
 import com.openmason.engine.rig.CendaRig;
 import com.openmason.engine.rig.RigModel;
+import com.openmason.engine.voxel.terrain.ShadowPass;
 import com.stonebreak.mobs.sbe.AnimState;
 import org.joml.Matrix4f;
 import org.joml.Vector3d;
@@ -134,17 +136,44 @@ class SbeInstancingGlTest {
             for (int i = 3; i < alone.length; i += 4) if (alone[i] != 0) drawn++;
             assertTrue(drawn > SIZE * SIZE / 5, "the blocks fill a good part of the picture: " + drawn);
 
-            // The flat (shadow caster) path, and a single draw after an instanced one.
+            // Their shadows: the engine draws the same blocks into its map, in a call or two.
             Vector4f white = new Vector4f(1);
             clear();
             for (Block b : blocks) {
                 renderer.renderColored(asset, EntityAsset.DEFAULT_VARIANT, AnimState.single(b.state(), b.time()), b.base(),
                         view, projection, white, 0f, 0f);
             }
-            byte[] flat = pixels();
-            clear();
-            renderer.renderInstancesColored(asset, together, view, projection, white);
-            assertArrayEquals(flat, pixels());
+            float[] flat = new float[SIZE * SIZE];
+            glReadPixels(0, 0, SIZE, SIZE, GL_DEPTH_COMPONENT, GL_FLOAT, flat);
+            try (ShadowPass pass = ShadowPass.create(1)) {
+                pass.setSun(SIZE, 1, 0f, 0f);
+                ShadowCascade cascade = new ShadowCascade();
+                cascade.lightViewProjRender.set(projection).mul(view);
+                pass.clearCasters();
+                for (Block b : blocks) {
+                    Vector3f at = b.base().getTranslation(new Vector3f());
+                    pass.addCaster(at.x, at.y, at.z, 2f, -1f, ShadowPass.SUN);
+                }
+                pass.planSun(new ShadowCascade[] {cascade}, new boolean[] {true});
+                int seen = 0;
+                for (int c = pass.wanted(); c >= 0; c = pass.wanted(), seen++) {
+                    // Every other one from the pose the picture above kept.
+                    Block b = blocks.get(c);
+                    renderer.cast(pass, c, asset, c % 2 == 0 ? together.get(c)
+                            : new SbeEntityRenderer.Instance(AnimState.single(b.state(), b.time()), b.base(), 0f, false));
+                }
+                assertEquals(blocks.size(), seen);
+                pass.drawSun(null, 0);
+                pass.bindSun(5);
+                glActiveTexture(GL_TEXTURE5);
+                float[] shadow = new float[SIZE * SIZE];
+                glGetTexImage(GL_TEXTURE_2D_ARRAY, 0, GL_DEPTH_COMPONENT, GL_FLOAT, shadow);
+                glActiveTexture(GL_TEXTURE0);
+                int other = 0;
+                for (int i = 0; i < flat.length; i++) if (Math.abs(flat[i] - shadow[i]) > 1e-5f) other++;
+                assertTrue(other <= SIZE * SIZE / 500, "texels of another depth: " + other);
+                assertEquals(1, pass.stats().draws()[0], "one model, one call");
+            }
             assertEquals(GL_NO_ERROR, glGetError());
         } finally {
             renderer.cleanup();
