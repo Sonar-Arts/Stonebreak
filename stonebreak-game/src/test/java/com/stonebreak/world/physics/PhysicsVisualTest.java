@@ -6,12 +6,17 @@ import com.openmason.engine.physics.RayHit;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.stairs.StairShape;
 import com.stonebreak.blocks.stairs.StairState;
+import com.stonebreak.items.ItemStack;
+import com.stonebreak.items.ItemType;
 import com.stonebreak.mobs.entities.EntityCollision;
+import com.stonebreak.mobs.entities.ItemDrop;
 import com.stonebreak.player.PlayerConstants;
 import com.stonebreak.player.physics.CollisionHandler;
 import com.stonebreak.player.state.PhysicsState;
 import com.stonebreak.world.TestWorld;
 import com.stonebreak.world.operations.WorldConfiguration;
+import org.joml.Vector3d;
+import org.joml.Vector3f;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,6 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -73,12 +79,12 @@ class PhysicsVisualTest {
         }
     }
 
-    /** The stair facing whose full-height tread is on the +Z half: walking +Z climbs it. */
+    /** The way a stair ascends whose full-height tread is on the +Z half: walking +Z climbs it. */
     private static com.openmason.engine.model.Facing climbingPlusZ() {
         for (com.openmason.engine.model.Facing f : com.openmason.engine.model.Facing.values()) {
             for (float[] b : StairShape.of(BlockType.OAK_STAIRS).cellBoxes(f)) {
                 if (b[4] > 0.99f && b[2] >= 0.49f && b[0] <= 0.01f && b[3] >= 0.99f) {
-                    return f;
+                    return StairState.ascending(f); // cellBoxes takes the generic facing, the way the front points
                 }
             }
         }
@@ -364,5 +370,72 @@ class PhysicsVisualTest {
         sketch.title("Drop mask: the rose is pick-only, so the drop falls through it to the stone");
         System.out.println("[physics-visual] " + sketch.save(out, "07-drop-flower").toAbsolutePath());
         assertEquals(11.125f, drop.y, 1e-4f);
+    }
+
+    /** Throws a real item drop +Z at the server's tick; it must never be inside a block and must come to rest. */
+    private ItemDrop throwDrop(String file, String title, float y, float speed) throws Exception {
+        var sketch = new PhysicsSketch(world, PhysicsSketch.Axis.X, 8.5f, 0, 9, 12, 15, 48);
+        ItemDrop drop = ItemDrop.createDropWithVelocity(world, new Vector3d(8.5, y, 2.5),
+            new ItemStack(ItemType.STICK, 1), new Vector3f(0f, 1f, speed));
+        List<float[]> path = new ArrayList<>();
+        for (int i = 0; i < 200; i++) {
+            drop.update(0.05f);
+            Vector3d p = drop.getPosition();
+            float h = drop.getHeight() / 2f;
+            assertFalse(WorldPhysics.of(world).overlaps(p.x - h, p.y - h, p.z - h, p.x + h, p.y + h, p.z + h,
+                WorldPhysics.DROP_MASK), "inside a block at tick " + i + ": " + p);
+            path.add(new float[] {(float) p.x, (float) p.y, (float) p.z});
+            if (i < 40 || i == 199) {
+                sketch.body((float) p.x, (float) p.y, (float) p.z, h, h, h, PhysicsSketch.BODY, 0.3f + 0.7f * i / 200f);
+            }
+        }
+        sketch.path(path, PhysicsSketch.PATH);
+        sketch.title(title);
+        Vector3d end = drop.getPosition();
+        sketch.note(String.format("end y=%.3f z=%.3f onGround=%s", end.y, end.z, drop.isOnGround()), 0);
+        System.out.println("[physics-visual] " + sketch.save(out, file).toAbsolutePath());
+        assertTrue(drop.isOnGround(), "at rest");
+        assertEquals(0f, drop.getVelocity().length(), "at rest");
+        return drop;
+    }
+
+    @Test
+    void aDropThrownAtAWallFallsToItsFoot() throws Exception {
+        for (int y = 11; y <= 14; y++) {
+            fillX(y, 6, BlockType.STONE);
+        }
+        ItemDrop drop = throwDrop("09-drop-wall", "Drop thrown at a wall (12 blocks/s): stops at the face, falls to its foot",
+            12.5f, 12f);
+        assertEquals(6 - 0.125, drop.getPosition().z, 1e-3);
+        assertEquals(11.125, drop.getPosition().y, 1e-4);
+    }
+
+    @Test
+    void aDropThrownAtAStairRestsOnATread() throws Exception {
+        com.openmason.engine.model.Facing up = climbingPlusZ();
+        stairX(11, 5, up);
+        fillX(11, 6, BlockType.STONE);
+        stairX(12, 6, up);
+        for (int y = 11; y <= 13; y++) {
+            fillX(y, 7, BlockType.STONE);
+        }
+        ItemDrop drop = throwDrop("10-drop-stair", "Drop thrown at a staircase: lands and rests on a tread", 12.5f, 7f);
+        assertTrue(drop.getPosition().y > 11.2, "on the stairs, not in front of them");
+    }
+
+    @Test
+    void aDropThrownAtASnowDriftRestsOnTheSnow() throws Exception {
+        int[] layers = {1, 2, 3, 4, 6, 8};
+        for (int i = 0; i < layers.length; i++) {
+            fillX(11, 4 + i, BlockType.SNOW);
+            for (int x = 0; x < 16; x++) {
+                world.getSnowLayerManager().setSnowLayers(x, 11, 4 + i, layers[i]);
+            }
+        }
+        ItemDrop drop = throwDrop("11-drop-snow", "Drop thrown at a snow drift (1/2/3/4/6/8 layers): rests on a layer",
+            12f, 4f);
+        double onLayer = (drop.getPosition().y - 11.125) * 8;
+        assertTrue(onLayer > 0.5, "on the snow");
+        assertEquals(Math.rint(onLayer), onLayer, 1e-2, "on a layer's surface");
     }
 }

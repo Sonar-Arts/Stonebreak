@@ -3,7 +3,6 @@ package com.stonebreak.mobs.entities;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.world.World;
-import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.joml.Vector3f;
 
@@ -31,8 +30,9 @@ public class ItemDrop extends Entity {
     // Physics constants for drops (custom values independent of Entity base class)
     private static final float DROP_GRAVITY = 12.0f; // Moderate gravity instead of inheriting -40f from Entity
     private static final float DROP_AIR_RESISTANCE = 0.995f; // Much less air resistance than default 0.98f
-    private static final float DROP_BOUNCE = 0.4f; // Slightly more bouncy
     private static final float DROP_FRICTION = 0.9f; // Less friction when on ground
+
+    private final DropWorldCollision collision = new DropWorldCollision();
     
     /**
      * Creates a new item drop at the specified position.
@@ -122,12 +122,8 @@ public class ItemDrop extends Entity {
         // Apply minimal air resistance for floaty movement
         velocity.mul(DROP_AIR_RESISTANCE);
         
-        // Update position based on velocity
-        Vector3d oldPosition = new Vector3d(position);
-        position.fma(deltaTime, velocity);
-        
-        // Simple collision detection with world
-        checkWorldCollision(oldPosition);
+        // Swept through the world by the engine; lands, bounces and stops at walls
+        collision.move(this, deltaTime, DROP_GRAVITY);
         
         // Apply reduced friction if on ground
         if (onGround) {
@@ -140,53 +136,6 @@ public class ItemDrop extends Entity {
         }
     }
     
-    /**
-     * Simple collision detection with the world — one shared pass for both drops
-     * (issue #265), backed by the single BlockShape solidity/height rule so drops
-     * fall through flowers, wildgrass, torches and water and rest correctly on
-     * snow layers and stairs.
-     */
-    private void checkWorldCollision(Vector3d oldPosition) {
-        DropWorldCollision.Result result = DropWorldCollision.resolveGround(
-                world, position, oldPosition, width, length, height);
-        inWater = result.inWater();
-
-        switch (result.outcome()) {
-            case GROUNDED -> {
-                position.y = result.restCentreY();
-                applyBounce();
-            }
-            case ESCAPED -> {
-                // Escape also zeroes the horizontal speed — keeping it made the drop
-                // bounce off the wall and back (onGround=false also turns off ground
-                // friction, so anything still pushing it re-embeds it forever).
-                position.set(result.escapeCentre());
-                velocity.x = 0;
-                velocity.z = 0;
-                velocity.y = 0; // No pop on escape — the resolver guaranteed a passable cell
-                onGround = false;
-            }
-            case AIRBORNE -> onGround = false;
-        }
-    }
-
-    /**
-     * Floaty bounce off the surface the drop came to rest on. The rest snap is done by
-     * {@link DropWorldCollision}; this applies the bounce its resolution leaves in
-     * {@code velocity.y}.
-     */
-    private void applyBounce() {
-        onGround = true;
-
-        // Custom bounce effect for floaty drops
-        if (velocity.y < 0) {
-            velocity.y = -velocity.y * DROP_BOUNCE;
-            if (Math.abs(velocity.y) < 0.2f) {
-                velocity.y = 0; // Stop small bounces (lower threshold)
-            }
-        }
-    }
-
     /**
      * Checks if the player is close enough to pick up this drop.
      */
