@@ -36,7 +36,7 @@ public final class SheepShearing {
         if (em == null) {
             return false;
         }
-        LivingEntity target = player.getRaycastEngine().raycastEntity(em.getLivingEntities());
+        LivingEntity target = player.getRaycastEngine().raycastEntity(em, entity -> true);
         if (!(target instanceof Sheep sheep) || !sheep.isAlive()) {
             return false;
         }

@@ -2,15 +2,14 @@ package com.stonebreak.mobs.entities;
 
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
+import org.joml.Vector3fc;
 
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.function.Predicate;
 
 /**
- * Hit detection for projectiles: which living entity the segment a projectile travelled
- * this step passes through.
+ * Hit detection for projectiles, swings and shots: which living entity the segment a projectile
+ * travelled this step, or a ray from the eye, passes through. The engine finds them ({@link EntityHits}).
  *
  * <p>Tested against each entity's {@linkplain LivingEntity#getHitBox() hitbox} rather than a
  * radius around its position. The position is the feet (or the underside of a cow's body), so a
@@ -34,19 +33,30 @@ public final class ProjectileSweep {
     public static LivingEntity firstHit(EntityManager em, Vector3dc from, Vector3dc to, float margin,
                                         Predicate<LivingEntity> hittable) {
         Vector3d dir = new Vector3d(to).sub(from);
-        LivingEntity closest = null;
-        float closestT = Float.MAX_VALUE;
-        for (LivingEntity le : em.getLivingEntities()) {
-            if (!hittable.test(le)) {
-                continue;
-            }
-            float t = le.getHitBox().expand(margin).rayIntersect(from, dir);
-            if (t <= 1.0f && t < closestT) {
-                closestT = t;
-                closest = le;
+        Crossing first = first(EntityHits.along(em, from.x(), from.y(), from.z(), dir.x, dir.y, dir.z, 1.0f, margin),
+                hittable);
+        return first == null ? null : first.entity();
+    }
+
+    /**
+     * The living entity {@code hittable} accepts whose hitbox the ray from {@code origin} along the unit
+     * vector {@code direction} enters first, nearer than {@code range} blocks, and how many blocks out;
+     * null for none.
+     */
+    public static Crossing firstWithin(EntityManager em, Vector3dc origin, Vector3fc direction, float range,
+                                       Predicate<LivingEntity> hittable) {
+        // Nearer than the range, not at it: the engine's bound is inclusive.
+        return first(EntityHits.along(em, origin.x(), origin.y(), origin.z(),
+                direction.x(), direction.y(), direction.z(), Math.nextDown(range), 0f), hittable);
+    }
+
+    private static Crossing first(List<Crossing> nearestFirst, Predicate<LivingEntity> hittable) {
+        for (Crossing c : nearestFirst) {
+            if (hittable.test(c.entity())) {
+                return c;
             }
         }
-        return closest;
+        return null;
     }
 
     /** A living entity a segment passes through, and how far along it the segment enters it (0 = start, 1 = end). */
@@ -59,17 +69,7 @@ public final class ProjectileSweep {
     public static List<Crossing> along(EntityManager em, Vector3dc from, Vector3dc to, float margin,
                                        Predicate<LivingEntity> hittable) {
         Vector3d dir = new Vector3d(to).sub(from);
-        List<Crossing> crossings = new ArrayList<>();
-        for (LivingEntity le : em.getLivingEntities()) {
-            if (!hittable.test(le)) {
-                continue;
-            }
-            float t = le.getHitBox().expand(margin).rayIntersect(from, dir);
-            if (t <= 1.0f) {
-                crossings.add(new Crossing(le, t));
-            }
-        }
-        crossings.sort(Comparator.comparingDouble(Crossing::t));
-        return crossings;
+        return EntityHits.along(em, from.x(), from.y(), from.z(), dir.x, dir.y, dir.z, 1.0f, margin).stream()
+                .filter(c -> hittable.test(c.entity())).toList();
     }
 }

@@ -806,12 +806,29 @@ public abstract class LivingEntity extends Entity {
      * to that body when no model is registered.
      */
     public BoundingBox getHitBox() {
-        ModelBounds model = ModelBounds.of(modelObjectId(), textureVariant);
+        ModelBounds model = hitModel();
         if (model == null) {
             return getBoundingBox();
         }
         return model.placed(position.x, position.y - legHeight + renderLift(), position.z, modelYaw(),
                 scale.x, scale.y, scale.z);
+    }
+
+    /** The model bounds {@link #hitModel} last found, and what for. */
+    private record HitModel(String objectId, String variant, int version, ModelBounds bounds) {}
+    private HitModel hitModel;
+
+    /** The bounds of the model this entity is drawn with, or null without one; looked up again when it changes. */
+    ModelBounds hitModel() {
+        String objectId = modelObjectId();
+        int version = ModelBounds.version();
+        HitModel known = hitModel;
+        if (known == null || known.version != version || !java.util.Objects.equals(known.objectId, objectId)
+                || !java.util.Objects.equals(known.variant, textureVariant)) {
+            known = new HitModel(objectId, textureVariant, version, ModelBounds.of(objectId, textureVariant));
+            hitModel = known;
+        }
+        return known.bounds;
     }
 
     /** The SBE model this entity is drawn with, or null for none. */

@@ -44,6 +44,7 @@ public class EntityManager {
     private Entity[] bySlot = new Entity[256];
     private final HandleList commitBuffer = new HandleList(64);
     private final HandleList queryBuffer = new HandleList(64);
+    private final EntityHits hits;
 
     /** The entities in the world, in the native live order; replaced (never mutated) on commits. */
     private volatile List<Entity> entities = new CopyOnWriteArrayList<>();
@@ -80,6 +81,8 @@ public class EntityManager {
         for (EntityType type : EntityType.values()) {
             nativeWorld.defineType(type.ordinal(), type.descriptor());
         }
+        this.hits = new EntityHits(nativeWorld, () -> syncBodies(true), this::entityAt,
+                EntityFilter.requiring(BODY_ALIVE | BODY_LIVING));
         this.collision = new EntityCollision(world);
         this.totalTime = 0.0f;
         this.cubeStore = world != null ? new CubeEntityStore(this, world) : null;
@@ -265,15 +268,23 @@ public class EntityManager {
         entities = new CopyOnWriteArrayList<>(n == live.length ? live : Arrays.copyOf(live, n));
     }
 
+    /** Which living entities a ray enters; null only on a stub of this class. */
+    EntityHits hits() {
+        return hits;
+    }
+
     /** Pushes every live entity's body (position, yaw, size, flags). Caller holds the native monitor. */
     private void syncBodies() {
+        syncBodies(false);
+    }
+
+    /** {@link #syncBodies()}, with the hitboxes too when a ray is about to be tested: no other query reads them. */
+    private void syncBodies(boolean hitBoxes) {
         int i = 0;
         for (Entity e : entities) {
             long handle = e.getEntityHandle();
             if (handle == 0L || e.getEntityWorld() != nativeWorld) continue;
-            float leg = e instanceof LivingEntity living ? living.getLegHeight() : 0.0f;
-            Vector3d p = e.position;
-            nativeWorld.body(i++, handle, p.x, p.y, p.z, e.rotation.y, e.width, e.height, e.length, leg, bodyFlags(e));
+            EntityHits.push(nativeWorld, i++, handle, e, bodyFlags(e), hitBoxes);
         }
         nativeWorld.syncBodies(i);
     }

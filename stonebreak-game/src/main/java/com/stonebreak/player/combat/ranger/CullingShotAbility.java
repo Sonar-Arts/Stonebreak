@@ -119,7 +119,7 @@ public class CullingShotAbility {
 
         var origin = player.getRaycastEngine().eyeOrigin();
         LivingEntity hit = player.getRaycastEngine().raycastEntityAlong(
-            origin, lockedDirection, Player.combatTargets(entityManager), RANGER_CULLING_RANGE);
+            origin, lockedDirection, entityManager, Player::isCombatTarget, RANGER_CULLING_RANGE);
         if (hit == null || !hit.isAlive()) {
             return; // whiff — cooldown already started
         }

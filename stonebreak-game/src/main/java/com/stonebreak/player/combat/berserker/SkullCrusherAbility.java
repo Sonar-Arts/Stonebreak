@@ -63,7 +63,7 @@ public class SkullCrusherAbility {
 
         EntityManager entityManager = Game.getEntityManager();
         LivingEntity raycastTarget = entityManager != null
-            ? raycastEngine.raycastEntity(Player.combatTargets(entityManager))
+            ? raycastEngine.raycastEntity(entityManager, Player::isCombatTarget)
             : null;
 
         if (raycastTarget != null) {
