@@ -18,7 +18,7 @@
   "bare":     {"what": "the empty stage: subtract it from the other stages",
                "view": "0:200:0:0:-25", "weather": "clear", "time": 3000, "stage": "stone:20x20"},
   "fly":      {"what": "flying 24 blocks/s: streaming, meshing, uploads",
-               "view": "0:top+40:0:0:-10", "weather": "clear", "time": 3000, "move": "fly:24:0", "seconds": 12},
+               "view": "0:190:0:0:-10", "weather": "clear", "time": 3000, "move": "fly:24:0", "seconds": 12},
   "turn":     {"what": "turning 60 deg/s on the hill top: culling, cascades, temporal passes",
                "view": "0:top+40:0:0:-10", "weather": "cloudy", "time": 3000, "move": "turn:60", "seconds": 6}
 }
