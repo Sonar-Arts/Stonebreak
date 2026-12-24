@@ -40,6 +40,10 @@ public final class HeldGrips {
     /** Per-object override cache; {@code Optional.empty()} = the object has no {@code held} record. */
     private static final Map<Item, Optional<HeldGrip>> OVERRIDES = new ConcurrentHashMap<>();
 
+    static {
+        com.stonebreak.assets.AssetCaches.onReload(com.stonebreak.assets.AssetCaches.From.SBO, OVERRIDES::clear);
+    }
+
     private HeldGrips() {
     }
 

@@ -27,7 +27,8 @@ public class SBOBlockBridge {
 
     private static final Logger logger = LoggerFactory.getLogger(SBOBlockBridge.class);
 
-    private final Map<BlockType, SBOParseResult> sboByBlockType = new HashMap<>();
+    /** Replaced as a whole: sound and FX lookups may come from other threads. */
+    private volatile Map<BlockType, SBOParseResult> sboByBlockType = Map.of();
 
     /**
      * Lazily-parsed animation clips (1.6+), keyed "{blockTypeName}/{stateName}".
@@ -47,11 +48,7 @@ public class SBOBlockBridge {
      * @param registry the loaded SBO block registry
      */
     public void initialize(SBOBlockRegistry registry) {
-        sboByBlockType.clear();
-        clipCache.clear();
-        com.stonebreak.audio.BlockSounds.invalidate();
-        com.stonebreak.fx.bindings.BlockFx.invalidate();
-
+        Map<BlockType, SBOParseResult> sboByBlockType = new HashMap<>();
         for (SBOParseResult result : registry.getAll()) {
             String objectId = result.getObjectId();
             BlockType blockType = BlockType.getByObjectId(objectId);
@@ -63,6 +60,10 @@ public class SBOBlockBridge {
             }
         }
 
+        this.sboByBlockType = sboByBlockType;
+        clipCache.clear();
+        com.stonebreak.audio.BlockSounds.invalidate();
+        com.stonebreak.fx.bindings.BlockFx.invalidate();
         logger.info("SBO bridge: {} blocks mapped", sboByBlockType.size());
     }
 

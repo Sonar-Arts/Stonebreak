@@ -39,6 +39,10 @@ public final class SlotRecords {
 
     private static final Map<Integer, String> OBJECT_IDS = new ConcurrentHashMap<>();
 
+    static {
+        com.stonebreak.assets.AssetCaches.onReload(com.stonebreak.assets.AssetCaches.From.SBO, OBJECT_IDS::clear);
+    }
+
     private SlotRecords() {
     }
 

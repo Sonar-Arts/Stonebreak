@@ -39,6 +39,13 @@ public final class StalagmiteShape {
     private static final Map<Integer, List<float[]>> MODEL_BOXES = new ConcurrentHashMap<>();
     private static final Map<String, List<float[]>> PLACED_BOXES = new ConcurrentHashMap<>();
 
+    static {
+        com.stonebreak.assets.AssetCaches.onReload(com.stonebreak.assets.AssetCaches.From.SBO, () -> {
+            MODEL_BOXES.clear(); // first: the placed boxes are made from these
+            PLACED_BOXES.clear();
+        });
+    }
+
     private StalagmiteShape() {}
 
     /**

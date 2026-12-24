@@ -10,6 +10,7 @@ import com.openmason.engine.ui.assets.AssetSource;
 import com.openmason.engine.ui.assets.HostCompatibility;
 import com.openmason.engine.ui.masonry.MasonryUI;
 import com.openmason.engine.ui.runtime.UiDocumentInstance;
+import com.stonebreak.assets.GameAssets;
 import com.stonebreak.core.Game;
 import com.stonebreak.core.GameState;
 import com.openmason.engine.ui.runtime.UiRuntimeDiagnostic;
@@ -167,6 +168,23 @@ public final class GameUiDocuments {
                                     UiConverters converters, UiScriptServices services, UiLayer layer,
                                     boolean firstParty) throws IOException {
         List<AssetSource> sources = GameUiAssets.sources(packs);
+        ResolvedUiAssets assets = activate(sbui, sources, host);
+        UiDocumentView view = UiDocuments.view(sbui.source(), assets, typeface, providers);
+        try {
+            requireInputGate(view, Locale.getDefault());
+            UiScriptOptions options = budgets(view, layer).scriptOptions();
+            scripts(view, host, converters, services, firstParty ? options.withTrustedDerivedGraphs(true) : options);
+            GameUiInput.get().open(view, layer);
+            OPEN_ASSETS.put(view, assets);
+            return view;
+        } catch (RuntimeException e) {
+            view.close();
+            throw e;
+        }
+    }
+
+    /** The assets of {@code sbui}, once {@code host} is known to offer everything the screen needs. */
+    private static ResolvedUiAssets activate(SbuiArchive sbui, List<AssetSource> sources, UiHost host) {
         ResolvedUiAssets assets = UiDocuments.exportAssets(sbui, sources, MTextureRegistry.cache()); // + graph Lua (#291)
         UiActivation.require(sbui, assets, host);
         requireAssets(sbui, host, sources);
@@ -174,16 +192,47 @@ public final class GameUiDocuments {
         if (!unresolved.isEmpty()) { // resolution through the runtime's own tables (fallbacks, hashes)
             throw new UiActivationException(sbui.source().manifest().documentId(), unresolved);
         }
-        UiDocumentView view = UiDocuments.view(sbui.source(), assets, typeface, providers);
+        return assets;
+    }
+
+    /** What each open view reads its assets through, for {@link #reloadOpen}. */
+    private static final Map<UiDocumentView, ResolvedUiAssets> OPEN_ASSETS =
+        java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    /**
+     * Hot reload: every open screen of {@code ids} becomes its new version in place. Elements keep their state by
+     * key and code-behind keeps its globals; a version the game cannot run is logged and the old one stays.
+     */
+    public static void reloadOpen(java.util.Collection<String> ids) {
+        java.util.Set<String> before = drawnTextures();
+        com.stonebreak.ui.runtime.screens.DocumentScreenHost.ifCreated().ifPresent(host -> host.screens().forEach(s -> {
+            UiDocumentView view = s.view();
+            ResolvedUiAssets assets = view == null ? null : OPEN_ASSETS.get(view);
+            if (assets != null && ids.contains(s.id())) reload(s.id(), view, assets);
+        }));
+        before.removeAll(drawnTextures());
+        OPEN_ASSETS.values().stream().findAny().ifPresent(any -> any.forget(before)); // one cache for all
+    }
+
+    private static java.util.Set<String> drawnTextures() {
+        java.util.Set<String> keys = new java.util.HashSet<>();
+        synchronized (OPEN_ASSETS) {
+            OPEN_ASSETS.values().forEach(a -> keys.addAll(a.textureKeys()));
+        }
+        return keys;
+    }
+
+    private static void reload(String id, UiDocumentView view, ResolvedUiAssets assets) {
         try {
-            requireInputGate(view, Locale.getDefault());
-            UiScriptOptions options = budgets(view, layer).scriptOptions();
-            scripts(view, host, converters, services, firstParty ? options.withTrustedDerivedGraphs(true) : options);
-            GameUiInput.get().open(view, layer);
-            return view;
-        } catch (RuntimeException e) {
-            view.close();
-            throw e;
+            SbuiArchive sbui = readScreen(id);
+            activate(sbui, GameUiAssets.sources(Map.of()), GameUiHost.get().host());
+            assets.replace(sbui);
+            assets.check();
+            view.instance().reload(sbui.source());
+            var scripts = com.openmason.engine.ui.script.UiScripts.of(view);
+            if (scripts != null) scripts.reload();
+        } catch (IOException | RuntimeException e) {
+            LOGGER.error("Screen {} could not take its new version", id, e);
         }
     }
 
@@ -202,6 +251,7 @@ public final class GameUiDocuments {
 
     /** Takes {@code view} out of the input stack and closes it (scripts, bindings and monitor with it). */
     public static void close(UiDocumentView view) {
+        OPEN_ASSETS.remove(view);
         GameUiInput.get().close(view);
         view.close();
     }
@@ -230,9 +280,6 @@ public final class GameUiDocuments {
 
     private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(GameUiDocuments.class);
 
-    /** Screens imported so far, by id: game resources never change while the game runs. */
-    private static final Map<String, SbuiArchive> IMPORTED = new java.util.concurrent.ConcurrentHashMap<>();
-
     /**
      * Screen {@code id} imported for the runtime: its source document read from the UI content root and run
      * through the editor's own export ({@link UiExportService}, shared mode, against the game's packaged content),
@@ -245,13 +292,15 @@ public final class GameUiDocuments {
      *                                                            id, or its import is blocked
      */
     public static SbuiArchive readScreen(String id) throws IOException {
-        SbuiArchive known = IMPORTED.get(id);
-        if (known != null) {
-            return known;
-        }
+        return GameAssets.screen(id);
+    }
+
+    /** {@link #readScreen}'s import, reading everything the screen is made of through {@code resources}. */
+    public static SbuiArchive importScreen(String id, com.openmason.engine.assets.AssetSource.Opener resources)
+            throws IOException {
         String path = ShippedDocuments.resourcePath(id);
         byte[] bytes;
-        try (java.io.InputStream in = GameUiDocuments.class.getResourceAsStream("/" + path)) {
+        try (java.io.InputStream in = resources.open("/" + path)) {
             if (in == null) {
                 throw new java.io.FileNotFoundException("no shipped UI document " + path);
             }
@@ -265,16 +314,14 @@ public final class GameUiDocuments {
                 path + " declares " + declared + ", expected " + ShippedDocuments.documentId(id));
             throw new com.openmason.engine.format.omui.UiFormatException("Screen " + id + " has the wrong id", d.list());
         }
-        UiExportService.Result r = UiExportService.export(source, GameUiAssets.sources(Map.of()),
+        UiExportService.Result r = UiExportService.export(source, List.of(GameUiAssets.packaged(resources)),
             ExportPlanner.Request.of(ExportMode.SHARED), null);
         for (UiDiagnostic d : r.diagnostics()) {
             if (d.severity() == UiDiagnostic.Severity.WARNING || d.isError()) {
                 LOGGER.warn("UI screen {}: {}", id, d.message());
             }
         }
-        SbuiArchive imported = r.sbui();
-        SbuiArchive raced = IMPORTED.putIfAbsent(id, imported);
-        return raced != null ? raced : imported;
+        return r.sbui();
     }
 
     /**

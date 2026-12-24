@@ -22,6 +22,10 @@ public final class SboFacing {
 
     private static final Map<BlockType, Boolean> ENABLED = new ConcurrentHashMap<>();
 
+    static {
+        com.stonebreak.assets.AssetCaches.onReload(com.stonebreak.assets.AssetCaches.From.SBO, ENABLED::clear);
+    }
+
     private SboFacing() {
     }
 

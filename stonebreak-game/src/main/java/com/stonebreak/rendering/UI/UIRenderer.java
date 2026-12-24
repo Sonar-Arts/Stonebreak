@@ -34,6 +34,11 @@ public class UIRenderer {
         this.blockIconRenderer = new BlockIconRenderer(displayMeshes, blockTextureArray, sboHandMeshRegistry, windowHeight);
     }
 
+    /** Hot reload: block icons follow the reloaded blocks. */
+    public void blocksReloaded() {
+        if (blockIconRenderer != null) blockIconRenderer.blocksReloaded();
+    }
+
     // ===== Chat Rendering Delegation =====
 
     /** Paints the chat document (#301). */

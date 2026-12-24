@@ -36,6 +36,10 @@ public final class AnimatedBlockRegistry {
      *  from the SBO manifests in {@link BlockRegistry} — no renderer needed. */
     private static volatile Set<BlockType> animatedTypes;
 
+    static {
+        com.stonebreak.assets.AssetCaches.onReload(com.stonebreak.assets.AssetCaches.From.SBO, () -> animatedTypes = null);
+    }
+
     private final Set<BlockPos> positions = ConcurrentHashMap.newKeySet();
     /** Bumped on every change that can move a model box (physics resyncs on it). */
     private volatile int version;
@@ -69,6 +73,11 @@ public final class AnimatedBlockRegistry {
     /** Changes whenever a tracked block appears, leaves or changes state. */
     public int version() {
         return version;
+    }
+
+    /** Hot reload: the models of tracked blocks, and so their boxes, may have changed. */
+    public void modelsReloaded() {
+        version++;
     }
 
     /** A block state changed: if it is a tracked animated block, its pose (and model box) may have. */

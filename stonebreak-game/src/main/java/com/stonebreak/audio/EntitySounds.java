@@ -30,6 +30,10 @@ public final class EntitySounds {
 
     private static final SoundEventCache<String> CACHE = new SoundEventCache<>(EntitySounds::resolve);
 
+    static {
+        com.stonebreak.assets.AssetCaches.onReload(com.stonebreak.assets.AssetCaches.From.MODELS, EntitySounds::invalidate);
+    }
+
     private EntitySounds() {
     }
 

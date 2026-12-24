@@ -8,6 +8,8 @@ import com.openmason.engine.ui.assets.HostCompatibility;
 import com.openmason.engine.ui.assets.MountedAssetSource;
 import com.openmason.engine.ui.assets.ResourceOpener;
 
+import com.stonebreak.assets.GameAssets;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -41,8 +43,12 @@ public final class GameUiAssets {
 
     /** The packaged resource root, read through this module (JPMS resource encapsulation). */
     public static MountedAssetSource packaged() {
-        return MountedAssetSource.packaged(RESOURCE_ROOT,
-                ResourceOpener.streams(path -> GameUiAssets.class.getResourceAsStream("/" + path)));
+        return packaged(GameAssets::open);
+    }
+
+    /** The packaged root read through {@code resources} (absolute paths). */
+    static MountedAssetSource packaged(com.openmason.engine.assets.AssetSource.Opener resources) {
+        return MountedAssetSource.packaged(RESOURCE_ROOT, ResourceOpener.streams(path -> resources.open("/" + path)));
     }
 
     /**

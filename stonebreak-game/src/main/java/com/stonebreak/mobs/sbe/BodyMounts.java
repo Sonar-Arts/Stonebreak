@@ -1,5 +1,6 @@
 package com.stonebreak.mobs.sbe;
 
+import com.openmason.engine.entity.model.EntityAsset;
 import com.openmason.engine.rig.JointPalette;
 import com.openmason.engine.rig.MountSet;
 import com.openmason.engine.rig.SocketSet;
@@ -66,7 +67,7 @@ public final class BodyMounts {
      * @param variant its appearance variant
      * @param hides   the body's vertex groups it covers ({@code covered_jacket}), hidden while it is worn
      */
-    public record Garment(String name, com.openmason.engine.entity.model.EntityAsset asset, String variant,
+    public record Garment(String name, EntityAsset asset, String variant,
                           java.util.Set<String> hides) {
         public Garment {
             hides = hides == null ? java.util.Set.of() : java.util.Set.copyOf(hides);
@@ -159,6 +160,30 @@ public final class BodyMounts {
             revision++;
         }
         return removed;
+    }
+
+    /** Hot reload: every mount and garment made of a key of {@code models} uses its value from now on. */
+    public synchronized void replaceModels(Map<EntityAsset, EntityAsset> models) {
+        List<Mount> nextMounts = new ArrayList<>(mounts.size());
+        for (Mount m : mounts) {
+            EntityAsset now = m.visual() instanceof AttachmentVisual.Model v ? models.get(v.asset()) : null;
+            if (now == null) {
+                nextMounts.add(m);
+                continue;
+            }
+            String variant = ((AttachmentVisual.Model) m.visual()).variant();
+            nextMounts.add(new Mount(m.name(), m.socket(), new AttachmentVisual.Model(now, variant), m.offset(),
+                    Clothing.mountPoint(now, variant), m.points()));
+        }
+        List<Garment> nextGarments = new ArrayList<>(garments.size());
+        for (Garment g : garments) {
+            EntityAsset now = models.get(g.asset());
+            nextGarments.add(now == null ? g : new Garment(g.name(), now, g.variant(), g.hides()));
+        }
+        mounts = List.copyOf(nextMounts);
+        setGarments(nextGarments);
+        heldKey = null;
+        revision++;
     }
 
     /** The garments worn, in the order they were put on (drawn in this order). */

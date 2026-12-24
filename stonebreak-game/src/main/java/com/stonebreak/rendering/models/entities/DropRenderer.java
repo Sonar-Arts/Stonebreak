@@ -578,6 +578,12 @@ public class DropRenderer {
         glDepthMask(true);
     }
 
+    /** Hot reload: builds block and item meshes again when they are next drawn. GL thread. */
+    public void blocksAndItemsReloaded() {
+        dropCubeMeshes.clear(); // the display meshes release the old one when its name is built again
+        voxelizedSpriteRenderer.clearCache();
+    }
+
     /**
      * Returns a cached cube mesh for the block type, textured from the block
      * texture array. Built lazily on first use.

@@ -36,6 +36,11 @@ final class EntityShadowCasterRenderer {
     /** The worn garments' shadows (the body's palette, as the figure draws them). */
     private final GarmentRenderer garmentRenderer;
 
+    /** Forgets how garments map onto bodies (models were replaced). */
+    void modelsReloaded() {
+        garmentRenderer.modelsReloaded();
+    }
+
     /** One entity snapshot for all sun cascades and all torch faces this frame. */
     void prepare(com.stonebreak.world.World world) {
         casters.clear();

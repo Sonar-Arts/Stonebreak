@@ -64,6 +64,16 @@ public final class MTextureRegistry {
                 path -> MTexture.loadFromResource(path, MTextureRegistry.class::getResourceAsStream));
     }
 
+    /** Hot reload: item textures are decoded again when they are next drawn. */
+    public static void itemsReloaded() {
+        for (var item : com.stonebreak.items.registry.ItemRegistry.getInstance().all()) {
+            CACHE.release("sbo:" + item.objectId());
+            for (var state : item.sboData().manifest().states()) {
+                CACHE.release("sbo:" + item.objectId() + "#" + state.name());
+            }
+        }
+    }
+
     /** Release every loaded texture and clear the cache. */
     public static void disposeAll() {
         CACHE.disposeAll();

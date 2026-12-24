@@ -214,6 +214,8 @@ public class Main {
         MemoryProfiler profiler = MemoryProfiler.getInstance();
         profiler.takeSnapshot("before_initialization");
 
+        com.stonebreak.assets.HotReload.startIfDevelopment();
+        com.stonebreak.assets.GameAssets.preload();
         renderer = new Renderer(window.width(), window.height());
         profiler.takeSnapshot("after_renderer_init");
 
@@ -255,6 +257,7 @@ public class Main {
 
             @Override
             public void afterUpdate() {
+                com.stonebreak.assets.HotReload.frame();
                 maybeAutoStartWorld();
                 maybeAutoView();
                 com.stonebreak.core.dev.SkyCapture.update();
@@ -2290,6 +2293,7 @@ public class Main {
         }
 
         Game.getInstance().cleanup();
+        com.stonebreak.assets.GameAssets.close();
         Game.logDetailedMemoryInfo("After game cleanup");
 
         if (window != null) {

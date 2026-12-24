@@ -1,11 +1,10 @@
 package com.stonebreak.mobs.sbe;
 
 import com.openmason.engine.entity.model.EntityAsset;
-import com.openmason.engine.entity.model.EntityModelLoader;
+import com.stonebreak.assets.GameAssets;
 
 /**
- * The game's SBE assets: the engine {@link EntityModelLoader} reading the game's own resources
- * (JPMS keeps them from the engine, so this module supplies the lookup; #381).
+ * The game's SBE assets, by resource path. Ask again rather than keeping one for long: hot reload replaces them.
  */
 public final class GameSbeAssets {
 
@@ -14,11 +13,11 @@ public final class GameSbeAssets {
 
     /** The (cached) entity asset at game resource {@code resourcePath} ({@code /sbe/Mobs/SB_Cow.sbe}). */
     public static EntityAsset load(String resourcePath) {
-        return EntityModelLoader.load(resourcePath, GameSbeAssets.class::getResourceAsStream);
+        return GameAssets.model(resourcePath);
     }
 
     /** The (cached) attachable asset ({@code .omo}/{@code .sbe}/{@code .sbo}) at game resource {@code resourcePath}. */
     public static EntityAsset loadAttachableResource(String resourcePath) {
-        return EntityModelLoader.loadAttachableResource(resourcePath, GameSbeAssets.class::getResourceAsStream);
+        return GameAssets.model(resourcePath);
     }
 }

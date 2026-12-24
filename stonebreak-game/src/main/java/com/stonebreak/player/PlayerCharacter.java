@@ -31,6 +31,10 @@ public final class PlayerCharacter {
 
     private static volatile PlayerCharacter instance;
 
+    static {
+        com.stonebreak.assets.AssetCaches.onReload(com.stonebreak.assets.AssetCaches.From.MODELS, () -> instance = null);
+    }
+
     private final EntityAsset asset;
     private final CharacterDefinition definition;
     private final CharacterDefinition.Metrics metrics;

@@ -16,6 +16,9 @@
         <appender-ref ref="STDOUT" />
     </root>
 
+    <!-- Development runs only: what hot reload watches and what each saved asset changed. -->
+    <logger name="com.stonebreak.assets.HotReload" level="INFO" />
+
     <!-- Flip any of these to DEBUG when troubleshooting that subsystem. -->
     <!-- <logger name="com.openmason.engine.format.sbo" level="DEBUG" /> -->
     <!-- <logger name="com.stonebreak.rendering.sbo" level="DEBUG" /> -->

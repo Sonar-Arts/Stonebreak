@@ -31,8 +31,7 @@ import java.util.Optional;
  * objectId" queries — and is what the eventual class-form {@code BlockType}
  * will read at static-init time.
  *
- * <p>Thread-safety: load/clear are not thread-safe; call once at startup.
- * Reads after load are safe for concurrent access.
+ * <p>Thread-safety: a load replaces the contents at once; reads are safe at any time.
  */
 public final class BlockRegistry {
 
@@ -43,8 +42,9 @@ public final class BlockRegistry {
         return INSTANCE;
     }
 
-    private final Map<String, BlockEntry> byObjectId = new LinkedHashMap<>();
-    private final Map<Integer, BlockEntry> byNumericId = new LinkedHashMap<>();
+    /** Replaced as a whole: other threads (the integrated server) read while a reload loads. */
+    private volatile Map<String, BlockEntry> byObjectId = Map.of();
+    private volatile Map<Integer, BlockEntry> byNumericId = Map.of();
     private boolean loaded = false;
 
     private BlockRegistry() {}
@@ -74,8 +74,8 @@ public final class BlockRegistry {
      */
     public synchronized int loadFrom(SBOBlockRegistry sboRegistry) {
         Objects.requireNonNull(sboRegistry, "sboRegistry");
-        byObjectId.clear();
-        byNumericId.clear();
+        Map<String, BlockEntry> byObjectId = new LinkedHashMap<>();
+        Map<Integer, BlockEntry> byNumericId = new LinkedHashMap<>();
         loaded = true;
 
         int loaded = 0;
@@ -119,6 +119,8 @@ public final class BlockRegistry {
             loaded++;
         }
 
+        this.byObjectId = byObjectId;
+        this.byNumericId = byNumericId;
         logger.info("BlockRegistry: loaded {} entries ({} skipped)", loaded, skipped);
         return loaded;
     }

@@ -178,6 +178,12 @@ final class PlayerFigureRenderer {
         return localPlayerColor;
     }
 
+    /** Hot reload: forgets everything made from the player's and the garments' models. */
+    void modelsReloaded() {
+        garmentRenderer.modelsReloaded();
+        cleanup();
+    }
+
     void cleanup() {
         if (previewBody != null) {
             previewBody.close();

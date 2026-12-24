@@ -45,6 +45,14 @@ final class PlayerBodyAnimation {
 
     PlayerBodyOrientation getBodyOrientation() { return bodyOrientation; }
 
+    /** Forgets the pose; the next tick starts over from the player character as it is now. */
+    void restart() {
+        if (animator != null) {
+            animator.close();
+            animator = null;
+        }
+    }
+
     /** The body's animator; null before the first tick. */
     PlayerBodyAnimator animator() { return animator; }
 }

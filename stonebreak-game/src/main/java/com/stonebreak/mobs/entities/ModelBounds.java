@@ -20,6 +20,10 @@ public record ModelBounds(float minX, float maxX, float minY, float maxY, float 
     /** Measured once per model variant; an absent value means no model is registered. */
     private static final Map<String, Optional<ModelBounds>> CACHE = new ConcurrentHashMap<>();
 
+    static {
+        com.stonebreak.assets.AssetCaches.onReload(com.stonebreak.assets.AssetCaches.From.MODELS, ModelBounds::invalidate);
+    }
+
     /** Forgets every measured model: the registry reloaded, and one that was missing may be there now. */
     public static void invalidate() {
         CACHE.clear();

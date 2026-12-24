@@ -31,6 +31,10 @@ public final class ItemMeshes {
 
     private static final Map<SpriteVoxelizer.SpriteKey, Optional<EntityAsset>> CACHE = new ConcurrentHashMap<>();
 
+    static {
+        com.stonebreak.assets.AssetCaches.onReload(com.stonebreak.assets.AssetCaches.From.SBO, ItemMeshes::invalidate);
+    }
+
     private ItemMeshes() {
         throw new UnsupportedOperationException("Utility class");
     }

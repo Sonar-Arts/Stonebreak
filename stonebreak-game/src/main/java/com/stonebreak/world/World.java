@@ -1635,6 +1635,24 @@ public class World {
         }
     }
 
+    /**
+     * Hot reload: block models, their boxes and (on a drawn world) their meshes are made again.
+     *
+     * @param layersMoved blocks sit in other layers of the block texture array: distant terrain starts over too
+     */
+    public void blockModelsReloaded(boolean layersMoved) {
+        if (cleanedUp) {
+            return;
+        }
+        animatedBlockRegistry.modelsReloaded();
+        com.stonebreak.world.physics.WorldPhysics p = physics;
+        if (p != null) p.blockShapesReloaded();
+        if (isRenderOnly()) {
+            rebuildAllLoadedChunks();
+            if (layersMoved) fastLod.shutdownInline(); // the next frame creates it again
+        }
+    }
+
     /** Settings-menu signature (the position no longer matters). */
     public void rebuildAllLoadedChunks(int playerChunkX, int playerChunkZ) {
         rebuildAllLoadedChunks();

@@ -29,6 +29,10 @@ public final class MultipartRegistry {
 
     private static volatile MultipartShape[] shapes;
 
+    static {
+        com.stonebreak.assets.AssetCaches.onReload(com.stonebreak.assets.AssetCaches.From.SBO, () -> shapes = null);
+    }
+
     private MultipartRegistry() {
     }
 

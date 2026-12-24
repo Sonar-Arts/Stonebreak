@@ -1,25 +1,19 @@
 package com.stonebreak.items.registry;
 
+import com.stonebreak.assets.GameAssets;
+import com.stonebreak.assets.HotReload;
 import com.stonebreak.gameplay.SboGameplay;
 import com.stonebreak.format.sbo.SBOFormat;
 import com.stonebreak.format.sbo.SBOParseResult;
-import com.stonebreak.format.sbo.SBOParser;
 import com.stonebreak.items.ItemCategory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.IOException;
-import java.net.URISyntaxException;
-import java.nio.file.FileSystem;
-import java.nio.file.FileSystems;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
-import java.util.stream.Stream;
 
 /**
  * Authoritative auto-populated registry of game items, sourced from SBO files
@@ -39,80 +33,88 @@ public final class ItemRegistry {
 
     private static final Logger logger = LoggerFactory.getLogger(ItemRegistry.class);
     private static final ItemRegistry INSTANCE = new ItemRegistry();
-    private static final String SBO_RESOURCE_PATH = "sbo/items";
 
     public static ItemRegistry getInstance() {
         return INSTANCE;
     }
 
-    private final SBOParser parser = new SBOParser();
-    private final Map<String, ItemEntry> byObjectId = new LinkedHashMap<>();
-    private final Map<Integer, ItemEntry> byNumericId = new LinkedHashMap<>();
-    private boolean loaded = false;
+    /** Replaced as a whole: other threads (the integrated server) read while a reload loads. */
+    private volatile Map<String, ItemEntry> byObjectId = Map.of();
+    private volatile Map<Integer, ItemEntry> byNumericId = Map.of();
+    private volatile boolean loaded = false;
 
     private ItemRegistry() {}
 
     /**
-     * Scan {@code sbo/items/} on the classpath / dev filesystem and register
+     * Take the SBOs of {@code sbo/items/} from {@link GameAssets} and register
      * every texture-only SBO of {@code objectType=item} found. Idempotent —
      * subsequent calls clear and re-load.
      *
      * @return number of items registered
      */
     public synchronized int scanAndLoad() {
-        byObjectId.clear();
-        byNumericId.clear();
+        return load(GameAssets.items());
+    }
+
+    /** Hot reload: the items as they are now, as far as a running game can take them. */
+    public synchronized int reload() {
+        if (!loaded) return scanAndLoad();
+        return load(HotReload.replaceable(
+                byObjectId.values().stream().map(ItemEntry::sboData).toList(), GameAssets.items()));
+    }
+
+    private int load(Collection<SBOParseResult> items) {
+        Map<String, ItemEntry> byObjectId = new LinkedHashMap<>();
+        Map<Integer, ItemEntry> byNumericId = new LinkedHashMap<>();
 
         int registered = 0;
-        for (Path sboPath : discoverSBOFiles()) {
-            try {
-                SBOParseResult result = parser.parse(sboPath);
-                if (!"item".equalsIgnoreCase(result.getObjectType())) {
-                    logger.warn("Skipping non-item SBO in items folder: {} (type={})",
-                            result.getObjectId(), result.getObjectType());
-                    continue;
-                }
-                if (!result.isTextureOnly()) {
-                    logger.warn("Skipping item SBO without texture payload: {}", result.getObjectId());
-                    continue;
-                }
-
-                SboGameplay.GameProperties gp = SboGameplay.of(result.manifest()).gameProperties();
-                if (gp == null) {
-                    logger.warn("Skipping item SBO missing gameProperties: {}", result.getObjectId());
-                    continue;
-                }
-
-                // Note: we don't promote into ItemType here. ItemType's own
-                // static initializer reads from this registry to create
-                // instances for both hardcoded constants and SBO-only items.
-                ItemEntry entry = new ItemEntry(result.getObjectId(), result.getObjectName(), gp, result);
-                ItemEntry prev = byObjectId.put(entry.objectId(), entry);
-                if (prev != null) {
-                    logger.warn("Duplicate item objectId '{}' — keeping last loaded", entry.objectId());
-                }
-                if (gp.numericId() >= 0) {
-                    ItemEntry prevById = byNumericId.put(gp.numericId(), entry);
-                    if (prevById != null && !prevById.objectId().equals(entry.objectId())) {
-                        logger.error("Item numeric ID collision: {} and {} both claim id={}",
-                                prevById.objectId(), entry.objectId(), gp.numericId());
-                    }
-                }
-                registered++;
-            } catch (IOException e) {
-                logger.error("Failed to parse item SBO: {}", sboPath, e);
+        for (SBOParseResult result : items) {
+            if (!"item".equalsIgnoreCase(result.getObjectType())) {
+                logger.warn("Skipping non-item SBO in items folder: {} (type={})",
+                        result.getObjectId(), result.getObjectType());
+                continue;
             }
+            if (!result.isTextureOnly()) {
+                logger.warn("Skipping item SBO without texture payload: {}", result.getObjectId());
+                continue;
+            }
+
+            SboGameplay.GameProperties gp = SboGameplay.of(result.manifest()).gameProperties();
+            if (gp == null) {
+                logger.warn("Skipping item SBO missing gameProperties: {}", result.getObjectId());
+                continue;
+            }
+
+            // Note: we don't promote into ItemType here. ItemType's own
+            // static initializer reads from this registry to create
+            // instances for both hardcoded constants and SBO-only items.
+            ItemEntry entry = new ItemEntry(result.getObjectId(), result.getObjectName(), gp, result);
+            ItemEntry prev = byObjectId.put(entry.objectId(), entry);
+            if (prev != null) {
+                logger.warn("Duplicate item objectId '{}' — keeping last loaded", entry.objectId());
+            }
+            if (gp.numericId() >= 0) {
+                ItemEntry prevById = byNumericId.put(gp.numericId(), entry);
+                if (prevById != null && !prevById.objectId().equals(entry.objectId())) {
+                    logger.error("Item numeric ID collision: {} and {} both claim id={}",
+                            prevById.objectId(), entry.objectId(), gp.numericId());
+                }
+            }
+            registered++;
         }
 
+        this.byObjectId = byObjectId;
+        this.byNumericId = byNumericId;
         loaded = true;
-        logger.info("ItemRegistry: loaded {} items from {}", registered, SBO_RESOURCE_PATH);
+        logger.info("ItemRegistry: loaded {} items", registered);
         return registered;
     }
 
     /** Lazy-load if {@link #scanAndLoad()} hasn't been called yet. */
-    private synchronized void ensureLoaded() {
-        if (!loaded) {
-            scanAndLoad();
+    private void ensureLoaded() {
+        if (loaded) return;
+        synchronized (this) {
+            if (!loaded) scanAndLoad();
         }
     }
 
@@ -163,41 +165,6 @@ public final class ItemRegistry {
         } catch (IllegalArgumentException e) {
             return ItemCategory.TOOLS;
         }
-    }
-
-    private java.util.List<Path> discoverSBOFiles() {
-        java.util.List<Path> paths = new java.util.ArrayList<>();
-        try {
-            // Filesystem first (dev launches from project root)
-            Path fsPath = Path.of(SBO_RESOURCE_PATH);
-            if (Files.isDirectory(fsPath)) {
-                try (Stream<Path> stream = Files.list(fsPath)) {
-                    stream.filter(p -> p.toString().toLowerCase().endsWith(".sbo")).forEach(paths::add);
-                }
-                if (!paths.isEmpty()) return paths;
-            }
-
-            var classLoader = getClass().getClassLoader();
-            var resourceUrl = classLoader.getResource(SBO_RESOURCE_PATH);
-            if (resourceUrl == null) {
-                logger.debug("No item SBO folder found at: {}", SBO_RESOURCE_PATH);
-                return paths;
-            }
-            var uri = resourceUrl.toURI();
-            Path resourcePath;
-            if ("jar".equals(uri.getScheme())) {
-                FileSystem fs = FileSystems.newFileSystem(uri, Collections.emptyMap());
-                resourcePath = fs.getPath(SBO_RESOURCE_PATH);
-            } else {
-                resourcePath = Path.of(uri);
-            }
-            try (Stream<Path> stream = Files.list(resourcePath)) {
-                stream.filter(p -> p.toString().toLowerCase().endsWith(".sbo")).forEach(paths::add);
-            }
-        } catch (IOException | URISyntaxException e) {
-            logger.error("Error discovering item SBO files", e);
-        }
-        return paths;
     }
 
     /**

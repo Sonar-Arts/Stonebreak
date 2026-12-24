@@ -1,23 +1,15 @@
 package com.stonebreak.fx.sbfx;
 
+import com.stonebreak.assets.GameAssets;
 import com.stonebreak.fx.FxLibrary;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.URI;
-import java.net.URISyntaxException;
-import java.nio.file.FileSystem;
-import java.nio.file.FileSystems;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
-import java.util.TreeSet;
-import java.util.stream.Stream;
 
 /**
  * Loads every shipped {@code sbfx/*.sbfx} (Stonebreak#435) into the game's {@link FxLibrary} at start-up, like the
@@ -48,11 +40,7 @@ public final class ShippedFx {
 
     /** Discovers and loads every shipped SBFX; returns the new library (also installed). */
     public static synchronized FxLibrary scanAndLoad() {
-        LoadResult result = load(discover());
-        for (String failure : result.failures()) {
-            logger.error("SBFX not loaded: {}", failure);
-        }
-        install(new FxLibrary(result.documents()));
+        install(GameAssets.fx());
         logger.info("Shipped FX: {} system(s) loaded from {}/", library.size(), RESOURCE_FOLDER);
         return library;
     }
@@ -66,7 +54,7 @@ public final class ShippedFx {
         List<SbfxDocument> docs = new ArrayList<>();
         List<String> failures = new ArrayList<>();
         for (String path : resourcePaths) {
-            try (InputStream in = ShippedFx.class.getResourceAsStream(path)) {
+            try (InputStream in = GameAssets.open(path)) {
                 if (in == null) {
                     failures.add(path + ": resource not found");
                     continue;
@@ -81,40 +69,11 @@ public final class ShippedFx {
 
     /** Resource paths of every shipped {@code .sbfx}, sorted by file name. */
     public static List<String> discover() {
-        TreeSet<String> names = new TreeSet<>();
         try {
-            Path fsPath = Path.of(RESOURCE_FOLDER);
-            if (Files.isDirectory(fsPath)) {
-                collect(fsPath, names);
-            }
-            if (names.isEmpty()) {
-                var url = ShippedFx.class.getClassLoader().getResource(RESOURCE_FOLDER);
-                if (url != null) {
-                    URI uri = url.toURI();
-                    if ("jar".equals(uri.getScheme())) {
-                        try (FileSystem fs = FileSystems.newFileSystem(uri, Collections.emptyMap())) {
-                            collect(fs.getPath(RESOURCE_FOLDER), names);
-                        }
-                    } else {
-                        collect(Path.of(uri), names);
-                    }
-                }
-            }
-        } catch (IOException | URISyntaxException | RuntimeException e) {
+            return GameAssets.list("/" + RESOURCE_FOLDER, SbfxCodec.FILE_EXTENSION);
+        } catch (IOException e) {
             logger.error("Error discovering SBFX files", e);
-        }
-        List<String> paths = new ArrayList<>(names.size());
-        for (String name : names) {
-            paths.add("/" + RESOURCE_FOLDER + "/" + name);
-        }
-        return paths;
-    }
-
-    private static void collect(Path folder, TreeSet<String> into) throws IOException {
-        try (Stream<Path> stream = Files.list(folder)) {
-            stream.map(p -> p.getFileName().toString())
-                    .filter(n -> n.toLowerCase(Locale.ROOT).endsWith(SbfxCodec.FILE_EXTENSION))
-                    .forEach(into::add);
+            return List.of();
         }
     }
 }

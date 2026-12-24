@@ -41,6 +41,11 @@ final class GarmentRenderer {
         this.sbeEntityRenderer = sbeEntityRenderer;
     }
 
+    /** Forgets how garments map onto bodies (models were replaced). */
+    void modelsReloaded() {
+        jointMaps.clear();
+    }
+
     /** Textured (or {@code tint}-coloured, for an untextured garment) draws of the body's garments. */
     void render(PosedPlayerBody body, Vector4f tint, Matrix4f view, Matrix4f projection,
                 com.stonebreak.world.World world, org.joml.Vector3dc cameraPos) {

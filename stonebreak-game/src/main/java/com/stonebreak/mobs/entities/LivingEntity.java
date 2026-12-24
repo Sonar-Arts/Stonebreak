@@ -775,6 +775,12 @@ public abstract class LivingEntity extends Entity {
 
     @Override
     public void onRemovedFromWorld() {
+        restartBodyAnimation();
+    }
+
+    /** Forgets how the body is posed; the next frame starts over from the model as it is now. */
+    public void restartBodyAnimation() {
+        bodyAnimatorUnavailable = false;
         if (clipBody != null) {
             clipBody.close();
             clipBody = null;

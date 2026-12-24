@@ -27,6 +27,10 @@ public final class WeaponRules {
     /** Per-item cache; {@code Optional.empty()} = item is not a weapon. */
     private static final Map<ItemType, Optional<WeaponStats>> CACHE = new ConcurrentHashMap<>();
 
+    static {
+        com.stonebreak.assets.AssetCaches.onReload(com.stonebreak.assets.AssetCaches.From.SBO, CACHE::clear);
+    }
+
     private WeaponRules() {
     }
 

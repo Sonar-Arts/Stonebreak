@@ -84,6 +84,14 @@ public final class AnimatedBlockRenderer {
         sbeRenderer.initialize();
     }
 
+    /** Hot reload: builds every model again from the bridge with its next draw. GL thread. */
+    public void modelsReloaded() {
+        sbeRenderer.forgetModels();
+        assets.clear();
+        failedAssets.clear();
+        playbacks.clear();
+    }
+
     public void setShadowMapRenderer(
             com.stonebreak.rendering.gameWorld.shadow.ShadowMapRenderer shadowMapRenderer) {
         sbeRenderer.setShadowMapRenderer(shadowMapRenderer);

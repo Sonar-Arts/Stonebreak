@@ -58,6 +58,10 @@ public final class MobAnimationSet {
 
     private static final Map<EntityType, Optional<MobAnimationSet>> SETS = new ConcurrentHashMap<>();
 
+    static {
+        com.stonebreak.assets.AssetCaches.onReload(com.stonebreak.assets.AssetCaches.From.MODELS, SETS::clear);
+    }
+
     private final EntityType type;
     private final MobGraphSpec spec;
     private final EntityAsset asset;

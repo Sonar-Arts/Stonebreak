@@ -81,6 +81,14 @@ public class EntityRenderer {
         initialized = true;
     }
 
+    /** Hot reload: drops every upload and pose made from a model; the next draw makes them again. GL thread. */
+    public void modelsReloaded() {
+        sbeEntityRenderer.forgetModels();
+        playerFigureRenderer.modelsReloaded();
+        shadowCasterRenderer.modelsReloaded();
+        bobberRenderer.modelsReloaded();
+    }
+
     /**
      * Wires the cascaded-shadow state so entities receive sun shadows.
      * Called by WorldRenderer once at construction.

@@ -1068,6 +1068,13 @@ public final class SbeEntityRenderer {
         if (wireShader != null) {
             wireShader.cleanup();
         }
+        forgetModels();
+        paletteTexture.close();
+        initialized = false;
+    }
+
+    /** Frees every uploaded model; one that is drawn again uploads again. GL thread. */
+    public void forgetModels() {
         for (Map<String, VariantGpu> variants : assetGpu.values()) {
             for (VariantGpu gpu : variants.values()) {
                 gpu.mesh.close();
@@ -1077,13 +1084,10 @@ public final class SbeEntityRenderer {
             }
         }
         assetGpu.clear();
-        paletteTexture.close();
-
         if (trackedTextureBytes > 0) {
             GpuMemoryTracker.getInstance()
                     .untrack(GpuMemoryTracker.Category.TEXTURE_ATLAS, trackedTextureBytes);
             trackedTextureBytes = 0;
         }
-        initialized = false;
     }
 }

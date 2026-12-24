@@ -40,6 +40,11 @@ public class BlockIconRenderer {
         this.windowHeight = windowHeight;
     }
 
+    /** Hot reload: builds the icon cubes again when they are next drawn. */
+    public void blocksReloaded() {
+        iconCubeMeshes.clear();
+    }
+
     /**
      * Returns a cached cube mesh for the block type, textured from the block
      * texture array, side by side.

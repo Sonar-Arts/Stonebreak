@@ -317,6 +317,11 @@ public class RemotePlayer extends LivingEntity {
     public void onRemovedFromWorld() {
         super.onRemovedFromWorld();
         gestureFx.end();
+    }
+
+    @Override
+    public void restartBodyAnimation() {
+        super.restartBodyAnimation();
         if (bodyAnimator != null) {
             bodyAnimator.close();
             bodyAnimator = null;

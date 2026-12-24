@@ -41,6 +41,10 @@ public final class ToolMiningRules {
     /** Per-block cache; {@code Optional.empty()} = block has no gameProperties. */
     private static final Map<BlockType, Optional<SboGameplay.GameProperties>> BLOCK_CACHE = new ConcurrentHashMap<>();
 
+    static {
+        com.stonebreak.assets.AssetCaches.onReload(com.stonebreak.assets.AssetCaches.From.SBO, ToolMiningRules::invalidate);
+    }
+
     /** Display names for tiers 0..n; a tier past the end is shown numerically. */
     public static final List<String> TIER_NAMES = List.of("wood", "stone", "iron", "diamond");
 

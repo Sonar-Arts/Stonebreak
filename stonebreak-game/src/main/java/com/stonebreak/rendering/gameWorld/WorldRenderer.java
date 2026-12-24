@@ -101,11 +101,11 @@ public class WorldRenderer {
     private final com.stonebreak.rendering.models.entities.FishingLineRenderer fishingLineRenderer;
     private final com.stonebreak.rendering.gameWorld.effects.WorldEffectsRenderer effectsRenderer;
     /** Open Mason FX (Stonebreak#436): simulation, ambient FX and the particle draw around the water pass. */
-    private final com.stonebreak.rendering.gameWorld.particles.ParticlePass particlePass;
+    private com.stonebreak.rendering.gameWorld.particles.ParticlePass particlePass;
     /** The first-person FX projection this frame ({@code FirstPersonPose.trueToDrawn}). */
     private final org.joml.Matrix4f firstPersonFxProjection = new org.joml.Matrix4f();
     /** Near rain and snow as FX particles (the lanes keep the far ring); {@code -Dstonebreak.rain=lanes} = A/B. */
-    private final PrecipitationFx precipitationFx;
+    private PrecipitationFx precipitationFx;
 
     /** The camera pass's cube set: visibility walk + back-to-front lists (Phase 5). */
     private final CubeVisibility cubeVisibility = new CubeVisibility();
@@ -164,6 +164,13 @@ public class WorldRenderer {
         this.particlePass = new com.stonebreak.rendering.gameWorld.particles.ParticlePass(precipitationFog, cloudRenderer);
         this.precipitationFx = new PrecipitationFx(particlePass);
         declarePasses();
+    }
+
+    /** Hot reload: starts every FX over from the library as it is now. GL thread. */
+    public void restartFx() {
+        particlePass.close();
+        particlePass = new com.stonebreak.rendering.gameWorld.particles.ParticlePass(precipitationFog, cloudRenderer);
+        precipitationFx = new PrecipitationFx(particlePass);
     }
     
     /**

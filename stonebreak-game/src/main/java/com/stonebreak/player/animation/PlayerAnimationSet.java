@@ -79,6 +79,10 @@ public final class PlayerAnimationSet {
 
     private static volatile PlayerAnimationSet player;
 
+    static {
+        com.stonebreak.assets.AssetCaches.onReload(com.stonebreak.assets.AssetCaches.From.MODELS, () -> player = null);
+    }
+
     private final EntityAsset asset;
     private final EntityGeometry geometry;
     private final Rig rig;

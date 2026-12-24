@@ -132,6 +132,13 @@ public final class GameDrawProviders implements AutoCloseable {
         get().providers().forEach(GameUiProviders::register);
     }
 
+    /** Hot reload: paints every item icon again. GL thread. */
+    public static synchronized void iconsReloaded() {
+        if (instance != null && instance.atlas != null) {
+            instance.atlas.invalidate();
+        }
+    }
+
     /** Frees the shared set's GL resources (renderer shutdown). Safe when never created. */
     public static synchronized void shutdown() {
         if (instance != null) {

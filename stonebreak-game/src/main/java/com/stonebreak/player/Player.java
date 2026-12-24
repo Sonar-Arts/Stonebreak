@@ -510,6 +510,16 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
         return firstPersonPose;
     }
 
+    /** Forgets how the body and the first-person arms are posed; the next frame starts over from the character. */
+    public void restartBodyAnimation() {
+        bodyAnimation.restart();
+        if (firstPersonPose != null) {
+            firstPersonPose.close();
+            firstPersonPose = null;
+        }
+        firstPersonChecked = false;
+    }
+
     /** {@link #firstPersonPose()} when it holds this frame's pose (first person, body posed), else null. */
     public com.stonebreak.player.animation.FirstPersonPose activeFirstPersonPose() {
         com.stonebreak.player.animation.FirstPersonPose pose = isThirdPerson() ? null : firstPersonPose;

@@ -57,6 +57,8 @@ public class Renderer {
     public com.openmason.engine.voxel.stamp.render.StampCache getSboStampCache() {
         return sboRendererAPI != null ? sboRendererAPI.getStampCache() : null;
     }
+    /** The block SBOs the game runs with. */
+    private final SBOBlockRegistry sboBlocks = new SBOBlockRegistry();
     private StampEmitter pendingSBOEmitter;
     private MmsFaceCullingService sboCullingService;
 
@@ -167,7 +169,7 @@ public class Renderer {
      */
     private void initializeSBOBlocks() {
         try {
-            SBOBlockRegistry registry = new SBOBlockRegistry();
+            SBOBlockRegistry registry = sboBlocks;
             int loaded = registry.scanAndLoad();
 
             if (loaded > 0) {
@@ -186,127 +188,164 @@ public class Renderer {
                 this.blockTextureArray = new BlockTextureArray(bridge);
                 logger.debug("[Renderer] BlockTextureArray: {} layers built", blockTextureArray.getLayerCount());
 
-                // Build SBO block map for the renderer API
-                java.util.Map<com.stonebreak.blocks.BlockType, SBOParseResult> sboBlockMap = new java.util.LinkedHashMap<>();
-                for (com.stonebreak.blocks.BlockType blockType : com.stonebreak.blocks.BlockType.values()) {
-                    if (bridge.isSBOBlock(blockType)) {
-                        // Blocks with animation clips are never baked into the
-                        // chunk mesh — no stamp means the mesher skips them and
-                        // AnimatedBlockRenderer draws them per-frame instead.
-                        if (com.stonebreak.blocks.anim.AnimatedBlockRegistry.isAnimatedType(blockType)) {
-                            continue;
-                        }
-                        sboBlockMap.put(blockType, bridge.getSBODefinition(blockType));
-                    }
-                }
-
-                if (!sboBlockMap.isEmpty()) {
-                    // Initialize the SBO Renderer API — processes all SBO meshes into stamps
-                    var arrayAdapter = new com.stonebreak.world.chunk.api.voxel.TextureArrayAdapter(blockTextureArray);
-                    sboRendererAPI = new StampRendererAPI();
-                    int processed = sboRendererAPI.initialize(
-                            com.stonebreak.rendering.sbo.SboBlockModels.of(sboBlockMap), arrayAdapter, arrayAdapter);
-
-                    if (processed > 0) {
-                        // Stairs and spiked walls are orientable: bake one stamp per
-                        // facing under that facing's state string, so the mesher's
-                        // existing "block state selects a mesh variant" path draws
-                        // them turned with no per-instance work.
-                        com.stonebreak.rendering.sbo.StampVariants.registerAll(
-                                sboRendererAPI.getStampCache(), sboBlockMap.keySet());
-
-                        // Create deferred emitter with face culling (world set later in applySBODispatcher)
-                        sboCullingService = new MmsFaceCullingService();
-
-                        // Shape-aware occlusion, read straight off the baked
-                        // stamps: a block only hides a neighbour's face when
-                        // its model actually fills that boundary plane. Keeps
-                        // the open side of a stair from cutting a hole in the
-                        // block behind it.
-                        com.openmason.engine.voxel.stamp.render.StampCache stamps =
-                                sboRendererAPI.getStampCache();
-                        sboCullingService.setFaceOcclusionPolicy(stamps::occludesFace);
-
-                        // Translucency policy: the block's SBO-resolved render
-                        // layer (BlockRenderTraits) — no code-side list of
-                        // translucent block types.
-                        java.util.function.Predicate<com.openmason.engine.voxel.IBlockType> translucencyPolicy = block ->
-                                block instanceof com.stonebreak.blocks.BlockType bt && bt.isTranslucent();
-
-                        sboCullingService.setTranslucencyPolicy(translucencyPolicy);
-
-                        // Cross-plane blocks (flowers) must bypass neighbor
-                        // face culling — their "faces" are packed planes,
-                        // so culling can drop visible geometry (most
-                        // notably when two flowers of the same type are
-                        // adjacent).
-                        sboCullingService.setCrossBlockPolicy(block ->
-                                block instanceof com.stonebreak.blocks.BlockType bt && bt.isFlower());
-
-                        // Snow layers are partial-height: adjacent snow blocks
-                        // can have different layer counts, leaving the taller
-                        // block's side face partially exposed above the shorter
-                        // neighbor. Skip same-type side-face culling for these.
-                        sboCullingService.setPartialHeightPolicy(block ->
-                                block instanceof com.stonebreak.blocks.BlockType bt
-                                        && bt == com.stonebreak.blocks.BlockType.SNOW);
-
-                        MmsFaceCullingService cullingForNeighborLookup = sboCullingService;
-
-                        // A stalagmite's anchor draws the whole spire, and everything
-                        // above its own cell (below, when hanging) is emitted through
-                        // its top (bottom) face. The cell there is the stalagmite's own
-                        // part cell — opaque and the same type — so the opaque-vs-opaque
-                        // rule would drop that whole bucket and leave a size 2-3 spire as
-                        // a flat-topped stub. Neither side fills the shared plane, so
-                        // never cull a stalagmite face against another stalagmite.
-                        com.openmason.engine.voxel.stamp.render.StampCullingPolicy stampCulling =
-                                (block, lx, ly, lz, face, chunkData) -> {
-                                    if (block == com.stonebreak.blocks.BlockType.LIMESTONE_STALAGMITE
-                                            && (face == com.openmason.engine.voxel.stamp.render.StampFaceConventions.MMS_TOP
-                                                || face == com.openmason.engine.voxel.stamp.render.StampFaceConventions.MMS_BOTTOM)) {
-                                        int ny = face == com.openmason.engine.voxel.stamp.render.StampFaceConventions.MMS_TOP
-                                                ? ly + 1 : ly - 1;
-                                        if (cullingForNeighborLookup.getAdjacentBlock(lx, ny, lz, chunkData)
-                                                == com.stonebreak.blocks.BlockType.LIMESTONE_STALAGMITE) {
-                                            return true;
-                                        }
-                                    }
-                                    return cullingForNeighborLookup.shouldRenderFace(block, lx, ly, lz, face, chunkData);
-                                };
-                        pendingSBOEmitter = sboRendererAPI.createEmitter(stampCulling, translucencyPolicy);
-
-                        // Per-face cull policy: cull a translucent block's
-                        // (ice, glass) top face when a snow layer sits directly
-                        // on it. Snow's bottom face is coplanar with that top
-                        // face — rendering both produces z-fighting at the
-                        // shared plane, and the translucent pass cannot depth-
-                        // resolve it.
-                        //
-                        // Cactus stacks: cull the lower cactus's top face when a
-                        // cactus sits directly above, so stacked formations don't
-                        // emit geometry that can never be seen. Authoritative
-                        // regardless of the asset's authored geometry.
-                        pendingSBOEmitter.setInstanceFaceCullPolicy((block, lx, ly, lz, face, chunkData) -> {
-                            if (face != 0) return false; // top face only
-                            if (!(block instanceof com.stonebreak.blocks.BlockType bt)) return false;
-                            boolean translucent = bt.isTranslucent();
-                            if (!translucent && bt != com.stonebreak.blocks.BlockType.CACTUS) return false;
-                            com.openmason.engine.voxel.IBlockType above =
-                                    cullingForNeighborLookup.getAdjacentBlock(lx, ly + 1, lz, chunkData);
-                            if (!(above instanceof com.stonebreak.blocks.BlockType ab)) return false;
-                            return translucent
-                                    ? ab == com.stonebreak.blocks.BlockType.SNOW
-                                    : ab == com.stonebreak.blocks.BlockType.CACTUS;
-                        });
-
-                        logger.debug("[Renderer] SBO Renderer API: {} block types processed (emitter deferred)", processed);
-                    }
-                }
+                buildBlockStamps(bridge);
             }
         } catch (Exception e) {
             logger.error("[Renderer] SBO initialization failed (non-fatal)", e);
         }
+    }
+
+    /**
+     * Bakes every chunk-meshed block's SBO model into stamps and prepares the emitter that draws them
+     * ({@link #applySBODispatcher} hands it to the worlds).
+     */
+    private void buildBlockStamps(SBOBlockBridge bridge) {
+        // Build SBO block map for the renderer API
+        java.util.Map<com.stonebreak.blocks.BlockType, SBOParseResult> sboBlockMap = new java.util.LinkedHashMap<>();
+        for (com.stonebreak.blocks.BlockType blockType : com.stonebreak.blocks.BlockType.values()) {
+            if (bridge.isSBOBlock(blockType)) {
+                // Blocks with animation clips are never baked into the
+                // chunk mesh — no stamp means the mesher skips them and
+                // AnimatedBlockRenderer draws them per-frame instead.
+                if (com.stonebreak.blocks.anim.AnimatedBlockRegistry.isAnimatedType(blockType)) {
+                    continue;
+                }
+                sboBlockMap.put(blockType, bridge.getSBODefinition(blockType));
+            }
+        }
+
+        if (!sboBlockMap.isEmpty()) {
+            // Initialize the SBO Renderer API — processes all SBO meshes into stamps
+            var arrayAdapter = new com.stonebreak.world.chunk.api.voxel.TextureArrayAdapter(blockTextureArray);
+            sboRendererAPI = new StampRendererAPI();
+            int processed = sboRendererAPI.initialize(
+                    com.stonebreak.rendering.sbo.SboBlockModels.of(sboBlockMap), arrayAdapter, arrayAdapter);
+
+            if (processed > 0) {
+                // Stairs and spiked walls are orientable: bake one stamp per
+                // facing under that facing's state string, so the mesher's
+                // existing "block state selects a mesh variant" path draws
+                // them turned with no per-instance work.
+                com.stonebreak.rendering.sbo.StampVariants.registerAll(
+                        sboRendererAPI.getStampCache(), sboBlockMap.keySet());
+
+                // Create deferred emitter with face culling (world set later in applySBODispatcher)
+                sboCullingService = new MmsFaceCullingService();
+
+                // Shape-aware occlusion, read straight off the baked
+                // stamps: a block only hides a neighbour's face when
+                // its model actually fills that boundary plane. Keeps
+                // the open side of a stair from cutting a hole in the
+                // block behind it.
+                com.openmason.engine.voxel.stamp.render.StampCache stamps =
+                        sboRendererAPI.getStampCache();
+                sboCullingService.setFaceOcclusionPolicy(stamps::occludesFace);
+
+                // Translucency policy: the block's SBO-resolved render
+                // layer (BlockRenderTraits) — no code-side list of
+                // translucent block types.
+                java.util.function.Predicate<com.openmason.engine.voxel.IBlockType> translucencyPolicy = block ->
+                        block instanceof com.stonebreak.blocks.BlockType bt && bt.isTranslucent();
+
+                sboCullingService.setTranslucencyPolicy(translucencyPolicy);
+
+                // Cross-plane blocks (flowers) must bypass neighbor
+                // face culling — their "faces" are packed planes,
+                // so culling can drop visible geometry (most
+                // notably when two flowers of the same type are
+                // adjacent).
+                sboCullingService.setCrossBlockPolicy(block ->
+                        block instanceof com.stonebreak.blocks.BlockType bt && bt.isFlower());
+
+                // Snow layers are partial-height: adjacent snow blocks
+                // can have different layer counts, leaving the taller
+                // block's side face partially exposed above the shorter
+                // neighbor. Skip same-type side-face culling for these.
+                sboCullingService.setPartialHeightPolicy(block ->
+                        block instanceof com.stonebreak.blocks.BlockType bt
+                                && bt == com.stonebreak.blocks.BlockType.SNOW);
+
+                MmsFaceCullingService cullingForNeighborLookup = sboCullingService;
+
+                // A stalagmite's anchor draws the whole spire, and everything
+                // above its own cell (below, when hanging) is emitted through
+                // its top (bottom) face. The cell there is the stalagmite's own
+                // part cell — opaque and the same type — so the opaque-vs-opaque
+                // rule would drop that whole bucket and leave a size 2-3 spire as
+                // a flat-topped stub. Neither side fills the shared plane, so
+                // never cull a stalagmite face against another stalagmite.
+                com.openmason.engine.voxel.stamp.render.StampCullingPolicy stampCulling =
+                        (block, lx, ly, lz, face, chunkData) -> {
+                            if (block == com.stonebreak.blocks.BlockType.LIMESTONE_STALAGMITE
+                                    && (face == com.openmason.engine.voxel.stamp.render.StampFaceConventions.MMS_TOP
+                                        || face == com.openmason.engine.voxel.stamp.render.StampFaceConventions.MMS_BOTTOM)) {
+                                int ny = face == com.openmason.engine.voxel.stamp.render.StampFaceConventions.MMS_TOP
+                                        ? ly + 1 : ly - 1;
+                                if (cullingForNeighborLookup.getAdjacentBlock(lx, ny, lz, chunkData)
+                                        == com.stonebreak.blocks.BlockType.LIMESTONE_STALAGMITE) {
+                                    return true;
+                                }
+                            }
+                            return cullingForNeighborLookup.shouldRenderFace(block, lx, ly, lz, face, chunkData);
+                        };
+                pendingSBOEmitter = sboRendererAPI.createEmitter(stampCulling, translucencyPolicy);
+
+                // Per-face cull policy: cull a translucent block's
+                // (ice, glass) top face when a snow layer sits directly
+                // on it. Snow's bottom face is coplanar with that top
+                // face — rendering both produces z-fighting at the
+                // shared plane, and the translucent pass cannot depth-
+                // resolve it.
+                //
+                // Cactus stacks: cull the lower cactus's top face when a
+                // cactus sits directly above, so stacked formations don't
+                // emit geometry that can never be seen. Authoritative
+                // regardless of the asset's authored geometry.
+                pendingSBOEmitter.setInstanceFaceCullPolicy((block, lx, ly, lz, face, chunkData) -> {
+                    if (face != 0) return false; // top face only
+                    if (!(block instanceof com.stonebreak.blocks.BlockType bt)) return false;
+                    boolean translucent = bt.isTranslucent();
+                    if (!translucent && bt != com.stonebreak.blocks.BlockType.CACTUS) return false;
+                    com.openmason.engine.voxel.IBlockType above =
+                            cullingForNeighborLookup.getAdjacentBlock(lx, ly + 1, lz, chunkData);
+                    if (!(above instanceof com.stonebreak.blocks.BlockType ab)) return false;
+                    return translucent
+                            ? ab == com.stonebreak.blocks.BlockType.SNOW
+                            : ab == com.stonebreak.blocks.BlockType.CACTUS;
+                });
+
+                logger.debug("[Renderer] SBO Renderer API: {} block types processed (emitter deferred)", processed);
+            }
+        }
+    }
+
+    /**
+     * Hot reload: every block and item as its SBO is now, in the same block texture array. The caller re-meshes the
+     * worlds. GL thread.
+     *
+     * @return true when blocks sit in other layers of the array than before
+     */
+    public boolean reloadBlocksAndItems() {
+        if (sboBlockBridge == null || blockTextureArray == null) {
+            throw new IllegalStateException("the blocks did not load at start-up");
+        }
+        sboBlocks.reload();
+        com.stonebreak.blocks.registry.BlockRegistry.getInstance().loadFrom(sboBlocks);
+        com.stonebreak.items.registry.ItemRegistry.getInstance().reload();
+        com.stonebreak.assets.AssetCaches.drop(com.stonebreak.assets.AssetCaches.From.SBO);
+        sboBlockBridge.initialize(sboBlocks);
+
+        boolean layersMoved = blockTextureArray.rebuild(sboBlockBridge);
+        buildBlockStamps(sboBlockBridge);
+        applySBODispatcher();
+        if (sboHandMeshRegistry != null) sboHandMeshRegistry.buildMeshes(sboBlockBridge, getSboStampCache());
+        animatedBlockRenderer.modelsReloaded();
+        entityRenderer.modelsReloaded(); // item meshes are drawn as models
+        dropRenderer.blocksAndItemsReloaded();
+        uiRenderer.blocksReloaded();
+        com.stonebreak.rendering.UI.masonryUI.textures.MTextureRegistry.itemsReloaded();
+        com.stonebreak.ui.runtime.providers.GameDrawProviders.iconsReloaded();
+        return layersMoved;
     }
 
     /**
@@ -375,6 +414,11 @@ public class Renderer {
         return configManager.getProjectionMatrix();
     }
     
+    /** Hot reload: starts every FX over from the library as it is now. GL thread. */
+    public void restartFx() {
+        worldRenderer.restartFx();
+    }
+
     /**
      * Get the entity renderer sub-component.
      * @return EntityRenderer instance

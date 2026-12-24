@@ -49,14 +49,24 @@ public class SBOParser {
         if (!Files.exists(sboPath)) {
             throw new IOException("SBO file does not exist: " + sboPath);
         }
+        try (InputStream in = Files.newInputStream(sboPath)) {
+            return parse(in, sboPath.toString());
+        }
+    }
 
+    /**
+     * Parse an SBO from a stream (closed by the caller).
+     *
+     * @param in      the .sbo container
+     * @param sboPath what to call it in messages
+     */
+    public SBOParseResult parse(InputStream in, String sboPath) throws IOException {
         SBOFormat.Document manifest = null;
         byte[] omoBytes = null;
         byte[] omtBytes = null;
         Map<String, byte[]> rawEntries = new HashMap<>();
 
-        try (InputStream fis = Files.newInputStream(sboPath);
-             ZipInputStream zis = new ZipInputStream(fis)) {
+        try (ZipInputStream zis = new ZipInputStream(in)) {
 
             ZipEntry entry;
             while ((entry = zis.getNextEntry()) != null) {
@@ -158,7 +168,7 @@ public class SBOParser {
      */
     private Map<String, byte[]> extractSoundBytes(SBOFormat.Document manifest,
                                                   Map<String, byte[]> rawEntries,
-                                                  Path sboPath) throws IOException {
+                                                  String sboPath) throws IOException {
         if (!manifest.hasSounds()) {
             return Collections.emptyMap();
         }
@@ -191,7 +201,7 @@ public class SBOParser {
      * hard error (as for states); checksum mismatches warn.
      */
     private Meshes extractMeshes(SBOFormat.Document manifest, Map<String, byte[]> rawEntries,
-                                 Path sboPath) throws IOException {
+                                 String sboPath) throws IOException {
         if (!manifest.hasAnyMesh()) {
             return Meshes.NONE;
         }
@@ -227,7 +237,7 @@ public class SBOParser {
         return new Meshes(mesh, stateMeshes);
     }
 
-    private SBOParseResult parseModelBearing(SBOFormat.Document manifest, byte[] omoBytes, Path sboPath,
+    private SBOParseResult parseModelBearing(SBOFormat.Document manifest, byte[] omoBytes, String sboPath,
                                               Map<String, byte[]> stateOmoBytes,
                                               Map<String, byte[]> stateOmtBytes,
                                               Map<String, OMOReader.ReadResult> stateOmoData,
@@ -263,13 +273,13 @@ public class SBOParser {
         );
     }
 
-    private void validateNamedChecksum(String label, String expected, byte[] data, Path sboPath) {
+    private void validateNamedChecksum(String label, String expected, byte[] data, String sboPath) {
         try {
             MessageDigest digest = MessageDigest.getInstance(SBOFormat.CHECKSUM_ALGORITHM);
             String computed = HexFormat.of().formatHex(digest.digest(data));
             if (!computed.equalsIgnoreCase(expected)) {
                 logger.warn("SBO state '{}' checksum mismatch in {}: expected={}, computed={}",
-                        label, sboPath.getFileName(), expected, computed);
+                        label, sboPath, expected, computed);
             }
         } catch (java.security.NoSuchAlgorithmException e) {
             logger.warn("Cannot validate checksum for state '{}': {} not available",
@@ -384,13 +394,13 @@ public class SBOParser {
         return s == null || s.isBlank() ? null : s;
     }
 
-    private void validateChecksum(SBOFormat.Document manifest, byte[] omoBytes, Path sboPath) throws IOException {
+    private void validateChecksum(SBOFormat.Document manifest, byte[] omoBytes, String sboPath) throws IOException {
         try {
             MessageDigest digest = MessageDigest.getInstance(SBOFormat.CHECKSUM_ALGORITHM);
             String computed = HexFormat.of().formatHex(digest.digest(omoBytes));
             if (!computed.equalsIgnoreCase(manifest.checksum())) {
                 logger.warn("SBO checksum mismatch in {}: expected={}, computed={}",
-                        sboPath.getFileName(), manifest.checksum(), computed);
+                        sboPath, manifest.checksum(), computed);
             }
         } catch (java.security.NoSuchAlgorithmException e) {
             logger.warn("Cannot validate SBO checksum: {} not available", SBOFormat.CHECKSUM_ALGORITHM);
@@ -501,8 +511,8 @@ public class SBOParser {
             }
         }
 
-        Map<String, byte[]> soundBytes = extractSoundBytes(manifest, rawEntries, sboPath);
-        Meshes meshes = extractMeshes(manifest, rawEntries, sboPath);
+        Map<String, byte[]> soundBytes = extractSoundBytes(manifest, rawEntries, sboPath.toString());
+        Meshes meshes = extractMeshes(manifest, rawEntries, sboPath.toString());
 
         return new RawParse(manifest, defaultBytes, stateBytes, stateClipBytes, soundBytes,
                 meshes.mesh(), meshes.stateMeshes());

@@ -24,6 +24,10 @@ public final class EntityFx {
 
     private static final FxData NONE = new FxData(java.util.List.of());
     private static final Map<String, FxData> DATA = new ConcurrentHashMap<>();
+
+    static {
+        com.stonebreak.assets.AssetCaches.onReload(com.stonebreak.assets.AssetCaches.From.MODELS, EntityFx::invalidate);
+    }
     private static volatile Function<String, FxData> source = EntityFx::fromRegistry;
 
     private EntityFx() {
