@@ -137,7 +137,10 @@ public final class OctreeLodRenderer {
         }
     };
 
-    public OctreeLodRenderer() {
+    private final LodDepthPass depthPass;
+
+    public OctreeLodRenderer(LodDepthPass depthPass) {
+        this.depthPass = depthPass;
         active = this;
     }
 
@@ -385,10 +388,19 @@ public final class OctreeLodRenderer {
         bindVao();
         GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
         GL11.glPolygonOffset(FastLodRenderPass.LOD_DEPTH_SLOPE, FastLodRenderPass.LOD_DEPTH_UNITS);
+        depthPass.draw(shader, () -> {
+            for (Node n : drawList) {
+                if (n.quadCount > 0 && n.fade >= 1f) draw(n, n.quadTexture, n.quadCount);
+            }
+        });
+        // The few that cross-fade are cut out pixel by pixel: shaded straight away.
         float boundFade = 1f;
-        for (int i = 0; i < drawList.size(); i++) {
-            Node n = drawList.get(i);
+        for (Node n : drawList) {
             if (n.quadCount == 0) {
+                continue;
+            }
+            drawnLastFrame++;
+            if (n.fade >= 1f) {
                 continue;
             }
             if (n.fade != boundFade) {
@@ -396,7 +408,6 @@ public final class OctreeLodRenderer {
                 boundFade = n.fade;
             }
             draw(n, n.quadTexture, n.quadCount);
-            drawnLastFrame++;
         }
         if (boundFade != 1f) {
             shader.setUniform("u_lodFade", 1f);

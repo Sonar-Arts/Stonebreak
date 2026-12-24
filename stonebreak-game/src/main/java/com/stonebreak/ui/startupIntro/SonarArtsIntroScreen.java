@@ -24,6 +24,9 @@ public final class SonarArtsIntroScreen {
     /** The shipped document: {@code screens/intro.omui}. */
     public static final String DOCUMENT_ID = "intro";
 
+    /** Dev: {@code -Dstonebreak.skip_intro=true} goes straight to the next screen (tests, benchmarks, captures). */
+    private static final boolean SKIP = Boolean.getBoolean("stonebreak.skip_intro");
+
     static final String SOUND_NAME = "SonarArtsIntro";
     /** The soundtrack's fade when the intro is skipped. */
     static final float SKIP_FADE_SECONDS = 0.35f;
@@ -38,9 +41,9 @@ public final class SonarArtsIntroScreen {
     private boolean finished;
 
     public SonarArtsIntroScreen() {
-        this(CompletableFuture.supplyAsync(IntroVideo::openShipped), System::nanoTime,
-            SonarArtsIntroScreen::enterNextScreen);
-        registerSound();
+        this(SKIP ? CompletableFuture.completedFuture(null) : CompletableFuture.supplyAsync(IntroVideo::openShipped),
+            System::nanoTime, SonarArtsIntroScreen::enterNextScreen);
+        if (!SKIP) registerSound();
     }
 
     /** Tests: a given film, clock and hand-off; no audio. */
@@ -93,6 +96,10 @@ public final class SonarArtsIntroScreen {
     /** Advances the intro; once the film is open the first call starts it and its soundtrack. */
     public void update(float deltaTime) {
         if (finished) return;
+        if (SKIP && video == null) { // a film given by a test still plays
+            finish();
+            return;
+        }
         if (video == null) {
             if (!loading.isDone()) return; // still opening: black screen, clock not started
             video = new IntroVideo(loading.join()); // openShipped never throws: null = no film

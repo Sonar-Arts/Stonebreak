@@ -95,8 +95,8 @@ class TorchShadowRenderTest {
             }
             // The stationary light/terrain is cached on frame two, but moving actors still
             // render into every face on BOTH frames, independently of daylight.
-            verify(entities, times(12)).renderShadowCasters(isNull(), any(), any(), any(), any(), eq(9.5f));
-            verify(animated, times(12)).renderShadowCasters(eq(world), any(), any(), any(), eq(9.5f), anyFloat());
+            verify(entities, times(12)).renderShadowCasters(isNull(), any(), any(), any(), any(), eq(9.5f), any());
+            verify(animated, times(12)).renderShadowCasters(eq(world), any(), any(), any(), eq(9.5f), anyFloat(), any());
             settings.setShadowsEnabled(false);
             com.stonebreak.rendering.lighting.DynamicLights.update(world, null, new org.joml.Vector3d(), 2);
             renderer.render(world, null, entities, animated, 2);

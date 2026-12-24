@@ -271,10 +271,9 @@ public final class CloudRenderer {
                               SkyLight sky, Vector3f skyColor, Vector3f clearSkyColor, float ambientLight,
                               Vector4f[] flashes, PrecipitationFog fog, GroundFog groundFog, float reach,
                               com.stonebreak.world.fastlod.FastLodQuality lodQuality) {
-        var bench = com.stonebreak.rendering.gameWorld.weather.PrecipitationBench.get();
-        if (bench != null) bench.begin(com.stonebreak.rendering.gameWorld.weather.PrecipitationBench.Section.CLOUD_SITE);
+        com.stonebreak.core.dev.Perf.begin("clouds.sites");
         siteCache.build(uniforms, renderCameraPos);
-        if (bench != null) bench.end(com.stonebreak.rendering.gameWorld.weather.PrecipitationBench.Section.CLOUD_SITE);
+        com.stonebreak.core.dev.Perf.end("clouds.sites");
 
         int previousProgram = glGetInteger(GL20.GL_CURRENT_PROGRAM);
 

@@ -46,6 +46,28 @@ class OctreeHandoverFadeTest {
         assertTrue(back > 0f && back < 1f);
     }
 
+    /** The render pass stops visiting settled nodes: nothing may have been left to do for them. */
+    @Test
+    void aSettledNodeNoLongerChangesUntilItsCoverageDoes() {
+        java.util.Random random = new java.util.Random(7);
+        int settled = 0;
+        for (int run = 0; run < 200; run++) {
+            FastLodManager.Entry e = entry();
+            for (int step = 0; step < 60; step++) {
+                if (random.nextInt(8) == 0) e.fallbackCovered = !e.fallbackCovered;
+                FastLodRenderPass.updateFallbackFade(e, e.fallbackCovered, random.nextInt(10) == 0, random.nextFloat() * 0.1f);
+                if (!FastLodRenderPass.isSettled(e)) continue;
+                settled++;
+                float fade = e.fade;
+                for (int again = 0; again < 3; again++) {
+                    assertEquals(fade, FastLodRenderPass.updateFallbackFade(e, e.fallbackCovered, again == 1, 0.1f));
+                    assertTrue(FastLodRenderPass.isSettled(e));
+                }
+            }
+        }
+        assertTrue(settled > 1000, "the runs settle: " + settled);
+    }
+
     @Test
     void neverDrawnNodeIsDroppedAtOnce() {
         FastLodManager.Entry e = entry();

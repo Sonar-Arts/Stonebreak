@@ -37,6 +37,31 @@ final class SbeMobRenderer {
         return com.stonebreak.mobs.sbe.SbeEntityRegistry.get(type.getSbeObjectId());
     }
 
+    /** How far each model reaches from its origin at rest, by asset (cached singletons). */
+    private static final java.util.Map<com.openmason.engine.entity.model.EntityAsset, Float> REACH =
+            new java.util.IdentityHashMap<>();
+
+    /**
+     * A radius round the mob's position that holds it in any pose, with what it carries: twice the reach of its
+     * largest variant at rest, and two blocks for a held weapon. GL thread.
+     */
+    static float boundingRadius(LivingEntity mob) {
+        com.openmason.engine.entity.model.EntityAsset asset = assetFor(mob.getType());
+        if (asset == null) return Float.MAX_VALUE;
+        float reach = REACH.computeIfAbsent(asset, a -> {
+            float longest = 0f;
+            for (com.openmason.engine.entity.model.EntityGeometry g : a.variants().values()) {
+                float[] v = g.vertices();
+                for (int i = 0; i + 2 < v.length; i += 3) {
+                    longest = Math.max(longest, v[i] * v[i] + v[i + 1] * v[i + 1] + v[i + 2] * v[i + 2]);
+                }
+            }
+            return (float) Math.sqrt(longest);
+        });
+        Vector3f scale = mob.getScale();
+        return 2f * reach * Math.max(scale.x, Math.max(scale.y, scale.z)) + 2f;
+    }
+
     private static String stateName(EntityType type, LivingEntity mob) {
         return com.stonebreak.mobs.sbe.MobStateMapping.sbeState(type, mob.getAI().getCurrentState());
     }

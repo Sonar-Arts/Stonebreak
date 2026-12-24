@@ -1,0 +1,16 @@
+{
+  "clouds":        ["cloudsEnabled=false"],
+  "cloud_shadows": ["-Dstonebreak.debugShade=1"],
+  "sun_shadows":   ["shadowsEnabled=false"],
+  "ao":            ["ambientOcclusionEnabled=false"],
+  "aa":            ["antiAliasing=off"],
+  "bloom":         ["bloomEnabled=false"],
+  "god_rays":      ["godRaysEnabled=false"],
+  "lod":           ["lodEnabled=false"],
+  "octree_lod":    ["-Dstonebreak.octreeLod=off"],
+  "hiz":           ["-Dstonebreak.hiz=off"],
+  "gpu_cull":      ["-Dstonebreak.gpucull=off"],
+  "haze":          ["-Dstonebreak.fog.haze=off"],
+  "particles":     ["particlesEnabled=false"],
+  "ore_relief":    ["-Dstonebreak.detailRadius=1"]
+}

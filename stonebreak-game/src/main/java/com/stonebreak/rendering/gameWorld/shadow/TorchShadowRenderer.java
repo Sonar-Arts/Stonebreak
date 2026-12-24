@@ -44,6 +44,8 @@ public final class TorchShadowRenderer implements AutoCloseable {
     private ShaderProgram shader;
     private World previousWorld;
     private int appliedResolution;
+    /** The face being drawn has had a caster. */
+    private boolean casting;
 
     public TorchShadowRenderer(BlockTextureArray textures) {
         this.textures = textures;
@@ -124,15 +126,23 @@ public final class TorchShadowRenderer implements AutoCloseable {
                         shadows.terrain(i, face);
                         renderTerrain(plan);
                     }
-                    shadows.casters(i, face);
+                    // The live layer is prepared for casters only once there is one: most faces of most torches have
+                    // none, and theirs already is the cached terrain.
+                    final int light = i, side = face;
+                    casting = false;
+                    Runnable prepare = () -> {
+                        if (!casting) shadows.casters(light, side);
+                        casting = true;
+                    };
                     if (entities != null) {
                         entities.renderShadowCasters(bodyCaster, DynamicLights.holder(i),
-                                view, projection, worldPosition, PointLightGlsl.RADIUS);
+                                view, projection, worldPosition, PointLightGlsl.RADIUS, prepare);
                     }
                     if (animated != null) {
                         animated.renderShadowCasters(world, view, projection, worldPosition, PointLightGlsl.RADIUS,
-                                totalTime);
+                                totalTime, prepare);
                     }
+                    if (!casting) shadows.noCasters(i, face);
                 }
             }
         } finally {

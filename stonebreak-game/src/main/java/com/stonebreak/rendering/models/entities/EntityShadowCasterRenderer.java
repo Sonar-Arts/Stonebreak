@@ -70,10 +70,12 @@ final class EntityShadowCasterRenderer {
      *
      * @param excluded an entity that does not cast into this view (a torch holder, for its
      *                 own torch), or null
+     * @param beforeFirst run once, right before the first caster is drawn; not at all when none is; or null
      */
     void render(com.stonebreak.player.Player player, Entity excluded,
                 Matrix4f lightView, Matrix4f lightProj,
-                org.joml.Vector3dc cascadeCenterWorld, float cascadeRadius) {
+                org.joml.Vector3dc cascadeCenterWorld, float cascadeRadius, Runnable beforeFirst) {
+        Runnable first = beforeFirst;
         float cullRadius = cascadeRadius + 8.0f;
         float cullRadiusSq = cullRadius * cullRadius;
         // Everything in render space: the light view, the caster snapshots and the cull centre.
@@ -88,6 +90,8 @@ final class EntityShadowCasterRenderer {
             // Especially important for six point-light views: only animate/draw a model
             // into faces it can touch. Padding includes limbs beyond the collision box.
             if (!lightFrustum.testSphere(pos.x, pos.y + caster.height * .5f, pos.z, caster.bound)) continue;
+            if (first != null) first.run();
+            first = null;
             renderEntityShadow(caster.entity, lightView, lightProj);
         }
 
@@ -96,6 +100,7 @@ final class EntityShadowCasterRenderer {
         Vector3f playerRender = player != null ? RenderOrigin.toRender(player.getPosition(), playerScratch) : null;
         if (player != null && lightFrustum.testSphere(playerRender.x,
                 playerRender.y + 1f, playerRender.z, 2f)) {
+            if (first != null) first.run();
             castBody(PosedPlayerBody.of(player), lightView, lightProj);
         }
     }

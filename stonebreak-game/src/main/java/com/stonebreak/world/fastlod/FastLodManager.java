@@ -106,6 +106,8 @@ public final class FastLodManager {
     private final Set<FastLodKey> inFlight = ConcurrentHashMap.newKeySet();
     private final Queue<Ready> readyToUpload = new ConcurrentLinkedQueue<>();
     private final Map<FastLodKey, Entry> handles = new ConcurrentHashMap<>();
+    /** The same nodes by region, for the render pass; changed wherever {@link #handles} is. */
+    private final NodeGroups groups = new NodeGroups();
     private final Queue<AutoCloseable> cleanupQueue = new ConcurrentLinkedQueue<>();
     /** Columns that have the node at the listed key already resident — used to avoid double-scheduling. */
     private final LongKeyMap<FastLodKey> residentByColumn = new LongKeyMap<>(4096);   // no Long boxing per lookup
@@ -140,7 +142,12 @@ public final class FastLodManager {
     private int scannedInner = -1;
     private int scannedRange = -1;
     private FastLodQuality scannedQuality;
-    private boolean ringSettled;
+    private volatile boolean ringSettled;
+
+    /** The last ring scan found nothing left to build, upload or retry. */
+    public boolean isSettled() {
+        return ringSettled;
+    }
 
     public FastLodManager(WorldConfiguration config,
                           TerrainGenerator terrain,
@@ -244,6 +251,7 @@ public final class FastLodManager {
                 held++;
             } else if (wanted == null) {
                 it.remove();
+                groups.remove(entry);
                 long col = packColumn(key.chunkX(), key.chunkZ());
                 residentByColumn.remove(col, key);
                 enqueueCleanup(entry);
@@ -438,7 +446,9 @@ public final class FastLodManager {
                             entry.fade = replacing.fade;
                             entry.nativeCovered = replacing.nativeCovered;
                         }
-                        handles.put(r.key, entry);
+                        Entry displaced = handles.put(r.key, entry);
+                        if (displaced != null) groups.remove(displaced);
+                        groups.add(entry);
                         residentByColumn.put(packColumn(r.key.chunkX(), r.key.chunkZ()), r.key);
                         retireSupersededFor(r.key);
                     } catch (Exception e) {
@@ -476,6 +486,7 @@ public final class FastLodManager {
         if (old == null || old.equals(newKey)) return;
         Entry retired = handles.remove(old);
         if (retired != null) {
+            groups.remove(retired);
             enqueueCleanup(retired);
         }
         // residentByColumn was already updated to newKey by the caller before
@@ -514,6 +525,11 @@ public final class FastLodManager {
 
     public Collection<Entry> visibleHandles() {
         return handles.values();
+    }
+
+    /** The nodes of {@link #visibleHandles} by region. */
+    public NodeGroups groups() {
+        return groups;
     }
 
     /** Inner radius (chunks) beyond which LOD is allowed to be drawn. */
@@ -565,6 +581,7 @@ public final class FastLodManager {
             drained.add(it.next().getValue());
             it.remove();
         }
+        groups.clear();
         inFlight.clear();
         residentByColumn.clear();
         pendingSupersede.clear();
@@ -659,6 +676,7 @@ public final class FastLodManager {
             drained.add(it.next().getValue());
             it.remove();
         }
+        groups.clear();
         inFlight.clear();
         readyToUpload.clear();
         residentByColumn.clear();

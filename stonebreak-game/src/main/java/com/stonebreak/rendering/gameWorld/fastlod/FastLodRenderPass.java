@@ -4,6 +4,7 @@ import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.stonebreak.rendering.gameWorld.ChunkFrustumCuller;
 import com.stonebreak.rendering.gameWorld.water.WaterRenderer;
 import com.stonebreak.world.fastlod.FastLodManager;
+import com.stonebreak.world.fastlod.NodeGroups;
 import com.stonebreak.world.fastlod.OctreeLod;
 import com.stonebreak.world.operations.WorldConfiguration;
 import org.lwjgl.opengl.GL11;
@@ -70,7 +71,12 @@ public final class FastLodRenderPass {
     /** Clamp for frame delta so hitches don't teleport fades. */
     private static final float MAX_FRAME_DT = 0.1f;
 
+    private final LodDepthPass depthPass;
     private long lastFrameNanos;
+
+    public FastLodRenderPass(LodDepthPass depthPass) {
+        this.depthPass = depthPass;
+    }
 
     /** Crossfading region-resident nodes drawn individually after the batches. */
     private final List<FastLodManager.Entry> fadingRegionNodes = new ArrayList<>();
@@ -175,8 +181,8 @@ public final class FastLodRenderPass {
         manager.applyGLUpdates(batcher != null ? regionUploader : null);
 
         int stamp = (batcher != null) ? batcher.beginCycle() : 0;
-        var entries = manager.visibleHandles();
-        if (entries.isEmpty()) return stamp;
+        var groups = manager.groups().all();
+        if (groups.isEmpty()) return stamp;
 
         long now = System.nanoTime();
         float dt = (lastFrameNanos == 0L) ? 0f
@@ -198,66 +204,70 @@ public final class FastLodRenderPass {
         long coverStamp = octree != null ? octree.fallbackStamp() : -1;
         regionCull.begin(culler, playerChunkX, playerChunkZ);
 
-        for (FastLodManager.Entry entry : entries) {
-            int dx = Math.abs(entry.key.chunkX() - playerChunkX);
-            int dz = Math.abs(entry.key.chunkZ() - playerChunkZ);
-            int dist = Math.max(dx, dz);
-
-            // Cubic runtime: the detail cubes of a READY column draw wherever the column is (the stream keeps
-            // columns just outside the disc READY until their cubes unload), so readiness alone hands over -
-            // not the distance - or a READY column past the disc edge would draw detail AND LOD.
-            float fade;
-            if (octree != null) {
-                if (LEGACY_LOOP || entry.coverStamp != coverStamp) {   // the footprint set changed since this was asked
-                    entry.fallbackCovered = octree.fallbackCovers(entry.key.chunkX(), entry.key.chunkZ());
-                    entry.coverStamp = coverStamp;
+        for (NodeGroups.Group group : groups) {
+            FastLodManager.Entry[] nodes = group.nodes();
+            int region = LEGACY_LOOP ? RegionCull.PARTIAL
+                    : regionCull.classify(group.x << NodeGroups.SHIFT, group.z << NodeGroups.SHIFT);
+            boolean steady = !LEGACY_LOOP && group.steadyNodes == nodes && group.steadyStamp == coverStamp;
+            if (!steady) {
+                // Advance the fades of every node here, seen or not, until none is under way.
+                boolean settled = octree != null;
+                int solid = 0;
+                for (FastLodManager.Entry entry : nodes) {
+                    advance(entry, octree, coverStamp, nativeChunks, playerChunkX, playerChunkZ, inner, dt);
+                    settled &= isSettled(entry);
+                    if (entry.fade > 0f) solid++;
                 }
-                boolean covered = entry.fallbackCovered;
-                fade = updateFallbackFade(entry, covered,
-                        covered && octree.justUnready(entry.key.chunkX(), entry.key.chunkZ()), dt);
-            } else {
-                boolean nativeReady = nativeChunks.isRenderable(entry.key.chunkX(), entry.key.chunkZ());
-                fade = updateFade(entry, nativeReady ? Math.min(dist, inner) : dist, inner, nativeReady, dt);
+                if (settled) {
+                    group.steadyNodes = nodes;
+                    group.steadyStamp = coverStamp;
+                    group.steadyDrawn = new FastLodManager.Entry[solid];
+                    for (FastLodManager.Entry entry : nodes) {
+                        if (entry.fade > 0f) group.steadyDrawn[--solid] = entry;
+                    }
+                }
             }
-            if (fade <= 0f) continue;
-
-            float minX = entry.key.chunkX() * (float) WorldConfiguration.CHUNK_SIZE;
-            float minZ = entry.key.chunkZ() * (float) WorldConfiguration.CHUNK_SIZE;
-            int region = LEGACY_LOOP ? RegionCull.PARTIAL : regionCull.classify(entry.key.chunkX(), entry.key.chunkZ());
             if (region == RegionCull.OUTSIDE) {
                 continue;   // its whole 16x16-chunk region is outside the frustum
             }
-            if (region != RegionCull.INSIDE && !culler.isBoxVisible(minX, entry.minY, minZ,
-                    minX + WorldConfiguration.CHUNK_SIZE, entry.maxY,
-                    minZ + WorldConfiguration.CHUNK_SIZE)) {
-                continue;
-            }
-
-            if (batcher != null && entry.regionHandle != null) {
-                if (fade >= 1f) {
-                    batcher.add(FastLodRegionBatcher.LAYER_TERRAIN, entry.regionHandle, stamp);
-                } else {
-                    fadingRegionNodes.add(entry);
-                }
-            } else if (entry.handle != null) {
-                // Legacy per-node handle (regions disabled or mesh unqualified).
-                if (fade != boundFade) {
-                    shader.setUniform("u_lodFade", fade);
-                    boundFade = fade;
-                }
-                entry.handle.render();
-            }
-
-            if (lodWaterOut != null) {
-                if (batcher != null && entry.regionWaterHandle != null) {
-                    if (fade >= 1f) {
-                        batcher.add(FastLodRegionBatcher.LAYER_WATER, entry.regionWaterHandle, stamp);
-                    } else {
-                        lodWaterOut.add(new WaterRenderer.LodWaterNode(
-                                null, entry.regionWaterHandle, fade));
+            for (FastLodManager.Entry entry : steady ? group.steadyDrawn : nodes) {
+                float fade = entry.fade;
+                if (fade <= 0f) continue;
+                if (region != RegionCull.INSIDE) {
+                    float minX = entry.key.chunkX() * (float) WorldConfiguration.CHUNK_SIZE;
+                    float minZ = entry.key.chunkZ() * (float) WorldConfiguration.CHUNK_SIZE;
+                    if (!culler.isBoxVisible(minX, entry.minY, minZ, minX + WorldConfiguration.CHUNK_SIZE, entry.maxY,
+                            minZ + WorldConfiguration.CHUNK_SIZE)) {
+                        continue;
                     }
-                } else if (entry.waterHandle != null) {
-                    lodWaterOut.add(new WaterRenderer.LodWaterNode(entry.waterHandle, null, fade));
+                }
+
+                if (batcher != null && entry.regionHandle != null) {
+                    if (fade >= 1f) {
+                        batcher.add(FastLodRegionBatcher.LAYER_TERRAIN, entry.regionHandle, stamp);
+                    } else {
+                        fadingRegionNodes.add(entry);
+                    }
+                } else if (entry.handle != null) {
+                    // Legacy per-node handle (regions disabled or mesh unqualified).
+                    if (fade != boundFade) {
+                        shader.setUniform("u_lodFade", fade);
+                        boundFade = fade;
+                    }
+                    entry.handle.render();
+                }
+
+                if (lodWaterOut != null) {
+                    if (batcher != null && entry.regionWaterHandle != null) {
+                        if (fade >= 1f) {
+                            batcher.add(FastLodRegionBatcher.LAYER_WATER, entry.regionWaterHandle, stamp);
+                        } else {
+                            lodWaterOut.add(new WaterRenderer.LodWaterNode(
+                                    null, entry.regionWaterHandle, fade));
+                        }
+                    } else if (entry.waterHandle != null) {
+                        lodWaterOut.add(new WaterRenderer.LodWaterNode(entry.waterHandle, null, fade));
+                    }
                 }
             }
         }
@@ -268,8 +278,8 @@ public final class FastLodRenderPass {
                 shader.setUniform("u_lodFade", 1.0f);
                 boundFade = 1.0f;
             }
-            batcher.drawTerrain(stamp, (playerChunkX + 0.5) * WorldConfiguration.CHUNK_SIZE,
-                    (playerChunkZ + 0.5) * WorldConfiguration.CHUNK_SIZE);
+            depthPass.draw(shader, () -> batcher.drawTerrain(stamp, (playerChunkX + 0.5) * WorldConfiguration.CHUNK_SIZE,
+                    (playerChunkZ + 0.5) * WorldConfiguration.CHUNK_SIZE));
             // The few crossfading nodes draw individually with their fade.
             for (int i = 0; i < fadingRegionNodes.size(); i++) {
                 FastLodManager.Entry entry = fadingRegionNodes.get(i);
@@ -294,6 +304,36 @@ public final class FastLodRenderPass {
             shader.setUniform("u_lodFade", 1.0f);
         }
         return stamp;
+    }
+
+    /** Moves one node's fade on by {@code dt}. */
+    private static void advance(FastLodManager.Entry entry, OctreeLod octree, long coverStamp,
+                                NativeChunkTest nativeChunks, int playerChunkX, int playerChunkZ, int inner, float dt) {
+        int chunkX = entry.key.chunkX(), chunkZ = entry.key.chunkZ();
+        // Cubic runtime: the detail cubes of a READY column draw wherever the column is (the stream keeps
+        // columns just outside the disc READY until their cubes unload), so readiness alone hands over -
+        // not the distance - or a READY column past the disc edge would draw detail AND LOD.
+        if (octree != null) {
+            if (LEGACY_LOOP || entry.coverStamp != coverStamp) {   // the footprint set changed since this was asked
+                entry.fallbackCovered = octree.fallbackCovers(chunkX, chunkZ);
+                entry.coverStamp = coverStamp;
+            }
+            boolean covered = entry.fallbackCovered;
+            updateFallbackFade(entry, covered, covered && octree.justUnready(chunkX, chunkZ), dt);
+        } else {
+            int dist = Math.max(Math.abs(chunkX - playerChunkX), Math.abs(chunkZ - playerChunkZ));
+            boolean nativeReady = nativeChunks.isRenderable(chunkX, chunkZ);
+            updateFade(entry, nativeReady ? Math.min(dist, inner) : dist, inner, nativeReady, dt);
+        }
+    }
+
+    /**
+     * True when {@link #updateFallbackFade} would leave the node as it is until its footprint's coverage changes:
+     * solid and covered, or gone with its hold run out.
+     */
+    static boolean isSettled(FastLodManager.Entry entry) {
+        return entry.fallbackCovered ? entry.fade >= 1f && !entry.nativeCovered && entry.hold == 0f
+                : entry.fade <= 0f && entry.nativeCovered && entry.hold <= 0f;
     }
 
     /** Seconds a node keeps drawing after its footprint stopped being an octree FALLBACK footprint. */

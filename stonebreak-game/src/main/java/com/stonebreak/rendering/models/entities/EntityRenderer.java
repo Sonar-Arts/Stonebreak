@@ -111,6 +111,19 @@ public class EntityRenderer {
     }
 
     /**
+     * Whether the camera may see the entity: false only for a mob whose whole model, in any pose, lies outside
+     * {@code frustum} (render space). Everything else is drawn as ever.
+     */
+    public boolean mayBeSeen(Entity entity, org.joml.FrustumIntersection frustum) {
+        if (!SbeMobRenderer.handles(entity)) return true;
+        org.joml.Vector3d p = entity.getPosition();
+        return frustum.testSphere(com.openmason.engine.rendering.RenderOrigin.relativeX(p.x),
+                com.openmason.engine.rendering.RenderOrigin.relativeY(p.y),
+                com.openmason.engine.rendering.RenderOrigin.relativeZ(p.z),
+                SbeMobRenderer.boundingRadius((com.stonebreak.mobs.entities.LivingEntity) entity));
+    }
+
+    /**
      * Render an entity with underwater fog support.
      *
      * @param entity           The entity to render
@@ -355,7 +368,7 @@ public class EntityRenderer {
     public void renderShadowCasters(com.stonebreak.player.Player player,
                                     Matrix4f lightView, Matrix4f lightProj,
                                     Vector3f cascadeCenter, float cascadeRadius) {
-        renderShadowCasters(player, null, lightView, lightProj, new org.joml.Vector3d(cascadeCenter), cascadeRadius);
+        renderShadowCasters(player, null, lightView, lightProj, new org.joml.Vector3d(cascadeCenter), cascadeRadius, null);
     }
 
     /**
@@ -366,8 +379,15 @@ public class EntityRenderer {
     public void renderShadowCasters(com.stonebreak.player.Player player, Entity excluded,
                                     Matrix4f lightView, Matrix4f lightProj,
                                     org.joml.Vector3dc cascadeCenter, float cascadeRadius) {
+        renderShadowCasters(player, excluded, lightView, lightProj, cascadeCenter, cascadeRadius, null);
+    }
+
+    /** ... and {@code beforeFirst} runs once before the first caster is drawn, not at all when none is. */
+    public void renderShadowCasters(com.stonebreak.player.Player player, Entity excluded,
+                                    Matrix4f lightView, Matrix4f lightProj,
+                                    org.joml.Vector3dc cascadeCenter, float cascadeRadius, Runnable beforeFirst) {
         if (!initialized) return;
-        shadowCasterRenderer.render(player, excluded, lightView, lightProj, cascadeCenter, cascadeRadius);
+        shadowCasterRenderer.render(player, excluded, lightView, lightProj, cascadeCenter, cascadeRadius, beforeFirst);
     }
 
     /** Collect casters once before rendering any of the frame's sun/torch shadow views. */

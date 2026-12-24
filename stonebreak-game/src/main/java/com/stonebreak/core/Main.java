@@ -52,6 +52,9 @@ public class Main {
     /** Dev: {@code -Dstonebreak.uncapped=true} lifts every frame cap for this session (benchmarks). */
     private static final boolean UNCAPPED = Boolean.getBoolean("stonebreak.uncapped");
 
+    /** Dev: {@code -Dstonebreak.perf=<out.json>} measures a scripted scene and quits ({@code Testing/perf.sh}); else null. */
+    private static final com.stonebreak.core.dev.PerfBench PERF = com.stonebreak.core.dev.PerfBench.get();
+
     /** Static handle for the few systems that need to reach the live window (settings, resolution). */
     private static Main instance;
 
@@ -124,6 +127,7 @@ public class Main {
         // renderer exists: region arenas and the staging ring read the plan
         // when they are created. Needs the GL context (VRAM detection).
         CearlBootstrap.install();
+        if (PERF != null) PERF.initialize();
         initializeGameComponents();
     }
 
@@ -245,6 +249,7 @@ public class Main {
         frameLoop.run(new FrameLoop.Frame() {
             @Override
             public void beforePoll() {
+                if (PERF != null) PERF.frameStart();
                 if (inputHandler != null) {
                     inputHandler.prepareForNewFrame();
                 }
@@ -252,7 +257,9 @@ public class Main {
 
             @Override
             public void update(float dt) {
+                com.stonebreak.core.dev.Perf.begin("update");
                 Game.getInstance().update(dt);
+                com.stonebreak.core.dev.Perf.end("update");
             }
 
             @Override
@@ -297,6 +304,7 @@ public class Main {
                 if (com.stonebreak.core.dev.AutoGust.tick(window.width(), window.height())) {
                     requestClose();
                 }
+                if (PERF != null) PERF.frameEnd(window.width(), window.height());
             }
         });
     }
@@ -517,6 +525,9 @@ public class Main {
         double[] cruise = autoViewCruise();
         x += cruise[0];
         z += cruise[1];
+        double[] motion = PERF != null ? PERF.motion() : new double[3];
+        x += motion[0];
+        z += motion[1];
         if (p.length > 5) {
             if (autoViewStartNanos < 0) {
                 autoViewStartNanos = System.nanoTime();
@@ -527,7 +538,7 @@ public class Main {
         }
         player.setPosition(x, y, z);
         player.setVelocity(new org.joml.Vector3f());
-        player.getCamera().setYaw(Float.parseFloat(p[3]));
+        player.getCamera().setYaw(Float.parseFloat(p[3]) + (float) motion[2]);
         player.getCamera().setPitch(Float.parseFloat(p[4]));
     }
 

@@ -116,11 +116,6 @@ public final class PrecipitationFx {
         return active;
     }
 
-    /** Drops spawned in the last {@link #update} (F3 / bench). */
-    public int spawnedLastFrame() {
-        return spawnedLastFrame;
-    }
-
     /** "particles" or "lanes": what the A/B switch asked for. */
     public String mode() {
         return particlesMode ? "particles" : "lanes";

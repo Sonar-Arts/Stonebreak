@@ -107,7 +107,9 @@ public final class FrameRenderer {
             settings.render(width, height);
         }
 
+        com.stonebreak.core.dev.Perf.begin("documents");
         renderDocumentScreens(renderer, width, height);
+        com.stonebreak.core.dev.Perf.end("documents");
         renderDebugOverlay(renderer);
         if (game.getState() == GameState.MAIN_MENU) {
             com.stonebreak.ui.mainMenu.showcase.MenuShowcase.get().afterFrame(width, height);
@@ -186,9 +188,11 @@ public final class FrameRenderer {
         // Underwater tint goes down before the UI so it doesn't discolour the hotbar/menus.
         renderer.getOverlayRenderer().renderUnderwaterOverlay(game, width(), height());
 
+        com.stonebreak.core.dev.Perf.begin("hud");
         renderGameUI(game, renderer);
         renderFullscreenMenus(game);
         renderModalMenus(game, renderer);
+        com.stonebreak.core.dev.Perf.end("hud");
         // A requested Focus battle begins here: this finished field frame becomes the freeze-frame
         // its encounter transition twists away.
         com.stonebreak.battle.stage.FocusBattle.afterFieldFrame(width(), height());

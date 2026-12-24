@@ -26,6 +26,7 @@ import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
+import org.lwjgl.opengl.GL31;
 
 import java.nio.ByteBuffer;
 import java.util.HashMap;
@@ -147,6 +148,14 @@ public final class SbeEntityRenderer {
     private static final Vector4f WHITE = new Vector4f(1f);
     private final Vector4f materialColor = new Vector4f(1f);
 
+    /** Buffer texture unit of an instanced draw's per-instance light. */
+    private static final int INSTANCE_LIGHT_UNIT = 45;
+    /** Instances per draw call: their joints must fit the smallest buffer texture GL guarantees (65536 texels). */
+    private static final int MAX_INSTANCED_JOINTS = 65536 / 4;
+    private final JointPaletteTexture instanceLight = new JointPaletteTexture();
+    private java.nio.FloatBuffer instancePalettes = org.lwjgl.BufferUtils.createFloatBuffer(16 * 256);
+    private java.nio.FloatBuffer instanceLights = org.lwjgl.BufferUtils.createFloatBuffer(4 * 256);
+
     /** GPU resources for one variant of one asset. */
     private static final class VariantGpu {
         /** Positions, UVs, indices, skin (ranges + influence buffer texture) and corner normals. */
@@ -179,11 +188,18 @@ public final class SbeEntityRenderer {
             uniform mat4 view;
             uniform mat4 projection;
 
+            uniform float u_entityLight;
+            uniform float u_selfGlow;
+            uniform samplerBuffer u_instanceLight; // instanced draws: (sky light, own glow) of each instance
+            uniform bool u_instanced;
+
             out vec2 TexCoord;
             out vec3 FragWorldPos;
             out float ViewDepth;
+            flat out vec2 vLight; // sky light, own glow
 
             void main() {
+                vLight = u_instanced ? texelFetch(u_instanceLight, gl_InstanceID).xy : vec2(u_entityLight, u_selfGlow);
                 mat4 skin = skinMatrix();
                 vec4 worldPos = model * skinPosition(skin, morphPosition(aPos));
                 FragWorldPos = worldPos.xyz;
@@ -202,14 +218,13 @@ public final class SbeEntityRenderer {
             in vec2 TexCoord;
             in vec3 FragWorldPos;
             in float ViewDepth;
+            flat in vec2 vLight;
 
             uniform sampler2D textureSampler;
             uniform vec3 cameraPos;
             uniform bool u_worldFog; // false for UI previews: no air between the eye and the figure
             uniform float u_ambientLight;
             uniform vec3 u_sunDirection;
-            uniform float u_entityLight;
-            uniform float u_selfGlow;
             uniform float u_alpha;    // 1 opaque; less draws the part see-through
             uniform float u_emissive; // 0 lit as usual, 1 glowing by its own light
             uniform float u_shimmer;  // 0..1 heat-haze flicker on a veiled body seen up close
@@ -241,14 +256,14 @@ public final class SbeEntityRenderer {
                 // Ambient + sun diffuse (both day/night scaled), then the sampled
                 // sky light at the entity's position so mobs darken in caves.
                 float brightness = u_ambientLight * (0.5 + 0.55 * diff * shadowFactor);
-                brightness *= mix(0.3, 1.0, u_entityLight);
+                brightness *= mix(0.3, 1.0, vLight.x);
                 vec3 lit = texColor.rgb * min(brightness, 1.0);
                 // Dynamic point lights (torches) and the model's own glow (a
                 // torch is lit by its flame) add on top of the sky/sun term.
                 // Torchlight + the model's own glow, capped so overlapping
                 // lights fill the texture up to full brightness, never past it.
                 vec3 torch = pointLightContribution(FragWorldPos, normal,
-                        pointLightWeight(u_ambientLight, u_entityLight, shadowFactor)) + vec3(u_selfGlow);
+                        pointLightWeight(u_ambientLight, vLight.x, shadowFactor)) + vec3(vLight.y);
                 lit = applyPointLight(lit, texColor.rgb, torch);
                 vec3 glow = texColor.rgb * 1.6;
                 lit = mix(lit, glow, u_emissive);
@@ -296,6 +311,8 @@ public final class SbeEntityRenderer {
             shader.setUniform("u_jointPalette", JointPaletteTexture.DEFAULT_UNIT);
             shader.setUniform("u_skinned", false);
             shader.setUniform("u_skinInfluences", ModelSkinGlsl.INFLUENCES_UNIT);
+            shader.setInt("u_instanceLight", INSTANCE_LIGHT_UNIT);
+            shader.setBool("u_instanced", false);
             ModelMorphGlsl.bindSamplerUnits(shader);
             ModelNormalGlsl.bindSamplerUnits(shader);
             shader.setBool("u_hasNormals", false);
@@ -480,58 +497,21 @@ public final class SbeEntityRenderer {
         VariantGpu gpu = resolveVariantGpu(asset, variantName);
         if (geometry == null || gpu == null) return;
 
-        // Save GL state.
-        int previousProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
-        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-        GL13.glActiveTexture(GL13.GL_TEXTURE0);
-        int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-        int previousVertexArray = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
-        boolean wasCullFaceEnabled = GL11.glIsEnabled(GL11.GL_CULL_FACE);
-
-        GL11.glEnable(GL11.GL_DEPTH_TEST);
-        GL11.glDepthFunc(GL11.GL_LESS);
-        GL11.glDisable(GL11.GL_CULL_FACE);
-
-        shader.bind();
-        shader.setUniform("view", viewMatrix);
-        shader.setUniform("projection", projectionMatrix);
-        shader.setUniform("textureSampler", 0);
-
-        // cameraPos arrives in world coordinates; the shader differences it against a
-        // render-space fragment position, so it crosses over here.
-        shader.setUniform("cameraPos", cameraPos != null
-                ? RenderOrigin.toRender(cameraPos, new Vector3f())
-                : new Vector3f());
-        // The air between the eye and the entity is the frame's fog block's (AtmosphereFog); a UI
-        // preview has none.
-        shader.setUniform("u_worldFog", cameraPos != null && !uiPreviewLighting);
-        if (groundFog != null && !uiPreviewLighting) {
-            groundFog.applyTo(shader);
-        } else {
-            GroundFog.applyDisabled(shader);
-        }
+        GlState before = beginLit(gpu, viewMatrix, projectionMatrix, cameraPos);
         if (uiPreviewLighting) {
             applyUiPreviewLighting(viewMatrix);
         } else {
             // baseMatrix is render-space; the sky-light probe is a world block lookup.
-            applyEnvironmentLighting(world,
-                    RenderOrigin.toWorld(baseMatrix.getTranslation(new Vector3f()), new org.joml.Vector3d()));
+            applyEnvironmentLighting(sampleEntityLight(world,
+                    RenderOrigin.toWorld(baseMatrix.getTranslation(new Vector3f()), new org.joml.Vector3d())), selfGlow);
         }
 
         GL13.glActiveTexture(GL13.GL_TEXTURE0);
-        GL30.glBindVertexArray(gpu.mesh.vao());
-        shader.setBool("u_hasNormals", gpu.mesh.hasNormals());
         float[] currentColor = null;
-        shader.setVec4("u_materialColor", WHITE);
 
         Look look = this.look;
         boolean translucent = look.isTranslucent();
         boolean wasBlendEnabled = GL11.glIsEnabled(GL11.GL_BLEND);
-        shader.setFloat("u_alpha", 1f);
-        shader.setFloat("u_emissive", 0f);
-        shader.setFloat("u_shimmer", 0f);
-        shader.setFloat("u_time", com.stonebreak.core.Game.getInstance() != null
-                ? com.stonebreak.core.Game.getInstance().getTotalTimeElapsed() : 0f);
         if (translucent) {
             // See-through parts must not hide what is behind them from later draws.
             GL11.glEnable(GL11.GL_BLEND);
@@ -574,17 +554,215 @@ public final class SbeEntityRenderer {
             }
         }
 
+        endLit(before);
+    }
+
+    /** What a lit draw changes and puts back. */
+    private record GlState(int program, int activeTexture, int texture, int vertexArray, boolean cullFace) {
+    }
+
+    /** Binds the lit shader and {@code gpu}'s mesh with everything that is the same for a whole frame of draws. */
+    private GlState beginLit(VariantGpu gpu, Matrix4f viewMatrix, Matrix4f projectionMatrix,
+                             org.joml.Vector3dc cameraPos) {
+        int previousProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
+        int previousActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        GL13.glActiveTexture(GL13.GL_TEXTURE0);
+        GlState before = new GlState(previousProgram, previousActiveTexture,
+                GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D), GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING),
+                GL11.glIsEnabled(GL11.GL_CULL_FACE));
+
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
+        GL11.glDepthFunc(GL11.GL_LESS);
+        GL11.glDisable(GL11.GL_CULL_FACE);
+
+        shader.bind();
+        shader.setUniform("view", viewMatrix);
+        shader.setUniform("projection", projectionMatrix);
+        shader.setUniform("textureSampler", 0);
+
+        // cameraPos arrives in world coordinates; the shader differences it against a
+        // render-space fragment position, so it crosses over here.
+        shader.setUniform("cameraPos", cameraPos != null
+                ? RenderOrigin.toRender(cameraPos, new Vector3f())
+                : new Vector3f());
+        // The air between the eye and the entity is the frame's fog block's (AtmosphereFog); a UI
+        // preview has none.
+        shader.setUniform("u_worldFog", cameraPos != null && !uiPreviewLighting);
+        if (groundFog != null && !uiPreviewLighting) {
+            groundFog.applyTo(shader);
+        } else {
+            GroundFog.applyDisabled(shader);
+        }
+        GL30.glBindVertexArray(gpu.mesh.vao());
+        shader.setBool("u_hasNormals", gpu.mesh.hasNormals());
+        shader.setVec4("u_materialColor", WHITE);
+        shader.setFloat("u_alpha", 1f);
+        shader.setFloat("u_emissive", 0f);
+        shader.setFloat("u_shimmer", 0f);
+        shader.setFloat("u_time", com.stonebreak.core.Game.getInstance() != null
+                ? com.stonebreak.core.Game.getInstance().getTotalTimeElapsed() : 0f);
+        return before;
+    }
+
+    private void endLit(GlState before) {
         GL30.glBindVertexArray(0);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
         shader.unbind();
 
-        if (wasCullFaceEnabled) {
+        if (before.cullFace()) {
             GL11.glEnable(GL11.GL_CULL_FACE);
         }
-        GL20.glUseProgram(previousProgram);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, previousTexture);
-        GL13.glActiveTexture(previousActiveTexture);
-        GL30.glBindVertexArray(previousVertexArray);
+        GL20.glUseProgram(before.program());
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, before.texture());
+        GL13.glActiveTexture(before.activeTexture());
+        GL30.glBindVertexArray(before.vertexArray());
+    }
+
+    // ─── Many of one model: one draw call per material, however many stand in view ───────────────────
+
+    /**
+     * One of many equal models: its pose, its render-space base transform and how it is lit. A caller that keeps the
+     * instance of a model at rest spares it being posed again every frame.
+     */
+    public static final class Instance {
+        private final AnimState anim;
+        private final Matrix4f base;
+        private final float glow;
+        private float light = 1f;
+        /** The joint matrices of an instance at rest, once posed; null = pose it for every draw. */
+        private float[] kept;
+        private final boolean still;
+
+        /**
+         * @param glow  extra flat brightness (see {@link #setSelfGlow})
+         * @param still the pose no longer changes with time
+         */
+        public Instance(AnimState anim, Matrix4f base, float glow, boolean still) {
+            this.anim = anim;
+            this.base = base;
+            this.glow = glow;
+            this.still = still;
+        }
+
+        /** Sky light at the model, 0..1 ({@link #sampleEntityLight}). */
+        public Instance light(float skyLight) {
+            light = skyLight;
+            return this;
+        }
+    }
+
+    /**
+     * Draws every instance exactly as {@link #render} would draw it alone, in one instanced draw per material batch:
+     * the cost of a model is its state changes and draw calls, not its triangles, so a room of chests costs little
+     * more than one. For models without shape keys: they are drawn at rest (blocks have none).
+     */
+    public void renderInstances(EntityAsset asset, java.util.List<Instance> instances, Matrix4f viewMatrix,
+                                Matrix4f projectionMatrix, org.joml.Vector3dc cameraPos) {
+        VariantGpu gpu = instances.isEmpty() || !initialized ? null : resolveVariantGpu(asset, EntityAsset.DEFAULT_VARIANT);
+        if (gpu == null) return;
+        GlState before = beginLit(gpu, viewMatrix, projectionMatrix, cameraPos);
+        applyEnvironmentLighting(1f, 0f);
+        shader.setBool("u_instanced", true);
+        forEachInstanceBatch(shader, gpu, asset, instances, count -> {
+            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+            float[] currentColor = null;
+            shader.setVec4("u_materialColor", WHITE);
+            for (EntityPart part : asset.geometryFor(EntityAsset.DEFAULT_VARIANT).parts()) {
+                for (IndexedDrawBatch batch : gpu.drawPlan.forPart(part).textured()) {
+                    float[] color = gpu.materialColors.get(batch.materialId());
+                    if (color != currentColor) {
+                        currentColor = color;
+                        shader.setVec4("u_materialColor", color == null ? WHITE
+                                : materialColor.set(color[0], color[1], color[2], color[3]));
+                    }
+                    GL11.glBindTexture(GL11.GL_TEXTURE_2D, gpu.materialTextures.get(batch.materialId()));
+                    GL31.glDrawElementsInstanced(GL11.GL_TRIANGLES, batch.indexCount(), GL11.GL_UNSIGNED_INT,
+                            batch.byteOffset(), count);
+                }
+            }
+        });
+        JointPaletteTexture.unbind(INSTANCE_LIGHT_UNIT);
+        shader.setBool("u_instanced", false);
+        endLit(before);
+    }
+
+    /** {@link #renderInstances} for a depth-only pass: flat {@code color}, no textures ({@link #renderColored}). */
+    public void renderInstancesColored(EntityAsset asset, java.util.List<Instance> instances, Matrix4f viewMatrix,
+                                       Matrix4f projectionMatrix, Vector4f color) {
+        VariantGpu gpu = instances.isEmpty() || !initialized || wireShader == null ? null
+                : resolveVariantGpu(asset, EntityAsset.DEFAULT_VARIANT);
+        if (gpu == null) return;
+        GL13.glActiveTexture(GL13.GL_TEXTURE0);
+        GlState before = new GlState(GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM), GL13.GL_TEXTURE0, 0,
+                GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING), GL11.glIsEnabled(GL11.GL_CULL_FACE));
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
+        GL11.glDepthFunc(GL11.GL_LESS);
+        GL11.glDisable(GL11.GL_CULL_FACE);
+        wireShader.bind();
+        wireShader.setUniform("view", viewMatrix);
+        wireShader.setUniform("projection", projectionMatrix);
+        wireShader.setUniform("color", color);
+        GL30.glBindVertexArray(gpu.mesh.vao());
+        forEachInstanceBatch(wireShader, gpu, asset, instances, count -> {
+            for (EntityPart part : asset.geometryFor(EntityAsset.DEFAULT_VARIANT).parts()) {
+                for (IndexedDrawBatch batch : gpu.drawPlan.forPart(part).untextured()) {
+                    GL31.glDrawElementsInstanced(GL11.GL_TRIANGLES, batch.indexCount(), GL11.GL_UNSIGNED_INT,
+                            batch.byteOffset(), count);
+                }
+            }
+        });
+        GL30.glBindVertexArray(before.vertexArray());
+        wireShader.unbind();
+        if (before.cullFace()) GL11.glEnable(GL11.GL_CULL_FACE);
+        GL20.glUseProgram(before.program());
+    }
+
+    /**
+     * Poses the instances, uploads their palettes one after another (and their light beside them) and calls
+     * {@code draw} with the number to draw, as often as the palettes need to be split to fit a buffer texture.
+     */
+    private void forEachInstanceBatch(ShaderProgram program, VariantGpu gpu, EntityAsset asset,
+                                      java.util.List<Instance> instances, java.util.function.IntConsumer draw) {
+        EntityGeometry geometry = asset.geometryFor(EntityAsset.DEFAULT_VARIANT);
+        gpu.mesh.bindSkinInfluences(ModelSkinGlsl.INFLUENCES_UNIT);
+        ModelNormalGlsl.beginRings(program, gpu.mesh);
+        program.setUniform("u_skinned", true);
+        program.setUniform("model", IDENTITY);
+        int next = 0;
+        while (next < instances.size()) {
+            instancePalettes.clear();
+            instanceLights.clear();
+            int joints = 0, count = 0;
+            for (; next < instances.size(); next++, count++) {
+                Instance one = instances.get(next);
+                if (one.kept == null) {
+                    SbePoseSolver.pose(geometry, asset, one.anim, one.base, 0f, 0f, null, palette);
+                    joints = palette.count();
+                    if (one.still) palette.skinBuffer().get(one.kept = new float[16 * joints]);
+                } else {
+                    joints = one.kept.length / 16;
+                }
+                if (count > 0 && (count + 1) * joints > MAX_INSTANCED_JOINTS) break;
+                instancePalettes = withRoom(instancePalettes, 16 * joints);
+                if (one.kept != null) instancePalettes.put(one.kept);
+                else instancePalettes.put(palette.skinBuffer());
+                instanceLights = withRoom(instanceLights, 4).put(one.light).put(one.glow).put(0f).put(0f);
+            }
+            paletteTexture.upload(instancePalettes.flip());
+            paletteTexture.bind(JointPaletteTexture.DEFAULT_UNIT);
+            instanceLight.upload(instanceLights.flip());
+            instanceLight.bind(INSTANCE_LIGHT_UNIT);
+            program.setInt("u_jointStride", joints);
+            draw.accept(count);
+        }
+        program.setInt("u_jointStride", 0);
+        endSkin(program);
+    }
+
+    private static java.nio.FloatBuffer withRoom(java.nio.FloatBuffer buffer, int floats) {
+        if (buffer.remaining() >= floats) return buffer;
+        return org.lwjgl.BufferUtils.createFloatBuffer(Math.max(buffer.capacity() * 2, buffer.position() + floats))
+                .put(buffer.flip());
     }
 
     // ─── World-entity overloads: double world positions, made camera-relative in double ──────────────
@@ -925,7 +1103,7 @@ public final class SbeEntityRenderer {
      * position (so mobs darken in caves and at night), and this frame's shadow
      * cascade state. Falls back to fully lit outside the world pipeline.
      */
-    private void applyEnvironmentLighting(com.stonebreak.world.World world, org.joml.Vector3dc position) {
+    private void applyEnvironmentLighting(float entityLight, float glow) {
         com.stonebreak.world.TimeOfDay timeOfDay = com.stonebreak.core.Game.getTimeOfDay();
         if (timeOfDay != null) {
             shader.setFloat("u_ambientLight", com.stonebreak.rendering.lighting.SceneLight.ambient());
@@ -934,8 +1112,8 @@ public final class SbeEntityRenderer {
             shader.setFloat("u_ambientLight", 1.0f);
             shader.setVec3("u_sunDirection", new Vector3f(0.4f, 0.8f, 0.4f).normalize());
         }
-        shader.setFloat("u_entityLight", sampleEntityLight(world, position));
-        shader.setFloat("u_selfGlow", selfGlow);
+        shader.setFloat("u_entityLight", entityLight);
+        shader.setFloat("u_selfGlow", glow);
         com.stonebreak.rendering.lighting.DynamicLights.applyTo(shader);
         if (shadowMapRenderer != null) {
             shadowMapRenderer.applyToShader(shader);
@@ -978,7 +1156,7 @@ public final class SbeEntityRenderer {
      * Sky-light probe at the entity's mid-body. Fully lit when the world (or the
      * entity's chunk) isn't available so entities are never mysteriously black.
      */
-    static float sampleEntityLight(com.stonebreak.world.World world, org.joml.Vector3dc position) {
+    public static float sampleEntityLight(com.stonebreak.world.World world, org.joml.Vector3dc position) {
         if (world == null || position == null) {
             return 1.0f;
         }
@@ -1070,6 +1248,7 @@ public final class SbeEntityRenderer {
         }
         forgetModels();
         paletteTexture.close();
+        instanceLight.close();
         initialized = false;
     }
 
