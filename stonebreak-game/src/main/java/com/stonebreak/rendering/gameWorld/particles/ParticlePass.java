@@ -1,6 +1,7 @@
 package com.stonebreak.rendering.gameWorld.particles;
 
 import com.openmason.engine.rendering.RenderOrigin;
+import com.openmason.engine.rendering.frame.FrameGraph;
 import com.openmason.engine.rendering.particles.ParticleFrame;
 import com.openmason.engine.rendering.particles.ParticleRenderer;
 import com.openmason.engine.rendering.particles.ParticleSpriteLayout;
@@ -17,7 +18,6 @@ import com.stonebreak.fx.bindings.BlockFx;
 import com.stonebreak.fx.bindings.LightAmbientSources;
 import com.stonebreak.fx.sbfx.ShippedFx;
 import com.stonebreak.player.Player;
-import com.stonebreak.rendering.gameWorld.SceneDepthCopy;
 import com.stonebreak.rendering.gameWorld.clouds.CloudRenderer;
 import com.stonebreak.rendering.gameWorld.clouds.CloudUniforms;
 import com.stonebreak.rendering.gameWorld.clouds.CloudsInFront;
@@ -42,7 +42,7 @@ import static org.lwjgl.opengl.GL11.GL_TEXTURE_2D;
 /**
  * The world's FX pass (Stonebreak#436): owns the game's {@link FxRuntime} (installed for {@link Fx}), the engine
  * {@link ParticleRenderer} with the game's shader hooks ({@link ParticleShaderGlsl}), the shared sprite texture
- * array and a scene-depth copy for soft particles. {@code WorldRenderer} drives it each frame:
+ * array; soft particles read the frame graph's copy of the scene's depth. {@code WorldRenderer} drives it each frame:
  * <ol>
  *   <li>{@link #update} — after {@code DynamicLights.update}: ambient FX follow the light selection, then the
  *       simulation steps (precision anchor = the render origin, viewer = the camera).</li>
@@ -53,14 +53,12 @@ import static org.lwjgl.opengl.GL11.GL_TEXTURE_2D;
  *       ({@link Fx#firstPersonRuntime()}), through the arms' lens so they sit in the drawn hand.</li>
  * </ol>
  * Particles light like the world (ambient dimmed in caves, torch lights) and fog like it (rain/snow fog, distance
- * fog, the underwater murk). The pass is free while nothing is alive (no depth copy, no draw).
+ * fog, the underwater murk). The pass is free while nothing is alive (no depth copy asked for, no draw).
  */
 public final class ParticlePass implements AutoCloseable {
 
     private static final Logger logger = LoggerFactory.getLogger(ParticlePass.class);
 
-    /** Texture unit the depth copy is made on (clear of world/water/shadow units 0-9). */
-    private static final int DEPTH_COPY_UNIT = 11;
     /** Particles beyond this are culled (blocks). */
     private static final float MAX_DISTANCE = 160f;
     /** A frame longer than this is a hitch (load, alt-tab): step as if it were this long. */
@@ -85,7 +83,6 @@ public final class ParticlePass implements AutoCloseable {
     private final AmbientFx ambient = new AmbientFx();
     private final ParticleRenderer renderer;
     private final ParticleFrame frame = new ParticleFrame();
-    private final SceneDepthCopy depth = new SceneDepthCopy();
     private final Consumer<ShaderProgram> uniforms = this::applyUniforms;
     private final Vector3f camRender = new Vector3f();
     private final Vector3f fogColor = new Vector3f();
@@ -206,7 +203,7 @@ public final class ParticlePass implements AutoCloseable {
      * Culls, sorts, splits and uploads this frame's particles, then draws those beyond the water surface. Call right
      * before the water pass with the frame's lighting and fog.
      */
-    public void drawBehind(Player player, Matrix4f projection, float ambientLight, boolean underwater,
+    public void drawBehind(FrameGraph.Pass scene, Player player, Matrix4f projection, float ambientLight, boolean underwater,
                            Vector3f distanceFogColor, float distanceFogStart, float distanceFogEnd,
                            float waterSurfaceY) {
         prepared = 0;
@@ -239,7 +236,8 @@ public final class ParticlePass implements AutoCloseable {
         if (!drawing) {
             return;
         }
-        copyDepth();
+        // drawFront reads the same copy after the water: the depth without its surface.
+        frame.depthTexture = scene.sceneDepth();
         bindClouds();
         renderer.drawBehind();
         restoreClouds();
@@ -306,16 +304,6 @@ public final class ParticlePass implements AutoCloseable {
         glActiveTexture(previousUnit);
     }
 
-    private void copyDepth() {
-        int previousUnit = glGetInteger(GL_ACTIVE_TEXTURE);
-        glActiveTexture(GL_TEXTURE0 + DEPTH_COPY_UNIT);
-        int previousTexture = glGetInteger(GL_TEXTURE_BINDING_2D);
-        depth.copy();
-        glBindTexture(GL_TEXTURE_2D, previousTexture);
-        glActiveTexture(previousUnit);
-        frame.depthTexture = depth.texture();
-    }
-
     private void ensureSprites() {
         if (spritesBuilt) {
             return;
@@ -370,6 +358,5 @@ public final class ParticlePass implements AutoCloseable {
         if (sprites != null) {
             sprites.close();
         }
-        depth.cleanup();
     }
 }

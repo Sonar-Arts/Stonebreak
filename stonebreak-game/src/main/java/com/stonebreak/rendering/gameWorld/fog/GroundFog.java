@@ -1,10 +1,10 @@
 package com.stonebreak.rendering.gameWorld.fog;
 
 import com.openmason.engine.rendering.RenderOrigin;
+import com.openmason.engine.rendering.frame.FrameGraph;
 import com.openmason.engine.rendering.postfx.FullscreenQuad;
 import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.openmason.engine.rendering.shaders.ShaderResourceLoader;
-import com.stonebreak.rendering.gameWorld.SceneDepthCopy;
 import com.stonebreak.rendering.lighting.SkyLight;
 import com.stonebreak.world.ShadeNight;
 import com.stonebreak.world.generation.TerrainGenerator;
@@ -59,7 +59,6 @@ public final class GroundFog {
     private final ShadeFogMap map = new ShadeFogMap();
     private final ShaderProgram screenShader;
     private final FullscreenQuad quad = new FullscreenQuad();
-    private final SceneDepthCopy sceneDepth = new SceneDepthCopy();
     private final int texture;
     private final FloatBuffer upload = BufferUtils.createFloatBuffer(ShadeFogMap.CELLS * ShadeFogMap.CELLS * 2);
     private ShadeFogMap.Grid uploaded;
@@ -235,23 +234,11 @@ public final class GroundFog {
      * Fogs the sky and the opaque terrain drawn so far: each pixel by its ray across the
      * fog layer, out to the surface the depth buffer holds there. Surfaces drawn before
      * this must not fog themselves ({@link #applyDisabled}); those drawn after must.
+     * Draws from the frame graph's baseline GL state, which the graph restores after it.
      */
-    public void renderScreen(Matrix4f projection, Matrix4f view, Vector3f cameraRenderPos) {
-        if (!enabled) return;
-        boolean depthTest = glIsEnabled(GL_DEPTH_TEST);
-        boolean blend = glIsEnabled(GL_BLEND);
-        boolean cull = glIsEnabled(GL_CULL_FACE);
-        boolean depthMask = glGetBoolean(GL_DEPTH_WRITEMASK);
-        int blendSrc = glGetInteger(GL_BLEND_SRC);
-        int blendDst = glGetInteger(GL_BLEND_DST);
-        int previousUnit = glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-        GL13.glActiveTexture(GL13.GL_TEXTURE0 + DEPTH_TEXTURE_UNIT);
-        int previousDepthBinding = glGetInteger(GL_TEXTURE_BINDING_2D);
-        sceneDepth.copy(); // bound on the depth unit
-        GL13.glActiveTexture(previousUnit);
-
+    public void renderScreen(FrameGraph.Pass scene, Matrix4f projection, Matrix4f view, Vector3f cameraRenderPos) {
+        int depth = scene.sceneDepth();
         glDisable(GL_DEPTH_TEST);
-        glDisable(GL_CULL_FACE);
         glDepthMask(false);
         glEnable(GL_BLEND);
         glBlendFunc(GL_ONE, GL_SRC_ALPHA);
@@ -261,17 +248,17 @@ public final class GroundFog {
         screenShader.setInt("u_sceneDepth", DEPTH_TEXTURE_UNIT);
         screenShader.setMat4("u_invViewProj", invViewProj.set(projection).mul(view).invert());
         screenShader.setVec3("u_camPos", cameraRenderPos);
-        quad.draw();
-        screenShader.unbind();
-
         GL13.glActiveTexture(GL13.GL_TEXTURE0 + DEPTH_TEXTURE_UNIT);
+        int previousDepthBinding = glGetInteger(GL_TEXTURE_BINDING_2D);
+        glBindTexture(GL_TEXTURE_2D, depth);
+        quad.draw();
         glBindTexture(GL_TEXTURE_2D, previousDepthBinding);
-        GL13.glActiveTexture(previousUnit);
-        glBlendFunc(blendSrc, blendDst);
-        if (!blend) glDisable(GL_BLEND);
-        if (cull) glEnable(GL_CULL_FACE);
-        if (depthTest) glEnable(GL_DEPTH_TEST);
-        glDepthMask(depthMask);
+        GL13.glActiveTexture(GL13.GL_TEXTURE0);
+    }
+
+    /** Whether there is ground fog to draw this frame ({@link #prepare}). */
+    public boolean enabled() {
+        return enabled;
     }
 
     /** Sets the {@code ground_fog.glsl} uniforms on a BOUND shader, binding the map on its unit. */
@@ -313,7 +300,6 @@ public final class GroundFog {
     public void cleanup() {
         map.close();
         quad.cleanup();
-        sceneDepth.cleanup();
         screenShader.cleanup();
         glDeleteTextures(texture);
     }

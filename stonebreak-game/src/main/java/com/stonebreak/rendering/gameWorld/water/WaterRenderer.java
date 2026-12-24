@@ -4,6 +4,7 @@ import java.util.List;
 
 import com.openmason.engine.rendering.CendaRender;
 import com.openmason.engine.rendering.RenderOrigin;
+import com.openmason.engine.rendering.frame.FrameGraph;
 import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.openmason.engine.rendering.shaders.ShaderResourceLoader;
 import com.openmason.engine.rendering.water.WaterFrame;
@@ -106,6 +107,7 @@ public class WaterRenderer {
      * Draws the water meshes of the given chunks (expected back-to-front -
      * reuse the transparent pass's sorted list).
      *
+     * @param scene             the running pass, for the scene copies the water shades from
      * @param chunksBackToFront chunks sorted farthest-first
      * @param projection        camera projection matrix
      * @param view              camera view matrix
@@ -134,7 +136,7 @@ public class WaterRenderer {
      *                          cloud distances), or null when none apply
      * @param precipitationFog  rain and snow fog in front of the water
      */
-    public void render(List<CubeDraw> chunksBackToFront, Matrix4f projection, Matrix4f view,
+    public void render(FrameGraph.Pass scene, List<CubeDraw> chunksBackToFront, Matrix4f projection, Matrix4f view,
                        org.joml.Vector3dc cameraPos, float time, Vector3f sunDirection,
                        float ambientLight, boolean wavesEnabled,
                        Vector3f skyColor, Vector3f horizonColor,
@@ -179,8 +181,9 @@ public class WaterRenderer {
         frame.sceneDepthUnit = SCENE_DEPTH_TEXTURE_UNIT;
         frame.sceneColorUnit = SCENE_COLOR_TEXTURE_UNIT;
 
-        // The pass copies the scene (colour and depth, before any water), sets its GL state and uniforms and
+        // The pass shades from the frame's copies of the scene (before any water), sets its GL state and uniforms and
         // leaves the program current for the game's hooks.
+        pass.scene(scene.sceneDepth(), scene.sceneColor());
         pass.begin(shader.getProgramId(), frame);
         // The clouds are already over the scene, so water drawn on top would paint over cloud lying in front of
         // it (seen from above the clouds); the fog hook composites it behind that cloud instead.

@@ -1,5 +1,6 @@
 package com.stonebreak.rendering;
 
+import com.openmason.engine.rendering.frame.FrameGraph;
 import com.openmason.engine.rendering.gl.OpenGLErrorHandler;
 import com.openmason.engine.rendering.gl.RenderingConfigurationManager;
 import com.openmason.engine.rendering.postfx.PostFxFrameParams;
@@ -154,6 +155,8 @@ public class Renderer {
                                          blockRenderer, entityRenderer, dropRenderer,
                                          animatedBlockRenderer);
         worldRenderer.setPostPipeline(postPipeline);
+        // The post stack ends the world frame: it reads the scene target itself, not the graph's copies.
+        worldRenderer.passes().add("post", FrameGraph.NONE, FrameGraph.COLOR, pass -> finishFrame());
         
         overlayRenderer = new OverlayRenderer();
     }
@@ -490,22 +493,37 @@ public class Renderer {
             postPipeline.resetHistory();
             lastTemporalWorld = world;
         }
+        postInputs = new PostInputs(player, sunDirection, sunColor, godRayStrength, sky);
         postPipeline.beginFrame();
-        worldRenderer.renderWorld(world, player, totalTime);
-        postPipeline.setTemporalCamera(configManager.getUnjitteredProjectionMatrix(), player.getViewMatrix(),
+        worldRenderer.renderWorld(world, player, totalTime); // runs the "post" pass last
+        // The graph hands back its own target; overlays and the UI draw to the screen.
+        org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_FRAMEBUFFER, 0);
+        // Whatever draws after the world (overlays, the UI) draws unjittered.
+        configManager.setProjectionJitter(0f, 0f);
+    }
+
+    /** What {@link #finishFrame} takes from the frame's start. */
+    private record PostInputs(Player player, org.joml.Vector3f sunDirection, org.joml.Vector3f sunColor,
+                              float godRayStrength, com.stonebreak.rendering.lighting.SkyLight sky) {
+    }
+
+    private PostInputs postInputs;
+
+    /** The world frame's last pass: the HDR scene through the post stack onto the screen. */
+    private void finishFrame() {
+        PostInputs in = postInputs;
+        postPipeline.setTemporalCamera(configManager.getUnjitteredProjectionMatrix(), in.player.getViewMatrix(),
                 com.openmason.engine.rendering.RenderOrigin.blockX(), com.openmason.engine.rendering.RenderOrigin.blockY(),
                 com.openmason.engine.rendering.RenderOrigin.blockZ());
         postPipeline.endFrame(new PostFxFrameParams(
-                player.getViewMatrix(),
+                in.player.getViewMatrix(),
                 configManager.getProjectionMatrix(),
-                sunDirection,
-                sunColor,
-                godRayStrength,
-                godRayStrength > 0.001f ? worldRenderer.skyTransmittanceTexture(player) : 0,
-                sky != null ? sky.exposure() : com.stonebreak.rendering.lighting.SkyLight.DAY_EXPOSURE,
-                sky != null ? sky.nightAdaptation() : 0f));
-        // Whatever draws after the world (overlays, the UI) draws unjittered.
-        configManager.setProjectionJitter(0f, 0f);
+                in.sunDirection,
+                in.sunColor,
+                in.godRayStrength,
+                in.godRayStrength > 0.001f ? worldRenderer.skyTransmittanceTexture(in.player) : 0,
+                in.sky != null ? in.sky.exposure() : com.stonebreak.rendering.lighting.SkyLight.DAY_EXPOSURE,
+                in.sky != null ? in.sky.nightAdaptation() : 0f));
     }
 
     /**

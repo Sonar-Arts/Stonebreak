@@ -3,6 +3,7 @@ package com.stonebreak.rendering.gameWorld.clouds;
 import com.openmason.engine.diagnostics.GpuMemoryTracker;
 import com.openmason.engine.rendering.CendaRender;
 import com.openmason.engine.rendering.RenderOrigin;
+import com.openmason.engine.rendering.frame.FrameGraph;
 import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.openmason.engine.rendering.shaders.ShaderResourceLoader;
 import com.openmason.engine.rendering.volume.VolumeFrame;
@@ -247,12 +248,16 @@ public final class CloudRenderer {
      * @param reach           blocks to the terrain's horizon: no cloud hangs beyond it
      * @param lodQuality      the LOD quality preset, which also sets where far cloud is drawn cheaper ({@link CloudLod})
      */
-    public void render(Matrix4f projection, Matrix4f view, Vector3f renderCameraPos,
+    public void render(FrameGraph.Pass scene, Matrix4f projection, Matrix4f view, Vector3f renderCameraPos,
                        SkyLight sky, Vector3f skyColor, Vector3f clearSkyColor, float ambientLight,
                        Vector4f[] flashes,
                        PrecipitationFog fog, GroundFog groundFog, float reach,
                        com.stonebreak.world.fastlod.FastLodQuality lodQuality) {
-        if (!prepared) return;
+        if (!prepared) {
+            scene.wrote(FrameGraph.NONE);
+            return;
+        }
+        volume.scene(scene.sceneDepth());
         renderVolume(projection, view, renderCameraPos, sky, skyColor, clearSkyColor, ambientLight, flashes,
                 fog, groundFog, reach, lodQuality);
     }
