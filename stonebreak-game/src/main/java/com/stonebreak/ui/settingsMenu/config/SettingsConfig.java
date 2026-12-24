@@ -23,9 +23,8 @@ public final class SettingsConfig {
     public static final float CROSSHAIR_SIZE_STEP = 2.0f;
 
     // ===== LIGHTING CONFIGURATION =====
-    public static final String[] SHADOW_QUALITY_VALUES = {
-        "LOW", "MEDIUM", "HIGH"
-    };
+    public static final String[] SHADOW_QUALITY_VALUES =
+        com.stonebreak.config.Settings.SHADOW_QUALITIES.toArray(String[]::new);
 
     public static final String[] SHADOW_QUALITY_NAMES = {
         "Low (1024px)", "Medium (2048px)", "High (4096px)"
