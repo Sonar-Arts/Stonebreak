@@ -17,11 +17,6 @@ import com.stonebreak.network.client.handlers.ClientPlayerHandler;
 import com.stonebreak.network.packet.chat.ChatMessageC2S;
 import com.stonebreak.network.packet.chat.ChatMessageS2C;
 import com.stonebreak.network.packet.entity.EntityDamageC2S;
-import com.stonebreak.network.packet.entity.EntityDespawnS2C;
-import com.stonebreak.network.packet.entity.EntityMoveS2C;
-import com.stonebreak.network.packet.entity.EntitySpawnS2C;
-import com.stonebreak.network.packet.entity.EntityAnimS2C;
-import com.stonebreak.network.packet.entity.EntityTeleportS2C;
 import com.stonebreak.network.packet.handshake.DisconnectC2S;
 import com.stonebreak.network.packet.handshake.HandshakeC2S;
 import com.stonebreak.network.packet.handshake.KeepAliveC2S;
@@ -494,7 +489,8 @@ public final class ClientWorldView {
         float yaw = p.getCamera() != null ? p.getCamera().getYaw() : 0f;
         float pitch = p.getCamera() != null ? p.getCamera().getPitch() : 0f;
         short flags = p.stateFlags();  // also what this player's own body animates from (#457)
-        connection.send(new PlayerStateC2S(pos.x, pos.y, pos.z, yaw, pitch, flags, p.gesture().wire()), true);
+        connection.send(new PlayerStateC2S(pos.x, pos.y, pos.z, yaw, pitch, flags, p.gesture().wire(),
+                playerHandler.numberOwnReport(pos.x, pos.y, pos.z)), true);
 
         if (p.getInventory() != null) {
             int slot = p.getInventory().getSelectedHotbarSlotIndex();
@@ -888,15 +884,7 @@ public final class ClientWorldView {
             case com.stonebreak.network.packet.player.ProgressS2C pr -> applyProgress(pr);
             case com.stonebreak.network.packet.player.StatCreditS2C sc -> playerHandler.handleStatCredit(sc);
             case com.stonebreak.network.packet.player.PlayerDataS2C pd -> onPlayerData(pd.json());
-            case EntitySpawnS2C s -> entityHandler.applySpawn(s);
-            case EntityDespawnS2C d -> entityHandler.applyDespawn(d.networkId());
-            case EntityMoveS2C mv -> entityHandler.applyDelta(mv);
-            case EntityTeleportS2C t -> entityHandler.applyTeleport(t);
-            case EntityAnimS2C a -> entityHandler.applyAnim(a.networkId(), a.state());
-            case com.stonebreak.network.packet.entity.EntityVariantS2C v ->
-                entityHandler.applyVariant(v.networkId(), v.variant());
-            case com.stonebreak.network.packet.entity.EntityStatusS2C st -> entityHandler.applyStatus(st);
-            case com.stonebreak.network.packet.entity.EntityAwarenessS2C aw -> entityHandler.applyAwareness(aw);
+            case com.openmason.engine.replication.ReplicationPacket rp -> entityHandler.receive(rp);
             case com.stonebreak.network.packet.world.SoundEventS2C se ->
                 com.stonebreak.network.client.handlers.ClientSoundHandler.apply(se);
             case com.stonebreak.network.packet.entity.RuneArcS2C arc ->

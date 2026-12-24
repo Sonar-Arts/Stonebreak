@@ -147,7 +147,7 @@ public class BlockBreaker {
         // server-authoritative. The setBlockAt(..., true) below forwards this edit to the
         // server via MultiplayerSession.onLocalBlockChange; ServerBlockHandler.handleBlockChange
         // then runs DropUtil + furnace cleanup on the server world, and broadcasts the resulting
-        // drops via EntitySpawnS2C. This applies uniformly to host and client — the host is its
+        // drops as entities. This applies uniformly to host and client — the host is its
         // own server's LocalChannel client. Running DropUtil here too would create a duplicate
         // local drop (in the client EM) alongside the server-spawned shadow.
         world.setBlockAt(pos.x, pos.y, pos.z, BlockType.AIR, true);

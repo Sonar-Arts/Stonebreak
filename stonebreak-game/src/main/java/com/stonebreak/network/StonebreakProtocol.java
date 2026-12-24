@@ -3,15 +3,9 @@ package com.stonebreak.network;
 import com.openmason.engine.net.protocol.PacketRegistry;
 import com.stonebreak.network.packet.chat.ChatMessageC2S;
 import com.stonebreak.network.packet.chat.ChatMessageS2C;
-import com.stonebreak.network.packet.entity.EntityAnimS2C;
 import com.stonebreak.network.packet.entity.EntityDamageC2S;
-import com.stonebreak.network.packet.entity.EntityDespawnS2C;
-import com.stonebreak.network.packet.entity.EntityMoveS2C;
 import com.stonebreak.network.packet.entity.EntityResyncC2S;
 import com.stonebreak.network.packet.entity.EntityShearC2S;
-import com.stonebreak.network.packet.entity.EntitySpawnS2C;
-import com.stonebreak.network.packet.entity.EntityTeleportS2C;
-import com.stonebreak.network.packet.entity.EntityVariantS2C;
 import com.stonebreak.network.packet.entity.ProjectileSpawnC2S;
 import com.stonebreak.network.packet.handshake.DisconnectC2S;
 import com.stonebreak.network.packet.handshake.HandshakeC2S;
@@ -156,28 +150,21 @@ public final class StonebreakProtocol {
         r.register(PLAY, CLIENTBOUND, 7, PlayerJoinS2C.class, PlayerJoinS2C.CODEC);
         r.register(PLAY, CLIENTBOUND, 8, PlayerLeaveS2C.class, PlayerLeaveS2C.CODEC);
         r.register(PLAY, CLIENTBOUND, 9, ChatMessageS2C.class, ChatMessageS2C.CODEC);
-        r.register(PLAY, CLIENTBOUND, 10, EntitySpawnS2C.class, EntitySpawnS2C.CODEC);
-        r.register(PLAY, CLIENTBOUND, 11, EntityDespawnS2C.class, EntityDespawnS2C.CODEC);
-        // id 12 retired (EntityStateS2C — decoded, never emitted; removed in protocol v2).
-        r.register(PLAY, CLIENTBOUND, 13, EntityMoveS2C.class, EntityMoveS2C.CODEC);
-        r.register(PLAY, CLIENTBOUND, 14, EntityTeleportS2C.class, EntityTeleportS2C.CODEC);
+        // ids 10-14, 18, 25, 29 and 38 retired (one packet per entity spawn, despawn, move, animation state,
+        // variant, status, awareness): the engine's ReplicationPacket carries them all since v48.
         r.register(PLAY, CLIENTBOUND, 15, KickS2C.class, KickS2C.CODEC);
         r.register(PLAY, CLIENTBOUND, 16, WelcomeS2C.class, WelcomeS2C.CODEC);
         r.register(PLAY, CLIENTBOUND, 17, PlayerDataS2C.class, PlayerDataS2C.CODEC);
-        r.register(PLAY, CLIENTBOUND, 18, EntityAnimS2C.class, EntityAnimS2C.CODEC);
         r.register(PLAY, CLIENTBOUND, 19, TimeSyncS2C.class, TimeSyncS2C.CODEC);
         r.register(PLAY, CLIENTBOUND, 20, KeepAliveS2C.class, KeepAliveS2C.CODEC);
         r.register(PLAY, CLIENTBOUND, 21, BlockMetaS2C.class, BlockMetaS2C.CODEC);
         r.register(PLAY, CLIENTBOUND, 22, BlockStateS2C.class, BlockStateS2C.CODEC);
         r.register(PLAY, CLIENTBOUND, 23, KillCreditS2C.class, KillCreditS2C.CODEC);
         r.register(PLAY, CLIENTBOUND, 24, NeedsCharacterCreationS2C.class, NeedsCharacterCreationS2C.CODEC);
-        r.register(PLAY, CLIENTBOUND, 25, EntityVariantS2C.class, EntityVariantS2C.CODEC);
         r.register(PLAY, CLIENTBOUND, 26, CheatsStateS2C.class, CheatsStateS2C.CODEC);
         r.register(PLAY, CLIENTBOUND, 27, InventorySyncS2C.class, InventorySyncS2C.CODEC);
         r.register(PLAY, CLIENTBOUND, 28, com.stonebreak.network.packet.player.ProgressS2C.class,
                 com.stonebreak.network.packet.player.ProgressS2C.CODEC);
-        r.register(PLAY, CLIENTBOUND, 29, com.stonebreak.network.packet.entity.EntityStatusS2C.class,
-                com.stonebreak.network.packet.entity.EntityStatusS2C.CODEC);
         r.register(PLAY, CLIENTBOUND, 30, com.stonebreak.network.packet.player.PlayerPositionS2C.class,
                 com.stonebreak.network.packet.player.PlayerPositionS2C.CODEC);
         r.register(PLAY, CLIENTBOUND, 31, WeatherSyncS2C.class, WeatherSyncS2C.CODEC);
@@ -192,8 +179,6 @@ public final class StonebreakProtocol {
         r.register(PLAY, CLIENTBOUND, 36, BlockStateNamesS2C.class, BlockStateNamesS2C.CODEC);
         r.register(PLAY, CLIENTBOUND, 37, com.stonebreak.network.packet.player.StatCreditS2C.class,
                 com.stonebreak.network.packet.player.StatCreditS2C.CODEC);
-        r.register(PLAY, CLIENTBOUND, 38, com.stonebreak.network.packet.entity.EntityAwarenessS2C.class,
-                com.stonebreak.network.packet.entity.EntityAwarenessS2C.CODEC);
         r.register(PLAY, CLIENTBOUND, 39, com.stonebreak.network.packet.player.PlayerAppearanceS2C.class,
                 com.stonebreak.network.packet.player.PlayerAppearanceS2C.CODEC);
         r.register(PLAY, CLIENTBOUND, 40, com.stonebreak.network.packet.world.GoblinWatchS2C.class,
@@ -202,6 +187,8 @@ public final class StonebreakProtocol {
                 com.stonebreak.network.packet.player.PlayerSleepS2C.CODEC);
         r.register(PLAY, CLIENTBOUND, 42, com.stonebreak.network.packet.entity.RuneArcS2C.class,
                 com.stonebreak.network.packet.entity.RuneArcS2C.CODEC);
+        r.register(PLAY, CLIENTBOUND, 43, com.openmason.engine.replication.ReplicationPacket.class,
+                com.openmason.engine.replication.ReplicationPacket.CODEC);
 
         return r;
     }

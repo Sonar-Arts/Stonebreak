@@ -43,7 +43,7 @@ public class RuneBolt extends Entity {
     private static final float COLLISION_STEP = 0.25f;
     /** How long a landed bolt stays, so clients see it land where it did (as FireBolt). */
     static final float IMPACT_LINGER = 0.25f;
-    /** Replicated (EntityAnimS2C) when the bolt lands, so a client shadow bursts and hides its core. */
+    /** Replicated visual state when the bolt lands, so a client shadow bursts and hides its core. */
     static final String IMPACT_STATE = "Impact";
 
     private final Vector3f direction;

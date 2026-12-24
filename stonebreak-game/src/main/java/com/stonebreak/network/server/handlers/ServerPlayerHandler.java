@@ -378,7 +378,7 @@ public final class ServerPlayerHandler {
         // player at the spawn itself, ServerHealthHandler), world load (the first report),
         // /teleport (cheats only).
         if (!movementAllowed(sp, ps.x(), ps.y(), ps.z(), ctx, receivedNs)) {
-            correct(sp, receivedNs);
+            correct(sp, ps.number(), receivedNs);
             return false;
         }
         sp.updateState(ps.x(), ps.y(), ps.z(), ps.yaw(), ps.pitch());
@@ -406,9 +406,10 @@ public final class ServerPlayerHandler {
 
     /** A respawn must land at the world spawn (where the client's respawn puts it). */
     /** Puts the client back where the server holds it (rate-limited by the guard). */
-    private static void correct(ServerPlayer sp, long nowNs) {
+    private static void correct(ServerPlayer sp, int refusedReport, long nowNs) {
         if (sp.movement().shouldCorrect(nowNs)) {
-            sp.send(new com.stonebreak.network.packet.player.PlayerPositionS2C(sp.x(), sp.y(), sp.z()), false);
+            sp.send(new com.stonebreak.network.packet.player.PlayerPositionS2C(sp.x(), sp.y(), sp.z(),
+                refusedReport), false);
         }
     }
 

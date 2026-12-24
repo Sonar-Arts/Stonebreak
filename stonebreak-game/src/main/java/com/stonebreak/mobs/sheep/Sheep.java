@@ -106,8 +106,8 @@ public class Sheep extends LivingEntity {
      * re-shear mid-graze would loop wool every ~10 s.
      *
      * <p>Shadows never tick AI, so regrowth is authoritative — the server-side
-     * sheep regrows here and the variant change replicates via {@code EntityVariantS2C}
-     * ({@code broadcastVariantIfChanged}); sheep living in the rendered world regrow
+     * sheep regrows here and the variant change replicates
+     * ({@code EntityReplicationRegistry.VARIANT}); sheep living in the rendered world regrow
      * locally.
      */
     @Override

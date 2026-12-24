@@ -19,7 +19,7 @@ class StatusEffectBitsTest {
     void everyEffectFitsTheReplicatedBitset() {
         assertTrue(StatusEffectType.values().length <= StatusEffectBits.WIRE_BITS,
                 "StatusEffectType has " + StatusEffectType.values().length + " values; the wire bitset holds "
-                        + StatusEffectBits.WIRE_BITS + " — widen EntityStatusS2C.statusBits and bump the protocol");
+                        + StatusEffectBits.WIRE_BITS + " — widen EntityReplicationRegistry.packStatus and bump the protocol");
         assertEquals(Integer.SIZE, StatusEffectBits.WIRE_BITS, "the set is held and sent as an int");
         assertEquals(17, StatusEffectType.values().length, "a new type goes at the END, with a protocol bump");
         assertEquals(16, StatusEffectBits.wireId(StatusEffectType.SOAKED), "the first past the old 16-bit field");

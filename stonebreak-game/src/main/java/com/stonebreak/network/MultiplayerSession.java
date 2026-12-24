@@ -943,7 +943,7 @@ public final class MultiplayerSession {
     /**
      * Hook from {@code LivingEntity.applyStatusEffect} on a network shadow: forwards the
      * ability's status effect to the authoritative server, which applies it to the real mob
-     * (#339). The replicated result comes back as {@code EntityStatusS2C}.
+     * (#339). The replicated result comes back with the entity's status field.
      */
     public static void onLocalEntityStatusEffect(Entity target,
                                                  com.stonebreak.mobs.entities.status.StatusEffectType type,

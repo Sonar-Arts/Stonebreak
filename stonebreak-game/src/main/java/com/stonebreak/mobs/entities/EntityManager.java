@@ -107,7 +107,7 @@ public class EntityManager {
                 // Network shadows are driven by inbound state packets — skip local
                 // AI/physics. Apply network interpolation each frame so motion is
                 // smooth between snapshots, and advance client-only visual clocks so
-                // animations play (the discrete animation state arrives via EntityAnimS2C).
+                // animations play (the discrete animation state is replicated).
                 if (entity.isNetworkShadow()) {
                     // A boat the local player rows is stepped by the player instead
                     // (PlayerRiding); seated shadows still interpolate (a remote player's look

@@ -49,7 +49,7 @@ public class LightOrb extends Entity {
     static final String PARAM_SCALE = "scale";
     /** {@link #PARAM_SCALE} of the caster's own orb in first person: it floats a block from the eye. */
     static final float OWN_VIEW_SCALE = 0.55f;
-    /** Replicated (EntityAnimS2C) when the orb is put out, so its shadows burst. */
+    /** Replicated visual state when the orb is put out, so its shadows burst. */
     static final String SHATTER_STATE = "Shatter";
     /** Replicated on every refresh as this prefix + the refresh count, so shadows restart their clocks. */
     static final String LIT_STATE_PREFIX = "Lit:";

@@ -15,7 +15,7 @@ import com.stonebreak.mobs.entities.EntityManager;
 import com.stonebreak.mobs.entities.EntityType;
 import com.stonebreak.mobs.entities.ai.MobBehaviorState;
 import com.stonebreak.mobs.sheep.Sheep;
-import com.stonebreak.network.packet.entity.EntitySpawnS2C;
+import com.stonebreak.network.EntityStream;
 import com.stonebreak.world.World;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -28,8 +28,8 @@ import org.mockito.MockedStatic;
  */
 class ClientEntityHandlerTest {
 
-    private static EntitySpawnS2C sheepSpawn(int netId) {
-        return new EntitySpawnS2C(netId, EntityType.SHEEP.ordinal(), 1f, 2f, 3f, 0f, "default");
+    private static void spawnSheep(EntityStream.Sender server, int netId) {
+        server.spawn(netId, EntityType.SHEEP, 1, 2, 3, "default");
     }
 
     @Test
@@ -40,14 +40,15 @@ class ClientEntityHandlerTest {
             game.when(Game::getWorld).thenReturn(world);
             game.when(Game::getEntityManager).thenReturn(em);
             ClientEntityHandler handler = new ClientEntityHandler();
+            EntityStream.Sender server = new EntityStream.Sender(handler::receive);
 
             game.when(Game::isClientWorldReady).thenReturn(false);
-            handler.applySpawn(sheepSpawn(7));
+            spawnSheep(server, 7);
             assertEquals(0, handler.trackedShadowCount());
 
             // Both packets arrive while the spawn is still buffered — neither may be dropped.
-            handler.applyAnim(7, "Grazing");
-            handler.applyVariant(7, "Sheared");
+            server.anim(7, "Grazing");
+            server.variant(7, "Sheared");
 
             game.when(Game::isClientWorldReady).thenReturn(true);
             handler.tick();
@@ -73,12 +74,13 @@ class ClientEntityHandlerTest {
                 game.when(Game::getWorld).thenReturn(world);
                 game.when(Game::getEntityManager).thenReturn(em);
                 ClientEntityHandler handler = new ClientEntityHandler();
+                EntityStream.Sender server = new EntityStream.Sender(handler::receive);
 
                 game.when(Game::isClientWorldReady).thenReturn(false);
-                handler.applySpawn(sheepSpawn(1));
-                handler.applySpawn(sheepSpawn(2));
-                handler.applySpawn(sheepSpawn(3));
-                handler.applyAnim(3, "Grazing");
+                spawnSheep(server, 1);
+                spawnSheep(server, 2);
+                spawnSheep(server, 3);
+                server.anim(3, "Grazing");
 
                 // Ready for the first readyReads reads of this tick, then the world swaps.
                 int[] reads = {0};
@@ -107,10 +109,11 @@ class ClientEntityHandlerTest {
             game.when(Game::getWorld).thenReturn(world);
             game.when(Game::getEntityManager).thenReturn(em);
             ClientEntityHandler handler = new ClientEntityHandler();
+            EntityStream.Sender server = new EntityStream.Sender(handler::receive);
 
             game.when(Game::isClientWorldReady).thenReturn(false);
-            handler.applySpawn(sheepSpawn(5));
-            handler.applyDespawn(5);
+            spawnSheep(server, 5);
+            server.despawn(5);
 
             game.when(Game::isClientWorldReady).thenReturn(true);
             handler.tick();
@@ -127,16 +130,16 @@ class ClientEntityHandlerTest {
             game.when(Game::getWorld).thenReturn(world);
             game.when(Game::getEntityManager).thenReturn(em);
             ClientEntityHandler handler = new ClientEntityHandler();
+            EntityStream.Sender server = new EntityStream.Sender(handler::receive);
 
             game.when(Game::isClientWorldReady).thenReturn(false);
-            handler.applySpawn(sheepSpawn(9));
-            handler.applyAnim(9, "Grazing");
+            spawnSheep(server, 9);
+            server.anim(9, "Grazing");
 
-            // Before the buffered record drains, a duplicate spawn arrives while the world is
-            // ready and creates the shadow directly — the drain must forward the queued anim
-            // to it instead of discarding the whole record.
+            // Before the waiting spawn drains, a duplicate arrives (a resync) while the world is
+            // ready and creates the shadow directly — with the queued anim, and only once.
             game.when(Game::isClientWorldReady).thenReturn(true);
-            handler.applySpawn(sheepSpawn(9));
+            server.resync();
             handler.tick();
 
             verify(em, times(1)).addEntity(any());

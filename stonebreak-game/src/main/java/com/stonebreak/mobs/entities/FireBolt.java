@@ -31,7 +31,7 @@ public class FireBolt extends Entity {
     public static final String TRAIL_FX = "stonebreak:fire_trail";
     /** The burst of flame where the bolt strikes. */
     public static final String IMPACT_FX = "stonebreak:fire_burst";
-    /** Replicated (EntityAnimS2C) when the bolt hits, so a client shadow bursts and hides its core. */
+    /** Replicated visual state when the bolt hits, so a client shadow bursts and hides its core. */
     static final String IMPACT_STATE = "Impact";
 
     /** Unit travel direction; a homing subclass turns it in {@link #steer}. */

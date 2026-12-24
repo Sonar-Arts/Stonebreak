@@ -139,8 +139,12 @@ public final class ProtocolVersion {
      *  without the INT modifier, which the server adds.
      *  47 = the Dire Vulture: EntityType gains DIRE_VULTURE and DIRE_VULTURE_CHICK, and a vulture's visual state is its
      *  clip name, then {@code ;<seat token>} for whoever is in its talons (SeatToken), as a boat names its riders;
-     *  EntityAnimS2C knows its Walk and Threat clips and the chick's Sleep. */
-    public static final int CURRENT = 47;
+     *  EntityAnimS2C knows its Walk and Threat clips and the chick's Sleep.
+     *  48 = entity replication is the engine's (OpenMason #135): ReplicationPacket (43) carries every entity's spawn,
+     *  despawn, moves and fields (EntityReplicationRegistry.SCHEMA), at most a few packets per player and tick, in place
+     *  of EntitySpawn/Despawn/Move/Teleport/Anim/Variant/Status/AwarenessS2C. PlayerStateC2S numbers its reports and
+     *  PlayerPositionS2C names the one it refuses. */
+    public static final int CURRENT = 48;
 
     private ProtocolVersion() {}
 }

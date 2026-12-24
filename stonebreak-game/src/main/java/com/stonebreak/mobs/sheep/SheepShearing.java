@@ -15,7 +15,7 @@ import com.stonebreak.player.Player;
  * <p>Follows the damage seam: on a network shadow the shear is forwarded as an
  * {@code EntityShearC2S} intent (with a predicted visual swap for feedback —
  * shadows never tick, so the prediction is safe) and the authoritative server
- * shears the real sheep, replicating {@code EntityVariantS2C} to everyone.
+ * shears the real sheep, replicating the variant to everyone.
  * Entities living in the rendered world shear directly.
  */
 public final class SheepShearing {
@@ -45,7 +45,7 @@ public final class SheepShearing {
         }
         if (sheep.isNetworkShadow()) {
             // Predicted visual swap; the authoritative server shears the real
-            // sheep and the EntityVariantS2C broadcast is idempotent.
+            // sheep and the replicated variant is idempotent.
             sheep.setTextureVariant(Sheep.SHEARED_VARIANT);
             MultiplayerSession.onLocalEntityShear(sheep);
             return true;

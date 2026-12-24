@@ -57,7 +57,7 @@ public class DropUtil {
         // Route through the passed world's EntityManager (NOT Game.getEntityManager(), which
         // always resolves to the client render world in the two-world model). On a server-thread
         // break this puts the drop into the authoritative EntityManager whose spawn listener
-        // emits EntitySpawnS2C to every connected client.
+        // replicates the spawn to every interested client.
         EntityManager entityManager = world.getEntityManager();
         if (entityManager != null) {
             entityManager.addEntity(drop);
