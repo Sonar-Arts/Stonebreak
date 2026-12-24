@@ -14,9 +14,7 @@ import com.stonebreak.mobs.entities.ai.behavior.PlayerLocator;
 import com.stonebreak.mobs.entities.ai.nav.Steering;
 import com.stonebreak.mobs.sbe.MobStateMapping;
 import com.stonebreak.mobs.sbe.SbeEntityRegistry;
-import com.stonebreak.player.Player;
 import com.stonebreak.player.PlayerConstants;
-import com.stonebreak.rendering.Renderer;
 import com.stonebreak.util.DropUtil;
 import com.stonebreak.vehicles.Rideable;
 import com.stonebreak.vehicles.SeatToken;
@@ -79,10 +77,6 @@ public class DireVulture extends LivingEntity implements Rideable {
     /** The nest it hunts for; null for one spawned by command. */
     public void setHome(VultureHome home) {
         this.home = home;
-    }
-
-    public VultureHome home() {
-        return home;
     }
 
     /** The nest it goes by: its own, or for a bird without one the spot it first acted on. */
@@ -296,11 +290,6 @@ public class DireVulture extends LivingEntity implements Rideable {
     // ─── Entity plumbing ─────────────────────────────────────────────────────
 
     @Override
-    public void render(Renderer renderer) {
-        // Rendering handled by EntityRenderer.
-    }
-
-    @Override
     public EntityType getType() {
         return EntityType.DIRE_VULTURE;
     }
@@ -309,11 +298,6 @@ public class DireVulture extends LivingEntity implements Rideable {
     @Override
     public boolean isPersistent() {
         return false;
-    }
-
-    @Override
-    public void onInteract(Player player) {
-        // It would rather eat you.
     }
 
     @Override

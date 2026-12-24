@@ -1,7 +1,5 @@
 package com.stonebreak.ui.runtime;
 
-import com.openmason.engine.ui.masonry.textures.MTexture;
-import com.stonebreak.rendering.UI.masonryUI.textures.MTextureRegistry;
 import io.github.humbleui.skija.Data;
 import io.github.humbleui.skija.FontMgr;
 import io.github.humbleui.skija.Typeface;
@@ -30,14 +28,5 @@ public final class GameUiResources {
             }
             return FontMgr.getDefault().makeFromData(Data.makeFromBytes(in.readAllBytes()));
         }
-    }
-
-    /**
-     * A game SBT texture from the shared cache, which owns it: never close the result.
-     *
-     * @return {@code null} when the resource is missing or cannot be decoded
-     */
-    public static MTexture texture(String classpathResource) {
-        return MTextureRegistry.get(classpathResource);
     }
 }

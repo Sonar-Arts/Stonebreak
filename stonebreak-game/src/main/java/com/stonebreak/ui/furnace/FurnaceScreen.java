@@ -64,11 +64,6 @@ public class FurnaceScreen {
         }
     }
 
-    /** True while the {@link Presentation} shows the screen. */
-    public boolean presentationShowing() {
-        return presentation != null && presentation.showing();
-    }
-
     public boolean isVisible() {
         return controller.isVisible();
     }

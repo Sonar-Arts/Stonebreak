@@ -349,11 +349,6 @@ public final class AnimatedBlockRenderer {
         return ((h & 0xffff) / 65536f) * duration;
     }
 
-    private String defaultStateOf(BlockType type) {
-        String name = bridge.getDefaultStateName(type);
-        return name != null ? name : "";
-    }
-
     private static float clipDuration(EntityAsset asset, String stateName) {
         ParsedAnimClip clip = asset.clipFor(stateName);
         return clip != null ? clip.duration() : 0f;

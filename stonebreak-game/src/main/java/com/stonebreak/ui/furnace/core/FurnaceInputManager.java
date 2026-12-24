@@ -667,11 +667,6 @@ public class FurnaceInputManager implements ContainerSlotInput {
         }
     }
 
-    /** Test seam: where stacks dropped into the world go. */
-    void setWorldDrop(java.util.function.Consumer<InventoryDragDropHandler.DragState> drop) {
-        this.worldDrop = drop;
-    }
-
     /**
      * Closing: the carried stack goes back to its slot (furnace or inventory), else into the
      * inventory (DEPOSIT_CARRIED), else the world. Whenever this screen sent any action since

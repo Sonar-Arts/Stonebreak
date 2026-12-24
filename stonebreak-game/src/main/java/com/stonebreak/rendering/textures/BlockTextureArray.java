@@ -481,11 +481,6 @@ public class BlockTextureArray {
     // Public API
     // ------------------------------------------------------------------
 
-    /** GL texture id of the {@code GL_TEXTURE_2D_ARRAY}. */
-    public int getTextureId() {
-        return textureId;
-    }
-
     /** Number of layers in the array. */
     public int getLayerCount() {
         return layerCount;
@@ -559,14 +554,6 @@ public class BlockTextureArray {
     /** Layer index of the magenta error texture. */
     public int getErrorLayer() {
         return errorLayer;
-    }
-
-    /** Releases the GL texture. */
-    public void cleanup() {
-        if (textureId != 0) {
-            GL11.glDeleteTextures(textureId);
-            GpuMemoryTracker.getInstance().untrack(GpuMemoryTracker.Category.TEXTURE_ATLAS, trackedBytes());
-        }
     }
 
     // ------------------------------------------------------------------

@@ -162,14 +162,4 @@ public class CraftingManager {
         logger.warn("Item not found: {}", itemName);
         return null;
     }
-
-    /**
-     * Creates an ItemStack from an Item.
-     * @param item The item (BlockType or ItemType)
-     * @param count The quantity
-     * @return ItemStack
-     */
-    public static ItemStack createItemStack(Item item, int count) {
-        return new ItemStack(item, count);
-    }
 }

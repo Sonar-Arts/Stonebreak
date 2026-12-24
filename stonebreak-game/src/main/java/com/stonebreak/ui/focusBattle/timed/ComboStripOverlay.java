@@ -45,11 +45,6 @@ public final class ComboStripOverlay {
     private List<ComboDirection> shown = List.of();
     private boolean flawlessAnnounced;
 
-    /** The widget, for geometry and state queries ({@code cellRect}, {@code stateOf}, {@code flashRect}). */
-    public MPromptStrip strip() {
-        return strip;
-    }
-
     public void reset() {
         shown = List.of();
         flawlessAnnounced = false;

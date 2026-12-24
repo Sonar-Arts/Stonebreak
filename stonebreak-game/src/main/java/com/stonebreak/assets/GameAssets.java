@@ -212,10 +212,6 @@ public final class GameAssets {
 
     // ── hot reload ──────────────────────────────────────────────────────────
 
-    static boolean isHotReloading() {
-        return hotReload;
-    }
-
     /** Reads {@code resources} (the source tree) in front of the packaged copies from now on, and watches it. */
     static void startHotReload(Path resources, int intervalMillis) {
         if (!HELD.isEmpty()) throw new IllegalStateException("hot reload must start before the first asset is used");

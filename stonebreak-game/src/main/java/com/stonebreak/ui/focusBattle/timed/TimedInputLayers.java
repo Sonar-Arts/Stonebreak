@@ -97,7 +97,6 @@ public final class TimedInputLayers {
 
     public TimedInputState state() { return state; }
 
-    public TimingRingOverlay timingRing() { return ringOverlay; }
     public ComboStripOverlay comboStrip() { return comboOverlay; }
 
     public BattleHudLayers.Layer screenFxLayer() { return screenFx; }

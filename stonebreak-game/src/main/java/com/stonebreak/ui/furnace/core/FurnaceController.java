@@ -165,13 +165,4 @@ public class FurnaceController {
     public void setFuelSlot(ItemStack stack)       { if (state != null) state.setFuel(stack); }
     public void setOutputSlot(ItemStack stack)     { if (state != null) state.setOutput(stack); }
 
-    public int getBurnTimeRemaining() { return state != null ? state.getBurnTimeRemaining() : 0; }
-    public int getCookProgress()      { return state != null ? state.getCookProgress()      : 0; }
-    public boolean isCooking()        { return state != null && state.isCooking(); }
-    public float getCookProgressRatio() { return state != null ? state.getCookProgressRatio() : 0f; }
-    public float getFuelRatio()         { return state != null ? state.getFuelRatio()         : 0f; }
-    public int getCurrentBurnUnitTotal() { return state != null ? state.getCurrentBurnUnitTotal() : 0; }
-
-    /** Unused — used to live here for fuel pre-credit; kept as no-op for callers. */
-    public void setBurnTimeRemaining(int ticks) { /* fuel ignition is now controlled by FurnaceState.tick */ }
 }

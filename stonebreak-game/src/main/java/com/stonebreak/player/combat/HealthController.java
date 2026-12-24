@@ -98,7 +98,4 @@ public class HealthController {
             this.dead = true;
         }
     }
-
-    /** Directly set death flag (used by DeathHandler after running death side effects). */
-    public void markDead() { this.dead = true; }
 }

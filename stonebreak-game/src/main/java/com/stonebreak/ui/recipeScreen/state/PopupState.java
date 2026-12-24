@@ -16,42 +16,20 @@ public class PopupState {
         return showingRecipePopup;
     }
 
-    public void setShowingRecipePopup(boolean showingRecipePopup) {
-        this.showingRecipePopup = showingRecipePopup;
-    }
-
     public Recipe getSelectedRecipe() {
         return selectedRecipe;
-    }
-
-    public void setSelectedRecipe(Recipe selectedRecipe) {
-        this.selectedRecipe = selectedRecipe;
     }
 
     public boolean isPopupJustOpened() {
         return popupJustOpened;
     }
 
-    public void setPopupJustOpened(boolean popupJustOpened) {
-        this.popupJustOpened = popupJustOpened;
-    }
-
     public List<Recipe> getCurrentRecipeVariations() {
         return new ArrayList<>(currentRecipeVariations);
     }
 
-    public void setCurrentRecipeVariations(List<Recipe> variations) {
-        this.currentRecipeVariations = new ArrayList<>(variations);
-    }
-
     public int getCurrentVariationIndex() {
         return currentVariationIndex;
-    }
-
-    public void setCurrentVariationIndex(int index) {
-        if (index >= 0 && index < currentRecipeVariations.size()) {
-            this.currentVariationIndex = index;
-        }
     }
 
     public void openPopup(Recipe recipe, List<Recipe> variations) {

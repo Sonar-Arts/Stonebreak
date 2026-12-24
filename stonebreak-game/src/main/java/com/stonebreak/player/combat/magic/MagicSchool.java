@@ -10,31 +10,27 @@ package com.stonebreak.player.combat.magic;
  * ({@link com.stonebreak.player.combat.magic.runes.RuneType#school()}).</p>
  */
 public enum MagicSchool {
-    ARCANA("Arcana", "Raw magical force, direct damage and amplification"),
-    CONJURATION("Conjuration", "Zone creation, summoning, terrain effects"),
-    ILLUSION("Illusion", "Perception manipulation, misdirection, deception"),
-    ENCHANTMENT("Enchantment", "Mind and will influence, crowd control"),
-    TRANSMUTATION("Transmutation", "Property alteration, buffs and debuffs"),
-    DIVINATION("Divination", "Prediction, information, weakness exposure"),
+    ARCANA("Arcana"), // Raw magical force, direct damage and amplification
+    CONJURATION("Conjuration"), // Zone creation, summoning, terrain effects
+    ILLUSION("Illusion"), // Perception manipulation, misdirection, deception
+    ENCHANTMENT("Enchantment"), // Mind and will influence, crowd control
+    TRANSMUTATION("Transmutation"), // Property alteration, buffs and debuffs
+    DIVINATION("Divination"), // Prediction, information, weakness exposure
 
     // Rune elements as pseudo-schools.
-    FIRE("Fire", "Rune element: burns"),
-    WATER("Water", "Rune element: drenches and slows"),
-    ELECTRICITY("Electricity", "Rune element: shocks"),
-    WIND("Wind", "Rune element: gusts"),
-    KINETIC("Kinetic", "Rune element: force in motion"),
-    LUMINOSITY("Luminosity", "Rune element: light"),
-    BLIGHT("Blight", "Rune element: rot and decay");
+    FIRE("Fire"), // Rune element: burns
+    WATER("Water"), // Rune element: drenches and slows
+    ELECTRICITY("Electricity"), // Rune element: shocks
+    WIND("Wind"), // Rune element: gusts
+    KINETIC("Kinetic"), // Rune element: force in motion
+    LUMINOSITY("Luminosity"), // Rune element: light
+    BLIGHT("Blight"); // Rune element: rot and decay
 
     private final String displayName;
-    private final String description;
 
-    MagicSchool(String displayName, String description) {
+    MagicSchool(String displayName) {
         this.displayName = displayName;
-        this.description = description;
     }
 
     public String getDisplayName() { return displayName; }
-
-    public String getDescription() { return description; }
 }

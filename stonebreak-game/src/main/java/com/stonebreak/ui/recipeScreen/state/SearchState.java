@@ -33,10 +33,6 @@ public class SearchState {
         }
     }
 
-    public long getLastTypingTime() {
-        return lastTypingTime;
-    }
-
     public void updateTypingState() {
         if (isTyping && System.currentTimeMillis() - lastTypingTime > 500L) {
             isTyping = false;
@@ -59,9 +55,5 @@ public class SearchState {
         this.searchText = "";
         this.searchActive = false;
         this.isTyping = false;
-    }
-
-    public boolean hasSearchText() {
-        return !searchText.isEmpty();
     }
 }

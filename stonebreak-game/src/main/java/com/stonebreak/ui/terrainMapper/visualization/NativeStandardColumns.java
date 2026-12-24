@@ -134,14 +134,4 @@ public final class NativeStandardColumns implements AutoCloseable {
             write.unlock();
         }
     }
-
-    /**
-     * The factor the native generator multiplies block coordinates by to reach the 1:4 shape space its shape
-     * and climate fields are evaluated in ({@code column.cpp}: {@code shapeScale = horizontal metres per block / 60},
-     * so 1:2 terrain is twice as wide in blocks as 1:4).
-     */
-    public static double shapeScale(TerrainScalePreset scale) {
-        TerrainScalePreset s = scale == null ? TerrainScalePreset.ONE_TO_FOUR : scale;
-        return s.horizontalMetresPerBlock() / 60.0;
-    }
 }

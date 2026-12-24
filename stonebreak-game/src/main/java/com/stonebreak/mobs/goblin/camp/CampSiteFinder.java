@@ -104,10 +104,6 @@ public final class CampSiteFinder {
         this.allowed = allowed;
     }
 
-    public boolean isDone() {
-        return done;
-    }
-
     /** Plans once done, best first; empty when nowhere suits. */
     public List<CampSitePlan> results() {
         return result;

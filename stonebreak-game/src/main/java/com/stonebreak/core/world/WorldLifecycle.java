@@ -103,7 +103,6 @@ public final class WorldLifecycle {
         }
 
         game.setCurrentWorldName(null);
-        game.setCurrentWorldSeed(0);
         game.setCurrentWorldData(null);
         game.setSaveService(null);
         System.out.println("[WORLD-ISOLATION] ✓ Cleared game metadata and save system for world switching");
@@ -168,46 +167,6 @@ public final class WorldLifecycle {
         if (held.isEmpty()) {
             drag.clear();
         }
-    }
-
-    /**
-     * Creates a client RENDER world (two-world model): fully rendered, but with terrain
-     * generation disabled and no save service. Its contents stream in from the authoritative
-     * server. MmsAPI must already be initialized.
-     */
-    public World createClientWorldInstance(long seed,
-                                           com.stonebreak.world.generation.TerrainGeneratorType generatorType) {
-        return createClientWorldInstance(seed, generatorType, null);
-    }
-
-    /** As above for the server world's terrain scale (null = 1:4): the client's generator serves FastLOD. */
-    public World createClientWorldInstance(long seed,
-                                           com.stonebreak.world.generation.TerrainGeneratorType generatorType,
-                                           com.stonebreak.world.generation.NativeCubeGenerator.TerrainScalePreset terrainScale) {
-        return createClientWorldInstance(seed, generatorType, terrainScale, null, null);
-    }
-
-    /**
-     * As above with the server world's climate layout and height curve (null = belts / the current curve):
-     * DIFFUSION worlds build their terrain from them.
-     */
-    public World createClientWorldInstance(long seed,
-                                           com.stonebreak.world.generation.TerrainGeneratorType generatorType,
-                                           com.stonebreak.world.generation.NativeCubeGenerator.TerrainScalePreset terrainScale,
-                                           com.stonebreak.world.generation.ClimateLayout climateLayout,
-                                           com.stonebreak.world.generation.HeightCurveVersion heightCurve) {
-        return createClientWorldInstance(seed, generatorType, terrainScale, climateLayout, heightCurve, null);
-    }
-
-    /** As above with the server world's Standard shape (null = the current one). */
-    public World createClientWorldInstance(long seed,
-                                           com.stonebreak.world.generation.TerrainGeneratorType generatorType,
-                                           com.stonebreak.world.generation.NativeCubeGenerator.TerrainScalePreset terrainScale,
-                                           com.stonebreak.world.generation.ClimateLayout climateLayout,
-                                           com.stonebreak.world.generation.HeightCurveVersion heightCurve,
-                                           com.stonebreak.world.generation.StandardShapeVersion standardShape) {
-        return createClientWorldInstance(seed, generatorType, terrainScale, climateLayout, heightCurve, standardShape,
-            null);
     }
 
     /** As above with the server world's feature set (null = the current one; The Shade). */

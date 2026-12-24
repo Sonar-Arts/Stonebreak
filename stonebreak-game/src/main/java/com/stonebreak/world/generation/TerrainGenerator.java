@@ -26,8 +26,6 @@ public interface TerrainGenerator {
     /** {@code outFloor} sentinel for a cell with no cave mouth; see {@link #sampleCellOpenings}. */
     int NO_OPENING = Integer.MIN_VALUE;
 
-    long getSeed();
-
     /**
      * Identifies the terrain this generator produces, for caches that persist what it sampled
      * (FastLOD's per-world node store). A cache written under a different tag is discarded. Code
@@ -38,14 +36,7 @@ public interface TerrainGenerator {
         return "standard";
     }
 
-    /** Releases anything the generator holds open. Called from {@code World.cleanup()}. */
-    default void shutdown() {
-    }
-
     BiomeType getBiomeAt(int x, int z);
-
-    /** Base height before shaping (debug). */
-    int getBaseHeightAt(int x, int z);
 
     /** Shaped height without surface detail (debug). */
     int getShapedHeightAt(int x, int z);
@@ -55,9 +46,6 @@ public interface TerrainGenerator {
 
     /** Water level as used by chunk generation, or {@code WorldConfiguration.NO_WATER}. */
     int getWaterLevelAt(int x, int z);
-
-    /** One past the highest solid block of a column, after carving. */
-    int carvedSurfaceHeight(int worldX, int worldZ);
 
     /**
      * Per-cell cave-mouth geometry for a FastLOD node: the lowest carved floor in each cell's

@@ -50,9 +50,6 @@ public final class Steering {
     private static final int MAX_SHORE_PROBE_CELLS = 3;
 
     private final LivingEntity entity;
-    private final float rotationSpeedDegPerSec;
-    private final float hopBoostSpeed;
-    private final float hopDurationSeconds;
     private final NavSteering engine;
 
     private final AgentBody body = new AgentBody();
@@ -61,9 +58,6 @@ public final class Steering {
     public Steering(LivingEntity entity, float rotationSpeedDegPerSec,
                     float hopBoostSpeed, float hopDurationSeconds) {
         this.entity = entity;
-        this.rotationSpeedDegPerSec = rotationSpeedDegPerSec;
-        this.hopBoostSpeed = hopBoostSpeed;
-        this.hopDurationSeconds = hopDurationSeconds;
         this.engine = NavSteering.create(new SteeringDesc(rotationSpeedDegPerSec, hopBoostSpeed, hopDurationSeconds,
                 JUMP_COOLDOWN_SECONDS, SWIM_STROKE_COOLDOWN_SECONDS, OBSTACLE_LOOK_AHEAD, FOOT_PROBE_LIFT,
                 MAX_SHORE_PROBE_CELLS, WorldPhysics.MOB_MASK,

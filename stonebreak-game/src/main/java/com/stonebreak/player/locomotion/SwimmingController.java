@@ -49,7 +49,6 @@ public class SwimmingController {
         submersionFraction = computeSubmersionFraction();
 
         boolean justExited = state.wasInWaterLastFrame() && !inWater;
-        state.setJustExitedWaterThisFrame(justExited);
         state.setJustEnteredWaterThisFrame(!state.wasInWaterLastFrame() && inWater);
 
         if (justExited && state.getVelocity().y > 0) {
@@ -191,7 +190,6 @@ public class SwimmingController {
     public void reset() {
         state.setPhysicallyInWater(false);
         state.setWasInWaterLastFrame(false);
-        state.setJustExitedWaterThisFrame(false);
         state.setJustEnteredWaterThisFrame(false);
         state.setWaterExitTime(0.0f);
         submersionFraction = 0.0f;

@@ -236,16 +236,6 @@ final class NativeTerrainService implements AutoCloseable {
         return modelId;
     }
 
-    int pendingCount() {
-        synchronized (jobs) {
-            return jobs.size();
-        }
-    }
-
-    long lastActivityNanos() {
-        return lastActivityNanos;
-    }
-
     void submit(TileRequest r) {
         if (closed) {
             throw new TGMPipeException("native terrain pipeline is closed");

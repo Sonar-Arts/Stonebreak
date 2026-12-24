@@ -13,35 +13,14 @@ public final class WorldSelectLayout {
 
     public static final float ITEM_HEIGHT = 56f;
     public static final float LIST_WIDTH = 720f;
-    public static final float LIST_HEIGHT = ITEM_HEIGHT * ITEMS_PER_PAGE;
 
     public static final float PANEL_PADDING = 24f;
-    public static final float PANEL_WIDTH = LIST_WIDTH + PANEL_PADDING * 2f;
-    public static final float PANEL_HEIGHT = LIST_HEIGHT + PANEL_PADDING * 2f + 90f;
 
-    public static final float ACTION_BUTTON_WIDTH = 170f;
-    public static final float ACTION_BUTTON_HEIGHT = 44f;
-    public static final float ACTION_BUTTON_GAP = 12f;
-    public static final int ACTION_BUTTON_COUNT = 4;
 
-    public static final float DIALOG_WIDTH = 460f;
-    public static final float DIALOG_HEIGHT = 280f;
-    public static final float DIALOG_INPUT_WIDTH = 400f;
-    public static final float DIALOG_INPUT_HEIGHT = 36f;
-    public static final float DIALOG_BUTTON_WIDTH = 170f;
-    public static final float DIALOG_BUTTON_HEIGHT = 40f;
-
-    public static final float CONFIRM_DIALOG_WIDTH = 460f;
-    public static final float CONFIRM_DIALOG_HEIGHT = 200f;
 
     /** Info card shown while the cursor rests on a world row. */
     public static final float CARD_WIDTH = 342f;
     public static final float CARD_HEIGHT = 256f;
-    public static final float CARD_PADDING = 14f;
-    public static final float CARD_BUTTON_HEIGHT = 30f;
-    public static final float CARD_BUTTON_GAP = 10f;
-    /** Card row spacing, also used to reserve the status line under the buttons. */
-    public static final float CARD_LINE_HEIGHT = 20f;
     /** Overlap between the anchor row and the card, so the cursor never crosses a gap. */
     public static final float CARD_OVERLAP = 8f;
     /** Indent of the card's left edge from the list's, lining it up under the world name. */
@@ -54,24 +33,9 @@ public final class WorldSelectLayout {
     public final float listWidth;
     public final float listHeight;
     public final float panelWidth;
-    public final float panelHeight;
     public final float panelPadding;
-    public final float actionButtonWidth;
-    public final float actionButtonHeight;
-    public final float dialogWidth;
-    public final float dialogHeight;
-    public final float dialogInputWidth;
-    public final float dialogInputHeight;
-    public final float dialogButtonWidth;
-    public final float dialogButtonHeight;
-    public final float confirmDialogWidth;
-    public final float confirmDialogHeight;
     public final float cardWidth;
     public final float cardHeight;
-    public final float cardPadding;
-    public final float cardButtonHeight;
-    public final float cardButtonGap;
-    public final float cardLineHeight;
     public final float uiScale;
 
     public final int windowWidth;
@@ -83,32 +47,8 @@ public final class WorldSelectLayout {
     public final float panelY;
     public final float listX;
     public final float listY;
-    public final float scrollbarX;
 
-    public final float playButtonX;
-    public final float playButtonY;
-    public final float createButtonX;
-    public final float createButtonY;
-    public final float deleteButtonX;
-    public final float deleteButtonY;
-    public final float backButtonX;
-    public final float backButtonY;
 
-    public final float dialogX;
-    public final float dialogY;
-    public final float nameFieldX;
-    public final float nameFieldY;
-    public final float seedFieldX;
-    public final float seedFieldY;
-    public final float dialogCreateX;
-    public final float dialogCancelX;
-    public final float dialogButtonY;
-
-    public final float confirmDialogX;
-    public final float confirmDialogY;
-    public final float confirmConfirmX;
-    public final float confirmCancelX;
-    public final float confirmButtonY;
 
     private WorldSelectLayout(int width, int height) {
         float s = com.stonebreak.config.Settings.getInstance().getUiScale();
@@ -119,23 +59,8 @@ public final class WorldSelectLayout {
         this.listHeight        = this.itemHeight     * ITEMS_PER_PAGE;
         this.panelPadding      = PANEL_PADDING       * s;
         this.panelWidth        = this.listWidth      + this.panelPadding * 2f;
-        this.panelHeight       = this.listHeight     + this.panelPadding * 2f + 90f * s;
-        this.actionButtonWidth = ACTION_BUTTON_WIDTH * s;
-        this.actionButtonHeight= ACTION_BUTTON_HEIGHT* s;
-        this.dialogWidth       = DIALOG_WIDTH        * s;
-        this.dialogHeight      = DIALOG_HEIGHT       * s;
-        this.dialogInputWidth  = DIALOG_INPUT_WIDTH  * s;
-        this.dialogInputHeight = DIALOG_INPUT_HEIGHT * s;
-        this.dialogButtonWidth = DIALOG_BUTTON_WIDTH * s;
-        this.dialogButtonHeight= DIALOG_BUTTON_HEIGHT* s;
-        this.confirmDialogWidth = CONFIRM_DIALOG_WIDTH * s;
-        this.confirmDialogHeight= CONFIRM_DIALOG_HEIGHT* s;
         this.cardWidth          = CARD_WIDTH          * s;
         this.cardHeight         = CARD_HEIGHT         * s;
-        this.cardPadding        = CARD_PADDING        * s;
-        this.cardButtonHeight   = CARD_BUTTON_HEIGHT  * s;
-        this.cardButtonGap      = CARD_BUTTON_GAP     * s;
-        this.cardLineHeight     = CARD_LINE_HEIGHT    * s;
         this.uiScale            = s;
 
         this.windowWidth = width;
@@ -150,37 +75,6 @@ public final class WorldSelectLayout {
 
         this.listX = panelX + panelPadding;
         this.listY = panelY + panelPadding;
-        this.scrollbarX = listX + listWidth + 4f;
-
-        float actionButtonGap = ACTION_BUTTON_GAP * s;
-        float actionRowY = panelY + panelHeight - actionButtonHeight - 22f * s;
-        float actionRowWidth = actionButtonWidth * ACTION_BUTTON_COUNT + actionButtonGap * (ACTION_BUTTON_COUNT - 1);
-        float actionRowX = centerX - actionRowWidth / 2f;
-        float stride = actionButtonWidth + actionButtonGap;
-        this.backButtonY = actionRowY;
-        this.createButtonY = actionRowY;
-        this.deleteButtonY = actionRowY;
-        this.playButtonY = actionRowY;
-        this.backButtonX   = actionRowX;
-        this.createButtonX = actionRowX + stride;
-        this.deleteButtonX = actionRowX + stride * 2f;
-        this.playButtonX   = actionRowX + stride * 3f;
-
-        this.dialogX = centerX - dialogWidth / 2f;
-        this.dialogY = (height - dialogHeight) / 2f;
-        this.nameFieldX = dialogX + (dialogWidth - dialogInputWidth) / 2f;
-        this.nameFieldY = dialogY + 76f * s;
-        this.seedFieldX = nameFieldX;
-        this.seedFieldY = nameFieldY + dialogInputHeight + 32f * s;
-        this.dialogButtonY = dialogY + dialogHeight - dialogButtonHeight - 22f * s;
-        this.dialogCreateX = centerX - dialogButtonWidth - 10f * s;
-        this.dialogCancelX = centerX + 10f * s;
-
-        this.confirmDialogX = centerX - confirmDialogWidth / 2f;
-        this.confirmDialogY = (height - confirmDialogHeight) / 2f;
-        this.confirmButtonY = confirmDialogY + confirmDialogHeight - dialogButtonHeight - 22f * s;
-        this.confirmConfirmX = centerX - dialogButtonWidth - 10f * s;
-        this.confirmCancelX = centerX + 10f * s;
     }
 
     public static WorldSelectLayout compute(int width, int height) {

@@ -51,11 +51,6 @@ public final class FrameTimeHistory {
         return size;
     }
 
-    public void clear() {
-        head = 0;
-        size = 0;
-    }
-
     public Stats stats() {
         if (size == 0) {
             return Stats.EMPTY;

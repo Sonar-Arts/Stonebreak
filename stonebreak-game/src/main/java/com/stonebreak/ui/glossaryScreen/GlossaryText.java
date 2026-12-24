@@ -9,14 +9,9 @@ import com.stonebreak.mobs.entities.EntityAttributes;
  */
 public final class GlossaryText {
 
-    public static final String[] ATTRIBUTES = {"STR", "DEX", "CON", "INT", "WIS", "CHA"};
-    public static final String[] DERIVED = {"HP", "SPD", "ATK"};
     public static final String LOCKED_VALUE = "???";
-    public static final String DEFEAT_HINT = "Defeat one to reveal";
-    public static final String UNLOCK_HINT = "Observe one in the world to unlock";
     public static final String WEAKNESS_UNKNOWN = "Unknown";
     public static final String WEAKNESS_HINT = "Study as Quarry (Ranger) to reveal";
-    public static final String NO_ABILITIES = "None known";
 
     private GlossaryText() {
     }

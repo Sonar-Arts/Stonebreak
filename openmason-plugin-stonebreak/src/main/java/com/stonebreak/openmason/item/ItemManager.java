@@ -5,9 +5,7 @@ import com.openmason.engine.rendering.sprite.ColorPalette;
 import com.stonebreak.rendering.player.items.voxelization.SpriteVoxelizer;
 import com.openmason.engine.rendering.sprite.VoxelMesh;
 
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -177,60 +175,6 @@ public class ItemManager {
     }
 
     /**
-     * Gets a list of all voxelizable item types.
-     *
-     * @return List of voxelizable items
-     */
-    public static List<ItemType> getVoxelizableItems() {
-        List<ItemType> voxelizable = new ArrayList<>();
-        for (ItemType itemType : ItemType.values()) {
-            if (SpriteVoxelizer.isVoxelizable(itemType)) {
-                voxelizable.add(itemType);
-            }
-        }
-        return voxelizable;
-    }
-
-    /**
-     * Gets a user-friendly display name for an item type.
-     *
-     * @param itemType The item type
-     * @return Formatted display name
-     */
-    public static String getDisplayName(ItemType itemType) {
-        if (itemType == null) return "Unknown";
-
-        // Convert WOODEN_PICKAXE to "Wooden Pickaxe"
-        String name = itemType.name().replace('_', ' ');
-        String[] words = name.toLowerCase().split(" ");
-        StringBuilder result = new StringBuilder();
-
-        for (String word : words) {
-            if (!word.isEmpty()) {
-                result.append(Character.toUpperCase(word.charAt(0)))
-                      .append(word.substring(1))
-                      .append(" ");
-            }
-        }
-
-        return result.toString().trim();
-    }
-
-    /**
-     * Gets statistics about item resources.
-     *
-     * @return Resource statistics
-     */
-    public ItemStatistics getStatistics() {
-        ensureInitialized();
-        return new ItemStatistics(
-            meshCache.size(),
-            getVoxelizableItems().size(),
-            voxelSize
-        );
-    }
-
-    /**
      * Ensures the manager is initialized.
      *
      * @throws IllegalStateException if not initialized
@@ -238,27 +182,6 @@ public class ItemManager {
     private void ensureInitialized() {
         if (!initialized.get()) {
             throw new IllegalStateException("ItemManager not initialized. Call initialize() first.");
-        }
-    }
-
-    /**
-     * Statistics about item resources.
-     */
-    public static class ItemStatistics {
-        private final int cachedMeshes;
-        private final int totalVoxelizableItems;
-        private final float voxelSize;
-
-        public ItemStatistics(int cachedMeshes, int totalVoxelizableItems, float voxelSize) {
-            this.cachedMeshes = cachedMeshes;
-            this.totalVoxelizableItems = totalVoxelizableItems;
-            this.voxelSize = voxelSize;
-        }
-
-        @Override
-        public String toString() {
-            return String.format("ItemStatistics{cached=%d, total=%d, voxelSize=%.4f}",
-                cachedMeshes, totalVoxelizableItems, voxelSize);
         }
     }
 }

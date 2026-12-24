@@ -30,14 +30,6 @@ public interface AmbientSources {
         return Float.NaN;
     }
 
-    /** No sources. */
-    AmbientSources NONE = new AmbientSources() {
-        @Override public int count() { return 0; }
-        @Override public BlockType block(int i) { return null; }
-        @Override public long key(int i) { return 0; }
-        @Override public Vector3d position(int i, Vector3d out) { return out; }
-    };
-
     /**
      * A placed block's key: the full int64 cell hashed (chained splitmix64, no packed coordinates - any
      * position is valid), top bit clear so it never meets a holder key. Identity only: two cells sharing a

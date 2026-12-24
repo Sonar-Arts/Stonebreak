@@ -6,8 +6,6 @@ import com.openmason.engine.util.BlockPos;
 import com.stonebreak.world.World;
 import com.stonebreak.world.chunk.Cube;
 import org.joml.Vector3f;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.util.Iterator;
 import java.util.Map;
@@ -21,7 +19,6 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class FurnaceStateRegistry {
 
-    private static final Logger logger = LoggerFactory.getLogger(FurnaceStateRegistry.class);
 
 
     // Concurrent: the authoritative sim (tick / chunk load+unload) runs on the server thread

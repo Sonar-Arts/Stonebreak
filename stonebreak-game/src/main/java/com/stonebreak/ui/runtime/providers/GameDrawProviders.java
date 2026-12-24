@@ -182,10 +182,6 @@ public final class GameDrawProviders implements AutoCloseable {
         DECLARED.forEach(host::offerProvider);
     }
 
-    public ItemIconAtlas atlas() {
-        return atlas;
-    }
-
     @Override
     public void close() {
         if (atlas != null) {

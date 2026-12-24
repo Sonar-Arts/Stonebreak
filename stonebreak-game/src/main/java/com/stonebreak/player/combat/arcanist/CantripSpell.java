@@ -42,16 +42,6 @@ final class CantripSpell implements AbilitySpell {
     }
 
     @Override
-    public boolean isOnCooldown() {
-        return cooldown.active();
-    }
-
-    @Override
-    public float getCooldownRemaining() {
-        return cooldown.remaining();
-    }
-
-    @Override
     public boolean tryActivate(Player player, SpellCast cast) {
         if (isActive()) return false;
         int intelligence = player.getCharacterStats().getIntelligence();
@@ -60,15 +50,5 @@ final class CantripSpell implements AbilitySpell {
         }
         cooldown.start();
         return true;
-    }
-
-    @Override
-    public void update(float deltaTime, Player player) {
-        // The shared cooldown is ticked once by the controller.
-    }
-
-    @Override
-    public void reset() {
-        // Nothing of its own: the chosen element is saved state, the cooldown the controller's.
     }
 }

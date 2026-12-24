@@ -236,95 +236,6 @@ public class DropRenderer {
         shaderProgram.setUniform("u_useSolidColor", false);
         shaderProgram.setUniform("u_color", new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
     }
-
-    /**
-     * Renders all drops in the world. This method should be called before UI rendering
-     * to ensure drops render underneath the UI.
-     *
-     * @deprecated Use {@link #renderOpaqueDrops} and {@link #renderTransparentDrops} instead
-     * to ensure proper depth-buffer interaction with water rendering.
-     */
-    @Deprecated
-    public void renderDrops(List<Entity> drops, ShaderProgram shaderProgram, Matrix4f projectionMatrix, Matrix4f viewMatrix) {
-        renderDrops(drops, shaderProgram, projectionMatrix, viewMatrix, null, null);
-    }
-
-    /**
-     * Renders all drops in the world with underwater fog support.
-     * @param drops List of drop entities to render
-     * @param shaderProgram Shader program to use
-     * @param projectionMatrix Projection matrix
-     * @param viewMatrix View matrix
-     * @param world World instance for underwater detection (can be null)
-     * @param cameraPos Camera position for fog distance calculation (can be null)
-     */
-    public void renderDrops(List<Entity> drops, ShaderProgram shaderProgram, Matrix4f projectionMatrix, Matrix4f viewMatrix,
-                           World world, org.joml.Vector3dc cameraPos) {
-        if (drops == null || drops.isEmpty()) {
-            return;
-        }
-
-        // Ensure shader is bound
-        shaderProgram.bind();
-
-        // Set common uniforms
-        shaderProgram.setUniform("projectionMatrix", projectionMatrix);
-        shaderProgram.setUniform("texture_sampler", 0);
-        // Off by default; block-drop draws switch to the texture array themselves.
-        shaderProgram.setUniform("u_useTextureArray", false);
-        shaderProgram.setUniform("u_isText", false);
-
-        // Calculate underwater fog parameters once for all drops
-        float fogDensity = 0.0f;
-        Vector3f fogColor = new Vector3f(0.1f, 0.3f, 0.5f); // Blue-cyan water color
-
-        if (world != null && cameraPos != null) {
-            int camX = (int) Math.floor(cameraPos.x());
-            int camY = (int) Math.floor(cameraPos.y());
-            int camZ = (int) Math.floor(cameraPos.z());
-            boolean cameraUnderwater = world.isPositionUnderwater(camX, camY, camZ);
-
-            // Apply fog if camera is underwater (affects all drops)
-            if (cameraUnderwater) {
-                // Depth-scaled, matching the terrain/water fog (UnderwaterFog).
-                fogDensity = UnderwaterFog.SHADER_FOG_DENSITY;
-            }
-        }
-
-        // Set underwater fog uniforms (applied to all drops)
-        // Render space: the fragment stage differences it against fragPos.
-        shaderProgram.setUniform("u_cameraPos", cameraPos != null
-                ? RenderOrigin.toRender(cameraPos, new Vector3f()) : new Vector3f(0, 0, 0));
-        shaderProgram.setUniform("u_underwaterFogDensity", fogDensity);
-        shaderProgram.setUniform("u_underwaterFogColor", fogColor);
-
-        // Bind the block texture array on unit 1 for block-drop cubes.
-        GL13.glActiveTexture(GL13.GL_TEXTURE1);
-        blockTextureArray.bind();
-        GL13.glActiveTexture(GL13.GL_TEXTURE0);
-
-        // Enable depth testing for proper rendering
-        glEnable(GL_DEPTH_TEST);
-
-        // Note: Blending will be handled per-drop based on transparency requirements
-
-        // Render each drop
-        for (Entity drop : drops) {
-            if (drop.isAlive() && isDropEntity(drop)) {
-                renderDrop(drop, shaderProgram, viewMatrix, projectionMatrix, world, cameraPos);
-            }
-        }
-
-        // Clean up state - restore blending for UI elements
-        glEnable(GL_BLEND);
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        GL30.glBindVertexArray(0);
-        shaderProgram.setUniform("u_transformUVsForItem", false);
-
-        // Reset UI element mode back to false for world rendering
-        shaderProgram.setUniform("u_isUIElement", false);
-        shaderProgram.setBool("u_groundFogAtPoint", false);
-    }
     
     /**
      * One held object to draw this frame (#458): what it is, its SBO state (null = default) and its canonical held
@@ -709,11 +620,6 @@ public class DropRenderer {
         if (drop instanceof com.stonebreak.mobs.entities.ItemDrop item) return item.getHoverPhase();
         if (drop instanceof com.stonebreak.mobs.entities.BlockDrop block) return block.getHoverPhase();
         return 0.0f;
-    }
-
-    private boolean isDropEntity(Entity entity) {
-        return entity instanceof com.stonebreak.mobs.entities.BlockDrop || 
-               entity instanceof com.stonebreak.mobs.entities.ItemDrop;
     }
     
     private boolean isBlockDrop(Entity drop) {

@@ -102,13 +102,7 @@ public final class ClientWorldView {
     // Latest WeatherSyncS2C, buffered the same way for the weather clock.
     private volatile com.stonebreak.network.packet.world.WeatherSyncS2C pendingWeatherSync = null;
 
-    // Late-join character creation flow: server sent NeedsCharacterCreationS2C instead of
-    // WelcomeS2C, so we show the character creation screen before building the world.
-    private volatile boolean needsCharacterCreation = false;
     private volatile long pendingWorldSeed = 0L;
-    private volatile int pendingPlayerId = -1;
-    /** True while waiting for the server's welcome after character creation submit. */
-    private volatile boolean characterCreationSubmitted = false;
 
     // Remote player-prefs sync (validated server-side, issue #334). The inventory is NOT in
     // here any more — the server owns it (InventorySyncS2C flows the other way).
@@ -578,11 +572,6 @@ public final class ClientWorldView {
 
     // ─── Local intents (wired from game systems in the lifecycle phase) ──────────
 
-    /** Local-player block edit: send the intent (with the prev block the player saw) to the server. */
-    public void onLocalBlockChange(int x, int y, int z, BlockType type, BlockType prevType) {
-        onLocalBlockChange(x, y, z, type, prevType, null);
-    }
-
     /**
      * Same, with an optional client-proposed placement state (see
      * {@link BlockChangeC2S#placementState()}); {@code null} when none.
@@ -920,9 +909,7 @@ public final class ClientWorldView {
      */
     /** Called when the server tells us we need to create a character before entering the world. */
     private void handleNeedsCharacterCreation(NeedsCharacterCreationS2C ncc) {
-        pendingPlayerId = ncc.playerId();
         pendingWorldSeed = ncc.worldSeed();
-        needsCharacterCreation = true;
         // Signal the game to enter the character creation screen.
         Game.getInstance().setState(com.stonebreak.core.GameState.CHARACTER_CREATION);
         System.out.println("[CLIENT] Needs character creation, world seed " + pendingWorldSeed);
@@ -934,18 +921,8 @@ public final class ClientWorldView {
             return;
         }
         connection.send(new com.stonebreak.network.packet.player.CharacterCreationC2S(json), false);
-        characterCreationSubmitted = true;
         System.out.println("[CLIENT] Submitted character creation data to server.");
     }
-
-    /** True when the server asked for character creation and we haven't submitted yet. */
-    public boolean isNeedsCharacterCreation() { return needsCharacterCreation; }
-
-    /** True while waiting for the server's welcome after submitting character creation. */
-    public boolean isCharacterCreationSubmitted() { return characterCreationSubmitted; }
-
-    /** World seed to use after character creation is complete. */
-    public long getPendingWorldSeed() { return pendingWorldSeed; }
 
     private void handleTimeSync(TimeSyncS2C ts) {
         if (!com.stonebreak.world.TimeOfDay.isValidTotalTicks(ts.worldTimeTicks())
@@ -1002,9 +979,6 @@ public final class ClientWorldView {
             secretSink.accept(w.clientSecret()); // kept for the next join to this server (#335)
         }
         org.joml.Vector3d spawn = new org.joml.Vector3d(w.spawnX(), w.spawnY(), w.spawnZ());
-        // Clear character creation flow state — we're now in the world.
-        needsCharacterCreation = false;
-        characterCreationSubmitted = false;
         // Build the client RENDER world: no terrain generation, no save service — chunks stream
         // in from the server. The local player is positioned at the authoritative spawn.
         // A DaedalusTGM-Exp world: this process's TGMPipe (a remote client's FastLOD fallback and terrain queries) runs

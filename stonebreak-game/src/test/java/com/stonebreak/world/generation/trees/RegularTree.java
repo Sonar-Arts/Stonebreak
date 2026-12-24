@@ -7,7 +7,7 @@ import com.stonebreak.world.World;
 import com.stonebreak.world.operations.WorldConfiguration;
 
 /**
- * Regular (oak-style) tree shape generator.
+ * Regular (oak-style) tree shape generator, kept as a test fixture (worldgen trees are native).
  *
  * Selects one of four silhouettes deterministically per world position:
  * <ul>
@@ -43,9 +43,7 @@ public final class RegularTree {
     /** Worldgen placement built from {@code log} and {@code leaves}. */
     public static void place(World world, int worldX, int worldY, int worldZ,
                              BlockType log, BlockType leaves) {
-        TreeBlockPlacer placer = new TreeBlockPlacer(world);
-        generate(placer, worldX, worldY, worldZ, log, leaves);
-        placer.complete();
+        generate(world::setBlockRaw, worldX, worldY, worldZ, log, leaves);
     }
 
     /**

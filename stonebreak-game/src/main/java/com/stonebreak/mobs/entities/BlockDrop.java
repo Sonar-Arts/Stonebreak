@@ -2,7 +2,6 @@ package com.stonebreak.mobs.entities;
 
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.waterSystem.WaterFlowPhysics;
-import com.stonebreak.rendering.Renderer;
 import com.stonebreak.world.World;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
@@ -208,15 +207,6 @@ public class BlockDrop extends Entity {
         }
     }
     
-    /**
-     * Block drops don't render themselves directly - they use the DropRenderer system.
-     */
-    @Override
-    public void render(Renderer renderer) {
-        // Rendering is handled by DropRenderer in the rendering pipeline
-        // This method is kept for Entity interface compliance but is not used
-    }
-    
     @Override
     public EntityType getType() {
         return EntityType.BLOCK_DROP;
@@ -231,54 +221,6 @@ public class BlockDrop extends Entity {
     
     public float getDespawnTimer() { return despawnTimer; }
     public void setDespawnTimer(float timer) { this.despawnTimer = timer; }
-
-    /**
-     * Gets the remaining despawn time in seconds.
-     */
-    public float getRemainingTime() {
-        return despawnTimer;
-    }
-    
-    /**
-     * Checks if this drop can be picked up by a player at the given position.
-     */
-    public boolean canPickup(Vector3dc playerPosition) {
-        return position.distance(playerPosition) <= PICKUP_RANGE;
-    }
-    
-    /**
-     * Attempts to pick up this drop and add it to a player's inventory.
-     * Returns true if successful, false if inventory is full or other issues.
-     */
-    public boolean pickup(com.stonebreak.player.Player player) {
-        if (player == null || !alive) {
-            return false;
-        }
-        
-        com.stonebreak.items.Inventory inventory = player.getInventory();
-        if (inventory == null) {
-            return false;
-        }
-        
-        // Create ItemStack for this block
-        com.stonebreak.items.ItemStack itemStack = new com.stonebreak.items.ItemStack(blockType, 1);
-        
-        // Try to add to inventory
-        if (inventory.addItem(itemStack)) {
-            // Successfully picked up - play sound and mark as dead
-            com.stonebreak.core.Game game = com.stonebreak.core.Game.getInstance();
-            if (game != null) {
-                com.openmason.engine.audio.SoundSystem soundSystem = game.getSoundSystem();
-                if (soundSystem != null) {
-                    soundSystem.playSound("blockpickup");
-                }
-            }
-            alive = false;
-            return true;
-        }
-        
-        return false; // Inventory was full
-    }
     
     
     /**

@@ -114,7 +114,6 @@ public final class PlayerBodyAnimator implements AutoCloseable {
     private PlayerGesture gesture = PlayerGesture.NONE;
     private boolean inGait;
     private double gaitProgress;
-    private float gaitPhase;
 
     public PlayerBodyAnimator(PlayerAnimationSet set) {
         this(set, true);
@@ -314,14 +313,12 @@ public final class PlayerBodyAnimator implements AutoCloseable {
         boolean active = instance.nodeDebug(set.gaitNode, node) && node[0] > 0f;
         if (!active) {
             inGait = false;
-            gaitPhase = 0f;
             return false;
         }
         double progress = node[2];
         boolean contact = !inGait || Math.floor(progress * 2 + 1e-7) > Math.floor(gaitProgress * 2 + 1e-7);
         inGait = true;
         gaitProgress = progress;
-        gaitPhase = (float) (progress - Math.floor(progress));
         return contact;
     }
 
@@ -346,12 +343,6 @@ public final class PlayerBodyAnimator implements AutoCloseable {
 
     /** Whether the body has been posed at least once. */
     public boolean posed() { return posed; }
-
-    /** Gait cycle phase in [0, 1) while walking/running, else 0 (first-person bob). */
-    public float gaitPhase() { return gaitPhase; }
-
-    /** Whether the gait blend shows (walking or running). */
-    public boolean inGait() { return inGait; }
 
     public PlayerAnimationSet set() { return set; }
 

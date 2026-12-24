@@ -177,18 +177,6 @@ public final class OctreeLod implements AutoCloseable {
         }
     }
 
-    public World world() {
-        return world;
-    }
-
-    public CubeStore cubeStore() {
-        return store;
-    }
-
-    public Path storeDir() {
-        return storeDir;
-    }
-
     public boolean isClosed() {
         return closed;
     }
@@ -404,15 +392,5 @@ public final class OctreeLod implements AutoCloseable {
             recentUnready.clear();
         }
         LOGGER.info("Octree LOD closed (dir {})", storeDir);
-    }
-
-    /** Test seam: the native LOD (null once closed). */
-    CubeLod nativeLod() {
-        return lod;
-    }
-
-    /** Test seam: drops expired entries of the snap window. */
-    void expireUnready() {
-        recentUnready.clear();
     }
 }

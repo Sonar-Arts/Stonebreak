@@ -38,15 +38,6 @@ public class InventoryLayoutCalculator {
 
         public InventoryLayout(int panelStartX, int panelStartY, int inventoryPanelWidth, int inventoryPanelHeight,
                              int craftingGridStartY, int craftingElementsStartX, int craftInputGridVisualWidth,
-                             int mainInvContentStartY, int hotbarRowY, int outputSlotX, int outputSlotY) {
-            this(panelStartX, panelStartY, inventoryPanelWidth, inventoryPanelHeight,
-                 craftingGridStartY, craftingElementsStartX, craftInputGridVisualWidth,
-                 mainInvContentStartY, hotbarRowY, outputSlotX, outputSlotY,
-                 panelStartX + PANEL_PADDING); // Default inventory section start for regular inventory
-        }
-
-        public InventoryLayout(int panelStartX, int panelStartY, int inventoryPanelWidth, int inventoryPanelHeight,
-                             int craftingGridStartY, int craftingElementsStartX, int craftInputGridVisualWidth,
                              int mainInvContentStartY, int hotbarRowY, int outputSlotX, int outputSlotY,
                              int inventorySectionStartX) {
             this.panelStartX = panelStartX;

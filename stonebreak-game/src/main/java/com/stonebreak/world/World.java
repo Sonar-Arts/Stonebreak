@@ -208,9 +208,6 @@ public class World {
     // World spawn position
     private Vector3f spawnPosition = new Vector3f(0, 100, 0);
 
-    // Per-world persistence (world/player JSON, autosave; 3B-S). Null = not persisted.
-    private volatile com.stonebreak.world.save.SaveService saveService;
-
     // Torch support sweep re-entry guard (issue #247).
     private volatile boolean sweepingTorches = false;
 
@@ -232,21 +229,6 @@ public class World {
 
     // ===== construction ==========================================================================================
 
-    /** A detached world (no stream): tests and tools. */
-    public World() {
-        this(new WorldConfiguration());
-    }
-
-    /** A detached world (no stream): tests and tools. */
-    public World(WorldConfiguration config) {
-        this(config, System.currentTimeMillis());
-    }
-
-    /** A detached world (no stream): tests and tools. */
-    public World(WorldConfiguration config, long seed) {
-        this(config, seed, true);
-    }
-
     /**
      * Test constructor kept for subclasses (TestWorld, BattleTestWorld): always DETACHED now (the flag
      * used to choose a GL-backed world).
@@ -258,14 +240,6 @@ public class World {
     protected World(WorldConfiguration config, long seed, boolean testMode, TerrainGeneratorType generatorType) {
         this(Mode.DETACHED, config, seed, generatorType, TerrainScalePreset.ONE_TO_FOUR, ClimateLayout.DEFAULT, null,
             null, null, null, false);
-    }
-
-    /**
-     * The authoritative world (server tick thread / singleplayer host) without persistence: generated cubes
-     * that unload are regenerated (the menu showcase, tests).
-     */
-    public static World createHeadless(WorldConfiguration config, long seed, TerrainGeneratorType generatorType) {
-        return createHeadless(config, seed, generatorType, TerrainScalePreset.ONE_TO_FOUR, null);
     }
 
     /**
@@ -291,17 +265,8 @@ public class World {
 
     /**
      * The authoritative world with the climate {@code layout} (part of the world's identity, like the seed; only
-     * DIFFUSION worlds use it). See
+     * DIFFUSION worlds use it), choosing whether its stream builds GPU meshes. See
      * {@link #createHeadless(WorldConfiguration, long, TerrainGeneratorType, TerrainScalePreset, Path)}.
-     */
-    public static World createHeadless(WorldConfiguration config, long seed, TerrainGeneratorType generatorType,
-                                       TerrainScalePreset scale, ClimateLayout layout, Path worldDir) {
-        return createHeadless(config, seed, generatorType, scale, layout, worldDir, false);
-    }
-
-    /**
-     * {@link #createHeadless(WorldConfiguration, long, TerrainGeneratorType, TerrainScalePreset, ClimateLayout, Path)}
-     * choosing whether its stream builds GPU meshes.
      */
     public static World createHeadless(WorldConfiguration config, long seed, TerrainGeneratorType generatorType,
                                        TerrainScalePreset scale, ClimateLayout layout, Path worldDir,
@@ -1029,14 +994,6 @@ public class World {
     public void processGpuCleanupQueue() {
     }
 
-    /**
-     * Chebyshev radius (16-block chunks) the server streams/forgets around a player (network keep radius,
-     * 3B-N): render distance + 2.
-     */
-    public int clientKeepRadius() {
-        return config.getRenderDistance() + 2;
-    }
-
     // ===== cubes ================================================================================================
 
     /** The loaded cube (cx, cy, cz), or null. */
@@ -1668,18 +1625,6 @@ public class World {
         return leafDecay;
     }
 
-    public com.stonebreak.world.growth.SaplingGrowthSystem getSaplingGrowth() {
-        return saplingGrowth;
-    }
-
-    public com.stonebreak.world.save.SaveService getSaveService() {
-        return saveService;
-    }
-
-    public void setSaveService(com.stonebreak.world.save.SaveService saveService) {
-        this.saveService = saveService;
-    }
-
     public void setEntitySpawner(com.stonebreak.mobs.entities.EntitySpawner entitySpawner) {
         this.entitySpawner = entitySpawner;
     }
@@ -1791,13 +1736,6 @@ public class World {
         return seed;
     }
 
-    /** The seed is fixed at construction; kept for save compatibility (logs a mismatch). */
-    public void setSeed(long seed) {
-        if (this.seed != seed) {
-            LOGGER.warn("Attempt to set seed {} on a world with seed {} ignored", seed, this.seed);
-        }
-    }
-
     public Vector3f getSpawnPosition() {
         return new Vector3f(spawnPosition);
     }
@@ -1879,11 +1817,6 @@ public class World {
      */
     public com.stonebreak.blocks.campfire.CampfireRegistry getCampfireRegistry() {
         return campfireRegistry;
-    }
-
-    /** Spiked wall contact damage for this world's mobs (authoritative worlds tick it). */
-    public com.stonebreak.blocks.palisade.SpikeContactSystem spikeContact() {
-        return spikeContact;
     }
 
     /** This world's goblin camps (server-side); never null. */

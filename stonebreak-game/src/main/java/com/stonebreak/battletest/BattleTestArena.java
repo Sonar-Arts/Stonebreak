@@ -14,9 +14,6 @@ public record BattleTestArena(
         public Vector3f position() {
             return new Vector3f(x, y, z);
         }
-        public Vector3f color() {
-            return new Vector3f(r, g, b);
-        }
     }
     public record Box(float minX, float minY, float minZ, float maxX, float maxY, float maxZ) {
         public Box {

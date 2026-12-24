@@ -5,7 +5,6 @@ import com.stonebreak.world.generation.heightmap.DistilledShape;
 import com.stonebreak.world.generation.heightmap.HeightMapGenerator;
 import com.stonebreak.world.generation.noise.MultiNoiseSample;
 import com.stonebreak.world.generation.noise.NoiseRouter;
-import com.stonebreak.world.operations.WorldConfiguration;
 
 // TODO(native-port): Drop BiomeVisualizer's BiomeManager parameter, move ShadeBiomeTest onto native samples, then
 //   delete.
@@ -23,7 +22,6 @@ import com.stonebreak.world.operations.WorldConfiguration;
  */
 @Deprecated
 public class BiomeManager {
-    private static final int CHUNK_SIZE = WorldConfiguration.CHUNK_SIZE;
 
     private final NoiseRouter noise;
     private final HeightMapGenerator heightMap;
@@ -76,38 +74,5 @@ public class BiomeManager {
     /** The water rule {@link HeightMapGenerator#waterLevel} applies: a surface under sea level is sea. */
     private static boolean isSubmerged(int height) {
         return height < StandardTerrain.SEA_LEVEL;
-    }
-
-    public float getMoisture(int x, int z) {
-        return noise.moisture(x, z);
-    }
-
-    public float getTemperature(int x, int z) {
-        return noise.temperature(x, z, heightMap.shapedHeight(x, z));
-    }
-
-    /**
-     * Fills a 16x16 biome grid for the given chunk using per-cell pre-computed heights
-     * so altitude chill is applied consistently with the surface. Indexed [x*16+z].
-     */
-    public void populateChunkBiomes(int chunkX, int chunkZ, int[] heights, BiomeType[] out) {
-        int baseX = chunkX * CHUNK_SIZE;
-        int baseZ = chunkZ * CHUNK_SIZE;
-        int cells = CHUNK_SIZE * CHUNK_SIZE;
-        // Batch-fill the shape and the climate (one SIMD call per channel on the native
-        // backend), then apply the same per-point transforms as getBiome.
-        DistilledShape.Column[] cols = new DistilledShape.Column[cells];
-        float[] tRaw = new float[cells];
-        float[] mRaw = new float[cells];
-        heightMap.fillColumns(baseX, baseZ, CHUNK_SIZE, CHUNK_SIZE, 1, cols);
-        noise.fillClimateChannels(baseX, baseZ, CHUNK_SIZE, CHUNK_SIZE, 1, tRaw, mRaw);
-        for (int idx = 0; idx < cells; idx++) {
-            boolean v2 = noise.isV2();
-            MultiNoiseSample s = NoiseRouter.sampleOf(cols[idx],
-                v2 ? NoiseRouter.temperatureFromRawV2(tRaw[idx], heights[idx])
-                   : NoiseRouter.temperatureFromRaw(tRaw[idx], heights[idx]),
-                v2 ? NoiseRouter.moistureFromRawV2(mRaw[idx]) : NoiseRouter.moistureFromRaw(mRaw[idx]));
-            out[idx] = selector.select(s, isSubmerged(heights[idx]) && !cols[idx].lake);
-        }
     }
 }

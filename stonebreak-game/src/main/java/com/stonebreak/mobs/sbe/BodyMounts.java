@@ -246,15 +246,10 @@ public final class BodyMounts {
         heldKey = key;
     }
 
-    /** A change counter (any change bumps it). */
-    public int revision() {
-        return revision;
-    }
-
     /**
      * Render thread: resolves every mount on {@code palette} (the host posed into it; {@code sockets} = the host's
-     * set; {@code pre}/{@code root} as {@link SocketSet#frame}). Returns the mounts in resolve order: read their frames
-     * with {@link #frame} / {@link #point} by that index until the next resolve.
+     * set; {@code pre}/{@code root} as {@link SocketSet#frame}). Returns the mounts in resolve order: their frames
+     * stay valid by that index until the next resolve.
      */
     public List<Mount> resolve(SocketSet sockets, JointPalette palette, Matrix4fc pre, Matrix4fc root) {
         int rev = revision;
@@ -267,12 +262,6 @@ public final class BodyMounts {
     /** Mount {@code index}'s item frame from the last resolve, or null when it did not resolve. */
     public Matrix4f frame(int index, Matrix4f dest) {
         return native_ == null ? null : native_.frame(index, dest);
-    }
-
-    /** Point {@code name} (case-insensitive) of mount {@code index} from the last resolve, or null. */
-    public Matrix4f point(int index, String name, Matrix4f dest) {
-        int p = pointIndex(index, name);
-        return p < 0 ? null : native_.point(index, p, dest);
     }
 
     /** The position of point {@code name} of mount {@code index} from the last resolve, or null. */

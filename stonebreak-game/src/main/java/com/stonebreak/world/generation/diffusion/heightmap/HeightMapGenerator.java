@@ -14,10 +14,7 @@ import com.stonebreak.world.operations.WorldConfiguration;
  * cave stack, so both worlds carve with the same code.
  *
  * <p>A tile carries a single elevation value per column — there is no layered
- * base/shape/detail decomposition, so {@link #baseHeight}, {@link #shapedHeight}, and
- * {@link #generateHeight} all return the same tile-sourced value. They remain separate
- * methods only because {@code BiomeManager}, surface decoration and the terrain-mapper
- * debug visualizers still address them by name.
+ * base/shape/detail decomposition.
  */
 public class HeightMapGenerator implements ColumnHeights, SurfaceHeights {
     private static final int WORLD_TOP = WorldConfiguration.MAX_Y;
@@ -27,16 +24,6 @@ public class HeightMapGenerator implements ColumnHeights, SurfaceHeights {
 
     public HeightMapGenerator(TerrainTileSource tileSource) {
         this.tileSource = tileSource;
-    }
-
-    /** Same value as {@link #generateHeight} — see class javadoc. */
-    public int baseHeight(int x, int z) {
-        return generateHeight(x, z);
-    }
-
-    /** Same value as {@link #generateHeight} — see class javadoc. */
-    public int shapedHeight(int x, int z) {
-        return generateHeight(x, z);
     }
 
     /** Final surface height, read directly from the service's tile data. */
@@ -73,57 +60,17 @@ public class HeightMapGenerator implements ColumnHeights, SurfaceHeights {
     }
 
     /**
-     * Fills a 16x16 final-height grid for the given chunk, indexed [x*16+z].
-     * A chunk (16 blocks) always fits inside a single bridge tile (256
-     * blocks by default, always a multiple of CHUNK_SIZE), so this resolves
-     * one tile for the whole chunk rather than one HTTP round trip per column.
-     */
-    public void populateChunkHeights(int chunkX, int chunkZ, int[] out) {
-        populateChunkHeights(chunkX, chunkZ, out, null);
-    }
-
-    /**
-     * As {@link #populateChunkHeights(int, int, int[])}, and fills the co-located water
-     * levels when {@code outWaterLevels} is non-null.
+     * Fills a 16x16 final-height grid for the given chunk, indexed [x*16+z], and the planes co-located with it
+     * when they are non-null: the water levels, the river-tunnel void (a river running under standing ground, as
+     * {@code outRiverFloors < y < outRiverRoofs}, or {@link TerrainTile#NO_TUNNEL} in both) and the river flow
+     * directions ({@link TerrainTile#NO_FLOW} where the water does not run).
      *
-     * <p>One method rather than two passes because the two planes come from the same
-     * resolved tile and must not be able to disagree about which tile that was — the
-     * same reason {@code BiomeManager.populateChunkBiomes} reuses the clamped heights
-     * rather than re-resolving them.
+     * <p>A chunk always fits inside a single bridge tile, so all planes come from the one resolved tile: they
+     * describe one column between them and must not be able to disagree about which tile it is.
      *
-     * <p>The water level is <em>not</em> clamped to the world column the way the height
-     * is: the service already emits it inside {@code [0, world_height)} or as
-     * {@link TerrainTile#NO_WATER}, and clamping a negative sentinel to 1 would turn
-     * "no water here" into "one block of water at bedrock".
-     */
-    public void populateChunkHeights(int chunkX, int chunkZ, int[] out, int[] outWaterLevels) {
-        populateChunkHeights(chunkX, chunkZ, out, outWaterLevels, null, null);
-    }
-
-    /**
-     * As {@link #populateChunkHeights(int, int, int[], int[])}, and fills the
-     * co-located river-tunnel planes when they are non-null: the void a river
-     * runs through where it passes under standing ground, as
-     * {@code outRiverFloors < y < outRiverRoofs}, or
-     * {@link TerrainTile#NO_TUNNEL} in both for a column that has none.
-     *
-     * <p>All four planes come from the one resolved tile for the same reason the
-     * first two do: they describe one column between them and must not be able
-     * to disagree about which tile that column came from.
-     */
-    public void populateChunkHeights(int chunkX, int chunkZ, int[] out, int[] outWaterLevels,
-                                     int[] outRiverFloors, int[] outRiverRoofs) {
-        populateChunkHeights(chunkX, chunkZ, out, outWaterLevels, outRiverFloors, outRiverRoofs, null);
-    }
-
-    /**
-     * As {@link #populateChunkHeights(int, int, int[], int[], int[], int[])},
-     * and fills the co-located river flow directions when {@code outRiverFlows}
-     * is non-null — {@link TerrainTile#NO_FLOW} for every column whose water
-     * does not run.
-     *
-     * <p>Same tile for all five planes, same reason: they describe one column
-     * between them and must not be able to disagree about which tile it is.
+     * <p>The water level is <em>not</em> clamped to the world column the way the height is: the service already
+     * emits it inside {@code [0, world_height)} or as {@link TerrainTile#NO_WATER}, and clamping a negative
+     * sentinel to 1 would turn "no water here" into "one block of water at bedrock".
      */
     public void populateChunkHeights(int chunkX, int chunkZ, int[] out, int[] outWaterLevels,
                                      int[] outRiverFloors, int[] outRiverRoofs,
@@ -149,31 +96,6 @@ public class HeightMapGenerator implements ColumnHeights, SurfaceHeights {
                 if (outRiverFlows != null) {
                     outRiverFlows[idx] = tile.riverFlowAt(worldX, worldZ);
                 }
-            }
-        }
-    }
-
-    /**
-     * Fills an arbitrary rectangle of final heights, indexed {@code [(x-minX)*sizeZ + (z-minZ)]}.
-     *
-     * <p>Unlike {@link #populateChunkHeights} this may span tiles, so it holds the last tile it
-     * resolved and re-resolves only when a column falls outside it. That is the whole point of
-     * the method: {@code getTile} on the production cache is a concurrent-map lookup plus LRU
-     * bookkeeping per call, and a caller that needs a haloed patch around a chunk would
-     * otherwise pay it thousands of times per chunk on the generation threads instead of once
-     * per tile the patch actually touches.
-     */
-    public void populateHeightPatch(int minX, int minZ, int sizeX, int sizeZ, int[] out) {
-        TerrainTile tile = null;
-        for (int x = 0; x < sizeX; x++) {
-            int worldX = minX + x;
-            for (int z = 0; z < sizeZ; z++) {
-                int worldZ = minZ + z;
-                if (tile == null || worldX < tile.worldI1() || worldX >= tile.worldI2()
-                        || worldZ < tile.worldJ1() || worldZ >= tile.worldJ2()) {
-                    tile = tileSource.getTile(worldX, worldZ);
-                }
-                out[x * sizeZ + z] = clampToWorld(tile.heightAt(worldX, worldZ));
             }
         }
     }

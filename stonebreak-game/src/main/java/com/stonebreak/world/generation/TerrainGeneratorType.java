@@ -32,18 +32,6 @@ public enum TerrainGeneratorType {
         return NativeTerrain.create(seed, this, NativeCubeGenerator.TerrainScalePreset.ONE_TO_FOUR, null);
     }
 
-    /** The native terrain of a world of this kind. */
-    public NativeTerrain create(long seed, NativeCubeGenerator.TerrainScalePreset scale,
-                                com.stonebreak.world.voxel.BlockStateRegistry states) {
-        return NativeTerrain.create(seed, this, scale, states);
-    }
-
-    /** The native terrain of a world of this kind with the climate {@code layout} (DIFFUSION worlds only). */
-    public NativeTerrain create(long seed, NativeCubeGenerator.TerrainScalePreset scale, ClimateLayout layout,
-                                com.stonebreak.world.voxel.BlockStateRegistry states) {
-        return NativeTerrain.create(seed, this, scale, layout, states);
-    }
-
     /**
      * True when {@link #create} starts (and blocks on) an external model service — TGMPipe for
      * DaedalusTGM-Exp. Anything that should stay cheap, like the main menu's backdrop, must not

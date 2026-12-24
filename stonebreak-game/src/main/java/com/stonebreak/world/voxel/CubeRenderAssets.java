@@ -26,7 +26,7 @@ import java.util.WeakHashMap;
  * layer count - converted from the SBO {@link StampEmitter}'s baked stamps, which the {@code Renderer}
  * builds once the block texture array exists.
  *
- * <p><b>Lifecycle.</b> {@link #setEmitter} is called by the renderer (through {@code MmsAPI}) once, and again
+ * <p><b>Lifecycle.</b> {@link #setEmitter} is called by the renderer once, and again
  * after a hot reload of the block models; every
  * world that meshes for display registers with {@link #attach} and gets the assets as soon as both exist.
  * State variants are bound lazily: a state name registered in the world's {@link BlockStateRegistry}
@@ -124,11 +124,6 @@ public final class CubeRenderAssets {
         for (Attached a : worlds) {
             install(a);
         }
-    }
-
-    /** The emitter, or null before the renderer built it. */
-    public static StampEmitter emitter() {
-        return emitter;
     }
 
     /** Registers a display world; installs the assets now when the emitter exists. */

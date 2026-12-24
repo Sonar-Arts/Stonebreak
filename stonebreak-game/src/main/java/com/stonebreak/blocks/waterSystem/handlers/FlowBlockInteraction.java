@@ -3,7 +3,6 @@ package com.stonebreak.blocks.waterSystem.handlers;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.util.DropUtil;
 import com.stonebreak.world.World;
-import com.stonebreak.world.operations.WorldConfiguration;
 import org.joml.Vector3f;
 
 /**
@@ -49,19 +48,5 @@ public final class FlowBlockInteraction {
             return;
         }
         DropUtil.createBlockDrop(world, dropPosition, blockType);
-    }
-
-    public static boolean supportsSource(World world, long x, long y, long z) {
-        if (y <= WorldConfiguration.MIN_Y) {
-            return true;
-        }
-        if (!world.isLoaded(x, y - 1, z)) {
-            return false;
-        }
-        BlockType below = world.getBlockAt(x, y - 1, z);
-        if (below == BlockType.WATER) {
-            return true;
-        }
-        return below != BlockType.AIR && below != null && below.isSolid();
     }
 }

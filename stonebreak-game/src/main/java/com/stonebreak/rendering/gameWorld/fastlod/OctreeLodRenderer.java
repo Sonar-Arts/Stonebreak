@@ -90,10 +90,6 @@ public final class OctreeLodRenderer {
         active = this;
     }
 
-    public static boolean isEnabled() {
-        return ENABLED;
-    }
-
     /** The live octree LOD this renderer draws, or null (FastLOD alone then). */
     public OctreeLod octree() {
         OctreeLod o = bound;

@@ -192,9 +192,6 @@ public final class FocusBattleScreen {
 
     public BattleHudLayers layers() { return layers; }
 
-    /** Where the battle is staged, for world-anchored elements; null while unbound. */
-    public BattleStageLayout stageLayout() { return stageLayout; }
-
     /** Per-frame animation + event consumption. Call after the battle model's update. */
     public void update(float dt) {
         if (view == null) return;

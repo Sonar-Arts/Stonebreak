@@ -60,9 +60,4 @@ public final class SboFacing {
     public static String propose(String placementState, Facing facing) {
         return BlockMeta.with(placementState, BlockMeta.FACING, facing.name());
     }
-
-    /** Test seam: forget cached flags (registries reloaded). */
-    static void clearCache() {
-        ENABLED.clear();
-    }
 }

@@ -48,12 +48,6 @@ public final class DebugFormat {
         return String.format("%.2f GB", bytes / (1024.0 * 1024.0 * 1024.0));
     }
 
-    public static String truncate(String s, int maxLen) {
-        if (s == null || s.length() <= maxLen) return s != null ? s : "";
-        if (maxLen <= 3) return "...";
-        return s.substring(0, maxLen - 3) + "...";
-    }
-
     /** Trims long pool names like "Compressed Class Space" → "Compressed Class". */
     public static String shortPoolName(String name) {
         if (name == null) return "?";

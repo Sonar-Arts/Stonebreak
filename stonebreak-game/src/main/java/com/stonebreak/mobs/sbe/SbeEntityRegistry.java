@@ -6,7 +6,6 @@ import com.stonebreak.assets.GameAssets;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.Collection;
 import java.util.Map;
 
 /**
@@ -51,16 +50,6 @@ public final class SbeEntityRegistry {
      */
     public static EntityAsset get(String objectId) {
         return objectId == null ? null : byObjectId.get(objectId);
-    }
-
-    /** Whether an object id is registered. */
-    public static boolean contains(String objectId) {
-        return objectId != null && byObjectId.containsKey(objectId);
-    }
-
-    /** All registered entity assets. */
-    public static Collection<EntityAsset> getAll() {
-        return byObjectId.values();
     }
 
     /** Number of registered entities. */

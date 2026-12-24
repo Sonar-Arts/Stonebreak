@@ -111,10 +111,6 @@ public class GooseFlock {
         return new Vector3d(destination);
     }
 
-    public void setDestination(Vector3dc dest) {
-        this.destination.set(dest);
-    }
-
     public float getCruiseSpeed() {
         return cruiseSpeed;
     }

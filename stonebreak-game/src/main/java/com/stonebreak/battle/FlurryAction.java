@@ -74,11 +74,6 @@ final class FlurryAction extends BattleAction {
     @Override float atbRestart() { return tuning.atbRestart(); }
     @Override float duration() { return timeline.duration(); }
 
-    int hitCount() { return hits; }
-
-    /** Action time of hit {@code index}'s contact. */
-    float contactTime(int index) { return contacts[index]; }
-
     // ---- timeline -------------------------------------------------------------------------------
 
     private float nominalOpen(int index) {

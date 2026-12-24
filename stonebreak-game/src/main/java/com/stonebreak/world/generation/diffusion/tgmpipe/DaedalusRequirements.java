@@ -71,11 +71,6 @@ public final class DaedalusRequirements {
         return Holder.VERDICT;
     }
 
-    /** Whether {@value TGMPipe#MODEL_NAME} may run on this machine. */
-    public static boolean isMet() {
-        return check().met();
-    }
-
     /** @throws TGMPipeException when this machine is below the requirements */
     public static void requireMet() {
         Verdict v = check();

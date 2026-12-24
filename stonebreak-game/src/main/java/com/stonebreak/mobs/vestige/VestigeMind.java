@@ -72,10 +72,6 @@ public final class VestigeMind {
         return meter;
     }
 
-    public float now() {
-        return now;
-    }
-
     /** Raises the meter; at the top it turns from stalking to attacking. */
     public void frighten(float amount) {
         meter = Math.min(tuning.meterMax(), meter + amount);

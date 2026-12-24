@@ -98,7 +98,6 @@ public final class TerrainMapperLayout {
     public Rect sidebar() { return sidebar; }
     public Rect map() { return map; }
     public Rect footer() { return footer; }
-    public Rect title() { return title; }
     public Rect worldNameField() { return worldNameField; }
     public Rect seedField() { return seedField; }
 

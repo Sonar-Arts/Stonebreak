@@ -65,5 +65,4 @@ public class RageController {
     }
 
     public float getRage() { return rage; }
-    public float getMaxRage() { return RAGE_MAX; }
 }

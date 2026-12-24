@@ -234,10 +234,6 @@ public final class ShadowMapRenderer {
         if (schedule != null) schedule.invalidate();
     }
 
-    public boolean isActive() {
-        return active;
-    }
-
     public void cleanup() {
         if (schedule != null) { schedule.close(); schedule = null; }
         shadowMap.close();

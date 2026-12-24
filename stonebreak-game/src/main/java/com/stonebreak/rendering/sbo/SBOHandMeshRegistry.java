@@ -295,16 +295,4 @@ public class SBOHandMeshRegistry {
         }
         return indices;
     }
-
-    /**
-     * Release GPU resources held by all registered meshes.
-     */
-    public void cleanup() {
-        for (DisplayMesh resource : meshesByBlock.values()) {
-            if (resource != null) {
-                resource.close();
-            }
-        }
-        meshesByBlock.clear();
-    }
 }

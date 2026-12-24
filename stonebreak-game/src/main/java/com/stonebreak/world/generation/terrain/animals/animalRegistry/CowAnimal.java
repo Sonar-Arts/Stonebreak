@@ -20,11 +20,6 @@ public class CowAnimal implements Animal {
     private static final String[] COW_VARIANTS = {"Default", "Angus", "Highland"};
     
     @Override
-    public String getName() {
-        return "cow";
-    }
-    
-    @Override
     public void spawn(World world, Cube chunk, Random random, Object randomLock) {
         com.stonebreak.mobs.entities.EntityManager entityManager = world.getEntityManager(); // this world's own (#340)
         if (entityManager == null) return;

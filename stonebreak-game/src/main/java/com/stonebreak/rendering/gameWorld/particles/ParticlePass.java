@@ -21,7 +21,6 @@ import com.stonebreak.player.Player;
 import com.stonebreak.rendering.gameWorld.clouds.CloudRenderer;
 import com.stonebreak.rendering.gameWorld.clouds.CloudUniforms;
 import com.stonebreak.rendering.gameWorld.clouds.CloudsInFront;
-import com.stonebreak.rendering.gameWorld.weather.PrecipitationFog;
 import com.stonebreak.rendering.lighting.DynamicLights;
 import com.stonebreak.world.World;
 import org.joml.Matrix4f;
@@ -64,7 +63,6 @@ public final class ParticlePass implements AutoCloseable {
     /** A frame longer than this is a hitch (load, alt-tab): step as if it were this long. */
     private static final float MAX_DT = 0.1f;
 
-    private final PrecipitationFog precipitationFog;
     /** Clouds particles composite behind ({@link CloudsInFront}); null = none. */
     private final CloudRenderer clouds;
     /** This draw's cloud textures (0 = no clouds drawn this frame) and what they replaced on the units. */
@@ -100,8 +98,7 @@ public final class ParticlePass implements AutoCloseable {
     /** This frame's drawBehind drew (CPU particles prepared, or GPU ones possibly alive): drawFront follows it. */
     private boolean drawing;
 
-    public ParticlePass(PrecipitationFog precipitationFog, CloudRenderer clouds) {
-        this.precipitationFog = precipitationFog;
+    public ParticlePass(CloudRenderer clouds) {
         this.clouds = clouds;
         FxLibrary library = ShippedFx.library();
         if (library.size() == 0) {
@@ -135,10 +132,6 @@ public final class ParticlePass implements AutoCloseable {
         return runtime;
     }
 
-    public AmbientFx ambient() {
-        return ambient;
-    }
-
     /**
      * A caller spawned into a GPU-simulated effect at game time {@code totalTime}: the pass keeps stepping and
      * drawing for {@link #GPU_LINGER} seconds after (GPU particles are not in the CPU live count, and their own
@@ -157,11 +150,6 @@ public final class ParticlePass implements AutoCloseable {
         }
         var gpu = renderer.gpu();
         return now - lastGpuSpawn < GPU_LINGER || (gpu != null && gpu.lastAlive() > 0);
-    }
-
-    /** Particles prepared for this frame (F3). */
-    public int prepared() {
-        return prepared;
     }
 
     public ParticleRenderer renderer() {

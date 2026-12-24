@@ -463,17 +463,6 @@ public final class SbeEntityRenderer {
     }
 
     /**
-     * Draws a body already posed in MODEL space (an animation graph's palette, #457:
-     * {@link com.stonebreak.player.animation.PlayerBodyAnimator}); {@code baseMatrix} = its render-space model
-     * transform ({@link SbePoseSolver#baseMatrix}). Every pass of the body draws the same palette.
-     */
-    public void renderPosed(EntityAsset asset, String variantName, JointPalette posed,
-                            Matrix4f baseMatrix, Matrix4f viewMatrix, Matrix4f projectionMatrix,
-                            com.stonebreak.world.World world, org.joml.Vector3dc cameraPos) {
-        renderPosed(asset, variantName, posed, baseMatrix, viewMatrix, projectionMatrix, world, cameraPos, null);
-    }
-
-    /**
      * {@link #renderPosed} with the body's {@link ModelAppearance}: its morph weights (the graph's read-back; null =
      * defaults), hidden parts and hidden / kept vertex groups. Null = the plain draw.
      */
@@ -778,16 +767,6 @@ public final class SbeEntityRenderer {
                 viewMatrix, projectionMatrix, world, cameraPos, 0f, 0f);
     }
 
-    /** Layered variant at a double world position (head turn as the Vector3f form). */
-    public void render(EntityAsset asset, String variantName, AnimState anim,
-                       org.joml.Vector3dc position, float yawDegrees,
-                       Vector3f scale, Matrix4f viewMatrix, Matrix4f projectionMatrix,
-                       com.stonebreak.world.World world, org.joml.Vector3dc cameraPos,
-                       float headYawDeg, float headPitchDeg) {
-        render(asset, variantName, anim, SbePoseSolver.baseMatrix(position, yawDegrees, scale),
-                viewMatrix, projectionMatrix, world, cameraPos, headYawDeg, headPitchDeg);
-    }
-
     /** Flat-coloured draw at a double world position. */
     public void renderColored(EntityAsset asset, String variantName, String stateName,
                               float animationTime, org.joml.Vector3dc position, float yawDegrees,
@@ -796,15 +775,6 @@ public final class SbeEntityRenderer {
         renderColored(asset, variantName, AnimState.single(stateName, animationTime),
                 SbePoseSolver.baseMatrix(position, yawDegrees, scale),
                 viewMatrix, projectionMatrix, color, 0f, 0f);
-    }
-
-    /** Layered flat-coloured draw at a double world position. */
-    public void renderColored(EntityAsset asset, String variantName, AnimState anim,
-                              org.joml.Vector3dc position, float yawDegrees,
-                              Vector3f scale, Matrix4f viewMatrix, Matrix4f projectionMatrix,
-                              Vector4f color, float headYawDeg, float headPitchDeg) {
-        renderColored(asset, variantName, anim, SbePoseSolver.baseMatrix(position, yawDegrees, scale),
-                viewMatrix, projectionMatrix, color, headYawDeg, headPitchDeg);
     }
 
     /** Debug wireframe at a double world position. */
@@ -816,38 +786,11 @@ public final class SbeEntityRenderer {
                 SbePoseSolver.baseMatrix(position, yawDegrees, scale), viewMatrix, projectionMatrix, color);
     }
 
-    /**
-     * Draws an SBE entity as a flat-coloured, see-through wireframe overlay.
-     *
-     * <p>This is the debug visualisation: instead of approximating the entity
-     * with a bounding box, it re-draws the model's own triangles in line mode,
-     * reusing the exact per-part transform pipeline of {@link #render} — the
-     * same {@code base}, animation sampling and {@code M_rest^-1} delta. The
-     * overlay therefore tracks the animated model perfectly by construction.
-     * Depth testing is disabled so the wireframe is visible through geometry,
-     * which makes it usable as an entity locator.
-     *
-     * @param color RGBA line colour
-     */
-    public void renderWireframe(EntityAsset asset, String variantName, String stateName,
-                                float animationTime, Vector3f position, float yawDegrees,
-                                Vector3f scale, Matrix4f viewMatrix, Matrix4f projectionMatrix,
-                                Vector4f color) {
-        renderWireframe(asset, variantName, stateName, animationTime,
-                SbePoseSolver.baseMatrix(position, yawDegrees, scale), viewMatrix, projectionMatrix, color);
-    }
-
     private void renderWireframe(EntityAsset asset, String variantName, String stateName,
                                  float animationTime, Matrix4f base, Matrix4f viewMatrix,
                                  Matrix4f projectionMatrix, Vector4f color) {
         drawWireframe(asset, variantName, AnimState.single(stateName, animationTime), null, base, viewMatrix,
                 projectionMatrix, color, null);
-    }
-
-    /** Debug wireframe of a body already posed in MODEL space (see {@link #renderPosed}). */
-    public void renderWireframePosed(EntityAsset asset, String variantName, JointPalette posed, Matrix4f base,
-                                     Matrix4f viewMatrix, Matrix4f projectionMatrix, Vector4f color) {
-        renderWireframePosed(asset, variantName, posed, base, viewMatrix, projectionMatrix, color, null);
     }
 
     /** {@link #renderWireframePosed} with the body's appearance (morph weights, hidden parts / groups). */
@@ -962,16 +905,6 @@ public final class SbeEntityRenderer {
                               Vector4f color, float headYawDeg, float headPitchDeg) {
         drawColored(asset, variantName, anim, null, baseMatrix, viewMatrix, projectionMatrix, color,
                 headYawDeg, headPitchDeg, null);
-    }
-
-    /**
-     * Flat-coloured draw of a body already posed in MODEL space (see {@link #renderPosed}): untextured figures and
-     * the depth-only shadow-caster passes, which therefore show exactly the drawn pose.
-     */
-    public void renderColoredPosed(EntityAsset asset, String variantName, JointPalette posed,
-                                   Matrix4f baseMatrix, Matrix4f viewMatrix, Matrix4f projectionMatrix,
-                                   Vector4f color) {
-        renderColoredPosed(asset, variantName, posed, baseMatrix, viewMatrix, projectionMatrix, color, null);
     }
 
     /**

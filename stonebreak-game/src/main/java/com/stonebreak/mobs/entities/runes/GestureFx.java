@@ -114,25 +114,12 @@ public final class GestureFx {
      * left palm; null = not known this frame: the gust waits where it is, or starts once the palm is known), drawn at
      * {@code scale} of its authored size. {@code firstPerson}: the body is the local player seen in first person - the
      * gust plays into the first-person FX, drawn with the arms (the hand is drawn over the world, which would hide it).
-     */
-    public void update(float deltaTime, PlayerGesture current, Vector3dc palm, float scale, boolean firstPerson) {
-        update(deltaTime, current, palm, scale, firstPerson, null, null);
-    }
-
-    /**
-     * {@link #update(float, PlayerGesture, Vector3dc, float, boolean)}, plus the cone of a channelled gesture (the
-     * Ember's flame, the Splash's spray) leaving {@code coneFrom} along {@code coneDir} (unit; either null = not known
-     * this frame: the cone stays where it was). The cone plays in the world FX even in first person: it reaches far
-     * past the hand, whose drawn copy hides its root.
-     */
-    public void update(float deltaTime, PlayerGesture current, Vector3dc palm, float scale, boolean firstPerson,
-                       Vector3dc coneFrom, Vector3fc coneDir) {
-        update(deltaTime, current, palm, scale, firstPerson, coneFrom, coneDir, null);
-    }
-
-    /**
-     * {@link #update(float, PlayerGesture, Vector3dc, float, boolean, Vector3dc, Vector3fc)}, plus the body's left
-     * {@code arm} this frame (null = not known: what climbs it waits), up which the Glint cantrip's light rune climbs.
+     *
+     * <p>A channelled gesture's cone (the Ember's flame, the Splash's spray) leaves {@code coneFrom} along
+     * {@code coneDir} (unit; either null = not known this frame: the cone stays where it was). It plays in the world FX
+     * even in first person: it reaches far past the hand, whose drawn copy hides its root.
+     *
+     * <p>{@code arm} = the body's left arm this frame (null = not known: what climbs it waits), up which the Glint cantrip's light rune climbs.
      */
     public void update(float deltaTime, PlayerGesture current, Vector3dc palm, float scale, boolean firstPerson,
                        Vector3dc coneFrom, Vector3fc coneDir,

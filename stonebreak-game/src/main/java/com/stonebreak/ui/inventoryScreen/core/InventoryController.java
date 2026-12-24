@@ -84,10 +84,6 @@ public class InventoryController {
         hotbarScreen.displayItemTooltip((com.stonebreak.items.Item) blockType);
     }
 
-    public void displayHotbarItemTooltip(com.stonebreak.items.Item item) {
-        hotbarScreen.displayItemTooltip(item);
-    }
-
     public void displayHotbarItemTooltip(com.stonebreak.items.ItemStack itemStack) {
         hotbarScreen.displayItemTooltip(itemStack);
     }

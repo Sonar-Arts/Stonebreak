@@ -58,15 +58,6 @@ public class WorldConfiguration {
     public static final int MIN_RENDER_DISTANCE = 4;
     public static final int MAX_RENDER_DISTANCE = 24;
 
-    // Memory management
-    public static final int MAX_CHUNK_POSITION_CACHE_SIZE = 10000;
-
-    // Mesh generation
-    public static final int MAX_FAILED_CHUNK_RETRIES = 3;
-
-    // Performance logging
-    public static final int GPU_CLEANUP_LOG_THRESHOLD = 10;
-    public static final int MEMORY_LOG_INTERVAL = 10;
 
     // Threading
     public static final int CHUNK_BUILD_EXECUTOR_TIMEOUT_SECONDS = 2;
@@ -132,10 +123,6 @@ public class WorldConfiguration {
         return lodQuality;
     }
 
-    public int getBorderChunkDistance() {
-        return renderDistance + 1;
-    }
-
     public void setRenderDistance(int value) {
         this.renderDistance = Math.max(MIN_RENDER_DISTANCE, Math.min(MAX_RENDER_DISTANCE, value));
     }
@@ -154,19 +141,5 @@ public class WorldConfiguration {
 
     private static int calculateOptimalThreadCount() {
         return Math.max(1, Runtime.getRuntime().availableProcessors() / 2);
-    }
-
-    public static class Builder {
-        private int renderDistance = DEFAULT_RENDER_DISTANCE;
-        private int chunkBuildThreads = calculateOptimalThreadCount();
-        private int lodRange = DEFAULT_LOD_RANGE;
-        private boolean lodEnabled = DEFAULT_LOD_ENABLED;
-
-        public Builder lodRange(int value) { this.lodRange = value; return this; }
-        public Builder lodEnabled(boolean value) { this.lodEnabled = value; return this; }
-
-        public WorldConfiguration build() {
-            return new WorldConfiguration(renderDistance, chunkBuildThreads, lodRange, lodEnabled);
-        }
     }
 }

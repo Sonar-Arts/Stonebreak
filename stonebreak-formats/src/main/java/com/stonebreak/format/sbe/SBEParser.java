@@ -72,7 +72,6 @@ public class SBEParser {
                     : Collections.unmodifiableMap(soundBytes);
         }
 
-        public byte[] modelFor(String state) { return stateModelBytes.get(state); }
         public byte[] clipFor(String state) { return stateClipBytes.get(state); }
         public byte[] variantModelFor(String variant) { return variantModelBytes.get(variant); }
 

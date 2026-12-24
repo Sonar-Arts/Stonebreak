@@ -15,10 +15,6 @@ public record CubeRequestC2S(long[] cubes) implements Packet {
 
     public static final int MAX_CUBES = 1024;
 
-    public int count() {
-        return cubes.length / 3;
-    }
-
     public static final PacketCodec<CubeRequestC2S> CODEC = new PacketCodec<>() {
         @Override
         public void encode(ByteBuf out, CubeRequestC2S p) {

@@ -3,7 +3,6 @@ package com.stonebreak.world.generation.trees;
 import java.util.Random;
 
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.world.World;
 import com.stonebreak.world.operations.WorldConfiguration;
 
 /**
@@ -46,12 +45,6 @@ public final class ElmTree {
     private enum Variant { CLASSIC, ASYMMETRIC, CROWN, WINDSWEPT }
 
     private ElmTree() {}
-
-    public static void place(World world, int worldX, int worldY, int worldZ) {
-        TreeBlockPlacer placer = new TreeBlockPlacer(world);
-        place(placer, worldX, worldY, worldZ);
-        placer.complete();
-    }
 
     /**
      * Shape generation against any sink — the seam tests use to inspect generated elms.

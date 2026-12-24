@@ -7,9 +7,7 @@ import com.stonebreak.ui.worldSelect.managers.WorldStateManager;
 import com.stonebreak.ui.worldSelect.managers.WorldDiscoveryManager;
 import com.stonebreak.util.SystemFileBrowser;
 import com.stonebreak.world.save.model.WorldData;
-import org.joml.Vector3f;
 
-import java.time.LocalDateTime;
 import java.util.Random;
 
 /**
@@ -123,88 +121,6 @@ public class WorldActionHandler {
                 Game.getInstance().getCharacterCreationScreen();
         if (ccs != null) ccs.reset();
         Game.getInstance().setState(GameState.CHARACTER_CREATION);
-    }
-
-    /**
-     * Creates a new world with the specified name and seed.
-     */
-    public boolean createNewWorld(String worldName, String seedText) {
-        String trimmedName = worldName != null ? worldName.trim() : "";
-
-        // Validate world name
-        String validationError = discoveryManager.validateWorldName(trimmedName);
-        if (validationError != null) {
-            System.err.println("Cannot create world: " + validationError);
-            return false;
-        }
-
-        // Parse seed
-        long seed;
-        if (seedText == null || seedText.trim().isEmpty()) {
-            seed = new Random().nextLong();
-        } else {
-            try {
-                seed = Long.parseLong(seedText.trim());
-            } catch (NumberFormatException e) {
-                seed = seedText.trim().hashCode();
-            }
-        }
-
-        return createNewWorld(trimmedName, seed);
-    }
-
-    /**
-     * Creates a new world with the specified name and seed.
-     */
-    private boolean createNewWorld(String worldName, long seed) {
-        try {
-            System.out.println("Creating new world: " + worldName + " with seed: " + seed);
-
-            // Create world data
-            WorldData worldData = WorldData.builder()
-                .worldName(worldName)
-                .seed(seed)
-                .spawnPosition(new Vector3f(0, 100, 0))
-                .createdTime(LocalDateTime.now())
-                .lastPlayed(LocalDateTime.now())
-                .totalPlayTimeMillis(0)
-                .build();
-
-            // Create world directory
-            if (!discoveryManager.ensureWorldsDirectoryExists()) {
-                System.err.println("Failed to create worlds directory");
-                return false;
-            }
-
-            // Create world directory and save world data file
-            try {
-                java.nio.file.Path worldDir = com.stonebreak.world.save.WorldStorage.worldDir(worldName);
-                java.nio.file.Files.createDirectories(worldDir);
-
-                // Prepare chunk directory for new save system
-                java.nio.file.Path chunksDir = worldDir.resolve("chunks");
-                java.nio.file.Files.createDirectories(chunksDir);
-
-                // Save world data using the JsonWorldSerializer
-                com.stonebreak.world.save.serialization.JsonWorldSerializer serializer =
-                    new com.stonebreak.world.save.serialization.JsonWorldSerializer();
-
-                byte[] jsonBytes = serializer.serialize(worldData);
-                com.stonebreak.world.save.io.AtomicFiles.write(worldDir.resolve("world.json"), jsonBytes);
-                com.stonebreak.world.save.io.AtomicFiles.write(worldDir.resolve("metadata.json"), jsonBytes);
-
-                System.out.println("World created successfully: " + worldName);
-                return true;
-            } catch (java.io.IOException ioEx) {
-                System.err.println("Error creating world directory or data file: " + ioEx.getMessage());
-                return false;
-            }
-
-        } catch (Exception e) {
-            System.err.println("Error creating world '" + worldName + "': " + e.getMessage());
-            e.printStackTrace();
-            return false;
-        }
     }
 
     // ===== NAVIGATION ACTIONS =====
@@ -326,25 +242,4 @@ public class WorldActionHandler {
     }
 
     // ===== UTILITY METHODS =====
-
-    /**
-     * Gets world information for display purposes.
-     */
-    public String getWorldDisplayInfo(String worldName) {
-        return discoveryManager.getWorldDisplayInfo(worldName);
-    }
-
-    /**
-     * Gets world data for a specific world.
-     */
-    public WorldData getWorldData(String worldName) {
-        return discoveryManager.getWorldData(worldName);
-    }
-
-    /**
-     * Checks if a world exists.
-     */
-    public boolean worldExists(String worldName) {
-        return !discoveryManager.isWorldNameAvailable(worldName);
-    }
 }

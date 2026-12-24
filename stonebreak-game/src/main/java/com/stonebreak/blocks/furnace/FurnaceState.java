@@ -53,7 +53,6 @@ public final class FurnaceState {
     public void setOutput(ItemStack s)     { this.output     = nonNull(s); }
 
     public int getBurnTimeRemaining()    { return burnTimeRemaining; }
-    public int getCurrentBurnUnitTotal() { return currentBurnUnitTotal; }
     public int getCookProgress()         { return cookProgress; }
     public boolean isCooking()           { return cooking; }
     public boolean isLit()               { return burnTimeRemaining > 0; }
@@ -243,11 +242,6 @@ public final class FurnaceState {
         sentSeq = seq;
     }
 
-    /** True while a sent slot snapshot has not been acknowledged by an echo yet. */
-    public boolean awaitingAck() {
-        return ackedSeq < sentSeq;
-    }
-
     /**
      * Applies a server echo that carries no ack: treated as of the newest ack already seen,
      * so its slots are ignored while a snapshot is in flight (its timers always apply).
@@ -328,16 +322,6 @@ public final class FurnaceState {
     /** Encodes only the three slots ({@code ing|fuel|out}), for the client slot intent. */
     public String encodeSlots() {
         return encodeStack(ingredient) + "|" + encodeStack(fuel) + "|" + encodeStack(output);
-    }
-
-    /** Returns just the renderable state name ({@code "Lit"} / {@code "Unlit"}). */
-    public static String extractRenderState(String raw) {
-        if (raw == null || !raw.startsWith(STATE_PREFIX)) return null;
-        String body = raw.substring(STATE_PREFIX.length());
-        for (String part : body.split(";")) {
-            if (part.startsWith("state=")) return part.substring("state=".length());
-        }
-        return null;
     }
 
     private static String encodeStack(ItemStack s) {

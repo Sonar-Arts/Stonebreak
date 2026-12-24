@@ -104,13 +104,6 @@ public class EntityRenderer {
     }
 
     /**
-     * Render an entity. Called by the main Renderer.
-     */
-    public void renderEntity(Entity entity, Matrix4f viewMatrix, Matrix4f projectionMatrix) {
-        renderEntity(entity, viewMatrix, projectionMatrix, null, null);
-    }
-
-    /**
      * Whether the camera may see the entity: false only for a mob whose whole model, in any pose, lies outside
      * {@code frustum} (render space). Everything else is drawn as ever.
      */
@@ -362,18 +355,7 @@ public class EntityRenderer {
      * Depth-only shadow-caster pass: draws every shadow-casting entity through
      * the SBE flat-colored path into the currently bound shadow framebuffer.
      * The shadow FBO has no color attachment, so only depth lands — the flat
-     * color is discarded. Called once per cascade by ShadowMapRenderer, with
-     * the cascade's light matrices standing in for view/projection.
-     */
-    public void renderShadowCasters(com.stonebreak.player.Player player,
-                                    Matrix4f lightView, Matrix4f lightProj,
-                                    Vector3f cascadeCenter, float cascadeRadius) {
-        renderShadowCasters(player, null, lightView, lightProj, new org.joml.Vector3d(cascadeCenter), cascadeRadius, null);
-    }
-
-    /**
-     * As {@link #renderShadowCasters(com.stonebreak.player.Player, Matrix4f, Matrix4f, Vector3f, float)},
-     * leaving out {@code excluded} — the figure carrying the light being rendered, whose body
+     * color is discarded. The light's matrices stand in for view/projection. Leaves out {@code excluded} — the figure carrying the light being rendered, whose body
      * sits on top of its own torch.
      */
     public void renderShadowCasters(com.stonebreak.player.Player player, Entity excluded,

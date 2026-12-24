@@ -13,7 +13,6 @@ import com.stonebreak.player.combat.magic.runes.RunePouch;
 import com.stonebreak.player.combat.magic.runes.RuneType;
 import com.stonebreak.player.combat.magic.runes.SpellDescriber;
 import com.stonebreak.player.combat.magic.runes.SpellPattern;
-import com.stonebreak.player.combat.magic.runes.SpellSlot;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -262,8 +261,6 @@ public final class RuneScreenController {
 
     // ── State for the view ────────────────────────────────────────────────
 
-    public Source source() { return source; }
-
     public Tab tab() { return tab; }
 
     public int editSlot() { return editSlot; }
@@ -289,8 +286,6 @@ public final class RuneScreenController {
 
     /** The rest levers for the character as it is now. */
     public RestParams params() { return ctx.params().get(); }
-
-    public SpellSlot slot(int i) { return ctx.pouch().slot(i); }
 
     // ── internals ─────────────────────────────────────────────────────────
 

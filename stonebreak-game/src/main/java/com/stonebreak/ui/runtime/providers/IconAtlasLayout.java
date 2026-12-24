@@ -33,10 +33,6 @@ final class IconAtlasLayout<K> {
         this.pageSize = pageSize;
     }
 
-    int pageSize() {
-        return pageSize;
-    }
-
     /** Cells one page of {@code size} holds. */
     int cellsPerPage(int size) {
         int perRow = pageSize / size;

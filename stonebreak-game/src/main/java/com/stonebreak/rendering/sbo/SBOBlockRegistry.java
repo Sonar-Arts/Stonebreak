@@ -46,35 +46,11 @@ public class SBOBlockRegistry {
     }
 
     /**
-     * Get a parsed SBO block by its object ID (e.g., "stonebreak:dirt").
-     *
-     * @param objectId the SBO object ID
-     * @return the parse result, or null if not found
-     */
-    public SBOParseResult getByObjectId(String objectId) {
-        return registryById.get(objectId);
-    }
-
-    /**
      * Get all loaded SBO block definitions.
      *
      * @return unmodifiable collection of all parse results
      */
     public Collection<SBOParseResult> getAll() {
         return Collections.unmodifiableCollection(registryById.values());
-    }
-
-    /**
-     * Check if an object ID is registered.
-     */
-    public boolean contains(String objectId) {
-        return registryById.containsKey(objectId);
-    }
-
-    /**
-     * Get the count of registered SBO blocks.
-     */
-    public int size() {
-        return registryById.size();
     }
 }

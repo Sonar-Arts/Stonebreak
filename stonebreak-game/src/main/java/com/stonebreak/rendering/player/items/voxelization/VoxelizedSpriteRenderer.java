@@ -71,24 +71,6 @@ public class VoxelizedSpriteRenderer {
     }
 
     /**
-     * Renders a voxelized sprite for the given item type.
-     *
-     * @param itemType The item type to render
-     */
-    public void renderVoxelizedSprite(ItemType itemType) {
-        renderVoxelizedSprite(itemType, null);
-    }
-
-    /**
-     * State-aware variant — renders the voxelized sprite for a specific
-     * SBO state. Falls back to the default state when {@code state} is null
-     * or unknown.
-     */
-    public void renderVoxelizedSprite(ItemType itemType, String state) {
-        renderVoxelizedSprite(itemType, state, createSpriteTransform());
-    }
-
-    /**
      * Renders the sprite mesh under an explicit model transform instead of the in-hand pose, for
      * callers that place the item themselves (items held on entity sockets).
      */
@@ -351,31 +333,6 @@ public class VoxelizedSpriteRenderer {
      */
     private void bindColorPaletteTexture(ItemType itemType) {
         shaderProgram.setUniform("texture_sampler", 0);
-    }
-
-    /**
-     * Creates the transformation matrix for sprite rendering (adjustable scale, adjustable XYZ rotation, adjustable positioning).
-     */
-    private Matrix4f createSpriteTransform() {
-        Matrix4f transform = new Matrix4f();
-
-        // Apply translation to position in hand (base + adjustment)
-        Vector3f finalTranslation = new Vector3f(BASE_TRANSLATION).add(translationAdjustment);
-        transform.translate(finalTranslation);
-
-        // Apply scale (base * adjustment)
-        float finalScale = BASE_SCALE * scaleAdjustment;
-        transform.scale(finalScale);
-
-        // Apply rotations around X, Y, Z axes (base + adjustment)
-        Vector3f finalRotation = new Vector3f(BASE_ROTATION).add(rotationAdjustment);
-
-        // Apply rotations in XYZ order (Tait-Bryan angles)
-        transform.rotateX((float) Math.toRadians(finalRotation.x));
-        transform.rotateY((float) Math.toRadians(finalRotation.y));
-        transform.rotateZ((float) Math.toRadians(finalRotation.z));
-
-        return transform;
     }
 
     /**

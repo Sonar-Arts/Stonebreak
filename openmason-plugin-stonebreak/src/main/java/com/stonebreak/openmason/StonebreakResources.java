@@ -122,11 +122,6 @@ public final class StonebreakResources {
         return saved;
     }
 
-    /** The property's value given at launch, or null: it overrides the setting. */
-    public String commandLine() {
-        return commandLine;
-    }
-
     /**
      * Saves {@code tree} (already {@link #normalize normalized}; null clears the setting) and applies
      * it at once.

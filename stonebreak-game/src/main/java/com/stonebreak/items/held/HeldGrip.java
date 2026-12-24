@@ -3,7 +3,6 @@ package com.stonebreak.items.held;
 import com.stonebreak.gameplay.SboGameplay;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
-import org.joml.Vector3f;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -29,11 +28,6 @@ public record HeldGrip(String socket, Matrix4fc local, Map<String, Matrix4fc> po
         points = Collections.unmodifiableMap(copy);
     }
 
-    /** A grip without points. */
-    public HeldGrip(String socket, Matrix4fc local) {
-        this(socket, local, null);
-    }
-
     /** The grip an SBO {@code held} record (or a defaults-file entry) describes. */
     public static HeldGrip of(SboGameplay.HeldData data) {
         LinkedHashMap<String, Matrix4fc> points = new LinkedHashMap<>();
@@ -48,21 +42,5 @@ public record HeldGrip(String socket, Matrix4fc local, Map<String, Matrix4fc> po
                 .rotateXYZ((float) Math.toRadians(rot.x()), (float) Math.toRadians(rot.y()),
                         (float) Math.toRadians(rot.z()))
                 .scale(scale);
-    }
-
-    /** This grip with {@code points} instead. */
-    public HeldGrip withPoints(Map<String, Matrix4fc> points) {
-        return new HeldGrip(socket, local, points);
-    }
-
-    /** {@code socketFrame · local} into {@code dest}: the held object's canonical frame. */
-    public Matrix4f place(Matrix4fc socketFrame, Matrix4f dest) {
-        return socketFrame.mul(local, dest);
-    }
-
-    /** A point of the object's canonical frame under {@code socketFrame}. */
-    public Vector3f point(Matrix4fc socketFrame, Vector3f localPoint, Vector3f dest) {
-        Matrix4f m = place(socketFrame, new Matrix4f());
-        return m.transformPosition(localPoint, dest);
     }
 }

@@ -7,7 +7,6 @@ import com.stonebreak.ui.PauseMenu;
 import com.stonebreak.ui.PauseMenuActions;
 
 import java.util.Map;
-import java.util.Set;
 import java.util.function.BiConsumer;
 
 /**
@@ -54,10 +53,6 @@ public final class StateNavigation {
         "multiplayer", (g, a) -> g.setState(GameState.MULTIPLAYER_MENU));
 
     private StateNavigation() {
-    }
-
-    public static Set<String> targets() {
-        return TARGETS.keySet();
     }
 
     public static boolean has(String target) {

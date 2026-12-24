@@ -107,10 +107,6 @@ public class InventoryCraftingManager {
         return craftingOutputSlot;
     }
 
-    public void setCraftingOutputSlot(ItemStack itemStack) {
-        this.craftingOutputSlot = itemStack;
-    }
-
     public ItemStack getCraftingInputSlot(int index) {
         if (index >= 0 && index < craftingInputSlots.length) {
             return craftingInputSlots[index];

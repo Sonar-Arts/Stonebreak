@@ -25,7 +25,7 @@ import com.stonebreak.world.generation.noise.TerrainNoise;
  *
  * <p>Port arithmetic: only + - * /, sqrt, abs, min/max, floor, so the native worldgen library
  * ({@code terrain_ctx.hpp DistilledShape}, built -ffp-contract=off) reproduces every height bit
- * for bit from {@link #nativeConstants()} and {@link HeightCurveTable#table()}. Domain warp is
+ * for bit from the same constants and {@link HeightCurveTable}. Domain warp is
  * evaluated on a globally anchored {@link #LATTICE}-block lattice and cubic-B-spline
  * interpolated, so a column is a pure function of its position whichever request asks.
  *
@@ -154,8 +154,6 @@ public final class DistilledShape {
         public int height;
         /** Height without the block-space detail fuzz (biome temperature chill). */
         public int shapedHeight;
-        /** Elevation, metres, before the curve. */
-        public double elevationM;
         /** Land weight, 0 = open ocean in the controls, 1 = continent. */
         public double land;
         /** Mountain-range body, along-chain weighted, in [0, 1]. */
@@ -175,14 +173,6 @@ public final class DistilledShape {
     private final int[] channelSeed = new int[CHANNELS];
     private final double valleyExponent;
     private final Lattice lattice = new Lattice();
-
-    public DistilledShape(long seed) {
-        this(seed, FITTED);
-    }
-
-    public DistilledShape(long seed, Params p) {
-        this(seed, p, false);
-    }
 
     /**
      * The shape of a world created with {@code version} (null = {@link StandardShapeVersion#CURRENT}). Java mirrors
@@ -228,10 +218,6 @@ public final class DistilledShape {
 
     static float frequency(Params p, int channel) {
         return (float) (1.0 / p.period(channel));
-    }
-
-    public Params params() {
-        return p;
     }
 
     // ------------------------------------------------------------------------------- sampling
@@ -349,7 +335,6 @@ public final class DistilledShape {
         e = e - over + over / (1.0 + over / p.peakSpanM());
 
         double blocks = v2 ? HeightCurveTable.blocksV2(e) : HeightCurveTable.blocks(e);
-        out.elevationM = e;
         out.shapedHeight = clampHeight(Math.floor(blocks));
         out.height = clampHeight(Math.floor(blocks + p.detailBlocks() * detailRaw));
         out.lake = false;
@@ -420,60 +405,6 @@ public final class DistilledShape {
     }
 
     // ------------------------------------------------------------------------------- native hand-off
-
-    /** Channel configs for the native context, in channel order. */
-    public int[] nativeSeeds() {
-        return channelSeed.clone();
-    }
-
-    public static int[] nativeOctaves() {
-        return OCTAVES.clone();
-    }
-
-    public float[] nativeFrequencies() {
-        float[] f = new float[CHANNELS];
-        for (int c = 0; c < CHANNELS; c++) {
-            f[c] = frequency(p, c);
-        }
-        return f;
-    }
-
-    /**
-     * Formula constants in the order {@code terrain_ctx.hpp DistilledShape::K_*} reads them.
-     * Change both together and bump SBW_ABI_VERSION.
-     */
-    public double[] nativeConstants() {
-        return new double[]{
-            p.homeRadius(), p.homeAmp(), p.contOffset(), p.contWidth(), p.warpAmp(),
-            p.spineWidth(), p.alongBias(), p.spineM(), p.spurM(), p.footM(),
-            p.hillBias(), p.hillSoftness(), p.hillPlainsM(), p.hillCountryM(), p.landBaseM(),
-            p.seaFloorM(), p.roughFloor(), p.roughHill(), p.valleyM(), valleyExponent,
-            p.textureM(), p.textureFloorM(), p.detailBlocks(), p.peakKneeM(), p.peakSpanM(),
-            FBM_STD2, FBM_STD3, FBM_STD4, HeightCurveTable.MIN_M, HeightCurveTable.STEP_M,
-            LATTICE,
-        };
-    }
-
-    /**
-     * Everything the native context needs, packed for {@code sbw_terrain_create} /
-     * {@code sbw_chunkgen_create} (SBW ABI 2: the old spline slots carry constants + curve table).
-     */
-    public record NativeArgs(int[] seeds, int[] octaves, float[] gain, float[] lacunarity, float[] freq,
-                             int[] xOff, int[] zOff, double[] constants, double[] curveTable,
-                             int[] sizes, float detailBlocks) {
-    }
-
-    public NativeArgs nativeArgs() {
-        float[] gain = new float[CHANNELS];
-        float[] lac = new float[CHANNELS];
-        java.util.Arrays.fill(gain, 0.5f);
-        java.util.Arrays.fill(lac, 2.0f);
-        double[] k = nativeConstants();
-        double[] table = HeightCurveTable.table();
-        return new NativeArgs(nativeSeeds(), nativeOctaves(), gain, lac, nativeFrequencies(),
-            new int[CHANNELS], new int[CHANNELS], k, table, new int[]{CHANNELS, k.length, table.length},
-            (float) p.detailBlocks());
-    }
 
     // ------------------------------------------------------------------------------- arithmetic
 

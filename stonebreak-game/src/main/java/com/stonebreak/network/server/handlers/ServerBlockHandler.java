@@ -1196,12 +1196,6 @@ public final class ServerBlockHandler {
         }
     }
 
-    /** Host-originated edit (wired from {@code World.setBlockAt} in the lifecycle phase). */
-    public void onLocalBlockChange(int x, int y, int z, BlockType type, ServerWorldContext ctx) {
-        short id = (short) (type == null ? 0 : type.getId());
-        queueOutgoing(x, y, z, id);
-    }
-
     /** Sim edits accepted per tick before falling back to whole-chunk re-streams. Flowing
      *  water peaks well under this; the cap only bites on pathological floods. */
     private static final int MAX_SIM_EDITS_PER_TICK = 2048;

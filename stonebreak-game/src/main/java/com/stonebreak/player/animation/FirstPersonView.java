@@ -20,7 +20,6 @@ import org.joml.Vector3f;
  *   <li>{@link #compose}: the first-person projection (own FOV, depth slab: never clips into a wall) and the
  *       first-person palette (the body plus the graph's {@code "view": "firstPerson"} layer, everything but the arms
  *       hidden), placed with the projection's pull.</li>
- *   <li>{@link #bodyAwareness}: optionally the body minus head and arms, for the owner looking down.</li>
  * </ol>
  * The world-space body ({@link PlayerBodyAnimator#palette()}) still draws every shadow. Nothing here draws: the
  * renderer switches to it once the player character carries its first-person clips ({@link #ready}), #462.
@@ -31,16 +30,13 @@ public final class FirstPersonView implements AutoCloseable {
     /** The first-person FOV (vertical degrees): the arms keep their size whatever the world FOV. */
     public static final float FOV_DEGREES = 70f;
 
-    private final PlayerAnimationSet set;
     private final Rig rig;
     private final CharacterDefinition character;
     private final BoneMask firstPersonMask;
-    private final BoneMask awarenessMask;
     private final HeadBobStabilizer stabilizer = new HeadBobStabilizer();
     private final FirstPersonProjection projection = new FirstPersonProjection().fovY(FOV_DEGREES);
 
     private final JointPalette firstPerson = new JointPalette();
-    private final JointPalette awareness = new JointPalette();
     private final Matrix4f firstPersonProjection = new Matrix4f();
     private final Matrix4f pull = new Matrix4f();
     private final Matrix4f firstPersonBase = new Matrix4f();
@@ -53,13 +49,10 @@ public final class FirstPersonView implements AutoCloseable {
         if (set.character() == null) {
             throw new IllegalArgumentException(set.asset().objectId() + ": no character definition, no first person");
         }
-        this.set = set;
         this.rig = set.rig();
         this.character = set.character();
         this.firstPersonMask = BoneMask.create(rig, 0f);
-        this.awarenessMask = BoneMask.create(rig, 1f);
         character.viewMask(rig, CharacterDefinition.VIEW_FIRST_PERSON, firstPersonMask);
-        character.viewMask(rig, CharacterDefinition.VIEW_BODY_AWARENESS, awarenessMask);
     }
 
     /**
@@ -101,12 +94,6 @@ public final class FirstPersonView implements AutoCloseable {
         firstPerson.hide(rig, firstPersonMask);
     }
 
-    /** The body minus head and arms (world space, model base {@code base}), for the owner looking down. */
-    public JointPalette bodyAwareness(PlayerBodyAnimator body, Matrix4fc base) {
-        body.instance().composeView(AnimGraphInstance.VIEW_BODY, baseScratch.set(base), awareness);
-        return awareness.hide(rig, awarenessMask);
-    }
-
     /** The first-person projection {@link #compose} wrote. */
     public Matrix4f projection() {
         return firstPersonProjection;
@@ -127,19 +114,9 @@ public final class FirstPersonView implements AutoCloseable {
         return firstPersonMask;
     }
 
-    /** Forget the stabilizer's history (teleport, respawn). */
-    public void reset() {
-        stabilizer.reset();
-    }
-
-    public PlayerAnimationSet set() {
-        return set;
-    }
-
     @Override
     public void close() {
         stabilizer.close();
         firstPersonMask.close();
-        awarenessMask.close();
     }
 }

@@ -123,8 +123,6 @@ public final class MobBodyAnimator implements AutoCloseable {
     /** Whether the body has been posed at least once. */
     public boolean posed() { return posed; }
 
-    public MobAnimationSet set() { return set; }
-
     /** The graph instance (debugging, tests). */
     public AnimGraphInstance instance() { return instance; }
 

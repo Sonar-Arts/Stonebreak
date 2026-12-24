@@ -20,7 +20,7 @@ import java.util.function.BooleanSupplier;
  * standable-site finders, so hostile and passive spawns can never disagree about what ground a mob
  * may stand on.
  *
- * <p>Groups spawn {@link #MIN_DISTANCE}–{@link #MAX_DISTANCE} blocks from a player, up to each
+ * <p>Groups spawn 24–{@link #MAX_DISTANCE} blocks from a player, up to each
  * rule's cap near the players. Hostiles that end up far from everyone despawn, so they don't pile
  * up across nights.
  */
@@ -33,8 +33,6 @@ final class HostileSpawner {
     /** Tries at a spot far enough out before a rule gives up for this interval. */
     private static final int SPOT_ATTEMPTS = 4;
 
-    /** Ring the group's first mob lands in; {@link EntitySpawner#findSpawnNear} keeps 24 as its floor. */
-    static final int MIN_DISTANCE = 24;
     static final int MAX_DISTANCE = 48;
     /** Farther than this from every player and a hostile is gone. */
     static final int DESPAWN_DISTANCE = 64;

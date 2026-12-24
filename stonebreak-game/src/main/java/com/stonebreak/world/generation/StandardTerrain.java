@@ -23,9 +23,6 @@ public final class StandardTerrain {
     public static final int SEA_LEVEL = 64;
     public static final int Y_OFFSET = WorldConfiguration.SEA_LEVEL - SEA_LEVEL;
 
-    /** Whole 16-block storage sections below the frame. */
-    public static final int SECTION_OFFSET = Y_OFFSET / 16;
-
     private StandardTerrain() {}
 
     /** A Standard-frame height (or water level) in world Y; {@code NO_WATER} passes through. */

@@ -22,14 +22,6 @@ public record GiveItemS2C(NetItemStack stack) implements Packet {
         this(new NetItemStack(itemId, count));
     }
 
-    public int itemId() {
-        return stack.itemId();
-    }
-
-    public int count() {
-        return stack.count();
-    }
-
     public static final PacketCodec<GiveItemS2C> CODEC = new PacketCodec<>() {
         @Override
         public void encode(ByteBuf out, GiveItemS2C p) {

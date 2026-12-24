@@ -17,8 +17,6 @@ import com.stonebreak.world.World;
 import com.stonebreak.world.save.model.EntityData;
 import org.joml.Vector3f;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -111,34 +109,6 @@ public class EntitySerializer {
                 yield null;
             }
         };
-    }
-
-    /**
-     * Serializes multiple entities to EntityData list.
-     */
-    public static List<EntityData> serializeEntities(List<Entity> entities) {
-        List<EntityData> entityDataList = new ArrayList<>();
-        for (Entity entity : entities) {
-            EntityData data = serialize(entity);
-            if (data != null) {
-                entityDataList.add(data);
-            }
-        }
-        return entityDataList;
-    }
-
-    /**
-     * Deserializes multiple EntityData objects to entities.
-     */
-    public static List<Entity> deserializeEntities(List<EntityData> entityDataList, World world) {
-        List<Entity> entities = new ArrayList<>();
-        for (EntityData entityData : entityDataList) {
-            Entity entity = deserialize(entityData, world);
-            if (entity != null) {
-                entities.add(entity);
-            }
-        }
-        return entities;
     }
 
     /**

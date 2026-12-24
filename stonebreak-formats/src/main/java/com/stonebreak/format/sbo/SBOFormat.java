@@ -113,19 +113,6 @@ public final class SBOFormat {
         return trimmed;
     }
 
-    /**
-     * Checks if a file path has the .sbo extension.
-     *
-     * @param filePath the file path to check
-     * @return true if the path ends with .sbo
-     */
-    public static boolean hasSBOExtension(String filePath) {
-        if (filePath == null || filePath.trim().isEmpty()) {
-            return false;
-        }
-        return filePath.trim().toLowerCase().endsWith(FILE_EXTENSION);
-    }
-
     /** ZIP entry path for a state's generated mesh (1.13+): {@code states/<name>/mesh.omo}. */
     public static String stateMeshPath(String stateName) {
         return STATES_DIR_PREFIX + stateName + "/" + EMBEDDED_MESH_FILENAME;
@@ -295,11 +282,6 @@ public final class SBOFormat {
         /** Pre-1.13 constructor: no generated mesh. */
         public StateEntry(String name, String filename, boolean model, String checksum, AnimationRef animation) {
             this(name, filename, model, checksum, animation, null);
-        }
-
-        /** Pre-1.6 convenience constructor: static state, no animation. */
-        public StateEntry(String name, String filename, boolean model, String checksum) {
-            this(name, filename, model, checksum, null, null);
         }
 
         /** True when this state embeds an animation clip (1.6+). */
@@ -632,9 +614,6 @@ public final class SBOFormat {
 
         /** Extensions written into the new file (#383). */
         public FormatExtensions getExtensions() { return extensions; }
-        public void setExtensions(FormatExtensions extensions) {
-            this.extensions = extensions != null ? extensions : FormatExtensions.EMPTY;
-        }
 
         /** Sets (null removes) the {@code codec} extension of the new file. */
         public <T> void setExtension(FormatExtensionCodec<T> codec, T value) {

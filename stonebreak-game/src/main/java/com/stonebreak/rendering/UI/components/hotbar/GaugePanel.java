@@ -15,8 +15,6 @@ import io.github.humbleui.skija.Image;
  */
 public final class GaugePanel {
 
-    /** Horizontal gap between a gauge panel and the hotbar background. */
-    public static final int PANEL_GAP  = 12;
     /** Vertical gap between a class gauge's header text and its first bar. */
     public static final int LABEL_GAP  = 10;
     /** Vertical gap between text status lines. */

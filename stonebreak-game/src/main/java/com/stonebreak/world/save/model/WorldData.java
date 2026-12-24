@@ -380,11 +380,6 @@ public final class WorldData {
             return this;
         }
 
-        public Builder spawnPosition(double x, double y, double z) {
-            this.spawnPosition = new Vector3d(x, y, z);
-            return this;
-        }
-
         public Builder hasExplicitSpawn(boolean value) {
             this.hasExplicitSpawn = value;
             return this;

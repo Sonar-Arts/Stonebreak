@@ -3,7 +3,6 @@ package com.stonebreak.mobs.entities;
 import com.stonebreak.gameplay.DamageDice;
 import com.stonebreak.items.weapon.CombatRolls;
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.rendering.Renderer;
 import com.stonebreak.fx.Fx;
 import com.stonebreak.fx.TrailFx;
 import com.stonebreak.world.World;
@@ -312,11 +311,6 @@ public class FireBolt extends Entity {
     @Override
     public boolean isPersistent() {
         return false;
-    }
-
-    @Override
-    public void render(Renderer renderer) {
-        // Rendering is handled externally by EntityRenderer
     }
 
     @Override

@@ -18,7 +18,6 @@ public final class TerrainMapperConfig {
     public static final float SIDEBAR_PADDING = 20f;
     public static final float SIDEBAR_SECTION_GAP = 16f;
     public static final float TEXT_FIELD_HEIGHT = 40f;
-    public static final float TEXT_FIELD_LABEL_GAP = 6f;
     public static final int MAX_WORLD_NAME_LENGTH = 32;
     public static final int MAX_SEED_LENGTH = 20;
     public static final float MODE_BUTTON_HEIGHT = 34f;
@@ -35,8 +34,6 @@ public final class TerrainMapperConfig {
     public static final float FOOTER_BUTTON_GAP = 14f;
 
     // ─────────────────────────────────────────────── Viewport
-    /** Pixels-per-world-block at zoom 1.0. A block maps to a single pixel. */
-    public static final float BASE_WORLD_SCALE = 1f;
     /**
      * Furthest zoom-out: 1/16 means one pixel stands for 16 world blocks, so a ~1200 px map
      * spans ~19k blocks. What bounds this is not the sample count — that is fixed by the

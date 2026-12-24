@@ -55,16 +55,6 @@ final class RuneSlotSpell implements AbilitySpell {
     }
 
     @Override
-    public boolean isOnCooldown() {
-        return cooldown.active();
-    }
-
-    @Override
-    public float getCooldownRemaining() {
-        return cooldown.remaining();
-    }
-
-    @Override
     public boolean tryActivate(Player player, SpellCast cast) {
         if (isActive()) return false;
         int intelligence = player.getCharacterStats().getIntelligence();
@@ -76,15 +66,5 @@ final class RuneSlotSpell implements AbilitySpell {
         pouch.consume(index);
         cooldown.start();
         return true;
-    }
-
-    @Override
-    public void update(float deltaTime, Player player) {
-        // The shared cooldown is ticked once by the controller.
-    }
-
-    @Override
-    public void reset() {
-        // Slots are saved state; only the shared cooldown resets (by the controller).
     }
 }

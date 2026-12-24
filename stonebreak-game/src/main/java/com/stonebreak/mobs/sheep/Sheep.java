@@ -5,8 +5,6 @@ import org.joml.Vector3dc;
 import org.joml.Vector3f;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.world.World;
-import com.stonebreak.player.Player;
-import com.stonebreak.rendering.Renderer;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.util.DropUtil;
@@ -53,23 +51,11 @@ public class Sheep extends LivingEntity {
                 StandStillBehavior.idle(0.35f, 2.5f, 7.0f),
                 new WanderBehavior(0.45f, 3.0f, 8.0f, 0.85f),
                 StandStillBehavior.graze(0.2f, 2.5f, 7.0f));
-        this.interactionRange = 2.5f;
-        this.turnSpeed = 200.0f;
-    }
-
-    @Override
-    public void render(Renderer renderer) {
-        // Handled by EntityRenderer
     }
 
     @Override
     public EntityType getType() {
         return EntityType.SHEEP;
-    }
-
-    @Override
-    public void onInteract(Player player) {
-        if (!isAlive()) return;
     }
 
     /**

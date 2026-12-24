@@ -179,16 +179,6 @@ public final class DocumentScreenHost {
     }
 
     /**
-     * Adopts an already built view (the developer overlay, tests): it joins the stack and the
-     * frame/close lifecycle like a shipped screen.
-     */
-    public DocumentScreen adopt(String id, UiDocumentView view, DocumentScreen.Options options) {
-        DocumentScreen screen = reserve(id, options);
-        adopt(screen, view);
-        return screen;
-    }
-
-    /**
      * A screen not yet showing anything: build its view with {@link #services(DocumentScreen)}
      * (so its scripts' close/navigate reach this host), then {@link #adopt(DocumentScreen, UiDocumentView)}.
      */
@@ -285,11 +275,6 @@ public final class DocumentScreenHost {
         if (screen != null && screen.requestClose()) {
             pending.add(() -> closeNow(screen));
         }
-    }
-
-    /** Queues closing the screen {@code id}, if open. */
-    public void requestClose(String id) {
-        find(id).ifPresent(this::requestClose);
     }
 
     /**

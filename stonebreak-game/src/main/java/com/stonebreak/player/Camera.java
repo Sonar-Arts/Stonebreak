@@ -56,18 +56,6 @@ public class Camera {
     }
     
     /**
-     * Creates a camera with specified parameters.
-     */
-    public Camera(Vector3dc position, Vector3f up, float yaw, float pitch) {
-        this.position = new Vector3d(position);
-        this.worldUp = up;
-        this.yaw = yaw;
-        this.pitch = pitch;
-        this.front = new Vector3f(0.0f, 0.0f, -1.0f);
-        updateCameraVectors();
-    }
-    
-    /**
      * The view matrix for scene rendering, built in <b>render space</b> — world
      * axes rebased on {@link RenderOrigin}, so the camera sits within a
      * {@link RenderOrigin#GRID}-block cell of the coordinate origin however far

@@ -1,6 +1,5 @@
 package com.stonebreak.player.combat.illusionist;
 
-import com.stonebreak.mobs.entities.LivingEntity;
 import com.stonebreak.player.CharacterStats;
 import com.stonebreak.player.Player;
 import com.stonebreak.player.combat.DoubtController;
@@ -38,11 +37,6 @@ public class IllusionistAbilityController {
     public boolean tryCastFracture(Player player) {
         if (!isUnlocked(player, FRACTURE_KEY)) return false;
         return fracture.tryActivate(player, doubt);
-    }
-
-    /** Builds a Doubt stack on an enemy that struck a decoy (called from decoy-death handling). */
-    public void onDecoyHit(LivingEntity attacker) {
-        doubt.addStack(attacker);
     }
 
     /** Clears all Illusionist state (world reload — entity references go stale). */

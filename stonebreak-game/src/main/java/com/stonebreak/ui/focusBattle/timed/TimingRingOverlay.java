@@ -55,11 +55,6 @@ public final class TimingRingOverlay {
     private final MKeyHint hint = new MKeyHint(KEY_LABEL, KEY_ACTION).outlined(true)
             .fontSize(MStyle.FONT_CAPTION).align(MPainter.Align.CENTER);
 
-    /** The hit counter under the ring: one lit pip per hit of the flurry reached so far. */
-    public MPipRow pips() {
-        return pips;
-    }
-
     public void reset() {
         pips.count(0).filled(0).reset();
     }

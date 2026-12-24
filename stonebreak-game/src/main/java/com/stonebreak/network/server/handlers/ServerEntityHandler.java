@@ -494,8 +494,6 @@ public final class ServerEntityHandler {
     /** Spawn position must be near the claiming player (zones cast at range get more slack). */
     private static final float MAX_PROJECTILE_SPAWN_DIST_SQ = 8f * 8f;
     private static final float MAX_ZONE_SPAWN_DIST_SQ = 32f * 32f;
-    /** Per-kind clamps on client-supplied sim params (hostile-client containment). */
-    private static final float MAX_PARAM_DAMAGE = 100f;
     /**
      * Sanity bound on how far one cantrip bolt may claim to fly (spell slots are compiled by the server: RuneCastC2S).
      * Its damage is held to the cantrip formula ({@link CombatRules#maxCantripDamage}).

@@ -59,21 +59,6 @@ public class DiffusionTileCache implements TerrainTileSource, AutoCloseable {
     private final Object lruLock = new Object();
     private volatile boolean closed;
 
-    /** Full-detail tiles for the world's chunks (1:4). */
-    public DiffusionTileCache(long seed) {
-        this(seed, 1, TGMPipe.PRIORITY_WORLD);
-    }
-
-    /** Full-detail tiles for the chunks of a belts world at {@code scale}. */
-    public DiffusionTileCache(long seed, TerrainScalePreset scale) {
-        this(seed, scale, ClimateLayout.DEFAULT);
-    }
-
-    /** Full-detail tiles for the chunks of a world at {@code scale} with the climate {@code layout}. */
-    public DiffusionTileCache(long seed, TerrainScalePreset scale, ClimateLayout layout) {
-        this(seed, scale, layout, null);
-    }
-
     /**
      * Full-detail tiles for the chunks of a world at {@code scale} with the climate {@code layout}, created with the
      * height curve {@code curve} (null = {@link HeightCurveVersion#CURRENT}; a saved world passes its own).

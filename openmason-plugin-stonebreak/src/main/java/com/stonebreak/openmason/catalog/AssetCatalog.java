@@ -431,14 +431,4 @@ public final class AssetCatalog {
     public String toString() {
         return "AssetCatalog{" + listAll(false).size() + " assets}";
     }
-
-    // test seam
-    void resetForTest() {
-        synchronized (lock) {
-            entries = List.of();
-            fingerprint = Map.of();
-            scannedOnce = false;
-            lastProbeMillis = 0;
-        }
-    }
 }

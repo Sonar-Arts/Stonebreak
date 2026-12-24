@@ -2,7 +2,6 @@ package com.stonebreak.vehicles;
 
 import com.stonebreak.mobs.entities.Entity;
 import com.stonebreak.mobs.entities.EntityType;
-import com.stonebreak.rendering.Renderer;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
@@ -23,7 +22,6 @@ class DinghyTest {
             setNetworkId(77);
         }
         @Override public void update(float deltaTime) { }
-        @Override public void render(Renderer renderer) { }
         @Override public EntityType getType() { return EntityType.COW; }
     }
 

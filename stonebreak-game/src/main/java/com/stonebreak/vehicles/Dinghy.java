@@ -2,7 +2,6 @@ package com.stonebreak.vehicles;
 
 import com.stonebreak.mobs.entities.Entity;
 import com.stonebreak.mobs.entities.EntityType;
-import com.stonebreak.rendering.Renderer;
 import com.stonebreak.world.World;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
@@ -237,10 +236,6 @@ public class Dinghy extends Entity implements Rideable {
         return hits >= HITS_TO_BREAK;
     }
 
-    public int getHits() {
-        return hits;
-    }
-
     public void setHits(int hits) {
         this.hits = Math.max(0, Math.min(HITS_TO_BREAK - 1, hits));
         this.health = HITS_TO_BREAK - this.hits;
@@ -279,11 +274,6 @@ public class Dinghy extends Entity implements Rideable {
     }
 
     // ─── Entity plumbing ─────────────────────────────────────────────────────
-
-    @Override
-    public void render(Renderer renderer) {
-        // Rendered externally by EntityRenderer (DinghyRenderer)
-    }
 
     @Override
     public EntityType getType() {

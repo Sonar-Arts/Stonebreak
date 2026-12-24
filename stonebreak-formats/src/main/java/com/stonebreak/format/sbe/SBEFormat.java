@@ -86,9 +86,6 @@ public final class SBEFormat {
     /** Filename used for per-variant model overrides (under {@code variants/<name>/}) */
     public static final String VARIANT_MODEL_FILENAME = "model.omo";
 
-    /** File extension for source animation clips (input only) */
-    public static final String ANIMATION_EXTENSION = ".omanim";
-
     /** Prefix for embedded sound samples (1.4+): {@code sounds/<event>_<n>.<ext>}. */
     public static final String SOUNDS_DIR_PREFIX = "sounds/";
 
@@ -104,11 +101,6 @@ public final class SBEFormat {
         String trimmed = filePath.trim();
         if (!trimmed.toLowerCase().endsWith(FILE_EXTENSION)) return trimmed + FILE_EXTENSION;
         return trimmed;
-    }
-
-    public static boolean hasSBEExtension(String filePath) {
-        if (filePath == null || filePath.trim().isEmpty()) return false;
-        return filePath.trim().toLowerCase().endsWith(FILE_EXTENSION);
     }
 
     /** Returns the conventional ZIP entry path for a state's model override. */
@@ -347,18 +339,6 @@ public final class SBEFormat {
         /** True when this SBE embeds a character definition (1.7+). */
         public boolean hasCharacter() { return character != null; }
 
-        /** The typed extension {@code codec} reads. */
-        public <T> java.util.Optional<T> extension(com.openmason.engine.format.ext.FormatExtensionCodec<T> codec) {
-            return extensions.get(codec);
-        }
-
-        /** Copy with the {@code codec} extension set to {@code value} (null removes it). */
-        public <T> Document withExtension(com.openmason.engine.format.ext.FormatExtensionCodec<T> codec, T value) {
-            return withExtensions(extensions.with(codec, value));
-        }
-
-        public boolean hasStates() { return !states.isEmpty(); }
-        public boolean hasVariants() { return !variants.isEmpty(); }
 
         /** True when this SBE declares one or more sound bindings (1.4+). */
         public boolean hasSounds() { return sounds != null && !sounds.isEmpty(); }
@@ -434,9 +414,6 @@ public final class SBEFormat {
 
         /** Extensions written into the new file (#383). */
         public com.openmason.engine.format.ext.FormatExtensions getExtensions() { return extensions; }
-        public void setExtensions(com.openmason.engine.format.ext.FormatExtensions extensions) {
-            this.extensions = extensions != null ? extensions : com.openmason.engine.format.ext.FormatExtensions.EMPTY;
-        }
 
         public String getObjectPack() { return objectPack; }
         public void setObjectPack(String objectPack) { this.objectPack = objectPack != null ? objectPack : ""; }
@@ -454,16 +431,12 @@ public final class SBEFormat {
             states.add(new StateBinding(name, modelOverrideSource, clipSource));
         }
 
-        public void clearStates() { states.clear(); }
-
         public List<VariantBinding> getVariants() { return variants; }
 
         public void addVariant(String name, Path modelOverrideSource) {
             if (name == null) return;
             variants.add(new VariantBinding(name, modelOverrideSource));
         }
-
-        public void clearVariants() { variants.clear(); }
 
         public List<com.openmason.engine.format.sound.SoundSpec> getSounds() { return sounds; }
 

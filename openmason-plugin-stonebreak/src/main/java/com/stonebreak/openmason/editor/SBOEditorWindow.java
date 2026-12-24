@@ -177,15 +177,6 @@ public class SBOEditorWindow {
         fileDialogService.showOpenTargetAssetDialog(com.stonebreak.openmason.editor.StonebreakFileTypes.SBO, "block", this::loadFile);
     }
 
-    /** Show editor without prompting (for "still has unsaved file" reopen). */
-    public void show() {
-        visible.set(true);
-    }
-
-    public boolean isVisible() {
-        return visible.get();
-    }
-
     /**
      * Open a freshly written SBO without prompting — the exporter hands the
      * just-exported file straight to this editor so the export form acts as

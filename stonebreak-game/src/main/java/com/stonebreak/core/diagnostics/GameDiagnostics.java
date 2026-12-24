@@ -75,14 +75,6 @@ public final class GameDiagnostics {
         logger.debug("[GC] {} - Memory after GC: {}MB (freed {}{}MB)", context, afterGC, freed >= 0 ? "+" : "", freed);
     }
 
-    public static void reportAllocations() {
-        MemoryProfiler.getInstance().reportAllocations();
-    }
-
-    public static void printDetailedMemoryProfile() {
-        MemoryProfiler.getInstance().printDetailedMemoryInfo();
-    }
-
     /**
      * Toggles the F3 debug overlay.
      *

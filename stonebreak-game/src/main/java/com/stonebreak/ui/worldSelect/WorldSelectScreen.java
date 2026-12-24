@@ -5,7 +5,6 @@ import com.stonebreak.ui.worldSelect.managers.WorldStateManager;
 import com.stonebreak.ui.worldSelect.managers.WorldDiscoveryManager;
 import com.stonebreak.ui.worldSelect.handlers.WorldActionHandler;
 
-import java.util.List;
 
 /**
  * Simplified WorldSelectScreen implementation following SOLID principles.
@@ -82,20 +81,6 @@ public class WorldSelectScreen {
         } catch (RuntimeException e) {
             System.err.println("[WorldSelect] selection watcher failed: " + e);
         }
-    }
-
-    /**
-     * Creates a new world with the specified name and seed.
-     */
-    public boolean createNewWorld(String worldName, String seedText) {
-        return actionHandler.createNewWorld(worldName, seedText);
-    }
-
-    /**
-     * Loads a specific world by name.
-     */
-    public void loadWorld(String worldName) {
-        actionHandler.loadWorld(worldName);
     }
 
     // ===== DOCUMENT ACTIONS (#299) =====
@@ -221,54 +206,13 @@ public class WorldSelectScreen {
         return backupService;
     }
 
-    public void dispose() {
-        if (discoveryManager != null) discoveryManager.dispose();
-        if (backupService != null) backupService.shutdown();
-    }
-
     // ===== PUBLIC API (COMPATIBILITY) =====
-
-    /**
-     * Gets the list of available worlds.
-     */
-    public List<String> getWorldList() {
-        return stateManager.getWorldList();
-    }
-
-    /**
-     * Gets the currently selected world index.
-     */
-    public int getSelectedIndex() {
-        return stateManager.getSelectedIndex();
-    }
 
     /**
      * Gets the current scroll offset.
      */
     public int getScrollOffset() {
         return stateManager.getScrollOffset();
-    }
-
-    /**
-     * Opens the folder of the given world (or the worlds folder itself when null)
-     * in the OS file manager.
-     */
-    public void openWorldFolder(String worldName) {
-        actionHandler.openWorldFolder(worldName);
-    }
-
-    /**
-     * Starts a background backup of the named world into the backups folder.
-     */
-    public void backupWorld(String worldName) {
-        actionHandler.backupWorld(worldName);
-    }
-
-    /**
-     * Gets the currently hovered world index.
-     */
-    public int getHoveredIndex() {
-        return stateManager.getHoveredIndex();
     }
 
     // ===== CALLBACK HANDLERS =====
@@ -297,28 +241,6 @@ public class WorldSelectScreen {
 
     // ===== UTILITY METHODS =====
 
-    /**
-     * Gets display information for a specific world.
-     */
-    public String getWorldDisplayInfo(String worldName) {
-        return actionHandler.getWorldDisplayInfo(worldName);
-    }
-
-    /**
-     * Checks if a world with the given name exists.
-     */
-    public boolean worldExists(String worldName) {
-        return actionHandler.worldExists(worldName);
-    }
-
-    /**
-     * Resets the screen to its initial state.
-     */
-    public void reset() {
-        stateManager.reset();
-        refreshWorlds();
-    }
-
     // ===== COMPONENT ACCESS (FOR TESTING/DEBUGGING) =====
 
     /**
@@ -333,12 +255,5 @@ public class WorldSelectScreen {
      */
     public WorldDiscoveryManager getDiscoveryManager() {
         return discoveryManager;
-    }
-
-    /**
-     * Gets the action handler (for testing/debugging).
-     */
-    public WorldActionHandler getActionHandler() {
-        return actionHandler;
     }
 }

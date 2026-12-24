@@ -119,16 +119,6 @@ public class SBOBlockBridge {
     }
 
     /**
-     * Returns the name of the SBO state declared as default for a BlockType,
-     * or {@code null} if the SBO has no state variants. Convenience for the
-     * mesher when {@code Chunk.getBlockState(x,y,z)} returns {@code null}.
-     */
-    public String getDefaultStateName(BlockType blockType) {
-        SBOParseResult result = sboByBlockType.get(blockType);
-        return (result != null && result.hasStates()) ? result.defaultStateName() : null;
-    }
-
-    /**
      * The parsed animation clip for a BlockType's state, or {@code null} when
      * the state has no clip or it fails to decode (1.6+). Decoded lazily from
      * the embedded {@code .omanim} bytes and cached. The clip's tracks key by

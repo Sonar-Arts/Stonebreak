@@ -53,16 +53,6 @@ public final class SBTFormat {
     }
 
     /**
-     * Checks if a file path has the .sbt extension.
-     */
-    public static boolean hasSBTExtension(String filePath) {
-        if (filePath == null || filePath.trim().isEmpty()) {
-            return false;
-        }
-        return filePath.trim().toLowerCase().endsWith(FILE_EXTENSION);
-    }
-
-    /**
      * Texture type classification for Stonebreak textures.
      * Determines how the game engine registers and applies the texture.
      */

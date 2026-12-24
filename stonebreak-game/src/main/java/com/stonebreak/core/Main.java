@@ -17,7 +17,6 @@ import com.stonebreak.core.render.FrameRenderer;
 import com.stonebreak.input.InputHandler;
 import com.stonebreak.input.MenuInputRouter;
 import com.stonebreak.rendering.Renderer;
-import com.stonebreak.rendering.textures.BlockTextureArray;
 import com.openmason.engine.vram.VramPolicy;
 import com.stonebreak.world.World;
 
@@ -224,8 +223,7 @@ public class Main {
         inputHandler = new InputHandler(window.handle());
         inputRouter.setInputHandler(inputHandler);
 
-        BlockTextureArray textureAtlas = renderer.getBlockTextureArray();
-        Game.getInstance().initCoreComponents(renderer, textureAtlas, inputHandler, window);
+        Game.getInstance().initCoreComponents(renderer, inputHandler, window);
         Game.getInstance().setWindowDimensions(window.width(), window.height());
         profiler.takeSnapshot("after_game_init");
 

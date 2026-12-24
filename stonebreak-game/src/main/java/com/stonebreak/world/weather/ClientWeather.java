@@ -139,14 +139,6 @@ public final class ClientWeather implements AutoCloseable {
         return state.seconds();
     }
 
-    public WeatherMode mode() {
-        return state.mode();
-    }
-
-    public List<WeatherZone> zones() {
-        return state.zones();
-    }
-
     @Override
     public void close() {
         if (relief != null) relief.close();

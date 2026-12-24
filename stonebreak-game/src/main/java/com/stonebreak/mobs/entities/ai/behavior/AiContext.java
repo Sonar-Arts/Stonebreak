@@ -105,12 +105,6 @@ public final class AiContext {
         return players.playerPosition(targetId(), self(), playerScratch);
     }
 
-    /** Distance to {@link #targetPlayer()}, or {@link Float#MAX_VALUE} when there is none. */
-    public float distanceToTarget() {
-        Vector3d player = targetPlayer();
-        return player == null ? Float.MAX_VALUE : (float) self().distance(player);
-    }
-
     /**
      * Turns the mob toward {@link #targetPlayer()} without moving it.
      *
@@ -156,16 +150,6 @@ public final class AiContext {
     /** Lands a blow from this mob on {@link #targetPlayer()}; see {@link PlayerLocator#hurtPlayer}. */
     public boolean hurtTarget(float amount, float knockback) {
         return players.hurtPlayer(targetId(), self(), amount, knockback);
-    }
-
-    /**
-     * Writes the direction {@link #targetPlayer()} is looking into {@code out}; see
-     * {@link PlayerLocator#playerLook}.
-     *
-     * @return {@code out}, or {@code null} when that is not known
-     */
-    public Vector3f targetLook(Vector3f out) {
-        return players.playerLook(targetId(), self(), out);
     }
 
     /** The players this mob can perceive. */

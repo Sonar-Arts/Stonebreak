@@ -18,22 +18,12 @@ import com.stonebreak.world.operations.WorldConfiguration;
  */
 @Deprecated
 public class HeightMapGenerator implements SurfaceHeights {
-    private static final int CHUNK_SIZE = WorldConfiguration.CHUNK_SIZE;
     private static final int SEA_LEVEL = StandardTerrain.SEA_LEVEL;
 
     private final DistilledShape shape;
 
     public HeightMapGenerator(NoiseRouter noise) {
         this.shape = noise.shape();
-    }
-
-    public DistilledShape shape() {
-        return shape;
-    }
-
-    /** Debug view of the large-scale shape: the column without its block-space detail fuzz. */
-    public int baseHeight(int x, int z) {
-        return shapedHeight(x, z);
     }
 
     /** Elevation without surface detail (debug + biome temperature). */
@@ -85,32 +75,6 @@ public class HeightMapGenerator implements SurfaceHeights {
     /** True for subclasses: they supply heights; the seed's shape only supplies the fields. */
     private boolean isHeightOracle() {
         return getClass() != HeightMapGenerator.class;
-    }
-
-    /**
-     * Fills a 16x16 final-height grid for the given chunk, indexed [x*16+z]. Values match
-     * {@link #generateHeight} exactly.
-     */
-    public void populateChunkHeights(int chunkX, int chunkZ, int[] out) {
-        DistilledShape.Column[] cols = new DistilledShape.Column[CHUNK_SIZE * CHUNK_SIZE];
-        shape.fill(chunkX * CHUNK_SIZE, chunkZ * CHUNK_SIZE, CHUNK_SIZE, CHUNK_SIZE, 1, cols);
-        for (int i = 0; i < cols.length; i++) {
-            out[i] = cols[i].height;
-        }
-    }
-
-    /**
-     * Fills a 16x16 final-height grid AND the co-located water plane the cave
-     * carvers guard against. Indices match {@link #populateChunkHeights}.
-     */
-    public void populateChunkHeights(int chunkX, int chunkZ, int[] out, int[] outWaterLevels) {
-        populateChunkHeights(chunkX, chunkZ, out);
-        if (outWaterLevels == null) {
-            return;
-        }
-        for (int i = 0; i < out.length; i++) {
-            outWaterLevels[i] = waterLevelFor(out[i]);
-        }
     }
 
     /**

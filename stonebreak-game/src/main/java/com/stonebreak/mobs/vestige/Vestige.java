@@ -9,8 +9,6 @@ import com.stonebreak.mobs.entities.ai.MobAI;
 import com.stonebreak.mobs.entities.ai.behavior.PlayerLocator;
 import com.stonebreak.mobs.entities.ai.nav.Steering;
 import com.stonebreak.mobs.entities.status.StatusEffectType;
-import com.stonebreak.player.Player;
-import com.stonebreak.rendering.Renderer;
 import com.stonebreak.fx.Fx;
 import com.stonebreak.world.World;
 import org.joml.Vector3dc;
@@ -82,7 +80,6 @@ public class Vestige extends LivingEntity {
         this.shade = new ShadeColumns(world);
         this.cover = new CoverFinder(world, shade);
         this.senses = new VestigeSenses(this, PlayerLocator.ofWorld(this), shade);
-        this.interactionRange = 2.5f;
         this.mobAI = new MobAI(this, new Steering(this, ROTATION_SPEED, 0f, 0f),
                 new VestigeDissolveBehavior(this),
                 new VestigeDawnRetreatBehavior(this),
@@ -329,11 +326,6 @@ public class Vestige extends LivingEntity {
         return dissolving ? 0 : 15;
     }
 
-    @Override
-    public void onInteract(Player player) {
-        // Nothing to say to a vestige.
-    }
-
     /**
      * A thick, slow smokescreen a body could vanish into: the decoys' smoke puff (an FX,
      * Stonebreak#441), thrown several times over the body's height and spread.
@@ -348,11 +340,6 @@ public class Vestige extends LivingEntity {
     /** The smoke a vestige vanishes into (the Illusionist decoys' puff). */
     private static final String SMOKE_FX =
             com.stonebreak.player.combat.illusionist.MirroredDeceitAbility.SMOKE_FX;
-
-    @Override
-    public void render(Renderer renderer) {
-        // Rendering handled by EntityRenderer
-    }
 
     @Override
     public EntityType getType() {

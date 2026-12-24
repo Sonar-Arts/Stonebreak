@@ -35,8 +35,6 @@ public abstract class LivingEntity extends Entity {
 
     // Movement and behavior
     protected float moveSpeed;
-    protected float turnSpeed;
-    protected Vector3f targetDirection;
     protected boolean isMoving;
 
     // Physical properties
@@ -81,10 +79,6 @@ public abstract class LivingEntity extends Entity {
     /** Appearance variant rendered from the SBE asset (case-insensitive). */
     protected String textureVariant = "Default";
 
-    // Interaction system
-    protected float interactionRange;
-    protected long lastInteractionTime;
-    private static final float INTERACTION_COOLDOWN = 1.0f; // 1 second between interactions
 
     /**
      * Optional per-enemy stealth awareness (sight/sound detection driving UNAWARE/SUSPICIOUS/
@@ -103,17 +97,12 @@ public abstract class LivingEntity extends Entity {
         this.maxHealth = type.getMaxHealth();
         this.health = maxHealth;
         this.moveSpeed = type.getMoveSpeed();
-        this.turnSpeed = 90.0f; // Default turn speed in degrees per second
         this.width = type.getWidth();
         this.height = type.getHeight();
         this.length = type.getLength();
         this.legHeight = type.getLegHeight();
 
-        // Initialize state
-        this.targetDirection = new Vector3f(0, 0, 0);
         this.isMoving = false;
-        this.interactionRange = 3.0f;
-        this.lastInteractionTime = 0;
         this.footsteps = hasFootsteps() ? MobSounds.forEntity(world, this) : null;
     }
 
@@ -248,25 +237,6 @@ public abstract class LivingEntity extends Entity {
     /** @return whether the hit counted (see {@link LivingEntityCombat#damage}) */
     public boolean damage(float amount, DamageSource source) {
         return damage(amount, source, null, true);
-    }
-
-    /**
-     * Damage of an explicit {@link DamageType} (e.g. a weapon's), resisted per {@link EntityType#resistance}.
-     *
-     * @return whether the hit counted (see {@link LivingEntityCombat#damage})
-     */
-    public boolean damage(float amount, DamageSource source, DamageType type) {
-        return damage(amount, source, type, null, true);
-    }
-
-    /**
-     * A melee hit with the item {@code weaponId}: invulnerability after it only blocks that
-     * same weapon, so switching weapons lands a fresh hit.
-     *
-     * @return whether the hit counted (see {@link LivingEntityCombat#damage})
-     */
-    public boolean damage(float amount, DamageSource source, DamageType type, int weaponId) {
-        return damage(amount, source, type, weaponId, null, true);
     }
 
     /**
@@ -419,21 +389,9 @@ public abstract class LivingEntity extends Entity {
         return statusEffects.isRooted();
     }
 
-    /** Multiplier applied to incoming damage; {@code 1.0} with no Armor Break active, higher otherwise. */
-    public float getArmorBreakDamageMultiplier() {
-        return statusEffects.armorBreakDamageMultiplier();
-    }
-
     /**
-     * Combined multiplier applied to all incoming damage: Armor Break composed with Exposed
-     * (multiplicative across the two debuff types, max-of-magnitude within each).
-     */
-    public float getIncomingDamageMultiplier() {
-        return getIncomingDamageMultiplier(DamageSource.UNKNOWN);
-    }
-
-    /**
-     * Source-aware variant of {@link #getIncomingDamageMultiplier()}: magical sources are
+     * Combined multiplier applied to incoming damage from {@code source}: Armor Break composed with Exposed
+     * (multiplicative across the two debuff types, max-of-magnitude within each); magical sources are
      * additionally amplified by any active Amplified debuff. Pure — Spellmarked consumption
      * (a mutation) happens separately in {@link #damage}.
      */
@@ -490,11 +448,11 @@ public abstract class LivingEntity extends Entity {
     /** Puts this entity into the Bewildered panic state for {@code duration} seconds. */
     public void setBewildered(float duration) { combat.setBewildered(duration); }
 
-    /** True while this entity is panicked (Fracture at full Doubt). */
-    public boolean isBewildered() { return combat.isBewildered(); }
-
     /** Names an entity this one should attack next, overriding normal AI target selection. */
     public void setForcedAttackTarget(LivingEntity target) { combat.setForcedAttackTarget(target); }
+
+    /** True while this entity is panicked (Fracture at full Doubt). */
+    public boolean isBewildered() { return combat.isBewildered(); }
 
     /** The forced attack target set by Fracture, or null. */
     public LivingEntity getForcedAttackTarget() { return combat.getForcedAttackTarget(); }
@@ -506,67 +464,11 @@ public abstract class LivingEntity extends Entity {
     public boolean isAllyOf(LivingEntity other) { return other != null && other.getType() == getType(); }
 
     /**
-     * Makes the entity face a specific direction, honoring the entity type's
-     * model yaw offset so all rotation paths (AI steering, awareness pursuit)
-     * agree on which way the model points.
-     */
-    public void faceDirection(Vector3f direction, float deltaTime) {
-        locomotion.faceDirection(direction, deltaTime);
-    }
-
-    /**
      * The world-space horizontal direction this entity's model front points,
-     * derived from the current yaw and the type's model yaw offset. The inverse
-     * of {@link #faceDirection}; used by sight cones and any forward probing.
+     * derived from the current yaw and the type's model yaw offset. Used by sight cones and any forward probing.
      */
     public Vector3f getForwardDirection() {
         return locomotion.forwardDirection();
-    }
-
-    /**
-     * Checks if the entity can interact with a player.
-     */
-    public boolean canInteractWith(Player player) {
-        if (!alive || player == null) return false;
-
-        double distance = position.distance(player.getPosition());
-        long currentTime = System.currentTimeMillis();
-
-        return distance <= interactionRange &&
-               (currentTime - lastInteractionTime) >= (INTERACTION_COOLDOWN * 1000);
-    }
-
-    /**
-     * Handles interaction with a player.
-     */
-    public void interact(Player player) {
-        if (!canInteractWith(player)) return;
-
-        lastInteractionTime = System.currentTimeMillis();
-        onInteract(player);
-    }
-
-    /**
-     * Gets a random direction for wandering behavior.
-     */
-    protected Vector3f getRandomDirection() {
-        return LivingEntityLocomotion.randomDirection();
-    }
-
-    /**
-     * Checks if the entity can move to a specific position.
-     * This method performs collision detection starting from the very bottom of the entity's legs.
-     */
-    public boolean canMoveTo(Vector3dc targetPosition) {
-        return locomotion.canMoveTo(targetPosition);
-    }
-
-    /**
-     * Checks if the entity can move to a specific position while avoiding flowers.
-     * This method is specifically for cows and other passive mobs that should avoid trampling flowers.
-     */
-    public boolean canMoveToAvoidingFlowers(Vector3dc targetPosition) {
-        return locomotion.canMoveToAvoidingFlowers(targetPosition);
     }
 
     /**
@@ -600,11 +502,6 @@ public abstract class LivingEntity extends Entity {
     }
 
     // Abstract methods that must be implemented by subclasses
-
-    /**
-     * Called when the player interacts with this entity.
-     */
-    public abstract void onInteract(Player player);
 
     /**
      * Called when the entity takes damage.
@@ -793,10 +690,7 @@ public abstract class LivingEntity extends Entity {
 
     // Getters
     public float getMoveSpeed() { return moveSpeed; }
-    public float getTurnSpeed() { return turnSpeed; }
     public boolean isMoving() { return isMoving; }
-    public float getInteractionRange() { return interactionRange; }
-    public Vector3f getTargetDirection() { return new Vector3f(targetDirection); }
     public float getLegHeight() { return legHeight; }
 
     /**
@@ -837,11 +731,6 @@ public abstract class LivingEntity extends Entity {
     /** The heading, in degrees, the renderer turns this entity's model to. */
     protected float modelYaw() { return rotation.y; }
 
-    // Setters
-    public void setMoveSpeed(float moveSpeed) { this.moveSpeed = moveSpeed; }
-    public void setTurnSpeed(float turnSpeed) { this.turnSpeed = turnSpeed; }
-    public void setInteractionRange(float range) { this.interactionRange = range; }
-    public void setTargetDirection(Vector3f direction) { this.targetDirection.set(direction); }
 
     /**
      * Enumeration of damage sources for damage handling.

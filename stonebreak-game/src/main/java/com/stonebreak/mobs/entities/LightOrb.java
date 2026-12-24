@@ -11,7 +11,6 @@ import com.stonebreak.fx.HeldFx;
 import com.stonebreak.mobs.entities.runes.LightOrbFollow;
 import com.stonebreak.mobs.entities.runes.RuneSpellFx;
 import com.stonebreak.player.combat.magic.runes.RuneType;
-import com.stonebreak.rendering.Renderer;
 import com.stonebreak.world.World;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
@@ -341,11 +340,6 @@ public class LightOrb extends Entity {
     @Override
     public boolean despawnsWhenFar() {
         return false;
-    }
-
-    @Override
-    public void render(Renderer renderer) {
-        // Drawn by its FX alone (EntityRenderer skips it).
     }
 
     @Override

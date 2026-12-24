@@ -7,8 +7,6 @@ import com.stonebreak.mobs.entities.EntityType;
 import com.stonebreak.mobs.entities.LivingEntity;
 import com.stonebreak.mobs.entities.ai.MobAI;
 import com.stonebreak.mobs.entities.ai.nav.Steering;
-import com.stonebreak.player.Player;
-import com.stonebreak.rendering.Renderer;
 import com.stonebreak.util.DropUtil;
 import com.stonebreak.world.World;
 import org.joml.Vector3dc;
@@ -34,10 +32,6 @@ public class VultureChick extends LivingEntity {
     /** The nest it sits in; null for one spawned by command. */
     public void setHome(VultureHome home) {
         this.home = home;
-    }
-
-    public VultureHome home() {
-        return home;
     }
 
     /** The nest it goes by: its own, or for a chick without one the spot it sits on. */
@@ -85,11 +79,6 @@ public class VultureChick extends LivingEntity {
     }
 
     @Override
-    public void render(Renderer renderer) {
-        // Rendering handled by EntityRenderer.
-    }
-
-    @Override
     public EntityType getType() {
         return EntityType.DIRE_VULTURE_CHICK;
     }
@@ -98,11 +87,6 @@ public class VultureChick extends LivingEntity {
     @Override
     public boolean isPersistent() {
         return false;
-    }
-
-    @Override
-    public void onInteract(Player player) {
-        // Hungry, not friendly.
     }
 
     @Override

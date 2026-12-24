@@ -25,12 +25,8 @@ public final class PlayerLooks {
     public static final String HAIR_MOUNT = "hair";
     public static final String ACCESSORY_MOUNT = "accessory";
 
-    public static final String HAT_SOCKET = Clothing.HAT_SOCKET;
     public static final String HAIR_SOCKET = "Hair";
-    public static final String ACCESSORY_SOCKET = Clothing.EARRING_SOCKET;
     public static final String NO_HAT_ID = CosmeticCatalog.NONE;
-    public static final String NO_HAIR_ID = CosmeticCatalog.NONE;
-    public static final String NO_ACCESSORY_ID = CosmeticCatalog.NONE;
 
     /**
      * A cosmetic, the appearance variant to wear it in, and its host socket; the None option has
@@ -220,10 +216,6 @@ public final class PlayerLooks {
 
     static void applyHair(BodyMounts mounts, String id) {
         applyOption(mounts, HAIR_MOUNT, hairOptionFor(id));
-    }
-
-    static void applyAccessory(BodyMounts mounts, String id) {
-        applyOption(mounts, ACCESSORY_MOUNT, accessoryOptionFor(id));
     }
 
     /** Clears only this slot, including when its asset cannot be loaded. */

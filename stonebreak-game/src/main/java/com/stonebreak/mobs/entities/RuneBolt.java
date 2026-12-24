@@ -11,7 +11,6 @@ import com.stonebreak.mobs.entities.runes.RuneSpellFx;
 import com.stonebreak.player.combat.magic.runes.RuneEffect;
 import com.stonebreak.player.combat.magic.runes.RuneType;
 import com.stonebreak.player.combat.magic.runes.SpellStep;
-import com.stonebreak.rendering.Renderer;
 import com.stonebreak.world.World;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
@@ -321,11 +320,6 @@ public class RuneBolt extends Entity {
     @Override
     public boolean isPersistent() {
         return false;
-    }
-
-    @Override
-    public void render(Renderer renderer) {
-        // Drawn by the entity renderer (GlowCubeRenderer).
     }
 
     @Override

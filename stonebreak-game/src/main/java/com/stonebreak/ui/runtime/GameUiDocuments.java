@@ -9,10 +9,7 @@ import com.openmason.engine.ui.assets.export.UiExportService;
 import com.openmason.engine.ui.assets.AssetSource;
 import com.openmason.engine.ui.assets.HostCompatibility;
 import com.openmason.engine.ui.masonry.MasonryUI;
-import com.openmason.engine.ui.runtime.UiDocumentInstance;
 import com.stonebreak.assets.GameAssets;
-import com.stonebreak.core.Game;
-import com.stonebreak.core.GameState;
 import com.openmason.engine.ui.runtime.UiRuntimeDiagnostic;
 import com.openmason.engine.ui.runtime.binding.UiActivation;
 import com.openmason.engine.ui.runtime.binding.UiActivationException;
@@ -58,26 +55,10 @@ public final class GameUiDocuments {
     private GameUiDocuments() {
     }
 
-    /** A view of an exported screen, resolving shared rows through the packaged root and {@code packs}. */
-    public static UiDocumentView open(SbuiArchive sbui, Map<String, Path> packs, Supplier<Typeface> typeface,
-                                      Map<String, UiPaintHost.UiDrawProvider> providers) throws IOException {
-        return UiDocuments.open(sbui, GameUiAssets.sources(packs), MTextureRegistry.cache(), typeface, providers);
-    }
-
     /** A view of an authoring document (dev and tests): embedded rows plus the packaged root. */
     public static UiDocumentView open(OmuiArchive omui, Supplier<Typeface> typeface,
                                       Map<String, UiPaintHost.UiDrawProvider> providers) throws IOException {
         return UiDocuments.open(omui, GameUiAssets.sources(Map.of()), MTextureRegistry.cache(), typeface, providers);
-    }
-
-    /**
-     * A view of an authoring document whose shared rows resolve through {@code projectSources}
-     * first (the UI editor's project, #293), then the packaged root.
-     */
-    public static UiDocumentView open(OmuiArchive omui, List<AssetSource> projectSources, Supplier<Typeface> typeface,
-                                      Map<String, UiPaintHost.UiDrawProvider> providers) throws IOException {
-        List<AssetSource> sources = UiDocuments.withFallback(projectSources, GameUiAssets.sources(Map.of()));
-        return UiDocuments.open(omui, sources, MTextureRegistry.cache(), typeface, providers);
     }
 
     /** Reads {@code .sbui} or {@code .omui} from disk. */
@@ -325,15 +306,6 @@ public final class GameUiDocuments {
     }
 
     /**
-     * Connects an open view to {@code host}: bindings, Lua/graph host calls and their lifetime go
-     * through one scope that closes with the view. The game passes {@link GameUiHost}; the editor
-     * preview a {@code FixtureHost}. Prefer {@link #scripts}, which also runs code-behind.
-     */
-    public static UiDocumentView bind(UiDocumentView view, UiHost host, UiConverters converters) {
-        return UiDocuments.bind(view, host, converters);
-    }
-
-    /**
      * Binds {@code view} to {@code host} (when given) and runs its Lua code-behind (#292): the
      * scripts' converters come first, then {@code fallback}. The runtime closes with the view.
      */
@@ -375,37 +347,12 @@ public final class GameUiDocuments {
     }
 
     /**
-     * Re-reads {@code file} into {@code view}, keeping instance state of surviving elements, then
-     * hot-swaps its code-behind (a module that no longer compiles keeps the previous version).
-     */
-    public static UiDocumentInstance.ReloadReport reload(UiDocumentView view, Path file) throws IOException {
-        return UiDocuments.reload(view, file);
-    }
-
-    /**
-     * One host frame of a document (#295): the {@code game} clock advances only while gameplay
-     * runs, so clips on it freeze under the pause menu, while the UI clock (and with it every
-     * transition, tween and UI clip) always advances by the unscaled frame time {@code dt}.
-     *
-     * @param gameRunning false while gameplay is paused or not in a world
-     */
-    public static void frame(UiDocumentView view, double dt, boolean gameRunning) {
-        frame(view, dt, gameRunning ? dt : 0);
-    }
-
-    /**
      * One host frame with separate clocks: {@code uiDt} for the {@code ui} clock and scripts,
      * {@code gameDt} (simulation time stepped this frame, {@link UiFrameClock#gameDt()}) for the
      * {@code game} clock.
      */
     public static void frame(UiDocumentView view, double uiDt, double gameDt) {
         UiDocuments.frame(view, uiDt, gameDt);
-    }
-
-    /** True while gameplay advances (in a world and not paused): what {@link #frame}'s game clock follows. */
-    public static boolean gameRunning() {
-        Game game = Game.getInstance();
-        return game != null && game.getState() == GameState.PLAYING && !game.isPaused();
     }
 
     /**

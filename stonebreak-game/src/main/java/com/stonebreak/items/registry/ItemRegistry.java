@@ -133,11 +133,6 @@ public final class ItemRegistry {
         return Collections.unmodifiableCollection(byObjectId.values());
     }
 
-    public boolean contains(String objectId) {
-        ensureLoaded();
-        return byObjectId.containsKey(objectId);
-    }
-
     public int size() {
         ensureLoaded();
         return byObjectId.size();
@@ -177,10 +172,6 @@ public final class ItemRegistry {
             SBOParseResult sboData
     ) {
         public int numericId() { return properties.numericId(); }
-        public int atlasX() { return properties.atlasX(); }
-        public int atlasY() { return properties.atlasY(); }
-        public int maxStackSize() { return properties.maxStackSize(); }
-        public String category() { return properties.categoryOrDefault(); }
 
         /** Raw OMT bytes for the item's default texture (decode with OMTReader). */
         public byte[] omtBytes() { return sboData.embeddedOmtBytes(); }

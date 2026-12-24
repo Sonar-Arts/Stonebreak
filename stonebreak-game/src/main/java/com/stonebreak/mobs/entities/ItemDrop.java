@@ -2,7 +2,6 @@ package com.stonebreak.mobs.entities;
 
 import com.stonebreak.items.ItemType;
 import com.stonebreak.items.ItemStack;
-import com.stonebreak.rendering.Renderer;
 import com.stonebreak.world.World;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
@@ -208,15 +207,6 @@ public class ItemDrop extends Entity {
         }
     }
     
-    /**
-     * Item drops don't render themselves directly - they use the DropRenderer system.
-     */
-    @Override
-    public void render(Renderer renderer) {
-        // Rendering is handled by DropRenderer in the rendering pipeline
-        // This method is kept for Entity interface compliance but is not used
-    }
-    
     @Override
     public EntityType getType() {
         return EntityType.ITEM_DROP;
@@ -236,92 +226,8 @@ public class ItemDrop extends Entity {
         return itemStack != null ? itemStack.asItemType() : null;
     }
     
-    /**
-     * Gets the count of items in this drop.
-     */
-    public int getCount() {
-        return itemStack != null ? itemStack.getCount() : 0;
-    }
-    
     public float getDespawnTimer() { return despawnTimer; }
     public void setDespawnTimer(float timer) { this.despawnTimer = timer; }
-
-    /**
-     * Gets the remaining despawn time in seconds.
-     */
-    public float getRemainingTime() {
-        return despawnTimer;
-    }
-    
-    /**
-     * Checks if this drop can be picked up by a player at the given position.
-     */
-    public boolean canPickup(Vector3dc playerPosition) {
-        return position.distance(playerPosition) <= PICKUP_RANGE;
-    }
-    
-    /**
-     * Attempts to pick up this drop and add it to a player's inventory.
-     * Returns true if successful, false if inventory is full or other issues.
-     */
-    public boolean pickup(com.stonebreak.player.Player player) {
-        if (player == null || !alive) {
-            return false;
-        }
-        
-        com.stonebreak.items.Inventory inventory = player.getInventory();
-        if (inventory == null) {
-            return false;
-        }
-        
-        // Create ItemStack using the original item (preserves ItemType/BlockType distinction + SBO state)
-        com.stonebreak.items.ItemStack itemStack = new com.stonebreak.items.ItemStack(this.itemStack.getItem(), stackCount, this.itemStack.getState());
-
-        // Try to add to inventory
-        if (inventory.addItem(itemStack)) {
-            // Successfully picked up - play sound and mark as dead
-            com.stonebreak.core.Game game = com.stonebreak.core.Game.getInstance();
-            if (game != null) {
-                com.openmason.engine.audio.SoundSystem soundSystem = game.getSoundSystem();
-                if (soundSystem != null) {
-                    soundSystem.playSound("blockpickup");
-                }
-            }
-            alive = false;
-            return true;
-        }
-        
-        return false; // Inventory was full
-    }
-    
-    /**
-     * Attempts to merge this drop with another item drop of the same type.
-     * Returns true if successful, false if they can't be merged.
-     */
-    public boolean mergeWith(ItemDrop other) {
-        if (other == null || !other.isAlive() || !this.isAlive()) {
-            return false;
-        }
-        
-        if (this.itemStack.canStackWith(other.itemStack)) {
-            int totalCount = this.itemStack.getCount() + other.itemStack.getCount();
-            int maxStack = this.itemStack.getMaxStackSize();
-            
-            if (totalCount <= maxStack) {
-                // Merge completely
-                this.itemStack.setCount(totalCount);
-                other.alive = false;
-                return true;
-            } else {
-                // Partial merge
-                this.itemStack.setCount(maxStack);
-                other.itemStack.setCount(totalCount - maxStack);
-                return true;
-            }
-        }
-        
-        return false;
-    }
     
     /**
      * Merges nearby drops of the same item AND state into this one (#372) — see
@@ -396,13 +302,6 @@ public class ItemDrop extends Entity {
     /** Extend the pickup lock-out (a deliberate toss must not be instantly re-collected). */
     public void setPickupDelay(float seconds) {
         this.pickupDelay = seconds;
-    }
-
-    /**
-     * Factory method to create a simple item drop from item type and count.
-     */
-    public static ItemDrop createDrop(World world, Vector3dc position, ItemType itemType, int count) {
-        return new ItemDrop(world, position, itemType, count);
     }
 
     public float getHoverPhase() {

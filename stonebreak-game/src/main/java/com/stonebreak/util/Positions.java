@@ -17,13 +17,6 @@ public final class Positions {
         return (long) Math.floor(v);
     }
 
-    /** Squared horizontal (XZ) distance between two world positions. */
-    public static double horizontalDistanceSquared(Vector3dc a, Vector3dc b) {
-        double dx = a.x() - b.x();
-        double dz = a.z() - b.z();
-        return dx * dx + dz * dz;
-    }
-
     /**
      * {@code to - from} as a float vector: a direction or offset between two nearby world positions
      * (exact enough for anything within a few thousand blocks of each other, wherever they are).

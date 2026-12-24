@@ -5,8 +5,8 @@ package com.stonebreak.world.fastlod;
  * independently of the LOD distance slider (which only sets how far the ring
  * goes): level {@code Lk} (cells of {@code 2^k} blocks) is allowed once a node
  * is at least {@code 2^k × blocksPerCell} blocks away, so a cell never spans
- * more than a fixed angle on screen — about {@link #worstCellPixels()} pixels
- * at 1080p with a 70° vertical FOV.
+ * more than a fixed angle on screen (measured
+ * at 1080p with a 70° vertical FOV).
  *
  * <p>Measured with the FastLOD ring lab (2026-10-03, render distance 8, LOD
  * distance 48): estimated LOD VRAM in use goes 5.4 / 7.8 / 13.8 / 20.6 MiB from LOW to
@@ -69,11 +69,6 @@ public enum FastLodQuality {
      */
     public boolean drawsTrees(FastLodLevel level) {
         return level.index() <= treeLevel;
-    }
-
-    /** Worst on-screen cell height in pixels at 1080p / 70° vertical FOV. */
-    public double worstCellPixels() {
-        return 540.0 / Math.tan(Math.toRadians(35)) / blocksPerCell;
     }
 
     /** Parses a persisted name; unknown or null values give {@link #DEFAULT}. */

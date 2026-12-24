@@ -145,13 +145,6 @@ public class EntityCollision {
     }
 
     /**
-     * Checks if an entity is in water.
-     */
-    public boolean isInWater(Entity entity) {
-        return EntityWaterPhysics.submersion(world, entity) > 0.0f;
-    }
-
-    /**
      * One physics tick for an entity: water (buoyancy and the current) or gravity, the swept move,
      * ground friction. Records the entity's submersion (measured before the move).
      */

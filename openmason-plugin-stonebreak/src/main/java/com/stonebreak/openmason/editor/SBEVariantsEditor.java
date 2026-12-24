@@ -144,8 +144,6 @@ public final class SBEVariantsEditor implements AutoCloseable {
         return duplicates;
     }
 
-    public boolean hasRows() { return !rows.isEmpty(); }
-
     // ========================================================================
     // Rendering
     // ========================================================================

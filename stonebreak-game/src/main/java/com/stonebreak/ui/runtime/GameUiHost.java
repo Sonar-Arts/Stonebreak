@@ -1370,11 +1370,6 @@ public final class GameUiHost {
         }
 
         @Override
-        public float menuScale() {
-            return Settings.getInstance().getUiScale();
-        }
-
-        @Override
         public String mainMenuChoose(int index) {
             var menu = mainMenu();
             if (menu == null) {

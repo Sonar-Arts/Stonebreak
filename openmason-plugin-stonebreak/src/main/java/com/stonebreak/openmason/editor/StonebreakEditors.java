@@ -189,9 +189,4 @@ public final class StonebreakEditors {
     private <T> T find(Class<T> type) {
         return services.find(type).orElse(null);
     }
-
-    /** For tests: the action wiring, as menus see it. */
-    AssetExportMenuActions actions() {
-        return actions;
-    }
 }

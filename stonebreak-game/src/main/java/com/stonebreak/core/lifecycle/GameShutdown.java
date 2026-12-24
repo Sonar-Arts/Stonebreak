@@ -68,18 +68,6 @@ public final class GameShutdown {
             logger.warn("Interrupted while waiting for world update executor shutdown");
         }
 
-        cleanupStaticResources();
-
         logger.debug("Game cleanup completed");
-    }
-
-    private static void cleanupStaticResources() {
-        try {
-            logger.debug("Shutting down MMS API...");
-            com.stonebreak.world.chunk.api.mightyMesh.MmsAPI.shutdown();
-        } catch (Exception e) {
-            logger.error("Error shutting down MMS API", e);
-        }
-
     }
 }

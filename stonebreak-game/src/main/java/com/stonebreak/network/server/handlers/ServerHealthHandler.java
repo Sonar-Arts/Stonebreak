@@ -290,11 +290,6 @@ public final class ServerHealthHandler {
         sp.send(new PlayerKnockbackS2C(dx / len * speed, KNOCKBACK_LIFT, dz / len * speed), false);
     }
 
-    /** Heals a living player (food, lifesteal); returns what was restored. */
-    public float heal(ServerPlayer sp, float amount) {
-        return sp.isDead() ? 0f : sp.vitals().heal(amount);
-    }
-
     /**
      * The player dies where the server holds them: dead before anything else (no pickups, no
      * mob attention), out of any vehicle, and the inventory the server holds is scattered at the

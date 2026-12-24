@@ -5,7 +5,6 @@ import com.stonebreak.mobs.entities.EntityType;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.joml.Vector3f;
-import org.joml.Vector3fc;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -69,12 +68,6 @@ public final class EntityData {
             return this;
         }
 
-        /** Float convenience (widened exactly); prefer {@link #position(Vector3dc)}. */
-        public Builder position(Vector3fc position) {
-            this.position = new Vector3d(position);
-            return this;
-        }
-
         public Builder position(Vector3dc position) {
             this.position = new Vector3d(position);
             return this;
@@ -132,19 +125,16 @@ public final class EntityData {
      * Specialized builder for BlockDrop entities.
      */
     public static class BlockDropData {
-        private final EntityData baseData;
         private final BlockType blockType;
         private final float despawnTimer;
         private final int stackCount;
 
-        public BlockDropData(EntityData baseData, BlockType blockType, float despawnTimer, int stackCount) {
-            this.baseData = baseData;
+        public BlockDropData(BlockType blockType, float despawnTimer, int stackCount) {
             this.blockType = blockType;
             this.despawnTimer = despawnTimer;
             this.stackCount = stackCount;
         }
 
-        public EntityData getBaseData() { return baseData; }
         public BlockType getBlockType() { return blockType; }
         public float getDespawnTimer() { return despawnTimer; }
         public int getStackCount() { return stackCount; }
@@ -154,7 +144,7 @@ public final class EntityData {
             BlockType blockType = (BlockType) customData.get("blockType");
             float despawnTimer = (float) customData.getOrDefault("despawnTimer", 300.0f);
             int stackCount = (int) customData.getOrDefault("stackCount", 1);
-            return new BlockDropData(entityData, blockType, despawnTimer, stackCount);
+            return new BlockDropData(blockType, despawnTimer, stackCount);
         }
     }
 
@@ -162,34 +152,27 @@ public final class EntityData {
      * Specialized builder for Cow entities.
      */
     public static class CowData {
-        private final EntityData baseData;
         private final String textureVariant;
         private final boolean canBeMilked;
         private final float milkRegenTimer;
-        private final String aiState;
 
-        public CowData(EntityData baseData, String textureVariant, boolean canBeMilked,
-                      float milkRegenTimer, String aiState) {
-            this.baseData = baseData;
+        public CowData(String textureVariant, boolean canBeMilked,
+                      float milkRegenTimer) {
             this.textureVariant = textureVariant;
             this.canBeMilked = canBeMilked;
             this.milkRegenTimer = milkRegenTimer;
-            this.aiState = aiState;
         }
 
-        public EntityData getBaseData() { return baseData; }
         public String getTextureVariant() { return textureVariant; }
         public boolean canBeMilked() { return canBeMilked; }
         public float getMilkRegenTimer() { return milkRegenTimer; }
-        public String getAiState() { return aiState; }
 
         public static CowData fromCustomData(EntityData entityData) {
             Map<String, Object> customData = entityData.getCustomData();
             String textureVariant = (String) customData.getOrDefault("textureVariant", "default");
             boolean canBeMilked = (boolean) customData.getOrDefault("canBeMilked", true);
             float milkRegenTimer = (float) customData.getOrDefault("milkRegenTimer", 0.0f);
-            String aiState = (String) customData.getOrDefault("aiState", "IDLE");
-            return new CowData(entityData, textureVariant, canBeMilked, milkRegenTimer, aiState);
+            return new CowData(textureVariant, canBeMilked, milkRegenTimer);
         }
     }
 
@@ -197,16 +180,14 @@ public final class EntityData {
      * Specialized builder for ItemDrop entities.
      */
     public static class ItemDropData {
-        private final EntityData baseData;
         private final int itemId;
         private final boolean isBlockType;
         private final int itemCount;
         private final float despawnTimer;
         private final int stackCount;
 
-        public ItemDropData(EntityData baseData, int itemId, boolean isBlockType,
+        public ItemDropData(int itemId, boolean isBlockType,
                            int itemCount, float despawnTimer, int stackCount) {
-            this.baseData = baseData;
             this.itemId = itemId;
             this.isBlockType = isBlockType;
             this.itemCount = itemCount;
@@ -214,7 +195,6 @@ public final class EntityData {
             this.stackCount = stackCount;
         }
 
-        public EntityData getBaseData() { return baseData; }
         public int getItemId() { return itemId; }
         public boolean isBlockType() { return isBlockType; }
         public int getItemCount() { return itemCount; }
@@ -228,7 +208,7 @@ public final class EntityData {
             int itemCount = (int) customData.getOrDefault("itemCount", 1);
             float despawnTimer = (float) customData.getOrDefault("despawnTimer", 300.0f);
             int stackCount = (int) customData.getOrDefault("stackCount", 1);
-            return new ItemDropData(entityData, itemId, isBlockType, itemCount, despawnTimer, stackCount);
+            return new ItemDropData(itemId, isBlockType, itemCount, despawnTimer, stackCount);
         }
     }
 }

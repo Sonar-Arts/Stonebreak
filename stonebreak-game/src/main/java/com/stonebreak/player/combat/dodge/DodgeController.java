@@ -51,7 +51,6 @@ public class DodgeController {
 
     // ── Listener registration ─────────────────────────────────────────────────
     public void addDodgeListener(DodgeListener listener)    { listeners.add(listener); }
-    public void removeDodgeListener(DodgeListener listener) { listeners.remove(listener); }
 
     // ── Activation ────────────────────────────────────────────────────────────
 
@@ -172,9 +171,6 @@ public class DodgeController {
 
     /** True while the dash is driving the player; WASD movement input should be suppressed. */
     public boolean isMovementLocked() { return state == State.DASHING; }
-
-    /** True when a dodge can be triggered (off cooldown and not mid-dash). */
-    public boolean isReady() { return state == State.IDLE; }
 
     /** Cooldown recovery in [0,1]; 1 means the dodge is ready. */
     public float getCooldownProgress() {

@@ -59,11 +59,6 @@ public final class CubeTerrain implements CubeEvents.MeshConsumer, CubeEvents.Un
         INSTANCE.retryFailedUploads(System.nanoTime());
     }
 
-    /** The world the renderer currently consumes, or null. */
-    public static World attached() {
-        return INSTANCE.world;
-    }
-
     private void bind(World next) {
         if (next == world) {
             return;

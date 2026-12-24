@@ -1,6 +1,5 @@
 package com.stonebreak.world.generation.noise;
 
-import com.stonebreak.world.generation.StandardTerrain;
 import com.stonebreak.world.generation.heightmap.DistilledShape;
 
 // TODO(native-port): Move its remaining coverage (ShadeBiomeTest, StandardShapeVersionTest's Java==native checks,
@@ -35,7 +34,6 @@ import com.stonebreak.world.generation.heightmap.DistilledShape;
 @Deprecated
 public final class NoiseRouter {
 
-    private static final int SEA_LEVEL = StandardTerrain.SEA_LEVEL;
     /**
      * Altitude chill starts at the floor of the hill band (BiomeSelector's calibrated y 110), not at
      * sea level. The distilled shape stands most land at y 64..110, and chilling from sea level
@@ -53,7 +51,6 @@ public final class NoiseRouter {
     private static final int MOISTURE_OFF_BLOCKS      = 150_000;   // +100 * 1500
     private static final int TEMPERATURE_OFF_BLOCKS   = -100_000;  // -50 * 2000
 
-    private final long seed;
     private final NoiseChannel2D moistureNoise;
     private final NoiseChannel2D temperatureNoise;
     private final DistilledShape shape;
@@ -67,7 +64,6 @@ public final class NoiseRouter {
 
     /** The router of a world created with the Standard shape {@code version} (null = the current one). */
     public NoiseRouter(long seed, com.stonebreak.world.generation.StandardShapeVersion version) {
-        this.seed = seed;
         this.moistureNoise = TerrainNoise.channel2D(seed, 6, 0.45, 2.1,
             MOISTURE_SCALE, MOISTURE_OFF_BLOCKS, MOISTURE_OFF_BLOCKS);
         this.temperatureNoise = TerrainNoise.channel2D(seed + 1, 6, 0.40, 2.0,
@@ -79,10 +75,6 @@ public final class NoiseRouter {
     /** True for a Standard shape 2 world's router (its selector: {@code new BiomeSelector(true)}). */
     public boolean isV2() {
         return v2;
-    }
-
-    public long seed() {
-        return seed;
     }
 
     /** The terrain shape every Standard height comes from. */
@@ -117,18 +109,6 @@ public final class NoiseRouter {
             base -= (height - start) / com.stonebreak.world.generation.biomes.BiomeSelector.CHILL2_FACTOR;
         }
         return Math.max(0f, Math.min(1f, base));
-    }
-
-    /** Sea-level temperature convenience. */
-    public float temperature(int x, int z) {
-        return temperature(x, z, SEA_LEVEL);
-    }
-
-    /** Bundled biome inputs at a position: shape fields of the column + climate at its shaped height. */
-    public MultiNoiseSample sample(int x, int z) {
-        DistilledShape.Column c = new DistilledShape.Column();
-        shape.column(x, z, c);
-        return sampleOf(c, temperature(x, z, c.shapedHeight), moisture(x, z));
     }
 
     /** The biome tuple of an already-evaluated column. */

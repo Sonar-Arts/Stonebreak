@@ -200,15 +200,6 @@ public class ItemRenderer implements AutoCloseable {
     }
 
     /**
-     * Checks if the renderer is initialized.
-     *
-     * @return true if initialized
-     */
-    public boolean isInitialized() {
-        return initialized;
-    }
-
-    /**
      * Cleanup resources.
      */
     @Override

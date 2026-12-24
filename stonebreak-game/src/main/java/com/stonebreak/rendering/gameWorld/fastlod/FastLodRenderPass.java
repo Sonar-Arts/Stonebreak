@@ -125,27 +125,6 @@ public final class FastLodRenderPass {
     }
 
     /**
-     * Draws the opaque LOD terrain meshes and collects the surviving nodes'
-     * water sheets for the dedicated water pass later this frame — fades are
-     * advanced here exactly once per frame, so the water pass reads the same
-     * opacity the terrain rendered with. Solid sheets are picked in
-     * {@code batcher} (begun by the caller) for the water pass to draw;
-     * crossfading sheets go into {@code lodWaterOut} with their opacity.
-     *
-     * <p>With a non-null {@code batcher}, fully-faded terrain nodes draw as
-     * ONE multidraw per 16×16-column LOD region instead of a VAO bind + draw
-     * per node — at large LOD ranges this collapses thousands of draws into a
-     * few dozen. Only nodes mid-crossfade (ring edges) still draw individually
-     * for their {@code u_lodFade} uniform.
-     */
-    public void render(ShaderProgram shader, FastLodManager manager,
-                      int playerChunkX, int playerChunkZ, ChunkFrustumCuller culler,
-                      NativeChunkTest nativeChunks, FastLodRegionBatcher batcher,
-                      List<WaterRenderer.LodWaterNode> lodWaterOut) {
-        render(shader, manager, playerChunkX, playerChunkZ, culler, nativeChunks, batcher, lodWaterOut, null);
-    }
-
-    /**
      * As above; with a live {@code octree} the FastLOD ring only draws the octree LOD's FALLBACK footprints
      * (never-explored land) - the octree nodes and READY detail cover everything else - and the per-column
      * readiness test is not used.

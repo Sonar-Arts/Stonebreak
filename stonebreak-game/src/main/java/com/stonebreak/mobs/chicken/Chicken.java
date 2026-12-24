@@ -4,8 +4,6 @@ import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.joml.Vector3f;
 import com.stonebreak.world.World;
-import com.stonebreak.player.Player;
-import com.stonebreak.rendering.Renderer;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.mobs.entities.LivingEntity;
@@ -57,27 +55,11 @@ public class Chicken extends LivingEntity {
                 new WanderBehavior(0.5f, 3.0f, 8.0f, 0.8f));
         this.jumpVelocity = JUMP_VELOCITY;
 
-        // Smaller interaction range than a cow; faster turning for a light mob.
-        this.interactionRange = 2.0f;
-        this.turnSpeed = 180.0f;
-    }
-
-    /**
-     * Rendering is handled by EntityRenderer in EntityManager.
-     */
-    @Override
-    public void render(Renderer renderer) {
-        // Rendering handled by EntityRenderer
     }
 
     @Override
     public EntityType getType() {
         return EntityType.CHICKEN;
-    }
-
-    @Override
-    public void onInteract(Player player) {
-        // No interaction behavior yet.
     }
 
     @Override

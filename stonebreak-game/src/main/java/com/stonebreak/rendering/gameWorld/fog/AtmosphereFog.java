@@ -109,11 +109,6 @@ public final class AtmosphereFog {
         fog.update(frame);
     }
 
-    /** Buffer uploads so far (a frame equal to the last uploads nothing). */
-    public long uploads() {
-        return fog.uploads();
-    }
-
     public void cleanup() {
         fog.close();
     }

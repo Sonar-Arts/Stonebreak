@@ -24,16 +24,6 @@ public final class MTextureRegistry {
     }
 
     /**
-     * Return a cached MTexture for an SBO-backed item, loading it from the
-     * item registry on first call. Cache key is the item's namespaced object
-     * ID (e.g. {@code "sbo:stonebreak:sword"}). Returns {@code null} if the
-     * item isn't registered or its OMT cannot be decoded.
-     */
-    public static MTexture getForSboItem(com.stonebreak.items.ItemType itemType) {
-        return getForSboItem(itemType, null);
-    }
-
-    /**
      * State-aware variant — returns the texture for a specific SBO state
      * (1.3+). Each state gets its own cache entry so an empty bucket and a
      * water bucket render with the correct OMT independently. Pass

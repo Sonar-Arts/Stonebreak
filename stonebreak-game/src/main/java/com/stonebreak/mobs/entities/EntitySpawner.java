@@ -43,8 +43,7 @@ import java.util.function.Supplier;
  * <i>every</i> anchor. The sweep also enforces the cap, thinning the in-range population from the
  * outside in (gradually, never within {@link #CAP_PROTECTION_RADIUS}).
  *
- * <p>Public API: {@link #update}, {@link #setSpawnAnchorSource}, {@link #isValidSpawnLocation},
- * {@link #forceSpawnEntity}, {@link #spawnCowHerd}, {@link #getSpawnStats}.
+ * <p>Public API: {@link #update}, {@link #setSpawnAnchorSource}, {@link #isValidSpawnLocation}, {@link #getSpawnStats}.
  */
 public class EntitySpawner {
 
@@ -537,36 +536,6 @@ public class EntitySpawner {
     }
 
     // ─── Backwards-compatible public helpers ──────────────────────────────────
-
-    /** Spawns a herd near {@code center} for commands/testing — bypasses the spawn cycle. */
-    public void spawnCowHerd(Vector3dc center, int count) {
-        int spawned = 0;
-        for (int attempt = 0; attempt < count * 5 && spawned < count; attempt++) {
-            float ox = (random.nextFloat() - 0.5f) * 16.0f;
-            float oz = (random.nextFloat() - 0.5f) * 16.0f;
-            long x = (long) Math.floor(center.x() + ox);
-            long z = (long) Math.floor(center.z() + oz);
-
-            Vector3d pos = findStandableColumn(x, z);
-            if (pos == null || !isValidSpawnLocation(pos, EntityType.COW)) continue;
-
-            String variant = COW_TEXTURE_VARIANTS[random.nextInt(COW_TEXTURE_VARIANTS.length)];
-            Entity cow = entityManager.spawnCowWithVariant(pos, variant);
-            if (cow != null) {
-                cow.setCommandSpawned(true);
-                spawned++;
-            }
-        }
-    }
-
-    /** Test/command hook — unconditional spawn, no validation. */
-    public Entity forceSpawnEntity(EntityType type, Vector3dc position) {
-        Entity entity = entityManager.spawnEntity(type, position);
-        if (entity != null) {
-            entity.setCommandSpawned(true);
-        }
-        return entity;
-    }
 
     public String getSpawnStats() {
         int cows = entityManager.getEntitiesByType(EntityType.COW).size();

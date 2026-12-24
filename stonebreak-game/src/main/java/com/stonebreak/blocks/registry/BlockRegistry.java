@@ -1,7 +1,6 @@
 package com.stonebreak.blocks.registry;
 
 import com.stonebreak.gameplay.SboGameplay;
-import com.stonebreak.format.sbo.SBOFormat;
 import com.stonebreak.format.sbo.SBOParseResult;
 import com.stonebreak.rendering.sbo.SBOBlockRegistry;
 import org.slf4j.Logger;
@@ -147,13 +146,6 @@ public final class BlockRegistry {
     }
 
     /**
-     * Whether the registry contains an entry for this objectId.
-     */
-    public boolean contains(String objectId) {
-        return byObjectId.containsKey(objectId);
-    }
-
-    /**
      * Number of registered blocks.
      */
     public int size() {
@@ -187,23 +179,5 @@ public final class BlockRegistry {
             SBOParseResult sboData
     ) {
         public int numericId() { return properties.numericId(); }
-        public float hardness() { return properties.hardness(); }
-        public boolean solid() { return properties.solid(); }
-        public boolean breakable() { return properties.breakable(); }
-        public int atlasX() { return properties.atlasX(); }
-        public int atlasY() { return properties.atlasY(); }
-        /** The SBO's transparency flag (core format data, #383). */
-        public boolean transparent() { return rendering().transparent(); }
-        public boolean flower() { return properties.flower(); }
-        public boolean stackable() { return properties.stackable(); }
-        public int maxStackSize() { return properties.maxStackSize(); }
-        public boolean placeable() { return properties.placeable(); }
-        /** The SBO's render layer (core format data, #383). */
-        public String renderLayer() { return rendering().renderLayer(); }
-        private SBOFormat.Rendering rendering() {
-            return sboData != null && sboData.manifest() != null
-                    ? sboData.manifest().rendering() : SBOFormat.Rendering.DEFAULT;
-        }
-        public String category() { return properties.categoryOrDefault(); }
     }
 }

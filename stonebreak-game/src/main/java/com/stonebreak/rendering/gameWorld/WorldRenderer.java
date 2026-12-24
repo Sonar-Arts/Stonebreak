@@ -163,7 +163,7 @@ public class WorldRenderer {
         this.underwaterRenderer = new com.stonebreak.rendering.gameWorld.water.UnderwaterRenderer();
         this.effectsRenderer = new com.stonebreak.rendering.gameWorld.effects.WorldEffectsRenderer(
                 shaderProgram, projectionMatrix, entityRenderer);
-        this.particlePass = new com.stonebreak.rendering.gameWorld.particles.ParticlePass(precipitationFog, cloudRenderer);
+        this.particlePass = new com.stonebreak.rendering.gameWorld.particles.ParticlePass(cloudRenderer);
         this.precipitationFx = new PrecipitationFx(particlePass);
         declarePasses();
     }
@@ -171,7 +171,7 @@ public class WorldRenderer {
     /** Hot reload: starts every FX over from the library as it is now. GL thread. */
     public void restartFx() {
         particlePass.close();
-        particlePass = new com.stonebreak.rendering.gameWorld.particles.ParticlePass(precipitationFog, cloudRenderer);
+        particlePass = new com.stonebreak.rendering.gameWorld.particles.ParticlePass(cloudRenderer);
         precipitationFx = new PrecipitationFx(particlePass);
     }
     
@@ -923,8 +923,6 @@ public class WorldRenderer {
         // arm draw later.
         if (NearTerrain.isEnabled()) NearTerrain.getInstance().cubes().drawCamera();
     }
-
-    private static int debugOpaquePassCount = 0;
 
 
     /**

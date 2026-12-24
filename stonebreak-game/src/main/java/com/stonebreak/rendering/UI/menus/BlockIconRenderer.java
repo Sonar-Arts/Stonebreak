@@ -26,18 +26,15 @@ public class BlockIconRenderer {
     private final BlockDisplayMeshes displayMeshes;
     private final BlockTextureArray blockTextureArray;
     private final com.stonebreak.rendering.sbo.SBOHandMeshRegistry sboHandMeshRegistry;
-    private final int windowHeight;
 
     /** Per-block-type cube meshes for 3D icons, textured from the block texture array. */
     private final java.util.Map<BlockType, DisplayMesh> iconCubeMeshes = new java.util.HashMap<>();
 
     public BlockIconRenderer(BlockDisplayMeshes displayMeshes, BlockTextureArray blockTextureArray,
-                             com.stonebreak.rendering.sbo.SBOHandMeshRegistry sboHandMeshRegistry,
-                             int windowHeight) {
+                             com.stonebreak.rendering.sbo.SBOHandMeshRegistry sboHandMeshRegistry) {
         this.displayMeshes = displayMeshes;
         this.blockTextureArray = blockTextureArray;
         this.sboHandMeshRegistry = sboHandMeshRegistry;
-        this.windowHeight = windowHeight;
     }
 
     /** Hot reload: builds the icon cubes again when they are next drawn. */

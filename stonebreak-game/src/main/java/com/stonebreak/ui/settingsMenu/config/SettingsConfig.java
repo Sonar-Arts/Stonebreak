@@ -50,13 +50,10 @@ public final class SettingsConfig {
     // ===== CATEGORY PANEL DIMENSIONS =====
     public static final float CATEGORY_BUTTON_WIDTH = 150;
     public static final float CATEGORY_BUTTON_HEIGHT = 35;
-    public static final float CATEGORY_PANEL_WIDTH = 180;
-    public static final float SETTINGS_PANEL_WIDTH = 450;
     
     // ===== UI SCALE CONFIGURATION =====
     public static final float MIN_UI_SCALE = 0.5f;
     public static final float MAX_UI_SCALE = 2.0f;
-    public static final float UI_SCALE_STEP = 0.1f;
 
     // ===== FRAME RATE CONFIGURATION =====
     // Mirrors Settings bounds; the max value is the "Unlimited" sentinel.
@@ -106,41 +103,16 @@ public final class SettingsConfig {
     
     // ===== TWO-PANEL LAYOUT POSITIONING =====
     
-    // Category panel positioning (left side)
-    public static final float CATEGORY_PANEL_X_OFFSET = -320; // Left of center
-    public static final float CATEGORY_BUTTON_SPACING = 40;
-    public static final float CATEGORY_BUTTONS_START_Y_OFFSET = -120;
-    
-    // Settings panel positioning (right side)
-    public static final float SETTINGS_PANEL_X_OFFSET = 100; // Right of center
     
     // ===== BUTTON POSITIONING OFFSETS (Updated for settings panel) =====
-    public static final float RESOLUTION_BUTTON_Y_OFFSET = -120;
-    public static final float CROSSHAIR_STYLE_BUTTON_Y_OFFSET = -40;
-    public static final float APPLY_BUTTON_Y_OFFSET = 100;
-    public static final float BACK_BUTTON_Y_OFFSET = 150;
     
     // ===== SLIDER POSITIONING OFFSETS (Updated for settings panel) =====
-    public static final float VOLUME_SLIDER_Y_OFFSET = -80;
-    public static final float CROSSHAIR_SIZE_SLIDER_Y_OFFSET = 0;
     
     // ===== SEPARATOR POSITIONING OFFSETS (Updated for new layout) =====
-    public static final float PANEL_SEPARATOR_X_OFFSET = -10; // Separator between panels
-    public static final float PANEL_SEPARATOR_HEIGHT = 300;
-    public static final float SEPARATOR_WIDTH_FACTOR = 0.8f;
     
     // ===== SCROLLABLE CONTAINER CONFIGURATION =====
-    public static final float SCROLL_TOP_MARGIN = 100; // Space for SETTINGS title + padding
-    public static final float SCROLL_BOTTOM_MARGIN = 120; // Space for Apply/Back buttons + padding
-    public static final float SCROLL_ITEM_SPACING = 80; // Space between settings items
-    public static final float SCROLL_CONTENT_PADDING = 20; // Padding within scroll container
-    public static final float SCROLLBAR_WIDTH = 12; // Width of the scrollbar
     
     // ===== SCROLL BEHAVIOR SETTINGS =====
-    public static final float SCROLL_WHEEL_SENSITIVITY = 30; // Pixels per scroll wheel tick
-    public static final float SCROLL_VELOCITY_FACTOR = 0.8f; // Multiplier for scroll velocity
-    public static final float SCROLL_VELOCITY_DECAY = 0.85f; // Velocity decay rate per frame
-    public static final float SCROLL_LERP_SPEED = 8.0f; // Smoothness of scroll interpolation
     
     // ===== SCALED GETTERS (apply current uiScale) =====
 
@@ -153,15 +125,6 @@ public final class SettingsConfig {
     public static float getScaledDropdownItemHeight()    { return DROPDOWN_ITEM_HEIGHT   * s(); }
     public static float getScaledCategoryButtonWidth()   { return CATEGORY_BUTTON_WIDTH  * s(); }
     public static float getScaledCategoryButtonHeight()  { return CATEGORY_BUTTON_HEIGHT * s(); }
-    public static float getScaledCategoryPanelXOffset()  { return CATEGORY_PANEL_X_OFFSET        * s(); }
-    public static float getScaledCategoryButtonSpacing() { return CATEGORY_BUTTON_SPACING        * s(); }
-    public static float getScaledCategoryButtonsStartY() { return CATEGORY_BUTTONS_START_Y_OFFSET * s(); }
-    public static float getScaledSettingsPanelXOffset()  { return SETTINGS_PANEL_X_OFFSET        * s(); }
-    public static float getScaledSettingsPanelWidth()    { return SETTINGS_PANEL_WIDTH           * s(); }
-    public static float getScaledScrollTopMargin()       { return SCROLL_TOP_MARGIN              * s(); }
-    public static float getScaledScrollBottomMargin()    { return SCROLL_BOTTOM_MARGIN           * s(); }
-    public static float getScaledScrollItemSpacing()     { return SCROLL_ITEM_SPACING            * s(); }
-    public static float getScaledScrollContentPadding()  { return SCROLL_CONTENT_PADDING         * s(); }
 
     /**
      * Gets the shadow quality index for the specified tier.

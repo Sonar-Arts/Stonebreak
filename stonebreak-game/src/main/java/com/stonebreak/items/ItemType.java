@@ -221,21 +221,6 @@ public final class ItemType implements Item {
         return type == null ? null : OBJECT_ID_BY_ENUM_NAME.get(type.enumName);
     }
 
-    /**
-     * External register hook for runtime additions (e.g. mods). Idempotent.
-     */
-    public static synchronized ItemType register(String enumName, int id, String name,
-                                                 int atlasX, int atlasY,
-                                                 ItemCategory category, int maxStackSize) {
-        ItemType existing = BY_NAME.get(enumName);
-        if (existing != null) return existing;
-        ItemType byIdExisting = BY_ID.get(id);
-        if (byIdExisting != null) return byIdExisting;
-        ItemType it = new ItemType(enumName, id, name, atlasX, atlasY, category, maxStackSize);
-        registerInternal(it);
-        return it;
-    }
-
     private static void registerInternal(ItemType it) {
         BY_NAME.put(it.enumName, it);
         BY_ID.put(it.id, it);
@@ -345,10 +330,6 @@ public final class ItemType implements Item {
      */
     public boolean isTool() {
         return category == ItemCategory.TOOLS;
-    }
-
-    public boolean isMaterial() {
-        return category == ItemCategory.MATERIALS;
     }
 
     public boolean isFood() {

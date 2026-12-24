@@ -31,8 +31,4 @@ public class DodgeInvincibilityOverlay {
     public void render(int windowWidth, int windowHeight) {
         vignette.render(windowWidth, windowHeight);
     }
-
-    public float getCurrentOpacity() { return vignette.getCurrentOpacity(); }
-
-    public boolean isVisible() { return vignette.isVisible(); }
 }

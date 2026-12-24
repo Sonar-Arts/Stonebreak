@@ -76,14 +76,6 @@ public final class PlayerRiding {
         return boat;
     }
 
-    public int getSeat() {
-        return seat;
-    }
-
-    public boolean isRowing() {
-        return boat != null && seat == Dinghy.DRIVER_SEAT;
-    }
-
     /** Body facing (model space) while seated or held. */
     public float seatYaw() {
         if (captor != null) {
@@ -108,13 +100,6 @@ public final class PlayerRiding {
      * the saved seat meanwhile instead of dropping into the water.
      */
     public void resumeSeat(Vector3dc boatPosition) {
-        resumeAt = boatPosition == null ? null : new Vector3d(boatPosition);
-        resumeAge = 0f;
-        resumedBoard = false;
-    }
-
-    /** {@link #resumeSeat(Vector3dc)} from a float position (older save model). */
-    public void resumeSeat(Vector3f boatPosition) {
         resumeAt = boatPosition == null ? null : new Vector3d(boatPosition);
         resumeAge = 0f;
         resumedBoard = false;

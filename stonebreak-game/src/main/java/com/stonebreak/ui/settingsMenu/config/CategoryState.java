@@ -44,11 +44,6 @@ public enum CategoryState {
         this.settings = this.groups.stream().flatMap(g -> g.settings().stream()).toArray(SettingType[]::new);
     }
 
-    /** The category's rows in order, grouped under their subheaders. */
-    public java.util.List<Group> getGroups() {
-        return groups;
-    }
-
     /**
      * The subheader drawn above {@code type}'s row: its group's title when it is the group's first row
      * {@link #getSettings() showing}, else "".
@@ -90,11 +85,6 @@ public enum CategoryState {
      */
     public static void hideRows(java.util.Set<SettingType> rows) {
         hiddenRows = rows == null ? java.util.Set.of() : java.util.Set.copyOf(rows);
-    }
-
-    /** The rows currently hidden by {@link #hideRows}. */
-    public static java.util.Set<SettingType> hiddenRows() {
-        return hiddenRows;
     }
     
     public String getDisplayName() {

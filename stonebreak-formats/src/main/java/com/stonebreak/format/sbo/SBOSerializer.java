@@ -321,33 +321,7 @@ public class SBOSerializer {
     }
 
     /**
-     * Re-pack an SBO from a fully-built {@link SBOFormat.Document} plus the
-     * already-extracted embedded asset bytes. Used by the in-app SBO editor
-     * to save edits to an existing file without re-encoding the OMO/OMT.
-     *
-     * <p>The default-state bytes are re-checksummed; the manifest's checksum
-     * field on the supplied document is replaced with the recomputed value
-     * before writing.
-     *
-     * @param document        edited manifest (any field except payload kind may differ)
-     * @param defaultBytes    bytes of the default-state asset (omo or omt)
-     * @param stateBytesByName per-state asset bytes keyed by state name; used when
-     *                        {@code document.hasStates()}. Each non-default state
-     *                        must have an entry; the default state's bytes are taken
-     *                        from {@code defaultBytes}. May be empty/null for stateless SBOs.
-     * @param outputPath      destination .sbo path (overwrites if exists)
-     * @return true on success
-     */
-    public boolean exportFromDocument(SBOFormat.Document document,
-                                       byte[] defaultBytes,
-                                       java.util.Map<String, byte[]> stateBytesByName,
-                                       String outputPath) {
-        return exportFromDocument(document, defaultBytes, stateBytesByName, null, outputPath);
-    }
-
-    /**
-     * Variant of {@link #exportFromDocument(SBOFormat.Document, byte[], java.util.Map, String)}
-     * that also carries per-state animation clip bytes (1.6+). Every state entry
+     * Exports {@code document} with its default and per-state payloads, and also carries per-state animation clip bytes (1.6+). Every state entry
      * with an {@link SBOFormat.AnimationRef} must have its raw {@code .omanim}
      * bytes in {@code stateClipBytesByName}; the ref's file/checksum/metadata are
      * recomputed from the bytes on save while the ref's <em>loop</em> flag is

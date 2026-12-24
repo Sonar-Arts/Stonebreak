@@ -15,11 +15,6 @@ public final class PolledKeys {
     private PolledKeys() {
     }
 
-    /** True while {@code key} is physically held and no UI document owns it. */
-    public static boolean isDown(long window, int key) {
-        return physicallyDown(window, key) && !GameUiInput.get().masksKey(key);
-    }
-
     /** The raw key state, ignoring documents; only for modifier bookkeeping. */
     static boolean physicallyDown(long window, int key) {
         return GlfwKeys.isDown(window, key);

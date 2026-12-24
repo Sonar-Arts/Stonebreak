@@ -13,21 +13,6 @@ import org.joml.Vector2f;
 public class WorkbenchDragDropHandler {
 
     /**
-     * Places a dragged item in the workbench using the provided layout.
-     * This version uses the layout parameter instead of calculating it internally.
-     */
-    public static boolean placeDraggedItem(InventoryDragDropHandler.DragState dragState,
-                                         Inventory inventory,
-                                         ItemStack[] craftingInputSlots,
-                                         Vector2f mousePos,
-                                         InventoryLayoutCalculator.InventoryLayout layout,
-                                         Runnable updateCraftingOutput) {
-        return placeDraggedItem(dragState, inventory, craftingInputSlots, mousePos, layout,
-                updateCraftingOutput, null,
-                com.stonebreak.network.packet.player.ContainerActionC2S.Region.WORKBENCH_GRID);
-    }
-
-    /**
      * Server-authoritative variant (issue #334): every placement outcome also emits the
      * matching atomic {@code ContainerActionC2S} through {@code sink} (null = tests).
      */
@@ -97,15 +82,6 @@ public class WorkbenchDragDropHandler {
                 updateCraftingOutput, sink, craftGridRegion);
     }
 
-    /** As above, for the workbench grid region. */
-    public static void tryReturnToOriginalSlot(InventoryDragDropHandler.DragState dragState,
-                                             Inventory inventory, ItemStack[] craftingInputSlots,
-                                             InventoryLayoutCalculator.InventoryLayout layout,
-                                             Runnable updateCraftingOutput, SlotActionSink sink) {
-        tryReturnToOriginalSlot(dragState, inventory, craftingInputSlots, layout, updateCraftingOutput, sink,
-                com.stonebreak.network.packet.player.ContainerActionC2S.Region.WORKBENCH_GRID);
-    }
-
     /**
      * Attempts to return dragged item to its original slot using workbench layout.
      */
@@ -117,13 +93,6 @@ public class WorkbenchDragDropHandler {
         // Delegate to the main handler with the correct layout - reuse the main inventory/hotbar logic
         // but override the crafting slot handling
         InventoryDragDropHandler.tryReturnToOriginalSlot(dragState, inventory, craftingInputSlots, updateCraftingOutput);
-    }
-
-    /**
-     * Drops the entire stack into the world.
-     */
-    public static void dropEntireStackIntoWorld(InventoryDragDropHandler.DragState dragState) {
-        InventoryDragDropHandler.dropEntireStackIntoWorld(dragState);
     }
 
     // Private helper methods that work with the workbench 3x3 grid

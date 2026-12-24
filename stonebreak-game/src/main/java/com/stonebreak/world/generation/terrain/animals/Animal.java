@@ -13,13 +13,6 @@ import com.stonebreak.world.World;
 public interface Animal {
     
     /**
-     * Gets the name identifier for this animal type.
-     * 
-     * @return The animal's name (e.g., "cow", "sheep", "pig")
-     */
-    String getName();
-    
-    /**
      * Spawns this animal type in the specified chunk.
      * 
      * @param world The world instance

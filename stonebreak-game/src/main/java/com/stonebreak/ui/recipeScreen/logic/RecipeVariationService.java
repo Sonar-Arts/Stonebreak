@@ -23,21 +23,4 @@ public class RecipeVariationService {
 
         return variations;
     }
-
-    public boolean hasMultipleVariations(Recipe recipe, List<Recipe> allRecipes) {
-        return getRecipeVariations(recipe, allRecipes).size() > 1;
-    }
-
-    public int findVariationIndex(Recipe targetRecipe, List<Recipe> variations) {
-        if (targetRecipe == null || variations == null) {
-            return 0;
-        }
-
-        for (int i = 0; i < variations.size(); i++) {
-            if (variations.get(i).equals(targetRecipe)) {
-                return i;
-            }
-        }
-        return 0;
-    }
 }

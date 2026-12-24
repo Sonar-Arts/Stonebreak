@@ -1,7 +1,6 @@
 package com.stonebreak.mobs.entities;
 
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.rendering.Renderer;
 import com.stonebreak.world.World;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
@@ -107,11 +106,6 @@ public class FishingBobber extends Entity {
         if (!inWaterSettled) return 0f;
         if (fishBiting) return BITE_DIP;
         return (float) Math.sin(age * BOB_FREQUENCY) * BOB_AMPLITUDE;
-    }
-
-    @Override
-    public void render(Renderer renderer) {
-        // Rendered externally by EntityRenderer
     }
 
     @Override

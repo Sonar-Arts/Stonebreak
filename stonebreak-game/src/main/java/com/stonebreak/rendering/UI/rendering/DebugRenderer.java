@@ -186,22 +186,4 @@ public class DebugRenderer {
             soundEmitterRenderer.renderSoundEmitters(emitters, debugMode);
         }
     }
-
-    /**
-     * Cleanup method to free OpenGL resources.
-     * Should be called when the renderer is no longer needed.
-     */
-    public void cleanup() {
-        if (pathVao != 0) {
-            GL30.glDeleteVertexArrays(pathVao);
-            pathVao = 0;
-        }
-        if (pathVbo != 0) {
-            GL20.glDeleteBuffers(pathVbo);
-            pathVbo = 0;
-        }
-        if (soundEmitterRenderer != null) {
-            soundEmitterRenderer.cleanup();
-        }
-    }
 }

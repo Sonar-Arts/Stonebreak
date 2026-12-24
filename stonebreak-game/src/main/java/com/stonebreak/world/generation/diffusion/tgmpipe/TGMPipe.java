@@ -261,13 +261,8 @@ public final class TGMPipe {
      * ({@link #ensureRunning}), it is stopped by {@link #releasePrestart} or after
      * {@code stonebreak.tgmpipe.prestartIdleSeconds} (default 300) unclaimed. It holds its full GPU and pinned host
      * memory meanwhile (the native pipeline has no idle release).
-     */
-    public void prestart() {
-        prestart(null);
-    }
-
-    /**
-     * {@link #prestart()} with the model the world will run ({@code ref}, as {@link #useWorldModel} will pick it; null =
+     *
+     * <p>Starts the model the world will run ({@code ref}, as {@link #useWorldModel} will pick it; null =
      * the current choice). A prestarted service of another model nobody claimed is replaced; a claimed one is left alone.
      * Never blocks the caller (the UI thread): wishes go to one worker thread and only the latest one is acted on.
      */
@@ -388,30 +383,9 @@ public final class TGMPipe {
 
     /**
      * A tile, pushed when it is ready. Completes exceptionally with {@link TGMPipeException}
-     * when the service is stopped, cannot be (re)started, or fails the tile.
-     */
-    public CompletableFuture<TerrainTile> requestTile(long seed, int tileX, int tileZ, int lod, int priority) {
-        return requestTile(seed, tileX, tileZ, lod, priority, TerrainScalePreset.ONE_TO_FOUR);
-    }
-
-    /** {@link #requestTile(long, int, int, int, int)} for a belts world at {@code scale}. */
-    public CompletableFuture<TerrainTile> requestTile(long seed, int tileX, int tileZ, int lod, int priority,
-                                                     TerrainScalePreset scale) {
-        return requestTile(seed, tileX, tileZ, lod, priority, scale, ClimateLayout.DEFAULT);
-    }
-
-    /**
-     * {@link #requestTile(long, int, int, int, int)} for a world at {@code scale} (blocks, curve, cache namespace)
-     * with the climate {@code layout}: names the handshake world {@link TerrainScale#worldIndex}.
-     */
-    public CompletableFuture<TerrainTile> requestTile(long seed, int tileX, int tileZ, int lod, int priority,
-                                                     TerrainScalePreset scale, ClimateLayout layout) {
-        return requestTile(seed, tileX, tileZ, lod, priority, scale, layout, null);
-    }
-
-    /**
-     * {@link #requestTile(long, int, int, int, int, TerrainScalePreset, ClimateLayout)} for a world created with the
-     * height curve {@code curve} (null = {@link HeightCurveVersion#CURRENT}; a saved world passes its own).
+     * when the service is stopped, cannot be (re)started, or fails the tile. The world is one at {@code scale}
+     * (blocks, curve, cache namespace) with the climate {@code layout}: names the handshake world
+     * {@link TerrainScale#worldIndex}, created with the height curve {@code curve} (null = {@link HeightCurveVersion#CURRENT}; a saved world passes its own).
      */
     public CompletableFuture<TerrainTile> requestTile(long seed, int tileX, int tileZ, int lod, int priority,
                                                      TerrainScalePreset scale, ClimateLayout layout,

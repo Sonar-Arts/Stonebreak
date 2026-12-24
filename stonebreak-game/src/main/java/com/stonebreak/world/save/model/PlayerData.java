@@ -168,15 +168,6 @@ public final class PlayerData {
     public com.stonebreak.player.combat.magic.runes.RunePouchSnapshot getRunes() { return runes; }
 
     /**
-     * Creates a new PlayerData with updated last saved time.
-     */
-    public PlayerData withLastSaved(LocalDateTime lastSaved) {
-        return new Builder(this)
-            .lastSaved(lastSaved)
-            .build();
-    }
-
-    /**
      * Creates default player data with spawn position.
      */
     public static PlayerData createDefault(String worldName) {

@@ -108,18 +108,12 @@ public class Recipe {
 
     /**
      * Per-slot ingredients (rows of columns, {@code null} = empty slot). A dictionary slot accepts
-     * any member; prefer this over {@link #getInputPattern()} whenever every accepted item matters.
+     * any member.
      */
     public List<List<Ingredient>> getIngredientPattern() {
         return ingredients;
     }
 
-    /**
-     * The pattern as representative stacks: a dictionary slot shows its first member.
-     */
-    public List<List<ItemStack>> getInputPattern() {
-        return inputPattern;
-    }
 /**
      * Gets the input pattern of the recipe as a 2D array of ItemStack.
      * This is a convenience method for accessing the pattern in a more traditional array format.

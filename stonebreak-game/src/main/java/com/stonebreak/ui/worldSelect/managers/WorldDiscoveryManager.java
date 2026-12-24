@@ -8,7 +8,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
-import java.time.LocalDateTime;
 
 /**
  * Manages world discovery and world data retrieval from the worlds directory.
@@ -154,15 +153,6 @@ public class WorldDiscoveryManager {
     }
 
     /**
-     * Legacy compatibility method - returns WorldData under the old method name.
-     * @deprecated Use getWorldData() instead
-     */
-    @Deprecated
-    public WorldData getWorldMetadata(String worldName) {
-        return getWorldData(worldName);
-    }
-
-    /**
      * Loads world data from the file system: the live {@code metadata.json} when it reads (it has
      * the real last-played time and play time), else the {@code world.json} creation record, whose
      * last-played time is only when the world was made.
@@ -196,20 +186,6 @@ public class WorldDiscoveryManager {
         } catch (Exception e) {
             System.err.println("Unexpected error loading world data for world '" + worldName + "': " + e.getMessage());
             return null;
-        }
-    }
-
-    /**
-     * Refreshes the world data cache for all worlds.
-     */
-    public void refreshMetadataCache() {
-        worldDataCache.clear();
-        lastScanTime = 0;
-
-        // Pre-load world data for discovered worlds
-        List<String> worlds = discoverWorlds();
-        for (String worldName : worlds) {
-            getWorldData(worldName);
         }
     }
 
@@ -316,40 +292,5 @@ public class WorldDiscoveryManager {
             System.err.println("Failed to create worlds directory: " + e.getMessage());
             return false;
         }
-    }
-
-    /**
-     * Gets a display-friendly summary of world information.
-     */
-    public String getWorldDisplayInfo(String worldName) {
-        WorldData worldData = getWorldData(worldName);
-        if (worldData == null) {
-            return worldName;
-        }
-
-        StringBuilder info = new StringBuilder(worldName);
-
-        if (worldData.getLastPlayed() != null) {
-            long lastPlayedMillis = worldData.getLastPlayed().toEpochSecond(java.time.ZoneOffset.UTC) * 1000;
-            info.append(" (Last played: ").append(formatTimestamp(lastPlayedMillis)).append(")");
-        }
-
-        return info.toString();
-    }
-
-    /**
-     * Formats a timestamp for display purposes.
-     */
-    private String formatTimestamp(long timestamp) {
-        if (timestamp <= 0) return "Unknown";
-
-        LocalDateTime dateTime = LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(timestamp), java.time.ZoneId.systemDefault());
-        LocalDateTime now = LocalDateTime.now();
-
-        if (dateTime.toLocalDate().equals(now.toLocalDate())) {
-            return "Today at " + dateTime.getHour() + ":" + String.format("%02d", dateTime.getMinute());
-        }
-
-        return dateTime.getMonthValue() + "/" + dateTime.getDayOfMonth() + "/" + dateTime.getYear();
     }
 }

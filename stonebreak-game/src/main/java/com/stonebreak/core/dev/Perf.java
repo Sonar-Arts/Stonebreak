@@ -37,9 +37,4 @@ public final class Perf {
     public static void end(String scope) {
         if (profiler != null) profiler.end(scope);
     }
-
-    /** Adds to this frame's counter {@code name}. */
-    public static void count(String name, double value) {
-        if (profiler != null) profiler.count(name, value);
-    }
 }

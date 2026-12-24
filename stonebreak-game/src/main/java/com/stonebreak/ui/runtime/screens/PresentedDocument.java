@@ -30,10 +30,6 @@ public class PresentedDocument implements ScreenPresentation {
         this.options = options.withOwnerPaints(true).withOnClosed(this::closed);
     }
 
-    public final String id() {
-        return id;
-    }
-
     @Override
     public void shown() {
         if (screen != null && !screen.isClosing()) {

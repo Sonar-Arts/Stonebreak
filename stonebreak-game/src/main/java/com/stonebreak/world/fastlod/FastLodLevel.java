@@ -51,7 +51,6 @@ public enum FastLodLevel {
     public boolean emitsTrees() { return this == L0; }
 
     public static FastLodLevel finest() { return L0; }
-    public static FastLodLevel coarsest() { return L4; }
     public static int count() { return BY_INDEX.length; }
 
     public static FastLodLevel byIndex(int i) {

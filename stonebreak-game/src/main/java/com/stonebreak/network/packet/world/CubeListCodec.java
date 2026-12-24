@@ -26,10 +26,4 @@ final class CubeListCodec {
         }
         return xyz;
     }
-
-    static void requireTriples(long[] xyz, int maxCubes) {
-        if (xyz.length % 3 != 0 || xyz.length / 3 > maxCubes) {
-            throw new IllegalArgumentException("bad cube list");
-        }
-    }
 }

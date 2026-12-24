@@ -13,8 +13,7 @@ import com.stonebreak.world.generation.diffusion.TerrainScale;
  * <p>A metres-per-block <em>rate</em> blended between ocean / lowland / midland / highland bands
  * with quintic smoothsteps of finite support, integrated once (trapezoid, {@link #STEP_M} grid)
  * and anchored so 0 m lands on sea level. Lookups interpolate the table linearly and clamp at its
- * ends, like {@code np.interp}. The table is also handed to the native worldgen library
- * ({@link #table()}), which interpolates it with the same arithmetic — one table, two readers.
+ * ends, like {@code np.interp}.
  *
  * @deprecated Only DistilledShape uses it; the real curve is native HeightCurve::build (shape.cpp). Part of the Java
  * mirror of the native Standard generator (shapes 1-2; the Java height path is deprecated since 2026-12-01, Cenda
@@ -112,11 +111,6 @@ public final class HeightCurveTable {
         int i = (int) Math.floor(t);
         double f = t - i;
         return table[i] + f * (table[i + 1] - table[i]);
-    }
-
-    /** A copy of the integrated table (block height at MIN_M + k * STEP_M). */
-    public static double[] table() {
-        return TABLE.clone();
     }
 
     private static double[] build() {

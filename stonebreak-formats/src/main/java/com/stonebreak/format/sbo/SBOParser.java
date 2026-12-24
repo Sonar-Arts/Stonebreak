@@ -435,12 +435,6 @@ public class SBOParser {
         public RawParse {
             stateMeshBytes = stateMeshBytes == null ? Map.of() : stateMeshBytes;
         }
-
-        /** A parse without generated meshes (the pre-1.13 shape). */
-        public RawParse(SBOFormat.Document manifest, byte[] defaultBytes, java.util.Map<String, byte[]> stateBytes,
-                        java.util.Map<String, byte[]> stateClipBytes, java.util.Map<String, byte[]> soundBytes) {
-            this(manifest, defaultBytes, stateBytes, stateClipBytes, soundBytes, null, null);
-        }
     }
 
     /**

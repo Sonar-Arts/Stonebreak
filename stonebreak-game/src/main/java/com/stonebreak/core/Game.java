@@ -2,7 +2,6 @@ package com.stonebreak.core;
 
 import java.util.concurrent.*;
 
-import com.stonebreak.rendering.textures.BlockTextureArray;
 import com.openmason.engine.audio.SoundSystem;
 import com.stonebreak.audio.*;
 import com.stonebreak.blocks.*;
@@ -23,7 +22,6 @@ import com.stonebreak.ui.inventoryScreen.InventoryScreen;
 import com.stonebreak.ui.recipeScreen.RecipeScreen;
 import com.stonebreak.ui.workbench.WorkbenchScreen;
 import com.stonebreak.ui.furnace.FurnaceScreen;
-import com.stonebreak.ui.settingsMenu.SettingsMenu;
 import com.stonebreak.ui.characterCreation.CharacterCreationScreen;
 import com.stonebreak.ui.startupIntro.SonarArtsIntroScreen;
 import com.stonebreak.ui.terrainMapper.TerrainMapperScreen;
@@ -77,8 +75,6 @@ public class Game {
     private final CheatState cheats = new CheatState(
         com.stonebreak.network.MultiplayerSession::requestServerCheatsSet);
 
-    // Window dimensions and handle
-    private com.openmason.engine.platform.window.Window window;
     private int windowWidth;
     private int windowHeight;
 
@@ -122,14 +118,12 @@ public class Game {
      * Initializes core game components that don't require a world or player.
      * This includes renderer, sound system, UI components, and basic systems.
      */
-    public void initCoreComponents(Renderer renderer, BlockTextureArray textureAtlas, InputHandler inputHandler,
+    public void initCoreComponents(Renderer renderer, InputHandler inputHandler,
                                    com.openmason.engine.platform.window.Window window) {
-        this.window = window;
         // Terrain model setup (environment install + GPU kernel compile) runs in the background from the
         // very start, under the intro; the setup screen after the intro shows it if it still has work.
         com.stonebreak.world.generation.diffusion.tgmpipe.ModelSetup.getInstance().start();
         services.setRenderer(renderer);
-        services.setTextureAtlas(textureAtlas);
         services.setInputHandler(inputHandler);
 
         services.setMouseCaptureManager(new MouseCaptureManager(window));
@@ -168,7 +162,7 @@ public class Game {
 
         services.setDebugOverlay(com.stonebreak.core.bootstrap.GameBootstrap.createDebugOverlay());
         com.stonebreak.core.bootstrap.GameBootstrap.initializeEntityAssets();
-        com.stonebreak.core.bootstrap.GameBootstrap.configureEngine(renderer.getBlockTextureArray(), renderer);
+        com.stonebreak.core.bootstrap.GameBootstrap.configureEngine(renderer);
 
         // Mount the settings-persisted cosmetic hat (Looks tab) on the local
         // player's hat socket — a static attachment that outlives world loads.
@@ -180,16 +174,12 @@ public class Game {
     /**
      * Initializes components that require a world and player.
      * This should be called when a world is created/loaded.
-     *
-     * NOTE: MmsAPI must be initialized BEFORE World is created (World constructor depends on it).
-     * NOTE: World reference is automatically set in MmsAPI during World construction via createMeshPipeline().
      */
     public void initWorldComponents(World world, Player player) {
         services.setWorld(world);
         services.setPlayer(player);
 
         Renderer renderer = services.renderer();
-        com.stonebreak.core.bootstrap.GameBootstrap.ensureMmsApiInitialized(renderer.getBlockTextureArray(), world);
         com.stonebreak.core.bootstrap.GameBootstrap.reinitializeSaveService(
                 worldSession.saveService(), worldSession.currentWorldData(), player, world);
 
@@ -316,13 +306,6 @@ public class Game {
      */
     public static int getWindowHeight() {
         return getInstance().windowHeight;
-    }
-
-    /**
-     * The game window (engine platform layer, #96), or null before startup.
-     */
-    public com.openmason.engine.platform.window.Window getWindow() {
-        return window;
     }
 
     /**
@@ -555,11 +538,6 @@ public class Game {
         stateController.switchToCharacter();
     }
 
-    /** Switches from the inventory to the character sheet at the given tab. */
-    public void switchToCharacter(com.stonebreak.rpg.CharacterPanelTab tab) {
-        stateController.switchToCharacter(tab);
-    }
-
     /** Opens the character screen at the given tab. */
     public void openCharacterTab(CharacterPanelTab tab) {
         stateController.openCharacterTab(tab);
@@ -573,11 +551,6 @@ public class Game {
     /** Sets the current game state. */
     public void setState(GameState state) {
         stateController.setState(state);
-    }
-
-    /** Gets the previous game state. */
-    public GameState getPreviousGameState() {
-        return stateController.getPreviousGameState();
     }
     
     /**
@@ -602,24 +575,12 @@ public class Game {
         return screens.settingsOverlay();
     }
 
-    public SettingsMenu getSettingsMenu() {
-        return screens.settingsMenu();
-    }
-
     public com.stonebreak.ui.multiplayerMenu.HostWorldScreen getHostWorldScreen() {
         return screens.hostWorldScreen();
     }
 
     public com.stonebreak.ui.multiplayerMenu.JoinWorldScreen getJoinWorldScreen() {
         return screens.joinWorldScreen();
-    }
-    
-    /**
-     * Gets the UI renderer.
-     */
-    public com.stonebreak.rendering.UI.UIRenderer getUIRenderer() {
-        Renderer renderer = services.renderer();
-        return renderer != null ? renderer.getUIRenderer() : null;
     }
     
     /**
@@ -662,15 +623,6 @@ public class Game {
      */
     public static com.stonebreak.audio.MusicManager getMusicManager() {
         return getInstance().services.musicManager();
-    }
-
-    /**
-     * Gets the game's texture atlas.
-     * This assumes the texture atlas is loaded and available via the Renderer.
-     * @return The BlockTextureArray object, or null if not available.
-     */
-    public BlockTextureArray getBlockTextureArray() {
-        return services.textureAtlas();
     }
 
     /** Delegates to {@link com.stonebreak.core.state.GameStateController#openWorkbenchScreen(com.openmason.engine.util.BlockPos)}. */
@@ -741,11 +693,6 @@ public class Game {
         com.stonebreak.core.lifecycle.GameShutdown.shutdown(this, worldUpdateExecutor);
     }
 
-    /** Delegates to {@link com.stonebreak.core.world.WorldLifecycle#resetWorld()}. */
-    public void resetWorld() {
-        worldLifecycle.resetWorld();
-    }
-
     /** Delegates to {@link com.stonebreak.core.world.WorldLifecycle#leaveToMenu()}. */
     public void leaveWorldToMenu() {
         worldLifecycle.leaveToMenu();
@@ -764,16 +711,6 @@ public class Game {
     /** Delegates to {@link com.stonebreak.core.diagnostics.GameDiagnostics#forceGCAndReport(String)}. */
     public static void forceGCAndReport(String context) {
         com.stonebreak.core.diagnostics.GameDiagnostics.forceGCAndReport(context);
-    }
-
-    /** Delegates to {@link com.stonebreak.core.diagnostics.GameDiagnostics#reportAllocations()}. */
-    public static void reportAllocations() {
-        com.stonebreak.core.diagnostics.GameDiagnostics.reportAllocations();
-    }
-
-    /** Delegates to {@link com.stonebreak.core.diagnostics.GameDiagnostics#printDetailedMemoryProfile()}. */
-    public static void printDetailedMemoryProfile() {
-        com.stonebreak.core.diagnostics.GameDiagnostics.printDetailedMemoryProfile();
     }
     
     /** Delegates to {@link CheatState#setEnabled(boolean)}. */
@@ -889,10 +826,6 @@ public class Game {
         worldSession.setSaveService(saveService);
     }
 
-    public WorldData getCurrentWorldData() {
-        return worldSession.currentWorldData();
-    }
-
     public void setCurrentWorldData(WorldData currentWorldData) {
         worldSession.setCurrentWorldData(currentWorldData);
     }
@@ -903,14 +836,6 @@ public class Game {
 
     public void setCurrentWorldName(String currentWorldName) {
         worldSession.setCurrentWorldName(currentWorldName);
-    }
-
-    public long getCurrentWorldSeed() {
-        return worldSession.currentWorldSeed();
-    }
-
-    public void setCurrentWorldSeed(long currentWorldSeed) {
-        worldSession.setCurrentWorldSeed(currentWorldSeed);
     }
 
     public void setTimeOfDay(TimeOfDay timeOfDay) {
@@ -952,49 +877,6 @@ public class Game {
         return getWorld() != null && getPlayer() != null && !com.stonebreak.network.MultiplayerSession.isMenuBackdrop();
     }
 
-    /**
-     * Builds the client render world for a joined session. See
-     * {@link com.stonebreak.core.world.ClientWorldBuilder}.
-     */
-    public void startClientWorld(String worldName, long seed,
-                                 com.stonebreak.world.generation.TerrainGeneratorType generatorType,
-                                 org.joml.Vector3dc spawn) {
-        startClientWorld(worldName, seed, generatorType, null, spawn);
-    }
-
-    /** As above for a world of the given terrain scale (null = 1:4). */
-    public void startClientWorld(String worldName, long seed,
-                                 com.stonebreak.world.generation.TerrainGeneratorType generatorType,
-                                 com.stonebreak.world.generation.NativeCubeGenerator.TerrainScalePreset terrainScale,
-                                 org.joml.Vector3dc spawn) {
-        startClientWorld(worldName, seed, generatorType, terrainScale, null, null, spawn);
-    }
-
-    /**
-     * As above for a world of the given terrain scale, climate layout and height curve (null = 1:4 / belts / the
-     * current curve): a DaedalusTGM-Exp client builds its FastLOD and queries from the server world's own tiles.
-     */
-    public void startClientWorld(String worldName, long seed,
-                                 com.stonebreak.world.generation.TerrainGeneratorType generatorType,
-                                 com.stonebreak.world.generation.NativeCubeGenerator.TerrainScalePreset terrainScale,
-                                 com.stonebreak.world.generation.ClimateLayout climateLayout,
-                                 com.stonebreak.world.generation.HeightCurveVersion heightCurve,
-                                 org.joml.Vector3dc spawn) {
-        startClientWorld(worldName, seed, generatorType, terrainScale, climateLayout, heightCurve, null, spawn);
-    }
-
-    /** As above with the server world's Standard shape (null = the current one). */
-    public void startClientWorld(String worldName, long seed,
-                                 com.stonebreak.world.generation.TerrainGeneratorType generatorType,
-                                 com.stonebreak.world.generation.NativeCubeGenerator.TerrainScalePreset terrainScale,
-                                 com.stonebreak.world.generation.ClimateLayout climateLayout,
-                                 com.stonebreak.world.generation.HeightCurveVersion heightCurve,
-                                 com.stonebreak.world.generation.StandardShapeVersion standardShape,
-                                 org.joml.Vector3dc spawn) {
-        startClientWorld(worldName, seed, generatorType, terrainScale, climateLayout, heightCurve, standardShape, null,
-            spawn);
-    }
-
     /** As above with the server world's feature set (null = the current one; The Shade). */
     public void startClientWorld(String worldName, long seed,
                                  com.stonebreak.world.generation.TerrainGeneratorType generatorType,
@@ -1006,13 +888,5 @@ public class Game {
                                  org.joml.Vector3dc spawn) {
         clientWorldBuilder.start(worldName, seed, generatorType, terrainScale, climateLayout, heightCurve,
             standardShape, worldFeatures, spawn);
-    }
-
-    /** {@link #startClientWorld(String, long, com.stonebreak.world.generation.TerrainGeneratorType, org.joml.Vector3dc)}
-     *  from a float spawn (handshake packets that still carry floats). */
-    public void startClientWorld(String worldName, long seed,
-                                 com.stonebreak.world.generation.TerrainGeneratorType generatorType,
-                                 org.joml.Vector3f spawn) {
-        startClientWorld(worldName, seed, generatorType, new org.joml.Vector3d(spawn));
     }
 }

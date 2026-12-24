@@ -25,13 +25,11 @@ public class UIRenderer {
      * Initializes the block icon renderer with the necessary dependencies.
      * This should be called after the main renderer and block renderer have been set up.
      * @param displayMeshes Builds the icons' block cube meshes
-     * @param windowHeight Current window height for viewport calculations
      */
     public void initializeBlockIconRenderer(BlockDisplayMeshes displayMeshes,
                                             com.stonebreak.rendering.textures.BlockTextureArray blockTextureArray,
-                                            com.stonebreak.rendering.sbo.SBOHandMeshRegistry sboHandMeshRegistry,
-                                            int windowHeight) {
-        this.blockIconRenderer = new BlockIconRenderer(displayMeshes, blockTextureArray, sboHandMeshRegistry, windowHeight);
+                                            com.stonebreak.rendering.sbo.SBOHandMeshRegistry sboHandMeshRegistry) {
+        this.blockIconRenderer = new BlockIconRenderer(displayMeshes, blockTextureArray, sboHandMeshRegistry);
     }
 
     /** Hot reload: block icons follow the reloaded blocks. */

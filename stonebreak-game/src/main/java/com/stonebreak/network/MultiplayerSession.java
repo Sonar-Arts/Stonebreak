@@ -18,7 +18,6 @@ import com.stonebreak.network.server.ServerLevel;
 import com.stonebreak.network.server.ServerPlayer;
 import com.stonebreak.player.Player;
 import com.stonebreak.world.save.util.StateConverter;
-import org.joml.Vector3d;
 import org.joml.Vector3f;
 
 /**
@@ -123,7 +122,6 @@ public final class MultiplayerSession {
     public static boolean isMenuBackdrop() { return mode == Mode.SHOWCASE || mode == Mode.PREVIEW; }
     /** A real network is involved (host or remote join) — not pure singleplayer. */
     public static boolean isOnline() { return mode == Mode.HOST || mode == Mode.JOIN; }
-    public static boolean isHosting() { return mode == Mode.HOST; }
     /** The local player is a client in every in-world mode (two-world model). */
     public static boolean isClient() { return mode != Mode.MENU && !com.stonebreak.battletest.BattleTestSession.isActive(); }
     /** True when an authoritative server runs in this process (singleplayer or host). */
@@ -881,16 +879,6 @@ public final class MultiplayerSession {
 
     // ─── Game-system hooks ──────────────────────────────────────────────────────
 
-    /**
-     * Hook from {@code World.setBlockAt} for player-driven edits — routed via the local client.
-     * {@code prevType} is the block the client just overwrote; the server uses it as the
-     * authoritative source of "what the player broke" for drop spawning (its own snapshot may
-     * lag behind under load).
-     */
-    public static void onLocalBlockChange(int x, int y, int z, BlockType type, BlockType prevType) {
-        onLocalBlockChange(x, y, z, type, prevType, null);
-    }
-
     /** Same, carrying an optional client-proposed placement state (torches). */
     public static void onLocalBlockChange(int x, int y, int z, BlockType type, BlockType prevType,
                                           String placementState) {
@@ -975,17 +963,6 @@ public final class MultiplayerSession {
     }
 
     /**
-     * Server-side: hand a connected client an item stack, state included (drop pickup,
-     * command-give). Server thread only — see {@link IntegratedServer#giveItemTo}.
-     */
-    public static void giveItemTo(int playerId, NetItemStack stack) {
-        IntegratedServer s = com.stonebreak.battletest.BattleTestSession.isActive() ? null : server;
-        if (s != null) {
-            s.giveItemTo(playerId, stack);
-        }
-    }
-
-    /**
      * Server-authoritative drop pickup. Called from a drop entity on the SERVER tick: the
      * nearest player within {@code range} with room for the stack gets as much of it as fits
      * (over the wire, state included — issue #342; the local client adds it on receipt).
@@ -994,11 +971,6 @@ public final class MultiplayerSession {
      * there is no server, no one in range has room, or the caller is not the server thread
      * (a client-world entity must never walk the server roster, #341).
      */
-    public static int tryServerPickup(Vector3f pos, float range, NetItemStack stack) {
-        return tryServerPickup(new Vector3d(pos.x, pos.y, pos.z), range, stack);
-    }
-
-    /** {@link #tryServerPickup(Vector3f, float, NetItemStack)} at a double world position (#445). */
     public static int tryServerPickup(org.joml.Vector3dc pos, float range, NetItemStack stack) {
         IntegratedServer s = com.stonebreak.battletest.BattleTestSession.isActive() ? null : server;
         if (s == null || stack == null || stack.isEmpty() || !s.requireTickThread("tryServerPickup")) {

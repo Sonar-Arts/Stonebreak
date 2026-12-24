@@ -8,7 +8,4 @@ package com.stonebreak.battle.api;
  */
 public record ActionView(CombatantId actor, String displayName, BattleCommand command,
                          EnemyAction enemyAction, float elapsed, float duration) {
-    public float progress() {
-        return duration <= 0f ? 1f : Math.max(0f, Math.min(1f, elapsed / duration));
-    }
 }

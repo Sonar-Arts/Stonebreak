@@ -1,7 +1,6 @@
 package com.stonebreak.network.server;
 
 import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.ProtocolPhase;
 import com.openmason.engine.net.server.ServerConnection;
 
 /**
@@ -196,8 +195,6 @@ public final class ServerPlayer {
     /** Horizontal speed between the last two reported positions, blocks per second. */
     private float horizontalSpeed;
 
-    public float horizontalSpeed() { return horizontalSpeed; }
-
     /** Movement/action flags from the last PlayerStateC2S ({@code PlayerStateFlags}). */
     private short movementFlags;
 
@@ -291,8 +288,6 @@ public final class ServerPlayer {
     /** Last measured round-trip time (ms). 0 until the first echo. */
     private int rttMs = 0;
 
-    public long keepaliveSentNs() { return keepaliveSentNs; }
-    public long pendingKeepaliveNonce() { return pendingKeepaliveNonce; }
     public long lastInboundNs() { return lastInboundNs; }
     public int rttMs() { return rttMs; }
     public void touchInbound() { this.lastInboundNs = System.nanoTime(); }
@@ -605,7 +600,6 @@ public final class ServerPlayer {
 
     /** Seq of the last PlayerPrefsC2S processed (accepted or refused); 0 before the first. */
     private int prefsAck = 0;
-    public int prefsAck() { return prefsAck; }
     /** Records that the prefs report numbered {@code seq} was processed (issue #334). */
     public void recordPrefsAck(int seq) { this.prefsAck = seq; }
 
@@ -735,8 +729,6 @@ public final class ServerPlayer {
     // ─── Transport convenience ────────────────────────────────────────────────
     public boolean send(Packet packet, boolean droppable) { return connection.send(packet, droppable); }
     public boolean send(Packet packet) { return connection.send(packet, false); }
-    public void setPhase(ProtocolPhase phase) { connection.setPhase(phase); }
-    public ProtocolPhase phase() { return connection.phase(); }
     public void disconnect() { connection.close(); }
     /** Kicks with {@code reason}: the connection closes once the KickS2C has been flushed. */
     public void kick(String reason) {

@@ -11,7 +11,6 @@ import com.stonebreak.input.MouseCaptureManager;
 import com.stonebreak.mobs.entities.EntityManager;
 import com.stonebreak.player.Player;
 import com.stonebreak.rendering.Renderer;
-import com.stonebreak.rendering.textures.BlockTextureArray;
 import com.stonebreak.ui.DebugOverlay;
 import com.stonebreak.ui.chat.ChatSystem;
 import com.stonebreak.world.TimeOfDay;
@@ -33,7 +32,6 @@ public final class GameServices {
     private volatile Player player;
     private volatile EntityManager entityManager;
     private Renderer renderer;
-    private BlockTextureArray textureAtlas;
     private InputHandler inputHandler;
     private MouseCaptureManager mouseCaptureManager;
     private SoundSystem soundSystem;
@@ -59,8 +57,6 @@ public final class GameServices {
     public Renderer renderer() { return renderer; }
     public void setRenderer(Renderer renderer) { this.renderer = renderer; }
 
-    public BlockTextureArray textureAtlas() { return textureAtlas; }
-    public void setTextureAtlas(BlockTextureArray textureAtlas) { this.textureAtlas = textureAtlas; }
 
     public InputHandler inputHandler() { return inputHandler; }
     public void setInputHandler(InputHandler inputHandler) { this.inputHandler = inputHandler; }

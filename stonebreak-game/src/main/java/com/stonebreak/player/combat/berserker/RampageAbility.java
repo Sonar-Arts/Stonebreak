@@ -56,7 +56,6 @@ public class RampageAbility {
     private float distanceSinceLastWaypoint;
 
     public boolean isActive() { return state != State.IDLE; }
-    public boolean isOnCooldown() { return state == State.COOLDOWN; }
 
     /** Attempts to begin a charge at the given (pre-consumption) Rage tier. Returns true if the cast started. */
     public boolean tryActivate(Player player, RageTier tierAtCast) {

@@ -91,17 +91,6 @@ public final class AirPathAgent {
     private static final AirProfile PROFILE = new AirProfile(CELL_SIZE, 0.0f, 0.35f, 0.5f, 0.15f, true, 0.75f,
             FLIGHT_FLOOR, FLIGHT_CEILING);
 
-    public enum Status {
-        /** No destination asked for. */
-        IDLE,
-        /** A destination is set and a search is in flight, or waiting on a cooldown. */
-        SEARCHING,
-        /** Flying a route. */
-        FOLLOWING,
-        /** The route ran out with the destination still ahead — flying the bearing instead. */
-        NO_PATH
-    }
-
     private final Entity entity;
     private final AirAgent agent;
     private final double[] target = new double[3];
@@ -171,15 +160,6 @@ public final class AirPathAgent {
         return view.status() == AgentView.FOLLOWING && view.cursor() < view.pathPoints();
     }
 
-    public Status status() {
-        return switch (agent.view().status()) {
-            case AgentView.SEARCHING -> Status.SEARCHING;
-            case AgentView.FOLLOWING -> Status.FOLLOWING;
-            case AgentView.NO_PATH -> Status.NO_PATH;
-            default -> Status.IDLE;
-        };
-    }
-
     public boolean hasGoal() {
         return agent.view().hasGoal();
     }
@@ -198,11 +178,6 @@ public final class AirPathAgent {
     public Vector3d goal(Vector3d out) {
         AgentView view = agent.view();
         return view.hasGoal() ? out.set(view.goalX() + originX, view.goalY() + originY, view.goalZ() + originZ) : out;
-    }
-
-    /** Releases navigation state when the flyer lands or is removed. */
-    public void cleanup() {
-        stop();
     }
 
     /** The frame origin {@link #path()} is relative to. */

@@ -103,14 +103,9 @@ public final class EntityFx {
     public static final String EVENT_RIPPLE = "ripple";
 
     /**
-     * A {@code type} swimmer disturbs the water surface at {@code (x, surfaceY, z)}: plays the SBE's
-     * {@value #EVENT_RIPPLE} bindings there. True when the asset binds a ripple.
+     * The swimmer with SBE object id {@code sbeObjectId} disturbs the water surface at {@code (x, surfaceY, z)}: plays
+     * the SBE's {@value #EVENT_RIPPLE} bindings there. True when the asset binds a ripple.
      */
-    public static boolean ripple(EntityType type, double x, double surfaceY, double z) {
-        return play(type, EVENT_RIPPLE, x, surfaceY, z, AssetFx.NORMAL);
-    }
-
-    /** {@link #ripple(EntityType, double, double, double)} by SBE object id (the player character). */
     public static boolean ripple(String sbeObjectId, double x, double surfaceY, double z) {
         return play(sbeObjectId, EVENT_RIPPLE, x, surfaceY, z, AssetFx.NORMAL);
     }

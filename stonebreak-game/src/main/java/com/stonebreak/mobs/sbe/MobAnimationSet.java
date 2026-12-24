@@ -62,7 +62,6 @@ public final class MobAnimationSet {
         com.stonebreak.assets.AssetCaches.onReload(com.stonebreak.assets.AssetCaches.From.MODELS, SETS::clear);
     }
 
-    private final EntityType type;
     private final MobGraphSpec spec;
     private final EntityAsset asset;
     private final Rig rig;
@@ -102,7 +101,6 @@ public final class MobAnimationSet {
 
     /** A set for {@code type} over {@code asset} (which must embed a character naming a graph). Public for tests. */
     public MobAnimationSet(EntityType type, EntityAsset asset) {
-        this.type = type;
         this.spec = type.graphAnimation();
         if (spec == null) throw new IllegalArgumentException(type + " declares no graph animation");
         this.asset = asset;
@@ -279,7 +277,6 @@ public final class MobAnimationSet {
         return instance;
     }
 
-    public EntityType type() { return type; }
     public MobGraphSpec spec() { return spec; }
     public EntityAsset asset() { return asset; }
     public Rig rig() { return rig; }

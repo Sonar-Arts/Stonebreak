@@ -73,11 +73,6 @@ public final class BattleHudLayers {
     private final List<Layer> overlays = new ArrayList<>();
     private final List<Layer> topmost = new ArrayList<>();
 
-    /** Layers with windows of their own: enough to draw any view at rest. */
-    public BattleHudLayers(SkijaUIBackend backend) {
-        this(backend, new Windows());
-    }
-
     public BattleHudLayers(SkijaUIBackend backend, Windows windows) {
         this.mui = new MasonryUI(backend);
         this.windows = windows != null ? windows : new Windows();

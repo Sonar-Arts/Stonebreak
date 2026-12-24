@@ -754,11 +754,6 @@ public final class FastLodManager {
         }
 
         public Entry(FastLodKey key, MmsRenderableHandle handle, MmsRenderableHandle waterHandle,
-                     float minY, float maxY) {
-            this(key, handle, waterHandle, null, null, minY, maxY);
-        }
-
-        public Entry(FastLodKey key, MmsRenderableHandle handle, MmsRenderableHandle waterHandle,
                      TerrainMeshes.Mesh regionHandle,
                      TerrainMeshes.Mesh regionWaterHandle,
                      float minY, float maxY) {

@@ -14,8 +14,6 @@ import com.stonebreak.mobs.entities.ai.behavior.StandStillBehavior;
 import com.stonebreak.mobs.entities.ai.behavior.WanderBehavior;
 import com.stonebreak.mobs.entities.ai.nav.AirborneMotion;
 import com.stonebreak.mobs.entities.ai.nav.Steering;
-import com.stonebreak.player.Player;
-import com.stonebreak.rendering.Renderer;
 import com.stonebreak.util.DropUtil;
 import com.stonebreak.world.World;
 
@@ -65,23 +63,11 @@ public class Goose extends LivingEntity {
                 new WanderBehavior(0.55f, 3.0f, 8.0f, 0.7f));
 
         this.jumpVelocity = JUMP_VELOCITY;
-        this.interactionRange = 2.0f;
-        this.turnSpeed = 200.0f;
-    }
-
-    @Override
-    public void render(Renderer renderer) {
-        // Rendering handled by EntityRenderer.
     }
 
     @Override
     public EntityType getType() {
         return EntityType.GOOSE;
-    }
-
-    @Override
-    public void onInteract(Player player) {
-        // No interaction behavior yet.
     }
 
     @Override

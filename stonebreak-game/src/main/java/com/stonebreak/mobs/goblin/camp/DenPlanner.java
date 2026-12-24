@@ -26,8 +26,6 @@ public final class DenPlanner {
 
     /** Tunnel lengths tried before the room: a thin bank needs one, a fat hillside two. */
     static final int MAX_TUNNEL = 2;
-    /** Half the room's width: three wide. */
-    static final int ROOM_HALF = 1;
     /** The room's rows, from the tunnel back; the fire stands in the middle one. */
     static final int ROOM_ROWS = 5;
     /**

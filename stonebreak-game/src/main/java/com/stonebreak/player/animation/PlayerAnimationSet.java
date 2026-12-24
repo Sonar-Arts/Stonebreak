@@ -4,8 +4,6 @@ import com.openmason.engine.anim.AnimClipDocument;
 import com.openmason.engine.animgraph.AnimGraph;
 import com.openmason.engine.animgraph.AnimGraphInstance;
 import com.openmason.engine.character.CharacterDefinition;
-import com.openmason.engine.rig.SocketSet;
-import com.stonebreak.mobs.sbe.HostSockets;
 import com.openmason.engine.entity.model.EntityAsset;
 import com.openmason.engine.entity.model.EntityGeometry;
 import com.openmason.engine.rig.Rig;
@@ -25,7 +23,7 @@ import org.joml.Vector3f;
 /**
  * What every body of one player model shares (#457): the model, its rig, its character definition, its animation
  * graph ({@code .omanimgraph}, OpenMason #157) and the clips bound to the graph's slots. Loaded once, kept for the
- * process; {@link #newInstance()} makes one graph instance per body ({@link PlayerBodyAnimator}).
+ * process; {@link #newInstance(boolean)} makes one graph instance per body ({@link PlayerBodyAnimator}).
  *
  * <p>A graph slot binds the asset's clip of the SAME name (the SBE state name). A slot the asset has no clip for stays
  * unbound and logs once: the graph itself must fall back to clips that exist (OpenMason CLAUDE.md "Animation graph";
@@ -220,11 +218,6 @@ public final class PlayerAnimationSet {
         }
     }
 
-    /** A new graph instance with every available slot bound. Owned by the caller (close it). */
-    public AnimGraphInstance newInstance() {
-        return newInstance(true);
-    }
-
     /**
      * A new graph instance; {@code bindClips} false leaves every slot unbound, so the graph poses the rest pose and
      * only its modifiers move joints (tests that isolate the head look). Owned by the caller (close it).
@@ -261,14 +254,6 @@ public final class PlayerAnimationSet {
 
     /** The character definition (null for a model without one, e.g. the first-person arm). */
     public CharacterDefinition character() { return character; }
-
-    /**
-     * This model's sockets (#459): its OMO attachment points and its character's sockets (which win by name), one
-     * native {@link SocketSet} shared with every other body of the model ({@link HostSockets}).
-     */
-    public SocketSet sockets() {
-        return HostSockets.of(asset, EntityAsset.DEFAULT_VARIANT);
-    }
 
     /** Whether any bound clip carries {@link #FOOTSTEP} notifies (else the gait phase plants the feet). */
     public boolean footstepNotifies() { return footstepNotifies; }

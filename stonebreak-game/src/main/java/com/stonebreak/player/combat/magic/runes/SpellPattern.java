@@ -55,11 +55,6 @@ public record SpellPattern(List<RuneType> runes) {
         return n;
     }
 
-    /** The runes this spelling needs, as counts. */
-    public RuneCounts needs() {
-        return RuneCounts.of(runes.toArray(RuneType[]::new));
-    }
-
     /** The sum of every rune's mana cost; no hidden casting fee. */
     public float baseManaCost() {
         float sum = 0f;

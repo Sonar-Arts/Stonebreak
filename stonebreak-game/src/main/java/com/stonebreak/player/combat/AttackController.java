@@ -99,12 +99,6 @@ public class AttackController {
         return starts;
     }
 
-    public float getAnimationProgress() {
-        if (!attacking) return 0.0f;
-        float progress = Math.min(animationTime / animationDuration(), 1.0f);
-        return (float) (1.0 - Math.pow(1.0 - progress, 2.0));
-    }
-
     public float getRawAnimationProgress() {
         if (!attacking) return 0.0f;
         return Math.min(animationTime / animationDuration(), 1.0f);

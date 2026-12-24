@@ -96,6 +96,4 @@ public class ScreenDropletOverlay {
         GL11.glPopAttrib();
         GL11.glPopMatrix();
     }
-
-    public boolean isVisible() { return !droplets.isEmpty(); }
 }

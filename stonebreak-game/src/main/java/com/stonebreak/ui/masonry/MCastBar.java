@@ -193,8 +193,6 @@ public class MCastBar extends MGauge {
      */
     public float[] markerSpan() { return markerSpan(barRect()); }
 
-    public float[] markerSpan(MasonryUI ui) { return markerSpan(barRect(ui)); }
-
     private float[] windowSpan(float[] bar) {
         if (!hasWindow()) return new float[]{bar[0], bar[0]};
         float a = MColor.clamp01(windowFrom / total);
