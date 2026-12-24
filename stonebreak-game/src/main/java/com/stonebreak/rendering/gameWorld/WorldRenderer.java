@@ -4,6 +4,8 @@ package com.stonebreak.rendering.gameWorld;
 import java.util.*;
 
 // JOML Math Library
+import com.openmason.engine.voxel.terrain.TerrainCubes;
+import com.stonebreak.rendering.gameWorld.regions.NearTerrain;
 import com.stonebreak.world.operations.WorldConfiguration;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -109,10 +111,8 @@ public class WorldRenderer {
     /** Near rain and snow as FX particles (the lanes keep the far ring); {@code -Dstonebreak.rain=lanes} = A/B. */
     private PrecipitationFx precipitationFx;
 
-    /** The camera pass's cube set: visibility walk + back-to-front lists (Phase 5). */
-    private final CubeVisibility cubeVisibility = new CubeVisibility();
-    /** Fog-coloured boxes for visible cubes that are not loaded yet. */
-    private final CubeProxyRenderer proxyRenderer = new CubeProxyRenderer();
+    /** Stand-in boxes drawn last frame (F3). */
+    private int proxiesDrawn;
     /** The engine post stack the frame draws into (ambient capture + AO, OpenMason #127); null in tests. */
     private com.openmason.engine.rendering.postfx.PostProcessingPipeline postPipeline;
     /** The frame's passes in order, their shared scene copies and the GL state between them (OpenMason #132). */
@@ -402,14 +402,14 @@ public class WorldRenderer {
 
         resolveLight();
 
-        // Cube terrain: this world's stream events feed the region renderer (idempotent attach); publish
-        // last frame's stats and prune emptied regions before this frame's first draws. The FastLOD handover
+        // Cube terrain: this world's stream events feed the terrain pass (idempotent attach), which closes
+        // the last frame before this one's first draws. The FastLOD handover
         // hides detail cubes of non-READY columns whenever the LOD is there to cover them.
         com.stonebreak.rendering.gameWorld.regions.CubeTerrain.attach(world);
-        if (com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.isEnabled()) {
-            var regions = com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.getInstance();
-            regions.beginFrame();
-            regions.setHandover(lodHandoverActive(world));
+        if (NearTerrain.isEnabled()) {
+            NearTerrain near = NearTerrain.getInstance();
+            near.beginFrame();
+            near.setHandover(lodHandoverActive(world));
         }
     }
 
@@ -611,9 +611,9 @@ public class WorldRenderer {
             }
         }
         Perf.end("terrain.draw");
-        proxyRenderer.render(cubeVisibility,
-                com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.getInstance(),
-                projectionMatrix, frame.player.getViewMatrix(), frame.fogColor);
+        if (NearTerrain.isEnabled()) {
+            proxiesDrawn = NearTerrain.getInstance().cubes().drawProxies(frame.fogColor);
+        }
         shaderProgram.bind();
         publishTerrainStats();
     }
@@ -629,9 +629,10 @@ public class WorldRenderer {
         int lodPlayerCz = (int) Math.floor(frame.player.getPosition().z / WorldConfiguration.CHUNK_SIZE);
         reusableLodWater.clear();
         if (lodRegionBatcher == null
-                && com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.isEnabled()) {
+                && NearTerrain.isEnabled()) {
             lodRegionBatcher = new com.stonebreak.rendering.gameWorld.fastlod.FastLodRegionBatcher();
         }
+        if (lodRegionBatcher != null) lodRegionBatcher.begin();
         // Octree LOD (cv_lod): ticked here on the owner thread after the stream tick; FastLOD then draws only
         // the FALLBACK footprints it hands back, the octree nodes draw right after.
         org.joml.Vector3d lodEye = frame.player.getCamera().getPosition();
@@ -641,10 +642,10 @@ public class WorldRenderer {
         // Dev: -Dstonebreak.octreeLod.noFallback=true hides FastLOD (octree nodes + detail only, smoke checks).
         lodDepthPass.setCamera(projectionMatrix, frame.player.getViewMatrix());
         Perf.begin("lod.fallback");
-        frame.lodStamp = OCTREE_ONLY ? 0 : lodRenderPass.render(shaderProgram, frame.world.getFastLodManager(),
-                lodPlayerCx, lodPlayerCz,
-                frustumCuller, this::lodColumnCovered, lodRegionBatcher, reusableLodWater,
-                octreeLodRenderer.octree());
+        if (!OCTREE_ONLY) {
+            lodRenderPass.render(shaderProgram, frame.world.getFastLodManager(), lodPlayerCx, lodPlayerCz,
+                    frustumCuller, this::lodColumnCovered, lodRegionBatcher, reusableLodWater, octreeLodRenderer.octree());
+        }
         Perf.end("lod.fallback");
         Perf.begin("lod.octree");
         octreeLodRenderer.drawTerrain(shaderProgram, cameraViewProj);
@@ -702,12 +703,12 @@ public class WorldRenderer {
 
     /** Every cube's water mesh with the water shader, in the back-to-front order the terrain pass sorted. */
     private void drawWater(FrameGraph.Pass pass) {
-        waterRenderer.render(pass, cubeVisibility.waterBackToFront(), projectionMatrix, frame.player.getViewMatrix(),
+        waterRenderer.render(pass, projectionMatrix, frame.player.getViewMatrix(),
                 frame.cameraPos, frame.totalTime, frame.keyDirection, frame.ambientLight,
                 // Waves + flow scroll; also the LOD sea-sheet drift.
                 com.stonebreak.config.Settings.getInstance().getWaterShaderEnabled(),
                 frame.skyColor, frame.clearFogColor, frame.fogColor, frame.fogStart, frame.fogEnd,
-                frame.cameraUnderwater, reusableLodWater, lodRegionBatcher, frame.lodStamp, cloudRenderer.uniforms(),
+                frame.cameraUnderwater, reusableLodWater, lodRegionBatcher, cloudRenderer.uniforms(),
                 cloudRenderer, precipitationFog, groundFog);
     }
 
@@ -865,42 +866,31 @@ public class WorldRenderer {
 
     /** FastLOD node test: the native detail of this 16-block LOD column is drawn (its cube column READY). */
     private boolean lodColumnCovered(int chunkX16, int chunkZ16) {
-        if (!com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.isEnabled()) {
-            return false;
-        }
-        return com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.getInstance()
-                .isColumnReady(chunkX16 >> 1, chunkZ16 >> 1);
+        return NearTerrain.isEnabled() && NearTerrain.getInstance().cubes().isReady(chunkX16 >> 1, chunkZ16 >> 1);
     }
 
     /**
-     * This frame's camera cube set: the frustum (for the LOD pass and debug) plus the visibility-graph walk
-     * from the camera cube ({@link CubeVisibility}), which also lists the visible missing cubes.
+     * This frame's camera cube set: the frustum (for the LOD pass and debug) plus the terrain pass's view, a
+     * walk of the visibility graph from the camera cube.
      */
     private void cullCubes(World world, Player player) {
         frustumCuller.update(projectionMatrix, player.getViewMatrix());
         projectionMatrix.mul(player.getViewMatrix(), cameraViewProj);
-        if (!com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.isEnabled()) {
+        if (!NearTerrain.isEnabled()) {
             return;
         }
         org.joml.Vector3d cam = player.getCamera().getPosition();
-        cubeVisibility.update(world, com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.getInstance(),
-                cameraViewProj, cam.x, cam.y, cam.z, world.getConfig().getHorizontalRenderRadiusBlocks());
+        NearTerrain.getInstance().cubes().view(world.voxels(), cameraViewProj, cam.x, cam.y, cam.z,
+                world.getConfig().getHorizontalRenderRadiusBlocks());
     }
 
     private void publishTerrainStats() {
-        if (!com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.isEnabled()) {
+        if (!NearTerrain.isEnabled()) {
             return;
         }
-        var regions = com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.getInstance();
-        TerrainRenderStats.publish(new TerrainRenderStats.Snapshot(regions.residentCubes(),
-                cubeVisibility.visible().size(), cubeVisibility.walkFrame(), cubeVisibility.missingCount(),
-                cubeVisibility.missingTotal(), proxyRenderer.lastDrawn(), cubeVisibility.lastWalkNanos(),
-                regions.hiddenByHandover(), regions.handover(), cubeVisibility.walkActive()));
-    }
-
-    /** Proxies drawn last frame (F3). */
-    public int proxiesDrawn() {
-        return proxyRenderer.lastDrawn();
+        TerrainCubes.Visible seen = NearTerrain.getInstance().cubes().visible();
+        TerrainRenderStats.publish(new TerrainRenderStats.Snapshot(seen.cubes(), seen.missing(), seen.missingTotal(),
+                proxiesDrawn, seen.walkNanos(), NearTerrain.getInstance().handover(), seen.walked()));
     }
 
     /**
@@ -912,10 +902,9 @@ public class WorldRenderer {
         !"false".equalsIgnoreCase(System.getProperty("stonebreak.backfaceCull"));
 
     /**
-     * Opaque pass: atlas (opaque + cutout QUAD16) and stamp (COMPACT20) geometry of every enabled cube - the
-     * enable bits carry the column handover and this frame's visibility walk; GPU cull on GL 4.3, CPU
-     * multidraw otherwise. Opaque cube faces that point away from the camera are dropped. Scoped to this
-     * pass only: the same shader draws items, entities and LOD, which must not be culled.
+     * Opaque pass: the solid terrain of this frame's view ({@link TerrainCubes#drawCamera}). Opaque cube faces that
+     * point away from the camera are dropped. Scoped to this pass only: the same shader draws items, entities and LOD,
+     * which must not be culled.
      */
     private void renderOpaquePass() {
         shaderProgram.setUniform("u_cullBackQuads", BACKFACE_CULL);
@@ -930,14 +919,9 @@ public class WorldRenderer {
         shaderProgram.setUniform("u_renderPass", 0); // 0 for opaque/non-water pass
         glDepthMask(true);  // Enable depth writing for opaque objects
         glDisable(GL_BLEND); // Opaque objects typically don't need blending
-        if (!com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.isEnabled()) {
-            return;
-        }
-        var regionRenderer = com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.getInstance();
-        regionRenderer.prepareCameraPass(cubeVisibility.walkFrame());
-        // Hi-Z two-phase on the GPU path: the pyramid is built from this terrain depth inside the call, before
-        // proxies, LOD or the first-person arm (depth-range tricks) write depth. -Dopenmason.hiz=off disables.
-        regionRenderer.drawCameraSolid(cameraViewProj);
+        // With occlusion the depth buffer may hold nothing nearer than the sky yet: proxies, LOD and the first-person
+        // arm draw later.
+        if (NearTerrain.isEnabled()) NearTerrain.getInstance().cubes().drawCamera();
     }
 
     private static int debugOpaquePassCount = 0;
@@ -957,8 +941,7 @@ public class WorldRenderer {
     }
 
     /**
-     * Render transparent pass (translucent solids) over the chunks
-     * {@link CubeVisibility#translucentBackToFront} ordered this frame.
+     * Render transparent pass (translucent solids) of the view's cubes, farthest first.
      */
     private void renderTransparentPass() {
         shaderProgram.bind(); // re-bind in case entity rendering left a different shader active
@@ -968,11 +951,7 @@ public class WorldRenderer {
         // Translucent solids (ice, glass) only, depth-write ON so they occlude any farther translucent
         // surface. Only cubes whose mesh holds translucent quads, farthest first (region granularity).
         glDepthMask(true);
-        if (com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.isEnabled()) {
-            com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.getInstance()
-                .drawCubes(cubeVisibility.translucentBackToFront(),
-                    com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.LAYER_TRANSLUCENT);
-        }
+        if (NearTerrain.isEnabled()) NearTerrain.getInstance().cubes().drawTranslucent();
     }
 
     /** The world shader back to 2D textures, which the passes after the terrain (overlays, effects) sample. */
@@ -1328,7 +1307,6 @@ public class WorldRenderer {
             waterRenderer.cleanup();
         }
         particlePass.close();
-        proxyRenderer.cleanup();
         if (lodRegionBatcher != null) {
             lodRegionBatcher.cleanup();
         }

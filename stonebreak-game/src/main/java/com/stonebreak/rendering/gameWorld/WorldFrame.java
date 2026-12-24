@@ -51,9 +51,6 @@ final class WorldFrame {
     Vector3d cameraPos;
     boolean cameraUnderwater;
 
-    /** The LOD batcher's cycle stamp of this frame's terrain draw; the water pass draws the same buckets. */
-    int lodStamp;
-
     /** Starts a frame; the vectors are new ones, since what they are handed to may keep them. */
     void begin(World world, Player player, float totalTime, BattleTestSession battle) {
         this.world = world;
@@ -68,7 +65,6 @@ final class WorldFrame {
         earthShadowHeight = 0f;
         twilightBand = 0f;
         cameraUnderwater = false;
-        lodStamp = 0;
     }
 
     /** The frame draws the world, not a battle stage. */

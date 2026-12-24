@@ -44,7 +44,6 @@ public final class Cube {
     /** Named blob sections other systems keep with the cube (3B-S / 3B-E). */
     private final Map<String, byte[]> blobSections = new ConcurrentHashMap<>();
     private volatile boolean payloadDirty;
-    private volatile Object renderState;
     private volatile Object entityState;
     private volatile boolean entitiesGenerated;
 
@@ -315,15 +314,6 @@ public final class Cube {
     }
 
     // ---- game-side slots ------------------------------------------------------------------------------------
-
-    /** Renderer-owned per-cube state (region handles etc., 3B-R). */
-    public Object renderState() {
-        return renderState;
-    }
-
-    public void setRenderState(Object state) {
-        this.renderState = state;
-    }
 
     /** Entity-system-owned per-cube state (3B-E). */
     public Object entityState() {

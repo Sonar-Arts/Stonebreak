@@ -1,6 +1,7 @@
 package com.stonebreak.world.fastlod;
 
 import com.openmason.engine.voxel.mms.mmsCore.MmsVertexFormat;
+import com.openmason.engine.voxel.terrain.TerrainMeshes;
 import com.stonebreak.rendering.gameWorld.fastlod.FastLodRegionBatcher;
 
 import com.openmason.engine.voxel.mms.mmsCore.MmsMeshData;
@@ -98,9 +99,8 @@ public final class FastLodManager {
      * batches; otherwise the legacy per-node {@link Uploader} path is used.
      */
     public interface RegionUploader {
-        com.openmason.engine.voxel.mms.mmsRegion.MmsRegionMeshHandle upload(
-                boolean water, int chunkX, int chunkZ, MmsMeshData mesh,
-                float minY, float maxY);
+        TerrainMeshes.Mesh upload(
+                boolean water, int chunkX, int chunkZ, MmsMeshData mesh);
     }
 
     private final Set<FastLodKey> inFlight = ConcurrentHashMap.newKeySet();
@@ -409,22 +409,21 @@ public final class FastLodManager {
                     try {
                         // Region path first (multidraw batching); legacy
                         // per-node handle when unavailable or unqualified.
-                        com.openmason.engine.voxel.mms.mmsRegion.MmsRegionMeshHandle rh = null;
+                        TerrainMeshes.Mesh rh = null;
                         MmsRenderableHandle h = null;
                         if (regionUploader != null) {
-                            rh = regionUploader.upload(false, r.key.chunkX(), r.key.chunkZ(),
-                                    r.meshData, r.minY, r.maxY);
+                            rh = regionUploader.upload(false, r.key.chunkX(), r.key.chunkZ(), r.meshData);
                         }
                         if (rh == null) {
                             h = uploader.upload(r.meshData);
                         }
-                        com.openmason.engine.voxel.mms.mmsRegion.MmsRegionMeshHandle rwh = null;
+                        TerrainMeshes.Mesh rwh = null;
                         MmsRenderableHandle wh = null;
                         if (r.waterMeshData != null) {
                             try {
                                 if (regionUploader != null) {
                                     rwh = regionUploader.upload(true, r.key.chunkX(), r.key.chunkZ(),
-                                            r.waterMeshData, r.minY, r.maxY);
+                                            r.waterMeshData);
                                 }
                                 if (rwh == null) {
                                     wh = uploader.upload(r.waterMeshData);
@@ -724,9 +723,9 @@ public final class FastLodManager {
          */
         public final MmsRenderableHandle waterHandle;
         /** Region-arena terrain handle (multidraw batching); null on the legacy path. */
-        public final com.openmason.engine.voxel.mms.mmsRegion.MmsRegionMeshHandle regionHandle;
+        public final TerrainMeshes.Mesh regionHandle;
         /** Region-arena water-sheet handle; null when no water or on the legacy path. */
-        public final com.openmason.engine.voxel.mms.mmsRegion.MmsRegionMeshHandle regionWaterHandle;
+        public final TerrainMeshes.Mesh regionWaterHandle;
         /** Exact vertex Y bounds of the node's meshes — feed per-node frustum AABBs. */
         public final float minY, maxY;
         /**
@@ -760,8 +759,8 @@ public final class FastLodManager {
         }
 
         public Entry(FastLodKey key, MmsRenderableHandle handle, MmsRenderableHandle waterHandle,
-                     com.openmason.engine.voxel.mms.mmsRegion.MmsRegionMeshHandle regionHandle,
-                     com.openmason.engine.voxel.mms.mmsRegion.MmsRegionMeshHandle regionWaterHandle,
+                     TerrainMeshes.Mesh regionHandle,
+                     TerrainMeshes.Mesh regionWaterHandle,
                      float minY, float maxY) {
             this.key = key;
             this.handle = handle;

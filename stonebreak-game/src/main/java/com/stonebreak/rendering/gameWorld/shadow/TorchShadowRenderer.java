@@ -5,8 +5,7 @@ import com.openmason.engine.rendering.lighting.MasonLights;
 import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.stonebreak.config.Settings;
 import com.stonebreak.player.Player;
-import com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer;
-import com.stonebreak.rendering.gameWorld.regions.CubeDraw;
+import com.stonebreak.rendering.gameWorld.regions.NearTerrain;
 import com.stonebreak.rendering.lighting.DynamicLights;
 import com.stonebreak.rendering.lighting.PointLightGlsl;
 import com.stonebreak.rendering.models.blocks.AnimatedBlockRenderer;
@@ -18,22 +17,17 @@ import org.joml.Matrix4f;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
 
-import java.util.ArrayList;
-import java.util.List;
-
 import static org.lwjgl.opengl.GL33.*;
 
 /**
  * Omnidirectional torch shadows, independent of the sun. The pass is the engine's (OpenMason #131,
  * {@link MasonLights.PointShadows}): it plans the six views of every near light, keeps each light's terrain depth
  * cached until the light moves or the terrain meshes within its reach change, and composites the moving casters
- * onto a fresh copy every frame. This class hands it the frame's lights and drawable terrain cubes and draws what
- * the plan asks for with the game's own depth shader and caster renderers.
+ * onto a fresh copy every frame. The engine's terrain pass plans and draws the
+ * terrain; this class hands over the frame's lights and draws the casters, with the game's own depth shader.
  */
 public final class TorchShadowRenderer implements AutoCloseable {
     private final BlockTextureArray textures;
-    private final List<CubeDraw> drawable = new ArrayList<>();
-    private final List<CubeDraw> faceCubes = new ArrayList<>();
     private final float[] lightPositions = new float[PointLightGlsl.MAX_LIGHTS * 3];
     private final Vector3f renderScratch = new Vector3f();
     private final Vector3d worldPosition = new Vector3d();
@@ -54,8 +48,6 @@ public final class TorchShadowRenderer implements AutoCloseable {
     public void suspend() {
         if (shadows != null) shadows.invalidate();
         previousWorld = null;
-        drawable.clear();
-        faceCubes.clear();
     }
 
     public void render(World world, Player player,
@@ -81,7 +73,7 @@ public final class TorchShadowRenderer implements AutoCloseable {
             appliedResolution = resolution;
         }
 
-        // The plan: lights in render space, the drawable terrain cubes with their mesh identities.
+        // The plan: lights in render space over the terrain that draws.
         int count = DynamicLights.count();
         for (int i = 0; i < count; i++) {
             DynamicLights.renderPosition(i, renderScratch);
@@ -89,13 +81,12 @@ public final class TorchShadowRenderer implements AutoCloseable {
             lightPositions[i * 3 + 1] = renderScratch.y;
             lightPositions[i * 3 + 2] = renderScratch.z;
         }
-        collectDrawable();
-        shadows.clearCubes();
-        shadows.clearCasters();
-        for (CubeDraw cube : drawable) {
-            shadows.addCube(cube.identity, cube.minBlockX(), cube.minBlockY(), cube.minBlockZ());
+        boolean terrain = NearTerrain.isEnabled();
+        if (terrain) {
+            NearTerrain.getInstance().cubes().planShadows(shadows, lightPositions, count);
+        } else {
+            shadows.plan(RenderOrigin.blockX(), RenderOrigin.blockY(), RenderOrigin.blockZ(), lightPositions, count);
         }
-        shadows.plan(RenderOrigin.blockX(), RenderOrigin.blockY(), RenderOrigin.blockZ(), lightPositions, count);
 
         // The host's own bindings the pass does not save: the block texture array on unit 1.
         int activeTexture = glGetInteger(GL_ACTIVE_TEXTURE);
@@ -107,10 +98,6 @@ public final class TorchShadowRenderer implements AutoCloseable {
             glActiveTexture(GL_TEXTURE1);
             textures.bind();
             glActiveTexture(GL_TEXTURE0);
-            if (ChunkRegionRenderer.isEnabled()) {
-                // Light views ignore camera visibility; non-READY columns stay hidden like everywhere else.
-                ChunkRegionRenderer.getInstance().prepareShadowPass();
-            }
             for (int i = 0; i < count; i++) {
                 DynamicLights.position(i, worldPosition);
                 // The held torch rides the camera, so the player's own body sits on top of
@@ -124,7 +111,7 @@ public final class TorchShadowRenderer implements AutoCloseable {
                     viewProjection.set(plan.viewProjection());
                     if (plan.refresh()) {
                         shadows.terrain(i, face);
-                        renderTerrain(plan);
+                        if (terrain) renderTerrain(i, face);
                     }
                     // The live layer is prepared for casters only once there is one: most faces of most torches have
                     // none, and theirs already is the cached terrain.
@@ -160,25 +147,10 @@ public final class TorchShadowRenderer implements AutoCloseable {
                 d.nearPlane(), WorldConfiguration.CUBE_EDGE, 1f, 1f);
     }
 
-    /** This frame's drawable terrain cubes, in the region renderer's order. */
-    private void collectDrawable() {
-        drawable.clear();
-        if (!ChunkRegionRenderer.isEnabled()) return;
-        ChunkRegionRenderer regions = ChunkRegionRenderer.getInstance();
-        List<CubeDraw> cubes = regions.cubes();
-        for (int c = 0; c < cubes.size(); c++) {
-            CubeDraw cube = cubes.get(c);
-            if (cube.hasSolid() && regions.isDrawable(cube)) drawable.add(cube);
-        }
-    }
-
-    private void renderTerrain(MasonLights.View plan) {
-        faceCubes.clear();
-        for (int i = 0; i < plan.cubeCount(); i++) faceCubes.add(drawable.get(plan.cube(i)));
+    private void renderTerrain(int light, int face) {
         shader.bind();
         shader.setUniform("u_lightViewProj", viewProjection);
-        // Atlas + stamp handles of the cubes in this face's frustum, one multidraw per region.
-        ChunkRegionRenderer.getInstance().drawCubes(faceCubes, ChunkRegionRenderer.LAYER_ATLAS);
+        NearTerrain.getInstance().cubes().drawShadow(shadows, light, face);
         shader.unbind();
     }
 

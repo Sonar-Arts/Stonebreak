@@ -1964,20 +1964,24 @@ public class Main {
             vram.append(' ').append(c).append('=').append(tracker.getBytes(c) >> 10).append("KiB");
         }
         System.out.println(vram.append(" total=").append(tracker.getTotalBytes() >> 10).append("KiB"));
-        if (com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.isEnabled()) {
-            var rr = com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.getInstance();
-            System.out.println("[autoscreenshot] regions atlas=" + (rr.layerBytes(0) >> 10) + "KiB/"
-                + rr.layerMeshes(0) + " water=" + (rr.layerBytes(1) >> 10) + "KiB/" + rr.layerMeshes(1)
-                + " stamp=" + (rr.layerBytes(2) >> 10) + "KiB/" + rr.layerMeshes(2)
-                + " translucent=" + (rr.layerBytes(3) >> 10) + "KiB/" + rr.layerMeshes(3)
-                + " format=" + com.openmason.engine.voxel.mms.mmsCore.MmsVertexFormat.active());
+        var near = com.stonebreak.rendering.gameWorld.regions.NearTerrain.peek();
+        if (near != null) {
+            var held = near.stats();
+            StringBuilder regions = new StringBuilder("[autoscreenshot] regions");
+            for (var layer : com.openmason.engine.voxel.terrain.TerrainCubes.Layer.values()) {
+                regions.append(' ').append(layer.name().toLowerCase(java.util.Locale.ROOT)).append('=')
+                    .append(held.bytes(layer) >> 10).append("KiB/").append(held.meshes(layer));
+            }
+            System.out.println(regions.append(" format=")
+                .append(com.openmason.engine.voxel.mms.mmsCore.MmsVertexFormat.active()));
         }
         var lod = com.stonebreak.rendering.gameWorld.fastlod.FastLodRegionBatcher.active();
         if (lod != null) {
-            System.out.println("[autoscreenshot] lod terrain=" + (lod.layerBytes(0) >> 10) + "KiB/"
-                + lod.layerMeshes(0) + " nodes/" + lod.layerQuads(0) + " quads"
-                + " water=" + (lod.layerBytes(1) >> 10) + "KiB/" + lod.layerMeshes(1) + " nodes/"
-                + lod.layerQuads(1) + " quads");
+            var ground = lod.stats(false);
+            var sheets = lod.stats(true);
+            System.out.println("[autoscreenshot] lod terrain=" + (ground.bytes() >> 10) + "KiB/" + ground.meshes()
+                + " nodes/" + ground.indices() / 6 + " quads water=" + (sheets.bytes() >> 10) + "KiB/" + sheets.meshes()
+                + " nodes/" + sheets.indices() / 6 + " quads");
         }
         String file = parts.length > 1 ? parts[1] : "autoscreenshot.png";
         if (autoShotRejoins > 0) {

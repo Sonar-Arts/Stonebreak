@@ -27,7 +27,7 @@ shift 2
 GL=false; MAKE_BASELINE=false; EXTRA=()
 for arg in "$@"; do
   case "$arg" in
-    --gl) echo "--gl is gone with the column lab (GL proof: MmsChunkRegionGlTest in OpenMason)" >&2; exit 2 ;;
+    --gl) echo "--gl is gone with the column lab (GL proof: TerrainPassGlTest in OpenMason)" >&2; exit 2 ;;
     --baseline) MAKE_BASELINE=true ;;
     -D*) EXTRA+=("$arg") ;;
     *) echo "unknown arg: $arg" >&2; exit 2 ;;

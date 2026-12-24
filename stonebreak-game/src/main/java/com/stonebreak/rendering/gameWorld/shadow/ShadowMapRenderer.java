@@ -16,6 +16,7 @@ import com.openmason.engine.rendering.shadow.ShadowSettings;
 import com.openmason.engine.rendering.shadow.ShadowUniforms;
 import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.stonebreak.player.Player;
+import com.stonebreak.rendering.gameWorld.regions.NearTerrain;
 import com.stonebreak.rendering.models.entities.EntityRenderer;
 import com.stonebreak.rendering.textures.BlockTextureArray;
 import com.stonebreak.world.World;
@@ -159,10 +160,6 @@ public final class ShadowMapRenderer {
         for (ShadowCascade cascade : cascades) {
             cascade.rebaseToRenderSpace();
         }
-        if (com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.isEnabled()) {
-            // Light passes ignore camera visibility: casters outside the view still shade it.
-            com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.getInstance().prepareShadowPass();
-        }
 
         // Save state we clobber (the scene FBO may already be bound by post-fx).
         int prevFbo = glGetInteger(GL30.GL_FRAMEBUFFER_BINDING);
@@ -190,11 +187,9 @@ public final class ShadowMapRenderer {
 
             depthShader.bind();
             depthShader.setUniform("u_lightViewProj", cascades[i].lightViewProjRender);
-            if (com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.isEnabled()) {
-                // Cube regions: GPU cull (GL 4.3) or CPU multidraw against this cascade's RENDER-SPACE
-                // light frustum - the region AABBs are region-local plus a camera-relative origin.
-                com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.getInstance()
-                    .drawSolid(cascades[i].lightViewProjRender);
+            if (NearTerrain.isEnabled()) {
+                // Whatever the camera sees: casters outside its view still shade it.
+                NearTerrain.getInstance().cubes().drawLight(cascades[i].lightViewProjRender);
             }
             depthShader.unbind();
 

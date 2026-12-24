@@ -14,9 +14,9 @@ import java.util.Iterator;
 import java.util.Map;
 
 /**
- * Binds the rendered {@link World} to the cube region renderer: the world's stream events
- * ({@link CubeEvents}) feed {@link ChunkRegionRenderer} - REMESHED meshes upload (or drop when empty),
- * UNLOADED cubes free their meshes, COLUMN_READY / UNREADY drive the FastLOD handover (enable bits).
+ * Binds the rendered {@link World} to the terrain pass: the world's stream events
+ * ({@link CubeEvents}) feed {@link NearTerrain} - REMESHED meshes upload (or drop when empty),
+ * UNLOADED cubes free their meshes, COLUMN_READY / UNREADY drive the handover to and from the far LOD.
  *
  * <p>Attach once per rendered world ({@link #attach}, idempotent - the world renderer calls it every frame).
  * Attaching a new world detaches the previous one, frees every mesh and asks the new world's stream to re-mesh
@@ -25,14 +25,14 @@ import java.util.Map;
  * attached (the GL thread): a world ticked elsewhere would upload from a thread without a context, so its
  * meshes are refused (logged once).
  *
- * <p><b>Upload failures</b> (2026-12-03): a mesh the region renderer could not upload (arena full, GL error)
+ * <p><b>Upload failures</b> (2026-12-03): a mesh the terrain pass could not upload (arena full, GL error)
  * leaves the cube without geometry while the stream believes the host holds it - nothing would ever re-send it.
  * Such a cube is asked for again ({@code CubeStream.remeshCube}) after a backoff that doubles per failure
  * ({@link #RETRY_FIRST_NS} .. {@link #RETRY_MAX_NS}); the check runs from {@link #attach} and costs nothing
  * while no upload failed.
  */
 public final class CubeTerrain implements CubeEvents.MeshConsumer, CubeEvents.UnloadListener,
-        CubeEvents.ColumnReadinessListener, CubeEvents.InstallListener {
+        CubeEvents.ColumnReadinessListener {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(CubeTerrain.class);
     private static final CubeTerrain INSTANCE = new CubeTerrain();
@@ -72,10 +72,9 @@ public final class CubeTerrain implements CubeEvents.MeshConsumer, CubeEvents.Un
             world.removeMeshConsumer(this);
             world.removeUnloadListener(this);
             world.removeColumnReadinessListener(this);
-            world.removeInstallListener(this);
         }
-        if (ChunkRegionRenderer.isEnabled()) {
-            ChunkRegionRenderer.getInstance().reset();
+        if (NearTerrain.isEnabled()) {
+            NearTerrain.getInstance().cubes().clear();
         }
         world = next;
         failedUploads.clear();   // remeshAll below re-delivers everything
@@ -85,7 +84,6 @@ public final class CubeTerrain implements CubeEvents.MeshConsumer, CubeEvents.Un
             next.addMeshConsumer(this);
             next.addUnloadListener(this);
             next.addColumnReadinessListener(this);
-            next.addInstallListener(this);
             remeshAll(next);
         }
     }
@@ -120,35 +118,26 @@ public final class CubeTerrain implements CubeEvents.MeshConsumer, CubeEvents.Un
 
     @Override
     public void onCubeMesh(World w, StreamMesh mesh) {
-        if (!onGlThread(w) || !ChunkRegionRenderer.isEnabled()) {
+        if (!onGlThread(w) || !NearTerrain.isEnabled()) {
             return;
         }
         long cx = mesh.cx(), cy = mesh.cy(), cz = mesh.cz();
-        ChunkRegionRenderer renderer = ChunkRegionRenderer.getInstance();
-        long failuresBefore = renderer.uploadFailures();
-        CubeDraw draw = renderer.accept(mesh, w.isColumnReady(cx, cz));
-        noteUpload(new CubePos(cx, cy, cz), renderer.uploadFailures() != failuresBefore, System.nanoTime());
-        Cube cube = w.getCube(cx, cy, cz);
-        if (cube != null) {
-            cube.setRenderState(draw);
+        boolean failed = false;
+        try {
+            NearTerrain.getInstance().cubes().accept(mesh, w.isColumnReady(cx, cz));
+        } catch (IllegalStateException e) {
+            failed = true;
+            LOGGER.error("Cube mesh upload failed at ({}, {}, {})", cx, cy, cz, e);
         }
-    }
-
-    @Override
-    public void onCubeInstalled(World w, Cube cube) {
-        if (!onGlThread(w) || !ChunkRegionRenderer.isEnabled()) {
-            return;
-        }
-        cube.setRenderState(ChunkRegionRenderer.getInstance().get(cube.cx(), cube.cy(), cube.cz()));
+        noteUpload(new CubePos(cx, cy, cz), failed, System.nanoTime());
     }
 
     @Override
     public void onCubeUnloaded(World w, Cube cube) {
-        if (!onGlThread(w) || !ChunkRegionRenderer.isEnabled()) {
+        if (!onGlThread(w) || !NearTerrain.isEnabled()) {
             return;
         }
-        ChunkRegionRenderer.getInstance().drop(cube.cx(), cube.cy(), cube.cz());
-        cube.setRenderState(null);
+        NearTerrain.getInstance().cubes().drop(cube.cx(), cube.cy(), cube.cz());
         failedUploads.remove(cube.pos());
     }
 
@@ -219,8 +208,8 @@ public final class CubeTerrain implements CubeEvents.MeshConsumer, CubeEvents.Un
         if (!onGlThread(w)) {
             return;
         }
-        if (ChunkRegionRenderer.isEnabled()) {
-            ChunkRegionRenderer.getInstance().setColumnReady(cx, cz, true);
+        if (NearTerrain.isEnabled()) {
+            NearTerrain.getInstance().cubes().setReady(cx, cz, true);
         }
     }
 
@@ -229,8 +218,8 @@ public final class CubeTerrain implements CubeEvents.MeshConsumer, CubeEvents.Un
         if (!onGlThread(w)) {
             return;
         }
-        if (ChunkRegionRenderer.isEnabled()) {
-            ChunkRegionRenderer.getInstance().setColumnReady(cx, cz, false);
+        if (NearTerrain.isEnabled()) {
+            NearTerrain.getInstance().cubes().setReady(cx, cz, false);
         }
     }
 }

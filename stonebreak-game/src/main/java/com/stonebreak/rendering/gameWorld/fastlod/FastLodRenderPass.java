@@ -8,7 +8,6 @@ import com.stonebreak.world.fastlod.NodeGroups;
 import com.stonebreak.world.fastlod.OctreeLod;
 import com.stonebreak.world.operations.WorldConfiguration;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL30;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -124,33 +123,26 @@ public final class FastLodRenderPass {
             return state[i];
         }
     }
-    /** Cached region-upload adapter; rebuilt only if the batcher instance changes. */
-    private FastLodManager.RegionUploader regionUploader;
-    private FastLodRegionBatcher adapterTarget;
 
     /**
      * Draws the opaque LOD terrain meshes and collects the surviving nodes'
      * water sheets for the dedicated water pass later this frame — fades are
      * advanced here exactly once per frame, so the water pass reads the same
-     * opacity the terrain rendered with. Fully-faded sheets are bucketed into
-     * {@code batcher}'s water regions (drawn as multidraws under the returned
-     * cycle stamp); crossfading sheets go into {@code lodWaterOut} with their
-     * opacity.
+     * opacity the terrain rendered with. Solid sheets are picked in
+     * {@code batcher} (begun by the caller) for the water pass to draw;
+     * crossfading sheets go into {@code lodWaterOut} with their opacity.
      *
      * <p>With a non-null {@code batcher}, fully-faded terrain nodes draw as
      * ONE multidraw per 16×16-column LOD region instead of a VAO bind + draw
      * per node — at large LOD ranges this collapses thousands of draws into a
      * few dozen. Only nodes mid-crossfade (ring edges) still draw individually
      * for their {@code u_lodFade} uniform.
-     *
-     * @return the batcher cycle stamp for this frame's water buckets
-     *         (0 when no batcher)
      */
-    public int render(ShaderProgram shader, FastLodManager manager,
+    public void render(ShaderProgram shader, FastLodManager manager,
                       int playerChunkX, int playerChunkZ, ChunkFrustumCuller culler,
                       NativeChunkTest nativeChunks, FastLodRegionBatcher batcher,
                       List<WaterRenderer.LodWaterNode> lodWaterOut) {
-        return render(shader, manager, playerChunkX, playerChunkZ, culler, nativeChunks, batcher, lodWaterOut, null);
+        render(shader, manager, playerChunkX, playerChunkZ, culler, nativeChunks, batcher, lodWaterOut, null);
     }
 
     /**
@@ -158,31 +150,16 @@ public final class FastLodRenderPass {
      * (never-explored land) - the octree nodes and READY detail cover everything else - and the per-column
      * readiness test is not used.
      */
-    public int render(ShaderProgram shader, FastLodManager manager,
+    public void render(ShaderProgram shader, FastLodManager manager,
                       int playerChunkX, int playerChunkZ, ChunkFrustumCuller culler,
                       NativeChunkTest nativeChunks, FastLodRegionBatcher batcher,
                       List<WaterRenderer.LodWaterNode> lodWaterOut, OctreeLod octree) {
-        if (manager == null) return 0;
+        if (manager == null) return;
         if (octree != null && octree.isClosed()) octree = null;
-        if (batcher != null && adapterTarget != batcher) {
-            adapterTarget = batcher;
-            final FastLodRegionBatcher b = batcher;
-            regionUploader = (water, cx, cz, mesh, minY, maxY) -> {
-                float minX = cx * (float) WorldConfiguration.CHUNK_SIZE;
-                float minZ = cz * (float) WorldConfiguration.CHUNK_SIZE;
-                return b.upload(water ? FastLodRegionBatcher.LAYER_WATER
-                                      : FastLodRegionBatcher.LAYER_TERRAIN,
-                        cx, cz, mesh,
-                        minX, minY, minZ,
-                        minX + WorldConfiguration.CHUNK_SIZE, maxY,
-                        minZ + WorldConfiguration.CHUNK_SIZE);
-            };
-        }
-        manager.applyGLUpdates(batcher != null ? regionUploader : null);
+        manager.applyGLUpdates(batcher != null ? batcher::upload : null);
 
-        int stamp = (batcher != null) ? batcher.beginCycle() : 0;
         var groups = manager.groups().all();
-        if (groups.isEmpty()) return stamp;
+        if (groups.isEmpty()) return;
 
         long now = System.nanoTime();
         float dt = (lastFrameNanos == 0L) ? 0f
@@ -244,7 +221,7 @@ public final class FastLodRenderPass {
 
                 if (batcher != null && entry.regionHandle != null) {
                     if (fade >= 1f) {
-                        batcher.add(FastLodRegionBatcher.LAYER_TERRAIN, entry.regionHandle, stamp);
+                        batcher.add(false, entry.regionHandle);
                     } else {
                         fadingRegionNodes.add(entry);
                     }
@@ -260,7 +237,7 @@ public final class FastLodRenderPass {
                 if (lodWaterOut != null) {
                     if (batcher != null && entry.regionWaterHandle != null) {
                         if (fade >= 1f) {
-                            batcher.add(FastLodRegionBatcher.LAYER_WATER, entry.regionWaterHandle, stamp);
+                            batcher.add(true, entry.regionWaterHandle);
                         } else {
                             lodWaterOut.add(new WaterRenderer.LodWaterNode(
                                     null, entry.regionWaterHandle, fade));
@@ -278,22 +255,18 @@ public final class FastLodRenderPass {
                 shader.setUniform("u_lodFade", 1.0f);
                 boundFade = 1.0f;
             }
-            depthPass.draw(shader, () -> batcher.drawTerrain(stamp, (playerChunkX + 0.5) * WorldConfiguration.CHUNK_SIZE,
-                    (playerChunkZ + 0.5) * WorldConfiguration.CHUNK_SIZE));
+            batcher.end((playerChunkX + 0.5) * WorldConfiguration.CHUNK_SIZE,
+                    (playerChunkZ + 0.5) * WorldConfiguration.CHUNK_SIZE);
+            depthPass.draw(shader, batcher::drawTerrain);
             // The few crossfading nodes draw individually with their fade.
             for (int i = 0; i < fadingRegionNodes.size(); i++) {
                 FastLodManager.Entry entry = fadingRegionNodes.get(i);
-                if (entry.regionHandle.isClosed() || entry.regionHandle.region().isDeleted()) {
-                    continue;
-                }
+                if (!entry.regionHandle.isLive()) continue;
                 if (entry.fade != boundFade) {
                     shader.setUniform("u_lodFade", entry.fade);
                     boundFade = entry.fade;
                 }
-                entry.regionHandle.render();
-            }
-            if (!fadingRegionNodes.isEmpty()) {
-                GL30.glBindVertexArray(0);
+                entry.regionHandle.draw();
             }
         }
 
@@ -303,7 +276,6 @@ public final class FastLodRenderPass {
         if (boundFade != 1.0f) {
             shader.setUniform("u_lodFade", 1.0f);
         }
-        return stamp;
     }
 
     /** Moves one node's fade on by {@code dt}. */

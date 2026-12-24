@@ -9,8 +9,9 @@ import com.openmason.engine.voxel.world.StreamStats;
 import com.stonebreak.core.Game;
 import com.stonebreak.core.GameState;
 import com.stonebreak.core.Main;
+import com.openmason.engine.voxel.terrain.TerrainCubes;
 import com.stonebreak.rendering.gameWorld.TerrainRenderStats;
-import com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer;
+import com.stonebreak.rendering.gameWorld.regions.NearTerrain;
 import com.stonebreak.world.World;
 import org.lwjgl.opengl.GL11;
 
@@ -180,8 +181,8 @@ public final class PerfBench {
                 activity += octree.meshesBuiltTotal();
             }
         }
-        ChunkRegionRenderer regions = ChunkRegionRenderer.peek();
-        if (regions != null) activity += regions.uploadsTotal() + regions.dropsTotal();
+        NearTerrain near = NearTerrain.peek();
+        if (near != null) activity += near.stats().uploads() + near.stats().drops();
         boolean changed = activity != lastActivity;
         lastActivity = activity;
         return changed ? "mesh uploads" : null;
@@ -191,10 +192,11 @@ public final class PerfBench {
         if (!profiler.recording()) return;
         TerrainRenderStats.Snapshot terrain = TerrainRenderStats.last();
         profiler.count("visible_cubes", terrain.visibleCubes());
-        ChunkRegionRenderer regions = ChunkRegionRenderer.peek();
-        if (regions != null) {
-            profiler.count("terrain_commands", regions.publishedCommands() + regions.publishedGpuCommands());
-            profiler.count("terrain_region_draws", regions.publishedRegionDraws() + regions.publishedGpuRegionDraws());
+        NearTerrain near = NearTerrain.peek();
+        if (near != null) {
+            TerrainCubes.Stats drawn = near.stats();
+            profiler.count("terrain_commands", drawn.commands() + drawn.gpuCommands());
+            profiler.count("terrain_region_draws", drawn.draws() + drawn.gpuDraws());
         }
     }
 
@@ -214,11 +216,11 @@ public final class PerfBench {
                 if (tracker.getBytes(c) > 0) vram.put(c.name().toLowerCase(java.util.Locale.ROOT), tracker.getBytes(c) >> 10);
             }
             vram.put("total", tracker.getTotalBytes() >> 10);
-            ChunkRegionRenderer regions = ChunkRegionRenderer.peek();
-            if (regions != null) {
+            NearTerrain near = NearTerrain.peek();
+            if (near != null) {
                 var layers = out.putObject("terrain_layers_kib");
                 String[] names = {"atlas", "water", "stamp", "translucent"};
-                for (int i = 0; i < names.length; i++) layers.put(names[i], regions.layerBytes(i) >> 10);
+                for (int i = 0; i < names.length; i++) layers.put(names[i], near.stats().layerBytes()[i] >> 10);
             }
             Runtime vm = Runtime.getRuntime();
             out.put("heap_used_mib", (vm.totalMemory() - vm.freeMemory()) >> 20);

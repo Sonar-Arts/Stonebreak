@@ -13,8 +13,9 @@ import com.openmason.engine.rendering.water.WaterShaderSource;
 import com.openmason.engine.voxel.mms.mmsCore.MmsQuadCodec;
 import com.openmason.engine.voxel.mms.mmsCore.MmsRenderableHandle;
 import com.openmason.engine.voxel.mms.mmsCore.MmsWaterShader;
+import com.openmason.engine.voxel.terrain.TerrainMeshes;
 import com.stonebreak.rendering.gameWorld.UnderwaterFog;
-import com.stonebreak.rendering.gameWorld.regions.CubeDraw;
+import com.stonebreak.rendering.gameWorld.regions.NearTerrain;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.lwjgl.opengl.GL30;
@@ -51,13 +52,11 @@ public class WaterRenderer {
      * mesh) / {@code regionHandle} (region-arena mesh) is non-null.
      */
     public record LodWaterNode(MmsRenderableHandle handle,
-                               com.openmason.engine.voxel.mms.mmsRegion.MmsRegionMeshHandle regionHandle,
+                               TerrainMeshes.Mesh regionHandle,
                                float fade) {
         void render() {
             if (regionHandle != null) {
-                if (!regionHandle.isClosed() && !regionHandle.region().isDeleted()) {
-                    regionHandle.render();
-                }
+                regionHandle.draw();
             } else if (handle != null) {
                 handle.render();
             }
@@ -104,11 +103,9 @@ public class WaterRenderer {
     }
 
     /**
-     * Draws the water meshes of the given chunks (expected back-to-front -
-     * reuse the transparent pass's sorted list).
+     * Draws the water of the view's cubes, farthest first, and of the far terrain.
      *
      * @param scene             the running pass, for the scene copies the water shades from
-     * @param chunksBackToFront chunks sorted farthest-first
      * @param projection        camera projection matrix
      * @param view              camera view matrix
      * @param cameraPos         camera world position
@@ -128,22 +125,19 @@ public class WaterRenderer {
      *                          come through {@code lodBatcher}'s buckets instead
      * @param lodBatcher        LOD region batcher holding this frame's solid
      *                          water-sheet buckets (null when LOD/regions off)
-     * @param lodStamp          the batcher cycle stamp returned by this frame's
-     *                          {@code FastLodRenderPass.render}
      * @param clouds            this frame's cloud-shadow uniforms
      * @param cloudBuffer       the clouds already composited over the scene
      *                          this frame (CloudsInFront reads their buffer and
      *                          cloud distances), or null when none apply
      * @param precipitationFog  rain and snow fog in front of the water
      */
-    public void render(FrameGraph.Pass scene, List<CubeDraw> chunksBackToFront, Matrix4f projection, Matrix4f view,
+    public void render(FrameGraph.Pass scene, Matrix4f projection, Matrix4f view,
                        org.joml.Vector3dc cameraPos, float time, Vector3f sunDirection,
                        float ambientLight, boolean wavesEnabled,
                        Vector3f skyColor, Vector3f horizonColor,
                        Vector3f fogColor, float fogStart, float fogEnd, boolean cameraUnderwater,
                        List<LodWaterNode> lodWater,
                        com.stonebreak.rendering.gameWorld.fastlod.FastLodRegionBatcher lodBatcher,
-                       int lodStamp,
                        com.stonebreak.rendering.gameWorld.clouds.CloudUniforms clouds,
                        com.stonebreak.rendering.gameWorld.clouds.CloudRenderer cloudBuffer,
                        com.stonebreak.rendering.gameWorld.weather.PrecipitationFog precipitationFog,
@@ -196,10 +190,10 @@ public class WaterRenderer {
         // Depth round: the nearest water surface into the depth buffer (no colour). LOD sheets take part, so
         // far water self-occludes exactly like near water; their dissolve discards here too, keeping both
         // rounds' coverage the same.
-        drawWaterMeshes(chunksBackToFront, lodWater, lodBatcher, lodStamp);
+        drawWaterMeshes(lodWater, lodBatcher);
         // Colour round: only fragments on that nearest surface pass, so exactly one water layer is shaded.
         pass.colorStage();
-        drawWaterMeshes(chunksBackToFront, lodWater, lodBatcher, lodStamp);
+        drawWaterMeshes(lodWater, lodBatcher);
 
         GL30.glBindVertexArray(0);
         com.stonebreak.rendering.gameWorld.clouds.CloudsInFront.disable(shader, previousCloudTexture);
@@ -213,24 +207,17 @@ public class WaterRenderer {
         this.octreeLod = octreeLod;
     }
 
-    private void drawWaterMeshes(List<CubeDraw> chunksBackToFront, List<LodWaterNode> lodWater,
-                                 com.stonebreak.rendering.gameWorld.fastlod.FastLodRegionBatcher lodBatcher,
-                                 int lodStamp) {
+    private void drawWaterMeshes(List<LodWaterNode> lodWater,
+                                 com.stonebreak.rendering.gameWorld.fastlod.FastLodRegionBatcher lodBatcher) {
         // Native chunks render fully solid; the depth prepass makes draw order
         // between water meshes irrelevant (only the nearest layer survives),
-        // so LOD sheets can simply follow the chunk list.
+        // so LOD sheets can simply follow the cubes.
         pass.fade(1.0f);
-        if (com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.isEnabled()) {
-            // One multidraw per 3D region holding WATERQUAD16 geometry, list order kept per region.
-            com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.getInstance()
-                .drawCubes(chunksBackToFront,
-                    com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.LAYER_WATER);
-        }
+        if (NearTerrain.isEnabled()) NearTerrain.getInstance().cubes().drawWater();
         // Fully-faded LOD sheets: one multidraw per touched LOD region
-        // (buckets were filled by this frame's FastLodRenderPass; the same
-        // stamp serves both water sub-passes).
+        // (picked by this frame's FastLodRenderPass).
         if (lodBatcher != null) {
-            lodBatcher.drawWater(lodStamp);
+            lodBatcher.drawWater();
         }
         // Octree LOD nodes' water tops (node-mode records, this frame's drawn nodes).
         if (octreeLod != null) {
