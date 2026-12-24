@@ -14,7 +14,6 @@ import com.stonebreak.rendering.Renderer;
 import com.stonebreak.rendering.textures.BlockTextureArray;
 import com.stonebreak.ui.DebugOverlay;
 import com.stonebreak.ui.chat.ChatSystem;
-import com.stonebreak.util.MemoryLeakDetector;
 import com.stonebreak.world.TimeOfDay;
 import com.stonebreak.world.World;
 
@@ -44,7 +43,6 @@ public final class GameServices {
     private SmeltingManager smeltingManager;
     private SoundEmitterManager soundEmitterManager;
     private MusicManager musicManager;
-    private MemoryLeakDetector memoryLeakDetector;
     private DebugOverlay debugOverlay;
     private TimeOfDay timeOfDay;
     private com.stonebreak.world.weather.ClientWeather weather;
@@ -90,9 +88,6 @@ public final class GameServices {
 
     public MusicManager musicManager() { return musicManager; }
     public void setMusicManager(MusicManager musicManager) { this.musicManager = musicManager; }
-
-    public MemoryLeakDetector memoryLeakDetector() { return memoryLeakDetector; }
-    public void setMemoryLeakDetector(MemoryLeakDetector d) { this.memoryLeakDetector = d; }
 
     public DebugOverlay debugOverlay() { return debugOverlay; }
     public void setDebugOverlay(DebugOverlay debugOverlay) { this.debugOverlay = debugOverlay; }

@@ -2,7 +2,6 @@ package com.stonebreak.core.diagnostics;
 
 import com.stonebreak.core.Game;
 import com.stonebreak.ui.DebugOverlay;
-import com.stonebreak.util.MemoryLeakDetector;
 import com.openmason.engine.diagnostics.MemoryProfiler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -82,15 +81,6 @@ public final class GameDiagnostics {
 
     public static void printDetailedMemoryProfile() {
         MemoryProfiler.getInstance().printDetailedMemoryInfo();
-    }
-
-    public static void triggerMemoryLeakAnalysis() {
-        MemoryLeakDetector detector = Game.getMemoryLeakDetector();
-        if (detector != null) {
-            detector.triggerLeakAnalysis();
-        } else {
-            logger.error("Memory leak detector not initialized!");
-        }
     }
 
     /**

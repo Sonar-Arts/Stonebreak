@@ -28,7 +28,6 @@ import com.stonebreak.ui.characterCreation.CharacterCreationScreen;
 import com.stonebreak.ui.startupIntro.SonarArtsIntroScreen;
 import com.stonebreak.ui.terrainMapper.TerrainMapperScreen;
 import com.stonebreak.ui.worldSelect.WorldSelectScreen;
-import com.stonebreak.util.*;
 import com.stonebreak.world.*;
 import com.stonebreak.world.save.SaveService;
 import com.stonebreak.world.save.model.WorldData;
@@ -167,7 +166,6 @@ public class Game {
 
         services.setSoundEmitterManager(new com.openmason.engine.audio.emitters.SoundEmitterManager());
 
-        services.setMemoryLeakDetector(com.stonebreak.core.bootstrap.GameBootstrap.startMemoryLeakDetection());
         services.setDebugOverlay(com.stonebreak.core.bootstrap.GameBootstrap.createDebugOverlay());
         com.stonebreak.core.bootstrap.GameBootstrap.initializeEntityAssets();
         com.stonebreak.core.bootstrap.GameBootstrap.configureEngine(renderer.getBlockTextureArray(), renderer);
@@ -807,18 +805,6 @@ public class Game {
     public static boolean isPvpEnabled() {
         Game game = instance;
         return game != null && game.pvpEnabled;
-    }
-    
-    /**
-     * Gets the memory leak detector.
-     */
-    public static MemoryLeakDetector getMemoryLeakDetector() {
-        return getInstance().services.memoryLeakDetector();
-    }
-    
-    /** Delegates to {@link com.stonebreak.core.diagnostics.GameDiagnostics#triggerMemoryLeakAnalysis()}. */
-    public static void triggerMemoryLeakAnalysis() {
-        com.stonebreak.core.diagnostics.GameDiagnostics.triggerMemoryLeakAnalysis();
     }
     
     /**

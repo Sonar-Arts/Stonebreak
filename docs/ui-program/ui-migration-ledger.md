@@ -1650,9 +1650,8 @@ These are never to be dropped. Each needs a host-code draw provider, a native sl
 - **Entry:**
   - Rendered last in **every** state, including menus and FOCUS_BATTLE (FR:136, 453-464).
   - F3 is polled only in the in-game states via IH:92, not in battle, menus, or with chat open. It stays visible in a battle if it was on before.
-- **F-keys (existing, `input/DebugKeyHandler.java:41-66`):**
+- **F-keys (existing, `input/DebugKeyHandler.java:43-72`):**
   - F3 overlay
-  - F4 leak analysis (console)
   - F5 perspective; Shift+F5 profiler
   - F6 spawn a cow
   - F7 save all, with chat feedback

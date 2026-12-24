@@ -18,7 +18,6 @@ import com.stonebreak.world.save.diagnostics.SaveSystemDiagnostics;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_F1;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_F2;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_F3;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_F4;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_F5;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_F6;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_F7;
@@ -27,7 +26,7 @@ import static org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SHIFT;
 import static org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_SHIFT;
 
 /**
- * Function keys: F1 hide HUD, F2 screenshot, F3 debug overlay, F4 memory-leak analysis,
+ * Function keys: F1 hide HUD, F2 screenshot, F3 debug overlay,
  * F5 perspective toggle (Shift+F5 memory profiling), F6 test-cow spawn,
  * F7 manual save, F8 save-system diagnostic.
  */
@@ -54,11 +53,6 @@ final class DebugKeyHandler {
 
         if (keys.pressedOnce(GLFW_KEY_F3)) {
             Game.toggleDebugOverlay();
-        }
-
-        if (keys.pressedOnce(GLFW_KEY_F4)) {
-            System.out.println("[DEBUG] Manual memory leak analysis triggered by F4 key...");
-            Game.triggerMemoryLeakAnalysis();
         }
 
         if (keys.pressedOnce(GLFW_KEY_F5)) {

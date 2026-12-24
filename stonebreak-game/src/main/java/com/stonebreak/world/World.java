@@ -1924,12 +1924,6 @@ public class World {
         return s == null ? 0 : (int) (s.cubesMeshing() + s.meshesPending());
     }
 
-    /** Stream: finished loads waiting for the install budget (debug). */
-    public int getPendingGLUploadCount() {
-        StreamStats s = streamStats();
-        return s == null ? 0 : (int) s.installsPending();
-    }
-
     public com.stonebreak.mobs.entities.ai.nav.PathfindingService pathfindingIfStarted() {
         return pathfinding;
     }

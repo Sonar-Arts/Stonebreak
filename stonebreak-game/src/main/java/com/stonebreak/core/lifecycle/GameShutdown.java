@@ -53,9 +53,6 @@ public final class GameShutdown {
         if (game.getMouseCaptureManager() != null) {
             game.getMouseCaptureManager().cleanup();
         }
-        if (Game.getMemoryLeakDetector() != null) {
-            Game.getMemoryLeakDetector().stopMonitoring();
-        }
         if (Game.getEntityManager() != null) {
             Game.getEntityManager().cleanup();
         }

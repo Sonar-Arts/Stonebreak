@@ -7,7 +7,6 @@ import com.stonebreak.mobs.sbe.SbeEntityRegistry;
 import com.stonebreak.rendering.Renderer;
 import com.stonebreak.rendering.textures.BlockTextureArray;
 import com.stonebreak.ui.DebugOverlay;
-import com.stonebreak.util.MemoryLeakDetector;
 import com.stonebreak.world.World;
 import com.stonebreak.world.operations.WorldConfiguration;
 import com.stonebreak.world.save.SaveService;
@@ -41,17 +40,6 @@ public final class GameBootstrap {
         com.stonebreak.audio.WeatherAudio.load(soundSystem);
 
         soundSystem.setMasterVolume(Settings.getInstance().getMasterVolume());
-    }
-
-    /**
-     * Starts memory-leak monitoring and returns the detector. Logs status
-     * to stdout to mirror legacy behavior.
-     */
-    public static MemoryLeakDetector startMemoryLeakDetection() {
-        MemoryLeakDetector detector = MemoryLeakDetector.getInstance();
-        detector.startMonitoring();
-        logger.debug("Memory leak detection started.");
-        return detector;
     }
 
     /**
