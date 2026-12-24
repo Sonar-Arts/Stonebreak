@@ -8,7 +8,7 @@ import com.openmason.engine.voxel.mms.mmsRegion.MmsRegionKey;
 import com.openmason.engine.voxel.mms.mmsRegion.MmsRegionMeshHandle;
 import com.openmason.engine.voxel.world.StreamMesh;
 import com.openmason.engine.voxel.world.VisibleCubeBuffers;
-import com.openmason.engine.vram.VramPlans;
+import com.openmason.engine.vram.VramPolicy;
 import org.joml.FrustumIntersection;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -284,14 +284,14 @@ public final class ChunkRegionRenderer {
     private MmsChunkRegion region(int layer, MmsRegionKey key) {
         return regions[layer].computeIfAbsent(key, k -> switch (layer) {
             case LAYER_WATER -> new MmsChunkRegion(k, MmsVertexFormat.WATERQUAD16,
-                VramPlans.arena(VramPlans.POOL_CHUNK_WATER));
+                VramPolicy.arena(VramPolicy.Pool.CUBE_WATER));
             // Quad-indexed (2026-11-22): stamp quads are 4 vertices drawn (0,1,2) (0,2,3), so the region draws
             // them through the shared stamp-quad element buffer and keeps no index arena (80 instead of 104
             // bytes per stamp quad).
             case LAYER_STAMP -> MmsChunkRegion.quadIndexed(k, MmsVertexFormat.COMPACT20,
-                VramPlans.arena(VramPlans.POOL_CHUNK_STAMP));
+                VramPolicy.arena(VramPolicy.Pool.CUBE_STAMP));
             default -> new MmsChunkRegion(k, MmsVertexFormat.QUAD16,
-                VramPlans.arena(VramPlans.POOL_CHUNK_MESH));
+                VramPolicy.arena(VramPolicy.Pool.CUBE_MESH));
         });
     }
 

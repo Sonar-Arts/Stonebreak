@@ -18,7 +18,7 @@ import com.stonebreak.input.InputHandler;
 import com.stonebreak.input.MenuInputRouter;
 import com.stonebreak.rendering.Renderer;
 import com.stonebreak.rendering.textures.BlockTextureArray;
-import com.stonebreak.rendering.vram.CearlBootstrap;
+import com.openmason.engine.vram.VramPolicy;
 import com.stonebreak.world.World;
 
 import static org.lwjgl.opengl.GL11.GL_BACK;
@@ -123,10 +123,8 @@ public class Main {
         glFrontFace(GL_CCW);
         logVsyncSetting();
         installCallbacks();
-        // Compile the CEARL program and install its VRAM plan BEFORE any
-        // renderer exists: region arenas and the staging ring read the plan
-        // when they are created. Needs the GL context (VRAM detection).
-        CearlBootstrap.install();
+        // The card's size sets the VRAM budgets: before any renderer, whose staging ring reads its budget.
+        VramPolicy.detect();
         if (PERF != null) PERF.initialize();
         initializeGameComponents();
     }

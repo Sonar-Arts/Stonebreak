@@ -11,8 +11,7 @@ import com.openmason.engine.voxel.world.StreamCenter;
 import com.openmason.engine.voxel.world.StreamMesh;
 import com.openmason.engine.voxel.world.StreamStats;
 import com.openmason.engine.vram.VramArenaPolicy;
-import com.openmason.engine.vram.VramPlans;
-import com.stonebreak.rendering.vram.CearlBootstrap;
+import com.openmason.engine.vram.VramPolicy;
 import com.stonebreak.world.World;
 import com.stonebreak.world.generation.NativeCubeGenerator.TerrainScalePreset;
 import com.stonebreak.world.generation.TerrainGeneratorType;
@@ -38,7 +37,7 @@ import java.util.Map;
  *   <li>mesh bytes per cube and quads per layer (QUAD16 opaque/cutout/translucent, WATERQUAD16, COMPACT20
  *       vertices + u32 indices);</li>
  *   <li>planned VRAM: every mesh replayed into {@link MmsArenaSim}s keyed like the renderer's 3D regions
- *       ({@link MmsRegionKey}, 8^3 cubes) under the shipped CEARL plan - reserved vs used bytes per layer.</li>
+ *       ({@link MmsRegionKey}, 8^3 cubes) under the engine's VRAM policy - reserved vs used bytes per layer.</li>
  * </ul>
  * Ledger: {@code <lab.out>/cubes/r<radius>/<label>.json}; {@code Testing/chunk-lab.sh} runs it and diffs it
  * against the radius' baseline. Properties: {@code lab.tier} = radius in cubes (1, 3, 8; default 3),
@@ -96,10 +95,9 @@ public final class CubeFootprintLab {
 
     /** Runs the lab and returns the ledger path. */
     public Path run() throws Exception {
-        CearlBootstrap.installHeadless();
         policies = new VramArenaPolicy[] {
-            VramPlans.arena(VramPlans.POOL_CHUNK_MESH), VramPlans.arena(VramPlans.POOL_CHUNK_MESH),
-            VramPlans.arena(VramPlans.POOL_CHUNK_STAMP), VramPlans.arena(VramPlans.POOL_CHUNK_WATER)};
+            VramPolicy.arena(VramPolicy.Pool.CUBE_MESH), VramPolicy.arena(VramPolicy.Pool.CUBE_MESH),
+            VramPolicy.arena(VramPolicy.Pool.CUBE_STAMP), VramPolicy.arena(VramPolicy.Pool.CUBE_WATER)};
 
         int renderDistanceChunks = Math.max(1, radiusCubes * 2);
         WorldConfiguration config = new WorldConfiguration(renderDistanceChunks,
@@ -138,7 +136,6 @@ public final class CubeFootprintLab {
             env.put("scale", scale.name());
             env.put("radiusCubes", radiusCubes);
             env.put("workers", config.getChunkBuildThreads());
-            env.put("cearlPlan", VramPlans.active().name());
             env.put("allColumnsReady", ready);
             ledger.put("environment", env);
 

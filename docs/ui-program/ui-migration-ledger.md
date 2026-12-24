@@ -1658,7 +1658,7 @@ These are never to be dropped. Each needs a host-code draw provider, a native sl
   - F7 save all, with chat feedback
   - F8 save diagnostics
 - **Bindings:**
-  - RAM and VRAM: MXBeans, `GpuMemoryTracker`, CEARL pressure, NVX/ATI.
+  - RAM and VRAM: MXBeans, `GpuMemoryTracker`, VRAM budget, NVX/ATI.
   - Info panel: position, chunk, biome, noise fields, "Looking At" (its own 0.05-step ray, not the game raycast), FPS (60-frame mean), mesh, LOD, region and network stats.
   - "Path Visual: ON" is hard-coded.
 - **Layout:** absolute px, 280 px columns. `MStatPanel` uses fixed font sizes. Not uiScaled.

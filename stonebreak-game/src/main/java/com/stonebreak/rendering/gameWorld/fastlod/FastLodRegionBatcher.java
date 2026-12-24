@@ -3,7 +3,7 @@ package com.stonebreak.rendering.gameWorld.fastlod;
 import com.openmason.engine.voxel.mms.mmsCore.MmsMeshData;
 import com.openmason.engine.voxel.mms.mmsCore.MmsVertexFormat;
 import com.openmason.engine.voxel.mms.mmsRegion.MmsChunkRegion;
-import com.openmason.engine.vram.VramPlans;
+import com.openmason.engine.vram.VramPolicy;
 import com.openmason.engine.voxel.mms.mmsRegion.MmsMultiDrawBatch;
 import com.openmason.engine.voxel.mms.mmsRegion.MmsRegionMeshHandle;
 import org.lwjgl.opengl.GL11;
@@ -120,16 +120,13 @@ public final class FastLodRegionBatcher {
         }
         long key = regionKey(chunkX >> LOD_REGION_SHIFT, chunkZ >> LOD_REGION_SHIFT);
         Map<Long, MmsChunkRegion> regions = layer == LAYER_WATER ? waterRegions : terrainRegions;
-        // 256 columns per LOD region (vs the native renderer's 64): the plan's
-        // LOD pools start the arenas larger so the initial ring fill doesn't
-        // grow-and-compact repeatedly. Water sheets are tiny (≤1 quad per
-        // cell). Sizes/growth come from the active CEARL plan (builtin
-        // defaults match the pre-CEARL constants exactly).
+        // 256 columns per LOD region (vs the native renderer's 64); water sheets are tiny (≤1 quad per cell).
+        // The engine's VRAM policy sizes and grows both.
         MmsChunkRegion region = regions.computeIfAbsent(key, k -> {
             MmsChunkRegion created = new MmsChunkRegion(layer == LAYER_WATER
                     ? MmsVertexFormat.active().waterFormat()   // sea sheets: pulled water quads when pulling
                     : MmsVertexFormat.active().lodFormat(),    // terrain: pulled LOD quads when pulling
-                VramPlans.arena(layer == LAYER_WATER ? VramPlans.POOL_LOD_WATER : VramPlans.POOL_LOD_TERRAIN));
+                VramPolicy.arena(layer == LAYER_WATER ? VramPolicy.Pool.LOD_WATER : VramPolicy.Pool.LOD_TERRAIN));
             keyOf.put(created, k);
             return created;
         });

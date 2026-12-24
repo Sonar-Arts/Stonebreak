@@ -113,7 +113,6 @@ class FastLodRingLabTest {
         // ── Phase C: whole rings built cold (fresh terrain system = empty carve-profile
         // cache, like a world load), uploaded through the arena sim under the shipped plan ──
         if (Boolean.parseBoolean(System.getProperty("lodlab.full", "true"))) {
-            out("[lod-lab] phase C plan := %s", FastLodRingLab.installShippedPlan());
             Object[][] runs = {
                 {FastLodRingLab.LEGACY_EQUAL, 8, 24}, {FastLodRingLab.LEGACY_EQUAL, 8, 48},
                 {FastLodRingLab.shipped(com.stonebreak.world.fastlod.FastLodQuality.MEDIUM), 8, 24},
@@ -126,7 +125,6 @@ class FastLodRingLabTest {
                 out("[lod-lab] phase C %s R%d/L%d cold -> %s", p.name(), r[1], r[2],
                     fresh.fullRing(p, (Integer) r[1], (Integer) r[2]));
             }
-            com.openmason.engine.vram.VramPlans.reset();
         }
     }
 

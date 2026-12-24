@@ -1,8 +1,7 @@
 package com.stonebreak.ui.debug;
 
 import com.openmason.engine.diagnostics.GpuMemoryTracker;
-import com.openmason.engine.vram.VramPlan;
-import com.openmason.engine.vram.VramPlans;
+import com.openmason.engine.vram.VramPolicy;
 import com.stonebreak.world.generation.diffusion.tgmpipe.TGMPipeVram;
 
 import java.util.List;
@@ -13,7 +12,7 @@ import static com.stonebreak.ui.debug.DebugFormat.shortCategoryName;
 
 /**
  * The "Video Memory" card (right column): per-process GPU memory from
- * {@link GpuMemoryTracker} by category (each a meter of the tracked total), the active CEARL plan's pressure, the
+ * {@link GpuMemoryTracker} by category (each a meter of the tracked total), its share of the engine's VRAM budget, the
  * DaedalusTGM-Exp terrain service's own GPU memory (a separate process, usually
  * on another card: {@link TGMPipeVram}; only while it runs), and the
  * system-wide reading from {@link GpuInfoProbe}.
@@ -50,18 +49,10 @@ public final class VramPanel implements DebugPanel {
                     ? formatBytes(trackedTotal) + " / " + formatBytes(systemTotalBytes)
                     : formatBytes(trackedTotal));
 
-        // The active CEARL plan's pressure reading (only when it has a budget).
-        VramPlan plan = VramPlans.active();
-        long softBudget = plan.softBudgetBytes();
-        if (softBudget > 0) {
-            double pressure = (double) trackedTotal / softBudget;
-            panel.row("Plan '" + plan.name() + "'",
-                String.format("%.0f%% of %s", pressure * 100.0, formatBytes(softBudget)), DebugCard.Tone.ofFill(pressure));
-            var shed = plan.shedAt(pressure);
-            if (!shed.isEmpty()) {
-                panel.row("Pressure", "shed: " + String.join(", ", shed), DebugCard.Tone.WARN);
-            }
-        }
+        long softBudget = VramPolicy.budget().softBytes();
+        double pressure = (double) trackedTotal / softBudget;
+        panel.row("Budget", String.format("%.0f%% of %s", pressure * 100.0, formatBytes(softBudget)),
+            DebugCard.Tone.ofFill(pressure));
 
         panel.section("By category");
         boolean anyCategory = false;

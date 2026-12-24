@@ -82,7 +82,7 @@ def main():
     print(f"\n=== cube lab radius {run['tier']} — '{run['label']}'"
           + (f" vs baseline '{base['label']}'" if base else " (no baseline yet)") + " ===")
     print(f"seed={env.get('seed')} scale={env.get('scale')} workers={env.get('workers')}"
-          f" plan={env.get('cearlPlan')} allColumnsReady={env.get('allColumnsReady')}")
+          f" allColumnsReady={env.get('allColumnsReady')}")
     w = 30
     head = f"{'metric':<{w}} {'run':>16}"
     if base:

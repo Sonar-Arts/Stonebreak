@@ -4,7 +4,7 @@ import com.openmason.engine.voxel.mms.mmsCore.MmsLodQuadCodec;
 import com.openmason.engine.voxel.mms.mmsCore.MmsMeshData;
 import com.openmason.engine.voxel.mms.mmsCore.MmsVertexFormat;
 import com.openmason.engine.voxel.mms.mmsRegion.MmsArenaSim;
-import com.openmason.engine.vram.VramPlans;
+import com.openmason.engine.vram.VramPolicy;
 import com.stonebreak.rendering.gameWorld.fastlod.FastLodRegionBatcher;
 import com.stonebreak.rendering.textures.BlockTextureArray;
 import com.stonebreak.world.fastlod.FastLodBandPolicy;
@@ -159,20 +159,6 @@ final class FastLodRingLab {
         return (System.nanoTime() - t0) / 1e6 / n;
     }
 
-    /** Installs the shipped CEARL plan's arena policies (vram context 0, like the chunk lab). */
-    static String installShippedPlan() {
-        try (java.io.InputStream in = FastLodRingLab.class.getResourceAsStream("/cearl/stonebreak.CEARL")) {
-            if (in == null) return "builtin (plan not on classpath)";
-            String src = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            var plan = com.openmason.engine.cearl.CearlCompiler.compile(src, "cearl/stonebreak.CEARL",
-                Map.of("vram", 0L)).plan();
-            if (plan != null) VramPlans.install(plan);
-            return "cearl/stonebreak.CEARL";
-        } catch (Exception e) {
-            return "builtin (" + e.getMessage() + ")";
-        }
-    }
-
     /** Phase A: per-level means over {@code n} random nodes within ±{@code span} chunks. */
     Map<FastLodLevel, List<NodeStat>> sampleLevels(int n, int span, long rngSeed) {
         return sampleLevels(n, span, rngSeed, true);
@@ -249,18 +235,18 @@ final class FastLodRingLab {
                     | ((dz >> FastLodRegionBatcher.LOD_REGION_SHIFT) & 0xFFFFFFFFL);
                 if (s.terrainBytes() > 0) {
                     terrainRegions.computeIfAbsent(region, k -> new MmsArenaSim(
-                        VramPlans.arena(VramPlans.POOL_LOD_TERRAIN), 4, 0, false, 0))
+                        VramPolicy.arena(VramPolicy.Pool.LOD_TERRAIN), 4, 0, false, 0))
                         .upload((int) (s.terrainBytes() / 4), (int) (s.terrainBytes() / 16 * 6));
                     terrainSparse.computeIfAbsent(region, k -> new MmsArenaSim(
-                        VramPlans.arena(VramPlans.POOL_LOD_TERRAIN), 4, 0, true, 65536))
+                        VramPolicy.arena(VramPolicy.Pool.LOD_TERRAIN), 4, 0, true, 65536))
                         .upload((int) (s.terrainBytes() / 4), (int) (s.terrainBytes() / 16 * 6));
                 }
                 if (s.waterBytes() > 0) {
                     waterRegions.computeIfAbsent(region, k -> new MmsArenaSim(
-                        VramPlans.arena(VramPlans.POOL_LOD_WATER), 4, 0, false, 0))
+                        VramPolicy.arena(VramPolicy.Pool.LOD_WATER), 4, 0, false, 0))
                         .upload((int) (s.waterBytes() / 4), (int) (s.waterBytes() / 16 * 6));
                     waterSparse.computeIfAbsent(region, k -> new MmsArenaSim(
-                        VramPlans.arena(VramPlans.POOL_LOD_WATER), 4, 0, true, 65536))
+                        VramPolicy.arena(VramPolicy.Pool.LOD_WATER), 4, 0, true, 65536))
                         .upload((int) (s.waterBytes() / 4), (int) (s.waterBytes() / 16 * 6));
                 }
                 used += s.terrainBytes() + s.waterBytes();
