@@ -1,12 +1,12 @@
 package com.stonebreak.rendering.gameWorld.fog;
 
+import com.openmason.engine.atmosphere.SkyState;
 import com.openmason.engine.rendering.RenderOrigin;
 import com.openmason.engine.rendering.frame.FrameGraph;
 import com.openmason.engine.rendering.postfx.FullscreenQuad;
 import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.openmason.engine.rendering.shaders.ShaderResourceLoader;
 import com.openmason.engine.rendering.volume.StreamedMap;
-import com.stonebreak.rendering.lighting.SkyLight;
 import com.stonebreak.world.ShadeNight;
 import com.stonebreak.world.generation.TerrainGenerator;
 import org.joml.Matrix4f;
@@ -125,7 +125,7 @@ public final class GroundFog {
      * there is none, nor when the view ({@code projection}, render-space {@code view})
      * does not reach the Shade; the map still follows the camera, so it is ready by sunset.
      */
-    public void prepare(boolean active, SkyLight sky, TerrainGenerator terrain, org.joml.Vector3dc cameraWorldPos,
+    public void prepare(boolean active, SkyState sky, TerrainGenerator terrain, org.joml.Vector3dc cameraWorldPos,
                         Matrix4f projection, Matrix4f view) {
         map.focus((float) cameraWorldPos.x(), (float) cameraWorldPos.z(), terrain);
         float strength = active && sky != null ? nightStrength(sky.sunDir().y) : 0f;

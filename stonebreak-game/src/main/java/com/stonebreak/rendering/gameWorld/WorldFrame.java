@@ -1,9 +1,9 @@
 package com.stonebreak.rendering.gameWorld;
 
+import com.openmason.engine.atmosphere.SkyState;
 import com.openmason.engine.rendering.sky.SkyParams;
 import com.stonebreak.battletest.BattleTestSession;
 import com.stonebreak.player.Player;
-import com.stonebreak.rendering.lighting.SkyLight;
 import com.stonebreak.world.World;
 import com.stonebreak.world.weather.ClientWeather;
 import org.joml.Vector3d;
@@ -22,22 +22,14 @@ final class WorldFrame {
     BattleTestSession battle;
 
     // Light and sky.
-    SkyLight sky;
+    /** The sky's light at this moment, before any weather ... */
+    SkyState sky;
+    /** ... and as the eye sees it, the weather over it: what the sky, the fog, the clouds and the water draw. */
+    SkyState air;
     SkyParams skyParams;
-    Vector3f sunDirection;
     /** The light that lights faces and casts shadows: the sun, or the moon at night. */
     Vector3f keyDirection;
-    Vector3f skyColor;
     float ambientLight;
-    /** The distance fog away from any sunset gold, and the gold at the horizon. */
-    Vector3f clearFogColor;
-    Vector3f horizonGold;
-    float sunsetCoverage;
-    /** The Earth's shadow on the land opposite the sun, and the sun's aureole toward it. */
-    Vector3f earthShadow;
-    float earthShadowHeight;
-    float twilightBand;
-    Vector3f sunAureole;
 
     // Weather and fog.
     ClientWeather weather;
@@ -51,19 +43,12 @@ final class WorldFrame {
     Vector3d cameraPos;
     boolean cameraUnderwater;
 
-    /** Starts a frame; the vectors are new ones, since what they are handed to may keep them. */
     void begin(World world, Player player, float totalTime, BattleTestSession battle) {
         this.world = world;
         this.player = player;
         this.totalTime = totalTime;
         this.battle = battle;
         this.cameraPos = player.getCamera().getPosition();
-        horizonGold = new Vector3f();
-        earthShadow = new Vector3f();
-        sunAureole = new Vector3f();
-        sunsetCoverage = -1f;
-        earthShadowHeight = 0f;
-        twilightBand = 0f;
         cameraUnderwater = false;
     }
 

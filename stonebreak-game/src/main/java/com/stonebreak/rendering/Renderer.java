@@ -437,7 +437,7 @@ public class Renderer {
 
         // Every frame renders into the HDR scene target and reaches the screen through the
         // tone map; the god-ray effect skips itself when its strength is zero.
-        com.stonebreak.rendering.lighting.SkyLight sky = timeOfDay != null
+        com.openmason.engine.atmosphere.SkyState sky = timeOfDay != null
                 ? com.stonebreak.rendering.lighting.SkyLight.of(timeOfDay)
                 : null;
         // Shafts take the sun's colour: white by day, reddening as it sets.
@@ -462,7 +462,7 @@ public class Renderer {
 
     /** What {@link #finishFrame} takes from the frame's start. */
     private record PostInputs(Player player, org.joml.Vector3f sunDirection, org.joml.Vector3f sunColor,
-                              float godRayStrength, com.stonebreak.rendering.lighting.SkyLight sky) {
+                              float godRayStrength, com.openmason.engine.atmosphere.SkyState sky) {
     }
 
     private PostInputs postInputs;

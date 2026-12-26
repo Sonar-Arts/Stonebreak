@@ -1,7 +1,8 @@
 package com.stonebreak.rendering.gameWorld.weather;
 
+import com.openmason.engine.atmosphere.SkyState;
+import com.openmason.engine.atmosphere.SkyVeil;
 import com.stonebreak.rendering.lighting.SceneLight;
-import com.stonebreak.rendering.lighting.SkyLight;
 import com.stonebreak.world.World;
 import com.stonebreak.world.weather.ClientWeather;
 import com.stonebreak.world.weather.WeatherSurface;
@@ -34,6 +35,10 @@ public final class WeatherEffects {
     private static final float MAX_DIMMING = 0.45f;
     /** Most the sky moves toward storm grey. */
     private static final float MAX_GREYING = 0.6f;
+    /** That grey, for a sky of luminance 1: a dimmer, cool one. */
+    private static final float[] STORM_GREY = {0.6f, 0.624f, 0.672f};
+    /** The weights {@link #luminance} measures a colour with. */
+    private static final float[] LUMINANCE = {0.3f, 0.55f, 0.15f};
 
     /** Visibility in the heaviest rain, in blocks. */
     static final float HEAVY_RAIN_VISIBILITY = 192f;
@@ -192,10 +197,16 @@ public final class WeatherEffects {
         return dest.set(fogColor).mul(1f + (shadeMin() - 1f) * storminess);
     }
 
-    /** Greys {@code sky} toward a storm overcast of the same brightness, into {@code dest}. */
-    public Vector3f tintSky(Vector3f sky, Vector3f dest) {
-        float grey = luminance(sky) * 0.6f;
-        return dest.set(sky).lerp(new Vector3f(grey, grey * 1.04f, grey * 1.12f), MAX_GREYING * storminess);
+    /**
+     * What this weather puts between the sky and the eye: the sky's colours greyed toward the overcast's, what the
+     * sun paints on it hidden by the cloud.
+     *
+     * @param aureole    0..1: how much of the painted glow round the sun is drawn
+     * @param seaHorizon the sea's edge from the eye ({@code SkyModel.seaHorizon})
+     */
+    public SkyVeil veil(float aureole, float seaHorizon) {
+        float storm = Math.clamp(storminess, 0f, 1f);
+        return new SkyVeil(storm, MAX_GREYING * storm, STORM_GREY, LUMINANCE, aureole, seaHorizon);
     }
 
     /**
@@ -209,7 +220,7 @@ public final class WeatherEffects {
      * fixed night ambient against an almost black sky, and glowed orange above
      * the cloud deck.
      */
-    public void updateFogColor(SkyLight sky) {
+    public void updateFogColor(SkyState sky) {
         // The fog's hue comes from the zenith, the light pouring down on it. That
         // is blue at twilight; the orange sunrise is only a band toward the sun.
         Vector3f hue = sky.zenith();
@@ -242,7 +253,7 @@ public final class WeatherEffects {
     }
 
     private static float luminance(Vector3f c) {
-        return 0.3f * c.x + 0.55f * c.y + 0.15f * c.z;
+        return LUMINANCE[0] * c.x + LUMINANCE[1] * c.y + LUMINANCE[2] * c.z;
     }
 
     private static float smoothstep(float t) {

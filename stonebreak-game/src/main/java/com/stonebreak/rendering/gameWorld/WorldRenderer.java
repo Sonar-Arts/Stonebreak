@@ -29,13 +29,13 @@ import com.stonebreak.rendering.models.blocks.BlockRenderer;
 import com.stonebreak.rendering.models.entities.EntityRenderer;
 import com.stonebreak.rendering.models.entities.DropRenderer;
 import com.stonebreak.rendering.textures.BlockTextureArray;
+import com.openmason.engine.atmosphere.SkyModel;
 import com.openmason.engine.rendering.sky.SkyParams;
 import com.openmason.engine.rendering.sky.SkyRenderer;
 import com.stonebreak.rendering.lighting.SkyLight;
 import com.stonebreak.rendering.gameWorld.clouds.CloudRenderer;
 import com.stonebreak.rendering.gameWorld.fog.AtmosphereFog;
 import com.stonebreak.rendering.gameWorld.fog.AtmosphereLook;
-import com.stonebreak.rendering.gameWorld.fog.SunsetFog;
 import com.stonebreak.rendering.gameWorld.clouds.CloudsInFront;
 import com.stonebreak.rendering.gameWorld.weather.LightningRenderer;
 import com.stonebreak.rendering.gameWorld.weather.PrecipitationFog;
@@ -71,8 +71,9 @@ public class WorldRenderer {
     /** This frame's fog for every pass: the engine's fog block (OpenMason #125). */
     private final AtmosphereFog atmosphereFog;
     private final com.stonebreak.rendering.gameWorld.fog.GroundFog groundFog;
-    /** The point the sky turns about ({@link com.stonebreak.world.TimeOfDay#celestialPole}). */
-    private static final Vector3f CELESTIAL_POLE = com.stonebreak.world.TimeOfDay.celestialPole();
+    /** The sky a frame without a world clock is drawn under. */
+    private static final com.stonebreak.world.TimeOfDay NOON =
+            new com.stonebreak.world.TimeOfDay(com.stonebreak.world.TimeOfDay.NOON);
     /** How much a full lightning flash adds to the scene's ambient light. */
     private static final float LIGHTNING_AMBIENT = 0.6f;
     private final WeatherEffects weatherEffects =
@@ -418,9 +419,8 @@ public class WorldRenderer {
 
     /** This frame's sun or moon, sky, ambient light and horizon colours, with the weather over them. */
     private void resolveLight() {
-        // Get time of day system for lighting. The engine sky/cloud renderers are decoupled
-        // from TimeOfDay, so resolve the values they need here (static fallback when absent).
-        com.stonebreak.world.TimeOfDay timeOfDay = Game.getTimeOfDay();
+        com.stonebreak.world.TimeOfDay clock = Game.getTimeOfDay();
+        if (clock == null) clock = NOON; // no world has set one yet
         // Weather first: it dims the ambient light, greys the sky read below and
         // veils it with rain/snow fog, and lightning flashes brighten it. None of
         // it reaches past the terrain's horizon.
@@ -429,49 +429,17 @@ public class WorldRenderer {
                 frame.weatherReach);
         weatherEffects.update(Game.getWeather(), frame.world, frame.player.getCamera().getPosition(), frame.totalTime,
                 LIGHTNING_AMBIENT * lightningFlash);
-        SkyLight sky = timeOfDay != null ? SkyLight.of(timeOfDay) : null;
-        frame.sky = sky;
-        float seaHorizon = SunsetFog.seaHorizon((float) frame.player.getCamera().getPosition().y, frame.weatherReach);
-        if (sky != null) {
-            frame.sunDirection = sky.sunDir();
-            frame.keyDirection = sky.keyDir();
-            frame.skyColor = weatherEffects.tintSky(sky.skyColor(), new Vector3f());
-            frame.clearFogColor = weatherEffects.tintSky(
-                    new Vector3f(sky.clearZenith()).lerp(sky.clearHorizon(), 0.5f), new Vector3f());
-            weatherEffects.tintSky(sky.sunsetColor(), frame.horizonGold);
-            frame.sunsetCoverage = sky.sunsetCoverage();
-            // Overcast hides the sun and the twilight bands it casts on the sky.
-            float clear = 1f - weatherEffects.storminess();
-            weatherEffects.tintSky(sky.earthShadowColor(), frame.earthShadow);
-            frame.earthShadowHeight = sky.earthShadowHeight();
-            frame.twilightBand = sky.twilightBand() * clear;
-            // Bloom off: no painted glow round the sun, on the painted sky or on the land fogged
-            // toward it. (The physical sky's glow round it is the atmosphere's Mie scattering.)
-            float aureole = com.stonebreak.config.Settings.getInstance().isBloomActive() ? 1f : 0f;
-            SunsetFog.sunAureole(sky, clear * aureole, seaHorizon, frame.sunAureole);
-            weatherEffects.updateFogColor(sky);
-            frame.ambientLight = com.stonebreak.rendering.lighting.SceneLight.ambient();
-            frame.skyParams = new SkyParams(frame.sunDirection, sky.moonDir(), sky.moonLight(),
-                    weatherEffects.tintSky(sky.clearZenith(), new Vector3f()), sky.daylight(), seaHorizon,
-                    CELESTIAL_POLE, com.stonebreak.world.TimeOfDay.skyAngle(timeOfDay.getNormalizedTime()),
-                    frame.totalTime, sky.exposure(), viewAltitudeKm(frame.player),
-                    // The hand-painted sunset, through the golden hour to the blue hour.
-                    SkyLight.paintedSky(frame.sunDirection),
-                    weatherEffects.tintSky(sky.clearHorizon(), new Vector3f()),
-                    weatherEffects.tintSky(sky.sunsetColor(), new Vector3f()), sky.sunsetCoverage(),
-                    new Vector3f(sky.sunGlow()).mul(clear), sky.sunColor(),
-                    frame.earthShadow, frame.earthShadowHeight, frame.twilightBand, sky.aerosol(), aureole);
-        } else {
-            frame.sunDirection = new Vector3f(0.7f, 0.1f, 0.5f).normalize();
-            frame.keyDirection = frame.sunDirection;
-            frame.skyColor = new Vector3f(0.53f, 0.81f, 0.92f); // Day sky
-            frame.clearFogColor = frame.skyColor;
-            frame.ambientLight = 1.0f;
-            frame.skyParams = new SkyParams(frame.sunDirection, new Vector3f(frame.sunDirection).negate(), 0f,
-                    frame.skyColor, 1f, seaHorizon, CELESTIAL_POLE, 0f, frame.totalTime, SkyLight.DAY_EXPOSURE,
-                    viewAltitudeKm(frame.player), 0f, new Vector3f(frame.skyColor).mul(1.15f), new Vector3f(), -1f,
-                    new Vector3f(), new Vector3f(1f), new Vector3f(), 0f, 0f, 1f, 1f);
-        }
+        frame.sky = SkyLight.of(clock);
+        frame.keyDirection = frame.sky.keyDir();
+        weatherEffects.updateFogColor(frame.sky);
+        frame.ambientLight = com.stonebreak.rendering.lighting.SceneLight.ambient();
+        // Bloom off: no painted glow round the sun, on the painted sky or on the land fogged
+        // toward it. (The physical sky's glow round it is the atmosphere's Mie scattering.)
+        float aureole = com.stonebreak.config.Settings.getInstance().isBloomActive() ? 1f : 0f;
+        float seaHorizon = SkyModel.seaHorizon(
+                (float) frame.player.getCamera().getPosition().y - WorldConfiguration.SEA_LEVEL, frame.weatherReach);
+        frame.air = frame.sky.veiled(weatherEffects.veil(aureole, seaHorizon));
+        frame.skyParams = SkyParams.of(frame.air, clock.sky(), frame.totalTime, viewAltitudeKm(frame.player), aureole);
     }
 
     /** Sun cascades, torch point shadows and the torches' bounce light. */
@@ -529,7 +497,7 @@ public class WorldRenderer {
         com.stonebreak.config.Settings settings = com.stonebreak.config.Settings.getInstance();
         frame.fogStart = 0f;
         frame.fogEnd = 0f;
-        frame.fogColor = frame.cameraUnderwater ? UnderwaterFog.COLOR : frame.clearFogColor;
+        frame.fogColor = frame.cameraUnderwater ? UnderwaterFog.COLOR : frame.air.clearSkyColor();
         if (!frame.cameraUnderwater && settings.getLodEnabled() && settings.getLodDistance() > 0) {
             frame.fogStart = settings.getRenderDistance() * (float) WorldConfiguration.CHUNK_SIZE;
             frame.fogEnd = horizonDistance(settings);
@@ -538,10 +506,9 @@ public class WorldRenderer {
         // and snow, the far dissolve and the sky it fades into (the evening gold on the sun's side, the
         // Earth's shadow opposite, the sun's aureole). Before the sky: its veil reads the block.
         atmosphereFog.update(frame.player.getRenderPosition(new Vector3f()), (float) frame.cameraPos.y, frame.cameraUnderwater,
-                frame.clearFogColor, frame.fogStart, frame.fogEnd, frame.sky, frame.sunDirection, frame.horizonGold, frame.sunsetCoverage,
-                frame.earthShadow, frame.earthShadowHeight, frame.twilightBand, frame.sunAureole,
+                frame.fogStart, frame.fogEnd, frame.air,
                 precipitationFog.density(), PrecipitationFog.DEPTH, precipitationFog.color(),
-                AtmosphereLook.hazeScale(frame.sky, weatherEffects.storminess()));
+                AtmosphereLook.hazeScale(frame.sky.aerosol(), weatherEffects.storminess()));
         // Near rain and snow drops for the FX pass (drawn with the other particles, before the water).
         Perf.begin("atmosphere.rain");
         precipitationFx.update(frame.world, frame.weather, frame.cameraPos, frame.totalTime, frame.cameraUnderwater);
@@ -682,7 +649,7 @@ public class WorldRenderer {
 
     private void drawClouds(FrameGraph.Pass pass) {
         cloudRenderer.render(pass, projectionMatrix, frame.player.getViewMatrix(),
-                frame.player.getRenderPosition(new Vector3f()), frame.sky, frame.skyColor, frame.clearFogColor,
+                frame.player.getRenderPosition(new Vector3f()), frame.sky, frame.air.skyColor(), frame.air.clearSkyColor(),
                 Game.getTimeOfDay() != null ? com.stonebreak.rendering.lighting.SceneLight.steadyAmbient()
                         : frame.ambientLight,
                 lightningRenderer.flashes(), precipitationFog, groundFog, frame.weatherReach,
@@ -711,7 +678,7 @@ public class WorldRenderer {
                 frame.cameraPos, frame.totalTime, frame.keyDirection, frame.ambientLight,
                 // Waves + flow scroll; also the LOD sea-sheet drift.
                 com.stonebreak.config.Settings.getInstance().getWaterShaderEnabled(),
-                frame.skyColor, frame.clearFogColor, frame.fogColor, frame.fogStart, frame.fogEnd,
+                frame.air.skyColor(), frame.air.clearSkyColor(), frame.fogColor, frame.fogStart, frame.fogEnd,
                 frame.cameraUnderwater, reusableLodWater, lodRegionBatcher, cloudRenderer.uniforms(),
                 cloudRenderer, precipitationFog, groundFog);
     }

@@ -1,6 +1,7 @@
 package com.stonebreak.world.celestial;
 
 import com.openmason.engine.atmosphere.MasonAtmosphere;
+import com.openmason.engine.atmosphere.SkyState;
 import com.stonebreak.rendering.lighting.SkyLight;
 import com.stonebreak.world.MoonCycle;
 import com.stonebreak.world.TimeOfDay;
@@ -210,12 +211,12 @@ class CelestialParityTest {
         for (long day = 0; day < MoonCycle.CYCLE_DAYS; day++) {
             for (int tick = 0; tick < TimeOfDay.TICKS_PER_DAY; tick += 53) {
                 long total = day * TimeOfDay.TICKS_PER_DAY + tick;
-                SkyLight now = SkyLight.of(new TimeOfDay(total));
+                SkyState now = SkyLight.of(new TimeOfDay(total));
                 FrozenSkyLight then = FrozenSkyLight.of(new FrozenTimeOfDay(total));
                 String at = "day " + day + " tick " + tick;
-                for (RecordComponent field : SkyLight.class.getRecordComponents()) {
-                    Object a = field.getAccessor().invoke(now);
-                    Object b = FrozenSkyLight.class.getMethod(field.getName()).invoke(then);
+                for (RecordComponent field : FrozenSkyLight.class.getRecordComponents()) {
+                    Object a = SkyState.class.getMethod(field.getName()).invoke(now);
+                    Object b = field.getAccessor().invoke(then);
                     String what = field.getName() + ", " + at;
                     float light = FOLLOWS_MOON.contains(field.getName()) ? MOON_LIGHT : LIGHT;
                     if (a instanceof Vector3f v) {
@@ -232,6 +233,5 @@ class CelestialParityTest {
             }
         }
         assertTrue(compared > 90_000, "compared " + compared + " fields");
-        assertEquals(FrozenSkyLight.class.getRecordComponents().length, SkyLight.class.getRecordComponents().length);
     }
 }

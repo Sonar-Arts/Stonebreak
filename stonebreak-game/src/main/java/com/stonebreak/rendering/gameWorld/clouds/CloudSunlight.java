@@ -54,7 +54,7 @@ public final class CloudSunlight {
 
     /**
      * The zenith optical depth with {@code aerosol} times a clear day's aerosol
-     * ({@link com.stonebreak.rendering.lighting.SkyLight#aerosol()}), into {@code dest}: the
+     * ({@link com.openmason.engine.atmosphere.SkyState#aerosol()}), into {@code dest}: the
      * hazier evening air reddens and dims the beam more than dawn's.
      */
     public static Vector3f tau(float aerosol, Vector3f dest) {

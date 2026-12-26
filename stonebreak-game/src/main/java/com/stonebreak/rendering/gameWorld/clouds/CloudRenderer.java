@@ -1,5 +1,6 @@
 package com.stonebreak.rendering.gameWorld.clouds;
 
+import com.openmason.engine.atmosphere.SkyState;
 import com.openmason.engine.diagnostics.GpuMemoryTracker;
 import com.openmason.engine.rendering.CendaRender;
 import com.openmason.engine.rendering.RenderOrigin;
@@ -9,7 +10,6 @@ import com.openmason.engine.rendering.shaders.ShaderResourceLoader;
 import com.openmason.engine.rendering.volume.VolumeFrame;
 import com.openmason.engine.rendering.volume.VolumeSettings;
 import com.openmason.engine.rendering.volume.VolumeSources;
-import com.stonebreak.rendering.gameWorld.fog.SunsetFog;
 import com.stonebreak.rendering.gameWorld.fog.GroundFog;
 import com.stonebreak.rendering.gameWorld.weather.PrecipitationFog;
 import com.stonebreak.rendering.lighting.SkyLight;
@@ -228,7 +228,7 @@ public final class CloudRenderer {
      * @param sky             this frame's sky (null outside a world: plain daylight)
      * @param skyColor        the sky colour as the weather tints it, sunset gold included
      * @param clearSkyColor   the same without the gold: the haze and sky light away from it,
-     *                        which {@link SunsetFog} turns gold toward the sun per pixel
+     *                        which the march turns gold toward the sun per pixel
      * @param flashes         lightning flash points (render-space xyz, intensity w; 0 = unused),
      *                        each lighting only the cloud around it
      * @param fog             rain and snow fog, which hides the cloud behind it
@@ -237,7 +237,7 @@ public final class CloudRenderer {
      * @param lodQuality      the LOD quality preset, which also sets where far cloud is drawn cheaper ({@link CloudLod})
      */
     public void render(FrameGraph.Pass scene, Matrix4f projection, Matrix4f view, Vector3f renderCameraPos,
-                       SkyLight sky, Vector3f skyColor, Vector3f clearSkyColor, float ambientLight,
+                       SkyState sky, Vector3f skyColor, Vector3f clearSkyColor, float ambientLight,
                        Vector4f[] flashes,
                        PrecipitationFog fog, GroundFog groundFog, float reach,
                        com.stonebreak.world.fastlod.FastLodQuality lodQuality) {
@@ -256,7 +256,7 @@ public final class CloudRenderer {
      * module; the temporal and composite stages take only the layers), then one {@code cx_volume_render}.
      */
     private void renderVolume(Matrix4f projection, Matrix4f view, Vector3f renderCameraPos,
-                              SkyLight sky, Vector3f skyColor, Vector3f clearSkyColor, float ambientLight,
+                              SkyState sky, Vector3f skyColor, Vector3f clearSkyColor, float ambientLight,
                               Vector4f[] flashes, PrecipitationFog fog, GroundFog groundFog, float reach,
                               com.stonebreak.world.fastlod.FastLodQuality lodQuality) {
         int previousProgram = glGetInteger(GL20.GL_CURRENT_PROGRAM);
@@ -408,7 +408,7 @@ public final class CloudRenderer {
      * twilight is half gold, and tinted the whole deck salmon long after the sun
      * had left it.)
      */
-    static Vector3f ambientColor(SkyLight sky, Vector3f skyTint, float ambient, Vector3f dest) {
+    static Vector3f ambientColor(SkyState sky, Vector3f skyTint, float ambient, Vector3f dest) {
         float a = Math.clamp(ambient, 0f, 1f);
         float day = sky != null ? sky.daylight() : 1f;
         float fx = STORM_TINT.x, fy = STORM_TINT.y, fz = STORM_TINT.z;

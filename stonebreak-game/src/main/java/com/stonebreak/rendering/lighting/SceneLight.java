@@ -28,7 +28,7 @@ public final class SceneLight {
 
     /**
      * Direction of the light that lights faces and casts shadows: the sun by
-     * day, the moon by night ({@link SkyLight#keyDir()}). Every shader's
+     * day, the moon by night ({@code SkyState.keyDir}). Every shader's
      * {@code u_sunDirection} takes this, so terrain, entities and water agree.
      */
     public static Vector3f keyDirection() {
