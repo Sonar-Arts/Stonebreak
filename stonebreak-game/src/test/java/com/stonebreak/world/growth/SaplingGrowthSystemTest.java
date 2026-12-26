@@ -109,6 +109,34 @@ class SaplingGrowthSystemTest {
     }
 
     @Test
+    void oakElmAndPineSaplingsGrowTheirOwnTreeOnTheSoilTheirsGrowOn() {
+        BlockType[][] trees = {
+            {BlockType.OAK_SAPLING, BlockType.WOOD, BlockType.LEAVES},
+            {BlockType.ELM_SAPLING, BlockType.ELM_WOOD_LOG, BlockType.ELM_LEAVES},
+            {BlockType.PINE_SAPLING, BlockType.PINE, BlockType.PINE_LEAVES}};
+        for (BlockType[] tree : trees) {
+            for (BlockType soil : new BlockType[] {BlockType.GRASS, BlockType.SNOWY_DIRT}) {
+                FakeWorld world = new FakeWorld();
+                world.system = new SaplingGrowthSystem(world, new Random(42));
+                world.blocks.put(new BlockPos(X, Y - 1, Z), soil);
+                world.setBlock(X, Y, Z, tree[0]);
+                world.system.advanceTicks(LONGEST_WAIT);
+                assertEquals(tree[1], world.getBlock(X, Y, Z), tree[0].name() + " on " + soil.name());
+                assertTrue(world.blocks.containsValue(tree[2]), tree[0].name() + " grows its leaves");
+                assertEquals(Set.of(BlockType.AIR, soil, tree[1], tree[2]), withAir(world.blocks.values()),
+                    tree[0].name() + " grows nothing else");
+                assertEquals(0, world.system.getTrackedCount());
+            }
+        }
+    }
+
+    private static Set<BlockType> withAir(java.util.Collection<BlockType> blocks) {
+        Set<BlockType> out = new HashSet<>(blocks);
+        out.add(BlockType.AIR);
+        return out;
+    }
+
+    @Test
     void doesNotGrowWithoutSoil() {
         FakeWorld world = worldWithSaplingOn(BlockType.STONE);
         world.system.advanceTicks(LONGEST_WAIT + 100);

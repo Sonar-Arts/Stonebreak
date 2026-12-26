@@ -69,7 +69,7 @@ class GooseForestFlightTest {
                 for (int z = -HALF + 4; z <= HALF - 4; z += spacing) {
                     int jitterX = Math.floorMod(x * 31 + z * 17, 3) - 1;
                     int jitterZ = Math.floorMod(x * 13 + z * 7, 3) - 1;
-                    RegularTree.place(world, x + jitterX, GROUND + 1, z + jitterZ);
+                    RegularTree.place(world::setBlockRaw, x + jitterX, GROUND + 1, z + jitterZ);
                 }
             }
         }
@@ -182,7 +182,7 @@ class GooseForestFlightTest {
     @DisplayName("the escape route leads from under a crown to a cell with open sky")
     void escapeRouteReachesOpenSky() {
         forest(0);
-        RegularTree.place(world, 0, GROUND + 1, 0);
+        RegularTree.place(world::setBlockRaw, 0, GROUND + 1, 0);
         // Beside the trunk, under the crown.
         Vector3d feet = new Vector3d(1.5, GROUND + 1, 0.5);
         assertTrue(OpenSkyEscape.isCovered(world, feet, 0.5f), "the test position must be under the tree");
@@ -216,7 +216,7 @@ class GooseForestFlightTest {
     @DisplayName("a landing over a tree is moved to the nearest open ground; over open ground it is not moved")
     void landingSiteSkipsTrees() {
         forest(0);
-        RegularTree.place(world, 0, GROUND + 1, 0);
+        RegularTree.place(world::setBlockRaw, 0, GROUND + 1, 0);
         Vector3d site = new Vector3d();
 
         assertTrue(LandingSite.find(world, new Vector3d(0.5, GROUND + 30, 0.5), site), "above the trunk");

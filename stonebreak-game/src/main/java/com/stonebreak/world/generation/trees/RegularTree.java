@@ -3,11 +3,10 @@ package com.stonebreak.world.generation.trees;
 import java.util.Random;
 
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.world.World;
 import com.stonebreak.world.operations.WorldConfiguration;
 
 /**
- * Regular (oak-style) tree shape generator, kept as a test fixture (worldgen trees are native).
+ * Oak shape generator, grown from saplings.
  *
  * Selects one of four silhouettes deterministically per world position:
  * <ul>
@@ -24,51 +23,37 @@ import com.stonebreak.world.operations.WorldConfiguration;
  * Lopsided lean: a small (-1,0,1) horizontal canopy offset is applied to TALL for organic
  * variation. BIG_BRANCHED stays centred so its symmetric branches read clearly.
  *
- * Stays within {@link #LEAF_RADIUS} so chunk-scheduling guarantees remain valid.
+ * Mirrored cell for cell by the native generator's {@code regularTree} (native/src/features.cpp), so a grown sapling has
+ * the worldgen tree's shape. Pinned by a golden both sides check ({@code TreeShapeGoldenTest}, native {@code shade_test}).
  */
 public final class RegularTree {
 
     public static final int LEAF_RADIUS = 3;
+    /** Tallest canopy (9 above the base) and its cap, with slack. */
     public static final int MAX_HEIGHT = 13;
+    /** Tallest trunk. */
+    public static final int MAX_TRUNK = 7;
     private static final long SEED_TAG = 0xA5A5A5A5C3C3C3C3L;
 
     private enum Variant { ROUND, TALL, COMPACT, BIG_BRANCHED }
 
     private RegularTree() {}
 
-    public static void place(World world, int worldX, int worldY, int worldZ) {
-        place(world, worldX, worldY, worldZ, BlockType.WOOD, BlockType.LEAVES);
-    }
-
-    /** Worldgen placement built from {@code log} and {@code leaves}. */
-    public static void place(World world, int worldX, int worldY, int worldZ,
-                             BlockType log, BlockType leaves) {
-        generate(world::setBlockRaw, worldX, worldY, worldZ, log, leaves);
-    }
-
-    /**
-     * The same shape built from {@code log} and {@code leaves} against any sink — used by
-     * sapling growth. Like {@link CypressTree}, leaves the decay system could never anchor
-     * are pruned before anything is written.
-     */
-    public static void place(TreeBlockSink out, int worldX, int worldY, int worldZ,
-                             BlockType log, BlockType leaves) {
+    /** Builds the tree into {@code out}, leaves the decay system could never anchor pruned first. */
+    public static void place(TreeBlockSink out, int worldX, int worldY, int worldZ) {
         if (worldY + MAX_HEIGHT >= WorldConfiguration.MAX_Y) return;
         TreeShapeBuffer buffer = new TreeShapeBuffer();
-        generate(buffer, worldX, worldY, worldZ, log, leaves);
+        generate(buffer, worldX, worldY, worldZ);
         buffer.flushAnchored(out);
     }
 
-    private static void generate(TreeBlockSink placer, int worldX, int worldY, int worldZ,
-                                 BlockType log, BlockType leaves) {
+    private static void generate(TreeBlockSink placer, int worldX, int worldY, int worldZ) {
         Random rng = TreeRandom.forPosition(worldX, worldY, worldZ, SEED_TAG);
 
         Variant variant = Variant.values()[rng.nextInt(Variant.values().length)];
         Profile profile = profileFor(variant, rng);
 
-        if (worldY + profile.canopyTopOffset() >= WorldConfiguration.MAX_Y) return;
-
-        placeTrunk(placer, worldX, worldY, worldZ, profile.trunkHeight, log);
+        placeTrunk(placer, worldX, worldY, worldZ, profile.trunkHeight);
 
         // Lean offset: small horizontal shift of canopy centre, sampled once per tree.
         int leanX = profile.canLean ? rng.nextInt(3) - 1 : 0;
@@ -76,11 +61,11 @@ public final class RegularTree {
         int canopyCx = worldX + leanX;
         int canopyCz = worldZ + leanZ;
 
-        placeCanopy(placer, rng, variant, profile, worldX, worldY, worldZ, canopyCx, canopyCz, leaves);
+        placeCanopy(placer, rng, variant, profile, worldX, worldY, worldZ, canopyCx, canopyCz);
 
         // Inner branches go AFTER the canopy so a few logs stay visible inside the leaves
         // instead of being silently overwritten by leaf placement.
-        placeInnerBranches(placer, rng, variant, worldX, worldY, worldZ, profile.trunkHeight, log);
+        placeInnerBranches(placer, rng, variant, worldX, worldY, worldZ, profile.trunkHeight);
     }
 
     private static Profile profileFor(Variant variant, Random rng) {
@@ -93,10 +78,9 @@ public final class RegularTree {
         };
     }
 
-    private static void placeTrunk(TreeBlockSink placer, int wx, int wy, int wz, int trunkHeight,
-                                   BlockType log) {
+    private static void placeTrunk(TreeBlockSink placer, int wx, int wy, int wz, int trunkHeight) {
         for (int dy = 0; dy < trunkHeight; dy++) {
-            placer.placeBlock(wx, wy + dy, wz, log);
+            placer.placeBlock(wx, wy + dy, wz, BlockType.WOOD);
         }
     }
 
@@ -105,18 +89,18 @@ public final class RegularTree {
     // --------------------------------------------------------------------------------------
 
     private static void placeInnerBranches(TreeBlockSink placer, Random rng, Variant variant,
-                                           int wx, int wy, int wz, int trunkHeight, BlockType log) {
+                                           int wx, int wy, int wz, int trunkHeight) {
         switch (variant) {
-            case ROUND, COMPACT -> placeShortInnerBranches(placer, rng, wx, wy, wz, trunkHeight, 2, log);
-            case TALL           -> placeShortInnerBranches(placer, rng, wx, wy, wz, trunkHeight, 3, log);
-            case BIG_BRANCHED   -> placeBigBranches(placer, wx, wy, wz, trunkHeight, log);
+            case ROUND, COMPACT -> placeShortInnerBranches(placer, rng, wx, wy, wz, trunkHeight, 2);
+            case TALL           -> placeShortInnerBranches(placer, rng, wx, wy, wz, trunkHeight, 3);
+            case BIG_BRANCHED   -> placeBigBranches(placer, wx, wy, wz, trunkHeight);
         }
     }
 
     /** Pick {@code count} (≤4) random cardinal directions and place a single log one block out. */
     private static void placeShortInnerBranches(TreeBlockSink placer, Random rng,
                                                 int wx, int wy, int wz,
-                                                int trunkHeight, int count, BlockType log) {
+                                                int trunkHeight, int count) {
         if (trunkHeight < 3) return;
         int branchY = wy + trunkHeight - 2;
 
@@ -128,14 +112,14 @@ public final class RegularTree {
             int idx = rng.nextInt(4);
             if (used[idx]) continue;
             used[idx] = true;
-            placer.placeBlock(wx + dx[idx], branchY, wz + dz[idx], log);
+            placer.placeBlock(wx + dx[idx], branchY, wz + dz[idx], BlockType.WOOD);
             placed++;
         }
     }
 
     /** Four-direction arching branches that reach 2 blocks out and rise one block. */
     private static void placeBigBranches(TreeBlockSink placer, int wx, int wy, int wz,
-                                         int trunkHeight, BlockType log) {
+                                         int trunkHeight) {
         if (trunkHeight < 4) return;
         int branchY = wy + trunkHeight - 3;
         int[] dx = {1, -1, 0, 0};
@@ -143,9 +127,9 @@ public final class RegularTree {
 
         for (int d = 0; d < 4; d++) {
             // First step: 1 block out, level with branchY.
-            placer.placeBlock(wx + dx[d], branchY, wz + dz[d], log);
+            placer.placeBlock(wx + dx[d], branchY, wz + dz[d], BlockType.WOOD);
             // Second step: 2 blocks out, raised one block — gives the arch a visible curve.
-            placer.placeBlock(wx + 2 * dx[d], branchY + 1, wz + 2 * dz[d], log);
+            placer.placeBlock(wx + 2 * dx[d], branchY + 1, wz + 2 * dz[d], BlockType.WOOD);
         }
     }
 
@@ -155,7 +139,7 @@ public final class RegularTree {
 
     private static void placeCanopy(TreeBlockSink placer, Random rng, Variant variant,
                                     Profile profile, int trunkX, int trunkBaseY, int trunkZ,
-                                    int canopyCx, int canopyCz, BlockType leaves) {
+                                    int canopyCx, int canopyCz) {
         for (int dy = profile.canopyBottomOffset; dy <= profile.canopyTopOffset; dy++) {
             int worldY = trunkBaseY + dy;
             if (worldY >= WorldConfiguration.MAX_Y) continue;
@@ -184,7 +168,7 @@ public final class RegularTree {
                     float gap = canopyGapChance(variant, absDx, absDz, radius);
                     if (gap > 0f && rng.nextFloat() < gap) continue;
 
-                    placer.placeBlock(worldX, worldY, worldZ, leaves);
+                    placer.placeBlock(worldX, worldY, worldZ, BlockType.LEAVES);
                 }
             }
 
@@ -193,7 +177,7 @@ public final class RegularTree {
             if (variant == Variant.COMPACT && dy == profile.canopyTopOffset) {
                 int capY = worldY + 1;
                 if (capY < WorldConfiguration.MAX_Y) {
-                    placer.placeBlock(canopyCx, capY, canopyCz, leaves);
+                    placer.placeBlock(canopyCx, capY, canopyCz, BlockType.LEAVES);
                 }
             }
         }

@@ -21,7 +21,8 @@ class NaturalGroundTest {
             assertNotNull(b, "worldgen block " + role + " has a BlockType");
             assertTrue(NaturalGround.isNatural(b), role + " is placed by worldgen, so it is natural");
         }
-        for (BlockType grown : new BlockType[] {BlockType.CYPRESS_SAPLING, BlockType.DRY_OAK_SAPLING}) {
+        for (BlockType grown : new BlockType[] {BlockType.OAK_SAPLING, BlockType.ELM_SAPLING,
+                BlockType.PINE_SAPLING, BlockType.CYPRESS_SAPLING, BlockType.DRY_OAK_SAPLING}) {
             assertTrue(NaturalGround.isNatural(grown), grown.name() + " grows on its own");
         }
     }

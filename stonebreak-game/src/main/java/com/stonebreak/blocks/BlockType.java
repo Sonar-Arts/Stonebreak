@@ -111,6 +111,10 @@ public final class BlockType implements Item, IBlockType {
     public static final BlockType CYPRESS_LOG = fromRegistry("stonebreak:cypress_log", "CYPRESS_LOG");
     public static final BlockType CYPRESS_LEAVES = fromRegistry("stonebreak:cypress_leaves", "CYPRESS_LEAVES");
     public static final BlockType CYPRESS_SAPLING = fromRegistry("stonebreak:cypress_sapling", "CYPRESS_SAPLING");
+    // Oak, elm and pine saplings grow the worldgen trees' shapes (RegularTree, ElmTree, PineTree).
+    public static final BlockType OAK_SAPLING = fromRegistry("stonebreak:oak_sapling", "OAK_SAPLING");
+    public static final BlockType ELM_SAPLING = fromRegistry("stonebreak:elm_sapling", "ELM_SAPLING");
+    public static final BlockType PINE_SAPLING = fromRegistry("stonebreak:pine_sapling", "PINE_SAPLING");
     public static final BlockType SWAMPY_GRASS = fromRegistry("stonebreak:swampy_grass", "SWAMPY_GRASS");
     // Dry oak set ("The Shade"): gnarled, nearly bare DryOakTree shapes, grown by the native generator
     // (features.cpp dryOakTree) and from saplings via world/growth/SaplingGrowthSystem.
@@ -457,7 +461,8 @@ public final class BlockType implements Item, IBlockType {
      * flowers, dead and blueberry bushes, saplings — cross-pane plants with no collision.
      */
     public boolean passesProjectiles() {
-        return isFlower() || this == BLUEBERRY_BUSH || this == CYPRESS_SAPLING || this == DRY_OAK_SAPLING;
+        return isFlower() || this == BLUEBERRY_BUSH || this == OAK_SAPLING || this == ELM_SAPLING
+            || this == PINE_SAPLING || this == CYPRESS_SAPLING || this == DRY_OAK_SAPLING;
     }
 
     /**

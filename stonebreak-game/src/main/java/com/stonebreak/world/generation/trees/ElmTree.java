@@ -16,7 +16,8 @@ import com.stonebreak.world.operations.WorldConfiguration;
  *   <li>{@link Variant#WINDSWEPT}  — single-direction curved branches with stretched canopy</li>
  * </ul>
  *
- * All variants stay within {@link #LEAF_RADIUS} so chunk-scheduling guarantees remain valid.
+ * Mirrored cell for cell by the native generator's {@code elmTree} (native/src/features.cpp), so a grown sapling has
+ * the worldgen tree's shape. Pinned by a golden both sides check ({@code TreeShapeGoldenTest}, native {@code shade_test}).
  *
  * <p><b>Leaf-decay contract.</b> Every leaf must sit within
  * {@code LeafDecaySystem.DECAY_RADIUS} orthogonal leaf/log steps of a log, or the decay
@@ -30,7 +31,10 @@ import com.stonebreak.world.operations.WorldConfiguration;
 public final class ElmTree {
 
     public static final int LEAF_RADIUS = 4;
+    /** Tallest trunk plus the crown to its cap (6 above the trunk). */
     public static final int MAX_HEIGHT = 18;
+    /** Tallest wood: an 11-block trunk and the core logs that carry it up through the crown. */
+    public static final int MAX_LOG_HEIGHT = 15;
 
     /**
      * Highest canopy layer (relative to the trunk top) that gets a core log. Leaves the
@@ -47,11 +51,12 @@ public final class ElmTree {
     private ElmTree() {}
 
     /**
-     * Shape generation against any sink — the seam tests use to inspect generated elms.
-     * The shape is buffered and leaves the decay system could never anchor are pruned
-     * before anything is written (see {@link TreeShapeBuffer}).
+     * Shape generation against any sink — used by sapling growth and by tests. The shape is
+     * buffered and leaves the decay system could never anchor are pruned before anything is
+     * written (see {@link TreeShapeBuffer}).
      */
-    static void place(TreeBlockSink out, int worldX, int worldY, int worldZ) {
+    public static void place(TreeBlockSink out, int worldX, int worldY, int worldZ) {
+        if (worldY + MAX_HEIGHT >= WorldConfiguration.MAX_Y) return;
         TreeShapeBuffer placer = new TreeShapeBuffer();
         generate(placer, worldX, worldY, worldZ);
         placer.flushAnchored(out);
@@ -62,8 +67,6 @@ public final class ElmTree {
 
         Variant variant = Variant.values()[rng.nextInt(Variant.values().length)];
         Profile profile = profileFor(variant, rng);
-
-        if (worldY + profile.trunkHeight + 6 >= WorldConfiguration.MAX_Y) return;
 
         placeTrunk(placer, worldX, worldY, worldZ, profile.trunkHeight);
         placeBranches(placer, rng, variant, profile, worldX, worldY, worldZ);

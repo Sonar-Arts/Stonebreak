@@ -23,6 +23,9 @@ import com.stonebreak.blocks.waterSystem.handlers.FlowBlockInteraction;
 import com.stonebreak.world.chunk.Cube;
 import com.stonebreak.world.generation.trees.CypressTree;
 import com.stonebreak.world.generation.trees.DryOakTree;
+import com.stonebreak.world.generation.trees.ElmTree;
+import com.stonebreak.world.generation.trees.PineTree;
+import com.stonebreak.world.generation.trees.RegularTree;
 import com.stonebreak.world.generation.trees.TreeBlockSink;
 import com.stonebreak.world.generation.trees.TreeShapeBuffer;
 import com.stonebreak.world.operations.WorldConfiguration;
@@ -56,6 +59,12 @@ public final class SaplingGrowthSystem {
 
     /** What each sapling grows into, with the space that tree needs. */
     private enum Species {
+        // headroom: the tallest wood each can grow, so no tree is cut short by a ceiling
+        OAK(BlockType.OAK_SAPLING, RegularTree.MAX_HEIGHT, RegularTree.LEAF_RADIUS, RegularTree.MAX_TRUNK - 1,
+            RegularTree::place),
+        ELM(BlockType.ELM_SAPLING, ElmTree.MAX_HEIGHT, ElmTree.LEAF_RADIUS, ElmTree.MAX_LOG_HEIGHT - 1, ElmTree::place),
+        PINE(BlockType.PINE_SAPLING, PineTree.MAX_HEIGHT, PineTree.LEAF_RADIUS, PineTree.MAX_TRUNK - 1,
+            PineTree::place),
         // headroom: the shortest cypress trunk
         CYPRESS(BlockType.CYPRESS_SAPLING, CypressTree.MAX_HEIGHT, CypressTree.LEAF_RADIUS, 10,
             CypressTree::place),
@@ -106,7 +115,7 @@ public final class SaplingGrowthSystem {
     /** Soil a sapling may be planted on and grow from. */
     public static boolean isSoil(BlockType block) {
         return block == BlockType.DIRT || block == BlockType.GRASS || block == BlockType.SWAMPY_GRASS
-            || block == BlockType.DRY_GRASS;
+            || block == BlockType.SNOWY_DIRT || block == BlockType.DRY_GRASS;
     }
 
     public static boolean isSapling(BlockType block) {

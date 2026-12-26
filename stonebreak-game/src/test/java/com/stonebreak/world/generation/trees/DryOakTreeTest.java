@@ -18,7 +18,7 @@ import com.stonebreak.blocks.BlockType;
 
 /**
  * The Shade's dry oak (DryOakTree): its shape is pinned by a golden it shares with the native generator's
- * {@code dryOakTree} (native/tests/shade_test.cpp {@code checkDryOakGolden}), so a sapling keeps growing the worldgen
+ * {@code dryOakTree} (native/tests/shade_test.cpp {@code checkTreeGoldens}), so a sapling keeps growing the worldgen
  * tree cell for cell. Changing either tree fails one side until both are changed and the constants updated together.
  */
 class DryOakTreeTest {

@@ -833,9 +833,14 @@ uint64_t cellKey(int64_t x, int64_t y, int64_t z) { return TreeBuf::key(x, y, z)
 
 } // namespace
 
-std::vector<FeatureCell> dryOakCellsForTest(const Config& cfg, int64_t wx, int64_t wy, int64_t wz) {
+std::vector<FeatureCell> treeCellsForTest(const Config& cfg, int kind, int64_t wx, int64_t wy, int64_t wz) {
     TreeBuf buf;
-    dryOakTree(cfg, buf, wx, wy, wz);
+    if (kind == SBW_TREE_OAK) regularTree(cfg, buf, wx, wy, wz);
+    else if (kind == SBW_TREE_ELM) elmTree(cfg, buf, wx, wy, wz);
+    else if (kind == SBW_TREE_PINE) pineTree(cfg, buf, wx, wy, wz);
+    else if (kind == SBW_TREE_DRY_OAK) dryOakTree(cfg, buf, wx, wy, wz);
+    /* worldgen leaves an oak's or pine's few out-of-reach leaves to the decay system; the Java shapes never place them */
+    if (kind == SBW_TREE_OAK || kind == SBW_TREE_PINE) pruneUnanchored(cfg, buf);
     return buf.cells;
 }
 

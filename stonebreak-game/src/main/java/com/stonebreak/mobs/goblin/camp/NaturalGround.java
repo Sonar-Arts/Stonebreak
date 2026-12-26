@@ -33,7 +33,8 @@ public final class NaturalGround {
                         BlockType.GRAVEL, BlockType.CLAY, BlockType.LIMESTONE, BlockType.LIMESTONE_STALAGMITE,
                         BlockType.WATER,
                         BlockType.ROSE, BlockType.DANDELION, BlockType.WILDGRASS, BlockType.DEAD_BUSH, BlockType.CACTUS,
-                        BlockType.BLUEBERRY_BUSH, BlockType.CYPRESS_SAPLING, BlockType.DRY_OAK_SAPLING,
+                        BlockType.BLUEBERRY_BUSH, BlockType.OAK_SAPLING, BlockType.ELM_SAPLING, BlockType.PINE_SAPLING,
+                        BlockType.CYPRESS_SAPLING, BlockType.DRY_OAK_SAPLING,
                         BlockType.LEAVES, BlockType.PINE_LEAVES, BlockType.ELM_LEAVES, BlockType.CYPRESS_LEAVES,
                         BlockType.DRY_OAK_LEAVES,
                         BlockType.WOOD, BlockType.PINE, BlockType.ELM_WOOD_LOG, BlockType.CYPRESS_LOG,
@@ -57,6 +58,7 @@ public final class NaturalGround {
         static final Set<BlockType> NOT_A_ROOF = Stream.of(
                         BlockType.LEAVES, BlockType.PINE_LEAVES, BlockType.ELM_LEAVES, BlockType.CYPRESS_LEAVES,
                         BlockType.DRY_OAK_LEAVES, BlockType.CACTUS, BlockType.BLUEBERRY_BUSH,
+                        BlockType.OAK_SAPLING, BlockType.ELM_SAPLING, BlockType.PINE_SAPLING,
                         BlockType.CYPRESS_SAPLING, BlockType.DRY_OAK_SAPLING, BlockType.WATER,
                         BlockType.WOOD, BlockType.PINE, BlockType.ELM_WOOD_LOG, BlockType.CYPRESS_LOG,
                         BlockType.DRY_OAK_LOG,
