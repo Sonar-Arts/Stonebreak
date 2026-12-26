@@ -6,6 +6,8 @@ import com.stonebreak.blocks.SboFacing;
 import com.stonebreak.blocks.torch.TorchBlock;
 import com.stonebreak.blocks.torch.TorchState;
 import com.stonebreak.core.Game;
+import com.stonebreak.mobs.entities.EntityManager;
+import com.stonebreak.mobs.entities.EntityType;
 import com.stonebreak.network.MultiplayerSession;
 import com.stonebreak.world.SimBlockEdits;
 import com.stonebreak.world.World;
@@ -17,7 +19,7 @@ import org.joml.Vector3f;
  * [:<below>]]} has the integrated server lay a stone floor {@code below} blocks (default 5) under the camera, starting
  * 3 blocks ahead of it, and stand {@code across x deep} blocks on it, {@code spacing} cells apart (default 2), going
  * through the list in turn. Blocks with a front face the camera; a chest and a furnace get their server records, so
- * they behave as placed ones. {@code wall} instead of a spacing stacks the grid as a solid wall 6 blocks ahead.
+ * they behave as placed ones. A name with an @ is a mob (@cow), spawned there. {@code wall} instead of a spacing stacks the grid as a solid wall 6 blocks ahead.
  */
 final class PerfStage {
 
@@ -40,17 +42,22 @@ final class PerfStage {
         Vector3f front = new Vector3f(player.getCamera().getFront());
         server.executeOnTick(() -> {
             World world = server.worldContext().world();
-            if (world != null) lay(world, eye, front);
+            if (world != null) lay(world, server.worldContext().entityManager(), eye, front);
             built = true;
         });
         return false;
     }
 
-    private static void lay(World world, Vector3d eye, Vector3f front) {
+    private static void lay(World world, EntityManager mobs, Vector3d eye, Vector3f front) {
         String[] p = SPEC.split(":");
         String[] names = p[0].split(",");
         BlockType[] types = new BlockType[names.length];
-        for (int i = 0; i < names.length; i++) types[i] = BlockType.valueOf(names[i].trim().toUpperCase(java.util.Locale.ROOT));
+        EntityType[] mobTypes = new EntityType[names.length];
+        for (int i = 0; i < names.length; i++) {
+            String name = names[i].trim().toUpperCase(java.util.Locale.ROOT);
+            if (name.startsWith("@")) mobTypes[i] = EntityType.valueOf(name.substring(1));
+            else types[i] = BlockType.valueOf(name);
+        }
         String[] grid = p[1].split("x");
         int across = Integer.parseInt(grid[0]), deep = Integer.parseInt(grid[1]);
         boolean wall = p.length > 2 && "wall".equals(p[2]);
@@ -80,12 +87,14 @@ final class PerfStage {
             for (int d = 0; d < deep; d++) {
                 for (int i = 0; i < across; i++) {
                     int side = (i - across / 2) * spacing, ahead = 3 + d * spacing;
-                    place(world, x0 + ax * ahead + rx * side, floor + 1, z0 + az * ahead + rz * side,
-                            types[placed++ % types.length], toCamera);
+                    int x = x0 + ax * ahead + rx * side, z = z0 + az * ahead + rz * side;
+                    int which = placed++ % types.length;
+                    if (mobTypes[which] != null) mobs.spawnEntity(mobTypes[which], new Vector3d(x + 0.5, floor + 2.5, z + 0.5));
+                    else place(world, x, floor + 1, z, types[which], toCamera);
                 }
             }
         }
-        System.out.println("[perf] stage: " + placed + " blocks (" + p[0] + ") at y " + (floor + 1));
+        System.out.println("[perf] stage: " + placed + " things (" + p[0] + ") at y " + (floor + 1));
     }
 
     private static void place(World world, int x, int y, int z, BlockType type, Facing toCamera) {

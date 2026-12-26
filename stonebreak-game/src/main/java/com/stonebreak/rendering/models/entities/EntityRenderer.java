@@ -17,14 +17,11 @@ import org.joml.Vector4f;
  * {@link FireBoltRenderer}; other effect entities through {@link GlowCubeRenderer};
  * arrows through {@link ArrowRenderer}, which queues the arrow item's sprite for the
  * drop pass; the bobber and anything else through {@link BobberRenderer} and
- * {@link FallbackCubeRenderer}, which draw via the shared {@link SimpleCubePipeline}.
+ * {@link FallbackCubeRenderer}, cubes drawn by {@link SbeEntityRenderer#renderCube}.
  * What casts shadows is {@link EntityShadowCasters}.
  */
 public class EntityRenderer {
     private boolean initialized = false;
-
-    // Shared simple-cube shader + VAO for the non-SBE paths.
-    private final SimpleCubePipeline simpleCubePipeline = new SimpleCubePipeline();
 
     // Entity-blind renderer for SBE-driven mobs.
     private final SbeEntityRenderer sbeEntityRenderer = new SbeEntityRenderer();
@@ -37,11 +34,11 @@ public class EntityRenderer {
     private final SbeMobRenderer mobRenderer = new SbeMobRenderer(sbeEntityRenderer, attachmentRenderer);
     private final PlayerFigureRenderer playerFigureRenderer =
             new PlayerFigureRenderer(sbeEntityRenderer, remotePlayerRenderer, attachmentRenderer);
-    private final FallbackCubeRenderer fallbackCubeRenderer = new FallbackCubeRenderer(simpleCubePipeline);
+    private final FallbackCubeRenderer fallbackCubeRenderer = new FallbackCubeRenderer(sbeEntityRenderer);
     private final ArrowRenderer arrowRenderer = new ArrowRenderer(socketItems);
     private final MeatRackItemRenderer meatRackItemRenderer = new MeatRackItemRenderer(socketItems);
     private final CampfireFoodRenderer campfireFoodRenderer = new CampfireFoodRenderer(socketItems);
-    private final GlowCubeRenderer glowCubeRenderer = new GlowCubeRenderer(simpleCubePipeline);
+    private final GlowCubeRenderer glowCubeRenderer = new GlowCubeRenderer(sbeEntityRenderer);
     private final FireBoltRenderer fireBoltRenderer = new FireBoltRenderer();
     private final BobberRenderer bobberRenderer = new BobberRenderer(sbeEntityRenderer, fallbackCubeRenderer);
     private final DinghyRenderer dinghyRenderer = new DinghyRenderer(sbeEntityRenderer, fallbackCubeRenderer);
@@ -71,9 +68,6 @@ public class EntityRenderer {
     public void initialize() {
         if (initialized) return;
 
-        simpleCubePipeline.initialize();
-        fallbackCubeRenderer.initialize();
-        glowCubeRenderer.initialize();
         fireBoltRenderer.initialize();
         sbeEntityRenderer.initialize();
         remotePlayerRenderer.initialize();
@@ -99,7 +93,6 @@ public class EntityRenderer {
     /** Wires the Shade's ground fog. Called by WorldRenderer once at construction. */
     public void setGroundFog(com.stonebreak.rendering.gameWorld.fog.GroundFog fog) {
         sbeEntityRenderer.setGroundFog(fog);
-        simpleCubePipeline.setGroundFog(fog);
     }
 
     /**
@@ -411,9 +404,6 @@ public class EntityRenderer {
     public void cleanup() {
         if (!initialized) return;
 
-        simpleCubePipeline.cleanup();
-        fallbackCubeRenderer.cleanup();
-        glowCubeRenderer.cleanup();
         fireBoltRenderer.cleanup();
 
         playerFigureRenderer.cleanup();

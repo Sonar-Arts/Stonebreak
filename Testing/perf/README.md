@@ -36,7 +36,7 @@ Compile first (`mvn -q compile`): the bench runs what is in `target/`. About 25 
 
 ## Extending
 
-- A scene: `scenes.json` (camera `x:y:z:yaw:pitch`, weather, clock, optional block `stage`, camera `move`).
+- A scene: `scenes.json` (camera `x:y:z:yaw:pitch`, weather, clock, optional `stage` of blocks or, with `@`, mobs (`@cow,@sheep:10x10`), camera `move`).
 - A feature switch: `features.json` (settings and flags that turn it off).
 - A scope: `Perf.begin("pass.part")` / `Perf.end(...)` in the game; frame graph passes are scopes by themselves.
 - Settings are `settings.json`, never the player's; worlds live in `~/.cache/stonebreak/perf/home`, thrown away per run.

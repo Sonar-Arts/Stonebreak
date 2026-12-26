@@ -114,7 +114,7 @@ public final class GameDrawProviders implements AutoCloseable {
     /** The game's shared set (legacy block icons, the game backend's typeface). */
     public static synchronized GameDrawProviders get() {
         if (instance == null) {
-            instance = new GameDrawProviders(ItemIconAtlas.BlockIconPainter.LEGACY, GameDrawProviders::gameTypeface,
+            instance = new GameDrawProviders(ItemIconAtlas.BlockIconPainter.GAME, GameDrawProviders::gameTypeface,
                 com.stonebreak.core.Game::getPlayer);
         }
         return instance;

@@ -7,6 +7,7 @@ import com.openmason.engine.entity.model.MaterialImage;
 import com.openmason.engine.format.omo.MaskPlan;
 import com.openmason.engine.rendering.model.IndexedDrawBatch;
 import com.openmason.engine.rendering.model.draw.ModelAppearance;
+import com.openmason.engine.rendering.model.draw.ModelDrawPlan;
 import com.stonebreak.player.appearance.CoveredSkin;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.BeforeAll;
@@ -55,16 +56,15 @@ class SbeDrawPlanMaskTest {
     @Test
     void hidingTheCoveredSkinDropsItsTrianglesInEveryPass() {
         EntityGeometry g = body();
-        EntityPart part = g.parts().get(0);
-        SbeDrawPlan plan = new SbeDrawPlan(g);
-        assertEquals(4, triangles(g, plan.forPart(part).textured()).size());
+        ModelDrawPlan plan = ModelDrawPlan.of(g);
+        assertEquals(4, triangles(g, plan.forPart(0).textured()).size());
 
         ModelAppearance shirt = new ModelAppearance().setHiddenGroups(CoveredSkin.groupsFor(List.of("shirt")));
-        SbeDrawPlan masked = plan.forAppearance(shirt);
+        ModelDrawPlan masked = plan.forAppearance(shirt);
         Set<List<Integer>> expected = Set.of(List.of(2, 3, 4), List.of(4, 5, 6));
-        assertEquals(expected, triangles(g, masked.forPart(part).textured()), "the neck stays: no gap at the collar");
-        assertEquals(expected, triangles(g, masked.forPart(part).untextured()), "shadows match the figure");
-        for (IndexedDrawBatch b : masked.forPart(part).textured()) {
+        assertEquals(expected, triangles(g, masked.forPart(0).textured()), "the neck stays: no gap at the collar");
+        assertEquals(expected, triangles(g, masked.forPart(0).untextured()), "shadows match the figure");
+        for (IndexedDrawBatch b : masked.forPart(0).textured()) {
             int t = b.indexStart() / 3;
             assertEquals(t >= 3 ? 2 : 1, b.materialId(), "batches keep their material");
         }
@@ -74,7 +74,7 @@ class SbeDrawPlanMaskTest {
         assertSame(plan, plan.forAppearance(null));
         // A garment the body has no group for hides nothing.
         assertEquals(4, triangles(g, plan.forAppearance(new ModelAppearance()
-                .setHiddenGroups(CoveredSkin.groupsFor(List.of("boots")))).forPart(part).textured()).size());
+                .setHiddenGroups(CoveredSkin.groupsFor(List.of("boots")))).forPart(0).textured()).size());
     }
 
     @Test
@@ -82,7 +82,7 @@ class SbeDrawPlanMaskTest {
         EntityGeometry g = new EntityGeometry(new float[9], new float[6], new int[]{0, 1, 2},
                 List.of(new EntityPart("p", "p", null, new Vector3f(), new Vector3f(), new Vector3f(),
                         new Vector3f(1), List.of(new EntityFace(0, 1, 0, 3)))), Map.of(1, SKIN), 0f, List.of());
-        SbeDrawPlan plan = new SbeDrawPlan(g);
+        ModelDrawPlan plan = ModelDrawPlan.of(g);
         assertSame(plan, plan.forAppearance(new ModelAppearance().setHiddenGroups(List.of("covered_shirt"))));
     }
 

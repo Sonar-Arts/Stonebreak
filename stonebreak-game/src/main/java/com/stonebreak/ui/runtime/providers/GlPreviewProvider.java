@@ -1,5 +1,6 @@
 package com.stonebreak.ui.runtime.providers;
 
+import com.openmason.engine.rendering.model.draw.ThumbnailTarget;
 import com.openmason.engine.ui.rendering.GlStateSnapshot;
 import com.openmason.engine.ui.rendering.GlTextureImages;
 import com.openmason.engine.ui.runtime.UiElement;
@@ -18,19 +19,6 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.function.LongSupplier;
 
-import static org.lwjgl.opengl.GL11.GL_COLOR_BUFFER_BIT;
-import static org.lwjgl.opengl.GL11.GL_COLOR_CLEAR_VALUE;
-import static org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT;
-import static org.lwjgl.opengl.GL11.GL_DEPTH_TEST;
-import static org.lwjgl.opengl.GL11.GL_SCISSOR_TEST;
-import static org.lwjgl.opengl.GL11.glClear;
-import static org.lwjgl.opengl.GL11.glClearColor;
-import static org.lwjgl.opengl.GL11.glColorMask;
-import static org.lwjgl.opengl.GL11.glDepthMask;
-import static org.lwjgl.opengl.GL11.glDisable;
-import static org.lwjgl.opengl.GL11.glEnable;
-import static org.lwjgl.opengl.GL11.glGetFloatv;
-import static org.lwjgl.opengl.GL11.glViewport;
 
 /**
  * Base for providers that render live GL content (3D model previews) into a document element:
@@ -52,7 +40,7 @@ public abstract class GlPreviewProvider implements UiPaintHost.UiDrawProvider, A
     private static final Logger LOGGER = LoggerFactory.getLogger(GlPreviewProvider.class);
 
     private static final class Slot {
-        final GlRenderTarget target = new GlRenderTarget();
+        final ThumbnailTarget target = new ThumbnailTarget();
         long lastPrepared;
         boolean rendered;
     }
@@ -93,23 +81,12 @@ public abstract class GlPreviewProvider implements UiPaintHost.UiDrawProvider, A
         Slot slot = slots.computeIfAbsent(element.key(), k -> new Slot());
         slot.lastPrepared = now;
         GlStateSnapshot saved = GlStateSnapshot.capture();
-        float[] clear = new float[4];
-        glGetFloatv(GL_COLOR_CLEAR_VALUE, clear);
         try {
-            slot.target.ensure(w, h);
-            glViewport(0, 0, w, h);
-            glDisable(GL_SCISSOR_TEST);
-            glColorMask(true, true, true, true);
-            glDepthMask(true);
-            glClearColor(0f, 0f, 0f, 0f);
-            glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-            glEnable(GL_DEPTH_TEST);
-            slot.rendered = render(element, w, h);
+            slot.target.draw(w, h, () -> slot.rendered = render(element, w, h));
         } catch (RuntimeException e) {
             failed = true;
             LOGGER.error("[ui] {} preview failed; disabled for this session", getClass().getSimpleName(), e);
         } finally {
-            glClearColor(clear[0], clear[1], clear[2], clear[3]);
             saved.restore();
         }
     }
@@ -117,10 +94,10 @@ public abstract class GlPreviewProvider implements UiPaintHost.UiDrawProvider, A
     @Override
     public final void draw(Canvas canvas, UiElement element, UiRect rect, float scale) {
         Slot slot = slots.get(element.key());
-        if (slot == null || !slot.rendered || !slot.target.allocated()) {
+        if (slot == null || !slot.rendered || slot.target.texture() == 0) {
             return;
         }
-        GlRenderTarget t = slot.target;
+        ThumbnailTarget t = slot.target;
         Image image = GlTextureImages.borrow(canvas, t.texture(), t.width(), t.height(), true);
         if (image == null) {
             return;

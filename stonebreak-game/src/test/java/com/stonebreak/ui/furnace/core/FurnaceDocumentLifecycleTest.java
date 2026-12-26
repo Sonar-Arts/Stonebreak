@@ -61,7 +61,7 @@ class FurnaceDocumentLifecycleTest {
         GameUiHost host = new GameUiHost(services(input, inv, open), MultiplayerSession.Mode.SINGLEPLAYER);
 
         try (UiRaster raster = new UiRaster(W, H, 1f);
-             GameDrawProviders providers = new GameDrawProviders((t, x, y, s) -> { },
+             GameDrawProviders providers = new GameDrawProviders((t, s) -> { },
                  raster.backend()::getMinecraftTypeface)) {
             host.drain();
             int views = GameUiInput.get().views().size();

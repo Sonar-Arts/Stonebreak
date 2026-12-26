@@ -138,7 +138,7 @@ class ItemIconProviderTest {
 
     @Test
     void declaredProvidersMatchTheImplementationsAndAreOffered() {
-        try (GameDrawProviders set = new GameDrawProviders((t, x, y, s) -> { }, () -> null)) {
+        try (GameDrawProviders set = new GameDrawProviders((t, s) -> { }, () -> null)) {
             assertEquals(GameDrawProviders.DECLARED.keySet(), set.providers().keySet());
         }
         UiHost host = new UiHost();

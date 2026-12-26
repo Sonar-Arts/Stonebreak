@@ -9,6 +9,8 @@
                "view": "0:200:0:0:-25", "weather": "clear", "time": 18000, "stage": "torch_placed:8x5:3"},
   "chests":   {"what": "400 chests on a stage",
                "view": "0:200:0:0:-25", "weather": "clear", "time": 3000, "stage": "chest:20x20"},
+  "mobs":     {"what": "100 cows, sheep, geese and chickens on a stage: model draws, poses, their shadows",
+               "view": "0:200:0:0:-25", "weather": "clear", "time": 3000, "stage": "@cow,@sheep,@goose,@chicken:10x10"},
   "ores":     {"what": "a 40x16 wall of ore blocks with relief nuggets",
                "view": "0:200:0:0:0", "weather": "clear", "time": 3000,
                "stage": "coal_ore,iron_ore,copper_ore,gold_ore,tin_ore,silver_ore:40x16:wall:8"},

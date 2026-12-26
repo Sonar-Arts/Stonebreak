@@ -1,5 +1,6 @@
 package com.stonebreak.ui.runtime.providers;
 
+import com.openmason.engine.rendering.model.draw.ThumbnailTarget;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.core.Game;
 import com.stonebreak.items.Item;
@@ -12,24 +13,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import static org.lwjgl.opengl.GL11.GL_COLOR_BUFFER_BIT;
-import static org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT;
-import static org.lwjgl.opengl.GL11.GL_SCISSOR_TEST;
-import static org.lwjgl.opengl.GL11.glClear;
-import static org.lwjgl.opengl.GL11.glClearColor;
-import static org.lwjgl.opengl.GL11.glColorMask;
-import static org.lwjgl.opengl.GL11.glEnable;
-import static org.lwjgl.opengl.GL11.glScissor;
-import static org.lwjgl.opengl.GL11.glViewport;
-
 /**
  * 3D item icons — blocks, and items drawn as a model ({@link ItemModels}, the dinghy) — rendered
  * once per (item, device-pixel size) into offscreen pages, so documents
  * can show them through {@link com.openmason.engine.ui.rendering.GlTextureImages} inside their
- * own paint order (Hard visual #2 of the migration ledger). The cube itself is drawn by the same
- * code as the legacy slots ({@link BlockIconPainter#LEGACY}): same shader, view, lighting and
- * leaf blending, only the target is a page cell instead of the shared default framebuffer — so
- * there is no depth clear in the world's depth buffer and nothing can overdraw a tooltip.
+ * own paint order (Hard visual #2 of the migration ledger). A page is the engine's
+ * {@link ThumbnailTarget}; block icons are drawn by {@link BlockIconPainter#GAME}.
  *
  * <p>Rendering happens in {@link #ensure}, which belongs in a provider's {@code prepare} (outside
  * any Skia frame, wrapped in a {@code GlStateSnapshot}). GL thread only.
@@ -39,38 +28,31 @@ public final class ItemIconAtlas implements AutoCloseable {
     /** Page edge in pixels; icons larger than this render at this size and are scaled by Skia. */
     public static final int PAGE_SIZE = 512;
 
-    /** Draws one block icon into the bound framebuffer's square viewport {@code (x, y, size)}. */
+    /** Draws one block icon into the bound cell, {@code size} pixels square. */
     @FunctionalInterface
     public interface BlockIconPainter {
-        void paint(BlockType type, int viewportX, int viewportY, int size);
+        void paint(BlockType type, int size);
 
-        /**
-         * The legacy slot renderer ({@code BlockIconRenderer}) aimed at a viewport rather than a
-         * window rect: it converts its top-left window rect to GL with the window height, so the
-         * rect is chosen to land exactly on {@code (x, y)} of the bound target.
-         */
-        BlockIconPainter LEGACY = (type, x, y, size) -> {
+        /** The game's block icons ({@code BlockIconRenderer}). */
+        BlockIconPainter GAME = (type, size) -> {
             Renderer renderer = Game.getRenderer();
-            if (renderer == null || renderer.getUIRenderer() == null) {
-                return;
+            if (renderer != null && renderer.getUIRenderer() != null) {
+                renderer.getUIRenderer().drawBlockIcon(renderer.getShaderProgram(), type);
             }
-            int windowTop = Game.getWindowHeight() - y - size;
-            renderer.getUIRenderer().draw3DItemInSlot(renderer.getShaderProgram(), type, x, windowTop, size, size,
-                renderer.getBlockTextureArray());
         };
     }
 
-    /** Draws one item model's icon into the bound framebuffer's square viewport {@code (x, y, size)}. */
+    /** Draws one item model's icon into the bound cell, {@code size} pixels square. */
     @FunctionalInterface
     public interface ModelIconPainter {
-        void paint(ItemModels.ItemModel model, int viewportX, int viewportY, int size);
+        void paint(ItemModels.ItemModel model, int size);
 
         /**
          * The model at rest under the UI preview rig, seen from above at three-quarters — an
          * orthographic camera spanning {@link ItemModels.ItemModel#iconRadius} each way, so the
          * whole model fills the cell.
          */
-        ModelIconPainter ENTITY = (model, x, y, size) -> {
+        ModelIconPainter ENTITY = (model, size) -> {
             Renderer renderer = Game.getRenderer();
             if (renderer == null || renderer.getEntityRenderer() == null) {
                 return;
@@ -90,7 +72,7 @@ public final class ItemIconAtlas implements AutoCloseable {
     private final BlockIconPainter painter;
     private final ModelIconPainter modelPainter;
     private final IconAtlasLayout<Item> layout = new IconAtlasLayout<>(PAGE_SIZE);
-    private final Map<Integer, List<GlRenderTarget>> pages = new HashMap<>();
+    private final Map<Integer, List<ThumbnailTarget>> pages = new HashMap<>();
 
     public ItemIconAtlas(BlockIconPainter painter) {
         this(painter, ModelIconPainter.ENTITY);
@@ -114,8 +96,7 @@ public final class ItemIconAtlas implements AutoCloseable {
 
     /**
      * The icon of {@code type} at {@code size} device pixels, rendering it first when needed.
-     * Changes GL state (framebuffer, viewport, scissor, clear colour, whatever the painter
-     * touches): call inside a state snapshot.
+     * Changes the GL state the painter touches: call inside a state snapshot.
      */
     public Icon ensure(Item type, int size) {
         int s = clamp(size);
@@ -124,30 +105,22 @@ public final class ItemIconAtlas implements AutoCloseable {
             return icon(existing);
         }
         IconAtlasLayout.Cell cell = layout.allocate(type, s);
-        GlRenderTarget page = page(cell);
-        page.bind();
-        glViewport(cell.x(), cell.y(), s, s);
-        glEnable(GL_SCISSOR_TEST);
-        glScissor(cell.x(), cell.y(), s, s);
-        glColorMask(true, true, true, true);
-        glClearColor(0f, 0f, 0f, 0f);
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-        if (type instanceof BlockType block) {
-            painter.paint(block, cell.x(), cell.y(), s);
-        } else {
-            ItemModels.ItemModel model = ItemModels.of(type);
-            if (model != null) {
-                modelPainter.paint(model, cell.x(), cell.y(), s);
+        page(cell).draw(PAGE_SIZE, PAGE_SIZE, cell.x(), cell.y(), s, s, () -> {
+            if (type instanceof BlockType block) {
+                painter.paint(block, s);
+            } else {
+                ItemModels.ItemModel model = ItemModels.of(type);
+                if (model != null) modelPainter.paint(model, s);
             }
-        }
+        });
         return icon(cell);
     }
 
     /** Forgets every icon (block textures changed); pages are reused. */
     public void invalidate() {
         layout.clear();
-        for (List<GlRenderTarget> list : pages.values()) {
-            list.forEach(GlRenderTarget::close);
+        for (List<ThumbnailTarget> list : pages.values()) {
+            list.forEach(ThumbnailTarget::close);
         }
         pages.clear();
     }
@@ -162,23 +135,14 @@ public final class ItemIconAtlas implements AutoCloseable {
         invalidate();
     }
 
-    private GlRenderTarget page(IconAtlasLayout.Cell cell) {
-        List<GlRenderTarget> list = pages.computeIfAbsent(cell.size(), s -> new ArrayList<>());
-        while (list.size() <= cell.page()) {
-            GlRenderTarget t = new GlRenderTarget();
-            t.ensure(PAGE_SIZE, PAGE_SIZE);
-            glViewport(0, 0, PAGE_SIZE, PAGE_SIZE);
-            glScissor(0, 0, PAGE_SIZE, PAGE_SIZE);
-            glColorMask(true, true, true, true);
-            glClearColor(0f, 0f, 0f, 0f);
-            glClear(GL_COLOR_BUFFER_BIT);
-            list.add(t);
-        }
+    private ThumbnailTarget page(IconAtlasLayout.Cell cell) {
+        List<ThumbnailTarget> list = pages.computeIfAbsent(cell.size(), s -> new ArrayList<>());
+        while (list.size() <= cell.page()) list.add(new ThumbnailTarget());
         return list.get(cell.page());
     }
 
     private Icon icon(IconAtlasLayout.Cell cell) {
-        GlRenderTarget page = pages.get(cell.size()).get(cell.page());
+        ThumbnailTarget page = pages.get(cell.size()).get(cell.page());
         return new Icon(page.texture(), PAGE_SIZE, cell.x(), cell.y(), cell.size());
     }
 
