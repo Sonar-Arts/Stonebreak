@@ -159,6 +159,7 @@ public final class EntityReplicationRegistry {
             case COW -> ((Cow) e).getTextureVariant();
             case SHEEP -> ((Sheep) e).getTextureVariant();
             case GOBLIN -> ((Goblin) e).getLoadout().encode();
+            case BASS -> Float.toString(((com.stonebreak.mobs.bass.Bass) e).size().length());
             case BLOCK_DROP -> Integer.toString(((BlockDrop) e).getBlockType().getId());
             case ITEM_DROP -> {
                 // The one stack codec (#342): id, the drop's live count and the stack's state.
@@ -207,6 +208,8 @@ public final class EntityReplicationRegistry {
             case VESTIGE -> new com.stonebreak.mobs.vestige.Vestige(world, pos);
             case DIRE_VULTURE -> new com.stonebreak.mobs.vulture.DireVulture(world, pos);
             case DIRE_VULTURE_CHICK -> new com.stonebreak.mobs.vulture.VultureChick(world, pos);
+            case BASS -> new com.stonebreak.mobs.bass.Bass(world, pos,
+                    new com.stonebreak.mobs.bass.BassSize(parseFloat(metadata, com.stonebreak.mobs.bass.BassSize.MIN)));
             case BLOCK_DROP -> {
                 BlockType bt = BlockType.getById(parseInt(metadata, 0));
                 yield new BlockDrop(world, pos, bt != null ? bt : BlockType.AIR);

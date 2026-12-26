@@ -127,7 +127,7 @@ public final class RiderSystem {
         Entity.BoundingBox hull = boat.getBoundingBox();
         for (Entity e : entities) {
             if (!(e instanceof LivingEntity mob) || e instanceof RemotePlayer || !mob.isAlive()
-                    || mob.isRiding() || mob.isNetworkShadow() || mob.getAI() == null) {
+                    || mob.isRiding() || mob.isNetworkShadow() || mob.getAI() == null || mob.isAquatic()) {
                 continue;
             }
             if (overlaps(hull, mob.getBoundingBox()) && boat.boardMob(mob)) {

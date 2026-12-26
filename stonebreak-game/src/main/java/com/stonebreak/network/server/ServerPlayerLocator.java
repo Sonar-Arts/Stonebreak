@@ -1,5 +1,6 @@
 package com.stonebreak.network.server;
 
+import com.stonebreak.blocks.waterSystem.WaterSubmersion;
 import com.stonebreak.items.weapon.CombatRolls;
 import com.stonebreak.items.weapon.DamageRoll;
 import com.stonebreak.mobs.entities.EntityAttributes;
@@ -9,6 +10,7 @@ import com.stonebreak.network.packet.player.PlayerHealthS2C;
 import com.stonebreak.network.packet.player.PlayerStateFlags;
 import com.stonebreak.network.server.handlers.ServerHealthHandler;
 import com.stonebreak.player.combat.magic.runes.RuneCast;
+import com.stonebreak.player.PlayerConstants;
 import com.stonebreak.vehicles.Rideable;
 import com.stonebreak.world.World;
 import org.joml.Vector3d;
@@ -208,6 +210,15 @@ public final class ServerPlayerLocator implements PlayerLocator {
             }
         }
         return false;
+    }
+
+    @Override
+    public boolean isInWater(int id) {
+        ServerPlayer player = live(id);
+        return player != null && ctx != null && player.isMobTargetable() && !player.spectator()
+                && player.seatedVehicle() == null
+                && WaterSubmersion.fractionAt(ctx.world(), player.x(), player.y(), player.z(),
+                        PlayerConstants.PLAYER_HEIGHT) > 0f;
     }
 
     // ─── Carrying players off ───────────────────────────────────────────────────

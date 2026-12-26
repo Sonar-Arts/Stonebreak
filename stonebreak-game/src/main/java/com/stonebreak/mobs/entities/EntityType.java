@@ -138,12 +138,23 @@ public enum EntityType {
         new String[]{"Peck"},
         Map.of(DamageType.FIRE, 1.5f)),
 
+    // Life for the lakes and rivers (mobs.bass). These are the attributes of a middling fish and the box of the
+    // model as authored, one block long; each bass scales its health and body to a size of its own (BassSize).
+    BASS("Bass",
+        new EntityAttributes(2, 16, 2, 1, 7, 2),
+        0.47f, 0.5f, 0.5f, 0.0f, "stonebreak:bass",
+        LivingEntity.DamageSource.ARROW,
+        "Quick as a blink in the water, but a well placed arrow goes clean through it.",
+        new String[]{"Default"},
+        new String[]{"Schooling", "Bolt"},
+        Map.of(DamageType.PIERCING, 1.25f, DamageType.FIRE, 0.5f)),
+
     // Add new types here, at the end: a type goes over the wire by its ordinal.
     ;
 
     /** Entity types that appear as cards in the Glossary screen. */
     public static final EntityType[] GLOSSARY_TYPES = {COW, SHEEP, CHICKEN, GOOSE, GOBLIN, VESTIGE,
-        DIRE_VULTURE, DIRE_VULTURE_CHICK};
+        DIRE_VULTURE, DIRE_VULTURE_CHICK, BASS};
 
     /**
      * The spawnable mob ({@link #GLOSSARY_TYPES}) named by enum name (COW) or display name
@@ -332,7 +343,7 @@ public enum EntityType {
             case COW, SHEEP, CHICKEN, GOOSE, GOBLIN, VESTIGE, BLOCK_DROP, ITEM_DROP,
                  ARROW, FIRE_BOLT, VESTIGE_ORB, RUNE_BOLT, RUNE_ZONE,
                  CALTROP_CLUSTER, BOBBER, ILLUSION_DECOY, DINGHY, LIGHT_ORB,
-                 DIRE_VULTURE, DIRE_VULTURE_CHICK -> true;
+                 DIRE_VULTURE, DIRE_VULTURE_CHICK, BASS -> true;
             case REMOTE_PLAYER -> false;
         };
     }

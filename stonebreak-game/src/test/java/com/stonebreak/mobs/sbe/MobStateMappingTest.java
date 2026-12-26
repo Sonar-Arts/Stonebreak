@@ -21,7 +21,7 @@ class MobStateMappingTest {
      */
     @Test
     void everyStateMapsToAClipThatMapsBackToTheSameClip() {
-        for (EntityType type : new EntityType[]{EntityType.COW, EntityType.GOOSE, EntityType.VESTIGE}) {
+        for (EntityType type : new EntityType[]{EntityType.COW, EntityType.GOOSE, EntityType.VESTIGE, EntityType.BASS}) {
             for (MobBehaviorState state : MobBehaviorState.values()) {
                 String clipName = MobStateMapping.sbeState(type, state);
                 assertNotNull(clipName, type + "/" + state + " must map to a clip name");

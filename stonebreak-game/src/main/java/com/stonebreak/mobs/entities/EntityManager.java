@@ -428,6 +428,7 @@ public class EntityManager {
             case VESTIGE -> new com.stonebreak.mobs.vestige.Vestige(world, position);
             case DIRE_VULTURE -> new com.stonebreak.mobs.vulture.DireVulture(world, position);
             case DIRE_VULTURE_CHICK -> new com.stonebreak.mobs.vulture.VultureChick(world, position);
+            case BASS -> new com.stonebreak.mobs.bass.Bass(world, position);
             // Sheep always spawn with wool (the "default" fallback): unlike cows, a
             // random variant pick here would spawn ~half of them already sheared
             // now that "Sheared" is a registered appearance variant.
@@ -520,7 +521,14 @@ public class EntityManager {
      */
     private Vector3d findSafeSpawnPosition(Vector3dc originalPosition, Entity entity) {
         Vector3d safePosition = new Vector3d(originalPosition);
-        
+
+        // Water is where a fish belongs, not a block to be pushed out of.
+        if (entity instanceof LivingEntity living && living.isAquatic() && world.getWaterLevelAt(
+                (long) Math.floor(originalPosition.x()), (long) Math.floor(originalPosition.y()),
+                (long) Math.floor(originalPosition.z())) >= 0) {
+            return safePosition;
+        }
+
         // Check if the entity is inside a block
         if (!isPositionSafe(safePosition, entity)) {
             // Try to find a safe position by searching in expanding radius

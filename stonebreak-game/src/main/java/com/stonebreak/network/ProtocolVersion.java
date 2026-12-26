@@ -145,8 +145,9 @@ public final class ProtocolVersion {
      *  of EntitySpawn/Despawn/Move/Teleport/Anim/Variant/Status/AwarenessS2C. PlayerStateC2S numbers its reports and
      *  PlayerPositionS2C names the one it refuses.
      *  49 = two slabs or walls in one cell: BlockChangeC2S's placement state may name an edit of one half of it (HalfEdit)
-     *  or the half a slab goes in, and BlockStateS2C may clear the state of either. */
-    public static final int CURRENT = 49;
+     *  or the half a slab goes in, and BlockStateS2C may clear the state of either.
+     *  50 = the Bass: EntityType gains BASS, whose spawn metadata is its length in blocks. */
+    public static final int CURRENT = 50;
 
     private ProtocolVersion() {}
 }

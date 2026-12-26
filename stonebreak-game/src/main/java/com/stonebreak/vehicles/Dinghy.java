@@ -42,6 +42,12 @@ public class Dinghy extends Entity implements Rideable {
     private int hits;
     private float sinceHit = HIT_COOLDOWN;
 
+    /** Server: where the boat was last tick, and how fast it has been moving, whoever moves it. */
+    private final Vector3d lastPosition = new Vector3d();
+    private float speedOverWater;
+    /** Share of a tick's own speed in {@link #speedOverWater}: a rowed boat moves in steps, as its reports arrive. */
+    private static final float SPEED_SMOOTHING = 0.2f;
+
     /** Server: who sits where — a player id, or a seated entity. */
     private final int[] seatPlayer = {-1, -1};
     private final Entity[] seatEntity = new Entity[2];
@@ -59,6 +65,7 @@ public class Dinghy extends Entity implements Rideable {
         this.maxHealth = HITS_TO_BREAK;
         this.health = HITS_TO_BREAK;
         this.rotation.y = yawDeg;
+        this.lastPosition.set(position);
     }
 
     // ─── Simulation ──────────────────────────────────────────────────────────
@@ -72,6 +79,16 @@ public class Dinghy extends Entity implements Rideable {
             oars = OarInput.IDLE;
             DinghyPhysics.step(world, this, OarInput.IDLE, 1f, deltaTime);
         }
+        if (deltaTime > 0f) {
+            float moved = (float) Math.hypot(position.x - lastPosition.x, position.z - lastPosition.z);
+            speedOverWater += (moved / deltaTime - speedOverWater) * SPEED_SMOOTHING;
+            lastPosition.set(position);
+        }
+    }
+
+    /** Server: how fast the boat is moving level, in blocks per second, rowed or adrift. */
+    public float speedOverWater() {
+        return speedOverWater;
     }
 
     /**
@@ -212,6 +229,11 @@ public class Dinghy extends Entity implements Rideable {
             }
         }
         return -1;
+    }
+
+    /** Server: whether a player is in any of its seats. */
+    public boolean carriesPlayer() {
+        return seatPlayer[DRIVER_SEAT] >= 0 || seatPlayer[PASSENGER_SEAT] >= 0;
     }
 
     public int driverPlayerId() {

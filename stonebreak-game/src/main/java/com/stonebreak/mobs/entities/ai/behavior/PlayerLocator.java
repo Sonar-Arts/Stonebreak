@@ -158,6 +158,11 @@ public interface PlayerLocator {
         return false;
     }
 
+    /** Whether any part of player {@code id} is in the water; not of one sitting in a boat. */
+    default boolean isInWater(int id) {
+        return false;
+    }
+
     /**
      * Whether player {@code id} could be carried off now: alive, not flying or spectating, not asleep,
      * not in a boat, not already held. False by default: nobody to hold.
@@ -278,6 +283,11 @@ public interface PlayerLocator {
             @Override
             public boolean ignitePlayerAt(Vector3dc point, float margin, float seconds, float damagePerSecond) {
                 return players().ignitePlayerAt(point, margin, seconds, damagePerSecond);
+            }
+
+            @Override
+            public boolean isInWater(int id) {
+                return players().isInWater(id);
             }
 
             @Override

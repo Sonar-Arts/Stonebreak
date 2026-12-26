@@ -116,6 +116,8 @@ public class EntitySpawner {
 
     /** Night-time goblin bands; shares this spawner's anchors and site finders. */
     private final HostileSpawner hostileSpawner;
+    /** The bass of the lakes and rivers, with a cap of their own; shares this spawner's anchors. */
+    private final BassSpawner bassSpawner;
 
     /**
      * A point of interest for spawning: a player's position and the view distance (in chunks) they
@@ -140,6 +142,7 @@ public class EntitySpawner {
         this.world = world;
         this.entityManager = entityManager;
         this.hostileSpawner = new HostileSpawner(this, entityManager, random);
+        this.bassSpawner = new BassSpawner(this, entityManager, random);
     }
 
     /** The world spawns are placed in. */
@@ -185,6 +188,7 @@ public class EntitySpawner {
             checkDespawning();
         }
         hostileSpawner.update(deltaTime);
+        bassSpawner.update(deltaTime);
     }
 
     // ─── Cap math ─────────────────────────────────────────────────────────────
@@ -513,6 +517,7 @@ public class EntitySpawner {
         return switch (type) {
             case COW, CHICKEN, SHEEP, GOOSE, GOBLIN, VESTIGE,
                  DIRE_VULTURE, DIRE_VULTURE_CHICK -> isValidGroundSpawn(x, y, z, position);
+            case BASS -> world.isWaterSourceAt(x, y, z) && com.stonebreak.mobs.bass.FreshWater.isLakeOrRiver(world, x, z);
             default -> false;
         };
     }

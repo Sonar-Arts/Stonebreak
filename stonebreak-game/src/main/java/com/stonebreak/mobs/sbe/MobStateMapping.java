@@ -36,6 +36,9 @@ public final class MobStateMapping {
                      GLIDING, SWOOP, CARRY, PECK, THREAT, SLEEPING -> "idle";
             };
         }
+        if (type == EntityType.BASS) {
+            return behaviorState == MobBehaviorState.IDLE ? "Idle" : "Swim";
+        }
         if (type == EntityType.VESTIGE && (behaviorState == MobBehaviorState.WANDERING
                 || behaviorState == MobBehaviorState.FLYING || behaviorState == MobBehaviorState.SWIMMING)) {
             return "Float"; // no legs: whatever moves it, it drifts
@@ -108,6 +111,7 @@ public final class MobStateMapping {
             case "Walk" -> MobBehaviorState.WANDERING;
             case "Threat" -> MobBehaviorState.THREAT;
             case "Sleep" -> MobBehaviorState.SLEEPING;
+            case "Swim" -> MobBehaviorState.SWIMMING;
             default -> MobBehaviorState.IDLE;
         };
     }

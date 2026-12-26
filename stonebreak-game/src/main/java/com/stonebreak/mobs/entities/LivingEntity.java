@@ -225,6 +225,14 @@ public abstract class LivingEntity extends Entity {
         return false;
     }
 
+    /**
+     * Whether this mob <em>lives</em> in water: it is put down in it rather than beside it, and stays
+     * there — it never climbs into a boat.
+     */
+    public boolean isAquatic() {
+        return false;
+    }
+
 
     /**
      * Handles damage to the living entity with invulnerability frames.
