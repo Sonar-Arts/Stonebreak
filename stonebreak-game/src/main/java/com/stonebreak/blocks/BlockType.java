@@ -219,6 +219,9 @@ public final class BlockType implements Item, IBlockType {
     private final float hardness;
     /** Render pass + occlusion behaviour, resolved from the SBO (see {@link BlockRenderTraits}). */
     private final BlockRenderTraits renderTraits;
+    private final boolean slab;
+    private final boolean wall;
+    private final boolean cornerWall;
 
     private BlockType(String enumName, int id, String name, boolean solid, boolean breakable,
                       int atlasX, int atlasY, float hardness, BlockRenderTraits renderTraits) {
@@ -231,6 +234,9 @@ public final class BlockType implements Item, IBlockType {
         this.atlasY = atlasY;
         this.hardness = hardness;
         this.renderTraits = renderTraits == null ? BlockRenderTraits.OPAQUE_CUBE : renderTraits;
+        this.slab = enumName.endsWith("_SLAB");
+        this.wall = enumName.endsWith("_WALL");
+        this.cornerWall = enumName.endsWith("_CORNER_WALL");
     }
 
     /**
@@ -492,6 +498,48 @@ public final class BlockType implements Item, IBlockType {
         return this == OAK_STAIRS || this == ELM_STAIRS || this == PINE_STAIRS || this == DRY_OAK_STAIRS;
     }
 
+    /** True for slabs ({@code *_slab}): the lower half of the cell. A new slab SBO only has to follow the naming. */
+    public boolean isSlab() {
+        return slab;
+    }
+
+    /**
+     * True for walls ({@code *_wall}): the half of the cell away from the placer, full height, turned by the
+     * generic facing ({@link SboFacing}). Corner walls are walls too. A new wall SBO only has to follow the naming.
+     */
+    public boolean isWall() {
+        return wall;
+    }
+
+    /**
+     * True for corner walls ({@code *_corner_wall}): two walls meeting in an L, whose open quarter turns
+     * toward the placer ({@link SboFacing#placedFacing(BlockType, float, float)}).
+     */
+    public boolean isCornerWall() {
+        return cornerWall;
+    }
+
+    /** True for the blocks whose boxes fill only part of the cell: slabs, walls and corner walls. */
+    public boolean isPartialBlock() {
+        return slab || wall;
+    }
+
+    /**
+     * True for the blocks that take exactly half of their cell, so that another can take the other half
+     * ({@link com.stonebreak.blocks.slabs.HalfCell}): slabs and straight walls. A corner wall leaves a quarter.
+     */
+    public boolean fillsHalf() {
+        return slab || (wall && !cornerWall);
+    }
+
+    /**
+     * True for the blocks that collide, are aimed at and are stood on by the upward faces of their
+     * model, turned to their facing ({@link com.stonebreak.blocks.stairs.StairShape}): stairs, slabs and walls.
+     */
+    public boolean collidesByModel() {
+        return isStairs() || isPartialBlock();
+    }
+
     /**
      * True for log/trunk blocks — the blocks that anchor leaf canopies. A leaf is
      * "supported" (won't decay) while it remains connected to one of these.
@@ -512,13 +560,14 @@ public final class BlockType implements Item, IBlockType {
      * True when this block can hold up a placed torch (issue #247). Full-cube
      * solids only: foliage decays away (leaves never support a torch) and the
      * door's panel swings on its state change (the type never changes, so a
-     * torch mounted on it would hang off the moved panel). The raw
+     * torch mounted on it would hang off the moved panel), and a torch over or
+     * beside a slab or wall would hang in the half cell it leaves open. The raw
      * {@link #isSolid()} flag still governs the pop sweep's "cell still holds
      * things up" early-return and the apply gate — only the placement-time
      * support tests use this predicate.
      */
     public boolean canHoldTorch() {
-        return solid && !isLeaves() && this != OAK_DOOR;
+        return solid && !isLeaves() && !isPartialBlock() && this != OAK_DOOR;
     }
 
     /**

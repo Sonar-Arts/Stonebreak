@@ -2,6 +2,8 @@ package com.stonebreak.player.interaction;
 
 import com.stonebreak.audio.BlockSounds;
 import com.stonebreak.blocks.BlockType;
+import com.stonebreak.blocks.slabs.HalfCell;
+import com.stonebreak.blocks.slabs.HalfEdit;
 import com.stonebreak.core.Game;
 import com.stonebreak.items.Inventory;
 import com.stonebreak.items.ToolMiningRules;
@@ -32,6 +34,8 @@ public class BlockBreaker {
     private World world;
 
     private Vector3i breakingBlock;
+    /** Of two different slabs or walls in the cell, the one in its high half ({@link HalfCell}) is being broken. */
+    private boolean breakingHighHalf;
     private float breakingProgress;
     private float breakingTime;
     private float hitSoundTimer;
@@ -60,12 +64,13 @@ public class BlockBreaker {
         }
 
         Vector3i currentTarget = raycastEngine.raycast();
-        if (currentTarget == null || !currentTarget.equals(breakingBlock)) {
+        if (currentTarget == null || !currentTarget.equals(breakingBlock)
+                || aimsAtHighHalf(currentTarget) != breakingHighHalf) {
             reset();
             return;
         }
 
-        BlockType blockType = world.getBlockAt(breakingBlock.x, breakingBlock.y, breakingBlock.z);
+        BlockType blockType = blockBeingBroken(breakingBlock, breakingHighHalf);
         if (!blockType.isBreakable() || blockType == BlockType.AIR) {
             reset();
             return;
@@ -85,7 +90,7 @@ public class BlockBreaker {
         }
 
         if (breakingProgress >= 1.0f) {
-            completeBreak(breakingBlock, blockType);
+            completeBreak(breakingBlock, blockType, breakingHighHalf);
             reset();
         }
     }
@@ -95,11 +100,13 @@ public class BlockBreaker {
         Vector3i blockPos = raycastEngine.raycast();
         if (blockPos == null) return;
 
-        BlockType blockType = world.getBlockAt(blockPos.x, blockPos.y, blockPos.z);
+        boolean highHalf = aimsAtHighHalf(blockPos);
+        BlockType blockType = blockBeingBroken(blockPos, highHalf);
         if (!blockType.isBreakable() || blockType == BlockType.AIR) return;
 
-        if (breakingBlock == null || !breakingBlock.equals(blockPos)) {
+        if (breakingBlock == null || !breakingBlock.equals(blockPos) || breakingHighHalf != highHalf) {
             breakingBlock = new Vector3i(blockPos);
+            breakingHighHalf = highHalf;
             breakingProgress = 0.0f;
             breakingTime = 0.0f;
             hitSoundTimer = 0.0f;
@@ -115,7 +122,7 @@ public class BlockBreaker {
         attack.beginAttackForBreak();
 
         if (blockType.getHardness() <= 0.0f) {
-            completeBreak(blockPos, blockType);
+            completeBreak(blockPos, blockType, highHalf);
             reset();
         }
     }
@@ -127,19 +134,32 @@ public class BlockBreaker {
 
     public void reset() {
         breakingBlock = null;
+        breakingHighHalf = false;
         breakingProgress = 0.0f;
         breakingTime = 0.0f;
         hitSoundTimer = 0.0f;
     }
 
     public Vector3i getBreakingBlock() { return breakingBlock; }
+    public boolean isBreakingHighHalf() { return breakingHighHalf; }
     public float getBreakingProgress() { return breakingProgress; }
+
+    /** True when the raycast that just answered {@code pos} hit the high one of two different slabs or walls there. */
+    private boolean aimsAtHighHalf(Vector3i pos) {
+        HalfCell halves = HalfCell.at(world, pos.x, pos.y, pos.z);
+        return halves != null && !halves.breaksWhole() && raycastEngine.hitHighHalf(halves.axis());
+    }
+
+    private BlockType blockBeingBroken(Vector3i pos, boolean highHalf) {
+        HalfCell halves = HalfCell.at(world, pos.x, pos.y, pos.z);
+        return halves == null ? world.getBlockAt(pos.x, pos.y, pos.z) : halves.nearest(highHalf);
+    }
 
     private float effectiveHardness(BlockType blockType) {
         return ToolMiningRules.breakSeconds(inventory.getSelectedHotbarSlot(), blockType);
     }
 
-    private void completeBreak(Vector3i pos, BlockType blockType) {
+    private void completeBreak(Vector3i pos, BlockType blockType, boolean highHalf) {
         if (blockType == BlockType.SNOW) {
             world.getSnowLayerManager().removeSnowLayers(pos.x, pos.y, pos.z);
         }
@@ -150,7 +170,14 @@ public class BlockBreaker {
         // drops via EntitySpawnS2C. This applies uniformly to host and client — the host is its
         // own server's LocalChannel client. Running DropUtil here too would create a duplicate
         // local drop (in the client EM) alongside the server-spawned shadow.
-        world.setBlockAt(pos.x, pos.y, pos.z, BlockType.AIR, true);
+        HalfCell halves = HalfCell.at(world, pos.x, pos.y, pos.z);
+        HalfCell left = halves == null ? null : halves.broken(highHalf);
+        if (left == null || left.isEmpty()) {
+            world.setBlockAt(pos.x, pos.y, pos.z, BlockType.AIR, true);
+        } else if (left.write(world, pos.x, pos.y, pos.z)) {
+            com.stonebreak.network.MultiplayerSession.onLocalBlockChange(pos.x, pos.y, pos.z,
+                    left.block(), halves.block(), new HalfEdit(halves, left).toString());
+        }
         BlockSounds.playBreak(blockType, pos.x, pos.y, pos.z);
         com.stonebreak.fx.bindings.BlockFx.breakAt(blockType, pos.x, pos.y, pos.z);
     }

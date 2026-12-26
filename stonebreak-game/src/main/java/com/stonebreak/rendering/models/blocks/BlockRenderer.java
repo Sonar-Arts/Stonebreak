@@ -106,7 +106,8 @@ public class BlockRenderer {
         
         // Overlay volume: the unit cell by default; animated blocks (doors)
         // stretch the crack over the whole model's AABB — the full 2-tall
-        // panel in its current pose, not just the anchor cell.
+        // panel in its current pose, not just the anchor cell; slabs and
+        // walls wrap each box they are made of.
         float minX = breakingBlock.x;
         float minY = breakingBlock.y;
         float minZ = breakingBlock.z;
@@ -114,6 +115,7 @@ public class BlockRenderer {
         float sizeY = 1.0f;
         float sizeZ = 1.0f;
         int[] shaped = null;
+        java.util.List<float[]> partialBoxes = null;
         com.stonebreak.world.World world = com.stonebreak.core.Game.getWorld();
         if (world != null) {
             com.stonebreak.blocks.BlockType bt =
@@ -128,6 +130,12 @@ public class BlockRenderer {
                 sizeX = b[3] - b[0];
                 sizeY = b[4] - b[1];
                 sizeZ = b[5] - b[2];
+            } else if (bt.fillsHalf()) {
+                partialBoxes = java.util.List.of(com.stonebreak.blocks.slabs.HalfCell
+                        .at(world, breakingBlock.x, breakingBlock.y, breakingBlock.z).breakBox(player.isBreakingHighHalf()));
+            } else if (bt.isPartialBlock()) {
+                partialBoxes = com.stonebreak.blocks.stairs.StairShape.of(bt).cellBoxes(com.stonebreak.blocks.stairs.StairShape
+                        .facingAt(world, breakingBlock.x, breakingBlock.y, breakingBlock.z));
             }
         }
 
@@ -135,23 +143,27 @@ public class BlockRenderer {
         // wraps — an absolute margin, because relative scaling is useless on
         // the door panel's 0.1-thin axis.
         final float inflate = 0.012f;
-        Matrix4f modelMatrix = RenderOrigin
-            .modelAt(minX - inflate * 0.5f, minY - inflate * 0.5f, minZ - inflate * 0.5f)
-            .scale(sizeX + inflate, sizeY + inflate, sizeZ + inflate);
-        
-        // Combine view and model matrices
-        Matrix4f modelViewMatrix = new Matrix4f(player.getViewMatrix()).mul(modelMatrix);
-        shaderProgram.setUniform("viewMatrix", modelViewMatrix);
-        
         // Set color with some transparency
         shaderProgram.setUniform("u_color", new Vector4f(1.0f, 1.0f, 1.0f, 0.8f));
         
         // Render the block overlay: a neighbour-shaped block (rounded leaf) wraps its own
         // shape, anything else the cube
-        if (shaped != null) {
+        if (partialBoxes != null) {
+            GL30.glBindVertexArray(blockOverlayVao);
+            float[] drawn = null;
+            for (float[] b : partialBoxes) {
+                if (java.util.Arrays.equals(b, drawn)) continue; // one box per triangle: a quad's two are the same
+                drawn = b;
+                shaderProgram.setUniform("viewMatrix", overlayView(player, minX + b[0], minY + b[1], minZ + b[2],
+                        b[3] - b[0], b[4] - b[1], b[5] - b[2], inflate));
+                glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
+            }
+        } else if (shaped != null) {
+            shaderProgram.setUniform("viewMatrix", overlayView(player, minX, minY, minZ, sizeX, sizeY, sizeZ, inflate));
             GL30.glBindVertexArray(shaped[0]);
             glDrawArrays(GL_TRIANGLES, 0, shaped[2]);
         } else {
+            shaderProgram.setUniform("viewMatrix", overlayView(player, minX, minY, minZ, sizeX, sizeY, sizeZ, inflate));
             GL30.glBindVertexArray(blockOverlayVao);
             glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
         }
@@ -171,6 +183,15 @@ public class BlockRenderer {
         shaderProgram.setUniform("u_isUIElement", false); // Restore world rendering state
 
         shaderProgram.unbind();
+    }
+
+    /** View × model for the unit overlay cube stretched over a world box, grown by {@code inflate} about its centre. */
+    private static Matrix4f overlayView(Player player, float minX, float minY, float minZ,
+                                        float sizeX, float sizeY, float sizeZ, float inflate) {
+        Matrix4f model = RenderOrigin
+            .modelAt(minX - inflate * 0.5f, minY - inflate * 0.5f, minZ - inflate * 0.5f)
+            .scale(sizeX + inflate, sizeY + inflate, sizeZ + inflate);
+        return new Matrix4f(player.getViewMatrix()).mul(model);
     }
 
     /**

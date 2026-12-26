@@ -24,7 +24,7 @@ import java.util.List;
  *   <li>Unit cubes: {@code CUBE}, then {@code TRANSPARENT} (+{@code TRANSLUCENT} for the translucent pass)
  *       when {@link BlockType#isTransparent()} (setting-aware: leaves with "Leaf Transparency" off are opaque
  *       cubes), else {@code OPAQUE | VIS_OPAQUE}.</li>
- *   <li>Everything else (stairs, flowers, saplings, snow layers, cactus, stalagmites, animated doors/torches)
+ *   <li>Everything else (stairs, slabs, walls, flowers, saplings, snow layers, cactus, stalagmites, animated doors/torches)
  *       is {@code HOST_GEOMETRY} (+{@code OPAQUE} when it blocks sky light, for AO), meshed through the models
  *       {@link CubeRenderAssets} binds; animated blocks get no model (drawn by the animated-block renderer).
  *       See-through shapes ({@link BlockType#isTransparent()}: plants, torches, doors) also get
@@ -53,7 +53,7 @@ public final class StonebreakBlockTable {
         if (type == null || type == BlockType.AIR || type == BlockType.WATER) {
             return false;
         }
-        if (type.isFlower() || type.isStairs() || type == BlockType.SNOW || type == BlockType.CACTUS
+        if (type.isFlower() || type.collidesByModel() || type == BlockType.SNOW || type == BlockType.CACTUS
                 || type == BlockType.LIMESTONE_STALAGMITE || AnimatedBlockRegistry.isAnimatedType(type)
                 || com.stonebreak.blocks.SboFacing.enabled(type) // turned models, not the axis-aligned cube path
                 || type.isAnimated() || type.name().endsWith("SAPLING")) {

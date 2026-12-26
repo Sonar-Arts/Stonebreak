@@ -419,6 +419,12 @@ public class DropUtil {
         if (!dropsInState(brokenBlock, brokenState)) {
             return;
         }
+        com.stonebreak.blocks.slabs.HalfCell halves = com.stonebreak.blocks.slabs.HalfCell.of(brokenBlock, brokenState);
+        if (halves != null && halves.isFull()) {
+            handleBlockBroken(world, position, halves.low(), null, toolItem, 0, preferencePoint);
+            handleBlockBroken(world, position, halves.high(), null, toolItem, 0, preferencePoint);
+            return;
+        }
 
         // Data-driven path first: a block whose SBO carries a `drops` table
         // (authored in Open Mason) is governed entirely by that table — the

@@ -1,6 +1,8 @@
 package com.stonebreak.network.server.handlers;
 
 import com.stonebreak.blocks.BlockType;
+import com.stonebreak.blocks.slabs.HalfCell;
+import com.stonebreak.blocks.slabs.HalfEdit;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.items.ToolMiningRules;
@@ -145,13 +147,18 @@ public final class ServerBlockHandler {
             sendRevert(sp, c.x(), c.y(), c.z(), ctx);
             return;
         }
+        HalfEdit halfEdit = HalfEdit.parse(c.placementState());
+        if (halfEdit != null) {
+            handleHalfEdit(sp, c, halfEdit, world, ctx, receivedNs);
+            return;
+        }
         BlockType incoming = BlockType.getById(c.blockTypeId() & 0xFFFF);
         // The server's OWN cell decides what was there (issues #333, #370): drops, container
         // cleanup and the scoop all read it. An unloaded chunk reads AIR here, which never
         // conflicts; such an edit waits in the retry queue and is checked again once loaded.
         BlockType serverPrev = world.getBlockAt(c.x(), c.y(), c.z());
         boolean loaded = chunkLoaded(world, c.x(), c.y(), c.z());
-        if (loaded && conflictsWithServerCell(c, incoming, serverPrev)) {
+        if (loaded && conflictsWithServerCell(world, c, incoming, serverPrev)) {
             // Someone else changed the cell first: nothing is taken, the placer sees the real
             // block, and the sync undoes whatever their mirror spent on the edit.
             sendRevert(sp, c.x(), c.y(), c.z(), ctx);
@@ -195,6 +202,85 @@ public final class ServerBlockHandler {
             return;
         }
         completeEdit(sp, c, incoming, serverPrev, prevState, scoop, debit, world, ctx);
+    }
+
+    /**
+     * An edit of one half of a cell ({@link HalfEdit}): a slab or wall put beside another, or one of two different
+     * ones broken. Judged, timed, paid for and answered like every other edit; it stands apart only
+     * because the block it is about need not be the cell's block. It needs the cell to hold exactly what the client
+     * saw. A cell the server has not loaded is refused rather than retried: the client can only have aimed
+     * at a block it was sent.
+     */
+    private void handleHalfEdit(ServerPlayer sp, BlockChangeC2S c, HalfEdit edit, World world,
+                                ServerWorldContext ctx, long receivedNs) {
+        if (!holds(world, c, edit.before())) {
+            sendRevert(sp, c.x(), c.y(), c.z(), ctx);
+            syncInventory(sp);
+            return;
+        }
+        PlacementDebit debit = PlacementDebit.NONE;
+        if (edit.isPlacement()) {
+            debit = takeOne(sp, edit.block().getId());
+            if (debit == null) {
+                syncInventory(sp);
+                sendRevert(sp, c.x(), c.y(), c.z(), ctx);
+                return;
+            }
+        } else {
+            BreakTiming timing = timeBreak(sp, c, BlockType.AIR, edit.block(), receivedNs, ctx);
+            if (timing == BreakTiming.REFUSE) {
+                sendRevert(sp, c.x(), c.y(), c.z(), ctx);
+                return;
+            }
+            if (timing == BreakTiming.WAIT) {
+                return; // applies when due (tick → drainDeferredBreaks)
+            }
+        }
+        applyHalfEdit(sp, c, edit, debit, world, ctx);
+    }
+
+    /** Writes a half edit whose cell was just checked, and everything that follows from it. */
+    private void applyHalfEdit(ServerPlayer sp, BlockChangeC2S c, HalfEdit edit, PlacementDebit debit, World world,
+                               ServerWorldContext ctx) {
+        if (!edit.after().write(world, c.x(), c.y(), c.z())) {
+            sendRevert(sp, c.x(), c.y(), c.z(), ctx);
+            refund(sp, debit, ctx);
+            return;
+        }
+        BlockType placed = edit.isPlacement() ? edit.block() : BlockType.AIR;
+        BlockType broken = edit.isPlacement() ? BlockType.AIR : edit.block();
+        if (!edit.isPlacement()) {
+            com.stonebreak.util.DropUtil.handleBlockBroken(world,
+                    new org.joml.Vector3d(c.x() + 0.5, c.y() + 0.5, c.z() + 0.5), broken, null,
+                    com.stonebreak.items.ItemType.getById(sp.inventory().heldItemId()), 0,
+                    new org.joml.Vector3d(sp.x(), sp.y(), sp.z()));
+            // Half a block no longer holds the torches the whole one did.
+            com.stonebreak.blocks.torch.TorchBlock.popUnsupported(world, c.x(), c.y(), c.z(), true);
+        }
+        queueOutgoing(c.x(), c.y(), c.z(), (short) edit.after().block().getId());
+        queueStateEcho(c.x(), c.y(), c.z());
+        emitEditNoise(sp, world, c, placed, broken);
+        SoundEventS2C sound = editSound(c.x(), c.y(), c.z(), placed, broken);
+        if (sound != null) {
+            ServerSounds.sendNear(ctx, sound, sp); // the editor's client played it already
+        }
+    }
+
+    private static boolean holds(World world, BlockChangeC2S c, HalfCell halves) {
+        return chunkLoaded(world, c.x(), c.y(), c.z()) && halves.equals(HalfCell.at(world, c.x(), c.y(), c.z()));
+    }
+
+    /**
+     * {@link #conflictsWithServerCell(BlockChangeC2S, BlockType, BlockType)}, and a break of a whole cell that
+     * holds two different slabs or walls: the client saw one alone, and must not take the other with it.
+     */
+    private static boolean conflictsWithServerCell(World world, BlockChangeC2S c, BlockType incoming,
+                                                   BlockType serverPrev) {
+        if (conflictsWithServerCell(c, incoming, serverPrev)) {
+            return true;
+        }
+        HalfCell halves = incoming == BlockType.AIR ? HalfCell.at(world, c.x(), c.y(), c.z()) : null;
+        return halves != null && !halves.breaksWhole();
     }
 
     /**
@@ -320,10 +406,19 @@ public final class ServerBlockHandler {
                 continue;
             }
             BlockChangeC2S c = d.change();
+            HalfEdit halfEdit = HalfEdit.parse(c.placementState());
+            if (halfEdit != null) {
+                if (holds(world, c, halfEdit.before())) {
+                    applyHalfEdit(d.sp(), c, halfEdit, PlacementDebit.NONE, world, ctx);
+                } else {
+                    sendRevert(d.sp(), c.x(), c.y(), c.z(), ctx);
+                }
+                continue;
+            }
             BlockType serverPrev = world.getBlockAt(c.x(), c.y(), c.z());
             if (!chunkLoaded(world, c.x(), c.y(), c.z())) {
                 retryQueue.add(new PendingEdit(d.sp(), c, PlacementDebit.NONE, d.dueNs(), true));
-            } else if (conflictsWithServerCell(c, BlockType.AIR, serverPrev)) {
+            } else if (conflictsWithServerCell(world, c, BlockType.AIR, serverPrev)) {
                 sendRevert(d.sp(), c.x(), c.y(), c.z(), ctx);
             } else {
                 String prevState = world.getBlockStateAt(c.x(), c.y(), c.z()); // the apply clears it
@@ -769,7 +864,12 @@ public final class ServerBlockHandler {
             com.openmason.engine.model.Facing proposed = c.hasPlacementState()
                     ? com.stonebreak.blocks.BlockMeta.facing(c.placementState()) : null;
             world.setBlockFacing(c.x(), c.y(), c.z(), proposed != null
-                    ? proposed : com.stonebreak.blocks.SboFacing.placedFacing(sp.yaw()));
+                    ? proposed : com.stonebreak.blocks.SboFacing.placedFacing(incoming, sp.yaw()));
+            queueStateEcho(c.x(), c.y(), c.z());
+        }
+        // Slab placement: which half of the cell it goes in is the placer's aim, proposed like a facing.
+        if (incoming != null && incoming.isSlab() && prev != incoming && HalfCell.UPPER_ONLY.equals(c.placementState())) {
+            world.setBlockStateAt(c.x(), c.y(), c.z(), HalfCell.UPPER_ONLY);
             queueStateEcho(c.x(), c.y(), c.z());
         }
         // Leaf placement: a leaf the player placed never decays. Only this server world
@@ -1153,7 +1253,7 @@ public final class ServerBlockHandler {
             BlockChangeC2S c = pe.change;
             BlockType incoming = BlockType.getById(c.blockTypeId() & 0xFFFF);
             BlockType serverPrev = world.getBlockAt(c.x(), c.y(), c.z()); // before apply
-            if (chunkLoaded(world, c.x(), c.y(), c.z()) && conflictsWithServerCell(c, incoming, serverPrev)) {
+            if (chunkLoaded(world, c.x(), c.y(), c.z()) && conflictsWithServerCell(world, c, incoming, serverPrev)) {
                 // The cell the edit waited for turned out to be taken (issue #370): undo it and
                 // give back exactly what the placement took.
                 sendRevert(pe.sp, c.x(), c.y(), c.z(), ctx);
@@ -1293,7 +1393,10 @@ public final class ServerBlockHandler {
                     // The whole raw state, block meta included, marked as such (BlockMeta.SEP) even when
                     // the cell has no meta: the client then replaces its meta instead of keeping a stale one.
                     String state = world.getRawBlockStateAt(p.x(), p.y(), p.z());
-                    if (state != null && !state.isEmpty()) {
+                    if (state == null && HalfCell.at(world, p.x(), p.y(), p.z()) != null) {
+                        state = ""; // a slab's or wall's neighbour in the cell is gone while the block stayed: clears the state
+                    }
+                    if (state != null) {
                         sendStateEcho(p, com.stonebreak.blocks.BlockMeta.hasMeta(state)
                                 ? state : state + com.stonebreak.blocks.BlockMeta.SEP, ctx);
                     }
@@ -1456,6 +1559,11 @@ public final class ServerBlockHandler {
         BlockType actual = world.getBlockAt(x, y, z);
         short id = (short) (actual == null ? 0 : actual.getId());
         sp.send(new BlockChangeS2C(x, y, z, id), false);
+        if (HalfCell.at(world, x, y, z) != null) {
+            // The same block may be there alone or with another, in either half: the block alone would undo nothing.
+            sp.send(new com.stonebreak.network.packet.world.BlockStateS2C(x, y, z,
+                    com.stonebreak.blocks.BlockMeta.whole(world.getRawBlockStateAt(x, y, z))), false);
+        }
     }
 
     /** Mutable buffer for batched edits in one section (mirrors the legacy wire layout). */

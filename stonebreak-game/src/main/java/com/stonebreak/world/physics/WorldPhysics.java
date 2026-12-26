@@ -41,16 +41,16 @@ import java.util.Objects;
  * block IS to physics, fed to one native {@link PhysicsWorld} per {@link World}.
  *
  * <p><b>Shapes.</b> A cell's shape follows the same rules {@link com.stonebreak.blocks.BlockShape}
- * states: snow answers its layer height, stairs their treads (as boxes, so a body meets the tread it
- * is really on), stalagmites the tiers of their model, a neighbour-shaped nest the boxes
+ * states: snow answers its layer height, stairs, slabs and walls the boxes of their model
+ * (so a body meets the tread it is really on), stalagmites the tiers of their model, a neighbour-shaped nest the boxes
  * it has among its neighbours, every other block its collision height — all
  * {@link #SOLID} and {@link #PICK}. Blocks without collision but with something to aim at (flowers,
  * grass) are {@link #PICK} only, and {@link #SHOT} too unless a projectile cuts through them
  * ({@link BlockType#passesProjectiles()}: grass, flowers, saplings). Animated cells (doors, torches) collide only as {@link #DOOR_CELL}
  * (mobs and drops) and are aimed at and walked into through their posed model boxes —
  * {@link #PANEL} for doors, {@link #MODEL_PICK} for torches — kept as dynamic boxes. Shapes below a
- * full block (snow below 8 layers, slabs) are {@code SHAPE_PARTIAL}: the player climbs them up to a
- * full block. Stairs are not: their treads are each a normal half-block step. Leaves and logs also
+ * full block (snow below 8 layers) are {@code SHAPE_PARTIAL}: the player climbs them up to a
+ * full block. Stairs, slabs and walls are not: their treads are each a normal half-block step. Leaves and logs also
  * carry {@link #LEAVES} / {@link #LOG}, for the leaf-decay flood (no collision mask includes them).
  *
  * <p><b>Fluids.</b> Water cells carry their surface height ({@link WaterHeightUtil}) and the force
@@ -261,7 +261,7 @@ public final class WorldPhysics implements AutoCloseable {
                     if (block == BlockType.AIR) {
                         continue;
                     }
-                    String state = block.isStairs() ? world.getRawBlockStateAt(x, y, z) : null; // facing: block meta
+                    String state = block.collidesByModel() ? world.getRawBlockStateAt(x, y, z) : null; // facing, second slab or wall
                     shapes[base + dx] = (short) shapeOf(block, state, x, y, z);
                 }
             }
@@ -284,7 +284,7 @@ public final class WorldPhysics implements AutoCloseable {
                         fluids[base + dx] = (short) waterFluid(Math.max(level, 0), x, y, z);
                         continue;
                     }
-                    String state = block.isStairs() ? world.getRawBlockStateAt(x, y, z) : null; // facing: block meta
+                    String state = block.collidesByModel() ? world.getRawBlockStateAt(x, y, z) : null; // facing, second slab or wall
                     shapes[base + dx] = (short) shapeOf(block, state, x, y, z);
                 }
             }
@@ -303,10 +303,14 @@ public final class WorldPhysics implements AutoCloseable {
                     h < 1f ? PhysicsWorld.SHAPE_PARTIAL : 0)
                 : shapeId(unitCell(), PICK | SHOT, 0);
         }
-        if (block.isStairs()) {
+        if (block.fillsHalf()) {
+            return shapeId(com.stonebreak.blocks.slabs.HalfCell.of(block, state).box(), SOLID | PICK, 0);
+        }
+        if (block.collidesByModel()) {
             // Not partial: each tread is within the ordinary half-block step from the one before it,
             // and the full-height back of a stair is a wall (the old resolver's rule: a footprint
-            // reaching the full tread was a full block).
+            // reaching the full tread was a full block). A slab, above, is a half-block step in the same way:
+            // partial would let the player walk up from one slab onto a slab a whole block higher.
             List<float[]> boxes = StairShape.of(block).cellBoxes(com.stonebreak.blocks.BlockMeta.facing(state));
             return shapeId(flatten(boxes), SOLID | PICK, 0);
         }

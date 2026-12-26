@@ -3,6 +3,7 @@ package com.stonebreak.world.save;
 import com.openmason.engine.voxel.world.CubePos;
 import com.openmason.engine.voxel.world.StreamCenter;
 import com.stonebreak.blocks.BlockType;
+import com.stonebreak.blocks.slabs.HalfCell;
 import com.stonebreak.world.TimeOfDay;
 import com.stonebreak.world.World;
 import com.stonebreak.world.chunk.Cube;
@@ -121,6 +122,17 @@ class CubeWorldSaveRoundTripTest {
         return false;
     }
 
+    private static final HalfCell MIXED = HalfCell.slabs(slab("oak"), slab("cobbled_red_sandstone"));
+    private static final HalfCell PAIR = HalfCell.slabs(slab("brick"), slab("brick"));
+    private static final HalfCell LEFT_ABOVE = HalfCell.slabs(null, slab("pine"));
+
+    private static final HalfCell WALLS = new HalfCell(HalfCell.Axis.X,
+            BlockType.getByObjectId("stonebreak:oak_wall"), BlockType.getByObjectId("stonebreak:brick_wall"));
+
+    private static BlockType slab(String family) {
+        return BlockType.getByObjectId("stonebreak:" + family + "_slab");
+    }
+
     @Test
     void generatedAndEditedWorldRoundTripsThroughTheSaveService(@TempDir Path tmp) throws Exception {
         requireNatives();
@@ -146,6 +158,10 @@ class CubeWorldSaveRoundTripTest {
             assertTrue(world.setWaterValueAt(x + 1, y, z, 3));
             assertTrue(world.setBlockAt(x + 2, y, z, BlockType.SNOW));
             world.getSnowLayerManager().setSnowLayers(x + 2, y, z, 5);
+            assertTrue(MIXED.write(world, (int) x + 3, (int) y, (int) z));
+            assertTrue(PAIR.write(world, (int) x + 4, (int) y, (int) z));
+            assertTrue(LEFT_ABOVE.write(world, (int) x + 5, (int) y, (int) z));
+            assertTrue(WALLS.write(world, (int) x + 6, (int) y, (int) z));
             Cube cube = world.getCubeAt(x, y, z);
             assertNotNull(cube);
             cube.putBlobSection(HOOK_SECTION, "hello".getBytes(StandardCharsets.UTF_8));
@@ -188,6 +204,10 @@ class CubeWorldSaveRoundTripTest {
             assertEquals(3, again.getWaterValueAt(x + 1, t, z));
             assertEquals(BlockType.SNOW, again.getBlockAt(x + 2, t, z));
             assertEquals(5, again.getSnowLayers(x + 2, t, z));
+            assertEquals(MIXED, HalfCell.at(again, x + 3, t, z), "two different slabs in one cell");
+            assertEquals(PAIR, HalfCell.at(again, x + 4, t, z));
+            assertEquals(LEFT_ABOVE, HalfCell.at(again, x + 5, t, z), "the slab left when the one under it broke");
+            assertEquals(WALLS, HalfCell.at(again, x + 6, t, z), "two different walls in one cell");
             assertArrayEquals("hello".getBytes(StandardCharsets.UTF_8),
                 again.getCubeAt(x, t, z).blobSection(HOOK_SECTION), "game blob sections come back");
             assertEquals(t + 1, again.topY(x, z));

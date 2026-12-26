@@ -3,6 +3,8 @@ package com.stonebreak.player.interaction;
 import com.stonebreak.audio.BlockSounds;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.blueberrybush.BlueberryBushPlanting;
+import com.stonebreak.blocks.slabs.HalfCell;
+import com.stonebreak.blocks.slabs.HalfEdit;
 import com.stonebreak.items.BucketStacks;
 import com.stonebreak.items.Inventory;
 import com.stonebreak.items.ItemStack;
@@ -80,6 +82,11 @@ public class BlockPlacer {
         Vector3i placePos;
         if (hitBlockPos != null) {
             BlockType hitBlockType = world.getBlockAt(hitBlockPos.x, hitBlockPos.y, hitBlockPos.z);
+            Vector3i openHalf = openHalfFor(selectedBlockType, hitBlockPos);
+            if (openHalf != null) {
+                fillHalf(selectedItem, selectedBlockType, openHalf);
+                return;
+            }
             if (selectedBlockType == BlockType.SNOW && hitBlockType == BlockType.SNOW) {
                 placePos = new Vector3i(hitBlockPos);
             } else {
@@ -110,6 +117,12 @@ public class BlockPlacer {
                     com.stonebreak.blocks.torch.TorchBlock.placementState(world, hitBlockPos, placePos);
             if (torch == null) return;
             placementState = torch.toStateString();
+        }
+        // Slab: against a block's side it goes in the half of the cell that was aimed at, against its underside in
+        // the upper one.
+        if (selectedBlockType.isSlab() && (placePos.y < hitBlockPos.y
+                || (placePos.y == hitBlockPos.y && raycastEngine.hitHighHalf(HalfCell.Axis.Y)))) {
+            placementState = HalfCell.UPPER_ONLY;
         }
         // Blueberry bush: never into water (BlockPlacementValidator holds it to grass), and it
         // always starts as a Sprout.
@@ -148,7 +161,7 @@ public class BlockPlacer {
         if (com.stonebreak.blocks.SboFacing.enabled(selectedBlockType)) {
             Vector3f look = raycastEngine.eyeDirection();
             placementState = com.stonebreak.blocks.SboFacing.propose(placementState,
-                    com.stonebreak.blocks.SboFacing.placedFacing(look.x, look.z));
+                    com.stonebreak.blocks.SboFacing.placedFacing(selectedBlockType, look.x, look.z));
         }
         if (selectedBlockType == BlockType.OAK_DOOR) {
             Vector3d playerPos = state.getPosition();
@@ -237,6 +250,35 @@ public class BlockPlacer {
         BucketStacks.convertHeld(inventory, selectedItem, ItemType.BUCKET_STATE_EMPTY);
     }
 
+    /**
+     * The half-filled cell a click with {@code block} on {@code hitBlock} fills up, or null: the clicked cell itself when
+     * its slab or wall was clicked on the side that faces the open half, else the cell beside the clicked surface —
+     * so the open half can be filled from whichever block around it is in view.
+     */
+    private Vector3i openHalfFor(BlockType block, Vector3i hitBlock) {
+        if (!block.fillsHalf()) return null;
+        HalfCell clicked = HalfCell.at(world, hitBlock.x, hitBlock.y, hitBlock.z);
+        if (clicked != null && raycastEngine.hitOpenSide(clicked) && clicked.filledBy(block) != null) return hitBlock;
+        Vector3i beside = besideClickedSurface(hitBlock);
+        HalfCell next = beside == null ? null : HalfCell.at(world, beside.x, beside.y, beside.z);
+        return next != null && next.filledBy(block) != null ? beside : null;
+    }
+
+    /** Puts a slab or wall in the open half of a cell that holds another. */
+    private void fillHalf(ItemStack selectedItem, BlockType block, Vector3i pos) {
+        if (placementService.wouldIntersectWithPlayer(pos, state.getPosition(), block, state.isOnGround())) return;
+        HalfCell before = HalfCell.at(world, pos.x, pos.y, pos.z);
+        HalfCell after = before.filledBy(block);
+        if (!after.write(world, pos.x, pos.y, pos.z)) return;
+        com.stonebreak.network.MultiplayerSession.onLocalBlockChange(pos.x, pos.y, pos.z,
+                after.block(), before.block(), new HalfEdit(before, after).toString());
+        com.stonebreak.player.Player placer = com.stonebreak.core.Game.getPlayer();
+        if (placer != null) placer.markAction(com.stonebreak.network.packet.player.PlayerStateFlags.ACTION_PLACE);
+        inventory.removeItem(selectedItem.getItem(), 1);
+        BlockSounds.playPlace(block, pos.x, pos.y, pos.z);
+        com.stonebreak.fx.bindings.BlockFx.placeAt(block, pos.x, pos.y, pos.z);
+    }
+
     private void handleSnowStacking(ItemStack selectedItem, Vector3i placePos) {
         int currentLayers = world.getSnowLayers(placePos.x, placePos.y, placePos.z);
         if (currentLayers < 8) {
@@ -264,6 +306,18 @@ public class BlockPlacer {
     }
 
     private Vector3i findPlacePosition(Vector3i hitBlock) {
+        Vector3i beside = besideClickedSurface(hitBlock);
+        return beside == null ? null : openPlacePosition(beside);
+    }
+
+    /** The cell on the other side of the surface the player clicked, whatever it holds. */
+    private Vector3i besideClickedSurface(Vector3i hitBlock) {
+        // A slab's or wall's surface can lie inside its cell: take the side the ray really hit, not the side of the
+        // whole cell it entered through.
+        if (world.getBlockAt(hitBlock.x, hitBlock.y, hitBlock.z).isPartialBlock()) {
+            Vector3i beside = raycastEngine.cellBesideHitSurface();
+            if (beside != null) return beside;
+        }
         Vector3d rayOrigin = raycastEngine.eyeOrigin();
         Vector3f rayDirection = raycastEngine.eyeDirection();
 
@@ -318,8 +372,11 @@ public class BlockPlacer {
             placePos = new Vector3i(hitBlock.x - 1, hitBlock.y, hitBlock.z);
         }
 
-        if (placePos == null) return null;
+        return placePos;
+    }
 
+    /** {@code placePos} when a block can go there (air or water, not in the player), else null. */
+    private Vector3i openPlacePosition(Vector3i placePos) {
         BlockType blockAtPos = world.getBlockAt(placePos.x, placePos.y, placePos.z);
         if (blockAtPos != BlockType.AIR && blockAtPos != BlockType.WATER) return null;
         if (placementService.wouldIntersectWithPlayer(placePos, state.getPosition(), null, state.isOnGround())) return null;

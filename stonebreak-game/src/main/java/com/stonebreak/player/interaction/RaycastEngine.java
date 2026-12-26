@@ -3,6 +3,7 @@ package com.stonebreak.player.interaction;
 import com.openmason.engine.physics.RayHit;
 import com.openmason.engine.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
+import com.stonebreak.blocks.slabs.HalfCell;
 import com.stonebreak.mobs.entities.LivingEntity;
 import com.stonebreak.player.Camera;
 import com.stonebreak.player.state.PhysicsState;
@@ -52,6 +53,51 @@ public class RaycastEngine {
     /** Alias used by placement code — identical logic to raycast(). */
     public Vector3i raycastForPlacement() {
         return marchToFirstSolid(eyeOrigin(), camera.getFront(), RAY_CAST_DISTANCE);
+    }
+
+    /**
+     * The cell beside the surface the last raycast hit ({@link #raycastForPlacement()},
+     * {@link #raycastIncludingWater()}), or null when the ray started inside it or hit no block.
+     * For blocks that fill only part of their cell, whose surface can lie inside it: a slab's top answers
+     * the cell above wherever on it the player clicks.
+     */
+    public Vector3i cellBesideHitSurface() {
+        if (hit.kind != RayHit.KIND_CELL || hit.face == RayHit.FACE_NONE) {
+            return null;
+        }
+        Vector3i cell = cellOf(hit);
+        if (cell == null) {
+            return null;
+        }
+        return switch (hit.face) {
+            case RayHit.FACE_NEG_X -> cell.add(-1, 0, 0);
+            case RayHit.FACE_POS_X -> cell.add(1, 0, 0);
+            case RayHit.FACE_NEG_Y -> cell.add(0, -1, 0);
+            case RayHit.FACE_POS_Y -> cell.add(0, 1, 0);
+            case RayHit.FACE_NEG_Z -> cell.add(0, 0, -1);
+            default -> cell.add(0, 0, 1);
+        };
+    }
+
+    /** True when the last raycast hit the surface of a half-filled cell that faces its open half. */
+    public boolean hitOpenSide(HalfCell cell) {
+        return hit.kind == RayHit.KIND_CELL && hit.face == cell.axis().ordinal() * 2 + (cell.low() != null ? 1 : 0);
+    }
+
+    /** Which half of its cell, along {@code axis}, what the last raycast hit lies in: true for the high one. */
+    public boolean hitHighHalf(HalfCell.Axis axis) {
+        double at = switch (axis) {
+            case X -> hit.px;
+            case Y -> hit.py;
+            case Z -> hit.pz;
+        };
+        // A surface facing along the axis belongs to what lies behind it.
+        if (hit.face == axis.ordinal() * 2) {
+            at += 1e-3;
+        } else if (hit.face == axis.ordinal() * 2 + 1) {
+            at -= 1e-3;
+        }
+        return at - Math.floor(at) >= HalfCell.MIDDLE;
     }
 
     /** First non-air block hit (water is opaque). Used by bucket interactions. */

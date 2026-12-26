@@ -1,6 +1,7 @@
 package com.stonebreak.blocks;
 
 import com.openmason.engine.voxel.IVoxelWorld;
+import com.stonebreak.blocks.slabs.HalfCell;
 import com.stonebreak.blocks.stairs.StairShape;
 import com.stonebreak.world.World;
 
@@ -30,7 +31,7 @@ public final class BlockShape {
 
     /**
      * Collision height of the cell under a world-space XZ footprint, in blocks above the cell
-     * floor. Snow answers with its layer height, stairs with the tallest step the footprint
+     * floor. Snow answers with its layer height, stairs, slabs and walls with the tallest step the footprint
      * overlaps, everything else with a full block or nothing. A null block (out of bounds —
      * the {@link IVoxelWorld#getBlockAt} contract) answers nothing: passable, never ground.
      *
@@ -47,7 +48,11 @@ public final class BlockShape {
         if (block == BlockType.SNOW) {
             return world.getSnowHeight(x, y, z);
         }
-        if (block.isStairs()) {
+        if (block.fillsHalf()) {
+            return boxHeight(HalfCell.at(world, x, y, z).box(),
+                    (float) (minX - x), (float) (minZ - z), (float) (maxX - x), (float) (maxZ - z));
+        }
+        if (block.collidesByModel()) {
             return StairShape.stepHeight(world, x, y, z, block, minX, minZ, maxX, maxZ);
         }
         com.stonebreak.blocks.multipart.MultipartShape shape =

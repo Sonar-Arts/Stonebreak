@@ -52,16 +52,22 @@ public final class TorchBlock {
         int ny = placePos.y - hitBlock.y;
         int nz = placePos.z - hitBlock.z;
         if (Math.abs(nx) + Math.abs(ny) + Math.abs(nz) != 1) return null;
-        BlockType support = world.getBlockAt(hitBlock.x, hitBlock.y, hitBlock.z);
-        if (support == null || !support.canHoldTorch()) return null;
+        if (!canHoldTorch(world, hitBlock.x, hitBlock.y, hitBlock.z)) return null;
         return TorchState.forPlacementNormal(nx, ny, nz);
     }
 
     /** True when the block a torch at {@code (x,y,z)} with {@code state} rests on/hangs from can hold a torch. */
     public static boolean isSupported(World world, int x, int y, int z, TorchState state) {
-        BlockType support = world.getBlockAt(
-                x + state.supportDx(), y + state.supportDy(), z + state.supportDz());
-        return support != null && support.canHoldTorch();
+        return canHoldTorch(world, x + state.supportDx(), y + state.supportDy(), z + state.supportDz());
+    }
+
+    /** {@link BlockType#canHoldTorch()} for a placed block: two slabs or walls in one cell hold one, as the
+     * whole block they are. */
+    private static boolean canHoldTorch(World world, int x, int y, int z) {
+        BlockType support = world.getBlockAt(x, y, z);
+        if (support == null) return false;
+        com.stonebreak.blocks.slabs.HalfCell halves = com.stonebreak.blocks.slabs.HalfCell.at(world, x, y, z);
+        return halves != null ? halves.isFull() : support.canHoldTorch();
     }
 
     /**

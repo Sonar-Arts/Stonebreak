@@ -751,6 +751,8 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
     public void startBreakingBlock() { c.blockBreaker.startBreaking(); }
     public void stopBreakingBlock() { c.blockBreaker.stopBreaking(); }
     public Vector3i getBreakingBlock() { return c.blockBreaker.getBreakingBlock(); }
+    /** Whether, of two different slabs or walls in one cell, it is the high one ({@code HalfCell}) that {@link #getBreakingBlock()} is losing. */
+    public boolean isBreakingHighHalf() { return c.blockBreaker.isBreakingHighHalf(); }
     public float getBreakingProgress() { return c.blockBreaker.getBreakingProgress(); }
     public boolean attemptDropItemInFront(ItemStack itemToDrop) {
         return c.itemDropInteraction.attemptDropItemInFront(itemToDrop);

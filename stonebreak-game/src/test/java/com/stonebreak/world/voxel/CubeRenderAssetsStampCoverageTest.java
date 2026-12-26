@@ -13,6 +13,7 @@ import com.stonebreak.blocks.BlockRenderState;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.anim.AnimatedBlockRegistry;
 import com.stonebreak.blocks.registry.BlockRegistry;
+import com.stonebreak.blocks.slabs.HalfCell;
 import com.stonebreak.blocks.stairs.StairState;
 import com.stonebreak.blocks.stalagmite.Stalagmite;
 import com.stonebreak.blocks.stalagmite.StalagmiteState;
@@ -106,6 +107,7 @@ class CubeRenderAssetsStampCoverageTest {
         assertEquals(List.of(), drift, "models whose drawn triangles differ from their stamp's triangles");
         assertEquals(List.of(), clipped, "models clipped to the engine's corner range");
         assertTrue(models.size() > 20, "too few models checked: " + models.size());
+        checkSharedCells(models);
         // The three-cell stalagmites are the models that need the wide range: their tips reach past [-1, 2].
         boolean tallStalagmite = models.entrySet().stream()
             .filter(m -> m.getKey().startsWith(BlockType.LIMESTONE_STALAGMITE.name()))
@@ -128,6 +130,74 @@ class CubeRenderAssetsStampCoverageTest {
             }
         }
         assertEquals(List.of(), problems, "cv_model_define refused");
+    }
+
+    /** Two slabs or walls in one cell draw exactly the six whole faces of a block, with the whole texture on each. */
+    private static void checkSharedCells(Map<String, List<ModelQuad>> models) {
+        int full = 0;
+        for (Map.Entry<String, List<ModelQuad>> m : models.entrySet()) {
+            boolean shared = m.getKey().contains("[top=") || m.getKey().contains("[other=");
+            if (!shared && !m.getKey().contains("[" + HalfCell.UPPER_ONLY)) continue;
+            full++;
+            float[] covered = new float[7];
+            java.util.Set<String> textured = new java.util.HashSet<>();
+            for (ModelQuad q : m.getValue()) {
+                float[] u = range(q.uv(), 2, 0), v = range(q.uv(), 2, 1);
+                covered[q.cullFace()] += (u[1] - u[0]) * (v[1] - v[0]);
+                assertTrue(textured.add(q.cullFace() + "@" + (q.cullFace() == 6 ? textured.size() : u[0] + "," + v[0])),
+                    m.getKey() + " repeats a part of its texture on face " + q.cullFace());
+                float[] y = range(q.pos(), 3, 1);
+                if (y[1] > y[0]) { // a side: the texture row matches the height it is drawn at
+                    assertEquals(1f - y[1], v[0], 1e-3f, m.getKey());
+                    assertEquals(1f - y[0], v[1], 1e-3f, m.getKey());
+                }
+            }
+            float[] expected = shared ? new float[]{1, 1, 1, 1, 1, 1, 0} : new float[]{1, 0, 0, 0, 0, 0, 3};
+            org.junit.jupiter.api.Assertions.assertArrayEquals(expected, covered, 1e-3f, m.getKey());
+        }
+        assertEquals(12 * 12 * 3 + 12, full);
+        // Two of one kind look like one block: each face has one unbroken texture, whichever way they share the cell.
+        for (BlockType type : BlockType.values()) {
+            if (!type.fillsHalf()) continue;
+            Map<String, String> seen = null;
+            for (HalfCell.Axis axis : HalfCell.Axis.values()) {
+                if (type.isSlab() != (axis == HalfCell.Axis.Y)) continue;
+                String pair = type + " [" + BlockRenderState.meshVariantKey(new HalfCell(axis, type, type).state()) + "]";
+                Map<String, String> map = textureMap(models.get(pair));
+                for (int face = 0; face < 6; face++) {
+                    String prefix = face + "@";
+                    assertEquals(Set.of("0,0", "0,100", "100,0", "100,100"), map.entrySet().stream()
+                        .filter(e -> e.getKey().startsWith(prefix)).map(Map.Entry::getValue)
+                        .collect(java.util.stream.Collectors.toSet()), pair + " face " + face);
+                }
+                assertTrue(seen == null || seen.equals(map), pair);
+                seen = map;
+            }
+        }
+    }
+
+    /** Where each face's texture coordinates run: (u, v) at the cell corners the quads span, per face. */
+    private static Map<String, String> textureMap(List<ModelQuad> quads) {
+        Map<String, String> out = new java.util.TreeMap<>();
+        for (ModelQuad q : quads) {
+            for (int c = 0; c < 4; c++) {
+                float x = q.pos()[c * 3], y = q.pos()[c * 3 + 1], z = q.pos()[c * 3 + 2];
+                if ((x == 0f || x == 1f) && (y == 0f || y == 1f) && (z == 0f || z == 1f)) {
+                    out.put(q.cullFace() + "@" + x + "," + y + "," + z,
+                        Math.round(q.uv()[c * 2] * 100) + "," + Math.round(q.uv()[c * 2 + 1] * 100));
+                }
+            }
+        }
+        return out;
+    }
+
+    private static float[] range(float[] values, int stride, int offset) {
+        float lo = Float.MAX_VALUE, hi = -Float.MAX_VALUE;
+        for (int i = offset; i < values.length; i += stride) {
+            lo = Math.min(lo, values[i]);
+            hi = Math.max(hi, values[i]);
+        }
+        return new float[]{lo, hi};
     }
 
     private static void check(String what, List<ModelQuad> quads, BlockStamp stamp, List<String> problems,
@@ -269,6 +339,17 @@ class CubeRenderAssetsStampCoverageTest {
         if (type.isStairs()) {
             for (com.openmason.engine.model.Facing f : com.openmason.engine.model.Facing.values()) {
                 keys.add(BlockRenderState.meshVariantKey(StairState.climbing(f)));
+            }
+        }
+        if (type.isSlab()) {
+            keys.add(HalfCell.slabs(null, type).state());
+        }
+        for (BlockType other : BlockType.values()) {
+            for (HalfCell.Axis axis : HalfCell.Axis.values()) {
+                if (type.fillsHalf() && other.fillsHalf() && type.isSlab() == other.isSlab()
+                        && type.isSlab() == (axis == HalfCell.Axis.Y)) {
+                    keys.add(BlockRenderState.meshVariantKey(new HalfCell(axis, type, other).state()));
+                }
             }
         }
         if (type == BlockType.LIMESTONE_STALAGMITE) {

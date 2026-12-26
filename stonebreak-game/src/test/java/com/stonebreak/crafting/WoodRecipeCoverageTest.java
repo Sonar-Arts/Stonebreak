@@ -19,14 +19,15 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 /**
  * Every generic plank recipe (one that takes oak planks) must also craft with every other plank —
  * today through the {@code #stonebreak:wooden_planks} dictionary, so a new wood only has to declare
- * the dictionary on its plank SBO. Recipes whose output is a specific wood (oak stairs) are exempt.
+ * the dictionary on its plank SBO. Recipes whose output is a specific wood (oak stairs, slabs, walls) are exempt.
  */
 class WoodRecipeCoverageTest {
 
     private static final List<String> OTHER_PLANKS = List.of(
         "stonebreak:pine_wood_planks", "stonebreak:elm_wood_planks", "stonebreak:cypress_planks",
         "stonebreak:dry_oak_planks");
-    private static final Set<String> WOOD_SPECIFIC_OUTPUTS = Set.of("stonebreak:oak_stairs");
+    private static final Set<String> WOOD_SPECIFIC_OUTPUTS = Set.of("stonebreak:oak_stairs",
+        "stonebreak:oak_slab", "stonebreak:oak_wall", "stonebreak:oak_corner_wall");
 
     private static final Set<Item> exempt = new HashSet<>();
 

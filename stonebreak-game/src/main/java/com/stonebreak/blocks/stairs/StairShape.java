@@ -15,8 +15,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Model-derived step profile of a stair block, as a height field over the cell
- * footprint.
+ * Model-derived step profile of a stair, slab or wall block ({@link BlockType#collidesByModel()}), as a
+ * height field over the cell footprint.
  *
  * <p>Nothing here is hardcoded to a particular asset: the profile is every
  * upward-facing surface of the block's SBO model — the same triangles the
@@ -55,7 +55,7 @@ public final class StairShape {
         this.plates = plates;
     }
 
-    /** The cached profile for a stair block type. Never null. */
+    /** The cached profile for a stair, slab or wall block type. Never null. */
     public static StairShape of(BlockType type) {
         return CACHE.computeIfAbsent(type, StairShape::build);
     }
@@ -200,7 +200,7 @@ public final class StairShape {
             SBOParseResult sbo = entry != null ? entry.sboData() : null;
             ParsedMeshData mesh = sbo != null ? sbo.meshData() : null;
             if (mesh == null || !mesh.hasGeometry() || mesh.indices() == null) {
-                logger.warn("No SBO geometry for {} — stairs collide as a full cube", type.name());
+                logger.warn("No SBO geometry for {} — it collides as a full cube", type.name());
                 return FULL_CUBE;
             }
 
@@ -229,13 +229,13 @@ public final class StairShape {
             }
 
             if (plates.isEmpty()) {
-                logger.warn("{} has no upward-facing geometry — stairs collide as a full cube", type.name());
+                logger.warn("{} has no upward-facing geometry — it collides as a full cube", type.name());
                 return FULL_CUBE;
             }
-            logger.info("Stair profile for {}: {} step surface(s)", type.name(), plates.size());
+            logger.info("Step profile for {}: {} step surface(s)", type.name(), plates.size());
             return new StairShape(List.copyOf(plates));
         } catch (Exception e) {
-            logger.error("Failed to derive the stair profile for {} — falling back to a full cube",
+            logger.error("Failed to derive the step profile for {} — falling back to a full cube",
                     type.name(), e);
             return FULL_CUBE;
         }

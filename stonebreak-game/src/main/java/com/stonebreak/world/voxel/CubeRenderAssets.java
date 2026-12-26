@@ -572,7 +572,10 @@ public final class CubeRenderAssets {
         List<ModelQuad> out = new ArrayList<>();
         for (int face = 0; face < 6; face++) {
             if (stamp.faces() != null && stamp.faces()[face] != null) {
-                appendQuads(out, stamp.faces()[face], cross ? CubeWorld.CULL_NEVER : face, flags, 1f);
+                // The half sides of a slab or wall: the half beside them may be the open one, so no neighbour is
+                // trusted to hide them (two partial blocks would each take the other for a whole one).
+                boolean always = cross || (type.isPartialBlock() && !stamp.occludesFace()[face]);
+                appendQuads(out, stamp.faces()[face], always ? CubeWorld.CULL_NEVER : face, flags, 1f);
             }
             if (stamp.interior() != null && stamp.interior()[face] != null) {
                 appendQuads(out, stamp.interior()[face], CubeWorld.CULL_NEVER, flags, 1f);

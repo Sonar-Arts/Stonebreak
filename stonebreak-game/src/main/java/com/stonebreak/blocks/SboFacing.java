@@ -38,7 +38,22 @@ public final class SboFacing {
         return Facing.fromLook(-lookX, -lookZ);
     }
 
+    /**
+     * The facing {@code type} takes when placed by someone looking along {@code (lookX, lookZ)}. A corner wall is
+     * authored with its open quarter at -X/-Z, an eighth turn from the front, so its facing is the way back to the
+     * placer turned by that eighth: the open quarter ends up toward them, whichever diagonal they look along.
+     */
+    public static Facing placedFacing(BlockType type, float lookX, float lookZ) {
+        return type.isCornerWall() ? Facing.fromLook(lookZ - lookX, -lookX - lookZ) : placedFacing(lookX, lookZ);
+    }
+
     /** Same, from a camera yaw (the server's fallback when a placement carries no proposal). */
+    public static Facing placedFacing(BlockType type, float yawDegrees) {
+        double yaw = Math.toRadians(yawDegrees);
+        return placedFacing(type, (float) Math.cos(yaw), (float) Math.sin(yaw));
+    }
+
+    /** {@link #placedFacing(float, float)} from a camera yaw. */
     public static Facing placedFacing(float yawDegrees) {
         double yaw = Math.toRadians(yawDegrees);
         return placedFacing((float) Math.cos(yaw), (float) Math.sin(yaw));

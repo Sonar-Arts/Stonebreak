@@ -13,7 +13,8 @@ import io.netty.buffer.ByteBuf;
  * placed block whose state depends on what the client clicked (e.g. a torch's Ground/Side +
  * facing comes from the targeted face, which the server cannot reconstruct from the player's
  * position alone). The server validates it per block type before applying — it is a proposal,
- * never trusted verbatim. Empty for breaks and for blocks whose state the server derives itself.
+ * never trusted verbatim. Empty for breaks and for blocks whose state the server derives itself. An edit of one
+ * half of a cell two slabs or walls share, breaks included, is named here too ({@link com.stonebreak.blocks.slabs.HalfEdit}).
  *
  * <p>{@code prevBlockTypeId} is the client's view of the block AT the moment they edited it.
  * The server never takes it as "what was broken" — drops and container cleanup come from the

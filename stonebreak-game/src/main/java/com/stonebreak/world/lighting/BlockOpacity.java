@@ -11,7 +11,8 @@ import com.stonebreak.blocks.BlockType;
  * marks see-through ({@link BlockType#isAuthoredTransparent()}: leaves,
  * glass, ice, flowers, snow, torches, doors — plus air and water) passes
  * light, as do the thin shaped formations (stalagmites, cacti) whose opaque
- * model fills none of the cell's silhouette; every other block is solid.
+ * model fills none of the cell's silhouette and the walls, which leave
+ * half of their column open; every other block is solid.
  *
  * <p>Reads the <em>authored</em> flag on purpose: the "Leaf Transparency"
  * visual setting must not re-light the world.
@@ -28,7 +29,9 @@ public final class BlockOpacity {
         return type != BlockType.AIR
                 && type != BlockType.WATER
                 && !type.isAuthoredTransparent()
-                && !isThinShapedFormation(type);
+                && !isThinShapedFormation(type)
+                // or each wall block would black out the face of the one below it
+                && !type.isWall();
     }
 
     /**

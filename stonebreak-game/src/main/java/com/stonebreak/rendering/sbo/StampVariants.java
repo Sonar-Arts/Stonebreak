@@ -5,7 +5,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * The stamp variants the game derives from the SBO stamps at startup (stair facings, stalagmite sizes /
- * orientations / parts), registered under the state strings the world stores. Shared by the renderer and the
+ * orientations / parts, shared slab and wall cells), registered under the state strings the world stores. Shared by the renderer and the
  * headless model-coverage test (no GL here).
  */
 public final class StampVariants {
@@ -20,6 +20,7 @@ public final class StampVariants {
                                    java.util.Collection<com.stonebreak.blocks.BlockType> types) {
         registerFacingRotations(cache, types);
         registerStalagmiteVariants(cache);
+        com.stonebreak.blocks.slabs.HalfStamps.registerAll(cache, types);
     }
 
     /**

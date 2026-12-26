@@ -73,10 +73,10 @@ public class SBOHandMeshRegistry {
 
         for (BlockType type : BlockType.values()) {
             boolean animated = com.stonebreak.blocks.anim.AnimatedBlockRegistry.isAnimatedType(type);
-            // Multi-face models: doors, stairs, stalagmites and cacti need per-triangle
+            // Multi-face models: doors, stairs, slabs, walls, stalagmites and cacti need per-triangle
             // layers. A stalagmite item is always a size-1 stalagmite, which is the SBO's
             // default model — so drops, icons and the held item show that shape.
-            boolean multiFace = animated || type.isStairs()
+            boolean multiFace = animated || type.collidesByModel()
                     || type == BlockType.LIMESTONE_STALAGMITE || type == BlockType.CACTUS
                     || isShaped(stampCache, type);
             if (!bridge.isSBOBlock(type)) continue;

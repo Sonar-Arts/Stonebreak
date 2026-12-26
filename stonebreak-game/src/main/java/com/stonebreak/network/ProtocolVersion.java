@@ -139,8 +139,10 @@ public final class ProtocolVersion {
      *  without the INT modifier, which the server adds.
      *  47 = the Dire Vulture: EntityType gains DIRE_VULTURE and DIRE_VULTURE_CHICK, and a vulture's visual state is its
      *  clip name, then {@code ;<seat token>} for whoever is in its talons (SeatToken), as a boat names its riders;
-     *  EntityAnimS2C knows its Walk and Threat clips and the chick's Sleep. */
-    public static final int CURRENT = 47;
+     *  EntityAnimS2C knows its Walk and Threat clips and the chick's Sleep.
+     *  48 = two slabs or walls in one cell: BlockChangeC2S's placement state may name an edit of one half of it (HalfEdit)
+     *  or the half a slab goes in, and BlockStateS2C may clear the state of either. */
+    public static final int CURRENT = 48;
 
     private ProtocolVersion() {}
 }

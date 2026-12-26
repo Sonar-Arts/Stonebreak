@@ -105,10 +105,7 @@ public class MobSounds {
         // The block underfoot, sampled from the mob's actual feet: its origin sits a leg-length
         // above them, so for a tall mob the two are in different blocks.
         double feetY = position.y - mob.getLegHeight();
-        BlockType ground = world.getBlockAt(
-                (long) Math.floor(position.x),
-                (long) Math.floor(feetY - 0.1),
-                (long) Math.floor(position.z));
+        BlockType ground = com.stonebreak.blocks.slabs.HalfCell.blockAt(world, position.x, feetY - 0.1, position.z);
 
         BlockSounds.playStepAt(ground, position.x, feetY, position.z, stepVolume);
         com.stonebreak.fx.bindings.BlockFx.stepAt(ground, position.x, feetY, position.z);
