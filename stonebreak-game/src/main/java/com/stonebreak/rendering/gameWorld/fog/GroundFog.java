@@ -5,20 +5,18 @@ import com.openmason.engine.rendering.frame.FrameGraph;
 import com.openmason.engine.rendering.postfx.FullscreenQuad;
 import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.openmason.engine.rendering.shaders.ShaderResourceLoader;
+import com.openmason.engine.rendering.volume.StreamedMap;
 import com.stonebreak.rendering.lighting.SkyLight;
 import com.stonebreak.world.ShadeNight;
 import com.stonebreak.world.generation.TerrainGenerator;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
-import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL13;
-import org.lwjgl.opengl.GL30;
 
 import java.nio.FloatBuffer;
 
 import static org.lwjgl.opengl.GL11.*;
-import static org.lwjgl.opengl.GL12.GL_CLAMP_TO_EDGE;
 
 /**
  * The Shade's night ground fog: a layer {@link #DEPTH} blocks deep lying on Shade ground
@@ -59,8 +57,7 @@ public final class GroundFog {
     private final ShadeFogMap map = new ShadeFogMap();
     private final ShaderProgram screenShader;
     private final FullscreenQuad quad = new FullscreenQuad();
-    private final int texture;
-    private final FloatBuffer upload = BufferUtils.createFloatBuffer(ShadeFogMap.CELLS * ShadeFogMap.CELLS * 2);
+    private final StreamedMap texture = StreamedMap.still(ShadeFogMap.CELLS, ShadeFogMap.CELLS, false, StreamedMap.Format.RG16F);
     private ShadeFogMap.Grid uploaded;
     /** World space: where the fog of {@link #uploaded} can be (x, z on the map; y, the slab). */
     private final Vector3f boxMin = new Vector3f();
@@ -106,18 +103,6 @@ public final class GroundFog {
         screenShader.createVertexShader(load("/shaders/postfx/fullscreen.vert"));
         screenShader.createFragmentShader(load("/shaders/world/ground_fog_screen.frag"));
         screenShader.link();
-
-        texture = glGenTextures();
-        int previousUnit = glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-        GL13.glActiveTexture(GL13.GL_TEXTURE0 + TEXTURE_UNIT);
-        glBindTexture(GL_TEXTURE_2D, texture);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL30.GL_RG16F, ShadeFogMap.CELLS, ShadeFogMap.CELLS, 0,
-                GL30.GL_RG, GL_FLOAT, (FloatBuffer) null);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        GL13.glActiveTexture(previousUnit);
     }
 
     /** {@code ground_fog.glsl}'s source, for shaders built in code rather than loaded. */
@@ -161,19 +146,13 @@ public final class GroundFog {
     }
 
     private void uploadGrid(ShadeFogMap.Grid grid) {
-        upload.clear();
-        float[] coverage = grid.coverage();
-        float[] height = grid.height();
-        for (int i = 0; i < coverage.length; i++) {
-            upload.put(coverage[i] * RIM[i]).put(height[i]);
-        }
-        upload.flip();
+        texture.refill(all -> {
+            FloatBuffer out = all.floats(0);
+            float[] coverage = grid.coverage();
+            float[] height = grid.height();
+            for (int i = 0; i < coverage.length; i++) out.put(coverage[i] * RIM[i]).put(height[i]);
+        });
         box(grid, boxMin, boxMax);
-        int previousUnit = glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-        GL13.glActiveTexture(GL13.GL_TEXTURE0 + TEXTURE_UNIT);
-        glBindTexture(GL_TEXTURE_2D, texture);
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, ShadeFogMap.CELLS, ShadeFogMap.CELLS, GL30.GL_RG, GL_FLOAT, upload);
-        GL13.glActiveTexture(previousUnit);
         uploaded = grid;
     }
 
@@ -272,7 +251,7 @@ public final class GroundFog {
         ShadeFogMap.Grid grid = uploaded;
         int previousUnit = glGetInteger(GL13.GL_ACTIVE_TEXTURE);
         GL13.glActiveTexture(GL13.GL_TEXTURE0 + TEXTURE_UNIT);
-        glBindTexture(GL_TEXTURE_2D, texture);
+        glBindTexture(GL_TEXTURE_2D, texture.texture(0));
         GL13.glActiveTexture(previousUnit);
         // The map's corner in render space; heights are world Y, which render space keeps.
         origin.set(grid.originX() - RenderOrigin.x(), 0f, grid.originZ() - RenderOrigin.z());
@@ -301,6 +280,6 @@ public final class GroundFog {
         map.close();
         quad.cleanup();
         screenShader.cleanup();
-        glDeleteTextures(texture);
+        texture.close();
     }
 }

@@ -13,7 +13,7 @@ uniform float u_curlTile;
 // How far each noise has risen through the cloud, blocks: clouds slowly boil.
 uniform float u_shapeRise;
 uniform float u_detailRise;
-// The detail noise's mean (CloudNoise.mean), read in its place by DETAIL_MEAN.
+// The detail noise's mean (NoiseVolumes.detailMean), read in its place by DETAIL_MEAN.
 uniform float u_detailMean;
 
 // How a body sample treats the detail noise: skip it (the sun march, the
@@ -374,7 +374,7 @@ vec2 cloudAnvilTap(vec2 f, float x0, int level) {
 }
 
 // The anvil over unleaned position u: x = amount (0..1), y = its top. For the
-// cache's C texture (cloud_site_cache_c.frag), once per texel per frame.
+// cache's C texture (cloud_anvil_columns.glsl), once per texel per frame.
 vec2 cloudAnvilField(vec2 u) {
     vec2 p = u - u_cloudWindDir * ANVIL_DRIFT;
     vec2 fF = (p - u_siteCacheOrigin.zw) / u_siteCacheSpan.y;
