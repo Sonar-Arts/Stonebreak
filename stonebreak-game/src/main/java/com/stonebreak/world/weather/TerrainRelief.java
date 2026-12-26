@@ -1,6 +1,7 @@
 package com.stonebreak.world.weather;
 
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -10,7 +11,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * on a worker thread in {@link #TILE_CELLS}-cell tiles, nearest first; each
  * tile is then {@link #derive derived} into the channels {@link TerrainFlow}
  * reads. Rain and lightning sample it here, and the renderer uploads the same
- * tiles for the clouds, so both see one relief.
+ * tiles for the clouds, so both see one relief. The server keeps one too, around
+ * every place it asks about rain ({@link #focusTiles}).
  *
  * <p>Where no tile is ready the relief is flat at height 0, which leaves the
  * clouds as they are.</p>
@@ -88,18 +90,25 @@ public final class TerrainRelief implements AutoCloseable {
     }
 
     private final HeightSource heights;
+    /** Derived tiles kept on each side of a focus tile. */
+    private final int radius;
     /** Raw heights per tile, z-major. */
     private final Map<Long, float[]> raw = new ConcurrentHashMap<>();
     private final Map<Long, Tile> tiles = new ConcurrentHashMap<>();
     private final Object lock = new Object();
     private final Thread worker;
-    private long focus;          // guarded by lock
-    private boolean hasFocus;    // guarded by lock
+    private Set<Long> foci = Set.of(); // guarded by lock; immutable, replaced whole
     private volatile boolean closed;
     private boolean warned;
 
     public TerrainRelief(HeightSource heights) {
+        this(heights, RADIUS_TILES);
+    }
+
+    /** As {@link #TerrainRelief(HeightSource)}, keeping {@code radius} tiles on each side of a focus tile. */
+    public TerrainRelief(HeightSource heights, int radius) {
         this.heights = heights;
+        this.radius = radius;
         this.worker = new Thread(this::run, "TerrainRelief");
         worker.setDaemon(true);
         worker.setPriority(Thread.MIN_PRIORITY);
@@ -108,14 +117,22 @@ public final class TerrainRelief implements AutoCloseable {
 
     /** Centres the relief on world column ({@code worldX}, {@code worldZ}). Cheap; call every frame. */
     public void focus(double worldX, double worldZ) {
-        long key = key(Math.floorDiv((long) Math.floor(worldX), TILE_BLOCKS),
-                Math.floorDiv((long) Math.floor(worldZ), TILE_BLOCKS));
+        focusTiles(Set.of(tileAt(worldX, worldZ)));
+    }
+
+    /** Keeps the relief around each of {@code tiles} ({@link #tileAt}) and drops the rest. Cheap when unchanged. */
+    public void focusTiles(Set<Long> tiles) {
         synchronized (lock) {
-            if (hasFocus && key == focus) return;
-            focus = key;
-            hasFocus = true;
+            if (tiles.equals(foci)) return;
+            foci = Set.copyOf(tiles);
             lock.notifyAll();
         }
+    }
+
+    /** The key of the tile holding world column ({@code worldX}, {@code worldZ}), for {@link #focusTiles}. */
+    public static long tileAt(double worldX, double worldZ) {
+        return key(Math.floorDiv((long) Math.floor(worldX), TILE_BLOCKS),
+                Math.floorDiv((long) Math.floor(worldZ), TILE_BLOCKS));
     }
 
     /** The derived tile ({@code tx}, {@code tz}), or null while it isn't ready. */
@@ -162,15 +179,13 @@ public final class TerrainRelief implements AutoCloseable {
 
     private void run() {
         while (!closed) {
-            long f;
+            Set<Long> f;
             synchronized (lock) {
-                while (!hasFocus && !closed) waitQuietly();
-                f = focus;
+                f = foci;
             }
-            if (closed) return;
-            if (!workOnce(keyX(f), keyZ(f))) {
+            if (!workOnce(f)) {
                 synchronized (lock) {
-                    if (focus == f && !closed) waitQuietly();
+                    if (foci == f && !closed) waitQuietly();
                 }
             }
         }
@@ -185,29 +200,44 @@ public final class TerrainRelief implements AutoCloseable {
         }
     }
 
-    /** One unit of work toward the window around tile ({@code fx}, {@code fz}); false when it is complete. */
-    private boolean workOnce(int fx, int fz) {
-        raw.keySet().removeIf(k -> ring(keyX(k) - fx, keyZ(k) - fz) > RADIUS_TILES + 1);
-        tiles.keySet().removeIf(k -> ring(keyX(k) - fx, keyZ(k) - fz) > RADIUS_TILES);
+    /** One unit of work toward the windows around the tiles {@code foci}; false when they are complete. */
+    private boolean workOnce(Set<Long> foci) {
+        raw.keySet().removeIf(k -> !near(foci, k, radius + 1));
+        tiles.keySet().removeIf(k -> !near(foci, k, radius));
         // Nearest first, so the mountains in view are ready before the far ones.
-        for (int d = 0; d <= RADIUS_TILES; d++) {
-            for (int dx = -d; dx <= d; dx++) {
-                for (int dz = -d; dz <= d; dz++) {
-                    if (ring(dx, dz) != d) continue;
-                    int tx = fx + dx, tz = fz + dz;
-                    if (tiles.containsKey(key(tx, tz))) continue;
-                    for (int nx = -1; nx <= 1; nx++) {
-                        for (int nz = -1; nz <= 1; nz++) {
-                            if (!raw.containsKey(key(tx + nx, tz + nz))) {
-                                raw.put(key(tx + nx, tz + nz), fetch(tx + nx, tz + nz));
-                                return true;
-                            }
+        for (int d = 0; d <= radius; d++) {
+            for (long f : foci) {
+                if (workOnRing(keyX(f), keyZ(f), d)) return true;
+            }
+        }
+        return false;
+    }
+
+    /** One unit of work on the tiles {@code d} away from ({@code fx}, {@code fz}); false when they are all derived. */
+    private boolean workOnRing(int fx, int fz, int d) {
+        for (int dx = -d; dx <= d; dx++) {
+            for (int dz = -d; dz <= d; dz++) {
+                if (ring(dx, dz) != d) continue;
+                int tx = fx + dx, tz = fz + dz;
+                if (tiles.containsKey(key(tx, tz))) continue;
+                for (int nx = -1; nx <= 1; nx++) {
+                    for (int nz = -1; nz <= 1; nz++) {
+                        if (!raw.containsKey(key(tx + nx, tz + nz))) {
+                            raw.put(key(tx + nx, tz + nz), fetch(tx + nx, tz + nz));
+                            return true;
                         }
                     }
-                    tiles.put(key(tx, tz), derive(tx, tz, (i, j) -> rawAt(i, j)));
-                    return true;
                 }
+                tiles.put(key(tx, tz), derive(tx, tz, (i, j) -> rawAt(i, j)));
+                return true;
             }
+        }
+        return false;
+    }
+
+    private static boolean near(Set<Long> foci, long tile, int distance) {
+        for (long f : foci) {
+            if (ring(keyX(tile) - keyX(f), keyZ(tile) - keyZ(f)) <= distance) return true;
         }
         return false;
     }

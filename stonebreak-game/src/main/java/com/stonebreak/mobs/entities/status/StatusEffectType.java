@@ -69,7 +69,7 @@ public enum StatusEffectType {
      */
     BLIGHTED,
     /**
-     * Soaked by a Water rune: Electricity jumps between soaked creatures. {@code magnitude} unused.
+     * Soaked by a Water rune or by rain: Electricity jumps between soaked creatures. {@code magnitude} unused.
      * Refreshes on reapplication.
      */
     SOAKED

@@ -80,34 +80,11 @@ public final class ClientWeather implements AutoCloseable {
 
     /**
      * The cloud over a world position at {@code weatherSeconds} as rain and
-     * lightning see it: smoothly filtered, under the local weather, piled up
-     * and steered around the terrain as {@link TerrainFlow} says, and none
-     * inside the ground. The same rule the clouds are drawn with
-     * ({@code cloudColumnAt} in cloud_field.glsl).
+     * lightning see it, under the local weather ({@link TerrainFlow#columnAt}).
      */
     public CloudColumn columnAt(double worldX, double worldZ, double weatherSeconds) {
-        TerrainRelief.Sample r = reliefAt(worldX, worldZ);
-        WeatherBias bias = biasAt(worldX, worldZ).plus(TerrainFlow.pileup(r), 0f);
-        double cx = CloudField.cloudX(worldX, weatherSeconds), cz = CloudField.cloudZ(worldZ, weatherSeconds);
-        CloudField.Channels ch = field.sample(cx, cz, weatherSeconds, bias.instability());
-        TerrainFlow.Flow flow = TerrainFlow.around(r, CloudField.mass(ch, bias));
-        if (flow != TerrainFlow.Flow.NONE) {
-            ch = field.sample(cx + flow.shiftX(), cz + flow.shiftZ(), weatherSeconds, bias.instability());
-            bias = bias.plus(flow.coverage(), 0f);
-        }
-        return aboveGround(CloudField.resolve(ch, bias), r.height());
-    }
-
-    /**
-     * What is left of {@code col} over ground at {@code height}: the ground cuts off its
-     * bottom, and ground taller than the cloud leaves none, so a peak stands clear of a
-     * deck it reaches above.
-     */
-    static CloudColumn aboveGround(CloudColumn col, float height) {
-        if (col.isClear() || height <= col.baseY()) return col;
-        int base = (int) Math.ceil(height / CloudField.VOXEL) * CloudField.VOXEL;
-        return base >= col.topY() ? CloudColumn.CLEAR
-                : new CloudColumn(col.density(), col.type(), base, col.topY(), col.build(), col.wet());
+        return TerrainFlow.columnAt(field, biasAt(worldX, worldZ), reliefAt(worldX, worldZ),
+                worldX, worldZ, weatherSeconds);
     }
 
     /** Rain or snow intensity falling at world column ({@code worldX}, {@code worldZ}). */

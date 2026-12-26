@@ -278,6 +278,9 @@ public final class PlayerConstants {
     public static final float RUNE_WATER_SLOW_DURATION     = 2.5f;
     public static final float RUNE_WATER_SLOW_MAGNITUDE    = 0.5f;  // 50% move-speed reduction
     public static final float RUNE_WATER_SOAK_DURATION     = 6f;    // soaked: Electricity jumps between soaked creatures
+    // Rain soaks too: a creature dries this long after it leaves the rain, and a bare drizzle does not wet it.
+    public static final float RAIN_SOAK_DURATION           = 6f;
+    public static final float RAIN_SOAK_MIN_RATE           = 0.05f; // precipitation, 0..1
     // Electricity jumps from a soaked creature it hits to the nearest other soaked one, and on from there.
     public static final float RUNE_ELECTRIC_CHAIN_RANGE    = 6f;    // blocks one jump reaches
     public static final int   RUNE_ELECTRIC_CHAIN_MAX_JUMPS = 4;

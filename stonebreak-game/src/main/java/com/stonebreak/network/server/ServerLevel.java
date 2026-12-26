@@ -54,6 +54,7 @@ public final class ServerLevel {
     private final EntitySpawner entitySpawner;
     private final TimeOfDay timeOfDay;
     private final com.stonebreak.world.weather.WeatherState weather;
+    private final RainSoaking rainSoaking;
     private final SaveService saveService;
     private volatile WorldData worldData;
     private final Vector3d spawn;
@@ -81,6 +82,7 @@ public final class ServerLevel {
         this.timeOfDay = new TimeOfDay(worldTimeTicks);
         this.weather = new com.stonebreak.world.weather.WeatherState(
                 worldData.getWeatherSeconds(), worldData.getWeatherMode(), worldData.getWeatherZones());
+        this.rainSoaking = new RainSoaking(world, entityManager, weather, seed);
         this.saveService = saveService;
         this.worldData = worldData;
         this.spawn = spawn;
@@ -591,6 +593,7 @@ public final class ServerLevel {
         entitySpawner.update(deltaTime);
         timeOfDay.update(deltaTime);
         weather.advance(deltaTime);
+        rainSoaking.tick(deltaTime);
     }
 
     /**
@@ -644,6 +647,7 @@ public final class ServerLevel {
                 System.err.println("[SERVER-LEVEL] Save service close failed: " + e.getMessage());
             }
         }
+        rainSoaking.close();
         entityManager.cleanup();
         world.cleanup();
     }

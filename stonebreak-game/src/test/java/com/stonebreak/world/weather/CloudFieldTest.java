@@ -37,20 +37,37 @@ class CloudFieldTest {
         CloudField b = new CloudField(SEED);
         for (int i = -50; i < 50; i++) {
             assertEquals(a.raw(i * 7, i * -3), b.raw(i * 7, i * -3));
+            assertEquals(a.rawLife(i * 7, i * -3), b.rawLife(i * 7, i * -3));
         }
     }
 
+    /**
+     * Clouds ride the wind while they form and dissolve. Once every size of cloud noise has turned
+     * a whole number of times ({@link CloudField.Life}) the same sky is back, carried downwind;
+     * half a cloud turn in, it is a different one.
+     */
     @Test
-    void driftCarriesThePatternDownwind() {
+    void driftCarriesThePatternDownwindWhileCloudsLiveAndDie() {
         CloudField field = new CloudField(SEED);
         WeatherBias bias = WeatherMode.CLOUDY.fixedBias();
-        double later = 1000.0;
+        double whole = 1_591_540.0; // the least common multiple of the three turns
+        for (double turn : new double[]{CloudField.HEAP_TURN_SECONDS, CloudField.CLOUD_TURN_SECONDS,
+                CloudField.PUFF_TURN_SECONDS}) {
+            assertEquals(0.0, whole % turn, "every size has turned whole");
+        }
+        double part = CloudField.CLOUD_TURN_SECONDS / 2;
+        int changed = 0;
         for (int x = 0; x < 200; x += 8) {
             CloudColumn now = field.columnAt(x, 40, 0.0, bias);
-            CloudColumn moved = field.columnAt(
-                    x + CloudField.driftX(later), 40 + CloudField.driftZ(later), later, bias);
-            assertEquals(now, moved);
+            assertEquals(now, downwind(field, x, 40, whole, bias));
+            if (!now.equals(downwind(field, x, 40, part, bias))) changed++;
         }
+        assertTrue(changed > 0, "clouds live and die on the way");
+    }
+
+    /** The column that stood over ({@code x}, {@code z}) at the start of the clock, where the wind has it by now. */
+    private static CloudColumn downwind(CloudField field, double x, double z, double seconds, WeatherBias bias) {
+        return field.columnAt(x + CloudField.driftX(seconds), z + CloudField.driftZ(seconds), seconds, bias);
     }
 
     @Test
@@ -81,7 +98,7 @@ class CloudFieldTest {
         CloudField field = new CloudField(SEED);
         WeatherBias bias = WeatherMode.STORM.fixedBias();
         for (int x = 0; x < SPAN; x++) {
-            CloudColumn col = CloudField.resolve(field.raw(x, x / 2), bias);
+            CloudColumn col = columnOf(field, x, x / 2, bias);
             if (col.isClear()) continue;
             assertTrue(col.baseY() >= CloudType.slabBottom() && col.topY() <= CloudType.slabTop());
             assertEquals(0, col.baseY() % CloudField.VOXEL);
@@ -121,8 +138,9 @@ class CloudFieldTest {
     void zonesHoldTheirWeatherAndFadeAtTheEdge() {
         CloudField field = new CloudField(SEED);
         var zones = java.util.List.of(new WeatherZone(1000, 2000, 1500f, WeatherMode.STORM));
-        assertEquals(WeatherMode.STORM.fixedBias(), field.bias(WeatherMode.CLEAR, zones, 1000, 2000, 50));
-        assertEquals(WeatherMode.CLEAR.fixedBias(), field.bias(WeatherMode.CLEAR, zones, 1000, 3600, 50));
+        // As if the zone's mode, or the world's, held everywhere (its instability wanders with place and time).
+        assertEquals(field.bias(WeatherMode.STORM, 1000, 2000, 50), field.bias(WeatherMode.CLEAR, zones, 1000, 2000, 50));
+        assertEquals(field.bias(WeatherMode.CLEAR, 1000, 3600, 50), field.bias(WeatherMode.CLEAR, zones, 1000, 3600, 50));
         float edge = field.bias(WeatherMode.CLEAR, zones, 1000, 2000 + 1250, 50).coverage();
         assertTrue(edge > WeatherMode.CLEAR.fixedBias().coverage() && edge < WeatherMode.STORM.fixedBias().coverage(),
                 "the edge blends, got " + edge);
@@ -150,7 +168,7 @@ class CloudFieldTest {
                     if (i * i + j * j > radius * radius) continue;
                     WeatherBias bias = field.bias(WeatherMode.AUTO, (ox + i + 0.5) * CloudField.CELL
                             + CloudField.driftX(t), (j + 0.5) * CloudField.CELL + CloudField.driftZ(t), t);
-                    CloudColumn col = CloudField.resolve(field.channelsAt(ox + i, j), bias);
+                    CloudColumn col = CloudField.resolve(field.channelsAt(ox + i, j, t, bias.instability()), bias);
                     total++;
                     if (col.isClear()) continue;
                     cloudy++;
@@ -188,7 +206,7 @@ class CloudFieldTest {
         boolean[] tower = new boolean[n * n];
         for (int z = 0; z < n; z++)
             for (int x = 0; x < n; x++) {
-                CloudColumn col = CloudField.resolve(field.raw(x, z), bias);
+                CloudColumn col = columnOf(field, x, z, bias);
                 tower[z * n + x] = col.topY() - col.baseY() >= TOWER_HEIGHT;
             }
         int[] sizes = componentSizes(tower, n);
@@ -282,9 +300,9 @@ class CloudFieldTest {
         for (WeatherMode mode : new WeatherMode[]{WeatherMode.CLOUDY, WeatherMode.RAIN, WeatherMode.STORM}) {
             WeatherBias bias = mode.fixedBias();
             for (int z = 0; z < 3000; z += 211) {
-                float prev = hold(field.sample(0, z), bias);
+                float prev = hold(field.sample(0, z, 0.0, bias.instability()), bias);
                 for (int x = 4; x < 6000; x += 4) {
-                    float h = hold(field.sample(x, z), bias);
+                    float h = hold(field.sample(x, z, 0.0, bias.instability()), bias);
                     worst = Math.max(worst, Math.abs(h - prev) / 4f * TerrainFlow.DEFLECT_REACH);
                     prev = h;
                 }
@@ -294,15 +312,16 @@ class CloudFieldTest {
     }
 
     /**
-     * Columns from before inversions existed, as one hash per weather (every field, to the
-     * last bit). Without an inversion nothing may change. If these fail because the field
+     * Columns without an inversion on an ordinary day, as one hash per weather (every field, to
+     * the last bit), so work on inversions cannot change them unnoticed. Last taken when clouds
+     * began to live and die (2026-12-22). If these fail because the field
      * was retuned on purpose, take the new values from the failure message.
      */
     @Test
     void withoutAnInversionEveryColumnIsUnchanged() {
         long[][] golden = {
-                {9031229708639035301L, 5763205619694456938L, -7472379733457678477L},
-                {-8205908044857548968L, -4481137520738421270L, -1731466972731559321L}};
+                {9031229708639035301L, 2074578495794240545L, 3966117541903907948L},
+                {-3575432518578907074L, -852945512498514307L, -125509854640548823L}};
         float[][][] weather = {
                 {{-1f, -0.4f}, {0.25f, -0.2f}, {0.55f, 0.05f}},
                 {{0.75f, 0.3f}, {0f, 0f}, {1f, 0.5f}}};
@@ -320,7 +339,8 @@ class CloudFieldTest {
         for (WeatherMode mode : WeatherMode.values()) {
             WeatherBias bias = mode.fixedBias();
             assertTrue(bias.inversion() >= 0f && bias.inversion() < Inversion.ONSET, mode + " makes no deck");
-            assertEquals(hash(new WeatherBias(bias.coverage(), bias.wetness(), 0f)), hash(bias), mode.name());
+            assertEquals(hash(new WeatherBias(bias.coverage(), bias.wetness(), 0f, bias.instability())), hash(bias),
+                    mode.name());
         }
         assertEquals(0f, WeatherMode.CLEAR.fixedBias().inversion());
         assertTrue(WeatherMode.CLOUDY.fixedBias().inversion() > WeatherMode.RAIN.fixedBias().inversion()
@@ -333,7 +353,7 @@ class CloudFieldTest {
         long h = 1125899906842597L;
         for (int z = 0; z < 120; z++) {
             for (int x = 0; x < 120; x++) {
-                CloudColumn c = CloudField.resolve(field.sample(x * 37.3, z * 41.7), bias);
+                CloudColumn c = CloudField.resolve(field.sample(x * 37.3, z * 41.7, 0.0, bias.instability()), bias);
                 h = 31 * h + Float.floatToIntBits(c.density());
                 h = 31 * h + (c.type() == null ? -1 : c.type().ordinal());
                 h = 31 * h + c.baseY();
@@ -353,7 +373,7 @@ class CloudFieldTest {
         int columns = 0, lowest = Integer.MAX_VALUE, highest = 0;
         for (int z = 0; z < 4000; z += 53) {
             for (int x = 0; x < 4000; x += 47) {
-                CloudField.Channels ch = field.sample(x, z);
+                CloudField.Channels ch = field.sample(x, z, 0.0, bias.instability());
                 if (Inversion.deck(ch, bias) < 1f) continue;
                 CloudColumn col = CloudField.resolve(ch, bias);
                 columns++;
@@ -427,7 +447,7 @@ class CloudFieldTest {
         CloudField field = new CloudField(SEED);
         WeatherBias bias = new WeatherBias(0.5f, 0.2f, 0f);
         for (int x = 0; x < 3000; x += 97) {
-            CloudField.Channels ch = field.sample(x, 0.37 * x);
+            CloudField.Channels ch = field.sample(x, 0.37 * x, 0.0, bias.instability());
             CloudColumn col = CloudField.resolve(ch, bias);
             if (!col.isClear()) assertEquals(col.wet(), CloudField.wetness(ch, bias), 0f);
         }
@@ -486,13 +506,18 @@ class CloudFieldTest {
         return 1f - CloudField.smoothstep(TerrainFlow.PASS_MASS_LO, TerrainFlow.PASS_MASS_HI, CloudField.mass(ch, bias));
     }
 
+    /** The column in the middle of a cloud-space cell at the start of the weather clock. */
+    private static CloudColumn columnOf(CloudField field, int cellX, int cellZ, WeatherBias bias) {
+        return CloudField.resolve(field.channelsAt(cellX, cellZ, 0.0, bias.instability()), bias);
+    }
+
     private static double coverage(WeatherMode mode) {
         CloudField field = new CloudField(SEED);
         WeatherBias bias = mode.fixedBias();
         int cloudy = 0;
         for (int x = 0; x < SPAN; x++)
             for (int z = 0; z < SPAN; z++)
-                if (!CloudField.resolve(field.raw(x, z), bias).isClear()) cloudy++;
+                if (!columnOf(field, x, z, bias).isClear()) cloudy++;
         return cloudy / (double) (SPAN * SPAN);
     }
 
@@ -502,7 +527,7 @@ class CloudFieldTest {
         int hits = 0, cloudy = 0;
         for (int x = 0; x < SPAN; x++)
             for (int z = 0; z < SPAN; z++) {
-                CloudColumn col = CloudField.resolve(field.raw(x, z), bias);
+                CloudColumn col = columnOf(field, x, z, bias);
                 if (col.isClear()) continue;
                 cloudy++;
                 if (col.type().precipitates == precipitating) hits++;
@@ -516,7 +541,7 @@ class CloudFieldTest {
         int storm = 0, cloudy = 0;
         for (int x = 0; x < SPAN; x++)
             for (int z = 0; z < SPAN; z++) {
-                CloudColumn col = CloudField.resolve(field.raw(x, z), bias);
+                CloudColumn col = columnOf(field, x, z, bias);
                 if (col.isClear()) continue;
                 cloudy++;
                 if (col.type().storm) storm++;

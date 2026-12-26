@@ -102,6 +102,37 @@ public final class TerrainFlow {
         return new Flow(r.shiftX() * hold, r.shiftZ() * hold, CONVERGE * r.steer() * hold);
     }
 
+    /**
+     * The cloud over a world position at {@code weatherSeconds} as rain and
+     * lightning see it: smoothly filtered, under the weather {@code local} there,
+     * piled up and steered around the ground {@code r}, and none inside it. The
+     * same rule the clouds are drawn with ({@code cloudColumnAt} in cloud_field.glsl).
+     */
+    public static CloudColumn columnAt(CloudField field, WeatherBias local, TerrainRelief.Sample r,
+                                       double worldX, double worldZ, double weatherSeconds) {
+        WeatherBias bias = local.plus(pileup(r), 0f);
+        double cx = CloudField.cloudX(worldX, weatherSeconds), cz = CloudField.cloudZ(worldZ, weatherSeconds);
+        CloudField.Channels ch = field.sample(cx, cz, weatherSeconds, bias.instability());
+        Flow flow = around(r, CloudField.mass(ch, bias));
+        if (flow != Flow.NONE) {
+            ch = field.sample(cx + flow.shiftX(), cz + flow.shiftZ(), weatherSeconds, bias.instability());
+            bias = bias.plus(flow.coverage(), 0f);
+        }
+        return aboveGround(CloudField.resolve(ch, bias), r.height());
+    }
+
+    /**
+     * What is left of {@code col} over ground at {@code height}: the ground cuts off its
+     * bottom, and ground taller than the cloud leaves none, so a peak stands clear of a
+     * deck it reaches above.
+     */
+    static CloudColumn aboveGround(CloudColumn col, float height) {
+        if (col.isClear() || height <= col.baseY()) return col;
+        int base = (int) Math.ceil(height / CloudField.VOXEL) * CloudField.VOXEL;
+        return base >= col.topY() ? CloudColumn.CLEAR
+                : new CloudColumn(col.density(), col.type(), base, col.topY(), col.build(), col.wet());
+    }
+
     /** How much cloud survives at altitude {@code y} over this ground: 0 in it, 1 above it. */
     public static float clip(TerrainRelief.Sample r, float y) {
         return CloudField.smoothstep(r.height() - CLIP_SINK, r.height(), y);
