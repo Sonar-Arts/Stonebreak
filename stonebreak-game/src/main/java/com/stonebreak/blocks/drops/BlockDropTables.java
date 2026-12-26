@@ -42,6 +42,10 @@ public final class BlockDropTables {
     /** Per-block cache; {@code Optional.empty()} = block has no table. */
     private static final Map<BlockType, Optional<SboGameplay.DropData>> CACHE = new ConcurrentHashMap<>();
 
+    static {
+        com.stonebreak.assets.AssetCaches.onReload(com.stonebreak.assets.AssetCaches.From.SBO, BlockDropTables::invalidate);
+    }
+
     private BlockDropTables() {}
 
     /** The block's authored drop table, or {@code null} when its SBO has none. */

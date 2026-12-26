@@ -138,6 +138,8 @@ public final class WorldPhysics implements AutoCloseable {
     private final Map<BlockType, Integer> simpleShape = new java.util.IdentityHashMap<>();
     private final Map<FluidKey, Integer> fluidIds = new HashMap<>();
     private int nextShape = 1;
+    /** Set by {@link #blockShapesReloaded}: {@link #simpleShape} is out of date (it belongs to the filling thread). */
+    private volatile boolean blocksReloaded;
     private int nextFluid = 1;
     private final Vector3f force = new Vector3f();
 
@@ -324,6 +326,10 @@ public final class WorldPhysics implements AutoCloseable {
             float[] boxes = multipart.boxes(multipart.evaluate(world::getBlockAt, x, y, z));
             return boxes.length > 0 ? shapeId(boxes, SOLID | PICK, 0) : shapeId(unitCell(), PICK | SHOT, 0);
         }
+        if (blocksReloaded) {
+            blocksReloaded = false;
+            simpleShape.clear();
+        }
         Integer cached = simpleShape.get(block);
         if (cached != null) {
             return cached;
@@ -426,6 +432,12 @@ public final class WorldPhysics implements AutoCloseable {
     /** A water level changed: the cell and the horizontal neighbours whose flow reads it. */
     public void invalidateWater(long x, long y, long z) {
         engine.invalidateBox(x - 1, y, z - 1, x + 2, y + 1, z + 2);
+    }
+
+    /** Hot reload: any block's shape may be another one now. */
+    public void blockShapesReloaded() {
+        blocksReloaded = true;
+        engine.invalidateAll();
     }
 
     /** A cell's own shape changed (a snow layer). */

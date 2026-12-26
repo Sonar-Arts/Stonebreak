@@ -73,9 +73,6 @@ public class CrosshairSettings {
     public float getSize()                     { return size; }
     public float getThickness()                { return thickness; }
     public float getGap()                      { return gap; }
-    public float getOpacity()                  { return opacity; }
-    public float[] getColor()                  { return color.clone(); }
     public boolean hasOutline()                { return outline; }
     public float getOutlineThickness()         { return outlineThickness; }
-    public float[] getOutlineColor()           { return outlineColor.clone(); }
 }

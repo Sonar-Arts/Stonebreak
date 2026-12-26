@@ -56,18 +56,6 @@ public final class DocumentScreen {
             return new Options(UiLayer.OVERLAY, false, false, false, false, null);
         }
 
-        public Options withLayer(UiLayer l) {
-            return new Options(l, releasesPointer, claimsKeyboard, claimsGamepad, perWorld, onClosed, ownerPaints);
-        }
-
-        public Options withClaimsKeyboard(boolean claims) {
-            return new Options(layer, releasesPointer, claims, claimsGamepad, perWorld, onClosed, ownerPaints);
-        }
-
-        public Options withClaimsGamepad(boolean claims) {
-            return new Options(layer, releasesPointer, claimsKeyboard, claims, perWorld, onClosed, ownerPaints);
-        }
-
         public Options withOnClosed(Runnable r) {
             return new Options(layer, releasesPointer, claimsKeyboard, claimsGamepad, perWorld, r, ownerPaints);
         }

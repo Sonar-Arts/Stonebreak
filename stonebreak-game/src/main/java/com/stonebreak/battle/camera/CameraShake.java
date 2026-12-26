@@ -64,11 +64,6 @@ public final class CameraShake {
         if (Math.abs(fovPunch) < 0.01f) fovPunch = 0f;
     }
 
-    public void reset() {
-        trauma = 0f;
-        fovPunch = 0f;
-    }
-
     public float trauma() { return trauma; }
     public boolean active() { return trauma > 0f || fovPunch != 0f; }
 

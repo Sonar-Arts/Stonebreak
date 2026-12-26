@@ -51,16 +51,6 @@ public record RunePouchSnapshot(RuneCounts fresh, RuneCounts stable, List<SpellS
         return origin == RuneOrigin.STABILIZED ? stable : fresh;
     }
 
-    /**
-     * Stabilized runes held, inscribed ones included: inscribing a stable rune does not free
-     * capacity; casting it does.
-     */
-    public int stabilizedHeld() {
-        int n = stable.total();
-        for (SpellSlot s : slots) n += s.inscribed(RuneOrigin.STABILIZED).total();
-        return n;
-    }
-
     public RunePouchSnapshot withFresh(RuneCounts c) {
         return new RunePouchSnapshot(c, stable, slots, lastRestDay, cantrip);
     }
@@ -76,10 +66,6 @@ public record RunePouchSnapshot(RuneCounts fresh, RuneCounts stable, List<SpellS
     public RunePouchSnapshot withSlot(int i, SpellSlot slot) {
         List<SpellSlot> next = new ArrayList<>(slots);
         next.set(i, slot);
-        return new RunePouchSnapshot(fresh, stable, next, lastRestDay, cantrip);
-    }
-
-    public RunePouchSnapshot withSlots(List<SpellSlot> next) {
         return new RunePouchSnapshot(fresh, stable, next, lastRestDay, cantrip);
     }
 

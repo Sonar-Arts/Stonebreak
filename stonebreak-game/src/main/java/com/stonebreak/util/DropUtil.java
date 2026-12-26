@@ -57,18 +57,11 @@ public class DropUtil {
         // Route through the passed world's EntityManager (NOT Game.getEntityManager(), which
         // always resolves to the client render world in the two-world model). On a server-thread
         // break this puts the drop into the authoritative EntityManager whose spawn listener
-        // emits EntitySpawnS2C to every connected client.
+        // replicates the spawn to every interested client.
         EntityManager entityManager = world.getEntityManager();
         if (entityManager != null) {
             entityManager.addEntity(drop);
         }
-    }
-
-    /**
-     * Creates multiple block drops for blocks that drop multiple items (like snow layers).
-     */
-    public static void createBlockDrops(World world, Vector3dc position, BlockType blockType, int count) {
-        createBlockDrops(world, position, blockType, count, null);
     }
 
     /**
@@ -174,13 +167,6 @@ public class DropUtil {
         if (entityManager != null) {
             entityManager.addEntity(drop);
         }
-    }
-
-    /**
-     * Creates an item drop from item type and count.
-     */
-    public static void createItemDrop(World world, Vector3dc position, ItemType itemType, int count) {
-        createItemDrop(world, position, itemType, count, null);
     }
 
     /**
@@ -293,31 +279,6 @@ public class DropUtil {
         }
     }
     
-    /**
-     * Drops the entire stack from the player's selected hotbar slot.
-     */
-    public static void dropEntireStackFromPlayer(Player player) {
-        if (player == null) {
-            return;
-        }
-        
-        com.stonebreak.items.Inventory inventory = player.getInventory();
-        if (inventory == null) {
-            return;
-        }
-        
-        ItemStack selectedSlot = inventory.getSelectedHotbarSlot();
-        if (selectedSlot == null || selectedSlot.isEmpty()) {
-            return;
-        }
-        
-        // Drop the entire stack
-        dropItemFromPlayer(player, selectedSlot.copy());
-        
-        // Clear the slot
-        selectedSlot.clear();
-    }
-    
     /** Spawns each rolled line: blocks as block drops, everything else as item stacks. */
     private static void spawnRolledDrops(World world, Vector3dc position,
                                          java.util.List<BlockDropTables.RolledDrop> rolled,
@@ -375,14 +336,6 @@ public class DropUtil {
      */
     public static void handleBlockBroken(World world, Vector3dc position, BlockType brokenBlock) {
         handleBlockBroken(world, position, brokenBlock, null, 0);
-    }
-
-    /**
-     * Handles block breaking and creates appropriate drops.
-     * @param toolItem the item type used to break the block (may be null)
-     */
-    public static void handleBlockBroken(World world, Vector3dc position, BlockType brokenBlock, ItemType toolItem) {
-        handleBlockBroken(world, position, brokenBlock, toolItem, 0);
     }
 
     /**

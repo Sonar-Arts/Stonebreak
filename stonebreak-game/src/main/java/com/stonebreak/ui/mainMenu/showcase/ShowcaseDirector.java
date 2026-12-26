@@ -21,7 +21,7 @@ import java.util.Random;
  *
  * The shot's own clock runs from the start of FADE_IN to the end of FADE_OUT (the camera keeps
  * moving through both fades); during WAIT it holds the shot's first frame. A {@linkplain
- * FlyoverShot#loop looping} shot never leaves PLAY: one continuous take, faded in once.
+ * FlyoverShot#loop() looping} shot never leaves PLAY: one continuous take, faded in once.
  */
 public final class ShowcaseDirector {
 

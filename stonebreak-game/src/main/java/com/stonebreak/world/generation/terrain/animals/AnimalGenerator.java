@@ -60,48 +60,4 @@ public class AnimalGenerator {
             }
         }
     }
-    
-    /**
-     * Legacy method for spawning cows.
-     * Kept for backward compatibility - delegates to the new registry system.
-     *
-     * @param world The world instance
-     * @param chunk The chunk to spawn cows in
-     * @param random Random number generator
-     * @param randomLock Synchronization lock for random access
-     */
-    @Deprecated
-    public static void spawnCows(World world, Cube chunk, Random random, Object randomLock) {
-        // Find cow animal and spawn it
-        for (Animal animal : registeredAnimals) {
-            if ("cow".equals(animal.getName()) && animal.canSpawnInChunk(chunk)) {
-                animal.spawn(world, chunk, random, randomLock);
-                break;
-            }
-        }
-    }
-    
-    /**
-     * Gets all registered animal types.
-     * 
-     * @return List of registered animals
-     */
-    public static List<Animal> getRegisteredAnimals() {
-        return new ArrayList<>(registeredAnimals);
-    }
-    
-    /**
-     * Gets a specific animal type by name.
-     * 
-     * @param name The name of the animal to find
-     * @return The animal implementation, or null if not found
-     */
-    public static Animal getAnimal(String name) {
-        for (Animal animal : registeredAnimals) {
-            if (animal.getName().equals(name)) {
-                return animal;
-            }
-        }
-        return null;
-    }
 }

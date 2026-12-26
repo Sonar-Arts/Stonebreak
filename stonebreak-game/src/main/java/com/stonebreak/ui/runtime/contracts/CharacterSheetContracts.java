@@ -47,8 +47,7 @@ import java.util.concurrent.CompletableFuture;
  * the document shows them. One root {@code characterSheet}: the pane shown ({@code tab}: the Talents tab's
  * CLASSES / SKILLS / FEATS), the {@code panel}, the shared tab strip (Character = the inventory screen, Talents), the Talents tab's sub-tab bar ({@code talents}) and one record per pane with the sheet's derived values (a
  * scaled column split, wrapped description lines, the dirt pane, scrollbars, labels) — offsets that are plain
- * multiples of the UI scale are the document's own. The Talents panes sit {@link #TALENT_CONTENT_OFFSET} below the
- * panel top, under the sub-tab bar; their values are relative to that.
+ * multiples of the UI scale are the document's own. The Talents panes sit under the sub-tab bar; their values are relative to that.
  *
  * <p>Actions: {@code .tab {tab}} (inventory, talents), {@code .talent {sub}} (class-abilities, skills,
  * feats),
@@ -71,12 +70,8 @@ public final class CharacterSheetContracts {
     private static final String[] TALENT_KEYS = {"class-abilities", "skills", "feats"};
     private static final String[] TALENT_LABELS = {"Class Abilities", "Skills", "Feats"};
 
-    /** The Talents sub-tab bar: its top below the panel top, its height and its side inset (logical px). */
-    static final float TALENT_SUB_BAR_Y = 16f;
     static final float TALENT_SUB_BAR_H = 28f;
     static final float TALENT_SUB_BAR_INSET = 10f;
-    /** Where the Talents panes start below the panel top: the sub-tab bar plus its margins. */
-    static final float TALENT_CONTENT_OFFSET = TALENT_SUB_BAR_Y + TALENT_SUB_BAR_H + 6f;
 
     /** The game behind the sheet. */
     public interface Services {

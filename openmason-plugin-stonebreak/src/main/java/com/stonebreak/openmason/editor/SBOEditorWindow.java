@@ -35,7 +35,7 @@ import java.util.List;
  * container data (identity, classification, render layer and transparency, states and clips,
  * sounds, FX bindings) as editable tabs, and writes the result back via {@link SBOSerializer#exportFromDocument}.
  * Game data (properties, recipes, drops, tools...) is edited by the {@link AssetEditorSection}s a
- * game plugin contributes for {@link AssetSurface#SBO_EDITOR} (#431); without one, that data is
+ * game plugin contributes for {@link StonebreakSurfaces#SBO_EDITOR} (#431); without one, that data is
  * carried through a save unchanged. The embedded OMO/OMT bytes are passed through unchanged.
  */
 public class SBOEditorWindow {
@@ -175,15 +175,6 @@ public class SBOEditorWindow {
             return;
         }
         fileDialogService.showOpenTargetAssetDialog(com.stonebreak.openmason.editor.StonebreakFileTypes.SBO, "block", this::loadFile);
-    }
-
-    /** Show editor without prompting (for "still has unsaved file" reopen). */
-    public void show() {
-        visible.set(true);
-    }
-
-    public boolean isVisible() {
-        return visible.get();
     }
 
     /**

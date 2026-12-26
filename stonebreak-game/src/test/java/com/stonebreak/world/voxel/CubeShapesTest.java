@@ -120,6 +120,31 @@ class CubeShapesTest {
         assertEquals(-1, w.shapeCell(5, 5, 5).shapeId());
     }
 
+    /** Hot reload installs the block models again: no more model ids, and a cell draws what it drew. */
+    @Test
+    void installingTheModelsAgainChangesNothing() throws Exception {
+        BlockType wall = BlockType.PALISADE;
+        try (CubeWorld w = world()) {
+            BlockStateRegistry states = new BlockStateRegistry();
+            StampCache cache = bake(wall, "SB_Palisade");
+            CubeRenderAssets.attach(w, states);
+            try {
+                CubeRenderAssets.setEmitter(new com.openmason.engine.voxel.stamp.render.StampEmitter(cache, null));
+                int models = CubeRenderAssets.modelsDefined(w);
+                assertTrue(models > 0);
+                w.set(5, 5, 5, wall.getId());
+                w.set(6, 5, 5, wall.getId());
+                CubeWorld.ShapeCell before = w.shapeCell(5, 5, 5);
+                CubeRenderAssets.setEmitter(new com.openmason.engine.voxel.stamp.render.StampEmitter(cache, null));
+                assertEquals(models, CubeRenderAssets.modelsDefined(w));
+                assertEquals(before, w.shapeCell(5, 5, 5));
+            } finally {
+                CubeRenderAssets.detach(w);
+                CubeRenderAssets.forgetEmitter();
+            }
+        }
+    }
+
     @Test
     void wallMasksMatchItsCollisionAtEveryFacing() throws Exception {
         BlockType wall = BlockType.PALISADE;

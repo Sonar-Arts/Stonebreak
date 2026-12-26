@@ -98,9 +98,4 @@ public class FishingLineRenderer {
             glDisable(GL_DEPTH_TEST);
         }
     }
-
-    public void cleanup() {
-        if (lineVbo != 0) GL20.glDeleteBuffers(lineVbo);
-        if (lineVao != 0) GL30.glDeleteVertexArrays(lineVao);
-    }
 }

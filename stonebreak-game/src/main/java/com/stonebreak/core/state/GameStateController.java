@@ -45,10 +45,6 @@ public final class GameStateController {
         return currentState;
     }
 
-    public GameState getPreviousGameState() {
-        return previousGameState;
-    }
-
     public boolean isPaused() {
         return paused;
     }

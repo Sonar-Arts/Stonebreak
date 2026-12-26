@@ -62,11 +62,6 @@ final class ComboAction extends BattleAction {
     @Override String displayName() { return BattleCommand.FOCUS_COMBO.displayName(); }
     @Override BattleCommand command() { return BattleCommand.FOCUS_COMBO; }
 
-    List<ComboDirection> sequence() { return string.sequence(); }
-
-    /** Seconds into the combo clip; holds while the clip is frozen on an unanswered prompt. */
-    float clipTime() { return clipTime; }
-    boolean frozen() { return frozen; }
 
     @Override
     void begin(BattleContext ctx) {

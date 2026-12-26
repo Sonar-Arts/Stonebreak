@@ -4,7 +4,6 @@ import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
-import com.stonebreak.rendering.Renderer;
 import com.stonebreak.world.World;
 
 /**
@@ -57,7 +56,6 @@ public abstract class Entity implements com.stonebreak.mobs.sbe.MountHost {
     protected static final float GRAVITY = -40.0f;
     protected static final float FRICTION = 0.95f;
     protected static final float AIR_RESISTANCE = 0.98f;
-    protected static final float BOUNCE_DAMPENING = 0.6f;
     
     // World reference
     protected World world;
@@ -113,11 +111,6 @@ public abstract class Entity implements com.stonebreak.mobs.sbe.MountHost {
      * Updates the entity's state, physics, and behavior.
      */
     public abstract void update(float deltaTime);
-    
-    /**
-     * Renders the entity using the provided renderer.
-     */
-    public abstract void render(Renderer renderer);
     
     /**
      * Gets the entity's type identifier.
@@ -182,33 +175,10 @@ public abstract class Entity implements com.stonebreak.mobs.sbe.MountHost {
     }
     
     /**
-     * Heals the entity by the specified amount.
-     */
-    public void heal(float amount) {
-        if (!alive) return;
-        
-        health = Math.min(health + amount, maxHealth);
-    }
-    
-    /**
      * Called when the entity dies.
      */
     protected void onDeath() {
         // Override in subclasses
-    }
-    
-    /**
-     * Checks if the entity is at the specified position (within range).
-     */
-    public boolean isAt(Vector3dc targetPosition, float range) {
-        return position.distance(targetPosition) <= range;
-    }
-    
-    /**
-     * Gets the distance to another entity.
-     */
-    public float distanceTo(Entity other) {
-        return (float) position.distance(other.position);
     }
     
     /**
@@ -273,7 +243,6 @@ public abstract class Entity implements com.stonebreak.mobs.sbe.MountHost {
     public double getX() { return position.x; }
     public double getY() { return position.y; }
     public double getZ() { return position.z; }
-    public void setScale(Vector3f scale) { this.scale.set(scale); }
     public void setHealth(float health) { this.health = Math.min(health, maxHealth); }
     public void setMaxHealth(float maxHealth) { this.maxHealth = maxHealth; }
     public void setOnGround(boolean onGround) { this.onGround = onGround; }
@@ -348,7 +317,7 @@ public abstract class Entity implements com.stonebreak.mobs.sbe.MountHost {
     public void applyNetworkState(String sbeStateName) { }
 
     /**
-     * Discrete visual state a non-mob entity replicates through {@code EntityAnimS2C} (a fire
+     * Discrete visual state a non-mob entity replicates as its animation state (a fire
      * bolt's impact), or null. Mobs replicate their AI behaviour state instead, unless they say more here.
      */
     public String networkVisualState() { return null; }
@@ -389,21 +358,6 @@ public abstract class Entity implements com.stonebreak.mobs.sbe.MountHost {
             return minX < other.maxX && maxX > other.minX &&
                    minY < other.maxY && maxY > other.minY &&
                    minZ < other.maxZ && maxZ > other.minZ;
-        }
-        
-        /**
-         * Checks if a point is within this bounding box.
-         */
-        public boolean contains(Vector3dc point) {
-            return point.x() >= minX && point.x() <= maxX &&
-                   point.y() >= minY && point.y() <= maxY &&
-                   point.z() >= minZ && point.z() <= maxZ;
-        }
-
-        public boolean contains(Vector3fc point) {
-            return point.x() >= minX && point.x() <= maxX &&
-                   point.y() >= minY && point.y() <= maxY &&
-                   point.z() >= minZ && point.z() <= maxZ;
         }
 
         /** How far {@code point} is from the nearest part of this box: 0 inside it. */

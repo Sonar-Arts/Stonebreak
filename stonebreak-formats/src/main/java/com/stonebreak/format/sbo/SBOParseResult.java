@@ -93,18 +93,6 @@ public record SBOParseResult(
     /** Raw {@code .omanim} bytes for a state's clip, or null when the state has none (1.6+). */
     public byte[] clipBytesFor(String stateName) { return stateClipBytes.get(stateName); }
 
-    /**
-     * The manifest {@link SBOFormat.AnimationRef} for a state (clip metadata
-     * snapshot incl. the resolved loop flag), or null when the state has no
-     * clip (1.6+).
-     */
-    public SBOFormat.AnimationRef animationFor(String stateName) {
-        for (SBOFormat.StateEntry e : manifest.states()) {
-            if (e.name().equals(stateName)) return e.animation();
-        }
-        return null;
-    }
-
     /** True when the default sprite or any state carries a generated mesh (1.13+). */
     public boolean hasMesh() { return meshBytes != null || !stateMeshBytes.isEmpty(); }
 
@@ -128,14 +116,8 @@ public record SBOParseResult(
         return false;
     }
 
-    /** True when this SBO declares one or more sound bindings (1.7+). */
-    public boolean hasSounds() { return manifest.hasSounds(); }
-
     /** The manifest sound bindings, or null when the SBO declares none (1.7+). */
     public com.openmason.engine.format.sound.SoundData sounds() { return manifest.sounds(); }
-
-    /** True when this SBO declares one or more FX bindings (1.12+). */
-    public boolean hasFx() { return manifest.hasFx(); }
 
     /** The manifest FX bindings, or null when the SBO declares none (1.12+). */
     public com.openmason.engine.format.fx.FxData fx() { return manifest.fx(); }

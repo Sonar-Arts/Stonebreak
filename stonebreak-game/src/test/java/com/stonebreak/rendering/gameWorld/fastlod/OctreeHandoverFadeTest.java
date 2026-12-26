@@ -46,37 +46,31 @@ class OctreeHandoverFadeTest {
         assertTrue(back > 0f && back < 1f);
     }
 
+    /** The render pass stops visiting settled nodes: nothing may have been left to do for them. */
+    @Test
+    void aSettledNodeNoLongerChangesUntilItsCoverageDoes() {
+        java.util.Random random = new java.util.Random(7);
+        int settled = 0;
+        for (int run = 0; run < 200; run++) {
+            FastLodManager.Entry e = entry();
+            for (int step = 0; step < 60; step++) {
+                if (random.nextInt(8) == 0) e.fallbackCovered = !e.fallbackCovered;
+                FastLodRenderPass.updateFallbackFade(e, e.fallbackCovered, random.nextInt(10) == 0, random.nextFloat() * 0.1f);
+                if (!FastLodRenderPass.isSettled(e)) continue;
+                settled++;
+                float fade = e.fade;
+                for (int again = 0; again < 3; again++) {
+                    assertEquals(fade, FastLodRenderPass.updateFallbackFade(e, e.fallbackCovered, again == 1, 0.1f));
+                    assertTrue(FastLodRenderPass.isSettled(e));
+                }
+            }
+        }
+        assertTrue(settled > 1000, "the runs settle: " + settled);
+    }
+
     @Test
     void neverDrawnNodeIsDroppedAtOnce() {
         FastLodManager.Entry e = entry();
         assertEquals(0f, FastLodRenderPass.updateFallbackFade(e, false, false, 0.016f));
-    }
-
-    @Test
-    void octreeNodeFadesInAndAHiddenNodeIsHeldSolidThenFreed() {
-        OctreeLodRenderer.Node n = new OctreeLodRenderer.Node(2, 1, -3, 4);
-        assertFalse(OctreeLodRenderer.advance(n, 0.1f));
-        assertTrue(n.fade > 0f && n.fade < 1f);
-        for (int i = 0; i < 5; i++) {
-            OctreeLodRenderer.advance(n, 0.1f);
-        }
-        assertEquals(1f, n.fade);
-        n.hiding = true;
-        n.hold = OctreeLodRenderer.HIDE_HOLD_SECONDS;
-        int frames = 0;
-        while (!OctreeLodRenderer.advance(n, 0.05f)) {
-            assertEquals(1f, n.fade, "held solid");
-            frames++;
-        }
-        assertTrue(frames * 0.05f >= OctreeLodRenderer.HIDE_HOLD_SECONDS - 1e-3f, "held " + frames + " frames");
-    }
-
-    @Test
-    void nodeTagRoundTripsThroughTheShaderDecode() {
-        for (int level = 0; level <= 16; level++) {
-            float w = OctreeLodRenderer.nodeTag(level);
-            assertTrue(w < -3.5f);
-            assertEquals(level, (int) (-w - 4.0f + 0.5f));
-        }
     }
 }

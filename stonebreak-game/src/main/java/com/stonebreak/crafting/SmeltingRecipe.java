@@ -44,15 +44,6 @@ public class SmeltingRecipe {
         this.output = output;
     }
 
-    public String getId() {
-        return id;
-    }
-
-    /** What this recipe accepts as input (an item, or any member of a dictionary). */
-    public Ingredient getIngredient() {
-        return ingredient;
-    }
-
     /** A representative input stack (a dictionary input shows its first member). */
     public ItemStack getInput() {
         return input;

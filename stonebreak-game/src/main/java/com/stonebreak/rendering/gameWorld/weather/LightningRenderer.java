@@ -162,8 +162,8 @@ public final class LightningRenderer {
      * so the cloud pass drawn next treats bolts as scene: cloud in front of a
      * bolt veils it, cloud behind it does not cover it.
      */
-    public void render(Matrix4f projection, Matrix4f view, org.joml.Vector3dc cameraWorldPos) {
-        if (bolts.isEmpty() || Double.isNaN(lastSeconds)) return;
+    public boolean render(Matrix4f projection, Matrix4f view, org.joml.Vector3dc cameraWorldPos) {
+        if (bolts.isEmpty() || Double.isNaN(lastSeconds)) return false;
         vertices.clear();
         int count = 0;
         for (Bolt bolt : bolts) {
@@ -171,7 +171,7 @@ public final class LightningRenderer {
             if (age > BOLT_SECONDS) continue;
             count += buildRibbon(bolt, 1f - age / BOLT_SECONDS, cameraWorldPos);
         }
-        if (count == 0) return;
+        if (count == 0) return false;
         vertices.flip();
 
         glBindBuffer(GL_ARRAY_BUFFER, vbo);
@@ -200,6 +200,7 @@ public final class LightningRenderer {
         if (!blend) glDisable(GL_BLEND);
         if (cull) glEnable(GL_CULL_FACE);
         glDepthMask(depthMask);
+        return true;
     }
 
     private final Vector3f camRender = new Vector3f();

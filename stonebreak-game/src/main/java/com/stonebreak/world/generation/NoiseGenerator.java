@@ -8,24 +8,14 @@ import java.util.Random;
  */
 public class NoiseGenerator {
 
-    private static final int DEFAULT_OCTAVES = 8;
-    private static final double DEFAULT_PERSISTENCE = 0.45;
-    private static final double DEFAULT_LACUNARITY = 2.0;
 
     private final int octaves;
     private final double persistence;
     private final double lacunarity;
 
     private final int[] permutation;
-    @SuppressWarnings("unused")
-    private final int seed;
-
-    public NoiseGenerator(long seed) {
-        this(seed, DEFAULT_OCTAVES, DEFAULT_PERSISTENCE, DEFAULT_LACUNARITY);
-    }
 
     public NoiseGenerator(long seed, int octaves, double persistence, double lacunarity) {
-        this.seed = (int) (seed % Integer.MAX_VALUE);
         this.octaves = octaves;
         this.persistence = persistence;
         this.lacunarity = lacunarity;

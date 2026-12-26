@@ -73,7 +73,7 @@ public final class HudContracts {
             return null;
         }
 
-        /** The heart sprite's drawn edge in device px ({@link HealthHeartsLayout#heartSize}). */
+        /** The heart sprite's drawn edge in device px ({@link HealthHeartsLayout#heartSize()}). */
         default int heartSize() {
             return HealthHeartsLayout.heartSize();
         }

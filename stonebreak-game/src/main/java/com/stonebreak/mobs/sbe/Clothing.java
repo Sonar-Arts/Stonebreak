@@ -18,7 +18,6 @@ public final class Clothing {
     /** Side of the head, at the ear. */
     public static final String EARRING_SOCKET = "Earring";
 
-    public static final String TOP_HAT = "/sbe/Clothing/SB_Tophat.sbe";
     public static final String PIRATE_HAT = "/sbe/Clothing/SB_PirateHat.sbe";
     /** One bandana model; its colours are the asset's appearance variants. */
     public static final String BANDANA = "/sbe/Clothing/SB_Bandana.sbe";

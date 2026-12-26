@@ -48,14 +48,7 @@ public class SkullCrusherAbility {
     private final List<CraterZone> craterZones = new ArrayList<>();
 
     public boolean isActive() { return state != State.IDLE; }
-    public boolean isOnCooldown() { return state == State.COOLDOWN; }
     public boolean isWindingUp() { return state == State.WINDUP; }
-
-    /** 0..1 telegraph progress while winding up; 0 otherwise. Renderer hook for the visible tell. */
-    public float getWindupProgress() {
-        if (state != State.WINDUP || windupDuration <= 0f) return 0f;
-        return Math.min(1f, (windupDuration - windupRemaining) / windupDuration);
-    }
 
     /** Attempts to begin the slam at the given (pre-consumption) Rage tier. Returns true if the cast started. */
     public boolean tryActivate(Player player, RaycastEngine raycastEngine, RageTier tierAtCast) {
@@ -63,7 +56,7 @@ public class SkullCrusherAbility {
 
         EntityManager entityManager = Game.getEntityManager();
         LivingEntity raycastTarget = entityManager != null
-            ? raycastEngine.raycastEntity(Player.combatTargets(entityManager))
+            ? raycastEngine.raycastEntity(entityManager, Player::isCombatTarget)
             : null;
 
         if (raycastTarget != null) {

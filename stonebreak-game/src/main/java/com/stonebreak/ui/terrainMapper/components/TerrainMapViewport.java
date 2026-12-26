@@ -25,8 +25,6 @@ public final class TerrainMapViewport {
     public float panZ() { return panZ; }
     public float zoom() { return zoom; }
 
-    public int stamp() { return stamp; }
-
     public void panBy(float screenDx, float screenDy) {
         if (screenDx == 0f && screenDy == 0f) return;
         panX -= screenDx / zoom;

@@ -275,32 +275,9 @@ public final class NativeTerrain implements TerrainGenerator, AutoCloseable {
         return generator.generator();
     }
 
-    public TerrainGeneratorType type() {
-        return type;
-    }
-
-    public TerrainScalePreset scale() {
-        return scale;
-    }
-
-    /** The world's climate layout (used by DIFFUSION worlds only). */
-    public ClimateLayout climateLayout() {
-        return climateLayout;
-    }
-
     /** The world's Standard shape (used by STANDARD worlds only). */
     public StandardShapeVersion standardShape() {
         return standardShape;
-    }
-
-    /** The world's height-curve version (used by DIFFUSION worlds only). */
-    public HeightCurveVersion heightCurve() {
-        return heightCurve;
-    }
-
-    @Override
-    public long getSeed() {
-        return seed;
     }
 
     @Override
@@ -320,11 +297,6 @@ public final class NativeTerrain implements TerrainGenerator, AutoCloseable {
         }
         // Standard shape 1 keeps its tag (its caches stay valid); later shapes are named
         return standardShape == StandardShapeVersion.V1 ? base : base + "-s" + standardShape.number();
-    }
-
-    @Override
-    public void shutdown() {
-        close();
     }
 
     /**
@@ -501,11 +473,6 @@ public final class NativeTerrain implements TerrainGenerator, AutoCloseable {
         return Math.max(lo, Math.min(hi, v));
     }
 
-    /** The lod-1 tile cache size (test seam / diagnostics), or 0 for a Standard world. */
-    int nearTileBudget() {
-        return profiles == null ? 0 : profiles.maxCachedTiles();
-    }
-
     /**
      * The weather's relief: from the coarsest tiles ({@link #overviewLod}: the clouds read 12-block cells), after every
      * LOD tile
@@ -575,11 +542,6 @@ public final class NativeTerrain implements TerrainGenerator, AutoCloseable {
     }
 
     @Override
-    public int getBaseHeightAt(int x, int z) {
-        return queryColumn(x, z).height();
-    }
-
-    @Override
     public int getShapedHeightAt(int x, int z) {
         return queryColumn(x, z).height();
     }
@@ -592,11 +554,6 @@ public final class NativeTerrain implements TerrainGenerator, AutoCloseable {
     @Override
     public int getWaterLevelAt(int x, int z) {
         return water(queryColumn(x, z).waterLevel());
-    }
-
-    @Override
-    public int carvedSurfaceHeight(int worldX, int worldZ) {
-        return queryColumn(worldX, worldZ).carvedHeight();
     }
 
     @Override

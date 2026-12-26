@@ -156,11 +156,6 @@ final class OpenSkyEscape {
         return true;
     }
 
-    /** Whether a planned route has waypoints still to fly. */
-    boolean isActive() {
-        return cursor < routeLength;
-    }
-
     /** Drops the route. */
     void clear() {
         routeLength = 0;

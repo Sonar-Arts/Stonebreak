@@ -19,11 +19,8 @@ public final class RecipeBookConstants {
     public static final int SLOT_SIZE          = 36;   // recipe / detail slots
     public static final int SLOT_GAP           = 4;
 
-    public static final int CATEGORY_BUTTON_HEIGHT = 32;
-    public static final int CATEGORY_BUTTON_GAP    = 4;
 
     public static final int DETAIL_INPUT_GRID  = 3;    // 3×3 input grid
-    public static final int PAGINATION_BUTTON_SIZE = 28;
 
     public static final String[] CATEGORIES = {"All", "Building", "Tools", "Food", "Decorative"};
 

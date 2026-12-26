@@ -14,7 +14,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.function.IntConsumer;
 
 /**
  * Block-state names &lt;-&gt; the uint16 ids the {@link VoxelLayers#STATE} layer stores, per world.
@@ -211,14 +210,6 @@ public final class BlockStateRegistry {
             for (Listener l : listeners) {
                 l.onRegistered(id[0], nameOf(id[0]));
             }
-        }
-    }
-
-    /** Visits every registered id. */
-    public void forEachId(IntConsumer action) {
-        int n = size();
-        for (int id = 1; id <= n; id++) {
-            action.accept(id);
         }
     }
 

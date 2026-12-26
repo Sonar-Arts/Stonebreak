@@ -256,10 +256,6 @@ public final class GameScreens {
         return mainMenu;
     }
 
-    public SettingsMenu settingsMenu() {
-        return settingsMenu;
-    }
-
     public com.stonebreak.ui.settingsMenu.SettingsOverlay settingsOverlay() {
         return settingsOverlay;
     }

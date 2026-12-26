@@ -42,9 +42,7 @@ import com.stonebreak.mobs.goblin.pack.GoblinPack;
 import com.stonebreak.mobs.goblin.pack.NearbyEntities;
 import com.stonebreak.mobs.sbe.AttachmentVisual;
 import com.stonebreak.mobs.sbe.BodyMounts;
-import com.stonebreak.player.Player;
 import com.stonebreak.player.combat.BowController;
-import com.stonebreak.rendering.Renderer;
 import com.stonebreak.util.DropUtil;
 import com.stonebreak.world.World;
 import org.joml.Vector3d;
@@ -140,7 +138,6 @@ public class Goblin extends LivingEntity {
                 new LoiterBehavior(this),
                 StandStillBehavior.idle(0.5f, 2.0f, 6.0f),
                 new WanderBehavior(0.5f, 3.0f, 8.0f, WANDER_SPEED));
-        this.interactionRange = 2.5f;
         loadout.applyTo(mounts());
     }
 
@@ -185,11 +182,6 @@ public class Goblin extends LivingEntity {
     /** Whether it is long enough since its last meal for this goblin to eat again ({@link #MIN_MEAL_GAP_SECONDS}). */
     public boolean readyToEat() {
         return sinceAte >= MIN_MEAL_GAP_SECONDS;
-    }
-
-    /** Seconds since this goblin last ate. */
-    public float sinceAte() {
-        return sinceAte;
     }
 
     /** It has just eaten a meal. */
@@ -240,18 +232,8 @@ public class Goblin extends LivingEntity {
     }
 
     @Override
-    public void render(Renderer renderer) {
-        // Rendering handled by EntityRenderer
-    }
-
-    @Override
     public EntityType getType() {
         return EntityType.GOBLIN;
-    }
-
-    @Override
-    public void onInteract(Player player) {
-        // Nothing to do with a goblin but fight it.
     }
 
     @Override

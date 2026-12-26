@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * {@link MCastBar}: the window is a linear map of the timeline, stays findable whether or not the
  * fill has covered it, reports {@code inWindow} on inclusive edges, and pulses only through
- * {@code update}. Everything inherited from {@link MGauge} is covered by {@link MGaugeTest}.
+ * {@code update}. Everything inherited from {@link MGauge} is covered by the engine's {@code MGaugeTest}.
  */
 class MCastBarTest {
 

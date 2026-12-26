@@ -2,7 +2,6 @@ package com.stonebreak.rendering.gameWorld.fog;
 
 import com.openmason.engine.atmosphere.FogSettings;
 import com.openmason.engine.atmosphere.MasonAtmosphere;
-import com.stonebreak.rendering.lighting.SkyLight;
 import com.stonebreak.world.operations.WorldConfiguration;
 
 /**
@@ -55,15 +54,15 @@ public final class AtmosphereLook {
     }
 
     /**
-     * How much haze the air holds this frame, relative to {@link #fog()}'s: the day's aerosol ({@link
-     * SkyLight#aerosol()}: hazier evenings, clearer dawns), thinned as rain washes it out; none with the haze
+     * How much haze the air holds this frame, relative to {@link #fog()}'s: the day's aerosol ({@code
+     * SkyState.aerosol}: hazier evenings, clearer dawns), thinned as rain washes it out; none with the haze
      * switched off.
      *
+     * @param aerosol    the sky's, relative to a clear day's
      * @param storminess 0 clear .. 1 full storm
      */
-    public static float hazeScale(SkyLight sky, float storminess) {
+    public static float hazeScale(float aerosol, float storminess) {
         if (!HAZE) return 0f;
-        float aerosol = sky != null ? sky.aerosol() : 1f;
         float washed = 1f + (STORM_HAZE - 1f) * Math.clamp(storminess, 0f, 1f);
         return aerosol * washed;
     }

@@ -15,10 +15,6 @@ final class LongKeyMap<V> {
     private int size;
     private int mask;
 
-    LongKeyMap() {
-        this(64);
-    }
-
     LongKeyMap(int capacity) {
         int n = Integer.highestOneBit(Math.max(16, capacity * 2 - 1));
         keys = new long[n];

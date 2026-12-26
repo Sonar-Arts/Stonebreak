@@ -32,7 +32,7 @@ final class UiMouseRouter {
 
     /**
      * Routes one mouse button event. The raw button state has already been
-     * recorded in {@link MouseInputState}; the in-game screens (inventory,
+     * recorded in {@link InputHandler}; the in-game screens (inventory,
      * workbench, furnace, character sheet, recipe book) are UI documents that
      * take their own clicks, so this router only stops the event from reaching
      * the world while one is open.

@@ -131,14 +131,11 @@ class WorldPhysicsTest {
     }
 
     @Test
-    void treesPlacedByTheGeneratorReachTheCache() {
+    void rawBlockWritesReachTheCache() {
         WorldPhysics physics = world.physics();
         assertTrue(physics.isOpen(7, 11, 7, WorldPhysics.SOLID)); // cached as air first
-        com.stonebreak.world.generation.trees.TreeBlockPlacer placer =
-            new com.stonebreak.world.generation.trees.TreeBlockPlacer(world);
-        placer.placeBlock(7, 11, 7, BlockType.WOOD); // setBlockRaw: bypasses the World.setBlockAt funnel
-        placer.complete();
-        assertFalse(physics.isOpen(7, 11, 7, WorldPhysics.SOLID), "a generated trunk must not be invisible");
+        world.setBlockRaw(7, 11, 7, BlockType.WOOD); // bypasses the World.setBlockAt funnel
+        assertFalse(physics.isOpen(7, 11, 7, WorldPhysics.SOLID), "a raw write must not be invisible");
         assertTrue(physics.cellTop(7, 11, 7, WorldPhysics.LOG) > 0f);
     }
 

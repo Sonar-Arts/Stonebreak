@@ -26,11 +26,6 @@ import java.nio.charset.StandardCharsets;
  */
 public record InventorySyncS2C(String payload, int ack) implements Packet {
 
-    /** A sync that acknowledges no action. */
-    public InventorySyncS2C(String payload) {
-        this(payload, 0);
-    }
-
     /** ~4 KB hard cap: 36 slots + carried at ~10 chars each is ~400; generous headroom. */
     private static final int MAX_PAYLOAD = 4096;
 

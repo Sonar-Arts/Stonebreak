@@ -66,7 +66,7 @@ final class VultureHuntBehavior implements Behavior {
     private final GuardRounds rounds;
     private float shriekIn;
 
-    /** The state the flight is set up for, behind {@link VultureMind#state} by up to a tick; null to set it up afresh. */
+    /** The state the flight is set up for, behind {@link VultureMind#state()} by up to a tick; null to set it up afresh. */
     private VultureMind.State flying = VultureMind.State.ROOST;
 
     private final Vector3d perch = new Vector3d();

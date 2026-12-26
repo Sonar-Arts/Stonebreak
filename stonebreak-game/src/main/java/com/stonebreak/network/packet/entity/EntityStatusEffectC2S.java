@@ -10,7 +10,7 @@ import io.netty.buffer.ByteBuf;
  * shadow never ticks, so the effect neither expired nor reached the real mob (#339). The
  * server applies it to the real entity after its own checks (effect allowed from clients,
  * the player's class, range from the server's position, clamped duration/magnitude, rate);
- * the result reaches every client through {@code EntityStatusS2C}.
+ * the result reaches every client with the entity's status field.
  *
  * @param effectId  {@code StatusEffectBits.wireId} of the effect
  * @param duration  seconds (server-clamped per effect)

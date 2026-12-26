@@ -56,11 +56,13 @@ public final class CloudUniforms {
      * apart. GL guarantees at least 48 units in all, however few a single stage may use.
      */
     static final int CLOUD_CELLS_TEXTURE_UNIT = 40;
+    /** Unit the march reads the key light by height on while the clouds draw ({@link CloudMaps#sunlight(float[])}). */
+    static final int SUNLIGHT_TEXTURE_UNIT = 30;
     static final int SITE_CACHE_D_TEXTURE_UNIT = 41;
     /** Unit of the cloud map's second texture (42 is the water's scene colour, 43 and 44 the light volume). */
     static final int CLOUD_MAP_LIFE_TEXTURE_UNIT = 45;
     /** Blocks per wrap of {@code u_cloudOffset} (and of the cloud map). */
-    public static final int MAP_PERIOD_BLOCKS = CloudMap.PERIOD_BLOCKS;
+    public static final int MAP_PERIOD_BLOCKS = CloudMaps.PERIOD_BLOCKS;
 
     /** Altitude the shadow lookup projects sun rays to: the heart of the cumulus layer. */
     private static final float SHADOW_Y = CloudType.CUMULUS.baseY + 16f;
@@ -180,14 +182,13 @@ public final class CloudUniforms {
                 && lightVolumeKey.dot(sunDir) > 0.9998f;
     }
 
-    void prepare(int mapTexture, int weatherTexture, int terrainTexture, int terrainFlowTexture, int cellsTexture,
-                 double renderToCloudX, double renderToCloudZ, double renderToWorldX, double renderToWorldZ,
+    void prepare(CloudMaps maps, double renderToCloudX, double renderToCloudZ, double renderToWorldX, double renderToWorldZ,
                  Vector3f sunDirection, boolean shadowsEnabled) {
-        this.mapTexture = mapTexture;
-        this.weatherTexture = weatherTexture;
-        this.terrainTexture = terrainTexture;
-        this.terrainFlowTexture = terrainFlowTexture;
-        this.cellsTexture = cellsTexture;
+        this.mapTexture = maps.cloudTexture();
+        this.weatherTexture = maps.weatherTexture();
+        this.terrainTexture = maps.terrainHeightTexture();
+        this.terrainFlowTexture = maps.terrainFlowTexture();
+        this.cellsTexture = maps.cellsTexture();
         // Reduced modulo the map period in double precision; the shader's cell
         // lookups wrap at the same period, so nothing it sees changes. The
         // weather and terrain maps wrap at that period too.
@@ -219,8 +220,15 @@ public final class CloudUniforms {
         glBindTexture(GL_TEXTURE_2D, texture);
     }
 
+    /** Binds a 2D texture on a unit, leaving the active unit as it was. */
+    static void bindTexture(int unit, int texture) {
+        int previous = org.lwjgl.opengl.GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        bind(unit, texture);
+        GL13.glActiveTexture(previous);
+    }
+
     private static double wrap(double blocks) {
-        return blocks - Math.floor(blocks / CloudMap.PERIOD_BLOCKS) * CloudMap.PERIOD_BLOCKS;
+        return blocks - Math.floor(blocks / CloudMaps.PERIOD_BLOCKS) * CloudMaps.PERIOD_BLOCKS;
     }
 
     /** Whether receivers get cloud shadows this frame ({@code u_cloudShadowsEnabled}). */
@@ -371,12 +379,12 @@ public final class CloudUniforms {
 
         shader.setInt("u_shapeNoise", SHAPE_NOISE_TEXTURE_UNIT);
         shader.setInt("u_detailNoise", DETAIL_NOISE_TEXTURE_UNIT);
-        shader.setFloat("u_shapeTile", CloudNoiseTextures.SHAPE_TILE_BLOCKS);
-        shader.setFloat("u_detailTile", CloudNoiseTextures.DETAIL_TILE_BLOCKS);
+        shader.setFloat("u_shapeTile", CloudMaps.SHAPE_TILE_BLOCKS);
+        shader.setFloat("u_detailTile", CloudMaps.DETAIL_TILE_BLOCKS);
         shader.setFloat("u_shapeRise", shapeRise);
         shader.setFloat("u_detailRise", detailRise);
         shader.setInt("u_curlNoise", CURL_NOISE_TEXTURE_UNIT);
-        shader.setFloat("u_curlTile", CloudNoiseTextures.CURL_TILE_BLOCKS);
+        shader.setFloat("u_curlTile", CloudMaps.CURL_TILE_BLOCKS);
         shader.setVec2("u_cloudWindDir", WIND_DIR);
         shader.setVec3("u_windFrame", WIND_FRAME);
         // The site cache is off unless CloudSiteCache.applyTo turns it on (the march); its samplers still get

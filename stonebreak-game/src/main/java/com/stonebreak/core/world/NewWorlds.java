@@ -37,12 +37,6 @@ public final class NewWorlds {
             climateLayout = ClimateLayout.orDefault(climateLayout);
             spawn = spawn == null ? new Vector3d(0, 100, 0) : spawn;
         }
-
-        /** Options of a world with the default climate layout. */
-        public Options(String name, long seed, TerrainGeneratorType generator, TerrainScalePreset scale,
-                       Vector3d spawn, boolean explicitSpawn) {
-            this(name, seed, generator, scale, ClimateLayout.DEFAULT, spawn, explicitSpawn);
-        }
     }
 
     /** True when the world folder already holds a {@code world.json}. */

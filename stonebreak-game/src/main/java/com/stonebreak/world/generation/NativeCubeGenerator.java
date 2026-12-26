@@ -298,7 +298,7 @@ public final class NativeCubeGenerator implements AutoCloseable {
         /**
          * {@link Kind#STANDARD}: the world's Standard shape ({@link StandardShapeVersion#number()}, native
          * {@code standard_shape}); 1 = the 2026-11-01 shape. Shape 2 also needs its curve in {@link #curveRates} /
-         * {@link #curveKnots} ({@code scale.heightCurve(V2)}): see {@link NativeTerrain#config}.
+         * {@link #curveKnots} ({@code scale.heightCurve(V2)}): see {@code NativeTerrain.config}.
          */
         public int standardShape = 1;
         /** Height-curve rates / knots to send instead of the scale's v1 ones (null = {@code scale.curveRates()}). */
@@ -329,8 +329,8 @@ public final class NativeCubeGenerator implements AutoCloseable {
     private static final boolean AVAILABLE;
     private static final String UNAVAILABLE_REASON;
     private static final Path LIBRARY_PATH;
-    private static MethodHandle CONFIG_DEFAULTS, CREATE, DESTROY, LAST_ERROR, GENERATE_CUBE, SAMPLE_COLUMNS,
-        SAMPLE_OPENINGS, SAMPLE_OPENINGS_WATER, PROBE_TREES, QUERY_COLUMN, COLUMN_CARVE, COLUMN_SURFACE,
+    private static MethodHandle CONFIG_DEFAULTS, CREATE, DESTROY, LAST_ERROR, SAMPLE_COLUMNS,
+        SAMPLE_OPENINGS, SAMPLE_OPENINGS_WATER, PROBE_TREES, QUERY_COLUMN, COLUMN_SURFACE,
         REGISTER_ROCK_BANK, STANDARD_SHAPE_MAX, PREVIEW_COLUMN;
 
     static {
@@ -377,7 +377,6 @@ public final class NativeCubeGenerator implements AutoCloseable {
         CREATE = down(l, "sbw_cv_generator_create", FunctionDescriptor.of(A, A));
         DESTROY = down(l, "sbw_cv_generator_destroy", FunctionDescriptor.ofVoid(A));
         LAST_ERROR = down(l, "sbw_last_error", FunctionDescriptor.of(A));
-        GENERATE_CUBE = down(l, "sbw_generate_cube", FunctionDescriptor.of(I, A, J, J, J, A, A));
         COLUMN_SURFACE = down(l, "sbw_column_surface", FunctionDescriptor.of(I, A, J, J, A, A));
         SAMPLE_COLUMNS = down(l, "sbw_sample_columns", FunctionDescriptor.of(I, A, J, J, I, I, I, A, A, A, A));
         SAMPLE_OPENINGS = down(l, "sbw_sample_cell_openings", FunctionDescriptor.of(I, A, J, J, I, I, A, A, A));
@@ -399,7 +398,6 @@ public final class NativeCubeGenerator implements AutoCloseable {
         PREVIEW_COLUMN = l.find("sbw_preview_column")
             .map(s -> LINKER.downcallHandle(s, FunctionDescriptor.of(I, A, J, J, I, A, A)))
             .orElse(null);
-        COLUMN_CARVE = down(l, "sbw_column_carve", FunctionDescriptor.of(I, A, J, J, A, A));
     }
 
     /** The highest Standard shape the loaded library generates (1 for a library older than shape 2). */
@@ -422,10 +420,6 @@ public final class NativeCubeGenerator implements AutoCloseable {
     /** Why {@link #isAvailable()} is false (null when it is true). */
     public static String unavailableReason() {
         return UNAVAILABLE_REASON;
-    }
-
-    public static Path libraryPath() {
-        return LIBRARY_PATH;
     }
 
     private static final java.util.Set<Integer> REGISTERED_BANKS = new java.util.HashSet<>();
@@ -658,43 +652,6 @@ public final class NativeCubeGenerator implements AutoCloseable {
         }
     }
 
-    /**
-     * One cube into {@code ids[32768]} (CV_CELL_INDEX order) and optional layers (8 slots, nulls
-     * allowed). Returns 1 written, 0 uniform ({@code ids[0]} only), negative on failure. For tools and
-     * tests; the engine calls the table directly.
-     */
-    public int generateCube(long cx, long cy, long cz, short[] ids, short[][] layers) {
-        enter();
-        try (Arena a = Arena.ofConfined()) {
-            MemorySegment idSeg = a.allocate(ValueLayout.JAVA_SHORT, 32768);
-            MemorySegment layerTable = MemorySegment.NULL;
-            MemorySegment[] layerSegs = new MemorySegment[8];
-            if (layers != null) {
-                layerTable = a.allocate(ValueLayout.ADDRESS, 8);
-                for (int i = 0; i < 8 && i < layers.length; i++) {
-                    if (layers[i] != null) {
-                        layerSegs[i] = a.allocate(ValueLayout.JAVA_SHORT, 32768);
-                        layerTable.setAtIndex(ValueLayout.ADDRESS, i, layerSegs[i]);
-                    }
-                }
-            }
-            int r = (int) GENERATE_CUBE.invokeExact(generator, cx, cy, cz, idSeg, layerTable);
-            if (r >= 0) {
-                MemorySegment.copy(idSeg, ValueLayout.JAVA_SHORT, 0, ids, 0, r == 0 ? 1 : 32768);
-                for (int i = 0; i < 8 && layers != null && i < layers.length; i++) {
-                    if (layerSegs[i] != null && r == 1) {
-                        MemorySegment.copy(layerSegs[i], ValueLayout.JAVA_SHORT, 0, layers[i], 0, 32768);
-                    }
-                }
-            }
-            return r;
-        } catch (Throwable t) {
-            throw new IllegalStateException(t);
-        } finally {
-            exit();
-        }
-    }
-
     /** Never-generated surface of column cube (cx, cz): sky[1024], top[1024]; false when unknown. */
     public boolean columnSurface(long cx, long cz, long[] sky, long[] top) {
         enter();
@@ -873,24 +830,6 @@ public final class NativeCubeGenerator implements AutoCloseable {
                 o.get(ValueLayout.JAVA_INT, 8), o.get(ValueLayout.JAVA_INT, 12), o.get(ValueLayout.JAVA_INT, 16),
                 o.get(ValueLayout.JAVA_INT, 20), o.get(ValueLayout.JAVA_INT, 24), o.get(ValueLayout.JAVA_INT, 28),
                 o.get(ValueLayout.JAVA_FLOAT, 32), o.get(ValueLayout.JAVA_FLOAT, 36));
-        } catch (RuntimeException e) {
-            throw e;
-        } catch (Throwable t) {
-            throw new IllegalStateException(t);
-        } finally {
-            exit();
-        }
-    }
-
-    /** Carved surface of a column cube: heights[1024] and carved flags[1024] ([lz * 32 + lx]). */
-    public void columnCarve(long cx, long cz, int[] outCarvedHeight, byte[] outCarved) {
-        enter();
-        try (Arena a = Arena.ofConfined()) {
-            MemorySegment h = a.allocate(ValueLayout.JAVA_INT, 1024), c = a.allocate(ValueLayout.JAVA_BYTE, 1024);
-            int r = (int) COLUMN_CARVE.invokeExact(generator, cx, cz, h, c);
-            check(r, "sbw_column_carve");
-            MemorySegment.copy(h, ValueLayout.JAVA_INT, 0, outCarvedHeight, 0, 1024);
-            MemorySegment.copy(c, ValueLayout.JAVA_BYTE, 0, outCarved, 0, 1024);
         } catch (RuntimeException e) {
             throw e;
         } catch (Throwable t) {

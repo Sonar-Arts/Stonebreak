@@ -54,12 +54,6 @@ public final class LightOrbFollow {
         return position;
     }
 
-    /** Puts the orb at {@code at}, at rest. */
-    public void reset(Vector3dc at) {
-        position.set(at);
-        velocity.zero();
-    }
-
     /**
      * Advances the orb {@code dt} seconds toward its spot by the caster's {@code eye} looking along {@code look}
      * (any length); {@code solid} may be null (no walls).

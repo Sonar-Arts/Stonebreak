@@ -1,7 +1,6 @@
 package com.stonebreak.mobs.entities;
 
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.rendering.Renderer;
 import com.stonebreak.world.World;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
@@ -110,11 +109,6 @@ public class FishingBobber extends Entity {
     }
 
     @Override
-    public void render(Renderer renderer) {
-        // Rendered externally by EntityRenderer
-    }
-
-    @Override
     public EntityType getType() {
         return EntityType.BOBBER;
     }
@@ -134,7 +128,7 @@ public class FishingBobber extends Entity {
 
     // ─── Replication (#341: the bobber is a server entity; clients hold shadows) ─────────
 
-    /** Visual states replicated through {@code EntityAnimS2C}: in flight or on land, floating, biting. */
+    /** Replicated visual states: in flight or on land, floating, biting. */
     static final String STATE_CAST = "cast";
     static final String STATE_FLOAT = "float";
     static final String STATE_BITE = "bite";

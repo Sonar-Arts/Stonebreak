@@ -112,9 +112,6 @@ public class StealthController {
     /** True while the post-break re-entry cooldown is draining. */
     public boolean isReentryCoolingDown() { return state == State.BROKEN; }
 
-    /** True when {@link #toggle} can turn stealth on (not mid-cooldown). */
-    public boolean canToggle() { return state != State.BROKEN; }
-
     /**
      * Remaining fraction of the re-entry cooldown in [0,1]: 1 right after a break, draining to 0
      * when stealth can be re-entered. Drives the depleting HUD cooldown bar. 0 when not cooling down.

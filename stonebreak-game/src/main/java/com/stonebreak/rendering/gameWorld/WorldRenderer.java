@@ -4,6 +4,8 @@ package com.stonebreak.rendering.gameWorld;
 import java.util.*;
 
 // JOML Math Library
+import com.openmason.engine.voxel.terrain.TerrainCubes;
+import com.stonebreak.rendering.gameWorld.regions.NearTerrain;
 import com.stonebreak.world.operations.WorldConfiguration;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -13,28 +15,30 @@ import org.lwjgl.opengl.GL13;
 
 // LWJGL OpenGL Static Imports
 import static org.lwjgl.opengl.GL11.*;
+import static org.lwjgl.opengl.GL30.GL_DRAW_FRAMEBUFFER_BINDING;
 
 // Project Imports
 import com.stonebreak.core.Game;
 import com.stonebreak.core.GameState;
+import com.stonebreak.core.dev.Perf;
 import com.stonebreak.player.Player;
+import com.openmason.engine.rendering.frame.FrameGraph;
 import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.stonebreak.rendering.models.blocks.AnimatedBlockRenderer;
 import com.stonebreak.rendering.models.blocks.BlockRenderer;
 import com.stonebreak.rendering.models.entities.EntityRenderer;
 import com.stonebreak.rendering.models.entities.DropRenderer;
 import com.stonebreak.rendering.textures.BlockTextureArray;
+import com.openmason.engine.atmosphere.SkyModel;
 import com.openmason.engine.rendering.sky.SkyParams;
 import com.openmason.engine.rendering.sky.SkyRenderer;
 import com.stonebreak.rendering.lighting.SkyLight;
 import com.stonebreak.rendering.gameWorld.clouds.CloudRenderer;
 import com.stonebreak.rendering.gameWorld.fog.AtmosphereFog;
 import com.stonebreak.rendering.gameWorld.fog.AtmosphereLook;
-import com.stonebreak.rendering.gameWorld.fog.SunsetFog;
 import com.stonebreak.rendering.gameWorld.clouds.CloudsInFront;
 import com.stonebreak.rendering.gameWorld.weather.LightningRenderer;
 import com.stonebreak.rendering.gameWorld.weather.PrecipitationFog;
-import com.stonebreak.rendering.gameWorld.weather.PrecipitationBench;
 import com.stonebreak.rendering.gameWorld.weather.PrecipitationFx;
 import com.stonebreak.rendering.gameWorld.weather.PrecipitationRenderer;
 import com.stonebreak.rendering.gameWorld.weather.WeatherEffects;
@@ -67,8 +71,9 @@ public class WorldRenderer {
     /** This frame's fog for every pass: the engine's fog block (OpenMason #125). */
     private final AtmosphereFog atmosphereFog;
     private final com.stonebreak.rendering.gameWorld.fog.GroundFog groundFog;
-    /** The point the sky turns about ({@link com.stonebreak.world.TimeOfDay#celestialPole}). */
-    private static final Vector3f CELESTIAL_POLE = com.stonebreak.world.TimeOfDay.celestialPole();
+    /** The sky a frame without a world clock is drawn under. */
+    private static final com.stonebreak.world.TimeOfDay NOON =
+            new com.stonebreak.world.TimeOfDay(com.stonebreak.world.TimeOfDay.NOON);
     /** How much a full lightning flash adds to the scene's ambient light. */
     private static final float LIGHTNING_AMBIENT = 0.6f;
     private final WeatherEffects weatherEffects =
@@ -79,6 +84,8 @@ public class WorldRenderer {
     private final com.stonebreak.rendering.gameWorld.water.UnderwaterRenderer underwaterRenderer;
     private final com.stonebreak.rendering.gameWorld.water.WaterSurface waterSurface =
             new com.stonebreak.rendering.gameWorld.water.WaterSurface();
+    private final com.stonebreak.rendering.gameWorld.shadow.ShadowCasters shadowCasters =
+            new com.stonebreak.rendering.gameWorld.shadow.ShadowCasters();
     private final com.stonebreak.rendering.gameWorld.shadow.ShadowMapRenderer shadowMapRenderer;
     private final com.stonebreak.rendering.gameWorld.shadow.TorchShadowRenderer torchShadowRenderer;
     private final com.stonebreak.rendering.lighting.TorchIndirectLighting torchIndirectLighting =
@@ -90,8 +97,10 @@ public class WorldRenderer {
      * shadow, 2 = no sun cascades, 4 = no torch lights, 8 = texture only. Wrong pictures on purpose; 0 = normal.
      */
     private static final int DEBUG_SHADE = Integer.getInteger("stonebreak.debugShade", 0);
+    private final com.stonebreak.rendering.gameWorld.fastlod.LodDepthPass lodDepthPass =
+            new com.stonebreak.rendering.gameWorld.fastlod.LodDepthPass();
     private final com.stonebreak.rendering.gameWorld.fastlod.OctreeLodRenderer octreeLodRenderer =
-            new com.stonebreak.rendering.gameWorld.fastlod.OctreeLodRenderer();
+            new com.stonebreak.rendering.gameWorld.fastlod.OctreeLodRenderer(lodDepthPass);
     // Shared region arenas for FastLOD nodes (multidraw batching); created
     // lazily on the GL thread once region rendering is known to be enabled.
     private com.stonebreak.rendering.gameWorld.fastlod.FastLodRegionBatcher lodRegionBatcher;
@@ -99,18 +108,21 @@ public class WorldRenderer {
     private final com.stonebreak.rendering.models.entities.FishingLineRenderer fishingLineRenderer;
     private final com.stonebreak.rendering.gameWorld.effects.WorldEffectsRenderer effectsRenderer;
     /** Open Mason FX (Stonebreak#436): simulation, ambient FX and the particle draw around the water pass. */
-    private final com.stonebreak.rendering.gameWorld.particles.ParticlePass particlePass;
+    private com.stonebreak.rendering.gameWorld.particles.ParticlePass particlePass;
     /** The first-person FX projection this frame ({@code FirstPersonPose.trueToDrawn}). */
     private final org.joml.Matrix4f firstPersonFxProjection = new org.joml.Matrix4f();
     /** Near rain and snow as FX particles (the lanes keep the far ring); {@code -Dstonebreak.rain=lanes} = A/B. */
-    private final PrecipitationFx precipitationFx;
+    private PrecipitationFx precipitationFx;
 
-    /** The camera pass's cube set: visibility walk + back-to-front lists (Phase 5). */
-    private final CubeVisibility cubeVisibility = new CubeVisibility();
-    /** Fog-coloured boxes for visible cubes that are not loaded yet. */
-    private final CubeProxyRenderer proxyRenderer = new CubeProxyRenderer();
+    /** Stand-in boxes drawn last frame (F3). */
+    private int proxiesDrawn;
     /** The engine post stack the frame draws into (ambient capture + AO, OpenMason #127); null in tests. */
     private com.openmason.engine.rendering.postfx.PostProcessingPipeline postPipeline;
+    /** The frame's passes in order, their shared scene copies and the GL state between them (OpenMason #132). */
+    private final FrameGraph passes = new FrameGraph();
+    /** What this frame's passes share. */
+    private final WorldFrame frame = new WorldFrame();
+    private final int[] viewport = new int[4];
     /** Render-space camera clip matrix of this frame. */
     private final Matrix4f cameraViewProj = new Matrix4f();
     private final List<com.stonebreak.rendering.gameWorld.water.WaterRenderer.LodWaterNode> reusableLodWater = new ArrayList<>();
@@ -138,7 +150,7 @@ public class WorldRenderer {
         this.precipitationRenderer = new PrecipitationRenderer();
         this.lightningRenderer = new LightningRenderer();
         this.shadowMapRenderer =
-                new com.stonebreak.rendering.gameWorld.shadow.ShadowMapRenderer(projectionMatrix, blockTextureArray);
+                new com.stonebreak.rendering.gameWorld.shadow.ShadowMapRenderer(projectionMatrix, blockTextureArray, shadowCasters);
         if (entityRenderer != null) {
             entityRenderer.setShadowMapRenderer(shadowMapRenderer);
             entityRenderer.setGroundFog(groundFog);
@@ -146,16 +158,25 @@ public class WorldRenderer {
         if (animatedBlockRenderer != null) {
             animatedBlockRenderer.setShadowMapRenderer(shadowMapRenderer);
         }
-        this.torchShadowRenderer = new com.stonebreak.rendering.gameWorld.shadow.TorchShadowRenderer(blockTextureArray);
-        this.lodRenderPass = new FastLodRenderPass();
+        this.torchShadowRenderer = new com.stonebreak.rendering.gameWorld.shadow.TorchShadowRenderer(blockTextureArray,
+                shadowCasters);
+        this.lodRenderPass = new FastLodRenderPass(lodDepthPass);
         this.fishingLineRenderer = new com.stonebreak.rendering.models.entities.FishingLineRenderer(shaderProgram, projectionMatrix);
         this.waterRenderer = new com.stonebreak.rendering.gameWorld.water.WaterRenderer();
         this.waterRenderer.setOctreeLod(octreeLodRenderer);
         this.underwaterRenderer = new com.stonebreak.rendering.gameWorld.water.UnderwaterRenderer();
         this.effectsRenderer = new com.stonebreak.rendering.gameWorld.effects.WorldEffectsRenderer(
                 shaderProgram, projectionMatrix, entityRenderer);
-        this.particlePass = new com.stonebreak.rendering.gameWorld.particles.ParticlePass(precipitationFog, cloudRenderer);
+        this.particlePass = new com.stonebreak.rendering.gameWorld.particles.ParticlePass(cloudRenderer);
         this.precipitationFx = new PrecipitationFx(particlePass);
+        declarePasses();
+    }
+
+    /** Hot reload: starts every FX over from the library as it is now. GL thread. */
+    public void restartFx() {
+        particlePass.close();
+        particlePass = new com.stonebreak.rendering.gameWorld.particles.ParticlePass(cloudRenderer);
+        precipitationFx = new PrecipitationFx(particlePass);
     }
     
     /**
@@ -201,41 +222,166 @@ public class WorldRenderer {
         atmosphereFog.setToneMapper(toneMapper);
     }
 
+    /**
+     * The frame's passes in draw order, run by the engine's frame graph (OpenMason #132). Every pass starts from the
+     * graph's baseline GL state (no program, no vertex array, blending off, depth test and writes on) with the scene
+     * target bound, so each binds what it draws with; texture bindings carry over from pass to pass. Passes that need
+     * the scene behind them ask the graph for its shared depth / colour copy. {@link com.stonebreak.rendering.Renderer} appends the post stack.
+     */
+    private void declarePasses() {
+        final int depth = FrameGraph.DEPTH, color = FrameGraph.COLOR, both = FrameGraph.DEPTH | FrameGraph.COLOR;
+        final int none = FrameGraph.NONE;
+
+        // The battle stage replaces the whole world frame.
+        passes.add("battle_scene", none, both, () -> !frame.inWorld(), pass -> drawBattleScene());
+        passes.add("battle_particles", depth, color, () -> !frame.inWorld(), this::drawBattleParticles);
+
+        // Offscreen: shadow maps, then everything the receivers of light, cloud shadow and fog read.
+        passes.add("shadows", none, none, frame::inWorld, pass -> drawShadows());
+        passes.add("atmosphere", none, none, frame::inWorld, pass -> prepareAtmosphere());
+
+        // Opaque: sky, near terrain, far terrain, the screen passes over them, then everything that fogs itself.
+        passes.add("sky", none, color, frame::inWorld, pass -> drawSky());
+        passes.add("terrain", none, both, frame::inWorld, pass -> drawTerrain());
+        passes.add("lod", none, both, frame::inWorld, pass -> drawLod());
+        // Over the terrain's captured ambient light, before the ground fog fogs it and before anything reads the
+        // scene back (water, translucents).
+        passes.add("ambient_occlusion", none, color, () -> frame.inWorld() && ambientOcclusion(),
+                pass -> postPipeline.applyAmbientOcclusion(projectionMatrix));
+        // The Shade's ground fog over the sky and the opaque terrain, once per pixel from the depth;
+        // everything drawn from here on fogs itself.
+        passes.add("ground_fog", depth, color, () -> frame.inWorld() && groundFog.enabled(),
+                pass -> groundFog.renderScreen(pass, projectionMatrix, frame.player.getViewMatrix(),
+                        frame.player.getRenderPosition(new Vector3f())));
+        // After opaque blocks but before the water, which blends over them.
+        passes.add("entities", none, both, frame::inWorld, pass -> drawEntities());
+
+        // Volumetric clouds draw after the opaque world but BEFORE anything translucent: the raymarch stops at the
+        // scene depth, and glass/ice write depth, so marching after them hid every cloud behind a window. Here they
+        // march to opaque depth (clouds behind mountains stay hidden, clouds below a high camera cover the terrain
+        // under them) and glass blends over them. Water, drawn later, fades itself out under the cloud in front of
+        // it (WaterRenderer). Not underwater, for the same reason the sky is skipped there: clouds are never fogged,
+        // and they would draw into exactly the gaps that have no water in front of them - the unloaded horizon.
+        // Bolts write depth before the clouds march, so cloud in front of a bolt hides it and cloud behind it
+        // doesn't paint over it.
+        passes.add("lightning", none, both, frame::aboveWater, this::drawLightning);
+        passes.add("clouds", depth, color, frame::aboveWater, this::drawClouds);
+
+        // Translucent solids (ice, glass) write depth, so whatever draws after them is hidden behind them. Above
+        // water they go AFTER the water pass: water behind a window or under lake ice is drawn first and the glass
+        // or ice blends over it (drawn before, the water was depth-rejected - invisible through glass, and ice
+        // showed the bare lakebed). Underwater the ice lies beyond the water surface, so there it goes first and
+        // the water blends over it.
+        passes.add("translucent_underwater", none, both, frame::underwater, pass -> renderTranslucentSolids(true));
+        // Transparent drops and the crack overlay draw BEFORE water: the water pass leaves its nearest surface in
+        // the depth buffer (to self-occlude - no water visible through water), so anything drawn after it is hidden
+        // behind that surface. Neither writes depth.
+        passes.add("overlays", none, color, frame::inWorld, pass -> drawOverlays());
+
+        // FX beyond the water surface (under it, seen from above) draw before the water so it blends over them; the
+        // camera's side draws after it. Soft particles read the depth of the scene behind them.
+        passes.add("particles_behind", depth, color, frame::inWorld, this::drawParticlesBehind);
+        // The nearest water surface stays in the depth buffer, so later passes (fire bolts, particles) are occluded
+        // by water in front of them - physically correct compositing.
+        passes.add("water", both, both, frame::inWorld, this::drawWater);
+        passes.add("particles_front", none, color, frame::inWorld, pass -> drawParticlesFront());
+        // Rain and snow fall below the clouds and in front of them. Before glass and ice: those write depth, so
+        // rain drawn after them vanished behind every window; drawn first, it shows through them, tinted by them.
+        // (Rain in front of a pane takes the pane's faint tint too.)
+        passes.add("precipitation", none, color, () -> frame.aboveWater() && cloudRenderer.mapsReady(),
+                pass -> drawPrecipitation());
+        passes.add("translucent", none, both, frame::aboveWater, pass -> drawTranslucentAboveWater());
+
+        // Ability and player VFX go after the water: effects in front of water draw over it, effects behind a water
+        // surface are occluded by it, and opaque blocks in front still occlude them.
+        passes.add("effects", none, both, frame::inWorld, pass -> effectsRenderer.renderAll(frame.player));
+        // Underwater, the whole frame is seen through the water between it and the eye: extinction and in-scattered
+        // daylight by distance and depth, caustics on the bed, sun shafts. Before the arm, which is at the eye.
+        passes.add("underwater", both, color, frame::underwater, this::drawUnderwater);
+        // The player's arm or body, last, to appear in front of entities.
+        passes.add("view_model", none, both, pass -> renderPlayerArm(frame.player));
+
+        passes.setListener(new FrameGraph.Listener() {
+            @Override
+            public void before(String pass) {
+                if (Perf.pass() != null) Perf.pass().before(pass);
+            }
+
+            @Override
+            public void after(String pass) {
+                if (Perf.pass() != null) Perf.pass().after(pass);
+                checkGLError(pass);
+            }
+        });
+    }
+
+    /** The world frame's passes, for a host that adds its own at a named point ({@link FrameGraph#insertAfter}). */
+    public FrameGraph passes() {
+        return passes;
+    }
+
+    /** Draws the frame into the bound framebuffer and its viewport; leaves GL in the graph's baseline state. */
     public void renderWorld(World world, Player player, float totalTime) {
         // First person (#462): the arms' pose for this frame, before the lights, the rod line and the staff read it.
         updateFirstPersonPose(player);
-        var battle = com.stonebreak.battletest.BattleTestSession.current();
-        if (battle != null) {
-            shadowMapRenderer.suspend();
-            torchShadowRenderer.suspend();
-            torchIndirectLighting.suspend();
-            com.stonebreak.rendering.lighting.DynamicLights.update(
-                    world, player, player.getCamera().getPosition(), totalTime);
-            particlePass.update(world, player, totalTime);
-            // No sky, weather or water in a scene: drop what the last world frame left of them.
-            cloudRenderer.skipFrame();
-            atmosphereFog.clear(player.getRenderPosition(new Vector3f()));
-            // The arena scene mesh is baked in ABSOLUTE world coordinates (arena.json and the
-            // authored OMO), so it must not be drawn through the RenderOrigin-rebased view matrix
-            // the rest of the frame uses: as soon as the camera leaves the origin's 64-block cell —
-            // which the battle camera does the moment a shot sits at negative x or z — the whole
-            // arena is drawn a grid step away from the actors, which the SBE path rebases correctly.
-            // The arena lives within a few tens of blocks of world zero, so the absolute matrix
-            // costs no precision here.
-            battleRenderer.render(battle.mesh(), projectionMatrix,
-                    player.getCamera().getAbsoluteViewMatrix(),
-                    player.getCamera().getPosition(), totalTime);
-            battleWasRendered = true;
-            renderEntities(player);
-            renderAnimatedBlocks(world, player, totalTime);
-            com.stonebreak.battle.stage.BattleActors.renderIfActive(entityRenderer, projectionMatrix, player.getViewMatrix());
-            effectsRenderer.renderAll(player);
-            particlePass.drawBehind(player, projectionMatrix, 1f, false, SCENE_FOG_COLOR, 0f, 0f,
-                    WorldConfiguration.MIN_Y);
-            particlePass.drawFront();
-            renderPlayerArm(player);
-            return;
+        frame.begin(world, player, totalTime, com.stonebreak.battletest.BattleTestSession.current());
+        if (frame.battle != null) {
+            prepareBattle();
+        } else {
+            Perf.begin("prepare");
+            prepareWorld();
+            Perf.end("prepare");
         }
+        int target = glGetInteger(GL_DRAW_FRAMEBUFFER_BINDING);
+        glGetIntegerv(GL_VIEWPORT, viewport);
+        passes.render(target, viewport[0], viewport[1], viewport[2], viewport[3]);
+    }
+
+    // ---- The battle stage ----
+
+    private void prepareBattle() {
+        shadowMapRenderer.suspend();
+        torchShadowRenderer.suspend();
+        torchIndirectLighting.suspend();
+        com.stonebreak.rendering.lighting.DynamicLights.update(
+                frame.world, frame.player, frame.cameraPos, frame.totalTime);
+        particlePass.update(frame.world, frame.player, frame.totalTime);
+        // No sky, weather or water in a scene: drop what the last world frame left of them.
+        cloudRenderer.skipFrame();
+        atmosphereFog.clear(frame.player.getRenderPosition(new Vector3f()));
+        battleWasRendered = true;
+    }
+
+    private void drawBattleScene() {
+        Player player = frame.player;
+        // The arena scene mesh is baked in ABSOLUTE world coordinates (arena.json and the
+        // authored OMO), so it must not be drawn through the RenderOrigin-rebased view matrix
+        // the rest of the frame uses: as soon as the camera leaves the origin's 64-block cell —
+        // which the battle camera does the moment a shot sits at negative x or z — the whole
+        // arena is drawn a grid step away from the actors, which the SBE path rebases correctly.
+        // The arena lives within a few tens of blocks of world zero, so the absolute matrix
+        // costs no precision here.
+        battleRenderer.render(frame.battle.mesh(), projectionMatrix,
+                player.getCamera().getAbsoluteViewMatrix(),
+                player.getCamera().getPosition(), frame.totalTime);
+        renderEntities(player);
+        renderAnimatedBlocks(frame.world, player, frame.totalTime);
+        com.stonebreak.battle.stage.BattleActors.renderIfActive(entityRenderer, projectionMatrix, player.getViewMatrix());
+        effectsRenderer.renderAll(player);
+    }
+
+    private void drawBattleParticles(FrameGraph.Pass pass) {
+        particlePass.drawBehind(pass, frame.player, projectionMatrix, 1f, false, SCENE_FOG_COLOR, 0f, 0f,
+                WorldConfiguration.MIN_Y);
+        particlePass.drawFront();
+    }
+
+    // ---- The world ----
+
+    /** The CPU half of the frame that every pass depends on: lights, FX step, weather, sky colours, terrain events. */
+    private void prepareWorld() {
+        World world = frame.world;
+        Player player = frame.player;
         if (battleWasRendered) {
             battleRenderer.close();
             battleWasRendered = false;
@@ -248,168 +394,129 @@ public class WorldRenderer {
 
         // Clear any pending OpenGL errors from previous operations
         clearPendingGLErrors();
-        checkGLError("After clearing pending errors");
 
         // Gather this frame's dynamic point lights (placed + held torches, other players'
         // included) once; the world, water and entity shaders all read the same set.
         com.stonebreak.rendering.lighting.DynamicLights.update(
-                world, player, player.getCamera().getPosition(), totalTime, collectRemotePlayers());
-        PrecipitationBench bench = PrecipitationBench.get();
-        if (bench != null) bench.beginFrame();
+                world, player, frame.cameraPos, frame.totalTime, collectRemotePlayers());
         // FX step once per frame; ambient FX (torch flames, furnace smoke) follow that light selection.
-        if (bench != null) bench.begin(PrecipitationBench.Section.FX_UPDATE);
-        particlePass.update(world, player, totalTime);
-        if (bench != null) bench.end(PrecipitationBench.Section.FX_UPDATE);
+        Perf.begin("prepare.fx");
+        particlePass.update(world, player, frame.totalTime);
+        Perf.end("prepare.fx");
 
-        // Get time of day system for lighting. The engine sky/cloud renderers are decoupled
-        // from TimeOfDay, so resolve the values they need here (static fallback when absent).
-        com.stonebreak.world.TimeOfDay timeOfDay = Game.getTimeOfDay();
+        resolveLight();
+
+        // Cube terrain: this world's stream events feed the terrain pass (idempotent attach), which closes
+        // the last frame before this one's first draws. The FastLOD handover
+        // hides detail cubes of non-READY columns whenever the LOD is there to cover them.
+        com.stonebreak.rendering.gameWorld.regions.CubeTerrain.attach(world);
+        if (NearTerrain.isEnabled()) {
+            NearTerrain near = NearTerrain.getInstance();
+            near.beginFrame();
+            near.setHandover(lodHandoverActive(world));
+        }
+    }
+
+    /** This frame's sun or moon, sky, ambient light and horizon colours, with the weather over them. */
+    private void resolveLight() {
+        com.stonebreak.world.TimeOfDay clock = Game.getTimeOfDay();
+        if (clock == null) clock = NOON; // no world has set one yet
         // Weather first: it dims the ambient light, greys the sky read below and
         // veils it with rain/snow fog, and lightning flashes brighten it. None of
         // it reaches past the terrain's horizon.
-        float weatherReach = horizonDistance(com.stonebreak.config.Settings.getInstance());
-        float lightningFlash = lightningRenderer.update(Game.getWeather(), world, player.getCamera().getPosition(),
-                weatherReach);
-        weatherEffects.update(Game.getWeather(), world, player.getCamera().getPosition(), totalTime,
+        frame.weatherReach = horizonDistance(com.stonebreak.config.Settings.getInstance());
+        float lightningFlash = lightningRenderer.update(Game.getWeather(), frame.world, frame.player.getCamera().getPosition(),
+                frame.weatherReach);
+        weatherEffects.update(Game.getWeather(), frame.world, frame.player.getCamera().getPosition(), frame.totalTime,
                 LIGHTNING_AMBIENT * lightningFlash);
-        Vector3f sunDirection;
-        Vector3f skyColor;
-        float ambientLightLevel;
-        // The light that lights faces and casts shadows: the sun, or the moon at night.
-        Vector3f keyDirection;
-        SkyParams skyParams;
-        SkyLight sky = timeOfDay != null ? SkyLight.of(timeOfDay) : null;
-        // The distance fog away from any sunset gold, and the gold at the horizon.
-        Vector3f clearFogColor;
-        Vector3f horizonGold = new Vector3f();
-        float sunsetCoverage = -1f;
-        // The Earth's shadow on the land opposite the sun, and the sun's aureole toward it.
-        Vector3f earthShadow = new Vector3f();
-        float earthShadowHeight = 0f, twilightBand = 0f;
-        Vector3f sunAureole = new Vector3f();
-        float seaHorizon = SunsetFog.seaHorizon((float) player.getCamera().getPosition().y, weatherReach);
-        if (sky != null) {
-            sunDirection = sky.sunDir();
-            keyDirection = sky.keyDir();
-            skyColor = weatherEffects.tintSky(sky.skyColor(), new Vector3f());
-            clearFogColor = weatherEffects.tintSky(
-                    new Vector3f(sky.clearZenith()).lerp(sky.clearHorizon(), 0.5f), new Vector3f());
-            weatherEffects.tintSky(sky.sunsetColor(), horizonGold);
-            sunsetCoverage = sky.sunsetCoverage();
-            // Overcast hides the sun and the twilight bands it casts on the sky.
-            float clear = 1f - weatherEffects.storminess();
-            weatherEffects.tintSky(sky.earthShadowColor(), earthShadow);
-            earthShadowHeight = sky.earthShadowHeight();
-            twilightBand = sky.twilightBand() * clear;
-            // Bloom off: no painted glow round the sun, on the painted sky or on the land fogged
-            // toward it. (The physical sky's glow round it is the atmosphere's Mie scattering.)
-            float aureole = com.stonebreak.config.Settings.getInstance().isBloomActive() ? 1f : 0f;
-            SunsetFog.sunAureole(sky, clear * aureole, seaHorizon, sunAureole);
-            weatherEffects.updateFogColor(sky);
-            ambientLightLevel = com.stonebreak.rendering.lighting.SceneLight.ambient();
-            skyParams = new SkyParams(sunDirection, sky.moonDir(), sky.moonLight(),
-                    weatherEffects.tintSky(sky.clearZenith(), new Vector3f()), sky.daylight(), seaHorizon,
-                    CELESTIAL_POLE, com.stonebreak.world.TimeOfDay.skyAngle(timeOfDay.getNormalizedTime()),
-                    totalTime, sky.exposure(), viewAltitudeKm(player),
-                    // The hand-painted sunset, through the golden hour to the blue hour.
-                    SkyLight.paintedSky(sunDirection),
-                    weatherEffects.tintSky(sky.clearHorizon(), new Vector3f()),
-                    weatherEffects.tintSky(sky.sunsetColor(), new Vector3f()), sky.sunsetCoverage(),
-                    new Vector3f(sky.sunGlow()).mul(clear), sky.sunColor(),
-                    earthShadow, earthShadowHeight, twilightBand, sky.aerosol(), aureole);
-        } else {
-            sunDirection = new Vector3f(0.7f, 0.1f, 0.5f).normalize();
-            keyDirection = sunDirection;
-            skyColor = new Vector3f(0.53f, 0.81f, 0.92f); // Day sky
-            clearFogColor = skyColor;
-            ambientLightLevel = 1.0f;
-            skyParams = new SkyParams(sunDirection, new Vector3f(sunDirection).negate(), 0f,
-                    skyColor, 1f, seaHorizon, CELESTIAL_POLE, 0f, totalTime, SkyLight.DAY_EXPOSURE,
-                    viewAltitudeKm(player), 0f, new Vector3f(skyColor).mul(1.15f), new Vector3f(), -1f,
-                    new Vector3f(), new Vector3f(1f), new Vector3f(), 0f, 0f, 1f, 1f);
-        }
+        frame.sky = SkyLight.of(clock);
+        frame.keyDirection = frame.sky.keyDir();
+        weatherEffects.updateFogColor(frame.sky);
+        frame.ambientLight = com.stonebreak.rendering.lighting.SceneLight.ambient();
+        // Bloom off: no painted glow round the sun, on the painted sky or on the land fogged
+        // toward it. (The physical sky's glow round it is the atmosphere's Mie scattering.)
+        float aureole = com.stonebreak.config.Settings.getInstance().isBloomActive() ? 1f : 0f;
+        float seaHorizon = SkyModel.seaHorizon(
+                (float) frame.player.getCamera().getPosition().y - WorldConfiguration.SEA_LEVEL, frame.weatherReach);
+        frame.air = frame.sky.veiled(weatherEffects.veil(aureole, seaHorizon));
+        frame.skyParams = SkyParams.of(frame.air, clock.sky(), frame.totalTime, viewAltitudeKm(frame.player), aureole);
+    }
 
-        // Cube terrain: this world's stream events feed the region renderer (idempotent attach); publish
-        // last frame's stats and prune emptied regions before this frame's first draws. The FastLOD handover
-        // hides detail cubes of non-READY columns whenever the LOD is there to cover them.
-        com.stonebreak.rendering.gameWorld.regions.CubeTerrain.attach(world);
-        if (com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.isEnabled()) {
-            var regions = com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.getInstance();
-            regions.beginFrame();
-            regions.setHandover(lodHandoverActive(world));
-        }
+    /** Sun cascades, torch point shadows and the torches' bounce light. */
+    private void drawShadows() {
+        shadowCasters.begin();
+        if (entityRenderer != null) entityRenderer.addShadowCasters(shadowCasters, frame.world, frame.player);
+        Perf.begin("shadows.bounce");
+        torchIndirectLighting.update(frame.world);
+        Perf.end("shadows.bounce");
+        Perf.begin("shadows.sun");
+        shadowMapRenderer.renderShadowPass(frame.world, frame.player, frame.keyDirection);
+        Perf.end("shadows.sun");
+        Perf.begin("shadows.torch");
+        torchShadowRenderer.render(frame.world, frame.player, animatedBlockRenderer, frame.totalTime);
+        Perf.end("shadows.torch");
+    }
 
-        // Cascaded sun-shadow depth pre-pass. Runs before anything samples the
-        // shadow map this frame; restores the caller's framebuffer and viewport,
-        // so it is safe even when the post-fx scene FBO is already bound.
-        if (bench != null) bench.begin(PrecipitationBench.Section.SHADOWS);
-        if (entityRenderer != null) entityRenderer.prepareShadowCasters(world);
-        torchIndirectLighting.update(world);
-        shadowMapRenderer.renderShadowPass(world, player, keyDirection, entityRenderer);
-        torchShadowRenderer.render(world, player, entityRenderer, animatedBlockRenderer, totalTime);
-        if (bench != null) bench.end(PrecipitationBench.Section.SHADOWS);
-        checkGLError("After shadow depth pre-pass");
-
-        // Underwater changes what the BACKGROUND is, so it has to be decided
-        // before the sky pass rather than with the fog parameters further down.
-        org.joml.Vector3d cameraPos = player.getCamera().getPosition();
-
+    /** Clouds, water surface, weather and the one fog block, before any receiver of them draws. */
+    private void prepareAtmosphere() {
         // The local weather and terrain relief follow the camera; rain and
         // lightning read them even with clouds switched off.
-        if (bench != null) bench.begin(PrecipitationBench.Section.CLOUD_PREP);
-        ClientWeather weather = Game.getWeather();
-        if (weather != null) {
-            weather.focus(cameraPos.x, cameraPos.z, world.terrain());
+        Perf.begin("atmosphere.clouds");
+        frame.weather = Game.getWeather();
+        if (frame.weather != null) {
+            frame.weather.focus(frame.cameraPos.x, frame.cameraPos.z, frame.world.terrain());
         }
         // Clouds resolve before any receiver of cloud shadows is set up.
-        cloudRenderer.prepareFrame(weather, cameraPos, keyDirection,
+        cloudRenderer.prepareFrame(frame.weather, frame.cameraPos, frame.keyDirection,
                 com.stonebreak.config.Settings.getInstance().getCloudsEnabled());
         // The shadow column cache, from the uniforms just prepared, before any receiver is set up.
         // (Not while they read the clouds' light volume instead: cloud_shadow.glsl.)
         if (!cloudRenderer.uniforms().volumeShadows()) {
-            cloudShadowCache.build(cloudRenderer.uniforms(), player.getRenderPosition(cloudCacheEye),
-                    world.getConfig().getHorizontalRenderRadiusBlocks());
+            cloudShadowCache.build(cloudRenderer.uniforms(), frame.player.getRenderPosition(cloudCacheEye),
+                    frame.world.getConfig().getHorizontalRenderRadiusBlocks());
         }
-        if (bench != null) bench.end(PrecipitationBench.Section.CLOUD_PREP);
-        boolean cameraUnderwater = world.isPositionUnderwater(
-                (int) Math.floor(cameraPos.x), (int) Math.floor(cameraPos.y), (int) Math.floor(cameraPos.z));
+        Perf.end("atmosphere.clouds");
+        frame.cameraUnderwater = frame.world.isPositionUnderwater(
+                (int) Math.floor(frame.cameraPos.x), (int) Math.floor(frame.cameraPos.y), (int) Math.floor(frame.cameraPos.z));
         // The surface of the water at the eye, measured from the world: what the murk deepens under and
         // where the particle pass splits "under the water" from "over it".
-        waterSurface.update(world, cameraPos);
-        UnderwaterFog.setSurface(waterSurface.measured() && cameraUnderwater
+        waterSurface.update(frame.world, frame.cameraPos);
+        UnderwaterFog.setSurface(waterSurface.measured() && frame.cameraUnderwater
                 ? waterSurface.y() : WorldConfiguration.SEA_LEVEL);
         // Rain and snow fog for every pass this frame; underwater the murk replaces it.
         WeatherFog.set(
-                cameraUnderwater ? 0f : weatherEffects.extinction(), weatherEffects.localFogColor(new Vector3f()));
-        precipitationFog.prepare(!cameraUnderwater, weatherEffects);
+                frame.cameraUnderwater ? 0f : weatherEffects.extinction(), weatherEffects.localFogColor(new Vector3f()));
+        precipitationFog.prepare(!frame.cameraUnderwater, weatherEffects);
         // The Shade's night ground fog; underwater the murk replaces it too.
-        groundFog.prepare(!cameraUnderwater, sky, world.terrain(), cameraPos,
-                projectionMatrix, player.getViewMatrix());
+        groundFog.prepare(!frame.cameraUnderwater, frame.sky, frame.world.terrain(), frame.cameraPos,
+                projectionMatrix, frame.player.getViewMatrix());
         // The far dissolve: world geometry fades into the sky behind it from the native ring's edge out to
         // the LOD outer ring, so distant terrain dissolves at the horizon instead of ending in a hard edge;
         // off when the LOD is. Underwater there is none: the water's volume is one pass over the finished
         // frame (underwaterRenderer, below), so terrain, mobs, particles and the surface all fade alike.
         com.stonebreak.config.Settings settings = com.stonebreak.config.Settings.getInstance();
-        float fogStart = 0f, fogEnd = 0f;
-        Vector3f fogColor = cameraUnderwater ? UnderwaterFog.COLOR : clearFogColor;
-        if (!cameraUnderwater && settings.getLodEnabled() && settings.getLodDistance() > 0) {
-            fogStart = settings.getRenderDistance() * (float) WorldConfiguration.CHUNK_SIZE;
-            fogEnd = horizonDistance(settings);
+        frame.fogStart = 0f;
+        frame.fogEnd = 0f;
+        frame.fogColor = frame.cameraUnderwater ? UnderwaterFog.COLOR : frame.air.clearSkyColor();
+        if (!frame.cameraUnderwater && settings.getLodEnabled() && settings.getLodDistance() > 0) {
+            frame.fogStart = settings.getRenderDistance() * (float) WorldConfiguration.CHUNK_SIZE;
+            frame.fogEnd = horizonDistance(settings);
         }
         // ONE fog block for every pass of the frame (the engine's fog model): the height haze, the rain
         // and snow, the far dissolve and the sky it fades into (the evening gold on the sun's side, the
         // Earth's shadow opposite, the sun's aureole). Before the sky: its veil reads the block.
-        atmosphereFog.update(player.getRenderPosition(new Vector3f()), (float) cameraPos.y, cameraUnderwater,
-                clearFogColor, fogStart, fogEnd, sky, sunDirection, horizonGold, sunsetCoverage,
-                earthShadow, earthShadowHeight, twilightBand, sunAureole,
+        atmosphereFog.update(frame.player.getRenderPosition(new Vector3f()), (float) frame.cameraPos.y, frame.cameraUnderwater,
+                frame.fogStart, frame.fogEnd, frame.air,
                 precipitationFog.density(), PrecipitationFog.DEPTH, precipitationFog.color(),
-                AtmosphereLook.hazeScale(sky, weatherEffects.storminess()));
+                AtmosphereLook.hazeScale(frame.sky.aerosol(), weatherEffects.storminess()));
         // Near rain and snow drops for the FX pass (drawn with the other particles, before the water).
-        if (bench != null) bench.begin(PrecipitationBench.Section.SPAWN);
-        precipitationFx.update(world, weather, cameraPos, totalTime, cameraUnderwater);
-        if (bench != null) bench.end(PrecipitationBench.Section.SPAWN);
+        Perf.begin("atmosphere.rain");
+        precipitationFx.update(frame.world, frame.weather, frame.cameraPos, frame.totalTime, frame.cameraUnderwater);
+        Perf.end("atmosphere.rain");
+    }
 
-        if (cameraUnderwater) {
+    private void drawSky() {
+        if (frame.cameraUnderwater) {
             // Fog alone cannot hide the horizon, because it only tints pixels
             // something was drawn to. The sky gradient and the sun disc are
             // drawn at full brightness and never fogged, and wherever no chunk
@@ -434,42 +541,34 @@ public class WorldRenderer {
             // stayed the black clear colour - a black sector toward +X/+Z (or -X/-Z) far from spawn.
             // Float world X/Z keep the cube around the camera out to ~2^33 blocks (float ulp < its 1000-block
             // half size); beyond that the engine needs a render-space overload (doc: engine note).
-            if (bench != null) bench.begin(PrecipitationBench.Section.SKY);
-            skyRenderer.renderSky(projectionMatrix, player.getViewMatrix(),
-                    new Vector3f((float) cameraPos.x, (float) cameraPos.y, (float) cameraPos.z), skyParams);
+            skyRenderer.renderSky(projectionMatrix, frame.player.getViewMatrix(),
+                    new Vector3f((float) frame.cameraPos.x, (float) frame.cameraPos.y, (float) frame.cameraPos.z), frame.skyParams);
             precipitationFog.renderSky();
-            if (bench != null) bench.end(PrecipitationBench.Section.SKY);
         }
-        checkGLError("After sky rendering");
+    }
 
-        // Ensure proper depth function for world geometry
-        glDepthFunc(GL_LESS);
-        glEnable(GL_DEPTH_TEST);
-        glDepthMask(true);
-        
-        // Use shader program
+    /** With ambient occlusion on, the terrain also writes its ambient light for the post stack. */
+    private boolean ambientOcclusion() {
+        return postPipeline != null && postPipeline.isAmbientOcclusionActive();
+    }
+
+    /** Opaque terrain: the visible cubes, then the proxies for what is missing. */
+    private void drawTerrain() {
         shaderProgram.bind();
-        checkGLError("After shader bind");
-
-        // Set common uniforms for world rendering
-        setupWorldUniforms(player);
-        // Water animation setting — consumed by the dedicated water renderer
-        // (waves + flow scroll) and the LOD sea-sheet drift (u_time).
-        boolean waterAnimationEnabled = settings.getWaterShaderEnabled();
-        checkGLError("After setting uniforms");
-        
-        // Bind texture atlas once before passes
+        setupWorldUniforms(frame.player);
+        // Block textures stay bound for the passes after this one.
         bindTextureAtlas();
-        checkGLError("After texture binding");
-        
+
         // The camera's cube set: visibility-graph walk inside the frustum (+ the missing cubes it reached).
-        cullCubes(world, player);
+        Perf.begin("terrain.cull");
+        cullCubes(frame.world, frame.player);
+        Perf.end("terrain.cull");
 
         // Render opaque pass (atlas + stamps of the visible cubes), then the proxies for what is missing.
         // With ambient occlusion on, the terrain also writes its ambient light (world.frag, location 1)
         // for the post stack, which takes the occluded share out once the opaque terrain is down.
-        boolean ambientOcclusion = postPipeline != null && postPipeline.isAmbientOcclusionActive();
-        if (bench != null) bench.begin(PrecipitationBench.Section.OPAQUE);
+        boolean ambientOcclusion = ambientOcclusion();
+        Perf.begin("terrain.draw");
         if (ambientOcclusion) {
             postPipeline.beginAmbientCapture();
             shaderProgram.setUniform("u_ambientCapture", true);
@@ -482,198 +581,131 @@ public class WorldRenderer {
                 postPipeline.endAmbientCapture();
             }
         }
-        if (bench != null) bench.end(PrecipitationBench.Section.OPAQUE);
-        proxyRenderer.render(cubeVisibility,
-                com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.getInstance(),
-                projectionMatrix, player.getViewMatrix(), fogColor);
+        Perf.end("terrain.draw");
+        if (NearTerrain.isEnabled()) {
+            proxiesDrawn = NearTerrain.getInstance().cubes().drawProxies(frame.fogColor);
+        }
         shaderProgram.bind();
         publishTerrainStats();
+    }
 
+    private void drawLod() {
+        shaderProgram.bind();
         // Render distant-terrain LOD between detail opaque and SBO; shares shader/atlas state.
-        // frustumCuller was updated for this frame's camera by cullChunksToFrustum above —
+        // frustumCuller was updated for this frame's camera by the terrain pass —
         // the LOD pass reuses those planes, so keep this call after it. Surviving nodes'
         // water sheets are collected for the dedicated water pass below.
-        world.ensureFastLodManager(blockTextureArray);
-        int lodPlayerCx = (int) Math.floor(player.getPosition().x / WorldConfiguration.CHUNK_SIZE);
-        int lodPlayerCz = (int) Math.floor(player.getPosition().z / WorldConfiguration.CHUNK_SIZE);
+        frame.world.ensureFastLodManager(blockTextureArray);
+        int lodPlayerCx = (int) Math.floor(frame.player.getPosition().x / WorldConfiguration.CHUNK_SIZE);
+        int lodPlayerCz = (int) Math.floor(frame.player.getPosition().z / WorldConfiguration.CHUNK_SIZE);
         reusableLodWater.clear();
         if (lodRegionBatcher == null
-                && com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.isEnabled()) {
+                && NearTerrain.isEnabled()) {
             lodRegionBatcher = new com.stonebreak.rendering.gameWorld.fastlod.FastLodRegionBatcher();
         }
+        if (lodRegionBatcher != null) lodRegionBatcher.begin();
         // Octree LOD (cv_lod): ticked here on the owner thread after the stream tick; FastLOD then draws only
         // the FALLBACK footprints it hands back, the octree nodes draw right after.
-        org.joml.Vector3d lodEye = player.getCamera().getPosition();
-        if (bench != null) bench.begin(PrecipitationBench.Section.LOD_TICK);
-        octreeLodRenderer.update(world, world.getFastLodManager(), lodEye.x, lodEye.y, lodEye.z);
-        if (bench != null) bench.end(PrecipitationBench.Section.LOD_TICK);
+        org.joml.Vector3d lodEye = frame.player.getCamera().getPosition();
+        Perf.begin("lod.tick");
+        octreeLodRenderer.update(frame.world, frame.world.getFastLodManager(), lodEye.x, lodEye.y, lodEye.z);
+        Perf.end("lod.tick");
         // Dev: -Dstonebreak.octreeLod.noFallback=true hides FastLOD (octree nodes + detail only, smoke checks).
-        if (bench != null) bench.begin(PrecipitationBench.Section.FASTLOD);
-        int lodStamp = OCTREE_ONLY ? 0 : lodRenderPass.render(shaderProgram, world.getFastLodManager(),
-                lodPlayerCx, lodPlayerCz,
-                frustumCuller, this::lodColumnCovered, lodRegionBatcher, reusableLodWater,
-                octreeLodRenderer.octree());
-        if (bench != null) bench.end(PrecipitationBench.Section.FASTLOD);
-        if (bench != null) bench.begin(PrecipitationBench.Section.OCTREE);
-        octreeLodRenderer.drawTerrain(shaderProgram, cameraViewProj);
-        if (bench != null) bench.end(PrecipitationBench.Section.OCTREE);
-
-        // Screen-space ambient occlusion over the terrain's captured ambient light, before the ground
-        // fog fogs it and before anything reads the scene back (water, translucents). State-neutral.
-        if (ambientOcclusion) {
-            postPipeline.applyAmbientOcclusion(projectionMatrix);
+        lodDepthPass.setCamera(projectionMatrix, frame.player.getViewMatrix());
+        Perf.begin("lod.fallback");
+        if (!OCTREE_ONLY) {
+            lodRenderPass.render(shaderProgram, frame.world.getFastLodManager(), lodPlayerCx, lodPlayerCz,
+                    frustumCuller, this::lodColumnCovered, lodRegionBatcher, reusableLodWater, octreeLodRenderer.octree());
         }
+        Perf.end("lod.fallback");
+        Perf.begin("lod.octree");
+        octreeLodRenderer.drawTerrain(shaderProgram, cameraViewProj);
+        Perf.end("lod.octree");
+    }
 
-        // The Shade's ground fog over the sky and the opaque terrain, once per pixel from
-        // the depth buffer; everything drawn from here on fogs itself.
-        groundFog.renderScreen(projectionMatrix, player.getViewMatrix(), player.getRenderPosition(new Vector3f()));
+    /** Mobs, animated blocks and opaque drops: all of them fog themselves. */
+    private void drawEntities() {
         shaderProgram.bind();
         groundFog.applyTo(shaderProgram);
-
-        // Render entities after opaque blocks but before transparent water
-        // This allows water to blend over entities when viewing through water
-        if (bench != null) bench.begin(PrecipitationBench.Section.ENTITIES);
-        renderEntities(player);
+        Perf.begin("entities.mobs");
+        renderEntities(frame.player);
+        Perf.end("entities.mobs");
 
         // Animated blocks (doors etc.) draw entity-style right after the mobs:
         // they depth-sort against opaque terrain and water still blends over them.
-        renderAnimatedBlocks(world, player, totalTime);
+        Perf.begin("entities.blocks");
+        renderAnimatedBlocks(frame.world, frame.player, frame.totalTime);
+        Perf.end("entities.blocks");
 
-        // Render opaque drops BEFORE the transparent pass so they write depth
-        // Water can then occlude them properly (water renders with glDepthMask(false))
-        renderOpaqueDrops(player);
-        if (bench != null) bench.end(PrecipitationBench.Section.ENTITIES);
+        // Opaque drops write depth, so the water occludes them properly.
+        renderOpaqueDrops(frame.player);
+    }
 
-        // Volumetric clouds — drawn after the opaque world but BEFORE anything
-        // translucent: the raymarch stops at the scene depth, and glass/ice
-        // write depth, so marching after them hid every cloud behind a window.
-        // Here they march to opaque depth (clouds behind mountains stay hidden,
-        // clouds below a high camera cover the terrain under them) and glass
-        // blends over them. Water, drawn later, fades itself out under the
-        // cloud in front of it (WaterRenderer). Not underwater, for the same
-        // reason the sky is skipped there: clouds are never fogged, and they
-        // would draw into exactly the gaps that have no water in front of
-        // them — the unloaded horizon.
-        if (!cameraUnderwater) {
-            // Bolts write depth before the clouds march, so cloud in front of a
-            // bolt hides it and cloud behind it doesn't paint over it.
-            if (bench != null) bench.begin(PrecipitationBench.Section.CLOUDS);
-            lightningRenderer.render(projectionMatrix, player.getViewMatrix(), cameraPos);
-            cloudRenderer.render(projectionMatrix, player.getViewMatrix(), player.getRenderPosition(new Vector3f()),
-                    sky, skyColor, clearFogColor,
-                    timeOfDay != null ? com.stonebreak.rendering.lighting.SceneLight.steadyAmbient() : ambientLightLevel,
-                    lightningRenderer.flashes(), precipitationFog, groundFog, weatherReach,
-                    world.getConfig().getLodQuality());
-            if (bench != null) bench.end(PrecipitationBench.Section.CLOUDS);
-            checkGLError("After cloud rendering");
-        }
-
-        // Translucent solids (ice, glass) write depth, so whatever draws after
-        // them is hidden behind them. Above water they go AFTER the water pass:
-        // water behind a window or under lake ice is drawn first and the glass
-        // or ice blends over it (drawn before, the water was depth-rejected —
-        // invisible through glass, and ice showed the bare lakebed). Underwater
-        // the ice lies beyond the water surface, so the old order still holds:
-        // ice first, then the water blends over it.
-        boolean translucentAfterWater = !cameraUnderwater;
-        if (!translucentAfterWater) {
-            renderTranslucentSolids(cameraUnderwater);
-        }
-        // The drops and crack overlay below set world-shader uniforms without
-        // binding it; the clouds may have left their own program bound.
-        shaderProgram.bind();
-
-        // Transparent drops and the crack overlay draw BEFORE water: the water
-        // pass depth-prepasses its nearest surface into the depth buffer (to
-        // self-occlude — no water visible through water), so anything drawn
-        // after it is hidden behind that surface. Drawing these first keeps
-        // underwater drops and cracks visible, correctly tinted by the water
-        // that blends over them. ORDER MATTERS within this trio: the crack
-        // overlay samples a 2D texture through the world shader and needs
-        // restoreGLStateAfterPasses to flip u_useTextureArray off first
-        // (drops manage their own texture state and ran pre-restore before).
-        renderTransparentDrops(player);
-        restoreGLStateAfterPasses();
-        renderWorldOverlays(player);
-
-        // Dedicated water pass — draws every chunk's water mesh with the water
-        // shader — before ice and glass above water, after them underwater
-        // (see translucentAfterWater). Reuses the back-to-front order sorted above.
-        // State-neutral (saves/restores all GL state it touches), but leaves
-        // the nearest water surface's depth in the depth buffer, so later
-        // passes (fire bolts, particles) are occluded by water in front of
-        // them — physically correct compositing.
-        // FX beyond the water surface (under it, seen from above) draw before the water so it blends over
-        // them; the camera's side draws after it (drawFront below). Soft particles read a copy of the depth
-        // made here, which holds the opaque scene.
-        if (bench != null) bench.begin(PrecipitationBench.Section.FX_BEHIND);
-        particlePass.drawBehind(player, projectionMatrix, ambientLightLevel, cameraUnderwater,
-                fogColor, fogStart, fogEnd, waterSurface.y());
-        if (bench != null) bench.end(PrecipitationBench.Section.FX_BEHIND);
-        checkGLError("After particles behind water");
-
-        if (bench != null) bench.begin(PrecipitationBench.Section.WATER);
-        waterRenderer.render(cubeVisibility.waterBackToFront(), projectionMatrix, player.getViewMatrix(),
-                player.getCamera().getPosition(), totalTime, keyDirection,
-                ambientLightLevel, waterAnimationEnabled, skyColor, clearFogColor,
-                fogColor, fogStart, fogEnd, cameraUnderwater,
-                reusableLodWater, lodRegionBatcher, lodStamp, cloudRenderer.uniforms(),
-                cloudRenderer, precipitationFog, groundFog);
-        if (bench != null) bench.end(PrecipitationBench.Section.WATER);
-        checkGLError("After water pass");
-
-        if (bench != null) bench.begin(PrecipitationBench.Section.FX_FRONT);
-        particlePass.drawFront();
-        if (bench != null) bench.end(PrecipitationBench.Section.FX_FRONT);
-        checkGLError("After particles in front of water");
-
-        if (!cameraUnderwater) {
-            // Rain and snow fall below the clouds and in front of them. Before
-            // glass and ice: those write depth, so rain drawn after them vanished
-            // behind every window; drawn first, it shows through them, tinted by
-            // them. (Rain in front of a pane takes the pane's faint tint too.)
-            if (cloudRenderer.mapsReady()) {
-                if (bench != null) bench.begin(PrecipitationBench.Section.LANES);
-                precipitationRenderer.render(world, cloudRenderer, precipitationFog, projectionMatrix,
-                        player.getViewMatrix(), cameraPos, totalTime, ambientLightLevel, weatherEffects.snow(),
-                        !precipitationFx.active());
-                if (bench != null) bench.end(PrecipitationBench.Section.LANES);
-            }
-            checkGLError("After precipitation rendering");
-        }
-
-        if (translucentAfterWater) {
-            shaderProgram.bind();
-            shaderProgram.setUniform("u_useTextureArray", true);
-            renderTranslucentSolids(cameraUnderwater);
-            restoreGLStateAfterPasses();
-        }
-
-        // Ability and player VFX go after the water pass: effects in front of water draw over it,
-        // effects behind a water surface are depth-occluded by the water prepass (physically
-        // correct), and opaque blocks in front still occlude them via depth testing.
-        effectsRenderer.renderAll(player);
-
-        // Underwater, the whole frame is seen through the water between it and the eye: extinction and
-        // in-scattered daylight by distance and depth, caustics on the bed, sun shafts. Before the arm,
-        // which is at the eye.
-        if (cameraUnderwater) {
-            underwaterRenderer.render(projectionMatrix, player.getViewMatrix(), cameraPos, waterSurface.y(),
-                    totalTime, keyDirection, ambientLightLevel, shadowMapRenderer, cloudRenderer.uniforms(),
-                    cloudShadowCache);
-            checkGLError("After underwater pass");
-        }
-
-        // Render player arm last to appear in front of entities
-        renderPlayerArm(player);
-        if (bench != null) {
-            var gpu = particlePass.renderer().gpu();
-            bench.endFrame(precipitationFx.active() ? "particles" + (gpu != null ? "-gpu" : "-cpu") : "lanes",
-                    precipitationFx.spawnedLastFrame(),
-                    particlePass.runtime().liveParticles() + (gpu != null ? gpu.lastAlive() : 0));
+    private void drawLightning(FrameGraph.Pass pass) {
+        if (!lightningRenderer.render(projectionMatrix, frame.player.getViewMatrix(), frame.cameraPos)) {
+            pass.wrote(FrameGraph.NONE);
         }
     }
-    
+
+    private void drawClouds(FrameGraph.Pass pass) {
+        cloudRenderer.render(pass, projectionMatrix, frame.player.getViewMatrix(),
+                frame.player.getRenderPosition(new Vector3f()), frame.sky, frame.air.skyColor(), frame.air.clearSkyColor(),
+                Game.getTimeOfDay() != null ? com.stonebreak.rendering.lighting.SceneLight.steadyAmbient()
+                        : frame.ambientLight,
+                lightningRenderer.flashes(), precipitationFog, groundFog, frame.weatherReach,
+                frame.world.getConfig().getLodQuality());
+    }
+
+    /**
+     * Transparent drops, then the crack overlay. ORDER MATTERS: the crack overlay samples a 2D texture through the
+     * world shader and needs {@link #useFlatTextures} first (drops manage their own texture state).
+     */
+    private void drawOverlays() {
+        shaderProgram.bind();
+        renderTransparentDrops(frame.player);
+        useFlatTextures();
+        renderWorldOverlays(frame.player);
+    }
+
+    private void drawParticlesBehind(FrameGraph.Pass pass) {
+        particlePass.drawBehind(pass, frame.player, projectionMatrix, frame.ambientLight, frame.cameraUnderwater,
+                frame.fogColor, frame.fogStart, frame.fogEnd, waterSurface.y());
+    }
+
+    /** Every cube's water mesh with the water shader, in the back-to-front order the terrain pass sorted. */
+    private void drawWater(FrameGraph.Pass pass) {
+        waterRenderer.render(pass, projectionMatrix, frame.player.getViewMatrix(),
+                frame.cameraPos, frame.totalTime, frame.keyDirection, frame.ambientLight,
+                // Waves + flow scroll; also the LOD sea-sheet drift.
+                com.stonebreak.config.Settings.getInstance().getWaterShaderEnabled(),
+                frame.air.skyColor(), frame.air.clearSkyColor(), frame.fogColor, frame.fogStart, frame.fogEnd,
+                frame.cameraUnderwater, reusableLodWater, lodRegionBatcher, cloudRenderer.uniforms(),
+                cloudRenderer, precipitationFog, groundFog);
+    }
+
+    private void drawParticlesFront() {
+        particlePass.drawFront();
+    }
+
+    private void drawPrecipitation() {
+        precipitationRenderer.render(frame.world, cloudRenderer, precipitationFog, projectionMatrix,
+                frame.player.getViewMatrix(), frame.cameraPos, frame.totalTime, frame.ambientLight,
+                weatherEffects.snow(), !precipitationFx.active());
+    }
+
+    private void drawTranslucentAboveWater() {
+        shaderProgram.bind();
+        shaderProgram.setUniform("u_useTextureArray", true);
+        renderTranslucentSolids(false);
+        useFlatTextures();
+    }
+
+    private void drawUnderwater(FrameGraph.Pass pass) {
+        underwaterRenderer.render(pass, projectionMatrix, frame.player.getViewMatrix(), frame.cameraPos,
+                waterSurface.y(), frame.totalTime, frame.keyDirection, frame.ambientLight, shadowMapRenderer,
+                cloudRenderer.uniforms(), cloudShadowCache);
+    }
+
     /**
      * The eye's height above sea level in kilometres (a block is a metre), for the
      * atmosphere: never below the sea, which is the planet's surface.
@@ -805,42 +837,31 @@ public class WorldRenderer {
 
     /** FastLOD node test: the native detail of this 16-block LOD column is drawn (its cube column READY). */
     private boolean lodColumnCovered(int chunkX16, int chunkZ16) {
-        if (!com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.isEnabled()) {
-            return false;
-        }
-        return com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.getInstance()
-                .isColumnReady(chunkX16 >> 1, chunkZ16 >> 1);
+        return NearTerrain.isEnabled() && NearTerrain.getInstance().cubes().isReady(chunkX16 >> 1, chunkZ16 >> 1);
     }
 
     /**
-     * This frame's camera cube set: the frustum (for the LOD pass and debug) plus the visibility-graph walk
-     * from the camera cube ({@link CubeVisibility}), which also lists the visible missing cubes.
+     * This frame's camera cube set: the frustum (for the LOD pass and debug) plus the terrain pass's view, a
+     * walk of the visibility graph from the camera cube.
      */
     private void cullCubes(World world, Player player) {
         frustumCuller.update(projectionMatrix, player.getViewMatrix());
         projectionMatrix.mul(player.getViewMatrix(), cameraViewProj);
-        if (!com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.isEnabled()) {
+        if (!NearTerrain.isEnabled()) {
             return;
         }
         org.joml.Vector3d cam = player.getCamera().getPosition();
-        cubeVisibility.update(world, com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.getInstance(),
-                cameraViewProj, cam.x, cam.y, cam.z, world.getConfig().getHorizontalRenderRadiusBlocks());
+        NearTerrain.getInstance().cubes().view(world.voxels(), cameraViewProj, cam.x, cam.y, cam.z,
+                world.getConfig().getHorizontalRenderRadiusBlocks());
     }
 
     private void publishTerrainStats() {
-        if (!com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.isEnabled()) {
+        if (!NearTerrain.isEnabled()) {
             return;
         }
-        var regions = com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.getInstance();
-        TerrainRenderStats.publish(new TerrainRenderStats.Snapshot(regions.residentCubes(),
-                cubeVisibility.visible().size(), cubeVisibility.walkFrame(), cubeVisibility.missingCount(),
-                cubeVisibility.missingTotal(), proxyRenderer.lastDrawn(), cubeVisibility.lastWalkNanos(),
-                regions.hiddenByHandover(), regions.handover(), cubeVisibility.walkActive()));
-    }
-
-    /** Proxies drawn last frame (F3). */
-    public int proxiesDrawn() {
-        return proxyRenderer.lastDrawn();
+        TerrainCubes.Visible seen = NearTerrain.getInstance().cubes().visible();
+        TerrainRenderStats.publish(new TerrainRenderStats.Snapshot(seen.cubes(), seen.missing(), seen.missingTotal(),
+                proxiesDrawn, seen.walkNanos(), NearTerrain.getInstance().handover(), seen.walked()));
     }
 
     /**
@@ -852,10 +873,9 @@ public class WorldRenderer {
         !"false".equalsIgnoreCase(System.getProperty("stonebreak.backfaceCull"));
 
     /**
-     * Opaque pass: atlas (opaque + cutout QUAD16) and stamp (COMPACT20) geometry of every enabled cube - the
-     * enable bits carry the column handover and this frame's visibility walk; GPU cull on GL 4.3, CPU
-     * multidraw otherwise. Opaque cube faces that point away from the camera are dropped. Scoped to this
-     * pass only: the same shader draws items, entities and LOD, which must not be culled.
+     * Opaque pass: the solid terrain of this frame's view ({@link TerrainCubes#drawCamera}). Opaque cube faces that
+     * point away from the camera are dropped. Scoped to this pass only: the same shader draws items, entities and LOD,
+     * which must not be culled.
      */
     private void renderOpaquePass() {
         shaderProgram.setUniform("u_cullBackQuads", BACKFACE_CULL);
@@ -870,17 +890,10 @@ public class WorldRenderer {
         shaderProgram.setUniform("u_renderPass", 0); // 0 for opaque/non-water pass
         glDepthMask(true);  // Enable depth writing for opaque objects
         glDisable(GL_BLEND); // Opaque objects typically don't need blending
-        if (!com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.isEnabled()) {
-            return;
-        }
-        var regionRenderer = com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.getInstance();
-        regionRenderer.prepareCameraPass(cubeVisibility.walkFrame());
-        // Hi-Z two-phase on the GPU path: the pyramid is built from this terrain depth inside the call, before
-        // proxies, LOD or the first-person arm (depth-range tricks) write depth. -Dopenmason.hiz=off disables.
-        regionRenderer.drawCameraSolid(cameraViewProj);
+        // With occlusion the depth buffer may hold nothing nearer than the sky yet: proxies, LOD and the first-person
+        // arm draw later.
+        if (NearTerrain.isEnabled()) NearTerrain.getInstance().cubes().drawCamera();
     }
-
-    private static int debugOpaquePassCount = 0;
 
 
     /**
@@ -897,8 +910,7 @@ public class WorldRenderer {
     }
 
     /**
-     * Render transparent pass (translucent solids) over the chunks
-     * {@link CubeVisibility#translucentBackToFront} ordered this frame.
+     * Render transparent pass (translucent solids) of the view's cubes, farthest first.
      */
     private void renderTransparentPass() {
         shaderProgram.bind(); // re-bind in case entity rendering left a different shader active
@@ -908,23 +920,14 @@ public class WorldRenderer {
         // Translucent solids (ice, glass) only, depth-write ON so they occlude any farther translucent
         // surface. Only cubes whose mesh holds translucent quads, farthest first (region granularity).
         glDepthMask(true);
-        if (com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.isEnabled()) {
-            com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.getInstance()
-                .drawCubes(cubeVisibility.translucentBackToFront(),
-                    com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.LAYER_TRANSLUCENT);
-        }
+        if (NearTerrain.isEnabled()) NearTerrain.getInstance().cubes().drawTranslucent();
     }
 
-    /**
-     * Restore OpenGL state after rendering passes.
-     */
-    private void restoreGLStateAfterPasses() {
-        glDepthMask(true);  // Restore depth writing
-        glDisable(GL_BLEND); // Restore blending state
-        // Downstream passes (overlays, drops, particles) sample 2D textures.
+    /** The world shader back to 2D textures, which the passes after the terrain (overlays, effects) sample. */
+    private void useFlatTextures() {
         shaderProgram.setUniform("u_useTextureArray", false);
     }
-    
+
     /**
      * Render world-specific overlays like block crack effects.
      */
@@ -1174,12 +1177,15 @@ public class WorldRenderer {
             // Get camera position (at eye level, not feet)
             org.joml.Vector3d cameraPos = player.getCamera().getPosition();
 
+            org.joml.FrustumIntersection inView = new org.joml.FrustumIntersection(
+                    projectionMatrix.mul(player.getViewMatrix(), new Matrix4f()));
             // Get all entities and render them using the sub-renderer with underwater fog support
             for (com.stonebreak.mobs.entities.Entity entity : entityManager.getAllEntities()) {
                 // Exclude drops (rendered separately) and fire bolts (rendered
                 // after the transparent water pass so they draw over water).
                 if (entity.isAlive() && !isDropEntity(entity)
-                        && entity.getType() != com.stonebreak.mobs.entities.EntityType.FIRE_BOLT) {
+                        && entity.getType() != com.stonebreak.mobs.entities.EntityType.FIRE_BOLT
+                        && entityRenderer.mayBeSeen(entity, inView)) {
                     entityRenderer.renderEntity(entity, player.getViewMatrix(), projectionMatrix, world, cameraPos);
                 }
             }
@@ -1212,9 +1218,9 @@ public class WorldRenderer {
     private static int debugRenderWorldCount = 0;
 
     /**
-     * Checks for OpenGL errors and logs them with context information.
+     * Checks for OpenGL errors and logs them with the pass they came from.
      */
-    private void checkGLError(String context) {
+    private void checkGLError(String pass) {
         int error = glGetError();
         if (error != GL_NO_ERROR) {
             String errorString = switch (error) {
@@ -1228,11 +1234,11 @@ public class WorldRenderer {
                 default -> "UNKNOWN_ERROR_" + Integer.toHexString(error);
             };
             
-            System.err.println("WORLD RENDERER OPENGL ERROR: " + errorString + " (0x" + Integer.toHexString(error) + ") at: " + context);
+            System.err.println("WORLD RENDERER OPENGL ERROR: " + errorString + " (0x" + Integer.toHexString(error) + ") in pass: " + pass);
             
             // For critical errors, throw exception
             if (error == 0x0505) { // GL_OUT_OF_MEMORY
-                throw new RuntimeException("OpenGL OUT OF MEMORY error in WorldRenderer at: " + context);
+                throw new RuntimeException("OpenGL OUT OF MEMORY error in WorldRenderer, pass: " + pass);
             }
         }
     }
@@ -1241,6 +1247,7 @@ public class WorldRenderer {
      * Clean up OpenGL resources used by the world renderer.
      */
     public void cleanup() {
+        passes.close();
         battleRenderer.close();
         if (skyRenderer != null) {
             skyRenderer.cleanup();
@@ -1262,6 +1269,7 @@ public class WorldRenderer {
         if (shadowMapRenderer != null) {
             shadowMapRenderer.cleanup();
         }
+        shadowCasters.close();
         if (underwaterRenderer != null) {
             underwaterRenderer.cleanup();
         }
@@ -1269,11 +1277,11 @@ public class WorldRenderer {
             waterRenderer.cleanup();
         }
         particlePass.close();
-        proxyRenderer.cleanup();
         if (lodRegionBatcher != null) {
             lodRegionBatcher.cleanup();
         }
         octreeLodRenderer.cleanup();
+        lodDepthPass.cleanup();
         cloudShadowCache.cleanup();
     }
 }

@@ -3,7 +3,6 @@ package com.stonebreak.mobs.entities;
 import com.stonebreak.gameplay.DamageDice;
 import com.stonebreak.items.weapon.CombatRolls;
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.rendering.Renderer;
 import com.stonebreak.fx.Fx;
 import com.stonebreak.fx.TrailFx;
 import com.stonebreak.world.World;
@@ -31,7 +30,7 @@ public class FireBolt extends Entity {
     public static final String TRAIL_FX = "stonebreak:fire_trail";
     /** The burst of flame where the bolt strikes. */
     public static final String IMPACT_FX = "stonebreak:fire_burst";
-    /** Replicated (EntityAnimS2C) when the bolt hits, so a client shadow bursts and hides its core. */
+    /** Replicated visual state when the bolt hits, so a client shadow bursts and hides its core. */
     static final String IMPACT_STATE = "Impact";
 
     /** Unit travel direction; a homing subclass turns it in {@link #steer}. */
@@ -312,11 +311,6 @@ public class FireBolt extends Entity {
     @Override
     public boolean isPersistent() {
         return false;
-    }
-
-    @Override
-    public void render(Renderer renderer) {
-        // Rendering is handled externally by EntityRenderer
     }
 
     @Override

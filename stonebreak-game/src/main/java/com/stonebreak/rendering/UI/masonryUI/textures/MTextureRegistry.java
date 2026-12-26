@@ -24,16 +24,6 @@ public final class MTextureRegistry {
     }
 
     /**
-     * Return a cached MTexture for an SBO-backed item, loading it from the
-     * item registry on first call. Cache key is the item's namespaced object
-     * ID (e.g. {@code "sbo:stonebreak:sword"}). Returns {@code null} if the
-     * item isn't registered or its OMT cannot be decoded.
-     */
-    public static MTexture getForSboItem(com.stonebreak.items.ItemType itemType) {
-        return getForSboItem(itemType, null);
-    }
-
-    /**
      * State-aware variant — returns the texture for a specific SBO state
      * (1.3+). Each state gets its own cache entry so an empty bucket and a
      * water bucket render with the correct OMT independently. Pass
@@ -62,6 +52,16 @@ public final class MTextureRegistry {
     public static MTexture get(String classpathResource) {
         return CACHE.get(classpathResource,
                 path -> MTexture.loadFromResource(path, MTextureRegistry.class::getResourceAsStream));
+    }
+
+    /** Hot reload: item textures are decoded again when they are next drawn. */
+    public static void itemsReloaded() {
+        for (var item : com.stonebreak.items.registry.ItemRegistry.getInstance().all()) {
+            CACHE.release("sbo:" + item.objectId());
+            for (var state : item.sboData().manifest().states()) {
+                CACHE.release("sbo:" + item.objectId() + "#" + state.name());
+            }
+        }
     }
 
     /** Release every loaded texture and clear the cache. */

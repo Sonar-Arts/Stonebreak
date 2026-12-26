@@ -95,8 +95,9 @@ final class FastLodLifecycle {
      * unchanged.
      */
     void updateRing(org.joml.Vector3dc lodPos) {
-        if (fastLodManager != null) {
-            fastLodManager.updateRing(
+        FastLodManager lod = fastLodManager; // the main thread may take it down meanwhile (world switch, hot reload)
+        if (lod != null) {
+            lod.updateRing(
                     (int) Math.floor(lodPos.x() / WorldConfiguration.CHUNK_SIZE),
                     (int) Math.floor(lodPos.z() / WorldConfiguration.CHUNK_SIZE));
         }

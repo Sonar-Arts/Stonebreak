@@ -6,7 +6,7 @@ package com.stonebreak.world.weather;
  * can go no higher, so it spreads out beneath it into stratocumulus: an overcast with a
  * level, lumpy top. From a mountain it looks like a sea of cloud.
  *
- * <p>It is not a cloud type of its own, but changes the types there are. {@link WeatherBias#inversion}
+ * <p>It is not a cloud type of its own, but changes the types there are. {@link WeatherBias#inversion()}
  * says how strong the lid is, and above {@link #ONSET} three things happen. The cover fills in
  * ({@link #threshold}). Every column's top goes to the lid ({@link #height}), raised and lowered
  * a little by the {@link CloudCells}. And the vertical profile stays full up to a flat top
@@ -98,7 +98,7 @@ public final class Inversion {
 
     /**
      * The deck under {@code bias}, for large-scale {@code moisture} and a column of wetness
-     * {@code wet} ({@link CloudField#wetness}). The large-scale moisture is smooth, so a whole
+     * {@code wet} ({@link CloudField#wetness(CloudField.Channels, WeatherBias)}). The large-scale moisture is smooth, so a whole
      * deck forms and breaks up together; the column's own wetness keeps every column that
      * rains ({@link #BROKEN} is where rain starts) out of the deck altogether, so the deck
      * never adds cover to rain or caps it.

@@ -113,31 +113,10 @@ public class MouseCaptureManager {
     }
 
     /**
-     * Sets mouse sensitivity for camera movement.
-     */
-    public void setMouseSensitivity(float sensitivity) {
-        pointer.setSensitivity(Math.max(0.01f, Math.min(1.0f, sensitivity)));
-    }
-
-    /**
-     * Gets current mouse sensitivity.
-     */
-    public float getMouseSensitivity() {
-        return pointer.sensitivity();
-    }
-
-    /**
      * Temporarily releases mouse (useful for ALT+TAB scenarios).
      */
     public void temporaryRelease() {
         pointer.temporaryRelease();
-    }
-
-    /**
-     * Restores mouse capture after temporary release.
-     */
-    public void restoreCapture() {
-        pointer.restoreCapture();
     }
 
     /**

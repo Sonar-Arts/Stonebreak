@@ -7,7 +7,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * The looks this client knows (#459): every player's, by player id, as the server sent them ({@code PlayerJoinS2C},
  * {@code PlayerAppearanceS2C}) - the local player's own included. Bodies (remote players, decoys, the local player)
- * read it and re-dress when the entry they wear changes ({@link #revision}). Cleared when the session ends.
+ * read it and re-dress when the entry they wear changes ({@link Entry#revision()}). Cleared when the session ends.
  */
 public final class KnownLooks {
 

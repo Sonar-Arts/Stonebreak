@@ -254,11 +254,6 @@ public final class ServerChunkHandler {
         }
     }
 
-    /** True when {@code sp}'s client holds the cube of block (x, y, z) (block deltas go only to holders). */
-    public static boolean holdsBlock(ServerPlayer sp, long x, long y, long z) {
-        return sp.cubeView().holds(new CubePos(x >> 5, y >> 5, z >> 5));
-    }
-
     // ─── inbound (client) ───────────────────────────────────────────────────────
 
     /** C2S CubeRequestC2S. */
@@ -733,10 +728,5 @@ public final class ServerChunkHandler {
 
     static CubePos columnOf(CubePos pos) {
         return new CubePos(pos.x(), 0, pos.z());
-    }
-
-    /** Server tick counter (tests). */
-    int tickCount() {
-        return tick;
     }
 }

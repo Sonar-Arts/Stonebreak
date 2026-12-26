@@ -4,7 +4,6 @@ import static com.stonebreak.player.PlayerConstants.CALTROP_CONTACT_RADIUS;
 import static com.stonebreak.player.PlayerConstants.FLAT_FOOTED_DURATION;
 
 import com.stonebreak.mobs.entities.status.StatusEffectType;
-import com.stonebreak.rendering.Renderer;
 import com.stonebreak.world.World;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
@@ -58,11 +57,6 @@ public class CaltropCluster extends Entity {
         }
     }
 
-    /** 0..1 fraction of the cluster's lifetime remaining. */
-    public float getRemainingFraction() {
-        return Math.max(0f, 1f - age / duration);
-    }
-
     @Override
     public boolean isSelfPropelled() {
         return true;
@@ -71,11 +65,6 @@ public class CaltropCluster extends Entity {
     @Override
     public boolean isPersistent() {
         return false;
-    }
-
-    @Override
-    public void render(Renderer renderer) {
-        // Rendering is handled externally by EntityRenderer (glow-cube path).
     }
 
     @Override

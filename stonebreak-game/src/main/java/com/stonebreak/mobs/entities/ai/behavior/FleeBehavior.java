@@ -13,7 +13,7 @@ import java.util.EnumSet;
  *
  * <p>Damage arming comes through {@link #onDamaged}, which is delivered to every behaviour whether
  * it is running or not: the behaviour that reacts to a hit is by definition not the one that was
- * running when it landed. A hit runs from the attacker that landed it ({@link AiContext#attacker}),
+ * running when it landed. A hit runs from the attacker that landed it ({@link AiContext#attacker()}),
  * which in multiplayer need not be the nearest player. Proximity is the other trigger, for skittish mobs that bolt before
  * anything touches them, and it is hysteretic — once running, it keeps running until the player is
  * past {@code safeRange}, so a mob does not stutter in and out of panic at the threshold.

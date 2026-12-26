@@ -18,7 +18,6 @@ import com.stonebreak.player.combat.rogue.RogueAbilityController;
 import com.stonebreak.player.combat.stealth.StealthController;
 import com.stonebreak.player.interaction.BlockBreaker;
 import com.stonebreak.player.interaction.BlockPlacer;
-import com.stonebreak.player.interaction.ItemDropInteraction;
 import com.stonebreak.player.interaction.RaycastEngine;
 import com.stonebreak.player.lifecycle.PlayerSpawnService;
 import com.stonebreak.player.locomotion.FlightController;
@@ -75,7 +74,6 @@ final class PlayerControllers {
     final RaycastEngine raycastEngine;
     final BlockBreaker blockBreaker;
     final BlockPlacer blockPlacer;
-    final ItemDropInteraction itemDropInteraction;
 
     // Lifecycle
     final PlayerSpawnService spawnService;
@@ -113,7 +111,6 @@ final class PlayerControllers {
         this.raycastEngine = new RaycastEngine(state, camera, world);
         this.blockBreaker = new BlockBreaker(raycastEngine, inventory, attack, world);
         this.blockPlacer = new BlockPlacer(state, raycastEngine, inventory, blockPlacementService, world);
-        this.itemDropInteraction = new ItemDropInteraction(state, camera, blockPlacementService, world);
 
         this.characterStats = new CharacterStats(player);
         this.spawnService = new PlayerSpawnService(state, camera, inventory, health, attack,
@@ -128,7 +125,6 @@ final class PlayerControllers {
         raycastEngine.setWorld(world);
         blockBreaker.setWorld(world);
         blockPlacer.setWorld(world);
-        itemDropInteraction.setWorld(world);
         deathHandler.setWorld(world);
         // Quarry mark, trap, and ability state reference entities from the old world
         rangerAbilities.reset();

@@ -9,51 +9,29 @@ public enum ItemCategory {
      * Blocks that can be placed in the world.
      * Examples: Stone, Wood, Dirt, Grass
      */
-    BLOCKS("blocks"),
+    BLOCKS,
     
     /**
      * Tools and equipment used by the player.
      * Examples: Pickaxes, Swords, Axes
      */
-    TOOLS("Tools"),
+    TOOLS,
     
     /**
      * Raw materials and crafting components.
      * Examples: Sticks, Ingots, Coal
      */
-    MATERIALS("Materials"),
+    MATERIALS,
     
     /**
      * Consumable items that provide benefits.
      * Examples: Food, Potions, Medicine
      */
-    FOOD("Food"),
+    FOOD,
     
     /**
      * Items used for decoration and aesthetics.
      * Examples: Flowers, Paintings, Furniture
      */
-    DECORATIVE("Decorative");
-    
-    private final String displayName;
-    
-    ItemCategory(String displayName) {
-        this.displayName = displayName;
-    }
-    
-    /**
-     * Gets the human-readable display name for this category.
-     * @return The display name for UI purposes
-     */
-    public String getDisplayName() {
-        return displayName;
-    }
-    
-    /**
-     * Gets all categories as an array for iteration.
-     * @return Array of all item categories
-     */
-    public static ItemCategory[] getAllCategories() {
-        return values();
-    }
+    DECORATIVE
 }

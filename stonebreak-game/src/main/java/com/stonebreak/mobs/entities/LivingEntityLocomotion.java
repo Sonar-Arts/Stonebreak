@@ -1,9 +1,6 @@
 package com.stonebreak.mobs.entities;
 
-import org.joml.Vector3dc;
 import org.joml.Vector3f;
-import com.stonebreak.blocks.BlockType;
-import com.stonebreak.mobs.entities.Entity.BoundingBox;
 
 /**
  * Locomotion component of a {@link LivingEntity}: jumping and swim strokes (and the apex
@@ -65,121 +62,9 @@ final class LivingEntityLocomotion {
         return (owner.jumpVelocity * owner.jumpVelocity) / (2.0f * -Entity.GRAVITY);
     }
 
-    /**
-     * Rotates the owner toward a direction along the shortest arc at its turn speed: the yaw that
-     * turns its model's -Z front onto the direction (the model standard, {@code ModelFacing}).
-     */
-    void faceDirection(Vector3f direction, float deltaTime) {
-        if (direction.length() < 0.1f) return;
-
-        float targetYaw = com.openmason.engine.model.ModelFacing.yawToward(direction.x, direction.z);
-
-        // Smoothly rotate toward target along the shortest arc
-        float yawDiff = targetYaw - owner.rotation.y;
-        while (yawDiff > 180.0f) yawDiff -= 360.0f;
-        while (yawDiff < -180.0f) yawDiff += 360.0f;
-
-        float maxRotation = owner.turnSpeed * deltaTime;
-        if (Math.abs(yawDiff) > maxRotation) {
-            yawDiff = Math.signum(yawDiff) * maxRotation;
-        }
-
-        owner.rotation.y += yawDiff;
-    }
-
     /** The world-space horizontal direction the owner's model front (-Z) points. */
     Vector3f forwardDirection() {
         return com.openmason.engine.model.ModelFacing.forward(owner.rotation.y, new Vector3f());
-    }
-
-    /** A random horizontal unit direction for wandering behavior. */
-    static Vector3f randomDirection() {
-        float angle = (float) (Math.random() * 2 * Math.PI);
-        return new Vector3f(
-            (float) Math.sin(angle),
-            0,
-            (float) Math.cos(angle)
-        );
-    }
-
-    /**
-     * Checks if the owner can move to a specific position. Collision detection starts from the
-     * very bottom of the entity's legs.
-     */
-    boolean canMoveTo(Vector3dc targetPosition) {
-        // Create bounding box starting from the bottom of the legs
-        // targetPosition.y represents the bottom of the body, so subtract legHeight to get leg bottom
-        double legBottomY = targetPosition.y() - owner.legHeight;
-        BoundingBox targetBounds = new BoundingBox(
-            targetPosition.x() - owner.width / 2.0f,
-            legBottomY, // Start from bottom of legs
-            targetPosition.z() - owner.length / 2.0f,
-            targetPosition.x() + owner.width / 2.0f,
-            targetPosition.y() + owner.height, // Extend to full height
-            targetPosition.z() + owner.length / 2.0f
-        );
-
-        // Check for solid blocks in the target area
-        long minX = (long) Math.floor(targetBounds.minX);
-        long maxX = (long) Math.ceil(targetBounds.maxX);
-        long minY = (long) Math.floor(targetBounds.minY);
-        long maxY = (long) Math.ceil(targetBounds.maxY);
-        long minZ = (long) Math.floor(targetBounds.minZ);
-        long maxZ = (long) Math.ceil(targetBounds.maxZ);
-
-        for (long x = minX; x <= maxX; x++) {
-            for (long y = minY; y <= maxY; y++) {
-                for (long z = minZ; z <= maxZ; z++) {
-                    if (owner.world.getBlockAt(x, y, z) != null &&
-                        owner.world.getBlockAt(x, y, z).isSolid()) {
-                        return false;
-                    }
-                }
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * Checks if the owner can move to a specific position while avoiding flowers (for cows and
-     * other passive mobs that should not trample them).
-     */
-    boolean canMoveToAvoidingFlowers(Vector3dc targetPosition) {
-        // First do basic collision check
-        if (!owner.canMoveTo(targetPosition)) {
-            return false;
-        }
-
-        // Check for flowers at ground level to avoid trampling them
-        // Use bottom of legs position for ground checking
-        double legBottomY = targetPosition.y() - owner.legHeight;
-        long groundX = (long) Math.floor(targetPosition.x());
-        long groundY = (long) Math.floor(legBottomY);
-        long groundZ = (long) Math.floor(targetPosition.z());
-
-        // Check current ground block and surrounding area
-        for (long x = groundX - 1; x <= groundX + 1; x++) {
-            for (long z = groundZ - 1; z <= groundZ + 1; z++) {
-                // Check at ground level and one block up (where flowers typically are)
-                for (long y = groundY; y <= groundY + 1; y++) {
-                    var blockType = owner.world.getBlockAt(x, y, z);
-                    if (blockType != null && isFlower(blockType)) {
-                        return false; // Avoid trampling flowers
-                    }
-                }
-            }
-        }
-
-        return true;
-    }
-
-    /** Helper method to identify flower blocks. */
-    private static boolean isFlower(BlockType blockType) {
-        return blockType == BlockType.ROSE ||
-               blockType == BlockType.DANDELION ||
-               blockType == BlockType.WILDGRASS ||
-               blockType == BlockType.DEAD_BUSH;
     }
 
     /**

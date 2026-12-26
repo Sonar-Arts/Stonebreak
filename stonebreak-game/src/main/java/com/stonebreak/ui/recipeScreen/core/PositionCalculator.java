@@ -14,13 +14,11 @@ public final class PositionCalculator {
 
     public static class PanelDimensions {
         public final int x;
-        public final int y;
         public final int width;
         public final int height;
 
-        public PanelDimensions(int x, int y, int width, int height) {
+        public PanelDimensions(int x, int width, int height) {
             this.x = x;
-            this.y = y;
             this.width = width;
             this.height = height;
         }
@@ -35,8 +33,7 @@ public final class PositionCalculator {
         int width  = Math.min(RecipeBookConstants.PANEL_MAX_WIDTH,  sw - RecipeBookConstants.PANEL_MIN_MARGIN);
         int height = Math.min(RecipeBookConstants.PANEL_MAX_HEIGHT, sh - RecipeBookConstants.PANEL_MIN_MARGIN);
         int x = (sw - width)  / 2;
-        int y = (sh - height) / 2;
-        return new PanelDimensions(x, y, width, height);
+        return new PanelDimensions(x, width, height);
     }
 
     public static boolean isPointInBounds(float x, float y, int boundsX, int boundsY,

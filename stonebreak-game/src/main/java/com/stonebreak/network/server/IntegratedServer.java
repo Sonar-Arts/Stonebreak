@@ -1720,10 +1720,6 @@ public final class IntegratedServer {
         entityHandler.onEntityDespawned(e, ctx);
     }
 
-    public void onLocalBlockChange(int x, int y, int z, BlockType type) {
-        blockHandler.onLocalBlockChange(x, y, z, type, ctx);
-    }
-
     /** Server-side: forward projectile hit/kill credit to the launching player's client. */
     public void sendKillCreditTo(int playerId, LivingEntity victim,
                                  float dealt, boolean killed,

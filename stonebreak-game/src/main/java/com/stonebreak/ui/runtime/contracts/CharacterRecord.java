@@ -77,7 +77,7 @@ public record CharacterRecord(boolean present, int level, int xp, int xpNext, fl
             Map<String, UiValue> vital = new LinkedHashMap<>();
             vital.put("value", SettingsContract.exact(v));
             vital.put("max", SettingsContract.exact(max));
-            vital.put("text", UiValue.of((int) v + "/" + (int) max)); // MVitalBar truncates both
+            vital.put("text", UiValue.of((int) v + "/" + (int) max)); // both truncated
             vital.put("fraction", SettingsContract.exact(max > 0f ? Math.min(1f, Math.max(0f, v / max)) : 0f));
             m.put(VITALS.get(i), new UiValue.Obj(vital));
         }

@@ -30,6 +30,4 @@ public class StealthVignetteOverlay {
     public void render(int windowWidth, int windowHeight) {
         vignette.render(windowWidth, windowHeight);
     }
-
-    public float getCurrentOpacity() { return vignette.getCurrentOpacity(); }
 }

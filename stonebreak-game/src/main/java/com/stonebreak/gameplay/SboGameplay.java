@@ -60,23 +60,6 @@ public record SboGameplay(
         this(gameProperties, recipes, smeltingRecipes, fuel, drops, tool, weapon, List.of(), null, List.of(), null, null);
     }
 
-    /** Before shape data: dictionaries and a fuel table, no connect tags or multipart. */
-    public SboGameplay(GameProperties gameProperties, RecipeData recipes, SmeltingRecipeData smeltingRecipes,
-                       FuelData fuel, DropData drops, ToolData tool, WeaponData weapon,
-                       List<String> dictionaries, FuelTableData fuelTable) {
-        this(gameProperties, recipes, smeltingRecipes, fuel, drops, tool, weapon, dictionaries, fuelTable,
-                List.of(), null, null);
-    }
-
-    /** Before held-item grips (#458): every section but {@code held}. */
-    public SboGameplay(GameProperties gameProperties, RecipeData recipes, SmeltingRecipeData smeltingRecipes,
-                       FuelData fuel, DropData drops, ToolData tool, WeaponData weapon,
-                       List<String> dictionaries, FuelTableData fuelTable, List<String> connectTags,
-                       MultipartData multipart) {
-        this(gameProperties, recipes, smeltingRecipes, fuel, drops, tool, weapon, dictionaries, fuelTable,
-                connectTags, multipart, null);
-    }
-
     private static List<String> normaliseTags(List<String> tags) {
         if (tags == null || tags.isEmpty()) return List.of();
         var out = new java.util.LinkedHashSet<String>();
@@ -305,11 +288,6 @@ public record SboGameplay(
         /** A grip without points. */
         public HeldData(String socket, Vec3 position, Vec3 rotation, float scale) {
             this(socket, position, rotation, scale, null);
-        }
-
-        /** This grip with {@code points} instead. */
-        public HeldData withPoints(Map<String, HeldPoint> points) {
-            return new HeldData(socket, position, rotation, scale, points);
         }
     }
 

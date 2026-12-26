@@ -55,13 +55,6 @@ public class ChatMessageManager {
     }
 
     /**
-     * Update message lifecycle (remove expired messages only when chat is closed)
-     */
-    public void update() {
-        update(false);
-    }
-
-    /**
      * Update message lifecycle with chat state
      */
     public void update(boolean isChatOpen) {
@@ -115,35 +108,6 @@ public class ChatMessageManager {
      */
     public int getHistoryCount() {
         return chatHistory.size();
-    }
-
-    /**
-     * Get recent messages (up to MAX_VISIBLE_MESSAGES)
-     */
-    private List<ChatMessage> getRecentMessages() {
-        return getRecentMessages(0);
-    }
-
-    /**
-     * Get recent messages with scroll offset (up to MAX_VISIBLE_MESSAGES)
-     */
-    private List<ChatMessage> getRecentMessages(int scrollOffset) {
-        List<ChatMessage> visible = new ArrayList<>();
-
-        // Calculate the range of messages to display
-        // scrollOffset = 0 means showing the most recent messages
-        // scrollOffset > 0 means scrolling up in history
-        int endIndex = messages.size() - scrollOffset;
-        int startIndex = Math.max(0, endIndex - MAX_VISIBLE_MESSAGES);
-
-        // Clamp endIndex to valid range
-        endIndex = Math.min(endIndex, messages.size());
-        endIndex = Math.max(endIndex, 0);
-
-        for (int i = startIndex; i < endIndex; i++) {
-            visible.add(messages.get(i));
-        }
-        return visible;
     }
 
     /**

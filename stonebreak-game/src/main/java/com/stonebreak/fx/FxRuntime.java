@@ -88,10 +88,6 @@ public final class FxRuntime implements AutoCloseable {
         return particles;
     }
 
-    public FxWorld world() {
-        return world;
-    }
-
     public int budget() {
         return budget;
     }

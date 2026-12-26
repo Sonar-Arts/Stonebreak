@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Which model folder the game loads ({@link TGMPipe#modelPath}), when it refuses one ({@link TerrainModels#installProblem})
- * and when the launch setup must run again ({@link ModelSetup#fingerprint}: by content, never by timestamp or path).
+ * and when the launch setup must run again ({@code ModelSetup.fingerprint}: by content, never by timestamp or path).
  */
 class ModelLocationTest {
 

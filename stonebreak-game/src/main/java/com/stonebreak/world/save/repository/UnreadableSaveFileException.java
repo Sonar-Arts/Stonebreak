@@ -10,14 +10,7 @@ import java.nio.file.Path;
  */
 public final class UnreadableSaveFileException extends IOException {
 
-    private final Path file;
-
     public UnreadableSaveFileException(Path file, Throwable cause) {
         super(file.getFileName() + " is unreadable: " + cause.getMessage(), cause);
-        this.file = file;
-    }
-
-    public Path file() {
-        return file;
     }
 }

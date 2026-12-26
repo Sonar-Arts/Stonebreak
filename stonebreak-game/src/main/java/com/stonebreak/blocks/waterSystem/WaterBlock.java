@@ -20,10 +20,6 @@ public record WaterBlock(int level, boolean falling) {
         }
     }
 
-    public static WaterBlock source() {
-        return new WaterBlock(SOURCE_LEVEL, false);
-    }
-
     public static WaterBlock falling(int level) {
         return new WaterBlock(level, true);
     }

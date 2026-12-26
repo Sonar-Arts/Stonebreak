@@ -23,10 +23,6 @@ final class QiPool {
         return max;
     }
 
-    boolean canAfford(int cost) {
-        return value >= cost;
-    }
-
     void gain(int amount) {
         change(Math.min(amount, max - value));
     }

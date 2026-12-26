@@ -45,18 +45,8 @@ public class SpriteVoxelizer {
     private static final float DEFAULT_VOXEL_SIZE = SpriteVoxels.VOXEL_SIZE;
 
     /**
-     * Converts a 2D item sprite into 3D voxel data using color palette mapping.
-     *
-     * @param itemType The item type to voxelize
-     * @param colorPalette The color palette for texture coordinate mapping
-     * @return List of voxel data representing the 3D sprite
-     */
-    public static List<VoxelData> voxelizeSprite(ItemType itemType, ColorPalette colorPalette) {
-        return voxelizeSprite(itemType, null, colorPalette);
-    }
-
-    /**
-     * State-aware variant of {@link #voxelizeSprite(ItemType, ColorPalette)}.
+     * Converts an item sprite (of {@code state}, null = the default) into 3D voxel data, coloured through
+     * {@code colorPalette}.
      */
     public static List<VoxelData> voxelizeSprite(ItemType itemType, String state, ColorPalette colorPalette) {
         BufferedImage sprite = loadSprite(itemType, state);
@@ -118,25 +108,6 @@ public class SpriteVoxelizer {
         public boolean isValid() {
             return colorPalette != null && !voxels.isEmpty();
         }
-    }
-
-    /**
-     * Loads a sprite image for the given item type.
-     * Uses caching to avoid reloading the same sprite multiple times.
-     *
-     * <p>Resolution order:
-     * <ol>
-     *   <li>{@link ItemRegistry} lookup by namespaced ID — texture-only SBOs
-     *       under {@code sbo/items/} are auto-discovered. Sprite is composited
-     *       from the embedded OMT.</li>
-     *   <li>Hardcoded PNG path for legacy items (sticks, picks, axes,
-     *       buckets) that haven't been migrated to SBO yet.</li>
-     * </ol>
-     * Items that previously routed through .sbt files now flow through the
-     * SBO branch via {@link #loadSpriteFromSboItem(ItemType)}.
-     */
-    private static BufferedImage loadSprite(ItemType itemType) {
-        return loadSprite(itemType, null);
     }
 
     /**
@@ -212,7 +183,7 @@ public class SpriteVoxelizer {
     /**
      * Gets the PNG resource path for a sprite based on item type. Only legacy
      * PNG-backed items remain here; SBO-backed items resolve via
-     * {@link #loadSpriteFromSboItem(ItemType)}.
+     * {@link #loadSpriteFromSboItem(ItemType, String)}.
      */
     private static String getSpritePathForItem(ItemType itemType) {
         return null;
@@ -227,15 +198,6 @@ public class SpriteVoxelizer {
      */
     public static boolean isSboBackedItem(ItemType itemType) {
         return ItemRegistry.getInstance().get(sboItemId(itemType)).isPresent();
-    }
-
-    /**
-     * Compose and return the BufferedImage for an SBO-backed item, or null if
-     * the item isn't registered as an SBO. Used by UI renderers that need a
-     * raster image (NanoVG/Skija) rather than the voxelized form.
-     */
-    public static BufferedImage loadSpriteFromSboItem(ItemType itemType) {
-        return loadSpriteFromSboItem(itemType, null);
     }
 
     /**

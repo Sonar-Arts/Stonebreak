@@ -8,6 +8,7 @@ import com.stonebreak.mobs.entities.HitKind;
 import com.stonebreak.mobs.entities.LivingEntity;
 import com.stonebreak.mobs.entities.RemotePlayer;
 import com.stonebreak.network.client.NetworkInterpolator;
+import com.stonebreak.network.client.ReportedMoves;
 import com.stonebreak.network.packet.player.GiveItemS2C;
 import com.stonebreak.network.packet.player.KillCreditS2C;
 import com.stonebreak.network.packet.player.PlayerHeldItemS2C;
@@ -28,6 +29,8 @@ import org.joml.Vector3d;
 public final class ClientPlayerHandler {
 
     private final Map<Integer, RemotePlayer> remotePlayers = new ConcurrentHashMap<>();
+    /** What the local player reported about itself, for when the server refuses it. */
+    private final ReportedMoves ownMoves = new ReportedMoves();
 
     /**
      * Roster joins that arrived before the client world was ready. The server sends the
@@ -149,8 +152,13 @@ public final class ClientPlayerHandler {
     public void handlePosition(com.stonebreak.network.packet.player.PlayerPositionS2C p) {
         Player local = Game.getPlayer();
         if (local != null) {
-            local.teleport(p.x(), p.y(), p.z());
+            ownMoves.corrected(p, local::teleport);
         }
+    }
+
+    /** The local player's position is about to be reported; returns the report's number. */
+    public int numberOwnReport(double x, double y, double z) {
+        return ownMoves.report(x, y, z);
     }
 
     /**

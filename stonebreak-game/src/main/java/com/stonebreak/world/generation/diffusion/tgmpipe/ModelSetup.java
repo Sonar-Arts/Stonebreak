@@ -166,7 +166,7 @@ public final class ModelSetup {
     }
 
     /**
-     * Blocks until setup is done (called by {@link TGMPipe#ensureRunning} off the render thread). Returns at
+     * Blocks until setup is done (called by {@link TGMPipe#ensureRunning()} off the render thread). Returns at
      * once when setup never started (tests, tools, {@code -Dstonebreak.modelSetup=off}).
      *
      * @throws TGMPipeException if the model cannot be used on this machine or setup failed

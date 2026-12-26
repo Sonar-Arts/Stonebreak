@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * Round-trip coverage for the SBO 1.9 mining data: the item {@code tool}
  * section and the block {@code gameProperties.material/requiredTier} fields —
  * export, re-parse, editor-style re-save, legacy manifests without them, and
- * the {@link SboGameplay.ToolData} resolution rule. Mirrors {@link SBODropRoundTripTest}.
+ * the {@link SboGameplay.ToolData} resolution rule. Mirrors {@link SboGameplayDropRoundTripTest}.
  */
 @Tag("regression")
 class SboGameplayToolRoundTripTest {

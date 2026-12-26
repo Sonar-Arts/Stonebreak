@@ -4,8 +4,6 @@ import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.joml.Vector3f;
 import com.stonebreak.world.World;
-import com.stonebreak.player.Player;
-import com.stonebreak.rendering.Renderer;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.util.DropUtil;
@@ -63,12 +61,6 @@ public class Cow extends LivingEntity {
                 StandStillBehavior.idle(0.4f, 3.0f, 8.0f),
                 new WanderBehavior(0.4f, 3.0f, 8.0f, 0.8f),
                 StandStillBehavior.graze(0.2f, 3.0f, 8.0f));
-
-        // Set interaction range for cows
-        this.interactionRange = 2.5f;
-
-        // Set faster turning speed for cows
-        this.turnSpeed = 180.0f; // Faster rotation for more responsive movement
     }
 
     /**
@@ -95,28 +87,9 @@ public class Cow extends LivingEntity {
         }
     }
 
-    /**
-     * Rendering is handled by EntityRenderer in EntityManager.
-     */
-    @Override
-    public void render(Renderer renderer) {
-        // Rendering handled by EntityRenderer
-    }
-
     @Override
     public EntityType getType() {
         return EntityType.COW;
-    }
-
-    /**
-     * Handles player interaction with the cow.
-     */
-    @Override
-    public void onInteract(Player player) {
-        if (!isAlive()) return;
-
-        // Basic interaction - petting the cow
-
     }
 
     /**

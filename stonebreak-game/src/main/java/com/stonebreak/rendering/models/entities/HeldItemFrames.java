@@ -47,6 +47,10 @@ public final class HeldItemFrames {
     /** Per-sprite tip (the voxel farthest along +Y in the canonical frame); empty = not voxelizable. */
     private static final Map<ItemType, Optional<Vector3f>> TIPS = new ConcurrentHashMap<>();
 
+    static {
+        com.stonebreak.assets.AssetCaches.onReload(com.stonebreak.assets.AssetCaches.From.SBO, TIPS::clear);
+    }
+
     private HeldItemFrames() {
     }
 

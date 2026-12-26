@@ -48,13 +48,4 @@ final class ShadeColumns {
     boolean isShade(Vector3dc position) {
         return isShade((int) Math.floor(position.x()), (int) Math.floor(position.z()));
     }
-
-    /** Whether the column and the ones {@code margin} blocks around it are all Shade. */
-    boolean isShadeAround(double x, double z, double margin) {
-        return isShade((int) Math.floor(x), (int) Math.floor(z))
-                && isShade((int) Math.floor(x + margin), (int) Math.floor(z))
-                && isShade((int) Math.floor(x - margin), (int) Math.floor(z))
-                && isShade((int) Math.floor(x), (int) Math.floor(z + margin))
-                && isShade((int) Math.floor(x), (int) Math.floor(z - margin));
-    }
 }

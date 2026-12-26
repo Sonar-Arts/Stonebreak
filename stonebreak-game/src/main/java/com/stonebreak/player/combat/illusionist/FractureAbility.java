@@ -28,10 +28,8 @@ import java.util.List;
  */
 public class FractureAbility {
 
-    private boolean active;
     private float cooldownRemaining;
 
-    public boolean isActive() { return active; }
     public boolean isOnCooldown() { return cooldownRemaining > 0f; }
     public float getCooldownRemaining() { return cooldownRemaining; }
 
@@ -70,7 +68,6 @@ public class FractureAbility {
 
     /** Clears the cooldown (world reload). */
     public void reset() {
-        active = false;
         cooldownRemaining = 0f;
     }
 

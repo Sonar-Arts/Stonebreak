@@ -15,7 +15,6 @@ public final class WorldSelectText {
 
     public static final String UNKNOWN = "Unknown";
     public static final String MEASURING = "Measuring...";
-    public static final String EMPTY_LIST = "No worlds yet - click 'Create New World' to begin.";
 
     private WorldSelectText() {
     }

@@ -136,8 +136,6 @@ public final class CameraRig {
 
     public CameraShot liveShot() { return step().shot(); }
     public ShotSequence sequence() { return sequence; }
-    public int stepIndex() { return stepIndex; }
-    public float stepTime() { return stepTime; }
     /** True once the last step has advanced (the last shot keeps showing). */
     public boolean finished() { return finished; }
     public boolean blending() { return blendFrom != null; }

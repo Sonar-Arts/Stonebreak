@@ -325,7 +325,6 @@ public final class MenuShowcase {
         director = null;
         previewStage = null;
         game.setCurrentWorldName(name);
-        game.setCurrentWorldSeed(lastWorld.seed());
         if (Game.getTimeOfDay() != null) {
             Game.getTimeOfDay().setFrozen(false); // the server's next sync restores a frozen world's flag
         }
@@ -521,11 +520,6 @@ public final class MenuShowcase {
         int cz = Math.floorDiv((int) Math.floor(frame.eye().z), WorldConfiguration.CHUNK_SIZE);
         float drawn = Math.min(1f, world.areaDrawnFraction(cx, cz, radius) / READY_FRACTION);
         return 0.25f + 0.7f * drawn;
-    }
-
-    /** The playing shot's caption ("" while black or off). */
-    public String caption() {
-        return isRenderable() && director != null ? director.caption() : "";
     }
 
     /** True when the menu should show its static backdrop instead (switched off, or the showcase failed). */

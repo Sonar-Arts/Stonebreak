@@ -60,6 +60,4 @@ public class BerserkerAbilityController {
     }
 
     public RageController getRage() { return rage; }
-    public RampageAbility getRampage() { return rampage; }
-    public SkullCrusherAbility getSkullCrusher() { return skullCrusher; }
 }

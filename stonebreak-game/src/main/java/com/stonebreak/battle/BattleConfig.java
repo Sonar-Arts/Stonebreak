@@ -55,10 +55,6 @@ public record BattleConfig(float monkMaxHp, int monkDexterity, Atb atb, Resource
         return new BattleConfig(monkMaxHp, monkDexterity, atb, resources, damage, melee, v, combo, support, archon);
     }
 
-    public BattleConfig withCombo(Combo v) {
-        return new BattleConfig(monkMaxHp, monkDexterity, atb, resources, damage, melee, flurry, v, support, archon);
-    }
-
     public BattleConfig withArchon(Archon v) {
         return new BattleConfig(monkMaxHp, monkDexterity, atb, resources, damage, melee, flurry, combo, support, v);
     }

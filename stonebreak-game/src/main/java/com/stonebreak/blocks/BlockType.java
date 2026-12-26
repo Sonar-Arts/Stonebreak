@@ -9,8 +9,6 @@ import com.stonebreak.items.Item;
 import com.stonebreak.items.ItemCategory;
 import com.stonebreak.config.Settings;
 
-import java.util.Collection;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -274,25 +272,6 @@ public final class BlockType implements Item, IBlockType {
         return bt;
     }
 
-    /**
-     * Externally-callable register hook. Most SBO promotion happens in the
-     * BlockType static initializer; this remains for future paths (e.g.
-     * runtime mod loading) that need to add a block after class-init.
-     * Idempotent — returns the existing instance if name or id collides.
-     */
-    public static synchronized BlockType register(String enumName, int id, String name,
-                                                  boolean solid, boolean breakable,
-                                                  int atlasX, int atlasY, float hardness,
-                                                  BlockRenderTraits renderTraits) {
-        BlockType existing = BY_NAME.get(enumName);
-        if (existing != null) return existing;
-        BlockType byIdExisting = BY_ID.get(id);
-        if (byIdExisting != null) return byIdExisting;
-        BlockType bt = new BlockType(enumName, id, name, solid, breakable, atlasX, atlasY, hardness, renderTraits);
-        registerInternal(bt);
-        return bt;
-    }
-
     private static void registerInternal(BlockType bt) {
         BY_NAME.put(bt.enumName, bt);
         BY_ID.put(bt.id, bt);
@@ -302,10 +281,6 @@ public final class BlockType implements Item, IBlockType {
 
     public static BlockType[] values() {
         return BY_NAME.values().toArray(new BlockType[0]);
-    }
-
-    public static Collection<BlockType> all() {
-        return Collections.unmodifiableCollection(BY_NAME.values());
     }
 
     public static BlockType valueOf(String name) {
@@ -469,10 +444,6 @@ public final class BlockType implements Item, IBlockType {
         return getCollisionHeight(1);
     }
 
-    public boolean isStackable() {
-        return this == SNOW;
-    }
-
     public boolean isPlaceable() {
         return true;
     }
@@ -568,50 +539,6 @@ public final class BlockType implements Item, IBlockType {
      */
     public boolean canHoldTorch() {
         return solid && !isLeaves() && !isPartialBlock() && this != OAK_DOOR;
-    }
-
-    /**
-     * Texture atlas coordinates for the given face. Hardcoded for the legacy
-     * 35 blocks; returns the default atlas coords for SBO-only blocks (the
-     * SBO handles per-face texturing for those).
-     */
-    public float[] getTextureCoords(Face face) {
-        if (this == GRASS) {
-            if (face == Face.TOP) return new float[]{0, 0};
-            if (face == Face.BOTTOM) return new float[]{2, 0};
-            return new float[]{1, 0};
-        }
-        if (this == WOOD) {
-            if (face == Face.TOP || face == Face.BOTTOM) return new float[]{6, 0};
-            return new float[]{5, 0};
-        }
-        if (this == SANDSTONE) {
-            if (face == Face.TOP || face == Face.BOTTOM) return new float[]{5, 1};
-            return new float[]{7, 1};
-        }
-        if (this == RED_SANDSTONE) {
-            if (face == Face.TOP || face == Face.BOTTOM) return new float[]{6, 1};
-            return new float[]{8, 1};
-        }
-        if (this == SNOWY_DIRT) {
-            if (face == Face.TOP) return new float[]{0, 2};
-            if (face == Face.BOTTOM) return new float[]{2, 0};
-            return new float[]{1, 2};
-        }
-        if (this == PINE) {
-            if (face == Face.BOTTOM) return new float[]{2, 0};
-            return new float[]{2, 2};
-        }
-        if (this == WORKBENCH) {
-            if (face == Face.TOP) return new float[]{6, 2};
-            if (face == Face.BOTTOM) return new float[]{2, 0};
-            return new float[]{7, 2};
-        }
-        if (this == ELM_WOOD_LOG) {
-            if (face == Face.TOP || face == Face.BOTTOM) return new float[]{4, 3};
-            return new float[]{7, 3};
-        }
-        return new float[]{atlasX, atlasY};
     }
 
     @Override

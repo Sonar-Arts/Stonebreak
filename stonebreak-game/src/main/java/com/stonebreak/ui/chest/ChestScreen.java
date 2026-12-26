@@ -49,10 +49,6 @@ public class ChestScreen {
         }
     }
 
-    public boolean presentationShowing() {
-        return presentation != null && presentation.showing();
-    }
-
     public boolean isVisible() {
         return controller.isVisible();
     }

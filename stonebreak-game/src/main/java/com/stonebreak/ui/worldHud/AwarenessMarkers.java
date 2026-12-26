@@ -35,7 +35,7 @@ public class AwarenessMarkers {
     /**
      * "?" (SUSPICIOUS / SEARCHING) and "!" (ALERTED) over the client entity manager's living entities
      * ({@link WorldMarker.Kind#AWARENESS}, #301). Network shadows never perceive anything; their
-     * state is the server mob's, replicated by {@code EntityAwarenessS2C} (#321).
+     * state is the server mob's, replicated (#321).
      */
     public void collect(Matrix4f vp, int screenW, int screenH, List<WorldMarker> out) {
         EntityManager entityManager = Game.getEntityManager();

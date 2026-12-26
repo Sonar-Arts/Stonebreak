@@ -1,8 +1,12 @@
 package com.stonebreak.config;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
@@ -17,6 +21,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * malformed value is ignored instead of corrupting a neighbouring setting.
  */
 class SettingsPersistenceTest {
+
+    @TempDir
+    Path dir;
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final float EPS = 1e-5f;
@@ -69,6 +76,21 @@ class SettingsPersistenceTest {
         return s;
     }
 
+    private static String json(Settings settings) {
+        return settings.store().toJson();
+    }
+
+    private static ObjectNode tree(Settings settings) throws IOException {
+        return (ObjectNode) MAPPER.readTree(json(settings));
+    }
+
+    /** Loads a settings file with this content. */
+    private void load(Settings settings, String json) throws IOException {
+        Path file = dir.resolve("settings.json");
+        Files.writeString(file, json);
+        settings.load(file);
+    }
+
     private static void assertSameSettings(Settings expected, Settings actual) {
         assertEquals(expected.getWindowWidth(), actual.getWindowWidth());
         assertEquals(expected.getWindowHeight(), actual.getWindowHeight());
@@ -114,24 +136,24 @@ class SettingsPersistenceTest {
     }
 
     @Test
-    void everySettingSurvivesARoundTrip() {
+    void everySettingSurvivesARoundTrip() throws Exception {
         Settings saved = fullyPopulated();
 
         Settings loaded = new Settings();
-        loaded.apply(saved.toJson());
+        load(loaded, json(saved));
 
         assertSameSettings(saved, loaded);
     }
 
     @Test
-    void roundTripIsStableAcrossASecondPass() {
+    void roundTripIsStableAcrossASecondPass() throws Exception {
         Settings first = new Settings();
-        first.apply(fullyPopulated().toJson());
+        load(first, json(fullyPopulated()));
 
         Settings second = new Settings();
-        second.apply(first.toJson());
+        load(second, json(first));
 
-        assertEquals(first.toJson(), second.toJson());
+        assertEquals(tree(first), tree(second));
     }
 
     /**
@@ -139,7 +161,7 @@ class SettingsPersistenceTest {
      * tone curve is ACES (the look the game always had).
      */
     @Test
-    void ambientOcclusionAndAntiAliasingStartOff() {
+    void ambientOcclusionAndAntiAliasingStartOff() throws Exception {
         Settings fresh = new Settings();
         assertTrue(!fresh.getAmbientOcclusionEnabled());
         assertEquals("off", fresh.getAntiAliasing());
@@ -148,7 +170,7 @@ class SettingsPersistenceTest {
 
     /** The modes persist by name; an unknown name falls back instead of breaking the setting. */
     @Test
-    void antiAliasingAndToneMappingTakeOnlyTheirNames() {
+    void antiAliasingAndToneMappingTakeOnlyTheirNames() throws Exception {
         Settings s = new Settings();
         for (String mode : Settings.ANTI_ALIASING_MODES) {
             s.setAntiAliasing(mode.toUpperCase(java.util.Locale.ROOT));
@@ -167,8 +189,8 @@ class SettingsPersistenceTest {
      * field per persisted setting — a duplicated key would silently collapse two rows.
      */
     @Test
-    void serialisedTreeHasOneFieldPerSetting() {
-        ObjectNode tree = fullyPopulated().toJson();
+    void serialisedTreeHasOneFieldPerSetting() throws Exception {
+        ObjectNode tree = tree(fullyPopulated());
         assertEquals(48, tree.size());
         assertTrue(tree.has("ambientOcclusionEnabled") && tree.has("antiAliasing") && tree.has("toneMapping"));
         assertTrue(!tree.has("antiAliasingEnabled"));
@@ -192,7 +214,7 @@ class SettingsPersistenceTest {
         Settings defaults = new Settings();
         Settings loaded = new Settings();
 
-        loaded.apply(MAPPER.readTree("{\"renderDistance\": 14, \"somethingRemoved\": 7}"));
+        load(loaded, "{\"renderDistance\": 14, \"somethingRemoved\": 7}");
 
         assertEquals(14, loaded.getRenderDistance());
         assertEquals(defaults.getMaxFps(), loaded.getMaxFps());
@@ -208,7 +230,7 @@ class SettingsPersistenceTest {
         Settings defaults = new Settings();
         Settings loaded = new Settings();
 
-        JsonNode root = MAPPER.readTree("""
+        load(loaded, """
                 {
                   "renderDistance": "not-a-number",
                   "vsyncEnabled": "yes",
@@ -216,7 +238,6 @@ class SettingsPersistenceTest {
                   "maxFps": 120
                 }
                 """);
-        loaded.apply(root);
 
         assertEquals(defaults.getRenderDistance(), loaded.getRenderDistance());
         assertEquals(defaults.isVsyncEnabled(), loaded.isVsyncEnabled());
@@ -229,7 +250,7 @@ class SettingsPersistenceTest {
     void outOfRangeValuesAreClampedOnLoad() throws Exception {
         Settings loaded = new Settings();
 
-        loaded.apply(MAPPER.readTree("""
+        load(loaded, """
                 {
                   "maxFps": 99999,
                   "uiScale": 12.0,
@@ -237,7 +258,7 @@ class SettingsPersistenceTest {
                   "masterVolume": -3.0,
                   "shadowQuality": "ULTRA"
                 }
-                """));
+                """);
 
         assertEquals(Settings.MAX_MAX_FPS, loaded.getMaxFps());
         assertEquals(2.0f, loaded.getUiScale(), EPS);
@@ -251,20 +272,20 @@ class SettingsPersistenceTest {
         Settings defaults = new Settings();
         Settings loaded = new Settings();
 
-        loaded.apply(MAPPER.readTree("[1, 2, 3]"));
+        load(loaded, "[1, 2, 3]");
 
-        assertEquals(defaults.toJson(), loaded.toJson());
+        assertEquals(tree(defaults), tree(loaded));
     }
 
     @Test
     void retiredArmModelKeyIsIgnoredAndNotWrittenBack() throws Exception {
         Settings loaded = new Settings();
-        loaded.apply(MAPPER.readTree("""
+        load(loaded, """
                 { "armModelType": "SLIM", "masterVolume": 0.4 }
-                """));
+                """);
 
         assertEquals(0.4f, loaded.getMasterVolume(), EPS);
-        assertFalse(loaded.toJson().has("armModelType"));
+        assertFalse(tree(loaded).has("armModelType"));
     }
 
     /** Cosmetic Shapes went off by default: the old key (true for every install) is ignored, the new one kept. */
@@ -272,15 +293,15 @@ class SettingsPersistenceTest {
     void cosmeticShapesStartOffWhateverTheOldKeySaid() throws Exception {
         assertFalse(new Settings().getCosmeticShapes(), "off by default");
         Settings old = new Settings();
-        old.apply(MAPPER.readTree("""
+        load(old, """
                 { "connectedShapes": true }
-                """));
+                """);
         assertFalse(old.getCosmeticShapes());
-        assertFalse(old.toJson().has("connectedShapes"));
+        assertFalse(tree(old).has("connectedShapes"));
         Settings chosen = new Settings();
-        chosen.apply(MAPPER.readTree("""
+        load(chosen, """
                 { "cosmeticShapes": true }
-                """));
+                """);
         assertTrue(chosen.getCosmeticShapes());
     }
 
@@ -290,20 +311,19 @@ class SettingsPersistenceTest {
         org.junit.jupiter.api.Assumptions.assumeTrue(com.openmason.engine.cenda.CendaKernels.isAvailable(),
                 "the look codec is native");
         Settings loaded = new Settings();
-        loaded.apply(MAPPER.readTree(
-                "{\"selectedHat\":\"TOP_HAT\",\"selectedHair\":\"MALE_HAIR_2\",\"selectedAccessory\":\"GOLD_EARRING\"}"));
+        load(loaded, "{\"selectedHat\":\"TOP_HAT\",\"selectedHair\":\"MALE_HAIR_2\",\"selectedAccessory\":\"GOLD_EARRING\"}");
         var look = com.stonebreak.player.appearance.PlayerAppearance.readJson(loaded.getPreferredLook());
         assertEquals("TOP_HAT", look.item("hat"));
         assertEquals("MALE_HAIR_2", look.item("hair"));
         assertEquals("GOLD_EARRING", look.item("accessory"));
-        ObjectNode saved = loaded.toJson();
+        ObjectNode saved = tree(loaded);
         assertTrue(!saved.has("selectedHat") && !saved.has("selectedHair") && !saved.has("selectedAccessory"));
 
         // Once: a file that already has a preferred look ignores stale old keys.
         Settings again = new Settings();
         ObjectNode mixed = saved.deepCopy();
         mixed.put("selectedHat", "PIRATE_HAT");
-        again.apply(mixed);
+        load(again, mixed.toString());
         assertEquals(loaded.getPreferredLook(), again.getPreferredLook());
     }
 
@@ -312,13 +332,13 @@ class SettingsPersistenceTest {
         org.junit.jupiter.api.Assumptions.assumeTrue(com.openmason.engine.cenda.CendaKernels.isAvailable(),
                 "the look codec is native");
         Settings old = new Settings();
-        old.apply(MAPPER.readTree("{\"selectedHat\":\"male_hair_1\"}"));
+        load(old, "{\"selectedHat\":\"male_hair_1\"}");
         var look = com.stonebreak.player.appearance.PlayerAppearance.readJson(old.getPreferredLook());
         assertEquals("NONE", look.item("hat"));
         assertEquals("MALE_HAIR_1", look.item("hair"));
 
         Settings explicit = new Settings();
-        explicit.apply(MAPPER.readTree("{\"selectedHat\":\"MALE_HAIR_1\",\"selectedHair\":\"MALE_HAIR_2\"}"));
+        load(explicit, "{\"selectedHat\":\"MALE_HAIR_1\",\"selectedHair\":\"MALE_HAIR_2\"}");
         var look2 = com.stonebreak.player.appearance.PlayerAppearance.readJson(explicit.getPreferredLook());
         assertEquals("NONE", look2.item("hat"));
         assertEquals("MALE_HAIR_2", look2.item("hair"));
@@ -327,7 +347,7 @@ class SettingsPersistenceTest {
     @Test
     void noOldKeysNoPreferredLook() throws Exception {
         Settings loaded = new Settings();
-        loaded.apply(MAPPER.readTree("{\"masterVolume\": 0.5}"));
+        load(loaded, "{\"masterVolume\": 0.5}");
         assertEquals(null, loaded.getPreferredLook());
     }
 
@@ -335,11 +355,11 @@ class SettingsPersistenceTest {
     @Test
     void uiAccessibilitySettingsPersistAndClamp() throws Exception {
         Settings defaults = new Settings();
-        assertTrue(!defaults.toJson().has("uiBindings"), "unremapped bindings are not written");
+        assertTrue(!tree(defaults).has("uiBindings"), "unremapped bindings are not written");
         Settings loaded = new Settings();
-        loaded.apply(MAPPER.readTree("""
+        load(loaded, """
             {"reducedMotion": true, "uiTextScale": 9, "uiBindings": {"ui.cancel": ["key:66", 5], "x": 3}}
-            """));
+            """);
         assertTrue(loaded.isReducedMotion());
         assertEquals(3.0f, loaded.getUiTextScale(), EPS);
         assertEquals(java.util.Map.of("ui.cancel", java.util.List.of("key:66")), loaded.getUiBindings(),
@@ -349,7 +369,7 @@ class SettingsPersistenceTest {
     }
 
     @Test
-    void aResizedWindowBecomesTheCustomResolution() {
+    void aResizedWindowBecomesTheCustomResolution() throws Exception {
         Settings s = new Settings();
         int presets = s.getAvailableResolutions().length;
         assertFalse(Settings.isCustomResolution(s.getCurrentResolutionIndex()), "the default is a preset");

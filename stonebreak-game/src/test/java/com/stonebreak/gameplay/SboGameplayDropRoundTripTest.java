@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * Round-trip coverage for the SBO 1.8 {@code drops} section: export, re-parse,
  * editor-style re-save, the "present but empty" (drops nothing) case, and
- * back-compat for manifests without the section. Mirrors {@link SBOSoundRoundTripTest}.
+ * back-compat for manifests without the section. Mirrors {@code SBOSoundRoundTripTest} (stonebreak-formats).
  */
 @Tag("regression")
 class SboGameplayDropRoundTripTest {

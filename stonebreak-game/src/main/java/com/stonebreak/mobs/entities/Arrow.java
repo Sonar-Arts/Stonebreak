@@ -6,7 +6,6 @@ import com.stonebreak.items.weapon.CombatRolls;
 import com.stonebreak.items.weapon.DamageType;
 import com.stonebreak.mobs.entities.ai.behavior.PlayerLocator;
 import com.stonebreak.player.combat.BowController;
-import com.stonebreak.rendering.Renderer;
 import com.stonebreak.world.World;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
@@ -210,11 +209,6 @@ public class Arrow extends Entity {
             headingSample.set(position);
         }
         return heading;
-    }
-
-    @Override
-    public void render(Renderer renderer) {
-        // Rendering is handled externally by EntityRenderer
     }
 
     @Override

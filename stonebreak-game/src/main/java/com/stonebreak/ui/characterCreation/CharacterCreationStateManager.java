@@ -38,8 +38,6 @@ public final class CharacterCreationStateManager {
     /** The Skills pane's clip (General and Weapons sections, one scroll) height, as last laid out. */
     private float skillViewport = 320f;
 
-    private float mouseX = 0f;
-    private float mouseY = 0f;
 
     public CharacterCreationStateManager() {
         this.characterStats = new CharacterStats(null);
@@ -98,9 +96,6 @@ public final class CharacterCreationStateManager {
     public float getSkillViewport()        { return skillViewport; }
     public void  setSkillViewport(float v) { this.skillViewport = v; }
 
-    public float getMouseX() { return mouseX; }
-    public float getMouseY() { return mouseY; }
-    public void setMousePosition(float x, float y) { this.mouseX = x; this.mouseY = y; }
 
     /**
      * Appearance-only mode (#459): the screen was opened from a world to change the player's look - only the Looks
@@ -136,7 +131,5 @@ public final class CharacterCreationStateManager {
         this.classTreeSelected  = null;
         this.classTreeOverflow  = 0f;
         this.talentSubTab       = TalentSubTab.CLASS_ABILITIES;
-        this.mouseX            = 0f;
-        this.mouseY            = 0f;
     }
 }

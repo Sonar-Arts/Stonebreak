@@ -1,6 +1,7 @@
 package com.stonebreak.rendering.gameWorld.clouds;
 
 import com.openmason.engine.rendering.shaders.ShaderResourceLoader;
+import com.openmason.engine.rendering.volume.ColumnCache;
 import com.openmason.engine.rendering.volume.VolumeSources;
 import org.junit.jupiter.api.Test;
 
@@ -66,7 +67,7 @@ class CloudModuleTest {
         // The shading half (and the fogs' samplers) stays out of the light bake.
         int shading = module.indexOf("#ifndef VOL_LIGHT_BAKE");
         assertTrue(shading > module.indexOf("float volLightEntry("), "the density half comes first");
-        assertTrue(module.indexOf("uniform sampler1D u_keyLightLut") > shading
+        assertTrue(module.indexOf("uniform sampler2D u_keyLightLut") > shading
                 && module.indexOf("VolHostRay volRayBegin") > shading);
         // One definition of the layers: the module takes them through the entry file.
         String entry = load("/shaders/clouds/clouds_entry.glsl");
@@ -92,6 +93,15 @@ class CloudModuleTest {
                 "temporal");
         assertEquals("", validate(splice(VolumeSources.stage(VolumeSources.COMPOSITE), "// @volume-entry", entry)),
                 "composite");
+    }
+
+    @Test
+    void theColumnCachesModulesCompile() throws IOException, InterruptedException {
+        assumeTrue(validatorAvailable(), "glslangValidator not on the PATH");
+        for (String module : List.of("cloud_site_columns", "cloud_anvil_columns", "cloud_shadow_columns")) {
+            String text = load("/shaders/clouds/" + module + ".glsl");
+            assertEquals("", validate(splice(VolumeSources.stage(ColumnCache.STAGE), "// @volume-module", text)), module);
+        }
     }
 
     private static boolean validatorAvailable() {

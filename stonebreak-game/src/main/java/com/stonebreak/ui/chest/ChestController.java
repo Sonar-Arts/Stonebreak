@@ -141,9 +141,4 @@ public class ChestController {
     void setChestAt(Predicate<BlockPos> test) {
         this.chestAt = test;
     }
-
-    /** The container-action sink this screen's slot rules emit through (test seam). */
-    SlotActionSink actions() {
-        return actions;
-    }
 }

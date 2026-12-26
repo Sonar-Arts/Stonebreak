@@ -26,6 +26,12 @@ final class BobberRenderer {
         this.fallback = fallback;
     }
 
+    /** Looks the model up again with the next draw. */
+    void modelsReloaded() {
+        bobberAsset = null;
+        bobberAssetLoadAttempted = false;
+    }
+
     void render(Entity entity, Matrix4f viewMatrix, Matrix4f projectionMatrix,
                 com.stonebreak.world.World world, org.joml.Vector3dc cameraPos) {
         if (!bobberAssetLoadAttempted) {

@@ -26,7 +26,8 @@ import java.util.WeakHashMap;
  * layer count - converted from the SBO {@link StampEmitter}'s baked stamps, which the {@code Renderer}
  * builds once the block texture array exists.
  *
- * <p><b>Lifecycle.</b> {@link #setEmitter} is called by the renderer (through {@code MmsAPI}) once; every
+ * <p><b>Lifecycle.</b> {@link #setEmitter} is called by the renderer once, and again
+ * after a hot reload of the block models; every
  * world that meshes for display registers with {@link #attach} and gets the assets as soon as both exist.
  * State variants are bound lazily: a state name registered in the world's {@link BlockStateRegistry}
  * after attachment is bound for every block whose stamp cache holds that exact variant.
@@ -125,11 +126,6 @@ public final class CubeRenderAssets {
         }
     }
 
-    /** The emitter, or null before the renderer built it. */
-    public static StampEmitter emitter() {
-        return emitter;
-    }
-
     /** Registers a display world; installs the assets now when the emitter exists. */
     public static void attach(CubeWorld world, BlockStateRegistry states) {
         Attached a = new Attached(world, states);
@@ -180,6 +176,20 @@ public final class CubeRenderAssets {
             } catch (RuntimeException ex) {
                 LOGGER.error("[CubeRenderAssets] re-apply failed", ex);
             }
+        }
+    }
+
+    /** Back to before the renderer built an emitter (tests). */
+    static void forgetEmitter() {
+        emitter = null;
+        cubes = null;
+    }
+
+    /** How many model ids {@code world} uses; 0 when it is not attached (tests). */
+    static int modelsDefined(CubeWorld world) {
+        synchronized (ATTACHED) {
+            Attached a = ATTACHED.get(world);
+            return a == null ? 0 : a.nextModel - 1;
         }
     }
 
@@ -251,6 +261,10 @@ public final class CubeRenderAssets {
                 StampCache cache = e.getCache();
                 int faces = 0, models = 0;
                 a.stateDefaults.clear();
+                if (a.installed) { // hot reload: every model id is given out again, so no old binding may stay
+                    for (BlockType type : BlockType.values()) a.world.bindBlockModel(type.getId(), -1, 0, -1);
+                    a.nextModel = 1;
+                }
                 for (BlockType type : BlockType.values()) {
                     if (type == BlockType.AIR || type == BlockType.WATER) continue;
                     if (c.isCube(type) || (c.isPerCellCube(type) && type != BlockType.SNOW)) {

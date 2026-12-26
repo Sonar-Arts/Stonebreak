@@ -47,8 +47,8 @@ class GarmentRendererTest {
             for (CosmeticCatalog.Item item : catalog.itemsFor(slot.name())) {
                 EntityAsset garment = GameSbeAssets.loadAttachableResource(item.asset());
                 Rig rig = garment.geometryFor(EntityAsset.DEFAULT_VARIANT).rig().rig();
-                int[] map = GarmentRenderer.jointMap(garment, EntityAsset.DEFAULT_VARIANT, body);
-                assertNotNull(map, item.id() + " does not fit the player's skeleton");
+                int[] map = GarmentRenderer.remap(garment, EntityAsset.DEFAULT_VARIANT, body)
+                        .orElseThrow(() -> new AssertionError(item.id() + " does not fit the player's skeleton")).joints();
                 assertEquals(rig.jointCount(), map.length);
                 int bones = 0;
                 for (int i = 0; i < map.length; i++) {

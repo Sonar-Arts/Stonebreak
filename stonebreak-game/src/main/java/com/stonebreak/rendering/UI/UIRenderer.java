@@ -1,7 +1,5 @@
 package com.stonebreak.rendering.UI;
 
-import com.stonebreak.rendering.textures.BlockTextureArray;
-
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.ui.chat.ChatSystem;
 import com.openmason.engine.rendering.blockdisplay.BlockDisplayMeshes;
@@ -25,13 +23,16 @@ public class UIRenderer {
      * Initializes the block icon renderer with the necessary dependencies.
      * This should be called after the main renderer and block renderer have been set up.
      * @param displayMeshes Builds the icons' block cube meshes
-     * @param windowHeight Current window height for viewport calculations
      */
     public void initializeBlockIconRenderer(BlockDisplayMeshes displayMeshes,
                                             com.stonebreak.rendering.textures.BlockTextureArray blockTextureArray,
-                                            com.stonebreak.rendering.sbo.SBOHandMeshRegistry sboHandMeshRegistry,
-                                            int windowHeight) {
-        this.blockIconRenderer = new BlockIconRenderer(displayMeshes, blockTextureArray, sboHandMeshRegistry, windowHeight);
+                                            com.stonebreak.rendering.sbo.SBOHandMeshRegistry sboHandMeshRegistry) {
+        this.blockIconRenderer = new BlockIconRenderer(displayMeshes, blockTextureArray, sboHandMeshRegistry);
+    }
+
+    /** Hot reload: block icons follow the reloaded blocks. */
+    public void blocksReloaded() {
+        if (blockIconRenderer != null) blockIconRenderer.blocksReloaded();
     }
 
     // ===== Chat Rendering Delegation =====
@@ -41,24 +42,9 @@ public class UIRenderer {
         chatDocument.paint(() -> chatSystem, windowWidth, windowHeight);
     }
 
-    /**
-     * Renders a 3D block icon in the specified slot area.
-     * Handles both 3D cube blocks and flat 2D flower blocks.
-     *
-     * @param shaderProgram The shader program to use for rendering
-     * @param type The block type to render
-     * @param screenSlotX X coordinate of the slot
-     * @param screenSlotY Y coordinate of the slot
-     * @param screenSlotWidth Width of the slot
-     * @param screenSlotHeight Height of the slot
-     * @param textureAtlas The texture atlas containing block textures
-     */
-    public void draw3DItemInSlot(ShaderProgram shaderProgram, BlockType type, int screenSlotX, int screenSlotY,
-                                int screenSlotWidth, int screenSlotHeight, BlockTextureArray textureAtlas) {
-        if (blockIconRenderer == null) {
-            throw new IllegalStateException("BlockIconRenderer not initialized. Call initializeBlockIconRenderer() first.");
-        }
-        blockIconRenderer.draw3DItemInSlot(shaderProgram, type, screenSlotX, screenSlotY, screenSlotWidth, screenSlotHeight, textureAtlas);
+    /** Draws a block's icon over the bound thumbnail cell ({@link BlockIconRenderer#draw}). */
+    public void drawBlockIcon(ShaderProgram shaderProgram, BlockType type) {
+        if (blockIconRenderer != null) blockIconRenderer.draw(shaderProgram, type);
     }
 
     // ===== Crosshair Rendering Delegation =====

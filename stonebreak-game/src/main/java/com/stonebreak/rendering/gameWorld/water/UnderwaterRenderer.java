@@ -2,6 +2,7 @@ package com.stonebreak.rendering.gameWorld.water;
 
 import com.openmason.engine.rendering.CendaRender;
 import com.openmason.engine.rendering.RenderOrigin;
+import com.openmason.engine.rendering.frame.FrameGraph;
 import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.openmason.engine.rendering.shaders.ShaderResourceLoader;
 import com.openmason.engine.rendering.water.UnderwaterFrame;
@@ -51,6 +52,7 @@ public final class UnderwaterRenderer {
     /**
      * Redraws the bound framebuffer's colour through the water.
      *
+     * @param scene        the running pass, for the scene copies it is redrawn from
      * @param cameraPos    camera world position
      * @param surfaceY     world height of the water surface above the camera
      * @param sunDirection normalized key light direction: the sun, or the moon at night
@@ -59,7 +61,7 @@ public final class UnderwaterRenderer {
      * @param clouds       this frame's cloud-shadow uniforms
      * @param cloudCache   this frame's cloud-shadow column cache
      */
-    public void render(Matrix4f projection, Matrix4f view, Vector3dc cameraPos, float surfaceY, float time,
+    public void render(FrameGraph.Pass scene, Matrix4f projection, Matrix4f view, Vector3dc cameraPos, float surfaceY, float time,
                        Vector3f sunDirection, float ambientLight, ShadowMapRenderer sunShadows,
                        CloudUniforms clouds, CloudShadowCache cloudCache) {
         frame.originX = RenderOrigin.blockX();
@@ -76,6 +78,7 @@ public final class UnderwaterRenderer {
         frame.ambient = ambientLight;
         frame.sceneDepthUnit = WaterRenderer.SCENE_DEPTH_TEXTURE_UNIT;
         frame.sceneColorUnit = WaterRenderer.SCENE_COLOR_TEXTURE_UNIT;
+        pass.scene(scene.sceneDepth(), scene.sceneColor());
         if (!SUN_CHECK) {
             pass.draw(frame);
             return;

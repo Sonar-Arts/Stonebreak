@@ -15,6 +15,8 @@ layout (location=4) in float aLayer;
 // offsets and are rebuilt here. VAOs that don't enable it (UI, items, legacy
 // chunk meshes) read the generic default (0,0,0,1) = identity.
 layout (location=5) in vec4 aOrigin;
+// LodDepthPass draws far terrain with this shader under two fragment shaders and compares the depths for equality.
+invariant gl_Position;
 out vec2 outTexCoord;
 out vec3 outNormal;
 out vec3 fragPos;

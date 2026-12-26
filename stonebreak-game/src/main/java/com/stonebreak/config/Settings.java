@@ -1,27 +1,39 @@
 package com.stonebreak.config;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.function.BiConsumer;
-import java.util.function.Function;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.openmason.engine.settings.Setting;
+import com.openmason.engine.settings.SettingsStore;
+import com.openmason.engine.voxel.lighting.VertexLightSampler;
+import com.stonebreak.ui.crosshair.CrosshairSettings.CrosshairStyle;
+import com.stonebreak.world.fastlod.FastLodQuality;
+import com.stonebreak.world.operations.WorldConfiguration;
 
+import static com.openmason.engine.settings.SettingSpec.bool;
+import static com.openmason.engine.settings.SettingSpec.choice;
+import static com.openmason.engine.settings.SettingSpec.integer;
+import static com.openmason.engine.settings.SettingSpec.lists;
+import static com.openmason.engine.settings.SettingSpec.number;
+import static com.openmason.engine.settings.SettingSpec.optionalText;
+import static com.openmason.engine.settings.SettingSpec.text;
+
+/**
+ * The player's settings: which there are, their defaults and what they mean to the game. Values, ranges, the file
+ * ({@code settings.json}) and change notification are the engine's {@link SettingsStore} (OpenMason #138).
+ */
 public class Settings {
     private static final Logger logger = LoggerFactory.getLogger(Settings.class);
 
     private static Settings instance;
     private static final Path SETTINGS_FILE = Paths.get("settings.json");
-    private static final ObjectMapper MAPPER = new ObjectMapper();
     /** {@code -Dstonebreak.bloom=off}: the sun's glow off for this run only (see {@link #isBloomActive()}). */
     private static final boolean BLOOM_DEV_OFF = "off".equalsIgnoreCase(System.getProperty("stonebreak.bloom"));
     /** {@code -Dstonebreak.ao=on|off}: screen-space ambient occlusion forced for this run only (captures, A/B). */
@@ -36,77 +48,15 @@ public class Settings {
     /** The tone curves, in the settings button's order: ACES, AgX. */
     public static final String[] TONE_MAPPINGS = {"aces", "agx"};
     
-    // Default settings
-    private int windowWidth = 1280;
-    private int windowHeight = 720;
-    private float masterVolume = 1.0f;
-    private float musicVolume = 0.6f;
-    private boolean musicEnabled = true;
+    // ─── The settings, in the order the file lists them ──────────────────────────
+    //
+    // Adding one = one declaration here plus its getter and setter. Range, choices and default are declared once and
+    // hold wherever a value comes from: the menu, a UI document or a hand-edited file.
 
-    /**
-     * The look this machine's player prefers (#459): an omlook JSON record ({@code PlayerAppearance}), what character
-     * creation starts from and what a new character on any server begins with; null = the catalog's defaults. The
-     * authoritative copy of a player's look is the one the server saves with the player. Older files' three cosmetic
-     * keys ({@code selectedHat}, {@code selectedHair}, {@code selectedAccessory}) are converted into it once.
-     */
-    private String preferredLook;
-
-    // Crosshair settings
-    private String crosshairStyle = "SIMPLE_CROSS";
-    private float crosshairSize = 16.0f;
-    private float crosshairThickness = 2.0f;
-    private float crosshairGap = 4.0f;
-    private float crosshairOpacity = 1.0f;
-    private float crosshairColorR = 1.0f;
-    private float crosshairColorG = 1.0f;
-    private float crosshairColorB = 1.0f;
-    private boolean crosshairOutline = true;
-
-    // Quality settings
-    private boolean leafTransparency = true;
-    private boolean cosmeticShapes = false;
-    private boolean waterShaderEnabled = true;
-    private boolean cloudsEnabled = true;
-    private boolean godRaysEnabled = true;
-    /** The sun's glow: the painted sky's aureole round it (golden hour to blue hour), the land haze that matches it and the god-ray pass, and the post stack's bloom (OpenMason #127). */
-    private boolean bloomEnabled = true;
-    /** Screen-space ambient occlusion over the terrain's ambient light (engine post stack, OpenMason #127). Off by default. */
-    private boolean ambientOcclusionEnabled = false;
-    /** Anti-aliasing of the world image (FXAA, engine post stack, OpenMason #127). Off by default. */
-    private String antiAliasing = "off";
-    private String toneMapping = "aces";
-    private boolean shadowsEnabled = true;
-
-    // HUD / multiplayer — show floating username tags above remote players' heads.
-    private boolean playerNameTagsEnabled = true;
-
-    // Singleplayer only: freeze the world (both the client view and the integrated server) while
-    // the pause menu is open. Off by default — the world keeps running, as it does in multiplayer.
-    private boolean pauseSingleplayerWorld = false;
-
-    // F1 (hide HUD) also hides the first-person arm and held item. Off by default — the arm stays.
-    private boolean hideArmWithHud = false;
-
-    // Particle FX (Stonebreak#436): on/off, and a density 0.25..1 every FX's "density" parameter starts at
-    // (shipped FX bind it to their emission), so lower settings thin every effect.
-    private boolean particlesEnabled = true;
-    private float particleDensity = 1.0f;
-    /** The main menu's live world backdrop (a quiet simulated world flown by a drone camera). */
-    private boolean liveMenuBackground = true;
-
-    // Lighting quality — shadow map tier ("LOW"/"MEDIUM"/"HIGH"), shadow reach in
-    // blocks, and baked smooth lighting (per-vertex AO + soft sky gradients).
-    // Shadow quality/distance are read live by the shadow pass each frame; smooth
-    // lighting is pushed to the engine mesh sampler and needs a chunk rebuild.
     public static final int MIN_SHADOW_DISTANCE = 48;
     public static final int MAX_SHADOW_DISTANCE = 160;
-    private String shadowQuality = "MEDIUM";
-    private int shadowDistance = 100;
-    private boolean smoothLightingEnabled = true;
-
-    // Performance + advanced settings — defaults sourced from WorldConfiguration to avoid drift.
-    private int renderDistance = com.stonebreak.world.operations.WorldConfiguration.DEFAULT_RENDER_DISTANCE;
-    private int lodDistance = com.stonebreak.world.operations.WorldConfiguration.DEFAULT_LOD_RANGE;
+    /** The shadow map tiers, in the settings button's order. */
+    public static final List<String> SHADOW_QUALITIES = List.of("LOW", "MEDIUM", "HIGH");
     /**
      * "Vertical Render Distance": half-height in blocks of the streaming ellipsoid around the player (cubic
      * world, Y -384..640). The surface band always loads regardless; this is how far above/below the eye
@@ -115,39 +65,119 @@ public class Settings {
     public static final int MIN_VERTICAL_RENDER_DISTANCE = 64;
     public static final int MAX_VERTICAL_RENDER_DISTANCE = 384;
     public static final int VERTICAL_RENDER_DISTANCE_STEP = 32;
-    private int verticalRenderDistance =
-        com.stonebreak.world.operations.WorldConfiguration.DEFAULT_VERTICAL_RENDER_DISTANCE;
-    private boolean lodEnabled = com.stonebreak.world.operations.WorldConfiguration.DEFAULT_LOD_ENABLED;
-    /** FastLOD fidelity preset name ({@link com.stonebreak.world.fastlod.FastLodQuality}). */
-    private String lodQuality = com.stonebreak.world.fastlod.FastLodQuality.DEFAULT.name();
+    public static final int MIN_MAX_FPS = 30;
+    public static final int MAX_MAX_FPS = 260; // sentinel: this value means Unlimited
+
+    private final SettingsStore store = new SettingsStore();
+
+    private final Setting<Integer> windowWidth = store.add(integer("windowWidth", 1280));
+    private final Setting<Integer> windowHeight = store.add(integer("windowHeight", 720));
+    private final Setting<Float> masterVolume = store.add(number("masterVolume", 1.0f).range(0, 1));
+    private final Setting<Float> musicVolume = store.add(number("musicVolume", 0.6f).range(0, 1));
+    private final Setting<Boolean> musicEnabled = store.add(bool("musicEnabled", true));
+    /**
+     * The look this machine's player prefers (#459): an omlook JSON record ({@code PlayerAppearance}), what character
+     * creation starts from and what a new character on any server begins with; null = the catalog's defaults. The
+     * authoritative copy of a player's look is the one the server saves with the player. Older files' three cosmetic
+     * keys ({@link #selectedHat} ...) are converted into it once.
+     */
+    private final Setting<String> preferredLook = store.add(optionalText("preferredLook"));
+
+    private final Setting<String> crosshairStyle = store.add(choice("crosshairStyle",
+        CrosshairStyle.SIMPLE_CROSS.name(), Arrays.stream(CrosshairStyle.values()).map(Enum::name).toList()));
+    private final Setting<Float> crosshairSize = store.add(number("crosshairSize", 16.0f).range(4, 64));
+    private final Setting<Float> crosshairThickness = store.add(number("crosshairThickness", 2.0f).range(1, 8));
+    private final Setting<Float> crosshairGap = store.add(number("crosshairGap", 4.0f).range(0, 16));
+    private final Setting<Float> crosshairOpacity = store.add(number("crosshairOpacity", 1.0f).range(0.1, 1));
+    private final Setting<Float> crosshairColorR = store.add(number("crosshairColorR", 1.0f).range(0, 1));
+    private final Setting<Float> crosshairColorG = store.add(number("crosshairColorG", 1.0f).range(0, 1));
+    private final Setting<Float> crosshairColorB = store.add(number("crosshairColorB", 1.0f).range(0, 1));
+    private final Setting<Boolean> crosshairOutline = store.add(bool("crosshairOutline", true));
+
+    private final Setting<Boolean> leafTransparency = store.add(bool("leafTransparency", true));
+    // Persisted as "cosmeticShapes" since 2026-12-03 (renamed from Connected Shapes, off by default, only
+    // cosmetic shapes): the old "connectedShapes" key, written true for everyone by the old default, is
+    // ignored instead of keeping every existing install on.
+    private final Setting<Boolean> cosmeticShapes = store.add(bool("cosmeticShapes", false));
+    private final Setting<Boolean> waterShaderEnabled = store.add(bool("waterShaderEnabled", true));
+    private final Setting<Boolean> cloudsEnabled = store.add(bool("cloudsEnabled", true));
+    private final Setting<Boolean> godRaysEnabled = store.add(bool("godRaysEnabled", true));
+    /** The sun's glow: the painted sky's aureole round it (golden hour to blue hour), the land haze that matches it and the god-ray pass, and the post stack's bloom (OpenMason #127). */
+    private final Setting<Boolean> bloomEnabled = store.add(bool("bloomEnabled", true));
+    /** Screen-space ambient occlusion over the terrain's ambient light (engine post stack, OpenMason #127). Off by default. */
+    private final Setting<Boolean> ambientOcclusionEnabled = store.add(bool("ambientOcclusionEnabled", false));
+    /** Anti-aliasing of the world image (engine post stack, OpenMason #127). Off by default. */
+    private final Setting<String> antiAliasing =
+        store.add(choice("antiAliasing", "off", List.of(ANTI_ALIASING_MODES)).ignoringCase());
+    private final Setting<String> toneMapping =
+        store.add(choice("toneMapping", "aces", List.of(TONE_MAPPINGS)).ignoringCase());
+    private final Setting<Boolean> shadowsEnabled = store.add(bool("shadowsEnabled", true));
+
+    // HUD / multiplayer — show floating username tags above remote players' heads.
+    private final Setting<Boolean> playerNameTagsEnabled = store.add(bool("playerNameTagsEnabled", true));
+    // Singleplayer only: freeze the world (both the client view and the integrated server) while
+    // the pause menu is open. Off by default — the world keeps running, as it does in multiplayer.
+    private final Setting<Boolean> pauseSingleplayerWorld = store.add(bool("pauseSingleplayerWorld", false));
+    // F1 (hide HUD) also hides the first-person arm and held item. Off by default — the arm stays.
+    private final Setting<Boolean> hideArmWithHud = store.add(bool("hideArmWithHud", false));
+    // Particle FX (Stonebreak#436): on/off, and a density 0.25..1 every FX's "density" parameter starts at
+    // (shipped FX bind it to their emission), so lower settings thin every effect.
+    private final Setting<Boolean> particlesEnabled = store.add(bool("particlesEnabled", true));
+    private final Setting<Float> particleDensity = store.add(number("particleDensity", 1.0f).range(0.25, 1));
+    /** The main menu's live world backdrop (a quiet simulated world flown by a drone camera). */
+    private final Setting<Boolean> liveMenuBackground = store.add(bool("liveMenuBackground", true));
+
+    // Lighting quality — shadow map tier, shadow reach in blocks, and baked smooth lighting (per-vertex AO + soft
+    // sky gradients). Shadow quality/distance are read live by the shadow pass each frame; smooth lighting is
+    // pushed to the engine mesh sampler (getInstance) and needs a chunk rebuild.
+    private final Setting<String> shadowQuality = store.add(choice("shadowQuality", "MEDIUM", SHADOW_QUALITIES));
+    private final Setting<Integer> shadowDistance =
+        store.add(integer("shadowDistance", 100).range(MIN_SHADOW_DISTANCE, MAX_SHADOW_DISTANCE));
+    private final Setting<Boolean> smoothLightingEnabled = store.add(bool("smoothLightingEnabled", true));
+
+    // Performance + advanced settings — defaults sourced from WorldConfiguration to avoid drift.
+    private final Setting<Integer> renderDistance =
+        store.add(integer("renderDistance", WorldConfiguration.DEFAULT_RENDER_DISTANCE)
+            .range(WorldConfiguration.MIN_RENDER_DISTANCE, WorldConfiguration.MAX_RENDER_DISTANCE));
+    private final Setting<Integer> lodDistance =
+        store.add(integer("lodDistance", WorldConfiguration.DEFAULT_LOD_RANGE)
+            .range(WorldConfiguration.MIN_LOD_RANGE, WorldConfiguration.MAX_LOD_RANGE));
+    private final Setting<Integer> verticalRenderDistance =
+        store.add(integer("verticalRenderDistance", WorldConfiguration.DEFAULT_VERTICAL_RENDER_DISTANCE)
+            .range(MIN_VERTICAL_RENDER_DISTANCE, MAX_VERTICAL_RENDER_DISTANCE).step(VERTICAL_RENDER_DISTANCE_STEP));
+    private final Setting<Boolean> lodEnabled =
+        store.add(bool("lodEnabled", WorldConfiguration.DEFAULT_LOD_ENABLED));
+    /** FastLOD fidelity preset name ({@link FastLodQuality}). */
+    private final Setting<String> lodQuality = store.add(choice("lodQuality", FastLodQuality.DEFAULT.name(),
+        Arrays.stream(FastLodQuality.values()).map(Enum::name).toList()).ignoringCase());
 
     // VSync — when true, GLFW caps to display refresh and the manual FPS
     // limiter is bypassed. Default ON: most users expect tear-free output and
     // ZGC keeps frame pacing stable.
-    private boolean vsyncEnabled = true;
-
+    private final Setting<Boolean> vsyncEnabled = store.add(bool("vsyncEnabled", true));
     // Max FPS — upper bound enforced by the manual frame limiter, independent of
     // VSync (the lowest active cap wins). A value of MAX_MAX_FPS means "Unlimited"
     // (no cap). Default 240 keeps high-refresh displays fast without running wild.
-    public static final int MIN_MAX_FPS = 30;
-    public static final int MAX_MAX_FPS = 260; // sentinel: this value means Unlimited
-    private int maxFps = 240;
+    private final Setting<Integer> maxFps = store.add(integer("maxFps", 240).range(MIN_MAX_FPS, MAX_MAX_FPS));
+
+    private final Setting<Integer> multiplayerPort = store.add(integer("multiplayerPort", 25565));
+    private final Setting<String> lastJoinHost = store.add(text("lastJoinHost", "localhost"));
+    private final Setting<String> multiplayerUsername = store.add(text("multiplayerUsername", "Player").required());
 
     // UI scaling factor applied to all HUD and menu elements.
-    private float uiScale = 1.0f;
-
+    private final Setting<Float> uiScale = store.add(number("uiScale", 1.0f).range(0.5, 2));
     // Accessibility and UI input (#288): honoured by every UI document (engine UiPreferences,
     // UiActionMap). Off/1.0/defaults keep today's behaviour.
-    private boolean reducedMotion = false;
-    private float uiTextScale = 1.0f;
-    /** UI action bindings in UiActionMap wire form ("ui.submit" → ["key:257", "pad:0"]); empty = defaults. */
-    private Map<String, List<String>> uiBindings = Map.of();
+    private final Setting<Boolean> reducedMotion = store.add(bool("reducedMotion", false));
+    private final Setting<Float> uiTextScale = store.add(number("uiTextScale", 1.0f).range(0.5, 3));
+    /** UI action bindings in UiActionMap wire form ("ui.submit" → ["key:257", "pad:0"]); empty = defaults, not written. */
+    private final Setting<Map<String, List<String>>> uiBindings = store.add(lists("uiBindings").omittedByDefault());
 
-    // Multiplayer settings
-    private int multiplayerPort = 25565;
-    private String lastJoinHost = "localhost";
-    private String multiplayerUsername = "Player";
-    
+    // The pre-#459 cosmetic keys, read once to make the preferred look and not written again.
+    private final Setting<String> selectedHat = store.add(optionalText("selectedHat").retired());
+    private final Setting<String> selectedHair = store.add(optionalText("selectedHair").retired());
+    private final Setting<String> selectedAccessory = store.add(optionalText("selectedAccessory").retired());
+
     // Available resolutions (ordered smallest to largest by total pixels)
     private static final int[][] RESOLUTIONS = {
         {1024, 768},     // 786,432 pixels
@@ -173,178 +203,49 @@ public class Settings {
         return new Settings();
     }
 
-    // No synchronization needed: getInstance() is always called from the main thread during startup,
-    // before any background threads are spawned. Post-init access is read-only.
+    // No synchronization needed: getInstance() is first called from the main thread during startup,
+    // before any background threads are spawned.
     public static Settings getInstance() {
         if (instance == null) {
             instance = new Settings();
-            instance.loadSettingsInternal();
+            // Smooth lighting is baked by the engine's mesh sampler; built chunks keep theirs until rebuilt
+            // (SettingsEffects).
+            instance.smoothLightingEnabled.onChange(VertexLightSampler::setSmoothLightingEnabled);
+            instance.load(SETTINGS_FILE);
             // Masonry (engine) reads the player's UI scale through this seam, never Settings.
             com.openmason.engine.ui.masonry.MasonryEnvironment.installUiScale(instance::getUiScale);
         }
         return instance;
     }
-    
-    // ─── Persistence ──────────────────────────────────────────────────────────
-    //
-    // One declarative table drives both save and load, so adding a setting means
-    // adding exactly one row. Reads route through the setters wherever one
-    // exists, so a hand-edited file gets the same clamping, validation and side
-    // effects as a change made through the settings menu.
 
-    private record Field(String key,
-                         BiConsumer<Settings, ObjectNode> write,
-                         BiConsumer<Settings, JsonNode> read) {}
+    /** The engine's store behind this class: every setting by its name, and what may be written to it. */
+    public SettingsStore store() {
+        return store;
+    }
 
-    private static final List<Field> PERSISTED = List.of(
-            intField("windowWidth", s -> s.windowWidth, (s, v) -> s.windowWidth = v),
-            intField("windowHeight", s -> s.windowHeight, (s, v) -> s.windowHeight = v),
-            floatField("masterVolume", Settings::getMasterVolume, Settings::setMasterVolume),
-            floatField("musicVolume", Settings::getMusicVolume, Settings::setMusicVolume),
-            boolField("musicEnabled", Settings::getMusicEnabled, Settings::setMusicEnabled),
-            stringField("preferredLook", Settings::getPreferredLook, Settings::setPreferredLook),
-            stringField("crosshairStyle", Settings::getCrosshairStyle, Settings::setCrosshairStyle),
-            floatField("crosshairSize", Settings::getCrosshairSize, Settings::setCrosshairSize),
-            floatField("crosshairThickness", Settings::getCrosshairThickness, Settings::setCrosshairThickness),
-            floatField("crosshairGap", Settings::getCrosshairGap, Settings::setCrosshairGap),
-            floatField("crosshairOpacity", Settings::getCrosshairOpacity, Settings::setCrosshairOpacity),
-            floatField("crosshairColorR", s -> s.crosshairColorR, (s, v) -> s.crosshairColorR = v),
-            floatField("crosshairColorG", s -> s.crosshairColorG, (s, v) -> s.crosshairColorG = v),
-            floatField("crosshairColorB", s -> s.crosshairColorB, (s, v) -> s.crosshairColorB = v),
-            boolField("crosshairOutline", Settings::getCrosshairOutline, Settings::setCrosshairOutline),
-            boolField("leafTransparency", Settings::getLeafTransparency, Settings::setLeafTransparency),
-            // Persisted as "cosmeticShapes" since 2026-12-03 (renamed from Connected Shapes, off by default, only
-            // cosmetic shapes): the old "connectedShapes" key, written true for everyone by the old default, is
-            // ignored once instead of keeping every existing install on.
-            boolField("cosmeticShapes", Settings::getCosmeticShapes, Settings::setCosmeticShapes),
-            boolField("waterShaderEnabled", Settings::getWaterShaderEnabled, Settings::setWaterShaderEnabled),
-            boolField("cloudsEnabled", Settings::getCloudsEnabled, Settings::setCloudsEnabled),
-            boolField("godRaysEnabled", Settings::getGodRaysEnabled, Settings::setGodRaysEnabled),
-            boolField("bloomEnabled", Settings::getBloomEnabled, Settings::setBloomEnabled),
-            boolField("ambientOcclusionEnabled", Settings::getAmbientOcclusionEnabled,
-                Settings::setAmbientOcclusionEnabled),
-            stringField("antiAliasing", Settings::getAntiAliasing, Settings::setAntiAliasing),
-            stringField("toneMapping", Settings::getToneMapping, Settings::setToneMapping),
-            boolField("shadowsEnabled", Settings::getShadowsEnabled, Settings::setShadowsEnabled),
-            boolField("playerNameTagsEnabled", Settings::getPlayerNameTagsEnabled, Settings::setPlayerNameTagsEnabled),
-            boolField("pauseSingleplayerWorld", Settings::getPauseSingleplayerWorld, Settings::setPauseSingleplayerWorld),
-            boolField("hideArmWithHud", Settings::getHideArmWithHud, Settings::setHideArmWithHud),
-            boolField("particlesEnabled", Settings::getParticlesEnabled, Settings::setParticlesEnabled),
-            floatField("particleDensity", Settings::getParticleDensity, Settings::setParticleDensity),
-            boolField("liveMenuBackground", Settings::getLiveMenuBackground, Settings::setLiveMenuBackground),
-            stringField("shadowQuality", Settings::getShadowQuality, Settings::setShadowQuality),
-            intField("shadowDistance", Settings::getShadowDistance, Settings::setShadowDistance),
-            boolField("smoothLightingEnabled", Settings::getSmoothLightingEnabled, Settings::setSmoothLightingEnabled),
-            intField("renderDistance", Settings::getRenderDistance, Settings::setRenderDistance),
-            intField("lodDistance", Settings::getLodDistance, Settings::setLodDistance),
-            intField("verticalRenderDistance", Settings::getVerticalRenderDistance, Settings::setVerticalRenderDistance),
-            boolField("lodEnabled", Settings::getLodEnabled, Settings::setLodEnabled),
-            stringField("lodQuality", Settings::getLodQuality, Settings::setLodQuality),
-            boolField("vsyncEnabled", Settings::isVsyncEnabled, Settings::setVsyncEnabled),
-            intField("maxFps", Settings::getMaxFps, Settings::setMaxFps),
-            intField("multiplayerPort", Settings::getMultiplayerPort, Settings::setMultiplayerPort),
-            stringField("lastJoinHost", Settings::getLastJoinHost, Settings::setLastJoinHost),
-            stringField("multiplayerUsername", Settings::getMultiplayerUsername, Settings::setMultiplayerUsername),
-            floatField("uiScale", Settings::getUiScale, Settings::setUiScale),
-            boolField("reducedMotion", Settings::isReducedMotion, Settings::setReducedMotion),
-            floatField("uiTextScale", Settings::getUiTextScale, Settings::setUiTextScale),
-            bindingsField("uiBindings"));
-
-    /** {@code {"ui.submit": ["key:257", ...], ...}}; written only when the player remapped something. */
-    private static Field bindingsField(String key) {
-        return new Field(key, (s, node) -> {
-            if (!s.uiBindings.isEmpty()) {
-                ObjectNode o = node.putObject(key);
-                s.uiBindings.forEach((action, list) -> {
-                    var arr = o.putArray(action);
-                    list.forEach(arr::add);
-                });
-            }
-        }, (s, node) -> {
-            if (!node.isObject()) {
-                logger.warn("Ignoring invalid value for setting '{}': {}", key, node);
+    /** Takes what the file says; no file, or an unreadable one, keeps the defaults. */
+    void load(Path file) {
+        try {
+            if (!store.load(file)) {
+                logger.info("Settings file not found, using defaults");
                 return;
             }
-            Map<String, List<String>> read = new java.util.LinkedHashMap<>();
-            node.properties().forEach(e -> {
-                if (e.getValue().isArray()) {
-                    List<String> entries = new java.util.ArrayList<>();
-                    e.getValue().forEach(v -> {
-                        if (v.isTextual()) {
-                            entries.add(v.textValue());
-                        }
-                    });
-                    read.put(e.getKey(), entries);
-                }
-            });
-            s.setUiBindings(read);
-        });
-    }
-
-    private static Field intField(String key, Function<Settings, Integer> get, BiConsumer<Settings, Integer> set) {
-        return new Field(key, (s, node) -> node.put(key, get.apply(s)),
-                reader(key, n -> n.canConvertToInt() ? n.intValue() : null, set));
-    }
-
-    private static Field floatField(String key, Function<Settings, Float> get, BiConsumer<Settings, Float> set) {
-        return new Field(key, (s, node) -> node.put(key, get.apply(s)),
-                reader(key, n -> n.isNumber() ? n.floatValue() : null, set));
-    }
-
-    private static Field boolField(String key, Function<Settings, Boolean> get, BiConsumer<Settings, Boolean> set) {
-        return new Field(key, (s, node) -> node.put(key, get.apply(s)),
-                reader(key, n -> n.isBoolean() ? n.booleanValue() : null, set));
-    }
-
-    private static Field stringField(String key, Function<Settings, String> get, BiConsumer<Settings, String> set) {
-        return new Field(key, (s, node) -> node.put(key, get.apply(s)),
-                reader(key, n -> n.isTextual() ? n.textValue() : null, set));
-    }
-
-    /** Wraps a typed parse + setter pair, skipping (and reporting) values of the wrong JSON type. */
-    private static <T> BiConsumer<Settings, JsonNode> reader(String key,
-                                                             Function<JsonNode, T> parse,
-                                                             BiConsumer<Settings, T> set) {
-        return (settings, node) -> {
-            T value = parse.apply(node);
-            if (value == null) {
-                logger.warn("Ignoring invalid value for setting '{}': {}", key, node);
-            } else {
-                set.accept(settings, value);
-            }
-        };
-    }
-
-    /** Serialises the current values — exactly what {@link #saveSettings()} writes to disk. */
-    ObjectNode toJson() {
-        ObjectNode root = MAPPER.createObjectNode();
-        PERSISTED.forEach(field -> field.write().accept(this, root));
-        return root;
-    }
-
-    /** Applies every recognised key present in {@code root}; absent and unknown keys are left alone. */
-    void apply(JsonNode root) {
-        if (root == null || !root.isObject()) {
-            logger.warn("Settings file is not a JSON object; keeping defaults");
+            logger.info("Settings loaded from {}", file);
+        } catch (IOException e) {
+            logger.error("Failed to load the settings; keeping defaults", e);
             return;
         }
-        for (Field field : PERSISTED) {
-            JsonNode node = root.get(field.key());
-            if (node != null && !node.isNull()) {
-                field.read().accept(this, node);
-            }
-        }
-        if (preferredLook == null) migrateLegacyLook(root);
+        if (getPreferredLook() == null) migrateLegacyLook();
     }
 
     /**
      * Converts the pre-#459 cosmetic keys into {@link #preferredLook}, once (the old keys are not written again). Older
      * files also stored hair in the single hat slot; an explicit hair choice wins over that.
      */
-    void migrateLegacyLook(JsonNode root) {
-        String hat = root.path("selectedHat").isTextual() ? root.path("selectedHat").textValue() : null;
-        String hair = root.path("selectedHair").isTextual() ? root.path("selectedHair").textValue() : null;
-        String accessory = root.path("selectedAccessory").isTextual() ? root.path("selectedAccessory").textValue() : null;
+    private void migrateLegacyLook() {
+        String hat = selectedHat.get();
+        String hair = selectedHair.get();
+        String accessory = selectedAccessory.get();
         if (hat == null && hair == null && accessory == null) return;
         try {
             var catalog = com.stonebreak.player.appearance.CosmeticCatalog.get();
@@ -357,7 +258,7 @@ public class Settings {
             look = withLegacy(catalog, look, "hat", hat);
             look = withLegacy(catalog, look, "hair", hair);
             look = withLegacy(catalog, look, "accessory", accessory);
-            preferredLook = look.toJson();
+            setPreferredLook(look.toJson());
             logger.info("Converted the old cosmetic settings into the preferred look");
         } catch (RuntimeException | LinkageError e) {
             logger.warn("Could not convert the old cosmetic settings: {}", e.toString());
@@ -373,64 +274,42 @@ public class Settings {
 
     public void saveSettings() {
         try {
-            MAPPER.writerWithDefaultPrettyPrinter().writeValue(SETTINGS_FILE.toFile(), toJson());
+            store.save(SETTINGS_FILE);
             logger.info("Settings saved to {}", SETTINGS_FILE);
         } catch (IOException e) {
-            logger.error("Failed to save settings to {}", SETTINGS_FILE, e);
-        }
-        for (Runnable l : saveListeners) {
-            l.run();
+            logger.error("Failed to save the settings", e);
         }
     }
-
-    private final List<Runnable> saveListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     /** Called after every save, whichever screen saved: UI data sources re-read settings here (#289). */
     public void addSaveListener(Runnable listener) {
-        saveListeners.add(listener);
-    }
-
-    public void loadSettings() {
-        loadSettingsInternal();
-    }
-
-    private void loadSettingsInternal() {
-        if (!Files.exists(SETTINGS_FILE)) {
-            logger.info("Settings file not found, using defaults");
-            return;
-        }
-        try {
-            apply(MAPPER.readTree(SETTINGS_FILE.toFile()));
-            logger.info("Settings loaded from {}", SETTINGS_FILE);
-        } catch (IOException e) {
-            logger.error("Failed to load settings from {}; keeping defaults", SETTINGS_FILE, e);
-        }
+        store.onSave(listener);
     }
 
     // Getters
-    public int getWindowWidth() { return windowWidth; }
-    public int getWindowHeight() { return windowHeight; }
-    public float getMasterVolume() { return masterVolume; }
-    public float getMusicVolume() { return musicVolume; }
-    public boolean getMusicEnabled() { return musicEnabled; }
+    public int getWindowWidth() { return windowWidth.get(); }
+    public int getWindowHeight() { return windowHeight.get(); }
+    public float getMasterVolume() { return masterVolume.get(); }
+    public float getMusicVolume() { return musicVolume.get(); }
+    public boolean getMusicEnabled() { return musicEnabled.get(); }
 
     // Player model getters
     /** The preferred look's omlook JSON, or null = the catalog's defaults (#459). */
-    public String getPreferredLook() { return preferredLook; }
+    public String getPreferredLook() { return preferredLook.get(); }
     
     // Crosshair getters
-    public String getCrosshairStyle() { return crosshairStyle; }
-    public float getCrosshairSize() { return crosshairSize; }
-    public float getCrosshairThickness() { return crosshairThickness; }
-    public float getCrosshairGap() { return crosshairGap; }
-    public float getCrosshairOpacity() { return crosshairOpacity; }
-    public float getCrosshairColorR() { return crosshairColorR; }
-    public float getCrosshairColorG() { return crosshairColorG; }
-    public float getCrosshairColorB() { return crosshairColorB; }
-    public boolean getCrosshairOutline() { return crosshairOutline; }
+    public String getCrosshairStyle() { return crosshairStyle.get(); }
+    public float getCrosshairSize() { return crosshairSize.get(); }
+    public float getCrosshairThickness() { return crosshairThickness.get(); }
+    public float getCrosshairGap() { return crosshairGap.get(); }
+    public float getCrosshairOpacity() { return crosshairOpacity.get(); }
+    public float getCrosshairColorR() { return crosshairColorR.get(); }
+    public float getCrosshairColorG() { return crosshairColorG.get(); }
+    public float getCrosshairColorB() { return crosshairColorB.get(); }
+    public boolean getCrosshairOutline() { return crosshairOutline.get(); }
 
     // Quality getters
-    public boolean getLeafTransparency() { return leafTransparency; }
+    public boolean getLeafTransparency() { return leafTransparency.get(); }
     /**
      * Cube blocks take the cosmetic neighbour shape their SBO's multipart table gives them (rounded
      * leaves), drawn by the native mesher within the detail radius (cubes beyond it and in the LOD),
@@ -438,11 +317,11 @@ public class Settings {
      * agree on; non-cube shapes (the spiked wall's joined arms) are the block's real form and are
      * always drawn.
      */
-    public boolean getCosmeticShapes() { return cosmeticShapes; }
-    public boolean getWaterShaderEnabled() { return waterShaderEnabled; }
-    public boolean getCloudsEnabled() { return cloudsEnabled; }
-    public boolean getGodRaysEnabled() { return godRaysEnabled; }
-    public boolean getBloomEnabled() { return bloomEnabled; }
+    public boolean getCosmeticShapes() { return cosmeticShapes.get(); }
+    public boolean getWaterShaderEnabled() { return waterShaderEnabled.get(); }
+    public boolean getCloudsEnabled() { return cloudsEnabled.get(); }
+    public boolean getGodRaysEnabled() { return godRaysEnabled.get(); }
+    public boolean getBloomEnabled() { return bloomEnabled.get(); }
 
     /**
      * Whether the sun's glow is drawn this session: the saved {@link #getBloomEnabled()}, unless
@@ -450,21 +329,21 @@ public class Settings {
      * Never saved.
      */
     public boolean isBloomActive() {
-        return bloomEnabled && !BLOOM_DEV_OFF;
+        return getBloomEnabled() && !BLOOM_DEV_OFF;
     }
 
-    public boolean getAmbientOcclusionEnabled() { return ambientOcclusionEnabled; }
+    public boolean getAmbientOcclusionEnabled() { return ambientOcclusionEnabled.get(); }
     /** The saved anti-aliasing mode, one of {@link #ANTI_ALIASING_MODES}. */
-    public String getAntiAliasing() { return antiAliasing; }
+    public String getAntiAliasing() { return antiAliasing.get(); }
     /** The saved tone curve, one of {@link #TONE_MAPPINGS}. */
-    public String getToneMapping() { return toneMapping; }
+    public String getToneMapping() { return toneMapping.get(); }
 
     /**
      * Whether screen-space ambient occlusion runs this session: the saved setting unless
      * {@code -Dstonebreak.ao=on|off} forces it for this run only. Never saved.
      */
     public boolean isAmbientOcclusionActive() {
-        return devOverride(AO_DEV, ambientOcclusionEnabled);
+        return devOverride(AO_DEV, getAmbientOcclusionEnabled());
     }
 
     /**
@@ -475,7 +354,7 @@ public class Settings {
         String dev = AA_DEV.toLowerCase(java.util.Locale.ROOT);
         if ("on".equals(dev) || "true".equals(dev)) return "fxaa";
         if ("false".equals(dev)) return "off";
-        return indexOf(ANTI_ALIASING_MODES, dev) >= 0 ? dev : antiAliasing;
+        return indexOf(ANTI_ALIASING_MODES, dev) >= 0 ? dev : getAntiAliasing();
     }
 
     /**
@@ -484,7 +363,7 @@ public class Settings {
      */
     public String toneMappingMode() {
         String dev = TONEMAP_DEV.toLowerCase(java.util.Locale.ROOT);
-        return indexOf(TONE_MAPPINGS, dev) >= 0 ? dev : toneMapping;
+        return indexOf(TONE_MAPPINGS, dev) >= 0 ? dev : getToneMapping();
     }
 
     private static int indexOf(String[] values, String value) {
@@ -498,222 +377,196 @@ public class Settings {
         return saved;
     }
 
-    public boolean getShadowsEnabled() { return shadowsEnabled; }
-    public boolean getPlayerNameTagsEnabled() { return playerNameTagsEnabled; }
-    public boolean getPauseSingleplayerWorld() { return pauseSingleplayerWorld; }
-    public boolean getHideArmWithHud() { return hideArmWithHud; }
-    public boolean getParticlesEnabled() { return particlesEnabled; }
-    public float getParticleDensity() { return particleDensity; }
-    public boolean getLiveMenuBackground() { return liveMenuBackground; }
-    public String getShadowQuality() { return shadowQuality; }
-    public int getShadowDistance() { return shadowDistance; }
-    public boolean getSmoothLightingEnabled() { return smoothLightingEnabled; }
+    public boolean getShadowsEnabled() { return shadowsEnabled.get(); }
+    public boolean getPlayerNameTagsEnabled() { return playerNameTagsEnabled.get(); }
+    public boolean getPauseSingleplayerWorld() { return pauseSingleplayerWorld.get(); }
+    public boolean getHideArmWithHud() { return hideArmWithHud.get(); }
+    public boolean getParticlesEnabled() { return particlesEnabled.get(); }
+    public float getParticleDensity() { return particleDensity.get(); }
+    public boolean getLiveMenuBackground() { return liveMenuBackground.get(); }
+    public String getShadowQuality() { return shadowQuality.get(); }
+    public int getShadowDistance() { return shadowDistance.get(); }
+    public boolean getSmoothLightingEnabled() { return smoothLightingEnabled.get(); }
 
     // Performance / advanced getters
-    public int getRenderDistance() { return renderDistance; }
-    public int getLodDistance() { return lodDistance; }
+    public int getRenderDistance() { return renderDistance.get(); }
+    public int getLodDistance() { return lodDistance.get(); }
     /** Vertical render distance in blocks ({@link #MIN_VERTICAL_RENDER_DISTANCE}..{@link #MAX_VERTICAL_RENDER_DISTANCE}). */
-    public int getVerticalRenderDistance() { return verticalRenderDistance; }
-    public boolean getLodEnabled() { return lodEnabled; }
-    public String getLodQuality() { return lodQuality; }
-    public boolean isVsyncEnabled() { return vsyncEnabled; }
+    public int getVerticalRenderDistance() { return verticalRenderDistance.get(); }
+    public boolean getLodEnabled() { return lodEnabled.get(); }
+    public String getLodQuality() { return lodQuality.get(); }
+    public boolean isVsyncEnabled() { return vsyncEnabled.get(); }
 
     // Multiplayer getters/setters
-    public int getMultiplayerPort() { return multiplayerPort; }
-    public void setMultiplayerPort(int port) { this.multiplayerPort = port; }
-    public String getLastJoinHost() { return lastJoinHost; }
-    public void setLastJoinHost(String host) { this.lastJoinHost = host == null ? "" : host; }
-    public String getMultiplayerUsername() { return multiplayerUsername; }
+    public int getMultiplayerPort() { return multiplayerPort.get(); }
+    public void setMultiplayerPort(int port) { multiplayerPort.set(port); }
+    public String getLastJoinHost() { return lastJoinHost.get(); }
+    public void setLastJoinHost(String host) { lastJoinHost.set(host); }
+    public String getMultiplayerUsername() { return multiplayerUsername.get(); }
     public void setMultiplayerUsername(String name) {
-        this.multiplayerUsername = (name == null || name.isBlank()) ? "Player" : name;
+        multiplayerUsername.set(name);
     }
     
     // Setters
     public void setResolution(int width, int height) {
-        this.windowWidth = width;
-        this.windowHeight = height;
+        windowWidth.set(width);
+        windowHeight.set(height);
     }
     
     public void setMasterVolume(float volume) {
-        this.masterVolume = Math.max(0.0f, Math.min(1.0f, volume));
+        masterVolume.set(volume);
     }
 
     public void setMusicVolume(float volume) {
-        this.musicVolume = Math.max(0.0f, Math.min(1.0f, volume));
+        musicVolume.set(volume);
     }
 
     public void setMusicEnabled(boolean enabled) {
-        this.musicEnabled = enabled;
+        musicEnabled.set(enabled);
     }
 
     public void setPreferredLook(String lookJson) {
-        this.preferredLook = lookJson == null || lookJson.isBlank() ? null : lookJson;
+        preferredLook.set(lookJson);
     }
 
     // Crosshair setters
     public void setCrosshairStyle(String style) {
-        this.crosshairStyle = style;
+        crosshairStyle.set(style);
     }
     
     public void setCrosshairSize(float size) {
-        this.crosshairSize = Math.max(4.0f, Math.min(64.0f, size));
+        crosshairSize.set(size);
     }
     
     public void setCrosshairThickness(float thickness) {
-        this.crosshairThickness = Math.max(1.0f, Math.min(8.0f, thickness));
+        crosshairThickness.set(thickness);
     }
     
     public void setCrosshairGap(float gap) {
-        this.crosshairGap = Math.max(0.0f, Math.min(16.0f, gap));
+        crosshairGap.set(gap);
     }
     
     public void setCrosshairOpacity(float opacity) {
-        this.crosshairOpacity = Math.max(0.1f, Math.min(1.0f, opacity));
+        crosshairOpacity.set(opacity);
     }
     
     public void setCrosshairColor(float r, float g, float b) {
-        this.crosshairColorR = Math.max(0.0f, Math.min(1.0f, r));
-        this.crosshairColorG = Math.max(0.0f, Math.min(1.0f, g));
-        this.crosshairColorB = Math.max(0.0f, Math.min(1.0f, b));
+        crosshairColorR.set(r);
+        crosshairColorG.set(g);
+        crosshairColorB.set(b);
     }
     
     public void setCrosshairOutline(boolean outline) {
-        this.crosshairOutline = outline;
+        crosshairOutline.set(outline);
     }
 
     // Quality setters
     public void setLeafTransparency(boolean leafTransparency) {
-        this.leafTransparency = leafTransparency;
+        this.leafTransparency.set(leafTransparency);
     }
 
     public void setCosmeticShapes(boolean cosmeticShapes) {
-        this.cosmeticShapes = cosmeticShapes;
+        this.cosmeticShapes.set(cosmeticShapes);
     }
 
     public void setWaterShaderEnabled(boolean waterShaderEnabled) {
-        this.waterShaderEnabled = waterShaderEnabled;
+        this.waterShaderEnabled.set(waterShaderEnabled);
     }
 
     public void setCloudsEnabled(boolean cloudsEnabled) {
-        this.cloudsEnabled = cloudsEnabled;
+        this.cloudsEnabled.set(cloudsEnabled);
     }
 
     public void setGodRaysEnabled(boolean godRaysEnabled) {
-        this.godRaysEnabled = godRaysEnabled;
+        this.godRaysEnabled.set(godRaysEnabled);
     }
 
     public void setBloomEnabled(boolean bloomEnabled) {
-        this.bloomEnabled = bloomEnabled;
+        this.bloomEnabled.set(bloomEnabled);
     }
 
     public void setAmbientOcclusionEnabled(boolean ambientOcclusionEnabled) {
-        this.ambientOcclusionEnabled = ambientOcclusionEnabled;
+        this.ambientOcclusionEnabled.set(ambientOcclusionEnabled);
     }
 
     /** Sets the anti-aliasing mode (one of {@link #ANTI_ALIASING_MODES}; anything else is off). Applies live. */
     public void setAntiAliasing(String mode) {
-        String m = mode == null ? "" : mode.toLowerCase(java.util.Locale.ROOT);
-        if (indexOf(ANTI_ALIASING_MODES, m) < 0) {
-            logger.warn("Invalid anti-aliasing mode '{}'; defaulting to off", mode);
-            m = "off";
-        }
-        this.antiAliasing = m;
+        antiAliasing.set(mode);
     }
 
     /** Sets the tone curve (one of {@link #TONE_MAPPINGS}; anything else is ACES). Applies live. */
     public void setToneMapping(String curve) {
-        String c = curve == null ? "" : curve.toLowerCase(java.util.Locale.ROOT);
-        if (indexOf(TONE_MAPPINGS, c) < 0) {
-            logger.warn("Invalid tone mapping '{}'; defaulting to aces", curve);
-            c = "aces";
-        }
-        this.toneMapping = c;
+        toneMapping.set(curve);
     }
 
     public void setShadowsEnabled(boolean shadowsEnabled) {
-        this.shadowsEnabled = shadowsEnabled;
+        this.shadowsEnabled.set(shadowsEnabled);
     }
 
     public void setPlayerNameTagsEnabled(boolean playerNameTagsEnabled) {
-        this.playerNameTagsEnabled = playerNameTagsEnabled;
+        this.playerNameTagsEnabled.set(playerNameTagsEnabled);
     }
 
     public void setPauseSingleplayerWorld(boolean pauseSingleplayerWorld) {
-        this.pauseSingleplayerWorld = pauseSingleplayerWorld;
+        this.pauseSingleplayerWorld.set(pauseSingleplayerWorld);
     }
 
     public void setHideArmWithHud(boolean hideArmWithHud) {
-        this.hideArmWithHud = hideArmWithHud;
+        this.hideArmWithHud.set(hideArmWithHud);
     }
 
     public void setParticlesEnabled(boolean particlesEnabled) {
-        this.particlesEnabled = particlesEnabled;
+        this.particlesEnabled.set(particlesEnabled);
     }
 
     /** Particle density, clamped to 0.25..1 (non-finite values keep the current density). */
     public void setParticleDensity(float particleDensity) {
-        if (Float.isFinite(particleDensity)) {
-            this.particleDensity = Math.clamp(particleDensity, 0.25f, 1.0f);
-        }
+        this.particleDensity.set(particleDensity);
     }
 
     public void setLiveMenuBackground(boolean liveMenuBackground) {
-        this.liveMenuBackground = liveMenuBackground;
+        this.liveMenuBackground.set(liveMenuBackground);
     }
 
     /** Shadow map quality tier; invalid values fall back to MEDIUM. Read live by the shadow pass. */
     public void setShadowQuality(String quality) {
-        if ("LOW".equals(quality) || "MEDIUM".equals(quality) || "HIGH".equals(quality)) {
-            this.shadowQuality = quality;
-        } else {
-            logger.warn("Invalid shadow quality '{}'; defaulting to MEDIUM", quality);
-            this.shadowQuality = "MEDIUM";
-        }
+        shadowQuality.set(quality);
     }
 
     /** Shadow reach in blocks, clamped to [MIN_SHADOW_DISTANCE, MAX_SHADOW_DISTANCE]. Applies live. */
     public void setShadowDistance(int value) {
-        this.shadowDistance = Math.max(MIN_SHADOW_DISTANCE, Math.min(MAX_SHADOW_DISTANCE, value));
+        shadowDistance.set(value);
     }
 
     /**
-     * Toggles baked smooth lighting (per-vertex AO + soft sky gradients). Pushes the
-     * flag to the engine mesh sampler immediately; already-built chunk meshes keep
+     * Toggles baked smooth lighting (per-vertex AO + soft sky gradients). The engine's mesh
+     * sampler follows at once ({@link #getInstance}); already-built chunk meshes keep
      * their old lighting until rebuilt (the settings menu triggers that rebuild).
      */
     public void setSmoothLightingEnabled(boolean value) {
-        this.smoothLightingEnabled = value;
-        com.openmason.engine.voxel.lighting.VertexLightSampler.setSmoothLightingEnabled(value);
+        smoothLightingEnabled.set(value);
     }
 
     public void setRenderDistance(int value) {
-        this.renderDistance = Math.max(com.stonebreak.world.operations.WorldConfiguration.MIN_RENDER_DISTANCE,
-                Math.min(com.stonebreak.world.operations.WorldConfiguration.MAX_RENDER_DISTANCE, value));
+        renderDistance.set(value);
     }
 
     /** Clamped to {@link #MIN_VERTICAL_RENDER_DISTANCE}..{@link #MAX_VERTICAL_RENDER_DISTANCE}, snapped to whole cubes. */
     public void setVerticalRenderDistance(int blocks) {
-        this.verticalRenderDistance = clampVerticalRenderDistance(blocks);
-    }
-
-    public static int clampVerticalRenderDistance(int blocks) {
-        int clamped = Math.max(MIN_VERTICAL_RENDER_DISTANCE, Math.min(MAX_VERTICAL_RENDER_DISTANCE, blocks));
-        int step = VERTICAL_RENDER_DISTANCE_STEP;
-        return Math.max(MIN_VERTICAL_RENDER_DISTANCE, Math.round(clamped / (float) step) * step);
+        verticalRenderDistance.set(blocks);
     }
 
     public void setLodDistance(int value) {
-        this.lodDistance = Math.max(com.stonebreak.world.operations.WorldConfiguration.MIN_LOD_RANGE,
-                Math.min(com.stonebreak.world.operations.WorldConfiguration.MAX_LOD_RANGE, value));
+        lodDistance.set(value);
     }
 
     public void setLodEnabled(boolean value) {
-        this.lodEnabled = value;
+        lodEnabled.set(value);
     }
 
     /** FastLOD fidelity preset; unknown names fall back to the default (MEDIUM). */
     public void setLodQuality(String quality) {
-        this.lodQuality = com.stonebreak.world.fastlod.FastLodQuality.parse(quality).name();
+        lodQuality.set(quality);
     }
 
     /**
@@ -721,14 +574,14 @@ public class Settings {
      * {@link com.stonebreak.core.Main#applyVsyncSetting()} (i.e. live).
      */
     public void setVsyncEnabled(boolean value) {
-        this.vsyncEnabled = value;
+        vsyncEnabled.set(value);
     }
 
     /** Max FPS cap. {@link #MAX_MAX_FPS} means Unlimited (no cap). */
-    public int getMaxFps() { return maxFps; }
+    public int getMaxFps() { return maxFps.get(); }
 
     /** True when the Max FPS setting is at its Unlimited sentinel value. */
-    public boolean isMaxFpsUnlimited() { return maxFps >= MAX_MAX_FPS; }
+    public boolean isMaxFpsUnlimited() { return getMaxFps() >= MAX_MAX_FPS; }
 
     /**
      * Sets the Max FPS cap, clamped to [{@link #MIN_MAX_FPS}, {@link #MAX_MAX_FPS}].
@@ -736,46 +589,42 @@ public class Settings {
      * limiter picks up the new value on the next frame, so this applies live.
      */
     public void setMaxFps(int value) {
-        this.maxFps = Math.max(MIN_MAX_FPS, Math.min(MAX_MAX_FPS, value));
+        maxFps.set(value);
     }
 
-    public float getUiScale() { return uiScale; }
+    public float getUiScale() { return uiScale.get(); }
 
     /** Steady caret, no decorative UI motion (#288). */
-    public boolean isReducedMotion() { return reducedMotion; }
+    public boolean isReducedMotion() { return reducedMotion.get(); }
 
-    public void setReducedMotion(boolean reducedMotion) { this.reducedMotion = reducedMotion; }
+    public void setReducedMotion(boolean reducedMotion) { this.reducedMotion.set(reducedMotion); }
 
     /** Font-size multiplier on top of the UI scale, 0.5–3 (#288). */
-    public float getUiTextScale() { return uiTextScale; }
+    public float getUiTextScale() { return uiTextScale.get(); }
 
     public void setUiTextScale(float scale) {
-        this.uiTextScale = Float.isFinite(scale) ? Math.max(0.5f, Math.min(3.0f, scale)) : 1.0f;
+        uiTextScale.set(scale);
     }
 
     /** Remapped UI bindings in {@code UiActionMap} wire form; empty means the defaults. */
-    public Map<String, List<String>> getUiBindings() { return uiBindings; }
+    public Map<String, List<String>> getUiBindings() { return uiBindings.get(); }
 
     public void setUiBindings(Map<String, List<String>> bindings) {
-        Map<String, List<String>> copy = new java.util.LinkedHashMap<>();
-        if (bindings != null) {
-            bindings.forEach((k, v) -> copy.put(k, List.copyOf(v)));
-        }
-        this.uiBindings = java.util.Collections.unmodifiableMap(copy);
+        uiBindings.set(bindings);
     }
 
     public void setUiScale(float scale) {
-        this.uiScale = Math.max(0.5f, Math.min(2.0f, scale));
+        uiScale.set(scale);
     }
 
     // Helper methods
     /** The presets, then the custom size (a window resized by hand) when there is one. */
     public int[][] getAvailableResolutions() {
-        int[] custom = presetIndex() < 0 ? new int[] {windowWidth, windowHeight} : customResolution;
+        int[] custom = presetIndex() < 0 ? currentResolution() : customResolution;
         if (custom == null) {
             return RESOLUTIONS;
         }
-        int[][] all = java.util.Arrays.copyOf(RESOLUTIONS, RESOLUTIONS.length + 1);
+        int[][] all = Arrays.copyOf(RESOLUTIONS, RESOLUTIONS.length + 1);
         all[RESOLUTIONS.length] = custom;
         return all;
     }
@@ -786,7 +635,7 @@ public class Settings {
     }
     
     public String getCurrentResolutionString() {
-        return windowWidth + "x" + windowHeight;
+        return getWindowWidth() + "x" + getWindowHeight();
     }
     
     /** The current size's place in {@link #getAvailableResolutions()}. */
@@ -795,10 +644,15 @@ public class Settings {
         return preset >= 0 ? preset : RESOLUTIONS.length;
     }
 
+    private int[] currentResolution() {
+        return new int[] {getWindowWidth(), getWindowHeight()};
+    }
+
     /** The preset matching the current size, or -1 when the size is custom. */
     private int presetIndex() {
+        int[] current = currentResolution();
         for (int i = 0; i < RESOLUTIONS.length; i++) {
-            if (RESOLUTIONS[i][0] == windowWidth && RESOLUTIONS[i][1] == windowHeight) {
+            if (Arrays.equals(RESOLUTIONS[i], current)) {
                 return i;
             }
         }
@@ -809,7 +663,7 @@ public class Settings {
         int[][] available = getAvailableResolutions();
         if (index >= 0 && index < available.length) {
             if (presetIndex() < 0) {
-                customResolution = new int[] {windowWidth, windowHeight};
+                customResolution = currentResolution();
             }
             setResolution(available[index][0], available[index][1]);
         }

@@ -5,8 +5,6 @@ import com.stonebreak.mobs.entities.EntityType;
 import com.stonebreak.mobs.entities.LivingEntity;
 import com.stonebreak.mobs.entities.ai.MobAI;
 import com.stonebreak.mobs.entities.ai.nav.Steering;
-import com.stonebreak.player.Player;
-import com.stonebreak.rendering.Renderer;
 import com.stonebreak.world.World;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
@@ -74,15 +72,6 @@ public final class TargetGoblin extends LivingEntity {
     @Override
     public EntityType getType() {
         return EntityType.GOBLIN;
-    }
-
-    @Override
-    public void render(Renderer renderer) {
-        // Rendering handled by EntityRenderer
-    }
-
-    @Override
-    public void onInteract(Player player) {
     }
 
     @Override

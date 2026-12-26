@@ -1,6 +1,5 @@
 package com.stonebreak.ui.debug;
 
-import com.openmason.engine.diagnostics.GpuMemoryTracker;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GLCapabilities;
 
@@ -108,62 +107,6 @@ public final class GpuInfoProbe {
             }
         } catch (Exception e) {
             vramSource = VramSource.NONE;
-        }
-    }
-
-    /**
-     * Builds the VRAM section of the debug text. Headline number is the
-     * tracker's per-process total (what Stonebreak itself owns); the system
-     * reading is shown as smaller context so the two aren't confused.
-     */
-    @SuppressWarnings("unused") // retained for callers/tests; left panel reads tracker directly
-    String getVramText() {
-        StringBuilder out = new StringBuilder();
-
-        GpuMemoryTracker.Snapshot snap = GpuMemoryTracker.getInstance().snapshot();
-        long trackedTotal = snap.totalBytes();
-        out.append(String.format("VRAM (Game): %s\n", DebugFormat.formatBytes(trackedTotal)));
-
-        // Per-category breakdown: only show non-zero categories.
-        for (GpuMemoryTracker.Category c : GpuMemoryTracker.Category.values()) {
-            long bytes = snap.bytesOf(c);
-            if (bytes <= 0) continue;
-            long count = snap.countOf(c);
-            out.append(String.format("  %s: %s (%d)\n",
-                DebugFormat.shortCategoryName(c), DebugFormat.formatBytes(bytes), count));
-        }
-
-        // System-wide GPU reading for context — labelled clearly so it's not
-        // mistaken for our process footprint.
-        out.append(getSystemVramText());
-        return out.toString();
-    }
-
-    /** System-wide VRAM line — all processes combined, not just this one. */
-    @SuppressWarnings("unused") // legacy text helper — superseded by systemVramSummary()
-    String getSystemVramText() {
-        detectVramSource();
-        try {
-            switch (vramSource) {
-                case NVIDIA -> {
-                    int freeKB = glGetInteger(GPU_MEMORY_INFO_CURRENT_AVAILABLE_VIDMEM_NVX);
-                    if (vramTotalKB > 0) {
-                        long usedMB = (vramTotalKB - freeKB) / 1024;
-                        long totalMB = vramTotalKB / 1024;
-                        return String.format("GPU System: %d/%d MB\n", usedMB, totalMB);
-                    }
-                    return String.format("GPU Free: %d MB\n", freeKB / 1024);
-                }
-                case AMD -> {
-                    int freeKB = glGetInteger(TEXTURE_FREE_MEMORY_ATI);
-                    return String.format("GPU Free: %d MB\n", freeKB / 1024);
-                }
-                default -> {
-                    return "GPU System: N/A\n";
-                }
-            }
-        } catch (Exception e) {
-            return "GPU System: N/A\n";
         }
     }
 

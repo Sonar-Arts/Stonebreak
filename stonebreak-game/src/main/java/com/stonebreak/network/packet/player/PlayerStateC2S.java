@@ -8,9 +8,14 @@ import io.netty.buffer.ByteBuf;
 /**
  * Client → server: local player position + orientation + movement/action flags
  * ({@link PlayerStateFlags}) and the arm gesture playing ({@code PlayerGesture.wire()}), sent at 20 Hz.
+ * {@code number} is what a {@link PlayerPositionS2C} refusing the move refers to; 0 = not numbered.
  */
-public record PlayerStateC2S(double x, double y, double z, float yaw, float pitch, short flags, byte gesture)
-        implements Packet {
+public record PlayerStateC2S(double x, double y, double z, float yaw, float pitch, short flags, byte gesture,
+                             int number) implements Packet {
+
+    public PlayerStateC2S(double x, double y, double z, float yaw, float pitch, short flags, byte gesture) {
+        this(x, y, z, yaw, pitch, flags, gesture, 0);
+    }
 
     /** No gesture playing. */
     public PlayerStateC2S(double x, double y, double z, float yaw, float pitch, short flags) {
@@ -25,13 +30,14 @@ public record PlayerStateC2S(double x, double y, double z, float yaw, float pitc
             out.writeFloat(p.pitch());
             out.writeShort(p.flags());
             out.writeByte(p.gesture());
+            out.writeInt(p.number());
         }
 
         @Override
         public PlayerStateC2S decode(ByteBuf in) {
             return new PlayerStateC2S(
                 NetCoords.readPosition(in), NetCoords.readPosition(in), NetCoords.readPosition(in),
-                in.readFloat(), in.readFloat(), in.readShort(), in.readByte());
+                in.readFloat(), in.readFloat(), in.readShort(), in.readByte(), in.readInt());
         }
     };
 }

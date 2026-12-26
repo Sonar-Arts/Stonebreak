@@ -7,8 +7,6 @@ import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.joml.Vector3f;
 import com.stonebreak.world.World;
-import com.stonebreak.rendering.Renderer;
-import com.stonebreak.player.Player;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -44,6 +42,7 @@ public class EntityManager {
     private Entity[] bySlot = new Entity[256];
     private final HandleList commitBuffer = new HandleList(64);
     private final HandleList queryBuffer = new HandleList(64);
+    private final EntityHits hits;
 
     /** The entities in the world, in the native live order; replaced (never mutated) on commits. */
     private volatile List<Entity> entities = new CopyOnWriteArrayList<>();
@@ -80,6 +79,8 @@ public class EntityManager {
         for (EntityType type : EntityType.values()) {
             nativeWorld.defineType(type.ordinal(), type.descriptor());
         }
+        this.hits = new EntityHits(nativeWorld, () -> syncBodies(true), this::entityAt,
+                EntityFilter.requiring(BODY_ALIVE | BODY_LIVING));
         this.collision = new EntityCollision(world);
         this.totalTime = 0.0f;
         this.cubeStore = world != null ? new CubeEntityStore(this, world) : null;
@@ -107,7 +108,7 @@ public class EntityManager {
                 // Network shadows are driven by inbound state packets — skip local
                 // AI/physics. Apply network interpolation each frame so motion is
                 // smooth between snapshots, and advance client-only visual clocks so
-                // animations play (the discrete animation state arrives via EntityAnimS2C).
+                // animations play (the discrete animation state is replicated).
                 if (entity.isNetworkShadow()) {
                     // A boat the local player rows is stepped by the player instead
                     // (PlayerRiding); seated shadows still interpolate (a remote player's look
@@ -265,15 +266,23 @@ public class EntityManager {
         entities = new CopyOnWriteArrayList<>(n == live.length ? live : Arrays.copyOf(live, n));
     }
 
+    /** Which living entities a ray enters; null only on a stub of this class. */
+    EntityHits hits() {
+        return hits;
+    }
+
     /** Pushes every live entity's body (position, yaw, size, flags). Caller holds the native monitor. */
     private void syncBodies() {
+        syncBodies(false);
+    }
+
+    /** {@link #syncBodies()}, with the hitboxes too when a ray is about to be tested: no other query reads them. */
+    private void syncBodies(boolean hitBoxes) {
         int i = 0;
         for (Entity e : entities) {
             long handle = e.getEntityHandle();
             if (handle == 0L || e.getEntityWorld() != nativeWorld) continue;
-            float leg = e instanceof LivingEntity living ? living.getLegHeight() : 0.0f;
-            Vector3d p = e.position;
-            nativeWorld.body(i++, handle, p.x, p.y, p.z, e.rotation.y, e.width, e.height, e.length, leg, bodyFlags(e));
+            EntityHits.push(nativeWorld, i++, handle, e, bodyFlags(e), hitBoxes);
         }
         nativeWorld.syncBodies(i);
     }
@@ -306,17 +315,6 @@ public class EntityManager {
         }
         try { e.onRemovedFromWorld(); } catch (Exception ex) {
             System.err.println("[EntityManager] onRemovedFromWorld threw: " + ex);
-        }
-    }
-
-    /**
-     * Renders all entities using the provided renderer.
-     */
-    public void renderAllEntities(Renderer renderer) {
-        for (Entity entity : entities) {
-            if (entity.isAlive()) {
-                entity.render(renderer);
-            }
         }
     }
     
@@ -735,44 +733,6 @@ public class EntityManager {
             return queryResults(LivingEntity.class);
         }
     }
-
-    /**
-     * Handles interactions between a player and nearby entities.
-     */
-    public void handlePlayerInteractions(Player player) {
-        for (Entity entity : entities) {
-            if (entity instanceof LivingEntity livingEntity) {
-                if (livingEntity.canInteractWith(player)) {
-                    // Player is close enough to interact
-                    // Actual interaction will be triggered by player input
-                    // This method just checks for interaction possibilities
-                }
-            }
-        }
-    }
-    
-    /**
-     * Gets the nearest interactable entity to the player.
-     */
-    public LivingEntity getNearestInteractableEntity(Player player) {
-        Vector3d playerPos = player.getPosition();
-        LivingEntity nearest = null;
-        float nearestDistance = Float.MAX_VALUE;
-        
-        for (Entity entity : entities) {
-            if (entity instanceof LivingEntity livingEntity) {
-                if (livingEntity.canInteractWith(player)) {
-                    float distance = (float) entity.getPosition().distance(playerPos);
-                    if (distance < nearestDistance) {
-                        nearest = livingEntity;
-                        nearestDistance = distance;
-                    }
-                }
-            }
-        }
-        
-        return nearest;
-    }
     
     /** Reused per update: the bodies {@link #handleEntityCollisions} separates. */
     private final List<LivingEntity> collisionBodies = new ArrayList<>();
@@ -847,19 +807,6 @@ public class EntityManager {
     }
     
     /**
-     * Gets the total number of living entities.
-     */
-    public int getLivingEntityCount() {
-        int count = 0;
-        for (Entity entity : entities) {
-            if (entity.isAlive()) {
-                count++;
-            }
-        }
-        return count;
-    }
-    
-    /**
      * Removes every non-network entity in cube ({@code cx}, {@code cy}, {@code cz}). Remote players and
      * replicated shadows belong to the host, not the local cube: removing them on unload would desync
      * them for good (the host never re-sends the spawn).
@@ -888,62 +835,8 @@ public class EntityManager {
         return queryResults(Entity.class);
     }
 
-    /**
-     * Gets debug information about the entity manager.
-     */
-    public String getDebugInfo() {
-        int pending;
-        int removing;
-        synchronized (nativeWorld) {
-            pending = nativeWorld.pendingCount();
-            removing = nativeWorld.removingCount();
-        }
-        return String.format("Entities: %d alive, %d total, %d pending add, %d pending remove",
-                getLivingEntityCount(), getEntityCount(), pending, removing);
-    }
-    
-    /**
-     * The persistent entities a cube saves (what its {@code "entities"} blob section holds): those it
-     * owns — standing in it, or in known air above it while it is the highest loaded cube of its column.
-     */
-    public List<com.stonebreak.world.save.model.EntityData> getEntitiesInCube(
-            com.openmason.engine.voxel.world.CubePos cube) {
-        List<com.stonebreak.world.save.model.EntityData> out = new ArrayList<>();
-        if (cubeStore == null) {
-            return out;
-        }
-        for (Entity entity : cubeStore.ownedBy(cube)) {
-            if (!entity.isAlive() || !entity.isPersistent() || entity.isNetworkShadow()) {
-                continue;
-            }
-            com.stonebreak.world.save.model.EntityData data =
-                com.stonebreak.world.save.serialization.EntitySerializer.serialize(entity);
-            if (data != null) {
-                out.add(data);
-            }
-        }
-        return out;
-    }
-
-    /**
-     * Restores saved entities into the world (they join at the next update). Deserialized on the calling
-     * thread so a save point right after sees them; {@code null}/empty is a no-op.
-     */
-    public void loadEntities(List<com.stonebreak.world.save.model.EntityData> entityDataList) {
-        if (entityDataList == null || entityDataList.isEmpty()) {
-            return;
-        }
-        for (com.stonebreak.world.save.model.EntityData entityData : entityDataList) {
-            Entity entity = com.stonebreak.world.save.serialization.EntitySerializer.deserialize(entityData, world);
-            if (entity != null) {
-                queue(entity);
-            }
-        }
-    }
-
     // Getters
     public World getWorld() { return world; }
-    public EntityCollision getCollision() { return collision; }
     public List<Entity> getAllEntities() { return new ArrayList<>(entities); }
     /** Snapshot of live entities + queued additions. Needed when callers
      *  inspect what was just queued via {@link #addEntity} before the next
@@ -970,8 +863,6 @@ public class EntityManager {
         }
         return out;
     }
-
-    public float getTotalTime() { return totalTime; }
 
     /** The cube entity store (null without a world); package-private for tests. */
     CubeEntityStore cubeStore() { return cubeStore; }

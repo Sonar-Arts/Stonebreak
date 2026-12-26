@@ -54,7 +54,6 @@ public class IllusionDecoy extends RemotePlayer {
 
     /** Null on a client shadow: the server moves it. */
     private final MirrorSource owner;
-    private final Vector3d spawnAnchor;
     private final Vector3d previousOwnerPos;
     /** Rotation offset (degrees) of this decoy's mirrored movement around the owner. */
     private final float angle;
@@ -71,7 +70,6 @@ public class IllusionDecoy extends RemotePlayer {
         super(world, position, DECOY_TINT_ID, "");
         this.owner = owner;
         this.angle = angle;
-        this.spawnAnchor = new Vector3d(position);
         this.previousOwnerPos = owner != null ? new Vector3d(owner.position()) : new Vector3d(position);
         // 1 HP so any contact kills it (overrides REMOTE_PLAYER's 20 HP from the super ctor).
         setMaxHealth(1f);
@@ -109,7 +107,6 @@ public class IllusionDecoy extends RemotePlayer {
         updateMovementAnimation(deltaTime);
     }
 
-    public Vector3d getSpawnAnchor() { return new Vector3d(spawnAnchor); }
     public float getAngle() { return angle; }
     public void setFakeCasting(boolean fakeCasting) { this.fakeCasting = fakeCasting; }
 

@@ -32,25 +32,13 @@ public class BlockPlacementValidator implements IBlockPlacementService {
      * @param blockPos The position to place the block
      * @param playerPos The current player position
      * @param blockType The type of block to place
-     * @return ValidationResult containing whether placement is valid and any adjustments needed
-     */
-    public PlacementValidationResult validatePlacement(Vector3i blockPos, Vector3dc playerPos, BlockType blockType) {
-        return validatePlacement(blockPos, playerPos, blockType, true);
-    }
-
-    /**
-     * Validates whether a block can be placed at the given position.
-     *
-     * @param blockPos The position to place the block
-     * @param playerPos The current player position
-     * @param blockType The type of block to place
      * @param playerOnGround Whether the player is currently on the ground
      * @return ValidationResult containing whether placement is valid and any adjustments needed
      */
     public PlacementValidationResult validatePlacement(Vector3i blockPos, Vector3dc playerPos, BlockType blockType, boolean playerOnGround) {
         // Check if target position is valid for placement
         if (!isValidPlacementLocation(blockPos, blockType)) {
-            return new PlacementValidationResult(false, PlacementValidationResult.FailureReason.INVALID_LOCATION);
+            return new PlacementValidationResult(false);
         }
 
 
@@ -58,7 +46,7 @@ public class BlockPlacementValidator implements IBlockPlacementService {
         // (torches) may be placed in the player's own cell, like in Minecraft.
         boolean collides = !com.stonebreak.blocks.torch.TorchBlock.isTorch(blockType);
         if (collides && wouldIntersectWithPlayer(blockPos, playerPos, blockType, playerOnGround)) {
-            return new PlacementValidationResult(false, PlacementValidationResult.FailureReason.PLAYER_COLLISION);
+            return new PlacementValidationResult(false);
         }
 
         // Check if block has proper support (no floating blocks allowed)
@@ -71,7 +59,7 @@ public class BlockPlacementValidator implements IBlockPlacementService {
                               isHorizontallyAligned(blockPos, playerPos);
 
         if (!hasSupport && !isWaterReplacement && !isNerdpoling) {
-            return new PlacementValidationResult(false, PlacementValidationResult.FailureReason.NO_SUPPORT);
+            return new PlacementValidationResult(false);
         }
 
         // All checks passed
@@ -106,24 +94,6 @@ public class BlockPlacementValidator implements IBlockPlacementService {
         }
 
         return false;
-    }
-
-    /**
-     * Checks if a block at the specified position would intersect with the player.
-     * Uses precise AABB (Axis-Aligned Bounding Box) collision detection.
-     */
-    @Override
-    public boolean wouldIntersectWithPlayer(Vector3i blockPos, Vector3dc playerPos) {
-        return wouldIntersectWithPlayer(blockPos, playerPos, null);
-    }
-
-    /**
-     * Checks if placing a specific block type would intersect with the player.
-     * Uses precise AABB (Axis-Aligned Bounding Box) collision detection.
-     */
-    @Override
-    public boolean wouldIntersectWithPlayer(Vector3i blockPos, Vector3dc playerPos, BlockType blockType) {
-        return wouldIntersectWithPlayer(blockPos, playerPos, blockType, true);
     }
 
     /**
@@ -187,15 +157,6 @@ public class BlockPlacementValidator implements IBlockPlacementService {
         return hasCollision;
     }
 
-
-    /**
-     * Checks if a block position has at least one adjacent solid block.
-     */
-    @Override
-    public boolean hasProperSupport(Vector3i blockPos) {
-        return hasAdjacentSolidBlock(blockPos);
-    }
-
     /**
      * Checks if a block position is horizontally aligned with the player (overlaps horizontally).
      */
@@ -215,34 +176,6 @@ public class BlockPlacementValidator implements IBlockPlacementService {
         boolean overlapZ = (pMinZ < bMaxZ) && (pMaxZ > bMinZ);
 
         return overlapX && overlapZ;
-    }
-
-    /**
-     * Checks if this is a "clutch" block placement - placing a block near the player's feet while jumping.
-     */
-    private boolean isClutchPlacement(Vector3i blockPos, Vector3dc playerPos, BlockType blockType) {
-        // Player's physics bounding box for horizontal overlap check
-        float halfPlayerWidth = PLAYER_WIDTH / 2;
-        double pMinX = playerPos.x() - halfPlayerWidth;
-        double pMaxX = playerPos.x() + halfPlayerWidth;
-        double pMinZ = playerPos.z() - halfPlayerWidth;
-        double pMaxZ = playerPos.z() + halfPlayerWidth;
-
-        // Block's bounding box
-        float bMinX = blockPos.x;
-        float bMaxX = blockPos.x + 1.0f;
-        float bMinZ = blockPos.z;
-        float bMaxZ = blockPos.z + 1.0f;
-
-        // Check horizontal overlap
-        boolean overlapX = (pMinX < bMaxX) && (pMaxX > bMinX);
-        boolean overlapZ = (pMinZ < bMaxZ) && (pMaxZ > bMinZ);
-
-        // Check if block is near player's feet vertically (extremely permissive for testing)
-        boolean nearFeetVertically = (blockPos.y >= playerPos.y() - 5.0f) && (blockPos.y <= playerPos.y() + 2.0f);
-
-
-        return overlapX && overlapZ && nearFeetVertically;
     }
 
     /**
@@ -268,41 +201,17 @@ public class BlockPlacementValidator implements IBlockPlacementService {
     }
 
     /**
-     * Gets the effective collision height of a block at the given position.
-     */
-    private float getBlockCollisionHeight(int x, int y, int z) {
-        return com.stonebreak.blocks.BlockShape.collisionHeight(world, x, y, z);
-    }
-
-    /**
      * Result of block placement validation.
      */
     public static class PlacementValidationResult {
         private final boolean canPlace;
-        private final FailureReason failureReason;
 
         public PlacementValidationResult(boolean canPlace) {
             this.canPlace = canPlace;
-            this.failureReason = null;
-        }
-
-        public PlacementValidationResult(boolean canPlace, FailureReason failureReason) {
-            this.canPlace = canPlace;
-            this.failureReason = failureReason;
         }
 
         public boolean canPlace() {
             return canPlace;
-        }
-
-        public FailureReason getFailureReason() {
-            return failureReason;
-        }
-
-        public enum FailureReason {
-            INVALID_LOCATION,
-            PLAYER_COLLISION,
-            NO_SUPPORT
         }
     }
 }

@@ -38,7 +38,7 @@ import java.util.function.Supplier;
  *
  * <p>Collects the minimum an SBO needs to exist — identity, classification and
  * optional states, plus whatever game data the plugins' {@link AssetEditorSection}s
- * for {@link AssetSurface#SBO_EXPORT} add (#431; Stonebreak: the numeric id) — in
+ * for {@link StonebreakSurfaces#SBO_EXPORT} add (#431; Stonebreak: the numeric id) — in
  * the same chrome/tab layout as the {@link SBOEditorWindow}, writes the file into
  * the game target's folder for the object type and then hands the new file to
  * the SBO editor so the remaining metadata is authored in place. Every field is
@@ -193,10 +193,6 @@ public class SBOExportWindow {
 
     public void hide() {
         visible.set(false);
-    }
-
-    public boolean isVisible() {
-        return visible.get();
     }
 
     /** Return every buffer to its initial state — no context survives between exports. */

@@ -11,7 +11,6 @@ import com.stonebreak.fx.HeldFx;
 import com.stonebreak.mobs.entities.runes.LightOrbFollow;
 import com.stonebreak.mobs.entities.runes.RuneSpellFx;
 import com.stonebreak.player.combat.magic.runes.RuneType;
-import com.stonebreak.rendering.Renderer;
 import com.stonebreak.world.World;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
@@ -49,7 +48,7 @@ public class LightOrb extends Entity {
     static final String PARAM_SCALE = "scale";
     /** {@link #PARAM_SCALE} of the caster's own orb in first person: it floats a block from the eye. */
     static final float OWN_VIEW_SCALE = 0.55f;
-    /** Replicated (EntityAnimS2C) when the orb is put out, so its shadows burst. */
+    /** Replicated visual state when the orb is put out, so its shadows burst. */
     static final String SHATTER_STATE = "Shatter";
     /** Replicated on every refresh as this prefix + the refresh count, so shadows restart their clocks. */
     static final String LIT_STATE_PREFIX = "Lit:";
@@ -341,11 +340,6 @@ public class LightOrb extends Entity {
     @Override
     public boolean despawnsWhenFar() {
         return false;
-    }
-
-    @Override
-    public void render(Renderer renderer) {
-        // Drawn by its FX alone (EntityRenderer skips it).
     }
 
     @Override

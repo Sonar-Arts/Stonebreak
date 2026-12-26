@@ -1,6 +1,5 @@
 package com.stonebreak.input;
 
-import org.joml.Vector2f;
 
 import com.openmason.engine.input.ActionKeys;
 import com.openmason.engine.input.InputState;
@@ -176,18 +175,6 @@ public class InputHandler {
 
     // ── Mouse state polling (used by UI screens) ─────────────────────────
 
-    public Vector2f getMousePosition() {
-        return mouse.position();
-    }
-
-    public boolean isMouseButtonPressed(int button) {
-        return mouse.isPressed(button);
-    }
-
-    public boolean isMouseButtonDown(int button) {
-        return mouse.isDown(button);
-    }
-
     public void consumeMouseButtonPress(int button) {
         mouse.consumePress(button);
     }
@@ -234,15 +221,5 @@ public class InputHandler {
                 && (action == GLFW_PRESS || action == GLFW_REPEAT)) {
             recipeScreen.handleKeyInput(key, action);
         }
-    }
-
-    /** True while the key is held and no UI document owns it. */
-    public boolean isKeyDown(int key) {
-        return keys.isDown(key);
-    }
-
-    /** The gameplay bindings polled each frame (defaults: the classic keys). */
-    public ActionKeys<GameplayAction> gameplayActions() {
-        return actions;
     }
 }

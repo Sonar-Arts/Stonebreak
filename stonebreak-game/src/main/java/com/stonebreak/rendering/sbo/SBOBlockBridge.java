@@ -27,7 +27,8 @@ public class SBOBlockBridge {
 
     private static final Logger logger = LoggerFactory.getLogger(SBOBlockBridge.class);
 
-    private final Map<BlockType, SBOParseResult> sboByBlockType = new HashMap<>();
+    /** Replaced as a whole: sound and FX lookups may come from other threads. */
+    private volatile Map<BlockType, SBOParseResult> sboByBlockType = Map.of();
 
     /**
      * Lazily-parsed animation clips (1.6+), keyed "{blockTypeName}/{stateName}".
@@ -47,11 +48,7 @@ public class SBOBlockBridge {
      * @param registry the loaded SBO block registry
      */
     public void initialize(SBOBlockRegistry registry) {
-        sboByBlockType.clear();
-        clipCache.clear();
-        com.stonebreak.audio.BlockSounds.invalidate();
-        com.stonebreak.fx.bindings.BlockFx.invalidate();
-
+        Map<BlockType, SBOParseResult> sboByBlockType = new HashMap<>();
         for (SBOParseResult result : registry.getAll()) {
             String objectId = result.getObjectId();
             BlockType blockType = BlockType.getByObjectId(objectId);
@@ -63,6 +60,10 @@ public class SBOBlockBridge {
             }
         }
 
+        this.sboByBlockType = sboByBlockType;
+        clipCache.clear();
+        com.stonebreak.audio.BlockSounds.invalidate();
+        com.stonebreak.fx.bindings.BlockFx.invalidate();
         logger.info("SBO bridge: {} blocks mapped", sboByBlockType.size());
     }
 
@@ -96,7 +97,7 @@ public class SBOBlockBridge {
      * declare no states at all — callers should then use the standard
      * {@link #getSBODefinition(BlockType)} path.
      *
-     * <p>Engine-side note: the chunk mesher must consult {@link Chunk#getBlockState}
+     * <p>Engine-side note: the chunk mesher must consult {@link com.stonebreak.world.World#getBlockStateAt}
      * for each SBO block and pass the resulting state name here so the right
      * variant is bucketed during meshing. Until that wiring lands, this method
      * is callable but unused — the lit/unlit state is still persisted on the
@@ -115,16 +116,6 @@ public class SBOBlockBridge {
 
         String fallback = result.defaultStateName();
         return fallback != null ? byName.get(fallback) : null;
-    }
-
-    /**
-     * Returns the name of the SBO state declared as default for a BlockType,
-     * or {@code null} if the SBO has no state variants. Convenience for the
-     * mesher when {@code Chunk.getBlockState(x,y,z)} returns {@code null}.
-     */
-    public String getDefaultStateName(BlockType blockType) {
-        SBOParseResult result = sboByBlockType.get(blockType);
-        return (result != null && result.hasStates()) ? result.defaultStateName() : null;
     }
 
     /**

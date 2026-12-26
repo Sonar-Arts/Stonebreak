@@ -22,10 +22,6 @@ public final class ClientChunkHandler {
 
     private final ClientCubeStreamer streamer = new ClientCubeStreamer();
 
-    public ClientCubeStreamer streamer() {
-        return streamer;
-    }
-
     public void apply(CubeDataS2C batch) {
         streamer.accept(batch);
     }

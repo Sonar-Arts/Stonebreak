@@ -24,7 +24,7 @@ import java.util.List;
  * {@code eyeTo}/{@code targetTo} default to their {@code From}; {@code fov} and {@code roll} take one
  * number or a {@code [from, to]} pair; {@code time} (absolute day ticks) and {@code weather} are
  * optional and applied while the screen is black before the shot. {@code loop: true} makes the shot run
- * forever with no cut ({@link FlyoverShot#loop}).
+ * forever with no cut ({@link FlyoverShot#loop()}).
  */
 public record ShowcaseConfig(long seed, List<FlyoverShot> shots) {
 

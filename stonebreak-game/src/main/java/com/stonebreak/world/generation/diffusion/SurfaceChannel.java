@@ -42,10 +42,6 @@ public enum SurfaceChannel {
         this.slot = slot;
     }
 
-    public String wireName() {
-        return wireName;
-    }
-
     public int slot() {
         return slot;
     }

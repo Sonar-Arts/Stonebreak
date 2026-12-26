@@ -166,14 +166,7 @@ final class NativeTerrain implements AutoCloseable {
 
     /**
      * Opens the pipeline: {@code cendaLib} = the engine library (libcenda_kernels with ci ABI 2), {@code nativeDir} =
-     * the model's release export (manifest.json + .cim networks).
-     */
-    static NativeTerrain open(Path cendaLib, Path nativeDir, int device, Path kernelCache, Path nvrtc) {
-        return open(cendaLib, nativeDir, device, kernelCache, nvrtc, 0L, 0L);
-    }
-
-    /**
-     * {@link #open(Path, Path, int, Path, Path)} with the host-memory limits: {@code hostCacheBytes} = budget for window
+     * the model's release export (manifest.json + .cim networks). Host-memory limits: {@code hostCacheBytes} = budget for window
      * cache values held in host memory, over every cache and lane (0 = unlimited); {@code poolHostKeepBytes} = pinned
      * blocks each lane's pool keeps for reuse (0 = the library's 128 MiB).
      */
@@ -234,10 +227,6 @@ final class NativeTerrain implements AutoCloseable {
         } catch (Throwable t) {
             throw new IllegalStateException(t);
         }
-    }
-
-    Tile tile(int world, long seed, int tileX, int tileZ, int lod) {
-        return tile(0, world, seed, tileX, tileZ, lod);
     }
 
     /** A tile on {@code lane}: calls on different lanes run concurrently, on one lane they are serialised. */

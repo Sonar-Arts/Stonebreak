@@ -22,7 +22,6 @@ public class PhysicsState {
     // Water state
     private boolean physicallyInWater;
     private boolean wasInWaterLastFrame;
-    private boolean justExitedWaterThisFrame;
     private boolean justEnteredWaterThisFrame;
     private float waterExitTime;
 
@@ -43,9 +42,6 @@ public class PhysicsState {
 
     public boolean wasInWaterLastFrame() { return wasInWaterLastFrame; }
     public void setWasInWaterLastFrame(boolean was) { this.wasInWaterLastFrame = was; }
-
-    public boolean justExitedWaterThisFrame() { return justExitedWaterThisFrame; }
-    public void setJustExitedWaterThisFrame(boolean exited) { this.justExitedWaterThisFrame = exited; }
 
     public boolean justEnteredWaterThisFrame() { return justEnteredWaterThisFrame; }
     public void setJustEnteredWaterThisFrame(boolean entered) { this.justEnteredWaterThisFrame = entered; }

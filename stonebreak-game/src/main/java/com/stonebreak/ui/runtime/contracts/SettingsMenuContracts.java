@@ -55,9 +55,6 @@ import java.util.concurrent.CompletableFuture;
 public final class SettingsMenuContracts {
 
     public static final HostContract SCREEN = HostContract.of("stonebreak:screen.settings", 2);
-    /** The most rows a category has, and the longest dropdown list (the resolutions and the custom one). */
-    public static final int MAX_ROWS = 10;
-    public static final int MAX_ITEMS = 8;
 
     static final DataType.Obj ITEM = DataType.object("id", DataType.string(), "text", DataType.string(),
         "current", DataType.bool());

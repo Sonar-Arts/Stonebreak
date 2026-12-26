@@ -14,7 +14,6 @@ public final class WorldSession {
     private SaveService saveService;
     private WorldData currentWorldData;
     private String currentWorldName;
-    private long currentWorldSeed;
 
     public SaveService saveService() { return saveService; }
     public void setSaveService(SaveService saveService) { this.saveService = saveService; }
@@ -25,6 +24,4 @@ public final class WorldSession {
     public String currentWorldName() { return currentWorldName; }
     public void setCurrentWorldName(String currentWorldName) { this.currentWorldName = currentWorldName; }
 
-    public long currentWorldSeed() { return currentWorldSeed; }
-    public void setCurrentWorldSeed(long currentWorldSeed) { this.currentWorldSeed = currentWorldSeed; }
 }

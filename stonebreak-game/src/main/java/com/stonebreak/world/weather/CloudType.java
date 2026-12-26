@@ -48,10 +48,6 @@ public enum CloudType {
 
     private static final CloudType[] VALUES = values();
 
-    public static CloudType byId(int id) {
-        return VALUES[id];
-    }
-
     /** Wetness below this is stratus. Mirrored by {@code cloudTypeOf} in cloud_field.glsl via uniforms. */
     public static final float STRATUS_MAX_WETNESS = 0.15f;
     /** Wetness at or above this rains. */

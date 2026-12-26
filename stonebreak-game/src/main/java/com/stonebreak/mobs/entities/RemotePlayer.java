@@ -5,7 +5,6 @@ import com.stonebreak.items.Item;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.network.packet.player.PlayerStateFlags;
 import com.stonebreak.player.Player;
-import com.stonebreak.rendering.Renderer;
 import com.stonebreak.world.World;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
@@ -123,7 +122,6 @@ public class RemotePlayer extends LivingEntity {
     public void setGesture(com.stonebreak.player.animation.PlayerGesture gesture) {
         this.gesture = gesture != null ? gesture : com.stonebreak.player.animation.PlayerGesture.NONE;
     }
-    public short getStateFlags() { return stateFlags; }
 
     public RemotePlayer(World world, Vector3dc position, int playerId, String username) {
         super(world, position, EntityType.REMOTE_PLAYER);
@@ -169,7 +167,6 @@ public class RemotePlayer extends LivingEntity {
         return mounts;
     }
     public String getUsername() { return username; }
-    public float getPitch() { return pitch; }
     public int getHeldItemId() { return heldItemId; }
     public void setHeldItemId(int id) {
         this.heldItemId = id;
@@ -317,6 +314,11 @@ public class RemotePlayer extends LivingEntity {
     public void onRemovedFromWorld() {
         super.onRemovedFromWorld();
         gestureFx.end();
+    }
+
+    @Override
+    public void restartBodyAnimation() {
+        super.restartBodyAnimation();
         if (bodyAnimator != null) {
             bodyAnimator.close();
             bodyAnimator = null;
@@ -403,11 +405,6 @@ public class RemotePlayer extends LivingEntity {
     }
 
     @Override
-    public void render(Renderer renderer) {
-        // Rendering is handled centrally by EntityRenderer dispatch.
-    }
-
-    @Override
     public EntityType getType() { return EntityType.REMOTE_PLAYER; }
 
     /** Decoys too are drawn with the player model, turned to the body yaw. */
@@ -416,12 +413,6 @@ public class RemotePlayer extends LivingEntity {
 
     @Override
     protected float modelYaw() { return getBodyYaw(); }
-
-    // RemotePlayer is a display-only proxy for a server-authoritative remote client.
-    // Interaction, damage, and death are resolved server-side and broadcast via packets;
-    // the local ghost intentionally ignores these events.
-    @Override
-    public void onInteract(Player player) {}
 
     @Override
     public void onDamage(float damage, DamageSource source) {}

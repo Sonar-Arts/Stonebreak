@@ -12,7 +12,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.mobs.entities.EntityType;
 import com.stonebreak.mobs.entities.LivingEntity;
-import com.stonebreak.player.Player;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.joml.Vector3f;
@@ -32,9 +31,6 @@ class RangerQuarryControllerTest {
         }
 
         @Override
-        public void onInteract(Player player) {}
-
-        @Override
         public void onDamage(float damage, DamageSource source) {}
 
         @Override
@@ -42,9 +38,6 @@ class RangerQuarryControllerTest {
 
         @Override
         public ItemStack[] getDrops() { return new ItemStack[0]; }
-
-        @Override
-        public void render(com.stonebreak.rendering.Renderer renderer) {}
 
         @Override
         public EntityType getType() { return EntityType.COW; }

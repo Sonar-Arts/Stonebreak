@@ -8,10 +8,10 @@
 #   label     ledger name for this iteration (baseline, plan-v2, ...)
 #   --baseline  copy this run's ledger to r<N>/baseline.json afterwards
 #   -D...     forwarded to the JVM (e.g. -Dlab.seed=..., -Dlab.scale=ONE_TO_TWO,
-#             -Dlab.timeoutSeconds=300, -Dstonebreak.cearl=/path/plan.CEARL)
+#             -Dlab.timeoutSeconds=300)
 #
 # Measures stream throughput to READY, cv_cube_encode bytes per cube, mesh bytes/quads per layer and the
-# planned VRAM of the renderer's 3D region arenas (MmsArenaSim under the CEARL plan). The old column lab
+# planned VRAM of the renderer's 3D region arenas (MmsArenaSim under the engine's VRAM policy). The old column lab
 # (ChunkFootprintLab, --gl) is gone with the column pipeline.
 # Ledgers land in "Dev Working/bench/chunk-lab/cubes/r<N>/<label>.json" (gitignored).
 set -euo pipefail
@@ -27,7 +27,7 @@ shift 2
 GL=false; MAKE_BASELINE=false; EXTRA=()
 for arg in "$@"; do
   case "$arg" in
-    --gl) echo "--gl is gone with the column lab (GL proof: MmsChunkRegionGlTest in OpenMason)" >&2; exit 2 ;;
+    --gl) echo "--gl is gone with the column lab (GL proof: TerrainPassGlTest in OpenMason)" >&2; exit 2 ;;
     --baseline) MAKE_BASELINE=true ;;
     -D*) EXTRA+=("$arg") ;;
     *) echo "unknown arg: $arg" >&2; exit 2 ;;

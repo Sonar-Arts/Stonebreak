@@ -106,19 +106,6 @@ public final class StateManager {
         };
     }
 
-    public static boolean isSlider(CategoryState.SettingType type) {
-        return type == CategoryState.SettingType.VOLUME
-                || type == CategoryState.SettingType.MUSIC_VOLUME
-                || type == CategoryState.SettingType.CROSSHAIR_SIZE
-                || type == CategoryState.SettingType.SHADOW_DISTANCE
-                || type == CategoryState.SettingType.PARTICLE_DENSITY
-                || type == CategoryState.SettingType.RENDER_DISTANCE
-                || type == CategoryState.SettingType.VERTICAL_RENDER_DISTANCE
-                || type == CategoryState.SettingType.LOD_DISTANCE
-                || type == CategoryState.SettingType.MAX_FPS
-                || type == CategoryState.SettingType.UI_SCALE;
-    }
-
     /** The open dropdown (at most one is), or null. */
     public MDropdown openDropdown() {
         for (MDropdown d : new MDropdown[]{resolutionButton, crosshairStyleButton,
@@ -469,48 +456,6 @@ public final class StateManager {
 
     // ─────────────────────────────────────────────── Category state
 
-    public void updateButtonSelectionStates() {
-        for (MCategoryButton<CategoryState> button : categoryButtons) {
-            button.setSelected(button.tag() == selectedCategory);
-        }
-        // Setting buttons are hover-only; no persistent selection on them.
-        resolutionButton.setSelected(false);
-        crosshairStyleButton.setSelected(false);
-        volumeSlider.setSelected(false);
-        musicVolumeSlider.setSelected(false);
-        musicEnabledButton.setSelected(false);
-        crosshairSizeSlider.setSelected(false);
-        playerNameTagsButton.setSelected(false);
-        pauseWorldButton.setSelected(false);
-        hideArmWithHudButton.setSelected(false);
-        liveMenuBackgroundButton.setSelected(false);
-        applyButton.setSelected(false);
-        backButton.setSelected(false);
-        leafTransparencyButton.setSelected(false);
-        cosmeticShapesButton.setSelected(false);
-        waterShaderButton.setSelected(false);
-        cloudsButton.setSelected(false);
-        godRaysButton.setSelected(false);
-        bloomButton.setSelected(false);
-        ambientOcclusionButton.setSelected(false);
-        antiAliasingButton.setSelected(false);
-        toneMappingButton.setSelected(false);
-        shadowsButton.setSelected(false);
-        shadowQualityButton.setSelected(false);
-        shadowDistanceSlider.setSelected(false);
-        smoothLightingButton.setSelected(false);
-        particlesButton.setSelected(false);
-        particleDensitySlider.setSelected(false);
-        renderDistanceSlider.setSelected(false);
-        verticalRenderDistanceSlider.setSelected(false);
-        lodDistanceSlider.setSelected(false);
-        lodEnabledButton.setSelected(false);
-        lodQualityButton.setSelected(false);
-        vsyncButton.setSelected(false);
-        maxFpsSlider.setSelected(false);
-        uiScaleSlider.setSelected(false);
-    }
-
     public void closeAllDropdowns() {
         if (resolutionButton != null) resolutionButton.close();
         if (crosshairStyleButton != null) crosshairStyleButton.close();
@@ -755,33 +700,16 @@ public final class StateManager {
     public MDropdown getCrosshairStyleButton() { return crosshairStyleButton; }
     public MSlider getVolumeSlider() { return volumeSlider; }
     public MSlider getMusicVolumeSlider() { return musicVolumeSlider; }
-    public MButton getMusicEnabledButton() { return musicEnabledButton; }
     public MSlider getCrosshairSizeSlider() { return crosshairSizeSlider; }
-    public MButton getPlayerNameTagsButton() { return playerNameTagsButton; }
-    public MButton getPauseWorldButton() { return pauseWorldButton; }
-    public MButton getHideArmWithHudButton() { return hideArmWithHudButton; }
-    public MButton getLiveMenuBackgroundButton() { return liveMenuBackgroundButton; }
-    public MButton getLeafTransparencyButton() { return leafTransparencyButton; }
-    public MButton getCosmeticShapesButton() { return cosmeticShapesButton; }
-    public MButton getWaterShaderButton() { return waterShaderButton; }
-    public MButton getCloudsButton() { return cloudsButton; }
-    public MButton getGodRaysButton() { return godRaysButton; }
-    public MButton getBloomButton() { return bloomButton; }
-    public MButton getAmbientOcclusionButton() { return ambientOcclusionButton; }
     public MDropdown getAntiAliasingButton() { return antiAliasingButton; }
     public MDropdown getToneMappingButton() { return toneMappingButton; }
-    public MButton getShadowsButton() { return shadowsButton; }
     public MDropdown getShadowQualityButton() { return shadowQualityButton; }
     public MDropdown getLodQualityButton() { return lodQualityButton; }
     public MSlider getShadowDistanceSlider() { return shadowDistanceSlider; }
-    public MButton getSmoothLightingButton() { return smoothLightingButton; }
-    public MButton getParticlesButton() { return particlesButton; }
     public MSlider getParticleDensitySlider() { return particleDensitySlider; }
     public MSlider getRenderDistanceSlider() { return renderDistanceSlider; }
     public MSlider getVerticalRenderDistanceSlider() { return verticalRenderDistanceSlider; }
     public MSlider getLodDistanceSlider() { return lodDistanceSlider; }
-    public MButton getLodEnabledButton() { return lodEnabledButton; }
-    public MButton getVsyncButton() { return vsyncButton; }
     public MSlider getMaxFpsSlider() { return maxFpsSlider; }
     public MSlider getUiScaleSlider() { return uiScaleSlider; }
     public MButton getKeepUiScaleButton() { return keepUiScaleButton; }

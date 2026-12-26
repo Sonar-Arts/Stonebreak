@@ -18,6 +18,8 @@ import com.openmason.engine.rig.RigModel;
 import com.openmason.engine.rig.RigMorphs;
 import com.stonebreak.mobs.sbe.AnimState;
 import com.stonebreak.player.appearance.CoveredSkin;
+import com.openmason.engine.rendering.shadow.ShadowCascade;
+import com.openmason.engine.voxel.terrain.ShadowPass;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -131,6 +133,20 @@ class SbeMorphMaskGlTest {
             int[] clip = row();
             assertTrue(clip[40] == 0 && clip[56] > 0, "the clip's morph track slides the rider");
 
+            // The shadow casters: the same silhouettes, posed ahead or by the clip.
+            try (ShadowPass pass = ShadowPass.create(1)) {
+                pass.setSun(SIZE, 1, 0f, 0f);
+                int[] cast = shadow(pass, projection, c -> renderer.castPosed(pass, c, asset, EntityAsset.DEFAULT_VARIANT,
+                        rest, identity, new ModelAppearance().setMorphWeights(new float[]{1f})));
+                assertTrue(cast[24] > 0 && cast[40] == 0 && cast[56] > 0, "the shadow slides with the rider");
+                cast = shadow(pass, projection, c -> renderer.castPosed(pass, c, asset, EntityAsset.DEFAULT_VARIANT, rest,
+                        identity, new ModelAppearance().setHiddenGroups(CoveredSkin.groupsFor(List.of("shirt")))));
+                assertTrue(cast[24] == 0 && cast[40] > 0 && cast[56] == 0, "covered skin casts nothing");
+                cast = shadow(pass, projection, c -> renderer.cast(pass, c, asset, EntityAsset.DEFAULT_VARIANT,
+                        AnimState.single("slide", 1f), identity));
+                assertTrue(cast[24] > 0 && cast[40] == 0 && cast[56] > 0, "the clip's morph track moves the shadow");
+            }
+
             // Lit, textured (UI preview rig: no world lighting), posed with an appearance.
             boolean previous = renderer.setUiPreviewLighting(true);
             clear(fbo);
@@ -158,6 +174,25 @@ class SbeMorphMaskGlTest {
         renderer.renderColoredPosed(asset, EntityAsset.DEFAULT_VARIANT, posed, new Matrix4f(), new Matrix4f(),
                 projection, color, appearance);
         return row();
+    }
+
+    /** The middle row of a shadow map holding one caster: 1 where something is. */
+    private static int[] shadow(ShadowPass pass, Matrix4f projection, java.util.function.IntConsumer models) {
+        ShadowCascade cascade = new ShadowCascade();
+        cascade.lightViewProjRender.set(projection);
+        pass.clearCasters();
+        pass.addCaster(0, 0, 0, 10f, -1f, ShadowPass.SUN);
+        pass.planSun(new ShadowCascade[]{cascade}, new boolean[]{true});
+        models.accept(pass.wanted());
+        pass.drawSun(null, 0);
+        pass.bindSun(5);
+        float[] depth = new float[SIZE * SIZE];
+        glActiveTexture(GL_TEXTURE5);
+        glGetTexImage(GL_TEXTURE_2D_ARRAY, 0, GL_DEPTH_COMPONENT, GL_FLOAT, depth);
+        glActiveTexture(GL_TEXTURE0);
+        int[] out = new int[SIZE];
+        for (int x = 0; x < SIZE; x++) out[x] = depth[SIZE / 2 * SIZE + x] < 1f ? 1 : 0;
+        return out;
     }
 
     private static void clear(int fbo) {

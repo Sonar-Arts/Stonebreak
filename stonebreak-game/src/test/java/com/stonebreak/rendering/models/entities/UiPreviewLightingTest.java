@@ -1,5 +1,6 @@
 package com.stonebreak.rendering.models.entities;
 
+import com.openmason.engine.rendering.model.draw.ModelLighting;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
@@ -21,7 +22,7 @@ class UiPreviewLightingTest {
     }
 
     private static Vector3f keyLight(Matrix4f view) {
-        return SbeEntityRenderer.uiPreviewKeyLight(view, new Matrix4f(), new Vector3f());
+        return ModelLighting.previewKeyLight(view, new Matrix4f(), new Vector3f());
     }
 
     @Test
@@ -49,13 +50,13 @@ class UiPreviewLightingTest {
 
     @Test
     void nullViewFallsBackToTheCameraSpaceDirection() {
-        Vector3f light = SbeEntityRenderer.uiPreviewKeyLight(null, new Matrix4f(), new Vector3f());
+        Vector3f light = ModelLighting.previewKeyLight(null, new Matrix4f(), new Vector3f());
         assertEquals(1f, light.length(), 1e-4f);
         assertTrue(light.y > 0f && light.z > 0f);
     }
 
     @Test
     void previewAmbientIsFullyLit() {
-        assertEquals(1f, SbeEntityRenderer.UI_PREVIEW_AMBIENT);
+        assertEquals(1f, ModelLighting.PREVIEW_AMBIENT);
     }
 }

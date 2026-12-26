@@ -19,7 +19,7 @@ import java.util.function.IntFunction;
 /**
  * Server half of vehicles: placing a dinghy from the held item, boarding and leaving its seats,
  * breaking it back into its item, and accepting the rower's reported boat position. Seat
- * changes reach clients through the boat's replicated visual state ({@code EntityAnimS2C}), and
+ * changes reach clients through the boat's replicated visual state, and
  * its motion through the ordinary entity move stream.
  */
 public final class ServerVehicleHandler {

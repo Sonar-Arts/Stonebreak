@@ -90,29 +90,6 @@ public class ItemStack {
     }
 
     /**
-     * Sets the block type ID (backwards compatibility).
-     * @param blockTypeId The new block type ID
-     */
-    public void setBlockTypeId(int blockTypeId) {
-        // First try BlockType, then ItemType
-        BlockType blockType = BlockType.getById(blockTypeId);
-        if (blockType != null) {
-            this.item = blockType;
-        } else {
-            ItemType itemType = ItemType.getById(blockTypeId);
-            if (itemType != null) {
-                this.item = itemType;
-            } else {
-                this.item = BlockType.AIR;
-            }
-        }
-        
-        if (this.item == BlockType.AIR) {
-            this.count = 0;
-        }
-    }
-
-    /**
      * Gets the count of items in this stack.
      * @return The item count
      */
@@ -250,16 +227,6 @@ public class ItemStack {
     }
 
     /**
-     * Returns a copy of this stack with the given state. The original stack
-     * is unchanged. Use this when transitioning between states (e.g. empty
-     * bucket → water bucket).
-     */
-    public ItemStack withState(String newState) {
-        if (isEmpty()) return null;
-        return new ItemStack(this.item, this.count, newState);
-    }
-
-    /**
      * Checks if this item can be placed as a block in the world.
      * @return True if it's a BlockType and placeable
      */
@@ -289,14 +256,6 @@ public class ItemStack {
      */
     public boolean isTool() {
         return item instanceof ItemType && ((ItemType) item).isTool();
-    }
-
-    /**
-     * Checks if this item is a material.
-     * @return True if it's an ItemType material
-     */
-    public boolean isMaterial() {
-        return item instanceof ItemType && ((ItemType) item).isMaterial();
     }
 
     /**

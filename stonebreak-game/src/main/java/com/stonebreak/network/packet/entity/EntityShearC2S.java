@@ -7,7 +7,7 @@ import io.netty.buffer.ByteBuf;
 /**
  * Client → server: the local player sheared a replicated sheep with shears. The server
  * is authoritative — it validates range/species and shears the real entity, then
- * replicates {@code EntityVariantS2C} to everyone; the client never mutates its
+ * replicates the variant to everyone; the client never mutates its
  * shadow's variant as anything more than a predicted visual swap.
  *
  * @param targetNetworkId network id of the sheep that was sheared

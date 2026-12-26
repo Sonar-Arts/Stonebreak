@@ -1,5 +1,8 @@
 package com.stonebreak.network;
 
+import com.openmason.engine.replication.ReplicationSchema;
+import com.openmason.engine.replication.ReplicationSchema.Field;
+import com.openmason.engine.replication.ReplicationServer;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.mobs.chicken.Chicken;
 import com.stonebreak.mobs.cow.Cow;
@@ -13,6 +16,10 @@ import com.stonebreak.mobs.entities.FireBolt;
 import com.stonebreak.mobs.entities.FishingBobber;
 import com.stonebreak.mobs.entities.IllusionDecoy;
 import com.stonebreak.mobs.entities.ItemDrop;
+import com.stonebreak.mobs.entities.LivingEntity;
+import com.stonebreak.mobs.entities.ai.AwarenessController;
+import com.stonebreak.mobs.entities.ai.AwarenessController.AwarenessState;
+import com.stonebreak.mobs.sbe.EntityAnimResolver;
 import com.stonebreak.mobs.goblin.Goblin;
 import com.stonebreak.mobs.goblin.GoblinLoadout;
 import com.stonebreak.mobs.goose.Goose;
@@ -22,12 +29,14 @@ import com.stonebreak.world.World;
 import org.joml.Vector3f;
 
 /**
- * Single source of truth for HOW each replicating entity type crosses the wire:
- * {@link #metadataFor} packs the type-specific spawn metadata on the server;
- * {@link #createShadow} builds the client-side display shadow from it. Replaces the pair of
- * switch statements that previously lived in {@code ServerEntityHandler} /
- * {@code ClientEntityHandler} — adding an entity means one entry in each method here plus
- * flipping {@link EntityType#replicates()}, nothing else.
+ * Single source of truth for WHAT each replicating entity type sends; the engine's
+ * {@code com.openmason.engine.replication} owns how (interest, spawns, deltas, the wire).
+ * {@link #SCHEMA} lists the fields and {@link #writeState} reads them off a server entity;
+ * {@link #metadataFor} packs the type-specific spawn metadata; {@link #createShadow} builds the
+ * client-side display shadow from it and {@link #applyText}/{@link #applyInteger} put the fields
+ * on it. Adding an entity means one entry in {@code metadataFor} and {@code createShadow} plus
+ * flipping {@link EntityType#replicates()}, nothing else. Any change here bumps
+ * {@link ProtocolVersion}.
  *
  * <p>Shadows never run local physics/AI ({@code networkShadow=true} is applied by the
  * caller); constructor-args that only drive simulation (damage, durations) are passed as
@@ -39,7 +48,110 @@ import org.joml.Vector3f;
  */
 public final class EntityReplicationRegistry {
 
+    /**
+     * The animation/behaviour state ({@link EntityAnimResolver}): an SBE clip name, or what an entity
+     * without behaviours shows (a bolt's impact, who sits in a dinghy). Resent with every absolute
+     * pose, so a shadow that strayed by itself falls back into step.
+     */
+    static final int ANIM = 0;
+    /** Living types only: the appearance variant (a sheep's {@code Sheared}). */
+    public static final int VARIANT = 1;
+    /**
+     * Living types only: health fraction and active status effects ({@link #packStatus}), which class
+     * mechanics read off the shadow (low-HP prey, the Quarry gauge, Flat-Footed crits; #371).
+     */
+    static final int STATUS = 2;
+    /** Living types only: the stealth awareness state's ordinal (#321). A shadow never perceives anything itself. */
+    static final int AWARENESS = 3;
+
+    private static final AwarenessState[] AWARENESS_STATES = AwarenessState.values();
+
+    /** Entity types go by their ordinal. */
+    public static final ReplicationSchema SCHEMA = schema();
+
+    private static ReplicationSchema schema() {
+        ReplicationSchema.Builder schema = ReplicationSchema.builder();
+        for (EntityType type : EntityType.values()) {
+            if (!type.replicates()) {
+                continue;
+            }
+            Field anim = Field.text("").resynced();
+            // These name riders, oar strokes or a count: nearly every value is a new one.
+            if (type != EntityType.DINGHY && type != EntityType.DIRE_VULTURE && type != EntityType.LIGHT_ORB) {
+                anim = anim.ofFewValues();
+            }
+            if (type.isLiving()) {
+                schema.type(type.ordinal(), anim, Field.text("Default").ofFewValues(),
+                        Field.integer(packStatus(1f, 0)),
+                        Field.integer(AwarenessState.UNAWARE.ordinal()).resynced());
+            } else {
+                schema.type(type.ordinal(), anim);
+            }
+        }
+        return schema.build();
+    }
+
     private EntityReplicationRegistry() {}
+
+    /** Appends a server entity as it is now. */
+    public static void writeState(Entity e, ReplicationServer.States out) {
+        out.entity(e.getNetworkId(), e.getType().ordinal(), e.getX(), e.getY(), e.getZ(), e.getYaw())
+                .text(EntityAnimResolver.sbeState(e));
+        if (e.getType().isLiving()) {
+            LivingEntity le = (LivingEntity) e;
+            float max = le.getMaxHealth();
+            AwarenessController awareness = le.getAwareness();
+            out.text(le.getTextureVariant())
+                    .integer(packStatus(max > 0f ? le.getHealth() / max : 0f, le.getStatusEffectBits()))
+                    .integer((awareness != null ? awareness.getState() : AwarenessState.UNAWARE).ordinal());
+        }
+    }
+
+    /** Puts a replicated text on a shadow. */
+    public static void applyText(Entity shadow, int field, String value) {
+        if (value.isBlank()) {
+            return; // nothing to show: the entity has no state (any more)
+        }
+        if (field == ANIM) {
+            shadow.applyNetworkState(value);
+        } else if (field == VARIANT && shadow instanceof LivingEntity le) {
+            le.setTextureVariant(value); // unknown ones fall back to the base model in the renderer
+        }
+    }
+
+    /** Puts a replicated number on a shadow. */
+    public static void applyInteger(Entity shadow, int field, long value) {
+        if (!(shadow instanceof LivingEntity le)) {
+            return;
+        }
+        if (field == STATUS) {
+            le.applyNetworkStatus(healthFraction(value), statusBits(value));
+        } else if (field == AWARENESS && le.getAwareness() != null) {
+            boolean known = value >= 0 && value < AWARENESS_STATES.length;
+            le.getAwareness().applyReplicatedState(known ? AWARENESS_STATES[(int) value] : AwarenessState.UNAWARE);
+        }
+    }
+
+    // ── status: the health fraction in 1/65535 steps above the 32 effect bits ──
+
+    private static final int HEALTH_STEPS = 0xFFFF;
+
+    /**
+     * Steps, so regeneration too small to see is not resent. The fraction is clamped to 0..1; NaN reads
+     * as 0. {@code statusBits} are {@code StatusEffectBits}.
+     */
+    static long packStatus(float healthFraction, int statusBits) {
+        long steps = healthFraction > 0f ? Math.round(Math.min(1f, healthFraction) * HEALTH_STEPS) : 0;
+        return steps << 32 | statusBits & 0xFFFF_FFFFL;
+    }
+
+    static float healthFraction(long status) {
+        return (status >>> 32 & HEALTH_STEPS) / (float) HEALTH_STEPS;
+    }
+
+    static int statusBits(long status) {
+        return (int) status;
+    }
 
     /** Spawn metadata for a server entity, "" when the type carries none. */
     public static String metadataFor(Entity e) {
@@ -132,7 +244,7 @@ public final class EntityReplicationRegistry {
                 zone.setCastId(parts.length > 8 ? parseInt(parts[8], 0) : 0);
                 yield zone;
             }
-            // Seats and oars arrive as the boat's visual state (EntityAnimS2C), not metadata.
+            // Seats and oars arrive as the boat's visual state (ANIM), not metadata.
             case DINGHY -> new com.stonebreak.vehicles.Dinghy(world, pos, 0f);
             case BOBBER -> {
                 FishingBobber bobber = new FishingBobber(world, pos, new Vector3f(0, 0, 1));

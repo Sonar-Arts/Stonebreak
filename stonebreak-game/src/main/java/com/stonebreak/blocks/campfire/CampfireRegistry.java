@@ -11,8 +11,6 @@ import com.stonebreak.world.chunk.Cube;
 import org.joml.Vector3d;
 
 import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -54,14 +52,6 @@ public class CampfireRegistry {
 
     public CampfireState get(BlockPos pos) {
         return states.get(pos);
-    }
-
-    public Collection<BlockPos> positions() {
-        return Collections.unmodifiableSet(states.keySet());
-    }
-
-    public SmeltingManager smelting() {
-        return smelting;
     }
 
     /** Whether {@code item} would cook on a fire. */

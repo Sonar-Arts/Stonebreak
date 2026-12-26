@@ -40,10 +40,6 @@ public class CharacterController {
     this.fonts = fonts;
   }
 
-  public void toggleVisibility() {
-    this.visible = !this.visible;
-  }
-
   public boolean isVisible() {
     return visible;
   }

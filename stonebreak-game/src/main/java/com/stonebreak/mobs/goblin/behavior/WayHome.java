@@ -9,7 +9,7 @@ import org.joml.Vector3dc;
 /**
  * Watches a camp goblin's walk home. One that has dropped down ledges it cannot climb back (a hunt
  * that ran downhill, say) never gets there — its routes end at the nearest point they can reach.
- * Once they say so ({@link ReachWatch}: no route, or partial routes ending no nearer), or after
+ * Once they say so ({@link com.stonebreak.mobs.entities.ai.nav.ReachWatch}: no route, or partial routes ending no nearer), or after
  * {@link #STRANDED_SECONDS} without getting a block closer, and with no player in sight of it to see
  * it go, it is brought home — back on its camp's roster, to come out at the fire, just as a goblin
  * unloaded with a far chunk is.

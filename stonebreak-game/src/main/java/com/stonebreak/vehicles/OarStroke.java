@@ -61,7 +61,6 @@ public final class OarStroke {
     float leftPhase() { return left.phase; }
     float rightPhase() { return right.phase; }
     float leftAmount() { return left.amount; }
-    float rightAmount() { return right.amount; }
 
     private static float wrap(float a) {
         double twoPi = 2.0 * Math.PI;

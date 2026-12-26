@@ -1,14 +1,15 @@
 package com.stonebreak.rendering.gameWorld.clouds;
 
+import com.openmason.engine.atmosphere.SkyState;
 import com.openmason.engine.diagnostics.GpuMemoryTracker;
 import com.openmason.engine.rendering.CendaRender;
 import com.openmason.engine.rendering.RenderOrigin;
+import com.openmason.engine.rendering.frame.FrameGraph;
 import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.openmason.engine.rendering.shaders.ShaderResourceLoader;
 import com.openmason.engine.rendering.volume.VolumeFrame;
 import com.openmason.engine.rendering.volume.VolumeSettings;
 import com.openmason.engine.rendering.volume.VolumeSources;
-import com.stonebreak.rendering.gameWorld.fog.SunsetFog;
 import com.stonebreak.rendering.gameWorld.fog.GroundFog;
 import com.stonebreak.rendering.gameWorld.weather.PrecipitationFog;
 import com.stonebreak.rendering.lighting.SkyLight;
@@ -20,16 +21,15 @@ import org.joml.Matrix4f;
 import org.joml.Vector2f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
-import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL20;
 
 import static org.lwjgl.opengl.GL11.*;
 
 /**
  * Volumetric clouds, sculpted from the {@link CloudField} with 3D noise
- * ({@link CloudNoise}) into flat-based, billowing shapes. Each frame:
+ * ({@link CloudMaps#noise()}) into flat-based, billowing shapes. Each frame:
  * <ol>
- *   <li>{@link #prepareFrame} patches the {@link CloudMap} around the camera and
+ *   <li>{@link #prepareFrame} patches the {@link CloudMaps} around the camera and
  *       resolves this frame's {@link CloudUniforms} — before the world draws,
  *       because terrain and water read cloud shadows from them;</li>
  *   <li>{@link #render} (after the opaque world, before glass, ice and water)
@@ -65,7 +65,7 @@ public final class CloudRenderer {
      * Clouds are gone this far out (horizontally), inside the map's half-width
      * so no wrapped cell shows, or sooner, at the terrain's horizon...
      */
-    private static final float FADE_END = CloudMap.PERIOD_BLOCKS * 0.45f;
+    private static final float FADE_END = CloudMaps.PERIOD_BLOCKS * 0.45f;
     /** ...and thin out over this last share of that distance. */
     private static final float FADE_SHARE = 0.3f;
     /** The same two distances for the mid deck, which reaches past the terrain (see {@link MidDeck#FADE_END}). */
@@ -75,14 +75,11 @@ public final class CloudRenderer {
     private static final String[] FLASH_UNIFORMS = {"u_flashes[0]", "u_flashes[1]", "u_flashes[2]", "u_flashes[3]"};
     private static final Vector4f NO_FLASH = new Vector4f();
 
-    private final CloudMap map = new CloudMap();
-    private final WeatherMapTexture weatherMap = new WeatherMapTexture();
-    private final TerrainMap terrainMap = new TerrainMap();
-    private final CloudCellsTexture cells = new CloudCellsTexture();
-    private final CloudNoiseTextures noise = new CloudNoiseTextures();
+    private final CloudMaps maps = new CloudMaps();
     private final CloudSiteCache siteCache = new CloudSiteCache();
     private final CloudUniforms uniforms = new CloudUniforms();
-    private final CloudSunlightTexture sunlight = new CloudSunlightTexture();
+    /** The clouds' key light by height ({@link CloudSunlight}). */
+    private final float[] sunlightTable = new float[3 * CloudSunlight.TEXELS];
     /**
      * The march variants of the engine pass, in the order it is built with (clouds_module.glsl's header): skies
      * with no inversion deck, with one, and with one while the sun crosses the horizon.
@@ -199,22 +196,14 @@ public final class CloudRenderer {
         }
         double s = weather.seconds();
         // Wrapped to a tile in double precision, so float precision never runs out.
-        uniforms.prepareShape(noise.shape(), noise.detail(), noise.curl(),
-                (float) (s * SHAPE_RISE_SPEED % CloudNoiseTextures.SHAPE_TILE_BLOCKS),
-                (float) (s * DETAIL_RISE_SPEED % CloudNoiseTextures.DETAIL_TILE_BLOCKS));
-        int previousUnit = glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-        GL13.glActiveTexture(GL13.GL_TEXTURE0 + CloudUniforms.CLOUD_MAP_TEXTURE_UNIT);
-        map.update(weather.field(), CloudField.cellX(cameraWorldPos.x(), s), CloudField.cellZ(cameraWorldPos.z(), s));
-        GL13.glActiveTexture(GL13.GL_TEXTURE0 + CloudUniforms.WEATHER_MAP_TEXTURE_UNIT);
-        weatherMap.update(weather.map());
+        uniforms.prepareShape(maps.noise().shape(), maps.noise().detail(), maps.noise().curl(),
+                (float) (s * SHAPE_RISE_SPEED % CloudMaps.SHAPE_TILE_BLOCKS),
+                (float) (s * DETAIL_RISE_SPEED % CloudMaps.DETAIL_TILE_BLOCKS));
+        maps.update(weather, cameraWorldPos.x(), cameraWorldPos.z());
         deck = weather.map().hasDeck();
-        GL13.glActiveTexture(GL13.GL_TEXTURE0 + CloudUniforms.TERRAIN_MAP_TEXTURE_UNIT);
-        terrainMap.update(weather.relief(), cameraWorldPos.x(), cameraWorldPos.z());
-        GL13.glActiveTexture(previousUnit);
         // cloud = world - drift = render + origin - drift
-        uniforms.prepareLife(map.lifeTexture(), s);
-        uniforms.prepare(map.texture(), weatherMap.texture(), terrainMap.heightTexture(), terrainMap.flowTexture(),
-                cells.texture(),
+        uniforms.prepareLife(maps.cloudLifeTexture(), s);
+        uniforms.prepare(maps,
                 RenderOrigin.blockX() - CloudField.driftX(s),
                 RenderOrigin.blockZ() - CloudField.driftZ(s),
                 RenderOrigin.blockX(), RenderOrigin.blockZ(),
@@ -240,7 +229,7 @@ public final class CloudRenderer {
      * @param sky             this frame's sky (null outside a world: plain daylight)
      * @param skyColor        the sky colour as the weather tints it, sunset gold included
      * @param clearSkyColor   the same without the gold: the haze and sky light away from it,
-     *                        which {@link SunsetFog} turns gold toward the sun per pixel
+     *                        which the march turns gold toward the sun per pixel
      * @param flashes         lightning flash points (render-space xyz, intensity w; 0 = unused),
      *                        each lighting only the cloud around it
      * @param fog             rain and snow fog, which hides the cloud behind it
@@ -248,12 +237,16 @@ public final class CloudRenderer {
      * @param reach           blocks to the terrain's horizon: no cloud hangs beyond it
      * @param lodQuality      the LOD quality preset, which also sets where far cloud is drawn cheaper ({@link CloudLod})
      */
-    public void render(Matrix4f projection, Matrix4f view, Vector3f renderCameraPos,
-                       SkyLight sky, Vector3f skyColor, Vector3f clearSkyColor, float ambientLight,
+    public void render(FrameGraph.Pass scene, Matrix4f projection, Matrix4f view, Vector3f renderCameraPos,
+                       SkyState sky, Vector3f skyColor, Vector3f clearSkyColor, float ambientLight,
                        Vector4f[] flashes,
                        PrecipitationFog fog, GroundFog groundFog, float reach,
                        com.stonebreak.world.fastlod.FastLodQuality lodQuality) {
-        if (!prepared) return;
+        if (!prepared) {
+            scene.wrote(FrameGraph.NONE);
+            return;
+        }
+        volume.scene(scene.sceneDepth());
         renderVolume(projection, view, renderCameraPos, sky, skyColor, clearSkyColor, ambientLight, flashes,
                 fog, groundFog, reach, lodQuality);
     }
@@ -264,15 +257,13 @@ public final class CloudRenderer {
      * module; the temporal and composite stages take only the layers), then one {@code cx_volume_render}.
      */
     private void renderVolume(Matrix4f projection, Matrix4f view, Vector3f renderCameraPos,
-                              SkyLight sky, Vector3f skyColor, Vector3f clearSkyColor, float ambientLight,
+                              SkyState sky, Vector3f skyColor, Vector3f clearSkyColor, float ambientLight,
                               Vector4f[] flashes, PrecipitationFog fog, GroundFog groundFog, float reach,
                               com.stonebreak.world.fastlod.FastLodQuality lodQuality) {
-        var bench = com.stonebreak.rendering.gameWorld.weather.PrecipitationBench.get();
-        if (bench != null) bench.begin(com.stonebreak.rendering.gameWorld.weather.PrecipitationBench.Section.CLOUD_SITE);
-        siteCache.build(uniforms, renderCameraPos);
-        if (bench != null) bench.end(com.stonebreak.rendering.gameWorld.weather.PrecipitationBench.Section.CLOUD_SITE);
-
         int previousProgram = glGetInteger(GL20.GL_CURRENT_PROGRAM);
+        com.stonebreak.core.dev.Perf.begin("clouds.sites");
+        siteCache.build(uniforms, renderCameraPos);
+        com.stonebreak.core.dev.Perf.end("clouds.sites");
 
         // The key light: the sun for as long as it lights the highest cloud, which is a
         // little after it has set on the ground (CloudSunlight), and then the moon, which
@@ -286,15 +277,15 @@ public final class CloudRenderer {
         float fadeEnd = Math.min(FADE_END, reach);
         float fadeStart = fadeEnd * (1f - FADE_SHARE);
 
-        float[] table = sunlight.table();
+        float[] table = sunlightTable;
         if (sunIsKey) {
             Vector3f tau = sky != null ? CloudSunlight.tau(sky.aerosol(), this.tau) : CloudSunlight.TAU;
             CloudSunlight.bake(sunTrue.y, tau, SUN_ON_CLOUD, table);
         } else {
             CloudSunlight.fill(sunColor.set(sky.keyLight()).mul(MOONLIT_CLOUD), table);
         }
-        sunlight.upload();
-        int previousSunlight = sunlight.bind();
+        maps.sunlight(table);
+        CloudUniforms.bindTexture(CloudUniforms.SUNLIGHT_TEXTURE_UNIT, maps.sunlightTexture());
 
         // The module's density half, on the march and on the light bake.
         ShaderProgram march = volumeMarch[variant];
@@ -306,10 +297,10 @@ public final class CloudRenderer {
             CloudUniforms.applyLayersTo(program);
             CloudUniforms.applyMidDeckTo(program);
             program.setVec3("u_sunDir", keyDirection);
-            program.setFloat("u_detailMean", noise.detailMean());
+            program.setFloat("u_detailMean", maps.noise().detailMean());
         }
         // Its shading half, on the march alone (it is the bound program now).
-        march.setInt("u_keyLightLut", CloudSunlightTexture.TEXTURE_UNIT);
+        march.setInt("u_keyLightLut", CloudUniforms.SUNLIGHT_TEXTURE_UNIT);
         march.setFloat("u_keyLutBottom", CloudSunlight.tableBottom());
         march.setFloat("u_keyLutTop", CloudSunlight.tableTop());
         // The light the cirrus gets, the last to lose the sun: the golden-hour fall-off reads
@@ -364,7 +355,7 @@ public final class CloudRenderer {
         drawnThisFrame = true;
 
         siteCache.unbind();
-        sunlight.unbind(previousSunlight);
+        CloudUniforms.bindTexture(CloudUniforms.SUNLIGHT_TEXTURE_UNIT, 0);
 
         if (PROFILE) {
             float[] ms = volume.timings();
@@ -418,7 +409,7 @@ public final class CloudRenderer {
      * twilight is half gold, and tinted the whole deck salmon long after the sun
      * had left it.)
      */
-    static Vector3f ambientColor(SkyLight sky, Vector3f skyTint, float ambient, Vector3f dest) {
+    static Vector3f ambientColor(SkyState sky, Vector3f skyTint, float ambient, Vector3f dest) {
         float a = Math.clamp(ambient, 0f, 1f);
         float day = sky != null ? sky.daylight() : 1f;
         float fx = STORM_TINT.x, fy = STORM_TINT.y, fz = STORM_TINT.z;
@@ -456,13 +447,8 @@ public final class CloudRenderer {
     }
 
     public void cleanup() {
-        map.cleanup();
-        weatherMap.cleanup();
-        terrainMap.cleanup();
-        cells.cleanup();
-        noise.cleanup();
+        maps.cleanup();
         siteCache.cleanup();
-        sunlight.cleanup();
         if (volume != null) {
             volume.close();
             volume = null;

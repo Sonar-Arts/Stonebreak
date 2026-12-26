@@ -17,14 +17,11 @@ import org.joml.Vector4f;
  * {@link FireBoltRenderer}; other effect entities through {@link GlowCubeRenderer};
  * arrows through {@link ArrowRenderer}, which queues the arrow item's sprite for the
  * drop pass; the bobber and anything else through {@link BobberRenderer} and
- * {@link FallbackCubeRenderer}, which draw via the shared {@link SimpleCubePipeline}.
- * The depth-only shadow pass is {@link EntityShadowCasterRenderer}.
+ * {@link FallbackCubeRenderer}, cubes drawn by {@link SbeEntityRenderer#renderCube}.
+ * What casts shadows is {@link EntityShadowCasters}.
  */
 public class EntityRenderer {
     private boolean initialized = false;
-
-    // Shared simple-cube shader + VAO for the non-SBE paths.
-    private final SimpleCubePipeline simpleCubePipeline = new SimpleCubePipeline();
 
     // Entity-blind renderer for SBE-driven mobs.
     private final SbeEntityRenderer sbeEntityRenderer = new SbeEntityRenderer();
@@ -37,16 +34,15 @@ public class EntityRenderer {
     private final SbeMobRenderer mobRenderer = new SbeMobRenderer(sbeEntityRenderer, attachmentRenderer);
     private final PlayerFigureRenderer playerFigureRenderer =
             new PlayerFigureRenderer(sbeEntityRenderer, remotePlayerRenderer, attachmentRenderer);
-    private final FallbackCubeRenderer fallbackCubeRenderer = new FallbackCubeRenderer(simpleCubePipeline);
+    private final FallbackCubeRenderer fallbackCubeRenderer = new FallbackCubeRenderer(sbeEntityRenderer);
     private final ArrowRenderer arrowRenderer = new ArrowRenderer(socketItems);
     private final MeatRackItemRenderer meatRackItemRenderer = new MeatRackItemRenderer(socketItems);
     private final CampfireFoodRenderer campfireFoodRenderer = new CampfireFoodRenderer(socketItems);
-    private final GlowCubeRenderer glowCubeRenderer = new GlowCubeRenderer(simpleCubePipeline);
+    private final GlowCubeRenderer glowCubeRenderer = new GlowCubeRenderer(sbeEntityRenderer);
     private final FireBoltRenderer fireBoltRenderer = new FireBoltRenderer();
     private final BobberRenderer bobberRenderer = new BobberRenderer(sbeEntityRenderer, fallbackCubeRenderer);
     private final DinghyRenderer dinghyRenderer = new DinghyRenderer(sbeEntityRenderer, fallbackCubeRenderer);
-    private final EntityShadowCasterRenderer shadowCasterRenderer =
-            new EntityShadowCasterRenderer(sbeEntityRenderer, mobRenderer);
+    private final EntityShadowCasters shadowCasters = new EntityShadowCasters(sbeEntityRenderer, mobRenderer);
 
     /**
      * Held items the mob pass posed on sockets this frame, for the drop pass to draw
@@ -72,13 +68,18 @@ public class EntityRenderer {
     public void initialize() {
         if (initialized) return;
 
-        simpleCubePipeline.initialize();
-        fallbackCubeRenderer.initialize();
-        glowCubeRenderer.initialize();
         fireBoltRenderer.initialize();
         sbeEntityRenderer.initialize();
         remotePlayerRenderer.initialize();
         initialized = true;
+    }
+
+    /** Hot reload: drops every upload and pose made from a model; the next draw makes them again. GL thread. */
+    public void modelsReloaded() {
+        sbeEntityRenderer.forgetModels();
+        playerFigureRenderer.modelsReloaded();
+        shadowCasters.modelsReloaded();
+        bobberRenderer.modelsReloaded();
     }
 
     /**
@@ -92,14 +93,19 @@ public class EntityRenderer {
     /** Wires the Shade's ground fog. Called by WorldRenderer once at construction. */
     public void setGroundFog(com.stonebreak.rendering.gameWorld.fog.GroundFog fog) {
         sbeEntityRenderer.setGroundFog(fog);
-        simpleCubePipeline.setGroundFog(fog);
     }
 
     /**
-     * Render an entity. Called by the main Renderer.
+     * Whether the camera may see the entity: false only for a mob whose whole model, in any pose, lies outside
+     * {@code frustum} (render space). Everything else is drawn as ever.
      */
-    public void renderEntity(Entity entity, Matrix4f viewMatrix, Matrix4f projectionMatrix) {
-        renderEntity(entity, viewMatrix, projectionMatrix, null, null);
+    public boolean mayBeSeen(Entity entity, org.joml.FrustumIntersection frustum) {
+        if (!SbeMobRenderer.handles(entity)) return true;
+        org.joml.Vector3d p = entity.getPosition();
+        return frustum.testSphere(com.openmason.engine.rendering.RenderOrigin.relativeX(p.x),
+                com.openmason.engine.rendering.RenderOrigin.relativeY(p.y),
+                com.openmason.engine.rendering.RenderOrigin.relativeZ(p.z),
+                SbeMobRenderer.boundingRadius((com.stonebreak.mobs.entities.LivingEntity) entity));
     }
 
     /**
@@ -337,34 +343,10 @@ public class EntityRenderer {
         }
     }
 
-    /**
-     * Depth-only shadow-caster pass: draws every shadow-casting entity through
-     * the SBE flat-colored path into the currently bound shadow framebuffer.
-     * The shadow FBO has no color attachment, so only depth lands — the flat
-     * color is discarded. Called once per cascade by ShadowMapRenderer, with
-     * the cascade's light matrices standing in for view/projection.
-     */
-    public void renderShadowCasters(com.stonebreak.player.Player player,
-                                    Matrix4f lightView, Matrix4f lightProj,
-                                    Vector3f cascadeCenter, float cascadeRadius) {
-        renderShadowCasters(player, null, lightView, lightProj, new org.joml.Vector3d(cascadeCenter), cascadeRadius);
-    }
-
-    /**
-     * As {@link #renderShadowCasters(com.stonebreak.player.Player, Matrix4f, Matrix4f, Vector3f, float)},
-     * leaving out {@code excluded} — the figure carrying the light being rendered, whose body
-     * sits on top of its own torch.
-     */
-    public void renderShadowCasters(com.stonebreak.player.Player player, Entity excluded,
-                                    Matrix4f lightView, Matrix4f lightProj,
-                                    org.joml.Vector3dc cascadeCenter, float cascadeRadius) {
-        if (!initialized) return;
-        shadowCasterRenderer.render(player, excluded, lightView, lightProj, cascadeCenter, cascadeRadius);
-    }
-
-    /** Collect casters once before rendering any of the frame's sun/torch shadow views. */
-    public void prepareShadowCasters(com.stonebreak.world.World world) {
-        if (initialized) shadowCasterRenderer.prepare(world);
+    /** Adds everything of {@code world} that casts a shadow, and {@code player}'s body, for this frame's sun and torches. */
+    public void addShadowCasters(com.stonebreak.rendering.gameWorld.shadow.ShadowCasters casters,
+                                 com.stonebreak.world.World world, com.stonebreak.player.Player player) {
+        if (initialized) shadowCasters.addTo(casters, world, player);
     }
 
     /**
@@ -422,9 +404,6 @@ public class EntityRenderer {
     public void cleanup() {
         if (!initialized) return;
 
-        simpleCubePipeline.cleanup();
-        fallbackCubeRenderer.cleanup();
-        glowCubeRenderer.cleanup();
         fireBoltRenderer.cleanup();
 
         playerFigureRenderer.cleanup();

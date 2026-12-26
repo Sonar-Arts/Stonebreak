@@ -65,29 +65,8 @@ public class Inventory {
      * @param item The item to add
      * @return True if the item was successfully added
      */
-    public final boolean addItem(Item item) {
-        return addItem(item, 1);
-    }
     
-    /**
-     * Adds multiple items to the inventory.
-     * @param item The item to add
-     * @param count The number of items to add
-     * @return True if all items were successfully added
-     */
-    public final boolean addItem(Item item, int count) {
-        return addItem(new ItemStack(item, count));
-    }
-    
-    /**
-     * Adds a single item of the given block type to the inventory (backwards compatibility).
-     * Tries to stack with existing items or find an empty slot.
-     * @param blockTypeId The ID of the block type to add.
-     * @return True if the item was successfully added (or partially added), false otherwise.
-     */
-    public final boolean addItem(int blockTypeId) {
-        return addItem(blockTypeId, 1);
-    }    /**
+/**
      * Adds multiple items of the given block type to the inventory.
      * Tries to stack with existing items or find an empty slot.
      * @param blockTypeId The ID of the block type to add.
@@ -206,16 +185,6 @@ public class Inventory {
      */
     public boolean removeItem(Item item, int count) {
         return removeItem(item.getId(), count);
-    }
-    
-    /**
-     * Removes a single item of the given block type from the inventory (backwards compatibility).
-     * Prioritizes removing from the selected hotbar slot, then other hotbar slots, then main inventory.
-     * @param blockTypeId The ID of the block type to remove.
-     * @return True if the item was removed, false if not found.
-     */
-    public boolean removeItem(int blockTypeId) {
-        return removeItem(blockTypeId, 1);
     }
 
     /**
@@ -379,27 +348,6 @@ public class Inventory {
         System.out.println("Inventory reset to starting items for new world");
     }
 
-    /** Returns a copy of all equipment slots. Empty slots contain an empty ItemStack, never null. */
-    public ItemStack[] getEquipmentSlots() {
-        ItemStack[] copy = new ItemStack[EquipmentSlot.COUNT];
-        for (int i = 0; i < EquipmentSlot.COUNT; i++) {
-            copy[i] = equipmentSlots[i].copy();
-        }
-        return copy;
-    }
-
-    /** Returns the ItemStack in the given equipment slot (direct reference). */
-    public ItemStack getEquipmentSlot(EquipmentSlot slot) {
-        return equipmentSlots[slot.ordinal()];
-    }
-
-    /** Replaces the contents of an equipment slot. {@code null} is treated as empty. */
-    public void setEquipmentSlot(EquipmentSlot slot, ItemStack stack) {
-        equipmentSlots[slot.ordinal()] = (stack == null || stack.isEmpty())
-            ? new ItemStack(BlockType.AIR.getId(), 0)
-            : stack;
-    }
-
     /**
      * Gets all ItemStacks in the main inventory.
      * Returns a copy to prevent direct modification.
@@ -533,20 +481,6 @@ public class Inventory {
     // Additional methods needed for save/load system
     
     /**
-     * Gets the hotbar size constant.
-     */
-    public int getHotbarSize() {
-        return HOTBAR_SIZE;
-    }
-    
-    /**
-     * Gets the main inventory size constant.
-     */
-    public int getMainInventorySize() {
-        return MAIN_INVENTORY_SIZE;
-    }
-    
-    /**
      * Gets an item from hotbar by index (alias for getHotbarSlot).
      */
     public ItemStack getHotbarItem(int index) {
@@ -586,18 +520,6 @@ public class Inventory {
      */
     public void setMainInventoryItem(int index, ItemStack stack) {
         setMainInventorySlot(index, stack);
-    }
-    
-    /**
-     * Clears all items from inventory (sets all to air).
-     */
-    public void clear() {
-        for (int i = 0; i < HOTBAR_SIZE; i++) {
-            hotbarSlots[i] = new ItemStack(BlockType.AIR.getId(), 0);
-        }
-        for (int i = 0; i < MAIN_INVENTORY_SIZE; i++) {
-            mainInventorySlots[i] = new ItemStack(BlockType.AIR.getId(), 0);
-        }
     }
 
     /**

@@ -314,7 +314,7 @@ milestone depends on it.
 | **CUDA in Cenda (cuBLASLt GEMMs + hand-written kernels, separate optional lib)** | **chosen**: fastest to prototype on this box, best tooling; NVIDIA-only is fine because the server runs here |
 | Triton / PyTorch custom ops | good for exploring kernel ideas inside Python, but it is not an artefact the Java game can load |
 | Vulkan compute | portable to AMD/Intel; worth revisiting after B1 if GPU inference should ship to players |
-| GLSL compute via CEARL in the game's GL context | client-only; competes with the render frame; possible later for previews/LOD |
+| GLSL compute in the game's GL context | client-only; competes with the render frame; possible later for previews/LOD |
 | ONNX Runtime / TensorRT | quick native numbers, but heavy dependencies and little learning value; kept as a speed reference |
 | CPU int8 in `libcenda_kernels.so` | **deferred**: only needed for a GPU-less server |
 

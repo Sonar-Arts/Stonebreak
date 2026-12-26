@@ -47,9 +47,6 @@ public final class PrecipitationFx {
     public static final float RAIN_LIFE = 1.25f;
     public static final float SNOW_LIFE = 9f;
 
-    /** Blocks/s the effects fall at (the asset's launch speed): converts a column's height into a spawn rate. */
-    static final float RAIN_SPEED = 16f;
-    static final float SNOW_SPEED = 1.5f;
     /** Drops per cubic block in full rain/snow (at the density setting's maximum). */
     static final float RAIN_DENSITY = 0.7f;
     static final float SNOW_DENSITY = 0.5f;
@@ -114,16 +111,6 @@ public final class PrecipitationFx {
     /** True while particles draw the near rain this frame (the lane renderer then draws only its far ring). */
     public boolean active() {
         return active;
-    }
-
-    /** Drops spawned in the last {@link #update} (F3 / bench). */
-    public int spawnedLastFrame() {
-        return spawnedLastFrame;
-    }
-
-    /** "particles" or "lanes": what the A/B switch asked for. */
-    public String mode() {
-        return particlesMode ? "particles" : "lanes";
     }
 
     /**

@@ -74,11 +74,6 @@ public final class EntityClipClock {
         return snapshot().stateTime();
     }
 
-    /** The continuous clock. */
-    public float totalTime() {
-        return snapshot().totalTime();
-    }
-
     /** The whole clock. */
     public ClipState snapshot() {
         EntityWorld w = world;

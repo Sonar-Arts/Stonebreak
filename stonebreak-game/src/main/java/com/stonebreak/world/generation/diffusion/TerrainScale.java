@@ -13,7 +13,7 @@ import java.util.Map;
  * The world's scale against real terrain: the one place that decides how many metres a
  * block stands for, horizontally and vertically.
  *
- * <p>Horizontally the world runs at 1:{@link #WORLD_SCALE_DIVISOR} of the diffusion-era 15 m
+ * <p>Horizontally the world runs at 1:4 of the diffusion-era 15 m
  * blocks: 60 m blocks from the 30 m terrain model. Vertically it is deliberately exaggerated,
  * the way Minecraft's mountains are: the height curve spends {@link #CURVE_RATES}
  * metres per block (ocean / lowland / midland / highland), so highlands stand ~1.6x and
@@ -31,12 +31,6 @@ public final class TerrainScale {
 
     /** Metres per native pixel of the terrain model (Copernicus GLO-30). */
     public static final double MODEL_METERS_PER_PIXEL = 30.0;
-    /** World scale against the 1:1 reference (15 m blocks): 4 means 1:4. */
-    public static final int WORLD_SCALE_DIVISOR = 4;
-    /** Metres of real terrain per block, horizontally. */
-    public static final double HORIZONTAL_METERS_PER_BLOCK = 15.0 * WORLD_SCALE_DIVISOR;
-    /** Model pixels averaged into one block along each axis. */
-    public static final int DOWNSCALE = (int) Math.round(HORIZONTAL_METERS_PER_BLOCK / MODEL_METERS_PER_PIXEL);
 
     /** Blocks per tile side: the unit TGMPipe builds, caches and sends. */
     public static final int TILE_SIZE_BLOCKS = 256;

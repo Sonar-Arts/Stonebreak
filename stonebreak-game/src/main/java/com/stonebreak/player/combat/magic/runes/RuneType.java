@@ -44,8 +44,6 @@ public enum RuneType {
 
     public String displayName() { return displayName; }
 
-    public RuneFamily family() { return family; }
-
     public boolean isElement() { return family == RuneFamily.ELEMENT; }
 
     /** Mana this rune adds to a spelling's base cost. */

@@ -176,15 +176,6 @@ public final class SbePoseSolver {
                 headYawDeg, headPitchDeg, socketName, dest);
     }
 
-    /**
-     * Socket frame from an already-posed {@code palette} (see {@link #pose}) — no second pose. Null
-     * when the socket or its host joint is unknown.
-     */
-    public static Matrix4f socketWorldMatrix(EntityGeometry geometry, JointPalette palette, Matrix4f base,
-                                             String socketName, Matrix4f dest) {
-        return ModelPoseSolver.socketWorldMatrix(geometry, palette, base, socketName, dest);
-    }
-
     private static ModelPoseSolver.PartOverrides engineOverrides(PartOverrides overrides) {
         return overrides == null ? null : overrides::extraRotationDeg;
     }

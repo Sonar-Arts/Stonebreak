@@ -155,10 +155,6 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
         c.mana.setRegenRate(c.characterStats.computeManaRegen());
     }
 
-    public void processMouseLook(float xOffset, float yOffset) {
-        camera.processMouseMovement(xOffset, yOffset);
-    }
-
     public void processFlightAscent(boolean shift) { c.flight.processAscent(shift); }
     public void processFlightDescent(boolean shift) { c.flight.processDescent(shift); }
 
@@ -218,9 +214,6 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
     public Inventory getInventory() { return inventory; }
     public Matrix4f getViewMatrix() { return camera.getViewMatrix(); }
 
-    /** @see Camera#getAbsoluteViewMatrix() */
-    public Matrix4f getAbsoluteViewMatrix() { return camera.getAbsoluteViewMatrix(); }
-
     /** @see Camera#getRenderPosition(org.joml.Vector3f) */
     public Vector3f getRenderPosition(Vector3f dest) { return camera.getRenderPosition(dest); }
 
@@ -273,7 +266,6 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
     public boolean isDead() { return c.health.isDead(); }
     /** True when there is no health left to restore — food can't be eaten then. */
     public boolean isFullHealth() { return getHealth() >= getMaxHealth(); }
-    public int getHearts() { return c.health.getHearts(); }
     public void setHealth(float h) { c.health.setHealth(h); }
     public void damage(float amount) {
         if (c.dodge.isInvincible()) return;   // dodge i-frames negate combat damage
@@ -331,16 +323,12 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
     }
     /** Names what the current action turned out to be ({@code PlayerStateFlags.ACTION_*}). */
     public void markAction(int action) { actionKind = action; }
-    /** The current action's kind ({@code PlayerStateFlags.ACTION_*}); meaningful while {@link #isAttacking()}. */
-    public int getActionKind() { return actionKind; }
     /** Starts a weapon swing if the previous one has finished; false while on cooldown. */
     public boolean tryStartAttackSwing() {
         boolean started = c.attack.tryBeginSwing(getAttackSwingSeconds());
         if (started) actionKind = com.stonebreak.network.packet.player.PlayerStateFlags.ACTION_SWING;
         return started;
     }
-    public float getAttackAnimationProgress() { return c.attack.getAnimationProgress(); }
-    public float getRawAttackAnimationProgress() { return c.attack.getRawAnimationProgress(); }
 
     /** The selected hotbar stack's item, or null when the hand is empty (#458: drawn on the grip socket). */
     public com.stonebreak.items.Item getHeldItem() {
@@ -508,6 +496,16 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
             }
         }
         return firstPersonPose;
+    }
+
+    /** Forgets how the body and the first-person arms are posed; the next frame starts over from the character. */
+    public void restartBodyAnimation() {
+        bodyAnimation.restart();
+        if (firstPersonPose != null) {
+            firstPersonPose.close();
+            firstPersonPose = null;
+        }
+        firstPersonChecked = false;
     }
 
     /** {@link #firstPersonPose()} when it holds this frame's pose (first person, body posed), else null. */
@@ -719,8 +717,6 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
 
     // Rogue
     public RogueAbilityController getRogueAbilities() { return c.rogueAbilities; }
-    public boolean tryCastMirroredDeceit() { return c.illusionistAbilities.tryCastMirroredDeceit(this); }
-    public boolean tryCastFracture() { return c.illusionistAbilities.tryCastFracture(this); }
 
     /** True while any class ability is driving the player and movement input should be suppressed. */
     public boolean isAbilityMovementLocked() {
@@ -754,9 +750,6 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
     /** Whether, of two different slabs or walls in one cell, it is the high one ({@code HalfCell}) that {@link #getBreakingBlock()} is losing. */
     public boolean isBreakingHighHalf() { return c.blockBreaker.isBreakingHighHalf(); }
     public float getBreakingProgress() { return c.blockBreaker.getBreakingProgress(); }
-    public boolean attemptDropItemInFront(ItemStack itemToDrop) {
-        return c.itemDropInteraction.attemptDropItemInFront(itemToDrop);
-    }
 
     // Lifecycle
     public void giveStartingItems() { c.spawnService.giveStartingItems(); }

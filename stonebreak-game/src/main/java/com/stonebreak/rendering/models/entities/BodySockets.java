@@ -58,16 +58,9 @@ public final class BodySockets {
     }
 
     /**
-     * The point {@code lift} blocks off the middle of the local player's open left palm, along the way the palm faces,
-     * on the body as seen (see {@link #viewedPoint}), or null. In first person this is where the hand really is: draw
-     * what sits there through {@link com.stonebreak.player.animation.FirstPersonPose#trueToDrawn} to land on the drawn
-     * hand.
+     * The point {@code lift} blocks off the middle of a remote player's or decoy's open left palm, along the way the
+     * palm faces, or null.
      */
-    public static Vector3d leftPalm(Player player, double lift, Vector3d dest) {
-        return palm(viewedBody(player), lift, dest);
-    }
-
-    /** {@link #leftPalm(Player, double, Vector3d)} on a remote player's or decoy's body. */
     public static Vector3d leftPalm(RemotePlayer rp, double lift, Vector3d dest) {
         return rp == null ? null : palm(PosedPlayerBody.of(rp), lift, dest);
     }
@@ -161,11 +154,6 @@ public final class BodySockets {
             return new PosedPlayerBody(pose.set().asset(), pose.truePalette(), new Matrix4f(), null, null);
         }
         return PosedPlayerBody.of(player);
-    }
-
-    /** {@code socket}'s world position on a remote player's or decoy's body, or null. */
-    public static Vector3d point(RemotePlayer rp, String socket, Vector3d dest) {
-        return rp == null ? null : point(PosedPlayerBody.of(rp), socket, dest);
     }
 
     static Vector3d point(PosedPlayerBody body, String socket, Vector3d dest) {

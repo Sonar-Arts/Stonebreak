@@ -66,10 +66,4 @@ public final class StateScreens {
         ScreenPresentation p = state == current ? byState.get(state) : null;
         return p != null && p.paint(width, height);
     }
-
-    /** True while {@code state}'s presentation is showing. */
-    public boolean showing(GameState state) {
-        ScreenPresentation p = state == current ? byState.get(state) : null;
-        return p != null && p.showing();
-    }
 }

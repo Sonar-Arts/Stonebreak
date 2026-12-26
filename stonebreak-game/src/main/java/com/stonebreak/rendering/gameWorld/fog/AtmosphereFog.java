@@ -2,9 +2,9 @@ package com.stonebreak.rendering.gameWorld.fog;
 
 import com.openmason.engine.atmosphere.FogFrame;
 import com.openmason.engine.atmosphere.MasonAtmosphere;
+import com.openmason.engine.atmosphere.SkyState;
 import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.stonebreak.rendering.gameWorld.UnderwaterFog;
-import com.stonebreak.rendering.lighting.SkyLight;
 import org.joml.Vector3f;
 
 /**
@@ -51,44 +51,32 @@ public final class AtmosphereFog {
      * @param eyeWorldY      the eye's world height
      * @param underwater     the eye is under water: the murk is the underwater pass's, so the air's fogs are
      *                       off, the far measure is a sphere and colours mix unconverted
-     * @param clearColor     the sky's horizon colour away from any sunset (underwater: the murk's)
      * @param farStart       where the far dissolve into the sky begins, blocks; {@code farEnd <= farStart} = none
-     * @param sky            this frame's sky, or null before a world has a clock
-     * @param horizonGold    the evening gold at the horizon × its strength
+     * @param sky            the sky this frame draws, weather over it ({@link SkyState#veiled})
      * @param mediumDensity  the rain and snow fog's extinction per block round the eye (0 = none)
      * @param mediumDepth    the deepest it reaches: the sky's veil
      * @param hazeScale      {@link AtmosphereLook#hazeScale}
      */
-    public void update(Vector3f eyeRender, float eyeWorldY, boolean underwater, Vector3f clearColor,
-                       float farStart, float farEnd, SkyLight sky, Vector3f sunDirection,
-                       Vector3f horizonGold, float sunsetCoverage, Vector3f earthShadow, float earthShadowHeight,
-                       float twilightBand, Vector3f sunAureole, float mediumDensity, float mediumDepth,
-                       Vector3f mediumColor, float hazeScale) {
+    public void update(Vector3f eyeRender, float eyeWorldY, boolean underwater, float farStart, float farEnd,
+                       SkyState sky, float mediumDensity, float mediumDepth, Vector3f mediumColor, float hazeScale) {
         set(frame.eye, eyeRender);
         frame.eyeHeight = eyeWorldY;
         frame.distanceStart = farStart;
         frame.distanceEnd = farEnd;
-        frame.exposure = sky != null ? sky.exposure() : SkyLight.DAY_EXPOSURE;
-        frame.flags = underwater ? FogFrame.SPHERICAL | FogFrame.SCENE_MIX : 0;
-        set(frame.color, underwater ? UnderwaterFog.COLOR : clearColor);
-        set(frame.sunDirection, sunDirection);
-        frame.sunsetCoverage = sunsetCoverage;
-        frame.earthShadowHeight = earthShadowHeight;
-        set(frame.earthShadow, earthShadow);
-        frame.aureoleWidth = SunsetFog.aureoleWidth(sky);
+        frame.sky(sky);
         set(frame.mediumColor, mediumColor);
         frame.mediumDepth = mediumDepth;
         if (underwater) {
             // The evening's gold, the twilight band and the aureole are the air's; so are haze and rain.
+            frame.flags = FogFrame.SPHERICAL | FogFrame.SCENE_MIX;
+            set(frame.color, UnderwaterFog.COLOR);
             zero(frame.sunsetGold);
             zero(frame.aureole);
             frame.twilightBand = 0f;
             frame.hazeScale = 0f;
             frame.mediumDensity = 0f;
         } else {
-            set(frame.sunsetGold, horizonGold);
-            set(frame.aureole, sunAureole);
-            frame.twilightBand = twilightBand;
+            frame.flags = 0;
             frame.hazeScale = hazeScale;
             frame.mediumDensity = mediumDensity;
         }
@@ -107,11 +95,6 @@ public final class AtmosphereFog {
         frame.hazeScale = 0f;
         frame.mediumDensity = 0f;
         fog.update(frame);
-    }
-
-    /** Buffer uploads so far (a frame equal to the last uploads nothing). */
-    public long uploads() {
-        return fog.uploads();
     }
 
     public void cleanup() {

@@ -127,12 +127,4 @@ public class SplashTextManager {
         logger.debug("Selected splash text: '{}'", newText);
         return newText;
     }
-
-    public List<String> getAllSplashTexts() {
-        return new ArrayList<>(splashTexts);
-    }
-
-    public int getTotalSplashTextCount() {
-        return splashTexts.size();
-    }
 }

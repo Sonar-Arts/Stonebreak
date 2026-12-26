@@ -387,9 +387,4 @@ public class ChestInputManager implements ContainerSlotInput {
             actions.send(Action.DEPOSIT_CARRIED);
         }
     }
-
-    /** Test seam: where stacks dropped into the world go. */
-    void setWorldDrop(Consumer<InventoryDragDropHandler.DragState> drop) {
-        this.worldDrop = drop;
-    }
 }

@@ -14,11 +14,6 @@ import com.stonebreak.world.World;
 public class SheepAnimal implements Animal {
 
     @Override
-    public String getName() {
-        return "sheep";
-    }
-
-    @Override
     public void spawn(World world, Cube chunk, Random random, Object randomLock) {
         com.stonebreak.mobs.entities.EntityManager entityManager = world.getEntityManager(); // this world's own (#340)
         if (entityManager == null) return;

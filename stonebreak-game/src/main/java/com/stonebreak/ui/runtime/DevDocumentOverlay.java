@@ -99,12 +99,4 @@ public final class DevDocumentOverlay {
             LOGGER.error("[uidoc] cannot show {}", file, e);
         }
     }
-
-    /** Closes the overlay now (shutdown). */
-    public void dispose(DocumentScreenHost host) {
-        if (screen != null) {
-            host.requestClose(screen);
-            host.endFrame();
-        }
-    }
 }

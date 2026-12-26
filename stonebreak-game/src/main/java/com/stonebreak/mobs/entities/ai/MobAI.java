@@ -88,14 +88,6 @@ public final class MobAI {
     }
 
     /**
-     * Advances ONLY the state clock, running no behaviour. Client shadow mobs are otherwise frozen,
-     * but their one-shot clips still need a clock to play through after a replicated state change.
-     */
-    public void advanceClientClock(float deltaTime) {
-        clock.advance(0.0f, deltaTime);
-    }
-
-    /**
      * The time the renderer should sample the current state's clip at. Looping states ride the
      * entity's continuous animation clock; one-shot states use state-relative time so the clip
      * plays through once and holds instead of restarting.

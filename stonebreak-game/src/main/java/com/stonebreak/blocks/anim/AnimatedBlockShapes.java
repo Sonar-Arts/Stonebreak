@@ -47,6 +47,10 @@ public final class AnimatedBlockShapes {
     /** (blockTypeName + "/" + stateName) → settled model-space AABB. */
     private static final Map<String, float[]> CACHE = new ConcurrentHashMap<>();
 
+    static {
+        com.stonebreak.assets.AssetCaches.onReload(com.stonebreak.assets.AssetCaches.From.SBO, CACHE::clear);
+    }
+
     private AnimatedBlockShapes() {
         throw new UnsupportedOperationException("Utility class");
     }

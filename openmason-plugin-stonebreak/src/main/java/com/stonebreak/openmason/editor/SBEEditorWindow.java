@@ -179,15 +179,6 @@ public class SBEEditorWindow {
         fileDialogService.showOpenTargetAssetDialog(com.stonebreak.openmason.editor.StonebreakFileTypes.SBE, null, this::loadFile);
     }
 
-    /** Show editor without prompting. */
-    public void show() {
-        visible.set(true);
-    }
-
-    public boolean isVisible() {
-        return visible.get();
-    }
-
     /**
      * Open a freshly written SBE without prompting — the exporter hands the
      * just-exported file straight to this editor so the export form acts as

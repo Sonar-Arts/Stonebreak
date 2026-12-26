@@ -3,37 +3,25 @@ package com.stonebreak.rendering.gameWorld.shadow;
 
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
-import org.lwjgl.opengl.GL13;
-import org.lwjgl.opengl.GL30;
-
-import static org.lwjgl.opengl.GL11.*;
 
 import com.openmason.engine.rendering.lighting.MasonLights;
 import com.openmason.engine.rendering.shadow.CascadeCalculator;
-import com.openmason.engine.rendering.shadow.CascadedShadowMap;
 import com.openmason.engine.rendering.shadow.ShadowCascade;
 import com.openmason.engine.rendering.shadow.ShadowSettings;
 import com.openmason.engine.rendering.shadow.ShadowUniforms;
 import com.openmason.engine.rendering.shaders.ShaderProgram;
+import com.openmason.engine.voxel.terrain.ShadowPass;
+import com.openmason.engine.voxel.terrain.TerrainCubes;
 import com.stonebreak.player.Player;
-import com.stonebreak.rendering.models.entities.EntityRenderer;
+import com.stonebreak.rendering.gameWorld.regions.NearTerrain;
 import com.stonebreak.rendering.textures.BlockTextureArray;
 import com.stonebreak.world.World;
 
 /**
- * Orchestrates the cascaded sun-shadow depth pre-pass.
- *
- * <p>Each frame (before the main scene renders) this computes the cascade
- * matrices from the camera + sun, then re-renders shadow-casting geometry into
- * the engine {@link CascadedShadowMap}: chunk meshes through a minimal depth
- * shader (alpha-testing leaves/flowers, skipping water and translucents — they
- * don't cast), and SBE entities/players through the entity renderer's depth
- * path. Receivers then sample the map via the {@code csmShadowFactor} GLSL
- * spliced into their fragment shaders; {@link #applyToShader} pushes this
- * frame's uniforms to each of them.
- *
- * <p>The pass saves and restores the caller's framebuffer and viewport, so it
- * can run inside any pipeline stage. GL thread only.
+ * The sun's cascaded shadows on the game's values: when a cascade is drawn again ({@link MasonLights.SunSchedule}), what it
+ * covers ({@link CascadeCalculator}), the quality settings. The engine's {@link ShadowPass} owns the map and draws the
+ * terrain and the {@link ShadowCasters} into it. Receivers sample it through the {@code csmShadowFactor} GLSL;
+ * {@link #applyToShader} gives them this frame's uniforms. GL thread only.
  */
 public final class ShadowMapRenderer {
 
@@ -52,37 +40,40 @@ public final class ShadowMapRenderer {
             ShadowSettings.CASCADE_COUNT, new int[] {1, 2, 4, 1}, new int[] {0, 1, 2, 0},
             0.05f, 1.0f, 0.999f, 0.02f, 0.10f, 0.99f);
 
+    /** Casters are pushed this far away from the light: with the receivers' normal offset, no acne and no gap. */
+    private static final float OFFSET_FACTOR = 2f, OFFSET_UNITS = 4f;
+
     private ShadowSettings settings;
-    private CascadedShadowMap shadowMap;
+    private final ShadowPass pass;
+    private final ShadowCasters casters;
     private final CascadeCalculator calculator = new CascadeCalculator();
     private final ShadowCascade[] cascades = new ShadowCascade[ShadowSettings.CASCADE_COUNT];
     private final boolean[] updateMask = new boolean[ShadowSettings.CASCADE_COUNT];
     private final float[] radii = new float[ShadowSettings.CASCADE_COUNT];
     private final Vector3f cameraForward = new Vector3f();
     private MasonLights.SunSchedule schedule;
-    private final ShaderProgram depthShader;
     private final Matrix4f projectionMatrix;
     private final BlockTextureArray blockTextureArray;
     private final Vector3f sunDir = new Vector3f();
-    private final int[] savedViewport = new int[4];
 
     private boolean active;
     private float effectiveStrength;
     private String appliedQuality;
     private int appliedDistance;
 
-    public ShadowMapRenderer(Matrix4f projectionMatrix, BlockTextureArray blockTextureArray) {
+    public ShadowMapRenderer(Matrix4f projectionMatrix, BlockTextureArray blockTextureArray, ShadowCasters casters) {
+        this.casters = casters;
+        this.pass = casters.pass();
         this.projectionMatrix = projectionMatrix;
         this.blockTextureArray = blockTextureArray;
         com.stonebreak.config.Settings userSettings = com.stonebreak.config.Settings.getInstance();
         this.appliedQuality = userSettings.getShadowQuality();
         this.appliedDistance = userSettings.getShadowDistance();
         this.settings = settingsForQuality(appliedQuality, appliedDistance);
-        this.shadowMap = new CascadedShadowMap(settings.resolution(), ShadowSettings.CASCADE_COUNT);
+        pass.setSun(settings.resolution(), ShadowSettings.CASCADE_COUNT, OFFSET_FACTOR, OFFSET_UNITS);
         for (int i = 0; i < cascades.length; i++) {
             cascades[i] = new ShadowCascade();
         }
-        this.depthShader = ChunkShadowShader.create();
     }
 
     private static ShadowSettings settingsForQuality(String quality, int maxDistance) {
@@ -94,9 +85,9 @@ public final class ShadowMapRenderer {
     }
 
     /**
-     * Picks up live changes to the shadow quality/distance settings. Recreates
-     * the depth-map array only when the resolution actually changed; distance or
-     * PCF changes are matrix/uniform-only. GL thread (called from the pass).
+     * Picks up live changes to the shadow quality/distance settings. The map is made
+     * again only when the resolution actually changed; distance or PCF changes are
+     * matrix/uniform-only.
      */
     private void refreshQualitySettings(com.stonebreak.config.Settings userSettings) {
         String quality = userSettings.getShadowQuality();
@@ -105,10 +96,7 @@ public final class ShadowMapRenderer {
             return;
         }
         ShadowSettings next = settingsForQuality(quality, distance);
-        if (next.resolution() != settings.resolution()) {
-            shadowMap.close();
-            shadowMap = new CascadedShadowMap(next.resolution(), ShadowSettings.CASCADE_COUNT);
-        }
+        pass.setSun(next.resolution(), ShadowSettings.CASCADE_COUNT, OFFSET_FACTOR, OFFSET_UNITS);
         settings = next;
         appliedQuality = quality;
         appliedDistance = distance;
@@ -117,16 +105,14 @@ public final class ShadowMapRenderer {
     }
 
     /**
-     * Runs the depth pre-pass for this frame. Call before the main scene pass,
-     * with no special framebuffer requirements — binding and viewport are
-     * restored on exit. When shadows are disabled or the light is down, the pass
-     * is skipped and {@link #applyToShader} will disable sampling.
+     * Draws the cascades that are due. Before the main scene pass; the GL state is
+     * put back. When shadows are disabled or the light is down, nothing is drawn
+     * and {@link #applyToShader} will disable sampling.
      *
      * @param sunDirection the key light: the sun by day, the moon at night (its
      *                     faintness is in the receivers' {@code u_keyLight})
      */
-    public void renderShadowPass(World world, Player player, Vector3f sunDirection,
-                                 EntityRenderer entityRenderer) {
+    public void renderShadowPass(World world, Player player, Vector3f sunDirection) {
         active = false;
         if (world == null || player == null) {
             return;
@@ -159,61 +145,11 @@ public final class ShadowMapRenderer {
         for (ShadowCascade cascade : cascades) {
             cascade.rebaseToRenderSpace();
         }
-        if (com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.isEnabled()) {
-            // Light passes ignore camera visibility: casters outside the view still shade it.
-            com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.getInstance().prepareShadowPass();
-        }
 
-        // Save state we clobber (the scene FBO may already be bound by post-fx).
-        int prevFbo = glGetInteger(GL30.GL_FRAMEBUFFER_BINDING);
-        glGetIntegerv(GL_VIEWPORT, savedViewport);
-
-        glEnable(GL_DEPTH_TEST);
-        glDepthFunc(GL_LESS);
-        glDepthMask(true);
-        glDisable(GL_BLEND);
-        // Push caster depth slightly away from the light — with the receiver-side
-        // normal-offset bias this kills acne without visible peter-panning.
-        glEnable(GL_POLYGON_OFFSET_FILL);
-        glPolygonOffset(2.0f, 4.0f);
-
-        // Block texture array on unit 1 for the leaf/flower alpha test.
-        GL13.glActiveTexture(GL13.GL_TEXTURE1);
-        blockTextureArray.bind();
-        GL13.glActiveTexture(GL13.GL_TEXTURE0);
-
-        for (int i = 0; i < cascades.length; i++) {
-            if (!updateMask[i]) {
-                continue; // Staggered: this cascade keeps last frame's depth + matrices.
-            }
-            shadowMap.beginCascade(i);
-
-            depthShader.bind();
-            depthShader.setUniform("u_lightViewProj", cascades[i].lightViewProjRender);
-            if (com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.isEnabled()) {
-                // Cube regions: GPU cull (GL 4.3) or CPU multidraw against this cascade's RENDER-SPACE
-                // light frustum - the region AABBs are region-local plus a camera-relative origin.
-                com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.getInstance()
-                    .drawSolid(cascades[i].lightViewProjRender);
-            }
-            depthShader.unbind();
-
-            if (entityRenderer != null) {
-                // Render-space light view (entities draw from render-space model
-                // matrices); the cull sphere is the cascade's exact (double) world
-                // centre, where entity positions are - no float world rounding.
-                entityRenderer.renderShadowCasters(player, null,
-                        cascades[i].lightViewRender, cascades[i].lightProj,
-                        cascades[i].centerWorldExact, cascades[i].radius);
-            }
-
-        }
-        shadowMap.endShadowPass();
-
-        glDisable(GL_POLYGON_OFFSET_FILL);
-        glPolygonOffset(0.0f, 0.0f);
-        GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, prevFbo);
-        glViewport(savedViewport[0], savedViewport[1], savedViewport[2], savedViewport[3]);
+        TerrainCubes terrain = NearTerrain.isEnabled() ? NearTerrain.getInstance().cubes() : null;
+        pass.planSun(cascades, updateMask);
+        casters.poseWanted();
+        pass.drawSun(terrain, blockTextureArray.textureId());
 
         active = true;
     }
@@ -225,7 +161,7 @@ public final class ShadowMapRenderer {
      */
     public void applyToShader(ShaderProgram shader) {
         if (active) {
-            shadowMap.bindForSampling(SHADOW_TEXTURE_UNIT);
+            pass.bindSun(SHADOW_TEXTURE_UNIT);
             ShadowUniforms.apply(shader, cascades, sunDir, effectiveStrength,
                     settings.pcfRadius(), SHADOW_TEXTURE_UNIT);
         } else {
@@ -239,13 +175,7 @@ public final class ShadowMapRenderer {
         if (schedule != null) schedule.invalidate();
     }
 
-    public boolean isActive() {
-        return active;
-    }
-
     public void cleanup() {
         if (schedule != null) { schedule.close(); schedule = null; }
-        shadowMap.close();
-        depthShader.cleanup();
     }
 }

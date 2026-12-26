@@ -1,8 +1,6 @@
 package com.stonebreak.mobs.entities;
 
 import com.stonebreak.items.ItemStack;
-import com.stonebreak.player.Player;
-import com.stonebreak.rendering.Renderer;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.joml.Vector3f;
@@ -46,14 +44,6 @@ public class StubMob extends LivingEntity {
     @Override
     protected boolean hasFootsteps() {
         return false;
-    }
-
-    @Override
-    public void render(Renderer renderer) {
-    }
-
-    @Override
-    public void onInteract(Player player) {
     }
 
     @Override

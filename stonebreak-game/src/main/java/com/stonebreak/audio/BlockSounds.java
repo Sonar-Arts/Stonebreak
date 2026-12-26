@@ -19,7 +19,7 @@ import com.stonebreak.rendering.sbo.SBOBlockBridge;
  * <p>Standard events (see {@link SoundData}): {@code step} for footsteps,
  * {@code break} when destroyed, {@code hit} while being demolished, and
  * {@code place} on placement. Assets may declare further events; use
- * {@link #playEventAt(BlockType, String, float, float, float, float)} for those.
+ * {@link #playEventAt(BlockType, String, double, double, double, float)} for those.
  *
  * <p>Resolution is lazy and cached per block type: the first trigger for a
  * block loads its samples into the engine sound system (deduped across blocks

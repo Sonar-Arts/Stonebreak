@@ -1650,15 +1650,14 @@ These are never to be dropped. Each needs a host-code draw provider, a native sl
 - **Entry:**
   - Rendered last in **every** state, including menus and FOCUS_BATTLE (FR:136, 453-464).
   - F3 is polled only in the in-game states via IH:92, not in battle, menus, or with chat open. It stays visible in a battle if it was on before.
-- **F-keys (existing, `input/DebugKeyHandler.java:41-66`):**
+- **F-keys (existing, `input/DebugKeyHandler.java:43-72`):**
   - F3 overlay
-  - F4 leak analysis (console)
   - F5 perspective; Shift+F5 profiler
   - F6 spawn a cow
   - F7 save all, with chat feedback
   - F8 save diagnostics
 - **Bindings:**
-  - RAM and VRAM: MXBeans, `GpuMemoryTracker`, CEARL pressure, NVX/ATI.
+  - RAM and VRAM: MXBeans, `GpuMemoryTracker`, VRAM budget, NVX/ATI.
   - Info panel: position, chunk, biome, noise fields, "Looking At" (its own 0.05-step ray, not the game raycast), FPS (60-frame mean), mesh, LOD, region and network stats.
   - "Path Visual: ON" is hard-coded.
 - **Layout:** absolute px, 280 px columns. `MStatPanel` uses fixed font sizes. Not uiScaled.

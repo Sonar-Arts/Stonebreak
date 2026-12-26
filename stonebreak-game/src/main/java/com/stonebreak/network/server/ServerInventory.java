@@ -425,37 +425,6 @@ public final class ServerInventory {
         return sb.toString();
     }
 
-    /** Applies a payload produced by {@link #encode()}; malformed fields become empty. */
-    public void applyEncoded(String encoded) {
-        if (encoded == null) {
-            return;
-        }
-        String[] parts = encoded.split("\\|", -1);
-        for (int i = 0; i < TOTAL_SLOTS; i++) {
-            slots[i] = i < parts.length
-                    ? ItemStackStateCodec.clamp(ItemStackStateCodec.decode(parts[i]))
-                    : ItemStackStateCodec.empty();
-        }
-        carried = parts.length > TOTAL_SLOTS
-                ? ItemStackStateCodec.clamp(ItemStackStateCodec.decode(parts[TOTAL_SLOTS]))
-                : ItemStackStateCodec.empty();
-        for (int i = 0; i < CRAFT_GRID_SIZE; i++) {
-            int idx = TOTAL_SLOTS + 1 + i;
-            craftGrid[i] = parts.length > idx
-                    ? ItemStackStateCodec.clamp(ItemStackStateCodec.decode(parts[idx]))
-                    : ItemStackStateCodec.empty();
-        }
-        int selIdx = TOTAL_SLOTS + 1 + CRAFT_GRID_SIZE;
-        if (parts.length > selIdx) {
-            try {
-                selectedHotbarSlot = Math.max(0, Math.min(HOTBAR_SIZE - 1,
-                        Integer.parseInt(parts[selIdx].trim())));
-            } catch (NumberFormatException ignored) {
-            }
-        }
-        // The final field is the derived held id — informational, recomputed live.
-    }
-
     /**
      * The 36 slots as they should be PERSISTED (issue #334), without mutating the replica:
      * copies of the slots with the carried stack and then the 2×2 craft grid folded in by the

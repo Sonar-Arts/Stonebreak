@@ -47,7 +47,8 @@ jobs:
       matrix:
         # macos-latest is Apple Silicon (natives-macos-arm64 profile); macos-13 is the last
         # Intel image, so add it here if the x86_64 natives need coverage too.
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # macos-latest is OFF since 2026-12-24: GitHub is short of macOS runners until 2027. Put it back then.
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults:

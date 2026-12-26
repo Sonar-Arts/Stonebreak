@@ -57,9 +57,6 @@ public record TextureArrayAdapter(BlockTextureArray textureArray)
         if (blockType instanceof BlockType direct) {
             return direct;
         }
-        if (blockType instanceof BlockTypeAdapter adapter) {
-            return adapter.unwrap();
-        }
         return null;
     }
 }

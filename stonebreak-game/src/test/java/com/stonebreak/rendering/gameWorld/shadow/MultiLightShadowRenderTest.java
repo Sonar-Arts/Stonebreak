@@ -68,7 +68,7 @@ class MultiLightShadowRenderTest {
         assertNotEquals(0, window);
         glfwMakeContextCurrent(window);
         GL.createCapabilities();
-        caster = ChunkShadowShader.create();
+        caster = DepthShader.create();
         receiver = new ShaderProgram();
         receiver.createVertexShader("""
                 #version 330 core
@@ -118,7 +118,6 @@ class MultiLightShadowRenderTest {
         glBindBuffer(GL_ARRAY_BUFFER, vbo);
         glVertexAttribPointer(0, 3, GL_FLOAT, false, 0, 0);
         glEnableVertexAttribArray(0);
-        glVertexAttrib4f(5, 0, 0, 0, 1);
         glDisable(GL_CULL_FACE);
         glDisable(GL_BLEND);
         shadows = MasonLights.PointShadows.create(settings(128));
@@ -550,7 +549,7 @@ class MultiLightShadowRenderTest {
         return vertices;
     }
 
-    /** Draws a box into the bound depth layer with the production caster shader (the pass sets the caster bias). */
+    /** Draws a box into the bound depth layer (the pass sets the caster bias). */
     private void drawBox(float[] vertices, Matrix4f viewProjection) {
         glBindBuffer(GL_ARRAY_BUFFER, vbo);
         glBufferData(GL_ARRAY_BUFFER, vertices, GL_STREAM_DRAW);

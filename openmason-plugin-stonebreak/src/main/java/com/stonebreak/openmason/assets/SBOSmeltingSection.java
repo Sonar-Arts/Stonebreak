@@ -56,10 +56,6 @@ public class SBOSmeltingSection {
     /** objectId of the SBO being edited — the smelt's implicit output. May be blank. */
     private final Supplier<String> selfObjectId;
 
-    public SBOSmeltingSection(Runnable onDirty) {
-        this(onDirty, null);
-    }
-
     public SBOSmeltingSection(Runnable onDirty, Supplier<String> selfObjectId) {
         this.onDirty = onDirty != null ? onDirty : () -> {};
         this.selfObjectId = selfObjectId != null ? selfObjectId : () -> "";

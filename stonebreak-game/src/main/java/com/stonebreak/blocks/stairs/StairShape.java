@@ -46,6 +46,10 @@ public final class StairShape {
 
     private static final Map<BlockType, StairShape> CACHE = new ConcurrentHashMap<>();
 
+    static {
+        com.stonebreak.assets.AssetCaches.onReload(com.stonebreak.assets.AssetCaches.From.SBO, CACHE::clear);
+    }
+
     /** One upward-facing surface: its footprint in cell space and its height. */
     private record Plate(float minX, float minZ, float maxX, float maxZ, float top) {}
 

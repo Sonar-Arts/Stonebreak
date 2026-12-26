@@ -55,9 +55,6 @@ public final class CosmeticCatalog {
      */
     public record Slot(String name, String socket, String noneName, SlotKind kind, String defaultItem,
                        boolean required) {
-        public Slot(String name, String socket, String noneName) {
-            this(name, socket, noneName, SlotKind.SOCKET, null, false);
-        }
 
         public boolean garment() {
             return kind == SlotKind.GARMENT;
@@ -76,10 +73,6 @@ public final class CosmeticCatalog {
                        List<String> covers) {
         public Item {
             covers = covers == null ? List.of() : List.copyOf(covers);
-        }
-
-        public Item(String id, String slot, String name, String asset, String variant, String socket) {
-            this(id, slot, name, asset, variant, socket, List.of());
         }
     }
 

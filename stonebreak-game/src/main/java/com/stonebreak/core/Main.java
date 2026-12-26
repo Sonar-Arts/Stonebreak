@@ -17,8 +17,7 @@ import com.stonebreak.core.render.FrameRenderer;
 import com.stonebreak.input.InputHandler;
 import com.stonebreak.input.MenuInputRouter;
 import com.stonebreak.rendering.Renderer;
-import com.stonebreak.rendering.textures.BlockTextureArray;
-import com.stonebreak.rendering.vram.CearlBootstrap;
+import com.openmason.engine.vram.VramPolicy;
 import com.stonebreak.world.World;
 
 import static org.lwjgl.opengl.GL11.GL_BACK;
@@ -51,6 +50,9 @@ public class Main {
 
     /** Dev: {@code -Dstonebreak.uncapped=true} lifts every frame cap for this session (benchmarks). */
     private static final boolean UNCAPPED = Boolean.getBoolean("stonebreak.uncapped");
+
+    /** Dev: {@code -Dstonebreak.perf=<out.json>} measures a scripted scene and quits ({@code Testing/perf.sh}); else null. */
+    private static final com.stonebreak.core.dev.PerfBench PERF = com.stonebreak.core.dev.PerfBench.get();
 
     /** Static handle for the few systems that need to reach the live window (settings, resolution). */
     private static Main instance;
@@ -120,10 +122,9 @@ public class Main {
         glFrontFace(GL_CCW);
         logVsyncSetting();
         installCallbacks();
-        // Compile the CEARL program and install its VRAM plan BEFORE any
-        // renderer exists: region arenas and the staging ring read the plan
-        // when they are created. Needs the GL context (VRAM detection).
-        CearlBootstrap.install();
+        // The card's size sets the VRAM budgets: before any renderer, whose staging ring reads its budget.
+        VramPolicy.detect();
+        if (PERF != null) PERF.initialize();
         initializeGameComponents();
     }
 
@@ -214,14 +215,15 @@ public class Main {
         MemoryProfiler profiler = MemoryProfiler.getInstance();
         profiler.takeSnapshot("before_initialization");
 
+        com.stonebreak.assets.HotReload.startIfDevelopment();
+        com.stonebreak.assets.GameAssets.preload();
         renderer = new Renderer(window.width(), window.height());
         profiler.takeSnapshot("after_renderer_init");
 
         inputHandler = new InputHandler(window.handle());
         inputRouter.setInputHandler(inputHandler);
 
-        BlockTextureArray textureAtlas = renderer.getBlockTextureArray();
-        Game.getInstance().initCoreComponents(renderer, textureAtlas, inputHandler, window);
+        Game.getInstance().initCoreComponents(renderer, inputHandler, window);
         Game.getInstance().setWindowDimensions(window.width(), window.height());
         profiler.takeSnapshot("after_game_init");
 
@@ -243,6 +245,7 @@ public class Main {
         frameLoop.run(new FrameLoop.Frame() {
             @Override
             public void beforePoll() {
+                if (PERF != null) PERF.frameStart();
                 if (inputHandler != null) {
                     inputHandler.prepareForNewFrame();
                 }
@@ -250,11 +253,14 @@ public class Main {
 
             @Override
             public void update(float dt) {
+                com.stonebreak.core.dev.Perf.begin("update");
                 Game.getInstance().update(dt);
+                com.stonebreak.core.dev.Perf.end("update");
             }
 
             @Override
             public void afterUpdate() {
+                com.stonebreak.assets.HotReload.frame();
                 maybeAutoStartWorld();
                 maybeAutoView();
                 com.stonebreak.core.dev.SkyCapture.update();
@@ -294,6 +300,7 @@ public class Main {
                 if (com.stonebreak.core.dev.AutoGust.tick(window.width(), window.height())) {
                     requestClose();
                 }
+                if (PERF != null) PERF.frameEnd(window.width(), window.height());
             }
         });
     }
@@ -514,6 +521,9 @@ public class Main {
         double[] cruise = autoViewCruise();
         x += cruise[0];
         z += cruise[1];
+        double[] motion = PERF != null ? PERF.motion() : new double[3];
+        x += motion[0];
+        z += motion[1];
         if (p.length > 5) {
             if (autoViewStartNanos < 0) {
                 autoViewStartNanos = System.nanoTime();
@@ -524,7 +534,7 @@ public class Main {
         }
         player.setPosition(x, y, z);
         player.setVelocity(new org.joml.Vector3f());
-        player.getCamera().setYaw(Float.parseFloat(p[3]));
+        player.getCamera().setYaw(Float.parseFloat(p[3]) + (float) motion[2]);
         player.getCamera().setPitch(Float.parseFloat(p[4]));
     }
 
@@ -1952,20 +1962,24 @@ public class Main {
             vram.append(' ').append(c).append('=').append(tracker.getBytes(c) >> 10).append("KiB");
         }
         System.out.println(vram.append(" total=").append(tracker.getTotalBytes() >> 10).append("KiB"));
-        if (com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.isEnabled()) {
-            var rr = com.stonebreak.rendering.gameWorld.regions.ChunkRegionRenderer.getInstance();
-            System.out.println("[autoscreenshot] regions atlas=" + (rr.layerBytes(0) >> 10) + "KiB/"
-                + rr.layerMeshes(0) + " water=" + (rr.layerBytes(1) >> 10) + "KiB/" + rr.layerMeshes(1)
-                + " stamp=" + (rr.layerBytes(2) >> 10) + "KiB/" + rr.layerMeshes(2)
-                + " translucent=" + (rr.layerBytes(3) >> 10) + "KiB/" + rr.layerMeshes(3)
-                + " format=" + com.openmason.engine.voxel.mms.mmsCore.MmsVertexFormat.active());
+        var near = com.stonebreak.rendering.gameWorld.regions.NearTerrain.peek();
+        if (near != null) {
+            var held = near.stats();
+            StringBuilder regions = new StringBuilder("[autoscreenshot] regions");
+            for (var layer : com.openmason.engine.voxel.terrain.TerrainCubes.Layer.values()) {
+                regions.append(' ').append(layer.name().toLowerCase(java.util.Locale.ROOT)).append('=')
+                    .append(held.bytes(layer) >> 10).append("KiB/").append(held.meshes(layer));
+            }
+            System.out.println(regions.append(" format=")
+                .append(com.openmason.engine.voxel.mms.mmsCore.MmsVertexFormat.active()));
         }
         var lod = com.stonebreak.rendering.gameWorld.fastlod.FastLodRegionBatcher.active();
         if (lod != null) {
-            System.out.println("[autoscreenshot] lod terrain=" + (lod.layerBytes(0) >> 10) + "KiB/"
-                + lod.layerMeshes(0) + " nodes/" + lod.layerQuads(0) + " quads"
-                + " water=" + (lod.layerBytes(1) >> 10) + "KiB/" + lod.layerMeshes(1) + " nodes/"
-                + lod.layerQuads(1) + " quads");
+            var ground = lod.stats(false);
+            var sheets = lod.stats(true);
+            System.out.println("[autoscreenshot] lod terrain=" + (ground.bytes() >> 10) + "KiB/" + ground.meshes()
+                + " nodes/" + ground.indices() / 6 + " quads water=" + (sheets.bytes() >> 10) + "KiB/" + sheets.meshes()
+                + " nodes/" + sheets.indices() / 6 + " quads");
         }
         String file = parts.length > 1 ? parts[1] : "autoscreenshot.png";
         if (autoShotRejoins > 0) {
@@ -2290,6 +2304,7 @@ public class Main {
         }
 
         Game.getInstance().cleanup();
+        com.stonebreak.assets.GameAssets.close();
         Game.logDetailedMemoryInfo("After game cleanup");
 
         if (window != null) {

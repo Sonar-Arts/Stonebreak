@@ -13,7 +13,7 @@ public class TestWorld extends World {
      *
      * @param config World configuration
      * @param seed World generation seed
-     * @param testMode If true, skips MmsAPI/rendering initialization (for tests only)
+     * @param testMode If true, skips rendering initialization (for tests only)
      */
     public TestWorld(WorldConfiguration config, long seed, boolean testMode) {
         super(config, seed, testMode);

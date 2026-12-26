@@ -39,7 +39,7 @@ public final class AtlasSlots {
      * </ul>
      *
      * <p>Because the SBO scan reads the live filesystem (via
-     * {@link SBOObjectIndex#discover}), back-to-back exports automatically
+     * {@link SBOObjectIndex#listAll}), back-to-back exports automatically
      * see prior writes, and deleted SBOs free their slot. No in-memory
      * reservation needed.
      *

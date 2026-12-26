@@ -15,7 +15,7 @@ import java.util.Map;
  *
  * <p><b>Inputs</b> (all replicated, so a client shadow poses as the server's mob moves): the ground speed (from the
  * interpolated displacement) and the behaviour state. The speed drives the graph's gait: the mob's own walking pace
- * ({@link MobGraphSpec#walkSpeed} x its move speed) is the graph's walk point, its running pace the run point, slower
+ * ({@link MobGraphSpec#walkSpeed()} x its move speed) is the graph's walk point, its running pace the run point, slower
  * scales down from the walk point toward standing; {@code gaitRate} plays the gait clips at the rate the real ground
  * speed needs (speed / the clips' speed on this body), so the planted feet stay planted at any pace. A behaviour state
  * with a montage (an attack) plays it into the graph's montage slot from the state's start at rate 1 - the state lasts
@@ -122,8 +122,6 @@ public final class MobBodyAnimator implements AutoCloseable {
 
     /** Whether the body has been posed at least once. */
     public boolean posed() { return posed; }
-
-    public MobAnimationSet set() { return set; }
 
     /** The graph instance (debugging, tests). */
     public AnimGraphInstance instance() { return instance; }

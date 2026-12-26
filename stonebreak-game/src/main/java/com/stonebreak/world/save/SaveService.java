@@ -157,9 +157,6 @@ public class SaveService implements AutoCloseable {
         this.worldData = worldData;
         this.player = sourceOf(player);
         this.world = world;
-        if (world != null) {
-            world.setSaveService(this);
-        }
     }
 
     /**
@@ -888,11 +885,6 @@ public class SaveService implements AutoCloseable {
 
         public LoadResult(boolean success, String error, WorldData worldData, PlayerData playerData) {
             this(success, error, worldData, playerData, null, null);
-        }
-
-        public LoadResult(boolean success, String error, WorldData worldData, PlayerData playerData,
-                          String playerNotice) {
-            this(success, error, worldData, playerData, playerNotice, null);
         }
 
         public LoadResult(boolean success, String error, WorldData worldData, PlayerData playerData,

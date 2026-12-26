@@ -114,7 +114,7 @@ public final class GameDrawProviders implements AutoCloseable {
     /** The game's shared set (legacy block icons, the game backend's typeface). */
     public static synchronized GameDrawProviders get() {
         if (instance == null) {
-            instance = new GameDrawProviders(ItemIconAtlas.BlockIconPainter.LEGACY, GameDrawProviders::gameTypeface,
+            instance = new GameDrawProviders(ItemIconAtlas.BlockIconPainter.GAME, GameDrawProviders::gameTypeface,
                 com.stonebreak.core.Game::getPlayer);
         }
         return instance;
@@ -130,6 +130,13 @@ public final class GameDrawProviders implements AutoCloseable {
         }
         installed = true;
         get().providers().forEach(GameUiProviders::register);
+    }
+
+    /** Hot reload: paints every item icon again. GL thread. */
+    public static synchronized void iconsReloaded() {
+        if (instance != null && instance.atlas != null) {
+            instance.atlas.invalidate();
+        }
     }
 
     /** Frees the shared set's GL resources (renderer shutdown). Safe when never created. */
@@ -173,10 +180,6 @@ public final class GameDrawProviders implements AutoCloseable {
     /** Declares every provider on {@code host}, so activation accepts documents that need them. */
     public static void offerTo(UiHost host) {
         DECLARED.forEach(host::offerProvider);
-    }
-
-    public ItemIconAtlas atlas() {
-        return atlas;
     }
 
     @Override

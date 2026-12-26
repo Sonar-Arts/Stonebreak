@@ -3,8 +3,10 @@ package com.stonebreak.world.bench;
 import com.openmason.engine.voxel.mms.mmsCore.MmsLodQuadCodec;
 import com.openmason.engine.voxel.mms.mmsCore.MmsMeshData;
 import com.openmason.engine.voxel.mms.mmsCore.MmsVertexFormat;
-import com.openmason.engine.voxel.mms.mmsRegion.MmsArenaSim;
-import com.openmason.engine.vram.VramPlans;
+import com.openmason.engine.voxel.mms.mmsCore.MmsVertexFormat;
+import com.openmason.engine.voxel.terrain.MasonTerrain;
+import com.openmason.engine.voxel.terrain.TerrainMeshes;
+import com.openmason.engine.vram.VramPolicy;
 import com.stonebreak.rendering.gameWorld.fastlod.FastLodRegionBatcher;
 import com.stonebreak.rendering.textures.BlockTextureArray;
 import com.stonebreak.world.fastlod.FastLodBandPolicy;
@@ -39,7 +41,7 @@ import static org.mockito.Mockito.when;
  * <p>Phase A samples random nodes per level from real terrain (pulled
  * LODQUAD16 meshes, quads split by role). Phase B counts every ring's nodes
  * per level exactly and extrapolates from Phase A. Phase C builds the default
- * ring in full through {@link MmsArenaSim} so the extrapolation and the arena
+ * ring in full through {@link MasonTerrain#dry(boolean)} so the extrapolation and the arena
  * slack are checked against a real fill.
  */
 final class FastLodRingLab {
@@ -159,20 +161,6 @@ final class FastLodRingLab {
         return (System.nanoTime() - t0) / 1e6 / n;
     }
 
-    /** Installs the shipped CEARL plan's arena policies (vram context 0, like the chunk lab). */
-    static String installShippedPlan() {
-        try (java.io.InputStream in = FastLodRingLab.class.getResourceAsStream("/cearl/stonebreak.CEARL")) {
-            if (in == null) return "builtin (plan not on classpath)";
-            String src = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            var plan = com.openmason.engine.cearl.CearlCompiler.compile(src, "cearl/stonebreak.CEARL",
-                Map.of("vram", 0L)).plan();
-            if (plan != null) VramPlans.install(plan);
-            return "cearl/stonebreak.CEARL";
-        } catch (Exception e) {
-            return "builtin (" + e.getMessage() + ")";
-        }
-    }
-
     /** Phase A: per-level means over {@code n} random nodes within ±{@code span} chunks. */
     Map<FastLodLevel, List<NodeStat>> sampleLevels(int n, int span, long rngSeed) {
         return sampleLevels(n, span, rngSeed, true);
@@ -228,10 +216,14 @@ final class FastLodRingLab {
 
     /** Phase C: build every node of one ring, upload through the arena sim per LOD region. */
     Map<String, Object> fullRing(Policy p, int inner, int range) {
-        Map<Long, MmsArenaSim> terrainRegions = new HashMap<>();
-        Map<Long, MmsArenaSim> waterRegions = new HashMap<>();
-        Map<Long, MmsArenaSim> terrainSparse = new HashMap<>();
-        Map<Long, MmsArenaSim> waterSparse = new HashMap<>();
+        Map<Long, Long> terrainRegions = new HashMap<>(), waterRegions = new HashMap<>();   // used bytes
+        MasonTerrain copied = MasonTerrain.dry(false), sparse = MasonTerrain.dry(true);
+        TerrainMeshes[] terrain = new TerrainMeshes[2], water = new TerrainMeshes[2];
+        for (int i = 0; i < 2; i++) {
+            MasonTerrain context = i == 0 ? copied : sparse;
+            terrain[i] = context.createQuads(MmsVertexFormat.LODQUAD16, VramPolicy.Pool.LOD_TERRAIN);
+            water[i] = context.createQuads(MmsVertexFormat.WATERQUAD16, VramPolicy.Pool.LOD_WATER);
+        }
         int outer = inner + range;
         long used = 0, quads = 0, nodes = 0;
         double[] levelMs = new double[FastLodLevel.count()];
@@ -245,54 +237,28 @@ final class FastLodRingLab {
                 nodes++;
                 levelMs[l.index()] += s.sampleMs() + s.meshMs();
                 levelN[l.index()]++;
-                long region = (((long) (dx >> FastLodRegionBatcher.LOD_REGION_SHIFT)) << 32)
-                    | ((dz >> FastLodRegionBatcher.LOD_REGION_SHIFT) & 0xFFFFFFFFL);
-                if (s.terrainBytes() > 0) {
-                    terrainRegions.computeIfAbsent(region, k -> new MmsArenaSim(
-                        VramPlans.arena(VramPlans.POOL_LOD_TERRAIN), 4, 0, false, 0))
-                        .upload((int) (s.terrainBytes() / 4), (int) (s.terrainBytes() / 16 * 6));
-                    terrainSparse.computeIfAbsent(region, k -> new MmsArenaSim(
-                        VramPlans.arena(VramPlans.POOL_LOD_TERRAIN), 4, 0, true, 65536))
-                        .upload((int) (s.terrainBytes() / 4), (int) (s.terrainBytes() / 16 * 6));
-                }
-                if (s.waterBytes() > 0) {
-                    waterRegions.computeIfAbsent(region, k -> new MmsArenaSim(
-                        VramPlans.arena(VramPlans.POOL_LOD_WATER), 4, 0, false, 0))
-                        .upload((int) (s.waterBytes() / 4), (int) (s.waterBytes() / 16 * 6));
-                    waterSparse.computeIfAbsent(region, k -> new MmsArenaSim(
-                        VramPlans.arena(VramPlans.POOL_LOD_WATER), 4, 0, true, 65536))
-                        .upload((int) (s.waterBytes() / 4), (int) (s.waterBytes() / 16 * 6));
-                }
+                int rx = dx >> FastLodRegionBatcher.LOD_REGION_SHIFT, rz = dz >> FastLodRegionBatcher.LOD_REGION_SHIFT;
+                long region = ((long) rx << 32) | (rz & 0xFFFFFFFFL);
+                plan(terrain, terrainRegions, rx, rz, region, s.terrainBytes());
+                plan(water, waterRegions, rx, rz, region, s.waterBytes());
                 used += s.terrainBytes() + s.waterBytes();
                 quads += s.quads() + s.waterQuads();
             }
         }
         double secs = (System.nanoTime() - t0) / 1e9;
-        long reserved = 0;
-        int grows = 0;
-        for (MmsArenaSim a : terrainRegions.values()) grows += a.report().growEvents();
-        for (MmsArenaSim a : waterRegions.values()) grows += a.report().growEvents();
-        List<Long> tUsed = new ArrayList<>(), wUsed = new ArrayList<>();
-        for (MmsArenaSim a : terrainRegions.values()) {
-            reserved += a.report().reservedBytes();
-            tUsed.add(a.report().usedBytes());
-        }
-        for (MmsArenaSim a : waterRegions.values()) {
-            reserved += a.report().reservedBytes();
-            wUsed.add(a.report().usedBytes());
-        }
+        TerrainMeshes.Stats ground = terrain[0].stats(), sheets = water[0].stats();
+        long reserved = copied.meshBytes();
+        List<Long> tUsed = new ArrayList<>(terrainRegions.values()), wUsed = new ArrayList<>(waterRegions.values());
         tUsed.sort(null);
         wUsed.sort(null);
         Map<String, Object> m = new java.util.LinkedHashMap<>();
         m.put("nodes", nodes);
         m.put("quads", quads);
         m.put("usedMiB", used / 1048576.0);
-        long sparseCommitted = 0;
-        for (MmsArenaSim a : terrainSparse.values()) sparseCommitted += a.report().reservedBytes();
-        for (MmsArenaSim a : waterSparse.values()) sparseCommitted += a.report().reservedBytes();
+        long sparseCommitted = sparse.meshBytes();
         m.put("reservedMiB(copy)", reserved / 1048576.0);
         m.put("committedMiB(sparse)", sparseCommitted / 1048576.0);
-        m.put("growEvents", grows);
+        m.put("copiedMiB", (ground.copiedBytes() + sheets.copiedBytes()) / 1048576.0);
         m.put("terrainRegionKiB p50/p90/max", pct(tUsed));
         m.put("waterRegionKiB p50/p90/max", pct(wUsed));
         m.put("terrainRegions", terrainRegions.size());
@@ -304,6 +270,18 @@ final class FastLodRingLab {
         }
         m.put("warmMsPerNode", per.toString().trim());
         return m;
+    }
+
+    /** Adds a node's mesh to its region in both contexts; the bytes themselves are never read. */
+    private static void plan(TerrainMeshes[] sets, Map<Long, Long> regions, int rx, int rz, long region, long bytes) {
+        if (bytes <= 0) return;
+        regions.merge(region, bytes, Long::sum);
+        try (java.lang.foreign.Arena scratch = java.lang.foreign.Arena.ofConfined()) {
+            var nothing = scratch.allocate(bytes);
+            for (TerrainMeshes set : sets) {
+                set.add(rx, 0, rz, 0, 0, 0, nothing, (int) (bytes / 4), java.lang.foreign.MemorySegment.NULL, 0);
+            }
+        }
     }
 
     private static String pct(List<Long> v) {

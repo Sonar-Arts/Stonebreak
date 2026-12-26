@@ -8,8 +8,7 @@ import com.stonebreak.mobs.entities.LivingEntity;
 import com.stonebreak.mobs.entities.status.StatusEffectBits;
 import com.stonebreak.mobs.entities.status.StatusEffectType;
 import com.stonebreak.network.MultiplayerSession;
-import com.stonebreak.network.packet.entity.EntitySpawnS2C;
-import com.stonebreak.network.packet.entity.EntityStatusS2C;
+import com.stonebreak.network.EntityStream;
 import com.stonebreak.player.combat.DoubtController;
 import com.stonebreak.player.combat.QuarryController;
 import com.stonebreak.world.World;
@@ -38,13 +37,13 @@ import static org.mockito.Mockito.verify;
  */
 class ShadowStatusReplicationTest {
 
-    private static EntitySpawnS2C cowSpawn(int netId) {
-        return new EntitySpawnS2C(netId, EntityType.COW.ordinal(), 1f, 64f, 3f, 0f, "Default");
+    private static void spawnCow(EntityStream.Sender server, int netId) {
+        server.spawn(netId, EntityType.COW, 1, 64, 3, "Default");
     }
 
     /** Spawns a cow shadow through the handler and returns it. */
-    private static LivingEntity spawnShadow(ClientEntityHandler handler, EntityManager em, int netId) {
-        handler.applySpawn(cowSpawn(netId));
+    private static LivingEntity spawnShadow(EntityStream.Sender server, EntityManager em, int netId) {
+        spawnCow(server, netId);
         ArgumentCaptor<Entity> added = ArgumentCaptor.forClass(Entity.class);
         verify(em).addEntity(added.capture());
         return (LivingEntity) added.getValue();
@@ -58,11 +57,12 @@ class ShadowStatusReplicationTest {
             game.when(Game::getEntityManager).thenReturn(em);
             game.when(Game::isClientWorldReady).thenReturn(true);
             ClientEntityHandler handler = new ClientEntityHandler();
-            LivingEntity cow = spawnShadow(handler, em, 7);
+            EntityStream.Sender server = new EntityStream.Sender(handler::receive);
+            LivingEntity cow = spawnShadow(server, em, 7);
             assertEquals(cow.getMaxHealth(), cow.getHealth(), "a copy starts at full health");
 
-            handler.applyStatus(new EntityStatusS2C(7, 0.2f,
-                    StatusEffectBits.bit(StatusEffectType.FLAT_FOOTED) | StatusEffectBits.bit(StatusEffectType.STUNNED)));
+            server.status(7, 0.2f,
+                    StatusEffectBits.bit(StatusEffectType.FLAT_FOOTED) | StatusEffectBits.bit(StatusEffectType.STUNNED));
 
             assertEquals(0.2f, cow.getHealth() / cow.getMaxHealth(), 1e-4f);
             assertTrue(cow.hasStatusEffect(StatusEffectType.FLAT_FOOTED), "Caltrops' Flat-Footed reaches the Rogue's crit roll");
@@ -75,7 +75,7 @@ class ShadowStatusReplicationTest {
             assertTrue(quarry.isPreyLowHp(), "Marked Prey's low-HP read works on the copy");
 
             // Effects expire on the server: the next replicated set clears them on the copy.
-            handler.applyStatus(new EntityStatusS2C(7, 0.2f, 0));
+            server.status(7, 0.2f, 0);
             assertFalse(cow.hasStatusEffect(StatusEffectType.FLAT_FOOTED));
         }
     }
@@ -87,10 +87,11 @@ class ShadowStatusReplicationTest {
             game.when(Game::getWorld).thenReturn(mock(World.class));
             game.when(Game::getEntityManager).thenReturn(em);
             ClientEntityHandler handler = new ClientEntityHandler();
+            EntityStream.Sender server = new EntityStream.Sender(handler::receive);
 
             game.when(Game::isClientWorldReady).thenReturn(false);
-            handler.applySpawn(cowSpawn(3));
-            handler.applyStatus(new EntityStatusS2C(3, 0.5f, StatusEffectBits.bit(StatusEffectType.REVEALED)));
+            spawnCow(server, 3);
+            server.status(3, 0.5f, StatusEffectBits.bit(StatusEffectType.REVEALED));
 
             game.when(Game::isClientWorldReady).thenReturn(true);
             handler.tick();
@@ -110,7 +111,8 @@ class ShadowStatusReplicationTest {
             game.when(Game::getEntityManager).thenReturn(em);
             game.when(Game::isClientWorldReady).thenReturn(true);
             ClientEntityHandler handler = new ClientEntityHandler();
-            LivingEntity cow = spawnShadow(handler, em, 9);
+            EntityStream.Sender server = new EntityStream.Sender(handler::receive);
+            LivingEntity cow = spawnShadow(server, em, 9);
             assertSame(cow, handler.shadow(9));
 
             QuarryController quarry = new QuarryController();
@@ -121,7 +123,7 @@ class ShadowStatusReplicationTest {
             }
             assertEquals(1, doubt.getAllDoubted().size());
 
-            handler.applyDespawn(9);
+            server.despawn(9);
 
             assertFalse(cow.isAlive());
             assertNull(handler.shadow(9));
@@ -141,7 +143,8 @@ class ShadowStatusReplicationTest {
             game.when(Game::getEntityManager).thenReturn(em);
             game.when(Game::isClientWorldReady).thenReturn(true);
             ClientEntityHandler handler = new ClientEntityHandler();
-            LivingEntity cow = spawnShadow(handler, em, 11);
+            EntityStream.Sender server = new EntityStream.Sender(handler::receive);
+            LivingEntity cow = spawnShadow(server, em, 11);
 
             cow.applyStatusEffect(StatusEffectType.STUNNED, 1.5f, 0f);
             cow.applyStatusEffect(StatusEffectType.STUNNED, 1.4f, 0f); // a weaker repeat: coalesced

@@ -179,8 +179,6 @@ public final class SBEStatesEditor implements AutoCloseable {
         return duplicates;
     }
 
-    public boolean hasRows() { return !rows.isEmpty(); }
-
     // ========================================================================
     // Rendering
     // ========================================================================

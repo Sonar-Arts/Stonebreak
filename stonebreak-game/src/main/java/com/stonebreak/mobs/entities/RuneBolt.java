@@ -11,7 +11,6 @@ import com.stonebreak.mobs.entities.runes.RuneSpellFx;
 import com.stonebreak.player.combat.magic.runes.RuneEffect;
 import com.stonebreak.player.combat.magic.runes.RuneType;
 import com.stonebreak.player.combat.magic.runes.SpellStep;
-import com.stonebreak.rendering.Renderer;
 import com.stonebreak.world.World;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
@@ -43,7 +42,7 @@ public class RuneBolt extends Entity {
     private static final float COLLISION_STEP = 0.25f;
     /** How long a landed bolt stays, so clients see it land where it did (as FireBolt). */
     static final float IMPACT_LINGER = 0.25f;
-    /** Replicated (EntityAnimS2C) when the bolt lands, so a client shadow bursts and hides its core. */
+    /** Replicated visual state when the bolt lands, so a client shadow bursts and hides its core. */
     static final String IMPACT_STATE = "Impact";
 
     private final Vector3f direction;
@@ -321,11 +320,6 @@ public class RuneBolt extends Entity {
     @Override
     public boolean isPersistent() {
         return false;
-    }
-
-    @Override
-    public void render(Renderer renderer) {
-        // Drawn by the entity renderer (GlowCubeRenderer).
     }
 
     @Override

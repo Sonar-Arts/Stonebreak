@@ -48,10 +48,6 @@ public class RuneScreen {
         return controller.isVisible();
     }
 
-    public boolean presentationShowing() {
-        return presentation != null && presentation.showing();
-    }
-
     public void render() {
         if (presentation != null && isVisible()) {
             presentation.paint(Game.getWindowWidth(), Game.getWindowHeight());

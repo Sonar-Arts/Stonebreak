@@ -6,7 +6,6 @@ import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.registry.BlockRegistry;
 import com.openmason.engine.entity.model.EntityModelLoader;
 import com.openmason.engine.entity.model.EntityGeometry;
-import com.stonebreak.world.World;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -39,15 +38,14 @@ public final class StalagmiteShape {
     private static final Map<Integer, List<float[]>> MODEL_BOXES = new ConcurrentHashMap<>();
     private static final Map<String, List<float[]>> PLACED_BOXES = new ConcurrentHashMap<>();
 
-    private StalagmiteShape() {}
-
-    /**
-     * World-space boxes of the stalagmite occupying {@code (x, y, z)}, or an empty list when the
-     * cell is not part of one.
-     */
-    public static List<float[]> worldBoxes(World world, int x, int y, int z) {
-        return worldBoxes(Stalagmite.of(world), x, y, z);
+    static {
+        com.stonebreak.assets.AssetCaches.onReload(com.stonebreak.assets.AssetCaches.From.SBO, () -> {
+            MODEL_BOXES.clear(); // first: the placed boxes are made from these
+            PLACED_BOXES.clear();
+        });
     }
+
+    private StalagmiteShape() {}
 
     public static List<float[]> worldBoxes(Stalagmite.Cells cells, int x, int y, int z) {
         int ay = Stalagmite.anchorY(cells, x, y, z);
@@ -61,16 +59,6 @@ public final class StalagmiteShape {
                     x + 0.5f + b[3], ay + 0.5f + b[4], z + 0.5f + b[5]});
         }
         return world;
-    }
-
-    /** Whether a world point lies inside the stalagmite at that cell. */
-    public static boolean contains(World world, int x, int y, int z, float px, float py, float pz) {
-        for (float[] b : worldBoxes(world, x, y, z)) {
-            if (px >= b[0] && px <= b[3] && py >= b[1] && py <= b[4] && pz >= b[2] && pz <= b[5]) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /** Boxes for a state, relative to the anchor cell's centre. */

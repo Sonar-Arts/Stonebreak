@@ -19,8 +19,7 @@ import com.stonebreak.world.leaves.LeafDecaySystem;
  * isolated leaf islands that the player watches vanish the moment the chunk loads; pruning
  * them at generation time makes the tree's anchoring structural instead of hopeful.
  *
- * <p>Later writes to the same cell win, matching the overwrite semantics of
- * {@link TreeBlockPlacer}.
+ * <p>Later writes to the same cell win, as they do in the world.
  */
 public final class TreeShapeBuffer implements TreeBlockSink {
 
@@ -33,11 +32,6 @@ public final class TreeShapeBuffer implements TreeBlockSink {
     @Override
     public void placeBlock(int worldX, int worldY, int worldZ, BlockType blockType) {
         blocks.put(new Cell(worldX, worldY, worldZ), blockType);
-    }
-
-    /** Number of buffered cells (logs + leaves + anything else the shape wrote). */
-    public int size() {
-        return blocks.size();
     }
 
     /**

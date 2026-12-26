@@ -83,11 +83,6 @@ public class RecipeScreen {
         presentation.install(p);
     }
 
-    /** True while the recipe book document shows the book. */
-    public boolean presentationShowing() {
-        return presentation.showing();
-    }
-
     // ── what the document reads and asks (stonebreak:screen.recipe-book, #301) ──
 
     public RecipeBookState state() {

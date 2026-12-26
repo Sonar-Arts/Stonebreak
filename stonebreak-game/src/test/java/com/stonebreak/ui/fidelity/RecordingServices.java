@@ -33,11 +33,6 @@ public class RecordingServices implements GameUiHost.Services {
     }
 
     @Override
-    public float menuScale() {
-        return com.stonebreak.config.Settings.getInstance().getUiScale();
-    }
-
-    @Override
     public String mainMenuChoose(int index) {
         calls.add("stonebreak:screen.main-menu." + com.stonebreak.ui.runtime.contracts.MainMenuContracts.CHOICES.get(index));
         return null;

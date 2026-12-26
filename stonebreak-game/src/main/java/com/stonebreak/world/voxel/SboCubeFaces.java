@@ -271,15 +271,6 @@ public final class SboCubeFaces {
         return id < stamped.length && stamped[id] && !cube[id] && !perCell[id];
     }
 
-    /**
-     * True for SBO blocks whose flush geometry leaves a boundary plane open, so they never hide a neighbour's
-     * face (stairs, slabs, crosses). A subset of {@link #isModel}.
-     */
-    public boolean isShaped(BlockType type) {
-        int id = type.getId();
-        return id < shaped.length && shaped[id];
-    }
-
     /** Texture coordinates of a cube face, FACE_VERTEX_OFFSETS corner order (8 floats). */
     public float[] texCoords(BlockType type, int face) {
         return texCoords[type.getId()][face];
@@ -287,15 +278,5 @@ public final class SboCubeFaces {
 
     public float layer(BlockType type, int face) {
         return layers[type.getId()][face];
-    }
-
-    public int cubeCount() {
-        int n = 0;
-        for (boolean b : cube) {
-            if (b) {
-                n++;
-            }
-        }
-        return n;
     }
 }

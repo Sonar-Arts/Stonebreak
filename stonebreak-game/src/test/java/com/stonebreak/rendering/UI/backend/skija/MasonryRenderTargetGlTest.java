@@ -3,8 +3,8 @@ package com.stonebreak.rendering.UI.backend.skija;
 import com.openmason.engine.ui.masonry.MButton;
 import com.openmason.engine.ui.masonry.MDropdown;
 import com.openmason.engine.ui.masonry.MPainter;
+import com.openmason.engine.ui.masonry.MSlider;
 import com.openmason.engine.ui.masonry.MToggle;
-import com.stonebreak.ui.masonry.MVitalBar;
 import com.openmason.engine.ui.masonry.MasonryUI;
 import com.openmason.engine.ui.masonry.textures.MTexture;
 import com.openmason.engine.ui.rendering.GlStateSnapshot;
@@ -499,7 +499,7 @@ class MasonryRenderTargetGlTest {
         c.clear(BG);
         new MButton("Resume Game").bounds(10, 10, 170, 40).render(ui);
         new MToggle("Wireframes", true).bounds(10, 58, 160, 24).render(ui);
-        new MVitalBar().label("HP").value(70).max(100).fillColor(0xFF3366FF).bounds(10, 90, 160, 20).render(ui);
+        new MSlider("HP", 0f, 100f, 70f).bounds(10, 90, 160, 20).render(ui);
         MDropdown dropdown = new MDropdown("Quality", new String[] {"Low", "High"}).itemHeight(20)
                 .bounds(186, 10, 64, 24);
         dropdown.open();

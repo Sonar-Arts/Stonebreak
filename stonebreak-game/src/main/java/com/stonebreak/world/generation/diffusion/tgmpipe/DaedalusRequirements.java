@@ -14,7 +14,7 @@ import java.util.logging.Logger;
 
 /**
  * The minimum system {@value TGMPipe#MODEL_NAME} runs on. A machine below it has the model explicitly
- * disabled: {@link TGMPipe#ensureRunning} refuses to start the service, {@link ModelSetup} reports the
+ * disabled: {@link TGMPipe#ensureRunning()} refuses to start the service, {@link ModelSetup} reports the
  * model unavailable without downloading anything, and tests that need the real model skip
  * ({@code @RequiresDaedalus} in the test sources).
  *
@@ -69,11 +69,6 @@ public final class DaedalusRequirements {
     /** This machine's verdict, probed once per JVM ({@code nvidia-smi} + the OS) and cached. Any thread. */
     public static Verdict check() {
         return Holder.VERDICT;
-    }
-
-    /** Whether {@value TGMPipe#MODEL_NAME} may run on this machine. */
-    public static boolean isMet() {
-        return check().met();
     }
 
     /** @throws TGMPipeException when this machine is below the requirements */

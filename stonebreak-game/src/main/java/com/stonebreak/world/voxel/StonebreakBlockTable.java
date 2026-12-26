@@ -62,11 +62,6 @@ public final class StonebreakBlockTable {
         return true;
     }
 
-    /** The cv flags of one block, with {@code unitCube} deciding the cube/host-geometry split. */
-    public static int flagsOf(BlockType type, boolean unitCube) {
-        return flagsOf(type, unitCube, false);
-    }
-
     /**
      * The cv flags of one block; {@code detail} (an opaque unit cube that also binds its relief model, e.g. an
      * ore with nuggets) adds {@link BlockFlags#DETAIL}: the model near the camera, the cube faces beyond.

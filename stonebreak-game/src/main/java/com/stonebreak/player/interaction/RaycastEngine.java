@@ -4,7 +4,9 @@ import com.openmason.engine.physics.RayHit;
 import com.openmason.engine.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.slabs.HalfCell;
+import com.stonebreak.mobs.entities.EntityManager;
 import com.stonebreak.mobs.entities.LivingEntity;
+import com.stonebreak.mobs.entities.ProjectileSweep;
 import com.stonebreak.player.Camera;
 import com.stonebreak.player.state.PhysicsState;
 import com.stonebreak.world.World;
@@ -14,7 +16,7 @@ import org.joml.Vector3dc;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 import org.joml.Vector3i;
-import java.util.List;
+import java.util.function.Predicate;
 
 import static com.stonebreak.player.PlayerConstants.RAY_CAST_DISTANCE;
 
@@ -190,42 +192,26 @@ public class RaycastEngine {
     public static final float ENTITY_ATTACK_RANGE = 4.0f;
 
     /**
-     * Returns the closest living entity along the player's look ray within melee range, or null.
+     * Returns the closest living entity {@code targets} accepts along the player's look ray within melee
+     * range, or null.
      */
-    public LivingEntity raycastEntity(List<LivingEntity> entities) {
-        Vector3d origin = eyeOrigin();
-        Vector3f dir = camera.getFront();
-        LivingEntity closest = null;
-        float closestT = ENTITY_ATTACK_RANGE;
-        for (LivingEntity entity : entities) {
-            float t = entity.getHitBox().rayIntersect(origin, dir);
-            if (t < closestT) {
-                closestT = t;
-                closest = entity;
-            }
-        }
-        return closest;
+    public LivingEntity raycastEntity(EntityManager entities, Predicate<LivingEntity> targets) {
+        ProjectileSweep.Crossing hit = ProjectileSweep.firstWithin(entities, eyeOrigin(), camera.getFront(),
+                ENTITY_ATTACK_RANGE, targets);
+        return hit == null ? null : hit.entity();
     }
 
     /**
-     * Returns the closest living entity along an arbitrary ray within {@code maxRange}, or null
+     * Returns the closest living entity {@code targets} accepts along an arbitrary ray within {@code maxRange}, or null
      * if no entity is hit or solid terrain blocks the ray before reaching it. Used by long-range
      * hitscan abilities (e.g. the Ranger's Culling Shot) whose direction is locked independently
      * of the current camera.
      */
     public LivingEntity raycastEntityAlong(Vector3dc origin, Vector3fc direction,
-                                           List<LivingEntity> entities, float maxRange) {
-        LivingEntity closest = null;
-        float closestT = maxRange;
-        for (LivingEntity entity : entities) {
-            float t = entity.getHitBox().rayIntersect(origin, direction);
-            if (t < closestT) {
-                closestT = t;
-                closest = entity;
-            }
-        }
-        if (closest == null) return null;
-        return distanceThroughPlants(origin, direction, closestT, false) < closestT ? null : closest;
+                                           EntityManager entities, Predicate<LivingEntity> targets, float maxRange) {
+        ProjectileSweep.Crossing hit = ProjectileSweep.firstWithin(entities, origin, direction, maxRange, targets);
+        if (hit == null) return null;
+        return distanceThroughPlants(origin, direction, hit.t(), false) < hit.t() ? null : hit.entity();
     }
 
     /**

@@ -94,7 +94,6 @@ public final class PathAgent {
     private static final Status[] STATUSES = Status.values();
 
     private final LivingEntity entity;
-    private final GroundProfile profile;
     private final Steering steering;
     private final GroundAgent agent;
 
@@ -120,7 +119,6 @@ public final class PathAgent {
     public PathAgent(LivingEntity entity, Steering steering, GroundProfile profile) {
         this.entity = entity;
         this.steering = steering;
-        this.profile = profile;
         PhysicsWorld physics = Steering.physicsOf(entity);
         this.originX = PhysicsFrame.originX(physics);
         this.originY = PhysicsFrame.originY(physics);
@@ -134,10 +132,6 @@ public final class PathAgent {
 
     public Steering steering() {
         return steering;
-    }
-
-    public GroundProfile profile() {
-        return profile;
     }
 
     // ── Commands ─────────────────────────────────────────────────────────────
@@ -169,11 +163,6 @@ public final class PathAgent {
         lastRouteComplete = true;
         lastRouteStatus = AgentView.ROUTE_NONE;
         lastRouteGoal.set(Double.NaN, 0, 0);
-    }
-
-    /** Drops the current route but keeps the destination, forcing a fresh search. */
-    public void replan() {
-        agent.replan(navWorld());
     }
 
     // ── Tick ─────────────────────────────────────────────────────────────────
@@ -246,18 +235,6 @@ public final class PathAgent {
 
     public boolean hasGoal() {
         return agent.view().hasGoal();
-    }
-
-    /** Distance from the mob to its destination, or {@link Float#MAX_VALUE} when it has none. */
-    public float distanceToGoal() {
-        AgentView view = agent.view();
-        if (!view.hasGoal()) {
-            return Float.MAX_VALUE;
-        }
-        double dx = entity.getX() - (view.goalX() + originX);
-        double dy = entity.getY() - (view.goalY() + originY);
-        double dz = entity.getZ() - (view.goalZ() + originZ);
-        return (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
     }
 
     // ── Debug ────────────────────────────────────────────────────────────────

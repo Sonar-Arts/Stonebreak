@@ -164,10 +164,6 @@ public class SBEExportWindow {
         visible.set(false);
     }
 
-    public boolean isVisible() {
-        return visible.get();
-    }
-
     /** Return every buffer to its initial state — no context survives between exports. */
     private void resetForm() {
         objectId.set("");

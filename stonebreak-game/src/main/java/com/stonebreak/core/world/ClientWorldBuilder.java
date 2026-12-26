@@ -85,36 +85,6 @@ public final class ClientWorldBuilder {
         return !pending && Game.getWorld() != null && Game.getEntityManager() != null;
     }
 
-    public void start(String worldName, long seed, TerrainGeneratorType generatorType, Vector3dc spawn) {
-        start(worldName, seed, generatorType, null, spawn);
-    }
-
-    /** As above; {@code terrainScale} = the server world's (the client's generator must match it). */
-    public void start(String worldName, long seed, TerrainGeneratorType generatorType,
-                      com.stonebreak.world.generation.NativeCubeGenerator.TerrainScalePreset terrainScale, Vector3dc spawn) {
-        start(worldName, seed, generatorType, terrainScale, null, null, spawn);
-    }
-
-    /**
-     * As above; {@code climateLayout} and {@code heightCurve} = the server world's (null = belts / the current curve;
-     * the client's generator must match them).
-     */
-    public void start(String worldName, long seed, TerrainGeneratorType generatorType,
-                      com.stonebreak.world.generation.NativeCubeGenerator.TerrainScalePreset terrainScale,
-                      com.stonebreak.world.generation.ClimateLayout climateLayout,
-                      com.stonebreak.world.generation.HeightCurveVersion heightCurve, Vector3dc spawn) {
-        start(worldName, seed, generatorType, terrainScale, climateLayout, heightCurve, null, spawn);
-    }
-
-    /** As above with the server world's Standard shape (null = the current one). */
-    public void start(String worldName, long seed, TerrainGeneratorType generatorType,
-                      com.stonebreak.world.generation.NativeCubeGenerator.TerrainScalePreset terrainScale,
-                      com.stonebreak.world.generation.ClimateLayout climateLayout,
-                      com.stonebreak.world.generation.HeightCurveVersion heightCurve,
-                      com.stonebreak.world.generation.StandardShapeVersion standardShape, Vector3dc spawn) {
-        start(worldName, seed, generatorType, terrainScale, climateLayout, heightCurve, standardShape, null, spawn);
-    }
-
     /** As above with the server world's feature set (null = the current one; The Shade). */
     public void start(String worldName, long seed, TerrainGeneratorType generatorType,
                       com.stonebreak.world.generation.NativeCubeGenerator.TerrainScalePreset terrainScale,
@@ -137,7 +107,6 @@ public final class ClientWorldBuilder {
         // (nothing may mistake it for a world the player is in), and it never enters PLAYING.
         boolean backdrop = MultiplayerSession.isMenuBackdrop();
         game.setCurrentWorldName(backdrop ? null : worldName);
-        game.setCurrentWorldSeed(backdrop ? 0 : seed);
         game.setCurrentWorldData(null);
 
         LoadingScreen loadingScreen = game.getLoadingScreen();

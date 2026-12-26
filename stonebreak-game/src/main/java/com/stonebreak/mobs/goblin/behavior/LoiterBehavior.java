@@ -15,7 +15,7 @@ import java.util.List;
 
 /**
  * A camp goblin at rest mills about its camp: it ambles to a spot of the camp's home ground
- * ({@link GoblinCamp#homeGround} — floor its routes reach from the fire, level with it), stands
+ * ({@link GoblinCamp#homeGround()} — floor its routes reach from the fire, level with it), stands
  * about a while, and picks another. It takes the place of plain wandering for camp goblins, which
  * would drop them down ledge after ledge into caves they cannot climb back out of.
  */

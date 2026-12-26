@@ -13,7 +13,7 @@ import org.joml.Vector3f;
 /**
  * What a player-shaped body draws with in EVERY pass (#457): its graph palette (model space, posed once per update)
  * and its render-space base matrix. The figure ({@link PlayerFigureRenderer}), the sun/torch shadow casters
- * ({@link EntityShadowCasterRenderer}) and the debug wireframe all take it from here, so the shadow is the drawn
+ * ({@link EntityShadowCasters}) and the debug wireframe all take it from here, so the shadow is the drawn
  * pose - head look and the attack layer included (the old shadow pass posed the base clip alone). Its
  * {@code appearance} (the graph's morph weights, the covered skin's hidden vertex groups, OpenMason #171/#172) rides
  * along the same way, and so do its {@code mounts}: the garments it wears ({@link GarmentRenderer}) are drawn with

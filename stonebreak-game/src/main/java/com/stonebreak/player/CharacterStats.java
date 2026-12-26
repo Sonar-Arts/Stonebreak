@@ -17,7 +17,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.nio.charset.StandardCharsets;
 import java.util.stream.Collectors;
@@ -226,7 +225,6 @@ public class CharacterStats {
   public int getConstitution() { return abilityScores[2]; }
   public int getIntelligence() { return abilityScores[3]; }
   public int getWisdom()       { return abilityScores[4]; }
-  public int getCharisma()     { return abilityScores[5]; }
 
   public int[] getAbilityScores() { return java.util.Arrays.copyOf(abilityScores, 6); }
 
@@ -297,7 +295,6 @@ public class CharacterStats {
             .orElse(id))
         .collect(Collectors.toList());
   }
-  public List<String> getStatusEffects() { return List.of(); }
 
   // ─────────────────────────────────────────────── Vitals
 
@@ -331,13 +328,6 @@ public class CharacterStats {
 
   public String getSelectedClassId() {
     return selectedClassId;
-  }
-
-  public Optional<PlayerClassDefinition> getSelectedClass() {
-    if (selectedClassId == null) {
-      return Optional.empty();
-    }
-    return ClassRegistry.findById(selectedClassId);
   }
 
   // ─────────────────────────────────────────────── Class talent trees
@@ -484,12 +474,6 @@ public class CharacterStats {
     return spentAbilityCp.getOrDefault(key, 0);
   }
 
-  /** @deprecated ranks, not CP: use {@link #getRank}. */
-  @Deprecated
-  public int getSpentCp(String key) {
-    return getRank(key);
-  }
-
   /** Total ranks across the class's paths. */
   public int getClassRanks(String classId) {
     String prefix = classId + ":";
@@ -497,12 +481,6 @@ public class CharacterStats {
         .filter(e -> e.getKey().startsWith(prefix))
         .mapToInt(Map.Entry::getValue)
         .sum();
-  }
-
-  /** @deprecated ranks, not CP: use {@link #getClassRanks}. */
-  @Deprecated
-  public int getTotalCpSpentForClass(String classId) {
-    return getClassRanks(classId);
   }
 
   /** True when the class has at least one rank (multiclass-aware replacement for primary-class checks). */

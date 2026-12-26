@@ -1,7 +1,6 @@
 package com.stonebreak.blocks.registry;
 
 import com.stonebreak.gameplay.SboGameplay;
-import com.stonebreak.format.sbo.SBOFormat;
 import com.stonebreak.format.sbo.SBOParseResult;
 import com.stonebreak.rendering.sbo.SBOBlockRegistry;
 import org.slf4j.Logger;
@@ -31,8 +30,7 @@ import java.util.Optional;
  * objectId" queries — and is what the eventual class-form {@code BlockType}
  * will read at static-init time.
  *
- * <p>Thread-safety: load/clear are not thread-safe; call once at startup.
- * Reads after load are safe for concurrent access.
+ * <p>Thread-safety: a load replaces the contents at once; reads are safe at any time.
  */
 public final class BlockRegistry {
 
@@ -43,8 +41,9 @@ public final class BlockRegistry {
         return INSTANCE;
     }
 
-    private final Map<String, BlockEntry> byObjectId = new LinkedHashMap<>();
-    private final Map<Integer, BlockEntry> byNumericId = new LinkedHashMap<>();
+    /** Replaced as a whole: other threads (the integrated server) read while a reload loads. */
+    private volatile Map<String, BlockEntry> byObjectId = Map.of();
+    private volatile Map<Integer, BlockEntry> byNumericId = Map.of();
     private boolean loaded = false;
 
     private BlockRegistry() {}
@@ -74,8 +73,8 @@ public final class BlockRegistry {
      */
     public synchronized int loadFrom(SBOBlockRegistry sboRegistry) {
         Objects.requireNonNull(sboRegistry, "sboRegistry");
-        byObjectId.clear();
-        byNumericId.clear();
+        Map<String, BlockEntry> byObjectId = new LinkedHashMap<>();
+        Map<Integer, BlockEntry> byNumericId = new LinkedHashMap<>();
         loaded = true;
 
         int loaded = 0;
@@ -119,6 +118,8 @@ public final class BlockRegistry {
             loaded++;
         }
 
+        this.byObjectId = byObjectId;
+        this.byNumericId = byNumericId;
         logger.info("BlockRegistry: loaded {} entries ({} skipped)", loaded, skipped);
         return loaded;
     }
@@ -142,13 +143,6 @@ public final class BlockRegistry {
      */
     public Collection<BlockEntry> all() {
         return Collections.unmodifiableCollection(byObjectId.values());
-    }
-
-    /**
-     * Whether the registry contains an entry for this objectId.
-     */
-    public boolean contains(String objectId) {
-        return byObjectId.containsKey(objectId);
     }
 
     /**
@@ -185,23 +179,5 @@ public final class BlockRegistry {
             SBOParseResult sboData
     ) {
         public int numericId() { return properties.numericId(); }
-        public float hardness() { return properties.hardness(); }
-        public boolean solid() { return properties.solid(); }
-        public boolean breakable() { return properties.breakable(); }
-        public int atlasX() { return properties.atlasX(); }
-        public int atlasY() { return properties.atlasY(); }
-        /** The SBO's transparency flag (core format data, #383). */
-        public boolean transparent() { return rendering().transparent(); }
-        public boolean flower() { return properties.flower(); }
-        public boolean stackable() { return properties.stackable(); }
-        public int maxStackSize() { return properties.maxStackSize(); }
-        public boolean placeable() { return properties.placeable(); }
-        /** The SBO's render layer (core format data, #383). */
-        public String renderLayer() { return rendering().renderLayer(); }
-        private SBOFormat.Rendering rendering() {
-            return sboData != null && sboData.manifest() != null
-                    ? sboData.manifest().rendering() : SBOFormat.Rendering.DEFAULT;
-        }
-        public String category() { return properties.categoryOrDefault(); }
     }
 }

@@ -32,17 +32,6 @@ public class BlockPickupSoundEmitter extends SoundEmitter {
         this.volume = DEFAULT_VOLUME;
     }
 
-    /**
-     * Creates a new block pickup sound emitter with custom interval and volume.
-     * @param position The world position where the emitter should be placed
-     * @param interval The time between sound emissions in seconds
-     * @param volume The volume level (0.0 to 1.0)
-     */
-    public BlockPickupSoundEmitter(Vector3f position, float interval, float volume) {
-        super(position, interval);
-        this.volume = Math.max(0.0f, Math.min(1.0f, volume)); // Clamp between 0 and 1
-    }
-
     @Override
     protected void playSound() {
         SoundSystem soundSystem = SoundSystem.getInstance();
@@ -68,30 +57,6 @@ public class BlockPickupSoundEmitter extends SoundEmitter {
     @Override
     public String getEmitterType() {
         return "Block Pickup Emitter";
-    }
-
-    /**
-     * Gets the current volume level of this emitter.
-     * @return The volume level (0.0 to 1.0)
-     */
-    public float getVolume() {
-        return volume;
-    }
-
-    /**
-     * Sets the volume level for this emitter.
-     * @param volume The new volume level (0.0 to 1.0)
-     */
-    public void setVolume(float volume) {
-        this.volume = Math.max(0.0f, Math.min(1.0f, volume)); // Clamp between 0 and 1
-    }
-
-    /**
-     * Gets the name of the sound this emitter plays.
-     * @return The sound name identifier
-     */
-    public String getSoundName() {
-        return SOUND_NAME;
     }
 
     @Override

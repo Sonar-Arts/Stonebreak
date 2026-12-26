@@ -22,6 +22,10 @@ public final class SboFacing {
 
     private static final Map<BlockType, Boolean> ENABLED = new ConcurrentHashMap<>();
 
+    static {
+        com.stonebreak.assets.AssetCaches.onReload(com.stonebreak.assets.AssetCaches.From.SBO, ENABLED::clear);
+    }
+
     private SboFacing() {
     }
 
@@ -70,10 +74,5 @@ public final class SboFacing {
      */
     public static String propose(String placementState, Facing facing) {
         return BlockMeta.with(placementState, BlockMeta.FACING, facing.name());
-    }
-
-    /** Test seam: forget cached flags (registries reloaded). */
-    static void clearCache() {
-        ENABLED.clear();
     }
 }

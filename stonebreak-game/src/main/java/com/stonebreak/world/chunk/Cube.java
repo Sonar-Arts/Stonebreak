@@ -2,7 +2,6 @@ package com.stonebreak.world.chunk;
 
 import com.openmason.engine.voxel.world.CubePos;
 import com.openmason.engine.voxel.world.CubeWorld;
-import com.stonebreak.blocks.BlockType;
 import com.stonebreak.world.World;
 import com.stonebreak.world.voxel.VoxelLayers;
 
@@ -44,8 +43,6 @@ public final class Cube {
     /** Named blob sections other systems keep with the cube (3B-S / 3B-E). */
     private final Map<String, byte[]> blobSections = new ConcurrentHashMap<>();
     private volatile boolean payloadDirty;
-    private volatile Object renderState;
-    private volatile Object entityState;
     private volatile boolean entitiesGenerated;
 
     public Cube(World world, CubePos pos) {
@@ -109,16 +106,6 @@ public final class Cube {
     }
 
     // ---- reads through the world ------------------------------------------------------------------------------
-
-    /** Block at cube-local (lx, ly, lz). */
-    public BlockType getBlock(int lx, int ly, int lz) {
-        return world.getBlockAt(minX() + lx, minY() + ly, minZ() + lz);
-    }
-
-    /** Block state at cube-local (lx, ly, lz), as {@link World#getBlockStateAt}. */
-    public String getBlockState(int lx, int ly, int lz) {
-        return world.getBlockStateAt(minX() + lx, minY() + ly, minZ() + lz);
-    }
 
     /** Visitor for {@link #forEachState}: world coordinates + the full state string. */
     @FunctionalInterface
@@ -315,24 +302,6 @@ public final class Cube {
     }
 
     // ---- game-side slots ------------------------------------------------------------------------------------
-
-    /** Renderer-owned per-cube state (region handles etc., 3B-R). */
-    public Object renderState() {
-        return renderState;
-    }
-
-    public void setRenderState(Object state) {
-        this.renderState = state;
-    }
-
-    /** Entity-system-owned per-cube state (3B-E). */
-    public Object entityState() {
-        return entityState;
-    }
-
-    public void setEntityState(Object state) {
-        this.entityState = state;
-    }
 
     /** True once the initial mob population of this cube ran (persist through a blob section: 3B-E). */
     public boolean areEntitiesGenerated() {

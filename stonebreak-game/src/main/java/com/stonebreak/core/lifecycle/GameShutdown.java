@@ -53,9 +53,6 @@ public final class GameShutdown {
         if (game.getMouseCaptureManager() != null) {
             game.getMouseCaptureManager().cleanup();
         }
-        if (Game.getMemoryLeakDetector() != null) {
-            Game.getMemoryLeakDetector().stopMonitoring();
-        }
         if (Game.getEntityManager() != null) {
             Game.getEntityManager().cleanup();
         }
@@ -71,18 +68,6 @@ public final class GameShutdown {
             logger.warn("Interrupted while waiting for world update executor shutdown");
         }
 
-        cleanupStaticResources();
-
         logger.debug("Game cleanup completed");
-    }
-
-    private static void cleanupStaticResources() {
-        try {
-            logger.debug("Shutting down MMS API...");
-            com.stonebreak.world.chunk.api.mightyMesh.MmsAPI.shutdown();
-        } catch (Exception e) {
-            logger.error("Error shutting down MMS API", e);
-        }
-
     }
 }

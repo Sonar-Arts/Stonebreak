@@ -26,9 +26,6 @@ public final class ItemDictionary {
 
     private static final Logger logger = LoggerFactory.getLogger(ItemDictionary.class);
 
-    /** No dictionaries at all. */
-    public static final ItemDictionary EMPTY = new ItemDictionary(Map.of());
-
     private final Map<String, List<Item>> members;
 
     private ItemDictionary(Map<String, List<Item>> members) {
@@ -54,11 +51,6 @@ public final class ItemDictionary {
     /** The members of {@code dictionaryId} (no {@code #}); empty when unknown. */
     public List<Item> members(String dictionaryId) {
         return members.getOrDefault(dictionaryId, List.of());
-    }
-
-    /** Every dictionary id, in first-seen order. */
-    public List<String> ids() {
-        return List.copyOf(members.keySet());
     }
 
     /** {@code stonebreak:wooden_planks} → {@code "Wooden Planks"}. */

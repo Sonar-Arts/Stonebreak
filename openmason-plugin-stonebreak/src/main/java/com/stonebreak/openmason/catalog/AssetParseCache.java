@@ -43,8 +43,4 @@ public final class AssetParseCache {
         }
         return digest;
     }
-
-    public synchronized void clear() {
-        cache.clear();
-    }
 }

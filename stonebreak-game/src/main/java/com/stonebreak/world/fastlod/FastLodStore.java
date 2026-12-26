@@ -56,7 +56,6 @@ public final class FastLodStore implements AutoCloseable {
             """;
     private static final String TAG_KEY = "terrain";
 
-    private final Path dbPath;
     private final ExecutorService io;
     private final Connection connection;
     private final PreparedStatement selectStmt;
@@ -70,10 +69,9 @@ public final class FastLodStore implements AutoCloseable {
 
     private volatile boolean closed = false;
 
-    private FastLodStore(Path dbPath, Connection connection,
+    private FastLodStore(Connection connection,
                          PreparedStatement selectStmt, PreparedStatement upsertStmt,
                          ExecutorService io, boolean knownEmpty) {
-        this.dbPath = dbPath;
         this.connection = connection;
         this.selectStmt = selectStmt;
         this.upsertStmt = upsertStmt;
@@ -115,7 +113,7 @@ public final class FastLodStore implements AutoCloseable {
                 t.setDaemon(true);
                 return t;
             });
-            return new FastLodStore(dbPath, conn, select, upsert, io, empty);
+            return new FastLodStore(conn, select, upsert, io, empty);
         } catch (Exception e) {
             System.err.println("[FastLodStore] Failed to open " + dbPath + ": " + e.getMessage());
             return null;
@@ -171,8 +169,6 @@ public final class FastLodStore implements AutoCloseable {
         // Null guard: connection may be null if initialization failed before it was assigned.
         try { if (connection != null) connection.close(); } catch (SQLException ignored) {}
     }
-
-    public Path path() { return dbPath; }
 
     /**
      * Uncarved nodes live in their own rows: {@code level} column = index + 8.

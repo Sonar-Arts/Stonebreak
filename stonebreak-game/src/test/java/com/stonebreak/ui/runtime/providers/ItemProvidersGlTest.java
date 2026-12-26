@@ -137,7 +137,11 @@ class ItemProvidersGlTest {
     void blockIconsRenderOncePerSizeAndPaintUprightInTheElement() {
         List<String> painted = new ArrayList<>();
         // fills the bottom half of the viewport red, the top half green: catches a y flip
-        ItemIconAtlas atlas = new ItemIconAtlas((type, x, y, size) -> {
+        ItemIconAtlas atlas = new ItemIconAtlas((type, size) -> {
+            int[] cell = new int[4];
+            glGetIntegerv(GL_VIEWPORT, cell);
+            assertEquals(size, cell[2], "the cell is the viewport");
+            int x = cell[0], y = cell[1];
             painted.add(type.name() + "@" + size);
             glScissor(x, y, size, size / 2);
             glClearColor(1f, 0f, 0f, 1f);
@@ -182,7 +186,7 @@ class ItemProvidersGlTest {
 
     @Test
     void emptyAndUnknownSlotsNeverTouchGl() {
-        ItemIconAtlas atlas = new ItemIconAtlas((type, x, y, size) -> {
+        ItemIconAtlas atlas = new ItemIconAtlas((type, size) -> {
             throw new AssertionError("nothing to render");
         });
         ItemIconProvider provider = new ItemIconProvider(atlas, () -> typeface);

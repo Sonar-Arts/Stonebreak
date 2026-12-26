@@ -1,6 +1,7 @@
 package com.stonebreak.world.fastlod;
 
 import com.openmason.engine.voxel.mms.mmsCore.MmsVertexFormat;
+import com.openmason.engine.voxel.terrain.TerrainMeshes;
 import com.stonebreak.rendering.gameWorld.fastlod.FastLodRegionBatcher;
 
 import com.openmason.engine.voxel.mms.mmsCore.MmsMeshData;
@@ -98,14 +99,15 @@ public final class FastLodManager {
      * batches; otherwise the legacy per-node {@link Uploader} path is used.
      */
     public interface RegionUploader {
-        com.openmason.engine.voxel.mms.mmsRegion.MmsRegionMeshHandle upload(
-                boolean water, int chunkX, int chunkZ, MmsMeshData mesh,
-                float minY, float maxY);
+        TerrainMeshes.Mesh upload(
+                boolean water, int chunkX, int chunkZ, MmsMeshData mesh);
     }
 
     private final Set<FastLodKey> inFlight = ConcurrentHashMap.newKeySet();
     private final Queue<Ready> readyToUpload = new ConcurrentLinkedQueue<>();
     private final Map<FastLodKey, Entry> handles = new ConcurrentHashMap<>();
+    /** The same nodes by region, for the render pass; changed wherever {@link #handles} is. */
+    private final NodeGroups groups = new NodeGroups();
     private final Queue<AutoCloseable> cleanupQueue = new ConcurrentLinkedQueue<>();
     /** Columns that have the node at the listed key already resident — used to avoid double-scheduling. */
     private final LongKeyMap<FastLodKey> residentByColumn = new LongKeyMap<>(4096);   // no Long boxing per lookup
@@ -140,7 +142,12 @@ public final class FastLodManager {
     private int scannedInner = -1;
     private int scannedRange = -1;
     private FastLodQuality scannedQuality;
-    private boolean ringSettled;
+    private volatile boolean ringSettled;
+
+    /** The last ring scan found nothing left to build, upload or retry. */
+    public boolean isSettled() {
+        return ringSettled;
+    }
 
     public FastLodManager(WorldConfiguration config,
                           TerrainGenerator terrain,
@@ -244,6 +251,7 @@ public final class FastLodManager {
                 held++;
             } else if (wanted == null) {
                 it.remove();
+                groups.remove(entry);
                 long col = packColumn(key.chunkX(), key.chunkZ());
                 residentByColumn.remove(col, key);
                 enqueueCleanup(entry);
@@ -401,22 +409,21 @@ public final class FastLodManager {
                     try {
                         // Region path first (multidraw batching); legacy
                         // per-node handle when unavailable or unqualified.
-                        com.openmason.engine.voxel.mms.mmsRegion.MmsRegionMeshHandle rh = null;
+                        TerrainMeshes.Mesh rh = null;
                         MmsRenderableHandle h = null;
                         if (regionUploader != null) {
-                            rh = regionUploader.upload(false, r.key.chunkX(), r.key.chunkZ(),
-                                    r.meshData, r.minY, r.maxY);
+                            rh = regionUploader.upload(false, r.key.chunkX(), r.key.chunkZ(), r.meshData);
                         }
                         if (rh == null) {
                             h = uploader.upload(r.meshData);
                         }
-                        com.openmason.engine.voxel.mms.mmsRegion.MmsRegionMeshHandle rwh = null;
+                        TerrainMeshes.Mesh rwh = null;
                         MmsRenderableHandle wh = null;
                         if (r.waterMeshData != null) {
                             try {
                                 if (regionUploader != null) {
                                     rwh = regionUploader.upload(true, r.key.chunkX(), r.key.chunkZ(),
-                                            r.waterMeshData, r.minY, r.maxY);
+                                            r.waterMeshData);
                                 }
                                 if (rwh == null) {
                                     wh = uploader.upload(r.waterMeshData);
@@ -438,7 +445,9 @@ public final class FastLodManager {
                             entry.fade = replacing.fade;
                             entry.nativeCovered = replacing.nativeCovered;
                         }
-                        handles.put(r.key, entry);
+                        Entry displaced = handles.put(r.key, entry);
+                        if (displaced != null) groups.remove(displaced);
+                        groups.add(entry);
                         residentByColumn.put(packColumn(r.key.chunkX(), r.key.chunkZ()), r.key);
                         retireSupersededFor(r.key);
                     } catch (Exception e) {
@@ -476,6 +485,7 @@ public final class FastLodManager {
         if (old == null || old.equals(newKey)) return;
         Entry retired = handles.remove(old);
         if (retired != null) {
+            groups.remove(retired);
             enqueueCleanup(retired);
         }
         // residentByColumn was already updated to newKey by the caller before
@@ -514,6 +524,11 @@ public final class FastLodManager {
 
     public Collection<Entry> visibleHandles() {
         return handles.values();
+    }
+
+    /** The nodes of {@link #visibleHandles} by region. */
+    public NodeGroups groups() {
+        return groups;
     }
 
     /** Inner radius (chunks) beyond which LOD is allowed to be drawn. */
@@ -565,6 +580,7 @@ public final class FastLodManager {
             drained.add(it.next().getValue());
             it.remove();
         }
+        groups.clear();
         inFlight.clear();
         residentByColumn.clear();
         pendingSupersede.clear();
@@ -659,6 +675,7 @@ public final class FastLodManager {
             drained.add(it.next().getValue());
             it.remove();
         }
+        groups.clear();
         inFlight.clear();
         readyToUpload.clear();
         residentByColumn.clear();
@@ -706,9 +723,9 @@ public final class FastLodManager {
          */
         public final MmsRenderableHandle waterHandle;
         /** Region-arena terrain handle (multidraw batching); null on the legacy path. */
-        public final com.openmason.engine.voxel.mms.mmsRegion.MmsRegionMeshHandle regionHandle;
+        public final TerrainMeshes.Mesh regionHandle;
         /** Region-arena water-sheet handle; null when no water or on the legacy path. */
-        public final com.openmason.engine.voxel.mms.mmsRegion.MmsRegionMeshHandle regionWaterHandle;
+        public final TerrainMeshes.Mesh regionWaterHandle;
         /** Exact vertex Y bounds of the node's meshes — feed per-node frustum AABBs. */
         public final float minY, maxY;
         /**
@@ -737,13 +754,8 @@ public final class FastLodManager {
         }
 
         public Entry(FastLodKey key, MmsRenderableHandle handle, MmsRenderableHandle waterHandle,
-                     float minY, float maxY) {
-            this(key, handle, waterHandle, null, null, minY, maxY);
-        }
-
-        public Entry(FastLodKey key, MmsRenderableHandle handle, MmsRenderableHandle waterHandle,
-                     com.openmason.engine.voxel.mms.mmsRegion.MmsRegionMeshHandle regionHandle,
-                     com.openmason.engine.voxel.mms.mmsRegion.MmsRegionMeshHandle regionWaterHandle,
+                     TerrainMeshes.Mesh regionHandle,
+                     TerrainMeshes.Mesh regionWaterHandle,
                      float minY, float maxY) {
             this.key = key;
             this.handle = handle;

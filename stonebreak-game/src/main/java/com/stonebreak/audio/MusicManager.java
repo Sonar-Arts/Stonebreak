@@ -71,10 +71,6 @@ public final class MusicManager {
         }
     }
 
-    public boolean isEnabled() {
-        return director.isEnabled();
-    }
-
     /** Toggles the setting only; {@link #update(float, Scene)} applies it on the next tick. */
     public void setEnabled(boolean enabled) {
         director.setEnabled(enabled);

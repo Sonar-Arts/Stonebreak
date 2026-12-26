@@ -103,7 +103,7 @@ float volLightEntry(vec3 p, vec3 dir, int light) {
 uniform vec3 u_sunColor;        // the key light on the cirrus, the highest cloud (its warmth gates sunsetFalloff)
 // The key light by height (CloudSunlight): u_keyLutBottom..u_keyLutTop in
 // blocks, texel centres at the ends.
-uniform sampler1D u_keyLightLut;
+uniform sampler2D u_keyLightLut;
 uniform float u_keyLutBottom;
 uniform float u_keyLutTop;
 uniform vec3 u_ambientColor;    // the sky's light on the cloud where the sky is gold...
@@ -220,7 +220,7 @@ const float SUNSET_WARMTH = 0.48;
 // The key light reaching height y (blocks), from the table.
 vec3 keyLightAt(float y) {
     float u = clamp((y - u_keyLutBottom) / (u_keyLutTop - u_keyLutBottom), 0.0, 1.0);
-    return textureLod(u_keyLightLut, (u * (KEY_LUT_TEXELS - 1.0) + 0.5) / KEY_LUT_TEXELS, 0.0).rgb;
+    return textureLod(u_keyLightLut, vec2((u * (KEY_LUT_TEXELS - 1.0) + 0.5) / KEY_LUT_TEXELS, 0.5), 0.0).rgb;
 }
 
 // How much of the sunlight a cloud in view direction cosTheta from the sun shows.

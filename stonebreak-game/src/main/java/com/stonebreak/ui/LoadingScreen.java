@@ -89,11 +89,6 @@ public class LoadingScreen {
         }
     }
 
-    /** The tracker itself (fixtures drive phases through it). */
-    public LoadProgressTracker tracker() {
-        return tracker;
-    }
-
     public boolean isVisible() {
         return presentation.isVisible();
     }

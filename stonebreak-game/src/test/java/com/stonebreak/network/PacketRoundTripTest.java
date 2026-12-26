@@ -6,12 +6,7 @@ import com.openmason.engine.net.protocol.PacketCodec;
 import com.openmason.engine.net.protocol.PacketRegistry;
 import com.stonebreak.network.packet.chat.ChatMessageC2S;
 import com.stonebreak.network.packet.chat.ChatMessageS2C;
-import com.stonebreak.network.packet.entity.EntityAnimS2C;
 import com.stonebreak.network.packet.entity.EntityDamageC2S;
-import com.stonebreak.network.packet.entity.EntityDespawnS2C;
-import com.stonebreak.network.packet.entity.EntityMoveS2C;
-import com.stonebreak.network.packet.entity.EntitySpawnS2C;
-import com.stonebreak.network.packet.entity.EntityTeleportS2C;
 import com.stonebreak.network.packet.handshake.DisconnectC2S;
 import com.stonebreak.network.packet.handshake.HandshakeC2S;
 import com.stonebreak.network.packet.handshake.KeepAliveC2S;
@@ -156,15 +151,12 @@ class PacketRoundTripTest {
         // The arm gesture rides along as its own byte, past all 16 flag bits.
         byte gust = com.stonebreak.player.animation.PlayerGesture.CAST_GUST.wire();
         assertEquals(gust, roundTrip(PlayerStateC2S.CODEC, new PlayerStateC2S(1f, 2f, 3f, 0f, 0f, (short) -1, gust)).gesture());
+        assertEquals(70_000, roundTrip(PlayerStateC2S.CODEC,
+            new PlayerStateC2S(1f, 2f, 3f, 0f, 0f, (short) -1, gust, 70_000)).number());
         assertEquals(gust, roundTrip(PlayerStateS2C.CODEC, new PlayerStateS2C(4, 1f, 2f, 3f, 0f, 0f, (short) -1, gust)).gesture());
         assertEquals(com.stonebreak.player.animation.PlayerGesture.NONE,
                 com.stonebreak.player.animation.PlayerGesture.fromWire(99), "an unknown gesture is none");
         assertEquals(new HotbarSelectC2S(5), roundTrip(HotbarSelectC2S.CODEC, new HotbarSelectC2S(5)));
-        for (com.stonebreak.mobs.entities.ai.AwarenessController.AwarenessState state
-                : com.stonebreak.mobs.entities.ai.AwarenessController.AwarenessState.values()) {
-            var awareness = new com.stonebreak.network.packet.entity.EntityAwarenessS2C(42, state);
-            assertEquals(awareness, roundTrip(com.stonebreak.network.packet.entity.EntityAwarenessS2C.CODEC, awareness));
-        }
         assertEquals(new com.stonebreak.network.packet.player.ConsumeHeldC2S(1032, 70_000),
             roundTrip(com.stonebreak.network.packet.player.ConsumeHeldC2S.CODEC,
                 new com.stonebreak.network.packet.player.ConsumeHeldC2S(1032, 70_000)));
@@ -194,15 +186,8 @@ class PacketRoundTripTest {
         assertEquals(new PlayerLeaveS2C(2), roundTrip(PlayerLeaveS2C.CODEC, new PlayerLeaveS2C(2)));
         assertEquals(new ChatMessageC2S("hi"), roundTrip(ChatMessageC2S.CODEC, new ChatMessageC2S("hi")));
         assertEquals(new ChatMessageS2C(1, "bob", "hi"), roundTrip(ChatMessageS2C.CODEC, new ChatMessageS2C(1, "bob", "hi")));
-        assertEquals(new EntitySpawnS2C(9, 1, 1f, 2f, 3f, 90f, "variant"), roundTrip(EntitySpawnS2C.CODEC, new EntitySpawnS2C(9, 1, 1f, 2f, 3f, 90f, "variant")));
-        assertEquals(new EntityDespawnS2C(9), roundTrip(EntityDespawnS2C.CODEC, new EntityDespawnS2C(9)));
         assertEquals(new EntityDamageC2S(9, 4.5f, (byte) 1, (byte) 2, (byte) 0, true), roundTrip(EntityDamageC2S.CODEC, new EntityDamageC2S(9, 4.5f, (byte) 1, (byte) 2, (byte) 0, true)));
         assertEquals(new EntityDamageC2S(9, 4.5f, (byte) 9, (byte) 2, (byte) 1, false), roundTrip(EntityDamageC2S.CODEC, new EntityDamageC2S(9, 4.5f, (byte) 9, (byte) 2, (byte) 1, false)));
-        assertEquals(new EntityMoveS2C(9, (short) 1, (short) 2, (short) 3, (short) 900), roundTrip(EntityMoveS2C.CODEC, new EntityMoveS2C(9, (short) 1, (short) 2, (short) 3, (short) 900)));
-        assertEquals(new EntityTeleportS2C(9, 1f, 2f, 3f, 90f), roundTrip(EntityTeleportS2C.CODEC, new EntityTeleportS2C(9, 1f, 2f, 3f, 90f)));
-        assertEquals(new EntityAnimS2C(9, "Grazing"), roundTrip(EntityAnimS2C.CODEC, new EntityAnimS2C(9, "Grazing")));
-        // Free-form visual states (a dinghy's seats and oars) still travel as strings.
-        assertEquals(new EntityAnimS2C(9, "3,-2;p7;-"), roundTrip(EntityAnimS2C.CODEC, new EntityAnimS2C(9, "3,-2;p7;-")));
         assertEquals(new KeepAliveC2S(0x1122334455667788L), roundTrip(KeepAliveC2S.CODEC, new KeepAliveC2S(0x1122334455667788L)));
         assertEquals(new KeepAliveS2C(Long.MIN_VALUE, 250), roundTrip(KeepAliveS2C.CODEC, new KeepAliveS2C(Long.MIN_VALUE, 250)));
         assertEquals(new TimeSyncS2C(23_999L, 1.0f, false), roundTrip(TimeSyncS2C.CODEC, new TimeSyncS2C(23_999L, 1.0f, false)));
@@ -297,16 +282,20 @@ class PacketRoundTripTest {
         assertEquals(x, remote.x(), 1e-6);
         assertEquals(z, remote.z(), 1e-6);
 
-        EntitySpawnS2C spawn = roundTrip(EntitySpawnS2C.CODEC, new EntitySpawnS2C(9, 1, x, y, z, 90f, ""));
-        assertEquals(x, spawn.x(), 1e-6);
-        assertEquals(y, spawn.y(), 1e-6);
-        EntityTeleportS2C tp = roundTrip(EntityTeleportS2C.CODEC, new EntityTeleportS2C(9, x, y, z, 0f));
-        assertEquals(z, tp.z(), 1e-6);
+        EntityStream.Sender world = new EntityStream.Sender(p -> {
+            var spawn = EntityStream.read(java.util.List.of(
+                roundTrip(com.openmason.engine.replication.ReplicationPacket.CODEC, p))).get(0);
+            assertEquals(x, spawn.x(), 1e-6);
+            assertEquals(y, spawn.y(), 1e-6);
+            assertEquals(z, spawn.z(), 1e-6);
+        });
+        world.spawn(9, com.stonebreak.mobs.entities.EntityType.COW, x, y, z, "");
         PlayerJoinS2C join = roundTrip(PlayerJoinS2C.CODEC, new PlayerJoinS2C(2, "bob", x, y, z));
         assertEquals(x, join.x(), 1e-6);
         var pos = roundTrip(com.stonebreak.network.packet.player.PlayerPositionS2C.CODEC,
-            new com.stonebreak.network.packet.player.PlayerPositionS2C(x, y, z));
+            new com.stonebreak.network.packet.player.PlayerPositionS2C(x, y, z, 70_000));
         assertEquals(y, pos.y(), 1e-6);
+        assertEquals(70_000, pos.refused());
         var life = roundTrip(com.stonebreak.network.packet.player.PlayerLifeC2S.CODEC,
             new com.stonebreak.network.packet.player.PlayerLifeC2S(false, x, y, z));
         assertEquals(x, life.x(), 1e-6);
@@ -447,22 +436,25 @@ class PacketRoundTripTest {
     @Test
     void entityStatusRoundTripsEveryEffectBitAndQuantizesHealth() {
         int all = com.stonebreak.mobs.entities.status.StatusEffectBits.sanitize(0xFFFF_FFFF);
-        var st = roundTrip(com.stonebreak.network.packet.entity.EntityStatusS2C.CODEC,
-            new com.stonebreak.network.packet.entity.EntityStatusS2C(12, 0.3f, all));
-        assertEquals(12, st.networkId());
+        java.util.List<com.openmason.engine.replication.ReplicationPacket> sent = new java.util.ArrayList<>();
+        EntityStream.Sender world = new EntityStream.Sender(p ->
+            sent.add(roundTrip(com.openmason.engine.replication.ReplicationPacket.CODEC, p)));
+        world.spawn(12, com.stonebreak.mobs.entities.EntityType.COW, 0, 0, 0, "");
+        world.status(12, 0.3f, all);
+        var st = EntityStream.read(sent).stream().filter(EntityStream.Event::isStatus).findFirst().orElseThrow();
+        assertEquals(12, st.id());
         assertEquals(all, st.statusBits(), "every effect's bit survives the wire");
-        assertEquals(0x8001_0000, roundTrip(com.stonebreak.network.packet.entity.EntityStatusS2C.CODEC,
-            new com.stonebreak.network.packet.entity.EntityStatusS2C(1, 1f, 0x8001_0000)).statusBits(),
-            "all 32 bits of the field");
         assertEquals(0.3f, st.healthFraction(), 1e-4f);
-        assertEquals(1f, roundTrip(com.stonebreak.network.packet.entity.EntityStatusS2C.CODEC,
-            new com.stonebreak.network.packet.entity.EntityStatusS2C(1, 1f, 0)).healthFraction());
-        assertEquals(0f, roundTrip(com.stonebreak.network.packet.entity.EntityStatusS2C.CODEC,
-            new com.stonebreak.network.packet.entity.EntityStatusS2C(1, Float.NaN, 0)).healthFraction(),
-            "a NaN fraction reads as empty, never garbage");
-        assertEquals(1f, roundTrip(com.stonebreak.network.packet.entity.EntityStatusS2C.CODEC,
-            new com.stonebreak.network.packet.entity.EntityStatusS2C(1, 7f, 0)).healthFraction(),
-            "over-full clamps to full");
+        assertEquals(0x8001_0000, EntityReplicationRegistry.statusBits(
+            EntityReplicationRegistry.packStatus(1f, 0x8001_0000)), "all 32 bits of the field");
+        assertEquals(1f, healthOnTheWire(1f));
+        assertEquals(0f, healthOnTheWire(Float.NaN), "a NaN fraction reads as empty, never garbage");
+        assertEquals(0f, healthOnTheWire(-1f));
+        assertEquals(1f, healthOnTheWire(7f), "over-full clamps to full");
+    }
+
+    private static float healthOnTheWire(float fraction) {
+        return EntityReplicationRegistry.healthFraction(EntityReplicationRegistry.packStatus(fraction, -1));
     }
 
     @Test
@@ -653,8 +645,8 @@ class PacketRoundTripTest {
         assertEquals(new EntityDamageC2S(9, 4.5f, (byte) 1, (byte) 2, (byte) 1, false), viaRegistry(reg, PLAY, SERVERBOUND, new EntityDamageC2S(9, 4.5f, (byte) 1, (byte) 2, (byte) 1, false)));
         assertEquals(new com.stonebreak.network.packet.entity.EntityStatusEffectC2S(9, (byte) 1, 1.5f, 0f),
             viaRegistry(reg, PLAY, SERVERBOUND, new com.stonebreak.network.packet.entity.EntityStatusEffectC2S(9, (byte) 1, 1.5f, 0f)));
-        assertEquals(new com.stonebreak.network.packet.entity.EntityStatusS2C(9, 1f, 0x41),
-            viaRegistry(reg, PLAY, CLIENTBOUND, new com.stonebreak.network.packet.entity.EntityStatusS2C(9, 1f, 0x41)));
+        org.junit.jupiter.api.Assertions.assertArrayEquals(new byte[] {2, 9}, ((com.openmason.engine.replication.ReplicationPacket) viaRegistry(
+            reg, PLAY, CLIENTBOUND, new com.openmason.engine.replication.ReplicationPacket(new byte[] {2, 9}))).data());
         assertEquals(new KeepAliveC2S(42L), viaRegistry(reg, PLAY, SERVERBOUND, new KeepAliveC2S(42L)));
         assertEquals(new DropItemC2S(3, 5), viaRegistry(reg, PLAY, SERVERBOUND, new DropItemC2S(3, 5)));
         assertEquals(new com.stonebreak.network.packet.player.InventoryResyncC2S(),

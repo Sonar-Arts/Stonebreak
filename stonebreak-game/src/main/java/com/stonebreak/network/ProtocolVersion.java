@@ -140,9 +140,13 @@ public final class ProtocolVersion {
      *  47 = the Dire Vulture: EntityType gains DIRE_VULTURE and DIRE_VULTURE_CHICK, and a vulture's visual state is its
      *  clip name, then {@code ;<seat token>} for whoever is in its talons (SeatToken), as a boat names its riders;
      *  EntityAnimS2C knows its Walk and Threat clips and the chick's Sleep.
-     *  48 = two slabs or walls in one cell: BlockChangeC2S's placement state may name an edit of one half of it (HalfEdit)
+     *  48 = entity replication is the engine's (OpenMason #135): ReplicationPacket (43) carries every entity's spawn,
+     *  despawn, moves and fields (EntityReplicationRegistry.SCHEMA), at most a few packets per player and tick, in place
+     *  of EntitySpawn/Despawn/Move/Teleport/Anim/Variant/Status/AwarenessS2C. PlayerStateC2S numbers its reports and
+     *  PlayerPositionS2C names the one it refuses.
+     *  49 = two slabs or walls in one cell: BlockChangeC2S's placement state may name an edit of one half of it (HalfEdit)
      *  or the half a slab goes in, and BlockStateS2C may clear the state of either. */
-    public static final int CURRENT = 48;
+    public static final int CURRENT = 49;
 
     private ProtocolVersion() {}
 }

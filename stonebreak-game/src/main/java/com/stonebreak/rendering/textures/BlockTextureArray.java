@@ -13,6 +13,8 @@ import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL14;
+import org.lwjgl.opengl.GL15;
+import org.lwjgl.opengl.GL21;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.opengl.GL46;
 import org.slf4j.Logger;
@@ -56,9 +58,9 @@ public class BlockTextureArray {
     private static final int TILE_BYTES = TILE_PIXELS * 4;
 
     private final int textureId;
-    private final int layerCount;
-    private final int errorLayer;
-    private final int waterLayer;
+    private int layerCount;
+    private int errorLayer;
+    private int waterLayer;
 
     /** Per-block 6-element face→layer table (MMS face order: top,bottom,N,S,E,W). */
     private final Map<BlockType, int[]> blockFaceLayers = new IdentityHashMap<>();
@@ -86,6 +88,34 @@ public class BlockTextureArray {
      *               then every block resolves to the error layer)
      */
     public BlockTextureArray(SBOBlockBridge bridge) {
+        this.textureId = GL11.glGenTextures();
+        fill(bridge);
+    }
+
+    /**
+     * Hot reload: fills the same GL texture from the blocks as they are now. GL thread.
+     *
+     * @return true when a block's face sits in another layer than before, so meshes made earlier are wrong
+     */
+    public boolean rebuild(SBOBlockBridge bridge) {
+        Map<BlockType, int[]> before = new IdentityHashMap<>(blockFaceLayers);
+        GpuMemoryTracker.getInstance().untrack(GpuMemoryTracker.Category.TEXTURE_ATLAS, trackedBytes());
+        blockFaceLayers.clear();
+        stateBlockFaceLayers.clear();
+        authoredFaceLayers.clear();
+        stateAuthoredFaceLayers.clear();
+        fill(bridge);
+        for (Map.Entry<BlockType, int[]> e : before.entrySet()) {
+            if (!Arrays.equals(e.getValue(), blockFaceLayers.get(e.getKey()))) return true;
+        }
+        return false;
+    }
+
+    private long trackedBytes() {
+        return (long) layerCount * TILE_BYTES * 4L / 3L; // base + ~1/3 mipmaps
+    }
+
+    private void fill(SBOBlockBridge bridge) {
         SBOTextureExtractor extractor = new SBOTextureExtractor();
 
         // Distinct layers accumulate here; index in this list == layer index.
@@ -189,10 +219,9 @@ public class BlockTextureArray {
                     + " layers but GL_MAX_ARRAY_TEXTURE_LAYERS is " + maxLayers);
         }
 
-        this.textureId = uploadArray(layers);
+        uploadArray(layers);
 
-        GpuMemoryTracker.getInstance().track(GpuMemoryTracker.Category.TEXTURE_ATLAS,
-                (long) layerCount * TILE_BYTES * 4L / 3L); // base + ~1/3 mipmaps
+        GpuMemoryTracker.getInstance().track(GpuMemoryTracker.Category.TEXTURE_ATLAS, trackedBytes());
 
         logger.info("BlockTextureArray built: {} layers (error={}, water={}), GL id {} (max layers {})",
                 layerCount, errorLayer, waterLayer, textureId, maxLayers);
@@ -396,9 +425,8 @@ public class BlockTextureArray {
     // GPU upload
     // ------------------------------------------------------------------
 
-    private int uploadArray(List<int[]> layers) {
-        int id = GL11.glGenTextures();
-        GL11.glBindTexture(GL30.GL_TEXTURE_2D_ARRAY, id);
+    private void uploadArray(List<int[]> layers) {
+        GL11.glBindTexture(GL30.GL_TEXTURE_2D_ARRAY, textureId);
 
         ByteBuffer data = BufferUtils.createByteBuffer(layers.size() * TILE_BYTES);
         for (int[] layer : layers) {
@@ -406,6 +434,14 @@ public class BlockTextureArray {
         }
         data.flip();
 
+        // Hot reload uploads in the middle of a session, after UI code that may have left its own unpack layout.
+        GL15.glBindBuffer(GL21.GL_PIXEL_UNPACK_BUFFER, 0);
+        GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 4);
+        GL11.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, 0);
+        GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, 0);
+        GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, 0);
+        GL11.glPixelStorei(GL12.GL_UNPACK_IMAGE_HEIGHT, 0);
+        GL11.glPixelStorei(GL12.GL_UNPACK_SKIP_IMAGES, 0);
         GL12.glTexImage3D(GL30.GL_TEXTURE_2D_ARRAY, 0, GL11.GL_RGBA8,
                 TILE, TILE, layers.size(), 0,
                 GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, data);
@@ -430,7 +466,6 @@ public class BlockTextureArray {
         }
 
         GL11.glBindTexture(GL30.GL_TEXTURE_2D_ARRAY, 0);
-        return id;
     }
 
     private static void putTile(ByteBuffer buf, int[] argb) {
@@ -446,14 +481,14 @@ public class BlockTextureArray {
     // Public API
     // ------------------------------------------------------------------
 
-    /** GL texture id of the {@code GL_TEXTURE_2D_ARRAY}. */
-    public int getTextureId() {
-        return textureId;
-    }
-
     /** Number of layers in the array. */
     public int getLayerCount() {
         return layerCount;
+    }
+
+    /** The GL texture, for passes that bind it themselves. */
+    public int textureId() {
+        return textureId;
     }
 
     /** Binds the texture array to the currently active texture unit. */
@@ -524,15 +559,6 @@ public class BlockTextureArray {
     /** Layer index of the magenta error texture. */
     public int getErrorLayer() {
         return errorLayer;
-    }
-
-    /** Releases the GL texture. */
-    public void cleanup() {
-        if (textureId != 0) {
-            GL11.glDeleteTextures(textureId);
-            GpuMemoryTracker.getInstance().untrack(GpuMemoryTracker.Category.TEXTURE_ATLAS,
-                    (long) layerCount * TILE_BYTES * 4L / 3L);
-        }
     }
 
     // ------------------------------------------------------------------

@@ -3,16 +3,14 @@ package com.stonebreak.world.bench;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.openmason.engine.voxel.mms.mmsCore.MmsVertexFormat;
-import com.openmason.engine.voxel.mms.mmsRegion.MmsArenaSim;
-import com.openmason.engine.voxel.mms.mmsRegion.MmsRegionKey;
+import com.openmason.engine.voxel.terrain.MasonTerrain;
+import com.openmason.engine.voxel.terrain.TerrainMeshes;
 import com.openmason.engine.voxel.world.CubePos;
 import com.openmason.engine.voxel.world.CubeWorld;
 import com.openmason.engine.voxel.world.StreamCenter;
 import com.openmason.engine.voxel.world.StreamMesh;
 import com.openmason.engine.voxel.world.StreamStats;
-import com.openmason.engine.vram.VramArenaPolicy;
-import com.openmason.engine.vram.VramPlans;
-import com.stonebreak.rendering.vram.CearlBootstrap;
+import com.openmason.engine.vram.VramPolicy;
 import com.stonebreak.world.World;
 import com.stonebreak.world.generation.NativeCubeGenerator.TerrainScalePreset;
 import com.stonebreak.world.generation.TerrainGeneratorType;
@@ -37,8 +35,8 @@ import java.util.Map;
  *       cost) - avg / p50 / p95 / max over installed cubes, uniform cubes counted;</li>
  *   <li>mesh bytes per cube and quads per layer (QUAD16 opaque/cutout/translucent, WATERQUAD16, COMPACT20
  *       vertices + u32 indices);</li>
- *   <li>planned VRAM: every mesh replayed into {@link MmsArenaSim}s keyed like the renderer's 3D regions
- *       ({@link MmsRegionKey}, 8^3 cubes) under the shipped CEARL plan - reserved vs used bytes per layer.</li>
+ *   <li>planned VRAM: every mesh replayed into the terrain pass's own bookkeeping ({@link MasonTerrain#dry(boolean)}: its regions
+ *       and VRAM policy without GL) - reserved vs used bytes per layer.</li>
  * </ul>
  * Ledger: {@code <lab.out>/cubes/r<radius>/<label>.json}; {@code Testing/chunk-lab.sh} runs it and diffs it
  * against the radius' baseline. Properties: {@code lab.tier} = radius in cubes (1, 3, 8; default 3),
@@ -59,16 +57,25 @@ public final class CubeFootprintLab {
                               int stampIndices, long bytes) {
     }
 
-    /** Planned VRAM per region and layer: an arena sim + the handle of each cube living in it. */
-    private static final class RegionSims {
-        final Map<MmsRegionKey, MmsArenaSim> sims = new HashMap<>();
-        final Map<CubePos, MmsArenaSim.Handle> handles = new HashMap<>();
+    /** Planned VRAM of one layer: its regions, and the mesh of each cube in them. */
+    private static final class Plan {
+        final TerrainMeshes regions;
+        final Map<CubePos, TerrainMeshes.Mesh> meshes = new HashMap<>();
+
+        Plan(MasonTerrain terrain, MmsVertexFormat format, VramPolicy.Pool pool) {
+            regions = terrain.createQuads(format, pool);
+        }
     }
 
+    private final MasonTerrain terrain = MasonTerrain.dry(true);
+    /** Where the planned meshes' bytes would come from; never read. */
+    private java.lang.foreign.MemorySegment nothing = java.lang.foreign.Arena.ofAuto().allocate(1 << 20);
     private final Map<CubePos, MeshRecord> meshes = new HashMap<>();
-    private final RegionSims[] sims = {new RegionSims(), new RegionSims(), new RegionSims(), new RegionSims()};
+    private final Plan[] plans = {new Plan(terrain, MmsVertexFormat.QUAD16, VramPolicy.Pool.CUBE_MESH),
+        new Plan(terrain, MmsVertexFormat.QUAD16, VramPolicy.Pool.CUBE_MESH),
+        new Plan(terrain, MmsVertexFormat.COMPACT20, VramPolicy.Pool.CUBE_STAMP),
+        new Plan(terrain, MmsVertexFormat.WATERQUAD16, VramPolicy.Pool.CUBE_WATER)};
     private final String[] layerNames = {"solid", "translucent", "stamp", "water"};
-    private VramArenaPolicy[] policies;
     private int emptyMeshes;
     private int meshEvents;
 
@@ -96,11 +103,6 @@ public final class CubeFootprintLab {
 
     /** Runs the lab and returns the ledger path. */
     public Path run() throws Exception {
-        CearlBootstrap.installHeadless();
-        policies = new VramArenaPolicy[] {
-            VramPlans.arena(VramPlans.POOL_CHUNK_MESH), VramPlans.arena(VramPlans.POOL_CHUNK_MESH),
-            VramPlans.arena(VramPlans.POOL_CHUNK_STAMP), VramPlans.arena(VramPlans.POOL_CHUNK_WATER)};
-
         int renderDistanceChunks = Math.max(1, radiusCubes * 2);
         WorldConfiguration config = new WorldConfiguration(renderDistanceChunks,
             Math.max(1, Runtime.getRuntime().availableProcessors() - 2));
@@ -138,7 +140,6 @@ public final class CubeFootprintLab {
             env.put("scale", scale.name());
             env.put("radiusCubes", radiusCubes);
             env.put("workers", config.getChunkBuildThreads());
-            env.put("cearlPlan", VramPlans.active().name());
             env.put("allColumnsReady", ready);
             ledger.put("environment", env);
 
@@ -187,11 +188,9 @@ public final class CubeFootprintLab {
     private void onMesh(StreamMesh mesh) {
         meshEvents++;
         CubePos pos = new CubePos(mesh.cx(), mesh.cy(), mesh.cz());
-        for (int layer = 0; layer < sims.length; layer++) {
-            MmsArenaSim.Handle old = sims[layer].handles.remove(pos);
-            if (old != null) {
-                sims[layer].sims.get(MmsRegionKey.ofCube(pos.x(), pos.y(), pos.z())).free(old);
-            }
+        for (Plan plan : plans) {
+            TerrainMeshes.Mesh old = plan.meshes.remove(pos);
+            if (old != null) old.close();
         }
         if (mesh.isEmpty()) {
             emptyMeshes++;
@@ -202,27 +201,22 @@ public final class CubeFootprintLab {
             mesh.quadCount(StreamMesh.TRANSLUCENT), mesh.waterCount(), mesh.stampVertexCount(),
             mesh.stampIndexCount(), mesh.byteSize());
         meshes.put(pos, r);
-        MmsRegionKey key = MmsRegionKey.ofCube(pos.x(), pos.y(), pos.z());
-        // Pulled formats: 4 elements of 4 bytes per 16-byte record, no index arena (shared quad EBO).
-        simUpload(0, key, pos, (r.opaque + r.cutout) * 4, 0);
-        simUpload(1, key, pos, r.translucent * 4, 0);
-        simUpload(2, key, pos, r.stampVertices, r.stampIndices);
-        simUpload(3, key, pos, r.water * 4, 0);
+        // A pulled quad counts as 4 vertices of 4 bytes.
+        plan(0, pos, (r.opaque + r.cutout) * 4);
+        plan(1, pos, r.translucent * 4);
+        plan(2, pos, r.stampVertices);
+        plan(3, pos, r.water * 4);
     }
 
-    private void simUpload(int layer, MmsRegionKey key, CubePos pos, int vertices, int indices) {
+    private void plan(int layer, CubePos pos, int vertices) {
         if (vertices <= 0) {
             return;
         }
-        RegionSims s = sims[layer];
-        // Stamp regions are quad-indexed since 2026-11-22 (MmsChunkRegion.quadIndexed: no index arena), like the
-        // pulled layers: the sim carries vertices only.
-        MmsArenaSim sim = s.sims.computeIfAbsent(key, k -> layer == 2
-            ? new MmsArenaSim(policies[layer], MmsVertexFormat.COMPACT20.stride(), 0,
-                policies[layer].sparseGrowth(), 65536)
-            : new MmsArenaSim(policies[layer], MmsVertexFormat.QUAD16.stride(), 0,
-                policies[layer].sparseGrowth(), 65536));
-        s.handles.put(pos, sim.upload(vertices, layer == 2 ? 0 : indices));
+        TerrainMeshes regions = plans[layer].regions;
+        long bytes = (long) vertices * regions.format().stride();
+        if (nothing.byteSize() < bytes) nothing = java.lang.foreign.Arena.ofAuto().allocate(bytes * 2);
+        plans[layer].meshes.put(pos, regions.add(pos.x() >> 3, pos.y() >> 3, pos.z() >> 3, 0, 0, 0, nothing, vertices,
+            java.lang.foreign.MemorySegment.NULL, 0));
     }
 
     private static Map<String, Object> cubeRam(World world) {
@@ -277,22 +271,18 @@ public final class CubeFootprintLab {
         Map<String, Object> m = new LinkedHashMap<>();
         long reserved = 0, used = 0;
         int regions = 0;
-        for (int layer = 0; layer < sims.length; layer++) {
-            long r = 0, u = 0;
-            for (MmsArenaSim sim : sims[layer].sims.values()) {
-                MmsArenaSim.Report rep = sim.report();
-                r += rep.reservedBytes();
-                u += rep.usedBytes();
-            }
+        for (int layer = 0; layer < plans.length; layer++) {
+            TerrainMeshes.Stats held = plans[layer].regions.stats();
+            long r = held.bytes(), u = held.usedBytes();
             Map<String, Object> l = new LinkedHashMap<>();
-            l.put("regions", sims[layer].sims.size());
+            l.put("regions", held.regions());
             l.put("reservedBytes", r);
             l.put("usedBytes", u);
             l.put("utilization", r == 0 ? 1.0 : (double) u / r);
             m.put(layerNames[layer], l);
             reserved += r;
             used += u;
-            regions += sims[layer].sims.size();
+            regions += held.regions();
         }
         Map<String, Object> totals = new LinkedHashMap<>();
         totals.put("regions", regions);

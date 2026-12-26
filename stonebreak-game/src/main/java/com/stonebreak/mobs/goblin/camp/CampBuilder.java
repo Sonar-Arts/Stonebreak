@@ -289,12 +289,6 @@ public final class CampBuilder {
         return Math.abs(ddx) >= Math.abs(ddz) ? new int[] {Integer.signum(ddx), 0} : new int[] {0, Integer.signum(ddz)};
     }
 
-    /** The lean that points a spiked wall out along the walk's last step, away from the camp. */
-    static PalisadeState outward(List<Vector3i> walkway) {
-        int[] axis = outwardAxis(walkway);
-        return PalisadeState.leaningToward(axis[0], axis[1]);
-    }
-
     /**
      * The nearest floor cell round the fire, at least {@code minDistance} from it: under the roof
      * if there is room there, out in the open beside the camp if not, or {@code null}.

@@ -42,6 +42,10 @@ public enum HeldKind {
 
     private static final Map<Item, HeldKind> CACHE = new ConcurrentHashMap<>();
 
+    static {
+        com.stonebreak.assets.AssetCaches.onReload(com.stonebreak.assets.AssetCaches.From.SBO, CACHE::clear);
+    }
+
     /** The graph parameter value. */
     public int graphValue() {
         return ordinal();

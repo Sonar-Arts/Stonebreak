@@ -28,19 +28,9 @@ public final class SurfaceChannels {
         this.empty = none;
     }
 
-    public boolean has(SurfaceChannel channel) {
-        return planes[channel.slot()] != null;
-    }
-
     /** True when no channel is present. */
     public boolean isEmpty() {
         return empty;
-    }
-
-    /** Unsigned byte at a plane index, {@link SurfaceChannel#NO_DATA} when the channel is absent. */
-    public int at(SurfaceChannel channel, int index) {
-        byte[] p = planes[channel.slot()];
-        return p == null ? SurfaceChannel.NO_DATA : p[index] & 0xFF;
     }
 
     /** The raw plane of a slot (null when absent); do not modify. */

@@ -1,160 +1,134 @@
 package com.stonebreak.mobs.entities;
 
-import com.stonebreak.blocks.BlockShape;
-import com.stonebreak.world.physics.WorldPhysics;
+import com.openmason.engine.physics.PhysicsBody;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.util.DropSpawnResolver;
 import com.stonebreak.world.World;
+import com.stonebreak.world.physics.WorldPhysics;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
-import org.joml.Vector3f;
 
 /**
- * The one world-collision pass for item and block drops (issue #265) — the landing
- * half of the drop collision rule that {@link DropSpawnResolver} spawns and escapes
- * with. Both drops' ground probes used to answer "is this cell solid?" with their own
- * copy-pasted rule, so a drop could spawn into a cell that the next tick treated as
- * ground and snapped on top of.
+ * An item or block drop's body in the engine physics (issue #442): one swept move per tick through
+ * {@link WorldPhysics#move}, then the drops' own bounce and rest rule. One instance per drop.
  *
- * <p>One solidity/height rule for spawning, escaping and landing, backed by
- * {@link BlockShape#collisionHeight} over the drop's XZ footprint: a cell collides
- * exactly where its collision height is above zero. Non-collidable cells (flowers,
- * wildgrass, placed torches, water) are passable <b>and</b> never act as ground — the
- * drop falls through them to the block below. Snow answers its layer height, stairs
- * the tallest step the footprint overlaps, everything else collidable a full block.
- * Door cells answer solid (the {@link BlockShape} default): drops never resolve
- * against the posed model AABB, so "solid" is the safe drops policy.
+ * <p><b>The solver's part.</b> The body is anchored at the drop's centre and meets
+ * {@link WorldPhysics#DROP_MASK}, the same rule {@link DropSpawnResolver} spawns with: it falls through
+ * flowers, wildgrass, placed torches and water, rests on a snow layer or stair tread at its real height,
+ * treats an animated block's cell (a door, a chest) as that block's box, and stops at walls and ceilings.
+ * Sliding along the ground it climbs treads and partial shapes, as the player does; in the air it does
+ * not mantle, so a drop thrown at a ledge falls down in front of it. A swept body never enters a block,
+ * whatever its speed.
  *
- * <p>This is a pure resolver: it never mutates its inputs. The caller applies the
- * outcome — the rest snap, the escape, the bounce and gravity gating.
+ * <p><b>This class' part.</b> The bounce, and {@link #free}: a block placed onto a drop, or a spawn point
+ * inside one, leaves it in a cell that became solid around it, which no sweep can undo.
+ *
+ * <p>Gravity, air resistance, friction and the push of flowing water stay with the drops.
  */
-public final class DropWorldCollision {
+final class DropWorldCollision {
 
-    private DropWorldCollision() {
-        throw new UnsupportedOperationException("Utility class");
-    }
+    private static final float BOUNCE = 0.4f;
+    /** A bounce slower than this ends: the drop is at rest (see also {@link #restSpeed}). */
+    private static final float REST_SPEED = 0.2f;
 
-    /** Downward bias on the ground probe so a drop resting exactly on a block surface
-     *  still samples the supporting cell — the cell whose collision surface equals the
-     *  rest height. Must stay below the smallest collision height any shape can answer
-     *  (snow layers answer 1/8 of a block). */
-    private static final float GROUND_PROBE_BIAS = 0.01f;
+    private final PhysicsBody body = new PhysicsBody();
 
-    /** What happened to the drop during one pass. */
-    public enum Outcome {
-        /** Came to rest on (or bounced off) a collidable surface — {@code restCentreY} is the new centre Y. */
-        GROUNDED,
-        /** Was embedded in a collidable cell and escaped to a passable cell — {@code escapeCentre} is the cell centre. */
-        ESCAPED,
-        /** Nothing collidable under (or around) the drop — airborne. A fully-enclosed
-         *  drop keeps its velocity and retries next tick. */
-        AIRBORNE
-    }
-
-    /** One pass's resolution: the outcome, the rest centre Y (GROUNDED only), the escape
-     *  cell centre (ESCAPED only) and the in-water state at the drop's final position. */
-    public record Result(Outcome outcome, double restCentreY, Vector3d escapeCentre, boolean inWater) {
+    DropWorldCollision() {
+        body.mask = WorldPhysics.DROP_MASK;
+        body.steps(WorldPhysics.PLAYER_STEP, WorldPhysics.PLAYER_PARTIAL_STEP);
     }
 
     /**
-     * One collision pass for a drop whose centre is {@code position} (already moved this
-     * tick) that was at {@code oldPosition} before the move. The drop's volume is the
-     * centre-based cube from {@code EntityType}: a {@code dropWidth}/{@code dropLength}
-     * XZ footprint (which decides the stair step it rests on) and a {@code dropHeight}
-     * half-height ground probe.
+     * Moves {@code drop} by its velocity for one tick; sets its position, velocity, footing and in-water state.
+     *
+     * @param gravity the pull the drop adds to its fall each second (the bounce needs it to end)
      */
-    public static Result resolveGround(World world, Vector3dc position, Vector3dc oldPosition,
-                                       float dropWidth, float dropLength, float dropHeight) {
+    void move(Entity drop, float deltaTime, float gravity) {
+        World world = drop.world;
         if (world == null) {
-            return new Result(Outcome.AIRBORNE, position.y(), null, false);
+            drop.position.fma(deltaTime, drop.velocity);
+            drop.onGround = false;
+            drop.inWater = false;
+            return;
         }
-        long blockX = (long) Math.floor(position.x());
-        long blockZ = (long) Math.floor(position.z());
+        WorldPhysics physics = WorldPhysics.of(world);
+        Vector3d before = new Vector3d(drop.position);
+        float fallSpeed = -drop.velocity.y;
 
-        // Embedded check FIRST (issue #225): when the drop's own cell is collidable (e.g.
-        // the drop rose into a tree trunk or was pushed sideways into a log), the ground
-        // probe below would sample that cell as "ground" and snap the drop ON TOP of it.
-        // One solidity/height rule (issue #265): the supporting surface of that cell under
-        // the drop's XZ footprint decides. A partial-height surface entered from ANY
-        // direction is a step-up, not an embedment — snow layers and stair treads: the
-        // drop climbs onto the surface instead of being teleported backwards to the
-        // previous cell (a multi-layer snow column taller than the drop's rest height used
-        // to be eligible for the #225 sideways-escape and snapped it back). A full-height
-        // surface keeps the #225 policy: entering through its TOP face this tick (a fast
-        // fall onto a narrow block — one 20 Hz tick moves a fast drop further than half
-        // the drop's height) is a NORMAL landing — come to rest on the surface like any
-        // other landing instead of being pushed off sideways; entering through a side or
-        // the bottom face escapes out the nearest open side — the escape also zeroes
-        // horizontal speed (keeping it made the drop bounce off the wall and back).
-        long cellY = (long) Math.floor(position.y());
-        if (DropSpawnResolver.isEmbedded(world, blockX, cellY, blockZ)) {
-            float surface = surfaceHeight(world, blockX, cellY, blockZ,
-                    position.x(), position.z(), dropWidth, dropLength);
-            if (surface > 0f && (oldPosition.y() >= cellY + surface || surface < 1.0f)) {
-                return grounded(world, position, cellY + surface + dropHeight / 2.0);
-            }
-            Vector3d escape = DropSpawnResolver.resolveEscape(world, blockX, cellY, blockZ, oldPosition);
-            if (escape != null) {
-                return new Result(Outcome.ESCAPED, position.y(), escape,
-                        inWaterAt(world, escape.x, escape.y, escape.z));
-            }
-            return airborne(world, position);
+        body.box(drop.width / 2f, drop.length / 2f, drop.height / 2f, drop.height / 2f)
+            .position(before.x, before.y, before.z)
+            .velocity(drop.velocity.x, drop.velocity.y, drop.velocity.z);
+        body.setOnGround(drop.onGround);
+        physics.move(body, deltaTime);
+
+        drop.position.set(body.x, body.y, body.z);
+        drop.velocity.set(body.vx, body.vy, body.vz);
+        drop.onGround = body.onGround();
+        if (body.hasContact(PhysicsBody.CONTACT_GROUND) && fallSpeed > 0f) {
+            float bounce = fallSpeed * BOUNCE;
+            drop.velocity.y = bounce < restSpeed(gravity * deltaTime) ? 0f : bounce;
         }
-
-        // Ground probe, biased down a hair: the rest snap below puts the drop's bottom at
-        // exactly the supporting surface, where an unbiased floor(bottom) sampled the open
-        // cell above it — onGround flipped false every other tick and the drop oscillated
-        // ~3 cm forever at the server's 20 Hz (broadcast to clients as visible jitter).
-        // The supporting cell is the one whose collision surface equals the rest height:
-        // for a full block that is the cell below, for a snow layer or a stair the cell
-        // the drop's bottom rests in.
-        long probeY = (long) Math.floor(position.y() - dropHeight / 2 - GROUND_PROBE_BIAS);
-        float surface = surfaceHeight(world, blockX, probeY, blockZ,
-                position.x(), position.z(), dropWidth, dropLength);
-        if (surface > 0f) {
-            return grounded(world, position, probeY + surface + dropHeight / 2.0);
+        if (overlaps(physics, drop)) {
+            free(world, physics, drop, before);
         }
-        return airborne(world, position);
-    }
-
-    private static Result grounded(World world, Vector3dc position, double restCentreY) {
-        // The in-water state at the rest position: a drop resting on a floor under shallow
-        // water has its centre in the WATER cell — the flag gates gravity in the drop's own
-        // physics and gates WaterFlowPhysics on block drops, so it must reflect the snapped
-        // position, not the pre-snap one.
-        return new Result(Outcome.GROUNDED, restCentreY, null,
-                inWaterAt(world, position.x(), restCentreY, position.z()));
-    }
-
-    private static Result airborne(World world, Vector3dc position) {
-        return new Result(Outcome.AIRBORNE, position.y(), null,
-                inWaterAt(world, position.x(), position.y(), position.z()));
+        // Where the drop ended up: the flag gates its gravity and the push of the current next tick.
+        drop.inWater = world.getBlockAt(cell(drop.position.x), cell(drop.position.y), cell(drop.position.z))
+            == BlockType.WATER;
     }
 
     /**
-     * Collision surface under the drop's XZ footprint, in blocks above the cell floor —
-     * the one {@link BlockShape} rule backing spawning, escaping and landing (issue
-     * #265): flowers, wildgrass, water and placed torches answer 0 (passable and never
-     * ground), snow its layer height, stairs the tallest step the footprint overlaps,
-     * else a full block or nothing.
+     * The slowest bounce worth making. A drop that leaves the ground at {@code v} lands again at up to
+     * {@code v + tickGravity}, because the tick it lands in adds its whole gravity, so bounces shrink only
+     * towards {@code BOUNCE * tickGravity / (1 - BOUNCE)} and a drop would hop there forever (0.4 blocks/s
+     * at the server's 20 Hz: the ~2 cm jitter of issue #265). At or below it, the drop is at rest.
      */
-    private static float surfaceHeight(World world, long x, long y, long z,
-                                       double dropCentreX, double dropCentreZ,
-                                       float dropWidth, float dropLength) {
-        float halfW = dropWidth / 2f;
-        float halfL = dropLength / 2f;
-        return WorldPhysics.of(world).cellTop(x, y, z,
-                dropCentreX - halfW, dropCentreZ - halfL,
-                dropCentreX + halfW, dropCentreZ + halfL, WorldPhysics.DROP_MASK);
+    private static float restSpeed(float tickGravity) {
+        return Math.max(REST_SPEED, BOUNCE * tickGravity / (1f - BOUNCE));
     }
 
-    /** In-water check at explicit final coordinates (drops skip the external
-     *  {@link EntityCollision} physics pass, so this must be self-managed — it gates
-     *  gravity in the drop's own physics and WaterFlowPhysics on block drops). */
-    private static boolean inWaterAt(World world, double x, double y, double z) {
-        return world.getBlockAt(
-                (long) Math.floor(x),
-                (long) Math.floor(y),
-                (long) Math.floor(z)) == BlockType.WATER;
+    private static boolean overlaps(WorldPhysics physics, Entity drop) {
+        Vector3dc p = drop.position;
+        double halfW = drop.width / 2.0, halfH = drop.height / 2.0, halfL = drop.length / 2.0;
+        return physics.overlaps(p.x() - halfW, p.y() - halfH, p.z() - halfL,
+            p.x() + halfW, p.y() + halfH, p.z() + halfL, WorldPhysics.DROP_MASK);
+    }
+
+    /**
+     * Gets a drop out of the block it is inside of. The cell its centre is in decides:
+     * <ul>
+     *   <li>open: only an edge is in a neighbour, so the drop is nudged back inside its own cell;</li>
+     *   <li>lower than a full block under the drop (snow, a tread, a chest): it is put on top;</li>
+     *   <li>a full block: it leaves through the open side nearest to where it came from
+     *       ({@link DropSpawnResolver#resolveEscape}, issue #225), at rest. Fully enclosed, it stays.</li>
+     * </ul>
+     */
+    private static void free(World world, WorldPhysics physics, Entity drop, Vector3dc before) {
+        Vector3d p = drop.position;
+        long x = cell(p.x), y = cell(p.y), z = cell(p.z);
+        double halfW = drop.width / 2.0, halfH = drop.height / 2.0, halfL = drop.length / 2.0;
+        if (!DropSpawnResolver.isEmbedded(world, x, y, z)) {
+            p.set(Math.clamp(p.x, x + halfW, x + 1 - halfW),
+                Math.clamp(p.y, y + halfH, y + 1 - halfH),
+                Math.clamp(p.z, z + halfL, z + 1 - halfL));
+            return;
+        }
+        float top = physics.cellTop(x, y, z, p.x - halfW, p.z - halfL, p.x + halfW, p.z + halfL,
+            WorldPhysics.DROP_MASK);
+        if (top < 1f) {
+            p.y = Math.max(p.y, y + top + halfH);
+            drop.velocity.y = 0f;
+            drop.onGround = true;
+            return;
+        }
+        Vector3d escape = DropSpawnResolver.resolveEscape(world, x, y, z, before);
+        if (escape != null) {
+            p.set(escape);
+            drop.velocity.zero();
+            drop.onGround = false;
+        }
+    }
+
+    private static long cell(double v) {
+        return (long) Math.floor(v);
     }
 }

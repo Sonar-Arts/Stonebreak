@@ -4,11 +4,11 @@ import com.stonebreak.world.operations.WorldConfiguration;
 
 // TODO(native-port): Delete with the mirror; point the tests at WorldConfiguration / native constants.
 /**
- * The vertical frame Standard Generation ({@link TerrainGenerationSystem}) is tuned in, and
+ * The vertical frame Standard Generation (the Java mirror of the native generator) is tuned in, and
  * where that frame sits inside the taller world.
  *
  * <p>The noise stack, carvers and fused native kernel were built for a 256-block column with
- * the sea at 64. The world is now {@link WorldConfiguration#WORLD_HEIGHT} tall with the sea at
+ * the sea at 64. The world is now {@link WorldConfiguration#HEIGHT} tall with the sea at
  * {@link WorldConfiguration#SEA_LEVEL}, so Standard terrain is generated in its own frame and
  * lifted by {@link #Y_OFFSET} on the way out: its sea lands on the global sea level, and the
  * column below the old floor is solid stone.
@@ -22,9 +22,6 @@ public final class StandardTerrain {
     public static final int WORLD_HEIGHT = 256;
     public static final int SEA_LEVEL = 64;
     public static final int Y_OFFSET = WorldConfiguration.SEA_LEVEL - SEA_LEVEL;
-
-    /** Whole 16-block storage sections below the frame. */
-    public static final int SECTION_OFFSET = Y_OFFSET / 16;
 
     private StandardTerrain() {}
 

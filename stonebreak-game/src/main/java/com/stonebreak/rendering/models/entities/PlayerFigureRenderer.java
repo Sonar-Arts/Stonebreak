@@ -17,7 +17,7 @@ import org.joml.Vector4f;
  * remote players, illusion decoys and the UI preview. Each body is posed by its own animation graph instance
  * ({@link PlayerBodyAnimator}, #457) once per update; this class only draws that palette under the body's base
  * matrix - textured, or flat-coloured for an untextured asset - and its socket attachments. The shadow passes draw
- * the very same palette ({@link EntityShadowCasterRenderer}). Remote figures fall back to the cylinder until their
+ * the very same palette ({@link EntityShadowCasters}). Remote figures fall back to the cylinder until their
  * body has been posed once.
  */
 final class PlayerFigureRenderer {
@@ -176,6 +176,12 @@ final class PlayerFigureRenderer {
                     RemotePlayerRenderer.colorFor(new java.util.Random().nextInt()), 1f);
         }
         return localPlayerColor;
+    }
+
+    /** Hot reload: forgets everything made from the player's and the garments' models. */
+    void modelsReloaded() {
+        garmentRenderer.modelsReloaded();
+        cleanup();
     }
 
     void cleanup() {

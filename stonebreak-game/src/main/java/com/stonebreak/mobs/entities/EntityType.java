@@ -428,16 +428,4 @@ public enum EntityType {
     public String[] getSpecialAbilities() {
         return specialAbilities;
     }
-
-    /**
-     * Gets the entity type by name (case-insensitive).
-     */
-    public static EntityType getByName(String name) {
-        for (EntityType type : values()) {
-            if (type.displayName.equalsIgnoreCase(name)) {
-                return type;
-            }
-        }
-        return null;
-    }
 }

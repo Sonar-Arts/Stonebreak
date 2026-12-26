@@ -28,7 +28,7 @@ class AtmosphereLookTest {
     private static FogFrame frame(float height) {
         FogFrame f = new FogFrame();
         f.eyeHeight = WorldConfiguration.SEA_LEVEL + height;
-        f.hazeScale = AtmosphereLook.hazeScale(null, 0f);
+        f.hazeScale = AtmosphereLook.hazeScale(1f, 0f);
         f.color[0] = 0.6f;
         f.color[1] = 0.86f;
         f.color[2] = 0.95f;
@@ -84,9 +84,9 @@ class AtmosphereLookTest {
 
     @Test
     void rainThinsTheHazeItReplaces() {
-        assertEquals(1f, AtmosphereLook.hazeScale(null, 0f));
-        assertEquals(AtmosphereLook.STORM_HAZE, AtmosphereLook.hazeScale(null, 1f), 1e-6f);
-        assertTrue(AtmosphereLook.hazeScale(null, 0.5f) < 1f);
-        assertEquals(AtmosphereLook.STORM_HAZE, AtmosphereLook.hazeScale(null, 7f), 1e-6f);
+        assertEquals(1f, AtmosphereLook.hazeScale(1f, 0f));
+        assertEquals(AtmosphereLook.STORM_HAZE, AtmosphereLook.hazeScale(1f, 1f), 1e-6f);
+        assertTrue(AtmosphereLook.hazeScale(1f, 0.5f) < 1f);
+        assertEquals(AtmosphereLook.STORM_HAZE, AtmosphereLook.hazeScale(1f, 7f), 1e-6f);
     }
 }

@@ -39,19 +39,8 @@ public class CharacterScreen {
         state == com.stonebreak.core.GameState.CHARACTER_SHEET_UI && controller.isVisible()));
   }
 
-  /** True while the document shows the sheet. */
-  public boolean presentationShowing() {
-    return presentation.showing();
-  }
-
   public CharacterController getController() {
     return controller;
-  }
-
-  public void toggleVisibility() {
-    controller.toggleVisibility();
-    com.stonebreak.core.Game game = com.stonebreak.core.Game.getInstance();
-    if (game != null) syncPresentation(game.getState()); // a close that keeps the state still hides it
   }
 
   public void setVisible(boolean visible) {

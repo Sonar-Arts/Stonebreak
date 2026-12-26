@@ -10,8 +10,4 @@ public interface MenuWindow {
     default int[] menuWindow() {
         return new int[]{1920, 1080};
     }
-
-    default float menuScale() {
-        return 1f;
-    }
 }

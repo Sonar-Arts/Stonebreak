@@ -1,5 +1,6 @@
 package com.stonebreak.rendering.gameWorld.clouds;
 
+import com.openmason.engine.atmosphere.SkyState;
 import com.stonebreak.rendering.lighting.SkyLight;
 import com.stonebreak.world.MoonCycle;
 import com.stonebreak.world.TimeOfDay;
@@ -16,7 +17,7 @@ class CloudAmbientTest {
     void nightDeckIsNoBrighterThanTheHorizon() {
         for (long day = 0; day < MoonCycle.CYCLE_DAYS; day++) {
             for (long tick = 0; tick < TimeOfDay.TICKS_PER_DAY; tick += 100) {
-                SkyLight sky = SkyLight.of(new TimeOfDay(day * TimeOfDay.TICKS_PER_DAY + tick));
+                SkyState sky = SkyLight.of(new TimeOfDay(day * TimeOfDay.TICKS_PER_DAY + tick));
                 if (sky.daylight() > 0f) {
                     continue;
                 }
@@ -29,7 +30,7 @@ class CloudAmbientTest {
 
     @Test
     void middayDeckIsAsBefore() {
-        SkyLight noon = SkyLight.of(new TimeOfDay(TimeOfDay.NOON));
+        SkyState noon = SkyLight.of(new TimeOfDay(TimeOfDay.NOON));
         Vector3f sky = new Vector3f(0.53f, 0.81f, 0.92f);
         Vector3f deck = CloudRenderer.ambientColor(noon, sky, 1f, new Vector3f());
         assertEquals(0.85f * (0.6f + 0.4f * sky.x), deck.x, 1e-6);

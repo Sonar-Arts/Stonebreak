@@ -179,16 +179,6 @@ public final class DocumentScreenHost {
     }
 
     /**
-     * Adopts an already built view (the developer overlay, tests): it joins the stack and the
-     * frame/close lifecycle like a shipped screen.
-     */
-    public DocumentScreen adopt(String id, UiDocumentView view, DocumentScreen.Options options) {
-        DocumentScreen screen = reserve(id, options);
-        adopt(screen, view);
-        return screen;
-    }
-
-    /**
      * A screen not yet showing anything: build its view with {@link #services(DocumentScreen)}
      * (so its scripts' close/navigate reach this host), then {@link #adopt(DocumentScreen, UiDocumentView)}.
      */
@@ -287,11 +277,6 @@ public final class DocumentScreenHost {
         }
     }
 
-    /** Queues closing the screen {@code id}, if open. */
-    public void requestClose(String id) {
-        find(id).ifPresent(this::requestClose);
-    }
-
     /**
      * Queues navigation from {@code from} (null: from no screen) to {@code target}.
      *
@@ -381,7 +366,7 @@ public final class DocumentScreenHost {
 
     /**
      * Paints one screen now, as one Masonry frame: what {@link #render} does per screen, and what
-     * the owner of an {@link DocumentScreen.Options#ownerPaints ownerPaints} screen calls where the
+     * the owner of an {@link DocumentScreen.Options#ownerPaints() ownerPaints} screen calls where the
      * screen belongs in its frame. A screen that throws is closed at frame end.
      *
      * @return false when nothing was painted (closed, or no backend)

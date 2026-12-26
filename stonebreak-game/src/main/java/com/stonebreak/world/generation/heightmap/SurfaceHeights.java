@@ -3,7 +3,7 @@ package com.stonebreak.world.generation.heightmap;
 // TODO(native-port): Drop it (and the diffusion HeightMapGenerator's implements clause) when the Java Standard mirror
 //   goes.
 /**
- * What the cave stack (carvers, {@link Density3D}, {@link WaterGuard}, {@link CaveWaterTable})
+ * What the cave stack (carvers, 3D density, water guard, cave water table; native since the port)
  * reads from a terrain: a column's surface height and its water level. Implemented by the
  * noise {@link HeightMapGenerator} (Standard) and by the tile-backed height map of the
  * DaedalusTGM-Exp generator, so both worlds carve with this one package.

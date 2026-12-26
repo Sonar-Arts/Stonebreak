@@ -46,8 +46,6 @@ public class SlotGridState {
         }
     }
 
-    public String prefix() { return prefix; }
-
     public int slotCount() { return slots.length; }
 
     /** Whether {@code raw} is this kind of grid's state. */

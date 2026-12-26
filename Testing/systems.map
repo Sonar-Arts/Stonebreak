@@ -11,11 +11,11 @@
 # ---- engine ----
 networking	stonebreak-game	com/stonebreak/network/**/*Test
 lighting	stonebreak-game	com/stonebreak/rendering/lighting/**/*Test,com/stonebreak/world/lighting/**/*Test
-cearl	stonebreak-game	com/stonebreak/rendering/vram/**/*Test
 shaders	stonebreak-game	com/stonebreak/rendering/core/**/*Test,com/stonebreak/rendering/pipeline/**/*Test
 
 # ---- game ----
 formats	stonebreak-formats	com/stonebreak/format/**/*Test
+assets	stonebreak-game	com/stonebreak/assets/**/*Test
 audio	stonebreak-game	com/stonebreak/audio/**/*Test
 fx	stonebreak-game	com/stonebreak/fx/**/*Test
 blocks	stonebreak-game	com/stonebreak/blocks/**/*Test,!com/stonebreak/blocks/waterSystem/**,com/stonebreak/util/**/*Test,com/stonebreak/rendering/sbo/**/*Test,com/stonebreak/facingstd/**/*Test

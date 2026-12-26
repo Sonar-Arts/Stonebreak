@@ -94,7 +94,7 @@ public final class PlayerPrefsValidator {
      * @param serverStats the server's CharacterStats, kept in lockstep with the accepted
      *                    baseline ({@link ServerPlayer#acceptBaseline})
      * @param baseline    the last accepted state (cosmetic counters compare against it)
-     * @param floor       the committed spends no report may refund ({@link ServerPlayer#spendFloor})
+     * @param floor       the committed spends no report may refund ({@link ServerPlayer#spendFloor()})
      * @param candidate   the parsed client report
      * @return the candidate with every server-owned field (level, xp, the four remaining
      *         pools) overwritten from server state, or null when the candidate is refused

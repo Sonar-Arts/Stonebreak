@@ -46,9 +46,6 @@ final class MeleeTimeline {
         return span;
     }
 
-    /** When the dash home starts. */
-    float attackEnd() { return attackEnd; }
-
     float duration() { return attackEnd + dashSeconds; }
 
     void pose(float time, Combatant monk) {

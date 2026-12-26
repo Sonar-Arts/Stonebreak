@@ -84,20 +84,4 @@ public class UnderwaterOverlayRenderer {
         GL11.glPopAttrib();
         GL11.glPopMatrix();
     }
-    
-    /**
-     * Gets the current overlay opacity for debugging purposes.
-     * @return Current opacity value (0.0 to 1.0)
-     */
-    public float getCurrentOpacity() {
-        return currentOpacity;
-    }
-    
-    /**
-     * Checks if the underwater overlay is currently visible.
-     * @return true if overlay has any opacity
-     */
-    public boolean isVisible() {
-        return currentOpacity > 0.0f;
-    }
 }

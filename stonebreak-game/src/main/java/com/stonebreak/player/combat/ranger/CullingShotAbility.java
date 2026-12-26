@@ -60,12 +60,6 @@ public class CullingShotAbility {
     public boolean isOnCooldown() { return state == State.COOLDOWN; }
     public float getCooldownRemaining() { return state == State.COOLDOWN ? cooldownRemaining : 0f; }
 
-    /** 0..1 channel progress while channeling; 0 otherwise. Renderer hook for the visible tell. */
-    public float getChannelProgress() {
-        if (state != State.CHANNELING) return 0f;
-        return Math.min(1f, (RANGER_CULLING_CHANNEL_TIME - channelRemaining) / RANGER_CULLING_CHANNEL_TIME);
-    }
-
     /** Attempts to begin channeling, locking the current aim direction. Returns true if started. */
     public boolean tryActivate(Player player) {
         if (state != State.IDLE) return false;
@@ -119,7 +113,7 @@ public class CullingShotAbility {
 
         var origin = player.getRaycastEngine().eyeOrigin();
         LivingEntity hit = player.getRaycastEngine().raycastEntityAlong(
-            origin, lockedDirection, Player.combatTargets(entityManager), RANGER_CULLING_RANGE);
+            origin, lockedDirection, entityManager, Player::isCombatTarget, RANGER_CULLING_RANGE);
         if (hit == null || !hit.isAlive()) {
             return; // whiff — cooldown already started
         }

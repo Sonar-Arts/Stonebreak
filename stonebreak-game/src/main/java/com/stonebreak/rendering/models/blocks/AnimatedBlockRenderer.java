@@ -5,6 +5,7 @@ import com.openmason.engine.format.omo.OMOReader;
 import com.stonebreak.format.sbo.SBOFormat;
 import com.stonebreak.format.sbo.SBOParseResult;
 import com.openmason.engine.util.BlockPos;
+import com.openmason.engine.voxel.terrain.ShadowPass;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.anim.AnimatedBlockRegistry;
 import com.stonebreak.blocks.door.DoorState;
@@ -13,6 +14,7 @@ import com.openmason.engine.entity.model.EntityAsset;
 import com.openmason.engine.entity.model.EntityModelLoader;
 import com.openmason.engine.entity.model.EntityGeometry;
 import com.stonebreak.rendering.models.entities.SbeEntityRenderer;
+import com.stonebreak.rendering.models.entities.SbePoseSolver;
 import com.stonebreak.rendering.sbo.SBOBlockBridge;
 import com.stonebreak.world.World;
 import org.joml.Matrix4f;
@@ -55,13 +57,15 @@ public final class AnimatedBlockRenderer {
 
     private static final float MAX_RENDER_DISTANCE = 96f;
     private static final float MAX_RENDER_DISTANCE_SQ = MAX_RENDER_DISTANCE * MAX_RENDER_DISTANCE;
-    private static final org.joml.Vector4f SHADOW_COLOR = new org.joml.Vector4f(1f);
-    private final org.joml.FrustumIntersection shadowFrustum = new org.joml.FrustumIntersection();
-    private final Matrix4f shadowViewProjection = new Matrix4f();
+    private final org.joml.FrustumIntersection frustum = new org.joml.FrustumIntersection();
+    private final Matrix4f viewProjection = new Matrix4f();
 
     private final SbeEntityRenderer sbeRenderer = new SbeEntityRenderer();
+    /** This pass's visible blocks by model, reused. By identity: an asset is a record, its hash walks the whole model. */
+    private final Map<EntityAsset, java.util.List<SbeEntityRenderer.Instance>> instances = new java.util.IdentityHashMap<>();
+    /** How far a block's model may reach from one block above its cell's floor. */
+    private static final float MODEL_RADIUS = 2f;
     private final Vector3f unitScale = new Vector3f(1f, 1f, 1f);
-    private final org.joml.Vector3d reusablePosition = new org.joml.Vector3d();
 
     private SBOBlockBridge bridge;
 
@@ -84,6 +88,16 @@ public final class AnimatedBlockRenderer {
         sbeRenderer.initialize();
     }
 
+    /** Hot reload: builds every model again from the bridge with its next draw. GL thread. */
+    public void modelsReloaded() {
+        sbeRenderer.forgetModels();
+        assets.clear();
+        instances.clear();
+        placedWorld = null;
+        failedAssets.clear();
+        playbacks.clear();
+    }
+
     public void setShadowMapRenderer(
             com.stonebreak.rendering.gameWorld.shadow.ShadowMapRenderer shadowMapRenderer) {
         sbeRenderer.setShadowMapRenderer(shadowMapRenderer);
@@ -93,6 +107,7 @@ public final class AnimatedBlockRenderer {
         sbeRenderer.cleanup();
         assets.clear();
         playbacks.clear();
+        placedWorld = null;
     }
 
     /**
@@ -105,129 +120,210 @@ public final class AnimatedBlockRenderer {
      */
     public void render(World world, Matrix4f viewMatrix, Matrix4f projectionMatrix,
                        org.joml.Vector3dc cameraPos, float totalTime) {
-        renderBlocks(world, viewMatrix, projectionMatrix, cameraPos, totalTime, MAX_RENDER_DISTANCE_SQ, false);
+        renderBlocks(world, viewMatrix, projectionMatrix, cameraPos, totalTime);
     }
 
-    /** Live door/animated-block shadows. Emissive torches are excluded to avoid enclosing their light. */
-    public void renderShadowCasters(World world, Matrix4f view, Matrix4f projection,
-                                    org.joml.Vector3dc lightPosition, float radius, float totalTime) {
-        float reach = radius + 2f; // include models extending beyond their anchor cell
-        // view is render space (the SBE draws are); block positions are rebased per test below.
-        shadowFrustum.set(projection.mul(view, shadowViewProjection));
-        renderBlocks(world, view, projection, lightPosition, totalTime, reach * reach, true);
+    /**
+     * Adds the blocks near {@code count} torches at {@code lights} to the casters: doors and chests throw live shadows.
+     * Torches don't, they would enclose their own light, and a campfire is excluded from the light it holds: that sits
+     * inside its log teepee and flame planes, which would black out nearly every ray.
+     */
+    public void addShadowCasters(com.stonebreak.rendering.gameWorld.shadow.ShadowCasters casters,
+                                 ShadowPass.Exclusions exclusions, World world, org.joml.Vector3d[] lights, int count,
+                                 float totalTime) {
+        if (bridge == null || world == null) return;
+        resolve(world);
+        double reach = com.stonebreak.rendering.lighting.PointLightGlsl.RADIUS + MODEL_RADIUS;
+        for (Placed block : placed) {
+            if (block.torch) continue;
+            BlockPos pos = block.pos;
+            double x = pos.x() + 0.5, y = pos.y() + 1.0, z = pos.z() + 0.5;
+            boolean lit = false;
+            for (int i = 0; i < count && !lit; i++) lit = lights[i].distanceSquared(x, y, z) <= reach * reach;
+            if (!lit) continue;
+            followState(world, block, totalTime);
+            int caster = casters.add(null, x, y, z, MODEL_RADIUS, 0f, ShadowPass.POINT,
+                    (pass, index) -> sbeRenderer.cast(pass, index, block.asset, instanceOf(block, totalTime)));
+            if (block.type != BlockType.CAMPFIRE) continue;
+            for (int i = 0; i < count; i++) if (holdsPoint(pos, lights[i])) exclusions.add(i, caster);
+        }
+    }
+
+    /** A tracked block as it stands: everything that only changes when the block itself does. */
+    private static final class Placed {
+        final BlockPos pos;
+        final BlockType type;
+        final EntityAsset asset;
+        final boolean torch;
+        final String state;
+        final float yaw;
+        final org.joml.Vector3d anchor = new org.joml.Vector3d();
+        final Playback playback;
+        /** The drawn instance of a block at rest: valid until its state or the render origin changes. */
+        SbeEntityRenderer.Instance still;
+        long originX, originY, originZ;
+
+        Placed(BlockPos pos, BlockType type, EntityAsset asset, boolean torch, String state, float yaw,
+               Playback playback) {
+            this.pos = pos;
+            this.type = type;
+            this.asset = asset;
+            this.torch = torch;
+            this.state = state;
+            this.yaw = yaw;
+            this.playback = playback;
+        }
+    }
+
+    private java.util.List<Placed> placed = java.util.List.of();
+    private World placedWorld;
+    private int placedVersion;
+
+    /** Resolves the tracked blocks again when one came, went or changed state (the registry's version). */
+    private void resolve(World world) {
+        var registry = world.getAnimatedBlockRegistry();
+        int version = registry.version(); // before the positions: a change meanwhile is seen next time
+        if (world == placedWorld && version == placedVersion) return;
+        placedWorld = world;
+        placedVersion = version;
+        Set<BlockPos> positions = registry.positions();
+        playbacks.keySet().retainAll(positions);
+        placed = new java.util.ArrayList<>(positions.size());
+        for (BlockPos pos : positions) {
+            Placed block = resolve(world, pos);
+            if (block != null) placed.add(block);
+        }
+    }
+
+    private Placed resolve(World world, BlockPos pos) {
+        BlockType type = world.getBlockAt(pos.x(), pos.y(), pos.z());
+        if (!AnimatedBlockRegistry.isAnimatedType(type)) {
+            playbacks.remove(pos); // stale index entry — block is gone
+            return null;
+        }
+        EntityAsset asset = assetFor(type);
+        if (asset == null) return null;
+
+        // Resolve render state + orientation from the block-state string.
+        String full = world.getRawBlockStateAt(pos.x(), pos.y(), pos.z());
+        String raw = com.stonebreak.blocks.BlockMeta.payload(full);
+        String renderState;
+        float yaw;
+        float anchorX;
+        float anchorY = 0f;
+        float anchorZ;
+        boolean torch = com.stonebreak.blocks.torch.TorchBlock.isTorch(type);
+        if (type == BlockType.OAK_DOOR || DoorState.isDoorState(raw)) {
+            DoorState door = DoorState.parse(raw);
+            renderState = door.renderState();
+            yaw = door.yawDegrees();
+            anchorX = door.anchorOffsetX();
+            anchorZ = door.anchorOffsetZ();
+        } else if (torch) {
+            // Torch models are authored centered on the cell axis, so the
+            // facing is a pure yaw about the cell center (anchor +0.5).
+            com.stonebreak.blocks.torch.TorchState state =
+                    com.stonebreak.blocks.torch.TorchState.parse(raw);
+            renderState = state.renderState();
+            yaw = state.yawDegrees();
+            anchorX = 0.5f;
+            anchorZ = 0.5f;
+        } else {
+            // prefix:state=<clip>;payload strings (a campfire's cooking, a camp) pick their
+            // clip by the state key alone.
+            // The server's animation state (BlockMeta anim, replicated to every client) else the
+            // block's own state / SBO default.
+            renderState = com.stonebreak.blocks.anim.AnimatedBlockShapes.plainRenderState(type, full);
+            // Generic facing (SboFacing): the same quarter turns the static stamps take.
+            yaw = 90f * com.stonebreak.blocks.BlockFacing.quarterTurns(type, full);
+            // Plain block SBOs (the campfire) are authored like static blocks: centred
+            // on the model origin, spanning -0.5..0.5. Put that origin at the cell centre
+            // (AnimatedBlockShapes.worldAabb targets the same spot).
+            anchorX = com.stonebreak.blocks.anim.AnimatedBlockShapes.PLAIN_MODEL_ANCHOR;
+            anchorY = com.stonebreak.blocks.anim.AnimatedBlockShapes.PLAIN_MODEL_ANCHOR;
+            anchorZ = com.stonebreak.blocks.anim.AnimatedBlockShapes.PLAIN_MODEL_ANCHOR;
+        }
+        Placed block = new Placed(pos, type, asset, torch, renderState, yaw,
+                playbacks.computeIfAbsent(pos, p -> new Playback()));
+        block.anchor.set(pos.x() + anchorX, pos.y() + anchorY, pos.z() + anchorZ);
+        return block;
     }
 
     private void renderBlocks(World world, Matrix4f viewMatrix, Matrix4f projectionMatrix,
-                              org.joml.Vector3dc cameraPos, float totalTime, float distanceSquared, boolean shadow) {
+                              org.joml.Vector3dc cameraPos, float totalTime) {
         if (bridge == null || world == null) return;
+        resolve(world);
+        if (placed.isEmpty()) return;
 
-        Set<BlockPos> positions = world.getAnimatedBlockRegistry().positions();
-        if (positions.isEmpty()) {
-            if (!playbacks.isEmpty()) playbacks.clear();
-            return;
-        }
-        if (!shadow) playbacks.keySet().retainAll(positions);
-
-        for (BlockPos pos : positions) {
+        // view is render space (the SBE draws are); block positions are rebased per test below.
+        frustum.set(projectionMatrix.mul(viewMatrix, viewProjection));
+        for (Placed block : placed) {
+            BlockPos pos = block.pos;
             float dx = pos.x() + 0.5f - (float) cameraPos.x();
             float dy = pos.y() + 0.5f - (float) cameraPos.y();
             float dz = pos.z() + 0.5f - (float) cameraPos.z();
-            if (dx * dx + dy * dy + dz * dz > distanceSquared) continue;
-            if (shadow && !shadowFrustum.testSphere(
+            if (dx * dx + dy * dy + dz * dz > MAX_RENDER_DISTANCE_SQ) continue;
+            // Before the frustum test: a door opened behind the camera must have finished when it comes into view.
+            followState(world, block, totalTime);
+            if (!frustum.testSphere(
                     com.openmason.engine.rendering.RenderOrigin.relativeX((long) pos.x()) + .5f,
                     com.openmason.engine.rendering.RenderOrigin.relativeY((long) pos.y()) + 1f,
-                    com.openmason.engine.rendering.RenderOrigin.relativeZ((long) pos.z()) + .5f, 2f)) continue;
-
-            BlockType type = world.getBlockAt(pos.x(), pos.y(), pos.z());
-            if (!AnimatedBlockRegistry.isAnimatedType(type)) {
-                playbacks.remove(pos); // stale index entry — block is gone
-                continue;
-            }
-            if (shadow && com.stonebreak.blocks.torch.TorchBlock.isTorch(type)) continue;
-            // A campfire's light sits inside its own log teepee and flame planes, so drawing
-            // them would black out nearly every ray — it never shadows its own fire. Other
-            // campfires still cast for this light. In the shadow pass cameraPos is the light.
-            if (shadow && type == BlockType.CAMPFIRE && holdsPoint(pos, cameraPos)) continue;
-            EntityAsset asset = assetFor(type);
-            if (asset == null) continue;
-
-            // Resolve render state + orientation from the block-state string.
-            String full = world.getRawBlockStateAt(pos.x(), pos.y(), pos.z());
-            String raw = com.stonebreak.blocks.BlockMeta.payload(full);
-            String renderState;
-            float yaw;
-            float anchorX;
-            float anchorY = 0f;
-            float anchorZ;
-            boolean torch = com.stonebreak.blocks.torch.TorchBlock.isTorch(type);
-            if (type == BlockType.OAK_DOOR || DoorState.isDoorState(raw)) {
-                DoorState door = DoorState.parse(raw);
-                renderState = door.renderState();
-                yaw = door.yawDegrees();
-                anchorX = door.anchorOffsetX();
-                anchorZ = door.anchorOffsetZ();
-            } else if (torch) {
-                // Torch models are authored centered on the cell axis, so the
-                // facing is a pure yaw about the cell center (anchor +0.5).
-                com.stonebreak.blocks.torch.TorchState state =
-                        com.stonebreak.blocks.torch.TorchState.parse(raw);
-                renderState = state.renderState();
-                yaw = state.yawDegrees();
-                anchorX = 0.5f;
-                anchorZ = 0.5f;
-            } else {
-                // prefix:state=<clip>;payload strings (a campfire's cooking, a camp) pick their
-                // clip by the state key alone.
-                // The server's animation state (BlockMeta anim, replicated to every client) else the
-                // block's own state / SBO default. A chest the local player just opened shows its lid
-                // up at once, before the server's echo arrives.
-                renderState = type == BlockType.CHEST && world.getChestRegistry().isLidOpen(pos)
-                        ? com.stonebreak.blocks.container.ChestRegistry.LID_OPEN
-                        : com.stonebreak.blocks.anim.AnimatedBlockShapes.plainRenderState(type, full);
-                // Generic facing (SboFacing): the same quarter turns the static stamps take.
-                yaw = 90f * com.stonebreak.blocks.BlockFacing.quarterTurns(type, full);
-                // Plain block SBOs (the campfire) are authored like static blocks: centred
-                // on the model origin, spanning -0.5..0.5. Put that origin at the cell centre
-                // (AnimatedBlockShapes.worldAabb targets the same spot).
-                anchorX = com.stonebreak.blocks.anim.AnimatedBlockShapes.PLAIN_MODEL_ANCHOR;
-                anchorY = com.stonebreak.blocks.anim.AnimatedBlockShapes.PLAIN_MODEL_ANCHOR;
-                anchorZ = com.stonebreak.blocks.anim.AnimatedBlockShapes.PLAIN_MODEL_ANCHOR;
-            }
-
-            Playback playback = playbacks.get(pos);
-            ParsedAnimClip clip = asset.clipFor(renderState);
-            boolean looping = clip != null && clip.loop();
-            if (playback == null) {
-                playback = new Playback();
-                playback.renderState = renderState;
-                playback.startTime = looping
-                        // Looping clips run on the shared world clock with a
-                        // per-position phase so neighbours don't pulse in
-                        // lockstep — the same phase the torch light uses.
-                        ? -loopPhaseOffset(pos, clip.duration())
-                        // Discovered mid-pose: hold the settled end pose, don't replay.
-                        : totalTime - clipDuration(asset, renderState) - 1f;
-                playbacks.put(pos, playback);
-            } else if (!playback.renderState.equals(renderState)) {
-                playback.renderState = renderState;
-                playback.startTime = looping ? -loopPhaseOffset(pos, clip.duration()) : totalTime;
-            }
-            float elapsed = totalTime - playback.startTime;
-
-            reusablePosition.set(pos.x() + anchorX, pos.y() + anchorY, pos.z() + anchorZ);
-            if (shadow) {
-                sbeRenderer.renderColored(asset, EntityAsset.DEFAULT_VARIANT,
-                        renderState, elapsed, reusablePosition, yaw, unitScale,
-                        viewMatrix, projectionMatrix, SHADOW_COLOR);
-                continue;
-            }
-            // A torch is its own light source: it never reads as unlit.
-            sbeRenderer.setSelfGlow(torch ? TORCH_SELF_GLOW : 0f);
-            sbeRenderer.render(asset, EntityAsset.DEFAULT_VARIANT,
-                    AnimState.single(renderState, elapsed), reusablePosition, yaw, unitScale,
-                    viewMatrix, projectionMatrix, world, cameraPos, 0f, 0f);
+                    com.openmason.engine.rendering.RenderOrigin.relativeZ((long) pos.z()) + .5f, MODEL_RADIUS)) continue;
+            SbeEntityRenderer.Instance instance = instanceOf(block, totalTime);
+            instance.light(SbeEntityRenderer.sampleEntityLight(world, block.anchor));
+            instances.computeIfAbsent(block.asset, a -> new java.util.ArrayList<>()).add(instance);
         }
-        sbeRenderer.setSelfGlow(0f);
+        instances.forEach((asset, all) -> {
+            if (all.isEmpty()) return;
+            sbeRenderer.renderInstances(asset, all, viewMatrix, projectionMatrix, cameraPos);
+            all.clear();
+        });
+    }
+
+    /** Starts the clip of the state the block is in, when that state is new. */
+    private static void followState(World world, Placed block, float totalTime) {
+        // A chest the local player just opened shows its lid up at once, before the server's echo arrives.
+        String state = block.type == BlockType.CHEST && world.getChestRegistry().isLidOpen(block.pos)
+                ? com.stonebreak.blocks.container.ChestRegistry.LID_OPEN : block.state;
+        Playback playback = block.playback;
+        if (state.equals(playback.renderState)) return;
+        ParsedAnimClip clip = block.asset.clipFor(state);
+        boolean looping = clip != null && clip.loop();
+        playback.startTime = looping
+                // Looping clips run on the shared world clock with a
+                // per-position phase so neighbours don't pulse in
+                // lockstep — the same phase the torch light uses.
+                ? -loopPhaseOffset(block.pos, clip.duration())
+                // Discovered mid-pose: hold the settled end pose, don't replay.
+                : playback.renderState == null ? totalTime - clipDuration(block.asset, state) - 1f : totalTime;
+        playback.renderState = state;
+        block.still = null;
+    }
+
+    /** The block as it is posed now; the same instance for as long as it rests. */
+    private SbeEntityRenderer.Instance instanceOf(Placed block, float totalTime) {
+        long ox = com.openmason.engine.rendering.RenderOrigin.blockX();
+        long oy = com.openmason.engine.rendering.RenderOrigin.blockY();
+        long oz = com.openmason.engine.rendering.RenderOrigin.blockZ();
+        if (block.still != null && ox == block.originX && oy == block.originY && oz == block.originZ) {
+            return block.still;
+        }
+
+        Playback playback = block.playback;
+        String state = playback.renderState;
+        ParsedAnimClip clip = block.asset.clipFor(state);
+        boolean looping = clip != null && clip.loop();
+        float elapsed = totalTime - playback.startTime;
+        boolean still = !looping && elapsed > clipDuration(block.asset, state);
+
+        SbeEntityRenderer.Instance instance = new SbeEntityRenderer.Instance(AnimState.single(state, elapsed),
+                SbePoseSolver.baseMatrix(block.anchor, block.yaw, unitScale),
+                block.torch ? TORCH_SELF_GLOW : 0f, still); // a torch is its own light source: it never reads as unlit
+        block.still = still ? instance : null;
+        block.originX = ox;
+        block.originY = oy;
+        block.originZ = oz;
+        return instance;
     }
 
     /** True when world-space {@code point} lies inside the cell at {@code pos}. */
@@ -255,12 +351,7 @@ public final class AnimatedBlockRenderer {
         return ((h & 0xffff) / 65536f) * duration;
     }
 
-    private String defaultStateOf(BlockType type) {
-        String name = bridge.getDefaultStateName(type);
-        return name != null ? name : "";
-    }
-
-    private float clipDuration(EntityAsset asset, String stateName) {
+    private static float clipDuration(EntityAsset asset, String stateName) {
         ParsedAnimClip clip = asset.clipFor(stateName);
         return clip != null ? clip.duration() : 0f;
     }
