@@ -102,6 +102,11 @@ public class WaterRenderer {
         pass.settings(WaterLook.settings());
     }
 
+    /** Hands the water, which is fogged as the terrain is, the frame's fog. */
+    public void attachFog(com.stonebreak.rendering.gameWorld.fog.AtmosphereFog fog) {
+        fog.attach(shader);
+    }
+
     /**
      * Draws the water of the view's cubes, farthest first, and of the far terrain.
      *
@@ -140,8 +145,7 @@ public class WaterRenderer {
                        com.stonebreak.rendering.gameWorld.fastlod.FastLodRegionBatcher lodBatcher,
                        com.stonebreak.rendering.gameWorld.clouds.CloudUniforms clouds,
                        com.stonebreak.rendering.gameWorld.clouds.CloudRenderer cloudBuffer,
-                       com.stonebreak.rendering.gameWorld.weather.PrecipitationFog precipitationFog,
-                       com.stonebreak.rendering.gameWorld.fog.GroundFog groundFog) {
+                       com.stonebreak.rendering.gameWorld.weather.PrecipitationFog precipitationFog) {
         frame.originX = RenderOrigin.blockX();
         frame.originY = RenderOrigin.blockY();
         frame.originZ = RenderOrigin.blockZ();
@@ -185,7 +189,6 @@ public class WaterRenderer {
                 com.stonebreak.rendering.gameWorld.clouds.CloudsInFront.enable(shader, cloudBuffer);
         com.stonebreak.rendering.lighting.DynamicLights.applyTo(shader);
         clouds.applyTo(shader);
-        groundFog.applyTo(shader);
 
         // Depth round: the nearest water surface into the depth buffer (no colour). LOD sheets take part, so
         // far water self-occludes exactly like near water; their dissolve discards here too, keeping both

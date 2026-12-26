@@ -42,7 +42,6 @@ import com.stonebreak.rendering.gameWorld.weather.PrecipitationFog;
 import com.stonebreak.rendering.gameWorld.weather.PrecipitationFx;
 import com.stonebreak.rendering.gameWorld.weather.PrecipitationRenderer;
 import com.stonebreak.rendering.gameWorld.weather.WeatherEffects;
-import com.stonebreak.rendering.gameWorld.weather.WeatherFog;
 import com.stonebreak.world.weather.ClientWeather;
 import com.stonebreak.rendering.gameWorld.fastlod.FastLodRenderPass;
 import com.stonebreak.world.World;
@@ -70,7 +69,8 @@ public class WorldRenderer {
     private final PrecipitationFog precipitationFog;
     /** This frame's fog for every pass: the engine's fog block (OpenMason #125). */
     private final AtmosphereFog atmosphereFog;
-    private final com.stonebreak.rendering.gameWorld.fog.GroundFog groundFog;
+    /** The Shade's night fog: where and when; the engine's fog block draws it. */
+    private final com.stonebreak.rendering.gameWorld.fog.ShadeFog shadeFog;
     /** The sky a frame without a world clock is drawn under. */
     private static final com.stonebreak.world.TimeOfDay NOON =
             new com.stonebreak.world.TimeOfDay(com.stonebreak.world.TimeOfDay.NOON);
@@ -146,14 +146,15 @@ public class WorldRenderer {
         this.precipitationFog = new PrecipitationFog();
         this.atmosphereFog = new AtmosphereFog();
         this.atmosphereFog.attach(shaderProgram);
-        this.groundFog = new com.stonebreak.rendering.gameWorld.fog.GroundFog();
+        this.shadeFog = new com.stonebreak.rendering.gameWorld.fog.ShadeFog();
+        this.precipitationFog.attachFog(atmosphereFog);
+        this.cloudRenderer.attachFog(atmosphereFog);
         this.precipitationRenderer = new PrecipitationRenderer();
         this.lightningRenderer = new LightningRenderer();
         this.shadowMapRenderer =
                 new com.stonebreak.rendering.gameWorld.shadow.ShadowMapRenderer(projectionMatrix, blockTextureArray, shadowCasters);
         if (entityRenderer != null) {
             entityRenderer.setShadowMapRenderer(shadowMapRenderer);
-            entityRenderer.setGroundFog(groundFog);
         }
         if (animatedBlockRenderer != null) {
             animatedBlockRenderer.setShadowMapRenderer(shadowMapRenderer);
@@ -164,6 +165,7 @@ public class WorldRenderer {
         this.fishingLineRenderer = new com.stonebreak.rendering.models.entities.FishingLineRenderer(shaderProgram, projectionMatrix);
         this.waterRenderer = new com.stonebreak.rendering.gameWorld.water.WaterRenderer();
         this.waterRenderer.setOctreeLod(octreeLodRenderer);
+        this.waterRenderer.attachFog(atmosphereFog);
         this.underwaterRenderer = new com.stonebreak.rendering.gameWorld.water.UnderwaterRenderer();
         this.effectsRenderer = new com.stonebreak.rendering.gameWorld.effects.WorldEffectsRenderer(
                 shaderProgram, projectionMatrix, entityRenderer);
@@ -240,19 +242,18 @@ public class WorldRenderer {
         passes.add("shadows", none, none, frame::inWorld, pass -> drawShadows());
         passes.add("atmosphere", none, none, frame::inWorld, pass -> prepareAtmosphere());
 
-        // Opaque: sky, near terrain, far terrain, the screen passes over them, then everything that fogs itself.
+        // Opaque: sky, near terrain, far terrain, the screen passes over them, then the rest. Every surface fogs
+        // itself as it is drawn.
         passes.add("sky", none, color, frame::inWorld, pass -> drawSky());
         passes.add("terrain", none, both, frame::inWorld, pass -> drawTerrain());
         passes.add("lod", none, both, frame::inWorld, pass -> drawLod());
-        // Over the terrain's captured ambient light, before the ground fog fogs it and before anything reads the
-        // scene back (water, translucents).
+        // The fogs over the sky, once the land is down: only the pixels it left open.
+        passes.add("sky_fog", none, color, () -> frame.aboveWater() && (precipitationFog.enabled() || shadeFog.strength() > 0f),
+                pass -> precipitationFog.renderSky(projectionMatrix, frame.player.getViewMatrix(),
+                        frame.player.getRenderPosition(new Vector3f())));
+        // Over the terrain's captured ambient light, before anything reads the scene back (water, translucents).
         passes.add("ambient_occlusion", none, color, () -> frame.inWorld() && ambientOcclusion(),
                 pass -> postPipeline.applyAmbientOcclusion(projectionMatrix));
-        // The Shade's ground fog over the sky and the opaque terrain, once per pixel from the depth;
-        // everything drawn from here on fogs itself.
-        passes.add("ground_fog", depth, color, () -> frame.inWorld() && groundFog.enabled(),
-                pass -> groundFog.renderScreen(pass, projectionMatrix, frame.player.getViewMatrix(),
-                        frame.player.getRenderPosition(new Vector3f())));
         // After opaque blocks but before the water, which blends over them.
         passes.add("entities", none, both, frame::inWorld, pass -> drawEntities());
 
@@ -484,12 +485,9 @@ public class WorldRenderer {
         UnderwaterFog.setSurface(waterSurface.measured() && frame.cameraUnderwater
                 ? waterSurface.y() : WorldConfiguration.SEA_LEVEL);
         // Rain and snow fog for every pass this frame; underwater the murk replaces it.
-        WeatherFog.set(
-                frame.cameraUnderwater ? 0f : weatherEffects.extinction(), weatherEffects.localFogColor(new Vector3f()));
         precipitationFog.prepare(!frame.cameraUnderwater, weatherEffects);
         // The Shade's night ground fog; underwater the murk replaces it too.
-        groundFog.prepare(!frame.cameraUnderwater, frame.sky, frame.world.terrain(), frame.cameraPos,
-                projectionMatrix, frame.player.getViewMatrix());
+        shadeFog.prepare(!frame.cameraUnderwater, frame.sky, frame.world.terrain(), frame.cameraPos);
         // The far dissolve: world geometry fades into the sky behind it from the native ring's edge out to
         // the LOD outer ring, so distant terrain dissolves at the horizon instead of ending in a hard edge;
         // off when the LOD is. Underwater there is none: the water's volume is one pass over the finished
@@ -504,11 +502,11 @@ public class WorldRenderer {
         }
         // ONE fog block for every pass of the frame (the engine's fog model): the height haze, the rain
         // and snow, the far dissolve and the sky it fades into (the evening gold on the sun's side, the
-        // Earth's shadow opposite, the sun's aureole). Before the sky: its veil reads the block.
-        atmosphereFog.update(frame.player.getRenderPosition(new Vector3f()), (float) frame.cameraPos.y, frame.cameraUnderwater,
+        // Earth's shadow opposite, the sun's aureole), the Shade's night fog on the ground.
+        atmosphereFog.update(frame.player.getRenderPosition(new Vector3f()), frame.cameraUnderwater,
                 frame.fogStart, frame.fogEnd, frame.air,
                 precipitationFog.density(), PrecipitationFog.DEPTH, precipitationFog.color(),
-                AtmosphereLook.hazeScale(frame.sky.aerosol(), weatherEffects.storminess()));
+                AtmosphereLook.hazeScale(frame.sky.aerosol(), weatherEffects.storminess()), shadeFog);
         // Near rain and snow drops for the FX pass (drawn with the other particles, before the water).
         Perf.begin("atmosphere.rain");
         precipitationFx.update(frame.world, frame.weather, frame.cameraPos, frame.totalTime, frame.cameraUnderwater);
@@ -543,7 +541,6 @@ public class WorldRenderer {
             // half size); beyond that the engine needs a render-space overload (doc: engine note).
             skyRenderer.renderSky(projectionMatrix, frame.player.getViewMatrix(),
                     new Vector3f((float) frame.cameraPos.x, (float) frame.cameraPos.y, (float) frame.cameraPos.z), frame.skyParams);
-            precipitationFog.renderSky();
         }
     }
 
@@ -583,10 +580,18 @@ public class WorldRenderer {
         }
         Perf.end("terrain.draw");
         if (NearTerrain.isEnabled()) {
-            proxiesDrawn = NearTerrain.getInstance().cubes().drawProxies(frame.fogColor);
+            proxiesDrawn = NearTerrain.getInstance().cubes().drawProxies(standInColor());
         }
         shaderProgram.bind();
         publishTerrainStats();
+    }
+
+    /** Blocks from the eye a stand-in box is fogged as if it stood at. */
+    private static final float STAND_IN_DISTANCE = 128f;
+
+    /** What the boxes for missing cubes are painted: the horizon, behind the ground fog ahead (their shader has no fog). */
+    private Vector3f standInColor() {
+        return atmosphereFog.behindGroundFog(frame.fogColor, frame.player.getCamera().getFront(), STAND_IN_DISTANCE);
     }
 
     private void drawLod() {
@@ -623,10 +628,9 @@ public class WorldRenderer {
         Perf.end("lod.octree");
     }
 
-    /** Mobs, animated blocks and opaque drops: all of them fog themselves. */
+    /** Mobs, animated blocks and opaque drops. */
     private void drawEntities() {
         shaderProgram.bind();
-        groundFog.applyTo(shaderProgram);
         Perf.begin("entities.mobs");
         renderEntities(frame.player);
         Perf.end("entities.mobs");
@@ -652,7 +656,7 @@ public class WorldRenderer {
                 frame.player.getRenderPosition(new Vector3f()), frame.sky, frame.air.skyColor(), frame.air.clearSkyColor(),
                 Game.getTimeOfDay() != null ? com.stonebreak.rendering.lighting.SceneLight.steadyAmbient()
                         : frame.ambientLight,
-                lightningRenderer.flashes(), precipitationFog, groundFog, frame.weatherReach,
+                lightningRenderer.flashes(), precipitationFog, frame.weatherReach,
                 frame.world.getConfig().getLodQuality());
     }
 
@@ -680,7 +684,7 @@ public class WorldRenderer {
                 com.stonebreak.config.Settings.getInstance().getWaterShaderEnabled(),
                 frame.air.skyColor(), frame.air.clearSkyColor(), frame.fogColor, frame.fogStart, frame.fogEnd,
                 frame.cameraUnderwater, reusableLodWater, lodRegionBatcher, cloudRenderer.uniforms(),
-                cloudRenderer, precipitationFog, groundFog);
+                cloudRenderer, precipitationFog);
     }
 
     private void drawParticlesFront() {
@@ -807,9 +811,7 @@ public class WorldRenderer {
         shaderProgram.setUniform("u_underwaterFogDensity", 0.0f);
         shaderProgram.setUniform("u_underwaterFogColor", new Vector3f(0, 0, 0));
 
-        // Distance fog, height haze, rain and snow: the engine's fog block (atmosphereFog), not uniforms.
-        // The Shade's ground fog: the opaque passes leave it to its screen pass.
-        com.stonebreak.rendering.gameWorld.fog.GroundFog.applyDisabled(shaderProgram);
+        // Distance fog, height haze, rain and snow, ground fog: the engine's fog block (atmosphereFog), not uniforms.
     }
     
     /**
@@ -892,7 +894,12 @@ public class WorldRenderer {
         glDisable(GL_BLEND); // Opaque objects typically don't need blending
         // With occlusion the depth buffer may hold nothing nearer than the sky yet: proxies, LOD and the first-person
         // arm draw later.
-        if (NearTerrain.isEnabled()) NearTerrain.getInstance().cubes().drawCamera();
+        if (NearTerrain.isEnabled()) {
+            lodDepthPass.setCamera(projectionMatrix, frame.player.getViewMatrix());
+            int depthProgram = lodDepthPass.nearProgram(frame.player.getRenderPosition(new Vector3f()), BACKFACE_CULL);
+            shaderProgram.bind();
+            NearTerrain.getInstance().cubes().drawCamera(depthProgram);
+        }
     }
 
 
@@ -1254,7 +1261,7 @@ public class WorldRenderer {
         }
         precipitationFog.cleanup();
         atmosphereFog.cleanup();
-        groundFog.cleanup();
+        shadeFog.close();
         if (cloudRenderer != null) {
             cloudRenderer.cleanup();
         }

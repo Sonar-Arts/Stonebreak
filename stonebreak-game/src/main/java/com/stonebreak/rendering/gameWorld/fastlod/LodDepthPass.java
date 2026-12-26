@@ -5,20 +5,23 @@ import com.openmason.engine.rendering.shaders.ShaderResourceLoader;
 import com.openmason.engine.voxel.mms.mmsCore.MmsQuadCodec;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
+import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
 
 /**
- * Draws solid far terrain twice so that it is shaded once. World.frag can discard (cut-outs, fades), and a shader
+ * Draws solid terrain twice so that it is shaded once. World.frag can discard (cut-outs, fades), and a shader
  * that both discards and writes depth is depth-tested only after it ran: every hill behind a hill was lit, shadowed
  * and fogged, four times the screen's pixels. Here a trivial shader lays down the depth first - the same vertex shader
  * ({@code gl_Position} is invariant), the same cut-outs - and the shaded draw then writes no depth, so the GPU rejects
- * hidden fragments before shading them. The picture is the same.
+ * hidden fragments before shading them. The picture is the same. Far terrain is drawn twice here ({@link #draw}); near
+ * terrain, which is culled as it draws, natively with this shader ({@link #nearProgram}).
  *
- * <p>{@code -Dstonebreak.lodPrepass=off} shades straight away. GL thread only.
+ * <p>{@code -Dstonebreak.lodPrepass=off} and {@code -Dstonebreak.nearPrepass=off} shade straight away. GL thread only.
  */
 public final class LodDepthPass {
 
     private static final boolean ENABLED = !"off".equalsIgnoreCase(System.getProperty("stonebreak.lodPrepass", "on"));
+    private static final boolean NEAR_ENABLED = !"off".equalsIgnoreCase(System.getProperty("stonebreak.nearPrepass", "on"));
 
     private final Matrix4f projection = new Matrix4f();
     private final Matrix4f view = new Matrix4f();
@@ -29,6 +32,23 @@ public final class LodDepthPass {
     public void setCamera(Matrix4fc projection, Matrix4fc view) {
         this.projection.set(projection);
         this.view.set(view);
+    }
+
+    /**
+     * The depth shader for {@code TerrainCubes.drawCamera}, set up for this frame's camera, or 0 to shade straight away.
+     * Leaves another program bound.
+     *
+     * @param eye       render space
+     * @param cullBacks as the shading program's {@code u_cullBackQuads}
+     */
+    public int nearProgram(Vector3f eye, boolean cullBacks) {
+        if (!NEAR_ENABLED || !ready()) return 0;
+        depth.bind();
+        depth.setUniform("projectionMatrix", projection);
+        depth.setUniform("viewMatrix", view);
+        depth.setVec3("u_viewPos", eye);
+        depth.setUniform("u_cullBackQuads", cullBacks);
+        return depth.getProgramId();
     }
 
     /**
@@ -43,6 +63,7 @@ public final class LodDepthPass {
         depth.bind();
         depth.setUniform("projectionMatrix", projection);
         depth.setUniform("viewMatrix", view);
+        depth.setUniform("u_cullBackQuads", false);
         GL11.glColorMask(false, false, false, false);
         draws.run();
         GL11.glColorMask(true, true, true, true);
@@ -76,7 +97,7 @@ public final class LodDepthPass {
             depth = p;
         } catch (Exception e) {
             failed = true;
-            System.err.println("[LodDepthPass] no depth pass, far terrain is shaded directly: " + e.getMessage());
+            System.err.println("[LodDepthPass] no depth pass, terrain is shaded directly: " + e.getMessage());
         }
         return depth != null;
     }

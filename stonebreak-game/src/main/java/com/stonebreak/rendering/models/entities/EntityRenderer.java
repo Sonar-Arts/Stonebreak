@@ -90,11 +90,6 @@ public class EntityRenderer {
         sbeEntityRenderer.setShadowMapRenderer(renderer);
     }
 
-    /** Wires the Shade's ground fog. Called by WorldRenderer once at construction. */
-    public void setGroundFog(com.stonebreak.rendering.gameWorld.fog.GroundFog fog) {
-        sbeEntityRenderer.setGroundFog(fog);
-    }
-
     /**
      * Whether the camera may see the entity: false only for a mob whose whole model, in any pose, lies outside
      * {@code frustum} (render space). Everything else is drawn as ever.

@@ -22,10 +22,8 @@ layout(location = 0) out vec4 fragColor;
 #include "/shaders/clouds/cloud_shadow.glsl"
 // Ice and glass draw after the clouds are composited; this keeps them behind them.
 #include "/shaders/clouds/clouds_in_front.glsl"
-// The engine's fog model, with the Shade's ground fog as its host layer.
-#define MASON_FOG_HOST_LAYER
+// The engine's fog model, the Shade's ground fog in it.
 #include "/shaders/atmosphere/fog.glsl"
-#include "/shaders/world/ground_fog.glsl"
 
 uniform sampler2D texture_sampler;
 // Block texture array — sampled when u_useTextureArray is true.
@@ -62,9 +60,9 @@ uniform bool u_ambientCapture;
 // screen-door dither below so LOD nodes dissolve over/under the
 // native chunk mesh without blending or depth artifacts.
 uniform float u_lodFade;
-// Ground fog taken at one render-space point rather than per fragment (DropRenderer).
-uniform bool u_groundFogAtPoint;
-uniform vec3 u_groundFogPoint;
+// Fogged as a whole, as one render-space point is, rather than per fragment (DropRenderer).
+uniform bool u_fogAtPoint;
+uniform vec3 u_fogPoint;
 // Dev cost probe (WorldRenderer.DEBUG_SHADE): 1 no cloud shadow, 2 no sun cascades, 4 no torch lights, 8 texture only.
 uniform int u_debugShade;
 
@@ -124,17 +122,37 @@ void main() {
             return;
         }
 
+        // Drawn or not: decided before anything is worked out for the fragment. The holes of leaves are a good
+        // part of what the cut-out terrain shades. (The normal first: discarding pixels have no derivatives.)
+        vec3 norm = u_derivedNormals
+                ? normalize(cross(dFdx(v_modelLinearPos), dFdy(v_modelLinearPos)))
+                : normalize(outNormal);
+        bool cutout = v_isAlphaTested > 0.5 || u_forceAlphaTest;
+        bool translucent = !cutout && v_isTranslucent > 0.5;
+        if (cutout && sampledAlpha < 0.1) discard;
+        // Cut-outs and solid blocks belong to the opaque pass, translucent ones (ice) to the transparent pass,
+        // which writes depth so that they hide distant translucents. Water has its own mesh and pass.
+        if ((u_renderPass == 0) == translucent) discard;
+
         if ((u_debugShade & 16) != 0 && u_playerLight < 0.0) {
             // dev check of the cloud-shadow column cache: R = |cached - exact| x 10, G = 0 (marks terrain pixels in a
             // screenshot: no sky, cloud or water pixel has G = 0), B = the exact shadow
             float exact = cloudShadowExact(fragPos), cached = cloudShadow(fragPos);
-            if (u_renderPass != 0) discard;
             fragColor = vec4(clamp(abs(cached - exact) * 10.0, 0.0, 1.0), 0.0, exact, 1.0);
             return;
         }
-        if ((u_debugShade & 8) != 0) {   // dev cost probe: texture only (cutouts and translucency not handled)
-            if (u_renderPass != 0) discard;
+        if ((u_debugShade & 8) != 0) {   // dev cost probe: texture only
             fragColor = vec4(textureColor.rgb, 1.0);
+            return;
+        }
+
+        // The Shade's ground fog in front of the fragment (engine fog.glsl), before anything is lit: what it
+        // hides whole needs no light, and at night in the Shade that is most of the land. Not for player-held
+        // geometry (arm-local fragPos).
+        vec3 toPoint = fragPos - u_viewPos;
+        vec4 groundFog = u_playerLight < 0.0 ? masonFogGroundTo(toPoint) : vec4(0.0, 0.0, 0.0, 1.0);
+        if (groundFog.a < MASON_FOG_HIDDEN && u_renderPass == 0) {
+            fragColor = vec4(groundFog.rgb, 1.0);
             return;
         }
 
@@ -142,9 +160,6 @@ void main() {
         // (FastLOD water sheets no longer render through this
         // shader — they have their own mesh drawn by the
         // dedicated WaterRenderer, same as native water.)
-        vec3 norm = u_derivedNormals
-                ? normalize(cross(dFdx(v_modelLinearPos), dFdy(v_modelLinearPos)))
-                : normalize(outNormal);
         vec3 lightDir = normalize(u_sunDirection);
         vec3 viewDir = normalize(u_viewPos - fragPos);
 
@@ -182,7 +197,7 @@ void main() {
         // Ambient capture: the same light without the ambient term, carried through every step after
         // (world light, torches, fog), so the ambient share of the final colour is the difference.
         bool captureAmbient = u_ambientCapture && u_renderPass == 0 && u_playerLight < 0.0
-                && !u_groundFogAtPoint;
+                && !u_fogAtPoint;
         vec3 lessAmbient = diffuse + specular;
 
         // World light — per-vertex by default. Player-held geometry (arm, held item)
@@ -208,42 +223,14 @@ void main() {
             if (captureAmbient) lessAmbient = applyPointLight(lessAmbient, textureColor.rgb, torch);
         }
 
-        if (v_isAlphaTested > 0.5 || u_forceAlphaTest) {
-            if (sampledAlpha < 0.1) {
-                discard;
-            }
-            // Always render alpha-tested blocks in opaque pass, discard in transparent
-            if (u_renderPass == 0) {
-                fragColor = vec4(result, 1.0);
-            } else {
-                discard;
-            }
-        } else if (v_isTranslucent > 0.5) {
-            // Translucent blocks (e.g. ice): rendered in transparent
-            // pass only, depth-write ON so they occlude distant
-            // translucents. Water no longer renders through this
-            // shader — it has its own mesh + WaterRenderer pass.
-            if (u_renderPass == 0) {
-                discard;
-            } else {
-                fragColor = vec4(result, sampledAlpha);
-            }
-        } else {
-            // Regular opaque blocks are rendered in opaque pass only
-            if (u_renderPass == 0) {
-                fragColor = vec4(result, 1.0);
-            } else {
-                discard;
-            }
-        }
+        fragColor = vec4(result, translucent ? sampledAlpha : 1.0);
 
-        // Everything between the eye and the fragment, in one call (engine /shaders/atmosphere/fog.glsl,
-        // its values in the MasonFog block): the height haze, rain and snow, the far LOD ring's
-        // dissolve into the sky behind it, and the Shade's ground fog on top (ground_fog.glsl's host
-        // layer). Skipped for player-held geometry (arm-local fragPos).
+        // Everything between the eye and the fragment (engine /shaders/atmosphere/fog.glsl, its values
+        // in the MasonFog block): the height haze, rain and snow, the far LOD ring's dissolve into the
+        // sky behind it, and the Shade's ground fog on top. Skipped for player-held geometry (arm-local fragPos).
         if (!u_isUIElement && u_playerLight < 0.0) {
-            fragColor.rgb = masonApplyFog(fragColor.rgb, fragPos - u_viewPos);
-            if (captureAmbient) lessAmbient = masonApplyFog(lessAmbient, fragPos - u_viewPos);
+            fragColor.rgb = masonApplyFogBehind(groundFog, fragColor.rgb, toPoint);
+            if (captureAmbient) lessAmbient = masonApplyFogBehind(groundFog, lessAmbient, toPoint);
             // Only the translucent pass turns this on (WorldRenderer).
             fragColor.rgb = behindClouds(fragColor.rgb, u_viewPos, fragPos);
         }
@@ -261,9 +248,9 @@ void main() {
         if (captureAmbient) masonWriteAmbient(fragColor.rgb - lessAmbient);
     }
 
-    // Drops and held items (DropRenderer): their model rides in viewMatrix, so
+    // Voxelized sprites, dropped or held (DropRenderer): their model rides in viewMatrix, so
     // fragPos is model-local; they are fogged at their centre instead.
-    if (u_groundFogAtPoint) {
-        fragColor.rgb = applyGroundFog(fragColor.rgb, u_viewPos, u_groundFogPoint - u_viewPos);
+    if (u_fogAtPoint) {
+        fragColor.rgb = masonApplyFog(fragColor.rgb, u_fogPoint - u_viewPos);
     }
 }

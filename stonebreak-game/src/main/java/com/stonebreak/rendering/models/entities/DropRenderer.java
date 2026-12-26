@@ -163,7 +163,7 @@ public class DropRenderer {
         GL30.glBindVertexArray(0);
         shaderProgram.setUniform("u_transformUVsForItem", false);
         shaderProgram.setUniform("u_isUIElement", false);
-        shaderProgram.setBool("u_groundFogAtPoint", false);
+        shaderProgram.setBool("u_fogAtPoint", false);
         shaderProgram.setUniform("u_useSolidColor", false);
         shaderProgram.setUniform("u_color", new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
     }
@@ -232,7 +232,7 @@ public class DropRenderer {
         GL30.glBindVertexArray(0);
         shaderProgram.setUniform("u_transformUVsForItem", false);
         shaderProgram.setUniform("u_isUIElement", false);
-        shaderProgram.setBool("u_groundFogAtPoint", false);
+        shaderProgram.setBool("u_fogAtPoint", false);
         shaderProgram.setUniform("u_useSolidColor", false);
         shaderProgram.setUniform("u_color", new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
     }
@@ -322,7 +322,7 @@ public class DropRenderer {
                     continue;
                 }
                 shaderProgram.setUniform("viewMatrix", modelView.set(viewMatrix).mul(frame));
-                groundFogAt(shaderProgram, frame);
+                fogAt(shaderProgram, frame);
                 glDisable(GL_BLEND);
                 glDepthMask(true);
                 voxelizedSpriteRenderer.renderVoxelizedSprite(itemType, draw.state(),
@@ -346,7 +346,7 @@ public class DropRenderer {
         GL30.glBindVertexArray(0);
         shaderProgram.setUniform("u_transformUVsForItem", false);
         shaderProgram.setUniform("u_isUIElement", false);
-        shaderProgram.setBool("u_groundFogAtPoint", false);
+        shaderProgram.setBool("u_fogAtPoint", false);
         shaderProgram.setUniform("u_useSolidColor", false);
         shaderProgram.setUniform("u_useTextureArray", true);
         shaderProgram.setUniform("u_color", new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
@@ -365,7 +365,7 @@ public class DropRenderer {
         shaderProgram.setUniform("viewMatrix", view);
         shaderProgram.setUniform("modelMatrix", model);
         shaderProgram.setUniform("u_isUIElement", false);
-        shaderProgram.setBool("u_groundFogAtPoint", false); // fragPos is real now: fogged per fragment
+        shaderProgram.setBool("u_fogAtPoint", false); // fragPos is real now: fogged per fragment
         shaderProgram.setUniform("u_derivedNormals", true);
         shaderProgram.setUniform("u_lightAt",
                 SbeEntityRenderer.sampleEntityLight(com.stonebreak.core.Game.getWorld(), lightAt));
@@ -406,14 +406,14 @@ public class DropRenderer {
     }
 
     /**
-     * Fogs the next draw by the Shade's ground fog at the model's origin (render space).
+     * Fogs the next draw as a surface at the model's origin (render space) is fogged.
      * These draws fold their model into viewMatrix, so the shader's fragPos is
      * model-local and cannot place the fog itself; at a quarter block across, one
      * point per item is indistinguishable from per-pixel.
      */
-    private static void groundFogAt(ShaderProgram shaderProgram, Matrix4f model) {
-        shaderProgram.setBool("u_groundFogAtPoint", true);
-        shaderProgram.setVec3("u_groundFogPoint", model.getTranslation(new Vector3f()));
+    private static void fogAt(ShaderProgram shaderProgram, Matrix4f model) {
+        shaderProgram.setBool("u_fogAtPoint", true);
+        shaderProgram.setVec3("u_fogPoint", model.getTranslation(new Vector3f()));
     }
 
     /**
@@ -430,7 +430,7 @@ public class DropRenderer {
         // Combine with view matrix
         Matrix4f modelViewMatrix = new Matrix4f(viewMatrix).mul(dropModelMatrix);
         shaderProgram.setUniform("viewMatrix", modelViewMatrix);
-        groundFogAt(shaderProgram, dropModelMatrix);
+        fogAt(shaderProgram, dropModelMatrix);
 
         // Render based on drop type
         if (isBlockDrop(drop)) {
@@ -577,7 +577,7 @@ public class DropRenderer {
             }
             modelView.set(viewMatrix).mul(entry.socketMatrix());
             shaderProgram.setUniform("viewMatrix", modelView);
-            groundFogAt(shaderProgram, entry.socketMatrix());
+            fogAt(shaderProgram, entry.socketMatrix());
             if (entry.cooksInto() != null && SpriteVoxelizer.isVoxelizable(entry.cooksInto())) {
                 voxelizedSpriteRenderer.renderCookingSprite(entry.type(), entry.cooksInto(), entry.cooked(),
                         new Matrix4f(HeldItemFrames.SPRITE));
@@ -594,7 +594,7 @@ public class DropRenderer {
         GL30.glBindVertexArray(0);
         shaderProgram.setUniform("u_transformUVsForItem", false);
         shaderProgram.setUniform("u_isUIElement", false);
-        shaderProgram.setBool("u_groundFogAtPoint", false);
+        shaderProgram.setBool("u_fogAtPoint", false);
         shaderProgram.setUniform("u_useSolidColor", false);
         shaderProgram.setUniform("u_useTextureArray", true);
         shaderProgram.setUniform("u_color", new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));

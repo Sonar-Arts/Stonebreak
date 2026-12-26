@@ -13,10 +13,8 @@
 #include "/shaders/clouds/cloud_shadow.glsl"
 // The clouds are composited BEFORE water draws; this keeps it behind them.
 #include "/shaders/clouds/clouds_in_front.glsl"
-// The engine's fog model, with the Shade's ground fog as its host layer.
-#define MASON_FOG_HOST_LAYER
+// The engine's fog model, the Shade's ground fog in it.
 #include "/shaders/atmosphere/fog.glsl"
-#include "/shaders/world/ground_fog.glsl"
 
 // The sky where a reflection ray leaves the screen: the horizon's fog colour (with the sunset's
 // gold, the Earth's shadow and the sun's aureole on it) rising to the zenith. Both are painted
@@ -38,8 +36,8 @@ vec3 waterLocalLight(vec3 color, vec3 albedo, vec3 pos, vec3 normal) {
 }
 
 // Everything between the eye and the water, exactly as the world shader fogs the terrain around
-// it (the engine's fog model: height haze, rain and snow, the far dissolve; the Shade's ground fog
-// as its host layer), so water and land fade together. Near water and the LOD's far water share
+// it (the engine's fog model: height haze, rain and snow, the far dissolve, the Shade's ground
+// fog), so water and land fade together. Near water and the LOD's far water share
 // this shader, so the handover needs no colour matching.
 vec3 waterFog(vec3 color, vec3 pos) {
     color = masonApplyFog(color, pos - uCameraPos);

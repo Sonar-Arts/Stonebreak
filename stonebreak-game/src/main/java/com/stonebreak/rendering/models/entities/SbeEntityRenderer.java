@@ -21,7 +21,6 @@ import com.openmason.engine.rig.JointPalette;
 import com.openmason.engine.voxel.terrain.ShadowPass;
 import com.stonebreak.core.Game;
 import com.stonebreak.mobs.sbe.AnimState;
-import com.stonebreak.rendering.gameWorld.fog.GroundFog;
 import com.stonebreak.rendering.gameWorld.shadow.ShadowMapRenderer;
 import com.stonebreak.rendering.lighting.DynamicLights;
 import com.stonebreak.rendering.lighting.SceneLight;
@@ -53,7 +52,7 @@ import java.util.Set;
 public final class SbeEntityRenderer {
 
     private static final ModelShaderExtension SHADING = new ModelShaderExtension(
-            "#define MODEL_HOST_FINISH\n#define MASON_FOG_HOST_LAYER\n",
+            "#define MODEL_HOST_FINISH\n",
             ShaderResourceLoader.load("/shaders/world/model_host.glsl", p -> SbeEntityRenderer.class.getResourceAsStream(p)),
             ShadowMapRenderer.SHADOW_TEXTURE_UNIT);
     /** The key light of a scene without a time of day. */
@@ -68,14 +67,6 @@ public final class SbeEntityRenderer {
     /** Wires the cascaded-shadow state used when rendering entities in the world. */
     public void setShadowMapRenderer(ShadowMapRenderer renderer) {
         this.shadowMapRenderer = renderer;
-    }
-
-    /** The Shade's ground fog; null outside the world pipeline (UI previews). */
-    private GroundFog groundFog;
-
-    /** Wires the ground fog, so creatures in it fade as the terrain behind them does. */
-    public void setGroundFog(GroundFog fog) {
-        this.groundFog = fog;
     }
 
     /** True while UI previews draw; see {@link #setUiPreviewLighting}. */
@@ -236,7 +227,7 @@ public final class SbeEntityRenderer {
                 cameraPos != null ? RenderOrigin.toRender(cameraPos, new Vector3f()) : NO_CAMERA, ModelLighting.DEFAULT_BASE_COLOR);
     }
 
-    /** The frame's torches, sun shadows and ground fog on the bound shader; a UI preview has none of them. */
+    /** The frame's torches and sun shadows on the bound shader; a UI preview has none of them. */
     private void environment(ShaderProgram shader) {
         if (uiPreviewLighting) {
             DynamicLights.applyNoneTo(shader);
@@ -247,11 +238,6 @@ public final class SbeEntityRenderer {
             ShadowUniforms.applyDisabled(shader, ShadowMapRenderer.SHADOW_TEXTURE_UNIT);
         } else {
             shadowMapRenderer.applyToShader(shader);
-        }
-        if (uiPreviewLighting || groundFog == null) {
-            GroundFog.applyDisabled(shader);
-        } else {
-            groundFog.applyTo(shader);
         }
         shader.setFloat("u_time", Game.getInstance() != null ? Game.getInstance().getTotalTimeElapsed() : 0f);
     }

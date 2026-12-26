@@ -22,5 +22,9 @@
   "fly":      {"what": "flying 24 blocks/s: streaming, meshing, uploads",
                "view": "0:190:0:0:-10", "weather": "clear", "time": 3000, "move": "fly:24:0", "seconds": 12},
   "turn":     {"what": "turning 60 deg/s on the hill top: culling, cascades, temporal passes",
-               "view": "0:top+40:0:0:-10", "weather": "cloudy", "time": 3000, "move": "turn:60", "seconds": 6}
+               "view": "0:top+40:0:0:-10", "weather": "cloudy", "time": 3000, "move": "turn:60", "seconds": 6},
+  "shade":    {"what": "standing in the Shade at midnight: the ground fog, eye inside it",
+               "seed": 2, "view": "-210:88.7:140:180:2", "weather": "clear", "time": 18000},
+  "shade_over": {"what": "over the same Shade at midnight: the ground fog from above, trees standing out of it",
+               "seed": 2, "view": "-120:top+45:168:90:-25", "weather": "clear", "time": 18000}
 }

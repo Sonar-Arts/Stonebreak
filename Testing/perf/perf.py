@@ -193,7 +193,7 @@ def measure(scene_name, changes, tag, opt):
     result = base.with_suffix(".json")
     seconds = opt.seconds or scene.get("seconds", 8)
     props = {"perf": result, "perf.seconds": seconds, "perf.shot": base.with_suffix(".png"),
-             "autoworld": f"perf:{SEED}", "autogen": "standard", "autoview": scene["view"], "autotime": scene["time"],
+             "autoworld": f"perf:{scene.get('seed', SEED)}", "autogen": "standard", "autoview": scene["view"], "autotime": scene["time"],
              "autoweather": scene["weather"], "weatherclock": 3000, "uncapped": "true", "skip_intro": "true", "showcase": "off",
              "modelSetup": "off", "hotReload": "off"}
     for key in ("stage", "move"):

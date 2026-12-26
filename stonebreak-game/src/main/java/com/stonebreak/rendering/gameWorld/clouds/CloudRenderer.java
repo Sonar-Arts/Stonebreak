@@ -10,7 +10,7 @@ import com.openmason.engine.rendering.shaders.ShaderResourceLoader;
 import com.openmason.engine.rendering.volume.VolumeFrame;
 import com.openmason.engine.rendering.volume.VolumeSettings;
 import com.openmason.engine.rendering.volume.VolumeSources;
-import com.stonebreak.rendering.gameWorld.fog.GroundFog;
+import com.stonebreak.rendering.gameWorld.fog.AtmosphereFog;
 import com.stonebreak.rendering.gameWorld.weather.PrecipitationFog;
 import com.stonebreak.rendering.lighting.SkyLight;
 import com.stonebreak.world.weather.ClientWeather;
@@ -221,6 +221,11 @@ public final class CloudRenderer {
         return uniforms;
     }
 
+    /** Hands the march, which fogs cloud as terrain is fogged, the frame's fog. */
+    public void attachFog(AtmosphereFog fog) {
+        for (ShaderProgram march : volumeMarch) fog.attach(march);
+    }
+
     /**
      * Draws the clouds over the bound framebuffer, which must hold this frame's
      * opaque scene depth (translucent passes draw after). No-op unless {@link #prepareFrame} enabled them.
@@ -233,14 +238,13 @@ public final class CloudRenderer {
      * @param flashes         lightning flash points (render-space xyz, intensity w; 0 = unused),
      *                        each lighting only the cloud around it
      * @param fog             rain and snow fog, which hides the cloud behind it
-     * @param groundFog       the Shade's ground fog, which does the same
      * @param reach           blocks to the terrain's horizon: no cloud hangs beyond it
      * @param lodQuality      the LOD quality preset, which also sets where far cloud is drawn cheaper ({@link CloudLod})
      */
     public void render(FrameGraph.Pass scene, Matrix4f projection, Matrix4f view, Vector3f renderCameraPos,
                        SkyState sky, Vector3f skyColor, Vector3f clearSkyColor, float ambientLight,
                        Vector4f[] flashes,
-                       PrecipitationFog fog, GroundFog groundFog, float reach,
+                       PrecipitationFog fog, float reach,
                        com.stonebreak.world.fastlod.FastLodQuality lodQuality) {
         if (!prepared) {
             scene.wrote(FrameGraph.NONE);
@@ -248,7 +252,7 @@ public final class CloudRenderer {
         }
         volume.scene(scene.sceneDepth());
         renderVolume(projection, view, renderCameraPos, sky, skyColor, clearSkyColor, ambientLight, flashes,
-                fog, groundFog, reach, lodQuality);
+                fog, reach, lodQuality);
     }
 
     /**
@@ -258,7 +262,7 @@ public final class CloudRenderer {
      */
     private void renderVolume(Matrix4f projection, Matrix4f view, Vector3f renderCameraPos,
                               SkyState sky, Vector3f skyColor, Vector3f clearSkyColor, float ambientLight,
-                              Vector4f[] flashes, PrecipitationFog fog, GroundFog groundFog, float reach,
+                              Vector4f[] flashes, PrecipitationFog fog, float reach,
                               com.stonebreak.world.fastlod.FastLodQuality lodQuality) {
         int previousProgram = glGetInteger(GL20.GL_CURRENT_PROGRAM);
         com.stonebreak.core.dev.Perf.begin("clouds.sites");
@@ -310,7 +314,6 @@ public final class CloudRenderer {
         march.setVec3("u_ambientColor", ambientColor(sky, skyColor, ambientLight, ambientColor));
         march.setVec3("u_ambientClear", ambientColor(sky, clearSkyColor, ambientLight, ambientClear));
         march.setVec3("u_hazeColor", clearSkyColor);
-        groundFog.applyTo(march);
         march.setFloat("u_fadeStart", fadeStart);
         march.setFloat("u_fadeEnd", fadeEnd);
         march.setVec2("u_midDeckFade", MID_DECK_FADE);
