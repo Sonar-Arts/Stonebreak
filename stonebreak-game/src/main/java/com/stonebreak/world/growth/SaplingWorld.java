@@ -38,6 +38,15 @@ public interface SaplingWorld {
     default void attach(BlueberryBushGrowthSystem system) {
     }
 
+    /** Called once by the kelp system it serves (adapters register world hooks here). */
+    default void attach(KelpGrowthSystem system) {
+    }
+
+    /** True when the cell is full, still water (a source): what a water plant can grow into. */
+    default boolean isStillWater(long x, long y, long z) {
+        return getBlock(x, y, z) == BlockType.WATER;
+    }
+
     /** The block-state string at a cell, or null. */
     default String getState(long x, long y, long z) {
         return null;

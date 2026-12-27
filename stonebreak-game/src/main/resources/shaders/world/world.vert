@@ -43,7 +43,7 @@ uniform bool u_isUIElement;
 // all four corners, so every corner of a quad makes the same decision.
 uniform bool u_cullBackQuads;
 uniform vec3 u_viewPos; // render space, like fragPos
-// ── Plants that sway (seaweed) ───────────────────────────────────────────
+// ── Plants that sway (seaweed, kelp) ───────────────────────────────────────────
 // Seconds into the sway's cycle: every speed below is a whole number of turns in SWAY_CYCLE, so it wraps unseen.
 uniform float u_swayTime;
 const float SWAY_CYCLE = 60.0;   // WorldRenderer.SWAY_CYCLE

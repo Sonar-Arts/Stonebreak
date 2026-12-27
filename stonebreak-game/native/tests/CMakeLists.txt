@@ -56,6 +56,11 @@ add_executable(worldgen_seaweed_test seaweed_test.cpp)
 target_link_libraries(worldgen_seaweed_test PRIVATE stonebreak_worldgen_obj stonebreak_warnings Threads::Threads)
 target_compile_options(worldgen_seaweed_test PRIVATE $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-ffp-contract=off>)
 add_test(NAME worldgen_seaweed COMMAND worldgen_seaweed_test)
+# Kelp (2026-12-26): forests on soft sea / lake floors 6-31 deep, full-grown to just below the surface, never in rivers.
+add_executable(worldgen_kelp_test kelp_test.cpp)
+target_link_libraries(worldgen_kelp_test PRIVATE stonebreak_worldgen_obj stonebreak_warnings Threads::Threads)
+target_compile_options(worldgen_kelp_test PRIVATE $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-ffp-contract=off>)
+add_test(NAME worldgen_kelp COMMAND worldgen_kelp_test)
 
 add_executable(worldgen_shade_test shade_test.cpp)
 target_link_libraries(worldgen_shade_test PRIVATE stonebreak_worldgen_obj stonebreak_warnings Threads::Threads)

@@ -988,6 +988,14 @@ void Generator::gatherFeatures(int64_t x0, int64_t z0, int64_t x1, int64_t z1, F
 
 namespace {
 
+/* A floor water plants take root in: soft, not cut open by a cave, and not under ice. */
+bool softWaterFloor(const Config& cfg, const ColumnFacts& f) {
+    if (!f.uncarved || f.biome == SBW_ICE_FIELDS || f.biome == SBW_SNOWY_PLAINS) return false;
+    const uint16_t floor = f.topBlock;
+    return floor == cfg.id[SBW_SAND] || floor == cfg.id[SBW_RED_SAND] || floor == cfg.id[SBW_GRAVEL]
+           || floor == cfg.id[SBW_CLAY] || floor == cfg.id[SBW_DIRT];
+}
+
 /* Blocks of seaweed on the water floor of column (x, z), 0 = none (2026-12-26). Seas and lakes: plants 1-3 tall
  * scattered over the whole soft floor, thickening into beds (lattice patches over about half of it, thinning towards
  * their edge). Rivers: the same, sparser and short. The top water cell always stays free, so a plant never breaks the
@@ -997,12 +1005,8 @@ int seaweedAt(const Config& cfg, const DeterministicRandom& r, int64_t x, int64_
     static const int32_t H_BED = javaStringHash("seaweed_bed"), H_PLANT = javaStringHash("seaweed_plant"),
                          H_HEIGHT = javaStringHash("seaweed_height");
     constexpr int MAX_DEPTH = 100, BED_SPACING = 18;
-    if (cfg.id[SBW_SEAWEED] == 0 || !f.uncarved || f.biome == SBW_ICE_FIELDS || f.biome == SBW_SNOWY_PLAINS) return 0;
     const int64_t depth = static_cast<int64_t>(f.water) - f.h;
-    if (depth < 2 || depth > MAX_DEPTH) return 0;
-    const uint16_t floor = f.topBlock;
-    if (floor != cfg.id[SBW_SAND] && floor != cfg.id[SBW_RED_SAND] && floor != cfg.id[SBW_GRAVEL]
-            && floor != cfg.id[SBW_CLAY] && floor != cfg.id[SBW_DIRT]) return 0;
+    if (cfg.id[SBW_SEAWEED] == 0 || depth < 2 || depth > MAX_DEPTH || !softWaterFloor(cfg, f)) return 0;
     const float scattered = f.river ? 0.015f : 0.06f, inBed = f.river ? 0.14f : 0.28f, share = f.river ? 0.35f : 0.5f;
     const float bed = latticeUniform(forestLattice(r, x, z, BED_SPACING, H_BED));
     const float thick = std::clamp((share - bed) / (share * 0.5f), 0.0f, 1.0f); /* 1 over a bed's middle half, 0 outside */
@@ -1010,6 +1014,22 @@ int seaweedAt(const Config& cfg, const DeterministicRandom& r, int64_t x, int64_
     const float roll = r.getFloat(x, z, H_HEIGHT);
     const int height = f.river ? (roll < 0.8f ? 1 : 2) : roll < 0.35f ? 1 : roll < 0.75f ? 2 : 3;
     return static_cast<int>(std::min<int64_t>(height, depth - 1));
+}
+
+/* Blocks of kelp on the water floor of column (x, z), 0 = none (2026-12-26). Forests over about a fifth of the seas and
+ * lakes, thinning towards their edge, never in rivers; every wild plant is full-grown: its tip is just below the surface,
+ * under the free top water cell (world/growth/KelpGrowthSystem grows a planted or cut one to the same height). MAX_DEPTH
+ * is what a population feature can hold: 30 cells from its anchor up (worldgen.h). Takes the column before seaweed;
+ * own DeterministicRandom keys: nothing else moves. */
+int kelpAt(const Config& cfg, const DeterministicRandom& r, int64_t x, int64_t z, const ColumnFacts& f) {
+    static const int32_t H_FOREST = javaStringHash("kelp_forest"), H_PLANT = javaStringHash("kelp_plant");
+    constexpr int MIN_DEPTH = 6, MAX_DEPTH = 31, FOREST_SPACING = 40;
+    constexpr float SHARE = 0.22f, DENSITY = 0.13f;
+    const int64_t depth = static_cast<int64_t>(f.water) - f.h;
+    if (cfg.id[SBW_KELP] == 0 || f.river || depth < MIN_DEPTH || depth > MAX_DEPTH || !softWaterFloor(cfg, f)) return 0;
+    const float forest = latticeUniform(forestLattice(r, x, z, FOREST_SPACING, H_FOREST));
+    const float thick = std::clamp((SHARE - forest) / (SHARE * 0.5f), 0.0f, 1.0f); /* 1 over the middle half, 0 outside */
+    return r.getFloat(x, z, H_PLANT) < thick * DENSITY ? static_cast<int>(depth - 1) : 0;
 }
 
 } // namespace
@@ -1038,13 +1058,15 @@ void Generator::collectFeatures(int64_t x0, int64_t z0, int64_t x1, int64_t z1, 
             const int64_t h = f.h;
             if (h >= cfg.maxY) continue;
             if (f.water != NO_WATER && f.water > h) { /* submerged */
-                const int plant = seaweedAt(cfg, drand, x, z, f);
+                const int kelp = kelpAt(cfg, drand, x, z, f);
+                const int plant = kelp > 0 ? kelp : seaweedAt(cfg, drand, x, z, f);
+                const uint16_t plantId = cfg.id[kelp > 0 ? SBW_KELP : SBW_SEAWEED];
                 if (plant > 0) {
                     Feature ft;
                     ft.kind = Feature::PLANT;
                     ft.ax = x; ft.ay = h; ft.az = z;
                     ft.priority = featurePriority(cfg.seed, x, h, z);
-                    for (int i = 0; i < plant; i++) ft.cells.push_back({x, h + i, z, cfg.id[SBW_SEAWEED], 0});
+                    for (int i = 0; i < plant; i++) ft.cells.push_back({x, h + i, z, plantId, 0});
                     out.push_back(std::move(ft));
                 }
                 continue;
@@ -1358,7 +1380,8 @@ void resolve(const Config& cfg, const std::vector<const Feature*>& fs, Resolved&
         const auto fi = static_cast<int32_t>(i);
         /* a stacked plant ends where a tree or a boulder took one of its cells: nothing of it may float above */
         const bool stacked = f.kind == Feature::PLANT && !f.cells.empty()
-                             && (f.cells[0].id == cfg.id[SBW_CACTUS] || f.cells[0].id == cfg.id[SBW_SEAWEED]);
+                             && (f.cells[0].id == cfg.id[SBW_CACTUS] || f.cells[0].id == cfg.id[SBW_SEAWEED]
+                                 || f.cells[0].id == cfg.id[SBW_KELP]);
         for (const FeatureCell& c : f.cells) {
             const uint64_t k = cellKey(c.x, c.y, c.z);
             if (tree.count(k) != 0 || rock.count(k) != 0) {

@@ -165,8 +165,11 @@ public final class BlockType implements Item, IBlockType {
     // worldgen (native/src/features.cpp, SBW_DEAD_BUSH).
     public static final BlockType DEAD_BUSH = fromRegistry("stonebreak:dead_bush", "DEAD_BUSH");
     // Seaweed: cross-pane plant growing under water, 1-3 tall from worldgen (native/src/features.cpp,
-    // SBW_SEAWEED). Its cell stays full of water (holdsWater); rules in blocks/seaweed/Seaweed.
+    // SBW_SEAWEED). Its cell stays full of water (holdsWater); rules in blocks/waterplants/WaterPlants.
     public static final BlockType SEAWEED = fromRegistry("stonebreak:seaweed", "SEAWEED");
+    // Kelp: as seaweed, but it grows until just below the surface (world/growth/KelpGrowthSystem); worldgen plants
+    // forests of it full-grown (native/src/features.cpp, SBW_KELP).
+    public static final BlockType KELP = fromRegistry("stonebreak:kelp", "KELP");
     /** Cooks raw meat put on it; a goblin camp gathers round one (blocks.campfire). */
     public static final BlockType CAMPFIRE = fromRegistry("stonebreak:campfire", "CAMPFIRE");
     /** Twenty-seven slots of storage (blocks.container.ChestState). */
@@ -460,21 +463,26 @@ public final class BlockType implements Item, IBlockType {
     }
 
     /**
-     * True for the blocks whose cell is full of water: water itself, and seaweed, which stands in a full (source) cell
-     * of it. Whatever asks "is this water?" about a place - swimming, currents, fish, the view under water - asks this;
+     * True for the blocks whose cell is full of water: water itself, and seaweed and kelp, which stand in a full
+     * (source) cell of it. Whatever asks "is this water?" about a place - swimming, currents, fish, the view under water - asks this;
      * comparing with {@link #WATER} asks whether there is nothing but water.
      */
     public boolean holdsWater() {
-        return this == WATER || this == SEAWEED;
+        return this == WATER || growsInWater();
+    }
+
+    /** True for the plants that stand in water ({@code blocks.waterplants.WaterPlants}). */
+    public boolean growsInWater() {
+        return this == SEAWEED || this == KELP;
     }
 
     /**
      * True for the plants arrows, bolts and spells fly through rather than stop at: tall grass,
-     * flowers, dead and blueberry bushes, saplings, seaweed — cross-pane plants with no collision.
+     * flowers, dead and blueberry bushes, saplings, seaweed, kelp — cross-pane plants with no collision.
      */
     public boolean passesProjectiles() {
         return isFlower() || this == BLUEBERRY_BUSH || this == OAK_SAPLING || this == ELM_SAPLING
-            || this == PINE_SAPLING || this == CYPRESS_SAPLING || this == DRY_OAK_SAPLING || this == SEAWEED;
+            || this == PINE_SAPLING || this == CYPRESS_SAPLING || this == DRY_OAK_SAPLING || growsInWater();
     }
 
     /**

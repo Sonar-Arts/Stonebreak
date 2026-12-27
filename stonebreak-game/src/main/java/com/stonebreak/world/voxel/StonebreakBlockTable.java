@@ -56,7 +56,7 @@ public final class StonebreakBlockTable {
         if (type.isFlower() || type.collidesByModel() || type == BlockType.SNOW || type == BlockType.CACTUS
                 || type == BlockType.LIMESTONE_STALAGMITE || AnimatedBlockRegistry.isAnimatedType(type)
                 || com.stonebreak.blocks.SboFacing.enabled(type) // turned models, not the axis-aligned cube path
-                || type.isAnimated() || type.name().endsWith("SAPLING") || type == BlockType.SEAWEED) {
+                || type.isAnimated() || type.name().endsWith("SAPLING") || type.growsInWater()) {
             return false;
         }
         return true;
@@ -156,7 +156,7 @@ public final class StonebreakBlockTable {
     /**
      * The neighbour face rules Stonebreak draws today: the top face of every translucent block is dropped
      * under a snow layer, a cactus top is dropped under another cactus (the old stamp emitter's instance
-     * policies), water draws none toward seaweed, and leaves drop their faces toward every other leaf type. (The "ice touching water drawn
+     * policies), water draws none toward seaweed and kelp, and leaves drop their faces toward every other leaf type. (The "ice touching water drawn
      * opaque" policy was never wired: not added.)
      */
     public static void applyFaceRules(CubeWorld world) {
@@ -168,9 +168,9 @@ public final class StonebreakBlockTable {
         }
         int cactus = BlockType.CACTUS.getId();
         world.addFaceRule(cactus, -1, 0, top, CubeWorld.FACE_RULE_CULL_WHEN_NEIGHBOUR_IN, cactus);
-        // Seaweed stands in water: the water around it draws no face against its cell.
+        // Seaweed and kelp stand in water: the water around them draws no face against their cells.
         world.addFaceRule(BlockType.WATER.getId(), -1, 0, CubeWorld.ALL_FACES,
-            CubeWorld.FACE_RULE_CULL_WHEN_NEIGHBOUR_IN, BlockType.SEAWEED.getId());
+            CubeWorld.FACE_RULE_CULL_WHEN_NEIGHBOUR_IN, BlockType.SEAWEED.getId(), BlockType.KELP.getId());
         // Foliage is one mass: the mesher only drops a see-through cube's face against its OWN id, so two leaf
         // types side by side each drew their face on the shared plane (coplanar, z-fighting). Every leaf type
         // drops its faces toward the other leaf types, exactly as it does toward its own.

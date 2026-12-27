@@ -69,7 +69,8 @@ bool skyOpaqueRole(int r) {
     switch (r) {
         case SBW_AIR: case SBW_WATER: case SBW_ICE: case SBW_SNOW: case SBW_LEAVES: case SBW_ELM_LEAVES:
         case SBW_PINE_LEAVES: case SBW_CYPRESS_LEAVES: case SBW_ROSE: case SBW_WILDGRASS: case SBW_DANDELION:
-        case SBW_CACTUS: case SBW_LIMESTONE_STALAGMITE: case SBW_DEAD_BUSH: case SBW_SEAWEED: return false;
+        case SBW_CACTUS: case SBW_LIMESTONE_STALAGMITE: case SBW_DEAD_BUSH: case SBW_SEAWEED:
+        case SBW_KELP: return false;
         default: return true;
     }
 }
@@ -115,8 +116,9 @@ sbw_gen_config makeConfig(const Case& k) {
     c.seed = k.seed;
     c.flags = k.flags;
     for (int i = 0; i < SBW_BLOCK_COUNT; i++) c.block_ids[i] = static_cast<uint16_t>(i);
-    /* added after the capture and proved to move nothing else by seaweed_test: withheld, so the digests stay valid */
+    /* added after the capture and proved to move nothing else by seaweed_test and kelp_test: withheld, so the digests stay valid */
     c.block_ids[SBW_SEAWEED] = 0;
+    c.block_ids[SBW_KELP] = 0;
     if (g_flags.empty()) {
         g_flags.resize(SBW_BLOCK_COUNT);
         for (int i = 0; i < SBW_BLOCK_COUNT; i++) {

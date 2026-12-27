@@ -1,4 +1,4 @@
-package com.stonebreak.blocks.seaweed;
+package com.stonebreak.blocks.waterplants;
 
 import com.openmason.engine.net.protocol.Packet;
 import com.openmason.engine.net.server.ConnectionRegistry;
@@ -79,7 +79,7 @@ class SeaweedTest {
 
     private void grow(int height) {
         for (int i = 1; i <= height; i++) {
-            assertTrue(Seaweed.canPlantAt(world, X, FLOOR + i, Z), "piece " + i);
+            assertTrue(WaterPlants.canPlantAt(world, BlockType.SEAWEED, X, FLOOR + i, Z), "piece " + i);
             world.setBlockAt(X, FLOOR + i, Z, BlockType.SEAWEED);
         }
     }
@@ -90,16 +90,16 @@ class SeaweedTest {
 
     @Test
     void growsFromASoftOrStoneFloorUnderWaterAndNeverBreaksTheSurface() {
-        assertFalse(Seaweed.canPlantAt(world, X, FLOOR + 2, Z), "floats");
+        assertFalse(WaterPlants.canPlantAt(world, BlockType.SEAWEED, X, FLOOR + 2, Z), "floats");
         grow(3);
-        assertFalse(Seaweed.canPlantAt(world, X, SURFACE, Z), "nothing but air over the surface cell");
-        assertFalse(Seaweed.canPlantAt(world, X, SURFACE + 1, Z), "out of the water");
+        assertFalse(WaterPlants.canPlantAt(world, BlockType.SEAWEED, X, SURFACE, Z), "nothing but air over the surface cell");
+        assertFalse(WaterPlants.canPlantAt(world, BlockType.SEAWEED, X, SURFACE + 1, Z), "out of the water");
         world.setBlockAt(X + 1, FLOOR, Z, BlockType.STONE);
-        assertTrue(Seaweed.canPlantAt(world, X + 1, FLOOR + 1, Z), "stone");
+        assertTrue(WaterPlants.canPlantAt(world, BlockType.SEAWEED, X + 1, FLOOR + 1, Z), "stone");
         world.setBlockAt(X + 1, FLOOR, Z, BlockType.STONE_BRICKS);
-        assertFalse(Seaweed.canPlantAt(world, X + 1, FLOOR + 1, Z), "masonry");
+        assertFalse(WaterPlants.canPlantAt(world, BlockType.SEAWEED, X + 1, FLOOR + 1, Z), "masonry");
         world.setWaterValueAt(X - 1, FLOOR + 1, Z, 3);
-        assertFalse(Seaweed.canPlantAt(world, X - 1, FLOOR + 1, Z), "running water");
+        assertFalse(WaterPlants.canPlantAt(world, BlockType.SEAWEED, X - 1, FLOOR + 1, Z), "running water");
         assertEquals(List.of(), drops);
     }
 

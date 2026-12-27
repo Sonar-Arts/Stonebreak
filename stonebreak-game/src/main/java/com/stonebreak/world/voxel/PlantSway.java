@@ -29,10 +29,10 @@ final class PlantSway {
     private PlantSway() {
     }
 
-    /** The bend of a state of the seaweed SBO; null for one that does not sway. */
-    static Bend ofSeaweed(String state) {
+    /** The bend of a state of the seaweed or kelp SBO; null for one that does not sway. */
+    static Bend ofWaterPlant(String state) {
         return switch (state) {
-            case "Tip", "Base" -> Bend.ROOTED;
+            case "Tip", "Sprout", "Base" -> Bend.ROOTED;
             case "Stem" -> Bend.MIDDLE;
             case "Upper_Tip" -> Bend.END;
             default -> null;

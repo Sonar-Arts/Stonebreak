@@ -19,20 +19,20 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** The shipped seaweed SBO as the world draws it: which piece a cell shows and the sway marks. */
-class SeaweedMeshTest {
+/** The shipped seaweed and kelp SBOs as the world draws it: which piece a cell shows and the sway marks. */
+class WaterPlantMeshTest {
 
-    private static StampCache bake() throws Exception {
+    private static StampCache bake(BlockType plant, String sbo) throws Exception {
         StampCache cache = new StampCache();
-        assertTrue(new StampMeshProcessor().process(BlockType.SEAWEED,
+        assertTrue(new StampMeshProcessor().process(plant,
                 com.stonebreak.rendering.sbo.SboBlockModels.of(
-                        new SBOParser().parse(Path.of("src/main/resources/sbo/blocks/SB_Seaweed.sbo"))),
+                        new SBOParser().parse(Path.of("src/main/resources/sbo/blocks/" + sbo))),
                 (block, face) -> new float[]{0f, 0f, 1f, 1f}, (block, face) -> face, cache));
         return cache;
     }
 
-    private static String piece(boolean above, boolean below) {
-        MultipartShape shape = MultipartRegistry.of(BlockType.SEAWEED);
+    private static String piece(BlockType plant, boolean above, boolean below) {
+        MultipartShape shape = MultipartRegistry.of(plant);
         assertNotNull(shape);
         int mask = 0;
         for (int a = 0; a < shape.atomCount(); a++) {
@@ -51,20 +51,30 @@ class SeaweedMeshTest {
 
     @Test
     void theNeighboursChooseThePieceAndItsBend() {
-        assertEquals("Tip", piece(false, false));
-        assertEquals("Upper_Tip", piece(false, true));
-        assertEquals("Base", piece(true, false));
-        assertEquals("Stem", piece(true, true));
-        assertEquals(PlantSway.Bend.ROOTED, PlantSway.ofSeaweed("Tip"));
-        assertEquals(PlantSway.Bend.ROOTED, PlantSway.ofSeaweed("Base"));
-        assertEquals(PlantSway.Bend.MIDDLE, PlantSway.ofSeaweed("Stem"));
-        assertEquals(PlantSway.Bend.END, PlantSway.ofSeaweed("Upper_Tip"));
+        assertEquals("Tip", piece(BlockType.SEAWEED, false, false));
+        assertEquals("Upper_Tip", piece(BlockType.SEAWEED, false, true));
+        assertEquals("Base", piece(BlockType.SEAWEED, true, false));
+        assertEquals("Stem", piece(BlockType.SEAWEED, true, true));
+        assertEquals("Sprout", piece(BlockType.KELP, false, false), "just planted");
+        assertEquals("Upper_Tip", piece(BlockType.KELP, false, true));
+        assertEquals("Base", piece(BlockType.KELP, true, false));
+        assertEquals("Stem", piece(BlockType.KELP, true, true));
+        assertEquals(PlantSway.Bend.ROOTED, PlantSway.ofWaterPlant("Sprout"));
+        assertEquals(PlantSway.Bend.ROOTED, PlantSway.ofWaterPlant("Tip"));
+        assertEquals(PlantSway.Bend.ROOTED, PlantSway.ofWaterPlant("Base"));
+        assertEquals(PlantSway.Bend.MIDDLE, PlantSway.ofWaterPlant("Stem"));
+        assertEquals(PlantSway.Bend.END, PlantSway.ofWaterPlant("Upper_Tip"));
     }
 
     @Test
     void aMarkMovesNoTexelAndSurvivesTheVertexFormat() throws Exception {
-        BlockStamp stamp = bake().get(BlockType.SEAWEED);
-        List<ModelQuad> plain = CubeRenderAssets.quads(stamp, BlockType.SEAWEED, false);
+        assertMarksHold(BlockType.SEAWEED, "SB_Seaweed.sbo");
+        assertMarksHold(BlockType.KELP, "SB_Kelp.sbo");
+    }
+
+    private static void assertMarksHold(BlockType plant, String sbo) throws Exception {
+        BlockStamp stamp = bake(plant, sbo).get(plant);
+        List<ModelQuad> plain = CubeRenderAssets.quads(stamp, plant, false);
         assertTrue(!plain.isEmpty());
         for (PlantSway.Bend bend : PlantSway.Bend.values()) {
             List<ModelQuad> marked = PlantSway.mark(plain, bend);

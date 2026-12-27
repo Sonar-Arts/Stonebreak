@@ -178,6 +178,8 @@ enum sbw_block {
     SBW_DEAD_BUSH,
     /* added within SBW ABI 7 (2026-12-26): seaweed on the floor of seas, lakes and rivers; id 0 = not supplied -> none */
     SBW_SEAWEED,
+    /* added within SBW ABI 7 (2026-12-26): kelp forests on the floor of seas and lakes; id 0 = not supplied -> none */
+    SBW_KELP,
     SBW_BLOCK_COUNT
 };
 #define SBW_BLOCK_CAP 64

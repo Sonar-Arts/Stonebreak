@@ -398,10 +398,10 @@ public final class CubeRenderAssets {
         }
     }
 
-    /** The quads of one part state; seaweed's are marked to sway ({@link PlantSway}). */
+    /** The quads of one part state; a water plant's are marked to sway ({@link PlantSway}). */
     private static List<ModelQuad> partQuads(BlockStamp stamp, BlockType type, String state, boolean translucent) {
         List<ModelQuad> quads = quads(stamp, type, translucent);
-        return type == BlockType.SEAWEED ? PlantSway.mark(quads, PlantSway.ofSeaweed(state)) : quads;
+        return type.growsInWater() ? PlantSway.mark(quads, PlantSway.ofWaterPlant(state)) : quads;
     }
 
     /** True when {@code type} has a state stamp of its own (different from its default model). */
@@ -588,7 +588,7 @@ public final class CubeRenderAssets {
     /** Model quads of a stamp (see the class comment for the cull rules). */
     static List<ModelQuad> quads(BlockStamp stamp, BlockType type, boolean translucent) {
         int flags = translucent ? CubeWorld.MODEL_TRANSLUCENT : type.isTransparent() ? CubeWorld.MODEL_CUTOUT : 0;
-        boolean cross = type.isFlower() || type.name().endsWith("SAPLING") || type == BlockType.SEAWEED;
+        boolean cross = type.isFlower() || type.name().endsWith("SAPLING") || type.growsInWater();
         List<ModelQuad> out = new ArrayList<>();
         for (int face = 0; face < 6; face++) {
             if (stamp.faces() != null && stamp.faces()[face] != null) {

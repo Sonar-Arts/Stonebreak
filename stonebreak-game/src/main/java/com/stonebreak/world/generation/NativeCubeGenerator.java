@@ -106,7 +106,9 @@ public final class NativeCubeGenerator implements AutoCloseable {
         /* added within SBW ABI 7 (2026-11-22): sparse dead bushes on desert sand; an older library ignores it */
         DEAD_BUSH,
         /* added within SBW ABI 7 (2026-12-26): seaweed on sea, lake and river floors; an older library ignores it */
-        SEAWEED
+        SEAWEED,
+        /* added within SBW ABI 7 (2026-12-26): kelp forests on sea and lake floors; an older library ignores it */
+        KELP
     }
 
     /**

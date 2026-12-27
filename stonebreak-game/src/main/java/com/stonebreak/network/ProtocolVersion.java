@@ -147,8 +147,9 @@ public final class ProtocolVersion {
      *  49 = two slabs or walls in one cell: BlockChangeC2S's placement state may name an edit of one half of it (HalfEdit)
      *  or the half a slab goes in, and BlockStateS2C may clear the state of either.
      *  50 = the Bass: EntityType gains BASS, whose spawn metadata is its length in blocks.
-     *  51 = seaweed (block 112): breaking it leaves water, which the server's echo of the edit says. */
-    public static final int CURRENT = 51;
+     *  51 = seaweed (block 112): breaking it leaves water, which the server's echo of the edit says.
+     *  52 = kelp (block 113), likewise. */
+    public static final int CURRENT = 52;
 
     private ProtocolVersion() {}
 }

@@ -44,6 +44,20 @@ public final class WorldSaplingWorld implements SaplingWorld {
     }
 
     @Override
+    public void attach(KelpGrowthSystem system) {
+        world.addSaveHook((w, cube) -> {
+            if (w.isAuthoritative()) {
+                system.onCubeUnloadPending(cube.pos());
+            }
+        });
+    }
+
+    @Override
+    public boolean isStillWater(long x, long y, long z) {
+        return world.getBlockAt(x, y, z) == BlockType.WATER && world.isWaterSourceAt(x, y, z);
+    }
+
+    @Override
     public String getState(long x, long y, long z) {
         return world.getBlockStateAt(x, y, z);
     }

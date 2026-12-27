@@ -164,6 +164,7 @@ public class World {
     private final LeafDecaySystem leafDecay;
     private final com.stonebreak.world.growth.SaplingGrowthSystem saplingGrowth;
     private final com.stonebreak.world.growth.BlueberryBushGrowthSystem blueberryBushGrowth;
+    private final com.stonebreak.world.growth.KelpGrowthSystem kelpGrowth;
     private final com.stonebreak.blocks.cactus.CactusContactSystem cactusContact;
     private final com.stonebreak.blocks.palisade.SpikeContactSystem spikeContact;
 
@@ -461,6 +462,8 @@ public class World {
             new com.stonebreak.world.growth.WorldSaplingWorld(this), new java.util.Random());
         this.blueberryBushGrowth = new com.stonebreak.world.growth.BlueberryBushGrowthSystem(
             new com.stonebreak.world.growth.WorldSaplingWorld(this), new java.util.Random());
+        this.kelpGrowth = new com.stonebreak.world.growth.KelpGrowthSystem(
+            new com.stonebreak.world.growth.WorldSaplingWorld(this), new java.util.Random());
         this.cactusContact = new com.stonebreak.blocks.cactus.CactusContactSystem(this);
         this.spikeContact = new com.stonebreak.blocks.palisade.SpikeContactSystem(this);
         this.fastLod = new FastLodLifecycle(config, this::terrain);
@@ -674,6 +677,7 @@ public class World {
             leafDecay.onCubeInstalled(cube);
             saplingGrowth.onCubeInstalled(cube);
             blueberryBushGrowth.onCubeInstalled(cube);
+            kelpGrowth.onCubeInstalled(cube);
             campfireRegistry.onCubeInstalled(cube);
         }
         furnaceRegistry.onCubeInstalled(cube);
@@ -750,6 +754,7 @@ public class World {
             leafDecay.onCubeUnloaded(cube);
             saplingGrowth.onCubeUnloaded(cube);
             blueberryBushGrowth.onCubeUnloaded(cube);
+            kelpGrowth.onCubeUnloaded(cube);
             campfireRegistry.onCubeUnloaded(cube);
         }
         furnaceRegistry.onCubeUnloaded(cube);
@@ -928,6 +933,7 @@ public class World {
         leafDecay.tick(deltaTime);
         saplingGrowth.tick(deltaTime);
         blueberryBushGrowth.tick(deltaTime);
+        kelpGrowth.tick(deltaTime);
         cactusContact.tick(deltaTime);
         spikeContact.tick(deltaTime);
         furnaceRegistry.tick(this, deltaTime);
@@ -1232,9 +1238,9 @@ public class World {
                 || (blockType != BlockType.AIR && (mode == Mode.SERVER || isPlayerModification))) {
             ensureCube(x >> 5, y >> 5, z >> 5);
         }
-        // Seaweed stands in water: taking it out leaves the water. The edit still goes out as the break it is.
+        // A water plant stands in water: taking it out leaves the water. The edit still goes out as the break it is.
         BlockType requested = blockType;
-        if (blockType == BlockType.AIR && getBlockAt(x, y, z) == BlockType.SEAWEED) {
+        if (blockType == BlockType.AIR && getBlockAt(x, y, z).growsInWater()) {
             blockType = BlockType.WATER;
         }
         int prevId = voxels.set(x, y, z, blockType.getId());
@@ -1256,6 +1262,7 @@ public class World {
             leafDecay.onBlockChanged(x, y, z, previous, blockType);
             saplingGrowth.onBlockChanged(x, y, z, previous, blockType);
             blueberryBushGrowth.onBlockChanged(x, y, z, previous, blockType);
+            kelpGrowth.onBlockChanged(x, y, z, previous, blockType);
         }
         if (placementState != null && !placementState.isEmpty()) {
             setBlockStateAt(x, y, z, placementState);
@@ -1276,7 +1283,7 @@ public class World {
             }
         }
         if (isAuthoritative()) {
-            com.stonebreak.blocks.seaweed.Seaweed.popLoose(this, x, y, z);
+            com.stonebreak.blocks.waterplants.WaterPlants.popLoose(this, x, y, z);
         }
 
         if (isPlayerModification && small) {
@@ -1484,11 +1491,11 @@ public class World {
 
     /**
      * The water value at a position in the game vocabulary ({@link ChunkWaterLayer}: 0 source, 1..7 flowing,
-     * 8 falling, RIVER + octant), or -1 when the cell is not loaded water. Seaweed's cell is a source.
+     * 8 falling, RIVER + octant), or -1 when the cell is not loaded water. A water plant's cell is a source.
      */
     public int getWaterValueAt(long x, long y, long z) {
         int id = getBlockIdAt(x, y, z);
-        if (id == BlockType.SEAWEED.getId()) {
+        if (id == BlockType.SEAWEED.getId() || id == BlockType.KELP.getId()) {
             return ChunkWaterLayer.SOURCE;
         }
         if (id != BlockType.WATER.getId()) {
@@ -1525,7 +1532,7 @@ public class World {
         return waterValue >= 0 && ChunkWaterLayer.isRiver(waterValue) ? ChunkWaterLayer.octant(waterValue) : -1;
     }
 
-    /** True when the cell is a water source (seaweed's included). */
+    /** True when the cell is a water source (a water plant's included). */
     public boolean isWaterSourceAt(long x, long y, long z) {
         return getWaterLevelAt(x, y, z) == ChunkWaterLayer.SOURCE;
     }
@@ -1780,6 +1787,11 @@ public class World {
     /** Blueberry bush stages and harvesting (authoritative worlds drive it). */
     public com.stonebreak.world.growth.BlueberryBushGrowthSystem getBlueberryBushGrowth() {
         return blueberryBushGrowth;
+    }
+
+    /** Kelp growing towards the surface (authoritative worlds drive it). */
+    public com.stonebreak.world.growth.KelpGrowthSystem getKelpGrowth() {
+        return kelpGrowth;
     }
 
     /** The recent one-off sounds this world's mobs can hear (#321); never null. */
