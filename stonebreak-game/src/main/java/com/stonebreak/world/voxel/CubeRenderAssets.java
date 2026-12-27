@@ -588,13 +588,15 @@ public final class CubeRenderAssets {
     /** Model quads of a stamp (see the class comment for the cull rules). */
     static List<ModelQuad> quads(BlockStamp stamp, BlockType type, boolean translucent) {
         int flags = translucent ? CubeWorld.MODEL_TRANSLUCENT : type.isTransparent() ? CubeWorld.MODEL_CUTOUT : 0;
-        boolean cross = type.isFlower() || type.name().endsWith("SAPLING") || type.growsInWater();
+        boolean cross = type.isFlower() || type.name().endsWith("SAPLING") || type.growsInWater()
+            || type == BlockType.WHEAT_CROP;
         List<ModelQuad> out = new ArrayList<>();
         for (int face = 0; face < 6; face++) {
             if (stamp.faces() != null && stamp.faces()[face] != null) {
                 // The half sides of a slab or wall: the half beside them may be the open one, so no neighbour is
-                // trusted to hide them (two partial blocks would each take the other for a whole one).
-                boolean always = cross || (type.isPartialBlock() && !stamp.occludesFace()[face]);
+                // trusted to hide them (two partial blocks would each take the other for a whole one). The same goes
+                // for the sides of tilled dirt, which stands higher than a slab beside it.
+                boolean always = cross || ((type.isPartialBlock() || type == BlockType.TILLED_DIRT) && !stamp.occludesFace()[face]);
                 appendQuads(out, stamp.faces()[face], always ? CubeWorld.CULL_NEVER : face, flags, 1f);
             }
             if (stamp.interior() != null && stamp.interior()[face] != null) {
@@ -610,6 +612,9 @@ public final class CubeRenderAssets {
                     }
                 }
             }
+        }
+        if (type == BlockType.WHEAT_CROP) {
+            return PlantSway.mark(out, PlantSway.Bend.WIND);
         }
         return type == BlockType.LIMESTONE_STALAGMITE ? openSpireAxis(out) : out;
     }

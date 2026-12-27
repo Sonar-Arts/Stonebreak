@@ -34,8 +34,8 @@ public interface SaplingWorld {
     default void attach(SaplingGrowthSystem system) {
     }
 
-    /** Called once by the blueberry bush system it serves (adapters register world hooks here). */
-    default void attach(BlueberryBushGrowthSystem system) {
+    /** Called once by the bush or wheat system it serves (adapters register world hooks here). */
+    default void attach(StagedPlantGrowth system) {
     }
 
     /** Called once by the kelp system it serves (adapters register world hooks here). */

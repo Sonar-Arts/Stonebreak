@@ -67,15 +67,18 @@ public class BlockPlacer {
 
         // Items that place a block they are not themselves: the torch item
         // places the torch block (with a state derived from the clicked face),
-        // and a blueberry plants a blueberry bush.
+        // a blueberry plants a blueberry bush, and wheat seeds plant wheat.
         boolean placingTorch = com.stonebreak.blocks.torch.TorchBlock.isTorchItem(selectedItem.getItem());
         boolean plantingBerry = BlueberryBushPlanting.isBerryItem(selectedItem.getItem());
 
-        if (!placingTorch && !plantingBerry && !selectedItem.isPlaceable()) return;
+        boolean plantingWheat = selectedItem.getItem() == ItemType.WHEAT_SEEDS;
+
+        if (!placingTorch && !plantingBerry && !plantingWheat && !selectedItem.isPlaceable()) return;
 
         BlockType selectedBlockType = placingTorch
                 ? com.stonebreak.blocks.torch.TorchBlock.block()
-                : plantingBerry ? BlockType.BLUEBERRY_BUSH : selectedItem.asBlockType();
+                : plantingBerry ? BlockType.BLUEBERRY_BUSH
+                : plantingWheat ? BlockType.WHEAT_CROP : selectedItem.asBlockType();
         if (selectedBlockType == null) return;
 
         Vector3i hitBlockPos = raycastEngine.raycastForPlacement();
@@ -129,6 +132,10 @@ public class BlockPlacer {
         if (selectedBlockType == BlockType.BLUEBERRY_BUSH) {
             if (blockAtPos == BlockType.WATER) return;
             placementState = BlueberryBushPlanting.PLANTED_STATE;
+        }
+        // Wheat: shows its first stage at once; the server's growth system starts it there too.
+        if (selectedBlockType == BlockType.WHEAT_CROP) {
+            placementState = com.stonebreak.blocks.farming.WheatStage.SPROUT.toStateString();
         }
         // Stalagmite: clicking the underside of a block hangs it from that ceiling; either way
         // it faces the way the placer looks. Proposed in the packet like the torch's state,
@@ -312,9 +319,10 @@ public class BlockPlacer {
 
     /** The cell on the other side of the surface the player clicked, whatever it holds. */
     private Vector3i besideClickedSurface(Vector3i hitBlock) {
-        // A slab's or wall's surface can lie inside its cell: take the side the ray really hit, not the side of the
-        // whole cell it entered through.
-        if (world.getBlockAt(hitBlock.x, hitBlock.y, hitBlock.z).isPartialBlock()) {
+        // A slab's, wall's or tilled dirt's surface can lie inside its cell: take the side the ray really hit, not the
+        // side of the whole cell it entered through.
+        BlockType hitType = world.getBlockAt(hitBlock.x, hitBlock.y, hitBlock.z);
+        if (hitType.isPartialBlock() || hitType == BlockType.TILLED_DIRT) {
             Vector3i beside = raycastEngine.cellBesideHitSurface();
             if (beside != null) return beside;
         }

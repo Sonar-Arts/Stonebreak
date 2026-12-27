@@ -148,8 +148,9 @@ public final class ProtocolVersion {
      *  or the half a slab goes in, and BlockStateS2C may clear the state of either.
      *  50 = the Bass: EntityType gains BASS, whose spawn metadata is its length in blocks.
      *  51 = seaweed (block 112): breaking it leaves water, which the server's echo of the edit says.
-     *  52 = kelp (block 113), likewise. */
-    public static final int CURRENT = 52;
+     *  52 = kelp (block 113), likewise.
+     *  53 = tilled dirt and wheat (blocks 114 and 115): BlockToggleC2S on soil with a hoe in hand tills it. */
+    public static final int CURRENT = 53;
 
     private ProtocolVersion() {}
 }

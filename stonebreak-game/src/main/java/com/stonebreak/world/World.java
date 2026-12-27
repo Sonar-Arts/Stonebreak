@@ -165,6 +165,8 @@ public class World {
     private final com.stonebreak.world.growth.SaplingGrowthSystem saplingGrowth;
     private final com.stonebreak.world.growth.BlueberryBushGrowthSystem blueberryBushGrowth;
     private final com.stonebreak.world.growth.KelpGrowthSystem kelpGrowth;
+    private final com.stonebreak.world.growth.WheatGrowthSystem wheatGrowth;
+    private final com.stonebreak.world.growth.SoilHydration soilHydration;
     private final com.stonebreak.blocks.cactus.CactusContactSystem cactusContact;
     private final com.stonebreak.blocks.palisade.SpikeContactSystem spikeContact;
 
@@ -464,6 +466,10 @@ public class World {
             new com.stonebreak.world.growth.WorldSaplingWorld(this), new java.util.Random());
         this.kelpGrowth = new com.stonebreak.world.growth.KelpGrowthSystem(
             new com.stonebreak.world.growth.WorldSaplingWorld(this), new java.util.Random());
+        this.wheatGrowth = new com.stonebreak.world.growth.WheatGrowthSystem(
+            new com.stonebreak.world.growth.WorldSaplingWorld(this), new java.util.Random());
+        this.soilHydration = new com.stonebreak.world.growth.SoilHydration(
+            new com.stonebreak.world.growth.WorldSaplingWorld(this));
         this.cactusContact = new com.stonebreak.blocks.cactus.CactusContactSystem(this);
         this.spikeContact = new com.stonebreak.blocks.palisade.SpikeContactSystem(this);
         this.fastLod = new FastLodLifecycle(config, this::terrain);
@@ -678,6 +684,8 @@ public class World {
             saplingGrowth.onCubeInstalled(cube);
             blueberryBushGrowth.onCubeInstalled(cube);
             kelpGrowth.onCubeInstalled(cube);
+            wheatGrowth.onCubeInstalled(cube);
+            soilHydration.onCubeInstalled(cube);
             campfireRegistry.onCubeInstalled(cube);
         }
         furnaceRegistry.onCubeInstalled(cube);
@@ -755,6 +763,8 @@ public class World {
             saplingGrowth.onCubeUnloaded(cube);
             blueberryBushGrowth.onCubeUnloaded(cube);
             kelpGrowth.onCubeUnloaded(cube);
+            wheatGrowth.onCubeUnloaded(cube);
+            soilHydration.onCubeUnloaded(cube);
             campfireRegistry.onCubeUnloaded(cube);
         }
         furnaceRegistry.onCubeUnloaded(cube);
@@ -934,6 +944,8 @@ public class World {
         saplingGrowth.tick(deltaTime);
         blueberryBushGrowth.tick(deltaTime);
         kelpGrowth.tick(deltaTime);
+        soilHydration.tick(deltaTime);
+        wheatGrowth.tick(deltaTime);
         cactusContact.tick(deltaTime);
         spikeContact.tick(deltaTime);
         furnaceRegistry.tick(this, deltaTime);
@@ -1263,6 +1275,8 @@ public class World {
             saplingGrowth.onBlockChanged(x, y, z, previous, blockType);
             blueberryBushGrowth.onBlockChanged(x, y, z, previous, blockType);
             kelpGrowth.onBlockChanged(x, y, z, previous, blockType);
+            wheatGrowth.onBlockChanged(x, y, z, previous, blockType);
+            soilHydration.onBlockChanged(x, y, z, previous, blockType);
         }
         if (placementState != null && !placementState.isEmpty()) {
             setBlockStateAt(x, y, z, placementState);
@@ -1284,6 +1298,7 @@ public class World {
         }
         if (isAuthoritative()) {
             com.stonebreak.blocks.waterplants.WaterPlants.popLoose(this, x, y, z);
+            com.stonebreak.blocks.farming.Farmland.onBlockChanged(this, x, y, z);
         }
 
         if (isPlayerModification && small) {
@@ -1792,6 +1807,16 @@ public class World {
     /** Kelp growing towards the surface (authoritative worlds drive it). */
     public com.stonebreak.world.growth.KelpGrowthSystem getKelpGrowth() {
         return kelpGrowth;
+    }
+
+    /** Wheat growing to ripe (authoritative worlds drive it). */
+    public com.stonebreak.world.growth.WheatGrowthSystem getWheatGrowth() {
+        return wheatGrowth;
+    }
+
+    /** Which tilled dirt is watered (authoritative worlds drive it). */
+    public com.stonebreak.world.growth.SoilHydration getSoilHydration() {
+        return soilHydration;
     }
 
     /** The recent one-off sounds this world's mobs can hear (#321); never null. */

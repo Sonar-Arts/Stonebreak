@@ -130,6 +130,8 @@ public class BlockRenderer {
                 sizeX = b[3] - b[0];
                 sizeY = b[4] - b[1];
                 sizeZ = b[5] - b[2];
+            } else if (bt == com.stonebreak.blocks.BlockType.TILLED_DIRT) {
+                sizeY = bt.getCollisionHeight();
             } else if (bt.fillsHalf()) {
                 partialBoxes = java.util.List.of(com.stonebreak.blocks.slabs.HalfCell
                         .at(world, breakingBlock.x, breakingBlock.y, breakingBlock.z).breakBox(player.isBreakingHighHalf()));

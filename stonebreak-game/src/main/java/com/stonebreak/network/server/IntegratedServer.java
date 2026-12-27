@@ -237,6 +237,16 @@ public final class IntegratedServer {
             level.world().getBlueberryBushGrowth().setStageListener((x, y, z) ->
                 blockHandler.queueStateEcho(Math.toIntExact(x), Math.toIntExact(y), Math.toIntExact(z)));
         }
+        // Wheat growing a stage, the same way.
+        if (level.world().getWheatGrowth() != null) {
+            level.world().getWheatGrowth().setStageListener((x, y, z) ->
+                blockHandler.queueStateEcho(Math.toIntExact(x), Math.toIntExact(y), Math.toIntExact(z)));
+        }
+        // Tilled dirt getting wet or drying out, too.
+        if (level.world().getSoilHydration() != null) {
+            level.world().getSoilHydration().setStateListener((x, y, z) ->
+                blockHandler.queueStateEcho(Math.toIntExact(x), Math.toIntExact(y), Math.toIntExact(z)));
+        }
         // Campfire contents and camp data → BlockStateS2C, same dedup-at-source rule.
         level.world().getCampfireRegistry().setStateChangeListener((pos, state) ->
             blockHandler.queueStateEcho(pos.x(), pos.y(), pos.z()));

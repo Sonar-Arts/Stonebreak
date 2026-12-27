@@ -35,7 +35,7 @@ public final class WorldSaplingWorld implements SaplingWorld {
     }
 
     @Override
-    public void attach(BlueberryBushGrowthSystem system) {
+    public void attach(StagedPlantGrowth system) {
         world.addSaveHook((w, cube) -> {
             if (w.isAuthoritative()) {
                 system.onCubeUnloadPending(cube.pos());

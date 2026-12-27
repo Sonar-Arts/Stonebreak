@@ -43,7 +43,7 @@ uniform bool u_isUIElement;
 // all four corners, so every corner of a quad makes the same decision.
 uniform bool u_cullBackQuads;
 uniform vec3 u_viewPos; // render space, like fragPos
-// ── Plants that sway (seaweed, kelp) ───────────────────────────────────────────
+// ── Plants that sway (seaweed, kelp, wheat) ────────────────────────────────────
 // Seconds into the sway's cycle: every speed below is a whole number of turns in SWAY_CYCLE, so it wraps unseen.
 uniform float u_swayTime;
 const float SWAY_CYCLE = 60.0;   // WorldRenderer.SWAY_CYCLE
@@ -51,12 +51,30 @@ const float SWAY_MARK = 64.0;    // world.voxel.PlantSway: u = SWAY_MARK + 2 * b
 const float SWAY_REACH = 0.1;    // blocks a piece moves at the height where it meets the next
 const float TURN = 6.2831853;
 
+// Wheat (bend 3) leans before gusts that cross the field: one passes every 3 s and they come 8 blocks apart. It never
+// leans back past upright. All the plants at one block corner move together, each corner a little late or early.
+const vec2 WIND_DIR = vec2(0.94, 0.34);
+const float WIND_LULL = 0.02;    // blocks the tops lean between two gusts, and at the height of one
+const float WIND_GUST = 0.17;
+
+vec3 leanInWind(vec3 blockPos) {
+    vec2 corner = mod(floor(blockPos.xz + 0.01), 256.0);
+    float late = (fract(sin(dot(corner, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.9;
+    float p = TURN * (20.0 * u_swayTime / SWAY_CYCLE - dot(corner, vec2(30.0, 11.0)) / 256.0) - late;
+    float gust = 0.5 + 0.5 * sin(p + 0.45 * cos(p)); // goes down fast, comes up slowly
+    float lean = mix(WIND_LULL, WIND_GUST, gust) + 0.004 * sin(4.0 * p + 5.0 * late);
+    return vec3(WIND_DIR.x, 0.0, WIND_DIR.y) * lean;
+}
+
 // Bends a marked quad and takes the mark off its texture coordinate. `blockPos` is the vertex in blocks within its
 // 256-block region: whole turns per region keep the wave unbroken from one region to the next.
 vec3 swayPlant(inout vec2 uv, vec3 blockPos) {
     float bend = floor((uv.x - SWAY_MARK) * 0.5);
     uv.x -= SWAY_MARK + 2.0 * bend;
     bool top = uv.y < 0.5;       // v runs down the picture
+    if (bend > 2.5) {
+        return top ? leanInWind(blockPos) : vec3(0.0);
+    }
     // Rooted: fixed at the ground. Middle: both ends move alike. End of a tall plant: swings furthest.
     float reach = SWAY_REACH * (top ? (bend > 1.5 ? 1.7 : 1.0) : (bend < 0.5 ? 0.0 : 1.0));
     vec2 plant = floor(blockPos.xz);

@@ -246,6 +246,9 @@ final class WorldMouseHandler {
         } else if (targetedBlockType == BlockType.LIMESTONE_STALAGMITE
                 && StalagmiteInteraction.tryGrow(player, targetedBlockPos.x, targetedBlockPos.y, targetedBlockPos.z)) {
             // Watered with a full bucket: grew one size.
+        } else if (com.stonebreak.blocks.farming.HoeInteraction.tryTill(
+                player, targetedBlockPos.x, targetedBlockPos.y, targetedBlockPos.z)) {
+            // Tilled the soil with a hoe.
         } else if (targetedBlockType == BlockType.BLUEBERRY_BUSH
                 && BlueberryBushInteraction.tryHarvest(player, targetedBlockPos.x, targetedBlockPos.y, targetedBlockPos.z)) {
             // Picked a ripe bush: it goes back to Mature instead of breaking.

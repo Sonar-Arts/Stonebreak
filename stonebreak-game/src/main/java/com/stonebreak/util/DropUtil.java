@@ -371,6 +371,12 @@ public class DropUtil {
         if (!dropsInState(brokenBlock, brokenState)) {
             return;
         }
+        // Wheat broken before it is ripe gives its seed back; ripe wheat rolls its drop table below.
+        if (brokenBlock == BlockType.WHEAT_CROP && com.stonebreak.blocks.farming.WheatStage.parse(brokenState)
+                != com.stonebreak.blocks.farming.WheatStage.RIPE) {
+            createItemDrop(world, position, ItemType.WHEAT_SEEDS, 1, preferencePoint);
+            return;
+        }
         com.stonebreak.blocks.slabs.HalfCell halves = com.stonebreak.blocks.slabs.HalfCell.of(brokenBlock, brokenState);
         if (halves != null && halves.isFull()) {
             handleBlockBroken(world, position, halves.low(), null, toolItem, 0, preferencePoint);

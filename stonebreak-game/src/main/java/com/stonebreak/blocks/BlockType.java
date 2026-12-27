@@ -170,6 +170,11 @@ public final class BlockType implements Item, IBlockType {
     // Kelp: as seaweed, but it grows until just below the surface (world/growth/KelpGrowthSystem); worldgen plants
     // forests of it full-grown (native/src/features.cpp, SBW_KELP).
     public static final BlockType KELP = fromRegistry("stonebreak:kelp", "KELP");
+    // Tilled dirt: what a hoe makes of soil, 15/16 tall; the only ground wheat grows on (blocks/farming/Farmland).
+    public static final BlockType TILLED_DIRT = fromRegistry("stonebreak:tilled_dirt", "TILLED_DIRT");
+    // Planted wheat: one SBO state per growth stage (blocks/farming/WheatStage), grown by
+    // world/growth/WheatGrowthSystem; planted with the wheat seeds ITEM and sways in the wind (world.vert).
+    public static final BlockType WHEAT_CROP = fromRegistry("stonebreak:wheat_crop", "WHEAT_CROP");
     /** Cooks raw meat put on it; a goblin camp gathers round one (blocks.campfire). */
     public static final BlockType CAMPFIRE = fromRegistry("stonebreak:campfire", "CAMPFIRE");
     /** Twenty-seven slots of storage (blocks.container.ChestState). */
@@ -447,6 +452,9 @@ public final class BlockType implements Item, IBlockType {
         if (this == SNOW) {
             return Math.min(1.0f, Math.max(0.125f, layerCount * 0.125f));
         }
+        if (this == TILLED_DIRT) {
+            return 15f / 16f;
+        }
         return solid ? 1.0f : 0.0f;
     }
 
@@ -478,10 +486,10 @@ public final class BlockType implements Item, IBlockType {
 
     /**
      * True for the plants arrows, bolts and spells fly through rather than stop at: tall grass,
-     * flowers, dead and blueberry bushes, saplings, seaweed, kelp — cross-pane plants with no collision.
+     * flowers, dead and blueberry bushes, saplings, wheat, seaweed, kelp — cross-pane plants with no collision.
      */
     public boolean passesProjectiles() {
-        return isFlower() || this == BLUEBERRY_BUSH || this == OAK_SAPLING || this == ELM_SAPLING
+        return isFlower() || this == BLUEBERRY_BUSH || this == WHEAT_CROP || this == OAK_SAPLING || this == ELM_SAPLING
             || this == PINE_SAPLING || this == CYPRESS_SAPLING || this == DRY_OAK_SAPLING || growsInWater();
     }
 
@@ -563,7 +571,7 @@ public final class BlockType implements Item, IBlockType {
      * support tests use this predicate.
      */
     public boolean canHoldTorch() {
-        return solid && !isLeaves() && !isPartialBlock() && this != OAK_DOOR;
+        return solid && !isLeaves() && !isPartialBlock() && this != OAK_DOOR && this != TILLED_DIRT;
     }
 
     @Override

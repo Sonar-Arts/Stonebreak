@@ -27,7 +27,7 @@ public final class FlowBlockInteraction {
 
     public static boolean isFragile(BlockType blockType) {
         return blockType != null
-                && (blockType.isFlower() || com.stonebreak.blocks.torch.TorchBlock.isTorch(blockType));
+                && (blockType.isFlower() || blockType == BlockType.WHEAT_CROP || com.stonebreak.blocks.torch.TorchBlock.isTorch(blockType));
     }
 
     public static void dropFragile(World world, long x, long y, long z, BlockType blockType) {
@@ -35,18 +35,8 @@ public final class FlowBlockInteraction {
             return;
         }
         org.joml.Vector3d dropPosition = new org.joml.Vector3d(x + 0.5, y + 0.1, z + 0.5);
-        if (com.stonebreak.blocks.torch.TorchBlock.isTorch(blockType)) {
-            // The torch drops its ITEM (SBO drops table), not the placed block.
-            DropUtil.handleBlockBroken(world, dropPosition, blockType);
-            return;
-        }
-        if (blockType == BlockType.BLUEBERRY_BUSH) {
-            // Same rule as a player break: berries (its drops table) only when ripe, else nothing.
-            // The water has not replaced the bush yet, so its state is still readable.
-            DropUtil.handleBlockBroken(world, dropPosition, blockType, world.getBlockStateAt(x, y, z),
-                    null, 0, null);
-            return;
-        }
-        DropUtil.createBlockDrop(world, dropPosition, blockType);
+        // Same rule as a break by hand: a torch gives its item, wild grass at most a seed, and a bush or wheat what its
+        // ripeness allows. The water has not replaced the plant yet, so its state is still readable.
+        DropUtil.handleBlockBroken(world, dropPosition, blockType, world.getBlockStateAt(x, y, z), null, 0, null);
     }
 }

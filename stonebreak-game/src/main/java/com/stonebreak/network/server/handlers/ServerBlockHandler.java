@@ -273,7 +273,7 @@ public final class ServerBlockHandler {
     /**
      * {@link #conflictsWithServerCell(BlockChangeC2S, BlockType, BlockType)}, and a break of a whole cell that
      * holds two different slabs or walls: the client saw one alone, and must not take the other with it. A water plant
-     * set where it cannot grow is refused the same way.
+     * or wheat set where it cannot grow is refused the same way.
      */
     private static boolean conflictsWithServerCell(World world, BlockChangeC2S c, BlockType incoming,
                                                    BlockType serverPrev) {
@@ -283,6 +283,10 @@ public final class ServerBlockHandler {
         if (incoming.growsInWater()
                 && !com.stonebreak.blocks.waterplants.WaterPlants.canPlantAt(world, incoming, c.x(), c.y(), c.z())) {
             return true; // no longer (or never) a place it grows: refused before anything is taken
+        }
+        if (incoming == BlockType.WHEAT_CROP
+                && !com.stonebreak.blocks.farming.Farmland.canPlantAt(world, c.x(), c.y(), c.z())) {
+            return true; // likewise
         }
         HalfCell halves = incoming == BlockType.AIR ? HalfCell.at(world, c.x(), c.y(), c.z()) : null;
         return halves != null && !halves.breaksWhole();
@@ -633,11 +637,14 @@ public final class ServerBlockHandler {
             // A blueberry plants the bush; a held bush block places itself.
             return takeItemOrBlock(sp, ItemType.BLUEBERRY, incoming);
         }
+        if (incoming == BlockType.WHEAT_CROP) {
+            return takeItemOrBlock(sp, ItemType.WHEAT_SEEDS, incoming); // likewise wheat and its seeds
+        }
         return takeOne(sp, incoming.getId());
     }
 
     /**
-     * Debit for a block that an ITEM with a different id also places (torch, blueberry): a stack
+     * Debit for a block that an ITEM with a different id also places (torch, blueberry, wheat seeds): a stack
      * may hold either id. Whichever id the selected slot holds goes first — the stack the
      * client's placer spent (and auto-switches); the other id only when that one is not held.
      */
@@ -1079,6 +1086,13 @@ public final class ServerBlockHandler {
         BlockType target = world.getBlockAt(t.x(), t.y(), t.z());
         if (target == BlockType.LIMESTONE_STALAGMITE) {
             growStalagmite(sp, world, t.x(), t.y(), t.z(), ctx);
+            return;
+        }
+        // A hoe in hand: the toggle intent tills the soil. The editor's client played the sound already.
+        if (com.stonebreak.blocks.farming.Farmland.isHoe(ItemType.getById(sp.inventory().heldItemId()))
+                && com.stonebreak.blocks.farming.Farmland.till(world, t.x(), t.y(), t.z())) {
+            ServerSounds.sendNear(ctx, SoundEventS2C.block(BlockType.TILLED_DIRT.getId(), SoundData.EVENT_BREAK,
+                    t.x() + 0.5f, t.y() + 0.5f, t.z() + 0.5f), sp);
             return;
         }
         // Blueberry bush: the toggle intent picks a ripe bush. The growth system sets it back

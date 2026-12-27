@@ -349,8 +349,9 @@ public final class WorldPhysics implements AutoCloseable {
         int shot = block.passesProjectiles() ? 0 : SHOT;
         int id;
         if (h > 0f) {
+            // Tilled dirt is a little low but a wall all the same: partial would let a body walk up it.
             id = shapeId(new float[]{0, 0, 0, 1, Math.min(h, 1f), 1}, SOLID | PICK | tree,
-                h < 1f ? PhysicsWorld.SHAPE_PARTIAL : 0);
+                h < 1f && block != BlockType.TILLED_DIRT ? PhysicsWorld.SHAPE_PARTIAL : 0);
         } else {
             id = shapeId(unitCell(), PICK | shot | tree, 0);
         }

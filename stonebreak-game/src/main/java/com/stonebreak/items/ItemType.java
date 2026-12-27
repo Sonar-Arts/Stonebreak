@@ -69,6 +69,11 @@ public final class ItemType implements Item {
     public static final ItemType STONE_SHOVEL = fromRegistry("stonebreak:stone_shovel", "STONE_SHOVEL");
     public static final ItemType STONE_PICKAXE = fromRegistry("stonebreak:stone_pickaxe", "STONE_PICKAXE");
     public static final ItemType STONE_AXE = fromRegistry("stonebreak:stone_axe", "STONE_AXE");
+    /** Hoes till soil (blocks.farming.Farmland); wheat seeds plant wheat on it, which gives wheat and more seeds. */
+    public static final ItemType WOODEN_HOE = fromRegistry("stonebreak:wooden_hoe", "WOODEN_HOE");
+    public static final ItemType STONE_HOE = fromRegistry("stonebreak:stone_hoe", "STONE_HOE");
+    public static final ItemType WHEAT_SEEDS = fromRegistry("stonebreak:wheat_seeds", "WHEAT_SEEDS");
+    public static final ItemType WHEAT = fromRegistry("stonebreak:wheat", "WHEAT");
     public static final ItemType SWORD = fromRegistry("stonebreak:sword", "SWORD");
     public static final ItemType WAR_AXE = fromRegistry("stonebreak:war_axe", "WAR_AXE");
     public static final ItemType WOODEN_SHOVEL = fromRegistry("stonebreak:wooden_shovel", "WOODEN_SHOVEL");

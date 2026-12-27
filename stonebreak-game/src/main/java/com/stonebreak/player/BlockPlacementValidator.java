@@ -83,6 +83,12 @@ public class BlockPlacementValidator implements IBlockPlacementService {
             return false;
         }
 
+        // Wheat is planted on tilled dirt only, never in water (the server checks this too).
+        if (blockType == BlockType.WHEAT_CROP
+                && !com.stonebreak.blocks.farming.Farmland.canPlantAt(world, blockPos.x, blockPos.y, blockPos.z)) {
+            return false;
+        }
+
         // Seaweed and kelp grow from a soft floor, under water (the server checks this too).
         if (blockType.growsInWater()
                 && !com.stonebreak.blocks.waterplants.WaterPlants.canPlantAt(world, blockType, blockPos.x, blockPos.y, blockPos.z)) {

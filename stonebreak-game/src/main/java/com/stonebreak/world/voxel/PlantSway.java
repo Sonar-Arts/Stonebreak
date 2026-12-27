@@ -23,7 +23,9 @@ final class PlantSway {
         /** Between two others. */
         MIDDLE,
         /** The end of a taller plant: moves furthest. */
-        END
+        END,
+        /** Wheat: fixed in the ground and leaning before the gusts that cross the field, not with the water. */
+        WIND
     }
 
     private PlantSway() {
