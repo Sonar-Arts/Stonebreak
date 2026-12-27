@@ -74,6 +74,12 @@ public class DireVulture extends LivingEntity implements Rideable {
         this.mobAI = new MobAI(this, steering, hunt);
     }
 
+    /** The box is the body; the spread wings reach well past it. */
+    @Override
+    public float limbReach() {
+        return 2f;
+    }
+
     /** The nest it hunts for; null for one spawned by command. */
     public void setHome(VultureHome home) {
         this.home = home;
