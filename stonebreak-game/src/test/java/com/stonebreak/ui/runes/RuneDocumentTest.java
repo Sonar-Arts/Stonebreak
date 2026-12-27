@@ -2,7 +2,7 @@ package com.stonebreak.ui.runes;
 
 import com.openmason.engine.format.omui.UiValue;
 import com.openmason.engine.format.sbui.SbuiArchive;
-import com.openmason.engine.ui.cenda.CendaLua;
+import com.openmason.engine.ui.paint.MasonPaint;
 import com.openmason.engine.ui.data.CallSite;
 import com.openmason.engine.ui.data.UiScope;
 import com.openmason.engine.ui.runtime.paint.UiDocumentView;
@@ -48,9 +48,9 @@ class RuneDocumentTest {
 
     @Test
     void aSpellingWrittenThroughTheDocumentFillsItsSlot() throws Exception {
-        if (!CendaLua.isAvailable()) {
-            assumeTrue(Boolean.getBoolean("ui.script.allowMissingNative"), "Cenda Lua host unavailable");
-            throw new AssertionError("Cenda Lua host unavailable (scripts/openmason-local.sh)");
+        if (!MasonPaint.isAvailable()) {
+            assumeTrue(Boolean.getBoolean("ui.script.allowMissingNative"), "the native UI library is not built");
+            throw new AssertionError("the native UI library is not built (scripts/openmason-local.sh)");
         }
         SbuiArchive sbui = GameUiDocuments.readScreen("runes");
         RunePouch pouch = new RunePouch();
@@ -93,9 +93,9 @@ class RuneDocumentTest {
      */
     @Test
     void aCantripPickedFromTheDropDownReplacesIt() throws Exception {
-        if (!CendaLua.isAvailable()) {
-            assumeTrue(Boolean.getBoolean("ui.script.allowMissingNative"), "Cenda Lua host unavailable");
-            throw new AssertionError("Cenda Lua host unavailable (scripts/openmason-local.sh)");
+        if (!MasonPaint.isAvailable()) {
+            assumeTrue(Boolean.getBoolean("ui.script.allowMissingNative"), "the native UI library is not built");
+            throw new AssertionError("the native UI library is not built (scripts/openmason-local.sh)");
         }
         SbuiArchive sbui = GameUiDocuments.readScreen("runes");
         RunePouch pouch = new RunePouch();

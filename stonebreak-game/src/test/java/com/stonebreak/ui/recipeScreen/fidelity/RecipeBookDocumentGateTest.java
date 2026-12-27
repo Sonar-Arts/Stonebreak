@@ -35,8 +35,8 @@ class RecipeBookDocumentGateTest {
     void refreezeTheBaselines() throws Exception {
         org.junit.jupiter.api.Assumptions.assumeTrue(Boolean.getBoolean("stonebreak.ui.recipebook.refreeze"),
             "opt-in re-freeze");
-        org.junit.jupiter.api.Assumptions.assumeTrue(com.openmason.engine.ui.cenda.CendaLua.isAvailable(),
-            "Cenda Lua host unavailable");
+        org.junit.jupiter.api.Assumptions.assumeTrue(com.openmason.engine.ui.paint.MasonPaint.isAvailable(),
+            "the native UI library is not built");
         FrozenCaptures.forTests("recipe-book").record(RecipeBookFixtures.cases(), DocumentRecipeBookCapture.shipped());
     }
 }

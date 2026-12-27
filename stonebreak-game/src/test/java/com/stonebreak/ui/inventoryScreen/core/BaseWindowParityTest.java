@@ -1,6 +1,6 @@
 package com.stonebreak.ui.inventoryScreen.core;
 
-import com.openmason.engine.ui.cenda.CendaLua;
+import com.openmason.engine.ui.paint.MasonPaint;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
 import com.stonebreak.ui.characterScreen.CharacterScreen;
@@ -62,7 +62,7 @@ class BaseWindowParityTest {
 
     @Test
     void theSharedWindowIsPixelIdenticalOnBothTabs() throws Exception {
-        assumeTrue(CendaLua.isAvailable(), "Cenda Lua host unavailable");
+        assumeTrue(MasonPaint.isAvailable(), "the native UI library is not built");
         List<String> problems = new ArrayList<>();
         for (int[] vp : VIEWPORTS) {
             int w = vp[0];

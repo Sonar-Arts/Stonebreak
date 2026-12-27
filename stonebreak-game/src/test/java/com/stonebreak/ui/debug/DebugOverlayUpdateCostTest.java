@@ -1,6 +1,6 @@
 package com.stonebreak.ui.debug;
 
-import com.openmason.engine.ui.cenda.CendaLua;
+import com.openmason.engine.ui.paint.MasonPaint;
 import com.openmason.engine.ui.runtime.UiDocumentInstance;
 import com.stonebreak.ui.DebugOverlay;
 import com.stonebreak.ui.fidelity.DocumentStage;
@@ -35,7 +35,7 @@ class DebugOverlayUpdateCostTest {
 
     @Test
     void republishingNeverRelaysOut() throws Exception {
-        assumeTrue(CendaLua.isAvailable(), "Cenda Lua host unavailable");
+        assumeTrue(MasonPaint.isAvailable(), "the native UI library is not built");
         // as DebugOverlay.sync does: the cards are published before the document opens, so its first (cold)
         // layout builds them; the ticks after it only place cards (translate: visual) and change numbers
         try (DocumentStage stage = new DocumentStage(GameUiDocuments.readScreen(DebugOverlay.DOCUMENT_ID), W, H, 1f,

@@ -1,6 +1,6 @@
 package com.stonebreak.ui.runtime;
 
-import com.openmason.engine.ui.cenda.CendaLua;
+import com.openmason.engine.ui.paint.MasonPaint;
 import com.openmason.engine.format.omui.OmuiArchive;
 import com.openmason.engine.format.omui.OmuiReader;
 import com.openmason.engine.format.omui.UiValue;
@@ -65,9 +65,9 @@ class GraphScreenGameTest {
 
     @Test
     void theGraphSampleRunsFromItsDerivedLuaOnTheGameHost() throws Exception {
-        if (!CendaLua.isAvailable()) {
-            assumeTrue(Boolean.getBoolean("ui.script.allowMissingNative"), "Cenda Lua host unavailable");
-            throw new AssertionError("Cenda Lua host unavailable (the Open Mason engine-core jar has no Cenda library for this platform: scripts/openmason-local.sh): "
+        if (!MasonPaint.isAvailable()) {
+            assumeTrue(Boolean.getBoolean("ui.script.allowMissingNative"), "the native UI library is not built");
+            throw new AssertionError("the native UI library is not built (the Open Mason engine-core jar has no Cenda library for this platform: scripts/openmason-local.sh): "
                 + com.openmason.engine.ui.script.UiNativeHealth.check().problems());
         }
         assumeTrue(Files.exists(SAMPLE), "engine sample missing: " + SAMPLE.toAbsolutePath());
@@ -85,7 +85,7 @@ class GraphScreenGameTest {
         UiDocumentInstance ui = UiDocumentInstance.instantiate(sbui.source(), UiRuntimeContext.basic().withSource(assets));
         ui.setMetrics(UiMetrics.of(800, 600, 1));
         ui.update();
-        UiDocumentView view = new UiDocumentView(ui, new UiPainter(UiPaintHost.NONE, null));
+        UiDocumentView view = new UiDocumentView(ui, new UiPainter(UiPaintHost.NONE));
         boolean[] closed = {false};
         try {
             UiScriptRuntime scripts = GameUiDocuments.scripts(view, game.host(), null,

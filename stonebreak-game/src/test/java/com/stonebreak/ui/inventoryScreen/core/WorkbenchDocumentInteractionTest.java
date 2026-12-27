@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-import com.openmason.engine.ui.cenda.CendaLua;
+import com.openmason.engine.ui.paint.MasonPaint;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.ui.fidelity.UiRaster;
@@ -89,9 +89,9 @@ class WorkbenchDocumentInteractionTest {
 
     @Test
     void theDocumentAndTheLegacyScreenReachTheSameStateAfterEveryStep() throws Exception {
-        if (!CendaLua.isAvailable()) {
-            assumeTrue(Boolean.getBoolean("ui.script.allowMissingNative"), "Cenda Lua host unavailable");
-            throw new AssertionError("Cenda Lua host unavailable (the Open Mason engine-core jar has no Cenda library for this platform: scripts/openmason-local.sh)");
+        if (!MasonPaint.isAvailable()) {
+            assumeTrue(Boolean.getBoolean("ui.script.allowMissingNative"), "the native UI library is not built");
+            throw new AssertionError("the native UI library is not built (the Open Mason engine-core jar has no Cenda library for this platform: scripts/openmason-local.sh)");
         }
         WorkbenchFixtures.Table legacyTable = table();
         WorkbenchInputManager[] in = new WorkbenchInputManager[1];
@@ -144,7 +144,7 @@ class WorkbenchDocumentInteractionTest {
 
     @Test
     void theRecipesButtonOpensTheRecipeBookOnlyWithAnEmptyHand() throws Exception {
-        assumeTrue(CendaLua.isAvailable(), "Cenda Lua host unavailable");
+        assumeTrue(MasonPaint.isAvailable(), "the native UI library is not built");
         try (DocumentWorkbenchCapture.Stage doc = new DocumentWorkbenchCapture.Stage(
                 GameUiDocuments.readScreen(WorkbenchScreen.DOCUMENT_ID), W, H, 1f, table())) {
             String before = state(doc.table, doc.input);
