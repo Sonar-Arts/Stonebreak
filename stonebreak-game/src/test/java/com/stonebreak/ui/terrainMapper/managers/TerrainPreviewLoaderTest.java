@@ -1,12 +1,10 @@
 package com.stonebreak.ui.terrainMapper.managers;
 
+import com.openmason.engine.ui.paint.PixelFormat;
 import com.stonebreak.ui.terrainMapper.visualization.NoiseVisualizer;
 import com.stonebreak.ui.terrainMapper.visualization.VisualizerRegistry;
 import com.stonebreak.world.generation.diffusion.TileRequestCancelledException;
-import io.github.humbleui.skija.ColorAlphaType;
-import io.github.humbleui.skija.ColorType;
-import io.github.humbleui.skija.Image;
-import io.github.humbleui.skija.ImageInfo;
+import com.openmason.engine.ui.paint.Image;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -90,8 +88,7 @@ class TerrainPreviewLoaderTest {
         // A 1x1 opaque texel and one raw sample. `PreviewSnapshot.raw` is the pre-normalize
         // float samples, not the packed bytes — nothing here reads either, this test is
         // about which request a snapshot carries and when the loader publishes it.
-        ImageInfo info = new ImageInfo(1, 1, ColorType.RGBA_8888, ColorAlphaType.OPAQUE, null);
-        Image field = Image.makeRasterFromBytes(info, new byte[]{0, 0, 0, (byte) 255}, 4);
+        Image field = Image.makeRaster(1, 1, PixelFormat.RGBA_OPAQUE, new byte[]{0, 0, 0, (byte) 255}, 4);
         return new PreviewSnapshot(request, field, new float[]{400f}, 1, 1, complete);
     }
 

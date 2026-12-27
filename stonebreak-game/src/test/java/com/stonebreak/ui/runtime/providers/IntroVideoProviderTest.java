@@ -1,9 +1,8 @@
 package com.stonebreak.ui.runtime.providers;
 
+import com.openmason.engine.ui.paint.MasonPaint;
 import com.openmason.engine.ui.runtime.UiRect;
 import com.stonebreak.ui.startupIntro.IntroVideo;
-import io.github.humbleui.skija.Bitmap;
-import io.github.humbleui.skija.Surface;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -56,19 +55,15 @@ class IntroVideoProviderTest {
 
     /** Draws the provider over a {@code w}x{@code h} raster; returns {r,g,b} at the given pixels. */
     private static int[][] draw(IntroVideo film, int w, int h, int[][] at) {
-        try (Surface surface = Surface.makeRasterN32Premul(w, h)) {
-            surface.getCanvas().clear(0xFF00FF00); // green: shows anything the provider failed to cover
-            new IntroVideoProvider(() -> film).draw(surface.getCanvas(), null, new UiRect(0, 0, w, h), 1f);
-            try (Bitmap bmp = new Bitmap()) {
-                bmp.allocN32Pixels(w, h);
-                surface.readPixels(bmp, 0, 0);
-                int[][] out = new int[at.length][];
-                for (int i = 0; i < at.length; i++) {
-                    int c = bmp.getColor(at[i][0], at[i][1]);
-                    out[i] = new int[]{(c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF};
-                }
-                return out;
+        try (MasonPaint.Surface surface = MasonPaint.Surface.raster(w, h)) {
+            surface.clear(0xFF00FF00); // green: shows anything the provider failed to cover
+            new IntroVideoProvider(() -> film).draw(surface.canvas(), null, new UiRect(0, 0, w, h), 1f);
+            int[][] out = new int[at.length][];
+            for (int i = 0; i < at.length; i++) {
+                int c = surface.colorAt(at[i][0], at[i][1]);
+                out[i] = new int[]{(c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF};
             }
+            return out;
         }
     }
 

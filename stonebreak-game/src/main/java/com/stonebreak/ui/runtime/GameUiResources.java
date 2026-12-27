@@ -1,8 +1,6 @@
 package com.stonebreak.ui.runtime;
 
-import io.github.humbleui.skija.Data;
-import io.github.humbleui.skija.FontMgr;
-import io.github.humbleui.skija.Typeface;
+import com.openmason.engine.ui.paint.Typeface;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -26,7 +24,7 @@ public final class GameUiResources {
             if (in == null) {
                 throw new IOException("Missing game font " + TYPEFACE_RESOURCE);
             }
-            return FontMgr.getDefault().makeFromData(Data.makeFromBytes(in.readAllBytes()));
+            return Typeface.makeFromData(in.readAllBytes());
         }
     }
 }

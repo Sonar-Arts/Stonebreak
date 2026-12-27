@@ -3,7 +3,7 @@ package com.stonebreak.ui.terrainMapper.managers;
 import com.stonebreak.world.generation.diffusion.tgmpipe.TGMPipe;
 import com.stonebreak.world.generation.diffusion.TGMPipeException;
 import com.stonebreak.world.generation.diffusion.TileRequestCancelledException;
-import io.github.humbleui.skija.Image;
+import com.openmason.engine.ui.paint.Image;
 
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;

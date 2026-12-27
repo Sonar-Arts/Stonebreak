@@ -11,9 +11,7 @@ import com.stonebreak.battle.api.StatusView;
 import com.stonebreak.battle.api.TelegraphView;
 import com.openmason.engine.format.omui.UiValue;
 import com.openmason.engine.ui.masonry.MStyle;
-import io.github.humbleui.skija.Data;
-import io.github.humbleui.skija.EncoderPNG;
-import io.github.humbleui.skija.Image;
+import com.openmason.engine.ui.paint.Image;
 import com.openmason.engine.ui.masonry.MPainter;
 import org.junit.jupiter.api.Test;
 
@@ -403,9 +401,7 @@ class FocusBattleHudRenderTest {
                     if (out != null && !out.isBlank()) {
                         Path dir = Files.createDirectories(Path.of(out));
                         String name = e.getKey() + "_" + size[1] + (background == DARK ? "_dark" : "_snow") + ".png";
-                        try (Image image = Image.makeRasterFromBitmap(fx.bitmap); Data png = EncoderPNG.encode(image)) {
-                            Files.write(dir.resolve(name), png.getBytes());
-                        }
+                        fx.writePng(dir.resolve(name));
                     }
                 }
             }

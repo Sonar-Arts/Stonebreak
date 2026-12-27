@@ -11,8 +11,8 @@ import com.openmason.engine.ui.masonry.MPipRow;
 import com.openmason.engine.ui.masonry.MStyle;
 import com.openmason.engine.ui.masonry.MasonryUI;
 import com.stonebreak.ui.focusBattle.BattlePalette;
-import io.github.humbleui.skija.Canvas;
-import io.github.humbleui.skija.Font;
+import com.openmason.engine.ui.paint.Canvas;
+import com.openmason.engine.ui.paint.Font;
 import org.joml.Matrix4fc;
 
 /**

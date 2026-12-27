@@ -271,7 +271,7 @@ public final class FocusBattleScreen {
      * fight is undecided).
      */
     public void paintPiece(String piece, com.openmason.engine.ui.masonry.MasonryUI ui,
-                           io.github.humbleui.skija.Canvas canvas, int w, int h, float[] rect, float[] submenu) {
+                           com.openmason.engine.ui.paint.Canvas canvas, int w, int h, float[] rect, float[] submenu) {
         if (view == null || canvas == null) return;
         float uiScale = Settings.getInstance().getUiScale();
         float s = FocusBattleLayout.effectiveScale(w, h, uiScale);

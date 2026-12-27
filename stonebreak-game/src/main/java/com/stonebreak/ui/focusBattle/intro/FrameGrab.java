@@ -1,9 +1,7 @@
 package com.stonebreak.ui.focusBattle.intro;
 
-import io.github.humbleui.skija.ColorAlphaType;
-import io.github.humbleui.skija.ColorType;
-import io.github.humbleui.skija.Image;
-import io.github.humbleui.skija.ImageInfo;
+import com.openmason.engine.ui.paint.PixelFormat;
+import com.openmason.engine.ui.paint.Image;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 
@@ -36,8 +34,7 @@ public final class FrameGrab {
             for (int i = 3; i < topDown.length; i += 4) {
                 topDown[i] = (byte) 0xFF; // the back buffer's alpha is not meaningful
             }
-            ImageInfo info = new ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.OPAQUE);
-            return Image.makeRasterFromBytes(info, topDown, stride);
+            return Image.makeRaster(width, height, PixelFormat.RGBA_OPAQUE, topDown, stride);
         } catch (RuntimeException e) {
             System.err.println("[battle] encounter frame grab failed: " + e);
             return null;

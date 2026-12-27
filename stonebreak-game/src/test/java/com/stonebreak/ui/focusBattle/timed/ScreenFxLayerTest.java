@@ -40,7 +40,7 @@ class ScreenFxLayerTest {
 
     /** Opacity of whatever was composited over the snow at a pixel, judged by the largest channel shift. */
     private static float coverage(BattleRasterFixture fx, int x, int y, int tint) {
-        int c = fx.bitmap.getColor(x, y);
+        int c = fx.surface.colorAt(x, y);
         float best = 0f;
         for (int shift = 0; shift <= 16; shift += 8) {
             int bg = (BG >> shift) & 0xFF, fg = (tint >> shift) & 0xFF, got = (c >> shift) & 0xFF;
@@ -57,7 +57,7 @@ class ScreenFxLayerTest {
             for (int x = 0; x < W; x += 3) {
                 if (MScreenFx.normalisedRadius(x, y, W, H) <= ScreenFxLayer.CLEAR_RADIUS - 0.01f) {
                     total++;
-                    if (fx.bitmap.getColor(x, y) == BG) clear++;
+                    if (fx.surface.colorAt(x, y) == BG) clear++;
                 }
             }
         }
@@ -80,7 +80,7 @@ class ScreenFxLayerTest {
         float edge = coverage(fx, W / 2, 2, ScreenFxLayer.LOW_HP_COLOR);
         assertTrue(corner > 0.2f && corner <= MScreenFx.VIGNETTE_MAX_ALPHA + 0.02f, "corner alpha " + corner);
         assertTrue(edge > 0.05f && edge < corner, "edges tinted, less than corners: " + edge);
-        int c = fx.bitmap.getColor(2, 2);
+        int c = fx.surface.colorAt(2, 2);
         assertTrue(((c >> 16) & 0xFF) > ((BG >> 16) & 0xFF) && ((c >> 8) & 0xFF) < ((BG >> 8) & 0xFF) - 30
                 && (c & 0xFF) < (BG & 0xFF) - 30, "it pulls the snow toward red");
 
@@ -118,13 +118,13 @@ class ScreenFxLayerTest {
             int bright = 0;
             for (int y = y0; y < y0 + reach; y++) {
                 for (int x = x0; x < x0 + reach; x++) {
-                    int c = fx.bitmap.getColor(x, y);
+                    int c = fx.surface.colorAt(x, y);
                     if (((c >> 16) & 0xFF) > 0xBC) bright++;
                 }
             }
             assertTrue(bright > 1500, "crystals in corner " + corner + ": " + bright);
         }
-        int c = fx.bitmap.getColor(W / 2, 3);
+        int c = fx.surface.colorAt(W / 2, 3);
         assertTrue(((c >> 16) & 0xFF) > 0x91, "frost lightens the top edge");
 
         view.monk.statuses.clear();
@@ -139,8 +139,8 @@ class ScreenFxLayerTest {
         BattleRasterFixture fx = fxOnly(settled(view), view);
         assertCentreUntouched(fx, "focus aura");
         // Further in than the other vignettes: at r ≈ 0.75 there is still nothing.
-        assertEquals(BG, fx.bitmap.getColor(W / 2 + (int) (W / 2 * 0.75f), H / 2));
-        int corner = fx.bitmap.getColor(2, 2);
+        assertEquals(BG, fx.surface.colorAt(W / 2 + (int) (W / 2 * 0.75f), H / 2));
+        int corner = fx.surface.colorAt(2, 2);
         assertTrue((corner & 0xFF) < (BG & 0xFF) && ((corner >> 16) & 0xFF) > ((BG >> 16) & 0xFF), "gold: more red, less blue");
         assertTrue(coverage(fx, 2, 2, ScreenFxLayer.FOCUS_COLOR) <= ScreenFxLayer.FOCUS_PEAK + 0.02f);
 
@@ -233,7 +233,7 @@ class ScreenFxLayerTest {
         int previousLuma = luma(BG), previousChroma = chroma(BG);
         for (int i = 0; i < 5; i++) {
             TimedScenes.frame(layers, view, TimedInputState.DEFEAT_FADE_SECONDS / 5f);
-            int c = fxOnly(layers, view).bitmap.getColor(W / 2, H / 2);
+            int c = fxOnly(layers, view).surface.colorAt(W / 2, H / 2);
             assertTrue(luma(c) < previousLuma, "darker each step");
             assertTrue(chroma(c) < previousChroma, "and less colourful");
             previousLuma = luma(c);

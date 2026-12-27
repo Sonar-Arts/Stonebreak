@@ -5,7 +5,7 @@ import com.openmason.engine.ui.masonry.MStyle;
 import com.openmason.engine.ui.masonry.MWidget;
 import com.openmason.engine.ui.masonry.MasonryUI;
 
-import io.github.humbleui.skija.Canvas;
+import com.openmason.engine.ui.paint.Canvas;
 
 /**
  * MasonryUI widget for a single inventory slot background.

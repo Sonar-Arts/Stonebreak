@@ -4,9 +4,9 @@ import com.openmason.engine.ui.masonry.MPainter;
 import com.openmason.engine.ui.masonry.MStyle;
 import com.openmason.engine.ui.masonry.textures.MTexture;
 import com.stonebreak.rendering.UI.masonryUI.textures.MTextureRegistry;
-import io.github.humbleui.skija.Canvas;
-import io.github.humbleui.skija.Paint;
-import io.github.humbleui.types.Rect;
+import com.openmason.engine.ui.paint.Canvas;
+import com.openmason.engine.ui.paint.Paint;
+import com.openmason.engine.ui.paint.Rect;
 
 /**
  * The recipe book's elm-wood panes: the {@code Elm_UI.sbt} texture tiled at 4x (whole texels, crisp),

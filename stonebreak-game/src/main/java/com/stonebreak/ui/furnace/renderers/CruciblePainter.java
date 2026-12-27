@@ -2,11 +2,11 @@ package com.stonebreak.ui.furnace.renderers;
 
 import com.openmason.engine.ui.masonry.MPainter;
 import com.stonebreak.ui.furnace.core.FurnaceLayout;
-import io.github.humbleui.skija.Canvas;
-import io.github.humbleui.skija.Paint;
-import io.github.humbleui.skija.PaintMode;
-import io.github.humbleui.skija.Path;
-import io.github.humbleui.skija.PathBuilder;
+import com.openmason.engine.ui.paint.Canvas;
+import com.openmason.engine.ui.paint.Paint;
+import com.openmason.engine.ui.paint.PaintMode;
+import com.openmason.engine.ui.paint.Path;
+import com.openmason.engine.ui.paint.PathBuilder;
 
 /**
  * The furnace's crucible art (ledger hard visual 9): chutes, heat-ramp bowl, lava clipped to a

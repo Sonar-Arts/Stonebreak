@@ -11,10 +11,8 @@ import com.stonebreak.battle.api.TimedGrade;
 import com.stonebreak.ui.focusBattle.BattleRasterFixture;
 import com.stonebreak.ui.focusBattle.FocusBattleLayout;
 import com.stonebreak.ui.focusBattle.BattleHudLayers;
-import io.github.humbleui.skija.Data;
-import io.github.humbleui.skija.EncoderPNG;
-import io.github.humbleui.skija.Image;
-import io.github.humbleui.types.Rect;
+import com.openmason.engine.ui.paint.Image;
+import com.openmason.engine.ui.paint.Rect;
 import org.joml.Matrix4f;
 import org.junit.jupiter.api.Test;
 
@@ -225,8 +223,6 @@ class TimedSnapshotGalleryTest {
     }
 
     private static void write(BattleRasterFixture fx, Path file) throws Exception {
-        try (Image image = Image.makeRasterFromBitmap(fx.bitmap); Data png = EncoderPNG.encode(image)) {
-            Files.write(file, png.getBytes());
-        }
+        fx.writePng(file);
     }
 }

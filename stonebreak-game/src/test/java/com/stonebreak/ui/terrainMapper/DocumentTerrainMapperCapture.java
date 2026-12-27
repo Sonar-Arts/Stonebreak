@@ -55,7 +55,7 @@ public final class DocumentTerrainMapperCapture implements MigrationGate.Rendere
 
     /** As above, the map's status text in {@code typeface}. */
     public static DocumentStage stage(SbuiArchive sbui, TerrainMapperScreen screen, int w, int h, float uiScale,
-                                      double clock, java.util.function.Supplier<io.github.humbleui.skija.Typeface> typeface)
+                                      double clock, java.util.function.Supplier<com.openmason.engine.ui.paint.Typeface> typeface)
             throws Exception {
         RecordingServices services = new RecordingServices() {
             @Override

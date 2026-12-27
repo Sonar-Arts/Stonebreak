@@ -9,12 +9,11 @@ import com.stonebreak.ui.terrainMapper.managers.SampleRequest;
 import com.stonebreak.ui.terrainMapper.managers.TerrainMapperStateManager;
 import com.stonebreak.ui.terrainMapper.managers.TerrainPreviewLoader;
 import com.stonebreak.ui.terrainMapper.visualization.NoiseVisualizer;
-import io.github.humbleui.skija.Canvas;
-import io.github.humbleui.skija.ClipMode;
-import io.github.humbleui.skija.Font;
-import io.github.humbleui.skija.Paint;
-import io.github.humbleui.skija.SamplingMode;
-import io.github.humbleui.types.Rect;
+import com.openmason.engine.ui.paint.Canvas;
+import com.openmason.engine.ui.paint.Font;
+import com.openmason.engine.ui.paint.Paint;
+import com.openmason.engine.ui.paint.SamplingMode;
+import com.openmason.engine.ui.paint.Rect;
 
 import java.util.function.Function;
 
@@ -131,14 +130,14 @@ public final class TerrainMapRenderer {
 
         int save = canvas.save();
         canvas.clipRect(Rect.makeXYWH(mapRect.x(), mapRect.y(), mapRect.width(), mapRect.height()),
-                ClipMode.INTERSECT, true);
+                true);
         try (Paint paint = new Paint()) {
             if (snapshot.request().visualizer() != state.getVisualizers().get(state.getActiveVisualizer())) {
                 paint.setAlpha(STALE_MODE_ALPHA);
             }
             Rect src = Rect.makeWH(snapshot.image().getWidth(), snapshot.image().getHeight());
             canvas.drawImageRect(snapshot.image(), src, Rect.makeXYWH(dstX, dstY, dstW, dstH),
-                    SamplingMode.DEFAULT, paint, true);
+                    SamplingMode.DEFAULT, paint);
         }
         canvas.restoreToCount(save);
     }

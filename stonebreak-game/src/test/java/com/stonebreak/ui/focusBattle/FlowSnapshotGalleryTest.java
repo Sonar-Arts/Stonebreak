@@ -16,9 +16,7 @@ import com.stonebreak.battle.api.EnemyAction;
 import com.stonebreak.battle.api.FakeBattleView;
 import com.stonebreak.ui.focusBattle.elements.EncounterTransition;
 import com.stonebreak.ui.focusBattle.elements.ResultPanel;
-import io.github.humbleui.skija.Data;
-import io.github.humbleui.skija.EncoderPNG;
-import io.github.humbleui.skija.Image;
+import com.openmason.engine.ui.paint.Image;
 import org.joml.Matrix4f;
 import org.junit.jupiter.api.Test;
 
@@ -166,8 +164,6 @@ class FlowSnapshotGalleryTest {
     }
 
     private static void write(BattleRasterFixture fx, Path file) throws Exception {
-        try (Image image = Image.makeRasterFromBitmap(fx.bitmap); Data png = EncoderPNG.encode(image)) {
-            Files.write(file, png.getBytes());
-        }
+        fx.writePng(file);
     }
 }

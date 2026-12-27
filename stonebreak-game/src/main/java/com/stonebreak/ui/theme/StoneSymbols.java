@@ -2,11 +2,11 @@ package com.stonebreak.ui.theme;
 
 import com.openmason.engine.ui.masonry.MPainter;
 import com.openmason.engine.ui.theme.SymbolPainter;
-import io.github.humbleui.skija.Canvas;
-import io.github.humbleui.skija.Paint;
-import io.github.humbleui.skija.PaintMode;
-import io.github.humbleui.skija.Path;
-import io.github.humbleui.skija.PathBuilder;
+import com.openmason.engine.ui.paint.Canvas;
+import com.openmason.engine.ui.paint.Paint;
+import com.openmason.engine.ui.paint.PaintMode;
+import com.openmason.engine.ui.paint.Path;
+import com.openmason.engine.ui.paint.PathBuilder;
 
 /**
  * Stonebreak's {@code -sb-symbol}s (moved out of the engine's {@code MSymbol}, #384). Like the

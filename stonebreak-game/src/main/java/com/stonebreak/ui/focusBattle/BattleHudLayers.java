@@ -9,7 +9,7 @@ import com.openmason.engine.ui.masonry.MasonryUI;
 import com.stonebreak.ui.focusBattle.elements.CommandWindow;
 import com.stonebreak.ui.focusBattle.elements.EnemyPlate;
 import com.stonebreak.ui.focusBattle.elements.PartyStatusWindow;
-import io.github.humbleui.skija.Canvas;
+import com.openmason.engine.ui.paint.Canvas;
 import org.joml.Matrix4fc;
 
 import java.util.ArrayList;

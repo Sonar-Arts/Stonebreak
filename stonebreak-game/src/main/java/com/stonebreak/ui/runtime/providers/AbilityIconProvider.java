@@ -6,8 +6,8 @@ import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
 import com.openmason.engine.ui.runtime.paint.UiPaintHost;
 import com.stonebreak.rpg.classes.AbilityIconCache;
-import io.github.humbleui.skija.Canvas;
-import io.github.humbleui.skija.Image;
+import com.openmason.engine.ui.paint.Canvas;
+import com.openmason.engine.ui.paint.Image;
 
 /**
  * {@value #ID}: a class or ability icon filling the element ({@link AbilityIconCache}, the legacy screens'

@@ -3,10 +3,8 @@ package com.stonebreak.ui.masonry;
 import com.openmason.engine.ui.masonry.MasonryUI;
 
 import com.openmason.engine.ui.rendering.RasterMasonryBackend;
-import io.github.humbleui.skija.Canvas;
-import io.github.humbleui.skija.Data;
-import io.github.humbleui.skija.FontMgr;
-import io.github.humbleui.skija.Typeface;
+import com.openmason.engine.ui.paint.Canvas;
+import com.openmason.engine.ui.paint.Typeface;
 
 import java.io.InputStream;
 
@@ -27,22 +25,14 @@ final class RasterUiFixture {
     private static final Typeface TYPEFACE = loadGameTypeface();
 
     final RasterMasonryBackend backend;
-    final Pixels bitmap;
     final Canvas canvas;
     final MasonryUI ui;
 
     RasterUiFixture(int width, int height) {
         backend = new RasterMasonryBackend(width, height, TYPEFACE, false);
-        bitmap = backend::colorAt;
         canvas = backend.getCanvas();
         canvas.clear(BACKGROUND);
         ui = new MasonryUI(backend);
-    }
-
-    /** Unpremultiplied ARGB readback, named like the Skija {@code Bitmap} call the tests use. */
-    @FunctionalInterface
-    interface Pixels {
-        int getColor(int x, int y);
     }
 
     /** Pixels in the region that differ from the cleared background. */
@@ -50,7 +40,7 @@ final class RasterUiFixture {
         int painted = 0;
         for (int y = y0; y < y1; y++) {
             for (int x = x0; x < x1; x++) {
-                if (bitmap.getColor(x, y) != BACKGROUND) {
+                if (backend.colorAt(x, y) != BACKGROUND) {
                     painted++;
                 }
             }
@@ -63,7 +53,7 @@ final class RasterUiFixture {
         int count = 0;
         for (int y = y0; y < y1; y++) {
             for (int x = x0; x < x1; x++) {
-                if (bitmap.getColor(x, y) == color) {
+                if (backend.colorAt(x, y) == color) {
                     count++;
                 }
             }
@@ -76,7 +66,7 @@ final class RasterUiFixture {
         int differing = 0;
         for (int y = y0; y < y1; y++) {
             for (int x = x0; x < x1; x++) {
-                if (bitmap.getColor(x, y) != other.bitmap.getColor(x, y)) {
+                if (backend.colorAt(x, y) != other.backend.colorAt(x, y)) {
                     differing++;
                 }
             }
@@ -89,7 +79,7 @@ final class RasterUiFixture {
             if (in == null) {
                 throw new IllegalStateException("pinned test font missing: /fonts/Minecraft.ttf");
             }
-            return FontMgr.getDefault().makeFromData(Data.makeFromBytes(in.readAllBytes()));
+            return Typeface.makeFromData(in.readAllBytes());
         } catch (Exception e) {
             throw new IllegalStateException("could not load the game typeface", e);
         }

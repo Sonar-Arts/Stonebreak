@@ -1,8 +1,7 @@
 package com.stonebreak.ui.theme;
 
-import io.github.humbleui.skija.Bitmap;
-import io.github.humbleui.skija.Canvas;
-import io.github.humbleui.skija.ImageInfo;
+import com.openmason.engine.ui.paint.MasonPaint;
+import com.openmason.engine.ui.paint.Canvas;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -15,20 +14,14 @@ class StonePainterRasterTest {
     private static final int BACKGROUND = 0xFF101010;
     private static final int RED = 0xFFFF0000;
 
-    private final Bitmap bitmap = newBitmap();
-    private final Canvas canvas = new Canvas(bitmap);
-
-    private static Bitmap newBitmap() {
-        Bitmap bitmap = new Bitmap();
-        bitmap.allocPixels(ImageInfo.makeN32Premul(SIZE, SIZE));
-        return bitmap;
-    }
+    private final MasonPaint.Surface surface = MasonPaint.Surface.raster(SIZE, SIZE);
+    private final Canvas canvas = surface.canvas();
 
     private int countPainted(int x0, int y0, int x1, int y1) {
         int painted = 0;
         for (int y = y0; y < y1; y++) {
             for (int x = x0; x < x1; x++) {
-                if (bitmap.getColor(x, y) != BACKGROUND) {
+                if (surface.colorAt(x, y) != BACKGROUND) {
                     painted++;
                 }
             }
@@ -55,12 +48,12 @@ class StonePainterRasterTest {
         clear();
         StonePainter.craftingArrow(canvas, 16, 24, 32, 16, RED);
 
-        assertEquals(RED, bitmap.getColor(24, 32), "the shaft carries the fill colour");
-        assertTrue(bitmap.getColor(47, 32) != BACKGROUND,
+        assertEquals(RED, surface.colorAt(24, 32), "the shaft carries the fill colour");
+        assertTrue(surface.colorAt(47, 32) != BACKGROUND,
             "the arrow tip must touch the right edge (anti-aliased near the vertex)");
-        assertEquals(BACKGROUND, bitmap.getColor(47, 29),
+        assertEquals(BACKGROUND, surface.colorAt(47, 29),
             "the head must taper above the tip (a triangle, not a diamond)");
-        assertEquals(BACKGROUND, bitmap.getColor(47, 35),
+        assertEquals(BACKGROUND, surface.colorAt(47, 35),
             "the head must taper below the tip (a triangle, not a diamond)");
     }
 

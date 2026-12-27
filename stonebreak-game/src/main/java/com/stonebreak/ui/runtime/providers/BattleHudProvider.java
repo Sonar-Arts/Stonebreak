@@ -8,8 +8,8 @@ import com.openmason.engine.ui.runtime.paint.UiPaintHost;
 import com.stonebreak.core.Game;
 import com.stonebreak.ui.focusBattle.BattleCanvasBackend;
 import com.stonebreak.ui.focusBattle.FocusBattleScreen;
-import io.github.humbleui.skija.Canvas;
-import io.github.humbleui.skija.Typeface;
+import com.openmason.engine.ui.paint.Canvas;
+import com.openmason.engine.ui.paint.Typeface;
 
 import java.util.function.Supplier;
 

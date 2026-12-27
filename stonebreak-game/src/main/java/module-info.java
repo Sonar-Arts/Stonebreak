@@ -10,12 +10,6 @@ module stonebreak.game{
     requires org.lwjgl.glfw; // key/button constants only; the window is the engine's (#96)
     requires org.lwjgl.stb;
     // Audio is the engine's native Cenda mixer (com.openmason.engine.audio); no OpenAL.
-
-    // Skija (Skia bindings). Maven coords: io.github.humbleui:skija-windows-x64,
-    // which pulls skija-shared (Java classes) and types (Point/Rect/RRect) transitively.
-    // These jars declare explicit module-info, so use the declared module names.
-    requires io.github.humbleui.skija.shared;
-    requires io.github.humbleui.types;
     
     // Math library
     requires org.joml;

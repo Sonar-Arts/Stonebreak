@@ -1,6 +1,6 @@
 package com.stonebreak.ui.chat.emoji;
 
-import io.github.humbleui.skija.Image;
+import com.openmason.engine.ui.paint.Image;
 
 import java.io.IOException;
 import java.io.InputStream;

@@ -4,7 +4,7 @@ import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
 import com.openmason.engine.ui.runtime.paint.UiPaintHost;
 import com.stonebreak.ui.recipeScreen.renderers.ElmFill;
-import io.github.humbleui.skija.Canvas;
+import com.openmason.engine.ui.paint.Canvas;
 
 /**
  * {@value #ID}: the recipe book's elm-wood pane filling the element ({@link ElmFill}, #301): the texture

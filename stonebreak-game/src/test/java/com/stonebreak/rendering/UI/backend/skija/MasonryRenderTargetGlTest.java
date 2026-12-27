@@ -16,12 +16,10 @@ import com.openmason.engine.ui.rendering.RasterMasonryBackend;
 import com.openmason.engine.ui.rendering.RasterTextureUpload;
 import com.openmason.engine.ui.rendering.UiRenderTarget;
 import com.stonebreak.rendering.UI.masonryUI.textures.MTextureRegistry;
-import io.github.humbleui.skija.Canvas;
-import io.github.humbleui.skija.Data;
-import io.github.humbleui.skija.FontMgr;
-import io.github.humbleui.skija.Paint;
-import io.github.humbleui.skija.Typeface;
-import io.github.humbleui.types.Rect;
+import com.openmason.engine.ui.paint.Canvas;
+import com.openmason.engine.ui.paint.Paint;
+import com.openmason.engine.ui.paint.Typeface;
+import com.openmason.engine.ui.paint.Rect;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
@@ -66,7 +64,7 @@ class MasonryRenderTargetGlTest {
         assumeTrue(Boolean.getBoolean("stonebreak.ui.gl"), "needs a display: -Dstonebreak.ui.gl=true");
         window = createWindow();
         try (InputStream in = MasonryRenderTargetGlTest.class.getResourceAsStream("/fonts/Minecraft.ttf")) {
-            typeface = FontMgr.getDefault().makeFromData(Data.makeFromBytes(in.readAllBytes()));
+            typeface = Typeface.makeFromData(in.readAllBytes());
         }
     }
 
@@ -338,9 +336,9 @@ class MasonryRenderTargetGlTest {
             int[] px = paintPreview(64, 64, (ui, canvas) -> {
                 canvas.clear(0xFF000000);
                 assertTrue(GlTextureImages.inGpuFrame());
-                io.github.humbleui.skija.Image topDown = GlTextureImages.borrow(canvas, tex, 8, 8, false);
+                com.openmason.engine.ui.paint.Image topDown = GlTextureImages.borrow(canvas, tex, 8, 8, false);
                 assertSame(topDown, GlTextureImages.borrow(canvas, tex, 8, 8, false), "one wrap per frame");
-                io.github.humbleui.skija.Image flipped = GlTextureImages.borrow(canvas, tex, 8, 8, true);
+                com.openmason.engine.ui.paint.Image flipped = GlTextureImages.borrow(canvas, tex, 8, 8, true);
                 canvas.drawImageRect(topDown, Rect.makeXYWH(8, 8, 8, 8));
                 canvas.drawImageRect(flipped, Rect.makeXYWH(32, 8, 8, 8));
             });
@@ -365,7 +363,7 @@ class MasonryRenderTargetGlTest {
             raster.beginFrame(64, 64, 1f);
             Canvas canvas = raster.getCanvas();
             canvas.clear(0xFF000000);
-            io.github.humbleui.skija.Image img = GlTextureImages.borrow(canvas, tex, 8, 8, false);
+            com.openmason.engine.ui.paint.Image img = GlTextureImages.borrow(canvas, tex, 8, 8, false);
             assertNotNull(img, "read back without a GPU frame");
             canvas.drawImageRect(img, Rect.makeXYWH(8, 8, 8, 8));
             raster.endFrame();

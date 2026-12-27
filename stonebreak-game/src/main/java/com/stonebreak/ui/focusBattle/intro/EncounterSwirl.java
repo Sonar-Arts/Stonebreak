@@ -2,15 +2,14 @@ package com.stonebreak.ui.focusBattle.intro;
 
 import com.openmason.engine.util.easing.EasingFunctions;
 import com.openmason.engine.util.easing.EasingType;
-import io.github.humbleui.skija.Canvas;
-import io.github.humbleui.skija.Data;
-import io.github.humbleui.skija.FilterTileMode;
-import io.github.humbleui.skija.Image;
-import io.github.humbleui.skija.Paint;
-import io.github.humbleui.skija.RuntimeEffect;
-import io.github.humbleui.skija.SamplingMode;
-import io.github.humbleui.skija.Shader;
-import io.github.humbleui.types.Rect;
+import com.openmason.engine.ui.paint.Canvas;
+import com.openmason.engine.ui.paint.FilterTileMode;
+import com.openmason.engine.ui.paint.Image;
+import com.openmason.engine.ui.paint.Paint;
+import com.openmason.engine.ui.paint.RuntimeEffect;
+import com.openmason.engine.ui.paint.SamplingMode;
+import com.openmason.engine.ui.paint.Shader;
+import com.openmason.engine.ui.paint.Rect;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -167,8 +166,7 @@ public final class EncounterSwirl implements AutoCloseable {
                 throw new IllegalStateException("unexpected uniform block size " + effect.getUniformSize());
             }
             try (Shader source = still.makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR, null);
-                 Data data = Data.makeFromBytes(uniforms.array());
-                 Shader shader = effect.makeShader(data, new Shader[]{source});
+                 Shader shader = effect.makeShader(uniforms.array(), source);
                  Paint paint = new Paint().setShader(shader)) {
                 canvas.save();
                 // The still is window sized; scale covers a resize between the grab and now.
@@ -177,7 +175,7 @@ public final class EncounterSwirl implements AutoCloseable {
                 canvas.restore();
             }
             return true;
-        } catch (RuntimeException | UnsatisfiedLinkError e) {
+        } catch (RuntimeException e) {
             effectBroken = true;
             System.err.println("[battle] encounter swirl shader unavailable, using the copy fallback: " + e);
             return false;

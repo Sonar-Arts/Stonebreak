@@ -147,8 +147,8 @@ class MCastBarTest {
     @Test
     void aCoveredWindowStillStandsOutFromTheFillAroundIt() {
         RasterUiFixture fx = paint(cast().timeline(4f, 4f).window(1f, 2f));
-        assertNotEquals(fx.bitmap.getColor(150, 38), fx.bitmap.getColor(95, 38), "zone vs. plain fill");
-        assertEquals(START, fx.bitmap.getColor(150, 38));
+        assertNotEquals(fx.backend.colorAt(150, 38), fx.backend.colorAt(95, 38), "zone vs. plain fill");
+        assertEquals(START, fx.backend.colorAt(150, 38));
     }
 
     @Test

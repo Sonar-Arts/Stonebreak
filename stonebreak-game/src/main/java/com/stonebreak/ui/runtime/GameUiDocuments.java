@@ -29,7 +29,7 @@ import com.openmason.engine.ui.script.UiScriptServices;
 import com.stonebreak.rendering.UI.masonryUI.textures.MTextureRegistry;
 import com.stonebreak.ui.runtime.screens.ShippedDocuments;
 import com.stonebreak.ui.runtime.screens.UiLayer;
-import io.github.humbleui.skija.Typeface;
+import com.openmason.engine.ui.paint.Typeface;
 
 import java.io.IOException;
 import java.nio.file.Path;

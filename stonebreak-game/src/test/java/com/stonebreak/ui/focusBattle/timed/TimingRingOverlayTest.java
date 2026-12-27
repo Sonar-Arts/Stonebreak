@@ -48,7 +48,7 @@ class TimingRingOverlayTest {
         float d = (outer + 4f) * (float) Math.sqrt(0.5);
         int dark = 0;
         for (int i = -4; i <= 4; i++) {
-            int c = fx.bitmap.getColor(Math.round(CX + d) + i, Math.round(CY - d) - i);
+            int c = fx.surface.colorAt(Math.round(CX + d) + i, Math.round(CY - d) - i);
             if (((c >> 16) & 0xFF) < 0x60 && ((c >> 8) & 0xFF) < 0x70) dark++;
         }
         assertTrue(dark > 0, "dark under-stroke beside the white ring");

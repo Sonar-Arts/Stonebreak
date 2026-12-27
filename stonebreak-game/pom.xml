@@ -88,14 +88,6 @@
             <classifier>${lwjgl.natives}</classifier>
             <scope>runtime</scope>
         </dependency>
-        
-        <!-- Skija (HumbleUI fork) — Skia bindings for next-gen UI rendering -->
-        <dependency>
-            <groupId>io.github.humbleui</groupId>
-            <artifactId>${skija.artifact}</artifactId>
-        </dependency>
-
-        
         <!-- Java OpenGL Math Library -->
         <dependency>
             <groupId>org.joml</groupId>

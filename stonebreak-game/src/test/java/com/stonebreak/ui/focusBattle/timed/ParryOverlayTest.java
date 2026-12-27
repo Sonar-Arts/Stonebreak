@@ -51,7 +51,7 @@ class ParryOverlayTest {
         BattleRasterFixture shut = paint(TimedScenes.parryView(1.0f), 0f);
         int live = 0;
         for (int x = Math.round(MX - HALF) - 3; x <= Math.round(MX - HALF) + 3; x++) {
-            int c = shut.bitmap.getColor(x, Math.round(MY));
+            int c = shut.surface.colorAt(x, Math.round(MY));
             // Live brackets pulse from the reaction-window gold toward white: strong red, warm green.
             if (((c >> 16) & 0xFF) > 0xE0 && ((c >> 8) & 0xFF) > 0xC0) live++;
         }
@@ -64,8 +64,8 @@ class ParryOverlayTest {
         BattleRasterFixture before = paint(TimedScenes.parryView(0.95f), 0f);
         BattleRasterFixture during = paint(TimedScenes.parryView(1.1f), 0f);
         int cx = Math.round(MX), cy = Math.round(MY);
-        assertEquals(BattleRasterFixture.BACKGROUND, before.bitmap.getColor(cx, cy), "no glow before the window");
-        assertTrue(during.bitmap.getColor(cx, cy) != BattleRasterFixture.BACKGROUND, "gold wash between the shut brackets");
+        assertEquals(BattleRasterFixture.BACKGROUND, before.surface.colorAt(cx, cy), "no glow before the window");
+        assertTrue(during.surface.colorAt(cx, cy) != BattleRasterFixture.BACKGROUND, "gold wash between the shut brackets");
         assertTrue(before.diff(during) > 2000);
         // The label above the reticle is there in both.
         float top = MY - ParryOverlay.bracketHeight(HALF) / 2f;
@@ -78,7 +78,7 @@ class ParryOverlayTest {
         FakeBattleView view = new FakeBattleView();
         BattleRasterFixture flash = paint(view, 0.06f, new BattleEvent.PromptResolved(PromptKind.PARRY, TimedGrade.PERFECT, 0));
         assertEquals(W * H, flash.countPainted(0, 0, W, H), "the wash covers every pixel");
-        int corner = flash.bitmap.getColor(3, 3);
+        int corner = flash.surface.colorAt(3, 3);
         assertTrue(((corner >> 16) & 0xFF) > 0x91 && ((corner >> 8) & 0xFF) > 0xBA, "and it is a brightening, white-blue one");
         assertTrue(flash.countExactly(ParryOverlay.PARRY_WORD, 0, 0, W, H) > 400, "big white PARRY!");
 
@@ -94,7 +94,7 @@ class ParryOverlayTest {
         // Flash over at 0.25 s (word lingers), everything over at 0.6 s.
         TimedScenes.frame(layers, view, TimedInputState.PARRY_FLASH_SECONDS);
         BattleRasterFixture wordOnly = TimedScenes.paintLayers(layers, view, CAMERA);
-        assertEquals(BattleRasterFixture.BACKGROUND, wordOnly.bitmap.getColor(3, 3), "wash gone after ~0.25 s");
+        assertEquals(BattleRasterFixture.BACKGROUND, wordOnly.surface.colorAt(3, 3), "wash gone after ~0.25 s");
         assertTrue(wordOnly.diff(blank) > 300, "the word is still readable");
         TimedScenes.frame(layers, view, TimedInputState.PARRY_TEXT_SECONDS);
         assertEquals(0, TimedScenes.paintLayers(layers, view, CAMERA).diff(blank));
@@ -122,7 +122,7 @@ class ParryOverlayTest {
         assertTrue(early.countExactly(ParryOverlay.TOO_EARLY_COLOR, 0, 0, W, H) > 100);
         assertEquals(0, early.countExactly(MStyle.TEXT_ACCENT, 0, 0, W, H));
         // A shield sits on the monk.
-        assertTrue(block.bitmap.getColor(Math.round(MX), Math.round(MY)) != BattleRasterFixture.BACKGROUND);
+        assertTrue(block.surface.colorAt(Math.round(MX), Math.round(MY)) != BattleRasterFixture.BACKGROUND);
 
         BattleRasterFixture blockGone = paint(new FakeBattleView(), TimedInputState.BLOCK_SECONDS + 0.01f,
                 new BattleEvent.DamageDealt(CombatantId.MONK, 19f, BattleEvent.DamageFlavor.BLOCKED));

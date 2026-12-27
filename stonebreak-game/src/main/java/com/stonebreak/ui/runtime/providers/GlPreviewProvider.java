@@ -6,11 +6,10 @@ import com.openmason.engine.ui.rendering.GlTextureImages;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
 import com.openmason.engine.ui.runtime.paint.UiPaintHost;
-import io.github.humbleui.skija.Canvas;
-import io.github.humbleui.skija.Image;
-import io.github.humbleui.skija.Paint;
-import io.github.humbleui.skija.SamplingMode;
-import io.github.humbleui.types.Rect;
+import com.openmason.engine.ui.paint.Canvas;
+import com.openmason.engine.ui.paint.Image;
+import com.openmason.engine.ui.paint.SamplingMode;
+import com.openmason.engine.ui.paint.Rect;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -46,7 +45,6 @@ public abstract class GlPreviewProvider implements UiPaintHost.UiDrawProvider, A
     }
 
     private final Map<String, Slot> slots = new HashMap<>();
-    private final Paint paint = new Paint();
     private final LongSupplier clock;
     private boolean failed;
 
@@ -103,8 +101,7 @@ public abstract class GlPreviewProvider implements UiPaintHost.UiDrawProvider, A
             return;
         }
         Rect dst = Rect.makeXYWH(Math.round(rect.x()), Math.round(rect.y()), t.width(), t.height());
-        paint.reset();
-        canvas.drawImageRect(image, Rect.makeWH(t.width(), t.height()), dst, SamplingMode.DEFAULT, paint, true);
+        canvas.drawImageRect(image, Rect.makeWH(t.width(), t.height()), dst, SamplingMode.DEFAULT, null);
     }
 
     /** Live per-element targets (tests and diagnostics). */
@@ -128,6 +125,5 @@ public abstract class GlPreviewProvider implements UiPaintHost.UiDrawProvider, A
             s.target.close();
         }
         slots.clear();
-        paint.close();
     }
 }

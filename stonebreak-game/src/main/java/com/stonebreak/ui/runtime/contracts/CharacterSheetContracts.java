@@ -30,7 +30,7 @@ import com.stonebreak.ui.characterScreen.ClassesTab;
 import com.stonebreak.ui.characterScreen.FeatsTab;
 import com.stonebreak.ui.characterScreen.SkillsTab;
 import com.stonebreak.ui.classTree.ClassTreeModel;
-import io.github.humbleui.skija.Font;
+import com.openmason.engine.ui.paint.Font;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
