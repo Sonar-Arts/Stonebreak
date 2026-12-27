@@ -6,6 +6,7 @@ import com.stonebreak.ui.DebugOverlay;
 import com.stonebreak.ui.fidelity.DocumentStage;
 import com.stonebreak.ui.runtime.GameUiDocuments;
 import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -26,6 +27,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * Only a structural change (a row or card appearing, a value growing onto a second line) relayouts.
  */
 @Tag("regression")
+@Tag("timing")
 class DebugOverlayUpdateCostTest {
 
     private static final int W = 1920;

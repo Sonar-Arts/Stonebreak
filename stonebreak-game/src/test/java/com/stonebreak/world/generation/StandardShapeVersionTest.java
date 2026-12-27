@@ -1,6 +1,7 @@
 package com.stonebreak.world.generation;
 
 import com.stonebreak.world.generation.heightmap.DistilledShape;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -136,6 +137,7 @@ class StandardShapeVersionTest {
      * native far field is mostly sea, unlike shape 2's (EXP-2's continentalness), with abyssal depths.
      */
     @Test
+    @Tag("data")
     void shapeThreeDrownsTheFarField() {
         assumeTrue(NativeTerrain.isAvailable(), NativeCubeGenerator.unavailableReason());
         assumeTrue(NativeCubeGenerator.standardShapeMax() >= 3, "worldgen lib predates Standard shape 3");

@@ -83,6 +83,11 @@
       "name": "debug",
       "configurePreset": "debug",
       "configuration": "Debug",
+      "filter": {
+        "exclude": {
+          "label": "^data$"
+        }
+      },
       "output": {
         "outputOnFailure": true
       }
@@ -91,6 +96,11 @@
       "name": "release",
       "configurePreset": "release",
       "configuration": "Release",
+      "filter": {
+        "exclude": {
+          "label": "^data$"
+        }
+      },
       "output": {
         "outputOnFailure": true
       }
@@ -99,6 +109,11 @@
       "name": "asan",
       "configurePreset": "asan",
       "configuration": "Debug",
+      "filter": {
+        "exclude": {
+          "label": "^data$"
+        }
+      },
       "output": {
         "outputOnFailure": true
       }
@@ -107,6 +122,25 @@
       "name": "tsan",
       "configurePreset": "tsan",
       "configuration": "RelWithDebInfo",
+      "filter": {
+        "exclude": {
+          "label": "^data$"
+        }
+      },
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "release-data",
+      "displayName": "Release, the data-intensive tests only",
+      "configurePreset": "release",
+      "configuration": "Release",
+      "filter": {
+        "include": {
+          "label": "^data$"
+        }
+      },
       "output": {
         "outputOnFailure": true
       }

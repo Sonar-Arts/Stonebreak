@@ -11,6 +11,7 @@ import com.openmason.engine.ui.paint.MasonPaint;
 import com.openmason.engine.format.omui.UiValue;
 import com.stonebreak.ui.runtime.GameUiDocuments;
 import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.Test;
  * stage's, not the game's) and checks that an unchanged frame republishes nothing.
  */
 @Tag("regression")
+@Tag("timing")
 class HudUpdateCostTest {
 
     private static final int W = 1920;

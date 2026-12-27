@@ -7,6 +7,7 @@ import com.openmason.engine.voxel.lighting.VertexLightSampler;
 import com.stonebreak.ui.runtime.contracts.SettingsContract;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Method;
@@ -59,6 +60,7 @@ class SettingsParityTest {
     }
 
     @Test
+    @Tag("data")
     void anyFileIsReadAndWrittenTheSame() throws Exception {
         Random random = new Random(138);
         List<String> keys = new ArrayList<>();

@@ -26,6 +26,7 @@ import org.joml.Matrix4f;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
@@ -70,6 +71,7 @@ class ShadowCasterSphereTest {
     }
 
     @Test
+    @Tag("data")
     void theSpheresHoldEveryMobPlayerAndBoatInAnyPose() {
         SbeEntityRegistry.scanAndLoad();
         World world = mock(World.class);

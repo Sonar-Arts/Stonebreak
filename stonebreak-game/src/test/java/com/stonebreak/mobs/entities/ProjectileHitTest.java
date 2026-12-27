@@ -7,6 +7,7 @@ import com.stonebreak.world.World;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -76,6 +77,7 @@ class ProjectileHitTest {
     }
 
     @Test
+    @Tag("data")
     void arrowsHitEveryPartOfEveryCreatureAtEveryDraw() {
         List<String> misses = new ArrayList<>();
         for (EntityType type : EntityType.GLOSSARY_TYPES) {

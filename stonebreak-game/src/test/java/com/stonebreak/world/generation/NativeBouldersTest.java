@@ -1,6 +1,7 @@
 package com.stonebreak.world.generation;
 
 import com.stonebreak.world.generation.biomes.BiomeType;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -60,6 +61,7 @@ class NativeBouldersTest {
     }
 
     @Test
+    @Tag("data")
     void bouldersRaiseTheSurfaceDeterministically() {
         assumeTrue(NativeCubeGenerator.isAvailable(), NativeCubeGenerator.unavailableReason());
         long[] plain, rocky, again;

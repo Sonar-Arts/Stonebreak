@@ -105,6 +105,7 @@ class BedSleepIntegrationTest {
     }
 
     @Test
+    @Tag("slow")
     void theNightPassesOnlyWhenEveryPlayerSleeps() throws Exception {
         assumeTrue(ServerHarness.isolatedHomeAvailable(), "worlds would land in XDG_DATA_HOME");
         try (ServerHarness server = ServerHarness.boot(home, "bed-night");

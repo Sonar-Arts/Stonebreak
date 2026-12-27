@@ -95,3 +95,7 @@ endif()
 add_executable(worldgen_bench bench.cpp)
 target_link_libraries(worldgen_bench PRIVATE stonebreak_worldgen_obj Threads::Threads)
 target_compile_options(worldgen_bench PRIVATE $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-ffp-contract=off>)
+
+# Data-intensive tests (they sweep whole regions of terrain): left out of the ordinary test presets and so of CI.
+# Run them when the generator changes: ctest --preset release-data
+set_tests_properties(worldgen_hydro worldgen_dead_bush worldgen_blueberry worldgen_shade PROPERTIES LABELS data)

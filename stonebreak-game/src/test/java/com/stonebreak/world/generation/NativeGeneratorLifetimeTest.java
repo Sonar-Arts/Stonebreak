@@ -3,6 +3,7 @@ package com.stonebreak.world.generation;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.world.generation.biomes.BiomeType;
 import com.stonebreak.world.generation.features.VegetationGenerator;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -116,6 +117,7 @@ class NativeGeneratorLifetimeTest {
     }
 
     @Test
+    @Tag("data")
     void closeWaitsForCallsInFlightAndRefusesLaterOnes() throws Exception {
         assumeTrue(NativeCubeGenerator.isAvailable(), NativeCubeGenerator.unavailableReason());
         for (int round = 0; round < 3; round++) {

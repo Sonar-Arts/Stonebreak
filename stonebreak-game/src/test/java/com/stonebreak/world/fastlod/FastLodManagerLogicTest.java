@@ -7,6 +7,7 @@ import com.stonebreak.world.generation.TerrainGenerator;
 import com.stonebreak.world.operations.WorldConfiguration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayDeque;
@@ -163,6 +164,7 @@ class FastLodManagerLogicTest {
      * levels alone.
      */
     @Test
+    @Tag("data")
     void qualitySwitchResamplesCoarseNodesInTheOtherCarveMode() {
         // inner=1, range=24: LOW puts L3 at 384 blocks = d 24..25. Huge in-flight cap so
         // every tick schedules up to MAX_SCHEDULES_PER_TICK.

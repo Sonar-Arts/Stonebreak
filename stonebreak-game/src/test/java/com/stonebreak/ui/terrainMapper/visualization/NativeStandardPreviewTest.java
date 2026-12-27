@@ -5,6 +5,7 @@ import com.stonebreak.world.generation.NativeCubeGenerator.TerrainScalePreset;
 import com.stonebreak.world.generation.NativeTerrain;
 import com.stonebreak.world.generation.TerrainGeneratorType;
 import com.stonebreak.world.operations.WorldConfiguration;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -22,6 +23,7 @@ class NativeStandardPreviewTest {
     private static final long SEED = 20260820L;
 
     @Test
+    @Tag("data")
     void heightIsTheWorldGeneratorsColumnHeight() {
         assumeNative();
         for (TerrainScalePreset scale : TerrainScalePreset.values()) {
@@ -39,6 +41,7 @@ class NativeStandardPreviewTest {
     }
 
     @Test
+    @Tag("data")
     void theScaleChangesThePreview() {
         assumeNative();
         try (NativeStandardColumns quarter = NativeStandardColumns.open(SEED, TerrainScalePreset.ONE_TO_FOUR);
@@ -62,6 +65,7 @@ class NativeStandardPreviewTest {
     }
 
     @Test
+    @Tag("data")
     void theShapeFieldsAreInRangeAndAgreeWithTheCoast() {
         assumeNative();
         try (NativeStandardColumns columns = NativeStandardColumns.open(SEED, TerrainScalePreset.ONE_TO_FOUR)) {

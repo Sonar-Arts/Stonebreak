@@ -23,6 +23,10 @@ class DinghyRecipeTest {
 
     @BeforeAll
     static void load() {
+        // Initialise both registries first, as the game does: the dictionary is read from them, and a test that
+        // runs alone would otherwise load the recipes from half-filled ones.
+        BlockType.values();
+        ItemType.values();
         RecipeLoader.loadFromSBOs(MANAGER);
     }
 

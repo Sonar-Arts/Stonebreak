@@ -72,8 +72,8 @@ jobs:
 
       - name: Native tests (worldgen)
         working-directory: stonebreak-game/native
-        # The tests are independent processes: run them side by side (the runners have 3 to 4 cores). Serial,
-        # the suite took 4 minutes on Linux and over 10 on Windows, which is slower per core.
+        # The tests are independent processes: run them side by side (the runners have 3 to 4 cores). The preset
+        # leaves out the data-intensive ones (label "data", Testing/README.md): those never run on CI.
         timeout-minutes: 15
         run: ctest --preset release --parallel 4
 
@@ -86,7 +86,7 @@ jobs:
         run: >
           mvn -B -q -ntp -U -s .mvn/settings.xml -pl stonebreak-game -am test
           -Dtest='WorldgenNativesTest,WormCarverParityTest,FusedChunkGenParityTest,NativeCarverIntegrationTest'
-          -Dsurefire.failIfNoSpecifiedTests=false
+          -Dsurefire.failIfNoSpecifiedTests=false -DexcludedGroups=slow,data
           -Dstonebreak.worldgen.requireNative=true
 
       - name: Upload test reports on failure

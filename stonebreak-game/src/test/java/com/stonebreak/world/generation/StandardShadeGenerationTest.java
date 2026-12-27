@@ -7,6 +7,7 @@ import com.stonebreak.world.generation.NativeCubeGenerator.TerrainScalePreset;
 import com.stonebreak.world.generation.biomes.BiomeType;
 import com.stonebreak.world.generation.features.VegetationGenerator;
 import com.stonebreak.world.operations.WorldConfiguration;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -25,6 +26,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * spawning, the night fog) - while a V4 world of the same seed has none and is otherwise unchanged. Needs
  * libstonebreak_worldgen; the native rules themselves are covered by {@code native/tests/shade_test.cpp}.
  */
+@Tag("data")
 class StandardShadeGenerationTest {
 
     private static final long SEED = 31337L;
