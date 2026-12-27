@@ -1,5 +1,9 @@
 package com.stonebreak.ui.debug;
 
+import com.openmason.engine.audio.emitters.SoundEmitter;
+import com.openmason.engine.audio.emitters.SoundEmitterManager;
+import com.openmason.engine.rendering.debug.DebugDraw;
+import com.openmason.engine.rendering.debug.DebugStyle;
 import com.stonebreak.core.Game;
 import com.stonebreak.mobs.entities.Entity;
 import com.stonebreak.mobs.entities.EntityManager;
@@ -11,25 +15,27 @@ import com.stonebreak.mobs.entities.ai.nav.PathAgent;
 import com.stonebreak.mobs.goose.Goose;
 import com.stonebreak.network.MultiplayerSession;
 import com.stonebreak.network.server.IntegratedServer;
-import com.stonebreak.rendering.Renderer;
-import com.stonebreak.rendering.UI.rendering.DebugRenderer;
+import com.stonebreak.rendering.models.entities.EntityRenderer;
 import java.util.List;
 import org.joml.Vector3f;
-import org.joml.Vector4f;
 
 /**
- * Draws the F3 entity debug view: every AI-driven mob's model as a
+ * The F3 entity debug view, as debug shapes: every AI-driven mob's model as a
  * behaviour-coloured wireframe, plus the ground/air route it has planned
- * (remaining waypoints and a goal marker) as batched debug lines. Routes are
+ * (remaining waypoints and a goal marker) and the sound emitters. Routes are
  * read from both the rendered and the authoritative entity managers so
  * server-simulated mobs are covered in single-player and hosted games.
  */
 public final class MobPathWireframeDrawer {
 
     /** The route a mob still has to walk. */
-    private static final Vector4f PATH_COLOR = new Vector4f(0.2f, 0.6f, 1.0f, 1.0f);
+    private static final DebugStyle PATH = DebugStyle.of(0.2f, 0.6f, 1.0f, 1.0f).width(2f);
     /** Where it is trying to get to. */
-    private static final Vector4f GOAL_COLOR = new Vector4f(1.0f, 0.25f, 0.85f, 1.0f);
+    private static final DebugStyle GOAL = DebugStyle.of(1.0f, 0.25f, 0.85f, 1.0f).width(2f);
+
+    private static final DebugStyle EMITTER = DebugStyle.of(1.0f, 1.0f, 0.0f, 1.0f);
+    /** Half the side of the triangle that marks a sound emitter. */
+    private static final double EMITTER_SIZE = 0.5;
 
     /** Half-size of the cross drawn at a mob's destination. */
     private static final float GOAL_MARKER_SIZE = 0.4f;
@@ -44,13 +50,10 @@ public final class MobPathWireframeDrawer {
      */
     private static final float ROUTE_GROUND_LIFT = 0.25f;
 
-    /** Reused between frames so the overlay does not allocate a list per mob per frame. */
-    private final List<Vector3f> pathScratch = new java.util.ArrayList<>();
-
     /**
-     * Renders debug wireframes for entities (called after UI rendering).
+     * Adds the shapes of the mobs of type {@code only} (every mob, and the sound emitters, when null).
      *
-     * <p>Each mob is outlined by re-drawing its actual model mesh as a see-through wireframe, so
+     * <p>Each mob is outlined by the edges of its actual model mesh, seen through everything, so
      * the overlay tracks the animated model exactly, coloured by what it is currently doing.
      *
      * <p>The lines show the route each mob has <em>planned</em> — the waypoints still ahead of it,
@@ -59,15 +62,7 @@ public final class MobPathWireframeDrawer {
      * routing bug (no path, or a path through the wall) or a steering one (a sensible path it is
      * failing to walk).
      */
-    public void render(Renderer renderer) {
-        render(renderer, null);
-    }
-
-    /**
-     * As {@link #render(Renderer)}, but only for mobs of type {@code only} (every mob when null);
-     * the sound emitters are drawn only for every mob.
-     */
-    public void render(Renderer renderer, com.stonebreak.mobs.entities.EntityType only) {
+    public void draw(DebugDraw debug, EntityRenderer models, com.stonebreak.mobs.entities.EntityType only) {
         EntityManager rendered = Game.getEntityManager();
         if (rendered == null) {
             return;
@@ -76,10 +71,10 @@ public final class MobPathWireframeDrawer {
         // Wireframes go on the mobs actually on screen — the client's shadows.
         List<LivingEntity> renderedMobs = aiMobsOf(rendered, only);
         for (LivingEntity mob : renderedMobs) {
-            renderer.renderEntityWireframe(mob, colorForState(mob));
+            models.wireframe(debug, mob, styleForState(mob));
         }
 
-        // Planned routes — batched line drawing. Every AI-driven mob gets the same treatment, so
+        // Planned routes. Every AI-driven mob gets the same treatment, so
         // there is no per-mob code here and a future mob appears automatically.
         //
         // Both managers are drawn, rather than picking one. A mob's AI runs in exactly one of them
@@ -87,21 +82,31 @@ public final class MobPathWireframeDrawer {
         // because its AI is never ticked — so the union costs an empty pass and cannot silently
         // drop a source. Picking one would: replicated mobs navigate server-side, while
         // owner-local entities (the types that do not replicate) navigate here.
-        DebugRenderer debug = renderer.getDebugRenderer();
-        debug.beginBatch();
-        try {
-            drawRoutesOf(debug, renderedMobs);
-            EntityManager authoritative = authoritativeEntitySource();
-            if (authoritative != null && authoritative != rendered) {
-                drawRoutesOf(debug, aiMobsOf(authoritative, only));
-            }
-        } finally {
-            debug.endBatch();
+        drawRoutesOf(debug, renderedMobs);
+        EntityManager authoritative = authoritativeEntitySource();
+        if (authoritative != null && authoritative != rendered) {
+            drawRoutesOf(debug, aiMobsOf(authoritative, only));
         }
-
-        // Sound emitters manage their own shader state — draw outside the batch.
         if (only == null) {
-            renderer.renderSoundEmitters(true);
+            drawSoundEmitters(debug);
+        }
+    }
+
+    /** An upright triangle at each sound emitter that shows itself, turned to the player. */
+    private static void drawSoundEmitters(DebugDraw debug) {
+        SoundEmitterManager emitters = Game.getSoundEmitterManager();
+        if (emitters == null || Game.getPlayer() == null) {
+            return;
+        }
+        org.joml.Vector3d player = Game.getPlayer().getPosition();
+        for (SoundEmitter emitter : emitters.getDebugVisibleEmitters()) {
+            Vector3f at = emitter.getPosition();
+            double yaw = Math.atan2(player.x - at.x, player.z - at.z);
+            double sideX = Math.cos(yaw) * EMITTER_SIZE, sideZ = -Math.sin(yaw) * EMITTER_SIZE;
+            debug.path(new double[] {
+                    at.x - sideX, at.y, at.z - sideZ,
+                    at.x + sideX, at.y, at.z + sideZ,
+                    at.x, at.y + EMITTER_SIZE * Math.sqrt(3), at.z}, true, EMITTER);
         }
     }
 
@@ -117,7 +122,7 @@ public final class MobPathWireframeDrawer {
         return mobs;
     }
 
-    private void drawRoutesOf(DebugRenderer debug, List<LivingEntity> mobs) {
+    private static void drawRoutesOf(DebugDraw debug, List<LivingEntity> mobs) {
         for (LivingEntity mob : mobs) {
             drawPlannedRoute(debug, mob);
             // A flying goose routes through the air domain instead, which the ground agent knows
@@ -159,87 +164,71 @@ public final class MobPathWireframeDrawer {
      * Draws a flying mob's air route the same way, so a leader steering round a peak shows the
      * corridor it chose and the wingmen following it can be read against that line.
      */
-    private void drawAirRoute(DebugRenderer debug, AirPathAgent route, org.joml.Vector3dc mobPosition) {
-        NavPath path = route.path();
-        if (!path.isEmpty()) {
-            pathScratch.clear();
-            pathScratch.add(point(mobPosition.x(), mobPosition.y(), mobPosition.z()));
-            for (int i = route.cursor(); i < path.size(); i++) {
-                // Route points are FRAME positions: add the agent's frame origin back in double.
-                pathScratch.add(point(path.x(i) + route.originX(), path.y(i) + route.originY(),
-                        path.z(i) + route.originZ()));
-            }
-            debug.drawPath(pathScratch, PATH_COLOR);
-        }
+    private static void drawAirRoute(DebugDraw debug, AirPathAgent route, org.joml.Vector3dc mobPosition) {
+        // Route points are FRAME positions: the agent's frame origin is added back in double.
+        drawRoute(debug, route.path(), route.cursor(), route.originX(), route.originY(), route.originZ(),
+                mobPosition.x(), mobPosition.y(), mobPosition.z());
 
         if (route.hasGoal()) {
             org.joml.Vector3d goal = route.goal(new org.joml.Vector3d());
-            pathScratch.clear();
-            pathScratch.add(point(goal.x, goal.y - GOAL_MARKER_SIZE, goal.z));
-            pathScratch.add(point(goal.x, goal.y + GOAL_MARKER_SIZE, goal.z));
-            debug.drawPath(pathScratch, GOAL_COLOR);
+            debug.line(goal.x, goal.y - GOAL_MARKER_SIZE, goal.z, goal.x, goal.y + GOAL_MARKER_SIZE, goal.z, GOAL);
         }
     }
 
-    private void drawPlannedRoute(DebugRenderer debug, LivingEntity mob) {
+    private static void drawPlannedRoute(DebugDraw debug, LivingEntity mob) {
         PathAgent nav = mob.getAI().nav();
         org.joml.Vector3d position = mob.getPosition();
-        NavPath path = nav.path();
-
-        if (!path.isEmpty()) {
-            pathScratch.clear();
-            // Start at the mob's feet — where its route is measured from — rather than its origin,
-            // which sits a leg-length higher and made the first leg dive into the ground.
-            pathScratch.add(point(position.x,
-                    position.y - mob.getLegHeight() + ROUTE_GROUND_LIFT, position.z));
-            for (int i = nav.cursor(); i < path.size(); i++) {
-                // Route points are FRAME positions: add the agent's frame origin back in double.
-                pathScratch.add(point(path.x(i) + nav.originX(), path.y(i) + nav.originY() + ROUTE_GROUND_LIFT,
-                        path.z(i) + nav.originZ()));
-            }
-            debug.drawPath(pathScratch, PATH_COLOR);
-        }
+        // Start at the mob's feet — where its route is measured from — rather than its origin,
+        // which sits a leg-length higher and made the first leg dive into the ground.
+        drawRoute(debug, nav.path(), nav.cursor(), nav.originX(), nav.originY() + ROUTE_GROUND_LIFT, nav.originZ(),
+                position.x, position.y - mob.getLegHeight() + ROUTE_GROUND_LIFT, position.z);
 
         if (nav.hasGoal()) {
             org.joml.Vector3d goal = nav.goal(new org.joml.Vector3d());
             double y = goal.y + ROUTE_GROUND_LIFT;
-            pathScratch.clear();
-            pathScratch.add(point(goal.x - GOAL_MARKER_SIZE, y, goal.z));
-            pathScratch.add(point(goal.x + GOAL_MARKER_SIZE, y, goal.z));
-            debug.drawPath(pathScratch, GOAL_COLOR);
-
-            pathScratch.clear();
-            pathScratch.add(point(goal.x, y, goal.z - GOAL_MARKER_SIZE));
-            pathScratch.add(point(goal.x, y, goal.z + GOAL_MARKER_SIZE));
-            debug.drawPath(pathScratch, GOAL_COLOR);
+            debug.line(goal.x - GOAL_MARKER_SIZE, y, goal.z, goal.x + GOAL_MARKER_SIZE, y, goal.z, GOAL);
+            debug.line(goal.x, y, goal.z - GOAL_MARKER_SIZE, goal.x, y, goal.z + GOAL_MARKER_SIZE, GOAL);
         }
     }
 
-    /** A world position as a {@link DebugRenderer#drawPath} point: camera-relative render space. */
-    private static Vector3f point(double x, double y, double z) {
-        return new Vector3f(com.openmason.engine.rendering.RenderOrigin.relativeX(x),
-                com.openmason.engine.rendering.RenderOrigin.relativeY(y),
-                com.openmason.engine.rendering.RenderOrigin.relativeZ(z));
+    /** From where the mob is through the route's points still ahead of it, which are relative to an origin. */
+    private static void drawRoute(DebugDraw debug, NavPath path, int cursor, double originX, double originY,
+                                  double originZ, double startX, double startY, double startZ) {
+        if (path.isEmpty()) {
+            return;
+        }
+        int ahead = Math.max(0, path.size() - cursor);
+        double[] points = new double[(ahead + 1) * 3];
+        points[0] = startX;
+        points[1] = startY;
+        points[2] = startZ;
+        for (int i = 0; i < ahead; i++) {
+            points[i * 3 + 3] = path.x(cursor + i) + originX;
+            points[i * 3 + 4] = path.y(cursor + i) + originY;
+            points[i * 3 + 5] = path.z(cursor + i) + originZ;
+        }
+        debug.path(points, false, PATH);
     }
 
     /**
      * Picks the wireframe colour for what a mob is currently doing, so the overlay doubles as an
      * at-a-glance behaviour readout. One palette for every mob.
      */
-    private Vector4f colorForState(LivingEntity mob) {
+    private static DebugStyle styleForState(LivingEntity mob) {
         MobBehaviorState state = mob.getAI() != null
                 ? mob.getAI().getCurrentState() : MobBehaviorState.IDLE;
-        return switch (state) {
-            case IDLE, SLEEPING      -> new Vector4f(0.25f, 0.85f, 1.0f, 1.0f); // cyan
-            case WANDERING           -> new Vector4f(0.30f, 1.0f, 0.35f, 1.0f); // green
-            case GRAZING, WING_FLAP  -> new Vector4f(1.0f, 0.80f, 0.20f, 1.0f); // amber
-            case SWIMMING            -> new Vector4f(0.20f, 0.55f, 1.0f, 1.0f); // blue
-            case FLYING, GLIDING     -> new Vector4f(1.0f, 0.45f, 0.15f, 1.0f); // orange
+        DebugStyle color = switch (state) {
+            case IDLE, SLEEPING      -> DebugStyle.of(0.25f, 0.85f, 1.0f, 1.0f); // cyan
+            case WANDERING           -> DebugStyle.of(0.30f, 1.0f, 0.35f, 1.0f); // green
+            case GRAZING, WING_FLAP  -> DebugStyle.of(1.0f, 0.80f, 0.20f, 1.0f); // amber
+            case SWIMMING            -> DebugStyle.of(0.20f, 0.55f, 1.0f, 1.0f); // blue
+            case FLYING, GLIDING     -> DebugStyle.of(1.0f, 0.45f, 0.15f, 1.0f); // orange
             case STAB, SMASH, DRAW_BOW, RELEASE_BOW, WOOSH, CAST, SCRATCH,
                  SWOOP, CARRY, PECK
-                                     -> new Vector4f(1.0f, 0.20f, 0.20f, 1.0f); // red: attacking
+                                     -> DebugStyle.of(1.0f, 0.20f, 0.20f, 1.0f); // red: attacking
             case PEEK, JERK_BACK, DISSOLVE, THREAT
-                                     -> new Vector4f(0.75f, 0.40f, 1.0f, 1.0f); // violet: a scare
+                                     -> DebugStyle.of(0.75f, 0.40f, 1.0f, 1.0f); // violet: a scare
         };
+        return color.seenThrough();
     }
 }

@@ -11,7 +11,6 @@ import com.stonebreak.rendering.models.entities.EntityRenderer;
 import com.stonebreak.rendering.models.entities.DropRenderer;
 import com.openmason.engine.rendering.blockdisplay.BlockDisplayMeshes;
 import com.stonebreak.rendering.gameWorld.WorldRenderer;
-import com.stonebreak.rendering.UI.rendering.DebugRenderer;
 import com.stonebreak.rendering.UI.UIRenderer;
 import com.stonebreak.rendering.UI.backend.skija.SkijaUIBackend;
 import com.stonebreak.rendering.UI.components.OverlayRenderer;
@@ -25,7 +24,6 @@ import com.stonebreak.format.sbo.SBOParseResult;
 import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.stonebreak.ui.chat.ChatSystem;
 import org.joml.Matrix4f;
-import org.joml.Vector4f;
 
 import com.stonebreak.core.Game;
 import com.stonebreak.player.Player;
@@ -73,7 +71,6 @@ public class Renderer {
     private final BlockRenderer blockRenderer;
     private final UIRenderer uiRenderer;
     private final SkijaUIBackend skijaBackend;
-    private final DebugRenderer debugRenderer;
     private final EntityRenderer entityRenderer;
     private final WorldRenderer worldRenderer;
     private final OverlayRenderer overlayRenderer;
@@ -137,8 +134,6 @@ public class Renderer {
             logger.error("[Renderer] Skija backend init failed", t);
         }
 
-        debugRenderer = new DebugRenderer(resourceManager.getShaderProgram(), configManager.getProjectionMatrix());
-        
         entityRenderer = new EntityRenderer();
         entityRenderer.initialize();
 
@@ -458,6 +453,7 @@ public class Renderer {
         org.lwjgl.opengl.GL30.glBindFramebuffer(org.lwjgl.opengl.GL30.GL_FRAMEBUFFER, 0);
         // Whatever draws after the world (overlays, the UI) draws unjittered.
         configManager.setProjectionJitter(0f, 0f);
+        worldRenderer.drawDebugOverlay(player);
     }
 
     /** What {@link #finishFrame} takes from the frame's start. */
@@ -590,39 +586,4 @@ public class Renderer {
             animatedBlockRenderer.cleanup();
         }
     }
-
-    /**
-     * Exposes the debug renderer for batched debug-line drawing (model-fitted
-     * bounding boxes and AI paths).
-     * @return the DebugRenderer instance
-     */
-    public DebugRenderer getDebugRenderer() {
-        return debugRenderer;
-    }
-
-    /**
-     * Draws a debug wireframe overlay of an entity's model, using the live
-     * camera matrices. The overlay re-draws the animated model mesh, so it
-     * tracks the entity exactly rather than approximating it with a box.
-     * @param entity the entity to outline
-     * @param color  RGBA line colour
-     */
-    public void renderEntityWireframe(com.stonebreak.mobs.entities.Entity entity, Vector4f color) {
-        com.stonebreak.player.Player player = Game.getPlayer();
-        if (player == null) {
-            return;
-        }
-        entityRenderer.renderEntityWireframe(entity, player.getViewMatrix(),
-                configManager.getProjectionMatrix(), color);
-    }
-
-    /**
-     * Renders all sound emitters as yellow triangle wireframes when debug mode is enabled.
-     * @param debugMode Whether debug mode is currently enabled
-     */
-    public void renderSoundEmitters(boolean debugMode) {
-        debugRenderer.renderSoundEmitters(debugMode);
-    }
-    
-    
 }

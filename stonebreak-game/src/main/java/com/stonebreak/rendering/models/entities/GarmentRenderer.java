@@ -2,6 +2,8 @@ package com.stonebreak.rendering.models.entities;
 
 import com.openmason.engine.entity.model.EntityAsset;
 import com.openmason.engine.entity.model.EntityGeometry;
+import com.openmason.engine.rendering.debug.DebugDraw;
+import com.openmason.engine.rendering.debug.DebugStyle;
 import com.openmason.engine.rendering.model.draw.ModelAppearance;
 import com.openmason.engine.rendering.model.draw.PaletteRemap;
 import com.openmason.engine.rig.JointPalette;
@@ -73,14 +75,13 @@ final class GarmentRenderer {
         }
     }
 
-    /** Wireframe draws (debug overlay). */
-    void renderWireframe(PosedPlayerBody body, Matrix4f view, Matrix4f projection, Vector4f color) {
+    /** The garments' edges among {@code debug}'s shapes. */
+    void wireframe(DebugDraw debug, PosedPlayerBody body, DebugStyle style) {
         ModelAppearance appearance = appearanceOf(body);
         for (BodyMounts.Garment g : garmentsOf(body)) {
             JointPalette palette = paletteFor(g, body);
             if (palette != null) {
-                sbeEntityRenderer.renderWireframePosed(g.asset(), g.variant(), palette, body.base(), view, projection,
-                        color, appearance);
+                sbeEntityRenderer.wireframePosed(debug, g.asset(), g.variant(), palette, body.base(), appearance, style);
             }
         }
     }

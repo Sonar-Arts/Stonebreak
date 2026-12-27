@@ -5,6 +5,8 @@ import com.openmason.engine.entity.model.EntityAsset;
 import com.openmason.engine.entity.model.EntityGeometry;
 import com.openmason.engine.entity.model.EntityPart;
 import com.openmason.engine.rendering.RenderOrigin;
+import com.openmason.engine.rendering.debug.DebugDraw;
+import com.openmason.engine.rendering.debug.DebugStyle;
 import com.openmason.engine.rendering.model.draw.MaterialTextures;
 import com.openmason.engine.rendering.model.draw.ModelAppearance;
 import com.openmason.engine.rendering.model.draw.ModelDrawPlan;
@@ -26,6 +28,7 @@ import com.stonebreak.rendering.lighting.DynamicLights;
 import com.stonebreak.rendering.lighting.SceneLight;
 import com.stonebreak.world.World;
 import org.joml.Matrix4f;
+import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
@@ -378,7 +381,7 @@ public final class SbeEntityRenderer {
         else pass.addModel(caster, model.mesh(), ranges, palette, null, null);
     }
 
-    // ─── Flat colour and wireframe ───────────────────────────────────────────────────────────────────
+    // ─── Flat colour and debug shapes ───────────────────────────────────────────────────────────────────
 
     /**
      * Draws one model in one solid colour, by no light: an asset without textures yet. Geometry, animation and transforms
@@ -412,26 +415,34 @@ public final class SbeEntityRenderer {
         models.drawFlat(model.mesh(), model.plan(), posed, baseMatrix, viewMatrix, projectionMatrix, color, appearance);
     }
 
-    /** Debug wireframe at a double world position. */
-    public void renderWireframe(EntityAsset asset, String variantName, String stateName, float animationTime,
-                                Vector3dc position, float yawDegrees, Vector3f scale, Matrix4f viewMatrix,
-                                Matrix4f projectionMatrix, Vector4f color) {
+    /** The model's edges among {@code debug}'s shapes, at a double world position. */
+    public void wireframe(DebugDraw debug, EntityAsset asset, String variantName, String stateName, float animationTime,
+                          Vector3dc position, float yawDegrees, Vector3f scale, DebugStyle style) {
         UploadedModel model = modelOf(asset, variantName);
         if (model == null) return;
         EntityGeometry geometry = asset.geometryFor(variantName);
         AnimState anim = AnimState.single(stateName, animationTime);
         SbePoseSolver.pose(geometry, asset, anim, SbePoseSolver.baseMatrix(position, yawDegrees, scale), 0f, 0f, null, palette);
-        models.drawWireframe(model.mesh(), model.plan(), palette, viewMatrix, projectionMatrix, color,
-                withClipWeights(model, geometry, asset, anim));
+        models.wireframe(debug, model.mesh(), model.plan(), palette, null, renderOrigin(),
+                withClipWeights(model, geometry, asset, anim), style);
     }
 
-    /** {@link #renderWireframe} in a pose computed ahead, with the body's appearance (shape keys, hidden parts / groups). */
-    public void renderWireframePosed(EntityAsset asset, String variantName, JointPalette posed, Matrix4f base,
-                                     Matrix4f viewMatrix, Matrix4f projectionMatrix, Vector4f color,
-                                     ModelAppearance appearance) {
+    /** {@link #wireframe} in a pose computed ahead, with the body's appearance (shape keys, hidden parts / groups). */
+    public void wireframePosed(DebugDraw debug, EntityAsset asset, String variantName, JointPalette posed, Matrix4f base,
+                               ModelAppearance appearance, DebugStyle style) {
         UploadedModel model = posed == null ? null : modelOf(asset, variantName);
         if (model == null) return;
-        models.drawWireframe(model.mesh(), model.plan(), posed, base, viewMatrix, projectionMatrix, color, appearance);
+        models.wireframe(debug, model.mesh(), model.plan(), posed, base, renderOrigin(), appearance, style);
+    }
+
+    /** What the poses here are relative to. */
+    private static Vector3d renderOrigin() {
+        return RenderOrigin.toWorld(new Vector3f(), new Vector3d());
+    }
+
+    /** Draws the frame's debug shapes, wire models included; the caller ends their frame. */
+    public void drawDebug(DebugDraw debug, Matrix4f viewMatrix, Matrix4f projectionMatrix) {
+        debug.draw(viewMatrix, projectionMatrix, renderOrigin(), models);
     }
 
     // ─── Cubes: what has no model ────────────────────────────────────────────────────────────────────

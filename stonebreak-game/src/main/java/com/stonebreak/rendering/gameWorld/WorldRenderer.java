@@ -106,7 +106,7 @@ public class WorldRenderer {
     private com.stonebreak.rendering.gameWorld.fastlod.FastLodRegionBatcher lodRegionBatcher;
     private final ChunkFrustumCuller frustumCuller = new ChunkFrustumCuller();
     private final com.stonebreak.rendering.models.entities.FishingLineRenderer fishingLineRenderer;
-    private final com.stonebreak.rendering.gameWorld.effects.WorldEffectsRenderer effectsRenderer;
+    private final WorldDebugDraw debugDraw;
     /** Open Mason FX (Stonebreak#436): simulation, ambient FX and the particle draw around the water pass. */
     private com.stonebreak.rendering.gameWorld.particles.ParticlePass particlePass;
     /** The first-person FX projection this frame ({@code FirstPersonPose.trueToDrawn}). */
@@ -167,8 +167,7 @@ public class WorldRenderer {
         this.waterRenderer.setOctreeLod(octreeLodRenderer);
         this.waterRenderer.attachFog(atmosphereFog);
         this.underwaterRenderer = new com.stonebreak.rendering.gameWorld.water.UnderwaterRenderer();
-        this.effectsRenderer = new com.stonebreak.rendering.gameWorld.effects.WorldEffectsRenderer(
-                shaderProgram, projectionMatrix, entityRenderer);
+        this.debugDraw = new WorldDebugDraw(entityRenderer);
         this.particlePass = new com.stonebreak.rendering.gameWorld.particles.ParticlePass(cloudRenderer);
         this.precipitationFx = new PrecipitationFx(particlePass);
         declarePasses();
@@ -293,9 +292,9 @@ public class WorldRenderer {
                 pass -> drawPrecipitation());
         passes.add("translucent", none, both, frame::aboveWater, pass -> drawTranslucentAboveWater());
 
-        // Ability and player VFX go after the water: effects in front of water draw over it, effects behind a water
-        // surface are occluded by it, and opaque blocks in front still occlude them.
-        passes.add("effects", none, both, frame::inWorld, pass -> effectsRenderer.renderAll(frame.player));
+        // Ability VFX that are not particles go after the water: effects in front of water draw over it, effects
+        // behind a water surface are occluded by it, and opaque blocks in front still occlude them.
+        passes.add("effects", none, both, frame::inWorld, pass -> drawEffects(frame.player));
         // Underwater, the whole frame is seen through the water between it and the eye: extinction and in-scattered
         // daylight by distance and depth, caustics on the bed, sun shafts. Before the arm, which is at the eye.
         passes.add("underwater", both, color, frame::underwater, this::drawUnderwater);
@@ -314,6 +313,13 @@ public class WorldRenderer {
                 checkGLError(pass);
             }
         });
+    }
+
+    /** What F3 shows in the world, onto the bound framebuffer: once the post stack has put the frame and its depth there. */
+    public void drawDebugOverlay(Player player) {
+        Perf.begin("debug_draw");
+        debugDraw.drawOverlay(player, projectionMatrix);
+        Perf.end("debug_draw");
     }
 
     /** The world frame's passes, for a host that adds its own at a named point ({@link FrameGraph#insertAfter}). */
@@ -368,7 +374,26 @@ public class WorldRenderer {
         renderEntities(player);
         renderAnimatedBlocks(frame.world, player, frame.totalTime);
         com.stonebreak.battle.stage.BattleActors.renderIfActive(entityRenderer, projectionMatrix, player.getViewMatrix());
-        effectsRenderer.renderAll(player);
+        drawEffects(player);
+    }
+
+    /**
+     * The ability VFX that are not particles: the outlines of revealed enemies, and fire bolt core cubes, drawn
+     * through the entity renderer. The bolts' flames (trail and impact burst) are FX (Stonebreak#441), drawn by the
+     * particle pass.
+     */
+    private void drawEffects(Player player) {
+        com.stonebreak.mobs.entities.EntityManager entities = Game.getEntityManager();
+        if (entities == null || entityRenderer == null) {
+            return;
+        }
+        for (com.stonebreak.mobs.entities.Entity entity : entities.getAllEntities()) {
+            if (entity.isAlive() && entity instanceof com.stonebreak.mobs.entities.FireBolt) {
+                entityRenderer.renderEntity(entity, player.getViewMatrix(), projectionMatrix, Game.getWorld(),
+                        player.getCamera().getPosition());
+            }
+        }
+        debugDraw.drawRevealed(player, projectionMatrix);
     }
 
     private void drawBattleParticles(FrameGraph.Pass pass) {
@@ -1256,6 +1281,7 @@ public class WorldRenderer {
     public void cleanup() {
         passes.close();
         battleRenderer.close();
+        debugDraw.close();
         if (skyRenderer != null) {
             skyRenderer.cleanup();
         }

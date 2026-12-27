@@ -1,5 +1,7 @@
 package com.stonebreak.rendering.models.entities;
 
+import com.openmason.engine.rendering.debug.DebugDraw;
+import com.openmason.engine.rendering.debug.DebugStyle;
 import com.stonebreak.mobs.entities.Entity;
 import com.stonebreak.mobs.entities.EntityType;
 import com.stonebreak.mobs.entities.LivingEntity;
@@ -163,17 +165,18 @@ final class SbeMobRenderer {
                         mob.getScale()));
     }
 
-    /** Debug wireframe with the same bindings as {@link #render}, so it tracks the model exactly. */
-    void renderWireframe(LivingEntity mob, Matrix4f viewMatrix, Matrix4f projectionMatrix, Vector4f color) {
+    /** The model's edges with the same bindings as {@link #render}, so they track it exactly. */
+    void wireframe(DebugDraw debug, LivingEntity mob, DebugStyle style) {
         EntityType entityType = mob.getType();
         com.openmason.engine.entity.model.EntityAsset asset = assetFor(entityType);
         Matrix4f base = posedBase(mob, asset);
         if (base != null) {
-            sbeEntityRenderer.renderWireframePosed(asset, mob.getTextureVariant(), mob.posedBody(), base,
-                    viewMatrix, projectionMatrix, color, mob.bodyAppearance());
+            sbeEntityRenderer.wireframePosed(debug, asset, mob.getTextureVariant(), mob.posedBody(), base,
+                    mob.bodyAppearance(), style);
             return;
         }
-        sbeEntityRenderer.renderWireframe(
+        sbeEntityRenderer.wireframe(
+                debug,
                 asset,
                 mob.getTextureVariant(),
                 stateName(entityType, mob),
@@ -181,7 +184,7 @@ final class SbeMobRenderer {
                 SbeRenderSupport.groundAnchoredPosition(mob, asset),
                 mob.getRotation().y,
                 mob.getScale(),
-                viewMatrix, projectionMatrix, color);
+                style);
     }
 
     /** Glossary/preview pose: caller-chosen variant and state, no live entity, no fog. */

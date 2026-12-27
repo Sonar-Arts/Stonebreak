@@ -196,14 +196,14 @@ These apply to every row unless the row says otherwise.
 | chat-emoji-picker | dialog | `ui.chat.emoji.ChatEmojiSystem` + `ui.chat.ChatDocument` | process-persistent | migrated |
 | debug-overlay | overlay | `ui.DebugOverlay` + `ui.debug.*` | process-persistent | migrated |
 | dev-document-overlay | overlay | `ui.runtime.DevDocumentOverlay` (dev only, `-Dstonebreak.uidoc`; a document host, not a legacy screen, #287) | process-persistent | n/a |
-| debug-world-wireframes | custom-renderer | `ui.debug.MobPathWireframeDrawer`, `rendering.UI.rendering.DebugRenderer`, `rendering.emitters.SoundEmitterRenderer` | process-persistent | world-render |
+| debug-world-wireframes | custom-renderer | `ui.debug.MobPathWireframeDrawer`, `ui.debug.PerceptionDebug`, `rendering.gameWorld.WorldDebugDraw` | process-persistent | world-render |
 | world-damage-numbers | hud | `ui.worldHud.DamageNumbers` | singleton | migrated |
 | world-quarry-markers | hud | `ui.worldHud.QuarryMarkers` | singleton | migrated |
 | world-doubt-markers | hud | `ui.worldHud.DoubtMarkers` | singleton | migrated |
 | world-enemy-awareness | hud | `ui.worldHud.AwarenessMarkers` | singleton | migrated |
 | world-player-nametags | hud | `ui.worldHud.NameTags` | singleton | migrated |
 | stealth-hud | hud | `ui.worldHud.StealthHud` | singleton | migrated |
-| world-revealed-outline | custom-renderer | `rendering.gameWorld.effects.WorldEffectsRenderer` | process-persistent | world-render |
+| world-revealed-outline | custom-renderer | `rendering.gameWorld.WorldDebugDraw` | process-persistent | world-render |
 | effect-underwater-tint | effect | `rendering.UI.components.UnderwaterOverlayRenderer` | process-persistent | world-render |
 | effect-dodge-vignette | effect | `rendering.UI.components.DodgeInvincibilityOverlay` | process-persistent | world-render |
 | effect-stealth-vignette | effect | `rendering.UI.components.StealthVignetteOverlay` | process-persistent | world-render |
@@ -1697,12 +1697,12 @@ These are never to be dropped. Each needs a host-code draw provider, a native sl
 
 ### debug-world-wireframes
 - **Kind:** custom-renderer.
-- **Owner:** `ui.debug.MobPathWireframeDrawer` (via `DebugOverlay.renderWireframes`) → `Renderer.renderEntityWireframe` (`rendering/Renderer.java:730-737`); `rendering.UI.rendering.DebugRenderer` (`cleanup` never called); `rendering.emitters.SoundEmitterRenderer` (VBO leaked).
+- **Owner:** `ui.debug.MobPathWireframeDrawer` and `ui.debug.PerceptionDebug` (via `DebugOverlay.drawShapes`) → `rendering.gameWorld.WorldDebugDraw` over the engine's `DebugDraw` (OpenMason #188), which owns and frees the GL.
 - **Draw:**
   - Behaviour-coloured SBE wireframes; route lines lifted 0.25; goal crosses; yellow emitter triangles billboarded toward the **player position**.
-  - Drawn after all UI, depth-tested against leftover default-framebuffer depth, so it shows through hotbar slots (depth cleared there) and is masked by the pause curtain.
+  - Drawn onto the finished picture right after the post stack, under all UI, depth-tested against the scene's depth.
 - **Fixtures:** none.
-- **Decision:** (#301) world-render. 3D debug geometry in world space (SBE wireframes, route lines, goal crosses, emitter billboards), depth-tested against the scene: it shows *where things are in the world*, which a 2D document cannot express. Stays in `Renderer`/`DebugOverlay.renderWireframes`; the F3 text cards are the `debug-overlay` row. The `DebugRenderer.cleanup` and `SoundEmitterRenderer` VBO leaks stay recorded under Known gaps.
+- **Decision:** (#301) world-render. 3D debug geometry in world space (SBE wireframes, route lines, goal crosses, emitter billboards), depth-tested against the scene: it shows *where things are in the world*, which a 2D document cannot express. Stays in `DebugOverlay.drawShapes`; the F3 text cards are the `debug-overlay` row.
 
 ### world-damage-numbers
 - **Kind:** hud (world-space).
@@ -1794,10 +1794,10 @@ These are never to be dropped. Each needs a host-code draw provider, a native sl
 
 ### world-revealed-outline
 - **Kind:** custom-renderer (UI-like world marker drawn in the 3D pass).
-- **Owner:** `rendering/gameWorld/effects/WorldEffectsRenderer.java:79,243-281`.
+- **Owner:** `rendering/gameWorld/WorldDebugDraw.java` (`drawRevealed`).
 - **Draw:** violet wireframe boxes for entities REVEALED by an Illusionist, with depth off, so visible through walls.
 - **Fixtures:** none.
-- **Decision:** (#301) world-render. Violet boxes around REVEALED entities' AABBs, drawn in the 3D pass with depth off (x-ray through walls by design): world-space geometry with perspective edges, not interface. Stays in `WorldEffectsRenderer`.
+- **Decision:** (#301) world-render. Violet boxes around REVEALED entities' AABBs, drawn in the 3D pass with depth off (x-ray through walls by design): world-space geometry with perspective edges, not interface. Stays in `WorldDebugDraw`.
 
 ### effect-underwater-tint
 - **Kind:** effect.
@@ -2237,7 +2237,7 @@ Run from `stonebreak-game/src/main/java/com/stonebreak/` unless noted (zsh: quot
 | Mixed scaling: hearts, gauges, crosshair, stealth HUD, world markers, F3, emoji picker, recipe book, character creation, terrain mapper, loading and multiplayer ignore uiScale; no DPI awareness. Define layout units. | #287 |
 | Clock zoo: `nanoTime` epoch (furnace), `currentTimeMillis` (chat fade, GIF, carets, splash, world-select card), `getTotalTimeElapsed` (previews, sparkles), render-path dt (damage numbers, overlays), fixed 1/60 (settings scroll), frame dt. Define a UI time source. **#296:** the presentation wall-clock reads (furnace, chat fade, GIF, carets, splash pulse and pick) go through the pinnable `ui.UiWallClock`; the dt-driven ones (`getTotalTimeElapsed`, render-path dt) and input/safety timing (double-click, search debounce, world-select card delays, UI-scale auto-revert) do not. Documents use #295 `UiClocks`. | #295, #296 |
 | Legacy immediate-mode GL effects (underwater, dodge, droplets) need a compatibility profile; droplets used unseeded randomness (**#296: seeded through `UiWallClock`**). | #286, #301 |
-| Lifecycle leaks: no shell or per-world screen disposed except four; loading screen leaks 9 Fonts per frame; AbilityIconCache, emoji caches and SoundEmitterRenderer VBO never released. Define instance and dispose rules. | #289, #302 |
+| Lifecycle leaks: no shell or per-world screen disposed except four; loading screen leaks 9 Fonts per frame; AbilityIconCache and emoji caches never released. Define instance and dispose rules. | #289, #302 |
 | Dead or vestigial code: world-select create dialog, loading error panel, `HotbarRenderer.java`, workbench/furnace hotbar renderers, `InventoryMouseHandler`, OpenGLQuadRenderer API, four depth-curtain methods, `ui.Font`, `WorldSelectConfig`, `HotbarTheme` colours. Decide migrate vs delete per item. | #299, #300, #301 |
 | World-pass UI-like markers (Illusionist revealed outline) and the block crack overlay (judged world geometry, out of scope). Confirm the ownership boundary. | #301 |
 | Shared `ui.startupIntro.tween` easing package used by MasonryUI and the battle camera must move before the Masonry extraction. | #286 |

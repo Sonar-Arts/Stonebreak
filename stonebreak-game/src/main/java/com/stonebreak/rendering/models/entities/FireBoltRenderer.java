@@ -41,7 +41,7 @@ final class FireBoltRenderer {
 
     void render(FireBolt bolt, Matrix4f viewMatrix, Matrix4f projectionMatrix) {
         // Once the bolt has impacted the fireball is gone — only its fading trail and
-        // impact particles remain (drawn by WorldEffectsRenderer).
+        // impact particles remain (FX, drawn by the particle pass).
         if (shader == null || bolt.isImpacted()) {
             return;
         }
