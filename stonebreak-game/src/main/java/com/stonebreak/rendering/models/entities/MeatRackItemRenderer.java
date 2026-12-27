@@ -10,11 +10,10 @@ import com.stonebreak.world.World;
 import org.joml.Matrix4f;
 
 /**
- * Draws the food hanging on meat racks: each filled hook shows its food's voxelized sprite under
+ * Draws the food hanging on meat racks: each filled hook shows its food's mesh under
  * the twine loop on the crossbar, so a rack shows what it stores.
  *
- * <p>Voxelized items draw with the world shader in the drop pass, so each one is queued on the
- * {@link SocketItemQueue} like a mob's held item. The held frame stands a sprite's handle-to-tip diagonal
+ * <p>Items draw in the drop pass, so each one is queued on the {@link SocketItemQueue} like a mob's held item. The held frame stands a sprite's handle-to-tip diagonal
  * upright; the hook untilts it, so the food hangs the way its icon looks, its front toward the rack's south side.
  */
 final class MeatRackItemRenderer {
@@ -77,8 +76,7 @@ final class MeatRackItemRenderer {
                     continue;
                 }
                 RenderOrigin.modelAt(hook, p.x(), p.y(), p.z()).mul(hookFrame(i, local));
-                // Hanging food stays a voxelized sprite (like the campfire's cooking blends).
-                queue.addSpriteOnly(type, food.getState(), hook);
+                queue.add(type, food.getState(), hook);
             }
         }
     }

@@ -251,9 +251,8 @@ public class EntityRenderer {
     /**
      * Draws a sprite item's generated mesh ({@link com.stonebreak.rendering.player.items.ItemMeshes}, SBO 1.13)
      * lit like any entity: by the world (sun/moon key light, the sky-light probe at {@code base}'s translation,
-     * torches, sun shadows) or, with {@code uiLighting}, by the UI preview rig. {@code base} is the render-space
-     * model matrix the voxelized sprite would be drawn under (its frame times the sprite transform), so the mesh
-     * lands exactly where the voxels did. Restores the GL program/texture/VAO it found; the caller re-binds its
+     * torches, sun shadows) or, with {@code uiLighting}, by the UI preview rig. {@code base} is its render-space
+     * model matrix (its frame times the sprite transform). Restores the GL program/texture/VAO it found; the caller re-binds its
      * own shader wrapper.
      *
      * @param cameraPos world camera position for underwater/weather fog, or null for none
@@ -263,6 +262,17 @@ public class EntityRenderer {
                                   Matrix4f viewMatrix, Matrix4f projectionMatrix,
                                   org.joml.Vector3dc cameraPos, boolean uiLighting) {
         return drawStaticAsset(asset, base, viewMatrix, projectionMatrix, cameraPos, uiLighting);
+    }
+
+    /**
+     * Draws food {@code cooked} (0 .. 1) of the way from raw to cooked
+     * ({@link com.stonebreak.rendering.player.items.ItemMeshes#cooking}), lit and placed as {@link #renderItemMesh} does.
+     */
+    public void renderCookingMesh(com.openmason.engine.entity.model.EntityAsset asset, float cooked, Matrix4f base,
+                                  Matrix4f viewMatrix, Matrix4f projectionMatrix, org.joml.Vector3dc cameraPos) {
+        if (!initialized || asset == null) return;
+        sbeEntityRenderer.renderTransition(asset, cooked, base, viewMatrix, projectionMatrix,
+                com.stonebreak.core.Game.getWorld(), cameraPos);
     }
 
     /** One rest-pose, default-variant draw of {@code asset} under {@code base} (item models and item meshes). */

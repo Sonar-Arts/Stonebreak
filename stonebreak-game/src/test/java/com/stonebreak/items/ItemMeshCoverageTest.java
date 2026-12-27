@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Every shipped item SBO carries a generated mesh (SBO 1.13 {@code mesh.omo}) for its default sprite and for
- * every state, so items draw lit 3D meshes rather than voxelized sprites everywhere in the world.
+ * every state, so items draw everywhere in the world: there is no other way to draw one.
  */
 class ItemMeshCoverageTest {
 

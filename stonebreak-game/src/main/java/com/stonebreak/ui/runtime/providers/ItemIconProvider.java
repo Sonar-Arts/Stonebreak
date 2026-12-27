@@ -14,7 +14,6 @@ import com.stonebreak.blocks.BlockType;
 import com.stonebreak.items.Item;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.rendering.UI.masonryUI.textures.MTextureRegistry;
-import com.stonebreak.rendering.player.items.voxelization.SpriteVoxelizer;
 import io.github.humbleui.skija.Canvas;
 import io.github.humbleui.skija.Font;
 import io.github.humbleui.skija.Image;
@@ -191,7 +190,7 @@ public final class ItemIconProvider implements UiPaintHost.UiDrawProvider {
             canvas.drawImageRect(page, src, icon, sampling, paint, true);
             return;
         }
-        if (item instanceof ItemType type && SpriteVoxelizer.isSboBackedItem(type)) {
+        if (item instanceof ItemType type && type.entry().isPresent()) {
             MTexture tex = MTextureRegistry.getForSboItem(type, ref.state());
             if (tex != null && tex.image() != null) {
                 MPainter.drawImage(canvas, tex.image(), icon.getLeft(), icon.getTop(), icon.getWidth(), icon.getHeight());

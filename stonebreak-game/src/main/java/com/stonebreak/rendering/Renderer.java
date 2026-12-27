@@ -137,7 +137,7 @@ public class Renderer {
         entityRenderer = new EntityRenderer();
         entityRenderer.initialize();
 
-        dropRenderer = new DropRenderer(displayMeshes, blockTextureArray, sboHandMeshRegistry, resourceManager.getShaderProgram());
+        dropRenderer = new DropRenderer(displayMeshes, blockTextureArray, sboHandMeshRegistry);
 
         // Animated SBO blocks (doors) — excluded from chunk meshing in
         // initializeSBOBlocks and drawn per-frame instead.
@@ -578,9 +578,6 @@ public class Renderer {
         }
         if (overlayRenderer != null) {
             overlayRenderer.cleanup();
-        }
-        if (dropRenderer != null) {
-            dropRenderer.cleanup();
         }
         if (animatedBlockRenderer != null) {
             animatedBlockRenderer.cleanup();

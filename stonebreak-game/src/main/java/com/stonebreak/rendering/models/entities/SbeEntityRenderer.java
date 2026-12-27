@@ -193,7 +193,18 @@ public final class SbeEntityRenderer {
         EntityGeometry geometry = asset.geometryFor(variantName);
         SbePoseSolver.pose(geometry, asset, anim, baseMatrix, headYawDeg, headPitchDeg, overrides, palette);
         lit(model, geometry, palette, null, withClipWeights(model, geometry, asset, anim), baseMatrix, viewMatrix,
-                projectionMatrix, world, cameraPos);
+                projectionMatrix, world, cameraPos, ModelRenderer.Extras.PLAIN);
+    }
+
+    /** Draws one sprite {@code t} (0 .. 1) of the way into another: the model of an engine {@code SpriteTransition}. */
+    public void renderTransition(EntityAsset asset, float t, Matrix4f baseMatrix, Matrix4f viewMatrix, Matrix4f projectionMatrix,
+                                 World world, Vector3dc cameraPos) {
+        UploadedModel model = modelOf(asset, EntityAsset.DEFAULT_VARIANT);
+        if (model == null) return;
+        EntityGeometry geometry = asset.geometryFor(EntityAsset.DEFAULT_VARIANT);
+        SbePoseSolver.pose(geometry, asset, null, baseMatrix, 0f, 0f, null, palette);
+        lit(model, geometry, palette, null, null, baseMatrix, viewMatrix, projectionMatrix, world, cameraPos,
+                Math.clamp(t, 0f, 1f));
     }
 
     /**
@@ -206,18 +217,18 @@ public final class SbeEntityRenderer {
         UploadedModel model = posed == null ? null : modelOf(asset, variantName);
         if (model == null) return;
         lit(model, asset.geometryFor(variantName), posed, baseMatrix, appearance, baseMatrix, viewMatrix, projectionMatrix,
-                world, cameraPos);
+                world, cameraPos, ModelRenderer.Extras.PLAIN);
     }
 
     private void lit(UploadedModel model, EntityGeometry geometry, JointPalette pose, Matrix4f base,
                      ModelAppearance appearance, Matrix4f place, Matrix4f viewMatrix, Matrix4f projectionMatrix, World world,
-                     Vector3dc cameraPos) {
+                     Vector3dc cameraPos, float transition) {
         // The base matrix is in render space; the sky-light probe looks blocks up in the world.
         float skyLight = uiPreviewLighting ? 1f
                 : sampleEntityLight(world, RenderOrigin.toWorld(place.getTranslation(new Vector3f()), new org.joml.Vector3d()));
         models.drawLit(model.mesh(), model.plan(), model, pose, viewMatrix, projectionMatrix,
                 lighting(viewMatrix, cameraPos, skyLight), this::environment,
-                new ModelRenderer.Extras(base, appearance, look.perPart(geometry), look.isTranslucent()));
+                new ModelRenderer.Extras(base, appearance, look.perPart(geometry), look.isTranslucent(), transition));
     }
 
     /** The light of the draw: the world's at this moment, or the preview rig's. */

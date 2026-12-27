@@ -66,8 +66,8 @@ module stonebreak.game{
     exports com.stonebreak.rendering.textures;
     exports com.stonebreak.rendering.core;
 
-    // Export item voxelization system for OpenMason
-    exports com.stonebreak.rendering.player.items.voxelization;
+    // Item meshes: the OM plugin's item previews draw them
+    exports com.stonebreak.rendering.player.items;
 
     // Export the SBE asset pipeline for OpenMason's socket test previews
     // (loadAttachable + the decoded geometry records the preview renderer draws)

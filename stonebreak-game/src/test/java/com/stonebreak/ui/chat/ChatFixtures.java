@@ -1,6 +1,8 @@
 package com.stonebreak.ui.chat;
 
 import com.stonebreak.ui.UiWallClock;
+import com.stonebreak.ui.chat.chatSystem.ChatMessageManager;
+import com.stonebreak.ui.chat.chatSystem.commands.ChatCommand;
 import com.stonebreak.ui.chat.emoji.EmojiType;
 import com.stonebreak.ui.chat.emoji.GifEmojiType;
 
@@ -23,8 +25,8 @@ public final class ChatFixtures {
 
     /**
      * The commands (names and aliases) the frozen captures were recorded with. Commands added to
-     * the game later are unregistered from the fixture's chat, so the commands tab stays a
-     * rendering comparison instead of a content snapshot.
+     * the game later are unregistered from the fixture's chat and ones it no longer has get a
+     * stand-in, so the commands tab stays a rendering comparison instead of a content snapshot.
      */
     public static final java.util.Set<String> CAPTURED_COMMANDS = java.util.Set.of("attach", "battle",
         "battletest", "cheats", "diagnose_openal", "fly", "help", "obtain", "spawn", "spawn_soundemit",
@@ -35,6 +37,28 @@ public final class ChatFixtures {
             if (!CAPTURED_COMMANDS.contains(name)) {
                 c.getCommandExecutor().unregisterCommand(name);
             }
+        }
+        for (String name : CAPTURED_COMMANDS) {
+            if (!c.getCommandExecutor().getCommands().containsKey(name)) {
+                c.getCommandExecutor().registerCommand(new Retired(name));
+            }
+        }
+    }
+
+    /** A command the captures show that the game no longer has. */
+    private record Retired(String getName) implements ChatCommand {
+        @Override
+        public void execute(String[] args, ChatMessageManager messageManager) {
+        }
+
+        @Override
+        public String getDescription() {
+            return "";
+        }
+
+        @Override
+        public boolean requiresCheats() {
+            return true;
         }
     }
 

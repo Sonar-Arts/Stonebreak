@@ -25,10 +25,9 @@ import java.util.Map;
 
 /**
  * Turns a texture-only item SBO's sprites into real 3D meshes (SBO 1.13 {@code mesh.omo}): every sprite (the default
- * texture and each non-default state's) is composited exactly as the game composites it
- * ({@code SpriteVoxelizer.compositeLayers}: visible layers, source-over at the layer opacity), extruded by the
- * engine's native sprite mesher in the voxel-compatible layout ({@link SpriteMesher.Params#voxelCompatible()}, so
- * the held grips authored against the voxels still fit), and embedded as an OMO whose one material is the sprite.
+ * texture and each non-default state's) is composited (visible layers, source-over at
+ * the layer opacity), extruded by the engine's native sprite mesher in the layout every item has
+ * ({@link SpriteMesher.Params#voxelCompatible()}: the held grips are authored against it), and embedded as an OMO whose one material is the sprite.
  *
  * <p>Pure file work, no UI: {@link #plan} builds everything in memory, {@link #write} replaces the SBO atomically
  * (every other entry - textures, clips, sounds, game data - passes through the serializer unchanged).
@@ -132,7 +131,7 @@ public final class ItemMeshConverter {
         return omo;
     }
 
-    /** The game's sprite compositing (SpriteVoxelizer.compositeLayers), so the mesh shows what the game shows. */
+    /** The layers of an item's sprite, flattened. */
     static BufferedImage composite(OMTArchive archive) throws IOException {
         int w = archive.canvasSize().width();
         int h = archive.canvasSize().height();

@@ -203,7 +203,7 @@ public final class ItemRegistry {
 
         /**
          * The generated mesh OMO drawn for {@code state}, or null when that picture has none (then it
-         * draws as its voxelized sprite). Follows {@link #omtBytesFor}: a null/blank/unknown state, or an
+         * is not drawn). Follows {@link #omtBytesFor}: a null/blank/unknown state, or an
          * item without states, gets the default mesh; a declared state gets only its own - never the
          * default mesh, which is a different picture.
          */

@@ -1156,7 +1156,7 @@ public class WorldRenderer {
         if (entityRenderer != null) {
             entityRenderer.queueMeatRackItems(world, cameraPos);
             entityRenderer.queueCampfireFood(world, cameraPos);
-            dropRenderer.renderSocketItems(entityRenderer.socketItems(), shaderProgram, projectionMatrix,
+            dropRenderer.renderSocketItems(entityRenderer.socketItems(), projectionMatrix,
                     player.getViewMatrix(), cameraPos);
         }
     }

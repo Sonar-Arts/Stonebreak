@@ -4,7 +4,6 @@ import com.stonebreak.blocks.BlockType;
 import com.stonebreak.items.Item;
 import com.stonebreak.items.ItemModels;
 import com.stonebreak.items.ItemType;
-import com.stonebreak.rendering.player.items.voxelization.SpriteVoxelizer;
 import com.stonebreak.rendering.sbo.SBOHandMeshRegistry;
 
 import java.util.Map;
@@ -21,7 +20,7 @@ public enum HeldKind {
     BLOCK,
     /**
      * A one-handed weapon (its SBO carries {@code weapon} but no {@code tool} data: sword, dagger, war axe, staff)
-     * drawn as its voxelized sprite: the handle-to-tip diagonal of the image (bottom-left to top-right) along +Y,
+     * drawn as its mesh: the handle-to-tip diagonal of the image (bottom-left to top-right) along +Y,
      * gripped like a handle.
      */
     TOOL,
@@ -62,7 +61,7 @@ public enum HeldKind {
         }
         if (ItemModels.of(item) != null) return MODEL;
         if (item instanceof ItemType type
-                && ((type.getAtlasX() >= 0 && type.getAtlasY() >= 0) || SpriteVoxelizer.isVoxelizable(type))) {
+                && ((type.getAtlasX() >= 0 && type.getAtlasY() >= 0) || type.entry().isPresent())) {
             if (HeldGrips.isMiningTool(type)) return TWO_HANDED;
             if (HeldGrips.isHeldInTheLeftHand(type)) return BOW;
             return HeldGrips.isToolOrWeapon(type) ? TOOL : ITEM;

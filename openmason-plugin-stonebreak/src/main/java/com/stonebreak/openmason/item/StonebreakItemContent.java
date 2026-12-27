@@ -2,16 +2,16 @@ package com.stonebreak.openmason.item;
 
 import com.openmason.api.viewport.ViewportContentFrame;
 import com.openmason.api.viewport.ViewportContentProvider;
-import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.openmason.main.systems.ViewportController;
 import com.stonebreak.items.ItemType;
+import org.joml.Matrix4f;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.function.Supplier;
 
 /**
- * Draws the viewport's selected Stonebreak item as its voxelized sprite (#382; was the tool's
+ * Draws the viewport's selected Stonebreak item as its mesh (#382; was the tool's
  * built-in item content). The tool keeps the selection as a plain id
  * ({@link ViewportController#getSelectedItemId()}, an {@link ItemType} name); an id this game
  * does not know draws nothing. The renderer starts lazily on the GL thread, on the first draw.
@@ -70,17 +70,10 @@ public final class StonebreakItemContent implements ViewportContentProvider, Aut
             return;
         }
         if (renderer == null) {
-            renderer = new ItemRenderer("Viewport");
-            renderer.initialize();
+            renderer = new ItemRenderer();
         }
-        ShaderProgram shader = frame.matrixShader();
-        renderer.renderItem(item,
-                shader.getProgramId(),
-                shader.getUniformLocation("uMVPMatrix"),
-                shader.getUniformLocation("uModelMatrix"),
-                frame.viewProjection(),
-                frame.modelMatrix(),
-                shader.getUniformLocation("uUseTexture"));
+        Matrix4f projection = new Matrix4f().set(frame.viewProjection()).mul(new Matrix4f(frame.viewMatrix()).invert());
+        renderer.render(item, frame.modelMatrix(), frame.viewMatrix(), projection);
     }
 
     @Override

@@ -60,9 +60,6 @@ uniform bool u_ambientCapture;
 // screen-door dither below so LOD nodes dissolve over/under the
 // native chunk mesh without blending or depth artifacts.
 uniform float u_lodFade;
-// Fogged as a whole, as one render-space point is, rather than per fragment (DropRenderer).
-uniform bool u_fogAtPoint;
-uniform vec3 u_fogPoint;
 // Dev cost probe (WorldRenderer.DEBUG_SHADE): 1 no cloud shadow, 2 no sun cascades, 4 no torch lights, 8 texture only.
 uniform int u_debugShade;
 
@@ -87,8 +84,7 @@ void main() {
         float alpha = texture(texture_sampler, outTexCoord).a;
         fragColor = vec4(u_color.rgb, u_color.a * alpha);
     } else if (u_useSolidColor) {
-        // Voxelized held sprites draw per-voxel solid colors — darken
-        // by player world light so held tools fade out in caves too.
+        // Darkened by the player's world light, so what is held fades out in caves too.
         float playerFactor = (u_playerLight >= 0.0)
             ? mix(0.30, 1.0, u_playerLight)
             : 1.0;
@@ -196,8 +192,7 @@ void main() {
         vec3 result = ambient + diffuse + specular;
         // Ambient capture: the same light without the ambient term, carried through every step after
         // (world light, torches, fog), so the ambient share of the final colour is the difference.
-        bool captureAmbient = u_ambientCapture && u_renderPass == 0 && u_playerLight < 0.0
-                && !u_fogAtPoint;
+        bool captureAmbient = u_ambientCapture && u_renderPass == 0 && u_playerLight < 0.0;
         vec3 lessAmbient = diffuse + specular;
 
         // World light — per-vertex by default. Player-held geometry (arm, held item)
@@ -246,11 +241,5 @@ void main() {
             if (captureAmbient) lessAmbient = mix(u_underwaterFogColor, lessAmbient, fogFactor);
         }
         if (captureAmbient) masonWriteAmbient(fragColor.rgb - lessAmbient);
-    }
-
-    // Voxelized sprites, dropped or held (DropRenderer): their model rides in viewMatrix, so
-    // fragPos is model-local; they are fogged at their centre instead.
-    if (u_fogAtPoint) {
-        fragColor.rgb = masonApplyFog(fragColor.rgb, u_fogPoint - u_viewPos);
     }
 }

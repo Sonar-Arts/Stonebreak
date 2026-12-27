@@ -64,8 +64,7 @@ public interface Item {
     default boolean hasIcon() {
         if (getAtlasX() != -1 && getAtlasY() != -1) return true;
         if (this instanceof ItemType itemType) {
-            return com.stonebreak.rendering.player.items.voxelization.SpriteVoxelizer
-                    .isSboBackedItem(itemType);
+            return itemType.entry().isPresent();
         }
         if (this instanceof com.stonebreak.blocks.BlockType blockType
                 && blockType != com.stonebreak.blocks.BlockType.AIR) {

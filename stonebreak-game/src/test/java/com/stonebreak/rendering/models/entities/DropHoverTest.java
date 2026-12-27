@@ -1,6 +1,6 @@
 package com.stonebreak.rendering.models.entities;
 
-import com.stonebreak.rendering.player.items.voxelization.SpriteVoxelizer;
+import com.openmason.engine.rendering.sprite.SpriteMesher;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 
@@ -36,8 +36,8 @@ class DropHoverTest {
 
     @Test
     void anItemDropStandsUprightCentredOnItsSpinAxisAndRestsOnItsBox() {
-        float half = 8 * SpriteVoxelizer.getSpriteScale();
-        float mid = SpriteVoxelizer.getVerticalOffset();
+        float half = 8 * SpriteMesher.PIXEL_SIZE;
+        float mid = SpriteMesher.LIFT;
         Vector3f bottom = DropRenderer.ITEM_DROP_FRAME.transformPosition(new Vector3f(0, mid - half, 0), new Vector3f());
         Vector3f top = DropRenderer.ITEM_DROP_FRAME.transformPosition(new Vector3f(0, mid + half, 0), new Vector3f());
         Vector3f right = DropRenderer.ITEM_DROP_FRAME.transformPosition(new Vector3f(half, mid, 0), new Vector3f());

@@ -5,7 +5,6 @@ import com.openmason.engine.ui.masonry.textures.MTexture;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.items.registry.ItemRegistry;
 import com.stonebreak.rendering.UI.masonryUI.textures.MTextureRegistry;
-import com.stonebreak.rendering.player.items.voxelization.SpriteVoxelizer;
 import io.github.humbleui.skija.Bitmap;
 import io.github.humbleui.skija.Canvas;
 import io.github.humbleui.skija.ColorAlphaType;
@@ -39,7 +38,7 @@ class ItemSlotSpriteAlphaTest {
         ItemType.values(); // its static init re-scans the registry; finish that before iterating
         for (ItemRegistry.ItemEntry e : List.copyOf(ItemRegistry.getInstance().all())) {
             ItemType type = ItemType.getByObjectId(e.objectId());
-            if (type == null || !SpriteVoxelizer.isSboBackedItem(type)) continue;
+            if (type == null || type.entry().isEmpty()) continue;
 
             MTexture shared = MTextureRegistry.getForSboItem(type, null);
             Image img = shared == null ? null : shared.image();

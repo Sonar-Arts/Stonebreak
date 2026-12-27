@@ -1,7 +1,8 @@
 package com.stonebreak.rendering.models.entities;
 
 import com.openmason.engine.rendering.RenderOrigin;
-import com.openmason.engine.rendering.sprite.VoxelData;
+import com.openmason.engine.entity.model.MaterialImage;
+import com.openmason.engine.rendering.sprite.SpriteMesher;
 import com.stonebreak.items.Item;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.items.held.HeldGrip;
@@ -12,7 +13,7 @@ import com.stonebreak.mobs.sbe.HostSockets;
 import com.openmason.engine.rig.SocketSet;
 import com.stonebreak.mobs.entities.RemotePlayer;
 import com.stonebreak.player.Player;
-import com.stonebreak.rendering.player.items.voxelization.SpriteVoxelizer;
+import com.stonebreak.rendering.player.items.ItemMeshes;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.joml.Vector3d;
@@ -33,7 +34,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class HeldItemFrames {
 
     /**
-     * Sprite voxel-mesh space to the canonical held frame: recentre the mesh (it is built raised for the old hand
+     * An item mesh's space to the canonical held frame: recentre the mesh (it is built raised for the old hand
      * pose), scale a 16-pixel sprite to one unit, and turn the item sprites' bottom-left-to-top-right diagonal
      * (handle to tip) onto +Y. The mesh faces -Z (the model standard), so seen from its front (-Z) that diagonal runs
      * from the mesh's +X/-Y corner to its -X/+Y corner, and -45 degrees about Z stands it up.
@@ -41,10 +42,10 @@ public final class HeldItemFrames {
      */
     public static final Matrix4fc SPRITE = new Matrix4f()
             .rotateZ((float) Math.toRadians(-45.0))
-            .scale(1.0f / (16 * SpriteVoxelizer.getSpriteScale()))
-            .translate(0.0f, -SpriteVoxelizer.getVerticalOffset(), 0.0f);
+            .scale(1.0f / (16 * SpriteMesher.PIXEL_SIZE))
+            .translate(0.0f, -SpriteMesher.LIFT, 0.0f);
 
-    /** Per-sprite tip (the voxel farthest along +Y in the canonical frame); empty = not voxelizable. */
+    /** Per-sprite tip (the pixel farthest along +Y in the canonical frame); empty = no mesh. */
     private static final Map<ItemType, Optional<Vector3f>> TIPS = new ConcurrentHashMap<>();
 
     static {
@@ -162,7 +163,7 @@ public final class HeldItemFrames {
 
     /**
      * The held points of {@code item}: its grip's authored points, plus an automatic {@link #TIP} for a sprite that
-     * authors none (its voxel farthest along the handle-to-tip axis).
+     * authors none (its pixel farthest along the handle-to-tip axis).
      */
     public static Map<String, Matrix4fc> points(Item item, HeldGrip grip) {
         Map<String, Matrix4fc> points = new java.util.LinkedHashMap<>(grip.points());
@@ -181,14 +182,14 @@ public final class HeldItemFrames {
         return RenderOrigin.toWorld(render, dest);
     }
 
-    /** A point of a sprite's voxel mesh in the canonical held frame. */
+    /** A point of an item's mesh in the canonical held frame. */
     public static Vector3f spritePoint(Vector3fc meshPoint, Vector3f dest) {
         return SPRITE.transformPosition(meshPoint, dest);
     }
 
     /**
-     * The tip of {@code type}'s sprite in the canonical held frame (its voxel farthest along +Y, i.e. along the
-     * handle-to-tip axis): the rod's line anchor, a torch's flame. Null when the sprite cannot be voxelized.
+     * The tip of {@code type}'s sprite in the canonical held frame (its pixel farthest along +Y, i.e. along the
+     * handle-to-tip axis): the rod's line anchor, a torch's flame. Null when the item has no mesh.
      */
     public static Vector3f spriteTip(ItemType type) {
         if (type == null) return null;
@@ -196,14 +197,22 @@ public final class HeldItemFrames {
     }
 
     private static Optional<Vector3f> locateTip(ItemType type) {
-        SpriteVoxelizer.VoxelizationResult result = SpriteVoxelizer.voxelizeSpriteWithPalette(type, null);
-        if (result == null || !result.isValid() || result.getVoxels().isEmpty()) return Optional.empty();
+        MaterialImage sprite = ItemMeshes.sprite(type);
+        if (sprite == null) return Optional.empty();
         Vector3f best = null;
-        Vector3f p = new Vector3f();
-        for (VoxelData voxel : result.getVoxels()) {
-            SPRITE.transformPosition(voxel.getPosition(), p);
-            if (best == null || p.y > best.y) best = new Vector3f(p);
+        for (int y = 0; y < sprite.height(); y++) {
+            for (int x = 0; x < sprite.width(); x++) {
+                if ((sprite.rgba()[(y * sprite.width() + x) * 4 + 3] & 255) < SpriteMesher.ALPHA_THRESHOLD) continue;
+                Vector3f p = SPRITE.transformPosition(spritePixel(x, y, sprite.width(), sprite.height()));
+                if (best == null || p.y > best.y) best = p;
+            }
         }
         return Optional.ofNullable(best);
+    }
+
+    /** The middle of pixel ({@code x}, {@code y}), top row first, of an item sprite's mesh. */
+    static Vector3f spritePixel(int x, int y, int width, int height) {
+        float size = SpriteMesher.PIXEL_SIZE;
+        return new Vector3f((width / 2f - x) * size, (height / 2f - 1 - y) * size + SpriteMesher.LIFT, 0);
     }
 }

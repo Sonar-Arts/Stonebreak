@@ -35,7 +35,7 @@ public final class MTextureRegistry {
      */
     public static MTexture getForSboItem(com.stonebreak.items.ItemType itemType, String state) {
         if (itemType == null) return null;
-        String objectId = com.stonebreak.rendering.player.items.voxelization.SpriteVoxelizer.sboItemId(itemType);
+        String objectId = com.stonebreak.items.ItemType.objectIdFor(itemType);
         String key = (state != null && !state.isBlank())
                 ? "sbo:" + objectId + "#" + state
                 : "sbo:" + objectId;
