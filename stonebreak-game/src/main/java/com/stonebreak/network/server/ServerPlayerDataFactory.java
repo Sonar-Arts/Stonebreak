@@ -29,9 +29,9 @@ public final class ServerPlayerDataFactory {
                 ? sp.progressionBaseline()
                 : PlayerData.createDefault(worldName);
         ServerInventory inv = sp.inventory();
-        // The save format holds only the 36 slots: a carried stack and the ephemeral 2×2 craft
-        // grid are folded into a COPY of them (issue #334), so no save — periodic ones taken
-        // mid-drag included — loses them and none mutates the live replica.
+        // The save format has no cursor: a carried stack is folded into a COPY of the 36 slots
+        // (issue #334), so no save — periodic ones taken mid-drag included — loses it and none
+        // mutates the live replica.
         ItemStack[] slots = inv.persistedSlots();
         Dinghy boat = sp.seatedVehicle();
         return new PlayerData.Builder(baseline)
@@ -43,6 +43,7 @@ public final class ServerPlayerDataFactory {
                 .spectator(sp.spectator())
                 .gameMode(sp.gameMode())
                 .inventory(slots)
+                .equipment(inv.equipmentSnapshot())
                 .selectedHotbarSlot(inv.selectedHotbarSlot())
                 .lastSaved(LocalDateTime.now())
                 .worldName(worldName)

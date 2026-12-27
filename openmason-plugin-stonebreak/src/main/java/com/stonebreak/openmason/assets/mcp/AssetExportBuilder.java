@@ -483,7 +483,7 @@ public final class AssetExportBuilder {
         }
         out.put("states", states);
         out.put("defaultStateName", d.defaultStateName());
-        out.put("recipeCount", g0.recipes() == null ? 0 : g0.recipes().shaped().size());
+        out.put("recipeCount", g0.recipes() == null ? 0 : g0.recipes().assembly().size());
         out.put("smeltingRecipeCount", g0.smeltingRecipes() == null ? 0 : g0.smeltingRecipes().recipes().size());
         out.put("fuelBurnTicks", g0.fuel() == null ? null : g0.fuel().burnTicks());
         out.put("sounds", sounds(d.sounds()));

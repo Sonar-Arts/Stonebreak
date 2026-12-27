@@ -63,8 +63,8 @@ public class PlayerSpawnService {
 
             // The same bonus + item rules the server applies to its fresh-character record
             // (issue #334): the replica sync that follows then agrees with this mirror.
-            BackgroundRegistry.findById(characterStats.getSelectedBackground()).ifPresent(bg ->
-                    characterStats.applyBackgroundBonuses(bg.abilityScoreBonuses()));
+            BackgroundRegistry.findById(characterStats.getSelectedBackground()).ifPresent(
+                    characterStats::applyBackground);
             if (inventory != null) {
                 for (StartingItems.Entry e : StartingItems.backgroundEntries(
                         characterStats.getSelectedBackground())) {

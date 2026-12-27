@@ -2,6 +2,7 @@ package com.stonebreak.network.server;
 
 import com.openmason.engine.net.protocol.Packet;
 import com.openmason.engine.net.server.ServerConnection;
+import com.stonebreak.items.Inventory.EquipmentSlot;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.mobs.entities.EntityManager;
@@ -29,7 +30,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * The death scatter (issues #334, #343): at the death the SERVER decides, its own replica — 36
- * slots, craft grid, carried cursor — is scattered regardless of the toss rate limit (a death
+ * slots, worn equipment, carried cursor — is scattered regardless of the toss rate limit (a death
  * legitimately exceeds the toss budget); nothing is drained when it cannot be spawned. A death
  * the client claims is honoured at most once per toss window (#420).
  */
@@ -88,23 +89,21 @@ class DeathScatterTest {
     }
 
     @Test
-    void aDeathScattersTheCarriedStackAndCraftGridToo() {
+    void aDeathScattersTheCarriedStackAndWhatIsWornToo() {
         Fakes f = fakes();
         ServerPlayer sp = newPlayer();
         for (int i = 0; i < ServerInventory.TOTAL_SLOTS; i++) {
             sp.inventory().setSlot(i, new ItemStack(ItemType.STICK, 1));
         }
         sp.inventory().setCarried(new ItemStack(ItemType.STICK, 5));
-        sp.inventory().setCraftSlot(2, new ItemStack(ItemType.STICK, 7));
+        sp.inventory().setEquipment(EquipmentSlot.TRINKET_1, new ItemStack(ItemType.TINKERING_TOOLS, 1));
 
         killWithABlow(sp, f.ctx());
 
-        // 36 slots + carried cursor + one craft-grid cell
+        // 36 slots + carried cursor + one trinket
         verify(f.em(), times(ServerInventory.TOTAL_SLOTS + 2)).addEntity(any());
         assertTrue(sp.inventory().carried().isEmpty(), "the carried stack was scattered");
-        for (int i = 0; i < ServerInventory.CRAFT_GRID_SIZE; i++) {
-            assertTrue(sp.inventory().craftSlot(i).isEmpty(), "grid cell " + i + " was scattered");
-        }
+        assertTrue(sp.inventory().equipment(EquipmentSlot.TRINKET_1).isEmpty(), "the trinket was scattered");
     }
 
     @Test

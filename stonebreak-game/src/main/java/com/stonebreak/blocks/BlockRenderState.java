@@ -63,7 +63,7 @@ public final class BlockRenderState {
         if (raw == null || raw.isBlank()) {
             return null;
         }
-        if (com.stonebreak.blocks.workbench.WorkbenchState.isWorkbenchState(raw)
+        if (com.stonebreak.blocks.workbench.LegacyWorkbenchGrid.isGrid(raw)
                 || com.stonebreak.blocks.container.ChestState.isChestState(raw)
                 || com.stonebreak.blocks.meatrack.MeatRackState.isMeatRackState(raw)) {
             return null; // slot edits must never remesh the chunk

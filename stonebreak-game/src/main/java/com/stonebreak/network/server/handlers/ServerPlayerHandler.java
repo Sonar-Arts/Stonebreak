@@ -39,14 +39,15 @@ import org.joml.Vector3f;
  */
 public final class ServerPlayerHandler {
 
-    /** Server-side crafting/smelting recipes for {@code TAKE_OUTPUT} (issue #334, reviewer note c). */
+    /** The recipes {@link ServerCraftingHandler} makes. */
     private final com.stonebreak.crafting.CraftingManager craftingManager =
             new com.stonebreak.crafting.CraftingManager();
     /** Server-side smelting recipes + fuel table for the furnace slot restrictions (issue #334). */
     private final com.stonebreak.crafting.SmeltingManager smeltingManager =
             new com.stonebreak.crafting.SmeltingManager();
     private final ContainerActionProcessor containerActions =
-            new ContainerActionProcessor(craftingManager, smeltingManager);
+            new ContainerActionProcessor(smeltingManager);
+    private final ServerCraftingHandler crafting = new ServerCraftingHandler(craftingManager);
 
     public void onSessionStart() {
         // Recipes are declared on the SBO assets; the registries static-initialize on touch.
@@ -57,6 +58,10 @@ public final class ServerPlayerHandler {
 
     public ContainerActionProcessor containerActions() {
         return containerActions;
+    }
+
+    public ServerCraftingHandler crafting() {
+        return crafting;
     }
 
     // ─── Inbound ───────────────────────────────────────────────────────────────
@@ -127,7 +132,7 @@ public final class ServerPlayerHandler {
 
     /**
      * Death scatter (issue #334, decided by the server since #343): a drop for every stack the
-     * server's OWN replica holds — 36 slots, craft grid, carried cursor — without toss tokens
+     * server's OWN replica holds — 36 slots, worn equipment, carried cursor — without toss tokens
      * (a death legitimately exceeds the toss budget), then the replica is cleared and synced.
      * Nothing is client-supplied. A world that cannot spawn drops yet keeps the inventory: no
      * debit without a spawn.
@@ -148,8 +153,7 @@ public final class ServerPlayerHandler {
         if (!carried.isEmpty()) {
             spawnTossDrop(sp, ctx, carried.getBlockTypeId(), carried.getCount(), carried.getState());
         }
-        for (int i = 0; i < ServerInventory.CRAFT_GRID_SIZE; i++) {
-            ItemStack s = inv.craftSlot(i);
+        for (ItemStack s : inv.equipmentSnapshot()) {
             if (!s.isEmpty()) {
                 spawnTossDrop(sp, ctx, s.getBlockTypeId(), s.getCount(), s.getState());
             }
@@ -231,42 +235,6 @@ public final class ServerPlayerHandler {
     }
 
     /**
-     * Returns EVERYTHING a closing inventory screen holds (issue #334): the carried stack,
-     * then the 2×2 craft grid cells in order — the order of the client's close prediction
-     * ({@code InventoryController.returnHeldItemsToPlayer}). Each goes into the 36 slots by the
-     * normal stacking rule and whatever does not fit drops at the player; without a spawnable
-     * world a remainder stays where it was (never destroyed). Used by {@code DEPOSIT_CARRIED}
-     * on the inventory screen and by the leave paths (disconnect, takeover, shutdown) — the
-     * grid is never persisted, so anything left there would be lost. Returns true when
-     * anything was held.
-     */
-    public static boolean returnHeldToInventoryOrWorld(ServerPlayer sp, ServerInventory inv,
-                                                       ServerWorldContext ctx) {
-        boolean held = depositCarriedToInventoryOrWorld(sp, inv, ctx);
-        boolean spawnable = ctx.world() != null && ctx.entityManager() != null
-                && sp.lastStateNs() != 0L;
-        for (int i = 0; i < ServerInventory.CRAFT_GRID_SIZE; i++) {
-            ItemStack cell = inv.craftSlot(i);
-            if (cell.isEmpty()) {
-                continue;
-            }
-            held = true;
-            int added = inv.addStack(cell);
-            if (added > 0) {
-                cell.decrementCount(added);
-            }
-            if (!cell.isEmpty() && spawnable) {
-                spawnTossDrop(sp, ctx, cell.getBlockTypeId(), cell.getCount(), cell.getState());
-                cell.decrementCount(cell.getCount());
-            }
-            if (cell.isEmpty()) {
-                inv.setCraftSlot(i, ItemStackStateCodec.empty());
-            }
-        }
-        return held;
-    }
-
-    /**
      * Player selected a hotbar slot (number keys / scroll / UI). The server stores the
      * selection; the held item is derived from the replica, so tool-specific drops and the
      * shears check read a server-derived value (issue #334). Out-of-range slots are refused
@@ -318,11 +286,11 @@ public final class ServerPlayerHandler {
         sp.send(sp.inventorySync(), false);
     }
 
-    /** Container action from an open furnace / workbench / inventory screen. */
+    /** Container action from an open furnace / chest / inventory screen. */
     public void handleContainerAction(ServerPlayer sp, ContainerActionC2S a, ServerWorldContext ctx) {
         // Every action is answered with a sync acknowledging it, accepted or refused (#353).
         sp.recordActionSeq(a.seq());
-        // Toss/craft overflow inside the processor spawns entities; without a spawnable
+        // Toss overflow inside the processor spawns entities; without a spawnable
         // world every action is refused whole so no debit can outrun its spawn.
         if (ctx.world() == null || ctx.entityManager() == null || sp.lastStateNs() == 0L) {
             sp.send(sp.inventorySync(), false);

@@ -1,5 +1,7 @@
 package com.stonebreak.ui.runtime;
 
+import com.stonebreak.items.Inventory.EquipmentSlot;
+import com.stonebreak.items.ItemType;
 import com.openmason.engine.format.omui.UiHostProfile;
 import com.openmason.engine.format.omui.UiValue;
 import com.openmason.engine.ui.data.ActionCall;
@@ -13,15 +15,11 @@ import com.openmason.engine.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.furnace.FurnaceState;
 import com.stonebreak.config.Settings;
-import com.stonebreak.crafting.CraftingManager;
 import com.stonebreak.items.Inventory;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.network.MultiplayerSession;
-import com.stonebreak.ui.inventoryScreen.core.InventoryCraftingManager;
 import com.stonebreak.ui.inventoryScreen.core.InventoryInputManager;
-import com.stonebreak.ui.inventoryScreen.core.InventoryLayoutCalculator;
 import com.stonebreak.ui.inventoryScreen.core.InventorySlotManager;
-import com.stonebreak.ui.inventoryScreen.core.WorkbenchInputManager;
 import com.stonebreak.ui.inventoryScreen.handlers.ContainerSlotInput;
 import com.stonebreak.ui.runtime.contracts.SettingsContract;
 import com.stonebreak.ui.runtime.contracts.Vitals;
@@ -88,9 +86,7 @@ class GameUiHostContractsTest {
     }
 
     private InventoryInputManager inventoryScreen() {
-        InventoryCraftingManager crafting = new InventoryCraftingManager(new CraftingManager());
-        return new InventoryInputManager(null, services.inventory,
-            new InventorySlotManager(services.inventory, crafting), crafting);
+        return new InventoryInputManager(null, services.inventory, new InventorySlotManager(services.inventory));
     }
 
     private ActionCall slot(String action, String slot, int button, boolean shift) {
@@ -150,29 +146,20 @@ class GameUiHostContractsTest {
     }
 
     @Test
-    void shiftClickTransfersAndCraftingCellsAreAddressable() {
+    void shiftClickTransfersAndTrinketSlotsAreAddressable() {
         services.container = inventoryScreen();
         services.inventory.setHotbarSlot(2, new ItemStack(BlockType.STONE, 7));
         slot("slot-click", "hotbar:2", 0, true);
         assertTrue(services.inventory.getHotbarSlot(2).isEmpty(), "hotbar -> main inventory");
 
-        InventoryCraftingManager grid = new InventoryCraftingManager(new CraftingManager(),
-            InventoryLayoutCalculator.getWorkbenchCraftingGridSize());
-        services.container = new WorkbenchInputManager(null, services.inventory,
-            new InventorySlotManager(services.inventory, grid), grid);
-        int main = firstNonEmptyMain();
-        click("main:" + main);
-        click("craft:8");
-        assertEquals(7, grid.getCraftingInputSlots()[8].getCount(), "placed in the 3x3 grid's last cell");
-    }
-
-    private int firstNonEmptyMain() {
-        for (int i = 0; i < Inventory.MAIN_INVENTORY_SIZE; i++) {
-            if (!services.inventory.getMainInventorySlot(i).isEmpty()) {
-                return i;
-            }
-        }
-        throw new AssertionError("no stack in the main inventory");
+        services.inventory.setHotbarSlot(3, new ItemStack(ItemType.TINKERING_TOOLS, 1));
+        click("hotbar:3");
+        assertEquals(ActionCall.State.SUCCEEDED, click("equip:" + EquipmentSlot.TRINKET_1.ordinal()).state());
+        assertEquals(1, services.inventory.getEquipment(EquipmentSlot.TRINKET_1).getCount());
+        game.drain();
+        assertEquals(1, count(DataPath.parse("equipment.trinket1").evaluate(
+            game.host().data().root("equipment").source().state().valueOrNull())), "and the document sees it");
+        assertEquals(ActionCall.State.FAILED, click("equip:0").state(), "a slot that takes nothing yet");
     }
 
     @Test

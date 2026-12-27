@@ -24,9 +24,7 @@ import com.stonebreak.ui.chat.ChatSystem;
 import com.stonebreak.ui.furnace.FurnaceScreen;
 import com.stonebreak.ui.glossaryScreen.GlossaryScreen;
 import com.stonebreak.ui.inventoryScreen.InventoryScreen;
-import com.stonebreak.ui.recipeScreen.RecipeScreen;
 import com.stonebreak.ui.statisticsScreen.StatisticsScreen;
-import com.stonebreak.ui.workbench.WorkbenchScreen;
 import com.stonebreak.world.World;
 
 import static org.lwjgl.opengl.GL11.*;
@@ -51,8 +49,8 @@ public final class FrameRenderer {
 
     /** In-game states that keep the crosshair/hotbar/chat HUD on screen. */
     private static final java.util.Set<GameState> HUD_STATES = java.util.EnumSet.of(
-            GameState.PLAYING, GameState.PAUSED, GameState.INVENTORY_UI, GameState.RECIPE_BOOK_UI,
-            GameState.CHARACTER_SHEET_UI, GameState.FURNACE_UI, GameState.WORKBENCH_UI, GameState.CHEST_UI,
+            GameState.PLAYING, GameState.PAUSED, GameState.INVENTORY_UI,
+            GameState.CHARACTER_SHEET_UI, GameState.FURNACE_UI, GameState.CHEST_UI,
             GameState.RUNES_UI);
 
     private final Window window;
@@ -343,14 +341,6 @@ public final class FrameRenderer {
             renderWorldSpaceHud(renderer);
         }
 
-        // The recipe book is an overlay, not a fullscreen menu.
-        if (game.getState() == GameState.RECIPE_BOOK_UI) {
-            RecipeScreen recipeScreen = game.getRecipeBookScreen();
-            if (recipeScreen != null && recipeScreen.isVisible()) {
-                recipeScreen.render();
-            }
-        }
-
         renderActivePauseMenu(game);
     }
 
@@ -378,11 +368,9 @@ public final class FrameRenderer {
             return false;
         }
         InventoryScreen inventory = game.getInventoryScreen();
-        WorkbenchScreen workbench = game.getWorkbenchScreen();
         FurnaceScreen furnace = game.getFurnaceScreen();
         com.stonebreak.ui.chest.ChestScreen chest = game.getChestScreen();
         return !((inventory != null && inventory.isVisible())
-                || (workbench != null && workbench.isVisible())
                 || (furnace != null && furnace.isVisible())
                 || (chest != null && chest.isVisible()));
     }
@@ -422,16 +410,8 @@ public final class FrameRenderer {
         int width = width();
         int height = height();
 
-        // The recipe book takes the foreground; draw only the hotbar underneath.
-        if (state == GameState.RECIPE_BOOK_UI) {
-            if (inventory != null) {
-                inventory.renderHotbar(width, height);
-            }
-            return;
-        }
-
-        // Furnace and workbench are drawn exclusively by renderFullscreenMenus.
-        if (state == GameState.FURNACE_UI || state == GameState.WORKBENCH_UI || state == GameState.CHEST_UI
+        // Furnace, chest and runes are drawn exclusively by renderFullscreenMenus.
+        if (state == GameState.FURNACE_UI || state == GameState.CHEST_UI
                 || state == GameState.RUNES_UI) {
             return;
         }
@@ -466,12 +446,6 @@ public final class FrameRenderer {
     }
 
     private void renderFullscreenMenus(Game game) {
-        if (game.getState() == GameState.WORKBENCH_UI) {
-            WorkbenchScreen workbench = game.getWorkbenchScreen();
-            if (workbench != null && workbench.isVisible()) {
-                workbench.render();
-            }
-        }
         if (game.getState() == GameState.FURNACE_UI) {
             FurnaceScreen furnace = game.getFurnaceScreen();
             if (furnace != null && furnace.isVisible()) {

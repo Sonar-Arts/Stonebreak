@@ -13,6 +13,7 @@ import com.stonebreak.network.packet.entity.RuneCastC2S;
 import com.stonebreak.network.packet.player.ConsumeHeldC2S;
 import com.stonebreak.network.packet.player.ContainerActionC2S;
 import com.stonebreak.network.packet.player.ContainerViewC2S;
+import com.stonebreak.network.packet.player.CraftC2S;
 import com.stonebreak.network.packet.player.DropItemC2S;
 import com.stonebreak.network.packet.player.FishingRodC2S;
 import com.stonebreak.network.packet.player.HotbarSelectC2S;
@@ -88,6 +89,7 @@ public final class ConstrainedIntents {
             case DecoyCastC2S ignored -> { }
             case BlockBreakStartC2S ignored -> { }
             case ContainerViewC2S ignored -> { }
+            case CraftC2S ignored -> { }
             case VehicleMoveC2S ignored -> { }
 
             // Reports, streaming, settings, chat, giving up: not acts of the hands.

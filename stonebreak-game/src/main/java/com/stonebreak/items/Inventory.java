@@ -15,6 +15,27 @@ public class Inventory {
         HEAD, CHEST, LEGS, BOOTS, NECK, RING_1, RING_2, BRACELET, TRINKET_1, TRINKET_2;
 
         public static final int COUNT = 10;
+
+        /**
+         * Whether {@code item} may be worn here. Only the trinket slots work so far; the others are
+         * drawn but take nothing.
+         */
+        public boolean accepts(Item item) {
+            return (this == TRINKET_1 || this == TRINKET_2) && item == ItemType.TINKERING_TOOLS;
+        }
+
+        /** The first empty slot that takes {@code item}, or null. */
+        public static EquipmentSlot firstFree(Item item, java.util.function.Function<EquipmentSlot, ItemStack> worn) {
+            for (EquipmentSlot slot : values()) {
+                if (slot.accepts(item) && worn.apply(slot).isEmpty()) return slot;
+            }
+            return null;
+        }
+
+        /** The slot with this ordinal, or null. */
+        public static EquipmentSlot at(int index) {
+            return index >= 0 && index < COUNT ? values()[index] : null;
+        }
     }
 
     public static final int HOTBAR_SIZE = 9;
@@ -338,7 +359,10 @@ public class Inventory {
         for (int i = 0; i < MAIN_INVENTORY_SIZE; i++) {
             mainInventorySlots[i].clear();
         }
-        
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            setEquipment(slot, null);
+        }
+
         // Reset to starting position
         selectedHotbarSlotIndex = 0;
         
@@ -420,6 +444,23 @@ public class Inventory {
         }
     }
 
+
+    /** The worn stack in {@code slot}: a live reference, empty when nothing is worn. */
+    public ItemStack getEquipment(EquipmentSlot slot) {
+        return equipmentSlots[slot.ordinal()];
+    }
+
+    public void setEquipment(EquipmentSlot slot, ItemStack stack) {
+        equipmentSlots[slot.ordinal()] = (stack == null || stack.isEmpty())
+                ? new ItemStack(BlockType.AIR.getId(), 0) : stack;
+    }
+
+    /** Copies of every worn stack, by {@link EquipmentSlot} ordinal; null where nothing is worn. */
+    public ItemStack[] copyEquipment() {
+        ItemStack[] copy = new ItemStack[EquipmentSlot.COUNT];
+        java.util.Arrays.setAll(copy, i -> equipmentSlots[i].copy());
+        return copy;
+    }
 
     /**
      * Gets the ItemStack in the currently selected hotbar slot.

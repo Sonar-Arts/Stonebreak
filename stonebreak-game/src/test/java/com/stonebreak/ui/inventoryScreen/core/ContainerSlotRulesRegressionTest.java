@@ -9,17 +9,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.config.Settings;
-import com.stonebreak.crafting.CraftingManager;
-import com.stonebreak.crafting.Recipe;
 import com.stonebreak.items.Inventory;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.ui.TabStripLayout;
-import com.stonebreak.ui.inventoryScreen.core.InventoryLayoutCalculator.InventoryLayout;
 import com.stonebreak.ui.inventoryScreen.core.InventoryLayoutCalculator.InventoryLayout3Col;
 import com.stonebreak.ui.inventoryScreen.handlers.ContainerSlotInput;
 import com.stonebreak.ui.inventoryScreen.handlers.PointerFrame;
-import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,8 +24,6 @@ import org.junit.jupiter.api.Test;
  * Legacy container-screen bugs found by the #283 ledger audit and fixed before the #300 migration,
  * driven through the screens' real pointer rules ({@link ContainerSlotInput#handlePointer}):
  * <ul>
- *   <li>the workbench's pick-up, right-click and shift-click hitboxes sat one slot padding left of
- *       the slots it draws (every rule now hit-tests {@link InventoryLayoutCalculator#gridStartX});</li>
  *   <li>a stack released over the inventory screen's side columns or tab strip was dropped into the
  *       world (the drop test used the centre column's bounds); it now goes back where it came from;</li>
  *   <li>right-click "place one" built a fresh item and lost the stack's state.</li>
@@ -57,24 +51,13 @@ class ContainerSlotRulesRegressionTest {
         Settings.getInstance().setUiScale(previousScale);
     }
 
-    private WorkbenchInputManager workbench() {
-        InventoryCraftingManager grid = new InventoryCraftingManager(new CraftingManager(),
-            InventoryLayoutCalculator.getWorkbenchCraftingGridSize());
-        return new WorkbenchInputManager(null, inventory, new InventorySlotManager(inventory, grid), grid);
-    }
-
     private InventoryInputManager inventoryScreen() {
-        return inventoryScreen(new CraftingManager());
-    }
-
-    private InventoryInputManager inventoryScreen(CraftingManager recipes) {
-        InventoryCraftingManager grid = new InventoryCraftingManager(recipes);
-        return new InventoryInputManager(null, inventory, new InventorySlotManager(inventory, grid), grid);
+        return new InventoryInputManager(null, inventory, new InventorySlotManager(inventory));
     }
 
     /** An inventory screen whose double-click window is measured on {@link #now}, not the wall clock. */
-    private InventoryInputManager clockedInventoryScreen(CraftingManager recipes) {
-        InventoryInputManager inv = inventoryScreen(recipes);
+    private InventoryInputManager clockedInventoryScreen() {
+        InventoryInputManager inv = inventoryScreen();
         inv.useClock(() -> now);
         return inv;
     }
@@ -82,54 +65,6 @@ class ContainerSlotRulesRegressionTest {
     private static void press(ContainerSlotInput screen, float x, float y, int button) {
         screen.handlePointer(new PointerFrame(x, y, button == 0, button == 1, button == 1, false, false), W, H);
         screen.handlePointer(PointerFrame.idle(x, y), W, H);
-    }
-
-    /** Where the workbench draws main slot {@code i} (the legacy layout, which the document reproduces). */
-    private static int[] drawnMain(InventoryLayout l, int i) {
-        int pitch = InventoryLayoutCalculator.getSlotSize() + InventoryLayoutCalculator.getSlotPadding();
-        return new int[]{l.inventorySectionStartX + InventoryLayoutCalculator.getSlotPadding() + (i % 9) * pitch,
-            l.mainInvContentStartY + InventoryLayoutCalculator.getSlotPadding() + (i / 9) * pitch};
-    }
-
-    @Test
-    void workbenchSlotAddressesAreTheDrawnSlots() {
-        for (float scale : new float[]{0.75f, 1f, 1.25f, 2f}) {
-            Settings.getInstance().setUiScale(scale);
-            assertDrawnAddresses();
-        }
-    }
-
-    private void assertDrawnAddresses() {
-        WorkbenchInputManager wb = workbench();
-        InventoryLayout l = InventoryLayoutCalculator.calculateWorkbenchLayout(W, H);
-        for (int i = 0; i < Inventory.MAIN_INVENTORY_SIZE; i++) {
-            int[] d = drawnMain(l, i);
-            assertArrayEquals(new float[]{d[0], d[1]}, wb.slotOrigin("main:" + i, W, H), "main:" + i);
-        }
-        int pitch = InventoryLayoutCalculator.getSlotSize() + InventoryLayoutCalculator.getSlotPadding();
-        for (int i = 0; i < Inventory.HOTBAR_SIZE; i++) {
-            float[] o = wb.slotOrigin("hotbar:" + i, W, H);
-            assertEquals(l.inventorySectionStartX + InventoryLayoutCalculator.getSlotPadding() + i * pitch, o[0], "hotbar:" + i);
-            assertEquals(l.hotbarRowY, o[1], "hotbar:" + i);
-        }
-    }
-
-    @Test
-    void workbenchPicksUpWhereTheSlotIsDrawn() {
-        WorkbenchInputManager wb = workbench();
-        InventoryLayout l = InventoryLayoutCalculator.calculateWorkbenchLayout(W, H);
-        inventory.setMainInventorySlot(3, new ItemStack(BlockType.DIRT, 7));
-        int[] d = drawnMain(l, 3);
-        int ss = InventoryLayoutCalculator.getSlotSize();
-        // near the drawn slot's right edge: inside it, but past the old (padding-left) hitbox
-        press(wb, d[0] + ss - 2, d[1] + ss / 2f, 0);
-        assertTrue(wb.getDragState().isDragging(), "the click on the drawn slot picked its stack up");
-        assertEquals(7, wb.getDragState().draggedItemStack.getCount());
-
-        // and the old hitbox's sliver left of the drawn slot is the gap now: the stack goes back
-        press(wb, d[0] - 4, d[1] + ss / 2f, 0);
-        assertFalse(wb.getDragState().isDragging());
-        assertEquals(7, inventory.getMainInventorySlot(3).getCount(), "back in its own slot");
     }
 
     @Test
@@ -161,12 +96,7 @@ class ContainerSlotRulesRegressionTest {
 
     @Test
     void panelAddressPutsAHeldStackBack() {
-        assertPanelReturns(inventoryScreen());
-        inventory = emptyInventory();
-        assertPanelReturns(workbench());
-    }
-
-    private void assertPanelReturns(ContainerSlotInput screen) {
+        ContainerSlotInput screen = inventoryScreen();
         inventory.setHotbarSlot(4, new ItemStack(BlockType.SAND, 5));
         float[] hot = screen.slotCentre("hotbar:4", W, H);
         press(screen, hot[0], hot[1], 0);
@@ -200,7 +130,7 @@ class ContainerSlotRulesRegressionTest {
     @Test
     void quickClickOnTheNextSlotPlacesInsteadOfGathering() {
         Settings.getInstance().setUiScale(0.75f);
-        InventoryInputManager inv = clockedInventoryScreen(new CraftingManager());
+        InventoryInputManager inv = clockedInventoryScreen();
         inventory.setMainInventorySlot(0, new ItemStack(BlockType.DIRT, 10));
         inventory.setMainInventorySlot(1, new ItemStack(BlockType.DIRT, 10));
         float[] first = inv.slotCentre("main:0", W, H);
@@ -218,7 +148,7 @@ class ContainerSlotRulesRegressionTest {
     @Test
     void quickSecondClickOnTheSameSlotStillGathers() {
         Settings.getInstance().setUiScale(0.75f);
-        InventoryInputManager inv = clockedInventoryScreen(new CraftingManager());
+        InventoryInputManager inv = clockedInventoryScreen();
         inventory.setMainInventorySlot(2, new ItemStack(BlockType.DIRT, 10));
         inventory.setMainInventorySlot(5, new ItemStack(BlockType.DIRT, 5));
         float[] centre = inv.slotCentre("main:2", W, H);
@@ -234,7 +164,7 @@ class ContainerSlotRulesRegressionTest {
     /** Past the window a second press on the same slot is an ordinary click: the stack goes back. */
     @Test
     void slowSecondClickOnTheSameSlotPutsTheStackBack() {
-        InventoryInputManager inv = clockedInventoryScreen(new CraftingManager());
+        InventoryInputManager inv = clockedInventoryScreen();
         inventory.setMainInventorySlot(2, new ItemStack(BlockType.DIRT, 10));
         inventory.setMainInventorySlot(5, new ItemStack(BlockType.DIRT, 5));
         float[] centre = inv.slotCentre("main:2", W, H);
@@ -255,7 +185,7 @@ class ContainerSlotRulesRegressionTest {
      */
     @Test
     void placeOneThenPlaceTheRestOnTheOriginDoesNotGather() {
-        InventoryInputManager inv = clockedInventoryScreen(new CraftingManager());
+        InventoryInputManager inv = clockedInventoryScreen();
         inventory.setMainInventorySlot(0, new ItemStack(BlockType.DIRT, 10));
         inventory.setMainInventorySlot(7, new ItemStack(BlockType.DIRT, 4));
         float[] origin = inv.slotCentre("main:0", W, H);
@@ -268,57 +198,5 @@ class ContainerSlotRulesRegressionTest {
         assertFalse(inv.getDragState().isDragging(), "the rest was placed, not gathered");
         assertEquals(10, inventory.getMainInventorySlot(0).getCount());
         assertEquals(4, inventory.getMainInventorySlot(7).getCount(), "the other stack was not gathered");
-    }
-
-    /**
-     * Issue #352 review: a quick second press on the crafting output that cannot craft another
-     * batch (here the grid is used up) does not gather the inventory's matching stacks.
-     */
-    @Test
-    void quickSecondClickOnTheCraftOutputNeverGathers() {
-        CraftingManager recipes = new CraftingManager();
-        recipes.registerRecipe(new Recipe("dirtToSticks",
-            List.of(List.of(new ItemStack(BlockType.DIRT, 1))), new ItemStack(ItemType.STICK, 4)));
-        InventoryInputManager inv = clockedInventoryScreen(recipes);
-        inv.getCraftingManager().setCraftingInputSlot(0, new ItemStack(BlockType.DIRT, 1));
-        inv.getCraftingManager().updateCraftingOutput();
-        inventory.setMainInventorySlot(4, new ItemStack(ItemType.STICK, 8));
-        float[] output = inv.slotCentre("craft-output", W, H);
-
-        press(inv, output[0], output[1], 0);
-        assertEquals(4, inv.getDragState().draggedItemStack.getCount(), "one batch taken");
-        press(inv, output[0], output[1], 0);
-
-        assertEquals(8, inventory.getMainInventorySlot(4).getCount(), "the stick stack was not gathered");
-    }
-
-    /**
-     * Issue #350: shift-clicking a crafting cell moved items by id, so water buckets merged into an
-     * empty-bucket stack (and became empty). Both grids: the inventory's 2x2 and the workbench's 3x3.
-     */
-    @Test
-    void shiftClickingAGridCellKeepsTheBucketState() {
-        InventoryCraftingManager small = new InventoryCraftingManager(new CraftingManager());
-        assertShiftClickKeepsState(small, InventoryLayoutCalculator.calculateLayout(W, H));
-        inventory = emptyInventory();
-        InventoryCraftingManager large = new InventoryCraftingManager(new CraftingManager(),
-            InventoryLayoutCalculator.getWorkbenchCraftingGridSize());
-        assertShiftClickKeepsState(large, InventoryLayoutCalculator.calculateWorkbenchLayout(W, H));
-    }
-
-    private void assertShiftClickKeepsState(InventoryCraftingManager grid, InventoryLayout layout) {
-        InventorySlotManager slots = new InventorySlotManager(inventory, grid);
-        inventory.setHotbarSlot(0, new ItemStack(ItemType.WOODEN_BUCKET, 1, ItemType.BUCKET_STATE_EMPTY));
-        grid.setCraftingInputSlot(0, new ItemStack(ItemType.WOODEN_BUCKET, 2, ItemType.BUCKET_STATE_WATER));
-        int ss = InventoryLayoutCalculator.getSlotSize();
-
-        assertTrue(slots.tryShiftClickCraftingInput(layout.craftingElementsStartX + ss / 2f,
-            layout.craftingGridStartY + ss / 2f, layout));
-
-        assertEquals(1, inventory.getHotbarSlot(0).getCount(), "the empty bucket is not joined");
-        assertEquals(ItemType.BUCKET_STATE_EMPTY, inventory.getHotbarSlot(0).getState());
-        assertEquals(2, inventory.getHotbarSlot(1).getCount(), "the water buckets keep their own stack");
-        assertEquals(ItemType.BUCKET_STATE_WATER, inventory.getHotbarSlot(1).getState());
-        assertTrue(grid.getCraftingInputSlots()[0].isEmpty(), "the cell was emptied");
     }
 }

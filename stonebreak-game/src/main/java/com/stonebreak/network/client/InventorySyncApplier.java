@@ -2,6 +2,7 @@ package com.stonebreak.network.client;
 
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.core.Game;
+import com.stonebreak.items.Inventory.EquipmentSlot;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemStackStateCodec;
 import com.stonebreak.player.Player;
@@ -75,28 +76,17 @@ public final class InventorySyncApplier {
         }
         ItemStack carried = decode(parts[36]);
 
-        // Inventory-screen craft grid (4 tokens, when the payload carries them): only the
-        // inventory screen's own 2×2 grid is screen state — a bound workbench grid is
-        // reconciled through BlockStateS2C instead.
-        if (parts.length >= 41) {
-            ContainerSlotInput open = openContainerScreen();
-            if (open != null) {
-                ItemStack[] craft = open.craftingSlots();
-                if (craft != null && craft.length == 4) {
-                    for (int i = 0; i < 4; i++) {
-                        craft[i] = decode(parts[37 + i]);
-                    }
-                    // The output preview is derived from the grid: recompute it, or a stale
-                    // output from the predicted grid stays clickable (a ghost craft).
-                    open.refreshCraftingOutput();
-                }
+        // 49 tokens: 36 slots + carried + the worn equipment + selected slot + held id.
+        int selected = 37 + EquipmentSlot.COUNT;
+        if (parts.length > selected) {
+            for (EquipmentSlot slot : EquipmentSlot.values()) {
+                inventory.setEquipment(slot, decode(parts[37 + slot.ordinal()]));
             }
         }
-        // 42 tokens: 36 slots + carried + 4 craft + selected slot + held id.
-        if (applySelection && parts.length >= 42) {
+        if (applySelection && parts.length > selected) {
             try {
                 inventory.setSelectedHotbarSlotIndex(
-                        Integer.parseInt(parts[41].trim()));
+                        Integer.parseInt(parts[selected].trim()));
             } catch (NumberFormatException ignored) {
             }
         }
@@ -140,9 +130,6 @@ public final class InventorySyncApplier {
         }
         if (game.getChestScreen() != null && game.getChestScreen().isVisible()) {
             return game.getChestScreen().getController().getInputManager();
-        }
-        if (game.getWorkbenchScreen() != null && game.getWorkbenchScreen().isVisible()) {
-            return game.getWorkbenchScreen().getSlotInput();
         }
         if (game.getInventoryScreen() != null && game.getInventoryScreen().isVisible()) {
             return game.getInventoryScreen().getSlotInput();

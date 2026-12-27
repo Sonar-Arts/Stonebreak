@@ -4,6 +4,7 @@ import com.stonebreak.format.sbo.SBOFormat;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -20,7 +21,7 @@ import java.util.Objects;
  * {@code RecipeLoader} / {@code SmeltingRecipeLoader}.
  *
  * @param gameProperties  block/item properties (numeric id, hardness, atlas tile, stacking, material...)
- * @param recipes         shaped crafting recipes whose output is this SBO's object
+ * @param recipes         crafting recipes whose output is this SBO's object
  * @param smeltingRecipes furnace recipes whose output is this SBO's object
  * @param fuel            how long this SBO's own item burns as furnace fuel
  * @param drops           what breaking this block yields (present = authoritative, even empty)
@@ -218,7 +219,7 @@ public record SboGameplay(
 
     /** True when this SBO declares one or more crafting recipes. */
     public boolean hasRecipes() {
-        return recipes != null && recipes.shaped() != null && !recipes.shaped().isEmpty();
+        return recipes != null && !recipes.assembly().isEmpty();
     }
 
     /** True when this SBO declares one or more smelting recipes. */
@@ -606,69 +607,57 @@ public record SboGameplay(
     }
 
     /**
-     * Optional crafting recipe block embedded in an SBO manifest (format version 1.4+).
+     * The crafting recipes that produce this SBO's own object ({@code recipes.assembly}).
+     * Older files carry {@code recipes.shaped} grid patterns; {@link SboGameplayCodec} reads those
+     * as the ingredient counts they add up to, and only ever writes this form.
      *
-     * <p>Recipes declared here produce the SBO's own object as output. The game
-     * scans every SBO at startup, reads this block (when present), and registers
-     * the resulting {@code Recipe} entries with its {@code CraftingManager}.
-     *
-     * <p>Currently only shaped recipes are supported. Field is forward-compatible:
-     * future shapeless / smelting / etc. variants would be added as additional
-     * sibling lists, leaving {@code shaped} alone.
-     *
-     * @param shaped list of shaped recipes; never null but may be empty
+     * @param assembly the recipes; never null but may be empty
      */
-    public record RecipeData(List<ShapedRecipe> shaped) {
+    public record RecipeData(List<AssemblyRecipe> assembly) {
         public RecipeData {
-            shaped = shaped == null ? Collections.emptyList() : List.copyOf(shaped);
+            assembly = assembly == null ? Collections.emptyList() : List.copyOf(assembly);
         }
     }
 
     /**
-     * One shaped crafting recipe (1.4+).
+     * One crafting recipe: the ingredients it uses up and how many of the owning object it makes.
      *
-     * <p>The output is implicit: the SBO that owns this recipe. {@code outputCount}
-     * specifies how many copies of that output are produced.
-     *
-     * <p>{@code pattern} is a row-major flat list of length {@code width * height}.
-     * Each slot is either an SBO {@code objectId} (e.g. {@code "stonebreak:oak_log"})
-     * or an empty string for an empty cell. The game resolves these to
-     * {@code ItemStack} instances at recipe-load time.
-     *
-     * @param width       horizontal extent of the pattern (1..3)
-     * @param height      vertical extent of the pattern (1..3)
-     * @param pattern     row-major slot list of length {@code width * height};
-     *                    each entry is an objectId or {@code ""} for empty
-     * @param outputCount number of output items produced per craft (>= 1)
+     * @param ingredients    what one craft consumes, each {@code item} listed once; never empty
+     * @param outputCount    number of output items produced per craft (>= 1)
+     * @param alwaysSucceeds true when even an untrained character never fails it by hand
      */
-    public record ShapedRecipe(
-            int width,
-            int height,
-            List<String> pattern,
-            int outputCount
-    ) {
-        public ShapedRecipe {
-            if (width < 1 || width > 3) {
-                throw new IllegalArgumentException("recipe width must be 1..3, got " + width);
-            }
-            if (height < 1 || height > 3) {
-                throw new IllegalArgumentException("recipe height must be 1..3, got " + height);
-            }
-            Objects.requireNonNull(pattern, "pattern cannot be null");
-            if (pattern.size() != width * height) {
-                throw new IllegalArgumentException(
-                        "pattern size " + pattern.size() + " does not match "
-                                + width + "x" + height + " (= " + (width * height) + ")");
+    public record AssemblyRecipe(List<RecipeIngredient> ingredients, int outputCount, boolean alwaysSucceeds) {
+        public AssemblyRecipe {
+            Objects.requireNonNull(ingredients, "ingredients cannot be null");
+            if (ingredients.isEmpty()) {
+                throw new IllegalArgumentException("a recipe needs at least one ingredient");
             }
             if (outputCount < 1) {
                 throw new IllegalArgumentException("outputCount must be >= 1, got " + outputCount);
             }
-            // Normalize null entries to empty strings for safety; copy for immutability.
-            List<String> normalized = new ArrayList<>(pattern.size());
-            for (String slot : pattern) {
-                normalized.add(slot == null ? "" : slot);
+            Map<String, Integer> counts = new LinkedHashMap<>();
+            for (RecipeIngredient i : ingredients) {
+                counts.merge(i.item(), i.count(), Integer::sum);
             }
-            pattern = List.copyOf(normalized);
+            List<RecipeIngredient> merged = new ArrayList<>(counts.size());
+            counts.forEach((item, count) -> merged.add(new RecipeIngredient(item, count)));
+            ingredients = List.copyOf(merged);
+        }
+    }
+
+    /**
+     * {@code count} of one ingredient: an SBO {@code objectId} ({@code "stonebreak:stick"}) or a
+     * dictionary ({@code "#stonebreak:wooden_planks"}: any mix of its members).
+     */
+    public record RecipeIngredient(String item, int count) {
+        public RecipeIngredient {
+            if (item == null || item.isBlank()) {
+                throw new IllegalArgumentException("ingredient item cannot be blank");
+            }
+            item = item.strip();
+            if (count < 1) {
+                throw new IllegalArgumentException("ingredient count must be >= 1, got " + count);
+            }
         }
     }
 
@@ -702,7 +691,8 @@ public record SboGameplay(
      *   <li>{@code material} (1.9+) - block material name ({@code stone},
      *       {@code wood}, {@code dirt}, ...) that {@link ToolData#materials()}
      *       lists refer to. Lowercased; {@code null} = no material, so no tool
-     *       speeds the block up.</li>
+     *       speeds the block up. On a crafting ingredient it also says how hard the
+     *       ingredient is to work by hand ({@code crafting.CraftToughness}).</li>
      *   <li>{@code requiredTier} (1.9+) - minimum {@link ToolData#tier()} for a
      *       tool to speed this block up; {@code 0} = any tier.</li>
      *   <li>{@code facing} - the placed block turns to face the placer (its front - the

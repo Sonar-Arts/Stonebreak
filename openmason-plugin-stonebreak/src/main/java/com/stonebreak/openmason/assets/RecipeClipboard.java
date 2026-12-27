@@ -1,5 +1,7 @@
 package com.stonebreak.openmason.assets;
 
+import com.stonebreak.gameplay.SboGameplay;
+
 import java.util.List;
 
 /**
@@ -7,32 +9,27 @@ import java.util.List;
  * slots:
  *
  * <ul>
- *   <li><b>ingredient</b> — one objectId, copied from a grid cell (Ctrl+C /
- *       context menu) and pasted into cells (Ctrl+V / Ctrl+Click).</li>
- *   <li><b>pattern</b> — a whole shaped recipe (3×3 working buffer + size +
- *       output count). Because the clipboard is static, a recipe copied in one
- *       SBO can be pasted into another SBO's editor.</li>
+ *   <li><b>ingredient</b> — one objectId, copied from an ingredient tile (Ctrl+C /
+ *       context menu) and pasted onto tiles (Ctrl+V).</li>
+ *   <li><b>recipe</b> — a whole recipe. Because the clipboard is static, a recipe
+ *       copied in one SBO can be pasted into another SBO's editor.</li>
  * </ul>
  *
  * <p>Session-scoped; not the OS clipboard.</p>
  */
 public final class RecipeClipboard {
 
-    /** A copied shaped recipe: always a full 3×3 row-major slot buffer. */
-    public record PatternClip(int width, int height, List<String> slots, int outputCount) {
-        public PatternClip {
-            if (slots == null || slots.size() != 9) {
-                throw new IllegalArgumentException("pattern clip requires exactly 9 slots");
-            }
-            width = Math.clamp(width, 1, 3);
-            height = Math.clamp(height, 1, 3);
+    /** A copied recipe; its ingredient list may still be empty. */
+    public record RecipeClip(List<SboGameplay.RecipeIngredient> ingredients, int outputCount,
+                             boolean alwaysSucceeds) {
+        public RecipeClip {
+            ingredients = List.copyOf(ingredients);
             outputCount = Math.max(1, outputCount);
-            slots = slots.stream().map(s -> s == null ? "" : s).toList();
         }
     }
 
     private static String ingredient;
-    private static PatternClip pattern;
+    private static RecipeClip recipe;
 
     private RecipeClipboard() {}
 
@@ -49,22 +46,22 @@ public final class RecipeClipboard {
         return ingredient != null;
     }
 
-    public static void copyPattern(PatternClip clip) {
-        pattern = clip;
+    public static void copyRecipe(RecipeClip clip) {
+        recipe = clip;
     }
 
-    /** The copied recipe pattern, or null when empty. */
-    public static PatternClip pattern() {
-        return pattern;
+    /** The copied recipe, or null when empty. */
+    public static RecipeClip recipe() {
+        return recipe;
     }
 
-    public static boolean hasPattern() {
-        return pattern != null;
+    public static boolean hasRecipe() {
+        return recipe != null;
     }
 
     /** Test hook — reset both slots. */
     public static void clear() {
         ingredient = null;
-        pattern = null;
+        recipe = null;
     }
 }

@@ -27,8 +27,7 @@ class SboRecipeLoadingTest {
         for (Recipe recipe : manager.getAllRecipes()) {
             assertNotNull(recipe.getOutput(), "recipe output should not be null");
             assertFalse(recipe.getOutput().isEmpty(), "recipe output should not be empty");
-            assertTrue(recipe.getRecipeWidth() > 0, "recipe width should be positive");
-            assertTrue(recipe.getRecipeHeight() > 0, "recipe height should be positive");
+            assertFalse(recipe.getParts().isEmpty(), "recipe should use something up");
         }
     }
 

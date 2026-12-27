@@ -156,16 +156,12 @@ public final class ClientBlockHandler {
         world.setBlockStateAt(s.x(), s.y(), s.z(), s.state());
         String payload = com.stonebreak.blocks.BlockMeta.payload(s.state());
         if (s.x() != (int) s.x() || s.y() != (int) s.y() || s.z() != (int) s.z()) {
-            return; // the furnace/workbench registries are int-keyed (BlockPos)
+            return; // the container registries are int-keyed (BlockPos)
         }
         if (world.getFurnaceRegistry() != null
                 && payload != null
                 && payload.startsWith(com.stonebreak.blocks.furnace.FurnaceState.STATE_PREFIX)) {
             world.getFurnaceRegistry().applyAuthoritativeState(
-                new com.openmason.engine.util.BlockPos((int) s.x(), (int) s.y(), (int) s.z()), payload, s.ack());
-        }
-        if (com.stonebreak.blocks.workbench.WorkbenchState.isWorkbenchState(payload)) {
-            world.getWorkbenchRegistry().applyAuthoritativeState(
                 new com.openmason.engine.util.BlockPos((int) s.x(), (int) s.y(), (int) s.z()), payload, s.ack());
         }
         if (com.stonebreak.blocks.container.ChestState.isChestState(payload)) {

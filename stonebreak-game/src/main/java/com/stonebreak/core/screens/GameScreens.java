@@ -20,13 +20,13 @@ import com.stonebreak.ui.glossaryScreen.GlossaryScreen;
 import com.stonebreak.ui.inventoryScreen.InventoryScreen;
 import com.stonebreak.ui.multiplayerMenu.HostWorldScreen;
 import com.stonebreak.ui.multiplayerMenu.JoinWorldScreen;
-import com.stonebreak.ui.recipeScreen.RecipeScreen;
+import com.stonebreak.ui.inventoryScreen.crafting.CraftingAccess;
+import com.stonebreak.ui.inventoryScreen.crafting.CraftingPanel;
 import com.stonebreak.ui.saveChanges.SaveChangesDialog;
 import com.stonebreak.ui.settingsMenu.SettingsMenu;
 import com.stonebreak.ui.startupIntro.SonarArtsIntroScreen;
 import com.stonebreak.ui.statisticsScreen.StatisticsScreen;
 import com.stonebreak.ui.terrainMapper.TerrainMapperScreen;
-import com.stonebreak.ui.workbench.WorkbenchScreen;
 import com.stonebreak.ui.worldSelect.WorldSelectScreen;
 
 /**
@@ -63,11 +63,10 @@ public final class GameScreens {
     // In-world screens — rebuilt per world, so they stay null outside one.
     private InventoryScreen inventoryScreen;
     private CharacterScreen characterScreen;
-    private WorkbenchScreen workbenchScreen;
     private FurnaceScreen furnaceScreen;
     private com.stonebreak.ui.chest.ChestScreen chestScreen;
     private com.stonebreak.ui.runes.RuneScreen runeScreen;
-    private RecipeScreen recipeScreen;
+    private CraftingPanel craftingPanel;
 
     /**
      * Builds the screens that exist for the whole run.
@@ -176,7 +175,7 @@ public final class GameScreens {
      */
     public void createWorldScreens(Game game, Player player, Renderer renderer, InputHandler inputHandler,
                                    CraftingManager craftingManager, SmeltingManager smeltingManager) {
-        inventoryScreen = new InventoryScreen(player.getInventory(), inputHandler, craftingManager);
+        inventoryScreen = new InventoryScreen(player.getInventory(), inputHandler);
         // The inventory needs the back-reference to drive tooltips and hover state.
         player.getInventory().setInventoryScreen(inventoryScreen);
         // The shipped inventory screen (#300).
@@ -195,7 +194,6 @@ public final class GameScreens {
                 com.stonebreak.ui.runtime.screens.DocumentScreen.Options.screen()));
         characterScreen.syncPresentation(game.getState());
 
-        workbenchScreen = new WorkbenchScreen(game, player.getInventory(), inputHandler, craftingManager);
         furnaceScreen = new FurnaceScreen(game, player.getInventory(), inputHandler, smeltingManager);
         // The shipped OMUI/SBUI furnace screen (#298).
         furnaceScreen.setPresentation(new com.stonebreak.ui.furnace.FurnaceDocument(
@@ -218,17 +216,11 @@ public final class GameScreens {
                 com.stonebreak.ui.runtime.screens.DocumentScreenHost.get()));
         // Waking from a slept-through night is an Arcanist's rest.
         player.setOnSleptThroughNight(() -> game.openRuneScreen(com.stonebreak.ui.runes.RuneScreenController.Source.BED));
-        // The shipped workbench screen (#300), same rules.
-        workbenchScreen.setPresentation(new com.stonebreak.ui.runtime.screens.ContainerDocument(
-                WorkbenchScreen.DOCUMENT_ID, com.stonebreak.ui.runtime.screens.DocumentScreenHost.get()));
 
         if (craftingManager != null) {
-            recipeScreen = new RecipeScreen(inputHandler);
-            // The shipped recipe book document (#301), same rules as the container screens.
-            recipeScreen.setPresentation(new com.stonebreak.ui.runtime.screens.ContainerDocument(
-                    RecipeScreen.DOCUMENT_ID, com.stonebreak.ui.runtime.screens.DocumentScreenHost.get()));
+            craftingPanel = new CraftingPanel(craftingManager, new CraftingAccess.LocalPlayer());
         } else {
-            logger.error("Skipping RecipeScreen: crafting manager is missing");
+            logger.error("The inventory has no crafting: crafting manager is missing");
         }
     }
 
@@ -304,10 +296,6 @@ public final class GameScreens {
         return characterScreen;
     }
 
-    public WorkbenchScreen workbenchScreen() {
-        return workbenchScreen;
-    }
-
     public FurnaceScreen furnaceScreen() {
         return furnaceScreen;
     }
@@ -320,7 +308,7 @@ public final class GameScreens {
         return runeScreen;
     }
 
-    public RecipeScreen recipeScreen() {
-        return recipeScreen;
+    public CraftingPanel craftingPanel() {
+        return craftingPanel;
     }
 }

@@ -255,6 +255,14 @@ public final class MultiplayerSession {
         }
     }
 
+    /** Asks the server to craft (see {@code CraftC2S}); no-op without a live session. */
+    public static void sendCraft(String recipeId, int count) {
+        ClientWorldView c = getClient();
+        if (c != null && !c.isDisconnected()) {
+            c.sendCraft(new com.stonebreak.network.packet.player.CraftC2S(recipeId, count));
+        }
+    }
+
     /** Hotbar selection intent (see {@code HotbarSelectC2S}); no-op without a live session. */
     public static void sendHotbarSelect(int slot) {
         ClientWorldView c = getClient();

@@ -34,8 +34,7 @@ class InventoryDocumentGateTest {
         // a scale whose meta font is off MFonts' half-pixel grid (14 x 1.8 = 25.2): the counts' font
         out.add(new FidelityCase("inventory", "stocked", new Viewport(1920, 1080, 1.8f)));
         Viewport hd = FidelityCase.STANDARD.get(0);
-        for (String v : List.of("stocked-hover-main0", "stocked-hover-hot2", "stocked-hover-craft3",
-                "stocked-hover-output", "empty-hover-recipes", "stocked-hover-craftall", "empty-hover-sort",
+        for (String v : List.of("stocked-hover-main0", "stocked-hover-hot2", "stocked-hover-show-all", "empty-hover-sort",
                 "empty-hover-tab1", "empty-hover-tab0", "empty-hover-equip0", "empty-hover-status5")) {
             out.add(new FidelityCase("inventory", v, hd));
         }

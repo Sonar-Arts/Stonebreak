@@ -60,7 +60,7 @@ class SpriteFrontParityTest {
     /** Items added after the capture: they have no old picture to compare with. */
     private static final java.util.Set<String> ADDED_AFTER =
             java.util.Set.of("BONE", "VULTURE_FEATHER", "RAW_VULTURE", "COOKED_VULTURE",
-                    "WOODEN_HOE", "STONE_HOE", "WHEAT_SEEDS", "WHEAT");
+                    "WOODEN_HOE", "STONE_HOE", "WHEAT_SEEDS", "WHEAT", "TINKERING_TOOLS");
 
     @Test
     void everySpriteItemDrawsWhereItDidEverywhereItIsDrawn() throws Exception {

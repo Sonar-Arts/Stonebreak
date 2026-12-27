@@ -16,9 +16,7 @@ import com.stonebreak.player.Player;
 import com.stonebreak.ui.characterScreen.CharacterScreen;
 import com.stonebreak.ui.furnace.FurnaceScreen;
 import com.stonebreak.ui.inventoryScreen.InventoryScreen;
-import com.stonebreak.ui.recipeScreen.RecipeScreen;
 import com.stonebreak.ui.saveChanges.SaveChangesDialog;
-import com.stonebreak.ui.workbench.WorkbenchScreen;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,8 +25,7 @@ import org.mockito.MockedStatic;
 import java.util.Map;
 
 /**
- * Dying must return every panel-held stack (the inventory's cursor stack and 2x2 grid, the
- * workbench's and furnace's carried stacks) to the player's inventory and close the panels
+ * Dying must return every panel-held stack (the inventory's and furnace's carried stacks) to the player's inventory and close the panels
  * before DeathHandler drops the inventory, so nothing leaks through death (#351).
  */
 class DeathClosesPanelTest {
@@ -78,24 +75,6 @@ class DeathClosesPanelTest {
         verify(furnaceScreen).close();
         assertEquals(GameState.PLAYING, states.getState());
         assertFalse(states.isPaused());
-    }
-
-    @Test
-    void deathWithRecipeBookOverWorkbenchClosesBoth() {
-        WorkbenchScreen workbenchScreen = mock(WorkbenchScreen.class);
-        when(workbenchScreen.isVisible()).thenReturn(true);
-        when(game.getWorkbenchScreen()).thenReturn(workbenchScreen);
-        RecipeScreen recipeScreen = mock(RecipeScreen.class);
-        when(game.getRecipeBookScreen()).thenReturn(recipeScreen);
-        states.openWorkbenchScreen(new BlockPos(0, 64, 0));
-        states.openRecipeBookScreen();
-        assertEquals(GameState.RECIPE_BOOK_UI, states.getState());
-
-        states.onPlayerDied();
-
-        verify(recipeScreen).onClose();
-        verify(workbenchScreen).close();
-        assertEquals(GameState.PLAYING, states.getState());
     }
 
     @Test

@@ -9,10 +9,8 @@ import com.stonebreak.ui.chat.ChatSystem;
 import com.stonebreak.ui.furnace.FurnaceScreen;
 import com.stonebreak.ui.glossaryScreen.GlossaryScreen;
 import com.stonebreak.ui.inventoryScreen.InventoryScreen;
-import com.stonebreak.ui.recipeScreen.RecipeScreen;
 import com.stonebreak.ui.saveChanges.SaveChangesDialog;
 import com.stonebreak.ui.statisticsScreen.StatisticsScreen;
-import com.stonebreak.ui.workbench.WorkbenchScreen;
 
 
 /**
@@ -101,18 +99,6 @@ final class UiToggleKeyHandler {
             return;
         }
 
-        RecipeScreen recipeScreen = game.getRecipeBookScreen();
-        if (recipeScreen != null && recipeScreen.isVisible() && game.getState() == GameState.RECIPE_BOOK_UI) {
-            game.closeRecipeBookScreen();
-            return;
-        }
-
-        WorkbenchScreen workbenchScreen = game.getWorkbenchScreen();
-        if (workbenchScreen != null && workbenchScreen.isVisible() && game.getState() == GameState.WORKBENCH_UI) {
-            workbenchScreen.handleCloseRequest();
-            return;
-        }
-
         FurnaceScreen furnaceScreen = game.getFurnaceScreen();
         if (furnaceScreen != null && furnaceScreen.isVisible() && game.getState() == GameState.FURNACE_UI) {
             furnaceScreen.handleCloseRequest();
@@ -179,14 +165,6 @@ final class UiToggleKeyHandler {
         if (chatSystem != null && chatSystem.isOpen()) {
             return;
         }
-        WorkbenchScreen workbenchScreen = game.getWorkbenchScreen();
-        if (workbenchScreen != null && workbenchScreen.isVisible()) {
-            return;
-        }
-        RecipeScreen recipeScreen = game.getRecipeBookScreen();
-        if (recipeScreen != null && recipeScreen.isVisible()) {
-            return;
-        }
         if (game.getState() == GameState.FURNACE_UI || game.getState() == GameState.CHEST_UI
                 || game.getState() == GameState.RUNES_UI) {
             return;
@@ -238,14 +216,6 @@ final class UiToggleKeyHandler {
 
         ChatSystem chatSystem = game.getChatSystem();
         if (chatSystem != null && chatSystem.isOpen()) {
-            return;
-        }
-        WorkbenchScreen workbenchScreen = game.getWorkbenchScreen();
-        if (workbenchScreen != null && workbenchScreen.isVisible()) {
-            return;
-        }
-        RecipeScreen recipeScreen = game.getRecipeBookScreen();
-        if (recipeScreen != null && recipeScreen.isVisible()) {
             return;
         }
         if (game.getState() == GameState.FURNACE_UI || game.getState() == GameState.CHEST_UI
@@ -300,8 +270,7 @@ final class UiToggleKeyHandler {
 
         Game game = Game.getInstance();
         GameState currentState = game.getState();
-        if (currentState != GameState.PLAYING && currentState != GameState.INVENTORY_UI
-                && currentState != GameState.RECIPE_BOOK_UI) {
+        if (currentState != GameState.PLAYING && currentState != GameState.INVENTORY_UI) {
             return;
         }
 
@@ -324,8 +293,7 @@ final class UiToggleKeyHandler {
 
         Game game = Game.getInstance();
         GameState currentState = game.getState();
-        if (currentState != GameState.PLAYING && currentState != GameState.INVENTORY_UI
-                && currentState != GameState.RECIPE_BOOK_UI) {
+        if (currentState != GameState.PLAYING && currentState != GameState.INVENTORY_UI) {
             return;
         }
 

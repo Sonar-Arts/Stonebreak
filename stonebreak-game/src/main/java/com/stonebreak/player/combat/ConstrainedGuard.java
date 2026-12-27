@@ -66,7 +66,7 @@ public final class ConstrainedGuard {
         }
         switch (state) {
             // The death hook does just this: held stacks go back, no "save changes?" stands in the way.
-            case INVENTORY_UI, CHARACTER_SHEET_UI, RECIPE_BOOK_UI, WORKBENCH_UI, FURNACE_UI, CHEST_UI, RUNES_UI ->
+            case INVENTORY_UI, CHARACTER_SHEET_UI, FURNACE_UI, CHEST_UI, RUNES_UI ->
                     game.getStateController().onPlayerDied();
             default -> { }
         }

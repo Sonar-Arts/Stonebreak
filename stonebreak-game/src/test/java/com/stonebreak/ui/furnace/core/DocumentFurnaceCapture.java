@@ -206,7 +206,7 @@ public final class DocumentFurnaceCapture implements MigrationGate.Renderer {
      * {@code main0..26} and {@code hot0..8}.
      */
     public static Map<String, float[]> layoutRects(int w, int h) {
-        InventoryLayoutCalculator.InventoryLayout l = InventoryLayoutCalculator.calculateWorkbenchLayout(w, h);
+        InventoryLayoutCalculator.InventoryLayout l = InventoryLayoutCalculator.calculateContainerLayout(w, h);
         FurnaceLayout.Slots s = FurnaceLayout.compute(l);
         int ss = InventoryLayoutCalculator.getSlotSize();
         int pad = InventoryLayoutCalculator.getSlotPadding();

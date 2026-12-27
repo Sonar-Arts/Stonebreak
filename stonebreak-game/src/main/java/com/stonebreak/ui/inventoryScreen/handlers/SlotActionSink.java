@@ -27,7 +27,7 @@ public final class SlotActionSink {
     }
 
     /**
-     * Receives the seq of each furnace/workbench action before it is sent, so the bound
+     * Receives the seq of each furnace/chest action before it is sent, so the bound
      * display state can ignore echoes built before the server saw it (issue #353).
      */
     public void onNumbered(java.util.function.IntConsumer listener) {
@@ -99,7 +99,7 @@ public final class SlotActionSink {
         sentSinceBind++;
         lastAction = action;
         // Every action is numbered: InventorySyncS2C acknowledges it per player, and for a
-        // furnace/workbench BlockStateS2C also acknowledges it per block (issue #353).
+        // furnace/chest BlockStateS2C also acknowledges it per block (issue #353).
         int seq = com.stonebreak.network.SlotIntentSeq.nextAnswered();
         if (containerKind != ContainerActionC2S.ContainerKind.INVENTORY && onNumbered != null) {
             onNumbered.accept(seq);

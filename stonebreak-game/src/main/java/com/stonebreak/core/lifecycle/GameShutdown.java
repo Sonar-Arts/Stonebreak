@@ -31,8 +31,8 @@ public final class GameShutdown {
         com.stonebreak.battle.stage.FocusBattle.shutdown();
         com.stonebreak.battletest.BattleTestSession.leave();
         // Before the world and entity manager go away: the final save must include anything
-        // left in the inventory's crafting grid (issue #307).
-        com.stonebreak.core.world.WorldLifecycle.returnCraftingGridsToPlayer(game);
+        // held on an open screen's cursor (issue #307).
+        com.stonebreak.core.world.WorldLifecycle.returnHeldStacksToPlayer(game);
         // Flush the integrated server's SaveService (player.json + dirty chunks) — the same
         // teardown Quit to Menu runs (GameStateController), so closing the window doesn't
         // lose the last autosave window of edits (issue #364). A join client's view sends a

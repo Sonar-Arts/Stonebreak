@@ -64,7 +64,7 @@ public final class StonebreakAssetSections {
 
     // ── SBO editor ───────────────────────────────────────────────────────────
 
-    /** Shaped crafting recipes (1.4+) that produce this SBO. */
+    /** Crafting recipes that produce this SBO. */
     static final class RecipesSection implements AssetEditorSection<SBOFormat.Document> {
         final SBORecipeSection form;
 

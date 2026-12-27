@@ -15,7 +15,7 @@ import io.netty.buffer.ByteBuf;
  */
 public record StatCreditS2C(byte stat, int amount) implements Packet {
 
-    /** Items taken out of a crafting grid (the recipe output count, per craft). */
+    /** Items crafted (the recipe output count, per craft). */
     public static final byte STAT_ITEMS_CRAFTED = 0;
     /** Bass reeled in. */
     public static final byte STAT_BASS_CAUGHT = 1;

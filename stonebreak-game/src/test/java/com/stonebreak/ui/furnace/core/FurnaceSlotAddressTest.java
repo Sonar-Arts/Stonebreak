@@ -112,7 +112,7 @@ class FurnaceSlotAddressTest {
 
         // "panel" lands inside the panel on no slot: the legacy bare-panel click (return to origin)
         float[] at = input.slotCentre("panel", W, H);
-        var layout = com.stonebreak.ui.inventoryScreen.core.InventoryLayoutCalculator.calculateWorkbenchLayout(W, H);
+        var layout = com.stonebreak.ui.inventoryScreen.core.InventoryLayoutCalculator.calculateContainerLayout(W, H);
         assertTrue(at[0] >= layout.panelStartX && at[1] >= layout.panelStartY, "inside the panel");
         com.stonebreak.ui.runtime.contracts.ContainerSlots.click(input, "panel", 0, false, W, H);
 

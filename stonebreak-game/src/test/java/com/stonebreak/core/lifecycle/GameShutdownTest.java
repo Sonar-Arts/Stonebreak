@@ -17,7 +17,7 @@ import org.mockito.MockedStatic;
  * Regression test for issue #364: closing the game window must tear down the
  * {@link MultiplayerSession} during {@link GameShutdown#shutdown}, so the integrated
  * server's SaveService is flushed exactly like Quit to Menu does. The session shutdown
- * must run after the crafting-grid return (issue #307) and before the world cleanup,
+ * must run after the held-stack return (issue #307) and before the world cleanup,
  * or the final save is missing data.
  */
 class GameShutdownTest {
@@ -36,7 +36,7 @@ class GameShutdownTest {
 
             // Static mocks join an InOrder by their class, then verify through the handle.
             InOrder order = inOrder(WorldLifecycle.class, MultiplayerSession.class, world);
-            order.verify(lifecycle, () -> WorldLifecycle.returnCraftingGridsToPlayer(game));
+            order.verify(lifecycle, () -> WorldLifecycle.returnHeldStacksToPlayer(game));
             order.verify(net, MultiplayerSession::shutdown);
             order.verify(world).cleanup();
             net.verify(MultiplayerSession::shutdown, times(1));

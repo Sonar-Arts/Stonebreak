@@ -16,6 +16,8 @@ import com.stonebreak.network.packet.handshake.WelcomeS2C;
 import com.stonebreak.world.generation.TerrainGeneratorType;
 import com.stonebreak.network.packet.player.DropItemC2S;
 import com.stonebreak.network.packet.player.ContainerActionC2S;
+import com.stonebreak.network.packet.player.CraftC2S;
+import com.stonebreak.network.packet.player.CraftResultS2C;
 import com.stonebreak.network.packet.player.GiveItemS2C;
 import com.stonebreak.network.packet.player.HotbarSelectC2S;
 import com.stonebreak.network.packet.player.InventorySyncS2C;
@@ -736,5 +738,14 @@ class PacketRoundTripTest {
         com.stonebreak.network.packet.world.BlockStateS2C s = new com.stonebreak.network.packet.world.BlockStateS2C(
                 4, 70, -9, "chest:grid=B:0:0|B:0:0^facing=EAST,anim=Open");
         assertEquals(s, roundTrip(com.stonebreak.network.packet.world.BlockStateS2C.CODEC, s));
+    }
+
+    @Test
+    void crafting() {
+        CraftC2S ask = new CraftC2S("sb_oak_planks#0", 64);
+        assertEquals(ask, roundTrip(CraftC2S.CODEC, ask));
+        CraftResultS2C answer = new CraftResultS2C("sb_oak_planks#0",
+                java.util.List.of(35, 0, CraftResultS2C.FAILED, CraftResultS2C.DROPPED));
+        assertEquals(answer, roundTrip(CraftResultS2C.CODEC, answer));
     }
 }

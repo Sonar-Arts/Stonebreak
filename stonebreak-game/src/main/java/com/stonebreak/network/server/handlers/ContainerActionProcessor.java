@@ -7,29 +7,22 @@ import com.stonebreak.blocks.furnace.FurnaceStateRegistry;
 import com.stonebreak.blocks.container.ChestState;
 import com.stonebreak.blocks.container.SlotGridRegistry;
 import com.stonebreak.blocks.container.SlotGridState;
-import com.stonebreak.blocks.workbench.WorkbenchState;
-import com.stonebreak.blocks.workbench.WorkbenchStateRegistry;
-import com.stonebreak.crafting.CraftingManager;
-import com.stonebreak.crafting.Recipe;
+import com.stonebreak.items.Inventory.EquipmentSlot;
 import com.stonebreak.items.InventorySorter;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemStackStateCodec;
 import com.stonebreak.network.packet.player.ContainerActionC2S;
 import com.stonebreak.network.packet.player.InventorySyncS2C;
-import com.stonebreak.network.packet.player.StatCreditS2C;
 import com.stonebreak.network.packet.world.BlockStateS2C;
 import com.stonebreak.network.server.ServerInventory;
 import com.stonebreak.network.server.ServerPlayer;
 import com.stonebreak.network.server.ServerWorldContext;
 import com.stonebreak.world.World;
 
-import java.util.ArrayList;
-import java.util.List;
-
 /**
  * Replays {@link ContainerActionC2S} clicks against the SERVER's authoritative state: the
  * player's {@link ServerInventory} (with its own carried-cursor stack) plus the target
- * block's {@link FurnaceState} / {@link WorkbenchState}. Every accepted action ends in an
+ * block's {@link FurnaceState} / {@link ChestState}. Every accepted action ends in an
  * {@link InventorySyncS2C}; every refused one syncs too (refusal = "no mutation") and — for
  * block containers — re-sends the container's current {@link BlockStateS2C} so an
  * over-optimistic client reverts.
@@ -37,22 +30,17 @@ import java.util.List;
  * <p>The rules mirror the client's slot handlers (InventorySlotManager /
  * FurnaceInputManager / InventoryDragDropHandler): pick up, place, merge, swap (with
  * drag-origin return), split, one-at-a-time deposit, shift-move, double-click gather,
- * middle-click balance, sort, and — critically — output slots that are TAKE-only with the
- * craft/smelting result computed SERVER-side, so two players at one container can no longer
+ * sort, and — critically — output slots that are TAKE-only with the smelting result
+ * computed SERVER-side, so two players at one container can no longer
  * both take the output and no client can write an output slot.
  */
 public final class ContainerActionProcessor {
 
     private static final float MAX_REACH_SQ = 8.0f * 8.0f;
-    /** Furnace slots are one-stack-each; grids too — the client rules never stack past max. */
-    private static final int MAX_CRAFT_BATCHES = 64;
 
-    private final CraftingManager craftingManager;
     private final com.stonebreak.crafting.SmeltingManager smeltingManager;
 
-    public ContainerActionProcessor(CraftingManager craftingManager,
-                                    com.stonebreak.crafting.SmeltingManager smeltingManager) {
-        this.craftingManager = craftingManager;
+    public ContainerActionProcessor(com.stonebreak.crafting.SmeltingManager smeltingManager) {
         this.smeltingManager = smeltingManager;
     }
 
@@ -66,14 +54,21 @@ public final class ContainerActionProcessor {
             refuse(sp, a, ctx);
             return false;
         }
-        // Output regions are TAKE-only (issue #334): no client may write a furnace output,
-        // a workbench result or the inventory craft result. Take-style reads (TAKE_ALL,
+        // Output regions are TAKE-only (issue #334): no client may write a furnace
+        // output. Take-style reads (TAKE_ALL,
         // TAKE_ONE, SPLIT_HALF, TAKE_OUTPUT, QUICK_MOVE) stay legal; everything that writes
-        // the slot (PUT_ALL, MERGE, SWAP, DROP_ONE, BALANCE) is refused — including SWAP
+        // the slot (PUT_ALL, MERGE, SWAP, DROP_ONE) is refused — including SWAP
         // with an output ORIGIN, which would write the displaced stack back into it.
         if (isOutputRegion(a.region()) && isOutputWrite(a.action())
                 || (a.action() == ContainerActionC2S.Action.SWAP
                     && (isOutputRegion(a.region()) || isOutputRegion(a.originRegion())))) {
+            refuse(sp, a, ctx);
+            return false;
+        }
+
+        // Worn equipment takes only what belongs there.
+        if (a.region() == ContainerActionC2S.Region.EQUIPMENT && depositsCarried(a.action())
+                && !wearable(a.slot(), sp.inventory().carried())) {
             refuse(sp, a, ctx);
             return false;
         }
@@ -88,7 +83,6 @@ public final class ContainerActionProcessor {
 
         ServerInventory inv = sp.inventory();
         boolean slotless = a.action() == ContainerActionC2S.Action.TAKE_OUTPUT
-                || a.action() == ContainerActionC2S.Action.CRAFT_ALL
                 || a.action() == ContainerActionC2S.Action.GATHER
                 || a.action() == ContainerActionC2S.Action.SORT
                 || a.action() == ContainerActionC2S.Action.DEPOSIT_CARRIED
@@ -110,17 +104,12 @@ public final class ContainerActionProcessor {
             case ContainerActionC2S.Action.TAKE_ONE -> takeOne(inv, target);
             case ContainerActionC2S.Action.DROP_ONE -> dropOne(inv, target);
             case ContainerActionC2S.Action.QUICK_MOVE -> quickMove(sp, inv, a, target, ctx);
-            case ContainerActionC2S.Action.TAKE_OUTPUT -> takeOutput(sp, inv, a, target, ctx);
-            case ContainerActionC2S.Action.CRAFT_ALL -> craftAll(sp, inv, a, ctx);
+            case ContainerActionC2S.Action.TAKE_OUTPUT -> a.region() == ContainerActionC2S.Region.FURNACE_OUT
+                    && takeAll(inv, target);
             case ContainerActionC2S.Action.GATHER -> gather(inv);
-            case ContainerActionC2S.Action.BALANCE -> balance(target);
             case ContainerActionC2S.Action.SORT -> sortInventory(inv);
-            // Closing the inventory screen returns its 2×2 grid along with the cursor
-            // (issue #334): the grid is ephemeral, so nothing may stay behind in it.
             case ContainerActionC2S.Action.DEPOSIT_CARRIED ->
-                    a.containerKind() == ContainerActionC2S.ContainerKind.INVENTORY
-                            ? ServerPlayerHandler.returnHeldToInventoryOrWorld(sp, inv, ctx)
-                            : ServerPlayerHandler.depositCarriedToInventoryOrWorld(sp, inv, ctx);
+                    ServerPlayerHandler.depositCarriedToInventoryOrWorld(sp, inv, ctx);
             case ContainerActionC2S.Action.DROP_CARRIED -> dropCarried(sp, inv, a, ctx);
             default -> false;
         };
@@ -128,15 +117,11 @@ public final class ContainerActionProcessor {
             refuse(sp, a, ctx);
             return false;
         }
-        // Workbench grids are not ticked: an accepted edit persists + echoes explicitly
+        // Chest grids are not ticked: an accepted edit persists + echoes explicitly
         // (the chunk write fires the registry's change listener — issue #307, #334). Furnaces
         // persist at once too rather than at their next tick, so every echo built after this
         // action — the ones acknowledging it — carries its slots (issue #353).
-        if (a.containerKind() == ContainerActionC2S.ContainerKind.WORKBENCH
-                && ctx.world() != null && ctx.world().getWorkbenchRegistry() != null) {
-            ctx.world().getWorkbenchRegistry().persist(ctx.world(),
-                    new BlockPos(a.x(), a.y(), a.z()));
-        } else if (a.containerKind() == ContainerActionC2S.ContainerKind.CHEST
+        if (a.containerKind() == ContainerActionC2S.ContainerKind.CHEST
                 && ctx.world() != null && ctx.world().getChestRegistry() != null) {
             ctx.world().getChestRegistry().persist(ctx.world(), new BlockPos(a.x(), a.y(), a.z()));
         } else if (a.containerKind() == ContainerActionC2S.ContainerKind.FURNACE
@@ -153,7 +138,7 @@ public final class ContainerActionProcessor {
     }
 
     /**
-     * Records a numbered furnace/workbench action (issue #353), accepted or refused, so every
+     * Records a numbered furnace/chest action (issue #353), accepted or refused, so every
      * later echo of that block to this player carries its seq as the ack. Only cells that hold
      * the named container are recorded, which bounds the per-player map to real containers.
      */
@@ -163,11 +148,10 @@ public final class ContainerActionProcessor {
         }
     }
 
-    /** True when the action's cell holds the furnace/workbench its kind names. */
+    /** True when the action's cell holds the container its kind names. */
     private static boolean isContainerCell(ContainerActionC2S a, ServerWorldContext ctx) {
         BlockType expected = switch (a.containerKind()) {
             case ContainerActionC2S.ContainerKind.FURNACE -> BlockType.FURNACE;
-            case ContainerActionC2S.ContainerKind.WORKBENCH -> BlockType.WORKBENCH;
             case ContainerActionC2S.ContainerKind.CHEST -> BlockType.CHEST;
             default -> null;
         };
@@ -192,9 +176,6 @@ public final class ContainerActionProcessor {
         String state = null;
         if (a.containerKind() == ContainerActionC2S.ContainerKind.FURNACE) {
             FurnaceState s = furnaceAt(sp, a, ctx);
-            state = s == null ? null : s.toStateString();
-        } else if (a.containerKind() == ContainerActionC2S.ContainerKind.WORKBENCH) {
-            WorkbenchState s = workbenchAt(sp, a, ctx);
             state = s == null ? null : s.toStateString();
         } else if (a.containerKind() == ContainerActionC2S.ContainerKind.CHEST) {
             ChestState s = chestAt(sp, a, ctx);
@@ -360,6 +341,16 @@ public final class ContainerActionProcessor {
             }
             return true;
         }
+        if (a.containerKind() == ContainerActionC2S.ContainerKind.INVENTORY
+                && region != ContainerActionC2S.Region.EQUIPMENT) {
+            // Something wearable goes into its free slot first.
+            EquipmentSlot free = EquipmentSlot.firstFree(s.getItem(), inv::equipment);
+            if (free != null) {
+                inv.setEquipment(free, s.copy());
+                slot.set(ItemStackStateCodec.empty());
+                return true;
+            }
+        }
         if (region == ContainerActionC2S.Region.PLAYER_HOTBAR
                 || region == ContainerActionC2S.Region.PLAYER_MAIN) {
             // hotbar ↔ main: move as much as fits into the other region
@@ -375,10 +366,7 @@ public final class ContainerActionProcessor {
             return true;
         }
         // Container region → player inventory: whatever fits moves, the remainder stays in
-        // its slot — the client's shift-click rule for every container slot, the inventory
-        // screen's 2×2 grid included (InventorySlotManager.tryShiftClickCraftingInput). A
-        // grid remainder cannot strand: closing the screen (DEPOSIT_CARRIED on the inventory)
-        // and leaving the server both return the grid, dropping what does not fit (#334).
+        // its slot — the client's shift-click rule for every container slot, worn equipment included.
         int added = inv.addStack(s);
         if (added <= 0) {
             return false;
@@ -390,106 +378,6 @@ public final class ContainerActionProcessor {
             slot.set(ItemStackStateCodec.empty());
         }
         return true;
-    }
-
-    /**
-     * Output slots. Furnace: the sim already produced the stack — a plain take. Crafting
-     * grids: the recipe is matched and its inputs consumed SERVER-side, so two players at
-     * one table cannot both take the same output.
-     */
-    private boolean takeOutput(ServerPlayer sp, ServerInventory inv, ContainerActionC2S a,
-                               SlotView slot, ServerWorldContext ctx) {
-        byte region = a.region();
-        if (region == ContainerActionC2S.Region.FURNACE_OUT) {
-            return takeAll(inv, slot);
-        }
-        if (region != ContainerActionC2S.Region.WORKBENCH_OUT
-                && region != ContainerActionC2S.Region.INV_CRAFT_OUT) {
-            return false;
-        }
-        SlotView grid = viewFor(sp, a,
-                region == ContainerActionC2S.Region.WORKBENCH_OUT
-                        ? ContainerActionC2S.Region.WORKBENCH_GRID
-                        : ContainerActionC2S.Region.INV_CRAFT_GRID, a.slot(), ctx);
-        if (grid == null) {
-            return false;
-        }
-        ItemStack[] cells = grid.all();
-        Recipe recipe = craftingManager.getMatchedRecipe(asGrid(cells));
-        if (recipe == null) {
-            return false;
-        }
-        ItemStack output = recipe.getOutput().copy();
-        ItemStack carried = inv.carried();
-        if (carried.isEmpty()) {
-            inv.setCarried(output);
-        } else if (carried.canStackWith(output)
-                && carried.getCount() + output.getCount() <= carried.getMaxStackSize()) {
-            carried.incrementCount(output.getCount());
-        } else {
-            return false;
-        }
-        // Consume one unit of every non-empty grid cell (consumeCraftingIngredients rule).
-        for (ItemStack cell : cells) {
-            if (!cell.isEmpty()) {
-                cell.decrementCount(1);
-                if (cell.isEmpty()) {
-                    cell.clear();
-                }
-            }
-        }
-        creditCrafted(sp, output.getCount());
-        return true;
-    }
-
-    private static void creditCrafted(ServerPlayer sp, int items) {
-        if (items > 0) {
-            sp.send(new StatCreditS2C(StatCreditS2C.STAT_ITEMS_CRAFTED, items), false);
-        }
-    }
-
-    /** The Craft All button: repeat TAKE_OUTPUT into the player inventory; overflow drops. */
-    private boolean craftAll(ServerPlayer sp, ServerInventory inv, ContainerActionC2S a,
-                             ServerWorldContext ctx) {
-        // The grid is the one the action's container names: a workbench's, or the inventory
-        // screen's 2×2 — never "whichever resolves" (issue #334).
-        byte gridRegion = switch (a.containerKind()) {
-            case ContainerActionC2S.ContainerKind.WORKBENCH -> ContainerActionC2S.Region.WORKBENCH_GRID;
-            case ContainerActionC2S.ContainerKind.INVENTORY -> ContainerActionC2S.Region.INV_CRAFT_GRID;
-            default -> ContainerActionC2S.Region.NONE;
-        };
-        SlotView grid = viewFor(sp, a, gridRegion, 0, ctx);
-        if (grid == null) {
-            return false;
-        }
-        int crafted = 0;
-        int craftedItems = 0;
-        for (int i = 0; i < MAX_CRAFT_BATCHES; i++) {
-            ItemStack[] cells = grid.all();
-            Recipe recipe = craftingManager.getMatchedRecipe(asGrid(cells));
-            if (recipe == null) {
-                break;
-            }
-            ItemStack output = recipe.getOutput().copy();
-            int added = inv.addStack(output);
-            int overflow = output.getCount() - added;
-            if (overflow > 0) {
-                ServerPlayerHandler.spawnTossDrop(sp, ctx, output.getBlockTypeId(), overflow,
-                        output.getState());
-            }
-            for (ItemStack cell : cells) {
-                if (!cell.isEmpty()) {
-                    cell.decrementCount(1);
-                    if (cell.isEmpty()) {
-                        cell.clear();
-                    }
-                }
-            }
-            crafted++;
-            craftedItems += output.getCount();
-        }
-        creditCrafted(sp, craftedItems);
-        return crafted > 0;
     }
 
     /**
@@ -518,34 +406,6 @@ public final class ContainerActionProcessor {
             }
         }
         return moved;
-    }
-
-    /** Middle-click on a crafting cell: even out counts across matching cells. */
-    private boolean balance(SlotView grid) {
-        ItemStack[] cells = grid.all();
-        ItemStack clicked = cells[grid.index()];
-        if (clicked == null || clicked.isEmpty()) {
-            return false;
-        }
-        List<Integer> matching = new ArrayList<>();
-        int total = 0;
-        for (int i = 0; i < cells.length; i++) {
-            ItemStack cell = cells[i];
-            if (cell != null && sameKind(cell, clicked)) {
-                matching.add(i);
-                total += cell.getCount();
-            }
-        }
-        int n = matching.size();
-        if (n <= 1) {
-            return false;
-        }
-        int base = total / n;
-        int remainder = total % n;
-        for (int k = 0; k < n; k++) {
-            cells[matching.get(k)].setCount(base + (k < remainder ? 1 : 0));
-        }
-        return true;
     }
 
     /**
@@ -596,10 +456,6 @@ public final class ContainerActionProcessor {
     private interface SlotView {
         ItemStack get();
         void set(ItemStack stack);
-        /** All cells of the region (grid views); single-slot views return a 1-element array. */
-        ItemStack[] all();
-        /** Index of this view within {@link #all()}. */
-        int index();
     }
 
     /**
@@ -617,16 +473,13 @@ public final class ContainerActionProcessor {
             case ContainerActionC2S.Region.PLAYER_MAIN -> slotView(inv, slot, 0, ServerInventory.MAIN_SIZE,
                 i -> inv.slot(ServerInventory.HOTBAR_SIZE + i),
                 (i, s) -> inv.setSlot(ServerInventory.HOTBAR_SIZE + i, s));
-            case ContainerActionC2S.Region.INV_CRAFT_GRID -> craftView(inv, slot);
-            case ContainerActionC2S.Region.INV_CRAFT_OUT -> null; // virtual: never a stored slot
+            case ContainerActionC2S.Region.EQUIPMENT -> equipmentView(inv, slot);
             case ContainerActionC2S.Region.FURNACE_ING -> furnaceView(sp, a, ctx, FurnaceState::getIngredient,
                 FurnaceState::setIngredient);
             case ContainerActionC2S.Region.FURNACE_FUEL -> furnaceView(sp, a, ctx, FurnaceState::getFuel,
                 FurnaceState::setFuel);
             case ContainerActionC2S.Region.FURNACE_OUT -> furnaceView(sp, a, ctx, FurnaceState::getOutput,
                 FurnaceState::setOutput);
-            case ContainerActionC2S.Region.WORKBENCH_GRID -> workbenchGridView(sp, a, ctx, slot);
-            case ContainerActionC2S.Region.WORKBENCH_OUT -> null;
             case ContainerActionC2S.Region.CHEST_SLOTS -> gridView(chestAt(sp, a, ctx), slot);
             default -> null;
         };
@@ -645,21 +498,6 @@ public final class ContainerActionProcessor {
         return new SlotView() {
             @Override public ItemStack get() { return get.apply(idx); }
             @Override public void set(ItemStack stack) { set.accept(idx, stack); }
-            @Override public ItemStack[] all() { return new ItemStack[]{get()}; }
-            @Override public int index() { return 0; }
-        };
-    }
-
-    private SlotView craftView(ServerInventory inv, int slot) {
-        if (slot < 0 || slot >= ServerInventory.CRAFT_GRID_SIZE) {
-            return null;
-        }
-        final int idx = slot;
-        return new SlotView() {
-            @Override public ItemStack get() { return inv.craftSlot(idx); }
-            @Override public void set(ItemStack stack) { inv.setCraftSlot(idx, stack); }
-            @Override public ItemStack[] all() { return inv.craftGrid(); }
-            @Override public int index() { return idx; }
         };
     }
 
@@ -672,17 +510,22 @@ public final class ContainerActionProcessor {
         return new SlotView() {
             @Override public ItemStack get() { return get.get(state); }
             @Override public void set(ItemStack stack) { set.set(state, stack); }
-            @Override public ItemStack[] all() { return new ItemStack[]{get()}; }
-            @Override public int index() { return 0; }
         };
     }
 
-    private SlotView workbenchGridView(ServerPlayer sp, ContainerActionC2S a, ServerWorldContext ctx,
-                                       int slot) {
-        return gridView(workbenchAt(sp, a, ctx), slot);
+    /** A worn-equipment slot, or null for one that does not exist. */
+    private static SlotView equipmentView(ServerInventory inv, int slot) {
+        EquipmentSlot worn = EquipmentSlot.at(slot);
+        if (worn == null) {
+            return null;
+        }
+        return new SlotView() {
+            @Override public ItemStack get() { return inv.equipment(worn); }
+            @Override public void set(ItemStack stack) { inv.setEquipment(worn, stack); }
+        };
     }
 
-    /** One slot of a block's slot grid (a crafting table's, a chest's). */
+    /** One slot of a block's slot grid (a chest's). */
     private static SlotView gridView(SlotGridState state, int slot) {
         if (state == null || slot < 0 || slot >= state.slotCount()) {
             return null;
@@ -695,8 +538,6 @@ public final class ContainerActionProcessor {
                 slots[idx] = (stack == null || stack.isEmpty())
                         ? ItemStackStateCodec.empty() : ItemStackStateCodec.clamp(stack);
             }
-            @Override public ItemStack[] all() { return slots; }
-            @Override public int index() { return idx; }
         };
     }
 
@@ -720,11 +561,6 @@ public final class ContainerActionProcessor {
             return null;
         }
         return registry.getOrCreate(new BlockPos(a.x(), a.y(), a.z()));
-    }
-
-    private WorkbenchState workbenchAt(ServerPlayer sp, ContainerActionC2S a, ServerWorldContext ctx) {
-        World world = ctx.world();
-        return gridAt(sp, a, world, world == null ? null : world.getWorkbenchRegistry(), BlockType.WORKBENCH);
     }
 
     private ChestState chestAt(ServerPlayer sp, ContainerActionC2S a, ServerWorldContext ctx) {
@@ -755,9 +591,7 @@ public final class ContainerActionProcessor {
     // ─── Helpers ─────────────────────────────────────────────────────────────────
 
     private static boolean isOutputRegion(byte region) {
-        return region == ContainerActionC2S.Region.FURNACE_OUT
-                || region == ContainerActionC2S.Region.WORKBENCH_OUT
-                || region == ContainerActionC2S.Region.INV_CRAFT_OUT;
+        return region == ContainerActionC2S.Region.FURNACE_OUT;
     }
 
     /** True for the actions that write the carried stack into the target slot. */
@@ -766,6 +600,12 @@ public final class ContainerActionProcessor {
                 || action == ContainerActionC2S.Action.MERGE
                 || action == ContainerActionC2S.Action.SWAP
                 || action == ContainerActionC2S.Action.DROP_ONE;
+    }
+
+    /** Whether the stack may be worn in equipment slot {@code slot}. */
+    private static boolean wearable(int slot, ItemStack stack) {
+        EquipmentSlot worn = EquipmentSlot.at(slot);
+        return worn != null && !stack.isEmpty() && worn.accepts(stack.getItem());
     }
 
     /** Furnace fuel/ingredient target + a carried deposit = the slot restriction applies. */
@@ -806,8 +646,8 @@ public final class ContainerActionProcessor {
 
     /**
      * Every addressed region must belong to the action's container (issue #334): player
-     * slots are valid on every screen; furnace regions only with FURNACE, workbench regions
-     * only with WORKBENCH, the 2×2 grid/result only with INVENTORY. Otherwise a furnace edit
+     * slots are valid on every screen; furnace regions only with FURNACE, chest slots only
+     * with CHEST, worn equipment only with INVENTORY. Otherwise a furnace edit
      * sent under kind INVENTORY would skip the persist + acknowledgement.
      */
     private static boolean regionsMatchKind(ContainerActionC2S a) {
@@ -820,16 +660,13 @@ public final class ContainerActionProcessor {
         return switch (region) {
             case ContainerActionC2S.Region.PLAYER_HOTBAR, ContainerActionC2S.Region.PLAYER_MAIN ->
                     kind == ContainerActionC2S.ContainerKind.FURNACE
-                            || kind == ContainerActionC2S.ContainerKind.WORKBENCH
                             || kind == ContainerActionC2S.ContainerKind.INVENTORY
                             || kind == ContainerActionC2S.ContainerKind.CHEST;
             case ContainerActionC2S.Region.CHEST_SLOTS -> kind == ContainerActionC2S.ContainerKind.CHEST;
             case ContainerActionC2S.Region.FURNACE_ING, ContainerActionC2S.Region.FURNACE_FUEL,
                  ContainerActionC2S.Region.FURNACE_OUT ->
                     kind == ContainerActionC2S.ContainerKind.FURNACE;
-            case ContainerActionC2S.Region.WORKBENCH_GRID, ContainerActionC2S.Region.WORKBENCH_OUT ->
-                    kind == ContainerActionC2S.ContainerKind.WORKBENCH;
-            case ContainerActionC2S.Region.INV_CRAFT_GRID, ContainerActionC2S.Region.INV_CRAFT_OUT ->
+            case ContainerActionC2S.Region.EQUIPMENT ->
                     kind == ContainerActionC2S.ContainerKind.INVENTORY;
             default -> false;
         };
@@ -854,8 +691,7 @@ public final class ContainerActionProcessor {
     private static boolean isOutputWrite(byte action) {
         return action == ContainerActionC2S.Action.PUT_ALL
                 || action == ContainerActionC2S.Action.MERGE
-                || action == ContainerActionC2S.Action.DROP_ONE
-                || action == ContainerActionC2S.Action.BALANCE;
+                || action == ContainerActionC2S.Action.DROP_ONE;
     }
 
     /** Action and count only: {@link #regionMatchesKind} lists the legal regions and refuses any other. */
@@ -889,20 +725,5 @@ public final class ContainerActionProcessor {
         int added = stack.getCount() - remaining;
         stack.decrementCount(added);
         return added;
-    }
-
-    /** Row-major {@code List<List<ItemStack>>} grid for the recipe matcher (null = empty cell). */
-    private static List<List<ItemStack>> asGrid(ItemStack[] cells) {
-        int size = cells.length == 9 ? 3 : 2;
-        List<List<ItemStack>> grid = new ArrayList<>(size);
-        for (int r = 0; r < size; r++) {
-            List<ItemStack> row = new ArrayList<>(size);
-            for (int c = 0; c < size; c++) {
-                ItemStack s = cells[r * size + c];
-                row.add(s == null || s.isEmpty() ? null : s);
-            }
-            grid.add(row);
-        }
-        return grid;
     }
 }

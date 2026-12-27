@@ -68,8 +68,9 @@ class SBODictionaryDataTest {
 
     @Test
     void recipeSlotsKeepDictionaryRefs() {
-        SboGameplay.RecipeData data = new SboGameplay.RecipeData(List.of(new SboGameplay.ShapedRecipe(2, 1,
-                List.of("#stonebreak:wooden_planks", "stonebreak:stick"), 1)));
+        SboGameplay.RecipeData data = new SboGameplay.RecipeData(List.of(new SboGameplay.AssemblyRecipe(List.of(
+                new SboGameplay.RecipeIngredient("#stonebreak:wooden_planks", 1),
+                new SboGameplay.RecipeIngredient("stonebreak:stick", 2)), 1, false)));
         SBORecipeSection form = new SBORecipeSection(() -> {});
         form.setFromRecipeData(data);
         assertEquals(data, form.toRecipeData());

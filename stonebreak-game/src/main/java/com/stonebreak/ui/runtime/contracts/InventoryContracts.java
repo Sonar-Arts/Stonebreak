@@ -6,6 +6,8 @@ import com.openmason.engine.ui.data.DataCell;
 import com.openmason.engine.ui.data.DataType;
 import com.openmason.engine.ui.data.HostContract;
 import com.openmason.engine.ui.data.UiHost;
+import com.stonebreak.items.Inventory;
+import com.stonebreak.items.Inventory.EquipmentSlot;
 import com.stonebreak.player.CharacterStats;
 
 import java.util.ArrayList;
@@ -17,14 +19,15 @@ import java.util.concurrent.CompletableFuture;
 /**
  * The inventory screen's own contracts (#300): {@code stonebreak:player.character} 1, root
  * {@code character} ({@link CharacterRecord}: the side columns' level, vitals and ability scores), and
- * {@code stonebreak:screen.inventory} 2 (v2: the Daedalus strip, Inventory / Character / Talents), action
- * {@code .tab {tab}} switching to one of the character sheet's tabs ({@link #TABS}) as the legacy tab strip did. Slots and crafting are the shared
- * {@code stonebreak:inventory} / {@code stonebreak:crafting} contracts.
+ * {@code stonebreak:screen.inventory} 3: root {@code equipment} (slot records {@code equip:<i>} of the worn
+ * slots that work, {@code trinket1} and {@code trinket2}), action {@code .tab {tab}} switching to one of the
+ * character sheet's tabs ({@link #TABS}).
+ * The other slots are the shared {@code stonebreak:inventory} contract's.
  */
 public final class InventoryContracts {
 
     public static final HostContract CHARACTER = HostContract.of("stonebreak:player.character", 1);
-    public static final HostContract SCREEN = HostContract.of("stonebreak:screen.inventory", 2);
+    public static final HostContract SCREEN = HostContract.of("stonebreak:screen.inventory", 3);
 
     /** The tab strip's tabs a click can switch to (the first, Inventory, is the screen itself). */
     /**
@@ -39,10 +42,18 @@ public final class InventoryContracts {
     /** The character sheet's only tab reached from the inventory (the Character tab is the inventory itself). */
     public static final List<String> TABS = List.of("talents");
 
+    private static final DataType.Obj EQUIPMENT_TYPE =
+        DataType.object("trinket1", SlotRecords.SLOT, "trinket2", SlotRecords.SLOT);
+
     /** The game behind the screen; actions return null on success or why they refused. */
     public interface Services {
         /** The local character, or null outside a world. */
         default CharacterStats characterStats() {
+            return null;
+        }
+
+        /** The local player's inventory, or null outside a world. */
+        default Inventory inventory() {
             return null;
         }
 
@@ -84,6 +95,8 @@ public final class InventoryContracts {
     private final Services services;
     private final DataCell character;
     private CharacterRecord last = CharacterRecord.NONE;
+    private final DataCell equipment;
+    private UiValue lastEquipment = equipment(null);
     private final DataCell progression;
     private UiValue lastProgression = NO_PROGRESSION;
 
@@ -99,6 +112,7 @@ public final class InventoryContracts {
                 return problem == null ? CompletableFuture.completedFuture(UiValue.NULL)
                     : CompletableFuture.failedFuture(new IllegalArgumentException(problem));
             });
+        equipment = ui.data().register("equipment", new DataCell(EQUIPMENT_TYPE, equipment(null)), SCREEN);
         progression = ui.data().register("progression", new DataCell(DataType.ANY, NO_PROGRESSION), PROGRESSION);
         ui.actions().register(ActionSpec.of(PROGRESSION.id() + ".ability", PROGRESSION,
             DataType.object("index", DataType.number(), "delta", DataType.number()), DataType.ANY), (args, ctx) ->
@@ -171,12 +185,27 @@ public final class InventoryContracts {
         return new UiValue.Obj(m);
     }
 
+    /** The {@code equipment} root (null: nothing worn). */
+    private static UiValue equipment(Inventory inventory) {
+        return new UiValue.Obj(Map.of("trinket1", worn(inventory, EquipmentSlot.TRINKET_1),
+            "trinket2", worn(inventory, EquipmentSlot.TRINKET_2)));
+    }
+
+    private static UiValue worn(Inventory inventory, EquipmentSlot slot) {
+        return SlotRecords.slot("equip:" + slot.ordinal(), inventory == null ? null : inventory.getEquipment(slot), false);
+    }
+
     /** UI thread, once per frame: republishes the character when anything shown changed. */
     public void poll() {
         CharacterRecord now = CharacterRecord.of(services.characterStats());
         if (!now.equals(last)) {
             last = now;
             character.set(now.value());
+        }
+        UiValue e = equipment(services.inventory());
+        if (!e.equals(lastEquipment)) {
+            lastEquipment = e;
+            equipment.set(e);
         }
         UiValue p = progression(services.characterStats(), services.progressionPending(),
             services.confirmedAbilityScores());
@@ -190,6 +219,8 @@ public final class InventoryContracts {
     public void clear() {
         last = CharacterRecord.NONE;
         character.set(CharacterRecord.NONE.value());
+        lastEquipment = equipment(null);
+        equipment.set(lastEquipment);
         lastProgression = NO_PROGRESSION;
         progression.set(NO_PROGRESSION);
     }

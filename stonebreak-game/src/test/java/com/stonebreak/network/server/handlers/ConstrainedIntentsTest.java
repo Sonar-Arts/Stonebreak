@@ -59,8 +59,7 @@ class ConstrainedIntentsTest {
     void held() {
         when(ctx.world()).thenReturn(world);
         ServerBlockHandler blocks = new ServerBlockHandler(mock(ServerChunkHandler.class));
-        ContainerActionProcessor containers = new ContainerActionProcessor(
-                new com.stonebreak.crafting.CraftingManager(), new com.stonebreak.crafting.SmeltingManager());
+        ContainerActionProcessor containers = new ContainerActionProcessor(new com.stonebreak.crafting.SmeltingManager());
         intents = new ConstrainedIntents(blocks, new ServerEntityHandler(), containers);
         player = new ServerPlayer(mock(ServerConnection.class), ID);
         player.markHandshakeDone();

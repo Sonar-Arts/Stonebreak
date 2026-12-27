@@ -10,8 +10,6 @@ import com.stonebreak.ui.PauseMenu;
 import com.stonebreak.ui.statisticsScreen.StatisticsScreen;
 import com.stonebreak.ui.characterScreen.CharacterScreen;
 import com.stonebreak.ui.inventoryScreen.InventoryScreen;
-import com.stonebreak.ui.recipeScreen.RecipeScreen;
-import com.stonebreak.ui.workbench.WorkbenchScreen;
 import com.stonebreak.ui.furnace.FurnaceScreen;
 
 /**
@@ -141,11 +139,7 @@ public final class GameStateController {
         }
         // The documents of screens that are a state follow it (after the screens' onShow refreshes, #299).
         com.stonebreak.ui.runtime.screens.StateScreens.get().stateChanged(state);
-        // Container screens that stay open under another state (the recipe book over a crafting
-        // table) show their document only in their own state (#300).
-        if (game.getWorkbenchScreen() != null) {
-            game.getWorkbenchScreen().syncPresentation(state);
-        }
+        // A container screen that stays open under another state shows its document only in its own state (#300).
         if (game.getInventoryScreen() != null) {
             game.getInventoryScreen().syncPresentation(state);
         }
@@ -190,12 +184,12 @@ public final class GameStateController {
 
     private void updatePauseState(GameState state) {
         switch (state) {
-            case STARTUP_INTRO, MODEL_SETUP, MAIN_MENU, LOADING, PAUSED, WORKBENCH_UI,
+            case STARTUP_INTRO, MODEL_SETUP, MAIN_MENU, LOADING, PAUSED,
                  MULTIPLAYER_MENU, HOST_WORLD_SELECT, JOIN_WORLD_SCREEN,
                  WORLD_SELECT, CHARACTER_CREATION, TERRAIN_MAPPER, STATISTICS, GLOSSARY -> paused = true;
             // FOCUS_BATTLE keeps its own clock (GameLoop ticks FocusBattle instead of the world), so it
             // is never "paused"; opening the pause menu over it switches to PAUSED like any other state.
-            case PLAYING, INVENTORY_UI, RECIPE_BOOK_UI, CHARACTER_SHEET_UI, FURNACE_UI, CHEST_UI, RUNES_UI,
+            case PLAYING, INVENTORY_UI, CHARACTER_SHEET_UI, FURNACE_UI, CHEST_UI, RUNES_UI,
                  FOCUS_BATTLE -> paused = false;
         }
     }
@@ -332,22 +326,17 @@ public final class GameStateController {
         setState(GameState.CHARACTER_SHEET_UI);
     }
 
-    public void openWorkbenchScreen(com.openmason.engine.util.BlockPos pos) {
-        WorkbenchScreen workbenchScreen = game.getWorkbenchScreen();
-        if (workbenchScreen != null && currentState == GameState.PLAYING && !paused) {
-            setState(GameState.WORKBENCH_UI);
-            workbenchScreen.open(pos);
+    /**
+     * Right-clicking a workbench: the inventory, whose crafting box says a bench is in range, and the server
+     * hands back what an older grid in it held.
+     */
+    public void useWorkbench(com.openmason.engine.util.BlockPos pos) {
+        if (currentState != GameState.PLAYING || paused) {
+            return;
         }
-    }
-
-    public void closeWorkbenchScreen() {
-        WorkbenchScreen workbenchScreen = game.getWorkbenchScreen();
-        if (workbenchScreen != null && workbenchScreen.isVisible()) {
-            workbenchScreen.close();
-            if (currentState == GameState.WORKBENCH_UI) {
-                setState(GameState.PLAYING);
-            }
-        }
+        com.stonebreak.network.MultiplayerSession.sendContainerView(pos.x(), pos.y(), pos.z(),
+                com.stonebreak.network.packet.player.ContainerActionC2S.ContainerKind.WORKBENCH, true);
+        openInventoryScreen();
     }
 
     public void openFurnaceScreen(com.openmason.engine.util.BlockPos pos) {
@@ -424,22 +413,6 @@ public final class GameStateController {
         }
     }
 
-    public void openRecipeBookScreen() {
-        RecipeScreen recipeScreen = game.getRecipeBookScreen();
-        if (recipeScreen == null) return;
-
-        PauseMenu pauseMenu = game.getPauseMenu();
-        boolean allowOpen =
-            currentState == GameState.WORKBENCH_UI
-            || currentState == GameState.INVENTORY_UI
-            || (currentState == GameState.PLAYING && (pauseMenu == null || !pauseMenu.isVisible()));
-
-        if (allowOpen) {
-            setState(GameState.RECIPE_BOOK_UI);
-            recipeScreen.onOpen();
-        }
-    }
-
     /**
      * Opens the character screen at the given tab, switching from any current state.
      * If the character screen is already visible, just switches the active tab.
@@ -489,17 +462,9 @@ public final class GameStateController {
         setState(GameState.PAUSED);
     }
 
-    public void closeRecipeBookScreen() {
-        RecipeScreen recipeScreen = game.getRecipeBookScreen();
-        if (recipeScreen != null && currentState == GameState.RECIPE_BOOK_UI) {
-            recipeScreen.onClose();
-            setState(returnStateFromRecipeBook());
-        }
-    }
-
     /**
-     * Death hook (issue #351): returns every panel-held stack (the inventory's cursor stack and
-     * 2x2 crafting grid, the workbench's and furnace's carried stacks) to the player's inventory
+     * Death hook (issue #351): returns every panel-held stack (the inventory's, furnace's and
+     * chest's carried stacks) to the player's inventory
      * and force-closes the item-holding panels, so {@code DeathHandler.dropAllItems()} sweeps
      * them up with the rest of the inventory. Must run before that drop. The character sheet
      * holds no items but is hidden too: the state ends in PLAYING, and a sheet still flagged
@@ -508,7 +473,6 @@ public final class GameStateController {
      * chose, so nothing is saved or reverted.
      */
     public void onPlayerDied() {
-        closeRecipeBookScreen(); // state-guarded; returns to the container still open underneath
         InventoryScreen inventoryScreen = game.getInventoryScreen();
         if (inventoryScreen != null) {
             inventoryScreen.returnHeldItemsToPlayer(); // safe when nothing is held
@@ -518,7 +482,6 @@ public final class GameStateController {
         if (characterScreen != null) {
             characterScreen.setVisible(false);
         }
-        closeWorkbenchScreen();
         closeFurnaceScreen();
         closeChestScreen();
         closeRuneScreen();
@@ -535,8 +498,7 @@ public final class GameStateController {
     /** States that share the inventory/character panel's "unsaved changes" session. */
     private static boolean isPanelSessionState(GameState s) {
         return s == GameState.INVENTORY_UI
-                || s == GameState.CHARACTER_SHEET_UI
-                || s == GameState.RECIPE_BOOK_UI;
+                || s == GameState.CHARACTER_SHEET_UI;
     }
 
     /** Captures the baseline the "Save changes?" prompt restores against. */
@@ -654,22 +616,4 @@ public final class GameStateController {
             action.run();
         }
     }
-
-    /**
-     * Where closing the recipe book goes: the screen it was opened over, unless that screen closed in
-     * the meantime (a crafting table broken by another player abandons its screen while the book is up,
-     * #300). Returning to WORKBENCH_UI with no table open left the world paused with nothing drawn.
-     */
-    private GameState returnStateFromRecipeBook() {
-        if (previousGameState == GameState.WORKBENCH_UI
-                && (game.getWorkbenchScreen() == null || !game.getWorkbenchScreen().isVisible())) {
-            return GameState.PLAYING;
-        }
-        if (previousGameState == GameState.INVENTORY_UI
-                && (game.getInventoryScreen() == null || !game.getInventoryScreen().isVisible())) {
-            return GameState.PLAYING;
-        }
-        return previousGameState;
-    }
-
 }

@@ -37,7 +37,7 @@ class FurnaceLayoutTest {
     void threeSlotsHaveDistinctPositionsAtEveryResolution() {
         for (Resolutions.Size size : Resolutions.ALL) {
             InventoryLayoutCalculator.InventoryLayout layout =
-                InventoryLayoutCalculator.calculateWorkbenchLayout(size.width(), size.height());
+                InventoryLayoutCalculator.calculateContainerLayout(size.width(), size.height());
             Slots s = FurnaceLayout.compute(layout);
 
             assertTrue(s.ingredientX != s.fuelX || s.ingredientY != s.fuelY,
@@ -53,7 +53,7 @@ class FurnaceLayoutTest {
     void threeSlotsDoNotOverlapAtEveryResolution() {
         for (Resolutions.Size size : Resolutions.ALL) {
             InventoryLayoutCalculator.InventoryLayout layout =
-                InventoryLayoutCalculator.calculateWorkbenchLayout(size.width(), size.height());
+                InventoryLayoutCalculator.calculateContainerLayout(size.width(), size.height());
             Slots s = FurnaceLayout.compute(layout);
             int ss = s.slotSize;
 
@@ -70,7 +70,7 @@ class FurnaceLayoutTest {
     void threeSlotsSitInsideThePanelAtEveryResolution() {
         for (Resolutions.Size size : Resolutions.ALL) {
             InventoryLayoutCalculator.InventoryLayout layout =
-                InventoryLayoutCalculator.calculateWorkbenchLayout(size.width(), size.height());
+                InventoryLayoutCalculator.calculateContainerLayout(size.width(), size.height());
             Slots s = FurnaceLayout.compute(layout);
             int ss = s.slotSize;
 
@@ -91,7 +91,7 @@ class FurnaceLayoutTest {
     void slotSizeIsPositiveAtEveryResolution() {
         for (Resolutions.Size size : Resolutions.ALL) {
             InventoryLayoutCalculator.InventoryLayout layout =
-                InventoryLayoutCalculator.calculateWorkbenchLayout(size.width(), size.height());
+                InventoryLayoutCalculator.calculateContainerLayout(size.width(), size.height());
             Slots s = FurnaceLayout.compute(layout);
             assertTrue(s.slotSize > 0,
                 size + ": furnace slot size must be positive");

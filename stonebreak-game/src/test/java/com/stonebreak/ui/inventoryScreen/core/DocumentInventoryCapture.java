@@ -20,6 +20,8 @@ import com.stonebreak.ui.runtime.providers.GameDrawProviders;
 import com.stonebreak.ui.runtime.screens.ContainerDocument;
 import com.stonebreak.ui.runtime.screens.UiLayer;
 import com.stonebreak.ui.inventoryScreen.InventoryScreen;
+import com.stonebreak.crafting.CraftingManager;
+import com.stonebreak.ui.inventoryScreen.crafting.CraftingPanel;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -38,23 +40,9 @@ import java.util.Map;
 public final class DocumentInventoryCapture implements MigrationGate.Renderer {
 
     private final SbuiArchive shipped;
-    private final boolean oracleRects;
 
     public DocumentInventoryCapture(SbuiArchive shipped) {
-        this(shipped, false);
-    }
-
-    private DocumentInventoryCapture(SbuiArchive shipped, boolean oracleRects) {
         this.shipped = shipped;
-        this.oracleRects = oracleRects;
-    }
-
-    /**
-     * Re-freezing the reference after an intended visual change (the Daedalus tab strip): the document's pixels with
-     * {@link InventoryFixtures#rects}' legacy-formula geometry, an oracle independent of the document.
-     */
-    public static DocumentInventoryCapture reference() throws java.io.IOException {
-        return new DocumentInventoryCapture(GameUiDocuments.readScreen(InventoryScreen.DOCUMENT_ID), true);
     }
 
     /** What the game ships ({@code GameUiDocuments.readScreen("inventory")}). */
@@ -67,6 +55,8 @@ public final class DocumentInventoryCapture implements MigrationGate.Renderer {
         public final UiRaster raster;
         public final InventoryFixtures.Player3 player;
         public final InventoryInputManager input;
+        public final InventoryFixtures.Crafting craftingAccess;
+        public final CraftingPanel crafting;
         public final GameUiHost host;
         public final List<String> requests = new ArrayList<>();
         final GameDrawProviders providers;
@@ -75,11 +65,18 @@ public final class DocumentInventoryCapture implements MigrationGate.Renderer {
         final float scale;
 
         public Stage(SbuiArchive sbui, int w, int h, float scale, InventoryFixtures.Player3 player) throws Exception {
+            this(sbui, w, h, scale, player, InventoryFixtures.recipes());
+        }
+
+        public Stage(SbuiArchive sbui, int w, int h, float scale, InventoryFixtures.Player3 player,
+                     CraftingManager recipes) throws Exception {
             raster = new UiRaster(w, h, scale);
             this.scale = scale;
             this.player = player;
             input = InventoryFixtures.input(player);
-            host = new GameUiHost(services(input, player, w, h, requests), MultiplayerSession.Mode.SINGLEPLAYER);
+            craftingAccess = new InventoryFixtures.Crafting(player.inventory(), requests);
+            crafting = new CraftingPanel(recipes, craftingAccess);
+            host = new GameUiHost(services(input, player, w, h, requests, crafting), MultiplayerSession.Mode.SINGLEPLAYER);
             providers = new GameDrawProviders(null, raster.backend()::getMinecraftTypeface);
             // the paper doll's 3D figure is GL: the raster stage stands it in, as the character sheet's does
             Map<String, com.openmason.engine.ui.runtime.paint.UiPaintHost.UiDrawProvider> drawn =
@@ -110,16 +107,10 @@ public final class DocumentInventoryCapture implements MigrationGate.Renderer {
             return view.instance().q(selector);
         }
 
-        /** The element of a legacy-oracle name: craftN, output, mainN, hotN, tabN, equipN, statusN, a button, panel. */
+        /** The element of a named rect: mainN, hotN, tabN, equipN, statusN, a button, panel. */
         public UiElement element(String name) {
             if (name.equals("str")) {
                 return q("#str");
-            }
-            if (name.startsWith("craftall")) {
-                return q("#craftall");
-            }
-            if (name.startsWith("craft")) {
-                return view.instance().qAll("#craft .grid-slot").get(Integer.parseInt(name.substring(5)));
             }
             if (name.startsWith("main")) {
                 return view.instance().qAll("#main .grid-slot").get(Integer.parseInt(name.substring(4)));
@@ -168,7 +159,7 @@ public final class DocumentInventoryCapture implements MigrationGate.Renderer {
     }
 
     static GameUiHost.Services services(ContainerSlotInput screen, InventoryFixtures.Player3 p, int w, int h,
-                                        List<String> requests) {
+                                        List<String> requests, CraftingPanel crafting) {
         return new GameUiHost.Services() {
             @Override public void resume() { }
             @Override public void openStatistics() { }
@@ -184,10 +175,7 @@ public final class DocumentInventoryCapture implements MigrationGate.Renderer {
             @Override public int[] screenSize() { return new int[]{w, h}; }
             @Override public Inventory inventory() { return p.inventory(); }
             @Override public com.stonebreak.player.CharacterStats characterStats() { return p.stats(); }
-            @Override public String openRecipeBook() {
-                requests.add("recipes");
-                return null;
-            }
+            @Override public CraftingPanel crafting() { return crafting; }
             @Override public String inventoryTab(String tab) {
                 requests.add("tab:" + tab);
                 return null;
@@ -234,36 +222,29 @@ public final class DocumentInventoryCapture implements MigrationGate.Renderer {
                 stage.settle();
             }
             stage.paint();
-            return new MigrationGate.Capture(stage.raster.capture(), oracleRects
-                ? InventoryFixtures.rects(w, h, !stage.input.getCraftingManager().getCraftingOutputSlot().isEmpty())
-                : rects(stage));
+            return new MigrationGate.Capture(stage.raster.capture(), rects(stage));
         } catch (Exception e) {
             throw new IllegalStateException("could not capture the inventory document for " + c.id(), e);
         }
     }
 
-    /** Rects named as in {@link InventoryFixtures#rects}; {@code craftall} only while it shows. */
+    /** Rects named as in {@link InventoryFixtures#rects}. */
     static Map<String, float[]> rects(Stage stage) {
         Map<String, float[]> out = new LinkedHashMap<>();
         put(out, "panel", stage.q("#panel"));
         for (int i = 0; i < 2; i++) {
             put(out, "tab" + i, stage.q("#tab" + i));
         }
-        for (int i = 0; i < 4; i++) {
-            put(out, "craft" + i, stage.element("craft" + i));
-        }
-        put(out, "output", stage.q("#output"));
         for (int i = 0; i < Inventory.MAIN_INVENTORY_SIZE; i++) {
             put(out, "main" + i, stage.element("main" + i));
         }
         for (int i = 0; i < Inventory.HOTBAR_SIZE; i++) {
             put(out, "hot" + i, stage.element("hot" + i));
         }
-        put(out, "recipes", stage.q("#recipes"));
-        put(out, "sort", stage.q("#sort"));
-        if (!stage.input.getCraftingManager().getCraftingOutputSlot().isEmpty()) {
-            put(out, "craftall", stage.q("#craftall"));
+        for (String id : List.of("crafting", "show-all", "recipe-list", "detail-pane")) {
+            put(out, id, stage.q("#" + id));
         }
+        put(out, "sort", stage.q("#sort"));
         for (int i = 0; i < 10; i++) {
             put(out, "equip" + i, stage.q("#equip" + i));
         }

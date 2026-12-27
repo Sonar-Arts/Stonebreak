@@ -65,7 +65,7 @@ public class DeathHandler {
         // the edge is then a no-op there. It claims a death only the client saw (a dev hook).
         com.stonebreak.network.MultiplayerSession.sendPlayerLife(true, new Vector3d(position));
 
-        // #351: return panel-held stacks (cursor, crafting grids, furnace carried stack) to the
+        // #351: return panel-held stacks (cursor, furnace carried stack) to the
         // inventory and close the panels, so the drop below sweeps them up with everything else.
         Game.getInstance().getStateController().onPlayerDied();
 

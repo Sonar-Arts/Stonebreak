@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 @Tag("regression")
 class FormatHasNoGameplayTypesTest {
 
-    private static final Set<String> GAMEPLAY = Set.of("GameProperties", "RecipeData", "ShapedRecipe",
+    private static final Set<String> GAMEPLAY = Set.of("GameProperties", "RecipeData", "AssemblyRecipe", "RecipeIngredient",
             "SmeltingRecipeData", "SmeltingRecipeEntry", "FuelData", "DropData", "DropEntry", "ToolDropOverride",
             "ToolData", "WeaponData", "EntityType");
 

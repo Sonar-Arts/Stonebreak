@@ -7,15 +7,10 @@ import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.container.ChestRegistry;
 import com.stonebreak.blocks.furnace.FurnaceState;
 import com.stonebreak.blocks.furnace.FurnaceStateRegistry;
-import com.stonebreak.blocks.workbench.WorkbenchState;
-import com.stonebreak.blocks.workbench.WorkbenchStateRegistry;
-import com.stonebreak.crafting.CraftingManager;
-import com.stonebreak.crafting.Recipe;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.mobs.goblin.food.StackFoodStore;
 import com.stonebreak.network.packet.player.ContainerActionC2S;
-import com.stonebreak.network.packet.player.StatCreditS2C;
 import com.stonebreak.network.packet.player.InventorySyncS2C;
 import com.stonebreak.network.packet.world.BlockStateS2C;
 import com.stonebreak.network.server.ServerPlayer;
@@ -44,14 +39,12 @@ import static org.mockito.Mockito.when;
 class ContainerActionServerTest {
 
     private static final BlockPos POS = new BlockPos(10, 64, 10);
-    private static final BlockPos BENCH_POS = new BlockPos(14, 64, 10);
 
     private ServerPlayer alice;
     private ServerPlayer bob;
     private ServerWorldContext ctx;
     private World world;
     private FurnaceState furnace;
-    private WorkbenchState workbench;
     private ContainerActionProcessor processor;
 
     @BeforeEach
@@ -62,8 +55,6 @@ class ContainerActionServerTest {
         bob.updateState(POS.x() + 0.5f, POS.y() + 1f, POS.z() + 0.5f, 0f, 0f);
 
         furnace = new FurnaceState(POS);
-        WorkbenchStateRegistry workbenchRegistry = new WorkbenchStateRegistry();
-        workbench = workbenchRegistry.getOrCreate(BENCH_POS);
 
         world = mock(World.class);
         FurnaceStateRegistry furnaceRegistry = new FurnaceStateRegistry(null) {
@@ -73,22 +64,16 @@ class ContainerActionServerTest {
             }
         };
         when(world.getFurnaceRegistry()).thenReturn(furnaceRegistry);
-        when(world.getWorkbenchRegistry()).thenReturn(workbenchRegistry);
         when(world.getBlockAt(POS.x(), POS.y(), POS.z())).thenReturn(BlockType.FURNACE);
-        when(world.getBlockAt(BENCH_POS.x(), BENCH_POS.y(), BENCH_POS.z())).thenReturn(BlockType.WORKBENCH);
 
         ctx = mock(ServerWorldContext.class);
         when(ctx.world()).thenReturn(world);
 
-        CraftingManager recipes = new CraftingManager();
-        recipes.registerRecipe(new Recipe("test_planks",
-                List.of(List.of(new ItemStack(BlockType.WOOD, 1))),
-                new ItemStack(ItemType.STICK, 4)));
         com.stonebreak.crafting.SmeltingManager smelting = new com.stonebreak.crafting.SmeltingManager();
         smelting.registerFuel(BlockType.WOOD, 80);
         smelting.registerRecipe(new com.stonebreak.crafting.SmeltingRecipe(
                 "test_smelt", new ItemStack(BlockType.WOOD, 1), new ItemStack(ItemType.STICK, 1)));
-        processor = new ContainerActionProcessor(recipes, smelting);
+        processor = new ContainerActionProcessor(smelting);
     }
 
     private void seedPlayer(ServerPlayer sp, int itemId, int count) {
@@ -158,51 +143,6 @@ class ContainerActionServerTest {
                 ContainerActionC2S.Region.FURNACE_OUT, (byte) 2,
                 ContainerActionC2S.Action.DROP_ONE), ctx);
         assertTrue(!dropOne, "DROP_ONE cannot write the output");
-    }
-
-    @Test
-    void craftOutputTakeConsumesInputsAndGrantsOnce() {
-        seedPlayer(alice, BlockType.WOOD.getId(), 2);
-        workbench.getSlots()[0] = new ItemStack(BlockType.WOOD, 1);
-
-        boolean taken = processor.apply(alice, new ContainerActionC2S(BENCH_POS.x(), BENCH_POS.y(), BENCH_POS.z(),
-                ContainerActionC2S.ContainerKind.WORKBENCH,
-                ContainerActionC2S.Region.WORKBENCH_OUT, (byte) 0,
-                ContainerActionC2S.Action.TAKE_OUTPUT, (short) 0, false), ctx);
-
-        assertTrue(taken, "a matching recipe is taken");
-        assertEquals(4, alice.inventory().carried().getCount(), "the SERVER computed the result");
-        assertEquals(0, workbench.getSlots()[0].getCount(), "the inputs were consumed server-side");
-
-        // The grid is empty now: a second take is refused — no phantom output.
-        boolean second = processor.apply(alice, new ContainerActionC2S(BENCH_POS.x(), BENCH_POS.y(), BENCH_POS.z(),
-                ContainerActionC2S.ContainerKind.WORKBENCH,
-                ContainerActionC2S.Region.WORKBENCH_OUT, (byte) 0,
-                ContainerActionC2S.Action.TAKE_OUTPUT, (short) 0, false), ctx);
-        assertTrue(!second);
-        assertEquals(4, alice.inventory().carried().getCount());
-    }
-
-    @Test
-    void craftingCreditsTheItemsCraftedStatOncePerCraft() {
-        workbench.getSlots()[0] = new ItemStack(BlockType.WOOD, 3);
-        ContainerActionC2S take = new ContainerActionC2S(BENCH_POS.x(), BENCH_POS.y(), BENCH_POS.z(),
-                ContainerActionC2S.ContainerKind.WORKBENCH,
-                ContainerActionC2S.Region.WORKBENCH_OUT, (byte) 0,
-                ContainerActionC2S.Action.TAKE_OUTPUT, (short) 0, false);
-        ContainerActionC2S craftAll = new ContainerActionC2S(BENCH_POS.x(), BENCH_POS.y(), BENCH_POS.z(),
-                ContainerActionC2S.ContainerKind.WORKBENCH,
-                ContainerActionC2S.Region.WORKBENCH_OUT, (byte) 0,
-                ContainerActionC2S.Action.CRAFT_ALL, (short) 0, false);
-
-        assertTrue(processor.apply(alice, take, ctx));
-        assertTrue(processor.apply(alice, craftAll, ctx), "the two remaining planks' worth");
-
-        List<StatCreditS2C> credits = sent(alice).stream()
-                .filter(p -> p instanceof StatCreditS2C).map(p -> (StatCreditS2C) p).toList();
-        assertEquals(List.of(new StatCreditS2C(StatCreditS2C.STAT_ITEMS_CRAFTED, 4),
-                new StatCreditS2C(StatCreditS2C.STAT_ITEMS_CRAFTED, 8)), credits,
-                "each craft credits the output count; Craft All credits its batches once");
     }
 
     @Test
@@ -337,91 +277,10 @@ class ContainerActionServerTest {
 
     // ─── Container broken mid-edit (issue #407) ───────────────────────────────────
 
-    private static ContainerActionC2S benchAction(byte region, int slot, byte act, int seq) {
-        return new ContainerActionC2S(BENCH_POS.x(), BENCH_POS.y(), BENCH_POS.z(),
-                ContainerActionC2S.ContainerKind.WORKBENCH, region, (byte) slot,
-                ContainerActionC2S.Region.NONE, (byte) -1, act, (short) 0, false, seq);
-    }
-
     private static ContainerActionC2S furnaceAction(byte region, int slot, byte act, int seq) {
         return new ContainerActionC2S(POS.x(), POS.y(), POS.z(),
                 ContainerActionC2S.ContainerKind.FURNACE, region, (byte) slot,
                 ContainerActionC2S.Region.NONE, (byte) -1, act, (short) 0, false, seq);
-    }
-
-    /** What the server's break drops: the grid it holds at that moment. Then the cell is air. */
-    private int breakWorkbench() {
-        int dropped = 0;
-        for (ItemStack s : workbench.getSlots()) {
-            dropped += s.isEmpty() ? 0 : s.getCount();
-        }
-        when(world.getBlockAt(BENCH_POS.x(), BENCH_POS.y(), BENCH_POS.z())).thenReturn(BlockType.AIR);
-        return dropped;
-    }
-
-    @Test
-    void workbenchBrokenMidDragAccountsForEveryItemOnce() {
-        // Bob right-drags 8 wood across the grid; Alice breaks the table after his first two
-        // cells landed. The last two DROP_ONEs were in flight and arrive at a dead cell.
-        seedPlayer(bob, BlockType.WOOD.getId(), 8);
-        int seq = 0;
-        assertTrue(processor.apply(bob, benchAction(ContainerActionC2S.Region.PLAYER_HOTBAR, 0,
-                ContainerActionC2S.Action.TAKE_ALL, ++seq), ctx));
-        assertTrue(processor.apply(bob, benchAction(ContainerActionC2S.Region.WORKBENCH_GRID, 0,
-                ContainerActionC2S.Action.DROP_ONE, ++seq), ctx));
-        assertTrue(processor.apply(bob, benchAction(ContainerActionC2S.Region.WORKBENCH_GRID, 1,
-                ContainerActionC2S.Action.DROP_ONE, ++seq), ctx));
-
-        int dropped = breakWorkbench();
-
-        assertTrue(!processor.apply(bob, benchAction(ContainerActionC2S.Region.WORKBENCH_GRID, 2,
-                ContainerActionC2S.Action.DROP_ONE, ++seq), ctx), "a dead table takes nothing");
-        assertTrue(!processor.apply(bob, benchAction(ContainerActionC2S.Region.WORKBENCH_GRID, 3,
-                ContainerActionC2S.Action.DROP_ONE, ++seq), ctx));
-        assertEquals(6, bob.inventory().carried().getCount(),
-            "a refused deposit never left the server's cursor");
-
-        // The client abandons the screen: the cursor goes home, the dead grid cells are
-        // quick-moved (refused), and the close ends with DEPOSIT_CARRIED.
-        processor.apply(bob, benchAction(ContainerActionC2S.Region.PLAYER_HOTBAR, 0,
-                ContainerActionC2S.Action.PUT_ALL, ++seq), ctx);
-        processor.apply(bob, benchAction(ContainerActionC2S.Region.WORKBENCH_GRID, 2,
-                ContainerActionC2S.Action.QUICK_MOVE, ++seq), ctx);
-        processor.apply(bob, benchAction(ContainerActionC2S.Region.PLAYER_HOTBAR, 0,
-                ContainerActionC2S.Action.DEPOSIT_CARRIED, ++seq), ctx);
-
-        assertEquals(2, dropped, "the break dropped exactly the cells the server applied");
-        assertTrue(bob.inventory().carried().isEmpty(), "nothing strands on the server cursor");
-        assertEquals(8, bob.inventory().countOf(BlockType.WOOD.getId()) + dropped,
-            "every item is either dropped or back in Bob's inventory, exactly once");
-    }
-
-    @Test
-    void workbenchBrokenWhileTakingFromTheGridNeverDuplicates() {
-        // The mirror case: Bob takes from the grid. The take that landed is his; the one that
-        // arrived after the break is refused, because the server dropped that cell.
-        seedPlayer(bob, 0, 0);
-        workbench.getSlots()[0] = new ItemStack(BlockType.WOOD, 3);
-        workbench.getSlots()[1] = new ItemStack(BlockType.WOOD, 5);
-        int seq = 0;
-        assertTrue(processor.apply(bob, benchAction(ContainerActionC2S.Region.WORKBENCH_GRID, 0,
-                ContainerActionC2S.Action.TAKE_ALL, ++seq), ctx));
-
-        int dropped = breakWorkbench();
-
-        assertTrue(!processor.apply(bob, benchAction(ContainerActionC2S.Region.WORKBENCH_GRID, 1,
-                ContainerActionC2S.Action.TAKE_ONE, ++seq), ctx));
-        // Abandon: the cursor "returns" to its grid origin (refused), then is deposited.
-        processor.apply(bob, benchAction(ContainerActionC2S.Region.WORKBENCH_GRID, 0,
-                ContainerActionC2S.Action.PUT_ALL, ++seq), ctx);
-        processor.apply(bob, benchAction(ContainerActionC2S.Region.PLAYER_HOTBAR, 0,
-                ContainerActionC2S.Action.DEPOSIT_CARRIED, ++seq), ctx);
-
-        assertEquals(5, dropped);
-        assertEquals(3, bob.inventory().countOf(BlockType.WOOD.getId()));
-        assertTrue(bob.inventory().carried().isEmpty());
-        assertEquals(8, bob.inventory().countOf(BlockType.WOOD.getId()) + dropped,
-            "no stack is both dropped and given back");
     }
 
     @Test
@@ -505,10 +364,34 @@ class ContainerActionServerTest {
         assertTrue(alice.inventory().carried().isEmpty());
     }
 
+    /** Issue #407: deposits still in flight when the container breaks never leave the server's cursor. */
+    @Test
+    void chestBrokenMidDragAccountsForEveryItemOnce() {
+        ItemStack[] slots = chestHolding(new ItemStack(BlockType.WOOD, 1));
+        seedPlayer(bob, BlockType.WOOD.getId(), 8);
+        assertTrue(processor.apply(bob, chestAction(ContainerActionC2S.Region.PLAYER_HOTBAR, 0,
+                ContainerActionC2S.Action.TAKE_ALL), ctx));
+        assertTrue(processor.apply(bob, chestAction(ContainerActionC2S.Region.CHEST_SLOTS, 1,
+                ContainerActionC2S.Action.DROP_ONE), ctx));
+        int dropped = 0; // what the break drops: the slots as they are at that moment
+        for (ItemStack s : slots) dropped += s.isEmpty() ? 0 : s.getCount();
+        when(world.getBlockAt(CHEST_POS.x(), CHEST_POS.y(), CHEST_POS.z())).thenReturn(BlockType.AIR);
+
+        assertTrue(!processor.apply(bob, chestAction(ContainerActionC2S.Region.CHEST_SLOTS, 2,
+                ContainerActionC2S.Action.DROP_ONE), ctx), "a broken chest takes nothing");
+        assertTrue(!processor.apply(bob, chestAction(ContainerActionC2S.Region.CHEST_SLOTS, 0,
+                ContainerActionC2S.Action.QUICK_MOVE), ctx), "and gives nothing");
+        processor.apply(bob, chestAction(ContainerActionC2S.Region.PLAYER_HOTBAR, 0,
+                ContainerActionC2S.Action.DEPOSIT_CARRIED), ctx);
+
+        assertTrue(bob.inventory().carried().isEmpty());
+        assertEquals(9, bob.inventory().countOf(BlockType.WOOD.getId()) + dropped);
+    }
+
     @Test
     void anUnknownRegionIsRefused() {
         chestHolding(new ItemStack(BlockType.WOOD, 5));
-        for (byte region : new byte[]{-1, ContainerActionC2S.Region.CHEST_SLOTS + 1, 127}) {
+        for (byte region : new byte[]{-1, 5, 8, 127}) {
             assertTrue(!processor.apply(alice, chestAction(region, 0,
                     ContainerActionC2S.Action.TAKE_ALL), ctx), "region " + region);
         }

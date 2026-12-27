@@ -1,12 +1,10 @@
 package com.stonebreak.ui.inventoryScreen;
 
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.crafting.CraftingManager;
 import com.stonebreak.input.InputHandler;
 import com.stonebreak.items.Inventory;
 import com.stonebreak.ui.HotbarScreen;
 import com.stonebreak.ui.inventoryScreen.core.InventoryController;
-import com.stonebreak.ui.inventoryScreen.core.InventoryCraftingManager;
 import com.stonebreak.ui.inventoryScreen.core.InventoryInputManager;
 import com.stonebreak.ui.inventoryScreen.core.InventorySlotManager;
 import com.stonebreak.core.GameState;
@@ -20,9 +18,8 @@ import com.stonebreak.ui.runtime.screens.ScreenPresentation;
  *
  * <p>Shown by its {@link ScreenPresentation} (#300: the shipped document {@value #DOCUMENT_ID},
  * {@code ui.runtime.screens.ContainerDocument}): the controller keeps the lifecycle (E, Escape, C and
- * the tabs, INVENTORY_UI, closing returns the cursor stack and the 2x2 grid) and every slot rule. It
- * shows only in INVENTORY_UI: the recipe book opened over the inventory hides it. The hotbar is not
- * part of it.
+ * the tabs, INVENTORY_UI, closing returns the cursor stack) and every slot rule. It
+ * shows only in INVENTORY_UI. The hotbar is not part of it.
  */
 public class InventoryScreen {
 
@@ -44,13 +41,11 @@ public class InventoryScreen {
     /**
      * Creates a new inventory screen using modular architecture.
      */
-    public InventoryScreen(Inventory inventory, InputHandler inputHandler, CraftingManager craftingManager) {
-        InventoryCraftingManager craftingManagerModule = new InventoryCraftingManager(craftingManager);
-        InventorySlotManager slotManager = new InventorySlotManager(inventory, craftingManagerModule);
+    public InventoryScreen(Inventory inventory, InputHandler inputHandler) {
         InventoryInputManager inputManager = new InventoryInputManager(inputHandler, inventory,
-            slotManager, craftingManagerModule);
+            new InventorySlotManager(inventory));
 
-        this.controller = new InventoryController(inventory, inputManager, craftingManagerModule);
+        this.controller = new InventoryController(inventory, inputManager);
         this.slotInput = inputManager;
     }
 
@@ -89,13 +84,13 @@ public class InventoryScreen {
 
     /**
      * Where the frame renderer draws the hotbar: gameplay and the pause menu (the inventory closed:
-     * it has its own hotbar row), and under the character sheet and the recipe book.
+     * it has its own hotbar row), and under the character sheet.
      */
     private boolean hudShows(GameState s) {
         if (com.stonebreak.battle.stage.FocusBattle.isActive()) {
             return false; // a battle (paused or not) owns the screen: no hotbar is drawn
         }
-        return s == GameState.CHARACTER_SHEET_UI || s == GameState.RECIPE_BOOK_UI
+        return s == GameState.CHARACTER_SHEET_UI
             || ((s == GameState.PLAYING || s == GameState.PAUSED) && !isVisible());
     }
 
@@ -104,7 +99,7 @@ public class InventoryScreen {
         return presentation.showing();
     }
 
-    /** Returns the cursor stack and the 2x2 crafting grid to the player (see issue #307). */
+    /** Returns the cursor stack to the player (see issue #307). */
     public void returnHeldItemsToPlayer() {
         controller.returnHeldItemsToPlayer();
     }

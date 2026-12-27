@@ -13,7 +13,6 @@ import com.openmason.engine.ui.data.CallSite;
 import com.openmason.engine.ui.data.UiScope;
 import com.openmason.engine.ui.runtime.paint.UiDocumentView;
 import com.stonebreak.core.GameState;
-import com.stonebreak.crafting.CraftingManager;
 import com.stonebreak.input.InputHandler;
 import com.stonebreak.network.MultiplayerSession;
 import com.stonebreak.ui.fidelity.UiRaster;
@@ -38,15 +37,15 @@ import org.junit.jupiter.api.Test;
  * #300: the inventory screen's world-bound lifecycle. One game host serves open after open: every close
  * of the document releases its scope, its data subscriptions and its place in the input stack, so
  * reopening twenty times leaves nothing behind; a slot action after the screen closed is refused
- * without touching any item; and the screen shows its document only in INVENTORY_UI (the recipe book
- * opened over it hides it, Escape back shows it, E or a tab closes it).
+ * without touching any item; and the screen shows its document only in INVENTORY_UI (the crafting
+ * screen opened over it hides it, Escape back shows it, E or a tab closes it).
  */
 @Tag("regression")
 class InventoryDocumentLifecycleTest {
 
     private static final int W = 1920;
     private static final int H = 1080;
-    private static final List<String> ROOTS = List.of("inventory", "carried", "hotbar", "crafting", "craftOutput", "character");
+    private static final List<String> ROOTS = List.of("inventory", "carried", "hotbar", "equipment", "character");
 
     @Test
     void reopeningReleasesEverythingAndLateActionsAreRefused() throws Exception {
@@ -102,8 +101,7 @@ class InventoryDocumentLifecycleTest {
 
     @Test
     void theDocumentShowsOnlyInTheInventoryState() {
-        InventoryScreen screen = new InventoryScreen(UiTestFixtures.emptyInventory(), mock(InputHandler.class),
-            new CraftingManager());
+        InventoryScreen screen = new InventoryScreen(UiTestFixtures.emptyInventory(), mock(InputHandler.class));
         List<String> events = new ArrayList<>();
         screen.setPresentation(new ScreenPresentation() {
             boolean shown;
@@ -117,10 +115,10 @@ class InventoryDocumentLifecycleTest {
         assertFalse(screen.presentationShowing(), "not before the state controller enters INVENTORY_UI");
         screen.syncPresentation(GameState.INVENTORY_UI);
         assertTrue(screen.presentationShowing());
-        screen.syncPresentation(GameState.RECIPE_BOOK_UI);  // Recipes: the inventory stays open underneath
+        screen.syncPresentation(GameState.PAUSED);          // another state over it: it stays open underneath
         assertFalse(screen.presentationShowing());
         assertTrue(screen.isVisible());
-        screen.syncPresentation(GameState.INVENTORY_UI);    // Escape back
+        screen.syncPresentation(GameState.INVENTORY_UI);    // and back
         assertTrue(screen.presentationShowing());
         screen.toggleVisibility();                          // E again (or a tab): closed at once
         assertFalse(screen.presentationShowing());
@@ -140,7 +138,7 @@ class InventoryDocumentLifecycleTest {
 
     private static GameUiHost.Services services(ContainerSlotInput screen, boolean[] open,
                                                 InventoryFixtures.Player3 player) {
-        GameUiHost.Services base = DocumentInventoryCapture.services(screen, player, W, H, new ArrayList<>());
+        GameUiHost.Services base = DocumentInventoryCapture.services(screen, player, W, H, new ArrayList<>(), null);
         return new GameUiHost.Services() {
             @Override public void resume() { }
             @Override public void openStatistics() { }

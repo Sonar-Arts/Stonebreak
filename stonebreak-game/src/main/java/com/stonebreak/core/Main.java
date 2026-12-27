@@ -958,7 +958,7 @@ public class Main {
         player.getCamera().setPitch((float) Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
     }
 
-    // ─── Dev: -Dstonebreak.autoscreen=<seconds>:<inventory|workbench|chat|f3|recipes|character|talents|creation|terrain|death> 
+    // ─── Dev: -Dstonebreak.autoscreen=<seconds>:<inventory|workbench|chat|f3|character|talents|creation|terrain|death> 
 
     private long autoScreenDeadlineNanos = -1;
     private boolean autoScreenDone;
@@ -1009,12 +1009,8 @@ public class Main {
             int y = (int) Math.floor(pos.y);
             int z = (int) Math.floor(pos.z);
             world.setBlockAt(x, y, z, com.stonebreak.blocks.BlockType.WORKBENCH, true);
-            System.out.println("[autoscreen] opening a crafting table at " + x + "," + y + "," + z);
-            Game.getInstance().openWorkbenchScreen(new com.openmason.engine.util.BlockPos(x, y, z));
-        } else if (which.equals("recipes")) { // #301: the recipe book document (opened from the inventory)
-            System.out.println("[autoscreen] opening the recipe book");
-            Game.getInstance().toggleInventoryScreen();
-            Game.getInstance().openRecipeBookScreen();
+            System.out.println("[autoscreen] using a workbench at " + x + "," + y + "," + z);
+            Game.getInstance().useWorkbench(new com.openmason.engine.util.BlockPos(x, y, z));
         } else if (which.equals("character")) { // the Character key: the merged Character tab (the inventory)
             System.out.println("[autoscreen] opening the Character tab");
             Game.getInstance().toggleCharacterScreen();

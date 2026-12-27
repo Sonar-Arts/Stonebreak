@@ -9,13 +9,7 @@ import org.joml.Vector2f;
 
 public class InventoryDragDropHandler {
 
-    public enum DragSource { NONE, HOTBAR, MAIN_INVENTORY, CRAFTING_INPUT }
-
-    private static final int CRAFTING_INPUT_SLOT_START_INDEX = 1000;
-    private static final int CRAFTING_OUTPUT_SLOT_INDEX = 2000;
-
-    public static int getCraftingInputSlotStartIndex() { return CRAFTING_INPUT_SLOT_START_INDEX; }
-    public static int getCraftingOutputSlotIndex() { return CRAFTING_OUTPUT_SLOT_INDEX; }
+    public enum DragSource { NONE, HOTBAR, MAIN_INVENTORY, EQUIPMENT }
 
     public static class DragState {
         public ItemStack draggedItemStack;
@@ -33,83 +27,29 @@ public class InventoryDragDropHandler {
         }
     }
 
-    public static boolean placeDraggedItem(DragState dragState, Inventory inventory, ItemStack[] craftingInputSlots,
-                                         Vector2f mousePos, int screenWidth, int screenHeight,
-                                         Runnable updateCraftingOutput) {
-        return placeDraggedItem(dragState, inventory, craftingInputSlots, mousePos,
-                InventoryLayoutCalculator.calculateLayout(screenWidth, screenHeight), updateCraftingOutput);
-    }
-
     /**
-     * Places the held stack against an explicit {@code layout} — the one the screen hit-tests its
-     * clicks against, so placement and pick-up always agree on where each slot is.
+     * Places the held stack against {@code layout}, the one the screen hit-tests its clicks against.
+     * A stack that lands on no slot is dropped into the world when the pointer is {@code outsidePanel},
+     * and otherwise goes back to where it came from. Every outcome also emits the matching atomic
+     * {@code ContainerActionC2S} through {@code sink} (issue #334; null = no session semantics).
      */
-    public static boolean placeDraggedItem(DragState dragState, Inventory inventory, ItemStack[] craftingInputSlots,
-                                         Vector2f mousePos, InventoryLayoutCalculator.InventoryLayout layout,
-                                         Runnable updateCraftingOutput) {
-        return placeDraggedItem(dragState, inventory, craftingInputSlots, mousePos, layout,
-                isMouseOutsideInventoryBounds(mousePos.x, mousePos.y, layout), updateCraftingOutput);
-    }
-
-    /**
-     * As above, with the caller deciding whether the pointer is beyond the screen's panel: a stack
-     * that lands on no slot is dropped into the world only then, and otherwise goes back to where it
-     * came from. The inventory screen's panel is wider than the slot layout (its side columns and
-     * tab strip), so it cannot be derived from {@code layout}.
-     */
-    public static boolean placeDraggedItem(DragState dragState, Inventory inventory, ItemStack[] craftingInputSlots,
-                                         Vector2f mousePos, InventoryLayoutCalculator.InventoryLayout layout,
-                                         boolean outsidePanel, Runnable updateCraftingOutput) {
-        return placeDraggedItem(dragState, inventory, craftingInputSlots, mousePos, layout,
-                outsidePanel, updateCraftingOutput, null,
-                com.stonebreak.network.packet.player.ContainerActionC2S.Region.INV_CRAFT_GRID);
-    }
-
-    /**
-     * As above, for a server-authoritative screen (issue #334): every placement outcome also
-     * emits the matching atomic {@code ContainerActionC2S} through {@code sink} (null = no
-     * session semantics / tests). {@code craftGridRegion} maps the crafting grid (inventory
-     * 2×2 vs workbench 3×3).
-     */
-    public static boolean placeDraggedItem(DragState dragState, Inventory inventory, ItemStack[] craftingInputSlots,
-                                         Vector2f mousePos, InventoryLayoutCalculator.InventoryLayout layout,
-                                         boolean outsidePanel, Runnable updateCraftingOutput,
-                                         SlotActionSink sink,
-                                         byte craftGridRegion) {
+    public static boolean placeDraggedItem(DragState dragState, Inventory inventory, Vector2f mousePos,
+                                         InventoryLayoutCalculator.InventoryLayout layout,
+                                         boolean outsidePanel, SlotActionSink sink) {
         if (!dragState.isDragging()) return false;
 
-        float mouseX = mousePos.x;
-        float mouseY = mousePos.y;
-
-        boolean placed = false;
-
-        // Try to place in main inventory
-        placed = tryPlaceInMainInventory(dragState, inventory, craftingInputSlots, layout, mouseX, mouseY,
-                updateCraftingOutput, sink, craftGridRegion);
-
-        // Try to place in hotbar if not placed
-        if (!placed) {
-            placed = tryPlaceInHotbar(dragState, inventory, craftingInputSlots, layout, mouseX, mouseY,
-                    updateCraftingOutput, sink, craftGridRegion);
-        }
-
-        // Try to place in crafting input slots if not placed
-        if (!placed) {
-            placed = tryPlaceInCraftingSlots(dragState, inventory, craftingInputSlots, layout, mouseX, mouseY,
-                    updateCraftingOutput, sink, craftGridRegion);
-        }
+        boolean placed = tryPlaceInMainInventory(dragState, inventory, layout, mousePos.x, mousePos.y, sink)
+                || tryPlaceInHotbar(dragState, inventory, layout, mousePos.x, mousePos.y, sink)
+                || tryPlaceInEquipment(dragState, inventory, layout, mousePos.x, mousePos.y, sink);
 
         // Handle placement results. A placement that leaves something on the cursor (a
         // partial merge's remainder, a swap's displaced stack whose origin is occupied)
         // keeps it there — exactly what the server's MERGE / SWAP leave carried (#334).
-        if (placed && !dragState.isDragging()) {
-            dragState.clear();
-        } else if (!placed && dragState.isDragging()) {
+        if (!placed && dragState.isDragging()) {
             if (outsidePanel) {
                 tossCarried(dragState, sink);
             } else {
-                tryReturnToOriginalSlot(dragState, inventory, craftingInputSlots, updateCraftingOutput, sink,
-                        craftGridRegion);
+                tryReturnToOriginalSlot(dragState, inventory, sink);
             }
         }
 
@@ -122,10 +62,8 @@ public class InventoryDragDropHandler {
     }
 
     private static boolean tryPlaceInMainInventory(DragState dragState, Inventory inventory,
-                                                 ItemStack[] craftingInputSlots,
                                                  InventoryLayoutCalculator.InventoryLayout layout,
-                                                 float mouseX, float mouseY, Runnable updateCraftingOutput,
-                                                 SlotActionSink sink, byte craftGridRegion) {
+                                                 float mouseX, float mouseY, SlotActionSink sink) {
         for (int i = 0; i < Inventory.MAIN_INVENTORY_SIZE; i++) {
             final int slotIndex = i; // Make effectively final for lambda
             int row = slotIndex / Inventory.MAIN_INVENTORY_COLS;
@@ -144,7 +82,7 @@ public class InventoryDragDropHandler {
                 byte originSlot = originSlotOf(dragState);
                 boolean placed = handleSlotPlacement(dragState, target,
                         (stack) -> inventory.setMainInventorySlot(slotIndex, stack),
-                        inventory, craftingInputSlots, updateCraftingOutput);
+                        inventory);
                 if (placed && sink != null) {
                     sink.send(com.stonebreak.network.packet.player.ContainerActionC2S.Region.PLAYER_MAIN,
                             (byte) slotIndex, originRegion, originSlot, action, false);
@@ -156,10 +94,8 @@ public class InventoryDragDropHandler {
     }
 
     private static boolean tryPlaceInHotbar(DragState dragState, Inventory inventory,
-                                          ItemStack[] craftingInputSlots,
                                           InventoryLayoutCalculator.InventoryLayout layout,
-                                          float mouseX, float mouseY, Runnable updateCraftingOutput,
-                                          SlotActionSink sink, byte craftGridRegion) {
+                                          float mouseX, float mouseY, SlotActionSink sink) {
         for (int i = 0; i < Inventory.HOTBAR_SIZE; i++) {
             final int slotIndex = i; // Make effectively final for lambda
             int col = slotIndex % Inventory.MAIN_INVENTORY_COLS;
@@ -174,7 +110,7 @@ public class InventoryDragDropHandler {
                 byte originSlot = originSlotOf(dragState);
                 boolean placed = handleSlotPlacement(dragState, target,
                         (stack) -> inventory.setHotbarSlot(slotIndex, stack),
-                        inventory, craftingInputSlots, updateCraftingOutput);
+                        inventory);
                 if (placed && sink != null) {
                     sink.send(com.stonebreak.network.packet.player.ContainerActionC2S.Region.PLAYER_HOTBAR,
                             (byte) slotIndex, originRegion, originSlot, action, false);
@@ -185,37 +121,24 @@ public class InventoryDragDropHandler {
         return false;
     }
 
-    private static boolean tryPlaceInCraftingSlots(DragState dragState, Inventory inventory,
-                                                 ItemStack[] craftingInputSlots,
-                                                 InventoryLayoutCalculator.InventoryLayout layout,
-                                                 float mouseX, float mouseY, Runnable updateCraftingOutput,
-                                                 SlotActionSink sink, byte craftGridRegion) {
-        for (int i = 0; i < InventoryLayoutCalculator.getCraftingGridSize() * InventoryLayoutCalculator.getCraftingGridSize(); i++) {
-            final int slotIndex = i;
-            int r = i / InventoryLayoutCalculator.getCraftingGridSize();
-            int c = i % InventoryLayoutCalculator.getCraftingGridSize();
-            int slotX = layout.craftingElementsStartX + c * (InventoryLayoutCalculator.getSlotSize() + InventoryLayoutCalculator.getSlotPadding());
-            int slotY = layout.craftingGridStartY + r * (InventoryLayoutCalculator.getSlotSize() + InventoryLayoutCalculator.getSlotPadding());
-
-            if (isMouseOverSlot(mouseX, mouseY, slotX, slotY)) {
-                byte action = placementAction(dragState, craftingInputSlots[i]);
-                byte originRegion = originRegionOf(dragState, sink);
-                byte originSlot = originSlotOf(dragState);
-                boolean placed = handleSlotPlacement(dragState, craftingInputSlots[i],
-                        (stack) -> craftingInputSlots[slotIndex] = stack,
-                        inventory, craftingInputSlots, updateCraftingOutput);
-                if (placed) {
-                    if (updateCraftingOutput != null) {
-                        updateCraftingOutput.run();
-                    }
-                    if (sink != null) {
-                        sink.send(craftGridRegion, (byte) i, originRegion, originSlot, action, false);
-                    }
-                }
-                return placed;
-            }
+    /** A worn slot takes only what {@code EquipmentSlot.accepts}: the server refuses anything else. */
+    private static boolean tryPlaceInEquipment(DragState dragState, Inventory inventory,
+                                               InventoryLayoutCalculator.InventoryLayout layout,
+                                               float mouseX, float mouseY, SlotActionSink sink) {
+        Inventory.EquipmentSlot slot = InventoryLayoutCalculator.equipmentSlotAt(mouseX, mouseY, layout);
+        if (slot == null || !slot.accepts(dragState.draggedItemStack.getItem())) {
+            return false;
         }
-        return false;
+        ItemStack target = inventory.getEquipment(slot);
+        byte action = placementAction(dragState, target);
+        byte originRegion = originRegionOf(dragState, sink);
+        byte originSlot = originSlotOf(dragState);
+        boolean placed = handleSlotPlacement(dragState, target, stack -> inventory.setEquipment(slot, stack), inventory);
+        if (placed && sink != null) {
+            sink.send(com.stonebreak.network.packet.player.ContainerActionC2S.Region.EQUIPMENT,
+                    (byte) slot.ordinal(), originRegion, originSlot, action, false);
+        }
+        return placed;
     }
 
     /**
@@ -226,8 +149,7 @@ public class InventoryDragDropHandler {
      */
     static boolean handleSlotPlacement(DragState dragState, ItemStack targetStack,
                                        java.util.function.Consumer<ItemStack> slotSetter,
-                                       Inventory inventory, ItemStack[] craftingInputSlots,
-                                       Runnable updateCraftingOutput) {
+                                       Inventory inventory) {
         if (targetStack.isEmpty()) {
             slotSetter.accept(dragState.draggedItemStack);
             dragState.draggedItemStack = null;
@@ -247,7 +169,7 @@ public class InventoryDragDropHandler {
             }
             return true;
         }
-        swapIntoSlot(dragState, targetStack, slotSetter, inventory, craftingInputSlots, updateCraftingOutput);
+        swapIntoSlot(dragState, targetStack, slotSetter, inventory);
         return true;
     }
 
@@ -255,24 +177,22 @@ public class InventoryDragDropHandler {
      * The server's SWAP (issue #334): the carried stack goes into the slot; the displaced
      * stack goes to the drag's ORIGIN slot when that is an EMPTY hotbar/main slot (checked
      * after the target is written, as the server does), otherwise — an occupied origin, a
-     * grid/furnace/output-sourced drag (the server only knows player origins) — it stays
+     * equipment/furnace/output-sourced drag (the server only knows player origins) — it stays
      * carried.
      */
     public static void swapIntoSlot(DragState dragState, ItemStack targetStack,
                                     java.util.function.Consumer<ItemStack> slotSetter,
-                                    Inventory inventory, ItemStack[] craftingInputSlots,
-                                    Runnable updateCraftingOutput) {
+                                    Inventory inventory) {
         ItemStack displaced = targetStack.copy();
         slotSetter.accept(dragState.draggedItemStack.copy());
         dragState.draggedItemStack = displaced;
-        if (placeIntoEmptyOrigin(dragState, inventory, craftingInputSlots, updateCraftingOutput)) {
+        if (placeIntoEmptyOrigin(dragState, inventory)) {
             dragState.clear();
         }
     }
 
     /** Puts the whole carried stack into its origin slot iff that slot is empty. */
-    private static boolean placeIntoEmptyOrigin(DragState dragState, Inventory inventory,
-                                                ItemStack[] craftingInputSlots, Runnable updateCraftingOutput) {
+    private static boolean placeIntoEmptyOrigin(DragState dragState, Inventory inventory) {
         int idx = dragState.draggedItemOriginalSlotIndex;
         switch (dragState.dragSource) {
             case HOTBAR -> {
@@ -311,37 +231,23 @@ public class InventoryDragDropHandler {
         }
     }
 
-    public static void tryReturnToOriginalSlot(DragState dragState, Inventory inventory,
-                                             ItemStack[] craftingInputSlots, Runnable updateCraftingOutput) {
-        tryReturnToOriginalSlot(dragState, inventory, craftingInputSlots, updateCraftingOutput, null);
-    }
-
-    /** Return-to-origin with a server sink; the crafting grid is the inventory's 2×2. */
-    public static void tryReturnToOriginalSlot(DragState dragState, Inventory inventory,
-                                             ItemStack[] craftingInputSlots, Runnable updateCraftingOutput,
-                                             SlotActionSink sink) {
-        tryReturnToOriginalSlot(dragState, inventory, craftingInputSlots, updateCraftingOutput, sink,
-                com.stonebreak.network.packet.player.ContainerActionC2S.Region.INV_CRAFT_GRID);
-    }
-
     /**
-     * Return-to-origin with a server sink (issue #334): the local return is the prediction;
-     * the server replays it as PUT_ALL (empty origin) or MERGE (stackable origin) against
-     * the replica's carried stack. Sent only when the return moved something, so the action
-     * always matches the local outcome. {@code craftGridRegion} addresses a crafting-grid
-     * origin (inventory 2×2 or workbench 3×3).
+     * Return-to-origin with a server sink (issue #334; null = none): the local return is the
+     * prediction; the server replays it as PUT_ALL (empty origin) or MERGE (stackable origin)
+     * against the replica's carried stack. Sent only when the return moved something, so the
+     * action always matches the local outcome.
      */
-    public static void tryReturnToOriginalSlot(DragState dragState, Inventory inventory,
-                                             ItemStack[] craftingInputSlots, Runnable updateCraftingOutput,
-                                             SlotActionSink sink, byte craftGridRegion) {
-        byte originRegion = originRegionOf(dragState, sink, craftGridRegion);
+    public static void tryReturnToOriginalSlot(DragState dragState, Inventory inventory, SlotActionSink sink) {
+        byte originRegion = dragState.isDragging() && dragState.dragSource == DragSource.EQUIPMENT
+                ? com.stonebreak.network.packet.player.ContainerActionC2S.Region.EQUIPMENT
+                : originRegionOf(dragState, sink);
         byte originSlot = originSlotOf(dragState);
-        ItemStack originStack = originStackOf(dragState, inventory, craftingInputSlots);
+        ItemStack originStack = originStackOf(dragState, inventory);
         int before = dragState.isDragging() ? dragState.draggedItemStack.getCount() : 0;
         byte action = (originStack == null || originStack.isEmpty())
                 ? com.stonebreak.network.packet.player.ContainerActionC2S.Action.PUT_ALL
                 : com.stonebreak.network.packet.player.ContainerActionC2S.Action.MERGE;
-        returnToOriginalSlot(dragState, inventory, craftingInputSlots, updateCraftingOutput);
+        returnToOriginalSlot(dragState, inventory);
         int after = dragState.isDragging() ? dragState.draggedItemStack.getCount() : 0;
         if (sink != null && originRegion != com.stonebreak.network.packet.player.ContainerActionC2S.Region.NONE
                 && after < before) {
@@ -350,74 +256,42 @@ public class InventoryDragDropHandler {
     }
 
     /** The stack currently in the drag's origin slot, or null when it has none. */
-    private static ItemStack originStackOf(DragState dragState, Inventory inventory, ItemStack[] craftingInputSlots) {
+    private static ItemStack originStackOf(DragState dragState, Inventory inventory) {
         int idx = dragState.draggedItemOriginalSlotIndex;
         return switch (dragState.dragSource) {
             case HOTBAR -> idx >= 0 && idx < Inventory.HOTBAR_SIZE ? inventory.getHotbarSlot(idx) : null;
             case MAIN_INVENTORY -> idx >= 0 && idx < Inventory.MAIN_INVENTORY_SIZE
                     ? inventory.getMainInventorySlot(idx) : null;
-            case CRAFTING_INPUT -> {
-                int cell = idx - CRAFTING_INPUT_SLOT_START_INDEX;
-                yield craftingInputSlots != null && cell >= 0 && cell < craftingInputSlots.length
-                        ? craftingInputSlots[cell] : null;
+            case EQUIPMENT -> { // after a swap the cursor may hold something that slot does not take
+                Inventory.EquipmentSlot slot = Inventory.EquipmentSlot.at(idx);
+                yield slot == null || !dragState.isDragging() || !slot.accepts(dragState.draggedItemStack.getItem())
+                        ? null : inventory.getEquipment(slot);
             }
-            default -> null;
+            case NONE -> null;
         };
     }
 
-    private static void returnToOriginalSlot(DragState dragState, Inventory inventory,
-                                             ItemStack[] craftingInputSlots, Runnable updateCraftingOutput) {
+    private static void returnToOriginalSlot(DragState dragState, Inventory inventory) {
         if (!dragState.isDragging()) {
             if (dragState.draggedItemStack != null) dragState.draggedItemStack = null;
             dragState.dragSource = DragSource.NONE;
             return;
         }
-        if (dragState.draggedItemOriginalSlotIndex == -1) {
-            // No origin (e.g. a stack adopted from the server's cursor by a sync): it stays
-            // on the cursor. Nulling it here deleted it from the prediction while the server
-            // still carried it; the close's DEPOSIT_CARRIED hands it back (issue #334).
+        // No origin (e.g. a stack adopted from the server's cursor by a sync): it stays
+        // on the cursor. Nulling it here deleted it from the prediction while the server
+        // still carried it; the close's DEPOSIT_CARRIED hands it back (issue #334).
+        ItemStack origin = originStackOf(dragState, inventory);
+        if (origin == null) {
             return;
         }
-
-        ItemStack originalSlotItemStack;
-        switch (dragState.dragSource) {
-            case HOTBAR -> {
-                originalSlotItemStack = inventory.getHotbarSlot(dragState.draggedItemOriginalSlotIndex);
-                if (tryStackOrPlace(dragState, originalSlotItemStack,
-                                   (stack) -> inventory.setHotbarSlot(dragState.draggedItemOriginalSlotIndex, stack))) {
-                    dragState.clear();
-                }
-            }
-            case MAIN_INVENTORY -> {
-                originalSlotItemStack = inventory.getMainInventorySlot(dragState.draggedItemOriginalSlotIndex);
-                if (tryStackOrPlace(dragState, originalSlotItemStack,
-                                   (stack) -> inventory.setMainInventorySlot(dragState.draggedItemOriginalSlotIndex, stack))) {
-                    dragState.clear();
-                }
-            }
-            case CRAFTING_INPUT -> {
-                int craftingSlotIndex = dragState.draggedItemOriginalSlotIndex - CRAFTING_INPUT_SLOT_START_INDEX;
-                if (craftingInputSlots != null && craftingSlotIndex >= 0 && craftingSlotIndex < craftingInputSlots.length) {
-                    originalSlotItemStack = craftingInputSlots[craftingSlotIndex];
-                    int before = dragState.draggedItemStack.getCount();
-                    boolean done = tryStackOrPlace(dragState, originalSlotItemStack,
-                                       (stack) -> craftingInputSlots[craftingSlotIndex] = stack);
-                    boolean moved = done || (dragState.draggedItemStack != null
-                            && dragState.draggedItemStack.getCount() < before);
-                    if (moved && updateCraftingOutput != null) {
-                        updateCraftingOutput.run();
-                    }
-                    if (done) {
-                        dragState.clear();
-                    }
-                }
-            }
-            case NONE -> {
-                // Item from crafting output, can't return
-            }
-        }
-
-        if (dragState.draggedItemStack != null && dragState.draggedItemStack.isEmpty()) {
+        int idx = dragState.draggedItemOriginalSlotIndex;
+        java.util.function.Consumer<ItemStack> setter = switch (dragState.dragSource) {
+            case HOTBAR -> stack -> inventory.setHotbarSlot(idx, stack);
+            case MAIN_INVENTORY -> stack -> inventory.setMainInventorySlot(idx, stack);
+            case EQUIPMENT -> stack -> inventory.setEquipment(Inventory.EquipmentSlot.at(idx), stack);
+            case NONE -> stack -> { };
+        };
+        if (tryStackOrPlace(dragState, origin, setter)) {
             dragState.clear();
         }
     }
@@ -497,55 +371,31 @@ public class InventoryDragDropHandler {
                 && ItemStack.statesMatch(a.getItem(), a.getState(), b.getState());
     }
 
-    /**
-     * The region the carried stack came from (for the server's swap-back), or NONE. A
-     * crafting-grid origin has no region here; screens with a grid use the overload.
-     */
+    /** The player slots' region the carried stack came from (for the server's swap-back), or NONE. */
     public static byte originRegionOf(DragState dragState, SlotActionSink sink) {
-        return originRegionOf(dragState, sink, com.stonebreak.network.packet.player.ContainerActionC2S.Region.NONE);
-    }
-
-    /**
-     * As above, mapping a crafting-grid origin to {@code craftGridRegion} (the screen's bound
-     * grid: INV_CRAFT_GRID or WORKBENCH_GRID), so a stack taken from the grid and put back
-     * or swapped is replayed against that cell (issue #334).
-     */
-    public static byte originRegionOf(DragState dragState, SlotActionSink sink, byte craftGridRegion) {
         if (sink == null || !dragState.isDragging()) {
             return com.stonebreak.network.packet.player.ContainerActionC2S.Region.NONE;
         }
         return switch (dragState.dragSource) {
             case HOTBAR -> com.stonebreak.network.packet.player.ContainerActionC2S.Region.PLAYER_HOTBAR;
             case MAIN_INVENTORY -> com.stonebreak.network.packet.player.ContainerActionC2S.Region.PLAYER_MAIN;
-            case CRAFTING_INPUT -> {
-                int cell = dragState.draggedItemOriginalSlotIndex - CRAFTING_INPUT_SLOT_START_INDEX;
-                yield cell >= 0 && cell < 9 ? craftGridRegion
-                        : com.stonebreak.network.packet.player.ContainerActionC2S.Region.NONE;
-            }
-            default -> com.stonebreak.network.packet.player.ContainerActionC2S.Region.NONE;
+            case EQUIPMENT, NONE -> com.stonebreak.network.packet.player.ContainerActionC2S.Region.NONE;
         };
     }
 
-    /** The slot index within {@code originRegionOf} the carried stack came from, or -1. */
+    /** The index of the slot the carried stack came from, or -1. */
     public static byte originSlotOf(DragState dragState) {
         if (!dragState.isDragging()) {
             return -1;
         }
         return switch (dragState.dragSource) {
-            case HOTBAR, MAIN_INVENTORY -> (byte) dragState.draggedItemOriginalSlotIndex;
-            case CRAFTING_INPUT -> (byte) (dragState.draggedItemOriginalSlotIndex - CRAFTING_INPUT_SLOT_START_INDEX);
-            default -> -1;
+            case HOTBAR, MAIN_INVENTORY, EQUIPMENT -> (byte) dragState.draggedItemOriginalSlotIndex;
+            case NONE -> -1;
         };
     }
 
     private static boolean isMouseOverSlot(float mouseX, float mouseY, int slotX, int slotY) {
         return mouseX >= slotX && mouseX <= slotX + InventoryLayoutCalculator.getSlotSize() &&
                mouseY >= slotY && mouseY <= slotY + InventoryLayoutCalculator.getSlotSize();
-    }
-
-    private static boolean isMouseOutsideInventoryBounds(float mouseX, float mouseY,
-                                                       InventoryLayoutCalculator.InventoryLayout layout) {
-        return mouseX < layout.panelStartX || mouseX > layout.panelStartX + layout.inventoryPanelWidth ||
-               mouseY < layout.panelStartY || mouseY > layout.panelStartY + layout.inventoryPanelHeight;
     }
 }

@@ -623,7 +623,14 @@ public final class ClientWorldView {
         }
     }
 
-    /** Hotbar selection intent (see {@code HotbarSelectC2S}). */
+    /** A craft request (see {@code CraftC2S}): nothing is predicted, the sync and the result answer it. */
+    public void sendCraft(com.stonebreak.network.packet.player.CraftC2S craft) {
+        ClientConnection conn = connection;
+        if (conn != null && conn.isActive()) {
+            conn.send(craft, false);
+        }
+    }
+
     /** A container screen opened/closed (see {@code ContainerViewC2S}). */
     public void sendContainerView(com.stonebreak.network.packet.player.ContainerViewC2S view) {
         ClientConnection conn = connection;
@@ -632,6 +639,7 @@ public final class ClientWorldView {
         }
     }
 
+    /** Hotbar selection intent (see {@code HotbarSelectC2S}). */
     public void sendHotbarSelect(int slot) {
         ClientConnection conn = connection;
         if (conn != null && conn.isActive()) {
@@ -868,6 +876,12 @@ public final class ClientWorldView {
                 com.stonebreak.player.sleep.Sleepers.set(sl.playerId(), sl.sleeping()
                         ? new com.stonebreak.player.sleep.Sleepers.Bed(sl.bedX(), sl.bedY(), sl.bedZ(), sl.yaw()) : null);
             case InventorySyncS2C s -> applyInventorySync(s);
+            case com.stonebreak.network.packet.player.CraftResultS2C cr -> {
+                var crafting = Game.getInstance().getCraftingPanel();
+                if (crafting != null) {
+                    crafting.onCraftResult(cr);
+                }
+            }
             case com.stonebreak.network.packet.player.KillCreditS2C kc ->
                 playerHandler.handleKillCredit(kc, entityHandler.shadow(kc.targetNetworkId()));
             case com.stonebreak.network.packet.player.ProgressS2C pr -> applyProgress(pr);

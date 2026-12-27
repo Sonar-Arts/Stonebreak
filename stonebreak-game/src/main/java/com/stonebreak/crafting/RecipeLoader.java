@@ -1,9 +1,7 @@
 package com.stonebreak.crafting;
 
 import com.stonebreak.gameplay.SboGameplay;
-import com.stonebreak.format.sbo.SBOFormat;
 import com.stonebreak.format.sbo.SBOParseResult;
-import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.registry.BlockRegistry;
 import com.stonebreak.items.Item;
 import com.stonebreak.items.ItemStack;
@@ -76,10 +74,9 @@ public final class RecipeLoader {
         }
 
         int count = 0;
-        List<SboGameplay.ShapedRecipe> shapedList = SboGameplay.of(sbo.manifest()).recipes().shaped();
-        for (int i = 0; i < shapedList.size(); i++) {
-            SboGameplay.ShapedRecipe shaped = shapedList.get(i);
-            Recipe recipe = buildRecipe(outputObjectId, outputItem, shaped, i, dictionary);
+        List<SboGameplay.AssemblyRecipe> declared = SboGameplay.of(sbo.manifest()).recipes().assembly();
+        for (int i = 0; i < declared.size(); i++) {
+            Recipe recipe = buildRecipe(outputObjectId, outputItem, declared.get(i), i, dictionary);
             if (recipe == null) {
                 continue;
             }
@@ -89,67 +86,23 @@ public final class RecipeLoader {
         return count;
     }
 
-    private static Recipe buildRecipe(String outputObjectId,
-                                       Item outputItem,
-                                       SboGameplay.ShapedRecipe shaped,
-                                       int recipeIndex,
-                                       ItemDictionary dictionary) {
-        int width = shaped.width();
-        int height = shaped.height();
-        List<String> flat = shaped.pattern();
-
-        // Trim the declared pattern to the bounding box of its non-empty cells.
-        // CraftingManager.craftItem compacts the player's input the same way and
-        // demands exact dimension equality, so leading/trailing empty rows or
-        // columns in the SBO would otherwise make the recipe unmatchable.
-        int minR = height, maxR = -1, minC = width, maxC = -1;
-        for (int r = 0; r < height; r++) {
-            for (int c = 0; c < width; c++) {
-                String slot = flat.get(r * width + c);
-                if (slot != null && !slot.isBlank()) {
-                    if (r < minR) minR = r;
-                    if (r > maxR) maxR = r;
-                    if (c < minC) minC = c;
-                    if (c > maxC) maxC = c;
-                }
+    private static Recipe buildRecipe(String outputObjectId, Item outputItem,
+                                      SboGameplay.AssemblyRecipe declared, int recipeIndex,
+                                      ItemDictionary dictionary) {
+        List<Recipe.Part> parts = new ArrayList<>(declared.ingredients().size());
+        for (SboGameplay.RecipeIngredient line : declared.ingredients()) {
+            Ingredient ingredient = Ingredient.parse(line.item(), dictionary);
+            if (ingredient == null) {
+                logger.warn("Recipe for {} #{} references unknown {} '{}' — skipping recipe",
+                        outputObjectId, recipeIndex,
+                        Ingredient.isDictionaryRef(line.item()) ? "(or empty) dictionary" : "ingredient",
+                        line.item());
+                return null;
             }
+            parts.add(new Recipe.Part(ingredient, line.count()));
         }
-        if (maxR < 0) {
-            logger.warn("Recipe for {} #{} has an empty pattern — skipping",
-                    outputObjectId, recipeIndex);
-            return null;
-        }
-        int trimmedHeight = maxR - minR + 1;
-        int trimmedWidth = maxC - minC + 1;
-
-        List<List<Ingredient>> rows = new ArrayList<>(trimmedHeight);
-        for (int r = 0; r < trimmedHeight; r++) {
-            List<Ingredient> row = new ArrayList<>(trimmedWidth);
-            for (int c = 0; c < trimmedWidth; c++) {
-                String slotId = flat.get((minR + r) * width + (minC + c));
-                if (slotId == null || slotId.isBlank()) {
-                    row.add(null);
-                    continue;
-                }
-                Ingredient ingredient = Ingredient.parse(slotId, dictionary);
-                if (ingredient == null) {
-                    logger.warn("Recipe for {} #{} references unknown {} '{}' — skipping recipe",
-                            outputObjectId, recipeIndex,
-                            Ingredient.isDictionaryRef(slotId) ? "(or empty) dictionary" : "ingredient", slotId);
-                    return null;
-                }
-                row.add(ingredient);
-            }
-            rows.add(row);
-        }
-
         String recipeId = outputObjectId.replace(':', '_') + "_recipe_" + recipeIndex;
-        ItemStack output = new ItemStack(outputItem, shaped.outputCount());
-        try {
-            return Recipe.ofIngredients(recipeId, rows, output);
-        } catch (RuntimeException ex) {
-            logger.warn("Failed to build recipe {}: {}", recipeId, ex.getMessage());
-            return null;
-        }
+        return new Recipe(recipeId, parts, new ItemStack(outputItem, declared.outputCount()),
+                declared.alwaysSucceeds());
     }
 }

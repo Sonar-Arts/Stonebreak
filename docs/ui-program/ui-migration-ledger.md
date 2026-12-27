@@ -177,13 +177,13 @@ These apply to every row unless the row says otherwise.
 | glossary | screen | `ui.glossaryScreen.GlossaryScreen` | shell-persistent | migrated |
 | inventory | screen | `ui.inventoryScreen.InventoryScreen` | per-world | migrated |
 | inventory-tooltip | tooltip | `ui.inventoryScreen.InventoryScreen` (the document router tooltip) | per-world, per-frame | migrated |
-| dragged-item-layer | overlay | the inventory/workbench/furnace documents (cursor layer) | per-frame immediate | migrated |
-| workbench | screen | `ui.workbench.WorkbenchScreen` | per-world | migrated |
+| dragged-item-layer | overlay | the inventory/furnace documents (cursor layer) | per-frame immediate | migrated |
+| workbench | screen | `ui.workbench.WorkbenchScreen` (deleted) | per-world | retired |
 | furnace | screen | `ui.furnace.FurnaceScreen` | per-world | migrated |
 | chest | screen | `ui.chest.ChestScreen` (document-native: `chest.sbui` from the start, no legacy renderer) | per-world | n/a |
 | runes | screen | `ui.runes.RuneScreen` (document-native: `runes.omui` from the start, no legacy renderer) | per-world | n/a |
-| recipe-book | overlay | `ui.recipeScreen.RecipeScreen` | per-world | migrated |
-| recipe-book-tooltip | tooltip | `ui.recipeScreen.RecipeScreen` (the document router tooltip) | per-world | migrated |
+| recipe-book | overlay | `ui.recipeScreen.RecipeScreen` (deleted) | per-world | retired |
+| recipe-book-tooltip | tooltip | `ui.recipeScreen.RecipeScreen` (deleted) | per-world | retired |
 | character-sheet | screen | `ui.characterScreen.CharacterScreen` | per-world | migrated |
 | hotbar | hud | `ui.HotbarScreen` + `ui.runtime.contracts.HudContracts` | per-world (via InventoryScreen) | migrated |
 | hud-health-hearts | hud | `ui.hotbar.core.HealthHeartsLayout` + `HudContracts` | per-frame immediate | migrated |
@@ -1042,13 +1042,13 @@ These are never to be dropped. Each needs a host-code draw provider, a native sl
   2. GL: about 41 icons. Each Skija item icon opens its own frame and flush.
   3. Skija: counts.
 - **Time:** `InventoryScreen.update` runs **twice per frame** in INVENTORY_UI (GL:155-158 and :184-187).
-- **Fixtures:** `InventorySlotManagerTest` (33), `InventoryCraftingManagerTest`, `CraftingGridReturnTest`, `InventoryLayoutCalculatorTest`, `InventoryDragDropHandlerTest`. No input-manager, render or pick/place/render-agreement tests.
+- **Fixtures:** `InventorySlotManagerTest`, `InventoryLayoutCalculatorTest`, `InventoryDragDropHandlerTest`. No input-manager, render or pick/place/render-agreement tests.
 - **Notes:**
   - Placing a held stack on the side columns or tab strip **drops it into the world**: placement uses centre-column bounds (`InventoryDragDropHandler.java:41-66`).
   - Tab 0 is not hit-tested.
   - `handlers/InventoryMouseHandler.java` is dead.
 
-- **Fidelity:** `inventory/inventory-empty-hover-equip0_1920x1080_s1` `inventory/inventory-empty-hover-recipes_1920x1080_s1` `inventory/inventory-empty-hover-sort_1920x1080_s1` `inventory/inventory-empty-hover-status5_1920x1080_s1` `inventory/inventory-empty-hover-tab0_1920x1080_s1` `inventory/inventory-empty-hover-tab1_1920x1080_s1` `inventory/inventory-empty_1280x720_s0_75` `inventory/inventory-empty_1920x1080_s1` `inventory/inventory-empty_1921x1081_s1_25` `inventory/inventory-empty_3840x2160_s2` `inventory/inventory-empty_800x600_s2` `inventory/inventory-stocked-hover-craft3_1920x1080_s1` `inventory/inventory-stocked-hover-craftall_1920x1080_s1` `inventory/inventory-stocked-hover-hot2_1920x1080_s1` `inventory/inventory-stocked-hover-main0_1920x1080_s1` `inventory/inventory-stocked-hover-main4_1921x1081_s1_25` `inventory/inventory-stocked-hover-output_1920x1080_s1` `inventory/inventory-stocked_1280x720_s0_75` `inventory/inventory-stocked_1920x1080_s1` `inventory/inventory-stocked_1920x1080_s1_8` `inventory/inventory-stocked_1921x1081_s1_25` `inventory/inventory-stocked_3840x2160_s2`
+- **Fidelity:** `inventory/inventory-empty-hover-equip0_1920x1080_s1` `inventory/inventory-stocked-hover-show-all_1920x1080_s1` `inventory/inventory-empty-hover-sort_1920x1080_s1` `inventory/inventory-empty-hover-status5_1920x1080_s1` `inventory/inventory-empty-hover-tab0_1920x1080_s1` `inventory/inventory-empty-hover-tab1_1920x1080_s1` `inventory/inventory-empty_1280x720_s0_75` `inventory/inventory-empty_1920x1080_s1` `inventory/inventory-empty_1921x1081_s1_25` `inventory/inventory-empty_3840x2160_s2` `inventory/inventory-empty_800x600_s2` `inventory/inventory-stocked-hover-hot2_1920x1080_s1` `inventory/inventory-stocked-hover-main0_1920x1080_s1` `inventory/inventory-stocked-hover-main4_1921x1081_s1_25` `inventory/inventory-stocked_1280x720_s0_75` `inventory/inventory-stocked_1920x1080_s1` `inventory/inventory-stocked_1921x1081_s1_25` `inventory/inventory-stocked_3840x2160_s2` `inventory/inventory-stocked_1920x1080_s1_8`
 - **Fixed before the migration (#300):** a stack released over the side columns or the tab strip went into the
   world (the drop test used the centre column's bounds); it now goes back to its slot, only beyond all three
   columns and the strip is it dropped (`InventoryInputManager.isOutsidePanel`). `update` ran twice per frame in
@@ -1070,9 +1070,19 @@ These are never to be dropped. Each needs a host-code draw provider, a native sl
 - **Daedalus:** the tab strip is Inventory / Character / Talents (the sheet's Talents tab), centred as four slots.
   Contract `stonebreak:screen.inventory` 2 (`.tab {tab}`: character, talents). Re-frozen from the document with
   `InventoryFixtures.rects` as the rect oracle.
-- **Gate:** `ui.fidelity.InventoryDocumentGateTest` (22 cases, `FLOAT_EXACT` + `EXACT`, 0 px) and
-  `ui.inventoryScreen.core.InventoryDocumentInteractionTest` (a 25-step script incl. presses on the side columns
-  and the tab strip: same inventory, grid, output, cursor stack and world drops after every step as the legacy
+- **Crafting rework (2026-12-27):** the 2x2 grid, its output and Craft All are gone; the crafting box (`#crafting`) takes
+  their place and is the only crafting UI (a used workbench opens this screen too). `ui.inventoryScreen.crafting.CraftingPanel`
+  knows the rules; contract `stonebreak:crafting` 2: collection `recipes` (every recipe with its odds, parts and how often it
+  could be made now), root `crafting` (station, and `result`: the last craft attempt by attempt, from `CraftResultS2C`), action
+  `.craft {recipe, times}` (0: as many as the parts allow). The code-behind keeps the picked recipe and "Show all" (what cannot
+  be made is hidden without it), lights the slots whose stacks the picked recipe takes (`need`, `short` while there are too
+  few), and plays a result one attempt at a time: a sound (`stonebreak:craft_success` / `_failure`), and the item flying from
+  the recipe to its slot, which keeps a dull border (`fresh`) until it is picked up or the screen closes.
+  Contract `stonebreak:screen.inventory` 3: the two trinket slots take items (`equip:<i>`, root `equipment`, server-checked by
+  `Inventory.EquipmentSlot`); the other worn slots stay pictures. Test: `CraftingBoxTest`.
+- **Gate:** `ui.fidelity.InventoryDocumentGateTest` (19 cases, `FLOAT_EXACT` + `EXACT`, 0 px) and
+  `ui.inventoryScreen.core.InventoryDocumentInteractionTest` (a 29-step script incl. presses on the side columns,
+  the trinket slots and the tab strip: same inventory, worn items, cursor stack and world drops after every step as the legacy
   pointer path; items conserved); lifecycle `InventoryDocumentLifecycleTest`.
 ### inventory-tooltip
 - **Kind:** tooltip.
@@ -1080,7 +1090,7 @@ These are never to be dropped. Each needs a host-code draw provider, a native sl
 - **Content:** `item.getName()` offset 15·s from the cursor (MTooltip, uiScale).
 - **Fixtures:** none.
 
-- **Fidelity:** `inventory/inventory-stocked-hover-main0_1920x1080_s1` `inventory/inventory-stocked-hover-hot2_1920x1080_s1` `inventory/inventory-stocked-hover-craft3_1920x1080_s1` `inventory/inventory-stocked-hover-output_1920x1080_s1` `inventory/inventory-stocked-hover-main4_1921x1081_s1_25`
+- **Fidelity:** `inventory/inventory-stocked-hover-main0_1920x1080_s1` `inventory/inventory-stocked-hover-hot2_1920x1080_s1` `inventory/inventory-stocked-hover-main4_1921x1081_s1_25`
 - **Gate:** `ui.fidelity.InventoryDocumentGateTest` (the parent screen's gate; its cases include this element, #302).
 - **Migration (#300; migrated, legacy removed in #302):** the document's router tooltip (`MTooltip`), shown at once
   (`ContainerDocument.SETTINGS`); its offset is now `Math.round(15 * scale)` in the engine painter, the legacy
@@ -1092,7 +1102,7 @@ These are never to be dropped. Each needs a host-code draw provider, a native sl
 - **Custom draw:** 3D block icon with the `isDraggedItem` z-offset, which has no effect because depth is cleared per slot; or a Skija sprite.
 - **Fixtures:** none.
 - **Fidelity:** `furnace/furnace-lit_1920x1080_s1`
-- **Gate:** `ui.fidelity.FurnaceDocumentGateTest` `ui.fidelity.InventoryDocumentGateTest` `ui.fidelity.WorkbenchDocumentGateTest` (the parent screen's gate; its cases include this element, #302).
+- **Gate:** `ui.fidelity.FurnaceDocumentGateTest` `ui.fidelity.InventoryDocumentGateTest` (the parent screen's gate; its cases include this element, #302).
 - **Migration (#298; migrated, legacy removed in #302):** the furnace document carries its stack itself: a `DrawProvider`
   (`stonebreak:item-icon`, `params {insetPx: 2, countMarginPx: 2}`) on the cursor layer (`-sb-anchor: pointer`), bound
   to `carried` and shown only while it holds something, so it paints above the panel, slots and tooltip in the same
@@ -1126,7 +1136,6 @@ These are never to be dropped. Each needs a host-code draw provider, a native sl
     with nothing drawn when the book closed; closing the book now returns to PLAYING when the screen it was
     opened over is gone (`GameStateController.closeRecipeBookScreen`, `RecipeBookReturnTest`).
 
-- **Fidelity:** `workbench/workbench-empty_1920x1080_s1` `workbench/workbench-empty_1280x720_s0_75` `workbench/workbench-empty_3840x2160_s2` `workbench/workbench-empty_1921x1081_s1_25` `workbench/workbench-empty_800x600_s2` `workbench/workbench-stocked_1920x1080_s1` `workbench/workbench-stocked_1280x720_s0_75` `workbench/workbench-stocked_3840x2160_s2` `workbench/workbench-stocked_1921x1081_s1_25` `workbench/workbench-stocked-hover-main0_1920x1080_s1` `workbench/workbench-stocked-hover-hot2_1920x1080_s1` `workbench/workbench-stocked-hover-craft4_1920x1080_s1` `workbench/workbench-stocked-hover-output_1920x1080_s1` `workbench/workbench-empty-hover-recipes_1920x1080_s1` `workbench/workbench-stocked-hover-craftall_1920x1080_s1` `workbench/workbench-empty-hover-sort_1920x1080_s1` `workbench/workbench-stocked-hover-main4_1921x1081_s1_25`
 - **Fixed before the migration (#300):** the pickup/right-click/shift hitboxes sat one `slotPadding` left of the
   drawn slots (one rule now: `InventoryLayoutCalculator.gridStartX`); quitting in WORKBENCH_UI lost the cursor
   stack (`WorldLifecycle.returnCraftingGridsToPlayer` now closes an open table or furnace first); input polled
@@ -1140,9 +1149,9 @@ These are never to be dropped. Each needs a host-code draw provider, a native sl
   panel). `item_slot` gained the `iconParams` param: the workbench and inventory pass `{}` (the provider's
   scaled inset and count margin, as these screens drew them); the furnace keeps its fixed 3 px / 2 px.
   Legacy renderer removed in #302.
-- **Gate:** `ui.fidelity.WorkbenchDocumentGateTest` (18 cases, 0 px), `ui.inventoryScreen.core.WorkbenchDocumentInteractionTest`
-  (23 steps incl. crafting batches onto the cursor, shift-crafting, Craft All, Sort, middle balance/sort,
-  double-click gather), lifecycle `WorkbenchDocumentLifecycleTest`.
+- **Decision:** (2026-12-27, user) retired by the crafting rework: crafting no longer has a grid, so the screen, its
+  classes, `workbench.omui` and its baselines are deleted. Right-clicking a workbench hands back whatever an old save left in
+  its grid and opens the inventory, whose crafting box says a workbench is in range.
 ### furnace
 - **Kind:** screen.
 - **Owner:** `com.stonebreak.ui.furnace.FurnaceScreen` with `core.{FurnaceController, FurnaceInputManager, FurnaceLayout}` and `renderers.FurnaceRenderCoordinator`.
@@ -1260,7 +1269,6 @@ These are never to be dropped. Each needs a host-code draw provider, a native sl
 - **Time:** caret on `currentTimeMillis` (`MSearchField.java:77-78`). `update(dt)` ignores dt.
 - **Fixtures:** `ItemCategoryMapperTest`, `PositionCalculatorTest`, `RecipeFilterServiceTest`, `RecipeSearchServiceTest`, `RecipeBookStateTest`.
 - **Performance:** re-filters and copies the full list every render.
-- **Fidelity:** `recipe-book/recipe-book-category_1280x720_s0_75` `recipe-book/recipe-book-category_1920x1080_s1` `recipe-book/recipe-book-category_1921x1081_s1_25` `recipe-book/recipe-book-category_3840x2160_s2` `recipe-book/recipe-book-category-empty_1280x720_s0_75` `recipe-book/recipe-book-category-empty_1920x1080_s1` `recipe-book/recipe-book-category-empty_1921x1081_s1_25` `recipe-book/recipe-book-category-empty_3840x2160_s2` `recipe-book/recipe-book-empty_1280x720_s0_75` `recipe-book/recipe-book-empty_1920x1080_s1` `recipe-book/recipe-book-empty_1921x1081_s1_25` `recipe-book/recipe-book-empty_3840x2160_s2` `recipe-book/recipe-book-hover-cat2_1920x1080_s1` `recipe-book/recipe-book-hover-cat2_1921x1081_s1_25` `recipe-book/recipe-book-hover-cell3_1920x1080_s1` `recipe-book/recipe-book-hover-cell3_1921x1081_s1_25` `recipe-book/recipe-book-hover-in0_1920x1080_s1` `recipe-book/recipe-book-hover-in0_1921x1081_s1_25` `recipe-book/recipe-book-hover-next_1920x1080_s1` `recipe-book/recipe-book-hover-next_1921x1081_s1_25` `recipe-book/recipe-book-hover-out_1920x1080_s1` `recipe-book/recipe-book-hover-out_1921x1081_s1_25` `recipe-book/recipe-book-hover-prev_1920x1080_s1` `recipe-book/recipe-book-hover-prev_1921x1081_s1_25` `recipe-book/recipe-book-scrolled_640x360_s1` `recipe-book/recipe-book-scrolled_801x451_s1_25` `recipe-book/recipe-book-search_1280x720_s0_75` `recipe-book/recipe-book-search_1920x1080_s1` `recipe-book/recipe-book-search_1921x1081_s1_25` `recipe-book/recipe-book-search_3840x2160_s2` `recipe-book/recipe-book-selected_1280x720_s0_75` `recipe-book/recipe-book-selected_1920x1080_s1` `recipe-book/recipe-book-selected_1921x1081_s1_25` `recipe-book/recipe-book-selected_3840x2160_s2` `recipe-book/recipe-book-variants_1280x720_s0_75` `recipe-book/recipe-book-variants_1920x1080_s1` `recipe-book/recipe-book-variants_1921x1081_s1_25` `recipe-book/recipe-book-variants_3840x2160_s2`
 - **Migration (#301; migrated, legacy removed in #302):** shipped as `ui/documents/recipe_book.sbui` (`UI/stonebreak/ui/screens/recipe_book.omui`); legacy renderer removed in #302. A `ContainerDocument` (tooltip delay 0) installed in `GameScreens`; shown on
   `RecipeScreen.onOpen`, hidden on close; painted where the legacy book drew (`RecipeScreen.render*`) right after publishing
   the book (the caret blinks on the wall clock), and the legacy tooltip pass stands down while it shows.
@@ -1285,21 +1293,17 @@ These are never to be dropped. Each needs a host-code draw provider, a native sl
     1.5 px non-AA stroke; not gated, it blinks on the wall clock). New engine piece: root `-sb-tooltip-offset` (ui-masonry;
     the book's tooltip sits 15 device px from the pointer at any scale, the container screens' `round(15 x scale)`).
   - The legacy renderer skips its GL block-icon pass when there is no block texture array (raster captures).
-- **Gate:** `ui.recipeScreen.fidelity.RecipeBookDocumentGateTest` (38 cases: empty, selected, two variants, typed search,
-  a category, an empty category at every standard viewport; a scrolled block table at 640x360@1 and 801x451@1.25; hovers
-  over a category, a cell, a detail input, the output and both variant buttons at 1920x1080@1 and 1921x1081@1.25;
-  geometry `FLOAT_EXACT`, pixels `EXACT`, 0 px; block icons are GL on both sides, so frames and counts are what is
-  compared), `RecipeBookDocumentInteractionTest` (search focus/unfocus, cell select with variants, Next/Prev incl. a
-  disabled Next, categories, wheel rows + clamp, refused while closed).
+- **Decision:** (2026-12-27, user) retired: crafting lives in the box above the inventory's backpack (`inventory`), so the
+  screen, its classes, `recipe_book.omui`, the `stonebreak:screen.recipe-book` contract, the `stonebreak:elm-fill` provider, the
+  RECIPE_BOOK_UI state and its baselines are deleted. Categories and search went with it.
 
 ### recipe-book-tooltip
 - **Kind:** tooltip. Owner: `RecipeScreen.renderTooltipsOnly` via `OR.renderRecipeBookTooltips` (OR:85-90).
 - **Fixtures:** none.
-- **Fidelity:** `recipe-book/recipe-book-hover-cat2_1920x1080_s1` `recipe-book/recipe-book-hover-cat2_1921x1081_s1_25` `recipe-book/recipe-book-hover-cell3_1920x1080_s1` `recipe-book/recipe-book-hover-cell3_1921x1081_s1_25` `recipe-book/recipe-book-hover-in0_1920x1080_s1` `recipe-book/recipe-book-hover-in0_1921x1081_s1_25` `recipe-book/recipe-book-hover-next_1920x1080_s1` `recipe-book/recipe-book-hover-next_1921x1081_s1_25` `recipe-book/recipe-book-hover-out_1920x1080_s1` `recipe-book/recipe-book-hover-out_1921x1081_s1_25` `recipe-book/recipe-book-hover-prev_1920x1080_s1` `recipe-book/recipe-book-hover-prev_1921x1081_s1_25`
-- **Gate:** `ui.recipeScreen.fidelity.RecipeBookDocumentGateTest` (the parent screen's gate; its cases include this element, #302).
 - **Migration (#301; migrated, legacy removed in #302):** part of `recipe_book.sbui`: the router's pointer tooltip (delay 0) from the slots'
   `tooltip` ("Recipe: name" on grid cells, the item name on detail slots; empty slots show none), 15 device px from the
   pointer (`-sb-tooltip-offset`). Gate: the hover cases of `RecipeBookDocumentGateTest`.
+- **Decision:** (2026-12-27, user) retired with the screen (`recipe-book`).
 
 ### character-sheet
 - **Kind:** screen.

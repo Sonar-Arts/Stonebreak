@@ -19,7 +19,7 @@ import java.util.function.Function;
  * rules (pointer frames at the legacy geometry, the geometry the frozen captures were clicked at, and the
  * buttons' rules), and as pointer events on its document (whose Lua routes them to the
  * {@code stonebreak:inventory.slot-*} and button actions), and renders both states as one comparable
- * line. Shared by the crafting table and inventory parity tests. Not a test class.
+ * line. Not a test class.
  */
 public final class ContainerParity {
 
@@ -52,17 +52,13 @@ public final class ContainerParity {
 
     /**
      * The rules: pointer frames at the centres of the legacy rects, as the screen's poll used to see them,
-     * except a plain left press on Sort or Craft All with an empty hand, which runs that button's rule
-     * ({@link ContainerSlotInput#sort}, {@link ContainerSlotInput#craftAll}), as the document's button does.
+     * except a plain left press on Sort with an empty hand, which runs that button's rule
+     * ({@link ContainerSlotInput#sort}), as the document's button does.
      */
     public static void rules(ContainerSlotInput input, Map<String, float[]> rects, Step s, int w, int h) {
         if (s.button() == LEFT && !s.shift() && s.sweep().isEmpty() && !input.getDragState().isDragging()) {
             if ("sort".equals(s.at())) {
                 input.sort();
-                return;
-            }
-            if ("craftall".equals(s.at())) {
-                input.craftAll();
                 return;
             }
         }
@@ -111,9 +107,8 @@ public final class ContainerParity {
         settle.run();
     }
 
-    /** Inventory, hotbar, crafting grid, output and the cursor stack, as one line. */
-    public static String snapshot(Inventory inv, ItemStack[] grid, ItemStack output,
-                                  InventoryDragDropHandler.DragState drag) {
+    /** Inventory, hotbar, the two trinket slots and the cursor stack, as one line. */
+    public static String snapshot(Inventory inv, InventoryDragDropHandler.DragState drag) {
         StringBuilder b = new StringBuilder();
         for (int i = 0; i < Inventory.MAIN_INVENTORY_SIZE; i++) {
             b.append('m').append(i).append('=').append(stack(inv.getMainInventorySlot(i))).append(' ');
@@ -121,17 +116,14 @@ public final class ContainerParity {
         for (int i = 0; i < Inventory.HOTBAR_SIZE; i++) {
             b.append('h').append(i).append('=').append(stack(inv.getHotbarSlot(i))).append(' ');
         }
-        b.append('|');
-        for (int i = 0; i < grid.length; i++) {
-            b.append(" c").append(i).append('=').append(stack(grid[i]));
-        }
-        b.append(" out=").append(stack(output));
+        b.append("| e8=").append(stack(inv.getEquipment(Inventory.EquipmentSlot.TRINKET_1)));
+        b.append(" e9=").append(stack(inv.getEquipment(Inventory.EquipmentSlot.TRINKET_2)));
         b.append(" | carried=").append(drag.isDragging() ? stack(drag.draggedItemStack) : "-");
         return b.toString();
     }
 
-    /** The same line read off a document's slot elements: {@code element} maps mainN/hotN/craftN/output. */
-    public static String shown(Function<String, UiElement> element, int gridSize, UiElement carried) {
+    /** The same line read off a document's slot elements: {@code element} maps mainN/hotN/equipN. */
+    public static String shown(Function<String, UiElement> element, UiElement carried) {
         StringBuilder b = new StringBuilder();
         for (int i = 0; i < Inventory.MAIN_INVENTORY_SIZE; i++) {
             b.append('m').append(i).append('=').append(shown(element.apply("main" + i))).append(' ');
@@ -139,11 +131,8 @@ public final class ContainerParity {
         for (int i = 0; i < Inventory.HOTBAR_SIZE; i++) {
             b.append('h').append(i).append('=').append(shown(element.apply("hot" + i))).append(' ');
         }
-        b.append('|');
-        for (int i = 0; i < gridSize; i++) {
-            b.append(" c").append(i).append('=').append(shown(element.apply("craft" + i)));
-        }
-        b.append(" out=").append(shown(element.apply("output")));
+        b.append("| e8=").append(shown(element.apply("equip8")));
+        b.append(" e9=").append(shown(element.apply("equip9")));
         b.append(" | carried=").append(carried.computedStyle().collapsed() ? "-" : record(carried.prop("stack")));
         return b.toString();
     }
@@ -164,8 +153,8 @@ public final class ContainerParity {
         return s == null || s.isEmpty() ? "-" : s.getBlockTypeId() + "x" + s.getCount();
     }
 
-    /** Items held by the inventory, the grid and the cursor (not the output: it is a preview). */
-    public static int total(Inventory inv, ItemStack[] grid, InventoryDragDropHandler.DragState drag) {
+    /** Items held by the inventory, the trinket slots and the cursor. */
+    public static int total(Inventory inv, InventoryDragDropHandler.DragState drag) {
         int n = 0;
         for (int i = 0; i < Inventory.MAIN_INVENTORY_SIZE; i++) {
             n += count(inv.getMainInventorySlot(i));
@@ -173,8 +162,8 @@ public final class ContainerParity {
         for (int i = 0; i < Inventory.HOTBAR_SIZE; i++) {
             n += count(inv.getHotbarSlot(i));
         }
-        for (ItemStack s : grid) {
-            n += count(s);
+        for (Inventory.EquipmentSlot slot : Inventory.EquipmentSlot.values()) {
+            n += count(inv.getEquipment(slot));
         }
         return n + (drag.isDragging() ? count(drag.draggedItemStack) : 0);
     }

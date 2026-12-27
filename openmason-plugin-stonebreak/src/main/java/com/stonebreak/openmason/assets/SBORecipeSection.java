@@ -11,15 +11,12 @@ import com.openmason.main.systems.mortar.theme.Argb;
 import com.openmason.main.systems.skija.SkijaFontStore.Weight;
 import com.openmason.main.systems.mortar.theme.MortarType;
 import imgui.ImGui;
-import imgui.flag.ImGuiDir;
 import imgui.flag.ImGuiKey;
 import imgui.type.ImInt;
 import io.github.humbleui.skija.Image;
-import io.github.humbleui.skija.Paint;
 import io.github.humbleui.types.Rect;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -27,15 +24,15 @@ import java.util.function.Supplier;
 /**
  * Recipes tab body for the SBO editor.
  *
- * <p>Edits the {@link SboGameplay.RecipeData} of an SBO: a list of shaped
- * recipes whose output is the SBO's own item. Each recipe is an N×M grid of
- * objectId slots plus an output count.
+ * <p>Edits the {@link SboGameplay.RecipeData} of an SBO: a list of recipes whose output is the SBO's
+ * own item. A recipe is the ingredients one craft uses up (an objectId or a {@code #dictionary}, each
+ * with a count), how many items it makes, and whether it can ever fail when crafted by hand.
  *
  * <p>The tab is a MortarUI surface (with a plain-ImGui fallback when no Skija
- * context exists): recipes appear as selectable pills, the pattern is a
- * crafting-table grid of icon tiles flowing into an output tile, and a
- * "recent ingredients" palette strip supports hold-to-paint. Cell-level
- * copy/paste rides {@link RecipeClipboard} (Ctrl+C/V, context menu) and whole
+ * context exists): recipes appear as selectable pills, the ingredients are a row of
+ * icon tiles with a count stepper each, flowing into an output tile, and a
+ * "recent ingredients" strip adds one with a click. Ingredient copy/paste rides
+ * {@link RecipeClipboard} (Ctrl+C/V, context menu) and whole
  * recipes copy/paste across SBO editors via the same clipboard.
  *
  * <p>Pure UI — never touches disk. The owning editor reads the result via
@@ -44,71 +41,94 @@ import java.util.function.Supplier;
  */
 public class SBORecipeSection implements AutoCloseable {
 
-    /** Mutable working copy of one recipe. */
-    private static final class EditableRecipe {
-        int width = 3;
-        int height = 3;
-        int outputCount = 1;
-        /** Always sized {@code 3 * 3} — slots beyond width/height are ignored on save. */
-        final String[] slots = new String[9];
+    /** One ingredient of the working copy. */
+    private static final class Entry {
+        String item;
+        int count;
 
-        EditableRecipe() {
-            Arrays.fill(slots, "");
-        }
-
-        EditableRecipe(SboGameplay.ShapedRecipe r) {
-            this.width = r.width();
-            this.height = r.height();
-            this.outputCount = Math.max(1, r.outputCount());
-            Arrays.fill(slots, "");
-            // Source pattern is row-major width*height; copy into the
-            // top-left of our 3x3 working buffer.
-            List<String> p = r.pattern();
-            for (int row = 0; row < height; row++) {
-                for (int col = 0; col < width; col++) {
-                    slots[row * 3 + col] = p.get(row * width + col);
-                }
-            }
-        }
-
-        EditableRecipe(EditableRecipe other) {
-            this.width = other.width;
-            this.height = other.height;
-            this.outputCount = other.outputCount;
-            System.arraycopy(other.slots, 0, this.slots, 0, 9);
-        }
-
-        SboGameplay.ShapedRecipe toShaped() {
-            List<String> flat = new ArrayList<>(width * height);
-            for (int row = 0; row < height; row++) {
-                for (int col = 0; col < width; col++) {
-                    String slot = slots[row * 3 + col];
-                    flat.add(slot == null ? "" : slot);
-                }
-            }
-            return new SboGameplay.ShapedRecipe(width, height, flat, outputCount);
-        }
-
-        RecipeClipboard.PatternClip toClip() {
-            return new RecipeClipboard.PatternClip(
-                    width, height, new ArrayList<>(Arrays.asList(slots)), outputCount);
-        }
-
-        void applyClip(RecipeClipboard.PatternClip clip) {
-            width = clip.width();
-            height = clip.height();
-            outputCount = clip.outputCount();
-            for (int i = 0; i < 9; i++) {
-                slots[i] = clip.slots().get(i);
-            }
+        Entry(String item, int count) {
+            this.item = item;
+            this.count = Math.max(1, count);
         }
     }
 
-    // Grid geometry (Mortar surface).
+    /** Mutable working copy of one recipe. No item is listed twice. */
+    private static final class EditableRecipe {
+        final List<Entry> ingredients = new ArrayList<>();
+        int outputCount = 1;
+        boolean alwaysSucceeds;
+
+        EditableRecipe() {
+        }
+
+        EditableRecipe(SboGameplay.AssemblyRecipe r) {
+            set(r.ingredients(), r.outputCount(), r.alwaysSucceeds());
+        }
+
+        EditableRecipe(EditableRecipe other) {
+            set(other.toIngredients(), other.outputCount, other.alwaysSucceeds);
+        }
+
+        private void set(List<SboGameplay.RecipeIngredient> from, int outputCount, boolean alwaysSucceeds) {
+            ingredients.clear();
+            for (SboGameplay.RecipeIngredient i : from) ingredients.add(new Entry(i.item(), i.count()));
+            this.outputCount = Math.max(1, outputCount);
+            this.alwaysSucceeds = alwaysSucceeds;
+        }
+
+        /** Adds {@code count} of {@code item}, on top of what the recipe already asks for. */
+        void add(String item, int count) {
+            for (Entry e : ingredients) {
+                if (e.item.equals(item)) {
+                    e.count += count;
+                    return;
+                }
+            }
+            ingredients.add(new Entry(item, count));
+        }
+
+        /** Makes ingredient {@code idx} another item; merges with a row that already asks for it. */
+        void replace(int idx, String item) {
+            Entry e = ingredients.get(idx);
+            if (e.item.equals(item)) return;
+            for (Entry other : ingredients) {
+                if (other != e && other.item.equals(item)) {
+                    other.count += e.count;
+                    ingredients.remove(idx);
+                    return;
+                }
+            }
+            e.item = item;
+        }
+
+        List<SboGameplay.RecipeIngredient> toIngredients() {
+            List<SboGameplay.RecipeIngredient> out = new ArrayList<>(ingredients.size());
+            for (Entry e : ingredients) out.add(new SboGameplay.RecipeIngredient(e.item, e.count));
+            return out;
+        }
+
+        SboGameplay.AssemblyRecipe toAssembly() {
+            return new SboGameplay.AssemblyRecipe(toIngredients(), outputCount, alwaysSucceeds);
+        }
+
+        RecipeClipboard.RecipeClip toClip() {
+            return new RecipeClipboard.RecipeClip(toIngredients(), outputCount, alwaysSucceeds);
+        }
+
+        void applyClip(RecipeClipboard.RecipeClip clip) {
+            set(clip.ingredients(), clip.outputCount(), clip.alwaysSucceeds());
+        }
+    }
+
+    // Ingredient tile geometry (Mortar surface).
     private static final float CELL = 56f;
     private static final float CELL_GAP = 8f;
     private static final float CELL_RADIUS = 8f;
     private static final float GRID_PAD = 4f;
+    private static final float COUNT_H = 20f;
+    private static final float ROW_H = CELL + 4f + COUNT_H;
+    /** Tiles in one row; more ingredients wrap. */
+    private static final int PER_ROW = 5;
     private static final float ARROW_ZONE = 44f;
     private static final float PILL_W = 92f;
     private static final float PILL_H = 26f;
@@ -132,15 +152,12 @@ public class SBORecipeSection implements AutoCloseable {
     private final MortarRegion gridRegion = new MortarRegion();
     private final MortarRegion paletteRegion = new MortarRegion();
 
-    /** Palette "held" ingredient painted into cells on click; null when idle. */
-    private String heldIngredient;
-    /** Cell index the open context menu targets. */
+    /** Ingredient the open context menu targets. */
     private int contextCellIdx = -1;
+    /** Fallback UI: a row asked for the context menu this frame. */
+    private boolean openCellMenu;
     /** Recipe index the open pill context menu targets. */
     private int pillContextIdx = -1;
-    /** Previous frame's hovered grid part id — drives the held-icon preview. */
-    private String lastHoveredCell;
-
     /**
      * @param onDirty callback fired whenever the user mutates recipe state.
      *                Owning editor uses this to flip its dirty flag.
@@ -162,20 +179,23 @@ public class SBORecipeSection implements AutoCloseable {
     public void setFromRecipeData(SboGameplay.RecipeData data) {
         recipes.clear();
         if (data != null) {
-            for (SboGameplay.ShapedRecipe r : data.shaped()) {
+            for (SboGameplay.AssemblyRecipe r : data.assembly()) {
                 recipes.add(new EditableRecipe(r));
             }
         }
         selected.set(0);
-        heldIngredient = null;
     }
 
-    /** Returns null when there are no recipes (so the manifest field stays absent). */
+    /**
+     * Returns null when there are no recipes (so the manifest field stays absent). A recipe still
+     * without ingredients is left out: it would make the item from nothing.
+     */
     public SboGameplay.RecipeData toRecipeData() {
-        if (recipes.isEmpty()) return null;
-        List<SboGameplay.ShapedRecipe> shaped = new ArrayList<>(recipes.size());
-        for (EditableRecipe r : recipes) shaped.add(r.toShaped());
-        return new SboGameplay.RecipeData(shaped);
+        List<SboGameplay.AssemblyRecipe> assembly = new ArrayList<>(recipes.size());
+        for (EditableRecipe r : recipes) {
+            if (!r.ingredients.isEmpty()) assembly.add(r.toAssembly());
+        }
+        return assembly.isEmpty() ? null : new SboGameplay.RecipeData(assembly);
     }
 
     public void render() {
@@ -202,20 +222,16 @@ public class SBORecipeSection implements AutoCloseable {
         ImGui.dummy(0, 6);
 
         if (mortar) {
-            renderGridMortar(r);
+            renderIngredientsMortar(r);
         } else {
-            renderGridFallback(r);
+            renderIngredientsFallback(r);
+        }
+        if (r.ingredients.isEmpty()) {
+            ImGui.textDisabled("A recipe without ingredients is not saved.");
         }
 
         ImGui.dummy(0, 8);
-        renderPalette(mortar);
-        renderHeldBanner();
-
-        // Esc releases the held ingredient (checked last so open popups that
-        // consumed the frame's Escape have already closed themselves).
-        if (heldIngredient != null && ImGui.isKeyPressed(ImGuiKey.Escape)) {
-            heldIngredient = null;
-        }
+        renderPalette(r, mortar);
 
         renderCellContextMenu(r);
         renderPillContextMenu();
@@ -319,20 +335,19 @@ public class SBORecipeSection implements AutoCloseable {
     private static final float SEG_W = 22f;
     private static final float VAL_W = 30f;
     private static final float TB_LABEL_PAD = 10f;
+    private static final float SAFE_W = 100f;
 
     /**
-     * The recipe toolbar as one Mortar strip: segmented [label − value +]
-     * stepper pills for grid size and output count, a hairline divide, then
+     * The recipe toolbar as one Mortar strip: a segmented [label − value +]
+     * stepper pill for the output count, the "Never fails" switch, a hairline divide, then
      * secondary action pills (Copy / Paste / Duplicate / Delete). Wraps onto a
      * second row when the panel is narrow.
      */
     private void renderToolbarMortar(EditableRecipe r) {
         float availW = Math.max(1f, MortarRegion.availWidth());
 
-        float wGroup = stepperGroupWidth("Width");
-        float hGroup = stepperGroupWidth("Height");
         float oGroup = stepperGroupWidth("Output");
-        float steppersW = wGroup + hGroup + oGroup + TB_GAP * 2;
+        float steppersW = oGroup + TB_GAP + SAFE_W;
 
         float copyW = 56f, pasteW = 58f, dupW = 92f, delW = 62f;
         float actionsW = copyW + pasteW + dupW + delW + 6f * 3;
@@ -343,11 +358,11 @@ public class SBORecipeSection implements AutoCloseable {
         toolbarRegion.begin(availW, height);
 
         float x = 0f;
-        x = addStepperGroup("w", x, 0f, "Width", r.width, 1, 3);
-        x += TB_GAP;
-        x = addStepperGroup("h", x, 0f, "Height", r.height, 1, 3);
-        x += TB_GAP;
         x = addStepperGroup("o", x, 0f, "Output", r.outputCount, 1, Integer.MAX_VALUE);
+        x += TB_GAP;
+        toolbarRegion.add("safe", x, 0f, SAFE_W, TB_H, r.alwaysSucceeds,
+                (g, px, py, pw, ph, state) -> paintPill(g, px, py, pw, ph, state, "Never fails"));
+        x += SAFE_W;
 
         float ax;
         float ay;
@@ -363,7 +378,7 @@ public class SBORecipeSection implements AutoCloseable {
             ay = 0f;
         }
 
-        boolean canPaste = RecipeClipboard.hasPattern();
+        boolean canPaste = RecipeClipboard.hasRecipe();
         addActionPill("act.copy", ax, ay, copyW, "Copy", true);
         addActionPill("act.paste", ax + copyW + 6f, ay, pasteW, "Paste", canPaste);
         addActionPill("act.dup", ax + copyW + pasteW + 12f, ay, dupW, "Duplicate", true);
@@ -459,6 +474,8 @@ public class SBORecipeSection implements AutoCloseable {
                         : "Nothing copied yet");
                 case "act.dup" -> ImGui.setTooltip("Add a copy of this recipe");
                 case "act.del" -> ImGui.setTooltip("Delete this recipe");
+                case "safe" -> ImGui.setTooltip("On: crafting this by hand always works.\n"
+                        + "Off: away from a workbench it can fail and use up the ingredients.");
                 case "o.dec", "o.inc" -> ImGui.setTooltip("Output count - Shift+Click steps by 10");
                 default -> { }
             }
@@ -469,19 +486,16 @@ public class SBORecipeSection implements AutoCloseable {
         boolean shift = ImGui.getIO().getKeyShift();
         int step = shift ? 10 : 1;
         switch (clicked) {
-            case "w.dec" -> { if (r.width > 1) { r.width--; onDirty.run(); } }
-            case "w.inc" -> { if (r.width < 3) { r.width++; onDirty.run(); } }
-            case "h.dec" -> { if (r.height > 1) { r.height--; onDirty.run(); } }
-            case "h.inc" -> { if (r.height < 3) { r.height++; onDirty.run(); } }
+            case "safe" -> { r.alwaysSucceeds = !r.alwaysSucceeds; onDirty.run(); }
             case "o.dec" -> {
                 int next = Math.max(1, r.outputCount - step);
                 if (next != r.outputCount) { r.outputCount = next; onDirty.run(); }
             }
             case "o.inc" -> { r.outputCount += step; onDirty.run(); }
-            case "act.copy" -> RecipeClipboard.copyPattern(r.toClip());
+            case "act.copy" -> RecipeClipboard.copyRecipe(r.toClip());
             case "act.paste" -> {
                 if (canPaste) {
-                    r.applyClip(RecipeClipboard.pattern());
+                    r.applyClip(RecipeClipboard.recipe());
                     onDirty.run();
                 }
             }
@@ -497,23 +511,6 @@ public class SBORecipeSection implements AutoCloseable {
 
     /** Plain-ImGui toolbar for when no Skija context exists. */
     private void renderToolbarFallback(EditableRecipe r) {
-        int w = stepper("Width", r.width, 1, 3);
-        if (w != r.width) {
-            r.width = w;
-            onDirty.run();
-        }
-        ImGui.sameLine();
-        ImGui.textDisabled(" x ");
-        ImGui.sameLine();
-        int h = stepper("Height", r.height, 1, 3);
-        if (h != r.height) {
-            r.height = h;
-            onDirty.run();
-        }
-
-        ImGui.sameLine();
-        ImGui.textDisabled("  |  ");
-        ImGui.sameLine();
         ImGui.text("Output");
         ImGui.sameLine();
         ImInt count = new ImInt(r.outputCount);
@@ -525,19 +522,25 @@ public class SBORecipeSection implements AutoCloseable {
         ImGui.popItemWidth();
 
         ImGui.sameLine();
+        if (ImGui.checkbox("Never fails", r.alwaysSucceeds)) {
+            r.alwaysSucceeds = !r.alwaysSucceeds;
+            onDirty.run();
+        }
+
+        ImGui.sameLine();
         ImGui.textDisabled("  |  ");
         ImGui.sameLine();
         if (ImGui.smallButton("Copy")) {
-            RecipeClipboard.copyPattern(r.toClip());
+            RecipeClipboard.copyRecipe(r.toClip());
         }
         if (ImGui.isItemHovered()) {
             ImGui.setTooltip("Copy this whole recipe. Paste it into any SBO's recipe editor.");
         }
         ImGui.sameLine();
-        boolean canPaste = RecipeClipboard.hasPattern();
+        boolean canPaste = RecipeClipboard.hasRecipe();
         if (!canPaste) ImGui.beginDisabled();
         if (ImGui.smallButton("Paste")) {
-            r.applyClip(RecipeClipboard.pattern());
+            r.applyClip(RecipeClipboard.recipe());
             onDirty.run();
         }
         if (!canPaste) ImGui.endDisabled();
@@ -553,54 +556,54 @@ public class SBORecipeSection implements AutoCloseable {
         }
     }
 
-    /** Compact ‹ value › stepper. Returns the (possibly unchanged) new value. */
-    private static int stepper(String id, int value, int min, int max) {
-        ImGui.pushID("stepper_" + id);
-        ImGui.text(id);
-        ImGui.sameLine();
-        if (ImGui.arrowButton("dec", ImGuiDir.Left) && value > min) value--;
-        ImGui.sameLine();
-        ImGui.text(String.valueOf(value));
-        ImGui.sameLine();
-        if (ImGui.arrowButton("inc", ImGuiDir.Right) && value < max) value++;
-        ImGui.popID();
-        return value;
-    }
+    // ---- ingredients (Mortar) -------------------------------------------------
 
-    // ---- pattern grid (Mortar) ----------------------------------------------
+    private static final String INGREDIENTS_HINT =
+            "(click a tile to change it - Shift+Click - or + steps by 10 - right-click for more)";
 
-    private void renderGridMortar(EditableRecipe r) {
-        ImGui.text("Pattern");
+    private void renderIngredientsMortar(EditableRecipe r) {
+        ImGui.text("Ingredients");
         ImGui.sameLine();
-        ImGui.textDisabled("(click a cell to pick - right-click for copy/paste - dim cells grow the grid)");
+        ImGui.textDisabled(INGREDIENTS_HINT);
 
-        float gridW = 3 * CELL + 2 * CELL_GAP;
-        float gridH = 3 * CELL + 2 * CELL_GAP;
+        int tiles = r.ingredients.size() + 1; // the trailing "+" tile
+        int rows = (tiles + PER_ROW - 1) / PER_ROW;
+        int columns = Math.min(PER_ROW, tiles);
+        float gridW = columns * (CELL + CELL_GAP) - CELL_GAP;
+        float gridH = rows * (ROW_H + CELL_GAP) - CELL_GAP;
         float outputX = GRID_PAD + gridW + ARROW_ZONE + 8f;
         float regionW = outputX + CELL + GRID_PAD;
         float regionH = gridH + GRID_PAD * 2;
 
         gridRegion.begin(regionW, regionH);
 
-        for (int row = 0; row < 3; row++) {
-            for (int col = 0; col < 3; col++) {
-                int idx = row * 3 + col;
-                float x = GRID_PAD + col * (CELL + CELL_GAP);
-                float y = GRID_PAD + row * (CELL + CELL_GAP);
-                boolean active = row < r.height && col < r.width;
-                String slot = r.slots[idx] == null ? "" : r.slots[idx];
-                String id = "cell." + idx;
-                boolean previewHeld = heldIngredient != null && id.equals(lastHoveredCell) && active;
-                String held = heldIngredient;
-                gridRegion.add(id, x, y, CELL, CELL,
-                        (g, px, py, pw, ph, state) ->
-                                paintCell(g, px, py, pw, ph, state, slot, active, previewHeld ? held : null));
+        for (int i = 0; i < tiles; i++) {
+            float x = GRID_PAD + (i % PER_ROW) * (CELL + CELL_GAP);
+            float y = GRID_PAD + (float) (i / PER_ROW) * (ROW_H + CELL_GAP);
+            if (i == r.ingredients.size()) {
+                gridRegion.add("cell.add", x, y, CELL, CELL,
+                        (g, px, py, pw, ph, state) -> paintCell(g, px, py, pw, ph, state, ""));
+                break;
             }
+            Entry e = r.ingredients.get(i);
+            String item = e.item;
+            String count = String.valueOf(e.count);
+            boolean canDec = e.count > 1;
+            float cy = y + CELL + 4f;
+            gridRegion.add("cell." + i, x, y, CELL, CELL,
+                    (g, px, py, pw, ph, state) -> paintCell(g, px, py, pw, ph, state, item));
+            gridRegion.add("dec." + i, x, cy, 18f, COUNT_H, (g, px, py, pw, ph, state) ->
+                    paintStepperSegment(g, px, py, pw, ph, state, "−", canDec));
+            gridRegion.add("count." + i, x + 18f, cy, CELL - 36f, COUNT_H, (g, px, py, pw, ph, state) ->
+                    g.text(count, px + pw / 2f, py + ph / 2f, MortarPainter.Align.CENTER,
+                            Weight.MEDIUM, MortarType.CONTROL, g.theme().text));
+            gridRegion.add("inc." + i, x + CELL - 18f, cy, 18f, COUNT_H, (g, px, py, pw, ph, state) ->
+                    paintStepperSegment(g, px, py, pw, ph, state, "+", true));
         }
 
         // Arrow + output tile (decorative — not hit-tested targets we act on).
         float arrowCx = GRID_PAD + gridW + ARROW_ZONE / 2f + 4f;
-        float centerY = GRID_PAD + gridH / 2f;
+        float centerY = GRID_PAD + CELL / 2f;
         String self = selfObjectId.get();
         int outCount = r.outputCount;
         gridRegion.add("deco.arrow", arrowCx - ARROW_ZONE / 2f, centerY - 14f, ARROW_ZONE, 28f,
@@ -610,30 +613,14 @@ public class SBORecipeSection implements AutoCloseable {
         gridRegion.add("deco.out", outputX, centerY - CELL / 2f, CELL, CELL,
                 (g, px, py, pw, ph, state) -> paintOutputTile(g, px, py, pw, ph, self, outCount));
 
-        MortarFrameResult input = gridRegion.render();
-        lastHoveredCell = input.hovered();
-        handleGridInput(r, input);
+        handleIngredientInput(r, gridRegion.render());
         gridRegion.update(ImGui.getIO().getDeltaTime());
     }
 
-    private void paintCell(MortarPainter g, float x, float y, float w, float h, PartState state,
-                           String slot, boolean active, String previewHeld) {
-        float hover = active ? state.hover() : state.hover() * 0.5f;
+    private void paintCell(MortarPainter g, float x, float y, float w, float h, PartState state, String item) {
+        float hover = state.hover();
         float press = state.press();
-        boolean filled = !slot.isEmpty();
-
-        if (!active) {
-            // Outside the recipe's declared size: faint ghost tile. Hovering
-            // hints that clicking grows the grid.
-            int fill = Argb.withAlpha(g.theme().surface, 0.30f + 0.15f * hover);
-            g.fillRoundRect(x, y, w, h, CELL_RADIUS, fill);
-            g.strokeRoundRect(x, y, w, h, CELL_RADIUS, 1f, Argb.withAlpha(g.theme().border, 0.5f));
-            if (hover > 0.05f) {
-                g.text("+", x + w / 2f, y + h / 2f, MortarPainter.Align.CENTER,
-                        Weight.REGULAR, 15f, Argb.withAlpha(g.theme().textFaint, hover));
-            }
-            return;
-        }
+        boolean filled = !item.isEmpty();
 
         float inset = press; // 1px settle when held down
         float bx = x + inset;
@@ -649,42 +636,26 @@ public class SBORecipeSection implements AutoCloseable {
         g.strokeRoundRect(bx, by, bw, bh, CELL_RADIUS, 1f, border);
 
         if (filled) {
-            drawIngredient(g, slot, bx, by, bw, bh, 1f);
-        } else if (previewHeld == null) {
+            drawIngredient(g, item, bx, by, bw, bh);
+        } else {
             g.text("+", bx + bw / 2f, by + bh / 2f, MortarPainter.Align.CENTER,
                     Weight.REGULAR, 16f,
                     Argb.lerp(g.theme().textFaint, g.theme().textDim, hover));
         }
-
-        if (previewHeld != null) {
-            // Ghost of the held ingredient over the hovered cell.
-            drawIngredient(g, previewHeld, bx, by, bw, bh, 0.45f);
-        }
     }
 
     /** Icon (or short-label text when no icon exists) centered in a cell. */
-    private static void drawIngredient(MortarPainter g, String objectId,
-                                       float x, float y, float w, float h, float alpha) {
+    private static void drawIngredient(MortarPainter g, String objectId, float x, float y, float w, float h) {
         Image icon = SBOIngredientIcons.skijaIcon(objectId);
         if (icon != null) {
-            Rect dst = Rect.makeXYWH(x + 8f, y + 8f, w - 16f, h - 16f);
-            if (alpha >= 1f) {
-                g.canvas().drawImageRect(icon, dst);
-            } else {
-                try (Paint p = new Paint()) {
-                    p.setAlphaf(alpha);
-                    g.canvas().drawImageRect(icon, dst, p);
-                }
-            }
+            g.canvas().drawImageRect(icon, Rect.makeXYWH(x + 8f, y + 8f, w - 16f, h - 16f));
         } else {
-            int color = alpha >= 1f ? g.theme().text : Argb.withAlpha(g.theme().text, alpha);
             g.textEllipsized(shortLabel(objectId), x + 5f, y + h / 2f, w - 10f,
-                    Weight.REGULAR, MortarType.CAPTION, color);
+                    Weight.REGULAR, MortarType.CAPTION, g.theme().text);
         }
         if (SBODictionaryIndex.isRef(objectId)) {
             // Dictionary slot: the icon cycles through the members; badge it so it reads as "any".
-            int accent = alpha >= 1f ? g.theme().accent : Argb.withAlpha(g.theme().accent, alpha);
-            g.textEllipsized("#", x + 4f, y + 9f, 12f, Weight.BOLD, MortarType.CAPTION, accent);
+            g.textEllipsized("#", x + 4f, y + 9f, 12f, Weight.BOLD, MortarType.CAPTION, g.theme().accent);
         }
     }
 
@@ -693,7 +664,7 @@ public class SBORecipeSection implements AutoCloseable {
         g.fillRoundRect(x, y, w, h, CELL_RADIUS, Argb.shade(g.theme().surface, 0.04f));
         g.strokeRoundRect(x, y, w, h, CELL_RADIUS, 1.4f, Argb.withAlpha(g.theme().accent, 0.55f));
         if (selfId != null && !selfId.isEmpty()) {
-            drawIngredient(g, selfId, x, y, w, h, 1f);
+            drawIngredient(g, selfId, x, y, w, h);
         }
         if (outputCount > 1) {
             String badge = "x" + outputCount;
@@ -702,177 +673,144 @@ public class SBORecipeSection implements AutoCloseable {
         }
     }
 
-    private void handleGridInput(EditableRecipe r, MortarFrameResult input) {
-        Integer hoveredIdx = cellIndex(input.hovered());
-        if (hoveredIdx != null) {
-            boolean active = isActive(r, hoveredIdx);
-            String slot = r.slots[hoveredIdx] == null ? "" : r.slots[hoveredIdx];
-            if (active && !slot.isEmpty()) {
-                ImGui.setTooltip(SBODictionaryIndex.shared().describe(slot) + "\nCtrl+C copy - Ctrl+V paste - Del clear");
-            } else if (!active) {
-                ImGui.setTooltip("Click to grow the grid to " + (hoveredIdx % 3 + 1)
-                        + "x" + (hoveredIdx / 3 + 1));
-            }
-            if (active) {
-                handleCellKeyboard(r, hoveredIdx, slot);
-            }
-        }
-
-        Integer clickedIdx = cellIndex(input.clicked());
-        if (clickedIdx != null) {
-            handleCellClick(r, clickedIdx);
-        }
-
-        Integer rightIdx = cellIndex(input.rightClicked());
-        if (rightIdx != null && isActive(r, rightIdx)) {
-            contextCellIdx = rightIdx;
+    private void handleIngredientInput(EditableRecipe r, MortarFrameResult input) {
+        boolean overAdd = "cell.add".equals(input.hovered());
+        int hovered = index(input.hovered(), "cell.");
+        int right = index(input.rightClicked(), "cell.");
+        if (hovered >= 0) showIngredientTooltip(r.ingredients.get(hovered));
+        if (right >= 0) {
+            contextCellIdx = right;
             ImGui.openPopup(CELL_CTX_POPUP);
         }
+
+        String clicked = input.clicked();
+        int step = ImGui.getIO().getKeyShift() ? 10 : 1;
+        int dec = index(clicked, "dec.");
+        int inc = index(clicked, "inc.");
+        int cell = index(clicked, "cell.");
+        if (dec >= 0) {
+            changeCount(r, dec, -step);
+        } else if (inc >= 0) {
+            changeCount(r, inc, step);
+        } else if (cell >= 0) {
+            openPickerFor(r, cell);
+        } else if ("cell.add".equals(clicked)) {
+            openPickerFor(r, r.ingredients.size());
+        }
+        // Last: the keys can remove or merge a row, which moves the indices above.
+        if (hovered >= 0 || overAdd) handleCellKeyboard(r, overAdd ? r.ingredients.size() : hovered);
     }
 
-    private void handleCellKeyboard(EditableRecipe r, int idx, String slot) {
+    private static void showIngredientTooltip(Entry e) {
+        ImGui.setTooltip(SBODictionaryIndex.shared().describe(e.item)
+                + "\nCtrl+C copy - Ctrl+V paste - Del remove");
+    }
+
+    /** Keys for the hovered tile; {@code idx == ingredients.size()} is the "+" tile. */
+    private void handleCellKeyboard(EditableRecipe r, int idx) {
+        boolean filled = idx < r.ingredients.size();
         boolean ctrl = ImGui.getIO().getKeyCtrl();
-        if (ctrl && ImGui.isKeyPressed(ImGuiKey.C) && !slot.isEmpty()) {
-            RecipeClipboard.copyIngredient(slot);
+        if (ctrl && filled && ImGui.isKeyPressed(ImGuiKey.C)) {
+            RecipeClipboard.copyIngredient(r.ingredients.get(idx).item);
         }
         if (ctrl && ImGui.isKeyPressed(ImGuiKey.V) && RecipeClipboard.hasIngredient()) {
-            setCell(r, idx, RecipeClipboard.ingredient());
+            putIngredient(r, idx, RecipeClipboard.ingredient());
+        } else if (filled && (ImGui.isKeyPressed(ImGuiKey.Delete) || ImGui.isKeyPressed(ImGuiKey.Backspace))) {
+            removeIngredient(r, idx);
         }
-        if (ImGui.isKeyPressed(ImGuiKey.Delete) || ImGui.isKeyPressed(ImGuiKey.Backspace)) {
-            if (!slot.isEmpty()) setCell(r, idx, "");
-        }
-    }
-
-    private void handleCellClick(EditableRecipe r, int idx) {
-        int col = idx % 3;
-        int row = idx / 3;
-        if (!isActive(r, idx)) {
-            // Grow the recipe to include the clicked cell.
-            r.width = Math.max(r.width, col + 1);
-            r.height = Math.max(r.height, row + 1);
-            onDirty.run();
-            return;
-        }
-        if (heldIngredient != null) {
-            setCell(r, idx, heldIngredient);
-            return;
-        }
-        if (ImGui.getIO().getKeyCtrl() && RecipeClipboard.hasIngredient()) {
-            setCell(r, idx, RecipeClipboard.ingredient());
-            return;
-        }
-        openPickerFor(r, idx);
     }
 
     private void openPickerFor(EditableRecipe r, int idx) {
-        picker.open(picked -> {
-            r.slots[idx] = picked;
-            onDirty.run();
-        });
+        picker.open(picked -> putIngredient(r, idx, picked));
     }
 
-    private void setCell(EditableRecipe r, int idx, String objectId) {
-        String value = objectId == null ? "" : objectId;
-        if (value.equals(r.slots[idx])) return;
-        r.slots[idx] = value;
-        if (!value.isEmpty()) IngredientMru.shared().touch(value);
+    /** Puts {@code objectId} on tile {@code idx}, or adds one of it when that is the "+" tile. */
+    private void putIngredient(EditableRecipe r, int idx, String objectId) {
+        if (objectId == null || objectId.isBlank()) return;
+        if (idx < r.ingredients.size()) {
+            r.replace(idx, objectId);
+        } else {
+            r.add(objectId, 1);
+        }
+        IngredientMru.shared().touch(objectId);
         onDirty.run();
     }
 
-    private static boolean isActive(EditableRecipe r, int idx) {
-        return (idx / 3) < r.height && (idx % 3) < r.width;
+    private void changeCount(EditableRecipe r, int idx, int by) {
+        Entry e = r.ingredients.get(idx);
+        int next = Math.max(1, e.count + by);
+        if (next == e.count) return;
+        e.count = next;
+        onDirty.run();
     }
 
-    /** "cell.4" -> 4; null for any other (or null) part id. */
-    private static Integer cellIndex(String partId) {
-        if (partId == null || !partId.startsWith("cell.")) return null;
+    private void removeIngredient(EditableRecipe r, int idx) {
+        r.ingredients.remove(idx);
+        onDirty.run();
+    }
+
+    /** "cell.4" with prefix "cell." -> 4; -1 for any other (or null) part id. */
+    private static int index(String partId, String prefix) {
+        if (partId == null || !partId.startsWith(prefix)) return -1;
         try {
-            return Integer.parseInt(partId.substring(5));
+            return Integer.parseInt(partId.substring(prefix.length()));
         } catch (NumberFormatException e) {
-            return null;
+            return -1;
         }
     }
 
-    // ---- pattern grid (ImGui fallback) ---------------------------------------
+    // ---- ingredients (ImGui fallback) ------------------------------------------
 
-    private void renderGridFallback(EditableRecipe r) {
-        ImGui.text("Pattern");
-        ImGui.sameLine();
-        ImGui.textDisabled("(click a cell to pick - right-click for copy/paste - dim cells grow the grid)");
+    private void renderIngredientsFallback(EditableRecipe r) {
+        ImGui.text("Ingredients");
         ImGui.dummy(0, 4);
-
-        imgui.ImGui.pushStyleVar(imgui.flag.ImGuiStyleVar.ItemSpacing, CELL_GAP, CELL_GAP);
-        imgui.ImGui.pushStyleVar(imgui.flag.ImGuiStyleVar.FrameRounding, 6.0f);
-        for (int row = 0; row < 3; row++) {
-            for (int col = 0; col < 3; col++) {
-                int idx = row * 3 + col;
-                boolean active = isActive(r, idx);
-                String slot = r.slots[idx] == null ? "" : r.slots[idx];
-
-                ImGui.pushID("cell_" + idx);
-                boolean clicked;
-                if (!active) {
-                    ImGui.pushStyleVar(imgui.flag.ImGuiStyleVar.Alpha, 0.35f);
-                    clicked = ImGui.button("##inactive", CELL, CELL);
-                    ImGui.popStyleVar();
-                    if (ImGui.isItemHovered()) {
-                        ImGui.setTooltip("Click to grow the grid to " + (col + 1) + "x" + (row + 1));
-                    }
-                } else {
-                    int icon = slot.isEmpty() ? 0 : SBOIngredientIcons.glIcon(slot);
-                    if (icon > 0) {
-                        clicked = ImGui.imageButton("##cimg", icon, CELL - 12, CELL - 12);
-                    } else {
-                        clicked = ImGui.button(slot.isEmpty() ? "+" : shortLabel(slot), CELL, CELL);
-                    }
-                    if (ImGui.isItemHovered() && !slot.isEmpty()) {
-                        ImGui.setTooltip(SBODictionaryIndex.shared().describe(slot) + "\nCtrl+C copy - Ctrl+V paste - Del clear");
-                    }
-                    if (ImGui.isItemHovered()) {
-                        handleCellKeyboard(r, idx, slot);
-                    }
-                    if (ImGui.isItemClicked(1)) {
-                        contextCellIdx = idx;
-                        ImGui.openPopup(CELL_CTX_POPUP);
-                    }
-                }
-                if (clicked) {
-                    handleCellClick(r, idx);
-                }
-                ImGui.popID();
-                if (col < 2) ImGui.sameLine();
+        int remove = -1;
+        for (int i = 0; i < r.ingredients.size(); i++) {
+            Entry e = r.ingredients.get(i);
+            ImGui.pushID("ingredient_" + i);
+            int icon = SBOIngredientIcons.glIcon(e.item);
+            boolean clicked = icon > 0
+                    ? ImGui.imageButton("##icon", icon, 24, 24)
+                    : ImGui.button(shortLabel(e.item));
+            if (ImGui.isItemHovered()) showIngredientTooltip(e);
+            if (ImGui.isItemClicked(1)) {
+                contextCellIdx = i;
+                openCellMenu = true;
             }
-            if (row == 1) {
-                // Arrow + output hint on the middle row.
-                ImGui.sameLine();
-                ImGui.text("  ->  ");
-                ImGui.sameLine();
-                String self = selfObjectId.get();
-                int outIcon = self.isEmpty() ? 0 : SBOIngredientIcons.glIcon(self);
-                if (outIcon > 0) {
-                    ImGui.image(outIcon, CELL - 12, CELL - 12);
-                    ImGui.sameLine();
-                }
-                ImGui.text("x" + r.outputCount);
-            }
+            if (clicked) openPickerFor(r, i);
+            ImGui.sameLine();
+            ImInt count = new ImInt(e.count);
+            ImGui.pushItemWidth(84);
+            if (ImGui.inputInt("##count", count)) changeCount(r, i, count.get() - e.count);
+            ImGui.popItemWidth();
+            ImGui.sameLine();
+            ImGui.text(shortLabel(e.item));
+            ImGui.sameLine();
+            if (ImGui.smallButton("Remove")) remove = i;
+            ImGui.popID();
         }
-        imgui.ImGui.popStyleVar(2);
+        if (remove >= 0) removeIngredient(r, remove);
+        if (ImGui.button("+ Add Ingredient")) openPickerFor(r, r.ingredients.size());
+        if (openCellMenu) {
+            openCellMenu = false;
+            ImGui.openPopup(CELL_CTX_POPUP); // outside pushID, where the menu looks for it
+        }
     }
 
     // ---- recent-ingredients palette ------------------------------------------
 
-    private void renderPalette(boolean mortar) {
+    private void renderPalette(EditableRecipe r, boolean mortar) {
         List<String> recents = IngredientMru.shared().list();
         ImGui.text("Recent ingredients");
         ImGui.sameLine();
-        ImGui.textDisabled("(click a chip to hold it, then click cells to place)");
+        ImGui.textDisabled("(click one to add it)");
         if (recents.isEmpty()) {
             ImGui.textDisabled("Pick ingredients to build your palette.");
             return;
         }
 
         if (!mortar) {
-            renderPaletteFallback(recents);
+            renderPaletteFallback(r, recents);
             return;
         }
 
@@ -884,8 +822,7 @@ public class SBORecipeSection implements AutoCloseable {
         for (int i = 0; i < count; i++) {
             String id = recents.get(i);
             float x = i * (CHIP_W + CHIP_GAP);
-            boolean held = id.equals(heldIngredient);
-            paletteRegion.add("chip." + i, x, 0f, CHIP_W, CHIP_H, held,
+            paletteRegion.add("chip." + i, x, 0f, CHIP_W, CHIP_H,
                     (g, px, py, pw, ph, state) -> paintChip(g, px, py, pw, ph, state, id));
         }
         MortarFrameResult input = paletteRegion.render();
@@ -897,10 +834,7 @@ public class SBORecipeSection implements AutoCloseable {
         String clicked = input.clicked();
         if (clicked != null && clicked.startsWith("chip.")) {
             int i = Integer.parseInt(clicked.substring(5));
-            if (i < count) {
-                String id = recents.get(i);
-                heldIngredient = id.equals(heldIngredient) ? null : id;
-            }
+            if (i < count) putIngredient(r, r.ingredients.size(), recents.get(i));
         }
         paletteRegion.update(ImGui.getIO().getDeltaTime());
     }
@@ -926,45 +860,27 @@ public class SBORecipeSection implements AutoCloseable {
                 Weight.REGULAR, MortarType.CAPTION, Argb.lerp(g.theme().textDim, g.theme().text, Math.max(hover, sel)));
     }
 
-    private void renderPaletteFallback(List<String> recents) {
+    private void renderPaletteFallback(EditableRecipe r, List<String> recents) {
         ImGui.pushStyleVar(imgui.flag.ImGuiStyleVar.ItemSpacing, 4, 4);
         float avail = ImGui.getContentRegionAvailX();
         float used = 0;
+        String added = null; // applied after the loop: adding reorders the list being drawn
         for (int i = 0; i < recents.size(); i++) {
             String id = recents.get(i);
             if (used + 34 > avail && used > 0) break;
             if (i > 0) ImGui.sameLine();
             used += 34;
             ImGui.pushID("pal_" + i);
-            boolean held = id.equals(heldIngredient);
             int icon = SBOIngredientIcons.glIcon(id);
             boolean clicked = icon > 0
                     ? ImGui.imageButton("##pimg", icon, 24, 24)
                     : ImGui.button(shortLabel(id).substring(0, 1).toUpperCase(), 30, 30);
-            if (ImGui.isItemHovered()) ImGui.setTooltip(id + (held ? " (held)" : ""));
-            if (clicked) heldIngredient = held ? null : id;
+            if (ImGui.isItemHovered()) ImGui.setTooltip(id);
+            if (clicked) added = id;
             ImGui.popID();
         }
         ImGui.popStyleVar();
-    }
-
-    private void renderHeldBanner() {
-        if (heldIngredient == null) return;
-        ImGui.dummy(0, 2);
-        ImGui.text("Holding:");
-        ImGui.sameLine();
-        int icon = SBOIngredientIcons.glIcon(heldIngredient);
-        if (icon > 0) {
-            ImGui.image(icon, 16, 16);
-            ImGui.sameLine();
-        }
-        ImGui.text(heldIngredient);
-        ImGui.sameLine();
-        ImGui.textDisabled(" - click cells to place, Esc to release ");
-        ImGui.sameLine();
-        if (ImGui.smallButton("Release")) {
-            heldIngredient = null;
-        }
+        if (added != null) putIngredient(r, r.ingredients.size(), added);
     }
 
     // ---- context menus --------------------------------------------------------
@@ -972,33 +888,28 @@ public class SBORecipeSection implements AutoCloseable {
     private void renderCellContextMenu(EditableRecipe r) {
         if (!ImGui.beginPopup(CELL_CTX_POPUP)) return;
         int idx = contextCellIdx;
-        if (idx < 0 || idx > 8) {
+        if (idx < 0 || idx >= r.ingredients.size()) {
             ImGui.endPopup();
             return;
         }
-        String slot = r.slots[idx] == null ? "" : r.slots[idx];
-        boolean filled = !slot.isEmpty();
-
         if (ImGui.menuItem("Pick ingredient...")) {
             openPickerFor(r, idx);
         }
-        if (ImGui.menuItem("Copy", "Ctrl+C", false, filled)) {
-            RecipeClipboard.copyIngredient(slot);
+        if (ImGui.menuItem("Copy", "Ctrl+C")) {
+            RecipeClipboard.copyIngredient(r.ingredients.get(idx).item);
         }
         String pasteLabel = RecipeClipboard.hasIngredient()
                 ? "Paste " + shortLabel(RecipeClipboard.ingredient())
                 : "Paste";
-        if (ImGui.menuItem(pasteLabel, "Ctrl+V", false, RecipeClipboard.hasIngredient())) {
-            setCell(r, idx, RecipeClipboard.ingredient());
-        }
-        if (ImGui.menuItem("Hold for painting", null, false, filled)) {
-            heldIngredient = slot;
-        }
+        boolean paste = ImGui.menuItem(pasteLabel, "Ctrl+V", false, RecipeClipboard.hasIngredient());
         ImGui.separator();
-        if (ImGui.menuItem("Clear", "Del", false, filled)) {
-            setCell(r, idx, "");
-        }
+        boolean remove = ImGui.menuItem("Remove", "Del");
         ImGui.endPopup();
+        if (paste) {
+            putIngredient(r, idx, RecipeClipboard.ingredient());
+        } else if (remove) {
+            removeIngredient(r, idx);
+        }
     }
 
     private void renderPillContextMenu() {
@@ -1014,7 +925,7 @@ public class SBORecipeSection implements AutoCloseable {
             onDirty.run();
         }
         if (ImGui.menuItem("Copy recipe")) {
-            RecipeClipboard.copyPattern(recipes.get(idx).toClip());
+            RecipeClipboard.copyRecipe(recipes.get(idx).toClip());
         }
         ImGui.separator();
         if (ImGui.menuItem("Delete")) {
@@ -1050,7 +961,6 @@ public class SBORecipeSection implements AutoCloseable {
     public void clear(Consumer<Void> ack) {
         recipes.clear();
         selected.set(0);
-        heldIngredient = null;
         if (ack != null) ack.accept(null);
     }
 

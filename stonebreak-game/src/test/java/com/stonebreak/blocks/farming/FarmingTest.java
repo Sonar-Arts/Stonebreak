@@ -10,6 +10,7 @@ import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.waterSystem.WorldFlowWorld;
 import com.stonebreak.crafting.CraftingManager;
 import com.stonebreak.crafting.RecipeLoader;
+import com.stonebreak.crafting.ShippedRecipesTest;
 import com.stonebreak.format.sbo.SBOParser;
 import com.stonebreak.items.Item;
 import com.stonebreak.items.ItemStack;
@@ -358,16 +359,11 @@ class FarmingTest {
     void hoesAreCrafted() {
         CraftingManager crafting = new CraftingManager();
         RecipeLoader.loadFromSBOs(crafting);
-        assertEquals(ItemType.WOODEN_HOE, craftHoe(crafting, BlockType.PINE_WOOD_PLANKS));
-        assertEquals(ItemType.STONE_HOE, craftHoe(crafting, BlockType.COBBLESTONE));
-    }
-
-    private static Item craftHoe(CraftingManager crafting, Item head) {
-        ItemStack h = new ItemStack(head, 1), stick = new ItemStack(ItemType.getByObjectId("stonebreak:stick"), 1);
-        ItemStack out = crafting.craftItem(Arrays.asList(Arrays.asList(h, h, null), Arrays.asList(null, stick, null),
-                Arrays.asList(null, stick, null)));
-        assertNotNull(out, head.toString());
-        return out.getItem();
+        for (Map.Entry<ItemType, Item> hoe : Map.<ItemType, Item>of(ItemType.WOODEN_HOE, BlockType.PINE_WOOD_PLANKS,
+                ItemType.STONE_HOE, BlockType.COBBLESTONE).entrySet()) {
+            assertTrue(ShippedRecipesTest.madeFrom(ShippedRecipesTest.making(crafting, hoe.getKey()),
+                    new ItemStack(hoe.getValue(), 2), new ItemStack(ItemType.STICK, 2)), hoe.getKey().getName());
+        }
     }
 
     @Test

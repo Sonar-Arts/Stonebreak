@@ -29,7 +29,6 @@ import java.util.function.Supplier;
  *       (Skia only, the game's player; {@code params.classId})</li>
  *   <li>{@value IntroVideoProvider#ID} v{@value IntroVideoProvider#VERSION}: the startup intro's pre-rendered
  *       film (Skia only, the game's {@code IntroVideo}; black without a game)</li>
- *   <li>{@value ElmFillProvider#ID} v{@value ElmFillProvider#VERSION}: the recipe book's elm-wood pane (Skia only)</li>
  *   <li>{@value TerrainMapProvider#ID} v{@value TerrainMapProvider#VERSION}: the terrain mapper's live map (Skia only)</li>
  *   <li>{@value AbilityIconProvider#ID} v{@value AbilityIconProvider#VERSION}: a class or ability icon (Skia only)</li>
  *   <li>{@value WoodPanelProvider#ID} v{@value WoodPanelProvider#VERSION}: character creation's wood panel (Skia only)</li>
@@ -60,7 +59,6 @@ public final class GameDrawProviders implements AutoCloseable {
         Map.entry(ClassGaugeProvider.ID, ClassGaugeProvider.VERSION),
         Map.entry(IntroVideoProvider.ID, IntroVideoProvider.VERSION),
         Map.entry(ChatEmojiProvider.ID, ChatEmojiProvider.VERSION),
-        Map.entry(ElmFillProvider.ID, ElmFillProvider.VERSION),
         Map.entry(TerrainMapProvider.ID, TerrainMapProvider.VERSION),
         Map.entry(AbilityIconProvider.ID, AbilityIconProvider.VERSION),
         Map.entry(WoodPanelProvider.ID, WoodPanelProvider.VERSION),
@@ -97,7 +95,6 @@ public final class GameDrawProviders implements AutoCloseable {
         map.put(ClassGaugeProvider.ID, new ClassGaugeProvider(player, typeface));
         map.put(IntroVideoProvider.ID, new IntroVideoProvider(IntroVideoProvider::gameVideo));
         map.put(ChatEmojiProvider.ID, new ChatEmojiProvider());
-        map.put(ElmFillProvider.ID, new ElmFillProvider());
         map.put(TerrainMapProvider.ID, new TerrainMapProvider(TerrainMapProvider::gameState, typeface));
         map.put(AbilityIconProvider.ID, new AbilityIconProvider());
         map.put(WoodPanelProvider.ID, new WoodPanelProvider());
@@ -167,7 +164,6 @@ public final class GameDrawProviders implements AutoCloseable {
             Map.entry(ClassGaugeProvider.ID, new ClassGaugeProvider(() -> null, () -> null)),
             Map.entry(IntroVideoProvider.ID, new IntroVideoProvider(() -> null)),
             Map.entry(ChatEmojiProvider.ID, new ChatEmojiProvider()),
-            Map.entry(ElmFillProvider.ID, new ElmFillProvider()),
             Map.entry(TerrainMapProvider.ID, new TerrainMapProvider(() -> null, () -> null)),
             Map.entry(AbilityIconProvider.ID, new AbilityIconProvider()),
             Map.entry(WoodPanelProvider.ID, new WoodPanelProvider()),

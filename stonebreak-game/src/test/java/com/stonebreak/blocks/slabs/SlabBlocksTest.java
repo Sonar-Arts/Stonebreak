@@ -7,7 +7,9 @@ import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.SboFacing;
 import com.stonebreak.blocks.stairs.StairShape;
 import com.stonebreak.crafting.CraftingManager;
+import com.stonebreak.crafting.Recipe;
 import com.stonebreak.crafting.RecipeLoader;
+import com.stonebreak.crafting.ShippedRecipesTest;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.world.TestWorld;
@@ -67,32 +69,13 @@ class SlabBlocksTest {
     }
 
     @Test
-    void aRowCraftsTheSlabAndAColumnTheWall() {
+    void threeBlocksMakeSixSlabsOrWallsOrFourCornerWalls() {
         FAMILIES.forEach((family, source) -> {
-            ItemStack one = new ItemStack(block(source), 1);
-            ItemStack row = crafting.craftItem(List.of(List.of(one, one, one)));
-            ItemStack column = crafting.craftItem(List.of(List.of(one), List.of(one), List.of(one)));
-            assertNotNull(row, "a row of " + source + " crafts nothing");
-            assertNotNull(column, "a column of " + source + " crafts nothing");
-            assertEquals(block(family + "_slab"), row.getItem());
-            assertEquals(block(family + "_wall"), column.getItem());
-            assertEquals(6, row.getCount());
-            assertEquals(6, column.getCount());
-        });
-    }
-
-    @Test
-    void anLOfThreeCraftsFourCornerWallsWhicheverWayItPoints() {
-        FAMILIES.forEach((family, source) -> {
-            ItemStack one = new ItemStack(block(source), 1);
-            for (int empty = 0; empty < 4; empty++) {
-                ItemStack[] grid = {one, one, one, one};
-                grid[empty] = null;
-                ItemStack out = crafting.craftItem(List.of(java.util.Arrays.asList(grid[0], grid[1]),
-                        java.util.Arrays.asList(grid[2], grid[3])));
-                assertNotNull(out, "an L of " + source + " open at " + empty + " crafts nothing");
-                assertEquals(block(family + "_corner_wall"), out.getItem());
-                assertEquals(4, out.getCount());
+            for (Map.Entry<String, Integer> out : Map.of("_slab", 6, "_wall", 6, "_corner_wall", 4).entrySet()) {
+                Recipe r = ShippedRecipesTest.making(crafting, block(family + out.getKey()));
+                assertTrue(ShippedRecipesTest.madeFrom(r, new ItemStack(block(source), 3)), r.toString());
+                assertFalse(ShippedRecipesTest.madeFrom(r, new ItemStack(block(source), 2)), r.toString());
+                assertEquals(out.getValue(), r.getOutput().getCount(), r.toString());
             }
         });
     }

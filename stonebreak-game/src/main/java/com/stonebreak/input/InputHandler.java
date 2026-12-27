@@ -11,9 +11,7 @@ import com.stonebreak.player.Player;
 import com.stonebreak.ui.characterScreen.CharacterScreen;
 import com.stonebreak.ui.chat.ChatSystem;
 import com.stonebreak.ui.inventoryScreen.InventoryScreen;
-import com.stonebreak.ui.recipeScreen.RecipeScreen;
 import com.stonebreak.ui.runtime.GameUiInput;
-import com.stonebreak.ui.workbench.WorkbenchScreen;
 
 import static org.lwjgl.glfw.GLFW.GLFW_PRESS;
 import static org.lwjgl.glfw.GLFW.GLFW_REPEAT;
@@ -25,7 +23,7 @@ import static org.lwjgl.glfw.GLFW.GLFW_REPEAT;
  *
  * Collaborators (all package-private, in this package):
  * <ul>
- *   <li>engine {@link InputState} — button/cursor/scroll state</li>
+ *   <li>engine {@link InputState} — button/cursor state</li>
  *   <li>engine {@link KeyEdges} — polled key edge detection, masked by open UI documents (#288)</li>
  *   <li>engine {@link ActionKeys} over {@link GameplayAction} — the gameplay keys as actions (#96)</li>
  *   <li>{@link UiToggleKeyHandler} — Escape/E/C/T/Q UI toggles</li>
@@ -99,18 +97,9 @@ public class InputHandler {
             uiToggleKeys.pollItemDrop();
             debugKeys.poll();
 
-            // The in-game screens' documents take their own pointer input (#298-#301).
-            Game game = Game.getInstance();
-            GameState state = game.getState();
-
-            RecipeScreen recipeScreen = game.getRecipeBookScreen();
-            if (state == GameState.RECIPE_BOOK_UI && recipeScreen != null && recipeScreen.isVisible()) {
-                recipeScreen.handleInput();
-                return;
-            }
-
-            // Movement and world actions only while actually playing.
-            if (state == GameState.PLAYING) {
+            // Movement and world actions only while actually playing: the in-game screens' documents take
+            // their own pointer input (#298-#301).
+            if (Game.getInstance().getState() == GameState.PLAYING) {
                 gameplayKeys.processPlaying(player);
             }
         } catch (Exception e) {
@@ -128,9 +117,6 @@ public class InputHandler {
 
     /** GLFW scroll callback receiver: chat/screen scrolling first, else hotbar cycling. */
     public void handleScroll(double yOffset) {
-        // Stored for UI screens that consume scroll via getAndResetScrollY (recipe book).
-        mouse.setScroll(yOffset);
-
         Game game = Game.getInstance();
         ChatSystem chatSystem = game.getChatSystem();
         if (chatSystem != null && chatSystem.isOpen()) {
@@ -138,18 +124,10 @@ public class InputHandler {
             return;
         }
 
-        RecipeScreen recipeScreen = game.getRecipeBookScreen();
-        if (recipeScreen != null && recipeScreen.isVisible()) {
-            return; // its document takes the wheel; RecipeScreen drops the stored value
-        }
-        // An open inventory, crafting table or character sheet keeps the hotbar from cycling (the
+        // An open inventory or character sheet keeps the hotbar from cycling (the
         // character sheet's document takes the wheel).
         InventoryScreen inventoryScreen = game.getInventoryScreen();
         if (inventoryScreen != null && inventoryScreen.isVisible()) {
-            return;
-        }
-        WorkbenchScreen workbenchScreen = game.getWorkbenchScreen();
-        if (workbenchScreen != null && workbenchScreen.isVisible()) {
             return;
         }
         CharacterScreen characterScreen = game.getCharacterScreen();
@@ -161,11 +139,6 @@ public class InputHandler {
             return;
         }
         hotbar.cycle(yOffset);
-        mouse.resetScroll(); // consumed by hotbar selection
-    }
-
-    public double getAndResetScrollY() {
-        return mouse.getAndResetScroll();
     }
 
     /** Updates the UI-space cursor position (called from Main's cursor callback). */
@@ -190,36 +163,23 @@ public class InputHandler {
 
     // ── Key/char callback routing ────────────────────────────────────────
 
-    /** Routes character input to whichever text consumer is active (chat, recipe search). */
+    /** Routes character input to whichever text consumer is active (chat). */
     public void handleCharacterInput(char character) {
         Game game = Game.getInstance();
 
         ChatSystem chatSystem = game.getChatSystem();
         if (chatSystem != null && chatSystem.isOpen()) {
             chatSystem.handleCharInput(character);
-            return;
-        }
-
-        RecipeScreen recipeScreen = game.getRecipeBookScreen();
-        if (recipeScreen != null && recipeScreen.isVisible() && game.getState() == GameState.RECIPE_BOOK_UI) {
-            recipeScreen.handleCharacterInput(character);
         }
     }
 
-    /** Routes key events to whichever text consumer is active (chat, recipe search). */
+    /** Routes key events to whichever text consumer is active (chat). */
     public void handleKeyInput(int key, int action, int mods) {
         Game game = Game.getInstance();
 
         ChatSystem chatSystem = game.getChatSystem();
         if (chatSystem != null && chatSystem.isOpen()) {
             chatRouter.handleKeyInput(chatSystem, key, action);
-            return; // chat blocks all other key processing
-        }
-
-        RecipeScreen recipeScreen = game.getRecipeBookScreen();
-        if (recipeScreen != null && recipeScreen.isVisible() && game.getState() == GameState.RECIPE_BOOK_UI
-                && (action == GLFW_PRESS || action == GLFW_REPEAT)) {
-            recipeScreen.handleKeyInput(key, action);
         }
     }
 }

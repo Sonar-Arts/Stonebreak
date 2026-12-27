@@ -2,6 +2,7 @@ package com.stonebreak.network.client;
 
 import com.stonebreak.core.Game;
 import com.stonebreak.items.ItemStackStateCodec;
+import com.stonebreak.items.Inventory.EquipmentSlot;
 import com.stonebreak.player.Player;
 import com.stonebreak.world.World;
 import org.junit.jupiter.api.Test;
@@ -15,19 +16,22 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 /**
- * InventorySyncS2C application (issue #334): the server's payload is exactly 42 tokens
- * (36 slots + carried + 4 craft-grid + selected hotbar slot + held id), so the
+ * InventorySyncS2C application (issue #334): the server's payload is {@link #FULL} tokens
+ * (36 slots + carried + 10 worn + selected hotbar slot + held id), so the
  * selected-slot token must apply at that length — an off-by-one guard silently dropped
  * the server's authoritative selection.
  */
 class InventorySyncApplierTest {
 
-    /** Encodes an {@code n}-token payload; {@code selectedToken} sits at index 41. */
+    /** 36 slots, the cursor, 10 equipment slots, then the selected slot. */
+    private static final int SELECTED = 47, FULL = 48;
+
+    /** Encodes an {@code n}-token payload; {@code selectedToken} sits at {@link #SELECTED}. */
     private static String payload(int n, String selectedToken) {
         String[] parts = new String[n];
         Arrays.fill(parts, ItemStackStateCodec.encode(ItemStackStateCodec.empty()));
-        if (n == 42) {
-            parts[41] = selectedToken;
+        if (n == FULL) {
+            parts[SELECTED] = selectedToken;
         }
         return String.join("|", parts);
     }
@@ -39,20 +43,20 @@ class InventorySyncApplierTest {
             globals.when(Game::getInstance).thenReturn(mock(Game.class));
 
             Player player = new Player(world);
-            InventorySyncApplier.apply(player, payload(42, "5"));
+            InventorySyncApplier.apply(player, payload(FULL, "5"));
             assertEquals(5, player.getInventory().getSelectedHotbarSlotIndex());
         }
     }
 
     @Test
     void selectedSlotNeedsTheFullPayload() {
-        // 41 tokens = no selected-slot token; the mirror keeps its own selection.
+        // One token short = no selected-slot token; the mirror keeps its own selection.
         World world = mock(World.class);
         try (MockedStatic<Game> globals = mockStatic(Game.class)) {
             globals.when(Game::getInstance).thenReturn(mock(Game.class));
 
             Player player = new Player(world);
-            InventorySyncApplier.apply(player, payload(41, "5"));
+            InventorySyncApplier.apply(player, payload(FULL - 1, "5"));
             assertEquals(0, player.getInventory().getSelectedHotbarSlotIndex());
         }
     }
@@ -64,60 +68,37 @@ class InventorySyncApplierTest {
             globals.when(Game::getInstance).thenReturn(mock(Game.class));
 
             Player player = new Player(world);
-            InventorySyncApplier.apply(player, payload(42, "9"));
+            InventorySyncApplier.apply(player, payload(FULL, "9"));
             assertEquals(0, player.getInventory().getSelectedHotbarSlotIndex());
         }
     }
 
-    /**
-     * PR #410 review: a sync that rewrites the inventory's 2×2 grid must recompute the craft
-     * output, or the stale output of the predicted grid stays clickable (a ghost craft).
-     */
     @Test
-    void aSyncedCraftGridRecomputesTheOutput() {
-        World world = mock(World.class);
-        com.stonebreak.crafting.CraftingManager recipes = new com.stonebreak.crafting.CraftingManager();
-        recipes.registerRecipe(new com.stonebreak.crafting.Recipe("planks",
-                java.util.List.of(java.util.List.of(new com.stonebreak.items.ItemStack(
-                        com.stonebreak.blocks.BlockType.WOOD, 1))),
-                new com.stonebreak.items.ItemStack(com.stonebreak.blocks.BlockType.WOOD_PLANKS, 4)));
+    void whatIsWornComesFromTheServer() {
         try (MockedStatic<Game> globals = mockStatic(Game.class)) {
-            Game game = mock(Game.class);
-            globals.when(Game::getInstance).thenReturn(game);
-            Player player = new Player(world);
-            var grid = new com.stonebreak.ui.inventoryScreen.core.InventoryCraftingManager(recipes);
-            var input = new com.stonebreak.ui.inventoryScreen.core.InventoryInputManager(null,
-                    player.getInventory(),
-                    new com.stonebreak.ui.inventoryScreen.core.InventorySlotManager(player.getInventory(), grid),
-                    grid);
-            var screen = mock(com.stonebreak.ui.inventoryScreen.InventoryScreen.class);
-            when(screen.isVisible()).thenReturn(true);
-            when(screen.getSlotInput()).thenReturn(input);
-            when(game.getInventoryScreen()).thenReturn(screen);
+            globals.when(Game::getInstance).thenReturn(mock(Game.class));
+            Player player = new Player(mock(World.class));
+            var worn = new com.stonebreak.items.ItemStack(com.stonebreak.items.ItemType.TINKERING_TOOLS, 1);
+            String[] parts = payload(FULL, "0").split("\\|", -1);
+            parts[37 + EquipmentSlot.TRINKET_2.ordinal()] = ItemStackStateCodec.encode(worn);
 
-            // the prediction: wood in the grid shows planks
-            grid.getCraftingInputSlots()[0] = new com.stonebreak.items.ItemStack(
-                    com.stonebreak.blocks.BlockType.WOOD, 1);
-            grid.updateCraftingOutput();
-            assertEquals(com.stonebreak.blocks.BlockType.WOOD_PLANKS.getId(),
-                    grid.getCraftingOutputSlot().getBlockTypeId());
+            InventorySyncApplier.apply(player, String.join("|", parts));
+            assertEquals(worn.getItem(), player.getInventory().getEquipment(EquipmentSlot.TRINKET_2).getItem());
+            assertEquals(true, player.getInventory().getEquipment(EquipmentSlot.TRINKET_1).isEmpty());
 
-            // the server says the grid is empty
-            InventorySyncApplier.apply(player, payload(42, "0"));
-
-            assertEquals(true, grid.getCraftingInputSlots()[0].isEmpty());
-            assertEquals(true, grid.getCraftingOutputSlot().isEmpty(), "no ghost output left to click");
+            InventorySyncApplier.apply(player, payload(FULL, "0"));
+            assertEquals(true, player.getInventory().getEquipment(EquipmentSlot.TRINKET_2).isEmpty(), "taken off");
         }
     }
 
     /* ── Issue #353 on the player inventory: a sync older than our last action ── */
 
     private static String payloadWithSlot0(int count, String selectedToken) {
-        String[] parts = new String[42];
+        String[] parts = new String[FULL];
         Arrays.fill(parts, ItemStackStateCodec.encode(ItemStackStateCodec.empty()));
         parts[0] = ItemStackStateCodec.encode(
                 new com.stonebreak.items.ItemStack(com.stonebreak.blocks.BlockType.DIRT, count));
-        parts[41] = selectedToken;
+        parts[SELECTED] = selectedToken;
         return String.join("|", parts);
     }
 

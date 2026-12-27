@@ -1,18 +1,15 @@
 package com.stonebreak.openmason.assets;
 
+import com.stonebreak.gameplay.SboGameplay;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RecipeClipboardTest {
@@ -36,38 +33,14 @@ class RecipeClipboardTest {
     }
 
     @Test
-    void patternClipRequiresNineSlots() {
-        assertThrows(IllegalArgumentException.class,
-                () -> new RecipeClipboard.PatternClip(3, 3, List.of("a", "b"), 1));
-        assertThrows(IllegalArgumentException.class,
-                () -> new RecipeClipboard.PatternClip(3, 3, null, 1));
-    }
+    void recipeRoundTripAndFloorsTheOutput() {
+        List<SboGameplay.RecipeIngredient> ingredients = List.of(
+                new SboGameplay.RecipeIngredient("a", 3), new SboGameplay.RecipeIngredient("#b", 1));
+        RecipeClipboard.copyRecipe(new RecipeClipboard.RecipeClip(ingredients, -3, true));
 
-    @Test
-    void patternClipNormalizes() {
-        List<String> slots = new ArrayList<>(Collections.nCopies(9, (String) null));
-        slots.set(0, "stonebreak:wood_planks");
-        RecipeClipboard.PatternClip clip = new RecipeClipboard.PatternClip(7, 0, slots, -3);
-
-        assertEquals(3, clip.width(), "width clamps to 1..3");
-        assertEquals(1, clip.height(), "height clamps to 1..3");
-        assertEquals(1, clip.outputCount(), "output count floors at 1");
-        assertEquals("stonebreak:wood_planks", clip.slots().get(0));
-        for (int i = 1; i < 9; i++) {
-            assertEquals("", clip.slots().get(i), "null slots normalize to empty strings");
-        }
-    }
-
-    @Test
-    void patternRoundTrip() {
-        List<String> slots = Arrays.asList("a", "b", "", "", "c", "", "", "", "");
-        RecipeClipboard.copyPattern(new RecipeClipboard.PatternClip(2, 2, slots, 4));
-
-        assertTrue(RecipeClipboard.hasPattern());
-        RecipeClipboard.PatternClip clip = RecipeClipboard.pattern();
-        assertEquals(2, clip.width());
-        assertEquals(2, clip.height());
-        assertEquals(4, clip.outputCount());
-        assertEquals(slots, clip.slots());
+        assertTrue(RecipeClipboard.hasRecipe());
+        assertEquals(new RecipeClipboard.RecipeClip(ingredients, 1, true), RecipeClipboard.recipe());
+        RecipeClipboard.clear();
+        assertFalse(RecipeClipboard.hasRecipe());
     }
 }

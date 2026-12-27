@@ -1,15 +1,18 @@
 package com.stonebreak.network.server;
 
 import com.stonebreak.blocks.BlockType;
+import com.stonebreak.items.Inventory.EquipmentSlot;
 import com.stonebreak.items.Item;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemStackStateCodec;
+
+import java.util.Arrays;
 
 /**
  * The server's authoritative replica of one player's inventory: 36 slots
  * (0–8 hotbar, 9–35 main — the same layout {@code Inventory} serializes), the
  * stack carried on the container-screen cursor, the selected hotbar slot, and
- * the ephemeral 2×2 inventory-screen crafting grid (never persisted).
+ * the worn equipment.
  *
  * <p>Every client-supplied inventory mutation is validated against and applied
  * to this replica; the client's {@code Inventory} is a mirror kept in sync with
@@ -21,11 +24,9 @@ public final class ServerInventory {
     public static final int HOTBAR_SIZE = 9;
     public static final int MAIN_SIZE = 27;
     public static final int TOTAL_SLOTS = 36;
-    /** The inventory screen's crafting grid is 2×2 (see InventoryLayoutCalculator). */
-    public static final int CRAFT_GRID_SIZE = 4;
 
     private final ItemStack[] slots = new ItemStack[TOTAL_SLOTS];
-    private final ItemStack[] craftGrid = new ItemStack[CRAFT_GRID_SIZE];
+    private final ItemStack[] equipment = new ItemStack[EquipmentSlot.COUNT];
     private ItemStack carried = ItemStackStateCodec.empty();
     private int selectedHotbarSlot = 0;
 
@@ -33,9 +34,7 @@ public final class ServerInventory {
         for (int i = 0; i < TOTAL_SLOTS; i++) {
             slots[i] = ItemStackStateCodec.empty();
         }
-        for (int i = 0; i < CRAFT_GRID_SIZE; i++) {
-            craftGrid[i] = ItemStackStateCodec.empty();
-        }
+        Arrays.setAll(equipment, i -> ItemStackStateCodec.empty());
     }
 
     // ─── Slots ──────────────────────────────────────────────────────────────────
@@ -55,22 +54,25 @@ public final class ServerInventory {
         slots[index] = normalized(stack);
     }
 
-    public ItemStack craftSlot(int index) {
-        if (index < 0 || index >= CRAFT_GRID_SIZE) {
-            return ItemStackStateCodec.empty();
-        }
-        return craftGrid[index];
+    /** Live reference to the worn stack; empty when nothing is worn there. */
+    public ItemStack equipment(EquipmentSlot slot) {
+        return equipment[slot.ordinal()];
     }
 
-    public void setCraftSlot(int index, ItemStack stack) {
-        if (index < 0 || index >= CRAFT_GRID_SIZE) {
-            return;
-        }
-        craftGrid[index] = normalized(stack);
+    public void setEquipment(EquipmentSlot slot, ItemStack stack) {
+        equipment[slot.ordinal()] = normalized(stack);
     }
 
-    public ItemStack[] craftGrid() {
-        return craftGrid;
+    /** Copies of every worn stack, by {@link EquipmentSlot} ordinal. */
+    public ItemStack[] equipmentSnapshot() {
+        ItemStack[] copy = new ItemStack[EquipmentSlot.COUNT];
+        Arrays.setAll(copy, i -> equipment[i].isEmpty() ? ItemStackStateCodec.empty() : equipment[i].copy());
+        return copy;
+    }
+
+    /** Seeds the worn stacks from a save, by {@link EquipmentSlot} ordinal. */
+    public void loadEquipment(ItemStack[] worn) {
+        Arrays.setAll(equipment, i -> normalized(worn[i]));
     }
 
     private static ItemStack normalized(ItemStack stack) {
@@ -406,9 +408,9 @@ public final class ServerInventory {
     // ─── Wire encoding (InventorySyncS2C / seeding) ─────────────────────────────
 
     /**
-     * Encodes the full replica state: 36 slot tokens, the carried token, the 4 inventory-screen
-     * craft-grid tokens, the selected hotbar slot and the derived held id, {@code '|'}-joined —
-     * {@link ItemStackStateCodec} tokens (the FurnaceState/WorkbenchState convention).
+     * Encodes the full replica state: 36 slot tokens, the carried token, the 10 equipment
+     * tokens, the selected hotbar slot and the derived held id, {@code '|'}-joined —
+     * {@link ItemStackStateCodec} tokens (the FurnaceState convention).
      */
     public String encode() {
         StringBuilder sb = new StringBuilder(TOTAL_SLOTS * 10);
@@ -417,7 +419,7 @@ public final class ServerInventory {
             sb.append(ItemStackStateCodec.encode(slots[i]));
         }
         sb.append('|').append(ItemStackStateCodec.encode(carried));
-        for (ItemStack s : craftGrid) {
+        for (ItemStack s : equipment) {
             sb.append('|').append(ItemStackStateCodec.encode(s));
         }
         sb.append('|').append(selectedHotbarSlot);
@@ -427,10 +429,9 @@ public final class ServerInventory {
 
     /**
      * The 36 slots as they should be PERSISTED (issue #334), without mutating the replica:
-     * copies of the slots with the carried stack and then the 2×2 craft grid folded in by the
-     * normal stacking rule — the same order the close/leave return uses, so a periodic save
-     * taken mid-drag records what the player would have after closing the screen. Whatever
-     * does not fit is simply absent from this snapshot; the live replica keeps it.
+     * copies of the slots with the carried stack folded in by the normal stacking rule, so a
+     * periodic save taken mid-drag records what the player would have after closing the screen.
+     * Whatever does not fit is simply absent from this snapshot; the live replica keeps it.
      */
     public ItemStack[] persistedSlots() {
         ServerInventory folded = new ServerInventory();
@@ -438,9 +439,6 @@ public final class ServerInventory {
             folded.slots[i] = slots[i].isEmpty() ? ItemStackStateCodec.empty() : slots[i].copy();
         }
         folded.addStack(carried);
-        for (ItemStack cell : craftGrid) {
-            folded.addStack(cell);
-        }
         return folded.slots;
     }
 
@@ -452,14 +450,12 @@ public final class ServerInventory {
         }
     }
 
-    /** Clears every slot, the carried stack and the craft grid. */
+    /** Clears every slot, the carried stack and the worn equipment. */
     public void clear() {
         for (int i = 0; i < TOTAL_SLOTS; i++) {
             slots[i] = ItemStackStateCodec.empty();
         }
-        for (int i = 0; i < CRAFT_GRID_SIZE; i++) {
-            craftGrid[i] = ItemStackStateCodec.empty();
-        }
+        Arrays.setAll(equipment, i -> ItemStackStateCodec.empty());
         carried = ItemStackStateCodec.empty();
     }
 }

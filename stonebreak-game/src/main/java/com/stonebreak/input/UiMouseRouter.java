@@ -9,9 +9,7 @@ import com.stonebreak.ui.chat.ChatSystem;
 import com.stonebreak.ui.furnace.FurnaceScreen;
 import com.stonebreak.ui.glossaryScreen.GlossaryScreen;
 import com.stonebreak.ui.inventoryScreen.InventoryScreen;
-import com.stonebreak.ui.recipeScreen.RecipeScreen;
 import com.stonebreak.ui.statisticsScreen.StatisticsScreen;
-import com.stonebreak.ui.workbench.WorkbenchScreen;
 
 /**
  * Keeps mouse button events from the world while a UI surface is active, in
@@ -53,14 +51,6 @@ final class UiMouseRouter {
         }
 
         // Full-screen UIs' documents take their own clicks; just block world interaction.
-        RecipeScreen recipeScreen = game.getRecipeBookScreen();
-        if (recipeScreen != null && recipeScreen.isVisible() && game.getState() == GameState.RECIPE_BOOK_UI) {
-            return;
-        }
-        WorkbenchScreen workbenchScreen = game.getWorkbenchScreen();
-        if (workbenchScreen != null && workbenchScreen.isVisible() && game.getState() == GameState.WORKBENCH_UI) {
-            return;
-        }
         FurnaceScreen furnaceScreen = game.getFurnaceScreen();
         if (furnaceScreen != null && furnaceScreen.isVisible() && game.getState() == GameState.FURNACE_UI) {
             return;

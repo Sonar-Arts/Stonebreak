@@ -36,6 +36,8 @@ public final class GameBootstrap {
     public static void configureSoundSystem(SoundSystem soundSystem) {
         soundSystem.initialize();
         com.stonebreak.audio.GameSoundLoader.load(soundSystem, "blockpickup", "/sounds/BlockPickup.wav");
+        com.stonebreak.audio.GameSoundLoader.load(soundSystem, "stonebreak:craft_success", "/sounds/CraftSuccess.wav");
+        com.stonebreak.audio.GameSoundLoader.load(soundSystem, "stonebreak:craft_failure", "/sounds/CraftFailure.wav");
         com.stonebreak.audio.WeatherAudio.load(soundSystem);
 
         soundSystem.setMasterVolume(Settings.getInstance().getMasterVolume());

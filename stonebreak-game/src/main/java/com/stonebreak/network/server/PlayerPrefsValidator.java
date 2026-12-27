@@ -237,6 +237,7 @@ public final class PlayerPrefsValidator {
                 // The server owns the inventory: never carry the client's claimed slots
                 // (or their free-form item states) in the accepted record.
                 .inventory(baseline.getInventory())
+                .equipment(baseline.getEquipment())
                 .selectedHotbarSlot(baseline.getSelectedHotbarSlot())
                 // Runes are client state like mana: cleaned to a safe shape, never a reason to refuse,
                 // since a refusal would roll back every other part of the progression report.
@@ -333,13 +334,13 @@ public final class PlayerPrefsValidator {
         if (sum < 0 || sum + base.getRemainingAp() > CREATION_BUDGET) {
             return null;
         }
-        int[] bonuses = BackgroundRegistry.findById(backgroundId)
-                .map(b -> b.abilityScoreBonuses())
-                .orElse(null);
+        var background = BackgroundRegistry.findById(backgroundId).orElse(null);
+        int[] bonuses = background == null ? null : background.abilityScoreBonuses();
         PlayerData.Builder b = new PlayerData.Builder(base)
                 .level(1)
                 .xp(0)
                 .abilityScores(CharacterStats.withBackgroundBonuses(scores, bonuses))
+                .skillLevels(CharacterStats.withBackgroundSkills(base.getSkillLevels(), background))
                 .worldName(worldName)
                 .inventory(new com.stonebreak.items.ItemStack[36])
                 .selectedHotbarSlot(0)

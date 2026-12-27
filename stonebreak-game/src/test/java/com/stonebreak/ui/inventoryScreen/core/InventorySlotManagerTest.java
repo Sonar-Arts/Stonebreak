@@ -1,25 +1,22 @@
 package com.stonebreak.ui.inventoryScreen.core;
 
+import com.stonebreak.items.Inventory.EquipmentSlot;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.crafting.CraftingManager;
-import com.stonebreak.crafting.Recipe;
 import com.stonebreak.items.Inventory;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.ui.inventoryScreen.core.InventoryLayoutCalculator.InventoryLayout;
-import com.stonebreak.ui.inventoryScreen.handlers.InventoryDragDropHandler;
 import com.stonebreak.ui.inventoryScreen.handlers.InventoryDragDropHandler.DragSource;
 import com.stonebreak.ui.inventoryScreen.handlers.InventoryDragDropHandler.DragState;
 import com.stonebreak.ui.support.UiTestFixtures;
@@ -39,11 +36,6 @@ import com.stonebreak.ui.support.UiTestFixtures;
  * They are deliberately a transcription of the production formulas — if the layout changes, these
  * helpers must change with it, and the round-trip assertions in
  * {@code HotbarLayoutCalculatorTest} cover the equivalent contract where it <em>is</em> exposed.
- *
- * <p>Scope: {@code tryShiftClickCraftingOutput}'s inventory-full branch calls {@code Game.getPlayer()}
- * to drop the item into the world and is therefore not exercised here — {@code Game.getInstance()}
- * returns a null-ish instance under test rather than throwing, so a test covering it would pass
- * while asserting nothing.
  */
 class InventorySlotManagerTest {
 
@@ -51,7 +43,6 @@ class InventorySlotManagerTest {
     private static final int SCREEN_H = 1080;
 
     private Inventory inventory;
-    private InventoryCraftingManager crafting;
     private InventorySlotManager slots;
     private InventoryLayout layout;
     private DragState drag;
@@ -59,8 +50,7 @@ class InventorySlotManagerTest {
     @BeforeEach
     void setUp() {
         inventory = UiTestFixtures.emptyInventory();
-        crafting = new InventoryCraftingManager(new CraftingManager());
-        slots = new InventorySlotManager(inventory, crafting);
+        slots = new InventorySlotManager(inventory);
         layout = InventoryLayoutCalculator.calculateLayout(SCREEN_W, SCREEN_H);
         drag = new DragState();
     }
@@ -90,19 +80,10 @@ class InventorySlotManagerTest {
         return center(x, layout.hotbarRowY);
     }
 
-    /** Center of crafting input slot {@code index}. */
-    private float[] craftingSlotCenter(int index) {
-        int gridSize = crafting.getCraftingGridSize();
-        int r = index / gridSize;
-        int c = index % gridSize;
-        int x = layout.craftingElementsStartX + c * stride();
-        int y = layout.craftingGridStartY + r * stride();
-        return center(x, y);
-    }
-
-    /** Center of the crafting output slot. */
-    private float[] craftingOutputCenter() {
-        return center(layout.outputSlotX, layout.outputSlotY);
+    /** Center of a worn slot. */
+    private float[] equipmentCenter(EquipmentSlot slot) {
+        int[] o = InventoryLayoutCalculator.equipmentOrigin(slot, layout);
+        return center(o[0], o[1]);
     }
 
     private static float[] center(int x, int y) {
@@ -112,18 +93,6 @@ class InventorySlotManagerTest {
 
     private int totalDirt() {
         return UiTestFixtures.countOf(inventory, BlockType.DIRT);
-    }
-
-    /** Total DIRT across the crafting input cells (the balance logic works on the grid, not the inventory). */
-    private int craftingDirtTotal() {
-        int total = 0;
-        for (int i = 0; i < 4; i++) {
-            ItemStack slot = crafting.getCraftingInputSlot(i);
-            if (slot.getBlockTypeId() == BlockType.DIRT.getId()) {
-                total += slot.getCount();
-            }
-        }
-        return total;
     }
 
     // ---- pick-up ------------------------------------------------------------------------------
@@ -166,18 +135,43 @@ class InventorySlotManagerTest {
     }
 
     @Test
-    void pickingUpFromCraftingInputOffsetsTheOriginalIndexBySentinel() {
-        crafting.setCraftingInputSlot(1, new ItemStack(BlockType.DIRT, 3));
-        float[] p = craftingSlotCenter(1);
+    void pickingUpWhatIsWornRecordsTheWornSlot() {
+        inventory.setEquipment(EquipmentSlot.TRINKET_2, new ItemStack(ItemType.TINKERING_TOOLS, 1));
+        float[] p = equipmentCenter(EquipmentSlot.TRINKET_2);
 
-        assertTrue(slots.tryPickUpFromCraftingInput(p[0], p[1], layout, drag));
+        assertTrue(slots.tryPickUpFromEquipment(p[0], p[1], layout, drag));
 
-        // Crafting slots share one index space with the inventory, disambiguated by a sentinel base.
-        assertEquals(InventoryDragDropHandler.getCraftingInputSlotStartIndex() + 1,
-            drag.draggedItemOriginalSlotIndex,
-            "crafting input indices must be offset by the sentinel so return-to-origin works");
-        assertEquals(DragSource.CRAFTING_INPUT, drag.dragSource);
-        assertTrue(crafting.getCraftingInputSlot(1).isEmpty());
+        assertEquals(EquipmentSlot.TRINKET_2.ordinal(), drag.draggedItemOriginalSlotIndex);
+        assertEquals(DragSource.EQUIPMENT, drag.dragSource);
+        assertTrue(inventory.getEquipment(EquipmentSlot.TRINKET_2).isEmpty());
+    }
+
+    @Test
+    void shiftClickWearsATrinketInTheFirstFreeSlot() {
+        inventory.setEquipment(EquipmentSlot.TRINKET_1, new ItemStack(ItemType.TINKERING_TOOLS, 1));
+        inventory.setMainInventorySlot(0, new ItemStack(ItemType.TINKERING_TOOLS, 1));
+        float[] p = mainSlotCenter(0);
+
+        assertTrue(slots.tryShiftClickMainInventoryToHotbar(p[0], p[1], layout));
+
+        assertEquals(1, inventory.getEquipment(EquipmentSlot.TRINKET_2).getCount());
+        assertTrue(inventory.getMainInventorySlot(0).isEmpty());
+        assertTrue(inventory.getHotbarSlot(0).isEmpty(), "worn, not moved to the hotbar");
+    }
+
+    @Test
+    void rightClickWearsOnlyATrinket() {
+        float[] p = equipmentCenter(EquipmentSlot.TRINKET_1);
+        drag.draggedItemStack = new ItemStack(BlockType.DIRT, 10);
+        drag.dragSource = DragSource.MAIN_INVENTORY;
+
+        assertFalse(slots.tryDropOneToEquipment(p[0], p[1], layout, drag));
+        assertEquals(10, drag.draggedItemStack.getCount());
+
+        drag.draggedItemStack = new ItemStack(ItemType.TINKERING_TOOLS, 1);
+        assertTrue(slots.tryDropOneToEquipment(p[0], p[1], layout, drag));
+        assertEquals(1, inventory.getEquipment(EquipmentSlot.TRINKET_1).getCount());
+        assertFalse(drag.isDragging());
     }
 
     @Test
@@ -268,119 +262,6 @@ class InventorySlotManagerTest {
         float[] p = mainSlotCenter(0);
         assertFalse(slots.tryShiftClickMainInventoryToHotbar(p[0], p[1], layout),
             "shift-clicking nothing must not report a transfer");
-    }
-
-    @Test
-    void shiftClickFromCraftingInputReturnsIngredientsToTheInventory() {
-        crafting.setCraftingInputSlot(0, new ItemStack(BlockType.DIRT, 6));
-        float[] p = craftingSlotCenter(0);
-
-        assertTrue(slots.tryShiftClickCraftingInput(p[0], p[1], layout));
-
-        assertTrue(crafting.getCraftingInputSlot(0).isEmpty(),
-            "the crafting cell must be cleared once its contents are absorbed");
-        assertEquals(6, totalDirt(), "the ingredients must reappear in the inventory");
-    }
-
-    @Test
-    void shiftClickingTheCraftingOutputCraftsEveryPossibleBatch() {
-        CraftingManager cm = new CraftingManager();
-        cm.registerRecipe(new Recipe("dirtToSticks",
-            List.of(List.of(new ItemStack(BlockType.DIRT, 1))),
-            new ItemStack(ItemType.STICK, 4)));
-        InventoryCraftingManager crafting = new InventoryCraftingManager(cm);
-        InventorySlotManager slots = new InventorySlotManager(inventory, crafting);
-        crafting.setCraftingInputSlot(0, new ItemStack(BlockType.DIRT, 3));
-        crafting.updateCraftingOutput();
-
-        float[] p = craftingOutputCenter();
-        assertTrue(slots.tryShiftClickCraftingOutput(p[0], p[1], layout));
-
-        assertTrue(crafting.getCraftingInputSlot(0).isEmpty(),
-            "shift-clicking the result must consume every ingredient");
-        assertTrue(crafting.getCraftingOutputSlot().isEmpty(), "the output must be spent");
-        assertEquals(12, inventory.getItemCount(ItemType.STICK),
-            "all three batches land in the inventory (3 ingredients x 4 sticks)");
-    }
-
-    @Test
-    void shiftClickingAnEmptyCraftingOutputDoesNothing() {
-        float[] p = craftingOutputCenter();
-        assertFalse(slots.tryShiftClickCraftingOutput(p[0], p[1], layout),
-            "an empty result slot must not report a craft");
-    }
-
-    // ---- middle-click balancing ---------------------------------------------------------------
-
-    @Test
-    void middleClickBalancesUnevenStacksAcrossMatchingCraftingCells() {
-        crafting.setCraftingInputSlot(0, new ItemStack(BlockType.DIRT, 3));
-        crafting.setCraftingInputSlot(1, new ItemStack(BlockType.DIRT, 1));
-        float[] p = craftingSlotCenter(0);
-
-        assertTrue(slots.tryBalanceCraftingSlot(p[0], p[1], layout),
-            "a click on a crafting cell is a balance target");
-        assertEquals(2, crafting.getCraftingInputSlot(0).getCount());
-        assertEquals(2, crafting.getCraftingInputSlot(1).getCount());
-        assertEquals(4, craftingDirtTotal(), "balancing must conserve item count");
-    }
-
-    @Test
-    void middleClickBalanceSpreadsTheRemainderAcrossCells() {
-        // 5 DIRT across two cells: floor(5/2) = 2 each, leaving 1 on the first cell.
-        crafting.setCraftingInputSlot(0, new ItemStack(BlockType.DIRT, 4));
-        crafting.setCraftingInputSlot(1, new ItemStack(BlockType.DIRT, 1));
-        float[] p = craftingSlotCenter(0);
-
-        slots.tryBalanceCraftingSlot(p[0], p[1], layout);
-
-        assertEquals(3, crafting.getCraftingInputSlot(0).getCount(),
-            "the first cell receives the remainder");
-        assertEquals(2, crafting.getCraftingInputSlot(1).getCount());
-        assertEquals(5, craftingDirtTotal(), "balancing must conserve item count");
-    }
-
-    @Test
-    void middleClickBalanceLeavesCellsOfADifferentItemUntouched() {
-        crafting.setCraftingInputSlot(0, new ItemStack(BlockType.DIRT, 3));
-        crafting.setCraftingInputSlot(1, new ItemStack(BlockType.DIRT, 1));
-        crafting.setCraftingInputSlot(2, new ItemStack(BlockType.STONE, 9));
-        float[] p = craftingSlotCenter(0);
-
-        slots.tryBalanceCraftingSlot(p[0], p[1], layout);
-
-        assertEquals(2, crafting.getCraftingInputSlot(0).getCount());
-        assertEquals(2, crafting.getCraftingInputSlot(1).getCount());
-        assertEquals(9, crafting.getCraftingInputSlot(2).getCount(),
-            "balancing one item must never touch another item's cells");
-    }
-
-    @Test
-    void middleClickBalanceOnASingleMatchingCellChangesNothing() {
-        crafting.setCraftingInputSlot(0, new ItemStack(BlockType.DIRT, 5));
-        crafting.setCraftingInputSlot(1, new ItemStack(BlockType.STONE, 2));
-        float[] p = craftingSlotCenter(0);
-
-        assertTrue(slots.tryBalanceCraftingSlot(p[0], p[1], layout));
-        assertEquals(5, crafting.getCraftingInputSlot(0).getCount(),
-            "with nothing to share with, a single stack stays put");
-    }
-
-    @Test
-    void middleClickOnAnEmptyCraftingCellIsHandledButChangesNothing() {
-        float[] p = craftingSlotCenter(2);
-        assertTrue(slots.tryBalanceCraftingSlot(p[0], p[1], layout),
-            "an empty crafting cell is still a crafting-cell hit (no sort)");
-        for (int i = 0; i < 4; i++) {
-            assertTrue(crafting.getCraftingInputSlot(i).isEmpty());
-        }
-    }
-
-    @Test
-    void middleClickOutsideTheCraftingGridIsNotABalanceTarget() {
-        float[] p = mainSlotCenter(0);
-        assertFalse(slots.tryBalanceCraftingSlot(p[0], p[1], layout),
-            "a click outside the grid must fall through to sorting");
     }
 
     // ---- single-item deposit -------------------------------------------------------------------

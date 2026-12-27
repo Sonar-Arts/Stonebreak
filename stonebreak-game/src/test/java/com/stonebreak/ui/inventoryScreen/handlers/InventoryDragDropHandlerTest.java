@@ -1,5 +1,7 @@
 package com.stonebreak.ui.inventoryScreen.handlers;
 
+import com.stonebreak.items.Inventory.EquipmentSlot;
+import com.stonebreak.items.ItemType;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -32,14 +34,12 @@ class InventoryDragDropHandlerTest {
     private static final int SCREEN_H = 1080;
 
     private Inventory inventory;
-    private ItemStack[] craftingInputSlots;
     private DragState dragState;
     private InventoryLayoutCalculator.InventoryLayout layout;
 
     @BeforeEach
     void setUp() {
         inventory = UiTestFixtures.emptyInventory();
-        craftingInputSlots = UiTestFixtures.emptyCraftingGrid(InventoryLayoutCalculator.getCraftingGridSize());
         dragState = new DragState();
         layout = InventoryLayoutCalculator.calculateLayout(SCREEN_W, SCREEN_H);
     }
@@ -85,8 +85,7 @@ class InventoryDragDropHandlerTest {
     @Test
     void placeDraggedItemReturnsFalseWhenNotDragging() {
         assertFalse(InventoryDragDropHandler.placeDraggedItem(
-                dragState, inventory, craftingInputSlots,
-                new Vector2f(0, 0), SCREEN_W, SCREEN_H, () -> {}),
+                dragState, inventory, new Vector2f(0, 0), layout, true, null),
             "placeDraggedItem must return false when there is nothing to drag");
     }
 
@@ -99,8 +98,7 @@ class InventoryDragDropHandlerTest {
         dragState.draggedItemOriginalSlotIndex = 3;
         dragState.dragSource = DragSource.MAIN_INVENTORY;
 
-        InventoryDragDropHandler.tryReturnToOriginalSlot(
-            dragState, inventory, craftingInputSlots, () -> {});
+        InventoryDragDropHandler.tryReturnToOriginalSlot(dragState, inventory, null);
 
         assertEquals(7, inventory.getMainInventorySlot(3).getCount(),
             "return-to-original must place the stack back in the recorded slot");
@@ -115,8 +113,7 @@ class InventoryDragDropHandlerTest {
         dragState.draggedItemOriginalSlotIndex = 5;
         dragState.dragSource = DragSource.HOTBAR;
 
-        InventoryDragDropHandler.tryReturnToOriginalSlot(
-            dragState, inventory, craftingInputSlots, () -> {});
+        InventoryDragDropHandler.tryReturnToOriginalSlot(dragState, inventory, null);
 
         assertEquals(4, inventory.getHotbarSlot(5).getCount(),
             "return-to-original must restore to the hotbar slot");
@@ -125,55 +122,33 @@ class InventoryDragDropHandlerTest {
     }
 
     @Test
-    void tryReturnToOriginalSlotRestoresToCraftingInputSlot() {
-        craftingInputSlots[2] = UiTestFixtures.empty();
+    void tryReturnToOriginalSlotRestoresToTheWornSlot() {
+        dragState.draggedItemStack = new ItemStack(ItemType.TINKERING_TOOLS, 1);
+        dragState.draggedItemOriginalSlotIndex = EquipmentSlot.TRINKET_1.ordinal();
+        dragState.dragSource = DragSource.EQUIPMENT;
+
+        InventoryDragDropHandler.tryReturnToOriginalSlot(dragState, inventory, null);
+
+        assertEquals(1, inventory.getEquipment(EquipmentSlot.TRINKET_1).getCount());
+        assertFalse(dragState.isDragging());
+    }
+
+    /** After a swap the cursor holds something that slot does not take: it stays on the cursor. */
+    @Test
+    void aWornSlotNeverTakesBackSomethingItRefuses() {
         dragState.draggedItemStack = new ItemStack(BlockType.STONE, 3);
-        dragState.draggedItemOriginalSlotIndex =
-            InventoryDragDropHandler.getCraftingInputSlotStartIndex() + 2;
-        dragState.dragSource = DragSource.CRAFTING_INPUT;
+        dragState.draggedItemOriginalSlotIndex = EquipmentSlot.TRINKET_1.ordinal();
+        dragState.dragSource = DragSource.EQUIPMENT;
 
-        InventoryDragDropHandler.tryReturnToOriginalSlot(
-            dragState, inventory, craftingInputSlots, () -> {});
+        InventoryDragDropHandler.tryReturnToOriginalSlot(dragState, inventory, null);
 
-        assertEquals(3, craftingInputSlots[2].getCount(),
-            "return-to-original must place the stack back in the crafting slot");
-        assertFalse(dragState.isDragging(),
-            "return-to-original must end the drag when successful");
+        assertTrue(inventory.getEquipment(EquipmentSlot.TRINKET_1).isEmpty());
+        assertEquals(3, dragState.draggedItemStack.getCount());
     }
 
     @Test
     void tryReturnToOriginalSlotDoesNotCrashWhenDragStateIsEmpty() {
-        InventoryDragDropHandler.tryReturnToOriginalSlot(
-            dragState, inventory, craftingInputSlots, () -> {});
+        InventoryDragDropHandler.tryReturnToOriginalSlot(dragState, inventory, null);
         assertFalse(dragState.isDragging());
-    }
-
-    // ── sentinel constants ─────────────────────────────────────────────────────
-
-    @Test
-    void sentinelConstantsHaveExpectedValues() {
-        assertEquals(1000, InventoryDragDropHandler.getCraftingInputSlotStartIndex(),
-            "crafting input sentinel must be 1000");
-        assertEquals(2000, InventoryDragDropHandler.getCraftingOutputSlotIndex(),
-            "crafting output sentinel must be 2000");
-    }
-
-    // ── helper ──────────────────────────────────────────────────────────────────
-
-    /** Count of a given block type across hotbar + main inventory + crafting slots + cursor. */
-    private int totalCount(BlockType type, Inventory inv, ItemStack[] craftSlots, DragState ds) {
-        int total = UiTestFixtures.countOf(inv, type);
-        for (ItemStack slot : craftSlots) {
-            total += countOf(slot, type);
-        }
-        if (ds.isDragging()) {
-            total += countOf(ds.draggedItemStack, type);
-        }
-        return total;
-    }
-
-    private static int countOf(ItemStack stack, BlockType type) {
-        if (stack == null || stack.isEmpty()) return 0;
-        return stack.getBlockTypeId() == type.getId() ? stack.getCount() : 0;
     }
 }

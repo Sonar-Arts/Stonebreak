@@ -14,8 +14,8 @@ public class InventoryLayoutCalculator {
     private static final int SECTION_SPACING = 24; // Spacing between major sections
     private static final int TITLE_HEIGHT = 36; // Increased for better typography
     private static final int PANEL_PADDING = 20; // Padding around the entire panel
-    private static final int CRAFTING_GRID_SIZE = 2;
-    private static final int WORKBENCH_CRAFTING_GRID_SIZE = 3;
+    private static final int BAND_ROWS = 2;
+    private static final int CONTAINER_BAND_ROWS = 3;
 
     // Three-column layout constants (unscaled)
     private static final int LEFT_COL_WIDTH = 180;
@@ -27,30 +27,18 @@ public class InventoryLayoutCalculator {
         public final int panelStartY;
         public final int inventoryPanelWidth;
         public final int inventoryPanelHeight;
-        public final int craftingGridStartY;
-        public final int craftingElementsStartX;
-        public final int craftInputGridVisualWidth;
         public final int mainInvContentStartY;
         public final int hotbarRowY;
-        public final int outputSlotX;
-        public final int outputSlotY;
         public final int inventorySectionStartX;
 
         public InventoryLayout(int panelStartX, int panelStartY, int inventoryPanelWidth, int inventoryPanelHeight,
-                             int craftingGridStartY, int craftingElementsStartX, int craftInputGridVisualWidth,
-                             int mainInvContentStartY, int hotbarRowY, int outputSlotX, int outputSlotY,
-                             int inventorySectionStartX) {
+                             int mainInvContentStartY, int hotbarRowY, int inventorySectionStartX) {
             this.panelStartX = panelStartX;
             this.panelStartY = panelStartY;
             this.inventoryPanelWidth = inventoryPanelWidth;
             this.inventoryPanelHeight = inventoryPanelHeight;
-            this.craftingGridStartY = craftingGridStartY;
-            this.craftingElementsStartX = craftingElementsStartX;
-            this.craftInputGridVisualWidth = craftInputGridVisualWidth;
             this.mainInvContentStartY = mainInvContentStartY;
             this.hotbarRowY = hotbarRowY;
-            this.outputSlotX = outputSlotX;
-            this.outputSlotY = outputSlotY;
             this.inventorySectionStartX = inventorySectionStartX;
         }
     }
@@ -86,7 +74,7 @@ public class InventoryLayoutCalculator {
 
     /**
      * Computes the three-column inventory layout: equipment panel (left),
-     * crafting+items (center), and character stats (right).
+     * items (center), and character stats (right).
      *
      * The center column reuses {@link #calculateLayout} geometry but shifts all
      * X coordinates to account for the left column.
@@ -113,13 +101,8 @@ public class InventoryLayoutCalculator {
             rawCenter.panelStartY,
             centerW,
             centerH,
-            rawCenter.craftingGridStartY,
-            rawCenter.craftingElementsStartX + xShift,
-            rawCenter.craftInputGridVisualWidth,
             rawCenter.mainInvContentStartY,
             rawCenter.hotbarRowY,
-            rawCenter.outputSlotX + xShift,
-            rawCenter.outputSlotY,
             rawCenter.inventorySectionStartX + xShift
         );
 
@@ -147,7 +130,7 @@ public class InventoryLayoutCalculator {
         int baseInventoryPanelWidth = Inventory.MAIN_INVENTORY_COLS * (slotSize + slotPadding) + slotPadding + (panelPadding * 2);
 
         // Crafting section with better proportions
-        int craftingSectionHeight = CRAFTING_GRID_SIZE * (slotSize + slotPadding) + slotPadding + slotSize + sectionSpacing;
+        int craftingSectionHeight = BAND_ROWS * (slotSize + slotPadding) + slotPadding + slotSize + sectionSpacing;
 
         // Calculate main inventory and hotbar heights separately for better control
         int mainInventoryHeight = Inventory.MAIN_INVENTORY_ROWS * (slotSize + slotPadding) + slotPadding;
@@ -155,7 +138,7 @@ public class InventoryLayoutCalculator {
         int mainAndHotbarHeight = mainInventoryHeight + hotbarHeight + sectionSpacing;
 
         // Calculate required width for crafting section with improved button sizing
-        int craftInputGridVisualWidth = CRAFTING_GRID_SIZE * slotSize + (CRAFTING_GRID_SIZE - 1) * slotPadding;
+        int craftInputGridVisualWidth = BAND_ROWS * slotSize + (BAND_ROWS - 1) * slotPadding;
         int recipeButtonMinWidth = Math.round(100 * uiScale);
         int recipeButtonWidth = Math.max(recipeButtonMinWidth, (int)(baseInventoryPanelWidth * 0.28f));
         int craftingElementsTotalWidth = craftInputGridVisualWidth + slotSize + slotPadding + slotSize + (slotPadding * 2) + recipeButtonWidth;
@@ -169,21 +152,14 @@ public class InventoryLayoutCalculator {
         int panelStartX = (screenWidth - inventoryPanelWidth) / 2;
         int panelStartY = (screenHeight - inventoryPanelHeight) / 2;
 
-        // Crafting area calculations with improved spacing
-        int craftingGridStartY = panelStartY + panelPadding + titleHeight + sectionSpacing;
-        int craftingElementsStartX = panelStartX + panelPadding + (inventoryPanelWidth - craftingElementsTotalWidth - (panelPadding * 2)) / 2;
-        int craftingAreaHeight = CRAFTING_GRID_SIZE * (slotSize + slotPadding) + slotPadding;
+        int bandStartY = panelStartY + panelPadding + titleHeight + sectionSpacing;
 
         // Main inventory area calculations with better section separation
-        float inventoryTitleY = craftingGridStartY + craftingSectionHeight - sectionSpacing;
+        float inventoryTitleY = bandStartY + craftingSectionHeight - sectionSpacing;
         int mainInvContentStartY = (int)(inventoryTitleY + titleHeight / 2f + sectionSpacing);
 
         // Hotbar Y calculation with improved spacing - ensure it stays within panel bounds
         int hotbarRowY = mainInvContentStartY + slotPadding + Inventory.MAIN_INVENTORY_ROWS * (slotSize + slotPadding) + sectionSpacing;
-
-        // Output slot calculation with centered positioning
-        int outputSlotX = craftingElementsStartX + craftInputGridVisualWidth + slotPadding + slotSize + slotPadding;
-        int outputSlotY = craftingGridStartY + (craftingAreaHeight - slotSize) / 2;
 
         // Validate that hotbar is within panel bounds
         int panelBottomY = panelStartY + inventoryPanelHeight;
@@ -195,8 +171,7 @@ public class InventoryLayoutCalculator {
         }
 
         return new InventoryLayout(panelStartX, panelStartY, inventoryPanelWidth, inventoryPanelHeight,
-                                 craftingGridStartY, craftingElementsStartX, craftInputGridVisualWidth,
-                                 mainInvContentStartY, hotbarRowY, outputSlotX, outputSlotY,
+                                 mainInvContentStartY, hotbarRowY,
                                  panelStartX + panelPadding);
     }
 
@@ -204,7 +179,7 @@ public class InventoryLayoutCalculator {
 
     // All dimensional getters return values scaled by the current uiScale so
     // external consumers (furnace layout, slot/input managers) stay aligned with
-    // the scaled panel geometry produced by calculateLayout/calculateWorkbenchLayout.
+    // the scaled panel geometry produced by calculateLayout/calculateContainerLayout.
     private static float uiScale() { return com.stonebreak.config.Settings.getInstance().getUiScale(); }
 
     public static int getSlotSize() { return Math.round(SLOT_SIZE * uiScale()); }
@@ -212,16 +187,37 @@ public class InventoryLayoutCalculator {
     public static int getSectionSpacing() { return Math.round(SECTION_SPACING * uiScale()); }
     public static int getTitleHeight() { return Math.round(TITLE_HEIGHT * uiScale()); }
     public static int getPanelPadding() { return Math.round(PANEL_PADDING * uiScale()); }
-    public static int getCraftingGridSize() { return CRAFTING_GRID_SIZE; }
 
     /**
      * Left edge of the first main-inventory / hotbar slot: where every screen draws the grid, and
      * therefore where every pick-up, place, split and shift-click rule hit-tests it.
      */
     public static int gridStartX(InventoryLayout layout) { return layout.inventorySectionStartX + getSlotPadding(); }
-    public static int getWorkbenchCraftingGridSize() { return WORKBENCH_CRAFTING_GRID_SIZE; }
-    public static int getCraftingInputSlotsCount() { return CRAFTING_GRID_SIZE * CRAFTING_GRID_SIZE; }
-    public static int getWorkbenchCraftingInputSlotsCount() { return WORKBENCH_CRAFTING_GRID_SIZE * WORKBENCH_CRAFTING_GRID_SIZE; }
+
+    /**
+     * Top-left of a worn slot beside the inventory screen's centre column, or null for one that takes
+     * nothing yet: the trinket cells of {@code screens/inventory.omui}, 57 px left of the panel.
+     */
+    public static int[] equipmentOrigin(Inventory.EquipmentSlot slot, InventoryLayout layout) {
+        int top = switch (slot) {
+            case TRINKET_1 -> 159;
+            case TRINKET_2 -> 210;
+            default -> -1;
+        };
+        return top < 0 ? null : new int[]{layout.panelStartX - Math.round(57 * uiScale()),
+            layout.panelStartY + Math.round(top * uiScale())};
+    }
+
+    /** The worn slot under the point, or null. */
+    public static Inventory.EquipmentSlot equipmentSlotAt(float x, float y, InventoryLayout layout) {
+        for (Inventory.EquipmentSlot slot : Inventory.EquipmentSlot.values()) {
+            int[] o = equipmentOrigin(slot, layout);
+            if (o != null && x >= o[0] && x <= o[0] + getSlotSize() && y >= o[1] && y <= o[1] + getSlotSize()) {
+                return slot;
+            }
+        }
+        return null;
+    }
 
     // ==================== MODERN UI HELPERS ====================
 
@@ -263,9 +259,9 @@ public class InventoryLayoutCalculator {
     }
 
     /**
-     * Calculate modern layout for workbench screen with 3x3 crafting grid and improved spacing.
+     * Calculate modern layout for a block container (furnace, chest): a three-row band over the player's slots.
      */
-    public static InventoryLayout calculateWorkbenchLayout(int screenWidth, int screenHeight) {
+    public static InventoryLayout calculateContainerLayout(int screenWidth, int screenHeight) {
         float uiScale = com.stonebreak.config.Settings.getInstance().getUiScale();
         int slotSize = Math.round(SLOT_SIZE * uiScale);
         int slotPadding = Math.round(SLOT_PADDING * uiScale);
@@ -275,8 +271,8 @@ public class InventoryLayoutCalculator {
 
         int baseInventoryPanelWidth = Inventory.MAIN_INVENTORY_COLS * (slotSize + slotPadding) + slotPadding + (panelPadding * 2);
 
-        // Crafting area: 3x3 grid + arrow + output slot + recipe button with modern spacing
-        int craftingGridVisualWidth = WORKBENCH_CRAFTING_GRID_SIZE * (slotSize + slotPadding) - slotPadding;
+        // The container's band: three rows, wide enough for its widest contents
+        int craftingGridVisualWidth = CONTAINER_BAND_ROWS * (slotSize + slotPadding) - slotPadding;
 
         // Calculate recipe button width with improved proportions
         int recipeButtonMinWidth = Math.round(100 * uiScale);
@@ -288,7 +284,7 @@ public class InventoryLayoutCalculator {
         int inventoryPanelWidth = Math.max(baseInventoryPanelWidth, craftingSectionWidth + (panelPadding * 2));
 
         // Height with modern section spacing
-        int craftingGridActualHeight = WORKBENCH_CRAFTING_GRID_SIZE * (slotSize + slotPadding) + slotPadding;
+        int craftingGridActualHeight = CONTAINER_BAND_ROWS * (slotSize + slotPadding) + slotPadding;
         int mainInventoryHeight = Inventory.MAIN_INVENTORY_ROWS * (slotSize + slotPadding) + slotPadding;
         int hotbarHeight = slotSize + slotPadding;
         int playerInvHeight = mainInventoryHeight + hotbarHeight + sectionSpacing;
@@ -298,28 +294,19 @@ public class InventoryLayoutCalculator {
         int panelStartX = (screenWidth - inventoryPanelWidth) / 2;
         int panelStartY = (screenHeight - inventoryPanelHeight) / 2;
 
-        // Crafting elements layout with improved spacing
-        int craftingGridStartY = panelStartY + panelPadding + titleHeight + sectionSpacing;
-        int craftingElementsStartX = panelStartX + panelPadding + (inventoryPanelWidth - craftingSectionWidth - (panelPadding * 2)) / 2;
-
-        // Output slot position: right of the arrow gap, vertically centred on the
-        // full 3×3 grid. (The arrow itself is auto-aligned at render time by
-        // StonePainter.craftingArrowPlacement, so no arrow coords are stored here.)
-        int outputSlotX = craftingElementsStartX + craftingGridVisualWidth + slotPadding + slotSize + slotPadding;
-        int outputSlotY = craftingGridStartY + (WORKBENCH_CRAFTING_GRID_SIZE * (slotSize + slotPadding) - slotPadding - slotSize) / 2;
-
+        int bandStartY = panelStartY + panelPadding + titleHeight + sectionSpacing;
         // Player inventory area with better section separation
-        int playerInvTitleY = craftingGridStartY + craftingGridActualHeight + sectionSpacing + (titleHeight / 2);
+        int playerInvTitleY = bandStartY + craftingGridActualHeight + sectionSpacing + (titleHeight / 2);
         int mainInvContentStartY = playerInvTitleY + (titleHeight / 2) + sectionSpacing;
 
         // Hotbar Y calculation with improved spacing - ensure it stays within panel bounds
         int hotbarRowY = mainInvContentStartY + Inventory.MAIN_INVENTORY_ROWS * (slotSize + slotPadding) + sectionSpacing;
 
-        // Validate that hotbar is within panel bounds for workbench layout
+        // Validate that hotbar is within panel bounds for the container layout
         int panelBottomY = panelStartY + inventoryPanelHeight;
         int hotbarBottomY = hotbarRowY + slotSize;
         if (hotbarBottomY > panelBottomY - panelPadding) {
-            System.err.println("WARNING: Workbench hotbar extends beyond panel bounds! " +
+            System.err.println("WARNING: Container hotbar extends beyond panel bounds! " +
                              "Hotbar bottom: " + hotbarBottomY +
                              ", Panel bottom (with padding): " + (panelBottomY - panelPadding));
         }
@@ -329,7 +316,6 @@ public class InventoryLayoutCalculator {
         int inventorySectionStartX = panelStartX + (inventoryPanelWidth - inventoryGridWidth) / 2;
 
         return new InventoryLayout(panelStartX, panelStartY, inventoryPanelWidth, inventoryPanelHeight,
-                                 craftingGridStartY, craftingElementsStartX, craftingGridVisualWidth,
-                                 mainInvContentStartY, hotbarRowY, outputSlotX, outputSlotY, inventorySectionStartX);
+                                 mainInvContentStartY, hotbarRowY, inventorySectionStartX);
     }
 }

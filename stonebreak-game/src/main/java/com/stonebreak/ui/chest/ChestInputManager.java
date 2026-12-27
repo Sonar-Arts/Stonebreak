@@ -25,7 +25,7 @@ import static com.stonebreak.network.packet.player.ContainerActionC2S.Region;
  * atomic {@code ContainerActionC2S} the server replays (issue #334); the chest's echo
  * re-baselines it.
  *
- * <p>Layout: the furnace's panel ({@link InventoryLayoutCalculator#calculateWorkbenchLayout}),
+ * <p>Layout: the furnace's panel ({@link InventoryLayoutCalculator#calculateContainerLayout}),
  * with the chest's three rows of nine in the band the furnace's crucible fills ({@link ChestLayout}).
  * Slot addresses: {@code chest:<0-26>}, {@code main:<0-26>}, {@code hotbar:<0-8>}, {@code panel},
  * {@code outside}.
@@ -74,7 +74,7 @@ public class ChestInputManager implements ContainerSlotInput {
             return null;
         }
         InventoryLayoutCalculator.InventoryLayout layout =
-                InventoryLayoutCalculator.calculateWorkbenchLayout(screenWidth, screenHeight);
+                InventoryLayoutCalculator.calculateContainerLayout(screenWidth, screenHeight);
         int ss = InventoryLayoutCalculator.getSlotSize();
         switch (slot) {
             case "outside" -> {
@@ -159,7 +159,7 @@ public class ChestInputManager implements ContainerSlotInput {
     @Override
     public void handlePointer(PointerFrame pointer, int screenWidth, int screenHeight) {
         InventoryLayoutCalculator.InventoryLayout layout =
-                InventoryLayoutCalculator.calculateWorkbenchLayout(screenWidth, screenHeight);
+                InventoryLayoutCalculator.calculateContainerLayout(screenWidth, screenHeight);
         float mx = pointer.x();
         float my = pointer.y();
         if (pointer.leftPressed()) {
@@ -234,7 +234,7 @@ public class ChestInputManager implements ContainerSlotInput {
         } else {
             // The server's swap (issue #334): the displaced stack goes to an empty player
             // origin slot, otherwise it stays on the cursor.
-            InventoryDragDropHandler.swapIntoSlot(dragState, target, st -> set(hit, st), inventory, null, null);
+            InventoryDragDropHandler.swapIntoSlot(dragState, target, st -> set(hit, st), inventory);
             if (dragState.isDragging() && dragState.dragSource == InventoryDragDropHandler.DragSource.NONE) {
                 dragState.draggedItemOriginalSlotIndex = hit.region() == Region.CHEST_SLOTS
                         ? CHEST_ORIGIN + hit.index() : hit.index();
@@ -343,7 +343,7 @@ public class ChestInputManager implements ContainerSlotInput {
                 actions.send(Region.CHEST_SLOTS, (byte) home.index(), Action.MERGE);
             }
         } else {
-            InventoryDragDropHandler.tryReturnToOriginalSlot(dragState, inventory, new ItemStack[0], null, actions);
+            InventoryDragDropHandler.tryReturnToOriginalSlot(dragState, inventory, actions);
         }
     }
 
@@ -353,7 +353,7 @@ public class ChestInputManager implements ContainerSlotInput {
             return;
         }
         if (dragState.draggedItemOriginalSlotIndex < CHEST_ORIGIN) {
-            InventoryDragDropHandler.tryReturnToOriginalSlot(dragState, inventory, new ItemStack[0], null, actions);
+            InventoryDragDropHandler.tryReturnToOriginalSlot(dragState, inventory, actions);
         }
         intoInventoryOrWorld();
     }

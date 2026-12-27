@@ -5,6 +5,7 @@ import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.joml.Vector3fc;
 import org.joml.Vector2f;
+import com.stonebreak.items.Inventory.EquipmentSlot;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.blocks.BlockType;
 import java.time.LocalDateTime;
@@ -32,6 +33,7 @@ public final class PlayerData {
     private final boolean spectator;
     private final int gameMode; // 0=Survival, 1=Creative
     private final ItemStack[] inventory; // 36 slots: 9 hotbar + 27 main
+    private final ItemStack[] equipment; // worn items, by Inventory.EquipmentSlot
     private final int selectedHotbarSlot;
     private final LocalDateTime lastSaved;
     private final String worldName;
@@ -85,6 +87,7 @@ public final class PlayerData {
         this.spectator = builder.spectator;
         this.gameMode = builder.gameMode;
         this.inventory = Arrays.copyOf(builder.inventory, builder.inventory.length);
+        this.equipment = builder.equipment.clone();
         this.selectedHotbarSlot = builder.selectedHotbarSlot;
         this.lastSaved = builder.lastSaved;
         this.worldName = builder.worldName;
@@ -128,6 +131,8 @@ public final class PlayerData {
     public boolean isSpectator() { return spectator; }
     public int getGameMode() { return gameMode; }
     public ItemStack[] getInventory() { return Arrays.copyOf(inventory, inventory.length); }
+    /** Worn items by {@code Inventory.EquipmentSlot} ordinal. */
+    public ItemStack[] getEquipment() { return equipment.clone(); }
     public int getSelectedHotbarSlot() { return selectedHotbarSlot; }
     public LocalDateTime getLastSaved() { return lastSaved; }
     public String getWorldName() { return worldName; }
@@ -189,6 +194,7 @@ public final class PlayerData {
         private boolean spectator = false;
         private int gameMode = 1; // Creative mode default
         private ItemStack[] inventory = new ItemStack[36];
+        private ItemStack[] equipment = noEquipment();
         private int selectedHotbarSlot = 0;
         private LocalDateTime lastSaved = LocalDateTime.now();
         private String worldName;
@@ -241,6 +247,7 @@ public final class PlayerData {
             this.spectator = data.spectator;
             this.gameMode = data.gameMode;
             this.inventory = Arrays.copyOf(data.inventory, data.inventory.length);
+            this.equipment = data.equipment.clone();
             this.selectedHotbarSlot = data.selectedHotbarSlot;
             this.lastSaved = data.lastSaved;
             this.worldName = data.worldName;
@@ -319,6 +326,20 @@ public final class PlayerData {
         public Builder gameMode(int gameMode) {
             this.gameMode = gameMode;
             return this;
+        }
+
+        public Builder equipment(ItemStack[] equipment) {
+            if (equipment.length != EquipmentSlot.COUNT) {
+                throw new IllegalArgumentException("Equipment must have exactly " + EquipmentSlot.COUNT + " slots");
+            }
+            this.equipment = equipment.clone();
+            return this;
+        }
+
+        private static ItemStack[] noEquipment() {
+            ItemStack[] none = new ItemStack[EquipmentSlot.COUNT];
+            Arrays.setAll(none, i -> new ItemStack(BlockType.AIR.getId(), 0));
+            return none;
         }
 
         public Builder inventory(ItemStack[] inventory) {

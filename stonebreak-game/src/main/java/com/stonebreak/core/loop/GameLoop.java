@@ -13,8 +13,6 @@ import com.stonebreak.ui.DeathMenu;
 import com.stonebreak.ui.PauseMenu;
 import com.stonebreak.ui.chat.ChatSystem;
 import com.stonebreak.ui.inventoryScreen.InventoryScreen;
-import com.stonebreak.ui.recipeScreen.RecipeScreen;
-import com.stonebreak.ui.workbench.WorkbenchScreen;
 import com.stonebreak.ui.furnace.FurnaceScreen;
 import com.stonebreak.world.TimeOfDay;
 import com.stonebreak.world.World;
@@ -142,8 +140,6 @@ public final class GameLoop {
 
     private boolean routeStateUpdate(float deltaTime) {
         InventoryScreen inventoryScreen = game.getInventoryScreen();
-        WorkbenchScreen workbenchScreen = game.getWorkbenchScreen();
-        RecipeScreen recipeScreen = game.getRecipeBookScreen();
         PauseMenu pauseMenu = game.getPauseMenu();
         MouseCaptureManager mouseCaptureManager = game.getMouseCaptureManager();
 
@@ -186,10 +182,10 @@ public final class GameLoop {
                     hasInitializedMouseCaptureAfterLoading = true;
                 }
             }
-            // WORKBENCH_UI, INVENTORY_UI and CHARACTER_SHEET_UI: updateGameWorld ticks the inventory
-            // and workbench screens once per frame (updating them here too ran them twice, #300).
+            // INVENTORY_UI and CHARACTER_SHEET_UI: updateGameWorld ticks the inventory screen once
+            // per frame (updating it here too ran it twice, #300).
             // RUNES_UI: the world runs on; the Runes screen has no clock of its own.
-            case WORKBENCH_UI, INVENTORY_UI, CHARACTER_SHEET_UI, RUNES_UI -> { }
+            case INVENTORY_UI, CHARACTER_SHEET_UI, RUNES_UI -> { }
             case PAUSED, STATISTICS, GLOSSARY -> {
                 if (isPauseMenuState() && !isWorldFrozenByMenu()) {
                     // The world runs on behind the pause screens (it does on the server, which
@@ -203,19 +199,11 @@ public final class GameLoop {
                 if (inventoryScreen != null && inventoryScreen.isVisible()) {
                     inventoryScreen.update(deltaTime);
                 }
-                if (workbenchScreen != null && workbenchScreen.isVisible()) {
-                    workbenchScreen.update(deltaTime);
-                }
                 // pauseMenu has no per-frame update at present.
                 if (pauseMenu != null && pauseMenu.isVisible()) {
                     // hook reserved for future timed elements
                 }
                 return false;
-            }
-            case RECIPE_BOOK_UI -> {
-                if (recipeScreen != null) {
-                    recipeScreen.update(deltaTime);
-                }
             }
             case FURNACE_UI -> {
                 FurnaceScreen furnaceScreen = game.getFurnaceScreen();
@@ -246,11 +234,6 @@ public final class GameLoop {
         InventoryScreen inventoryScreen = game.getInventoryScreen();
         if (inventoryScreen != null) {
             inventoryScreen.update(deltaTime);
-        }
-
-        WorkbenchScreen workbenchScreen = game.getWorkbenchScreen();
-        if (workbenchScreen != null) {
-            workbenchScreen.update(deltaTime);
         }
 
         ChatSystem chatSystem = game.getChatSystem();

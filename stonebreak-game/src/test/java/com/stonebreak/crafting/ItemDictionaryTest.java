@@ -6,7 +6,6 @@ import com.stonebreak.items.ItemType;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -52,16 +51,12 @@ class ItemDictionaryTest {
     }
 
     @Test
-    void dictionaryRecipeAcceptsAnyMemberAndRepresentsTheFirst() {
+    void dictionaryIngredientAcceptsAnyMemberAndRepresentsTheFirst() {
         Ingredient tag = Ingredient.parse("#test:planks", planks());
-        Recipe r = Recipe.ofIngredients("t", List.of(List.of(tag, tag)), new ItemStack(ItemType.STICK, 4));
-        CraftingManager m = new CraftingManager();
-        m.registerRecipe(r);
-        assertNotNull(m.craftItem(List.of(List.of(
-                new ItemStack(BlockType.WOOD_PLANKS, 1), new ItemStack(BlockType.DRY_OAK_PLANKS, 1)))));
-        assertNull(m.craftItem(List.of(List.of(
-                new ItemStack(BlockType.WOOD_PLANKS, 1), new ItemStack(BlockType.STONE, 1)))));
-        assertEquals(BlockType.WOOD_PLANKS, r.getPattern()[0][1].getItem());
+        assertTrue(tag.test(BlockType.WOOD_PLANKS));
+        assertTrue(tag.test(BlockType.DRY_OAK_PLANKS));
+        assertFalse(tag.test(BlockType.STONE));
+        assertEquals(BlockType.WOOD_PLANKS, tag.representative());
     }
 
     @Test
@@ -81,27 +76,6 @@ class ItemDictionaryTest {
                 "cobbled sandstones are not cobblestone: they make no stone tools");
         assertTrue(dict.members("stonebreak:leaves").size() >= 2);
         assertTrue(dict.members("stonebreak:sand").contains(BlockType.getByObjectId("stonebreak:red_sand")));
-    }
-
-    @Test
-    void onlyCobblestoneMakesAStonePickaxe() {
-        CraftingManager m = new CraftingManager();
-        RecipeLoader.loadFromSBOs(m);
-        assertEquals(ItemType.getByObjectId("stonebreak:stone_pickaxe"),
-                m.craftItem(pickaxe(BlockType.COBBLESTONE)).getItem());
-        for (BlockType cobbled : new BlockType[]{BlockType.COBBLED_SANDSTONE, BlockType.COBBLED_RED_SANDSTONE}) {
-            ItemStack out = m.craftItem(pickaxe(cobbled));
-            assertTrue(out == null || out.isEmpty(), cobbled.getName() + " made " + out);
-        }
-    }
-
-    private static List<List<ItemStack>> pickaxe(BlockType head) {
-        ItemStack h = new ItemStack(head, 1);
-        ItemStack stick = new ItemStack(ItemType.STICK, 1);
-        return List.of(
-                List.of(h, h, h),
-                Arrays.asList(null, stick, null),
-                Arrays.asList(null, stick, null));
     }
 
     @Test

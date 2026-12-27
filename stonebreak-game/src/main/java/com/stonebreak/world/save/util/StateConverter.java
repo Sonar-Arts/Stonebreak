@@ -58,6 +58,7 @@ public final class StateConverter {
             // break timing for every action on a cheats world while the client still paid.
             .gameMode(0)
             .inventory(combinedInventory)
+            .equipment(inventory.copyEquipment())
             .selectedHotbarSlot(inventory.getSelectedSlot())
             .worldName(worldName)
             .selectedClassId(cs.getSelectedClassId())
@@ -164,6 +165,11 @@ public final class StateConverter {
                 if (loadedInventory[i + 9] != null && !loadedInventory[i + 9].isEmpty()) {
                     inventory.setMainInventoryItem(i, loadedInventory[i + 9].copy());
                 }
+            }
+
+            ItemStack[] worn = data.getEquipment();
+            for (Inventory.EquipmentSlot slot : Inventory.EquipmentSlot.values()) {
+                inventory.setEquipment(slot, copyOf(worn[slot.ordinal()]));
             }
 
             // Set selected hotbar slot

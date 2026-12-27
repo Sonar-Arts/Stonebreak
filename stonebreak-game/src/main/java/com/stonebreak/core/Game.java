@@ -19,8 +19,7 @@ import com.stonebreak.ui.DeathMenu;
 import com.stonebreak.rpg.CharacterPanelTab;
 import com.stonebreak.ui.characterScreen.CharacterScreen;
 import com.stonebreak.ui.inventoryScreen.InventoryScreen;
-import com.stonebreak.ui.recipeScreen.RecipeScreen;
-import com.stonebreak.ui.workbench.WorkbenchScreen;
+import com.stonebreak.ui.inventoryScreen.crafting.CraftingPanel;
 import com.stonebreak.ui.furnace.FurnaceScreen;
 import com.stonebreak.ui.characterCreation.CharacterCreationScreen;
 import com.stonebreak.ui.startupIntro.SonarArtsIntroScreen;
@@ -447,13 +446,6 @@ public class Game {
     }
 
     /**
-     * Gets the workbench screen.
-     */
-    public WorkbenchScreen getWorkbenchScreen() {
-        return screens.workbenchScreen();
-    }
-
-    /**
      * Gets the furnace screen.
      */
     public FurnaceScreen getFurnaceScreen() {
@@ -491,11 +483,6 @@ public class Game {
         return w != null ? w.getFurnaceRegistry() : null;
     }
 
-    /** The CURRENT world's crafting-table grids (per-world, like {@link #getFurnaceRegistry()}). */
-    public com.stonebreak.blocks.workbench.WorkbenchStateRegistry getWorkbenchRegistry() {
-        World w = getWorld();
-        return w != null ? w.getWorkbenchRegistry() : null;
-    }
     
     /**
      * Gets the input handler.
@@ -553,11 +540,9 @@ public class Game {
         stateController.setState(state);
     }
     
-    /**
-     * Gets the recipe book screen.
-     */
-    public RecipeScreen getRecipeBookScreen() {
-        return screens.recipeScreen();
+    /** The crafting box of the inventory screen, or null before a world is loaded. */
+    public CraftingPanel getCraftingPanel() {
+        return screens.craftingPanel();
     }
 
     /**
@@ -625,24 +610,9 @@ public class Game {
         return getInstance().services.musicManager();
     }
 
-    /** Delegates to {@link com.stonebreak.core.state.GameStateController#openWorkbenchScreen(com.openmason.engine.util.BlockPos)}. */
-    public void openWorkbenchScreen(com.openmason.engine.util.BlockPos pos) {
-        stateController.openWorkbenchScreen(pos);
-    }
-
-    /** Delegates to {@link com.stonebreak.core.state.GameStateController#openRecipeBookScreen()}. */
-    public void openRecipeBookScreen() {
-        stateController.openRecipeBookScreen();
-    }
-
-    /** Delegates to {@link com.stonebreak.core.state.GameStateController#closeRecipeBookScreen()}. */
-    public void closeRecipeBookScreen() {
-        stateController.closeRecipeBookScreen();
-    }
-
-    /** Delegates to {@link com.stonebreak.core.state.GameStateController#closeWorkbenchScreen()}. */
-    public void closeWorkbenchScreen() {
-        stateController.closeWorkbenchScreen();
+    /** Delegates to {@link com.stonebreak.core.state.GameStateController#useWorkbench(com.openmason.engine.util.BlockPos)}. */
+    public void useWorkbench(com.openmason.engine.util.BlockPos pos) {
+        stateController.useWorkbench(pos);
     }
 
     /** Delegates to {@link com.stonebreak.core.state.GameStateController#openFurnaceScreen(com.openmason.engine.util.BlockPos)}. */

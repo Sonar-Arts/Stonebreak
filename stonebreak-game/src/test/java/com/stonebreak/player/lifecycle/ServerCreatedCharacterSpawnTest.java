@@ -41,6 +41,6 @@ class ServerCreatedCharacterSpawnTest {
         verify(health).enableSpawnProtection();
         verify(inventory, never()).resetToStartingItems();
         verify(inventory, never()).addItem(anyInt(), anyInt());
-        verify(stats, never()).applyBackgroundBonuses(any());
+        verify(stats, never()).applyBackground(any());
     }
 }

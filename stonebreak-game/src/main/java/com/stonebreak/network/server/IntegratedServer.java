@@ -250,9 +250,6 @@ public final class IntegratedServer {
         // Campfire contents and camp data → BlockStateS2C, same dedup-at-source rule.
         level.world().getCampfireRegistry().setStateChangeListener((pos, state) ->
             blockHandler.queueStateEcho(pos.x(), pos.y(), pos.z()));
-        // Crafting-table grid changes (issue #307) → BlockStateS2C, same dedup-at-source rule.
-        level.world().getWorkbenchRegistry().setStateChangeListener((pos, state) ->
-            blockHandler.queueStateEcho(pos.x(), pos.y(), pos.z()));
         level.world().getChestRegistry().setStateChangeListener((pos, state) ->
             blockHandler.queueStateEcho(pos.x(), pos.y(), pos.z()));
         // Block meta (generic facing, animation states) → BlockStateS2C: a core channel, every change of
@@ -824,6 +821,7 @@ public final class IntegratedServer {
                 blockHandler.handleBreakStart(sp, bs, receivedNs);
             case com.stonebreak.network.packet.world.SnowLayerC2S s -> blockHandler.handleSnowLayer(sp, s, ctx);
             case ContainerActionC2S ca -> playerHandler.handleContainerAction(sp, ca, ctx);
+            case com.stonebreak.network.packet.player.CraftC2S craft -> playerHandler.crafting().handleCraft(sp, craft, ctx);
             case com.stonebreak.network.packet.player.ContainerViewC2S cv -> handleContainerView(sp, cv);
             case com.stonebreak.network.packet.world.BlockToggleC2S bt -> blockHandler.handleBlockToggle(sp, bt, ctx);
             case com.stonebreak.network.packet.world.CubeRequestC2S cr ->
@@ -1145,7 +1143,7 @@ public final class IntegratedServer {
         }
         // Never hand over a stranded cursor stack or 2×2 grid (persistPlayer normally just did this).
         com.stonebreak.network.server.handlers.ServerPlayerHandler
-                .returnHeldToInventoryOrWorld(old, old.inventory(), ctx);
+                .depositCarriedToInventoryOrWorld(old, old.inventory(), ctx);
         return new com.stonebreak.world.save.serialization.JsonPlayerSerializer()
                 .serialize(com.stonebreak.network.server.ServerPlayerDataFactory.build(old,
                         level.worldData().getWorldName()));
@@ -1520,6 +1518,7 @@ public final class IntegratedServer {
             slots.add(s);
         }
         inv.loadFrom(slots);
+        inv.loadEquipment(data.getEquipment());
         inv.selectHotbarSlot(data.getSelectedHotbarSlot());
         sp.acceptBaseline(data);
         // The saved look (#459); a save without one (or with one the catalog refuses) loads with the defaults.
@@ -1550,7 +1549,7 @@ public final class IntegratedServer {
     /**
      * Persist one LEAVING remote player's SERVER-BUILT PlayerData blob (async) — disconnect
      * and session takeover. No-op for local. The player is gone from this session, so the
-     * cursor and the 2×2 craft grid are returned for real first (issue #307/#334): into the
+     * cursor stack is returned for real first (issue #307/#334): into the
      * replica's 36 slots, overflow dropped at the player — the save blob holds only the 36
      * slots, so anything left there would be lost.
      */
@@ -1563,14 +1562,14 @@ public final class IntegratedServer {
             return;
         }
         com.stonebreak.network.server.handlers.ServerPlayerHandler
-                .returnHeldToInventoryOrWorld(sp, sp.inventory(), ctx);
+                .depositCarriedToInventoryOrWorld(sp, sp.inventory(), ctx);
         persistPlayerSnapshot(sp);
     }
 
     /**
      * Persist a STILL-CONNECTED remote player's blob (async; the periodic crash-safety save)
      * WITHOUT touching the live replica (issue #334): the player may be mid-drag, so the
-     * cursor and craft grid are only folded into a copy of the 36 slots by
+     * cursor stack is only folded into a copy of the 36 slots by
      * {@link ServerPlayerDataFactory#build} — nothing is moved or dropped. No-op for local.
      */
     private void persistPlayerSnapshot(ServerPlayer sp) {
@@ -1667,12 +1666,14 @@ public final class IntegratedServer {
 
     /**
      * A container screen opened or closed ({@code ContainerViewC2S}). Chests count their viewers and raise
-     * or lower their lid (an animation state, replicated to everyone). Opening needs the block and the
-     * player within reach; closing is always honoured.
+     * or lower their lid (an animation state, replicated to everyone); a workbench hands back what an older
+     * version's crafting grid left in it. Opening needs the block and the player within reach; closing is
+     * always honoured.
      */
     private void handleContainerView(ServerPlayer sp, com.stonebreak.network.packet.player.ContainerViewC2S cv) {
         com.stonebreak.world.World world = ctx.world();
-        if (world == null || cv.kind() != ContainerActionC2S.ContainerKind.CHEST) {
+        if (world == null || cv.kind() != ContainerActionC2S.ContainerKind.CHEST
+                && cv.kind() != ContainerActionC2S.ContainerKind.WORKBENCH) {
             return;
         }
         com.openmason.engine.util.BlockPos pos = new com.openmason.engine.util.BlockPos(cv.x(), cv.y(), cv.z());
@@ -1682,7 +1683,12 @@ public final class IntegratedServer {
                 return;
             }
         }
-        world.getChestRegistry().setViewing(world, pos, sp.playerId(), cv.open());
+        if (cv.kind() == ContainerActionC2S.ContainerKind.CHEST) {
+            world.getChestRegistry().setViewing(world, pos, sp.playerId(), cv.open());
+        } else if (cv.open()) {
+            com.stonebreak.network.server.handlers.ServerCraftingHandler.returnLegacyGrid(
+                    sp, cv.x(), cv.y(), cv.z(), ctx);
+        }
     }
 
     /** A player leaving stops looking into every container they had open. */
@@ -1837,10 +1843,10 @@ public final class IntegratedServer {
         for (ServerPlayer sp : ctx.players()) {
             if (!sp.isLocal() && sp.isInventorySeeded()) {
                 // Same as persistPlayer (issue #307/#334): the session is ending, so the
-                // cursor and the 2×2 craft grid are returned for real — whatever does not
+                // cursor stack is returned for real — whatever does not
                 // fit drops at the player instead of vanishing with the unsaved grid.
                 com.stonebreak.network.server.handlers.ServerPlayerHandler
-                        .returnHeldToInventoryOrWorld(sp, sp.inventory(), ctx);
+                        .depositCarriedToInventoryOrWorld(sp, sp.inventory(), ctx);
                 byte[] blob = new com.stonebreak.world.save.serialization.JsonPlayerSerializer()
                         .serialize(com.stonebreak.network.server.ServerPlayerDataFactory.build(sp,
                                 level.worldData().getWorldName()));

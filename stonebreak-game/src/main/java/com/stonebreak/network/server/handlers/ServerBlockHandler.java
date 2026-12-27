@@ -796,9 +796,12 @@ public final class ServerBlockHandler {
                 world.getCampfireRegistry().onBlockBroken(world, c.x(), c.y(), c.z());
             }
             if (prev == BlockType.WORKBENCH) {
-                // Issue #307: the grid's items drop with the table, never vanish.
-                world.getWorkbenchRegistry().onBlockBroken(world, c.x(), c.y(), c.z(),
-                        new org.joml.Vector3d(sp.x(), sp.y(), sp.z()));
+                // Items an older version's crafting grid left in it drop with it.
+                for (ItemStack s : com.stonebreak.blocks.workbench.LegacyWorkbenchGrid.itemsIn(prevState)) {
+                    com.stonebreak.util.DropUtil.createItemDrop(world,
+                            new org.joml.Vector3d(c.x() + 0.5, c.y() + 0.5, c.z() + 0.5), s,
+                            new org.joml.Vector3d(sp.x(), sp.y(), sp.z()));
+                }
             }
         }
         // Break (non-air → air): spawn drops authoritatively. A cell the server already held as
@@ -824,11 +827,6 @@ public final class ServerBlockHandler {
         // own BlockPlacer only touched ITS display registry.
         if (incoming == BlockType.FURNACE && world.getFurnaceRegistry() != null) {
             world.getFurnaceRegistry().onBlockPlaced(world, c.x(), c.y(), c.z(), incoming);
-        }
-        // Crafting-table placement: a fresh, empty grid — echoed so every client's display
-        // registry drops whatever a table previously broken at this cell held.
-        if (incoming == BlockType.WORKBENCH) {
-            world.getWorkbenchRegistry().onBlockPlaced(world, c.x(), c.y(), c.z());
         }
         if (incoming == BlockType.CHEST) {
             world.getChestRegistry().onBlockPlaced(world, c.x(), c.y(), c.z());

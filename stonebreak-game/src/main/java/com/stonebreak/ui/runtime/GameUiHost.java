@@ -59,17 +59,14 @@ import java.util.function.Consumer;
  *       the furnace screen's crucible glows while cooking or with fuel left, #298)</td></tr>
  *   <tr><td>{@code stonebreak:inventory} 1</td><td>collection {@code inventory} ({@code main:0..26}),
  *       root {@code carried} (the stack on the cursor); slot actions {@code stonebreak:inventory.slot-click},
- *       {@code .slot-press}, {@code .slot-drag}, {@code .slot-release}, {@code .sort}, {@code .craft-all},
+ *       {@code .slot-press}, {@code .slot-drag}, {@code .slot-release}, {@code .sort},
  *       {@code .close} acting on the open container screen</td></tr>
- *   <tr><td>{@code stonebreak:crafting} 1</td><td>collection {@code crafting} ({@code craft:0..n-1}) and
- *       root {@code craftOutput} of the open crafting screen; {@code stonebreak:crafting.recipes}
- *       ({@link com.stonebreak.ui.runtime.contracts.CraftingContracts}, #300)</td></tr>
  *   <tr><td>{@code stonebreak:chest} 1</td><td>collection {@code chest} ({@code chest:0..26}) of the
  *       open chest ({@link com.stonebreak.ui.runtime.contracts.ChestContracts})</td></tr>
  *   <tr><td>{@code stonebreak:runes} 1</td><td>root {@code runes}: the Arcanist's rune pouch, spell slots
  *       and rest plan ({@link com.stonebreak.ui.runtime.contracts.RuneContracts})</td></tr>
- *   <tr><td>{@code stonebreak:player.character} 1, {@code stonebreak:screen.inventory} 1</td><td>root
- *       {@code character} (the inventory's side columns) and {@code .tab {tab}}
+ *   <tr><td>{@code stonebreak:player.character} 1, {@code stonebreak:screen.inventory} 3</td><td>roots
+ *       {@code character} (the inventory's side columns) and {@code equipment}, {@code .tab {tab}}
  *       ({@link com.stonebreak.ui.runtime.contracts.InventoryContracts}, #300)</td></tr>
  *   <tr><td>{@code stonebreak:hud} 3</td><td>roots {@code hud}, {@code hurt} and {@code constrained} and
  *       collection {@code hearts}: the HUD around the hotbar ({@link com.stonebreak.ui.runtime.contracts.HudContracts}, #300)</td></tr>
@@ -83,10 +80,8 @@ import java.util.function.Consumer;
  *       {@code .scroll}, {@code .scroll-to}, {@code .emoji-toggle}, {@code .emoji-insert},
  *       {@code .emoji-favorite}, {@code .picker-close}
  *       ({@link com.stonebreak.ui.runtime.contracts.ChatContracts}, #301)</td></tr>
- *   <tr><td>{@code stonebreak:screen.recipe-book} 1</td><td>root {@code recipeBook}, collections
- *       {@code recipeGrid}, {@code recipeDetail}; {@code stonebreak:screen.recipe-book.category}, {@code .press},
- *       {@code .variant}, {@code .wheel}
- *       ({@link com.stonebreak.ui.runtime.contracts.RecipeBookContracts}, #301)</td></tr>
+ *   <tr><td>{@code stonebreak:crafting} 2</td><td>collection {@code recipes} and root {@code crafting};
+ *       {@code stonebreak:crafting.craft} ({@link com.stonebreak.ui.runtime.contracts.CraftingContracts})</td></tr>
  *   <tr><td>{@code stonebreak:screen.model-setup} 1</td><td>root {@code modelSetup}; {@code .press {id}}
  *       ({@link com.stonebreak.ui.runtime.contracts.ModelSetupContracts}, Daedalus)</td></tr>
  *   <tr><td>{@code stonebreak:screen.terrain-mapper} 2</td><td>root {@code terrainMapper};
@@ -223,7 +218,7 @@ public final class GameUiHost {
             com.stonebreak.ui.runtime.contracts.CrosshairContracts.Services,
             com.stonebreak.ui.runtime.contracts.IntroContracts.Services,
             com.stonebreak.ui.runtime.contracts.ChatContracts.Services,
-            com.stonebreak.ui.runtime.contracts.RecipeBookContracts.Services,
+            com.stonebreak.ui.runtime.contracts.CraftingContracts.Services,
             com.stonebreak.ui.runtime.contracts.TerrainMapperContracts.Services,
             com.stonebreak.ui.runtime.contracts.ModelSetupContracts.Services,
             com.stonebreak.ui.runtime.contracts.CharacterCreationContracts.Services,
@@ -288,18 +283,13 @@ public final class GameUiHost {
         default void revertUiScale() {
         }
 
-        /** The open container screen's slot rules (furnace, workbench or inventory), or null. */
+        /** The open container screen's slot rules (furnace, chest or inventory), or null. */
         default ContainerSlotInput openContainer() {
             return null;
         }
 
         /** Closes the open container screen the way its legacy close does (carried stack put back). */
         default void closeContainer() {
-        }
-
-        /** The crafting screens' Recipes button. @return null, or why it was refused */
-        default String openRecipeBook() {
-            return "no crafting screen is showing";
         }
 
         /** Pixel size the container screens lay out in. */
@@ -357,7 +347,6 @@ public final class GameUiHost {
     private final MainMenuContracts mainMenu;
     private final WorldSelectContracts worldSelect;
     private final SettingsMenuContracts settingsMenu;
-    private final com.stonebreak.ui.runtime.contracts.CraftingContracts crafting;
     private final com.stonebreak.ui.runtime.contracts.ChestContracts chest;
     private final com.stonebreak.ui.runtime.contracts.RuneContracts runes;
     private final com.stonebreak.ui.runtime.contracts.InventoryContracts inventoryScreen;
@@ -366,7 +355,7 @@ public final class GameUiHost {
     private final com.stonebreak.ui.runtime.contracts.WorldHudContracts worldHud;
     private final com.stonebreak.ui.runtime.contracts.IntroContracts intro;
     private final com.stonebreak.ui.runtime.contracts.ChatContracts chat;
-    private final com.stonebreak.ui.runtime.contracts.RecipeBookContracts recipeBook;
+    private final com.stonebreak.ui.runtime.contracts.CraftingContracts crafting;
     private final com.stonebreak.ui.runtime.contracts.TerrainMapperContracts terrainMapper;
     private final com.stonebreak.ui.runtime.contracts.ModelSetupContracts modelSetup;
     private final com.stonebreak.ui.runtime.contracts.CharacterCreationContracts characterCreation;
@@ -405,15 +394,13 @@ public final class GameUiHost {
         settingsMenu = new SettingsMenuContracts(host, services);
         chest = new com.stonebreak.ui.runtime.contracts.ChestContracts(host, services::openContainer);
         runes = new com.stonebreak.ui.runtime.contracts.RuneContracts(host, services);
-        crafting = new com.stonebreak.ui.runtime.contracts.CraftingContracts(host, services::openContainer,
-            services::openRecipeBook);
         inventoryScreen = new com.stonebreak.ui.runtime.contracts.InventoryContracts(host, services);
         hud = new com.stonebreak.ui.runtime.contracts.HudContracts(host, services);
         crosshair = new com.stonebreak.ui.runtime.contracts.CrosshairContracts(host, services);
         worldHud = new com.stonebreak.ui.runtime.contracts.WorldHudContracts(host);
         intro = new com.stonebreak.ui.runtime.contracts.IntroContracts(host, services);
         chat = new com.stonebreak.ui.runtime.contracts.ChatContracts(host, services);
-        recipeBook = new com.stonebreak.ui.runtime.contracts.RecipeBookContracts(host, services);
+        crafting = new com.stonebreak.ui.runtime.contracts.CraftingContracts(host, services);
         terrainMapper = new com.stonebreak.ui.runtime.contracts.TerrainMapperContracts(host, services);
         modelSetup = new com.stonebreak.ui.runtime.contracts.ModelSetupContracts(host, services);
         characterCreation = new com.stonebreak.ui.runtime.contracts.CharacterCreationContracts(host, services);
@@ -456,11 +443,6 @@ public final class GameUiHost {
     /** The terrain mapper's data (#301). */
     public com.stonebreak.ui.runtime.contracts.TerrainMapperContracts terrainMapper() {
         return terrainMapper;
-    }
-
-    /** The recipe book's data (#301): also published right before the book's document paints. */
-    public com.stonebreak.ui.runtime.contracts.RecipeBookContracts recipeBook() {
-        return recipeBook;
     }
 
     /** The chat's data (#301): also published right before the chat document paints. */
@@ -638,7 +620,6 @@ public final class GameUiHost {
             hotbar.refresh(Inventory.HOTBAR_SIZE, hotbarSlots, inv.getSelectedHotbarSlotIndex());
         }
         ContainerSlotInput screen = services.openContainer();
-        crafting.poll();
         chest.poll();
         runes.poll();
         inventoryScreen.poll();
@@ -646,7 +627,7 @@ public final class GameUiHost {
         crosshair.poll();
         intro.poll();
         chat.poll();
-        recipeBook.poll();
+        crafting.poll();
         terrainMapper.poll();
         modelSetup.poll();
         characterCreation.poll();
@@ -687,10 +668,10 @@ public final class GameUiHost {
         polledInventory = null;
         lastCarried = null;
         carried.set(SlotRecords.emptyStack());
-        crafting.clear();
         chest.clear();
         runes.clear();
         inventoryScreen.clear();
+        crafting.clear();
         hud.clear();
         worldHud.clear();
         lastVitals = Vitals.NONE;
@@ -836,7 +817,6 @@ public final class GameUiHost {
             return null;
         });
         slotAction("sort", null, (screen, args, size) -> screen.sort() ? null : "this screen cannot sort");
-        slotAction("craft-all", null, (screen, args, size) -> screen.craftAll() ? null : "this screen cannot craft");
         host.actions().register(ActionSpec.of("stonebreak:inventory.close", INVENTORY, null, DataType.ANY),
             (args, ctx) -> {
                 services.closeContainer();
@@ -1124,9 +1104,6 @@ public final class GameUiHost {
             if (game.getChestScreen() != null && game.getChestScreen().isVisible()) {
                 return game.getChestScreen().getController().getInputManager();
             }
-            if (game.getWorkbenchScreen() != null && game.getWorkbenchScreen().isVisible()) {
-                return game.getWorkbenchScreen().getSlotInput();
-            }
             if (game.getInventoryScreen() != null && game.getInventoryScreen().isVisible()) {
                 return game.getInventoryScreen().getSlotInput();
             }
@@ -1140,8 +1117,6 @@ public final class GameUiHost {
                 game.closeFurnaceScreen();
             } else if (game.getChestScreen() != null && game.getChestScreen().isVisible()) {
                 game.closeChestScreen();
-            } else if (game.getWorkbenchScreen() != null && game.getWorkbenchScreen().isVisible()) {
-                game.closeWorkbenchScreen();
             } else if (game.getInventoryScreen() != null && game.getInventoryScreen().isVisible()) {
                 game.toggleInventoryScreen();
             }
@@ -1199,10 +1174,10 @@ public final class GameUiHost {
         }
 
         @Override
-        public com.stonebreak.ui.recipeScreen.RecipeScreen recipeScreen() {
+        public com.stonebreak.ui.inventoryScreen.crafting.CraftingPanel crafting() {
             Game game = Game.getInstance();
-            com.stonebreak.ui.recipeScreen.RecipeScreen r = game == null ? null : game.getRecipeBookScreen();
-            return r != null && r.isVisible() ? r : null;
+            return game == null || game.getInventoryScreen() == null || !game.getInventoryScreen().isVisible() ? null
+                : game.getCraftingPanel();
         }
 
         @Override
@@ -1319,21 +1294,6 @@ public final class GameUiHost {
         private boolean carrying() {
             ContainerSlotInput open = openContainer();
             return open != null && open.getDragState().isDragging();
-        }
-
-        @Override
-        public String openRecipeBook() {
-            Game game = Game.getInstance();
-            boolean crafting = game != null && ((game.getWorkbenchScreen() != null && game.getWorkbenchScreen().isVisible())
-                || (game.getInventoryScreen() != null && game.getInventoryScreen().isVisible()));
-            if (!crafting) {
-                return "no crafting screen is showing";
-            }
-            if (carrying()) {
-                return "a stack is on the cursor"; // the legacy button ignored presses while dragging
-            }
-            game.openRecipeBookScreen();
-            return null;
         }
 
         @Override

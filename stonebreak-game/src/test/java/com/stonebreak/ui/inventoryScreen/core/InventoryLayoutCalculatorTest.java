@@ -1,6 +1,6 @@
 package com.stonebreak.ui.inventoryScreen.core;
 
-import com.stonebreak.ui.theme.StonePainter;
+import com.stonebreak.items.Inventory.EquipmentSlot;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -17,7 +17,7 @@ import com.stonebreak.ui.support.UiLayoutAssert.Rect;
  * produce a panel with positive extent, non-overlapping sections, and reasonable scale factors.
  *
  * <p>The regression this prevents: a change to the constants or formula that silently shifts the
- * hotbar row into the main inventory area, or makes the crafting grid overlap the output slot —
+ * hotbar row into the main inventory area, or moves a trinket slot off its picture —
  * bugs that only show as visual glitches, not exceptions.
  */
 class InventoryLayoutCalculatorTest {
@@ -27,18 +27,6 @@ class InventoryLayoutCalculatorTest {
     }
 
     // ── geometry helpers: extract section rects from an InventoryLayout ──────────
-
-    private Rect craftingGridRect(InventoryLayout layout) {
-        int gs = InventoryLayoutCalculator.getCraftingGridSize();
-        int pad = InventoryLayoutCalculator.getSlotPadding();
-        int w = gs * slotSize() + (gs - 1) * pad;
-        int h = gs * slotSize() + (gs - 1) * pad;
-        return new Rect(layout.craftingElementsStartX, layout.craftingGridStartY, w, h);
-    }
-
-    private Rect outputSlotRect(InventoryLayout layout) {
-        return new Rect(layout.outputSlotX, layout.outputSlotY, slotSize(), slotSize());
-    }
 
     private Rect mainInventoryRect(InventoryLayout layout) {
         int rows = com.stonebreak.items.Inventory.MAIN_INVENTORY_ROWS;
@@ -72,15 +60,6 @@ class InventoryLayoutCalculatorTest {
     }
 
     @Test
-    void craftingGridAndOutputSlotDoNotOverlap() {
-        for (Resolutions.Size size : Resolutions.ALL) {
-            InventoryLayout layout = InventoryLayoutCalculator.calculateLayout(size.width(), size.height());
-            assertTrue(!craftingGridRect(layout).overlaps(outputSlotRect(layout)),
-                size + ": crafting grid overlaps the output slot");
-        }
-    }
-
-    @Test
     void mainInventoryAndHotbarDoNotOverlap() {
         for (Resolutions.Size size : Resolutions.ALL) {
             InventoryLayout layout = InventoryLayoutCalculator.calculateLayout(size.width(), size.height());
@@ -90,44 +69,19 @@ class InventoryLayoutCalculatorTest {
     }
 
     @Test
-    void craftingGridOutputAndMainInventoryDoNotOverlap() {
-        for (Resolutions.Size size : Resolutions.ALL) {
-            InventoryLayout layout = InventoryLayoutCalculator.calculateLayout(size.width(), size.height());
-            assertTrue(!craftingGridRect(layout).overlaps(mainInventoryRect(layout)),
-                size + ": crafting grid overlaps main inventory");
-            assertTrue(!outputSlotRect(layout).overlaps(mainInventoryRect(layout)),
-                size + ": output slot overlaps main inventory");
-        }
-    }
-
-    @Test
     void sectionsAreOrderedTopToBottom() {
         for (Resolutions.Size size : Resolutions.ALL) {
             InventoryLayout layout = InventoryLayoutCalculator.calculateLayout(size.width(), size.height());
-            assertTrue(layout.craftingGridStartY < layout.mainInvContentStartY,
-                size + ": crafting grid must start above main inventory");
             assertTrue(layout.mainInvContentStartY < layout.hotbarRowY,
                 size + ": main inventory must start above hotbar");
         }
     }
 
     @Test
-    void workbenchLayoutHasPositiveExtentAtEveryResolution() {
+    void containerLayoutHasPositiveExtentAtEveryResolution() {
         for (Resolutions.Size size : Resolutions.ALL) {
-            InventoryLayout layout = InventoryLayoutCalculator.calculateWorkbenchLayout(size.width(), size.height());
+            InventoryLayout layout = InventoryLayoutCalculator.calculateContainerLayout(size.width(), size.height());
             UiLayoutAssert.assertPositiveSize(panelRect(layout), size.toString());
-        }
-    }
-
-    @Test
-    void workbenchLayoutHasAtLeastAsWideCraftingGridAsRegular() {
-        for (Resolutions.Size size : Resolutions.ALL) {
-            InventoryLayout regular = InventoryLayoutCalculator.calculateLayout(size.width(), size.height());
-            InventoryLayout workbench = InventoryLayoutCalculator.calculateWorkbenchLayout(size.width(), size.height());
-
-            assertTrue(workbench.craftInputGridVisualWidth >= regular.craftInputGridVisualWidth,
-                size + ": workbench crafting grid (" + workbench.craftInputGridVisualWidth
-                    + ") must be at least as wide as regular (" + regular.craftInputGridVisualWidth + ")");
         }
     }
 
@@ -135,11 +89,6 @@ class InventoryLayoutCalculatorTest {
     void staticConstantsReturnPositiveValues() {
         assertTrue(InventoryLayoutCalculator.getSlotSize() > 0, "slot size must be positive");
         assertTrue(InventoryLayoutCalculator.getSlotPadding() > 0, "slot padding must be positive");
-        assertTrue(InventoryLayoutCalculator.getCraftingGridSize() > 0, "crafting grid size must be positive");
-        assertEquals(2, InventoryLayoutCalculator.getCraftingGridSize(),
-            "the regular inventory has a 2x2 crafting grid");
-        assertEquals(3, InventoryLayoutCalculator.getWorkbenchCraftingGridSize(),
-            "the workbench has a 3x3 crafting grid");
     }
 
     @Test
@@ -169,27 +118,20 @@ class InventoryLayoutCalculatorTest {
     }
 
     @Test
-    void craftingArrowAutoAlignsWithTheOutputSlot() {
+    void theTrinketSlotsSitBesideTheCentreColumnAndHitTestWhereTheyAre() {
         for (Resolutions.Size size : Resolutions.ALL) {
-            int arrowSize = Math.round(20f * com.stonebreak.config.Settings.getInstance().getUiScale());
-
-            InventoryLayout regular = InventoryLayoutCalculator.calculateLayout(size.width(), size.height());
-            assertArrowAligned(regular, arrowSize, size.toString());
-
-            InventoryLayout workbench = InventoryLayoutCalculator.calculateWorkbenchLayout(size.width(), size.height());
-            assertArrowAligned(workbench, arrowSize, size.toString());
+            InventoryLayoutCalculator.InventoryLayout3Col l3 =
+                InventoryLayoutCalculator.calculateThreeColumnLayout(size.width(), size.height());
+            for (EquipmentSlot slot : EquipmentSlot.values()) {
+                int[] o = InventoryLayoutCalculator.equipmentOrigin(slot, l3.center);
+                assertEquals(slot == EquipmentSlot.TRINKET_1 || slot == EquipmentSlot.TRINKET_2, o != null, slot + "");
+                if (o == null) {
+                    continue;
+                }
+                assertTrue(o[0] + slotSize() < l3.center.panelStartX, size + ": left of the centre column");
+                assertEquals(slot, InventoryLayoutCalculator.equipmentSlotAt(
+                    o[0] + slotSize() / 2f, o[1] + slotSize() / 2f, l3.center));
+            }
         }
-    }
-
-    private void assertArrowAligned(InventoryLayout layout, int arrowSize, String label) {
-        float gridRight = layout.craftingElementsStartX + layout.craftInputGridVisualWidth;
-        float[] arrow = StonePainter.craftingArrowPlacement(
-                gridRight, layout.outputSlotX, layout.outputSlotY, slotSize(), arrowSize);
-
-        assertEquals(layout.outputSlotY + slotSize() / 2f, arrow[1] + arrowSize / 2f, 0.001f,
-            label + ": arrow must be vertically centred on the output slot");
-        assertTrue(arrow[0] >= gridRight, label + ": arrow must start after the input grid");
-        assertTrue(arrow[0] + arrowSize <= layout.outputSlotX,
-            label + ": arrow must not overlap the output slot");
     }
 }

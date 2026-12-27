@@ -235,7 +235,7 @@ final class WorldMouseHandler {
 
         BlockType targetedBlockType = Game.getWorld().getBlockAt(targetedBlockPos.x, targetedBlockPos.y, targetedBlockPos.z);
         if (targetedBlockType == BlockType.WORKBENCH) {
-            Game.getInstance().openWorkbenchScreen(
+            Game.getInstance().useWorkbench(
                     new com.openmason.engine.util.BlockPos(targetedBlockPos.x, targetedBlockPos.y, targetedBlockPos.z));
         } else if (targetedBlockType == BlockType.CHEST) {
             Game.getInstance().openChestScreen(

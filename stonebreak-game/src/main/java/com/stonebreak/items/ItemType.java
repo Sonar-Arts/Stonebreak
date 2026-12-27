@@ -111,6 +111,9 @@ public final class ItemType implements Item {
      */
     public static final ItemType DINGHY = fromRegistry("stonebreak:dinghy", "DINGHY");
 
+    /** Worn in a trinket slot: helps a trained tinkerer craft by hand (crafting.CraftingRules). */
+    public static final ItemType TINKERING_TOOLS = fromRegistry("stonebreak:tinkering_tools", "TINKERING_TOOLS");
+
     // ----- Meat (SBO, Food Items project). Animals drop the raw cut; a furnace or campfire cooks
     // it. Heal and goblin food values live in FoodRules. -------------------------------------
 

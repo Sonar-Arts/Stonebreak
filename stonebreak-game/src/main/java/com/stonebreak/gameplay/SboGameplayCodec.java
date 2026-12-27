@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /**
  * The {@code "stonebreak:gameplay"} SBO extension (#383): reads and writes {@link SboGameplay}.
@@ -93,26 +94,51 @@ public final class SboGameplayCodec implements FormatExtensionCodec<SboGameplay>
     static SboGameplay.RecipeData readRecipes(JsonNode root) {
         if (!present(root, "recipes")) return null;
         var recipesNode = root.get("recipes");
-        List<SboGameplay.ShapedRecipe> shaped = new ArrayList<>();
-        if (recipesNode.has("shaped") && recipesNode.get("shaped").isArray()) {
-            for (var rNode : recipesNode.get("shaped")) {
-                int width = rNode.has("width") ? rNode.get("width").asInt() : 0;
-                int height = rNode.has("height") ? rNode.get("height").asInt() : 0;
-                int outputCount = rNode.has("outputCount") ? rNode.get("outputCount").asInt() : 1;
-                List<String> pattern = new ArrayList<>();
-                if (rNode.has("pattern") && rNode.get("pattern").isArray()) {
-                    for (var slot : rNode.get("pattern")) {
-                        pattern.add(slot.isNull() ? "" : slot.asText());
-                    }
-                }
-                try {
-                    shaped.add(new SboGameplay.ShapedRecipe(width, height, pattern, outputCount));
-                } catch (IllegalArgumentException ex) {
-                    logger.warn("Skipping invalid shaped recipe in manifest: {}", ex.getMessage());
-                }
+        List<SboGameplay.AssemblyRecipe> assembly = new ArrayList<>();
+        for (var rNode : recipesNode.path("assembly")) {
+            addRecipe(assembly, () -> readAssembly(rNode));
+        }
+        // Grid patterns (SBO 1.4 until the crafting rework): only their ingredient counts matter now.
+        for (var rNode : recipesNode.path("shaped")) {
+            addRecipe(assembly, () -> readShaped(rNode));
+        }
+        return assembly.isEmpty() ? null : new SboGameplay.RecipeData(assembly);
+    }
+
+    /** Adds a recipe unless it is invalid, or the same recipe is already there (mirrored grid patterns). */
+    private static void addRecipe(List<SboGameplay.AssemblyRecipe> out, Supplier<SboGameplay.AssemblyRecipe> read) {
+        try {
+            SboGameplay.AssemblyRecipe recipe = read.get();
+            if (out.stream().noneMatch(r -> sameRecipe(r, recipe))) {
+                out.add(recipe);
+            }
+        } catch (IllegalArgumentException ex) {
+            logger.warn("Skipping invalid recipe in manifest: {}", ex.getMessage());
+        }
+    }
+
+    private static boolean sameRecipe(SboGameplay.AssemblyRecipe a, SboGameplay.AssemblyRecipe b) {
+        return a.outputCount() == b.outputCount()
+                && Set.copyOf(a.ingredients()).equals(Set.copyOf(b.ingredients()));
+    }
+
+    private static SboGameplay.AssemblyRecipe readAssembly(JsonNode rNode) {
+        List<SboGameplay.RecipeIngredient> ingredients = new ArrayList<>();
+        for (var i : rNode.path("ingredients")) {
+            ingredients.add(new SboGameplay.RecipeIngredient(i.path("item").asText(""), i.path("count").asInt(1)));
+        }
+        return new SboGameplay.AssemblyRecipe(ingredients, rNode.path("outputCount").asInt(1),
+                rNode.path("alwaysSucceeds").asBoolean(false));
+    }
+
+    private static SboGameplay.AssemblyRecipe readShaped(JsonNode rNode) {
+        List<SboGameplay.RecipeIngredient> cells = new ArrayList<>();
+        for (var slot : rNode.path("pattern")) {
+            if (!slot.isNull() && !slot.asText().isBlank()) {
+                cells.add(new SboGameplay.RecipeIngredient(slot.asText(), 1));
             }
         }
-        return shaped.isEmpty() ? null : new SboGameplay.RecipeData(shaped);
+        return new SboGameplay.AssemblyRecipe(cells, rNode.path("outputCount").asInt(1), false);
     }
 
     static SboGameplay.SmeltingRecipeData readSmelting(JsonNode root) {
@@ -486,17 +512,17 @@ public final class SboGameplayCodec implements FormatExtensionCodec<SboGameplay>
     }
 
     private static ObjectNode encode(SboGameplay.RecipeData data) {
-        ArrayNode shaped = JSON.createArrayNode();
-        for (SboGameplay.ShapedRecipe r : data.shaped()) {
-            ObjectNode n = shaped.addObject();
-            n.put("width", r.width());
-            n.put("height", r.height());
-            ArrayNode pattern = n.putArray("pattern");
-            r.pattern().forEach(pattern::add);
-            n.put("outputCount", r.outputCount());
-        }
         ObjectNode out = JSON.createObjectNode();
-        out.set("shaped", shaped);
+        ArrayNode assembly = out.putArray("assembly");
+        for (SboGameplay.AssemblyRecipe r : data.assembly()) {
+            ObjectNode n = assembly.addObject();
+            ArrayNode ingredients = n.putArray("ingredients");
+            for (SboGameplay.RecipeIngredient i : r.ingredients()) {
+                ingredients.addObject().put("item", i.item()).put("count", i.count());
+            }
+            n.put("outputCount", r.outputCount());
+            if (r.alwaysSucceeds()) n.put("alwaysSucceeds", true); // off is the default: absent
+        }
         return out;
     }
 

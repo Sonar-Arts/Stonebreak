@@ -10,20 +10,15 @@ import org.joml.Vector2f;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * The inventory screen's slot rules, and — through a few layout/drop hooks — those of every screen
- * built on it (the crafting table's {@link WorkbenchInputManager}). The pointer dispatch lives only
- * here so each crafting/inventory interaction reaches every screen: subclasses supply
- * {@link #layoutFor} and {@link #placeDraggedItem}, never their own copy of {@link #handlePointer}
- * (issue #317). The screens' buttons and tabs are the documents' own: they reach {@link #craftAll}
- * and {@link #sort} as host actions, never through a pointer frame.
+ * The inventory screen's slot rules. The screen's buttons and tabs are the document's own: they reach
+ * {@link #sort} as a host action, never through a pointer frame.
  */
 public class InventoryInputManager implements ContainerSlotInput {
 
-    protected final InputHandler inputHandler;
-    protected final Inventory inventory;
-    protected final InventorySlotManager slotManager;
-    protected final InventoryDragDropHandler.DragState dragState;
-    protected final InventoryCraftingManager craftingManager;
+    private final InputHandler inputHandler;
+    private final Inventory inventory;
+    private final InventorySlotManager slotManager;
+    private final InventoryDragDropHandler.DragState dragState;
 
     // Screen dimensions (updated each frame for drag release)
     protected int lastScreenWidth, lastScreenHeight;
@@ -43,12 +38,10 @@ public class InventoryInputManager implements ContainerSlotInput {
 
     public InventoryInputManager(InputHandler inputHandler,
                                 Inventory inventory,
-                                InventorySlotManager slotManager,
-                                InventoryCraftingManager craftingManager) {
+                                InventorySlotManager slotManager) {
         this.inputHandler = inputHandler;
         this.inventory = inventory;
         this.slotManager = slotManager;
-        this.craftingManager = craftingManager;
         this.dragState = new InventoryDragDropHandler.DragState();
     }
 
@@ -76,8 +69,11 @@ public class InventoryInputManager implements ContainerSlotInput {
             pickUpSlot = null; // not a pick-up: the next left press never gathers
         }
 
-        // Middle click: balance the crafting grid when aimed at a cell, otherwise sort.
-        if (tryHandleMiddleClick(pointer.middlePressed(), mouseX, mouseY, layout)) {
+        if (pointer.middlePressed()) {
+            // Never sorts mid-drag (handleSort guards). The sort ships as SORT like the Sort
+            // button's — a local-only sort would be undone by the next sync (#334).
+            handleSort();
+            consumePress(GLFW.GLFW_MOUSE_BUTTON_MIDDLE);
             return;
         }
 
@@ -129,38 +125,10 @@ public class InventoryInputManager implements ContainerSlotInput {
         return InventoryLayoutCalculator.calculateThreeColumnLayout(screenWidth, screenHeight).center;
     }
 
-    /**
-     * Middle-click helper shared by the inventory and workbench screens: balances
-     * the crafting grid when aimed at a cell, otherwise sorts the inventory.
-     * Consumes the press so it does not leak into further handling. Returns true
-     * when a middle-click was processed.
-     */
-    protected boolean tryHandleMiddleClick(boolean middlePressed, float mouseX, float mouseY,
-                                           InventoryLayoutCalculator.InventoryLayout layout) {
-        if (!middlePressed) {
-            return false;
-        }
-        handleMiddleClick(mouseX, mouseY, layout);
-        consumePress(GLFW.GLFW_MOUSE_BUTTON_MIDDLE);
-        return true;
-    }
-
     /** Marks the real button press handled, so nothing else acts on it this frame. */
-    protected final void consumePress(int button) {
+    private final void consumePress(int button) {
         if (inputHandler != null) {
             inputHandler.consumeMouseButtonPress(button);
-        }
-    }
-
-    private void handleMiddleClick(float mouseX, float mouseY,
-                                   InventoryLayoutCalculator.InventoryLayout layout) {
-        if (slotManager.tryBalanceCraftingSlot(mouseX, mouseY, layout)) {
-            craftingManager.updateCraftingOutput();
-        } else {
-            // Never sort mid-drag (handleSort guards): it re-populates the drag's source slot
-            // and corrupts the later swap-by-index placement. The sort ships as SORT like the
-            // Sort button's — a local-only sort would be undone by the next sync (#334).
-            handleSort();
         }
     }
 
@@ -175,13 +143,8 @@ public class InventoryInputManager implements ContainerSlotInput {
             return;
         }
 
-        // If dragging, craft another batch onto the cursor when aiming at the
-        // output slot, then check for double-click gather before placing.
+        // If dragging, check for double-click gather before placing.
         if (dragState.draggedItemStack != null && !dragState.draggedItemStack.isEmpty()) {
-            if (tryCraftOntoDraggedStack(mouseX, mouseY, layout)) {
-                consumePress(GLFW.GLFW_MOUSE_BUTTON_LEFT);
-                return;
-            }
             if (doubleClick) {
                 handleDoubleClickGather();
                 recordPickUp(slot);
@@ -220,36 +183,11 @@ public class InventoryInputManager implements ContainerSlotInput {
         // Otherwise: dragging in progress — wait for the second left-click (handled in handleLeftClick)
     }
 
-    @Override
-    public ItemStack[] craftingSlots() {
-        return craftingManager.getCraftingInputSlots();
-    }
-
-    @Override
-    public ItemStack craftingOutput() {
-        return craftingManager.getCraftingOutputSlot();
-    }
-
-    /** The Craft All button's rule, for UI documents (#289). */
-    @Override
-    public boolean craftAll() {
-        handleCraftAll();
-        return true;
-    }
-
     /** The Sort button's rule (never mid-drag), for UI documents (#289). */
     @Override
     public boolean sort() {
         handleSort();
         return true;
-    }
-
-    private void handleCraftAll() {
-        if (craftingManager.getCraftingOutputSlot() == null ||
-            craftingManager.getCraftingOutputSlot().isEmpty()) {
-            return;
-        }
-        slotManager.depositCraftedStacks(craftingManager.craftAll());
     }
 
     private void handleSort() {
@@ -266,74 +204,12 @@ public class InventoryInputManager implements ContainerSlotInput {
         // Try hotbar slots
         if (slotManager.tryPickUpFromHotbar(mouseX, mouseY, layout, dragState)) return true;
 
-        // Try crafting input slots
-        if (slotManager.tryPickUpFromCraftingInput(mouseX, mouseY, layout, dragState)) {
-            craftingManager.updateCraftingOutput();
-            return true;
-        }
-
-        // Try crafting output slot: take one batch onto the cursor
-        if (slotManager.isMouseOverCraftingOutput(mouseX, mouseY, layout)) {
-            ItemStack batch = craftingManager.takeCraftBatch();
-            if (batch != null) {
-                slotManager.startDragFromCraftingOutput(batch, dragState);
-                // The SERVER computes the result and consumes the inputs (issue #334);
-                // this local take is the prediction.
-                slotManager.actions.send(slotManager.craftOutRegion, (byte) 0,
-                        com.stonebreak.network.packet.player.ContainerActionC2S.Action.TAKE_OUTPUT);
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * Clicking the output slot while dragging a compatible stack crafts another
-     * batch and accumulates it onto the cursor (up to the stack limit), instead
-     * of placing the held stack. Returns true when another batch was crafted.
-     */
-    protected boolean tryCraftOntoDraggedStack(float mouseX, float mouseY,
-                                               InventoryLayoutCalculator.InventoryLayout layout) {
-        if (dragState.draggedItemStack == null || dragState.draggedItemStack.isEmpty()) {
-            return false;
-        }
-        if (!slotManager.isMouseOverCraftingOutput(mouseX, mouseY, layout)) {
-            return false;
-        }
-        ItemStack dragged = dragState.draggedItemStack;
-        ItemStack output = craftingManager.getCraftingOutputSlot();
-        if (output == null || output.isEmpty()) {
-            return false;
-        }
-        if (!dragged.canStackWith(output)) {
-            return false;
-        }
-        if (dragged.getCount() + output.getCount() > dragged.getMaxStackSize()) {
-            return false;
-        }
-        ItemStack batch = craftingManager.takeCraftBatch();
-        if (batch == null) {
-            return false;
-        }
-        dragged.incrementCount(batch.getCount());
-        slotManager.actions.send(slotManager.craftOutRegion, (byte) 0,
-                com.stonebreak.network.packet.player.ContainerActionC2S.Action.TAKE_OUTPUT);
-        return true;
+        return slotManager.tryPickUpFromEquipment(mouseX, mouseY, layout, dragState);
     }
 
     private void handleShiftClickTransfer(float mouseX, float mouseY,
                                          InventoryLayoutCalculator.InventoryLayout layout) {
-        // Check crafting output slot first — shift-clicking it crafts all possible
-        if (slotManager.tryShiftClickCraftingOutput(mouseX, mouseY, layout)) {
-            return;
-        }
-
-        // Check crafting input slots
-        if (slotManager.tryShiftClickCraftingInput(mouseX, mouseY, layout)) {
-            craftingManager.updateCraftingOutput();
-            return;
-        }
+        if (slotManager.tryShiftClickEquipment(mouseX, mouseY, layout)) return;
 
         // Check main inventory -> hotbar transfer
         if (slotManager.tryShiftClickMainInventoryToHotbar(mouseX, mouseY, layout)) return;
@@ -354,23 +230,16 @@ public class InventoryInputManager implements ContainerSlotInput {
         // Try hotbar slots
         if (slotManager.tryDropOneToHotbar(mouseX, mouseY, layout, dragState)) return true;
 
-        // Try crafting input slots
-        if (slotManager.tryDropOneToCraftingInput(mouseX, mouseY, layout, dragState)) {
-            craftingManager.updateCraftingOutput();
-            return true;
-        }
-
-        return false;
+        return slotManager.tryDropOneToEquipment(mouseX, mouseY, layout, dragState);
     }
 
     /**
      * Whether a press on {@code slot} gathers: it is the slot the held stack was just picked up
      * from, within the window. Same slot only (#352): a distance radius misread a click on the next
-     * slot as a double-click once the slot pitch dropped below it at small UI scales. The crafting
-     * output never gathers; a press there that cannot craft another batch places as usual.
+     * slot as a double-click once the slot pitch dropped below it at small UI scales.
      */
     private boolean isDoubleClick(String slot) {
-        return slot != null && slot.equals(pickUpSlot) && !"craft-output".equals(slot)
+        return slot != null && slot.equals(pickUpSlot)
             && clock.getAsLong() - pickUpTimeMs <= DOUBLE_CLICK_THRESHOLD_MS;
     }
 
@@ -390,11 +259,7 @@ public class InventoryInputManager implements ContainerSlotInput {
 
     private void handleRightDrag(float mouseX, float mouseY,
                                  InventoryLayoutCalculator.InventoryLayout layout) {
-        boolean placed = slotManager.tryRightDragDepositToSlot(
-                mouseX, mouseY, layout, dragState, rightDragVisitedSlots);
-        if (placed) {
-            craftingManager.updateCraftingOutput();
-        }
+        slotManager.tryRightDragDepositToSlot(mouseX, mouseY, layout, dragState, rightDragVisitedSlots);
     }
 
     private void clearRightDrag() {
@@ -403,17 +268,12 @@ public class InventoryInputManager implements ContainerSlotInput {
 
     /**
      * Places (or swaps/stacks) the held stack into the slot under the cursor, falling back to
-     * its original slot or a world drop. Screens with a different grid override this to use
-     * their own drop handler.
+     * its original slot or a world drop.
      */
     protected void placeDraggedItem(InventoryLayoutCalculator.InventoryLayout layout) {
         Vector2f mousePos = pointerPosition();
-        InventoryDragDropHandler.placeDraggedItem(dragState, inventory,
-                                                craftingManager.getCraftingInputSlots(),
-                                                mousePos, layout,
-                                                isOutsidePanel(mousePos.x, mousePos.y, lastScreenWidth, lastScreenHeight),
-                                                craftingManager::updateCraftingOutput,
-                                                slotManager.actions, slotManager.craftGridRegion);
+        InventoryDragDropHandler.placeDraggedItem(dragState, inventory, mousePos, layout,
+                isOutsidePanel(mousePos.x, mousePos.y, lastScreenWidth, lastScreenHeight), slotManager.actions);
     }
 
     /**
@@ -443,97 +303,40 @@ public class InventoryInputManager implements ContainerSlotInput {
     }
 
     /**
-     * Handles dragged items when closing the screen.
-     * Attempts to return items to original slots or player inventory.
+     * The close return of the carried stack: to its original slot, else into the inventory, else the
+     * world. Every local step is mirrored by the matching action (issue #334): the return to the
+     * origin slot as PUT_ALL/MERGE, the rest as DEPOSIT_CARRIED.
      */
-    public void handleCloseWithDraggedItems() {
-        closeWithDraggedItems();
-    }
-
-    /**
-     * The close return of the carried stack; true when it sent DEPOSIT_CARRIED. Every local
-     * step is mirrored by the matching action (issue #334): the return to the origin slot —
-     * a crafting-grid origin included — as PUT_ALL/MERGE, the rest as DEPOSIT_CARRIED.
-     */
-    private boolean closeWithDraggedItems() {
-        boolean deposited = false;
-        if (dragState.draggedItemStack != null && !dragState.draggedItemStack.isEmpty()) {
-            // Try to return to original slot first
-            InventoryDragDropHandler.tryReturnToOriginalSlot(dragState, inventory,
-                                                            craftingManager.getCraftingInputSlots(),
-                                                            craftingManager::updateCraftingOutput,
-                                                            slotManager.actions, slotManager.craftGridRegion);
-
-            // If still dragging after trying to return, try to add to player inventory
-            if (dragState.draggedItemStack != null && !dragState.draggedItemStack.isEmpty()) {
-                // addItem fills partially before reporting failure, so drop only the remainder
-                // (dropping the whole stack after a partial add duplicated the difference).
-                ItemStack held = dragState.draggedItemStack;
-                held.setCount(held.getCount() - inventory.addItemAndReturnCount(held));
-                // The SERVER deposits the carried stack into the replica and drops whatever
-                // does not fit at the player (issue #334); the local add above is the
-                // prediction only. With a live session the client must NOT also drop the
-                // remainder — DropItemC2S debits the 36 slots, not the server cursor, so it
-                // would consume unrelated stock. Without a session the local drop is the
-                // only one (issue #307: closing a screen never destroys items).
-                slotManager.actions.send(com.stonebreak.network.packet.player.ContainerActionC2S.Action.DEPOSIT_CARRIED);
-                deposited = true;
-                if (!held.isEmpty() && !com.stonebreak.network.MultiplayerSession.isClient()) {
-                    InventoryDragDropHandler.dropEntireStackIntoWorld(dragState);
-                }
-            }
-
-            // Clear drag state
-            clearDraggedItemState();
-        }
-        return deposited;
-    }
-
-    /**
-     * Closes a block container screen (the crafting table) whose grid STAYS in the block
-     * (issue #307): the carried stack goes back as above, and — whenever this screen sent
-     * any action since it opened, so the server's cursor may still hold a stack the
-     * prediction thinks is placed — one DEPOSIT_CARRIED hands it back (issue #334). The grid
-     * itself is never quick-moved out (that is the inventory's 2×2 rule).
-     */
-    public void closeBlockContainer() {
-        boolean mayCarry = slotManager.actions.hasSentSinceBind();
-        closeWithDraggedItems();
-        if (mayCarry && slotManager.actions.lastAction()
-                != com.stonebreak.network.packet.player.ContainerActionC2S.Action.DEPOSIT_CARRIED) {
-            slotManager.actions.send(com.stonebreak.network.packet.player.ContainerActionC2S.Action.DEPOSIT_CARRIED);
-        }
-    }
-
-    /** A sync rewrote the grid (issue #334): recompute what it makes, so no stale output shows. */
     @Override
-    public void refreshCraftingOutput() {
-        craftingManager.updateCraftingOutput();
+    public void handleCloseWithDraggedItems() {
+        if (!dragState.isDragging()) {
+            return;
+        }
+        InventoryDragDropHandler.tryReturnToOriginalSlot(dragState, inventory, slotManager.actions);
+        if (dragState.isDragging()) {
+            // addItem fills partially before reporting failure, so drop only the remainder
+            // (dropping the whole stack after a partial add duplicated the difference).
+            ItemStack held = dragState.draggedItemStack;
+            held.setCount(held.getCount() - inventory.addItemAndReturnCount(held));
+            // The SERVER deposits the carried stack into the replica and drops whatever
+            // does not fit at the player (issue #334); the local add above is the
+            // prediction only. With a live session the client must NOT also drop the
+            // remainder — DropItemC2S debits the 36 slots, not the server cursor, so it
+            // would consume unrelated stock. Without a session the local drop is the
+            // only one (issue #307: closing a screen never destroys items).
+            sendCloseReturnOps();
+            if (!held.isEmpty() && !com.stonebreak.network.MultiplayerSession.isClient()) {
+                InventoryDragDropHandler.dropEntireStackIntoWorld(dragState);
+            }
+        }
+        clearDraggedItemState();
     }
 
     /**
-     * Returns the SERVER's copy of this screen's held items on close (issue #334): one
-     * QUICK_MOVE per non-empty craft-grid cell into the replica's 36 slots (what does not
-     * fit stays in the cell, as tryShiftClickCraftingInput predicts), then DEPOSIT_CARRIED,
-     * which for kind INVENTORY returns the server cursor AND grid cells 0..3 to the
-     * inventory and drops only the overflow at the player. Without
-     * this the local return empties only the client's prediction — the next
-     * InventorySyncS2C would overwrite the mirror without those items and the ephemeral
-     * server grid would strand them. Sends no-op without a live session; local-only play
-     * relies on the direct return in the controller.
+     * Returns the SERVER's copy of the cursor on close (issue #334): it may still hold a stack the
+     * prediction thinks is placed. Harmless when it is empty; no-op without a live session.
      */
     public void sendCloseReturnOps() {
-        ItemStack[] cells = craftingManager.getCraftingInputSlots();
-        for (int i = 0; i < cells.length; i++) {
-            if (cells[i] != null && !cells[i].isEmpty()) {
-                slotManager.actions.send(slotManager.craftGridRegion, (byte) i,
-                        com.stonebreak.network.packet.player.ContainerActionC2S.Action.QUICK_MOVE);
-            }
-        }
         slotManager.actions.send(com.stonebreak.network.packet.player.ContainerActionC2S.Action.DEPOSIT_CARRIED);
-    }
-
-    public InventoryCraftingManager getCraftingManager() {
-        return craftingManager;
     }
 }

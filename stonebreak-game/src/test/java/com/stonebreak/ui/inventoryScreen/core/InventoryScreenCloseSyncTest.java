@@ -1,10 +1,10 @@
 package com.stonebreak.ui.inventoryScreen.core;
 
-import com.stonebreak.crafting.CraftingManager;
 import com.stonebreak.items.Inventory;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.network.packet.player.ContainerActionC2S;
+import com.stonebreak.ui.inventoryScreen.handlers.InventoryDragDropHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -13,81 +13,45 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
-/**
- * Closing the inventory screen returns the 2×2 grid THROUGH the server (issue #334): one
- * QUICK_MOVE per non-empty grid cell plus DEPOSIT_CARRIED, sent before the local
- * prediction empties the grid — otherwise the next InventorySyncS2C would overwrite the
- * mirror without those items and the ephemeral server grid would strand them.
- */
+/** Closing the inventory screen hands the cursor stack back THROUGH the server (issue #334). */
 @Tag("regression")
 class InventoryScreenCloseSyncTest {
 
-    private static final int STICK = ItemType.STICK.getId();
-
     private Inventory inventory;
-    private InventoryCraftingManager crafting;
-    private InventorySlotManager slots;
+    private InventoryInputManager input;
     private InventoryController controller;
     private final List<ContainerActionC2S> sent = new ArrayList<>();
 
     @BeforeEach
     void setUp() {
         inventory = new Inventory();
-        crafting = new InventoryCraftingManager(new CraftingManager());
-        slots = new InventorySlotManager(inventory, crafting);
-        InventoryInputManager input = new InventoryInputManager(null, inventory, slots, crafting);
-        controller = new InventoryController(inventory, input, crafting);
+        InventorySlotManager slots = new InventorySlotManager(inventory);
+        input = new InventoryInputManager(null, inventory, slots);
+        controller = new InventoryController(inventory, input);
         slots.actions.setCapture(sent::add);
     }
 
     @Test
-    void closeSendsAQuickMovePerNonEmptyGridCellThenDepositCarried() {
-        crafting.getCraftingInputSlots()[1] = new ItemStack(ItemType.STICK, 3);
-        crafting.getCraftingInputSlots()[2] = new ItemStack(ItemType.STICK, 2);
+    void closeReturnsTheCarriedStackThenDepositsTheServerCursor() {
+        input.getDragState().draggedItemStack = new ItemStack(ItemType.STICK, 4);
+        input.getDragState().dragSource = InventoryDragDropHandler.DragSource.MAIN_INVENTORY;
+        input.getDragState().draggedItemOriginalSlotIndex = 3;
 
         controller.returnHeldItemsToPlayer();
 
-        assertEquals(3, sent.size(), "two grid moves + the carried deposit");
-        assertEquals(ContainerActionC2S.Action.QUICK_MOVE, sent.get(0).action());
-        assertEquals(ContainerActionC2S.Region.INV_CRAFT_GRID, sent.get(0).region());
-        assertEquals(1, sent.get(0).slot());
-        assertEquals(ContainerActionC2S.Action.QUICK_MOVE, sent.get(1).action());
-        assertEquals(2, sent.get(1).slot());
-        assertEquals(ContainerActionC2S.Action.DEPOSIT_CARRIED, sent.get(2).action());
+        assertFalse(input.getDragState().isDragging());
+        assertEquals(4, inventory.getMainInventorySlot(3).getCount());
+        assertEquals(List.of(ContainerActionC2S.Action.PUT_ALL, ContainerActionC2S.Action.DEPOSIT_CARRIED),
+            sent.stream().map(ContainerActionC2S::action).toList());
     }
 
     @Test
-    void closeEmptiesTheGridIntoTheLocalPrediction() {
-        crafting.getCraftingInputSlots()[0] = new ItemStack(ItemType.STICK, 4);
-
-        controller.returnHeldItemsToPlayer();
-
-        assertTrue(crafting.getCraftingInputSlots()[0].isEmpty(),
-            "the local grid is emptied so the sync converges on an already-drained server grid");
-        int total = 0;
-        for (int i = 0; i < Inventory.HOTBAR_SIZE; i++) {
-            ItemStack s = inventory.getHotbarSlot(i);
-            if (s != null && !s.isEmpty()) {
-                total += s.getCount();
-            }
-        }
-        for (int i = 0; i < Inventory.MAIN_INVENTORY_SIZE; i++) {
-            ItemStack s = inventory.getMainInventorySlot(i);
-            if (s != null && !s.isEmpty()) {
-                total += s.getCount();
-            }
-        }
-        assertEquals(4, total, "the prediction landed in the mirror");
-    }
-
-    @Test
-    void closeWithAnEmptyGridStillDepositsTheServerCursor() {
+    void closeWithAnEmptyHandStillDepositsTheServerCursor() {
         controller.returnHeldItemsToPlayer();
 
         assertEquals(1, sent.size(), "only the DEPOSIT_CARRIED safety net is sent");
         assertEquals(ContainerActionC2S.Action.DEPOSIT_CARRIED, sent.get(0).action());
     }
 }
-

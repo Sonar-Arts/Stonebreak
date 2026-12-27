@@ -1,5 +1,7 @@
 package com.stonebreak.world.save.serialization;
 
+import com.stonebreak.items.ItemType;
+import com.stonebreak.items.Inventory.EquipmentSlot;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.mobs.entities.EntityType;
@@ -152,6 +154,25 @@ class JsonPlayerSerializerTest {
     }
 
     @Test
+    void whatIsWornSurvivesASave() {
+        ItemStack[] worn = new ItemStack[EquipmentSlot.COUNT];
+        java.util.Arrays.setAll(worn, i -> new ItemStack(BlockType.AIR.getId(), 0));
+        worn[EquipmentSlot.TRINKET_2.ordinal()] = new ItemStack(ItemType.TINKERING_TOOLS, 1);
+        PlayerData original = PlayerData.builder()
+            .position(new Vector3f(0, 100, 0))
+            .rotation(new Vector2f(0, 0))
+            .equipment(worn)
+            .lastSaved(TIMESTAMP)
+            .build();
+
+        ItemStack[] back = serializer.deserialize(serializer.serialize(original)).getEquipment();
+
+        assertEquals(EquipmentSlot.COUNT, back.length);
+        assertEquals(ItemType.TINKERING_TOOLS.getId(), back[EquipmentSlot.TRINKET_2.ordinal()].getBlockTypeId());
+        assertTrue(back[EquipmentSlot.TRINKET_1.ordinal()].isEmpty());
+    }
+
+    @Test
     void minimalLegacyJsonGetsDefaults() {
         String legacyJson = "{" +
             "\"position\": {\"x\": 0, \"y\": 100, \"z\": 0}," +
@@ -174,6 +195,9 @@ class JsonPlayerSerializerTest {
         assertNull(result.getWorldName());
         assertNull(result.getSelectedClassId());
 
+        for (ItemStack worn : result.getEquipment()) {
+            assertTrue(worn.isEmpty(), "a save from before equipment worked wears nothing");
+        }
         assertEquals(36, result.getInventory().length);
         assertEquals(BlockType.AIR.getId(), result.getInventory()[0].getBlockTypeId());
         assertEquals(0, result.getInventory()[0].getCount());

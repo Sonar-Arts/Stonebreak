@@ -46,7 +46,7 @@ class ShippedScreensTest {
     @Test
     void everyScreenIsShippedAsItsSource() throws Exception {
         List<String> ids = screenIds();
-        assertTrue(ids.size() >= 28, "screens found in " + SCREENS + ": " + ids);
+        assertTrue(ids.size() >= 27, "screens found in " + SCREENS + ": " + ids);
         for (String id : ids) {
             assertTrue(ShippedDocuments.shipped(id), id + " is not on the game classpath");
         }

@@ -1,6 +1,7 @@
 package com.stonebreak.player;
 
 import com.stonebreak.items.weapon.WeaponGroup;
+import com.stonebreak.rpg.backgrounds.BackgroundDefinition;
 import com.stonebreak.rpg.classes.ClassRegistry;
 import com.stonebreak.rpg.classes.PlayerClassDefinition;
 import com.stonebreak.rpg.classes.TalentNode;
@@ -252,10 +253,12 @@ public class CharacterStats {
   /** Standard modifier: floor((score - 10) / 2). */
   public int getModifier(int score) { return Math.floorDiv(score - 10, 2); }
 
-  /** Applies background ability bonuses on top of point-buy scores. Called once at first spawn. */
-  public void applyBackgroundBonuses(int[] bonuses) {
-    if (bonuses == null || bonuses.length != 6) return;
-    abilityScores = withBackgroundBonuses(abilityScores, bonuses);
+  /** Applies a background's ability bonuses and starting skills. Called once at first spawn. */
+  public void applyBackground(BackgroundDefinition background) {
+    abilityScores = withBackgroundBonuses(abilityScores, background.abilityScoreBonuses());
+    Map<String, Integer> skills = withBackgroundSkills(skillLevels, background);
+    skillLevels.clear();
+    skillLevels.putAll(skills);
     ledgerVersion++;
     if (player != null) player.updateDerivedStats();
   }
@@ -270,6 +273,18 @@ public class CharacterStats {
     if (bonuses == null || bonuses.length != 6) return out;
     for (int i = 0; i < 6; i++) {
       out[i] = Math.max(1, out[i] + bonuses[i]);
+    }
+    return out;
+  }
+
+  /**
+   * Skill levels with a background's starting skills added, for no skill points. Shared by both
+   * sides like {@link #withBackgroundBonuses}. A null background changes nothing.
+   */
+  public static Map<String, Integer> withBackgroundSkills(Map<String, Integer> skills, BackgroundDefinition background) {
+    Map<String, Integer> out = new HashMap<>(skills);
+    if (background != null) {
+      background.startingSkills().forEach((id, level) -> out.merge(id, level, Integer::sum));
     }
     return out;
   }

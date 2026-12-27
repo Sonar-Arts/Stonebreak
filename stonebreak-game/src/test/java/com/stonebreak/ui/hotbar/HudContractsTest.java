@@ -9,6 +9,9 @@ import com.openmason.engine.format.omui.UiValue;
 import com.openmason.engine.ui.data.DataCell;
 import com.openmason.engine.ui.data.DataCollection;
 import com.openmason.engine.ui.runtime.UiElement;
+import com.stonebreak.items.Inventory.EquipmentSlot;
+import com.stonebreak.items.ItemStack;
+import com.stonebreak.items.ItemType;
 import com.stonebreak.network.MultiplayerSession;
 import com.stonebreak.ui.inventoryScreen.core.InventoryFixtures;
 import com.stonebreak.ui.inventoryScreen.core.InventoryInputManager;
@@ -21,7 +24,7 @@ import org.junit.jupiter.api.Test;
 /**
  * #300: the HUD and container contracts as live data. A hotbar selection moves the HUD's ring and its
  * tooltip without rebuilding the slots; leaving the world (the host epoch) empties every per-world
- * root the new screens read (the crafting grid, the character, the HUD and its hearts).
+ * root the new screens read (what is worn, the character, the HUD and its hearts).
  */
 @Tag("regression")
 class HudContractsTest {
@@ -56,6 +59,7 @@ class HudContractsTest {
     @Test
     void leavingTheWorldEmptiesThePerWorldRoots() {
         InventoryFixtures.Player3 player = InventoryFixtures.player("stocked");
+        player.inventory().setEquipment(EquipmentSlot.TRINKET_1, new ItemStack(ItemType.TINKERING_TOOLS, 1));
         InventoryInputManager input = InventoryFixtures.input(player);
         HudFixtures.Hud fixture = HudFixtures.hud("hurt");
         GameUiHost.Services hudServices = DocumentHudCapture.services(fixture);
@@ -75,18 +79,16 @@ class HudContractsTest {
             @Override public com.stonebreak.ui.HotbarScreen hotbarScreen() { return fixture.hotbar(); }
         }, MultiplayerSession.Mode.SINGLEPLAYER);
         host.drain();
-        assertEquals(4, items("crafting", host));
         assertEquals(10, items("hearts", host));
         assertTrue(bool(cell("character", host), "present") && bool(cell("hud", host), "present"));
-        assertTrue(count(cell("craftOutput", host)) > 0, "the grid makes planks");
+        assertEquals(1, count((UiValue.Obj) cell("equipment", host).get("trinket1")));
 
         host.sessionChanged(MultiplayerSession.Mode.MENU);
         host.host().drain(); // the epoch advance runs on the UI queue
 
-        assertEquals(0, items("crafting", host));
         assertEquals(0, items("hearts", host));
         assertTrue(!bool(cell("character", host), "present") && !bool(cell("hud", host), "present"));
-        assertEquals(0, count(cell("craftOutput", host)));
+        assertEquals(0, count((UiValue.Obj) cell("equipment", host).get("trinket1")));
     }
 
     private static int items(String root, GameUiHost host) {

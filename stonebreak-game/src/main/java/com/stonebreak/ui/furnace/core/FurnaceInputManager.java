@@ -69,7 +69,7 @@ public class FurnaceInputManager implements ContainerSlotInput {
     @Override
     public void handlePointer(PointerFrame pointer, int screenWidth, int screenHeight) {
         InventoryLayoutCalculator.InventoryLayout layout =
-                InventoryLayoutCalculator.calculateWorkbenchLayout(screenWidth, screenHeight);
+                InventoryLayoutCalculator.calculateContainerLayout(screenWidth, screenHeight);
 
         float mouseX = pointer.x();
         float mouseY = pointer.y();
@@ -107,7 +107,7 @@ public class FurnaceInputManager implements ContainerSlotInput {
             return null;
         }
         InventoryLayoutCalculator.InventoryLayout layout =
-                InventoryLayoutCalculator.calculateWorkbenchLayout(screenWidth, screenHeight);
+                InventoryLayoutCalculator.calculateContainerLayout(screenWidth, screenHeight);
         FurnaceLayout.Slots f = FurnaceLayout.compute(layout);
         int ss = InventoryLayoutCalculator.getSlotSize();
         int pad = InventoryLayoutCalculator.getSlotPadding();
@@ -404,7 +404,7 @@ public class FurnaceInputManager implements ContainerSlotInput {
             byte originSlot = InventoryDragDropHandler.originSlotOf(dragState);
             final int ingredientSlot = slot.id;
             InventoryDragDropHandler.swapIntoSlot(dragState, current, st -> setFurnaceSlot(ingredientSlot, st),
-                    inventory, null, null);
+                    inventory);
             actions.send(Region.FURNACE_ING, (byte) slot.id, originRegion, originSlot, action, false);
             return true;
         }
@@ -508,7 +508,7 @@ public class FurnaceInputManager implements ContainerSlotInput {
                         // is empty, else it stays carried (never overwrites the origin).
                         final int idx = i;
                         InventoryDragDropHandler.swapIntoSlot(dragState, target,
-                                st -> inventory.setMainInventorySlot(idx, st), inventory, null, null);
+                                st -> inventory.setMainInventorySlot(idx, st), inventory);
                     } else {
                         ItemStack temp = target.copy();
                         inventory.setMainInventorySlot(i, dragState.draggedItemStack.copy());
@@ -554,7 +554,7 @@ public class FurnaceInputManager implements ContainerSlotInput {
                         // The server's swap (issue #334), as above.
                         final int idx = i;
                         InventoryDragDropHandler.swapIntoSlot(dragState, target,
-                                st -> inventory.setHotbarSlot(idx, st), inventory, null, null);
+                                st -> inventory.setHotbarSlot(idx, st), inventory);
                     } else {
                         ItemStack temp = target.copy();
                         inventory.setHotbarSlot(i, dragState.draggedItemStack.copy());
@@ -579,7 +579,7 @@ public class FurnaceInputManager implements ContainerSlotInput {
     void returnCarriedToPlayer() {
         if (!dragState.isDragging()) return;
         if (dragState.draggedItemOriginalSlotIndex < 3000) {
-            InventoryDragDropHandler.tryReturnToOriginalSlot(dragState, inventory, new ItemStack[0], null, actions);
+            InventoryDragDropHandler.tryReturnToOriginalSlot(dragState, inventory, actions);
         }
         // A furnace-sourced carried stack cannot go home (the furnace is dead): the single
         // DEPOSIT_CARRIED below puts it into the replica (issue #334).
@@ -596,7 +596,7 @@ public class FurnaceInputManager implements ContainerSlotInput {
         if (dragState.draggedItemOriginalSlotIndex >= 3000) {
             returnToFurnaceSlot(dragState.draggedItemOriginalSlotIndex - 3000);
         } else {
-            InventoryDragDropHandler.tryReturnToOriginalSlot(dragState, inventory, new ItemStack[0], null, actions);
+            InventoryDragDropHandler.tryReturnToOriginalSlot(dragState, inventory, actions);
         }
     }
 

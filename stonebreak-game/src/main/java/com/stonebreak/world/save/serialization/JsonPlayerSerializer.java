@@ -24,8 +24,12 @@ import java.util.function.Supplier;
  */
 public class JsonPlayerSerializer {
     private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
-    private static final java.util.regex.Pattern INVENTORY_PATTERN =
-        java.util.regex.Pattern.compile("\"inventory\"\\s*:\\s*\\[(.*?)\\]", java.util.regex.Pattern.DOTALL);
+    private static final java.util.regex.Pattern INVENTORY_PATTERN = slotArray("inventory");
+    private static final java.util.regex.Pattern EQUIPMENT_PATTERN = slotArray("equipment");
+
+    private static java.util.regex.Pattern slotArray(String field) {
+        return java.util.regex.Pattern.compile("\"" + field + "\"\\s*:\\s*\\[(.*?)\\]", java.util.regex.Pattern.DOTALL);
+    }
 
     public byte[] serialize(PlayerData player) {
         StringBuilder json = new StringBuilder();
@@ -71,24 +75,8 @@ public class JsonPlayerSerializer {
 
         json.append("  \"lastSaved\": \"").append(player.getLastSaved().format(FORMATTER)).append("\",\n");
 
-        // Serialize inventory as simple {id, count} pairs
-        json.append("  \"inventory\": [\n");
-        ItemStack[] inv = player.getInventory();
-        for (int i = 0; i < 36; i++) {
-            ItemStack stack = inv[i];
-            int id = (stack == null) ? BlockType.AIR.getId() : stack.getBlockTypeId();
-            int count = (stack == null) ? 0 : stack.getCount();
-            String state = (stack == null) ? null : stack.getState();
-
-            json.append("    {\"id\": ").append(id).append(", \"count\": ").append(count);
-            if (state != null) {
-                json.append(", \"state\": \"").append(JsonParsingUtil.escapeJson(state)).append("\"");
-            }
-            json.append("}");
-            if (i < 35) json.append(",");
-            json.append("\n");
-        }
-        json.append("  ],\n");
+        appendSlots(json, "inventory", player.getInventory());
+        appendSlots(json, "equipment", player.getEquipment());
 
         // RPG / character progression
         String classId = player.getSelectedClassId();
@@ -253,7 +241,11 @@ public class JsonPlayerSerializer {
                     () -> JsonParsingUtil.extractVector3d(json, "vehicle"), (org.joml.Vector3d) null));
             }
 
-            builder.inventory(readInventory(json));
+            builder.inventory(readSlots(json, INVENTORY_PATTERN, "inventory", 36));
+            if (EQUIPMENT_PATTERN.matcher(json).find()) { // absent in saves from before equipment worked
+                builder.equipment(readSlots(json, EQUIPMENT_PATTERN, "equipment",
+                        com.stonebreak.items.Inventory.EquipmentSlot.COUNT));
+            }
 
             // RPG / character progression (gracefully absent in old saves)
             String characterClass = JsonParsingUtil.extractStringOptional(json, "characterClass");
@@ -334,43 +326,61 @@ public class JsonPlayerSerializer {
         return ps;
     }
 
-    /**
-     * Strict inventory read: the {@code inventory} array must exist and every non-empty slot
-     * must carry an integer {@code id} and {@code count}. Anything else throws, because silently
-     * reading a damaged slot as AIR would lose the item on the next save.
-     */
-    private static ItemStack[] readInventory(String json) {
-        java.util.regex.Matcher m = INVENTORY_PATTERN.matcher(json);
-        if (!m.find()) {
-            throw new IllegalArgumentException("inventory array is missing");
+    /** Writes a slot array as {@code {id, count, state?}} entries. */
+    private static void appendSlots(StringBuilder json, String field, ItemStack[] slots) {
+        json.append("  \"").append(field).append("\": [\n");
+        for (int i = 0; i < slots.length; i++) {
+            ItemStack stack = slots[i];
+            int id = (stack == null) ? BlockType.AIR.getId() : stack.getBlockTypeId();
+            int count = (stack == null) ? 0 : stack.getCount();
+            String state = (stack == null) ? null : stack.getState();
+
+            json.append("    {\"id\": ").append(id).append(", \"count\": ").append(count);
+            if (state != null) {
+                json.append(", \"state\": \"").append(JsonParsingUtil.escapeJson(state)).append("\"");
+            }
+            json.append("}");
+            if (i < slots.length - 1) json.append(",");
+            json.append("\n");
         }
-        ItemStack[] inventory = new ItemStack[36];
-        String invJson = m.group(1);
-        if (!invJson.isBlank()) {
-            String[] items = invJson.split("\\}\\s*,?\\s*");
-            for (int i = 0; i < Math.min(36, items.length); i++) {
+        json.append("  ],\n");
+    }
+
+    /**
+     * Strict slot read: the array must exist and every non-empty slot must carry an integer
+     * {@code id} and {@code count}. Anything else throws, because silently reading a damaged slot
+     * as AIR would lose the item on the next save.
+     */
+    private static ItemStack[] readSlots(String json, java.util.regex.Pattern array, String field, int count) {
+        java.util.regex.Matcher m = array.matcher(json);
+        if (!m.find()) {
+            throw new IllegalArgumentException(field + " array is missing");
+        }
+        ItemStack[] slots = new ItemStack[count];
+        String body = m.group(1);
+        if (!body.isBlank()) {
+            String[] items = body.split("\\}\\s*,?\\s*");
+            for (int i = 0; i < Math.min(count, items.length); i++) {
                 String item = items[i];
                 if (item.isBlank()) {
                     continue;
                 }
-                int id = requireInt(item, "id", i);
-                int count = requireInt(item, "count", i);
-                ItemStack stack = new ItemStack(id, count);
+                ItemStack stack = new ItemStack(requireInt(item, "id", i), requireInt(item, "count", i));
                 String state = extractStateFromItem(item);
                 if (state != null) {
                     stack.setState(state);
                 }
-                inventory[i] = stack;
+                slots[i] = stack;
             }
         }
 
         // Fill remaining slots with AIR
-        for (int i = 0; i < 36; i++) {
-            if (inventory[i] == null) {
-                inventory[i] = new ItemStack(BlockType.AIR.getId(), 0);
+        for (int i = 0; i < count; i++) {
+            if (slots[i] == null) {
+                slots[i] = new ItemStack(BlockType.AIR.getId(), 0);
             }
         }
-        return inventory;
+        return slots;
     }
 
     private static int requireInt(String item, String key, int slot) {

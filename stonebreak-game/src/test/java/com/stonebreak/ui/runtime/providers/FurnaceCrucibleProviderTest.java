@@ -27,7 +27,7 @@ class FurnaceCrucibleProviderTest {
         viewports.add(new FidelityCase.Viewport(800, 600, 2f));
         for (FidelityCase.Viewport vp : viewports) {
             try (UiRaster ignored = new UiRaster(vp.width(), vp.height(), vp.uiScale())) {
-                var layout = InventoryLayoutCalculator.calculateWorkbenchLayout(vp.width(), vp.height());
+                var layout = InventoryLayoutCalculator.calculateContainerLayout(vp.width(), vp.height());
                 FurnaceLayout.Slots legacy = FurnaceLayout.compute(layout);
                 int ss = InventoryLayoutCalculator.getSlotSize();
                 int pad = InventoryLayoutCalculator.getSlotPadding();

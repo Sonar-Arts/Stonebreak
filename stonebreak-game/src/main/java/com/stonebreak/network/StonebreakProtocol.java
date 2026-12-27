@@ -139,6 +139,8 @@ public final class StonebreakProtocol {
                 com.stonebreak.network.packet.entity.RuneCastC2S.CODEC);
         r.register(PLAY, SERVERBOUND, 45, com.stonebreak.network.packet.entity.RuneHoldC2S.class,
                 com.stonebreak.network.packet.entity.RuneHoldC2S.CODEC);
+        r.register(PLAY, SERVERBOUND, 46, com.stonebreak.network.packet.player.CraftC2S.class,
+                com.stonebreak.network.packet.player.CraftC2S.CODEC);
 
         // ── clientbound (S2C) ──────────────────────────────────────────────
         r.register(PLAY, CLIENTBOUND, 1, CubeDataS2C.class, CubeDataS2C.CODEC);
@@ -189,6 +191,8 @@ public final class StonebreakProtocol {
                 com.stonebreak.network.packet.entity.RuneArcS2C.CODEC);
         r.register(PLAY, CLIENTBOUND, 43, com.openmason.engine.replication.ReplicationPacket.class,
                 com.openmason.engine.replication.ReplicationPacket.CODEC);
+        r.register(PLAY, CLIENTBOUND, 44, com.stonebreak.network.packet.player.CraftResultS2C.class,
+                com.stonebreak.network.packet.player.CraftResultS2C.CODEC);
 
         return r;
     }

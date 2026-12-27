@@ -9,6 +9,7 @@ import com.stonebreak.world.save.model.PlayerData;
 import com.stonebreak.world.save.serialization.JsonPlayerSerializer;
 import org.joml.Vector2f;
 import org.joml.Vector3f;
+import com.stonebreak.rpg.skills.SkillRegistry;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
@@ -101,8 +102,7 @@ class FreshPlayerSeedingTest {
         ServerPlayer sp = remotePlayer();
         CharacterStats client = createdCharacter("mercenary");
         assertTrue(server.acceptCharacterCreation(sp, client.toCreationJson()));
-        client.applyBackgroundBonuses(
-                BackgroundRegistry.findById("mercenary").orElseThrow().abilityScoreBonuses());
+        client.applyBackground(BackgroundRegistry.findById("mercenary").orElseThrow());
 
         PlayerData report = new PlayerData.Builder(sp.progressionBaseline())
                 .abilityScores(client.getAbilityScores())
@@ -112,6 +112,32 @@ class FreshPlayerSeedingTest {
                 sp.serverStats(), sp.progressionBaseline(), SpendFloor.NONE, report);
         assertNotNull(accepted, "was newAp = 27 - 28 < 0 against the default record");
         assertEquals(0, accepted.getRemainingAp());
+    }
+
+    /** The Tinkerer starts trained, for no skill point, and owns the tools. */
+    @Test
+    void aTinkererStartsTrainedAndEquipped() {
+        ServerPlayer sp = remotePlayer();
+        CharacterStats created = createdCharacter("tinkerer");
+        assertTrue(new IntegratedServer().acceptCharacterCreation(sp, created.toCreationJson()));
+        assertEquals(1, sp.serverStats().getSkillLevel(SkillRegistry.TINKERING));
+        assertEquals(created.getRemainingSkillPoints(), sp.serverStats().getRemainingSkillPoints());
+        assertEquals(1, sp.inventory().countOf(ItemType.TINKERING_TOOLS.getId()));
+
+        CharacterStats mirror = new CharacterStats(null);
+        mirror.applyFromJoinData(sp.characterCreationBlob());
+        assertEquals(1, mirror.getSkillLevel(SkillRegistry.TINKERING), "and the client is told");
+
+        // the client's own save report, with the free level in it, is not taken for a cheat
+        created.applyBackground(BackgroundRegistry.findById("tinkerer").orElseThrow());
+        PlayerData report = new PlayerData.Builder(sp.progressionBaseline())
+                .abilityScores(created.getAbilityScores())
+                .skillLevels(created.getSkillLevels())
+                .build();
+        PlayerData accepted = PlayerPrefsValidator.normalize(
+                sp.serverStats(), sp.progressionBaseline(), SpendFloor.NONE, report);
+        assertNotNull(accepted);
+        assertEquals(1, accepted.getSkillLevels().get(SkillRegistry.TINKERING));
     }
 
     @Test

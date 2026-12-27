@@ -55,15 +55,6 @@ public final class UiTestFixtures {
         }
     }
 
-    /** A crafting grid of the given side length, every cell empty. */
-    public static ItemStack[] emptyCraftingGrid(int gridSize) {
-        ItemStack[] slots = new ItemStack[gridSize * gridSize];
-        for (int i = 0; i < slots.length; i++) {
-            slots[i] = empty();
-        }
-        return slots;
-    }
-
     /** Total count of a given block type across hotbar and main inventory. */
     public static int countOf(Inventory inv, BlockType type) {
         int total = 0;

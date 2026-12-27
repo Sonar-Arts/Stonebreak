@@ -1,5 +1,6 @@
 package com.stonebreak.ui.inventoryScreen.core;
 
+import com.stonebreak.items.ItemType;
 import static com.stonebreak.ui.inventoryScreen.core.ContainerParity.MIDDLE;
 import static com.stonebreak.ui.inventoryScreen.core.ContainerParity.RIGHT;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -26,8 +27,8 @@ import org.junit.jupiter.api.Test;
  * screen got wrong before #300 (a stack released over a side column or the tab strip now goes back; it
  * used to be dropped into the world). One script runs against two identical players: straight into the
  * rules at the legacy geometry ({@link ContainerParity#rules}), and as pointer events on the document.
- * After every step the inventory, the 2x2 grid, the output, the cursor stack and the world drops must be
- * the same, the document must show exactly that, and steps that craft nothing must conserve every item.
+ * After every step the inventory, the trinket slots, the cursor stack and the world drops must be the
+ * same, the document must show exactly that, and every item must be conserved.
  */
 @Tag("regression")
 class InventoryDocumentInteractionTest {
@@ -35,39 +36,41 @@ class InventoryDocumentInteractionTest {
     private static final int W = 1920;
     private static final int H = 1080;
 
-    /** {@code true}: the step crafts (planks from wood), so item counts legitimately change. */
-    private static final List<Map.Entry<Step, Boolean>> SCRIPT = List.of(
-        Map.entry(Step.click("main0"), false),                            // pick up 10 wood
-        Map.entry(Step.click("craft3"), false),                           // into the grid: planks show
-        Map.entry(Step.click("output"), true),                            // one batch onto the cursor
-        Map.entry(Step.click("output"), true),                            // and another
-        Map.entry(Step.click("equip0"), false),                           // left column: an output batch has no
-                                                                          // origin, so it stays on the cursor
-        Map.entry(Step.click("main6"), false),                            // place the 8 planks
-        Map.entry(Step.click("main6"), false),                            // pick them up again
-        Map.entry(Step.click("str"), false),                              // over the right column: back to main6
-        Map.entry(Step.click("main6"), false),                            // pick up again
-        Map.entry(Step.click("tab1"), false),                             // over a tab: back to main6
-        Map.entry(Step.shiftClick("output"), true),                       // shift: crafts all into the inventory
-        Map.entry(Step.click("main1"), false),                            // pick up 8 stone
-        Map.entry(Step.rightSweep("craft0", "craft1", "craft2", "craft1"), false), // one each, no revisit
-        Map.entry(Step.press("craft0", MIDDLE), false),                   // middle on the grid balances it
-        Map.entry(Step.press("status2", RIGHT), false),                   // right off any slot: nothing
-        Map.entry(Step.click("recipes"), false),                          // carrying: a button is bare panel
-        Map.entry(Step.press("equip3", MIDDLE), false),                   // middle off the grid sorts
-        Map.entry(Step.shiftClick("craft0"), false),                      // shift: grid cell into the inventory
-        Map.entry(Step.click("hot1"), false),                             // pick up 5 wood
-        Map.entry(Step.click("hot1"), false),                             // double click: gather
-        Map.entry(Step.press("main20", RIGHT), false),                    // right: place one
-        Map.entry(Step.click("outside"), false),                          // beyond the panel: into the world
-        Map.entry(Step.shiftClick("main2"), false),                       // shift: inventory into the hotbar
-        Map.entry(Step.click("sort"), false),                             // Sort
-        Map.entry(Step.shiftClick("output"), true)                        // nothing left to craft
+    private static final List<Step> SCRIPT = List.of(
+        Step.click("main0"),                            // pick up 10 wood
+        Step.click("main6"),                            // put it in another slot
+        Step.click("main6"),                            // pick it up again
+        Step.click("equip0"),                           // a slot that takes nothing yet: back to main6
+        Step.click("main6"),                            // pick up again
+        Step.click("str"),                              // over the right column: back to main6
+        Step.click("main6"),                            // pick up again
+        Step.click("tab1"),                             // over a tab: back to main6
+        Step.click("main6"),                            // pick up again
+        Step.click("equip8"),                           // wood is no trinket: back to main6
+        Step.click("main3"),                            // pick up the tinkering tools
+        Step.click("equip8"),                           // wear them
+        Step.shiftClick("equip8"),                      // shift: back into the inventory (the first free hotbar slot)
+        Step.shiftClick("hot2"),                        // shift: into the first free trinket slot
+        Step.click("equip8"),                           // pick them up from there
+        Step.click("equip9"),                           // the other trinket slot takes them too
+        Step.click("main1"),                            // pick up 8 stone
+        Step.rightSweep("main9", "main10", "main11", "main10"), // one each, no revisit
+        Step.click("main12"),                           // place the rest
+        Step.press("status2", RIGHT),                   // right off any slot: nothing
+        Step.click("main12"),                           // pick the 5 up again
+        Step.click("crafting"),                         // carrying: a button is bare panel
+        Step.press("equip3", MIDDLE),                   // middle sorts
+        Step.click("hot1"),                             // pick up 5 wood
+        Step.click("hot1"),                             // double click: gather
+        Step.press("main20", RIGHT),                    // right: place one
+        Step.click("outside"),                          // beyond the panel: into the world
+        Step.shiftClick("main2"),                       // shift: inventory into the hotbar
+        Step.click("sort")                              // Sort
     );
 
     private static Map<String, float[]> legacyRects() {
         try (UiRaster ignored = new UiRaster(W, H, 1f)) {
-            Map<String, float[]> r = InventoryFixtures.rects(W, H, true);
+            Map<String, float[]> r = InventoryFixtures.rects(W, H);
             // the right column's first row (str), as the document places it: the oracle has no rows
             r.put("str", strRow(r));
             return r;
@@ -84,6 +87,7 @@ class InventoryDocumentInteractionTest {
         InventoryFixtures.Player3 p = InventoryFixtures.player("empty");
         p.inventory().setMainInventorySlot(0, new ItemStack(BlockType.WOOD, 10));
         p.inventory().setMainInventorySlot(1, new ItemStack(BlockType.STONE, 8));
+        p.inventory().setMainInventorySlot(3, new ItemStack(ItemType.TINKERING_TOOLS, 1));
         p.inventory().setHotbarSlot(0, new ItemStack(BlockType.DIRT, 3));
         p.inventory().setHotbarSlot(1, new ItemStack(BlockType.WOOD, 5));
         p.inventory().setHotbarSlot(3, new ItemStack(BlockType.SAND, 2));
@@ -92,12 +96,15 @@ class InventoryDocumentInteractionTest {
 
     /** Spot checks that the script really exercises each rule. */
     private static final Map<Integer, String> EXPECT = Map.of(
-        3, "carried=" + BlockType.WOOD_PLANKS.getId() + "x8",
-        4, "carried=" + BlockType.WOOD_PLANKS.getId() + "x8",
-        5, "m6=" + BlockType.WOOD_PLANKS.getId() + "x8",
-        7, "m6=" + BlockType.WOOD_PLANKS.getId() + "x8",
-        9, "m6=" + BlockType.WOOD_PLANKS.getId() + "x8",
-        12, "c0=" + BlockType.STONE.getId() + "x1 c1=" + BlockType.STONE.getId() + "x1 c2=" + BlockType.STONE.getId() + "x1");
+        1, "m6=" + BlockType.WOOD.getId() + "x10",
+        3, "m6=" + BlockType.WOOD.getId() + "x10",
+        9, "m6=" + BlockType.WOOD.getId() + "x10",
+        11, "e8=" + ItemType.TINKERING_TOOLS.getId() + "x1",
+        12, "e8=-",
+        13, "e8=" + ItemType.TINKERING_TOOLS.getId() + "x1",
+        15, "e8=- e9=" + ItemType.TINKERING_TOOLS.getId() + "x1",
+        17, "m9=" + BlockType.STONE.getId() + "x1 m10=" + BlockType.STONE.getId() + "x1 m11=" + BlockType.STONE.getId() + "x1",
+        21, "m12=" + BlockType.STONE.getId() + "x5");
 
     @Test
     void theDocumentAndTheLegacyScreenReachTheSameStateAfterEveryStep() throws Exception {
@@ -128,7 +135,7 @@ class InventoryDocumentInteractionTest {
             doc.input.getSlotManager().actions.setCapture(docCapture);
             assertEquals(state(legacyPlayer, legacy), state(doc.player, doc.input));
             for (int i = 0; i < SCRIPT.size(); i++) {
-                Step step = SCRIPT.get(i).getKey();
+                Step step = SCRIPT.get(i);
                 int before = total(legacyPlayer, legacy) + dropped(legacyDrops);
                 sink[0] = legacyDrops;
                 ContainerParity.rules(legacy, rects, step, W, H);
@@ -137,16 +144,14 @@ class InventoryDocumentInteractionTest {
                 String what = "after step " + i + " " + step;
                 assertEquals(state(legacyPlayer, legacy), state(doc.player, doc.input), what);
                 assertEquals(legacyDrops, docDrops, what + ": world drops");
-                assertEquals(state(doc.player, doc.input), ContainerParity.shown(doc::element, 4, doc.q("#carried")),
+                assertEquals(state(doc.player, doc.input), ContainerParity.shown(doc::element, doc.q("#carried")),
                     what + ": what the document shows");
                 String expected = EXPECT.get(i);
                 if (expected != null) {
                     assertTrue(state(legacyPlayer, legacy).contains(expected), what + ": expected " + expected + " in "
                         + state(legacyPlayer, legacy));
                 }
-                if (!SCRIPT.get(i).getValue()) {
-                    assertEquals(before, total(legacyPlayer, legacy) + dropped(legacyDrops), what + ": items conserved");
-                }
+                assertEquals(before, total(legacyPlayer, legacy) + dropped(legacyDrops), what + ": items conserved");
             }
             assertTrue(doc.requests.isEmpty(), "a carried stack never presses a button: " + doc.requests);
             assertEquals(1, legacyDrops.size(), "only the stack released outside went into the world: " + legacyDrops);
@@ -154,23 +159,23 @@ class InventoryDocumentInteractionTest {
     }
 
     @Test
-    void tabsAndButtonsActOnlyOnAPlainLeftPressWithAnEmptyHand() throws Exception {
+    void tabsActOnlyOnAPlainLeftPress() throws Exception {
         assumeTrue(CendaLua.isAvailable(), "Cenda Lua host unavailable");
         try (DocumentInventoryCapture.Stage doc = new DocumentInventoryCapture.Stage(
                 GameUiDocuments.readScreen(InventoryScreen.DOCUMENT_ID), W, H, 1f, player())) {
             String before = state(doc.player, doc.input);
-            for (String target : List.of("tab0", "tab1", "recipes")) {
+            for (String target : List.of("tab0", "tab1")) {
                 float[] at = doc.centre(target);
                 doc.click(at[0], at[1], ContainerParity.LEFT, ContainerParity.SHIFT);
                 doc.click(at[0], at[1], ContainerParity.RIGHT, 0);
             }
             assertTrue(doc.requests.isEmpty(), "shift or right presses never switch tabs: " + doc.requests);
-            for (String target : List.of("tab0", "tab1", "recipes")) {
+            for (String target : List.of("tab0", "tab1")) {
                 float[] at = doc.centre(target);
                 doc.click(at[0], at[1], ContainerParity.LEFT, 0);
             }
             // the first tab is the inventory itself: the legacy strip never hit-tested it
-            assertEquals(List.of("tab:talents", "recipes"), doc.requests);
+            assertEquals(List.of("tab:talents"), doc.requests);
             assertEquals(before, state(doc.player, doc.input), "switching moves nothing");
         }
     }
@@ -218,12 +223,11 @@ class InventoryDocumentInteractionTest {
     }
 
     private static String state(InventoryFixtures.Player3 p, InventoryInputManager in) {
-        return ContainerParity.snapshot(p.inventory(), p.grid().getCraftingInputSlots(),
-            p.grid().getCraftingOutputSlot(), in.getDragState());
+        return ContainerParity.snapshot(p.inventory(), in.getDragState());
     }
 
     private static int total(InventoryFixtures.Player3 p, InventoryInputManager in) {
-        return ContainerParity.total(p.inventory(), p.grid().getCraftingInputSlots(), in.getDragState());
+        return ContainerParity.total(p.inventory(), in.getDragState());
     }
 
     private static int dropped(List<String> drops) {

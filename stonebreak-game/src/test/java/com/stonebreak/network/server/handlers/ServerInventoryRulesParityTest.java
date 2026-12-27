@@ -5,13 +5,10 @@ import com.openmason.engine.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.furnace.FurnaceState;
 import com.stonebreak.blocks.furnace.FurnaceStateRegistry;
-import com.stonebreak.blocks.workbench.WorkbenchState;
-import com.stonebreak.blocks.workbench.WorkbenchStateRegistry;
-import com.stonebreak.crafting.CraftingManager;
-import com.stonebreak.crafting.Recipe;
 import com.stonebreak.crafting.SmeltingManager;
 import com.stonebreak.crafting.SmeltingRecipe;
 import com.stonebreak.items.Inventory;
+import com.stonebreak.items.Inventory.EquipmentSlot;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.mobs.entities.EntityManager;
@@ -28,7 +25,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -44,14 +40,13 @@ import static org.mockito.Mockito.when;
 /**
  * Review fixes for the server-authoritative inventory (issue #334): the server's slot rules
  * must produce exactly what the client predicts (shift-click, gather, sort, stacking), the
- * 2×2 grid and the cursor are returned on close/leave and never mutated by the periodic
- * save, a toss keeps the tossed stack's state, and no action can address a region that
+ * cursor is returned on close/leave and never mutated by the periodic save, worn equipment takes only
+ * what belongs there, a toss keeps the tossed stack's state, and no action can address a region that
  * does not belong to its container.
  */
 class ServerInventoryRulesParityTest {
 
     private static final BlockPos FURNACE_POS = new BlockPos(10, 64, 10);
-    private static final BlockPos BENCH_POS = new BlockPos(12, 64, 10);
     private static final String WATER = ItemType.BUCKET_STATE_WATER;
     private static final String EMPTY = ItemType.BUCKET_STATE_EMPTY;
 
@@ -59,7 +54,6 @@ class ServerInventoryRulesParityTest {
     private ServerWorldContext ctx;
     private EntityManager em;
     private FurnaceState furnace;
-    private WorkbenchState workbench;
     private ServerPlayerHandler handler;
     private ContainerActionProcessor processor;
 
@@ -76,27 +70,19 @@ class ServerInventoryRulesParityTest {
                 return furnace;
             }
         };
-        WorkbenchStateRegistry benches = new WorkbenchStateRegistry();
-        workbench = benches.getOrCreate(BENCH_POS);
         when(world.getFurnaceRegistry()).thenReturn(furnaces);
-        when(world.getWorkbenchRegistry()).thenReturn(benches);
         when(world.getBlockAt(FURNACE_POS.x(), FURNACE_POS.y(), FURNACE_POS.z())).thenReturn(BlockType.FURNACE);
-        when(world.getBlockAt(BENCH_POS.x(), BENCH_POS.y(), BENCH_POS.z())).thenReturn(BlockType.WORKBENCH);
         em = Mockito.spy(new EntityManager(world));
         ctx = mock(ServerWorldContext.class);
         when(ctx.world()).thenReturn(world);
         when(ctx.entityManager()).thenReturn(em);
 
         handler = new ServerPlayerHandler();
-        CraftingManager recipes = new CraftingManager();
-        recipes.registerRecipe(new Recipe("test_planks",
-                List.of(List.of(new ItemStack(BlockType.WOOD, 1))),
-                new ItemStack(ItemType.STICK, 4)));
         SmeltingManager smelting = new SmeltingManager();
         smelting.registerFuel(BlockType.WOOD, 80);
         smelting.registerRecipe(new SmeltingRecipe(
                 "test_smelt", new ItemStack(BlockType.WOOD, 1), new ItemStack(ItemType.STICK, 1)));
-        processor = new ContainerActionProcessor(recipes, smelting);
+        processor = new ContainerActionProcessor(smelting);
     }
 
     private static ContainerActionC2S act(byte kind, BlockPos pos, byte region, int slot, byte action) {
@@ -118,93 +104,94 @@ class ServerInventoryRulesParityTest {
         }
     }
 
-    // ─── Finding 1: the 2×2 grid never strands ───────────────────────────────────
+    // ─── Worn equipment ──────────────────────────────────────────────────────────
 
-    @Test
-    void quickMoveOfAStackOfOneFromTheGridEmptiesTheCell() {
-        sp.inventory().setCraftSlot(2, new ItemStack(ItemType.STICK, 1));
+    private static final byte EQUIPMENT = ContainerActionC2S.Region.EQUIPMENT;
 
-        assertTrue(processor.apply(sp, inv(ContainerActionC2S.Region.INV_CRAFT_GRID, 2,
-                ContainerActionC2S.Action.QUICK_MOVE), ctx));
-
-        assertTrue(sp.inventory().craftSlot(2).isEmpty());
-        assertEquals(1, sp.inventory().countOf(ItemType.STICK.getId()));
-        verify(em, never()).addEntity(any());
+    private static ItemStack tools() {
+        return new ItemStack(ItemType.TINKERING_TOOLS, 1);
     }
 
     @Test
-    void quickMoveFromTheGridIntoAFullInventoryIsRefusedAndKeepsTheCell() {
-        fillWithStone();
-        sp.inventory().setCraftSlot(0, new ItemStack(ItemType.STICK, 1));
-
-        assertFalse(processor.apply(sp, inv(ContainerActionC2S.Region.INV_CRAFT_GRID, 0,
-                ContainerActionC2S.Action.QUICK_MOVE), ctx));
-
-        assertEquals(1, sp.inventory().craftSlot(0).getCount(), "client keeps it too: nothing fit");
-        verify(em, never()).addEntity(any());
+    void toolsGoIntoATrinketSlotAndNowhereElse() {
+        sp.inventory().setCarried(tools());
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            if (slot == EquipmentSlot.TRINKET_1 || slot == EquipmentSlot.TRINKET_2) continue;
+            assertFalse(processor.apply(sp, inv(EQUIPMENT, slot.ordinal(),
+                    ContainerActionC2S.Action.PUT_ALL), ctx), slot.name());
+        }
+        assertFalse(processor.apply(sp, inv(EQUIPMENT, EquipmentSlot.COUNT, ContainerActionC2S.Action.PUT_ALL), ctx));
+        assertTrue(processor.apply(sp, inv(EQUIPMENT, EquipmentSlot.TRINKET_2.ordinal(),
+                ContainerActionC2S.Action.PUT_ALL), ctx));
+        assertEquals(ItemType.TINKERING_TOOLS, sp.inventory().equipment(EquipmentSlot.TRINKET_2).getItem());
+        assertTrue(sp.inventory().carried().isEmpty());
     }
 
     @Test
-    void inventoryCloseDepositReturnsCursorAndGridDroppingOnlyTheOverflow() {
+    void anythingElseIsRefusedByATrinketSlot() {
+        int trinket = EquipmentSlot.TRINKET_1.ordinal();
+        sp.inventory().setEquipment(EquipmentSlot.TRINKET_1, tools());
+        sp.inventory().setCarried(stone(3));
+        for (byte action : new byte[]{ContainerActionC2S.Action.PUT_ALL, ContainerActionC2S.Action.MERGE,
+                ContainerActionC2S.Action.SWAP, ContainerActionC2S.Action.DROP_ONE}) {
+            assertFalse(processor.apply(sp, inv(EQUIPMENT, trinket, action), ctx), "action " + action);
+        }
+        assertEquals(ItemType.TINKERING_TOOLS, sp.inventory().equipment(EquipmentSlot.TRINKET_1).getItem());
+        assertEquals(3, sp.inventory().carried().getCount());
+    }
+
+    @Test
+    void shiftClickWearsAndTakesOff() {
+        sp.inventory().setSlot(2, tools());
+        assertTrue(processor.apply(sp, inv(ContainerActionC2S.Region.PLAYER_HOTBAR, 2,
+                ContainerActionC2S.Action.QUICK_MOVE), ctx));
+        assertFalse(sp.inventory().equipment(EquipmentSlot.TRINKET_1).isEmpty());
+        assertEquals(0, sp.inventory().countOf(ItemType.TINKERING_TOOLS.getId()));
+
+        assertTrue(processor.apply(sp, inv(EQUIPMENT, EquipmentSlot.TRINKET_1.ordinal(),
+                ContainerActionC2S.Action.QUICK_MOVE), ctx));
+        assertTrue(sp.inventory().equipment(EquipmentSlot.TRINKET_1).isEmpty());
+        assertEquals(1, sp.inventory().countOf(ItemType.TINKERING_TOOLS.getId()));
+    }
+
+    @Test
+    void equipmentIsOnlyReachedFromTheInventoryScreen() {
+        sp.inventory().setEquipment(EquipmentSlot.TRINKET_1, tools());
+        assertFalse(processor.apply(sp, act(ContainerActionC2S.ContainerKind.FURNACE, FURNACE_POS,
+                EQUIPMENT, EquipmentSlot.TRINKET_1.ordinal(), ContainerActionC2S.Action.TAKE_ALL), ctx));
+        assertFalse(sp.inventory().equipment(EquipmentSlot.TRINKET_1).isEmpty());
+    }
+
+    // ─── Finding 1: the cursor never strands ─────────────────────────────────────
+
+    @Test
+    void closingDepositsTheCursorAndDropsOnlyTheOverflow() {
         fillWithStone();
         sp.inventory().setSlot(35, new ItemStack(ItemType.STICK, 63));
-        sp.inventory().setCarried(new ItemStack(ItemType.STICK, 1));      // fits (64th)
-        sp.inventory().setCraftSlot(3, new ItemStack(ItemType.STICK, 1)); // stack of 1, no room
+        sp.inventory().setCarried(new ItemStack(ItemType.STICK, 2)); // one fits, one does not
 
         assertTrue(processor.apply(sp, inv(ContainerActionC2S.Region.PLAYER_HOTBAR, 0,
                 ContainerActionC2S.Action.DEPOSIT_CARRIED), ctx));
 
         assertTrue(sp.inventory().carried().isEmpty());
-        assertTrue(sp.inventory().craftSlot(3).isEmpty(), "the grid was returned on close");
-        assertEquals(64, sp.inventory().slot(35).getCount(), "the cursor went in first");
+        assertEquals(64, sp.inventory().slot(35).getCount());
         verify(em).addEntity(argThat(e -> e instanceof ItemDrop d && d.getStackCount() == 1));
-    }
-
-    @Test
-    void furnaceCloseDepositLeavesTheInventoryGridAlone() {
-        sp.inventory().setCraftSlot(0, new ItemStack(ItemType.STICK, 2));
-        sp.inventory().setCarried(new ItemStack(ItemType.STICK, 1));
-
-        assertTrue(processor.apply(sp, act(ContainerActionC2S.ContainerKind.FURNACE, FURNACE_POS,
-                ContainerActionC2S.Region.PLAYER_HOTBAR, 0, ContainerActionC2S.Action.DEPOSIT_CARRIED), ctx));
-
-        assertEquals(2, sp.inventory().craftSlot(0).getCount());
-        assertEquals(1, sp.inventory().countOf(ItemType.STICK.getId()));
-    }
-
-    @Test
-    void leaveReturnHelperDrainsGridAndCursorIntoTheSlots() {
-        sp.inventory().setCarried(new ItemStack(ItemType.STICK, 3));
-        sp.inventory().setCraftSlot(0, new ItemStack(ItemType.STICK, 1));
-        sp.inventory().setCraftSlot(1, stone(5));
-
-        assertTrue(ServerPlayerHandler.returnHeldToInventoryOrWorld(sp, sp.inventory(), ctx));
-
-        assertEquals(4, sp.inventory().countOf(ItemType.STICK.getId()));
-        assertEquals(5, sp.inventory().countOf(BlockType.STONE.getId()));
-        assertTrue(sp.inventory().carried().isEmpty());
-        for (int i = 0; i < ServerInventory.CRAFT_GRID_SIZE; i++) {
-            assertTrue(sp.inventory().craftSlot(i).isEmpty());
-        }
-        verify(em, never()).addEntity(any());
     }
 
     // ─── Finding 2: the periodic save does not mutate ────────────────────────────
 
     @Test
-    void persistedBlobFoldsCursorAndGridWithoutTouchingTheLiveReplica() {
+    void persistedBlobFoldsTheCursorInWithoutTouchingTheLiveReplica() {
         sp.inventory().setSlot(0, stone(10));
         sp.inventory().setCarried(stone(5));
-        sp.inventory().setCraftSlot(1, new ItemStack(ItemType.STICK, 1));
+        sp.inventory().setEquipment(EquipmentSlot.TRINKET_2, tools());
 
         PlayerData built = ServerPlayerDataFactory.build(sp, "w");
 
         assertEquals(15, built.getInventory()[0].getCount(), "cursor folded into the copy");
-        assertEquals(ItemType.STICK.getId(), built.getInventory()[1].getBlockTypeId(),
-            "grid cell folded into the copy");
+        assertEquals(ItemType.TINKERING_TOOLS, built.getEquipment()[EquipmentSlot.TRINKET_2.ordinal()].getItem());
         assertEquals(10, sp.inventory().slot(0).getCount(), "live slots untouched");
         assertEquals(5, sp.inventory().carried().getCount(), "live cursor untouched mid-drag");
-        assertEquals(1, sp.inventory().craftSlot(1).getCount(), "live grid untouched");
         verify(em, never()).addEntity(any());
     }
 
@@ -384,31 +371,6 @@ class ServerInventoryRulesParityTest {
         assertTrue(sp.inventory().carried().isEmpty());
     }
 
-    @Test
-    void inventoryGridUnderKindFurnaceIsRefused() {
-        sp.inventory().setCraftSlot(0, new ItemStack(ItemType.STICK, 1));
-
-        assertFalse(processor.apply(sp, act(ContainerActionC2S.ContainerKind.FURNACE, FURNACE_POS,
-                ContainerActionC2S.Region.INV_CRAFT_GRID, 0, ContainerActionC2S.Action.TAKE_ALL), ctx));
-        assertEquals(1, sp.inventory().craftSlot(0).getCount());
-    }
-
-    @Test
-    void craftAllUnderKindInventoryUsesThe2x2GridNotANearbyWorkbench() {
-        workbench.getSlots()[0] = new ItemStack(BlockType.WOOD, 3);
-
-        assertFalse(processor.apply(sp, act(ContainerActionC2S.ContainerKind.INVENTORY, BENCH_POS,
-                ContainerActionC2S.Region.INV_CRAFT_OUT, 0, ContainerActionC2S.Action.CRAFT_ALL), ctx),
-            "the empty 2×2 grid has nothing to craft");
-        assertEquals(3, workbench.getSlots()[0].getCount(), "the workbench was not touched");
-
-        sp.inventory().setCraftSlot(0, new ItemStack(BlockType.WOOD, 2));
-        assertTrue(processor.apply(sp, act(ContainerActionC2S.ContainerKind.INVENTORY, BENCH_POS,
-                ContainerActionC2S.Region.INV_CRAFT_OUT, 0, ContainerActionC2S.Action.CRAFT_ALL), ctx));
-        assertEquals(8, sp.inventory().countOf(ItemType.STICK.getId()));
-        assertEquals(3, workbench.getSlots()[0].getCount());
-    }
-
     // ─── Finding 7: the client's stacking identity ───────────────────────────────
 
     @Test
@@ -419,18 +381,6 @@ class ServerInventoryRulesParityTest {
 
         assertEquals(2, sp.inventory().slot(0).getCount(), "one stack, as on the client");
         assertTrue(sp.inventory().slot(1).isEmpty());
-    }
-
-    @Test
-    void balanceIncludesAFullCellLikeTheClient() {
-        sp.inventory().setCraftSlot(0, stone(64));
-        sp.inventory().setCraftSlot(1, stone(2));
-
-        assertTrue(processor.apply(sp, inv(ContainerActionC2S.Region.INV_CRAFT_GRID, 1,
-                ContainerActionC2S.Action.BALANCE), ctx));
-
-        assertEquals(33, sp.inventory().craftSlot(0).getCount());
-        assertEquals(33, sp.inventory().craftSlot(1).getCount());
     }
 
     @Test

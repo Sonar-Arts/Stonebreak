@@ -5,8 +5,7 @@ import com.openmason.engine.net.server.ConnectionRegistry;
 import com.openmason.engine.net.server.ServerConnection;
 import com.openmason.engine.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.blocks.workbench.WorkbenchStateRegistry;
-import com.stonebreak.crafting.CraftingManager;
+import com.stonebreak.blocks.container.ChestRegistry;
 import com.stonebreak.crafting.SmeltingManager;
 import com.stonebreak.network.packet.player.ContainerActionC2S;
 import com.stonebreak.network.packet.world.BlockStateS2C;
@@ -35,14 +34,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Issue #353: the server acknowledges each player's numbered furnace/workbench actions
+ * Issue #353: the server acknowledges each player's numbered container actions
  * ({@code ContainerActionC2S.seq}, issue #334) in the echoes it sends THAT player, so a
  * client can recognise an echo built before its latest predicted edit arrived.
  */
 class SlotIntentAckTest {
 
-    private static final String GRID = "workbench:grid=";
-    private static final BlockPos BENCH = new BlockPos(1, 64, 1);
+    private static final String GRID = "chest:grid=";
+    private static final BlockPos CHEST = new BlockPos(1, 64, 1);
 
     private ConnectionRegistry registry;
     private ServerWorldContext ctx;
@@ -54,10 +53,10 @@ class SlotIntentAckTest {
     @BeforeEach
     void setUp() {
         World world = mock(World.class);
-        when(world.getBlockAt(anyLong(), anyLong(), anyLong())).thenReturn(BlockType.WORKBENCH);
+        when(world.getBlockAt(anyLong(), anyLong(), anyLong())).thenReturn(BlockType.CHEST);
         when(world.getBlockStateAt(anyLong(), anyLong(), anyLong())).thenReturn(GRID);
         when(world.getRawBlockStateAt(anyLong(), anyLong(), anyLong())).thenReturn(GRID);
-        when(world.getWorkbenchRegistry()).thenReturn(new WorkbenchStateRegistry());
+        when(world.getChestRegistry()).thenReturn(new ChestRegistry());
         ServerLevel level = mock(ServerLevel.class);
         when(level.world()).thenReturn(world);
 
@@ -71,12 +70,12 @@ class SlotIntentAckTest {
         ctx.addPlayer(editor);
         ctx.addPlayer(watcher);
         blockHandler = new ServerBlockHandler(new ServerChunkHandler());
-        processor = new ContainerActionProcessor(new CraftingManager(), new SmeltingManager());
+        processor = new ContainerActionProcessor(new SmeltingManager());
     }
 
     private static ContainerActionC2S action(byte region, byte act, int seq) {
-        return new ContainerActionC2S(BENCH.x(), BENCH.y(), BENCH.z(),
-                ContainerActionC2S.ContainerKind.WORKBENCH, region, (byte) 0,
+        return new ContainerActionC2S(CHEST.x(), CHEST.y(), CHEST.z(),
+                ContainerActionC2S.ContainerKind.CHEST, region, (byte) 0,
                 ContainerActionC2S.Region.NONE, (byte) -1, act, (short) 0, false, seq);
     }
 
@@ -98,7 +97,7 @@ class SlotIntentAckTest {
         editor.inventory().add(BlockType.DIRT.getId(), 4);
         assertTrue(processor.apply(editor, action(ContainerActionC2S.Region.PLAYER_HOTBAR,
                 ContainerActionC2S.Action.TAKE_ALL, 41), ctx));
-        assertTrue(processor.apply(editor, action(ContainerActionC2S.Region.WORKBENCH_GRID,
+        assertTrue(processor.apply(editor, action(ContainerActionC2S.Region.CHEST_SLOTS,
                 ContainerActionC2S.Action.PUT_ALL, 42), ctx));
 
         BlockStateS2C echo = lastEchoTo(editor);
@@ -115,7 +114,7 @@ class SlotIntentAckTest {
         editor.inventory().add(BlockType.DIRT.getId(), 4);
         processor.apply(editor, action(ContainerActionC2S.Region.PLAYER_HOTBAR,
                 ContainerActionC2S.Action.TAKE_ALL, 8), ctx);
-        assertFalse(processor.apply(editor, action(ContainerActionC2S.Region.WORKBENCH_GRID,
+        assertFalse(processor.apply(editor, action(ContainerActionC2S.Region.CHEST_SLOTS,
                 ContainerActionC2S.Action.PUT_ALL, 9), ctx));
 
         BlockStateS2C echo = lastEchoTo(editor);
@@ -125,13 +124,13 @@ class SlotIntentAckTest {
 
     @Test
     void laterEchoesCarryTheEditorsAckAndOthersGetNone() {
-        processor.apply(editor, action(ContainerActionC2S.Region.WORKBENCH_GRID,
-                ContainerActionC2S.Action.BALANCE, 41), ctx);
-        processor.apply(editor, action(ContainerActionC2S.Region.WORKBENCH_GRID,
-                ContainerActionC2S.Action.BALANCE, 42), ctx);
+        processor.apply(editor, action(ContainerActionC2S.Region.CHEST_SLOTS,
+                ContainerActionC2S.Action.TAKE_ALL, 41), ctx);
+        processor.apply(editor, action(ContainerActionC2S.Region.CHEST_SLOTS,
+                ContainerActionC2S.Action.TAKE_ALL, 42), ctx);
         clearInvocations(editor.connection(), watcher.connection());
 
-        blockHandler.queueStateEcho(BENCH.x(), BENCH.y(), BENCH.z());
+        blockHandler.queueStateEcho(CHEST.x(), CHEST.y(), CHEST.z());
         blockHandler.tick(ctx);
 
         assertEquals(42, lastEchoTo(editor).ack());
@@ -142,10 +141,10 @@ class SlotIntentAckTest {
 
     @Test
     void acksArePerBlock() {
-        processor.apply(editor, action(ContainerActionC2S.Region.WORKBENCH_GRID,
-                ContainerActionC2S.Action.BALANCE, 5), ctx);
+        processor.apply(editor, action(ContainerActionC2S.Region.CHEST_SLOTS,
+                ContainerActionC2S.Action.TAKE_ALL, 5), ctx);
 
-        blockHandler.queueStateEcho(2, 64, 1); // another table nobody edited: one plain broadcast
+        blockHandler.queueStateEcho(2, 64, 1); // another chest nobody edited: one plain broadcast
         blockHandler.tick(ctx);
 
         ArgumentCaptor<Packet> sent = ArgumentCaptor.forClass(Packet.class);

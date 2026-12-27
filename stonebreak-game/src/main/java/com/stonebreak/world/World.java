@@ -146,10 +146,7 @@ public class World {
     private final com.stonebreak.mobs.goblin.camp.CampRegistry goblinCamps;
     /** Dire Vulture nests in this world; only ever populated on authoritative worlds. */
     private final com.stonebreak.mobs.vulture.nest.VultureNestRegistry vultureNests;
-    // Per-world crafting-table grids (issue #307), same two-world split as the furnaces.
-    private final com.stonebreak.blocks.workbench.WorkbenchStateRegistry workbenchRegistry =
-            new com.stonebreak.blocks.workbench.WorkbenchStateRegistry();
-    // Per-world chests, the same two-world split as the crafting tables.
+    // Per-world chests, the same two-world split as the furnaces.
     private final com.stonebreak.blocks.container.ChestRegistry chestRegistry =
             new com.stonebreak.blocks.container.ChestRegistry();
     // Per-world meat racks: the hooks' food, the same two-world split as the chests.
@@ -689,7 +686,6 @@ public class World {
             campfireRegistry.onCubeInstalled(cube);
         }
         furnaceRegistry.onCubeInstalled(cube);
-        workbenchRegistry.onCubeInstalled(cube);
         chestRegistry.onCubeInstalled(cube);
         meatRackRegistry.onCubeInstalled(cube);
         rememberedLights.onCubeInstalled(cube);
@@ -713,7 +709,6 @@ public class World {
             campfireRegistry.freezeCamps(this, cube);
         }
         furnaceRegistry.onCubeUnloadPending(cube);
-        workbenchRegistry.onCubeUnloadPending(cube);
         chestRegistry.onCubeUnloadPending(cube);
         meatRackRegistry.onCubeUnloadPending(cube);
         runSaveHooks(cube);
@@ -768,7 +763,6 @@ public class World {
             campfireRegistry.onCubeUnloaded(cube);
         }
         furnaceRegistry.onCubeUnloaded(cube);
-        workbenchRegistry.onCubeUnloaded(cube);
         chestRegistry.onCubeUnloaded(cube);
         meatRackRegistry.onCubeUnloaded(cube);
         animatedBlockRegistry.onCubeUnloaded(cube);
@@ -825,7 +819,7 @@ public class World {
 
     /**
      * OWNER THREAD (server tick thread / the thread running {@link #tickStream()}). Puts the game state of every
-     * loaded cube into its blob: furnace/workbench registries, then the {@link CubeEvents.SaveHook}s (entities,
+     * loaded cube into its blob: container registries, then the {@link CubeEvents.SaveHook}s (entities,
      * saplings), then writes the blob of each cube whose payload changed. Cheap (no I/O). No-op without a store.
      */
     public void flushCubeBlobs() {
@@ -834,7 +828,6 @@ public class World {
         }
         for (Cube cube : cubes.values()) {
             furnaceRegistry.flushToWorld(cube);
-            workbenchRegistry.flushToWorld(cube);
             chestRegistry.flushToWorld(cube);
             meatRackRegistry.flushToWorld(cube);
             if (isAuthoritative()) {
@@ -1791,10 +1784,6 @@ public class World {
         return furnaceRegistry;
     }
 
-    public com.stonebreak.blocks.workbench.WorkbenchStateRegistry getWorkbenchRegistry() {
-        return workbenchRegistry;
-    }
-
     public com.stonebreak.blocks.anim.AnimatedBlockRegistry getAnimatedBlockRegistry() {
         return animatedBlockRegistry;
     }
@@ -1873,7 +1862,7 @@ public class World {
         return goblinCamps;
     }
 
-    /** This world's chests, PER-WORLD like {@link #getWorkbenchRegistry()}. */
+    /** This world's chests, PER-WORLD like {@link #getFurnaceRegistry()}. */
     public com.stonebreak.blocks.container.ChestRegistry getChestRegistry() {
         return chestRegistry;
     }
@@ -1960,7 +1949,6 @@ public class World {
                     // empty snapshot would overwrite the saved entities. SaveService.close() runs them first.
                     for (Cube cube : new ArrayList<>(cubes.values())) {
                         furnaceRegistry.flushToWorld(cube);
-                        workbenchRegistry.flushToWorld(cube);
                         chestRegistry.flushToWorld(cube);
                         meatRackRegistry.flushToWorld(cube);
                         writeBlob(cube);
