@@ -83,6 +83,12 @@ public class BlockPlacementValidator implements IBlockPlacementService {
             return false;
         }
 
+        // Seaweed grows from a soft floor, under water (the server checks this too).
+        if (blockType == BlockType.SEAWEED
+                && !com.stonebreak.blocks.seaweed.Seaweed.canPlantAt(world, blockPos.x, blockPos.y, blockPos.z)) {
+            return false;
+        }
+
         // Can place in air or water (replacing water)
         if (existingBlock == BlockType.AIR || existingBlock == BlockType.WATER) {
             return true;

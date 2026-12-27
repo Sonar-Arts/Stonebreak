@@ -1232,6 +1232,11 @@ public class World {
                 || (blockType != BlockType.AIR && (mode == Mode.SERVER || isPlayerModification))) {
             ensureCube(x >> 5, y >> 5, z >> 5);
         }
+        // Seaweed stands in water: taking it out leaves the water. The edit still goes out as the break it is.
+        BlockType requested = blockType;
+        if (blockType == BlockType.AIR && getBlockAt(x, y, z) == BlockType.SEAWEED) {
+            blockType = BlockType.WATER;
+        }
         int prevId = voxels.set(x, y, z, blockType.getId());
         if (prevId == CubeWorld.MISSING) {
             return false;
@@ -1270,10 +1275,13 @@ public class World {
                 sweepingTorches = false;
             }
         }
+        if (isAuthoritative()) {
+            com.stonebreak.blocks.seaweed.Seaweed.popLoose(this, x, y, z);
+        }
 
         if (isPlayerModification && small) {
             com.stonebreak.network.MultiplayerSession.onLocalBlockChange(
-                    i(x), i(y), i(z), blockType, previous, placementState);
+                    i(x), i(y), i(z), requested, previous, placementState);
         }
         return true;
     }
@@ -1318,9 +1326,9 @@ public class World {
         return true;
     }
 
-    /** True when the block at the position is WATER. */
+    /** True when the cell at the position is full of water ({@link BlockType#holdsWater()}). */
     public boolean isPositionUnderwater(long x, long y, long z) {
-        return getBlockAt(x, y, z) == BlockType.WATER;
+        return getBlockAt(x, y, z).holdsWater();
     }
 
     // ===== block states (STATE layer + cube payload) ===========================================================
@@ -1476,10 +1484,14 @@ public class World {
 
     /**
      * The water value at a position in the game vocabulary ({@link ChunkWaterLayer}: 0 source, 1..7 flowing,
-     * 8 falling, RIVER + octant), or -1 when the cell is not loaded water.
+     * 8 falling, RIVER + octant), or -1 when the cell is not loaded water. Seaweed's cell is a source.
      */
     public int getWaterValueAt(long x, long y, long z) {
-        if (getBlockIdAt(x, y, z) != BlockType.WATER.getId()) {
+        int id = getBlockIdAt(x, y, z);
+        if (id == BlockType.SEAWEED.getId()) {
+            return ChunkWaterLayer.SOURCE;
+        }
+        if (id != BlockType.WATER.getId()) {
             return -1;
         }
         int raw = voxels.getLayer(VoxelLayers.WATER, x, y, z);
@@ -1513,7 +1525,7 @@ public class World {
         return waterValue >= 0 && ChunkWaterLayer.isRiver(waterValue) ? ChunkWaterLayer.octant(waterValue) : -1;
     }
 
-    /** True when the block is WATER and a source. */
+    /** True when the cell is a water source (seaweed's included). */
     public boolean isWaterSourceAt(long x, long y, long z) {
         return getWaterLevelAt(x, y, z) == ChunkWaterLayer.SOURCE;
     }

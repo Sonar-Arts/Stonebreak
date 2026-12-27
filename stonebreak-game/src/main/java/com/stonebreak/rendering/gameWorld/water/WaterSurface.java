@@ -34,10 +34,10 @@ public final class WaterSurface {
         if (world == null) {
             return;
         }
-        if (world.getBlockAt(x, y, z) == BlockType.WATER) {
+        if (world.getBlockAt(x, y, z).holdsWater()) {
             // Inside a body: its top is the last water cell going up.
             long top = y;
-            while (top - y < REACH && world.getBlockAt(x, top + 1, z) == BlockType.WATER) {
+            while (top - y < REACH && world.getBlockAt(x, top + 1, z).holdsWater()) {
                 top++;
             }
             set(world, x, top, z);

@@ -33,6 +33,7 @@ public final class NaturalGround {
                         BlockType.GRAVEL, BlockType.CLAY, BlockType.LIMESTONE, BlockType.LIMESTONE_STALAGMITE,
                         BlockType.WATER,
                         BlockType.ROSE, BlockType.DANDELION, BlockType.WILDGRASS, BlockType.DEAD_BUSH, BlockType.CACTUS,
+                        BlockType.SEAWEED,
                         BlockType.BLUEBERRY_BUSH, BlockType.OAK_SAPLING, BlockType.ELM_SAPLING, BlockType.PINE_SAPLING,
                         BlockType.CYPRESS_SAPLING, BlockType.DRY_OAK_SAPLING,
                         BlockType.LEAVES, BlockType.PINE_LEAVES, BlockType.ELM_LEAVES, BlockType.CYPRESS_LEAVES,
@@ -59,7 +60,7 @@ public final class NaturalGround {
                         BlockType.LEAVES, BlockType.PINE_LEAVES, BlockType.ELM_LEAVES, BlockType.CYPRESS_LEAVES,
                         BlockType.DRY_OAK_LEAVES, BlockType.CACTUS, BlockType.BLUEBERRY_BUSH,
                         BlockType.OAK_SAPLING, BlockType.ELM_SAPLING, BlockType.PINE_SAPLING,
-                        BlockType.CYPRESS_SAPLING, BlockType.DRY_OAK_SAPLING, BlockType.WATER,
+                        BlockType.CYPRESS_SAPLING, BlockType.DRY_OAK_SAPLING, BlockType.WATER, BlockType.SEAWEED,
                         BlockType.WOOD, BlockType.PINE, BlockType.ELM_WOOD_LOG, BlockType.CYPRESS_LOG,
                         BlockType.DRY_OAK_LOG,
                         BlockType.COBBLESTONE, BlockType.COBBLED_SANDSTONE, BlockType.COBBLED_RED_SANDSTONE)

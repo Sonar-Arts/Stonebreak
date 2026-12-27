@@ -43,6 +43,28 @@ uniform bool u_isUIElement;
 // all four corners, so every corner of a quad makes the same decision.
 uniform bool u_cullBackQuads;
 uniform vec3 u_viewPos; // render space, like fragPos
+// ── Plants that sway (seaweed) ───────────────────────────────────────────
+// Seconds into the sway's cycle: every speed below is a whole number of turns in SWAY_CYCLE, so it wraps unseen.
+uniform float u_swayTime;
+const float SWAY_CYCLE = 60.0;   // WorldRenderer.SWAY_CYCLE
+const float SWAY_MARK = 64.0;    // world.voxel.PlantSway: u = SWAY_MARK + 2 * bend + the texture's own u
+const float SWAY_REACH = 0.1;    // blocks a piece moves at the height where it meets the next
+const float TURN = 6.2831853;
+
+// Bends a marked quad and takes the mark off its texture coordinate. `blockPos` is the vertex in blocks within its
+// 256-block region: whole turns per region keep the wave unbroken from one region to the next.
+vec3 swayPlant(inout vec2 uv, vec3 blockPos) {
+    float bend = floor((uv.x - SWAY_MARK) * 0.5);
+    uv.x -= SWAY_MARK + 2.0 * bend;
+    bool top = uv.y < 0.5;       // v runs down the picture
+    // Rooted: fixed at the ground. Middle: both ends move alike. End of a tall plant: swings furthest.
+    float reach = SWAY_REACH * (top ? (bend > 1.5 ? 1.7 : 1.0) : (bend < 0.5 ? 0.0 : 1.0));
+    vec2 plant = floor(blockPos.xz);
+    float place = TURN / 256.0 * (11.0 * plant.x + 18.0 * plant.y - 36.0 * blockPos.y);
+    float t = TURN / SWAY_CYCLE * u_swayTime;
+    return reach * vec3(sin(13.0 * t + place) + 0.35 * sin(31.0 * t + 2.0 * place), 0.0,
+                        0.7 * sin(17.0 * t + place + 1.9));
+}
 // ── Vertex pulling (MmsVertexFormat.QUAD16) ──────────────────────────────
 // When a VAO's origin attribute carries w < 0 the mesh has NO per-vertex
 // attributes: each quad is one RGBA32UI texel (MmsQuadCodec) and this stage
@@ -221,6 +243,9 @@ void main() {
         nrm = normal;
         flags = aFlags;
         layer = aLayer;
+        if (uv.x >= SWAY_MARK) {
+            localPos += swayPlant(uv, position * aOrigin.w);
+        }
     }
     gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(localPos, 1.0);
     if (backFacing) {

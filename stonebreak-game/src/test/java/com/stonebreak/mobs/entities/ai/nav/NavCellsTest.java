@@ -60,7 +60,7 @@ class NavCellsTest {
         if (block == null || block == BlockType.AIR) {
             return 0;
         }
-        if (block == BlockType.WATER) {
+        if (block.holdsWater()) { // seaweed's cell (2026-12-26) is water to a mob
             return NavWorld.CELL_LIQUID;
         }
         return block.isSolid() ? NavWorld.CELL_SOLID : 0;
@@ -68,7 +68,7 @@ class NavCellsTest {
 
     private static float legacyTop(World world, int x, int y, int z) {
         float top;
-        if (world.getBlockAt(x, y, z) == BlockType.WATER) {
+        if (world.getBlockAt(x, y, z).holdsWater()) {
             float height = WaterHeightUtil.resolveSurfaceHeightFraction(world, x, y, z);
             top = Float.isNaN(height) ? WaterHeightUtil.MAX_WATER_HEIGHT : height;
         } else {

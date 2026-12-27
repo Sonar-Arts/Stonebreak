@@ -34,7 +34,7 @@ public interface CampTerrain {
     /** Air a goblin can stand in: loaded, not solid, not water. */
     default boolean open(int x, int y, int z) {
         BlockType b = block(x, y, z);
-        return b != null && !b.isSolid() && b != BlockType.WATER;
+        return b != null && !b.isSolid() && !b.holdsWater();
     }
 
     /** Somewhere to stand: solid floor, two open cells for the body. */

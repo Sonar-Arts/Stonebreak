@@ -660,6 +660,7 @@ struct ColumnFacts {
     int32_t water = NO_WATER;
     int biome = 0;
     bool uncarved = false;
+    bool river = false;     /* the column's water runs (a river, not a sea or a lake) */
     uint16_t topBlock = 0;  /* the block at h - 1 after pools (meaningful when uncarved) */
     int pool = 0;
     uint8_t veg[8] = {255, 255, 255, 255, 255, 255, 255, 255}; /* surface slots 0..7 (vegetation), 255 = none */
@@ -688,6 +689,7 @@ public:
         f.water = e->base->water[col];
         f.biome = e->base->biome[col];
         f.uncarved = e->carved->carvedH[col] == f.h;
+        f.river = e->base->rivers && e->base->riverFlow[col] >= 0;
         if ((g_.cfg.flags & SBW_FLAG_VEGETATION) != 0)   /* else 255: the biome rules, as before the channels */
             for (int k = 0; k < 8; k++) f.veg[k] = e->base->surf[k][col];
         f.topBlock = f.uncarved ? e->carved->top[col] : g_.cfg.id[SBW_AIR];
@@ -984,6 +986,34 @@ void Generator::gatherFeatures(int64_t x0, int64_t z0, int64_t x1, int64_t z1, F
     }
 }
 
+namespace {
+
+/* Blocks of seaweed on the water floor of column (x, z), 0 = none (2026-12-26). Seas and lakes: plants 1-3 tall
+ * scattered over the whole soft floor, thickening into beds (lattice patches over about half of it, thinning towards
+ * their edge). Rivers: the same, sparser and short. The top water cell always stays free, so a plant never breaks the
+ * surface; nothing grows under ice, or below MAX_DEPTH: the sea's shelves and slopes (about 60 % of its floor) carry
+ * seaweed, the abyssal plain (some 130-160 deep) is bare. Own DeterministicRandom keys: no other feature moves. */
+int seaweedAt(const Config& cfg, const DeterministicRandom& r, int64_t x, int64_t z, const ColumnFacts& f) {
+    static const int32_t H_BED = javaStringHash("seaweed_bed"), H_PLANT = javaStringHash("seaweed_plant"),
+                         H_HEIGHT = javaStringHash("seaweed_height");
+    constexpr int MAX_DEPTH = 100, BED_SPACING = 18;
+    if (cfg.id[SBW_SEAWEED] == 0 || !f.uncarved || f.biome == SBW_ICE_FIELDS || f.biome == SBW_SNOWY_PLAINS) return 0;
+    const int64_t depth = static_cast<int64_t>(f.water) - f.h;
+    if (depth < 2 || depth > MAX_DEPTH) return 0;
+    const uint16_t floor = f.topBlock;
+    if (floor != cfg.id[SBW_SAND] && floor != cfg.id[SBW_RED_SAND] && floor != cfg.id[SBW_GRAVEL]
+            && floor != cfg.id[SBW_CLAY] && floor != cfg.id[SBW_DIRT]) return 0;
+    const float scattered = f.river ? 0.015f : 0.06f, inBed = f.river ? 0.14f : 0.28f, share = f.river ? 0.35f : 0.5f;
+    const float bed = latticeUniform(forestLattice(r, x, z, BED_SPACING, H_BED));
+    const float thick = std::clamp((share - bed) / (share * 0.5f), 0.0f, 1.0f); /* 1 over a bed's middle half, 0 outside */
+    if (r.getFloat(x, z, H_PLANT) >= scattered + thick * inBed) return 0;
+    const float roll = r.getFloat(x, z, H_HEIGHT);
+    const int height = f.river ? (roll < 0.8f ? 1 : 2) : roll < 0.35f ? 1 : roll < 0.75f ? 2 : 3;
+    return static_cast<int>(std::min<int64_t>(height, depth - 1));
+}
+
+} // namespace
+
 void Generator::collectFeatures(int64_t x0, int64_t z0, int64_t x1, int64_t z1, std::vector<Feature>& out) {
     static const int32_t H_FLOWER = javaStringHash("flower"), H_FLOWER_TYPE = javaStringHash("flower_type"),
                          H_FLOWER_SUB = javaStringHash("flower_subtype"), H_CACTUS = javaStringHash("cactus"),
@@ -1007,7 +1037,18 @@ void Generator::collectFeatures(int64_t x0, int64_t z0, int64_t x1, int64_t z1, 
             const ColumnFacts f = facts.at(x, z);
             const int64_t h = f.h;
             if (h >= cfg.maxY) continue;
-            if (f.water != NO_WATER && f.water > h) continue; /* submerged */
+            if (f.water != NO_WATER && f.water > h) { /* submerged */
+                const int plant = seaweedAt(cfg, drand, x, z, f);
+                if (plant > 0) {
+                    Feature ft;
+                    ft.kind = Feature::PLANT;
+                    ft.ax = x; ft.ay = h; ft.az = z;
+                    ft.priority = featurePriority(cfg.seed, x, h, z);
+                    for (int i = 0; i < plant; i++) ft.cells.push_back({x, h + i, z, cfg.id[SBW_SEAWEED], 0});
+                    out.push_back(std::move(ft));
+                }
+                continue;
+            }
             const uint16_t surface = f.topBlock;
             /* trees */
             if (f.uncarved) {
@@ -1315,11 +1356,13 @@ void resolve(const Config& cfg, const std::vector<const Feature*>& fs, Resolved&
         const Feature& f = *fs[i];
         if (f.kind == Feature::TREE || f.kind == Feature::BOULDER) continue;
         const auto fi = static_cast<int32_t>(i);
-        const bool isCactus = f.kind == Feature::PLANT && !f.cells.empty() && f.cells[0].id == cfg.id[SBW_CACTUS];
+        /* a stacked plant ends where a tree or a boulder took one of its cells: nothing of it may float above */
+        const bool stacked = f.kind == Feature::PLANT && !f.cells.empty()
+                             && (f.cells[0].id == cfg.id[SBW_CACTUS] || f.cells[0].id == cfg.id[SBW_SEAWEED]);
         for (const FeatureCell& c : f.cells) {
             const uint64_t k = cellKey(c.x, c.y, c.z);
             if (tree.count(k) != 0 || rock.count(k) != 0) {
-                if (isCactus) break;
+                if (stacked) break;
                 continue;
             }
             if (f.kind == Feature::SWAP && clay.count(k) != 0) continue;

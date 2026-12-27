@@ -272,12 +272,16 @@ public final class ServerBlockHandler {
 
     /**
      * {@link #conflictsWithServerCell(BlockChangeC2S, BlockType, BlockType)}, and a break of a whole cell that
-     * holds two different slabs or walls: the client saw one alone, and must not take the other with it.
+     * holds two different slabs or walls: the client saw one alone, and must not take the other with it. Seaweed
+     * set where it cannot grow is refused the same way.
      */
     private static boolean conflictsWithServerCell(World world, BlockChangeC2S c, BlockType incoming,
                                                    BlockType serverPrev) {
         if (conflictsWithServerCell(c, incoming, serverPrev)) {
             return true;
+        }
+        if (incoming == BlockType.SEAWEED && !com.stonebreak.blocks.seaweed.Seaweed.canPlantAt(world, c.x(), c.y(), c.z())) {
+            return true; // no longer (or never) a place it grows: refused before anything is taken
         }
         HalfCell halves = incoming == BlockType.AIR ? HalfCell.at(world, c.x(), c.y(), c.z()) : null;
         return halves != null && !halves.breaksWhole();
@@ -980,7 +984,9 @@ public final class ServerBlockHandler {
                 onServerWaterChange(c.x(), c.y(), c.z(), water);
             }
         }
-        queueOutgoing(c.x(), c.y(), c.z(), c.blockTypeId());
+        // A broken seaweed left its water behind; every other cell now holds what the edit asked for.
+        queueOutgoing(c.x(), c.y(), c.z(), prev == BlockType.SEAWEED && incoming == BlockType.AIR
+                ? (short) BlockType.WATER.getId() : c.blockTypeId());
         return true;
     }
 

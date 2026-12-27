@@ -156,7 +156,7 @@ public final class DenPlanner {
      */
     private static boolean clear(CampTerrain terrain, int x, int y, int z, List<Vector3i> dig) {
         BlockType b = terrain.block(x, y, z);
-        if (b == null || b == BlockType.WATER || !NaturalGround.isNatural(b)) {
+        if (b == null || b.holdsWater() || !NaturalGround.isNatural(b)) {
             return false;
         }
         if (b.isSolid()) {
@@ -194,7 +194,7 @@ public final class DenPlanner {
             for (int h = 1; h >= 0; h--) { // the head cell first: a goblin digs down to the floor
                 int y = c.y + h;
                 BlockType b = terrain.block(c.x, y, c.z);
-                if (b == null || b == BlockType.WATER || !NaturalGround.isNatural(b)) {
+                if (b == null || b.holdsWater() || !NaturalGround.isNatural(b)) {
                     return null; // unloaded, flooded, or someone's house
                 }
                 if (b.isSolid()) {
@@ -215,7 +215,8 @@ public final class DenPlanner {
 
     private static boolean besideWater(CampTerrain terrain, int x, int y, int z) {
         for (int[] n : NEIGHBOURS) {
-            if (terrain.block(x + n[0], y + n[1], z + n[2]) == BlockType.WATER) {
+            BlockType b = terrain.block(x + n[0], y + n[1], z + n[2]);
+            if (b != null && b.holdsWater()) {
                 return true;
             }
         }

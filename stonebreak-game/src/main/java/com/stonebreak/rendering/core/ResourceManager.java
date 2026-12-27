@@ -91,6 +91,8 @@ public class ResourceManager {
         // Per-quad back-face cull (world.vert); only the opaque terrain pass turns it on.
         shaderProgram.createUniform("u_cullBackQuads");
         shaderProgram.setUniform("u_cullBackQuads", false);
+        // Where the swaying plants are in their cycle (world.vert, WorldRenderer.renderOpaquePass).
+        shaderProgram.createUniform("u_swayTime");
         shaderProgram.createUniform("u_playerLight");
         // Default to -1 so terrain (which never sets this) falls through to the per-vertex light.
         shaderProgram.setUniform("u_playerLight", -1.0f);

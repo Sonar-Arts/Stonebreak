@@ -164,6 +164,9 @@ public final class BlockType implements Item, IBlockType {
     // Dead bush: cross-pane plant, scattered sparsely on desert / red sand desert sand by the native
     // worldgen (native/src/features.cpp, SBW_DEAD_BUSH).
     public static final BlockType DEAD_BUSH = fromRegistry("stonebreak:dead_bush", "DEAD_BUSH");
+    // Seaweed: cross-pane plant growing under water, 1-3 tall from worldgen (native/src/features.cpp,
+    // SBW_SEAWEED). Its cell stays full of water (holdsWater); rules in blocks/seaweed/Seaweed.
+    public static final BlockType SEAWEED = fromRegistry("stonebreak:seaweed", "SEAWEED");
     /** Cooks raw meat put on it; a goblin camp gathers round one (blocks.campfire). */
     public static final BlockType CAMPFIRE = fromRegistry("stonebreak:campfire", "CAMPFIRE");
     /** Twenty-seven slots of storage (blocks.container.ChestState). */
@@ -457,12 +460,21 @@ public final class BlockType implements Item, IBlockType {
     }
 
     /**
+     * True for the blocks whose cell is full of water: water itself, and seaweed, which stands in a full (source) cell
+     * of it. Whatever asks "is this water?" about a place - swimming, currents, fish, the view under water - asks this;
+     * comparing with {@link #WATER} asks whether there is nothing but water.
+     */
+    public boolean holdsWater() {
+        return this == WATER || this == SEAWEED;
+    }
+
+    /**
      * True for the plants arrows, bolts and spells fly through rather than stop at: tall grass,
-     * flowers, dead and blueberry bushes, saplings — cross-pane plants with no collision.
+     * flowers, dead and blueberry bushes, saplings, seaweed — cross-pane plants with no collision.
      */
     public boolean passesProjectiles() {
         return isFlower() || this == BLUEBERRY_BUSH || this == OAK_SAPLING || this == ELM_SAPLING
-            || this == PINE_SAPLING || this == CYPRESS_SAPLING || this == DRY_OAK_SAPLING;
+            || this == PINE_SAPLING || this == CYPRESS_SAPLING || this == DRY_OAK_SAPLING || this == SEAWEED;
     }
 
     /**

@@ -1,7 +1,6 @@
 package com.stonebreak.mobs.entities;
 
 import com.openmason.engine.physics.PhysicsBody;
-import com.stonebreak.blocks.BlockType;
 import com.stonebreak.util.DropSpawnResolver;
 import com.stonebreak.world.World;
 import com.stonebreak.world.physics.WorldPhysics;
@@ -72,8 +71,8 @@ final class DropWorldCollision {
             free(world, physics, drop, before);
         }
         // Where the drop ended up: the flag gates its gravity and the push of the current next tick.
-        drop.inWater = world.getBlockAt(cell(drop.position.x), cell(drop.position.y), cell(drop.position.z))
-            == BlockType.WATER;
+        drop.inWater = world.isPositionUnderwater(
+            cell(drop.position.x), cell(drop.position.y), cell(drop.position.z));
     }
 
     /**

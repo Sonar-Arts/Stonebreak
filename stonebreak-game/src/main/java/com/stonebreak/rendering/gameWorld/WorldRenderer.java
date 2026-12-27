@@ -872,12 +872,16 @@ public class WorldRenderer {
     private static final boolean BACKFACE_CULL =
         !"false".equalsIgnoreCase(System.getProperty("stonebreak.backfaceCull"));
 
+    /** Seconds after which the plants' sway repeats ({@code SWAY_CYCLE} in world.vert). */
+    private static final float SWAY_CYCLE = 60f;
+
     /**
      * Opaque pass: the solid terrain of this frame's view ({@link TerrainCubes#drawCamera}). Opaque cube faces that
      * point away from the camera are dropped. Scoped to this pass only: the same shader draws items, entities and LOD,
      * which must not be culled.
      */
     private void renderOpaquePass() {
+        shaderProgram.setUniform("u_swayTime", Game.getInstance().getTotalTimeElapsed() % SWAY_CYCLE);
         shaderProgram.setUniform("u_cullBackQuads", BACKFACE_CULL);
         try {
             drawOpaqueAtlas();

@@ -124,7 +124,7 @@ public final class WaterSim {
         if (!isWithinWorld(y)) {
             return;
         }
-        if (next == BlockType.WATER) {
+        if (next.holdsWater()) {
             schedule(x, y, z);
         }
         scheduleWaterNeighbors(new Pos(x, y, z));

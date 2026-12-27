@@ -244,6 +244,7 @@ public final class WorldPhysics implements AutoCloseable {
         }
         int air = BlockType.AIR.getId();
         int water = BlockType.WATER.getId();
+        int seaweed = BlockType.SEAWEED.getId();
         for (int dy = 0; dy < sy; dy++) {
             for (int dz = 0; dz < sz; dz++) {
                 int base = (dy * sz + dz) * sx;
@@ -258,6 +259,9 @@ public final class WorldPhysics implements AutoCloseable {
                         int level = ChunkWaterLayer.level(VoxelLayers.waterToGame(Math.max(raw, 0)));
                         fluids[base + dx] = (short) waterFluid(level, x, y, z);
                         continue;
+                    }
+                    if (id == seaweed) {
+                        fluids[base + dx] = (short) waterFluid(ChunkWaterLayer.SOURCE, x, y, z); // and the plant's shape below
                     }
                     BlockType block = BlockIds.of(id);
                     if (block == BlockType.AIR) {
@@ -285,6 +289,9 @@ public final class WorldPhysics implements AutoCloseable {
                         int level = world.getWaterLevelAt(x, y, z);
                         fluids[base + dx] = (short) waterFluid(Math.max(level, 0), x, y, z);
                         continue;
+                    }
+                    if (block == BlockType.SEAWEED) {
+                        fluids[base + dx] = (short) waterFluid(ChunkWaterLayer.SOURCE, x, y, z);
                     }
                     String state = block.collidesByModel() ? world.getRawBlockStateAt(x, y, z) : null; // facing, second slab or wall
                     shapes[base + dx] = (short) shapeOf(block, state, x, y, z);

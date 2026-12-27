@@ -383,7 +383,7 @@ public final class CubeRenderAssets {
         Map<String, Integer> defined = new java.util.HashMap<>();
         for (Map.Entry<String, Integer> part : b.models().entrySet()) {
             BlockStamp stamp = variants.get(part.getKey());
-            if (stamp != null && define(world, part.getValue(), quads(stamp, b.type(), isTranslucent),
+            if (stamp != null && define(world, part.getValue(), partQuads(stamp, b.type(), part.getKey(), isTranslucent),
                     b.type() + " [part " + part.getKey() + "]")) {
                 defined.put(part.getKey(), part.getValue());
             }
@@ -396,6 +396,12 @@ public final class CubeRenderAssets {
             LOGGER.warn("[CubeRenderAssets] shape of {} refused by the engine, skipped: {}", b.type(), ex.getMessage());
             return false;
         }
+    }
+
+    /** The quads of one part state; seaweed's are marked to sway ({@link PlantSway}). */
+    private static List<ModelQuad> partQuads(BlockStamp stamp, BlockType type, String state, boolean translucent) {
+        List<ModelQuad> quads = quads(stamp, type, translucent);
+        return type == BlockType.SEAWEED ? PlantSway.mark(quads, PlantSway.ofSeaweed(state)) : quads;
     }
 
     /** True when {@code type} has a state stamp of its own (different from its default model). */
@@ -582,7 +588,7 @@ public final class CubeRenderAssets {
     /** Model quads of a stamp (see the class comment for the cull rules). */
     static List<ModelQuad> quads(BlockStamp stamp, BlockType type, boolean translucent) {
         int flags = translucent ? CubeWorld.MODEL_TRANSLUCENT : type.isTransparent() ? CubeWorld.MODEL_CUTOUT : 0;
-        boolean cross = type.isFlower() || type.name().endsWith("SAPLING");
+        boolean cross = type.isFlower() || type.name().endsWith("SAPLING") || type == BlockType.SEAWEED;
         List<ModelQuad> out = new ArrayList<>();
         for (int face = 0; face < 6; face++) {
             if (stamp.faces() != null && stamp.faces()[face] != null) {

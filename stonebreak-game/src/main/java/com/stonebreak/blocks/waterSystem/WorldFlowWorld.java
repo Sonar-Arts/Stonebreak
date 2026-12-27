@@ -25,9 +25,11 @@ public final class WorldFlowWorld implements FlowWorld {
         this.world = Objects.requireNonNull(world, "world");
     }
 
+    /** Seaweed reads as the source it stands in: water never moves it, and flows out from it like any source. */
     @Override
     public BlockType getBlock(long x, long y, long z) {
-        return world.getBlockAt(x, y, z);
+        BlockType block = world.getBlockAt(x, y, z);
+        return block == BlockType.SEAWEED ? BlockType.WATER : block;
     }
 
     @Override
@@ -46,6 +48,7 @@ public final class WorldFlowWorld implements FlowWorld {
         if (sink != null) {
             sink.onServerBlockChange(Math.toIntExact(x), Math.toIntExact(y), Math.toIntExact(z), type);
         }
+        com.stonebreak.blocks.seaweed.Seaweed.popLoose(world, x, y, z); // water that drained from over a plant
     }
 
     @Override
@@ -98,6 +101,15 @@ public final class WorldFlowWorld implements FlowWorld {
 
     @Override
     public boolean readCubeIds(long cx, long cy, long cz, short[] out) {
-        return world.voxels().readIds(cx, cy, cz, out);
+        if (!world.voxels().readIds(cx, cy, cz, out)) {
+            return false;
+        }
+        short seaweed = (short) BlockType.SEAWEED.getId(), water = (short) BlockType.WATER.getId();
+        for (int i = 0; i < out.length; i++) {
+            if (out[i] == seaweed) {
+                out[i] = water; // as getBlock reads it
+            }
+        }
+        return true;
     }
 }

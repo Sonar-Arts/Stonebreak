@@ -43,7 +43,7 @@ public final class EntrancePlanner {
             int z = site.z + dz * k;
             for (int h = 0; h < 3; h++) {
                 BlockType b = terrain.block(x, y + h, z);
-                if (b == null || b == BlockType.WATER || !NaturalGround.isNatural(b)
+                if (b == null || b.holdsWater() || !NaturalGround.isNatural(b)
                         || (b.isSolid() && !NaturalGround.isDiggable(b))) {
                     return null; // never into water or rock, nor through anything someone built
                 }

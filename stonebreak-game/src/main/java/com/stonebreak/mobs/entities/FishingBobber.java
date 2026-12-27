@@ -1,6 +1,5 @@
 package com.stonebreak.mobs.entities;
 
-import com.stonebreak.blocks.BlockType;
 import com.stonebreak.world.World;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
@@ -64,7 +63,7 @@ public class FishingBobber extends Entity {
                 long bx = (long) Math.floor(position.x);
                 long bz = (long) Math.floor(position.z);
                 long by = (long) Math.floor(position.y + height / 2.0f);
-                while (world.getBlockAt(bx, by + 1, bz) == BlockType.WATER) by++;
+                while (world.isPositionUnderwater(bx, by + 1, bz)) by++;
                 floatY = by + 1.0f;
                 position.y = floatY;
                 inWaterSettled = true;

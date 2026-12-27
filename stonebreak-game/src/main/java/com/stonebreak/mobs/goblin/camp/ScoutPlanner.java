@@ -55,7 +55,7 @@ public final class ScoutPlanner {
             }
             BlockType ground = terrain.block(x, top - 1, z);
             BlockType above = terrain.block(x, top, z);
-            if (ground == null || above == null || ground == BlockType.WATER || above == BlockType.WATER) {
+            if (ground == null || above == null || ground.holdsWater() || above.holdsWater()) {
                 continue; // a lake (or its bed under the water), or ground not loaded
             }
             Vector3i cell = new Vector3i(x, top, z);

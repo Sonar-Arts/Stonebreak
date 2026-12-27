@@ -49,7 +49,8 @@ class FaceIdConventionParityTest {
             "VULTURE_NEST", "new block (the Dire Vulture's nest, 2026-12-21)",
             "OAK_SAPLING", "new block (2026-12-26)",
             "ELM_SAPLING", "new block (2026-12-26)",
-            "PINE_SAPLING", "new block (2026-12-26)");
+            "PINE_SAPLING", "new block (2026-12-26)",
+            "SEAWEED", "new block (2026-12-26)");
 
     @Test
     void everyBlockDrawsEveryStateExactlyAsBeforeTheRenumbering() throws Exception {

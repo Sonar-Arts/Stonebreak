@@ -1,6 +1,5 @@
 package com.stonebreak.player.locomotion;
 
-import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.waterSystem.WaterFlowPhysics;
 import com.stonebreak.blocks.waterSystem.WaterSubmersion;
 import com.stonebreak.core.Game;
@@ -153,7 +152,7 @@ public class SwimmingController {
         long eyeX = (long) Math.floor(p.x);
         long eyeY = (long) Math.floor(p.y + com.stonebreak.player.PlayerCharacter.get().eyeHeight());
         long eyeZ = (long) Math.floor(p.z);
-        return world.getBlockAt(eyeX, eyeY, eyeZ) == BlockType.WATER;
+        return world.getBlockAt(eyeX, eyeY, eyeZ).holdsWater();
     }
 
     public boolean isPartiallyInWater() {
@@ -178,13 +177,13 @@ public class SwimmingController {
             for (Vector3f off : offsets) {
                 long bx = (long) Math.floor(p.x + off.x);
                 long bz = (long) Math.floor(p.z + off.z);
-                if (world.getBlockAt(bx, by, bz) == BlockType.WATER) return true;
+                if (world.getBlockAt(bx, by, bz).holdsWater()) return true;
             }
         }
         long feetX = (long) Math.floor(p.x);
         long feetY = (long) Math.floor(p.y + 0.1f);
         long feetZ = (long) Math.floor(p.z);
-        return world.getBlockAt(feetX, feetY, feetZ) == BlockType.WATER;
+        return world.getBlockAt(feetX, feetY, feetZ).holdsWater();
     }
 
     public void reset() {
