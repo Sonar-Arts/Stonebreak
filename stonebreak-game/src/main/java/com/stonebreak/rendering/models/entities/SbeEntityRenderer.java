@@ -25,7 +25,9 @@ import com.stonebreak.core.Game;
 import com.stonebreak.mobs.sbe.AnimState;
 import com.stonebreak.rendering.gameWorld.shadow.ShadowMapRenderer;
 import com.stonebreak.rendering.lighting.DynamicLights;
+import com.stonebreak.rendering.lighting.LightProfile;
 import com.stonebreak.rendering.lighting.SceneLight;
+import com.stonebreak.rendering.lighting.TorchLight;
 import com.stonebreak.world.World;
 import org.joml.Matrix4f;
 import org.joml.Vector3d;
@@ -61,6 +63,7 @@ public final class SbeEntityRenderer {
     /** The key light of a scene without a time of day. */
     private static final Vector3fc DAYLESS_KEY_LIGHT = new Vector3f(0.4f, 0.8f, 0.4f).normalize();
     private static final Vector3fc NO_CAMERA = new Vector3f();
+    private static final Vector3f NO_FILL = new Vector3f();
 
     private final ModelRenderer models = new ModelRenderer(SHADING);
 
@@ -131,6 +134,24 @@ public final class SbeEntityRenderer {
 
     public void setSelfGlow(float glow) {
         this.selfGlow = Math.max(0f, glow);
+    }
+
+    /** The torchlight on every side of the next draws, whichever way they face (see {@link #withTorchFill}). */
+    private final Vector3f torchFill = new Vector3f();
+
+    /**
+     * Runs {@code draws} with {@code share} of a torch's radiance on every side, on top of the frame's lights: for a
+     * torch in someone's hand and the body holding it ({@link TorchLight#HOLDER_FILL}). Daylight suppresses it as it
+     * does the torches' own light.
+     */
+    void withTorchFill(float share, Runnable draws) {
+        LightProfile torch = TorchLight.PROFILE;
+        torchFill.set(torch.red(), torch.green(), torch.blue()).mul(torch.peak() * share);
+        try {
+            draws.run();
+        } finally {
+            torchFill.zero();
+        }
     }
 
     /** Posed joints of the draw in flight. */
@@ -253,6 +274,7 @@ public final class SbeEntityRenderer {
         } else {
             shadowMapRenderer.applyToShader(shader);
         }
+        shader.setVec3("u_torchFill", uiPreviewLighting ? NO_FILL : torchFill);
         shader.setFloat("u_time", Game.getInstance() != null ? Game.getInstance().getTotalTimeElapsed() : 0f);
     }
 

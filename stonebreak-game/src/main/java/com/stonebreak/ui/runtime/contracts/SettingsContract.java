@@ -103,6 +103,7 @@ public final class SettingsContract {
         add("liveMenuBackground", "live menu background", Live.READ_LIVE);
         add("shadowQuality", "shadow quality", Live.READ_LIVE);
         add("shadowDistance", "shadow distance", Live.READ_LIVE);
+        add("maxLightSources", "max light sources", Live.READ_LIVE);
         add("particlesEnabled", "particles", Live.READ_LIVE);
         add("particleDensity", "particle density", Live.READ_LIVE);
         add("smoothLightingEnabled", "smooth lighting", Live.PUSHED);

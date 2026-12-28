@@ -42,6 +42,7 @@ public final class SettingsFixtures {
         s.setShadowsEnabled(true);
         s.setShadowQuality("MEDIUM");
         s.setShadowDistance(96);
+        s.setMaxLightSources(80);
         s.setSmoothLightingEnabled(true);
         s.setRenderDistance(10);
         s.setLodEnabled(true);

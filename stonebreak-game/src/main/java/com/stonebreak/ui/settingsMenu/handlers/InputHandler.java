@@ -106,6 +106,7 @@ public final class InputHandler {
             case SHADOWS -> { if (direction != 0) actionHandler.toggleShadows(); }
             case SHADOW_QUALITY -> adjustShadowQuality(direction);
             case SHADOW_DISTANCE -> adjustSlider(stateManager.getShadowDistanceSlider(), direction * SettingsConfig.SHADOW_DISTANCE_STEP);
+            case MAX_LIGHT_SOURCES -> adjustSlider(stateManager.getMaxLightSourcesSlider(), direction);
             case SMOOTH_LIGHTING -> { if (direction != 0) actionHandler.toggleSmoothLighting(); }
             case PARTICLES -> { if (direction != 0) actionHandler.toggleParticles(); }
             case PARTICLE_DENSITY -> adjustSlider(stateManager.getParticleDensitySlider(), direction * SettingsConfig.PARTICLE_DENSITY_STEP);

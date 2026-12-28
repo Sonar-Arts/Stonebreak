@@ -202,8 +202,9 @@ public class EntityRenderer {
     public void renderFirstPersonBody(com.stonebreak.player.animation.FirstPersonPose pose, Matrix4f viewMatrix,
                                       com.stonebreak.world.World world, org.joml.Vector3dc cameraPos) {
         if (!initialized || pose == null || !pose.valid()) return;
-        playerFigureRenderer.renderFirstPerson(pose,
-                com.stonebreak.core.Game.getPlayer() != null ? com.stonebreak.core.Game.getPlayer().mounts() : null,
+        com.stonebreak.player.Player player = com.stonebreak.core.Game.getPlayer();
+        playerFigureRenderer.renderFirstPerson(pose, player != null ? player.mounts() : null,
+                com.stonebreak.rendering.lighting.DynamicLights.isHoldingTorch(player),
                 viewMatrix, world, cameraPos);
     }
 
@@ -273,6 +274,11 @@ public class EntityRenderer {
         if (!initialized || asset == null) return;
         sbeEntityRenderer.renderTransition(asset, cooked, base, viewMatrix, projectionMatrix,
                 com.stonebreak.core.Game.getWorld(), cameraPos);
+    }
+
+    /** Runs {@code draws} of a torch in someone's hand, lit by its own flame. */
+    public void withHeldTorchLight(Runnable draws) {
+        sbeEntityRenderer.withTorchFill(com.stonebreak.rendering.lighting.TorchLight.HELD_TORCH_FILL, draws);
     }
 
     /** One rest-pose, default-variant draw of {@code asset} under {@code base} (item models and item meshes). */

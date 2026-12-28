@@ -6,11 +6,15 @@
 //   w 1: its plain colour, by no light, in no fog but the Shade's (a spell's cube)
 
 uniform float u_time;
+uniform vec3 u_torchFill;  // torchlight on every side: a held torch and whoever holds it
 
 vec4 modelFinish(vec3 lit, vec4 albedo, vec3 worldPos) {
     if (u_partLook.w > 0.5) {
         vec4 ground = u_fog ? masonFogGroundTo(worldPos - u_cameraPos) : vec4(0.0, 0.0, 0.0, 1.0);
         return vec4(albedo.rgb * ground.a + ground.rgb, albedo.a);
+    }
+    if (u_torchFill.r > 0.0 && POINT_LIGHT_MAX > 0.0) {
+        lit = applyPointLight(lit, albedo.rgb, u_torchFill * pointLightWeight(u_ambientLight, vLight.x, 1.0));
     }
     vec3 glow = albedo.rgb * 1.6;
     vec3 color = mix(lit, glow, u_partLook.y);

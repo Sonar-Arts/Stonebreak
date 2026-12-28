@@ -8,6 +8,7 @@ import com.openmason.engine.voxel.world.LodMesh;
 import com.openmason.engine.voxel.world.LodPolicy;
 import com.openmason.engine.voxel.world.LodStats;
 import com.stonebreak.blocks.BlockType;
+import com.stonebreak.rendering.lighting.SavedLightReader;
 import com.stonebreak.world.World;
 import com.stonebreak.world.chunk.Cube;
 import com.stonebreak.world.voxel.CubeEvents;
@@ -74,6 +75,8 @@ public final class OctreeLod implements AutoCloseable {
     private final CubeStore store;
     private final Path storeDir;
     private CubeLod lod;
+    /** Reads the far terrain's torches out of {@link #store}; null without a saved world. */
+    private SavedLightReader savedLights;
     private volatile boolean closed;
 
     /** FALLBACK footprints FastLOD must draw (owner thread). */
@@ -175,6 +178,18 @@ public final class OctreeLod implements AutoCloseable {
                 lod.setColumnReady(cube.cx(), cube.cz(), true);
             }
         }
+    }
+
+    /**
+     * Lights the terrain of cubes not loaded yet by the torches in their records. OWNER THREAD, once.
+     *
+     * @param cubesDir directory of the cube store this LOD was created with
+     */
+    public synchronized void readSavedLights(Path cubesDir, double x, double z) {
+        if (closed || store == null || savedLights != null) {
+            return;
+        }
+        savedLights = SavedLightReader.start(world, store, cubesDir, x, z);
     }
 
     public boolean isClosed() {
@@ -375,6 +390,9 @@ public final class OctreeLod implements AutoCloseable {
             }
             closed = true;
             LIVE.remove(this);
+            if (savedLights != null) {
+                savedLights.close();
+            }
             try {
                 world.removeInstallListener(installListener);
                 world.removeMeshConsumer(meshListener);

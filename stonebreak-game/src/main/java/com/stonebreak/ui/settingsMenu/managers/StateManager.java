@@ -46,6 +46,7 @@ public final class StateManager {
     private MButton shadowsButton;
     private MDropdown shadowQualityButton;
     private MSlider shadowDistanceSlider;
+    private MSlider maxLightSourcesSlider;
     private MButton smoothLightingButton;
     private MButton particlesButton;
     private MSlider particleDensitySlider;
@@ -91,6 +92,7 @@ public final class StateManager {
             case SHADOWS          -> shadowsButton;
             case SHADOW_QUALITY   -> shadowQualityButton;
             case SHADOW_DISTANCE  -> shadowDistanceSlider;
+            case MAX_LIGHT_SOURCES -> maxLightSourcesSlider;
             case SMOOTH_LIGHTING  -> smoothLightingButton;
             case PARTICLES        -> particlesButton;
             case PARTICLE_DENSITY -> particleDensitySlider;
@@ -118,7 +120,7 @@ public final class StateManager {
     /** Every slider, for drag routing. */
     public MSlider[] sliders() {
         return new MSlider[]{volumeSlider, musicVolumeSlider, crosshairSizeSlider, shadowDistanceSlider,
-                particleDensitySlider,
+                maxLightSourcesSlider, particleDensitySlider,
                 renderDistanceSlider, verticalRenderDistanceSlider, lodDistanceSlider, maxFpsSlider, uiScaleSlider};
     }
 
@@ -242,6 +244,12 @@ public final class StateManager {
                 .trackHeight(sh).showPercent(false);
         shadowDistanceSlider.size(sw, sh);
 
+        maxLightSourcesSlider = new MSlider(maxLightSourcesLabel(),
+                0, SettingsConfig.MAX_LIGHT_SOURCES_NOTCH,
+                SettingsConfig.lightSourcesNotch(settings.getMaxLightSources()))
+                .trackHeight(sh).showPercent(false);
+        maxLightSourcesSlider.size(sw, sh);
+
         smoothLightingButton = new MButton(smoothLightingLabel()).size(bw, bh);
 
         particlesButton = new MButton(particlesLabel()).size(bw, bh);
@@ -296,7 +304,7 @@ public final class StateManager {
                 volumeSlider, musicVolumeSlider, musicEnabledButton, crosshairSizeSlider, playerNameTagsButton, pauseWorldButton, hideArmWithHudButton, liveMenuBackgroundButton, leafTransparencyButton, cosmeticShapesButton, waterShaderButton,
                 cloudsButton, godRaysButton, bloomButton, ambientOcclusionButton, antiAliasingButton, toneMappingButton,
                 shadowsButton,
-                shadowQualityButton, shadowDistanceSlider,
+                shadowQualityButton, shadowDistanceSlider, maxLightSourcesSlider,
                 smoothLightingButton, particlesButton, particleDensitySlider, renderDistanceSlider, verticalRenderDistanceSlider, lodDistanceSlider,
                 lodEnabledButton, lodQualityButton, vsyncButton, maxFpsSlider, uiScaleSlider, keepUiScaleButton, revertUiScaleButton}) {
             w.scaleText(true);
@@ -340,6 +348,7 @@ public final class StateManager {
         shadowsButton.size(bw, bh);
         shadowQualityButton.size(bw, bh).itemHeight(dih);
         shadowDistanceSlider.size(sw, sh);
+        maxLightSourcesSlider.size(sw, sh);
         smoothLightingButton.size(bw, bh);
         particlesButton.size(bw, bh);
         particleDensitySlider.size(sw, sh);
@@ -379,6 +388,7 @@ public final class StateManager {
                              Runnable toneMappingAction, Runnable shadowsAction,
                              Runnable shadowQualityAction,
                              java.util.function.Consumer<Float> shadowDistanceAction,
+                             java.util.function.Consumer<Float> maxLightSourcesAction,
                              Runnable smoothLightingAction,
                              Runnable particlesAction,
                              java.util.function.Consumer<Float> particleDensityAction,
@@ -416,6 +426,7 @@ public final class StateManager {
         shadowsButton.setOnClick(shadowsAction);
         shadowQualityButton.setOnSelectionChanged(shadowQualityAction);
         shadowDistanceSlider.setOnChange(shadowDistanceAction);
+        maxLightSourcesSlider.setOnChange(maxLightSourcesAction);
         smoothLightingButton.setOnClick(smoothLightingAction);
         particlesButton.setOnClick(particlesAction);
         particleDensitySlider.setOnChange(particleDensityAction);
@@ -517,6 +528,7 @@ public final class StateManager {
         shadowsButton.setText(shadowsLabel());
         shadowQualityButton.setText("Shadow Quality: " + SettingsConfig.SHADOW_QUALITY_NAMES[selectedShadowQualityIndex]);
         shadowDistanceSlider.setLabel(shadowDistanceLabel());
+        maxLightSourcesSlider.setLabel(maxLightSourcesLabel());
         smoothLightingButton.setText(smoothLightingLabel());
         particlesButton.setText(particlesLabel());
         particleDensitySlider.setLabel(particleDensityLabel());
@@ -600,6 +612,10 @@ public final class StateManager {
 
     private String shadowDistanceLabel() {
         return "Shadow Distance: " + settings.getShadowDistance() + " blocks";
+    }
+
+    private String maxLightSourcesLabel() {
+        return "Max Light Sources: " + settings.getMaxLightSources();
     }
 
     private String smoothLightingLabel() {
@@ -706,6 +722,7 @@ public final class StateManager {
     public MDropdown getShadowQualityButton() { return shadowQualityButton; }
     public MDropdown getLodQualityButton() { return lodQualityButton; }
     public MSlider getShadowDistanceSlider() { return shadowDistanceSlider; }
+    public MSlider getMaxLightSourcesSlider() { return maxLightSourcesSlider; }
     public MSlider getParticleDensitySlider() { return particleDensitySlider; }
     public MSlider getRenderDistanceSlider() { return renderDistanceSlider; }
     public MSlider getVerticalRenderDistanceSlider() { return verticalRenderDistanceSlider; }

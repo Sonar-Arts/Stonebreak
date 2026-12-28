@@ -59,6 +59,7 @@ class SettingsPersistenceTest {
         s.setLiveMenuBackground(false);
         s.setShadowQuality("HIGH");
         s.setShadowDistance(120);
+        s.setMaxLightSources(24);
         s.setSmoothLightingEnabled(false);
         s.setRenderDistance(12);
         s.setLodDistance(6);
@@ -120,6 +121,7 @@ class SettingsPersistenceTest {
         assertEquals(expected.getLiveMenuBackground(), actual.getLiveMenuBackground());
         assertEquals(expected.getShadowQuality(), actual.getShadowQuality());
         assertEquals(expected.getShadowDistance(), actual.getShadowDistance());
+        assertEquals(expected.getMaxLightSources(), actual.getMaxLightSources());
         assertEquals(expected.getSmoothLightingEnabled(), actual.getSmoothLightingEnabled());
         assertEquals(expected.getRenderDistance(), actual.getRenderDistance());
         assertEquals(expected.getLodDistance(), actual.getLodDistance());
@@ -191,7 +193,7 @@ class SettingsPersistenceTest {
     @Test
     void serialisedTreeHasOneFieldPerSetting() throws Exception {
         ObjectNode tree = tree(fullyPopulated());
-        assertEquals(48, tree.size());
+        assertEquals(49, tree.size());
         assertTrue(tree.has("ambientOcclusionEnabled") && tree.has("antiAliasing") && tree.has("toneMapping"));
         assertTrue(!tree.has("antiAliasingEnabled"));
         assertTrue(tree.has("cosmeticShapes") && !tree.has("connectedShapes"));

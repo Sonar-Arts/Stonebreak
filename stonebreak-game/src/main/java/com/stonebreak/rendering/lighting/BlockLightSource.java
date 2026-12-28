@@ -39,8 +39,8 @@ enum BlockLightSource {
                     .emberPosition(pos.x(), pos.y(), pos.z(), out);
         }
 
-        @Override boolean rememberEmitter(World world, BlockPos pos, Vector3f out) {
-            TorchState.parse(world.getBlockStateAt(pos.x(), pos.y(), pos.z())).emberPosition(pos.x(), pos.y(), pos.z(), out);
+        @Override boolean rememberEmitter(String state, BlockPos pos, Vector3f out) {
+            TorchState.parse(state).emberPosition(pos.x(), pos.y(), pos.z(), out);
             return true;
         }
     },
@@ -62,7 +62,7 @@ enum BlockLightSource {
             return out.set(pos.x() + 0.5f, pos.y() + 0.45f, pos.z() + 0.5f);
         }
 
-        @Override boolean rememberEmitter(World world, BlockPos pos, Vector3f out) {
+        @Override boolean rememberEmitter(String state, BlockPos pos, Vector3f out) {
             out.set(pos.x() + 0.5f, pos.y() + 0.45f, pos.z() + 0.5f);
             return true;
         }
@@ -132,12 +132,12 @@ enum BlockLightSource {
     abstract Vector3f emitterPosition(World world, BlockPos pos, Vector3f out);
 
     /**
-     * Where a source in a cube that is about to unload keeps emitting from while its terrain is
-     * drawn as LOD ({@link RememberedLights}). Called while the cube is still resident, so it may
-     * read the world at {@code pos}. False for a source that cannot be judged from its own cell (a
-     * furnace's lit state and sealed mouth live in the world's registry and its neighbours).
+     * Where a source whose cube is not loaded emits from while its terrain is drawn as LOD
+     * ({@link RememberedLights}), by the block state of its cell (null = none). False for a source that
+     * cannot be judged from its own cell (a furnace's lit state and sealed mouth live in the world's
+     * registry and its neighbours).
      */
-    boolean rememberEmitter(World world, BlockPos pos, Vector3f out) {
+    boolean rememberEmitter(String state, BlockPos pos, Vector3f out) {
         return false;
     }
 

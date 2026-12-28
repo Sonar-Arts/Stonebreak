@@ -14,6 +14,14 @@ public final class TorchLight {
     /** Warm flame tint, peak radiance, and a pulse locked to the ember clip. */
     public static final LightProfile PROFILE = new LightProfile(1.00f, 0.72f, 0.38f, 1.05f, CLIP_DURATION, 0.8f);
 
+    /**
+     * The fill a torch gives what it is too close to for its point light alone, as a share of {@link #PROFILE}'s
+     * radiance on every side: the body carrying it (its near side faces away from the flame, and first-person arms are
+     * drawn pulled toward the eye, nearer than the flame) and the held torch itself, which its flame only grazes.
+     */
+    public static final float HOLDER_FILL = 0.3f;
+    public static final float HELD_TORCH_FILL = 0.55f;
+
     private TorchLight() {}
 
     /** Intensity multiplier in {@code [0.8, 1.0]} for the given clip-elapsed time. */

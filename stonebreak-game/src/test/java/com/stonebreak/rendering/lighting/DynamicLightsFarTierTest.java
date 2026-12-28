@@ -4,10 +4,12 @@ import com.openmason.engine.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.anim.AnimatedBlockRegistry;
 import com.stonebreak.blocks.furnace.FurnaceStateRegistry;
+import com.stonebreak.config.Settings;
 import com.stonebreak.world.World;
 import com.openmason.engine.voxel.world.CubePos;
 import com.stonebreak.world.chunk.Cube;
 import org.joml.Vector3d;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -20,9 +22,17 @@ class DynamicLightsFarTierTest {
     private World world;
     private AnimatedBlockRegistry animated;
     private RememberedLights remembered;
+    private int savedMaxLights;
+
+    @AfterEach
+    void restoreMaxLights() {
+        Settings.getInstance().setMaxLightSources(savedMaxLights);
+    }
 
     @BeforeEach
     void setUp() {
+        savedMaxLights = Settings.getInstance().getMaxLightSources();
+        Settings.getInstance().setMaxLightSources(Settings.DEFAULT_LIGHT_SOURCES);
         world = mock(World.class);
         animated = new AnimatedBlockRegistry();
         remembered = new RememberedLights();
@@ -87,14 +97,43 @@ class DynamicLightsFarTierTest {
     }
 
     @Test
-    void theFarTierIsBounded() {
-        // One 32-block cube at (15, 2, 15): 16 x 6 torches along its x/y faces.
-        BlockPos[] torches = new BlockPos[DynamicLights.MAX_FAR_LIGHTS + 10];
+    void theSettingBoundsTheFarTierUpToTheEnginesLimit() {
+        // One 32-block cube at (15, 2, 15): 16 x 32 x 2 torches.
+        BlockPos[] torches = new BlockPos[1024];
         for (int i = 0; i < torches.length; i++) {
-            torches[i] = new BlockPos(480 + i % 16, 64 + i / 16, 480);
+            torches[i] = new BlockPos(480 + i % 16, 64 + i / 16 % 32, 480 + i / 512);
         }
         unloadTorches(remembered, torches);
         DynamicLights.update(world, null, camera(), 0f);
+        assertEquals(80, DynamicLights.farCount(), "the default");
+        Settings.getInstance().setMaxLightSources(1024);
+        DynamicLights.update(world, null, camera(), 0f);
         assertEquals(DynamicLights.MAX_FAR_LIGHTS, DynamicLights.farCount());
+    }
+
+    @Test
+    void theSettingCapsBothTiersTogether() {
+        for (int i = 0; i < 40; i++) placeTorch(i, 64, 3);
+        Settings.getInstance().setMaxLightSources(24);
+        DynamicLights.update(world, null, camera(), 0f);
+        assertEquals(PointLightGlsl.MAX_LIGHTS, DynamicLights.count());
+        assertEquals(24 - PointLightGlsl.MAX_LIGHTS, DynamicLights.farCount());
+
+        Settings.getInstance().setMaxLightSources(8);
+        DynamicLights.update(world, null, camera(), 0f);
+        assertEquals(8, DynamicLights.count(), "a cap below the near slots");
+        assertEquals(0, DynamicLights.farCount());
+        assertEquals(0, (int) Math.floor(DynamicLights.position(0, new Vector3d()).x), "the nearest is kept");
+        assertEquals(7, (int) Math.floor(DynamicLights.position(7, new Vector3d()).x));
+    }
+
+    @Test
+    void aLowCapStillReachesDistantLights() {
+        placeTorch(10, 64, 0);
+        for (int i = 0; i < 20; i++) placeTorch(100 + i, 64, 0);
+        Settings.getInstance().setMaxLightSources(8);
+        DynamicLights.update(world, null, camera(), 0f);
+        assertEquals(1, DynamicLights.count());
+        assertEquals(7, DynamicLights.farCount(), "unused near slots go to distant lights");
     }
 }

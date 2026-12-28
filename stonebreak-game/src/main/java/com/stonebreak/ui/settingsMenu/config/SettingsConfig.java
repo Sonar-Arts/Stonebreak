@@ -35,6 +35,28 @@ public final class SettingsConfig {
     public static final float MAX_SHADOW_DISTANCE = com.stonebreak.config.Settings.MAX_SHADOW_DISTANCE;
     public static final float SHADOW_DISTANCE_STEP = 16.0f;
 
+    /**
+     * The counts the Max Light Sources slider stops at, one notch each: every 4 up to 64, where a few lights
+     * more or less show, then every 16. The slider's own value is the notch.
+     */
+    private static final int[] LIGHT_SOURCES = java.util.stream.IntStream.concat(
+        java.util.stream.IntStream.rangeClosed(com.stonebreak.config.Settings.MIN_LIGHT_SOURCES / 4, 16).map(i -> i * 4),
+        java.util.stream.IntStream.rangeClosed(5, com.stonebreak.config.Settings.MAX_LIGHT_SOURCES / 16).map(i -> i * 16))
+        .toArray();
+    public static final float MAX_LIGHT_SOURCES_NOTCH = LIGHT_SOURCES.length - 1;
+
+    /** The light count at a slider notch. */
+    public static int lightSourcesAt(float notch) {
+        return LIGHT_SOURCES[Math.clamp(Math.round(notch), 0, LIGHT_SOURCES.length - 1)];
+    }
+
+    /** The first notch holding at least {@code count} lights. */
+    public static int lightSourcesNotch(int count) {
+        int notch = 0;
+        while (notch < LIGHT_SOURCES.length - 1 && LIGHT_SOURCES[notch] < count) notch++;
+        return notch;
+    }
+
     // Particle density in percent (Settings stores 0.25..1).
     public static final float MIN_PARTICLE_DENSITY = 25.0f;
     public static final float MAX_PARTICLE_DENSITY = 100.0f;

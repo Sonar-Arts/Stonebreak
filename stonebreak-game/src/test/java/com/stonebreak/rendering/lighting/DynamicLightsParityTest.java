@@ -11,6 +11,7 @@ import com.stonebreak.blocks.furnace.FurnaceState;
 import com.stonebreak.blocks.furnace.FurnaceStateRegistry;
 import com.stonebreak.blocks.torch.TorchBlock;
 import com.stonebreak.blocks.torch.TorchState;
+import com.stonebreak.config.Settings;
 import com.stonebreak.items.Inventory;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.mobs.entities.Entity;
@@ -56,14 +57,18 @@ import static org.mockito.Mockito.*;
 class DynamicLightsParityTest {
 
     private static final int SCENARIOS = 400;
+    /** What the old walk drew at most: 16 near and 64 far lights. */
+    private static final int OLD_FAR = 64, OLD_LIGHTS = 16 + OLD_FAR;
     private static final float RADIUS = PointLightGlsl.RADIUS;
 
     private final List<LightOrb> orbs = new ArrayList<>();
     private Set<LightOrb> litOrbs;
+    private final int savedMaxLights = Settings.getInstance().getMaxLightSources();
 
     @BeforeEach
     @SuppressWarnings("unchecked")
     void requireNativeLights() throws ReflectiveOperationException {
+        Settings.getInstance().setMaxLightSources(OLD_LIGHTS);
         assumeTrue(MasonLights.isAvailable(), () -> "native lights unavailable: " + MasonLights.unavailableReason());
         Field lit = LightOrb.class.getDeclaredField("LIT");
         lit.setAccessible(true);
@@ -72,6 +77,7 @@ class DynamicLightsParityTest {
 
     @AfterEach
     void reset() {
+        Settings.getInstance().setMaxLightSources(savedMaxLights);
         if (litOrbs != null) orbs.forEach(litOrbs::remove);
         orbs.clear();
         DynamicLights.update(null, null, null, 0f);
@@ -89,7 +95,7 @@ class DynamicLightsParityTest {
             DynamicLights.update(scenario.world, scenario.player, scenario.camera, scenario.time, scenario.remotes);
             assertParity(expected, "scenario " + s + " " + scenario);
             if (expected.farCount > 0) sawFar++;
-            if (expected.farCount == DynamicLights.MAX_FAR_LIGHTS) sawFullFar++;
+            if (expected.farCount == OLD_FAR) sawFullFar++;
             if (expected.held) sawHeld++;
             if (expected.count == PointLightGlsl.MAX_LIGHTS) sawTruncatedNear++;
             sawOrbs += expected.orbs;
@@ -157,7 +163,14 @@ class DynamicLightsParityTest {
 
     private static void assertParity(Result expected, String where) throws ReflectiveOperationException {
         assertEquals(expected.count, DynamicLights.count(), where + ": near count");
-        assertEquals(expected.farCount, DynamicLights.farCount(), where + ": far count");
+        // Since the light budget setting, far lights also take the near slots nothing fills: past the old far
+        // tier's 64 there may be more, after the same first 64.
+        int farCount = DynamicLights.farCount();
+        if (expected.farCount < OLD_FAR) {
+            assertEquals(expected.farCount, farCount, where + ": far count");
+        } else {
+            assertTrue(farCount >= OLD_FAR && expected.count + farCount <= OLD_LIGHTS, where + ": far count " + farCount);
+        }
         assertEquals(expected.held ? 0 : -1, DynamicLights.heldTorchIndex(), where + ": held torch slot");
         Vector3d position = new Vector3d();
         for (int i = 0; i < expected.count; i++) {
@@ -174,7 +187,7 @@ class DynamicLightsParityTest {
         MasonLights.pack(lightBuffer(), RenderOrigin.blockX(), RenderOrigin.blockY(), RenderOrigin.blockZ(), RADIUS,
                 DynamicLights.SOFT_CAP, DynamicLights.NIGHT_AMBIENT, DynamicLights.DAY_AMBIENT, false, false, block);
         assertEquals(expected.count, Float.floatToRawIntBits(block[0]), where + ": block near count");
-        assertEquals(expected.farCount, Float.floatToRawIntBits(block[1]), where + ": block far count");
+        assertEquals(farCount, Float.floatToRawIntBits(block[1]), where + ": block far count");
         assertRows(expected.nearPos, block, Rows.NEAR_POS, expected.count, where + ": near position row");
         assertRows(expected.nearColor, block, Rows.NEAR_COLOR, expected.count, where + ": near color row");
         assertRows(expected.farPos, block, Rows.FAR_POS, expected.farCount, where + ": far position row");

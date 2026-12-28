@@ -106,6 +106,7 @@ public class FrozenSettings {
     public static final int MAX_SHADOW_DISTANCE = 160;
     private String shadowQuality = "MEDIUM";
     private int shadowDistance = 100;
+    private int maxLightSources = 80; // added since: a setting the replaced class never had
     private boolean smoothLightingEnabled = true;
 
     // Performance + advanced settings — defaults sourced from WorldConfiguration to avoid drift.
@@ -238,6 +239,7 @@ public class FrozenSettings {
             boolField("liveMenuBackground", FrozenSettings::getLiveMenuBackground, FrozenSettings::setLiveMenuBackground),
             stringField("shadowQuality", FrozenSettings::getShadowQuality, FrozenSettings::setShadowQuality),
             intField("shadowDistance", FrozenSettings::getShadowDistance, FrozenSettings::setShadowDistance),
+            intField("maxLightSources", FrozenSettings::getMaxLightSources, FrozenSettings::setMaxLightSources),
             boolField("smoothLightingEnabled", FrozenSettings::getSmoothLightingEnabled, FrozenSettings::setSmoothLightingEnabled),
             intField("renderDistance", FrozenSettings::getRenderDistance, FrozenSettings::setRenderDistance),
             intField("lodDistance", FrozenSettings::getLodDistance, FrozenSettings::setLodDistance),
@@ -511,6 +513,7 @@ public class FrozenSettings {
     public boolean getLiveMenuBackground() { return liveMenuBackground; }
     public String getShadowQuality() { return shadowQuality; }
     public int getShadowDistance() { return shadowDistance; }
+    public int getMaxLightSources() { return maxLightSources; }
     public boolean getSmoothLightingEnabled() { return smoothLightingEnabled; }
 
     // Performance / advanced getters
@@ -673,6 +676,10 @@ public class FrozenSettings {
             logger.warn("Invalid shadow quality '{}'; defaulting to MEDIUM", quality);
             this.shadowQuality = "MEDIUM";
         }
+    }
+
+    public void setMaxLightSources(int value) {
+        this.maxLightSources = Math.clamp(value, 4, 1024);
     }
 
     /** Shadow reach in blocks, clamped to [MIN_SHADOW_DISTANCE, MAX_SHADOW_DISTANCE]. Applies live. */

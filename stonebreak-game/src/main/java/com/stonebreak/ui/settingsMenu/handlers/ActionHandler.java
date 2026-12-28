@@ -63,6 +63,7 @@ public class ActionHandler {
             case SHADOWS -> toggleShadows();
             case SHADOW_QUALITY -> stateManager.getShadowQualityButton().toggle();
             case SHADOW_DISTANCE -> {} // Shadow distance handled by mouse/keyboard interaction
+            case MAX_LIGHT_SOURCES -> {} // Max light sources handled by mouse/keyboard interaction
             case SMOOTH_LIGHTING -> toggleSmoothLighting();
             case PARTICLES -> toggleParticles();
             case PARTICLE_DENSITY -> {} // Particle density handled by mouse/keyboard interaction
@@ -407,6 +408,11 @@ public class ActionHandler {
      */
     public void onShadowDistanceChange(Float newValue) {
         settings.setShadowDistance(Math.round(newValue));
+    }
+
+    /** Max light sources slider (its value is a notch); read live by the light selection, so it shows on the next frame. */
+    public void onMaxLightSourcesChange(Float notch) {
+        settings.setMaxLightSources(com.stonebreak.ui.settingsMenu.config.SettingsConfig.lightSourcesAt(notch));
     }
 
     /** Toggles particle FX; read live by the world's FX pass (switching off clears every effect). */

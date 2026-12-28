@@ -10,6 +10,7 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.openmason.engine.rendering.lighting.MasonLights;
 import com.openmason.engine.settings.Setting;
 import com.openmason.engine.settings.SettingsStore;
 import com.openmason.engine.voxel.lighting.VertexLightSampler;
@@ -57,6 +58,13 @@ public class Settings {
     public static final int MAX_SHADOW_DISTANCE = 160;
     /** The shadow map tiers, in the settings button's order. */
     public static final List<String> SHADOW_QUALITIES = List.of("LOW", "MEDIUM", "HIGH");
+    /**
+     * "Max Light Sources": how many torches, campfires and other point lights are drawn at once, nearest first.
+     * The most is what the engine's light block holds (its shadowed near lights and its plain far ones).
+     */
+    public static final int MIN_LIGHT_SOURCES = 4;
+    public static final int DEFAULT_LIGHT_SOURCES = 80;
+    public static final int MAX_LIGHT_SOURCES = MasonLights.MAX_NEAR + MasonLights.MAX_FAR; // 1024
     /**
      * "Vertical Render Distance": half-height in blocks of the streaming ellipsoid around the player (cubic
      * world, Y -384..640). The surface band always loads regardless; this is how far above/below the eye
@@ -133,6 +141,9 @@ public class Settings {
     private final Setting<String> shadowQuality = store.add(choice("shadowQuality", "MEDIUM", SHADOW_QUALITIES));
     private final Setting<Integer> shadowDistance =
         store.add(integer("shadowDistance", 100).range(MIN_SHADOW_DISTANCE, MAX_SHADOW_DISTANCE));
+    /** Point lights drawn at once; read live by the light selection each frame ({@code DynamicLights}). */
+    private final Setting<Integer> maxLightSources =
+        store.add(integer("maxLightSources", DEFAULT_LIGHT_SOURCES).range(MIN_LIGHT_SOURCES, MAX_LIGHT_SOURCES));
     private final Setting<Boolean> smoothLightingEnabled = store.add(bool("smoothLightingEnabled", true));
 
     // Performance + advanced settings — defaults sourced from WorldConfiguration to avoid drift.
@@ -386,6 +397,7 @@ public class Settings {
     public boolean getLiveMenuBackground() { return liveMenuBackground.get(); }
     public String getShadowQuality() { return shadowQuality.get(); }
     public int getShadowDistance() { return shadowDistance.get(); }
+    public int getMaxLightSources() { return maxLightSources.get(); }
     public boolean getSmoothLightingEnabled() { return smoothLightingEnabled.get(); }
 
     // Performance / advanced getters
@@ -536,6 +548,11 @@ public class Settings {
     /** Shadow reach in blocks, clamped to [MIN_SHADOW_DISTANCE, MAX_SHADOW_DISTANCE]. Applies live. */
     public void setShadowDistance(int value) {
         shadowDistance.set(value);
+    }
+
+    /** Point lights drawn at once, clamped to [MIN_LIGHT_SOURCES, MAX_LIGHT_SOURCES]. Applies live. */
+    public void setMaxLightSources(int value) {
+        maxLightSources.set(value);
     }
 
     /**

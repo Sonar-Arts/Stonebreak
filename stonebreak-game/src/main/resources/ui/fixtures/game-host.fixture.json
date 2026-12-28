@@ -337,6 +337,7 @@
       "particleDensity": 1,
       "shadowQuality": "MEDIUM",
       "shadowDistance": 96,
+      "maxLightSources": 80,
       "smoothLightingEnabled": true,
       "renderDistance": 8,
       "verticalRenderDistance": 128,

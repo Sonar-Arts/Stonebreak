@@ -10,7 +10,8 @@ public enum CategoryState {
     QUALITY(1,
         group("WORLD", SettingType.LEAF_TRANSPARENCY, SettingType.COSMETIC_SHAPES, SettingType.WATER_SHADER,
             SettingType.CLOUDS_ENABLED),
-        group("LIGHTING", SettingType.SMOOTH_LIGHTING, SettingType.GOD_RAYS, SettingType.BLOOM),
+        group("LIGHTING", SettingType.SMOOTH_LIGHTING, SettingType.GOD_RAYS, SettingType.BLOOM,
+            SettingType.MAX_LIGHT_SOURCES),
         group("SHADOWS", SettingType.SHADOWS, SettingType.SHADOW_QUALITY, SettingType.SHADOW_DISTANCE)),
     PERFORMANCE(2,
         group("VIEW DISTANCE", SettingType.RENDER_DISTANCE, SettingType.VERTICAL_RENDER_DISTANCE),
@@ -159,7 +160,8 @@ public enum CategoryState {
         BLOOM(32),
         AMBIENT_OCCLUSION(33),
         ANTI_ALIASING(34),
-        TONE_MAPPING(35);
+        TONE_MAPPING(35),
+        MAX_LIGHT_SOURCES(36);
         
         private final int index;
         

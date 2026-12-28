@@ -108,7 +108,7 @@ public final class OctreeLodRenderer {
             o = manager.octree();
             if (o == null && attemptedFor != manager) {
                 attemptedFor = manager;
-                o = createFor(world);
+                o = createFor(world, vx, vz);
                 if (o != null) {
                     manager.attachOctree(o);
                 }
@@ -147,8 +147,9 @@ public final class OctreeLodRenderer {
      * server's store (shared handle) and {@code <world>/lod}; the menu showcase = its cache folder; a remote client
      * = no store and a per-seed folder next to the worlds.
      */
-    private static OctreeLod createFor(World world) {
+    private static OctreeLod createFor(World world, double vx, double vz) {
         CubeStore store = null;
+        Path cubesDir = null;
         Path dir = null;
         try {
             var server = com.stonebreak.network.MultiplayerSession.getServer();
@@ -156,6 +157,7 @@ public final class OctreeLodRenderer {
             var level = ctx != null ? ctx.serverLevel() : null;
             if (level != null) {
                 store = level.world().cubeStore();
+                cubesDir = level.world().cubeStoreDir();
                 String cache = level.lodCachePath();
                 if (cache != null && !cache.isEmpty()) {
                     dir = Paths.get(cache, "lod");
@@ -191,7 +193,11 @@ public final class OctreeLodRenderer {
         } catch (RuntimeException e) {
             LOGGER.warn("Octree LOD: no store/dir ({}); memory only", e.toString());
         }
-        return OctreeLod.create(world, store, dir);
+        OctreeLod lod = OctreeLod.create(world, store, dir);
+        if (lod != null && cubesDir != null) {
+            lod.readSavedLights(cubesDir, vx, vz);
+        }
+        return lod;
     }
 
     /** 12 hex digits of SHA-256: a folder-name-safe key part. */

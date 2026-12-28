@@ -133,6 +133,8 @@ public final class FrozenSettingsContract {
         add("shadowDistance", DataType.integer(), s -> UiValue.of(s.getShadowDistance()),
             (s, v) -> s.setShadowDistance(i(v)), range(FrozenSettings.MIN_SHADOW_DISTANCE, FrozenSettings.MAX_SHADOW_DISTANCE,
                 "shadow distance"), Live.READ_LIVE);
+        add("maxLightSources", DataType.integer(), s -> UiValue.of(s.getMaxLightSources()),
+            (s, v) -> s.setMaxLightSources(i(v)), range(4, 1024, "max light sources"), Live.READ_LIVE);
         add("particlesEnabled", DataType.bool(), s -> UiValue.of(s.getParticlesEnabled()),
             (s, v) -> s.setParticlesEnabled(b(v)), null, Live.READ_LIVE);
         add("particleDensity", DataType.number(), s -> exact(s.getParticleDensity()),

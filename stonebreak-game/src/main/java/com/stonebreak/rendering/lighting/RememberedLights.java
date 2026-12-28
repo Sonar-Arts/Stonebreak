@@ -8,8 +8,10 @@ import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -19,8 +21,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * here just before, while the cube is still resident ({@link #onCubeUnloadPending}). Installing the
  * cube again forgets them, because the live index takes over.
  *
- * <p>Only what was seen this session is known: a cube saved with torches and not loaded since the
- * game started stays dark until it is. Thread-safe — cube hooks may run off the render thread.
+ * <p>The sources of cubes not loaded yet come from the saved world, where this process has it
+ * ({@link SavedLightReader}); on another player's server a cube stays dark until it was loaded once.
+ * Thread-safe — cube hooks may run off the render thread.
  */
 public final class RememberedLights {
 
@@ -28,6 +31,22 @@ public final class RememberedLights {
     record Light(BlockPos pos, BlockLightSource source, float x, float y, float z) {}
 
     private final Map<CubePos, Light[]> byCube = new ConcurrentHashMap<>();
+    /** While the saved lights are read: the cubes loaded so far, which are known better than their records. */
+    private Set<CubePos> loadedSince;
+
+    /** The saved lights are about to be read; {@code loaded} are the cubes in the world now. */
+    synchronized void beginSaved(Collection<CubePos> loaded) {
+        loadedSince = new HashSet<>(loaded);
+    }
+
+    /** The lights in a cube's saved record. False when the cube was loaded meanwhile: they are not taken. */
+    synchronized boolean addSaved(CubePos cube, Light[] lights) {
+        return !loadedSince.contains(cube) && byCube.putIfAbsent(cube, lights) == null;
+    }
+
+    synchronized void endSaved() {
+        loadedSince = null;
+    }
 
     /**
      * Capture the cube's sources; call while it is still resident, before the world's registries
@@ -41,7 +60,7 @@ public final class RememberedLights {
             for (BlockPos pos : source.candidates(world)) {
                 if (!cube.contains(pos.x(), pos.y(), pos.z())) continue;
                 if (!source.isBlock(world.getBlockAt(pos.x(), pos.y(), pos.z()))) continue;
-                if (!source.rememberEmitter(world, pos, emitter)) continue;
+                if (!source.rememberEmitter(world.getBlockStateAt(pos.x(), pos.y(), pos.z()), pos, emitter)) continue;
                 if (lights == null) lights = new ArrayList<>();
                 lights.add(new Light(pos, source, emitter.x, emitter.y, emitter.z));
             }
@@ -54,7 +73,8 @@ public final class RememberedLights {
     }
 
     /** The cube is live again; its sources are indexed by the world's registries. */
-    public void onCubeInstalled(Cube cube) {
+    public synchronized void onCubeInstalled(Cube cube) {
+        if (loadedSince != null) loadedSince.add(cube.pos());
         byCube.remove(cube.pos());
     }
 

@@ -56,6 +56,7 @@ public final class SettingsMenu {
                 actionHandler::toggleShadows,
                 actionHandler::onShadowQualityChange,
                 actionHandler::onShadowDistanceChange,
+                actionHandler::onMaxLightSourcesChange,
                 actionHandler::toggleSmoothLighting,
                 actionHandler::toggleParticles,
                 actionHandler::onParticleDensityChange,

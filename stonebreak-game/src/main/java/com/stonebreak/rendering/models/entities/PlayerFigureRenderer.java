@@ -6,6 +6,8 @@ import com.stonebreak.mobs.sbe.AnimState;
 import com.stonebreak.mobs.sbe.BodyMounts;
 import com.stonebreak.player.animation.PlayerBodyAnimator;
 import com.stonebreak.player.animation.PlayerPoseInputs;
+import com.stonebreak.rendering.lighting.DynamicLights;
+import com.stonebreak.rendering.lighting.TorchLight;
 import org.joml.Matrix4f;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
@@ -57,7 +59,8 @@ final class PlayerFigureRenderer {
                            com.stonebreak.world.World world, Vector3dc cameraPos) {
         PosedPlayerBody body = PosedPlayerBody.of(player);
         if (body == null) return;
-        draw(body, ensureLocalPlayerColor(), viewMatrix, projectionMatrix, world, cameraPos, player.mounts());
+        lit(DynamicLights.isHoldingTorch(player), () -> draw(body, ensureLocalPlayerColor(), viewMatrix, projectionMatrix,
+                world, cameraPos, player.mounts()));
     }
 
     /**
@@ -66,14 +69,14 @@ final class PlayerFigureRenderer {
      * garments it wears ({@code mounts}: sleeves, gloves, bracers) in that same palette. Its sockets' attachments are
      * not drawn (they sit on the hidden head).
      */
-    void renderFirstPerson(com.stonebreak.player.animation.FirstPersonPose pose, BodyMounts mounts,
+    void renderFirstPerson(com.stonebreak.player.animation.FirstPersonPose pose, BodyMounts mounts, boolean holdsTorch,
                            Matrix4f viewMatrix, com.stonebreak.world.World world, Vector3dc cameraPos) {
         com.stonebreak.player.animation.PlayerBodyAnimator body = pose.body();
         if (body == null) return;
         PosedPlayerBody.dress(body, mounts);
         PosedPlayerBody posed = new PosedPlayerBody(pose.set().asset(), pose.drawPalette(), IDENTITY,
                 body.appearance(), mounts);
-        drawBody(posed, ensureLocalPlayerColor(), viewMatrix, pose.projection(), world, cameraPos);
+        lit(holdsTorch, () -> drawBody(posed, ensureLocalPlayerColor(), viewMatrix, pose.projection(), world, cameraPos));
     }
 
     private static final Matrix4f IDENTITY = new Matrix4f();
@@ -90,7 +93,14 @@ final class PlayerFigureRenderer {
             remotePlayerRenderer.render(rp, viewMatrix, projectionMatrix);
             return;
         }
-        draw(body, untexturedTint, viewMatrix, projectionMatrix, world, cameraPos, rp.lookMounts());
+        lit(DynamicLights.isHoldingTorch(rp), () -> draw(body, untexturedTint, viewMatrix, projectionMatrix, world, cameraPos,
+                rp.lookMounts()));
+    }
+
+    /** Draws a body, by the light of the torch it holds if it does. */
+    private void lit(boolean holdsTorch, Runnable draw) {
+        if (holdsTorch) sbeEntityRenderer.withTorchFill(TorchLight.HOLDER_FILL, draw);
+        else draw.run();
     }
 
     /**

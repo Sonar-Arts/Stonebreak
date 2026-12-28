@@ -292,8 +292,14 @@ public class DropRenderer {
             } else if (held instanceof ItemType itemType) {
                 glDisable(GL_BLEND);
                 glDepthMask(true);
-                drawItemMesh(itemType, draw.state(), new Matrix4f(frame).mul(HeldItemFrames.SPRITE), shaderProgram,
-                        viewMatrix, projectionMatrix, cameraPos);
+                Runnable mesh = () -> drawItemMesh(itemType, draw.state(), new Matrix4f(frame).mul(HeldItemFrames.SPRITE),
+                        shaderProgram, viewMatrix, projectionMatrix, cameraPos);
+                EntityRenderer entityRenderer = entityRenderer();
+                if (entityRenderer != null && com.stonebreak.blocks.torch.TorchBlock.isTorchItem(itemType)) {
+                    entityRenderer.withHeldTorchLight(mesh);
+                } else {
+                    mesh.run();
+                }
             }
         }
 

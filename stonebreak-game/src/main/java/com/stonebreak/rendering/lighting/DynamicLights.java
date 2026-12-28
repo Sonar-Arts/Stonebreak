@@ -6,6 +6,7 @@ import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.openmason.engine.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.torch.TorchBlock;
+import com.stonebreak.config.Settings;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.mobs.entities.Entity;
 import com.stonebreak.mobs.entities.RemotePlayer;
@@ -27,8 +28,9 @@ import java.util.WeakHashMap;
  * Render-thread snapshot shared by terrain, water and entity lighting, in two tiers ranked
  * together by distance. The near tier is the {@link PointLightGlsl#MAX_LIGHTS} nearest within
  * 64 blocks, each with a point shadow and bounce light. The far tier is the next
- * {@link #MAX_FAR_LIGHTS}, unshadowed, which keeps torches lit past that reach and on the
+ * ones (at most {@link #MAX_FAR_LIGHTS}), unshadowed, which keeps torches lit past that reach and on the
  * FastLOD terrain of unloaded chunks ({@link RememberedLights}); only the world shader reads it.
+ * The player's "Max Light Sources" setting caps both tiers together, keeping the nearest.
  *
  * <p>The ranking, the tiers, the flicker and the shaders' light block are the engine's (OpenMason #131,
  * {@link MasonLights}): this class lists the game's candidates (placed {@link BlockLightSource}s, the ones
@@ -55,8 +57,6 @@ public final class DynamicLights {
     static final float SOFT_CAP = 0.95f;
     static final float NIGHT_AMBIENT = 0.3f;
     static final float DAY_AMBIENT = 1.0f;
-    private static final MasonLights.SelectSettings SELECT =
-            new MasonLights.SelectSettings(PointLightGlsl.MAX_LIGHTS, MAX_FAR_LIGHTS, LOCAL_REACH);
     /** Candidate tie classes: placed (and remembered) blocks before carried lights at equal distance. */
     private static final int TIE_BLOCK = 0;
     private static final int TIE_CARRIED = 1;
@@ -155,7 +155,14 @@ public final class DynamicLights {
                 if (!orb.isAlive() || orb.shownBrightness() < MIN_ORB_BRIGHTNESS) continue;
                 offerCarried(orb.shownPosition(scratch), orb);
             }
-            int selected = selector.select(SELECT, cameraPos.x(), cameraPos.y(), cameraPos.z(), held ? 1 : 0);
+            // Each tier may take the whole budget (all lights can be near, or all far); the selection comes
+            // nearest first, so cutting it at the budget drops the farthest.
+            int budget = Settings.getInstance().getMaxLightSources();
+            int reserved = held ? 1 : 0;
+            MasonLights.SelectSettings tiers = new MasonLights.SelectSettings(
+                    Math.min(budget, PointLightGlsl.MAX_LIGHTS), Math.min(budget, MAX_FAR_LIGHTS), LOCAL_REACH);
+            int selected = Math.min(budget - reserved,
+                    selector.select(tiers, cameraPos.x(), cameraPos.y(), cameraPos.z(), reserved));
             if (held) {
                 heldTorchPosition(world, player, positions[count]);
                 addNear(positions[count], TorchLight.PROFILE, totalTime, null, 0L);

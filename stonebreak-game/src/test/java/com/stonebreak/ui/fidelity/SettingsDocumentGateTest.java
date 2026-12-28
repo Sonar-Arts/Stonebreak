@@ -131,7 +131,7 @@ class SettingsDocumentGateTest {
     @Test
     void theWheelScrollsTheList() throws Exception {
         DeathDocumentGateTest.requireLua();
-        // a small window (400 x 300 logical px): the sheet takes the whole width and its ten rows scroll
+        // a small window (400 x 300 logical px): the sheet takes the whole width and its eleven rows scroll
         FidelityCase small = new FidelityCase("settings", "quality", new FidelityCase.Viewport(800, 600, 2f));
         try (DocumentSettingsCapture.Stage stage = DocumentSettingsCapture.stage(small)) {
             assertEquals(0f, stage.rect("sheet").x(), 0.01f, "too narrow for a side sheet: it fills the window");
