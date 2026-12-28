@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "resources": {
+      "type": "string",
+      "format": "folder",
+      "title": "Stonebreak checkout",
+      "description": "The Stonebreak source checkout Open Mason works on: its root, the stonebreak-game folder or the resources folder itself. Assets are read from its stonebreak-game/src/main/resources. Without one, assets are read from the copy inside the plugin (read only)."
+    }
+  }
+}

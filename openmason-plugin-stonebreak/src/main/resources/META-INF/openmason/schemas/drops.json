@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "default": {
+      "type": "array",
+      "title": "Always",
+      "items": {
+        "type": "object",
+        "required": ["objectId"],
+        "properties": {
+          "objectId": { "type": "string", "title": "Object" },
+          "min": { "type": "integer", "minimum": 0, "title": "At least" },
+          "max": { "type": "integer", "minimum": 0, "title": "At most" },
+          "chance": { "type": "number", "minimum": 0, "maximum": 1, "title": "Chance" }
+        }
+      }
+    },
+    "byTool": { "type": "array", "title": "By tool" }
+  }
+}

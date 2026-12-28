@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "group": { "type": "string", "enum": ["one_handed", "two_handed"], "title": "Group" },
+    "damageType": { "type": "string", "enum": ["slashing", "piercing", "blunt"], "title": "Damage type" },
+    "dice": { "type": "string", "title": "Damage dice" },
+    "swingSeconds": { "type": "number", "minimum": 0, "title": "Swing (seconds)" }
+  }
+}
