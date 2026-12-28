@@ -2,7 +2,7 @@
   "id": "stonebreak",
   "name": "Stonebreak",
   "version": "1.0",
-  "api": "1.0",
+  "api": "1.1",
   "contributes": {
     "fileTypes": [
       { "id": "sbe", "name": "Stonebreak Entity", "extension": ".sbe" },
@@ -57,6 +57,23 @@
         "order": 40,
         "pointer": ["/fuel", "/extensions/stonebreak:gameplay/fuel"],
         "schema": "schemas/fuel.json"
+      }
+    ],
+    "heldItems": [
+      {
+        "id": "stonebreak.held",
+        "title": "Stonebreak Items",
+        "folder": "sbo.item",
+        "frame": { "position": [-0.66291261, -0.66291261, 0], "rotation": [0, 0, -45], "scale": 3.125 },
+        "grip": ["/held", "/extensions/stonebreak:gameplay/held"],
+        "defaults": {
+          "file": "held/held_grips.json",
+          "grips": [
+            { "when": ["/tool", "/extensions/stonebreak:gameplay/tool"], "grip": "/kinds/two_handed" },
+            { "when": ["/weapon", "/extensions/stonebreak:gameplay/weapon"], "grip": "/kinds/tool" },
+            { "grip": "/kinds/item" }
+          ]
+        }
       }
     ],
     "preferencePages": [

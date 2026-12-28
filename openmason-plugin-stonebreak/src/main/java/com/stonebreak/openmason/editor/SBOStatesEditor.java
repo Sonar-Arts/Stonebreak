@@ -109,7 +109,7 @@ public final class SBOStatesEditor implements AutoCloseable {
     private boolean modelKind = true;
     private AnimationClipBridge animBridge;
 
-    /** Link to the Animation Editor for in-memory clip round trips (optional). */
+    /** Link to the anim_* tools for in-memory clip round trips (optional). */
     public void setAnimationBridge(AnimationClipBridge bridge) {
         this.animBridge = bridge;
     }
@@ -424,7 +424,7 @@ public final class SBOStatesEditor implements AutoCloseable {
             }
         }
         if (ImGui.isItemHovered()) {
-            ImGui.setTooltip("Embed the clip currently open in the Animation Editor as this state's clip.");
+            ImGui.setTooltip("Embed the clip that is open for the anim_* tools as this state's clip.");
         }
         if (row.hasClip()) {
             ImGui.sameLine();
@@ -433,7 +433,7 @@ public final class SBOStatesEditor implements AutoCloseable {
                 animBridge.openInEditor().accept(row.clipBytes, "SBO state '" + row.name.get().trim() + "' " + label);
             }
             if (ImGui.isItemHovered()) {
-                ImGui.setTooltip("Open this state's embedded clip in the Animation Editor. "
+                ImGui.setTooltip("Open this state's embedded clip for the anim_* tools. "
                         + "Use 'From editor' afterwards to write the edited clip back.");
             }
         }
