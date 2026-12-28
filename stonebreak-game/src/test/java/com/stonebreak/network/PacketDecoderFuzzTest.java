@@ -1,5 +1,6 @@
 package com.stonebreak.network;
 
+import com.openmason.engine.cenda.CendaKernels;
 import com.openmason.engine.net.pipeline.PacketDecoder;
 import com.openmason.engine.net.pipeline.PipelineAttributes;
 import com.openmason.engine.net.protocol.ByteBufIO;
@@ -15,6 +16,7 @@ import io.netty.channel.embedded.EmbeddedChannel;
 import io.netty.handler.codec.DecoderException;
 import io.netty.handler.codec.LengthFieldBasedFrameDecoder;
 import io.netty.handler.codec.TooLongFrameException;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -79,6 +81,12 @@ class PacketDecoderFuzzTest {
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /** The first cube decoded loads the engine's native library, which reads all of it: no frame's allocation. */
+    @BeforeAll
+    static void loadNatives() {
+        CendaKernels.isAvailable();
     }
 
     // ─── random frames ──────────────────────────────────────────────────────────
