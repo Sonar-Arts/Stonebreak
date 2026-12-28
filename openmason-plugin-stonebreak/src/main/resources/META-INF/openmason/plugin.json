@@ -1,0 +1,115 @@
+{
+  "id": "stonebreak",
+  "name": "Stonebreak",
+  "version": "1.0",
+  "api": "1.0",
+  "contributes": {
+    "fileTypes": [
+      { "id": "sbe", "name": "Stonebreak Entity", "extension": ".sbe" },
+      { "id": "sbo", "name": "Stonebreak Object", "extension": ".sbo" }
+    ],
+    "modelContainers": [
+      {
+        "fileType": "sbe",
+        "objectId": "/objectId",
+        "title": "/objectName",
+        "model": "/omoFile",
+        "variants": { "list": "/variants", "name": "/name", "model": "/model/file" },
+        "states": { "list": "/states", "name": "/name", "model": "/model/file", "clip": "/animation/file" }
+      },
+      {
+        "fileType": "sbo",
+        "objectId": "/objectId",
+        "title": "/objectName",
+        "model": ["/omoFile", "/meshFile"],
+        "states": { "list": "/states", "name": "/name", "model": ["/meshFile", "/file"], "clip": "/animation/file" }
+      }
+    ],
+    "assetSections": [
+      {
+        "id": "stonebreak.sbo.properties",
+        "title": "Game Properties",
+        "fileType": "sbo",
+        "order": 10,
+        "pointer": ["/gameProperties", "/extensions/stonebreak:gameplay/gameProperties"],
+        "schema": "schemas/game_properties.json"
+      },
+      {
+        "id": "stonebreak.sbo.weapon",
+        "title": "Weapon",
+        "fileType": "sbo",
+        "order": 20,
+        "pointer": ["/weapon", "/extensions/stonebreak:gameplay/weapon"],
+        "schema": "schemas/weapon.json"
+      },
+      {
+        "id": "stonebreak.sbo.drops",
+        "title": "Drops",
+        "fileType": "sbo",
+        "order": 30,
+        "pointer": ["/drops", "/extensions/stonebreak:gameplay/drops"],
+        "schema": "schemas/drops.json"
+      },
+      {
+        "id": "stonebreak.sbo.fuel",
+        "title": "Fuel",
+        "fileType": "sbo",
+        "order": 40,
+        "pointer": ["/fuel", "/extensions/stonebreak:gameplay/fuel"],
+        "schema": "schemas/fuel.json"
+      }
+    ],
+    "preferencePages": [
+      { "id": "stonebreak", "title": "Stonebreak", "order": 650, "file": "stonebreak.properties", "schema": "schemas/preferences.json" }
+    ],
+    "gameTargets": [
+      {
+        "id": "stonebreak",
+        "name": "Stonebreak",
+        "namespace": "stonebreak",
+        "filePrefix": "SB_",
+        "folders": {
+          "sbo": "sbo",
+          "sbo.block": "sbo/blocks",
+          "sbo.item": "sbo/items",
+          "sbo.model": "sbo/models",
+          "sbe": "sbe",
+          "sbe.mob": "sbe/Mobs",
+          "sbe.clothing": "sbe/Clothing",
+          "sbe.playercustomize": "sbe/PlayerCustomize",
+          "sbe.particle": "sbe/Particles",
+          "sbfx": "sbfx"
+        },
+        "legacyDefault": true,
+        "uiContent": "ui/content/UI",
+        "resources": {
+          "environment": "OPENMASON_STONEBREAK_RESOURCES",
+          "setting": { "page": "stonebreak", "key": "resources" },
+          "search": "stonebreak-game/src/main/resources",
+          "within": ["", "src/main/resources", "stonebreak-game/src/main/resources"],
+          "marker": "sbo",
+          "packaged": true
+        }
+      }
+    ],
+    "projectTemplates": [
+      {
+        "id": "new-biome",
+        "name": "New Biome",
+        "description": "Start a biome's block set: blank Log, Planks, Stairs, Leaves, Sapling and Grass models, ready to shape and texture.",
+        "category": "Biome",
+        "target": "stonebreak",
+        "facts": { "Models": "Log, Planks, Stairs, Leaves, Sapling, Grass" },
+        "models": [
+          { "name": "Log", "shape": "cube" },
+          { "name": "Planks", "shape": "cube" },
+          { "name": "Stairs", "asset": "sbo/blocks/SB_Oak_Stairs.sbo" },
+          { "name": "Leaves", "shape": "cube" },
+          { "name": "Sapling", "shape": "cross" },
+          { "name": "Grass", "shape": "cube" }
+        ],
+        "open": "Log"
+      }
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["numericId"],
+  "properties": {
+    "numericId": { "type": "integer", "minimum": 0, "title": "Numeric id" },
+    "category": { "type": "string", "enum": ["BLOCKS", "TOOLS", "MATERIALS", "FOOD", "ITEM", "DECORATIVE"], "title": "Category" },
+    "material": { "type": ["string", "null"], "title": "Material", "description": "What tools work on it: stone, wood, plant ..." },
+    "hardness": { "title": "Hardness", "description": "Seconds to break it by hand, or \"Infinity\"" },
+    "solid": { "type": "boolean", "title": "Solid" },
+    "breakable": { "type": "boolean", "title": "Breakable" },
+    "placeable": { "type": "boolean", "title": "Placeable" },
+    "facing": { "type": "boolean", "title": "Faces the placer" },
+    "flower": { "type": "boolean", "title": "Flower" },
+    "stackable": { "type": "boolean", "title": "Stackable" },
+    "maxStackSize": { "type": "integer", "minimum": 1, "maximum": 64, "title": "Stack size" },
+    "renderLayer": { "type": "string", "enum": ["OPAQUE", "CUTOUT", "TRANSLUCENT"], "title": "Render layer" },
+    "transparent": { "type": "boolean", "title": "Transparent" },
+    "atlasX": { "type": "integer", "title": "Atlas X" },
+    "atlasY": { "type": "integer", "title": "Atlas Y" }
+  }
+}
