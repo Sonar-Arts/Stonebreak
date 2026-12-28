@@ -36,7 +36,7 @@ public class RemotePlayer extends LivingEntity {
     /**
      * Resolved identity of the held item for third-person in-hand rendering. A
      * {@link BlockType} (cube or flower) or an {@link com.stonebreak.items.ItemType}
-     * (voxelized tool); {@code null} when empty. Networked remote players only ever
+     * (tool); {@code null} when empty. Networked remote players only ever
      * carry blocks (see {@link #setHeldItemId}); decoy figures such as
      * {@link IllusionDecoy} set the full item via {@link #setHeldItem}.
      */

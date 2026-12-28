@@ -53,7 +53,7 @@ class ComboStripOverlayTest {
     }
 
     private static int probe(BattleRasterFixture fx, float[] rect, float fx01, float fy01) {
-        return fx.bitmap.getColor(Math.round(rect[0] + rect[2] * fx01), Math.round(rect[1] + rect[3] * fy01));
+        return fx.surface.colorAt(Math.round(rect[0] + rect[2] * fx01), Math.round(rect[1] + rect[3] * fy01));
     }
 
     @Test
@@ -182,7 +182,7 @@ class ComboStripOverlayTest {
             int color = MColor.ramp(left, MStyle.VITAL_CRIT, MStyle.VITAL_WARN, BattlePalette.ATB, 0f, 1f);
             int fill = 0, y = Math.round(track[1] + track[3] / 2f);
             for (int x = Math.round(track[0]) + 1; x < Math.round(track[0] + track[2]) - 1; x++) {
-                if (fx.bitmap.getColor(x, y) == color) fill++;
+                if (fx.surface.colorAt(x, y) == color) fill++;
             }
             assertEquals((track[2] - 2f) * left, fill, 2.5f, "fill length at " + elapsed + " s");
             assertTrue(fill < previous);

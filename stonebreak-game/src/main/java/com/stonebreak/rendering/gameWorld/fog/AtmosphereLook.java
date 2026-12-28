@@ -12,7 +12,7 @@ import com.stonebreak.world.operations.WorldConfiguration;
  * clear): a low one that fills valleys and lies on the sea, and a thin tall one that gives the far ranges their
  * distance. They scatter the sky's own horizon colour, so a far ridge pales into the sky behind it, gold toward a
  * setting sun and slate under the Earth's shadow, long before the LOD ring's edge dissolves it. Nothing within
- * {@link #START} blocks of the eye is touched.
+ * {@link #START} blocks of the eye is touched. The ground fog is the Shade's ({@link ShadeFog}).
  */
 public final class AtmosphereLook {
 
@@ -42,6 +42,7 @@ public final class AtmosphereLook {
         layer(s.layers[1], HIGH_DENSITY, HIGH_SCALE_HEIGHT);
         s.hazeTint[0] = s.hazeTint[1] = s.hazeTint[2] = 1f;
         s.startDistance = START;
+        ShadeFog.look(s.ground);
         return s;
     }
 

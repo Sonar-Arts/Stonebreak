@@ -3,9 +3,9 @@ package com.stonebreak.rendering.UI.components.hotbar;
 import com.openmason.engine.ui.masonry.MPainter;
 import com.openmason.engine.ui.masonry.MStyle;
 import com.stonebreak.rpg.classes.AbilityIconCache;
-import io.github.humbleui.skija.Canvas;
-import io.github.humbleui.skija.Font;
-import io.github.humbleui.skija.Image;
+import com.openmason.engine.ui.paint.Canvas;
+import com.openmason.engine.ui.paint.Font;
+import com.openmason.engine.ui.paint.Image;
 
 /**
  * Cursor-style painter for the vertical HUD gauge panels beside the hotbar (class resource

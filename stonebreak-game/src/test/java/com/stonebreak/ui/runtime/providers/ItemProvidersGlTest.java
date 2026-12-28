@@ -11,10 +11,8 @@ import com.openmason.engine.ui.runtime.UiDocumentInstance;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
 import com.openmason.engine.ui.runtime.UiRuntimeContext;
-import io.github.humbleui.skija.Canvas;
-import io.github.humbleui.skija.Data;
-import io.github.humbleui.skija.FontMgr;
-import io.github.humbleui.skija.Typeface;
+import com.openmason.engine.ui.paint.Canvas;
+import com.openmason.engine.ui.paint.Typeface;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
@@ -69,7 +67,7 @@ class ItemProvidersGlTest {
         glfwMakeContextCurrent(window);
         GL.createCapabilities();
         try (InputStream in = ItemProvidersGlTest.class.getResourceAsStream("/fonts/Minecraft.ttf")) {
-            typeface = FontMgr.getDefault().makeFromData(Data.makeFromBytes(in.readAllBytes()));
+            typeface = Typeface.makeFromData(in.readAllBytes());
         }
     }
 

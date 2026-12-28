@@ -12,8 +12,8 @@ import com.stonebreak.ui.focusBattle.BattleHudRules;
 import com.stonebreak.ui.focusBattle.BattleMenuState;
 import com.stonebreak.ui.focusBattle.BattlePalette;
 import com.stonebreak.ui.focusBattle.FocusBattleLayout;
-import io.github.humbleui.skija.Canvas;
-import io.github.humbleui.types.Rect;
+import com.openmason.engine.ui.paint.Canvas;
+import com.openmason.engine.ui.paint.Rect;
 
 import java.util.ArrayList;
 import java.util.List;

@@ -1,6 +1,6 @@
 package com.stonebreak.ui.terrainMapper.managers;
 
-import io.github.humbleui.skija.Image;
+import com.openmason.engine.ui.paint.Image;
 
 /**
  * One finished terrain sampling, published from the loader's worker thread to the render

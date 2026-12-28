@@ -49,7 +49,7 @@ public final class DocumentBattleHudCapture implements MigrationGate.Renderer {
             }
 
             @Override
-            public io.github.humbleui.skija.Typeface uiTypeface() {
+            public com.openmason.engine.ui.paint.Typeface uiTypeface() {
                 return holder.get() == null ? null : holder.get().raster.backend().getMinecraftTypeface();
             }
         };

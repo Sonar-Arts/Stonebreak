@@ -1,16 +1,13 @@
 package com.stonebreak.ui.focusBattle;
 
+import com.openmason.engine.ui.paint.MasonPaint;
 import com.openmason.engine.format.omui.UiValue;
 import com.stonebreak.config.Settings;
 import com.stonebreak.rendering.UI.backend.skija.SkijaUIBackend;
 import com.stonebreak.ui.runtime.contracts.BattleHudContracts;
 import com.openmason.engine.ui.masonry.MasonryUI;
-import io.github.humbleui.skija.Bitmap;
-import io.github.humbleui.skija.Canvas;
-import io.github.humbleui.skija.Data;
-import io.github.humbleui.skija.FontMgr;
-import io.github.humbleui.skija.ImageInfo;
-import io.github.humbleui.skija.Typeface;
+import com.openmason.engine.ui.paint.Canvas;
+import com.openmason.engine.ui.paint.Typeface;
 import org.joml.Matrix4fc;
 
 import java.io.InputStream;
@@ -34,16 +31,15 @@ public final class BattleRasterFixture {
 
     public final int width;
     public final int height;
-    public final Bitmap bitmap;
+    public final MasonPaint.Surface surface;
     public final Canvas canvas;
     public final MasonryUI ui;
 
     public BattleRasterFixture(int width, int height) {
         this.width = width;
         this.height = height;
-        bitmap = new Bitmap();
-        bitmap.allocPixels(ImageInfo.makeN32Premul(width, height));
-        canvas = new Canvas(bitmap);
+        surface = MasonPaint.Surface.raster(width, height);
+        canvas = surface.canvas();
         canvas.clear(BACKGROUND);
         ui = new MasonryUI(new RasterBackend(canvas));
     }
@@ -114,7 +110,7 @@ public final class BattleRasterFixture {
         int painted = 0;
         for (int y = Math.max(0, y0); y < Math.min(height, y1); y++) {
             for (int x = Math.max(0, x0); x < Math.min(width, x1); x++) {
-                if (bitmap.getColor(x, y) != BACKGROUND) painted++;
+                if (surface.colorAt(x, y) != BACKGROUND) painted++;
             }
         }
         return painted;
@@ -130,7 +126,7 @@ public final class BattleRasterFixture {
         int count = 0;
         for (int y = Math.max(0, y0); y < Math.min(height, y1); y++) {
             for (int x = Math.max(0, x0); x < Math.min(width, x1); x++) {
-                if (bitmap.getColor(x, y) == color) count++;
+                if (surface.colorAt(x, y) == color) count++;
             }
         }
         return count;
@@ -141,7 +137,7 @@ public final class BattleRasterFixture {
         int differing = 0;
         for (int y = Math.max(0, y0); y < Math.min(height, y1); y++) {
             for (int x = Math.max(0, x0); x < Math.min(width, x1); x++) {
-                if (bitmap.getColor(x, y) != other.bitmap.getColor(x, y)) differing++;
+                if (surface.colorAt(x, y) != other.surface.colorAt(x, y)) differing++;
             }
         }
         return differing;
@@ -156,10 +152,21 @@ public final class BattleRasterFixture {
                 (int) Math.ceil(rect[1] + rect[3]));
     }
 
+    /** Saves the picture so far, for looking at. */
+    public void writePng(java.nio.file.Path file) throws java.io.IOException {
+        var image = new java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                image.setRGB(x, y, surface.colorAt(x, y));
+            }
+        }
+        javax.imageio.ImageIO.write(image, "png", file.toFile());
+    }
+
     private static Typeface loadGameTypeface() {
         try (InputStream in = BattleRasterFixture.class.getResourceAsStream("/fonts/Minecraft.ttf")) {
             if (in == null) throw new IllegalStateException("bundled game font missing: /fonts/Minecraft.ttf");
-            return FontMgr.getDefault().makeFromData(Data.makeFromBytes(in.readAllBytes()));
+            return Typeface.makeFromData(in.readAllBytes());
         } catch (Exception e) {
             throw new IllegalStateException("could not load the game typeface", e);
         }

@@ -1,18 +1,14 @@
 package com.stonebreak.ui.fidelity;
 
+import com.openmason.engine.ui.paint.MasonPaint;
 import com.openmason.engine.ui.fidelity.FidelityImage;
 import com.stonebreak.config.Settings;
 import com.stonebreak.rendering.UI.backend.skija.SkijaUIBackend;
 import com.stonebreak.ui.UiWallClock;
-import io.github.humbleui.skija.Bitmap;
-import io.github.humbleui.skija.Canvas;
-import io.github.humbleui.skija.ColorType;
-import io.github.humbleui.skija.Data;
-import io.github.humbleui.skija.FontMgr;
-import io.github.humbleui.skija.ImageInfo;
-import io.github.humbleui.skija.Paint;
-import io.github.humbleui.skija.Typeface;
-import io.github.humbleui.types.Rect;
+import com.openmason.engine.ui.paint.Canvas;
+import com.openmason.engine.ui.paint.Paint;
+import com.openmason.engine.ui.paint.Typeface;
+import com.openmason.engine.ui.paint.Rect;
 
 import java.io.InputStream;
 
@@ -40,7 +36,7 @@ public final class UiRaster implements AutoCloseable {
 
     public final int width;
     public final int height;
-    private final Bitmap bitmap;
+    private final MasonPaint.Surface surface;
     private final Canvas canvas;
     private final SkijaUIBackend backend;
     private final float previousScale;
@@ -49,9 +45,8 @@ public final class UiRaster implements AutoCloseable {
     public UiRaster(int width, int height, float uiScale) {
         this.width = width;
         this.height = height;
-        bitmap = new Bitmap();
-        bitmap.allocPixels(ImageInfo.makeN32Premul(width, height));
-        canvas = new Canvas(bitmap);
+        surface = MasonPaint.Surface.raster(width, height);
+        canvas = surface.canvas();
         drawBackdrop();
         backend = new RasterBackend(canvas);
         previousScale = Settings.getInstance().getUiScale();
@@ -81,21 +76,9 @@ public final class UiRaster implements AutoCloseable {
 
     /** The frame so far. The backdrop is opaque, so premultiplied and straight alpha agree. */
     public FidelityImage capture() {
-        byte[] raw = bitmap.readPixels();
-        int stride = (int) bitmap.getRowBytes();
-        boolean bgra = bitmap.getImageInfo().getColorType() == ColorType.BGRA_8888;
-        int[] argb = new int[width * height];
-        for (int y = 0; y < height; y++) {
-            for (int x = 0; x < width; x++) {
-                int i = y * stride + x * 4;
-                int c0 = raw[i] & 0xFF;
-                int g = raw[i + 1] & 0xFF;
-                int c2 = raw[i + 2] & 0xFF;
-                int a = raw[i + 3] & 0xFF;
-                int r = bgra ? c2 : c0;
-                int b = bgra ? c0 : c2;
-                argb[y * width + x] = a << 24 | r << 16 | g << 8 | b;
-            }
+        int[] argb = surface.premultipliedRgba();
+        for (int i = 0; i < argb.length; i++) {
+            argb[i] = Integer.rotateRight(argb[i], 8);
         }
         return new FidelityImage(width, height, argb);
     }
@@ -104,8 +87,7 @@ public final class UiRaster implements AutoCloseable {
     public void close() {
         Settings.getInstance().setUiScale(previousScale);
         clock.close(); // back to the outer pin (a live -Dstonebreak.ui.pinclock), not unpinned
-        canvas.close();
-        bitmap.close();
+        surface.close();
     }
 
     private static Typeface loadGameTypeface() {
@@ -113,7 +95,7 @@ public final class UiRaster implements AutoCloseable {
             if (in == null) {
                 throw new IllegalStateException("bundled game font missing: /fonts/Minecraft.ttf");
             }
-            return FontMgr.getDefault().makeFromData(Data.makeFromBytes(in.readAllBytes()));
+            return Typeface.makeFromData(in.readAllBytes());
         } catch (Exception e) {
             throw new IllegalStateException("could not load the game typeface", e);
         }

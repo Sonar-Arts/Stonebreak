@@ -32,9 +32,7 @@ import com.openmason.engine.ui.runtime.UiRect;
 import com.openmason.engine.ui.runtime.paint.UiDocumentView;
 import com.stonebreak.rendering.UI.backend.skija.SkijaUIBackend;
 import com.stonebreak.rendering.UI.masonryUI.textures.MTextureRegistry;
-import io.github.humbleui.skija.Data;
-import io.github.humbleui.skija.FontMgr;
-import io.github.humbleui.skija.Typeface;
+import com.openmason.engine.ui.paint.Typeface;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
@@ -137,7 +135,7 @@ class SpriteGpuParityGlTest {
         assumeTrue(fbw[0] == WIN_W && fbh[0] == WIN_H,
             "the window framebuffer is " + fbw[0] + "x" + fbh[0] + ", not " + WIN_W + "x" + WIN_H + " (display scaling)");
         try (InputStream in = SpriteGpuParityGlTest.class.getResourceAsStream("/fonts/Minecraft.ttf")) {
-            typeface = FontMgr.getDefault().makeFromData(Data.makeFromBytes(in.readAllBytes()));
+            typeface = Typeface.makeFromData(in.readAllBytes());
         }
     }
 

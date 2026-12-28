@@ -14,14 +14,13 @@ import com.stonebreak.blocks.BlockType;
 import com.stonebreak.items.Item;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.rendering.UI.masonryUI.textures.MTextureRegistry;
-import com.stonebreak.rendering.player.items.voxelization.SpriteVoxelizer;
-import io.github.humbleui.skija.Canvas;
-import io.github.humbleui.skija.Font;
-import io.github.humbleui.skija.Image;
-import io.github.humbleui.skija.Paint;
-import io.github.humbleui.skija.SamplingMode;
-import io.github.humbleui.skija.Typeface;
-import io.github.humbleui.types.Rect;
+import com.openmason.engine.ui.paint.Canvas;
+import com.openmason.engine.ui.paint.Font;
+import com.openmason.engine.ui.paint.Image;
+import com.openmason.engine.ui.paint.Paint;
+import com.openmason.engine.ui.paint.SamplingMode;
+import com.openmason.engine.ui.paint.Typeface;
+import com.openmason.engine.ui.paint.Rect;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -76,7 +75,6 @@ public final class ItemIconProvider implements UiPaintHost.UiDrawProvider {
 
     private final ItemIconAtlas atlas;
     private final Supplier<Typeface> typeface;
-    private final Paint paint = new Paint();
     private Font font;
     private float fontSize;
     private boolean prepareFailed;
@@ -187,20 +185,17 @@ public final class ItemIconProvider implements UiPaintHost.UiDrawProvider {
             float srcY = cell.pageSize() - cell.y() - cell.size();
             Rect src = Rect.makeXYWH(cell.x(), srcY, cell.size(), cell.size());
             SamplingMode sampling = cell.size() == (int) icon.getWidth() ? SamplingMode.DEFAULT : SamplingMode.LINEAR;
-            paint.reset();
-            canvas.drawImageRect(page, src, icon, sampling, paint, true);
+            canvas.drawImageRect(page, src, icon, sampling, null);
             return;
         }
-        if (item instanceof ItemType type && SpriteVoxelizer.isSboBackedItem(type)) {
+        if (item instanceof ItemType type && type.entry().isPresent()) {
             MTexture tex = MTextureRegistry.getForSboItem(type, ref.state());
             if (tex != null && tex.image() != null) {
                 MPainter.drawImage(canvas, tex.image(), icon.getLeft(), icon.getTop(), icon.getWidth(), icon.getHeight());
             }
             return;
         }
-        paint.reset();
-        paint.setColor(SWATCH);
-        canvas.drawRect(icon, paint);
+        canvas.drawRect(icon, new Paint().setAntiAlias(false).setColor(SWATCH));
     }
 
     /** @param sizePx a fixed device-pixel font size (the unscaled recipe book, #301), or NaN for the scaled meta font */
@@ -221,8 +216,7 @@ public final class ItemIconProvider implements UiPaintHost.UiDrawProvider {
         float w = anchor.getWidth() - 2f * inset;
         float x = anchor.getLeft() + inset;
         float y = anchor.getBottom() - inset - h;
-        paint.reset();
-        paint.setColor(DURABILITY_BACK);
+        Paint paint = new Paint().setAntiAlias(false).setColor(DURABILITY_BACK);
         canvas.drawRect(Rect.makeXYWH(x, y, w, h), paint);
         int red = Math.round(255 * (1f - fraction));
         int green = Math.round(255 * fraction);

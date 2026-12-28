@@ -28,7 +28,7 @@ ROOT = HERE.parent.parent
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "stonebreak" / "perf"
 SEED = 640231
 BUSY_CORES = 2.0  # more than this used by other programs is reported beside the result
-NATIVES = "org.lwjgl.natives,org.lwjgl.opengl.natives,org.lwjgl.glfw.natives,org.lwjgl.stb.natives,io.github.humbleui.skija.linux.x64"
+NATIVES = "org.lwjgl.natives,org.lwjgl.opengl.natives,org.lwjgl.glfw.natives,org.lwjgl.stb.natives"
 
 
 def die(text):
@@ -193,7 +193,7 @@ def measure(scene_name, changes, tag, opt):
     result = base.with_suffix(".json")
     seconds = opt.seconds or scene.get("seconds", 8)
     props = {"perf": result, "perf.seconds": seconds, "perf.shot": base.with_suffix(".png"),
-             "autoworld": f"perf:{SEED}", "autogen": "standard", "autoview": scene["view"], "autotime": scene["time"],
+             "autoworld": f"perf:{scene.get('seed', SEED)}", "autogen": "standard", "autoview": scene["view"], "autotime": scene["time"],
              "autoweather": scene["weather"], "weatherclock": 3000, "uncapped": "true", "skip_intro": "true", "showcase": "off",
              "modelSetup": "off", "hotReload": "off"}
     for key in ("stage", "move"):
@@ -210,7 +210,9 @@ def measure(scene_name, changes, tag, opt):
              if opt.profile else []),
            *([] if opt.windowed else ["-Dopenmason.glfw.platform=headless"]),
            *(f"-Dstonebreak.{k}={v}" for k, v in props.items()), *flags,
-           "--add-modules", NATIVES, "-p", ":".join(path), "-m", "stonebreak.game/com.stonebreak.core.Main"]
+           # Snapshots from before 2026-12-26 drew their UI with Skija.
+           "--add-modules", NATIVES + (",io.github.humbleui.skija.linux.x64" if any("skija-linux" in e for e in path) else ""),
+           "-p", ":".join(path), "-m", "stonebreak.game/com.stonebreak.core.Main"]
     log = base.with_suffix(".log")
     watch, started, measuring, others = GpuWatch(), time.time(), False, 0.0
     with open(log, "w") as out:

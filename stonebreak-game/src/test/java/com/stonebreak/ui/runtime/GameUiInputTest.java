@@ -111,7 +111,7 @@ class GameUiInputTest {
         UiDocumentView inv = open("t:ui/inv", List.of(
             node("slot", "ItemSlot", Map.of("draggable", UiValue.TRUE), rect(0, 0, 50, 50), List.of())));
         List<String> ends = new ArrayList<>();
-        inv.instance().find("slot").on(UiEventType.DRAG_START, e -> ((DragEvent) e).setPayload("stack"));
+        inv.instance().find("slot").on(UiEventType.DRAG_START, e -> ((DragEvent) e).setPayload(com.openmason.engine.format.omui.UiValue.of("stack")));
         inv.instance().find("slot").on(UiEventType.DRAG_END,
             e -> ends.add(String.valueOf(((DragEvent) e).session().cancelReason())));
         GameUiInput in = GameUiInput.get();

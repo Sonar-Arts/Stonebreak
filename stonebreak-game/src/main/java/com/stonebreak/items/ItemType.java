@@ -222,11 +222,15 @@ public final class ItemType implements Item {
 
     /**
      * Returns the SBO objectId backing this ItemType, or {@code null} if
-     * it isn't SBO-backed. Used by {@code SpriteVoxelizer.sboItemId} to
-     * resolve item textures via {@link ItemRegistry}.
+     * it isn't SBO-backed.
      */
     public static String objectIdFor(ItemType type) {
         return type == null ? null : OBJECT_ID_BY_ENUM_NAME.get(type.enumName);
+    }
+
+    /** The item's SBO in the registry: its sprite, its mesh, its game data. */
+    public java.util.Optional<ItemRegistry.ItemEntry> entry() {
+        return ItemRegistry.getInstance().get(objectIdFor(this));
     }
 
     private static void registerInternal(ItemType it) {

@@ -1,16 +1,16 @@
-// What Stonebreak adds to the engine's model shader (/shaders/model/lit.frag, spliced in by SbeEntityRenderer): the
-// Shade's ground fog as a layer of the engine's fog, and a creature's look. u_partLook, one a part:
+// What Stonebreak adds to the engine's model shader (/shaders/model/lit.frag, spliced in by SbeEntityRenderer): a
+// creature's look. u_partLook, one a part:
 //   x opacity
 //   y 0 lit as usual .. 1 glowing by its own light, cutting through the fog
 //   z 0..1 heat-haze flicker on a veiled body seen up close
 //   w 1: its plain colour, by no light, in no fog but the Shade's (a spell's cube)
-#include "/shaders/world/ground_fog.glsl"
 
 uniform float u_time;
 
 vec4 modelFinish(vec3 lit, vec4 albedo, vec3 worldPos) {
     if (u_partLook.w > 0.5) {
-        return vec4(applyGroundFog(albedo.rgb, u_cameraPos, worldPos - u_cameraPos), albedo.a);
+        vec4 ground = u_fog ? masonFogGroundTo(worldPos - u_cameraPos) : vec4(0.0, 0.0, 0.0, 1.0);
+        return vec4(albedo.rgb * ground.a + ground.rgb, albedo.a);
     }
     vec3 glow = albedo.rgb * 1.6;
     vec3 color = mix(lit, glow, u_partLook.y);

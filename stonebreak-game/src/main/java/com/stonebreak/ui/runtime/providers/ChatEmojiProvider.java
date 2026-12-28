@@ -10,8 +10,8 @@ import com.stonebreak.ui.chat.emoji.EmojiType;
 import com.stonebreak.ui.chat.emoji.GifAnimationCache;
 import com.stonebreak.ui.chat.emoji.GifEmojiType;
 import com.stonebreak.ui.runtime.contracts.ChatContracts;
-import io.github.humbleui.skija.Canvas;
-import io.github.humbleui.skija.Image;
+import com.openmason.engine.ui.paint.Canvas;
+import com.openmason.engine.ui.paint.Image;
 
 /**
  * {@value #ID}: one chat emoji ({@code params.emoji}, an id such as {@code banana}) as a square of the

@@ -1,13 +1,11 @@
 package com.stonebreak.rendering.player.items;
 
-import com.openmason.engine.rendering.sprite.VoxelData;
 import com.stonebreak.items.ItemType;
 import com.openmason.engine.cenda.CendaKernels;
 import com.stonebreak.mobs.entities.RemotePlayer;
 import com.stonebreak.network.packet.player.PlayerStateFlags;
 import com.stonebreak.rendering.models.entities.HeldItemFrames;
 import org.joml.Matrix4f;
-import com.stonebreak.rendering.player.items.voxelization.SpriteVoxelizer;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
@@ -23,11 +21,11 @@ class StaffHeadTest {
     @Test
     void headIsTheCurlAtTheTopRightOfTheStaff() {
         Vector3f head = StaffHead.meshPoint();
-        assertNotNull(head, "staff sprite must voxelize");
+        assertNotNull(head, "the staff authors a head");
 
         float minX = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, minY = Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
-        for (VoxelData voxel : SpriteVoxelizer.voxelizeSpriteWithPalette(ItemType.STAFF, null).getVoxels()) {
-            Vector3f p = voxel.getPosition();
+        for (FrozenSpriteVoxels.Voxel voxel : FrozenSpriteVoxels.of(ItemType.STAFF)) {
+            Vector3f p = voxel.position();
             minX = Math.min(minX, p.x);
             maxX = Math.max(maxX, p.x);
             minY = Math.min(minY, p.y);

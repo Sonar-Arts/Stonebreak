@@ -9,7 +9,7 @@ import com.stonebreak.ui.runtime.GameUiAssets;
 import com.stonebreak.ui.runtime.GameUiHost;
 import com.stonebreak.ui.runtime.GameUiProviders;
 import com.stonebreak.ui.runtime.GameUiResources;
-import io.github.humbleui.skija.Typeface;
+import com.openmason.engine.ui.paint.Typeface;
 
 import java.io.IOException;
 import java.util.List;

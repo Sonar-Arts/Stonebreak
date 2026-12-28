@@ -6,7 +6,7 @@ import com.openmason.engine.ui.masonry.MColor;
 import com.openmason.engine.ui.masonry.MScreenFx;
 import com.openmason.engine.ui.masonry.MStyle;
 import com.stonebreak.ui.focusBattle.BattlePalette;
-import io.github.humbleui.skija.Canvas;
+import com.openmason.engine.ui.paint.Canvas;
 
 /**
  * E14, full-screen effects, drawn as an <b>underlay</b> so the HUD windows stay clean on top. Every

@@ -7,6 +7,7 @@ import com.openmason.engine.format.omo.OMOFormat;
 import com.openmason.engine.format.omo.OMOReader;
 
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -63,12 +64,17 @@ public record SBOParseResult(
     }
 
     public SBOParseResult {
-        stateOmoBytes = stateOmoBytes == null ? Collections.emptyMap() : Map.copyOf(stateOmoBytes);
-        stateOmtBytes = stateOmtBytes == null ? Collections.emptyMap() : Map.copyOf(stateOmtBytes);
-        stateOmoData = stateOmoData == null ? Collections.emptyMap() : Map.copyOf(stateOmoData);
-        stateClipBytes = stateClipBytes == null ? Collections.emptyMap() : Map.copyOf(stateClipBytes);
+        stateOmoBytes = inOrder(stateOmoBytes);
+        stateOmtBytes = inOrder(stateOmtBytes);
+        stateOmoData = inOrder(stateOmoData);
+        stateClipBytes = inOrder(stateClipBytes);
         soundBytes = soundBytes == null ? Collections.emptyMap() : Map.copyOf(soundBytes);
-        stateMeshBytes = stateMeshBytes == null ? Collections.emptyMap() : Map.copyOf(stateMeshBytes);
+        stateMeshBytes = inOrder(stateMeshBytes);
+    }
+
+    /** A copy that keeps the SBO's order, which {@link Map#copyOf} shuffles anew in every run. */
+    private static <V> Map<String, V> inOrder(Map<String, V> states) {
+        return states == null ? Collections.emptyMap() : Collections.unmodifiableMap(new LinkedHashMap<>(states));
     }
 
     public String getObjectId() { return manifest.objectId(); }

@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Which generated mesh (SBO 1.13) an item draws for a state: the default mesh for the default, a null/unknown
  * state or a stateless item; a state's own mesh for that state; and nothing for a state with its own picture
- * but no mesh (it must not borrow the default mesh, a different picture - it draws its voxelized sprite).
+ * but no mesh (it must not borrow the default mesh, a different picture - it is not drawn).
  */
 class ItemEntryMeshTest {
 
@@ -69,7 +69,7 @@ class ItemEntryMeshTest {
         assertArrayEquals(MESH, entry.meshBytesFor(""));
         assertArrayEquals(MESH, entry.meshBytesFor("empty"));
         assertArrayEquals(MESH_WATER, entry.meshBytesFor("water"));
-        assertNull(entry.meshBytesFor("milk"), "milk has its own picture and no mesh: voxel sprite");
+        assertNull(entry.meshBytesFor("milk"), "milk has its own picture and no mesh");
         assertArrayEquals(MESH, entry.meshBytesFor("lava"), "unknown state = default picture = default mesh");
         assertArrayEquals(entry.omtBytesFor("lava"), entry.omtBytesFor(null), "(the texture falls back the same way)");
     }

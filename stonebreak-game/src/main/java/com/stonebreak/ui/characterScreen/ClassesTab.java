@@ -3,7 +3,7 @@ package com.stonebreak.ui.characterScreen;
 import com.openmason.engine.ui.masonry.MPainter;
 import com.stonebreak.player.CharacterStats;
 import com.stonebreak.rpg.classes.ClassRegistry;
-import io.github.humbleui.skija.Font;
+import com.openmason.engine.ui.paint.Font;
 
 import java.util.ArrayList;
 import java.util.List;

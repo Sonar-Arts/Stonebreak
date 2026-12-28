@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-import com.openmason.engine.ui.cenda.CendaLua;
+import com.openmason.engine.ui.paint.MasonPaint;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.crafting.Crafter;
@@ -34,7 +34,7 @@ class CraftingBoxTest {
 
     @BeforeEach
     void open() throws Exception {
-        assumeTrue(CendaLua.isAvailable(), "Cenda Lua host unavailable");
+        assumeTrue(MasonPaint.isAvailable(), "the native UI library is not built");
         doc = new DocumentInventoryCapture.Stage(GameUiDocuments.readScreen(InventoryScreen.DOCUMENT_ID),
             1920, 1080, 1f, InventoryFixtures.player("stocked"));
     }

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import com.openmason.engine.cenda.CendaKernels;
@@ -64,6 +65,7 @@ class ShadeBiomeTest {
     }
 
     @Test
+    @Tag("data")
     void shadeIsRegionalAndPlainsStayCommoner() {
         assumeTrue(CendaKernels.isAvailable(), "Standard noise needs the Cenda kernels");
         NoiseRouter noise = new NoiseRouter(SEED);

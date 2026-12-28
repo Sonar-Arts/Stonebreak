@@ -19,16 +19,19 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 /**
  * Turns a texture-only item SBO's sprites into real 3D meshes (SBO 1.13 {@code mesh.omo}): every sprite (the default
- * texture and each non-default state's) is composited exactly as the game composites it
- * ({@code SpriteVoxelizer.compositeLayers}: visible layers, source-over at the layer opacity), extruded by the
- * engine's native sprite mesher in the voxel-compatible layout ({@link SpriteMesher.Params#voxelCompatible()}, so
- * the held grips authored against the voxels still fit), and embedded as an OMO whose one material is the sprite.
+ * texture and each non-default state's) is composited (visible layers, source-over at
+ * the layer opacity), extruded by the engine's native sprite mesher in the layout every item has
+ * ({@link SpriteMesher.Params#voxelCompatible()}: the held grips are authored against it), and embedded as an OMO whose one material is the sprite.
  *
  * <p>Pure file work, no UI: {@link #plan} builds everything in memory, {@link #write} replaces the SBO atomically
  * (every other entry - textures, clips, sounds, game data - passes through the serializer unchanged).
@@ -44,15 +47,15 @@ public final class ItemMeshConverter {
     public record Plan(Path sbo, String objectId, SBOParser.RawParse raw, byte[] meshBytes,
                        Map<String, byte[]> stateMeshBytes, List<SpriteResult> sprites) {
 
-        /** True when the SBO already carries exactly these meshes (nothing to write). */
+        /** True when the SBO already carries these meshes (nothing to write). */
         public boolean unchanged() {
-            if (!java.util.Arrays.equals(raw.meshBytes(), meshBytes)) return false;
+            if (!sameMesh(raw.meshBytes(), meshBytes)) return false;
             // The parser lists the default state's mesh (= mesh.omo) among the states too; the plan does not.
             Map<String, byte[]> existing = new LinkedHashMap<>(raw.stateMeshBytes());
             existing.remove(raw.manifest().defaultStateName());
             if (existing.size() != stateMeshBytes.size()) return false;
             for (Map.Entry<String, byte[]> e : stateMeshBytes.entrySet()) {
-                if (!java.util.Arrays.equals(raw.stateMeshBytes().get(e.getKey()), e.getValue())) return false;
+                if (!sameMesh(raw.stateMeshBytes().get(e.getKey()), e.getValue())) return false;
             }
             return true;
         }
@@ -132,7 +135,48 @@ public final class ItemMeshConverter {
         return omo;
     }
 
-    /** The game's sprite compositing (SpriteVoxelizer.compositeLayers), so the mesh shows what the game shows. */
+    /**
+     * True when two mesh OMOs hold the same mesh and the same pixels. Not a comparison of their bytes: how small a PNG
+     * or a zip gets depends on the machine that packed it.
+     */
+    static boolean sameMesh(byte[] a, byte[] b) {
+        if (Arrays.equals(a, b)) return true;
+        if (a == null || b == null) return false;
+        try {
+            Map<String, byte[]> left = entries(a);
+            Map<String, byte[]> right = entries(b);
+            if (left.isEmpty() || !left.keySet().equals(right.keySet())) return false;
+            for (Map.Entry<String, byte[]> e : left.entrySet()) {
+                byte[] other = right.get(e.getKey());
+                if (Arrays.equals(e.getValue(), other)) continue;
+                if (!e.getKey().endsWith(".png") || !samePixels(e.getValue(), other)) return false;
+            }
+            return true;
+        } catch (IOException unreadable) {
+            return false; // a damaged mesh is replaced
+        }
+    }
+
+    private static Map<String, byte[]> entries(byte[] zip) throws IOException {
+        Map<String, byte[]> entries = new HashMap<>();
+        try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(zip))) {
+            for (ZipEntry e = in.getNextEntry(); e != null; e = in.getNextEntry()) {
+                entries.put(e.getName(), in.readAllBytes());
+            }
+        }
+        return entries;
+    }
+
+    private static boolean samePixels(byte[] pngA, byte[] pngB) throws IOException {
+        BufferedImage a = ImageIO.read(new ByteArrayInputStream(pngA));
+        BufferedImage b = ImageIO.read(new ByteArrayInputStream(pngB));
+        if (a == null || b == null || a.getWidth() != b.getWidth() || a.getHeight() != b.getHeight()) return false;
+        int w = a.getWidth();
+        int h = a.getHeight();
+        return Arrays.equals(a.getRGB(0, 0, w, h, null, 0, w), b.getRGB(0, 0, w, h, null, 0, w));
+    }
+
+    /** The layers of an item's sprite, flattened. */
     static BufferedImage composite(OMTArchive archive) throws IOException {
         int w = archive.canvasSize().width();
         int h = archive.canvasSize().height();

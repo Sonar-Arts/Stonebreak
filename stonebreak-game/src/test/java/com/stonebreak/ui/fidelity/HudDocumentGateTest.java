@@ -1,6 +1,6 @@
 package com.stonebreak.ui.fidelity;
 
-import com.openmason.engine.ui.cenda.CendaLua;
+import com.openmason.engine.ui.paint.MasonPaint;
 import com.openmason.engine.ui.fidelity.FidelityCase;
 import com.openmason.engine.ui.fidelity.FidelityCase.Viewport;
 import com.openmason.engine.ui.fidelity.FrozenCaptures;
@@ -46,9 +46,9 @@ class HudDocumentGateTest {
 
     @Test
     void theShippedHudDocumentPassesTheMigrationGate() throws Exception {
-        if (!CendaLua.isAvailable()) {
-            assumeTrue(Boolean.getBoolean("ui.script.allowMissingNative"), "Cenda Lua host unavailable");
-            throw new AssertionError("Cenda Lua host unavailable (the Open Mason engine-core jar has no Cenda library for this platform: scripts/openmason-local.sh): "
+        if (!MasonPaint.isAvailable()) {
+            assumeTrue(Boolean.getBoolean("ui.script.allowMissingNative"), "the native UI library is not built");
+            throw new AssertionError("the native UI library is not built (the Open Mason engine-core jar has no Cenda library for this platform: scripts/openmason-local.sh): "
                 + com.openmason.engine.ui.script.UiNativeHealth.check().problems());
         }
         MigrationGate.Report r = new MigrationGate(GeometryRule.FLOAT_EXACT, c -> PixelTolerance.EXACT)

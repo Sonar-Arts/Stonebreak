@@ -1,7 +1,8 @@
 package com.stonebreak.ui;
 
 import com.stonebreak.core.Game;
-import com.stonebreak.rendering.Renderer;
+import com.openmason.engine.rendering.debug.DebugDraw;
+import com.stonebreak.rendering.models.entities.EntityRenderer;
 import com.stonebreak.ui.debug.DebugCard;
 import com.stonebreak.ui.debug.DebugDiagnostics;
 import com.stonebreak.ui.debug.DebugInfoPanel;
@@ -236,20 +237,20 @@ public class DebugOverlay {
     }
 
     /**
-     * Renders debug wireframes for entities (called after UI rendering):
+     * Adds what F3 shows in the world to the frame's debug shapes:
      * behaviour-coloured model outlines plus each mob's planned route, and the
      * stealth vision cones and hearing radii. See {@link MobPathWireframeDrawer}
      * and {@link PerceptionDebug}.
      */
-    public void renderWireframes(Renderer renderer) {
+    public void drawShapes(DebugDraw debug, EntityRenderer models) {
         if (!isVisible()) {
             return;
         }
         if (goblinView()) {
-            wireframes.render(renderer, com.stonebreak.mobs.entities.EntityType.GOBLIN);
+            wireframes.draw(debug, models, com.stonebreak.mobs.entities.EntityType.GOBLIN);
             return;
         }
-        wireframes.render(renderer);
-        perception.render(renderer);
+        wireframes.draw(debug, models, null);
+        perception.draw(debug);
     }
 }

@@ -7,11 +7,11 @@ import com.openmason.engine.ui.runtime.paint.UiPaintHost;
 import com.stonebreak.core.Game;
 import com.stonebreak.ui.startupIntro.IntroVideo;
 import com.stonebreak.ui.startupIntro.SonarArtsIntroScreen;
-import io.github.humbleui.skija.Canvas;
-import io.github.humbleui.skija.Image;
-import io.github.humbleui.skija.Paint;
-import io.github.humbleui.skija.SamplingMode;
-import io.github.humbleui.types.Rect;
+import com.openmason.engine.ui.paint.Canvas;
+import com.openmason.engine.ui.paint.Image;
+import com.openmason.engine.ui.paint.Paint;
+import com.openmason.engine.ui.paint.SamplingMode;
+import com.openmason.engine.ui.paint.Rect;
 
 import java.util.function.Supplier;
 
@@ -58,7 +58,7 @@ public final class IntroVideoProvider implements UiPaintHost.UiDrawProvider {
         }
         float[] at = fit(v.width(), v.height(), rect.x(), rect.y(), rect.width(), rect.height());
         canvas.drawImageRect(image, Rect.makeWH(v.width(), v.height()), Rect.makeXYWH(at[0], at[1], at[2], at[3]),
-            SamplingMode.LINEAR, null, true);
+            SamplingMode.LINEAR, null);
     }
 
     /** The film's placement inside {@code (x, y, w, h)}: as large as fits, aspect kept, centred. */

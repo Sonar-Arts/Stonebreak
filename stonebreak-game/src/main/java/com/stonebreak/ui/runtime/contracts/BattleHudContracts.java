@@ -16,7 +16,7 @@ import com.stonebreak.ui.focusBattle.BattleHelpText;
 import com.stonebreak.ui.focusBattle.BattleHudAnimState;
 import com.stonebreak.ui.focusBattle.FocusBattleLayout;
 import com.stonebreak.ui.focusBattle.FocusBattleScreen;
-import io.github.humbleui.skija.Font;
+import com.openmason.engine.ui.paint.Font;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -52,7 +52,7 @@ public final class BattleHudContracts {
         }
 
         /** The game's UI typeface, for fitting the help line; null: none loaded. */
-        default io.github.humbleui.skija.Typeface uiTypeface() {
+        default com.openmason.engine.ui.paint.Typeface uiTypeface() {
             return null;
         }
     }

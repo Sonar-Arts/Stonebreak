@@ -39,7 +39,7 @@ public final class StaffHead {
     }
 
     /**
-     * The head in the staff's voxel-mesh space, from its {@code head} held point in the canonical held frame (the
+     * The head in the staff's mesh space, from its {@code head} held point in the canonical held frame (the
      * reference the tests check the authored point against). Computed once; null when the staff authors no head.
      */
     static Vector3f meshPoint() {

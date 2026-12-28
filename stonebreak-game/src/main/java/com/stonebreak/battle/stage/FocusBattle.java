@@ -19,7 +19,7 @@ import com.stonebreak.ui.chat.ChatSystem;
 import com.stonebreak.ui.focusBattle.FocusBattleScreen;
 import com.stonebreak.ui.focusBattle.intro.EncounterSwirl;
 import com.stonebreak.ui.focusBattle.intro.FrameGrab;
-import io.github.humbleui.skija.Image;
+import com.openmason.engine.ui.paint.Image;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

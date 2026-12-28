@@ -48,6 +48,14 @@ public final class TorchShadowRenderer implements AutoCloseable {
             suspend();
             return;
         }
+        MasonLights.PointShadows planned = plan(world, player, animated, totalTime);
+        casters.poseWanted();
+        casters.pass().drawPoints(terrain(), planned, textures.textureId(), DynamicLights.POINT_SHADOW_TEXTURE_UNIT);
+        DynamicLights.enableShadows();
+    }
+
+    /** Plans every face of the frame's lights: the terrain it redraws and the casters it sees. No GL. */
+    MasonLights.PointShadows plan(World world, Player player, AnimatedBlockRenderer animated, float totalTime) {
         if (world != previousWorld) {
             if (shadows != null) shadows.invalidate();
             previousWorld = world;
@@ -80,12 +88,12 @@ public final class TorchShadowRenderer implements AutoCloseable {
         }
         if (animated != null) animated.addShadowCasters(casters, exclusions, world, worldPositions, count, totalTime);
 
-        ShadowPass pass = casters.pass();
-        TerrainCubes terrain = NearTerrain.isEnabled() ? NearTerrain.getInstance().cubes() : null;
-        pass.planPoints(terrain, shadows, lightPositions, count, exclusions);
-        casters.poseWanted();
-        pass.drawPoints(terrain, shadows, textures.textureId(), DynamicLights.POINT_SHADOW_TEXTURE_UNIT);
-        DynamicLights.enableShadows();
+        casters.pass().planPoints(terrain(), shadows, lightPositions, count, exclusions);
+        return shadows;
+    }
+
+    private static TerrainCubes terrain() {
+        return NearTerrain.isEnabled() ? NearTerrain.getInstance().cubes() : null;
     }
 
     private static MasonLights.PointShadowSettings settings(int resolution) {

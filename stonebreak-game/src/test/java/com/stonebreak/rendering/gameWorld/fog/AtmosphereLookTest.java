@@ -43,7 +43,7 @@ class AtmosphereLookTest {
     void theEngineAcceptsTheLook() {
         FogSettings look = AtmosphereLook.fog();
         // fogBlock refuses any value outside the model's ranges.
-        assertEquals(MasonAtmosphere.FOG_BLOCK_FLOATS, MasonAtmosphere.fogBlock(look, frame(16f)).length);
+        assertEquals(MasonAtmosphere.FOG_BLOCK_FLOATS, MasonAtmosphere.fogBlock(look, frame(16f), null).length);
         assertEquals(WorldConfiguration.SEA_LEVEL, look.layers[0].baseHeight);
         assertEquals(AtmosphereLook.START, look.startDistance);
         assertTrue(AtmosphereLook.HAZE, "the haze is on unless -Dstonebreak.fog.haze=off");

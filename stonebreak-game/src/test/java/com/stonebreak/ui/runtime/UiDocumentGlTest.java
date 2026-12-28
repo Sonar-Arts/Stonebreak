@@ -15,9 +15,7 @@ import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.paint.UiDocumentView;
 import com.stonebreak.rendering.UI.backend.skija.SkijaUIBackend;
 import com.stonebreak.rendering.UI.masonryUI.textures.MTextureRegistry;
-import io.github.humbleui.skija.Data;
-import io.github.humbleui.skija.FontMgr;
-import io.github.humbleui.skija.Typeface;
+import com.openmason.engine.ui.paint.Typeface;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -72,7 +70,7 @@ class UiDocumentGlTest {
         glfwMakeContextCurrent(window);
         GL.createCapabilities();
         try (InputStream in = UiDocumentGlTest.class.getResourceAsStream("/fonts/Minecraft.ttf")) {
-            typeface = FontMgr.getDefault().makeFromData(Data.makeFromBytes(in.readAllBytes()));
+            typeface = Typeface.makeFromData(in.readAllBytes());
         }
     }
 

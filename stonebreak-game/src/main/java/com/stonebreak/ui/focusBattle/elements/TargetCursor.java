@@ -15,8 +15,8 @@ import com.stonebreak.ui.focusBattle.BattleMenuState;
 import com.stonebreak.ui.focusBattle.BattlePalette;
 import com.stonebreak.ui.focusBattle.FocusBattleLayout;
 import com.stonebreak.ui.focusBattle.BattleHudLayers;
-import io.github.humbleui.skija.Canvas;
-import io.github.humbleui.skija.Font;
+import com.openmason.engine.ui.paint.Canvas;
+import com.openmason.engine.ui.paint.Font;
 import org.joml.Matrix4fc;
 
 /**

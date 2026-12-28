@@ -3,7 +3,7 @@ package com.stonebreak.ui.characterCreation;
 import com.openmason.engine.ui.masonry.MPainter;
 import com.openmason.engine.ui.masonry.MStyle;
 import com.openmason.engine.ui.masonry.MasonryUI;
-import io.github.humbleui.skija.Font;
+import com.openmason.engine.ui.paint.Font;
 
 /**
  * Pure layout math. Given a window size, computes the panel rectangles, the tab strip and the

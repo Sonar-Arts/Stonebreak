@@ -7,9 +7,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.mockito.Mockito.when;
 
-import com.openmason.engine.ui.cenda.CendaLua;
+import com.openmason.engine.ui.paint.MasonPaint;
 import com.openmason.engine.format.omui.UiValue;
 import com.stonebreak.ui.runtime.GameUiDocuments;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.Test;
  * stage's, not the game's) and checks that an unchanged frame republishes nothing.
  */
 @Tag("regression")
+@Tag("timing")
 class HudUpdateCostTest {
 
     private static final int W = 1920;
@@ -28,7 +30,7 @@ class HudUpdateCostTest {
 
     @Test
     void aChangingBarCostsLittleAndAnUnchangedFramePublishesNothing() throws Exception {
-        assumeTrue(CendaLua.isAvailable(), "Cenda Lua host unavailable");
+        assumeTrue(MasonPaint.isAvailable(), "the native UI library is not built");
         HudFixtures.Hud fixture = HudFixtures.hud("hurt");
         float[] stamina = {15f};
         when(fixture.player().getStamina()).thenAnswer(i -> stamina[0]);

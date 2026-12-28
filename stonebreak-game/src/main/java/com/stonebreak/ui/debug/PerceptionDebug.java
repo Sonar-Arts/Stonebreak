@@ -9,13 +9,10 @@ import com.stonebreak.mobs.entities.ai.perception.Loudness;
 import com.stonebreak.mobs.entities.ai.perception.PerceptionProfile;
 import com.stonebreak.mobs.entities.ai.perception.PerceptionSnapshot;
 import com.stonebreak.player.Player;
-import com.stonebreak.rendering.Renderer;
-import com.stonebreak.rendering.UI.rendering.DebugRenderer;
-import com.openmason.engine.rendering.RenderOrigin;
+import com.openmason.engine.rendering.debug.DebugDraw;
+import com.openmason.engine.rendering.debug.DebugStyle;
 import org.joml.Vector3d;
-import org.joml.Vector3dc;
 import org.joml.Vector3f;
-import org.joml.Vector4f;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -37,27 +34,15 @@ public final class PerceptionDebug {
     private static final float CARD_RADIUS = 32f;
     private static final int CARD_ROWS = 5;
     private static final int ARC_SEGMENTS = 16;
-    private static final int CIRCLE_SEGMENTS = 32;
+    private static final Vector3f UP = new Vector3f(0, 1, 0);
 
-    private final List<Vector3f> scratch = new ArrayList<>();
-
-    /** Draws every aware mob's cone and hearing circle as batched debug lines. */
-    public void render(Renderer renderer) {
-        List<LivingEntity> mobs = awareMobs();
-        if (mobs.isEmpty()) {
-            return;
-        }
-        DebugRenderer debug = renderer.getDebugRenderer();
-        debug.beginBatch();
-        try {
-            for (LivingEntity mob : mobs) {
-                AwarenessController awareness = mob.getAwareness();
-                Vector4f color = colorFor(awareness.getState());
-                drawCone(debug, mob, awareness, color);
-                drawHearing(debug, mob, awareness.profile(), color);
-            }
-        } finally {
-            debug.endBatch();
+    /** Adds every aware mob's cone and hearing circles. */
+    public void draw(DebugDraw debug) {
+        for (LivingEntity mob : awareMobs()) {
+            AwarenessController awareness = mob.getAwareness();
+            DebugStyle style = styleFor(awareness.getState());
+            drawCone(debug, mob, awareness, style);
+            drawHearing(debug, mob, awareness.profile(), style);
         }
     }
 
@@ -112,70 +97,56 @@ public final class PerceptionDebug {
     }
 
     /** The forward cone at full strength, its side bands, and the arc at the vision range. */
-    private void drawCone(DebugRenderer debug, LivingEntity mob, AwarenessController awareness, Vector4f color) {
+    private static void drawCone(DebugDraw debug, LivingEntity mob, AwarenessController awareness, DebugStyle style) {
         PerceptionProfile profile = awareness.profile();
         float range = awareness.snapshot().effRange() > 0f ? awareness.snapshot().effRange() : profile.visionRange();
         Vector3d eye = new Vector3d(mob.getPosition()).add(0, mob.getType().getHeight() * 0.9f, 0);
         Vector3f forward = mob.getForwardDirection();
-        float yaw = (float) Math.atan2(forward.z, forward.x);
-        float half = (float) Math.toRadians(profile.fovDeg() * 0.5f);
+        double yaw = Math.atan2(forward.z, forward.x);
+        double half = Math.toRadians(profile.fovDeg() * 0.5);
 
-        scratch.clear();
-        scratch.add(point(eye.x, eye.y, eye.z));
+        double[] cone = new double[(ARC_SEGMENTS + 2) * 3];
+        put(cone, 0, eye, 0, 0);
         for (int i = 0; i <= ARC_SEGMENTS; i++) {
-            scratch.add(pointAt(eye, yaw - half + 2f * half * i / ARC_SEGMENTS, range));
+            put(cone, i + 1, eye, yaw - half + 2 * half * i / ARC_SEGMENTS, range);
         }
-        scratch.add(point(eye.x, eye.y, eye.z));
-        debug.drawPath(scratch, color);
+        debug.path(cone, true, style);
 
         if (profile.sideVisionFactor() > 0f) {
-            float side = (float) Math.toRadians(PerceptionProfile.SIDE_LIMIT_DEG);
-            Vector4f faint = new Vector4f(color.x, color.y, color.z, 0.35f);
-            for (float sign : new float[] {-1f, 1f}) {
-                scratch.clear();
-                scratch.add(point(eye.x, eye.y, eye.z));
-                scratch.add(pointAt(eye, yaw + sign * side, range * profile.sideVisionFactor()));
-                debug.drawPath(scratch, faint);
-            }
+            double side = Math.toRadians(PerceptionProfile.SIDE_LIMIT_DEG), reach = range * profile.sideVisionFactor();
+            double[] band = new double[9];
+            put(band, 0, eye, yaw - side, reach);
+            put(band, 1, eye, 0, 0);
+            put(band, 2, eye, yaw + side, reach);
+            debug.path(band, false, style.alpha(0.35f));
         }
     }
 
     /** One ring per movement loudness, fainter as the step gets quieter (unstealthed walk, then a base-stealth step). */
-    private void drawHearing(DebugRenderer debug, LivingEntity mob, PerceptionProfile profile, Vector4f color) {
+    private static void drawHearing(DebugDraw debug, LivingEntity mob, PerceptionProfile profile, DebugStyle style) {
         float[] loudness = {Loudness.SPRINT, Loudness.WALK, Loudness.STEALTH};
         float[] alpha = {0.45f, 0.3f, 0.2f};
+        Vector3d at = mob.getPosition();
         for (int i = 0; i < loudness.length; i++) {
-            drawCircle(debug, mob.getPosition(), Loudness.audibleRadius(loudness[i], profile.hearingRange()),
-                    new Vector4f(color.x, color.y, color.z, alpha[i]));
+            debug.circle(at.x, at.y + 0.1, at.z, UP, Loudness.audibleRadius(loudness[i], profile.hearingRange()),
+                    style.alpha(alpha[i]));
         }
     }
 
-    private void drawCircle(DebugRenderer debug, Vector3dc center, float radius, Vector4f color) {
-        scratch.clear();
-        Vector3d c = new Vector3d(center).add(0, 0.1f, 0);
-        for (int i = 0; i <= CIRCLE_SEGMENTS; i++) {
-            scratch.add(pointAt(c, (float) (2.0 * Math.PI * i / CIRCLE_SEGMENTS), radius));
-        }
-        debug.drawPath(scratch, color);
+    /** Point {@code index} of {@code points}: {@code distance} from {@code origin} at {@code angle}. */
+    private static void put(double[] points, int index, Vector3d origin, double angle, double distance) {
+        points[index * 3] = origin.x + Math.cos(angle) * distance;
+        points[index * 3 + 1] = origin.y;
+        points[index * 3 + 2] = origin.z + Math.sin(angle) * distance;
     }
 
-    /** A point {@code distance} from {@code origin} at {@code angle}, in render space for the debug renderer. */
-    private static Vector3f pointAt(Vector3dc origin, float angle, float distance) {
-        return point(origin.x() + (float) Math.cos(angle) * distance, origin.y(),
-                origin.z() + (float) Math.sin(angle) * distance);
-    }
-
-    /** A world position in the camera-relative render space {@link DebugRenderer} draws in. */
-    private static Vector3f point(double x, double y, double z) {
-        return new Vector3f(RenderOrigin.relativeX(x), RenderOrigin.relativeY(y), RenderOrigin.relativeZ(z));
-    }
-
-    private static Vector4f colorFor(AwarenessController.AwarenessState state) {
-        return switch (state) {
-            case UNAWARE    -> new Vector4f(0.30f, 1.0f, 0.35f, 1.0f); // green
-            case SUSPICIOUS -> new Vector4f(0.95f, 0.82f, 0.29f, 1.0f); // amber, as the "?"
-            case ALERTED    -> new Vector4f(0.88f, 0.28f, 0.24f, 1.0f); // red, as the "!"
-            case SEARCHING  -> new Vector4f(0.70f, 0.70f, 0.70f, 1.0f); // grey
+    private static DebugStyle styleFor(AwarenessController.AwarenessState state) {
+        DebugStyle color = switch (state) {
+            case UNAWARE    -> DebugStyle.of(0.30f, 1.0f, 0.35f, 1.0f); // green
+            case SUSPICIOUS -> DebugStyle.of(0.95f, 0.82f, 0.29f, 1.0f); // amber, as the "?"
+            case ALERTED    -> DebugStyle.of(0.88f, 0.28f, 0.24f, 1.0f); // red, as the "!"
+            case SEARCHING  -> DebugStyle.of(0.70f, 0.70f, 0.70f, 1.0f); // grey
         };
+        return color.width(2f);
     }
 }

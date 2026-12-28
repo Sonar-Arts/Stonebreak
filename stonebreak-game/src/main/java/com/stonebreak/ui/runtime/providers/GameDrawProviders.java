@@ -5,7 +5,7 @@ import com.openmason.engine.ui.runtime.paint.UiPaintHost;
 import com.stonebreak.core.Game;
 import com.stonebreak.rendering.Renderer;
 import com.stonebreak.ui.runtime.GameUiProviders;
-import io.github.humbleui.skija.Typeface;
+import com.openmason.engine.ui.paint.Typeface;
 
 import java.util.LinkedHashMap;
 import java.util.Map;

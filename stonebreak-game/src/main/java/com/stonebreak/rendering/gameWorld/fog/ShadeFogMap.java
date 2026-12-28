@@ -1,18 +1,20 @@
 package com.stonebreak.rendering.gameWorld.fog;
 
+import com.stonebreak.world.generation.TerrainClosedException;
 import com.stonebreak.world.generation.TerrainGenerator;
 import com.stonebreak.world.generation.biomes.BiomeType;
 
+import java.util.Arrays;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Where the Shade lies around the camera, for its night ground fog ({@link GroundFog}):
- * a {@link #CELLS}² grid of {@link #CELL}-block cells centred on the camera, holding each
- * cell's Shade coverage (blurred over {@link #BLUR_CELLS} so the fog's edge is soft) and
- * its ground height. Built on a worker thread whenever the camera strays
- * {@link #REBUILD_DISTANCE} blocks from the grid's centre, or the world changes.
+ * Where the Shade lies around the camera, for its night fog ({@link ShadeFog}): a window of {@link #CELLS}² cells of
+ * {@link #CELL} blocks, holding each cell's Shade coverage (blurred over {@link #BLUR_CELLS} so the fog's edge is soft)
+ * and its ground height. It follows the camera in steps of {@link #STEP} cells; each step asks the terrain, on a worker
+ * thread, only for the strip that is new. What a cell holds depends on its place alone, never on the window it was
+ * worked out in, so the engine's fog map can keep the cells it has.
  */
 public final class ShadeFogMap implements AutoCloseable {
 
@@ -32,22 +34,38 @@ public final class ShadeFogMap implements AutoCloseable {
 
     public static final int CELLS = 128;
     public static final int CELL = 8;
-    public static final int SIZE_BLOCKS = CELLS * CELL;
-    /** Blocks the camera may move from the grid's centre before a new grid is built. */
-    static final int REBUILD_DISTANCE = 128;
+    /** Cells the camera may stray from the window's centre before the window follows. */
+    static final int STEP = 2;
     static final int BLUR_CELLS = 2;
+    /** Shade is known this far past the window: for the blur, and for the neighbours of its outermost cells. */
+    private static final int MARGIN = BLUR_CELLS + 1;
+    private static final int KNOWN = CELLS + 2 * MARGIN;
 
     /**
-     * One built grid, row-major in z as the texture wants it: cell {@code (ix, iz)} is at
-     * index {@code iz * CELLS + ix}, centred on {@code (originX + ix * CELL + CELL / 2, ...)}.
+     * One window, immutable. Cell {@code (x, z)} spans the world from {@code (x, z) * CELL} on.
      *
-     * @param minGround lowest ground under any Shade coverage, blocks
-     * @param maxGround highest ground under any Shade coverage, blocks
+     * @param x        its lowest cell
+     * @param z        its lowest cell
+     * @param shade    whether the Shade holds each cell's centre, {@link #MARGIN} cells past the window on every side
+     * @param coverage row-major in z
+     * @param ground   the same; NaN where no fog can lie (neither the cell nor a neighbour has coverage)
      */
-    public record Grid(int originX, int originZ, float[] coverage, float[] height,
-                       boolean hasShade, float minGround, float maxGround) {
-        float centreX() { return originX + SIZE_BLOCKS / 2f; }
-        float centreZ() { return originZ + SIZE_BLOCKS / 2f; }
+    public record Grid(int x, int z, boolean[] shade, float[] coverage, float[] ground) {
+
+        private static int at(int cellX, int cellZ) {
+            return cellZ * CELLS + cellX;
+        }
+
+        /** Coverage of world cell ({@code cellX}, {@code cellZ}), which must lie in the window. */
+        public float coverageOf(long cellX, long cellZ) {
+            return coverage[at((int) (cellX - x), (int) (cellZ - z))];
+        }
+
+        /** Its ground, 0 where no fog can lie. */
+        public float groundOf(long cellX, long cellZ) {
+            float h = ground[at((int) (cellX - x), (int) (cellZ - z))];
+            return Float.isNaN(h) ? 0f : h;
+        }
     }
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
@@ -57,111 +75,108 @@ public final class ShadeFogMap implements AutoCloseable {
     });
     private final AtomicBoolean building = new AtomicBoolean();
     private volatile Grid grid;
-    private volatile Object gridSource;
     private volatile Object focusedSource;
 
     /**
-     * Keeps a grid around the camera for {@code terrain}; call once per frame. Returns at
-     * once: a grid that needs building is built on the worker and shows up in
-     * {@link #grid()} when done.
+     * Keeps the window around the camera for {@code terrain} (null = none known: no window); call once per frame. Returns at once: a window that has
+     * to follow is worked out on the worker and shows up in {@link #grid()} when done.
      */
-    public void focus(float cameraX, float cameraZ, TerrainGenerator terrain) {
-        if (terrain == null) return;
+    public void focus(double cameraX, double cameraZ, TerrainGenerator terrain) {
         if (terrain != focusedSource) {
             focusedSource = terrain;
             grid = null;
         }
-        Grid g = grid;
-        if (g != null && gridSource == terrain
-                && Math.abs(cameraX - g.centreX()) < REBUILD_DISTANCE
-                && Math.abs(cameraZ - g.centreZ()) < REBUILD_DISTANCE) {
-            return;
-        }
+        if (terrain == null) return;
+        int x = (int) Math.floor(cameraX / CELL) - CELLS / 2;
+        int z = (int) Math.floor(cameraZ / CELL) - CELLS / 2;
+        Grid from = grid;
+        if (from != null && Math.abs(x - from.x()) < STEP && Math.abs(z - from.z()) < STEP) return;
         if (!building.compareAndSet(false, true)) return;
-        int originX = Math.floorDiv((int) Math.floor(cameraX), CELL) * CELL - SIZE_BLOCKS / 2;
-        int originZ = Math.floorDiv((int) Math.floor(cameraZ), CELL) * CELL - SIZE_BLOCKS / 2;
         Source source = Source.of(terrain);
         worker.execute(() -> {
             try {
-                Grid built = build(originX, originZ, source);
-                // A world switched mid-build: drop the stale grid, the next focus rebuilds.
-                if (focusedSource == terrain) {
-                    gridSource = terrain;
-                    grid = built;
-                }
-            } catch (com.stonebreak.world.generation.TerrainClosedException e) {
-                // The world is closing (its generator shut down mid-build): no grid, the next world rebuilds.
+                Grid built = build(x, z, source, from);
+                // A world switched mid-build: drop the stale window, the next focus starts over.
+                if (focusedSource == terrain) grid = built;
+            } catch (TerrainClosedException e) {
+                // The world is closing (its generator shut down mid-build): no window, the next world starts over.
             } finally {
                 building.set(false);
             }
         });
     }
 
-    /** The latest grid, or null before the first is built. */
+    /** The latest window, or null before the first of this world is built. */
     public Grid grid() {
         return grid;
     }
 
-    /** Builds the grid whose corner cell starts at {@code (originX, originZ)}. Pure. */
-    static Grid build(int originX, int originZ, Source source) {
-        float[] shade = new float[CELLS * CELLS];
-        boolean any = false;
-        for (int iz = 0; iz < CELLS; iz++) {
-            for (int ix = 0; ix < CELLS; ix++) {
-                if (source.isShade(originX + ix * CELL + CELL / 2, originZ + iz * CELL + CELL / 2)) {
-                    shade[iz * CELLS + ix] = 1f;
-                    any = true;
-                }
+    /** The window whose lowest cell is ({@code x}, {@code z}); what {@code from} (may be null) knows is not asked again. */
+    static Grid build(int x, int z, Source source, Grid from) {
+        boolean[] shade = new boolean[KNOWN * KNOWN];
+        for (int iz = 0; iz < KNOWN; iz++) {
+            for (int ix = 0; ix < KNOWN; ix++) {
+                int fx = from == null ? -1 : ix + x - from.x(), fz = from == null ? -1 : iz + z - from.z();
+                shade[iz * KNOWN + ix] = inside(fx, fz, KNOWN) ? from.shade()[fz * KNOWN + fx]
+                        : source.isShade(centre(x - MARGIN + ix), centre(z - MARGIN + iz));
             }
         }
-        float[] height = new float[CELLS * CELLS];
-        if (!any) {
-            return new Grid(originX, originZ, shade, height, false, 0f, 0f);
-        }
-        float[] coverage = blur(shade);
-        float minGround = Float.MAX_VALUE, maxGround = -Float.MAX_VALUE;
+        // Blurred for one cell more than the window on every side: whether a neighbour has coverage.
+        int wide = CELLS + 2;
+        float[] blurred = blur(shade, wide);
+        float[] coverage = new float[CELLS * CELLS];
+        float[] ground = new float[CELLS * CELLS];
+        Arrays.fill(ground, Float.NaN);
         for (int iz = 0; iz < CELLS; iz++) {
             for (int ix = 0; ix < CELLS; ix++) {
                 int i = iz * CELLS + ix;
-                float h = source.groundHeight(originX + ix * CELL + CELL / 2, originZ + iz * CELL + CELL / 2);
-                height[i] = h;
-                if (coverage[i] > 0f) {
-                    minGround = Math.min(minGround, h);
-                    maxGround = Math.max(maxGround, h);
-                }
+                coverage[i] = blurred[(iz + 1) * wide + ix + 1];
+                if (!anyAround(blurred, wide, ix + 1, iz + 1)) continue;
+                int fx = from == null ? -1 : ix + x - from.x(), fz = from == null ? -1 : iz + z - from.z();
+                float known = inside(fx, fz, CELLS) ? from.ground()[fz * CELLS + fx] : Float.NaN;
+                ground[i] = Float.isNaN(known) ? source.groundHeight(centre(x + ix), centre(z + iz)) : known;
             }
         }
-        return new Grid(originX, originZ, coverage, height, true, minGround, maxGround);
+        return new Grid(x, z, shade, coverage, ground);
     }
 
-    /** Box blur over BLUR_CELLS each way, clamped at the grid's edge. */
-    private static float[] blur(float[] in) {
-        float[] rows = new float[in.length];
-        float[] out = new float[in.length];
-        int span = 2 * BLUR_CELLS + 1;
-        for (int iz = 0; iz < CELLS; iz++) {
-            for (int ix = 0; ix < CELLS; ix++) {
-                float sum = 0f;
-                for (int d = -BLUR_CELLS; d <= BLUR_CELLS; d++) {
-                    sum += in[iz * CELLS + clamp(ix + d)];
-                }
-                rows[iz * CELLS + ix] = sum / span;
+    private static int centre(int cell) {
+        return cell * CELL + CELL / 2;
+    }
+
+    private static boolean inside(int x, int z, int side) {
+        return x >= 0 && z >= 0 && x < side && z < side;
+    }
+
+    private static boolean anyAround(float[] coverage, int side, int x, int z) {
+        for (int dz = -1; dz <= 1; dz++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                if (coverage[(z + dz) * side + x + dx] > 0f) return true;
             }
         }
-        for (int iz = 0; iz < CELLS; iz++) {
-            for (int ix = 0; ix < CELLS; ix++) {
-                float sum = 0f;
-                for (int d = -BLUR_CELLS; d <= BLUR_CELLS; d++) {
-                    sum += rows[clamp(iz + d) * CELLS + ix];
-                }
-                out[iz * CELLS + ix] = sum / span;
+        return false;
+    }
+
+    /** The share of Shade within BLUR_CELLS each way, for {@code side}² cells; {@code shade} reaches that much further. */
+    private static float[] blur(boolean[] shade, int side) {
+        int span = 2 * BLUR_CELLS + 1;
+        int[] rows = new int[KNOWN * side];
+        for (int iz = 0; iz < KNOWN; iz++) {
+            for (int ix = 0; ix < side; ix++) {
+                int sum = 0;
+                for (int d = 0; d < span; d++) sum += shade[iz * KNOWN + ix + d] ? 1 : 0;
+                rows[iz * side + ix] = sum;
+            }
+        }
+        float[] out = new float[side * side];
+        for (int iz = 0; iz < side; iz++) {
+            for (int ix = 0; ix < side; ix++) {
+                int sum = 0;
+                for (int d = 0; d < span; d++) sum += rows[(iz + d) * side + ix];
+                out[iz * side + ix] = sum / (float) (span * span);
             }
         }
         return out;
-    }
-
-    private static int clamp(int i) {
-        return Math.max(0, Math.min(CELLS - 1, i));
     }
 
     @Override

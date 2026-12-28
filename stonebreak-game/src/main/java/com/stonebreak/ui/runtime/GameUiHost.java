@@ -1134,7 +1134,7 @@ public final class GameUiHost {
         }
 
         @Override
-        public io.github.humbleui.skija.Typeface uiTypeface() {
+        public com.openmason.engine.ui.paint.Typeface uiTypeface() {
             com.stonebreak.rendering.Renderer r = Game.getRenderer();
             return r == null || r.getSkijaBackend() == null ? null : r.getSkijaBackend().getMinecraftTypeface();
         }

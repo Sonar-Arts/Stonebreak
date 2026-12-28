@@ -528,7 +528,6 @@ public final class FrameRenderer {
         if (debugOverlay == null || !debugOverlay.isVisible()) {
             return;
         }
-        debugOverlay.renderWireframes(renderer);
         if (renderer != null) {
             // All debug panels (left RAM/VRAM + right debug info) are one document.
             debugOverlay.renderResourcePanels(width(), height());

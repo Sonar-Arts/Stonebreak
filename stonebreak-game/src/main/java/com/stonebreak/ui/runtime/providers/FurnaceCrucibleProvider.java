@@ -7,7 +7,7 @@ import com.openmason.engine.ui.runtime.paint.UiPaintHost;
 import com.stonebreak.ui.UiWallClock;
 import com.stonebreak.ui.furnace.core.FurnaceLayout;
 import com.stonebreak.ui.furnace.renderers.CruciblePainter;
-import io.github.humbleui.skija.Canvas;
+import com.openmason.engine.ui.paint.Canvas;
 
 /**
  * The furnace crucible inside a document element (#298, ledger hard visual 9), drawn by the same

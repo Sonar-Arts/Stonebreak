@@ -6,7 +6,7 @@ import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
 import com.openmason.engine.ui.runtime.paint.UiPaintHost;
 import com.openmason.engine.ui.runtime.style.StyleValues;
-import io.github.humbleui.skija.Canvas;
+import com.openmason.engine.ui.paint.Canvas;
 
 import java.util.Map;
 

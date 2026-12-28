@@ -5,17 +5,16 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import com.openmason.engine.cenda.CendaKernels;
 import com.openmason.engine.entity.model.EntityAsset;
 import com.openmason.engine.format.omo.OMOReader;
-import com.openmason.engine.rendering.sprite.VoxelData;
+import com.openmason.engine.rendering.sprite.SpriteMeshOmo;
 import com.openmason.engine.rig.SocketSet;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.items.held.HeldGrip;
 import com.stonebreak.items.held.HeldGrips;
-import com.stonebreak.items.registry.ItemRegistry;
 import com.stonebreak.mobs.entities.combat.MobWeapon;
 import com.stonebreak.mobs.sbe.GameSbeAssets;
 import com.stonebreak.mobs.sbe.HostSockets;
 import com.stonebreak.rendering.player.items.ItemMeshes;
-import com.stonebreak.rendering.player.items.voxelization.SpriteVoxelizer;
+import com.stonebreak.rendering.player.items.FrozenSpriteVoxels;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.joml.Vector3f;
@@ -38,12 +37,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
- * Parity of the item-sprite front standard (2026-12-04): sprite meshes and voxelized sprites face -Z like every
+ * Parity of the item-sprite front standard (2026-12-04): sprite meshes face -Z like every
  * model - each is EXACTLY the old +Z-front layout turned half a turn about +Y ({@link #TURN}) - and the canonical
  * held frame turned with them, so every placement of a sprite item was re-authored to {@code old · TURN}. Nothing may
  * draw differently:
  * <ul>
- *   <li>meshes: every item mesh and voxelized sprite (positions, UVs, colours) equals the frozen old one turned;</li>
+ *   <li>meshes: every item mesh (positions, UVs) equals the frozen old one turned, and so do the cubes items were
+ *       once drawn as ({@link FrozenSpriteVoxels}: they stand for the picture the mesh shows);</li>
  *   <li>placements (player grips, item points, goblin weapon sockets, meat-rack hooks, campfire spots, arrows in
  *       flight): {@code placement_new · SPRITE_new · TURN == placement_old · SPRITE_old}, so every vertex lands
  *       where it did; item points (frames in the held frame) land where they did.</li>
@@ -104,19 +104,17 @@ class SpriteFrontParityTest {
         Matrix4f sprite = new Matrix4f(HeldItemFrames.SPRITE);
         Matrix4f m = new Matrix4f();
         for (ItemType type : ItemType.values()) {
-            if (!SpriteVoxelizer.isVoxelizable(type)) continue;
+            if (type.entry().isEmpty()) continue;
             List<String> states = new ArrayList<>();
             states.add(null);
-            String id = SpriteVoxelizer.sboItemId(type);
-            if (id != null) {
-                ItemRegistry.getInstance().get(id).ifPresent(e -> states.addAll(new java.util.TreeSet<>(e.stateNames())));
-            }
+            states.addAll(new java.util.TreeSet<>(type.entry().get().stateNames()));
             for (String state : states) {
                 String key = type.name() + (state == null ? "" : "#" + state);
                 byte[] mesh = ItemMeshes.meshBytes(type, state);
                 if (mesh != null && mesh.length > 0) out.put("mesh/" + key, meshHash(mesh, old));
-                var voxels = SpriteVoxelizer.voxelizeSpriteWithPalette(type, state);
-                if (voxels != null && voxels.isValid()) out.put("voxels/" + key, voxelHash(voxels.getVoxels(), old));
+                var voxels = FrozenSpriteVoxels.of(ItemMeshes.get(type, state).geometryFor(EntityAsset.DEFAULT_VARIANT)
+                        .materials().get(SpriteMeshOmo.MATERIAL_ID));
+                out.put("voxels/" + key, voxelHash(voxels, old));
             }
             HeldGrip grip = HeldGrips.of(type);
             com.stonebreak.items.held.HeldKind kind = com.stonebreak.items.held.HeldKind.of(type);
@@ -176,13 +174,13 @@ class SpriteFrontParityTest {
         return sha(sb.toString());
     }
 
-    private static String voxelHash(List<VoxelData> voxels, boolean turn) throws Exception {
+    private static String voxelHash(List<FrozenSpriteVoxels.Voxel> voxels, boolean turn) throws Exception {
         StringBuilder sb = new StringBuilder();
-        for (VoxelData d : voxels) {
-            Vector3f p = d.getPosition();
+        for (FrozenSpriteVoxels.Voxel d : voxels) {
+            Vector3f p = d.position();
             float x = turn ? -p.x : p.x, z = turn ? -p.z : p.z;
-            sb.append(n(x)).append(',').append(n(p.y)).append(',').append(n(z)).append('|').append(d.getOriginalRGBA())
-                    .append('|').append(d.getTextureX()).append(',').append(d.getTextureY()).append('\n');
+            sb.append(n(x)).append(',').append(n(p.y)).append(',').append(n(z)).append('|').append(d.argb())
+                    .append('|').append(d.x()).append(',').append(d.y()).append('\n');
         }
         return sha(sb.toString());
     }

@@ -19,14 +19,14 @@ import java.util.Set;
 
 /**
  * Draws what is cooking on campfires: each spot's food lies on its own stone of the ring and turns,
- * pixel by pixel, into what it cooks into ({@code VoxelizedSpriteRenderer.renderCookingSprite}).
+ * pixel by pixel, into what it cooks into ({@code ItemMeshes#cooking}).
  *
  * <p>A client holds no campfire registry — only the fire's state string, rewritten when food goes
  * on or comes off. That string carries each spot's progress when it was written; this renderer
  * notes when it last saw the string change and runs the cooking clock on from there, the same
  * fixed {@link CampfireState#COOK_SECONDS} the server cooks by.
  *
- * <p>Like the meat rack's food, the sprites go on the {@link SocketItemQueue} for the drop pass.
+ * <p>Like the meat rack's food, the items go on the {@link SocketItemQueue} for the drop pass.
  */
 final class CampfireFoodRenderer {
 

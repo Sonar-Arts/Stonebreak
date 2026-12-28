@@ -13,8 +13,8 @@ import com.stonebreak.ui.focusBattle.BattlePalette;
 import com.stonebreak.ui.focusBattle.BattleHudLayers;
 import com.openmason.engine.util.easing.EasingFunctions;
 import com.openmason.engine.util.easing.EasingType;
-import io.github.humbleui.skija.Canvas;
-import io.github.humbleui.skija.Font;
+import com.openmason.engine.ui.paint.Canvas;
+import com.openmason.engine.ui.paint.Font;
 import org.joml.Matrix4fc;
 
 import java.util.Locale;

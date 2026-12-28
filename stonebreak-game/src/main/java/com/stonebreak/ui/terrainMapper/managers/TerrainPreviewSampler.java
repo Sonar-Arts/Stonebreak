@@ -1,11 +1,10 @@
 package com.stonebreak.ui.terrainMapper.managers;
 
+import com.openmason.engine.ui.paint.PixelFormat;
 import com.stonebreak.ui.terrainMapper.visualization.NoiseVisualizer;
 import com.stonebreak.ui.terrainMapper.visualization.PreviewChannel;
 import com.stonebreak.ui.terrainMapper.visualization.PreviewSource;
-import io.github.humbleui.skija.ColorAlphaType;
-import io.github.humbleui.skija.Image;
-import io.github.humbleui.skija.ImageInfo;
+import com.openmason.engine.ui.paint.Image;
 
 import java.util.stream.IntStream;
 
@@ -134,12 +133,11 @@ public final class TerrainPreviewSampler {
     }
 
     private static Image buildImage(int[] argbPixels, int pixelCount, int width, int height) {
-        ImageInfo info = ImageInfo.makeN32(width, height, ColorAlphaType.OPAQUE);
         int rowBytes = width * 4;
-        // Skija's makeRasterFromBytes wants a tightly-sized array, so we can't
+        // makeRaster copies the array, which must be tightly sized, so we can't
         // reuse this across rebuilds. N32 is BGRA in native byte order;
         // visualizers always produce opaque pixels so OPAQUE alpha type skips
-        // premul conversion inside Skija.
+        // premul conversion.
         byte[] bytes = new byte[height * rowBytes];
         for (int i = 0, off = 0; i < pixelCount; i++, off += 4) {
             int argb = argbPixels[i];
@@ -149,6 +147,6 @@ public final class TerrainPreviewSampler {
             bytes[off + 3] = (byte) 0xFF;                   // A (opaque)
         }
         // Raster image, no GPU context involved — safe to build off the render thread.
-        return Image.makeRasterFromBytes(info, bytes, rowBytes);
+        return Image.makeRaster(width, height, PixelFormat.N32_OPAQUE, bytes, rowBytes);
     }
 }

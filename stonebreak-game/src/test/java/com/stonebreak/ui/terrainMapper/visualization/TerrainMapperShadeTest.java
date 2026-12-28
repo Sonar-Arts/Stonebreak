@@ -11,6 +11,7 @@ import com.stonebreak.world.generation.biomes.BiomeType;
 import com.stonebreak.world.generation.diffusion.TerrainTile;
 import com.stonebreak.world.generation.diffusion.TerrainTileSource;
 import com.stonebreak.world.generation.diffusion.biomes.ShadeOverlay;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -31,6 +32,7 @@ class TerrainMapperShadeTest {
 
     /** The Standard preview's biomes at 1:4: the native preview columns a new world's map reads. */
     @Test
+    @Tag("data")
     void theStandardPreviewShowsTheShadeWhereANewWorldGrowsIt() {
         assumeTrue(NativeTerrain.isAvailable() && NativeCubeGenerator.hasPreviewColumn(),
                 () -> "worldgen natives: " + NativeCubeGenerator.unavailableReason());
@@ -72,6 +74,7 @@ class TerrainMapperShadeTest {
     }
 
     @Test
+    @Tag("data")
     void theDaedalusOverviewShowsTheWorldsShadeWhenZoomedOut() {
         ShadeOverlay shade = DiffusionPreview.newWorldShade(SEED);
         assertTrue(shade.enabled(), "a new world has The Shade");

@@ -3,13 +3,13 @@ package com.stonebreak.ui.characterCreation.renderers;
 import com.openmason.engine.ui.masonry.MStyle;
 import com.openmason.engine.ui.masonry.textures.MTexture;
 import com.stonebreak.rendering.UI.masonryUI.textures.MTextureRegistry;
-import io.github.humbleui.skija.Canvas;
-import io.github.humbleui.skija.FilterTileMode;
-import io.github.humbleui.skija.Paint;
-import io.github.humbleui.skija.SamplingMode;
-import io.github.humbleui.skija.Shader;
-import io.github.humbleui.types.RRect;
-import io.github.humbleui.types.Rect;
+import com.openmason.engine.ui.paint.Canvas;
+import com.openmason.engine.ui.paint.FilterTileMode;
+import com.openmason.engine.ui.paint.Paint;
+import com.openmason.engine.ui.paint.SamplingMode;
+import com.openmason.engine.ui.paint.Shader;
+import com.openmason.engine.ui.paint.RRect;
+import com.openmason.engine.ui.paint.Rect;
 
 /**
  * The character creation left panel's wood: the recipe screen's {@code Elm_UI.sbt} repeated at 4x from the

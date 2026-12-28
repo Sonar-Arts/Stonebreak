@@ -108,13 +108,13 @@ class HudShakeCompositeFixtureTest {
             if (frame == 3) {
                 // The intro starts during this step: the slide runs from the previous reading.
                 view.phase = BattlePhase.INTRO;
-                ui.animator().play(null, ui.document().animations().get("slide-out"), k -> k, onBattle, null);
+                ui.animator().play(null, ui.document().animations().get("slide-out"), onBattle, null);
             }
             battleTime += DT;
             ui.clocks().set(BATTLE, battleTime); // C1, set by the host; the UI clock below is irrelevant
             if (frame == 5) {
                 events = List.of(new BattleEvent.DamageDealt(CombatantId.MONK, 30f, BattleEvent.DamageFlavor.NORMAL));
-                ui.animator().play(null, ui.document().animations().get("party-shake"), k -> k,
+                ui.animator().play(null, ui.document().animations().get("party-shake"),
                     onBattle.withComposite(composite), null);
             }
             animator.update(DT, view, menu, events);

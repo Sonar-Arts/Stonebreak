@@ -98,7 +98,6 @@ float volLightEntry(vec3 p, vec3 dir, int light) {
 #ifndef VOL_LIGHT_BAKE
 
 #include "/shaders/atmosphere/fog.glsl"
-#include "/shaders/world/ground_fog.glsl"
 
 uniform vec3 u_sunColor;        // the key light on the cirrus, the highest cloud (its warmth gates sunsetFalloff)
 // The key light by height (CloudSunlight): u_keyLutBottom..u_keyLutTop in
@@ -584,15 +583,15 @@ void volAfter(VolRay ray, VolHostRay host, inout VolGathered g) {
 }
 
 // Rain and snow below the cloud, between it and the eye. The scene behind is already fogged
-// along this whole stretch (terrain itself, the sky by precip_fog_sky.frag), and the composite
+// along this whole stretch (terrain itself, the sky by sky_fog.frag), and the composite
 // gives scene * T + light. So the cloud's light is dimmed by the fog in front, and the fog's own
 // light is added here for the share of the scene the cloud hides. Above the clouds there is no
 // fog (WeatherEffects), so the rain stays behind the cloud. The Shade's ground fog the same
-// way, so cloud seen from inside it is fogged like the sky around it (ground_fog_sky.frag).
+// way, so cloud seen from inside it is fogged like the sky around it.
 void volFinish(VolRay ray, VolHostRay host, inout VolGathered g) {
     vec4 fog = masonFogMedium(host.tFog);
     g.light = g.light * fog.a + fog.rgb * (1.0 - g.transmittance);
-    fog = groundFog(ray.origin, ray.dir, host.tFog);
+    fog = masonFogGround(ray.dir, host.tFog);
     g.light = g.light * fog.a + fog.rgb * (1.0 - g.transmittance);
 }
 

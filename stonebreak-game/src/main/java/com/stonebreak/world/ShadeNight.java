@@ -1,8 +1,8 @@
 package com.stonebreak.world;
 
 /**
- * How thick the Shade's night fog is, as a number gameplay can ask for. The ground fog is drawn by
- * the client ({@code GroundFog}), but whether it has rolled in is a matter of the sun alone, so the
+ * How thick the Shade's night fog is, as a number gameplay can ask for. The fog is drawn by
+ * the client ({@code ShadeFog}), but whether it has rolled in is a matter of the sun alone, so the
  * server's mobs and spawner read the same curve from the same clock and never disagree with what
  * the player sees.
  */

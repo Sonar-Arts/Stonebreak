@@ -9,6 +9,7 @@ import com.stonebreak.world.generation.TerrainGeneratorType;
 import com.stonebreak.world.generation.WorldFeatureVersion;
 import com.stonebreak.world.generation.features.VegetationGenerator.TreeKind;
 import com.stonebreak.world.generation.features.VegetationGenerator.TreeSample;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -46,6 +47,7 @@ class FastLodShadeTreesTest {
     }
 
     @Test
+    @Tag("data")
     void fineBandSamplesGrowDryOaksOnTheShadesGround() {
         assumeTrue(NativeTerrain.isAvailable(), () -> "worldgen natives: " + NativeCubeGenerator.unavailableReason());
         try (NativeTerrain t = world()) {
@@ -69,6 +71,7 @@ class FastLodShadeTreesTest {
     }
 
     @Test
+    @Tag("data")
     void coarseTreeSpotsCarryDryOaksThroughTheNodeFormat() {
         assumeTrue(NativeTerrain.isAvailable(), () -> "worldgen natives: " + NativeCubeGenerator.unavailableReason());
         try (NativeTerrain t = world()) {

@@ -1,11 +1,16 @@
 package com.stonebreak.core.dev;
 
 import com.openmason.engine.model.Facing;
+import com.openmason.engine.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.SboFacing;
+import com.stonebreak.blocks.campfire.CampfireState;
 import com.stonebreak.blocks.torch.TorchBlock;
 import com.stonebreak.blocks.torch.TorchState;
 import com.stonebreak.core.Game;
+import com.stonebreak.crafting.SmeltingRecipe;
+import com.stonebreak.items.ItemStack;
+import com.stonebreak.items.ItemType;
 import com.stonebreak.mobs.entities.EntityManager;
 import com.stonebreak.mobs.entities.EntityType;
 import com.stonebreak.network.MultiplayerSession;
@@ -14,17 +19,25 @@ import com.stonebreak.world.World;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.StringJoiner;
+import java.util.concurrent.CopyOnWriteArrayList;
+
 /**
  * A stage of blocks for {@link PerfBench}: {@code -Dstonebreak.perf.stage=<block>,<block>...:<across>x<deep>[:<spacing>
  * [:<below>]]} has the integrated server lay a stone floor {@code below} blocks (default 5) under the camera, starting
  * 3 blocks ahead of it, and stand {@code across x deep} blocks on it, {@code spacing} cells apart (default 2), going
  * through the list in turn. Blocks with a front face the camera; a chest and a furnace get their server records, so
- * they behave as placed ones. A name with an @ is a mob (@cow), spawned there. {@code wall} instead of a spacing stacks the grid as a solid wall 6 blocks ahead.
+ * they behave as placed ones; a campfire has food on every stone, a meat rack on every hook. A name with an @ is a mob (@cow), spawned there. {@code wall} instead of a spacing stacks the grid as a solid wall 6 blocks ahead.
  */
 final class PerfStage {
 
     private static final String SPEC = System.getProperty("stonebreak.perf.stage");
-    private static boolean asked;
+    private static boolean asked, stocked;
+    /** Campfires and meat racks, which get their food once the client has them. */
+    private static final List<BlockPos> larders = new CopyOnWriteArrayList<>();
+    private static volatile boolean laid;
     private static volatile boolean built = SPEC == null || SPEC.isBlank();
 
     private PerfStage() {
@@ -32,8 +45,16 @@ final class PerfStage {
 
     /** Asks the server for the stage once; true when it stands (or there is none). */
     static boolean build(World client) {
-        if (built || asked) return built;
+        if (built) return true;
         var server = MultiplayerSession.getServer();
+        if (laid && !stocked && larders.stream().allMatch(p -> client.getBlockAt(p.x(), p.y(), p.z()) != BlockType.AIR)) {
+            stocked = true;
+            server.executeOnTick(() -> {
+                larders.forEach(p -> stock(server.worldContext().world(), p));
+                built = true;
+            });
+        }
+        if (asked) return false;
         var player = Game.getPlayer();
         if (server == null || player == null) return false;
         Vector3d eye = new Vector3d(player.getCamera().getPosition());
@@ -43,7 +64,7 @@ final class PerfStage {
         server.executeOnTick(() -> {
             World world = server.worldContext().world();
             if (world != null) lay(world, server.worldContext().entityManager(), eye, front);
-            built = true;
+            laid = true;
         });
         return false;
     }
@@ -102,7 +123,9 @@ final class PerfStage {
             SimBlockEdits.set(world, x, y, z, type, TorchState.ground().toStateString());
             return;
         }
-        if (!SimBlockEdits.set(world, x, y, z, type)) {
+        // An animated block has its state from the start: that is how a client finds it.
+        String state = type == BlockType.CAMPFIRE ? new CampfireState(new BlockPos(x, y, z)).toStateString() : null;
+        if (!SimBlockEdits.set(world, x, y, z, type, state)) {
             System.err.println("[perf] stage cell " + x + "," + y + "," + z + " is not loaded");
             return;
         }
@@ -110,8 +133,43 @@ final class PerfStage {
         if (type == BlockType.FURNACE && world.getFurnaceRegistry() != null) {
             world.getFurnaceRegistry().onBlockPlaced(world, x, y, z, type);
         }
+        if (type == BlockType.CAMPFIRE || type == BlockType.MEAT_RACK) larders.add(new BlockPos(x, y, z));
         if (type == BlockType.CHEST || type == BlockType.FURNACE || type == BlockType.BEDROLL) {
             world.setBlockFacing(x, y, z, toCamera);
         }
+    }
+
+    private static void stock(World world, BlockPos at) {
+        if (world.getBlockAt(at.x(), at.y(), at.z()) == BlockType.CAMPFIRE) {
+            world.setBlockStateAt(at.x(), at.y(), at.z(), cookingState());
+            world.serverSinks().states().onServerStateChange(at.x(), at.y(), at.z());
+            return;
+        }
+        var racks = world.getMeatRackRegistry();
+        racks.onBlockPlaced(world, at.x(), at.y(), at.z());
+        for (ItemType food : foods()) racks.get(at).hang(new ItemStack(food, 1));
+        racks.persist(world, at);
+    }
+
+    /**
+     * A fire only its viewers know of: the server has no record of it, so nothing on it is ever done and hops off. Each
+     * stone's food began 4 seconds after the one before.
+     */
+    private static String cookingState() {
+        List<ItemType> foods = foods();
+        StringJoiner cook = new StringJoiner(",", CampfireState.PREFIX + "state=" + CampfireState.LIT + ";cook=", "");
+        for (int i = 0; i < CampfireState.SLOTS; i++) cook.add(foods.get(i % foods.size()).getId() + "@" + -4 * i);
+        return cook.toString();
+    }
+
+    /** What can be cooked and eaten. */
+    private static List<ItemType> foods() {
+        List<ItemType> foods = new ArrayList<>();
+        for (SmeltingRecipe recipe : Game.getInstance().getSmeltingManager().getAllRecipes()) {
+            for (ItemType type : ItemType.values()) {
+                if (type.isFood() && recipe.matches(new ItemStack(type, 1))) foods.add(type);
+            }
+        }
+        return foods;
     }
 }

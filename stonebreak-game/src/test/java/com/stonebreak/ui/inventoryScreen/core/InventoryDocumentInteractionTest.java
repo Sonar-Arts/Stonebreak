@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-import com.openmason.engine.ui.cenda.CendaLua;
+import com.openmason.engine.ui.paint.MasonPaint;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.ui.fidelity.UiRaster;
@@ -108,9 +108,9 @@ class InventoryDocumentInteractionTest {
 
     @Test
     void theDocumentAndTheLegacyScreenReachTheSameStateAfterEveryStep() throws Exception {
-        if (!CendaLua.isAvailable()) {
-            assumeTrue(Boolean.getBoolean("ui.script.allowMissingNative"), "Cenda Lua host unavailable");
-            throw new AssertionError("Cenda Lua host unavailable (the Open Mason engine-core jar has no Cenda library for this platform: scripts/openmason-local.sh)");
+        if (!MasonPaint.isAvailable()) {
+            assumeTrue(Boolean.getBoolean("ui.script.allowMissingNative"), "the native UI library is not built");
+            throw new AssertionError("the native UI library is not built (the Open Mason engine-core jar has no Cenda library for this platform: scripts/openmason-local.sh)");
         }
         InventoryFixtures.Player3 legacyPlayer = player();
         InventoryInputManager legacy = InventoryFixtures.input(legacyPlayer);
@@ -160,7 +160,7 @@ class InventoryDocumentInteractionTest {
 
     @Test
     void tabsActOnlyOnAPlainLeftPress() throws Exception {
-        assumeTrue(CendaLua.isAvailable(), "Cenda Lua host unavailable");
+        assumeTrue(MasonPaint.isAvailable(), "the native UI library is not built");
         try (DocumentInventoryCapture.Stage doc = new DocumentInventoryCapture.Stage(
                 GameUiDocuments.readScreen(InventoryScreen.DOCUMENT_ID), W, H, 1f, player())) {
             String before = state(doc.player, doc.input);
@@ -183,7 +183,7 @@ class InventoryDocumentInteractionTest {
     /** The merged Character tab: the attribute arrows run the progression rules, and never a slot press. */
     @Test
     void theAttributeArrowsSpendAndReturnPoints() throws Exception {
-        assumeTrue(CendaLua.isAvailable(), "Cenda Lua host unavailable");
+        assumeTrue(MasonPaint.isAvailable(), "the native UI library is not built");
         try (DocumentInventoryCapture.Stage doc = new DocumentInventoryCapture.Stage(
                 GameUiDocuments.readScreen(InventoryScreen.DOCUMENT_ID), W, H, 1f, player())) {
             String before = state(doc.player, doc.input);

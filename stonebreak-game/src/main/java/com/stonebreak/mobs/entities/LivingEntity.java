@@ -432,6 +432,13 @@ public abstract class LivingEntity extends Entity {
     public float renderLift() { return 0f; }
 
     /**
+     * How far past its collision box the model may reach in any pose, in blocks: room for heads, tails and swinging arms.
+     * What culls the model by a sphere (shadow casters) adds it to the box; {@code ShadowCasterSphereTest} holds every
+     * mob's clips to it.
+     */
+    public float limbReach() { return 1f; }
+
+    /**
      * The tallest rise this entity walks straight up without jumping, in blocks: half a block for
      * anything with feet. Collision, route planning and the obstacle hop all read it, so a mob
      * that glides up whole blocks never stops to jump at one.

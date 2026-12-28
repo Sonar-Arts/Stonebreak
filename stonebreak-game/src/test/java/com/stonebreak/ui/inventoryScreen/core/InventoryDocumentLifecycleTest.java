@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.mockito.Mockito.mock;
 
-import com.openmason.engine.ui.cenda.CendaLua;
+import com.openmason.engine.ui.paint.MasonPaint;
 import com.openmason.engine.format.omui.UiValue;
 import com.openmason.engine.format.sbui.SbuiArchive;
 import com.openmason.engine.ui.data.CallSite;
@@ -49,9 +49,9 @@ class InventoryDocumentLifecycleTest {
 
     @Test
     void reopeningReleasesEverythingAndLateActionsAreRefused() throws Exception {
-        if (!CendaLua.isAvailable()) {
-            assumeTrue(Boolean.getBoolean("ui.script.allowMissingNative"), "Cenda Lua host unavailable");
-            throw new AssertionError("Cenda Lua host unavailable (the Open Mason engine-core jar has no Cenda library for this platform: scripts/openmason-local.sh)");
+        if (!MasonPaint.isAvailable()) {
+            assumeTrue(Boolean.getBoolean("ui.script.allowMissingNative"), "the native UI library is not built");
+            throw new AssertionError("the native UI library is not built (the Open Mason engine-core jar has no Cenda library for this platform: scripts/openmason-local.sh)");
         }
         SbuiArchive sbui = GameUiDocuments.readScreen(InventoryScreen.DOCUMENT_ID);
         InventoryFixtures.Player3 player = InventoryFixtures.player("stocked");

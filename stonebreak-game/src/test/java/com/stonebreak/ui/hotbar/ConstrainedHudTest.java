@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.openmason.engine.ui.cenda.CendaLua;
+import com.openmason.engine.ui.paint.MasonPaint;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
 import com.stonebreak.player.combat.ConstrainedGuard;
@@ -31,7 +31,7 @@ class ConstrainedHudTest {
 
     @BeforeEach
     void theLuaHostIsThere() {
-        assumeTrue(CendaLua.isAvailable(), "Cenda Lua host unavailable");
+        assumeTrue(MasonPaint.isAvailable(), "the native UI library is not built");
         when(fixture.player().getRiding()).thenReturn(riding);
         when(fixture.player().getConstrained()).thenReturn(guard);
     }

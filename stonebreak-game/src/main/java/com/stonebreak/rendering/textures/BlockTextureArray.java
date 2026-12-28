@@ -1,619 +1,223 @@
 package com.stonebreak.rendering.textures;
 
-import com.openmason.engine.diagnostics.GpuMemoryTracker;
 import com.openmason.engine.format.mesh.ParsedFaceMapping;
 import com.openmason.engine.format.mesh.ParsedMaterialData;
 import com.openmason.engine.format.omo.OMOReader;
-import com.stonebreak.format.sbo.SBOParseResult;
 import com.openmason.engine.voxel.stamp.render.StampFaceConventions;
+import com.openmason.engine.voxel.tiles.BlockTiles;
 import com.stonebreak.blocks.BlockType;
+import com.stonebreak.format.sbo.SBOParseResult;
 import com.stonebreak.rendering.sbo.SBOBlockBridge;
-import com.stonebreak.rendering.sbo.SBOTextureExtractor;
-import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL12;
-import org.lwjgl.opengl.GL14;
-import org.lwjgl.opengl.GL15;
-import org.lwjgl.opengl.GL21;
 import org.lwjgl.opengl.GL30;
-import org.lwjgl.opengl.GL46;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.awt.image.BufferedImage;
-import java.nio.ByteBuffer;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
-import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * SBO-driven block texture array.
+ * The texture array blocks are drawn from: which of an SBO's materials each block face shows, and the tiles that come
+ * from no SBO. Decoding, sharing equal tiles, the GL texture and the layer table are the engine's {@link BlockTiles}.
  *
- * <p>Replaces the legacy {@code TextureAtlas} for block rendering. Instead of
- * packing every block face into one 2D texture (which causes mip bleeding
- * across tile gutters), this builds a {@code GL_TEXTURE_2D_ARRAY} where each
- * layer is one self-contained 16x16 texture. Block faces select a layer via a
- * per-vertex layer-index attribute; tile-local UVs stay in [0,1].
- *
- * <p>Layers are sourced entirely from SBO files at startup. Identical face
- * textures are de-duplicated by decoded-pixel content, so a uniform block
- * collapses its six faces to a single layer.
- *
- * <p>{@code WATER} is the one non-SBO block: it keeps a dedicated STATIC layer
- * (excluded from de-duplication) used only by UI block icons and FastLOD
- * distant sea sheets — in-world water renders through the dedicated
- * WaterRenderer with a fully procedural shader. Layer 0 is a magenta error
- * texture for unresolved faces.
+ * <p>A layer is one {@value #TILE}x{@value #TILE} tile, so a face's UVs run 0..1 and nothing bleeds between tiles. Layer 0
+ * is the magenta error tile. Water has a tile of its own for icons and distant sea; near water is drawn by the
+ * WaterRenderer.
  */
 public class BlockTextureArray {
 
     private static final Logger logger = LoggerFactory.getLogger(BlockTextureArray.class);
 
-    /** Edge length in pixels of every texture-array layer. */
+    /** Edge length in pixels of every layer. */
     public static final int TILE = 16;
-    private static final int TILE_PIXELS = TILE * TILE;
-    private static final int TILE_BYTES = TILE_PIXELS * 4;
 
-    private final int textureId;
-    private int layerCount;
-    private int errorLayer;
-    private int waterLayer;
-
-    /** Per-block 6-element face→layer table (MMS face order: top,bottom,N,S,E,W). */
-    private final Map<BlockType, int[]> blockFaceLayers = new IdentityHashMap<>();
-    /** Per-state face-layer overrides. {@code (blockType, stateName) → 6 layer indices}.
-     *  Missing entries fall back to {@link #blockFaceLayers}. */
-    private final Map<BlockType, Map<String, int[]>> stateBlockFaceLayers = new IdentityHashMap<>();
-    /**
-     * Per-block authored-face→layer table: a triangle's ORIGINAL authored face id
-     * (which can exceed the six MMS faces — a shaped model with 3D detail carries
-     * per-triangle authored ids past 5) → the layer of the material that face is
-     * mapped to. Interior geometry rides its own material's layer instead of
-     * borrowing the geometric MMS face's side texture. Missing entries fall back
-     * to {@link #blockFaceLayers}.
-     */
-    private final Map<BlockType, Map<Integer, Float>> authoredFaceLayers = new IdentityHashMap<>();
-    /** Per-state authored-face overrides. {@code (blockType, stateName) → authored-face → layer}. */
-    private final Map<BlockType, Map<String, Map<Integer, Float>>> stateAuthoredFaceLayers = new IdentityHashMap<>();
-
-    /** Decoded ARGB pixels of every layer, retained for UI icon creation. */
+    private final BlockTiles tiles = new BlockTiles(TILE);
 
     /**
-     * Builds the block texture array from all SBO-backed blocks.
+     * Builds the array and its GL texture. GL thread.
      *
-     * @param bridge the initialised SBO block bridge (may be {@code null} —
-     *               then every block resolves to the error layer)
+     * @param bridge the initialised SBO block bridge, or null: then every block has the error tile
      */
     public BlockTextureArray(SBOBlockBridge bridge) {
-        this.textureId = GL11.glGenTextures();
+        this(bridge, true);
+    }
+
+    /** @param texture false for the layer table alone, without GL */
+    BlockTextureArray(SBOBlockBridge bridge, boolean texture) {
         fill(bridge);
+        if (texture) tiles.commit();
+        else tiles.commitWithoutTexture();
+        logger.info("BlockTextureArray built: {} layers, GL id {}", tiles.layerCount(), tiles.texture());
     }
 
     /**
-     * Hot reload: fills the same GL texture from the blocks as they are now. GL thread.
+     * Hot reload: fills the same GL texture from the blocks as they are now. When it fails, the blocks stay as they were.
+     * GL thread.
      *
      * @return true when a block's face sits in another layer than before, so meshes made earlier are wrong
      */
     public boolean rebuild(SBOBlockBridge bridge) {
-        Map<BlockType, int[]> before = new IdentityHashMap<>(blockFaceLayers);
-        GpuMemoryTracker.getInstance().untrack(GpuMemoryTracker.Category.TEXTURE_ATLAS, trackedBytes());
-        blockFaceLayers.clear();
-        stateBlockFaceLayers.clear();
-        authoredFaceLayers.clear();
-        stateAuthoredFaceLayers.clear();
         fill(bridge);
-        for (Map.Entry<BlockType, int[]> e : before.entrySet()) {
-            if (!Arrays.equals(e.getValue(), blockFaceLayers.get(e.getKey()))) return true;
-        }
-        return false;
+        return tiles.commit();
     }
 
-    private long trackedBytes() {
-        return (long) layerCount * TILE_BYTES * 4L / 3L; // base + ~1/3 mipmaps
-    }
-
+    // Layers are numbered as they are first asked for: keep the order of these calls.
     private void fill(SBOBlockBridge bridge) {
-        SBOTextureExtractor extractor = new SBOTextureExtractor();
-
-        // Distinct layers accumulate here; index in this list == layer index.
-        List<int[]> layers = new ArrayList<>();
-        // Content de-duplication: pixel-hash → list of candidate layer indices.
-        Map<Integer, List<Integer>> dedup = new HashMap<>();
-
-        // Layer 0: magenta/black error texture.
-        this.errorLayer = layers.size();
-        layers.add(makeErrorTile());
-
-        // Resolve every block's six faces.
+        tiles.begin();
+        tiles.uniqueLayer(tiles.image(errorTile(), TILE, TILE)); // BlockTiles.MISSING_LAYER
         for (BlockType block : BlockType.values()) {
-            if (block == BlockType.AIR) {
-                continue;
-            }
-            int[] faceLayers = new int[6];
-            if (block == BlockType.WATER) {
-                Arrays.fill(faceLayers, -1); // patched to waterLayer below
-                blockFaceLayers.put(block, faceLayers);
-                continue;
-            }
-            FaceResolution resolution = resolveFaceImages(block, bridge, extractor, layers, dedup);
-            BufferedImage[] faces = resolution.faces();
-            for (int f = 0; f < 6; f++) {
-                int[] px = (faces[f] != null) ? toTile(faces[f]) : null;
-                if (px == null) {
-                    faceLayers[f] = errorLayer;
-                } else {
-                    faceLayers[f] = internLayer(px, layers, dedup);
-                }
-            }
-            blockFaceLayers.put(block, faceLayers);
-            // Authored-face layers: interior geometry's triangles ride their own
-            // material's layer (via the triangle's authored face id) — recorded
-            // here so state-aware emit picks them up.
-            if (!resolution.authoredFaceLayers().isEmpty()) {
-                authoredFaceLayers.put(block, resolution.authoredFaceLayers());
-                logger.info("Registered {} authored-face layer(s) for {}",
-                        resolution.authoredFaceLayers().size(), block.name());
-            }
-
-            // SBO 1.3+ state variants: for each named state (e.g. "Lit"), the
-            // variant carries its own materials list inside its embedded OMO.
-            // Resolve its faces with the variant's mappings and intern them as
-            // additional layers so state-aware emit can pick them up.
-            SBOParseResult sbo = (bridge != null) ? bridge.getSBODefinition(block) : null;
-            if (sbo != null && sbo.hasStates() && !sbo.stateOmoData().isEmpty()) {
-                Map<String, int[]> perStateLayers = new HashMap<>();
-                Map<String, Map<Integer, Float>> perStateAuthored = new HashMap<>();
-                for (Map.Entry<String, OMOReader.ReadResult> e : sbo.stateOmoData().entrySet()) {
-                    String stateName = e.getKey();
-                    OMOReader.ReadResult variant = e.getValue();
-                    if (variant == null) continue;
-                    FaceResolution variantResolution = resolveVariantFaceImages(variant, faces, layers, dedup);
-                    BufferedImage[] variantFaces = variantResolution.faces();
-                    int[] variantLayers = new int[6];
-                    boolean anyDifferent = false;
-                    for (int f = 0; f < 6; f++) {
-                        BufferedImage img = variantFaces[f];
-                        int[] px = (img != null) ? toTile(img) : null;
-                        if (px == null) {
-                            variantLayers[f] = faceLayers[f]; // fall back to base
-                        } else {
-                            int layer = internLayer(px, layers, dedup);
-                            variantLayers[f] = layer;
-                            if (layer != faceLayers[f]) anyDifferent = true;
-                        }
-                    }
-                    if (anyDifferent) {
-                        perStateLayers.put(stateName, variantLayers);
-                    }
-                    if (!variantResolution.authoredFaceLayers().isEmpty()) {
-                        perStateAuthored.put(stateName, variantResolution.authoredFaceLayers());
-                    }
-                }
-                if (!perStateLayers.isEmpty()) {
-                    stateBlockFaceLayers.put(block, perStateLayers);
-                    logger.info("Registered {} state-variant texture set(s) for {}",
-                            perStateLayers.size(), block.name());
-                }
-                if (!perStateAuthored.isEmpty()) {
-                    stateAuthoredFaceLayers.put(block, perStateAuthored);
-                }
+            SBOParseResult sbo = bridge == null ? null : bridge.getSBODefinition(block);
+            if (sbo == null || block == BlockType.AIR || block == BlockType.WATER) continue;
+            Map<Integer, Integer> images = images(block, sbo.materials());
+            addFaces(block, null, sbo.faceMappings(), images, defaultImage(sbo.faceMappings(), images));
+            for (Map.Entry<String, OMOReader.ReadResult> state : sbo.stateOmoData().entrySet()) {
+                OMOReader.ReadResult model = state.getValue();
+                if (model == null) continue;
+                // A side the state maps nothing to keeps the block's layer.
+                addFaces(block, state.getKey(), model.faceMappings(), images(block, model.materials()), BlockTiles.NONE);
             }
         }
-
-        // Dedicated mutable WATER layer (never de-duplicated).
-        this.waterLayer = layers.size();
-        layers.add(generateWaterTile(0.0f));
-        int[] waterFaces = blockFaceLayers.get(BlockType.WATER);
-        if (waterFaces != null) {
-            Arrays.fill(waterFaces, waterLayer);
-        }
-
-        this.layerCount = layers.size();
-
-        int maxLayers = GL11.glGetInteger(GL30.GL_MAX_ARRAY_TEXTURE_LAYERS);
-        if (layerCount > maxLayers) {
-            throw new IllegalStateException("BlockTextureArray needs " + layerCount
-                    + " layers but GL_MAX_ARRAY_TEXTURE_LAYERS is " + maxLayers);
-        }
-
-        uploadArray(layers);
-
-        GpuMemoryTracker.getInstance().track(GpuMemoryTracker.Category.TEXTURE_ATLAS, trackedBytes());
-
-        logger.info("BlockTextureArray built: {} layers (error={}, water={}), GL id {} (max layers {})",
-                layerCount, errorLayer, waterLayer, textureId, maxLayers);
+        int water = tiles.uniqueLayer(tiles.image(waterTile(), TILE, TILE));
+        tiles.faces(BlockType.WATER.getId(), null, new int[] {water, water, water, water, water, water});
     }
 
-    // ------------------------------------------------------------------
-    // Layer resolution
-    // ------------------------------------------------------------------
-
-    /** Per-block face resolution: the six MMS face images plus the authored-face→layer table. */
-    private record FaceResolution(BufferedImage[] faces, Map<Integer, Float> authoredFaceLayers) {}
-
-    /**
-     * Resolve the six face images of an SBO block, mirroring the per-face
-     * material lookup the legacy {@code SBOTextureIntegrator} performed — and
-     * record the authored-face→layer table for interior geometry: every face
-     * mapping past the six MMS faces (a shaped model's 3D detail) interns its
-     * mapped material as an additional layer so the detail triangles ride their
-     * own material instead of borrowing the block's side texture.
-     */
-    private FaceResolution resolveFaceImages(BlockType block, SBOBlockBridge bridge,
-                                             SBOTextureExtractor extractor,
-                                             List<int[]> layers, Map<Integer, List<Integer>> dedup) {
-        BufferedImage[] faces = new BufferedImage[6];
-        if (bridge == null || !bridge.isSBOBlock(block)) {
-            return new FaceResolution(faces, Map.of());
-        }
-        SBOParseResult sbo = bridge.getSBODefinition(block);
-        if (sbo == null) {
-            return new FaceResolution(faces, Map.of());
-        }
-
-        Map<Integer, BufferedImage> materialTextures = extractor.extractMaterialTexturesByMaterialId(sbo);
-        BufferedImage defaultTexture = extractor.extractDefaultTexture(sbo);
-
-        if (materialTextures.isEmpty() && defaultTexture == null) {
-            List<BufferedImage> flat = extractor.extractMaterialTextures(sbo);
-            if (!flat.isEmpty()) {
-                defaultTexture = flat.getFirst();
+    /** The images of a model's materials, by material id. */
+    private Map<Integer, Integer> images(BlockType block, List<ParsedMaterialData> materials) {
+        Map<Integer, Integer> images = new HashMap<>();
+        if (materials == null) return images;
+        for (ParsedMaterialData material : materials) {
+            byte[] png = material.texturePng();
+            if (png == null || png.length == 0) continue; // a tint without a texture
+            int image = tiles.image(png);
+            if (image == BlockTiles.NONE) {
+                logger.error("{}: the texture of material '{}' (id={}) cannot be read", block.name(), material.name(),
+                    material.materialId());
+            } else {
+                images.put(material.materialId(), image);
             }
         }
-        // Prefer a face-mapped material as the default for cross-plane blocks.
-        if (defaultTexture == null && !materialTextures.isEmpty()) {
-            for (ParsedFaceMapping mapping : sbo.faceMappings()) {
-                BufferedImage mapped = materialTextures.get(mapping.materialId());
-                if (mapped != null) {
-                    defaultTexture = mapped;
-                    break;
-                }
-            }
-            if (defaultTexture == null) {
-                defaultTexture = materialTextures.values().iterator().next();
-            }
-        }
+        return images;
+    }
 
-        Map<Integer, Integer> faceToMaterialId = new HashMap<>();
-        for (ParsedFaceMapping mapping : sbo.faceMappings()) {
-            faceToMaterialId.put(mapping.faceId(), mapping.materialId());
+    /** What a side without a material of its own shows: the first mapped material, as cross-plane blocks need. */
+    private static int defaultImage(List<ParsedFaceMapping> mappings, Map<Integer, Integer> images) {
+        for (ParsedFaceMapping mapping : mappings) {
+            Integer image = images.get(mapping.materialId());
+            if (image != null) return image;
         }
-
-        for (int mmsFace = 0; mmsFace < 6; mmsFace++) {
-            String faceName = StampFaceConventions.mmsToAtlasName(mmsFace);
-            int gmrFaceId = StampFaceConventions.atlasNameToGmr(faceName);
-            BufferedImage faceTexture = null;
-            if (gmrFaceId >= 0) {
-                Integer materialId = faceToMaterialId.get(gmrFaceId);
-                if (materialId != null) {
-                    faceTexture = materialTextures.get(materialId);
-                }
-            }
-            if (faceTexture == null) {
-                faceTexture = defaultTexture;
-            }
-            faces[mmsFace] = faceTexture;
-        }
-
-        // Authored-face→layer table: EVERY mapping (not just the six MMS faces)
-        // — a shaped model's detail faces carry authored ids past 5, each mapped
-        // to its own material. Materials without embedded PNG bytes (e.g. the
-        // cactus's black-tint thorn tints) are skipped — those faces fall back
-        // to the geometric MMS face's layer.
-        // Last mapping wins for a duplicated face id, exactly like faceToMaterialId
-        // above — the flush and interior halves of one face must agree.
-        Map<Integer, Float> authoredFaceLayers = new HashMap<>();
-        for (ParsedFaceMapping mapping : sbo.faceMappings()) {
-            BufferedImage mapped = materialTextures.get(mapping.materialId());
-            if (mapped == null) {
-                continue;
-            }
-            float layer = internLayer(toTile(mapped), layers, dedup);
-            authoredFaceLayers.put(mapping.faceId(), layer);
-        }
-        return new FaceResolution(faces, authoredFaceLayers);
+        return images.isEmpty() ? BlockTiles.NONE : images.values().iterator().next();
     }
 
     /**
-     * Resolve the six face images for an SBO state variant. The variant's
-     * embedded OMO carries its own materials list and faceMappings — we use
-     * those to look up per-face textures. Faces not remapped by the variant
-     * fall back to {@code baseFaces}.
+     * The layers of a model's faces. A shaped model's detail has face ids past the six sides, each with a material of its
+     * own; a face whose material has no texture (the cactus's thorn tints) shows the side it looks to.
      */
-    private FaceResolution resolveVariantFaceImages(OMOReader.ReadResult variant,
-                                                    BufferedImage[] baseFaces,
-                                                    List<int[]> layers, Map<Integer, List<Integer>> dedup) {
-        BufferedImage[] faces = new BufferedImage[6];
-
-        Map<Integer, BufferedImage> materialTextures = new HashMap<>();
-        if (variant.materials() != null) {
-            for (ParsedMaterialData mat : variant.materials()) {
-                byte[] png = mat.texturePng();
-                if (png == null || png.length == 0) continue;
-                try {
-                    BufferedImage img = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
-                    if (img != null) materialTextures.put(mat.materialId(), img);
-                } catch (java.io.IOException ignored) {
-                    // Skip undecodable material — variant face falls back to base.
-                }
-            }
+    private void addFaces(BlockType block, String state, List<ParsedFaceMapping> mappings, Map<Integer, Integer> images,
+                          int defaultImage) {
+        if (mappings == null) return;
+        Map<Integer, Integer> materialOf = new HashMap<>();
+        int[] faces = new int[mappings.size()], layers = new int[mappings.size()];
+        int count = 0;
+        for (ParsedFaceMapping mapping : mappings) {
+            materialOf.put(mapping.faceId(), mapping.materialId()); // the last mapping of a face counts
+            Integer image = images.get(mapping.materialId());
+            if (image == null) continue;
+            faces[count] = mapping.faceId();
+            layers[count++] = tiles.layer(image);
         }
+        tiles.authoredFaces(block.getId(), state, Arrays.copyOf(faces, count), Arrays.copyOf(layers, count));
 
-        Map<Integer, Integer> faceToMaterialId = new HashMap<>();
-        if (variant.faceMappings() != null) {
-            for (ParsedFaceMapping mapping : variant.faceMappings()) {
-                faceToMaterialId.put(mapping.faceId(), mapping.materialId());
-            }
+        int[] sides = new int[6];
+        for (int side = 0; side < 6; side++) {
+            int faceId = StampFaceConventions.atlasNameToGmr(StampFaceConventions.mmsToAtlasName(side));
+            int image = images.getOrDefault(materialOf.get(faceId), defaultImage);
+            sides[side] = image == BlockTiles.NONE ? BlockTiles.NONE : tiles.layer(image);
         }
-
-        for (int mmsFace = 0; mmsFace < 6; mmsFace++) {
-            String faceName = StampFaceConventions.mmsToAtlasName(mmsFace);
-            int gmrFaceId = StampFaceConventions.atlasNameToGmr(faceName);
-            BufferedImage faceTexture = null;
-            if (gmrFaceId >= 0) {
-                Integer materialId = faceToMaterialId.get(gmrFaceId);
-                if (materialId != null) {
-                    faceTexture = materialTextures.get(materialId);
-                }
-            }
-            if (faceTexture == null) {
-                faceTexture = baseFaces[mmsFace]; // variant didn't override this face
-            }
-            faces[mmsFace] = faceTexture;
-        }
-
-        // Authored-face→layer table for the variant's interior geometry, the
-        // same rule the base block records.
-        Map<Integer, Float> authoredFaceLayers = new HashMap<>();
-        if (variant.faceMappings() != null) {
-            for (ParsedFaceMapping mapping : variant.faceMappings()) {
-                BufferedImage mapped = materialTextures.get(mapping.materialId());
-                if (mapped == null) {
-                    continue;
-                }
-                float layer = internLayer(toTile(mapped), layers, dedup);
-                authoredFaceLayers.put(mapping.faceId(), layer);
-            }
-        }
-        return new FaceResolution(faces, authoredFaceLayers);
+        tiles.faces(block.getId(), state, sides);
     }
 
-    /** Intern a tile by pixel content, returning an existing or fresh layer index. */
-    private static int internLayer(int[] px, List<int[]> layers, Map<Integer, List<Integer>> dedup) {
-        int hash = Arrays.hashCode(px);
-        List<Integer> candidates = dedup.computeIfAbsent(hash, k -> new ArrayList<>());
-        for (int layer : candidates) {
-            if (Arrays.equals(layers.get(layer), px)) {
-                return layer;
-            }
-        }
-        int layer = layers.size();
-        layers.add(px);
-        candidates.add(layer);
-        return layer;
-    }
-
-    /** Decode a {@link BufferedImage} into a 16x16 ARGB int array, scaling if needed. */
-    private static int[] toTile(BufferedImage img) {
-        BufferedImage scaled = img;
-        if (img.getWidth() != TILE || img.getHeight() != TILE) {
-            scaled = new BufferedImage(TILE, TILE, BufferedImage.TYPE_INT_ARGB);
-            var g = scaled.createGraphics();
-            g.drawImage(img, 0, 0, TILE, TILE, null);
-            g.dispose();
-        }
-        int[] px = new int[TILE_PIXELS];
-        scaled.getRGB(0, 0, TILE, TILE, px, 0, TILE);
-        return px;
-    }
-
-    private static int[] makeErrorTile() {
-        int[] px = new int[TILE_PIXELS];
-        for (int y = 0; y < TILE; y++) {
-            for (int x = 0; x < TILE; x++) {
-                boolean magenta = ((x / 4) + (y / 4)) % 2 == 0;
-                px[y * TILE + x] = magenta ? 0xFFFF00FF : 0xFF000000;
-            }
-        }
-        return px;
-    }
-
-    // ------------------------------------------------------------------
-    // GPU upload
-    // ------------------------------------------------------------------
-
-    private void uploadArray(List<int[]> layers) {
-        GL11.glBindTexture(GL30.GL_TEXTURE_2D_ARRAY, textureId);
-
-        ByteBuffer data = BufferUtils.createByteBuffer(layers.size() * TILE_BYTES);
-        for (int[] layer : layers) {
-            putTile(data, layer);
-        }
-        data.flip();
-
-        // Hot reload uploads in the middle of a session, after UI code that may have left its own unpack layout.
-        GL15.glBindBuffer(GL21.GL_PIXEL_UNPACK_BUFFER, 0);
-        GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 4);
-        GL11.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, 0);
-        GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, 0);
-        GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, 0);
-        GL11.glPixelStorei(GL12.GL_UNPACK_IMAGE_HEIGHT, 0);
-        GL11.glPixelStorei(GL12.GL_UNPACK_SKIP_IMAGES, 0);
-        GL12.glTexImage3D(GL30.GL_TEXTURE_2D_ARRAY, 0, GL11.GL_RGBA8,
-                TILE, TILE, layers.size(), 0,
-                GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, data);
-
-        // Mipmaps + anisotropic filtering: crisp NEAREST magnification, smooth
-        // minification — distant terrain stops shimmering. REPEAT wrap lets
-        // greedy-merged faces tile their layer with UVs 0..w; each block face
-        // owns a full layer, so wrapping cannot bleed into other textures
-        // (that was only ever an atlas hazard), and NEAREST sampling keeps
-        // sub-[0,1] consumers (icons, drops, held items) pixel-identical.
-        GL30.glGenerateMipmap(GL30.GL_TEXTURE_2D_ARRAY);
-        GL11.glTexParameteri(GL30.GL_TEXTURE_2D_ARRAY, GL11.GL_TEXTURE_MIN_FILTER, GL14.GL_NEAREST_MIPMAP_LINEAR);
-        GL11.glTexParameteri(GL30.GL_TEXTURE_2D_ARRAY, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
-        GL11.glTexParameteri(GL30.GL_TEXTURE_2D_ARRAY, GL11.GL_TEXTURE_WRAP_S, GL11.GL_REPEAT);
-        GL11.glTexParameteri(GL30.GL_TEXTURE_2D_ARRAY, GL11.GL_TEXTURE_WRAP_T, GL11.GL_REPEAT);
-        try {
-            float maxAniso = GL11.glGetFloat(GL46.GL_MAX_TEXTURE_MAX_ANISOTROPY);
-            GL11.glTexParameterf(GL30.GL_TEXTURE_2D_ARRAY, GL46.GL_TEXTURE_MAX_ANISOTROPY,
-                    Math.min(8.0f, maxAniso));
-        } catch (Throwable t) {
-            logger.warn("Anisotropic filtering unavailable: {}", t.getMessage());
-        }
-
-        GL11.glBindTexture(GL30.GL_TEXTURE_2D_ARRAY, 0);
-    }
-
-    private static void putTile(ByteBuffer buf, int[] argb) {
-        for (int p : argb) {
-            buf.put((byte) ((p >> 16) & 0xFF)); // R
-            buf.put((byte) ((p >> 8) & 0xFF));  // G
-            buf.put((byte) (p & 0xFF));         // B
-            buf.put((byte) ((p >> 24) & 0xFF)); // A
-        }
-    }
-
-    // ------------------------------------------------------------------
-    // Public API
-    // ------------------------------------------------------------------
+    // ---- lookups: any thread -------------------------------------------------------------------------------------------
 
     /** Number of layers in the array. */
     public int getLayerCount() {
-        return layerCount;
+        return tiles.layerCount();
     }
 
     /** The GL texture, for passes that bind it themselves. */
     public int textureId() {
-        return textureId;
+        return tiles.texture();
     }
 
     /** Binds the texture array to the currently active texture unit. */
     public void bind() {
-        GL11.glBindTexture(GL30.GL_TEXTURE_2D_ARRAY, textureId);
+        GL11.glBindTexture(GL30.GL_TEXTURE_2D_ARRAY, tiles.texture());
     }
 
     /**
-     * Layer index for a block face.
+     * Layer of a block's side.
      *
-     * @param block the block type
-     * @param face  MMS face index (0=top,1=bottom,2=north,3=south,4=east,5=west)
+     * @param face MMS face index (0=top,1=bottom,2=north,3=south,4=east,5=west)
      */
     public int getBlockFaceLayer(BlockType block, int face) {
-        int[] faces = (block == null) ? null : blockFaceLayers.get(block);
-        if (faces == null || face < 0 || face >= 6) {
-            return errorLayer;
-        }
-        return faces[face];
+        return getBlockFaceLayer(block, null, face);
     }
 
-    /**
-     * Layer index for a block face with a named state-variant override.
-     * Falls back to the base block layer when no variant exists for this
-     * state, when the state name is null, or when the face index is invalid.
-     */
+    /** Layer of a block's side in a named state; one the state says nothing about has the block's. */
     public int getBlockFaceLayer(BlockType block, String stateName, int face) {
-        if (stateName != null && block != null) {
-            Map<String, int[]> byState = stateBlockFaceLayers.get(block);
-            if (byState != null) {
-                int[] variantFaces = byState.get(stateName);
-                if (variantFaces != null && face >= 0 && face < 6) {
-                    return variantFaces[face];
-                }
-            }
-        }
-        return getBlockFaceLayer(block, face);
+        return block == null ? BlockTiles.MISSING_LAYER : tiles.layerOf(block.getId(), stateName, face);
     }
 
     /**
-     * Layer index for a triangle's ORIGINAL authored face id (which can exceed
-     * the six MMS faces). Interior geometry rides its own material's layer;
-     * falls back to the geometric MMS face's layer when the authored face has
-     * no mapped material, when no state variant exists for this state, or when
-     * the arguments are invalid.
+     * Layer of a face by its authored id, which can exceed the six sides: its own material's, or when that has no
+     * texture the layer of {@code mmsFace}, the side it looks to.
      */
-    public float getBlockFaceLayerForAuthoredFace(BlockType block, String stateName,
-                                                   int authoredFaceId, int mmsFace) {
-        Map<Integer, Float> byFace = null;
-        if (stateName != null && block != null) {
-            Map<String, Map<Integer, Float>> byState = stateAuthoredFaceLayers.get(block);
-            if (byState != null) {
-                byFace = byState.get(stateName);
-            }
-        }
-        if (byFace == null && block != null) {
-            byFace = authoredFaceLayers.get(block);
-        }
-        if (byFace != null) {
-            Float layer = byFace.get(authoredFaceId);
-            if (layer != null) {
-                return layer;
-            }
-        }
-        return getBlockFaceLayer(block, stateName, mmsFace);
+    public float getBlockFaceLayerForAuthoredFace(BlockType block, String stateName, int authoredFaceId, int mmsFace) {
+        return block == null ? BlockTiles.MISSING_LAYER
+            : tiles.layerOfAuthored(block.getId(), stateName, authoredFaceId, mmsFace);
     }
 
-    /** Layer index of the magenta error texture. */
+    /** Layer of the magenta error tile. */
     public int getErrorLayer() {
-        return errorLayer;
+        return BlockTiles.MISSING_LAYER;
     }
 
-    // ------------------------------------------------------------------
-    // Water tile generation (ported from the legacy TextureAtlas)
-    // ------------------------------------------------------------------
-
-    private static int[] generateWaterTile(float time) {
-        ByteBuffer buf = BufferUtils.createByteBuffer(TILE_BYTES);
-        fillWaterBuffer(time, buf);
-        int[] px = new int[TILE_PIXELS];
-        buf.rewind();
-        for (int i = 0; i < TILE_PIXELS; i++) {
-            int r = buf.get() & 0xFF;
-            int g = buf.get() & 0xFF;
-            int b = buf.get() & 0xFF;
-            int a = buf.get() & 0xFF;
-            px[i] = (a << 24) | (r << 16) | (g << 8) | b;
-        }
-        return px;
+    /** A layer's R, G, B, A bytes, top row first. */
+    byte[] pixels(int layer) {
+        return tiles.pixels(layer);
     }
 
-    /** Fills an RGBA buffer with one animated, seamlessly-tiling water frame. */
-    private static void fillWaterBuffer(float time, ByteBuffer buffer) {
-        buffer.clear();
-        final float WAVE_SPEED = 1.5f;
-        final float WAVE_AMPLITUDE = 0.15f;
-        final float PI2 = (float) (Math.PI * 2.0);
-        final float f1 = PI2 * 2.0f;
-        final float f2 = PI2 * 4.0f;
-        final float f3 = PI2 * 8.0f;
+    // ---- tiles that come from no SBO -------------------------------------------------------------------------------------
 
-        for (int y = 0; y < TILE; y++) {
-            for (int x = 0; x < TILE; x++) {
-                float nx = x / (float) TILE;
-                float ny = y / (float) TILE;
-
-                float primary = (float) (Math.sin(nx * f1 + time * WAVE_SPEED)
-                        * Math.cos(ny * f1 * 0.8f + time * WAVE_SPEED * 0.9f));
-                float secondary = (float) (Math.sin(nx * f2 + ny * f1 * 1.5f + time * WAVE_SPEED * 2.0f) * 0.3f);
-                float tertiary = (float) (Math.sin(nx * f3 + time * 3.0f)
-                        * Math.cos(ny * f3 * 0.75f + time * 2.5f) * 0.1f);
-
-                float waveHeight = (primary + secondary + tertiary) * WAVE_AMPLITUDE;
-                float foam = Math.max(0, waveHeight * 2.0f);
-                float brightness = 0.8f + waveHeight * 0.5f;
-                float depth = 0.7f + waveHeight * 0.3f;
-                float caustic = (float) (Math.sin(nx * f3 * 1.5f + time * 2.0f)
-                        * Math.cos(ny * f3 * 1.2f + time * 1.8f) * 0.15f);
-
-                buffer.put((byte) (40 + foam * 60 + caustic * 10));
-                buffer.put((byte) (110 + depth * 40 + brightness * 20 + caustic * 15));
-                buffer.put((byte) (200 + depth * 30 + brightness * 15));
-                buffer.put((byte) (150 + waveHeight * 40 + foam * 30));
-            }
+    private static int[] errorTile() {
+        int[] argb = new int[TILE * TILE];
+        for (int i = 0; i < argb.length; i++) {
+            argb[i] = (i % TILE / 4 + i / TILE / 4) % 2 == 0 ? 0xFFFF00FF : 0xFF000000;
         }
-        buffer.flip();
+        return argb;
+    }
+
+    /** Waves that tile seamlessly. */
+    private static int[] waterTile() {
+        final float f1 = (float) (Math.PI * 2.0) * 2.0f, f2 = f1 * 2.0f, f3 = f2 * 2.0f;
+        int[] argb = new int[TILE * TILE];
+        for (int i = 0; i < argb.length; i++) {
+            float x = i % TILE / (float) TILE, y = i / TILE / (float) TILE;
+            float primary = (float) (Math.sin(x * f1) * Math.cos(y * f1 * 0.8f));
+            float secondary = (float) (Math.sin(x * f2 + y * f1 * 1.5f) * 0.3f);
+            float tertiary = (float) (Math.sin(x * f3) * Math.cos(y * f3 * 0.75f) * 0.1f);
+            float height = (primary + secondary + tertiary) * 0.15f;
+            float foam = Math.max(0, height * 2.0f);
+            float brightness = 0.8f + height * 0.5f;
+            float depth = 0.7f + height * 0.3f;
+            float caustic = (float) (Math.sin(x * f3 * 1.5f) * Math.cos(y * f3 * 1.2f) * 0.15f);
+            int r = (int) (40 + foam * 60 + caustic * 10);
+            int g = (int) (110 + depth * 40 + brightness * 20 + caustic * 15);
+            int b = (int) (200 + depth * 30 + brightness * 15);
+            int a = (int) (150 + height * 40 + foam * 30);
+            argb[i] = (a & 0xFF) << 24 | (r & 0xFF) << 16 | (g & 0xFF) << 8 | b & 0xFF;
+        }
+        return argb;
     }
 }

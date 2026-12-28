@@ -1,13 +1,11 @@
 package com.stonebreak.ui.focusBattle.intro;
 
-import io.github.humbleui.skija.Bitmap;
-import io.github.humbleui.skija.Canvas;
-import io.github.humbleui.skija.ColorAlphaType;
-import io.github.humbleui.skija.ColorType;
-import io.github.humbleui.skija.Image;
-import io.github.humbleui.skija.ImageInfo;
-import io.github.humbleui.skija.Paint;
-import io.github.humbleui.types.Rect;
+import com.openmason.engine.ui.paint.PixelFormat;
+import com.openmason.engine.ui.paint.MasonPaint;
+import com.openmason.engine.ui.paint.Canvas;
+import com.openmason.engine.ui.paint.Image;
+import com.openmason.engine.ui.paint.Paint;
+import com.openmason.engine.ui.paint.Rect;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -19,33 +17,29 @@ class EncounterSwirlTest {
 
     /** A still with four distinct quadrants, so any twist or zoom moves colour across the centre lines. */
     private static Image quadrants() {
-        try (Bitmap bitmap = new Bitmap()) {
-            bitmap.allocPixels(new ImageInfo(W, H, ColorType.RGBA_8888, ColorAlphaType.OPAQUE));
-            Canvas canvas = new Canvas(bitmap);
+        try (MasonPaint.Surface surface = MasonPaint.Surface.raster(W, H)) {
+            Canvas canvas = surface.canvas();
             int[] colors = {0xFFC02020, 0xFF20C020, 0xFF2020C0, 0xFFC0C020};
             for (int i = 0; i < 4; i++) {
                 try (Paint p = new Paint().setColor(colors[i])) {
                     canvas.drawRect(Rect.makeXYWH((i % 2) * W / 2f, (i / 2) * H / 2f, W / 2f, H / 2f), p);
                 }
             }
-            canvas.close();
-            return Image.makeRasterFromBitmap(bitmap.setImmutable());
+            return Image.makeRaster(W, H, PixelFormat.N32_OPAQUE, surface.readPixels(), W * 4L);
         }
     }
 
     private static int[] render(EncounterSwirl swirl) {
-        try (Bitmap bitmap = new Bitmap()) {
-            bitmap.allocPixels(ImageInfo.makeN32Premul(W, H));
-            Canvas canvas = new Canvas(bitmap);
+        try (MasonPaint.Surface surface = MasonPaint.Surface.raster(W, H)) {
+            Canvas canvas = surface.canvas();
             canvas.clear(0xFF101010);
             swirl.paint(canvas, W, H);
             int[] out = new int[W * H];
             for (int y = 0; y < H; y++) {
                 for (int x = 0; x < W; x++) {
-                    out[y * W + x] = bitmap.getColor(x, y);
+                    out[y * W + x] = surface.colorAt(x, y);
                 }
             }
-            canvas.close();
             return out;
         }
     }

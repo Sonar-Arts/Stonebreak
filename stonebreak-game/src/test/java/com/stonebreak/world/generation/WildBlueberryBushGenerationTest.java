@@ -8,6 +8,7 @@ import com.stonebreak.world.World;
 import com.stonebreak.world.generation.NativeCubeGenerator.TerrainScalePreset;
 import com.stonebreak.world.generation.biomes.BiomeType;
 import com.stonebreak.world.operations.WorldConfiguration;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -29,6 +30,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * system picks it up as its cube installs. Native-side coverage of every world kind (Standard, DaedalusTGM-Exp profile
  * with and without vegetation channels) is {@code native/tests/blueberry_test.cpp}. Needs libstonebreak_worldgen.
  */
+@Tag("data")
 class WildBlueberryBushGenerationTest {
 
     private static final long SEED = 12345L;

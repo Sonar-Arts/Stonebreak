@@ -1,7 +1,7 @@
 package com.stonebreak.ui.chat.emoji;
 
 import com.stonebreak.ui.UiWallClock;
-import io.github.humbleui.skija.Image;
+import com.openmason.engine.ui.paint.Image;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 

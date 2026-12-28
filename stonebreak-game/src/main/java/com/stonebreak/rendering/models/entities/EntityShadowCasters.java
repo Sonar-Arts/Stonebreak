@@ -20,6 +20,8 @@ import org.joml.Vector3d;
 final class EntityShadowCasters {
     /** How far past a cascade, horizontally, an entity still casts into it. */
     private static final float SUN_MARGIN = 8f;
+    /** How far past its box a hull reaches (bow, oars). */
+    private static final float HULL_ROOM = 1f;
     /** The local player's sphere: around the middle of the body, with room for the arms. */
     private static final float PLAYER_MIDDLE = 1f, PLAYER_RADIUS = 2f;
 
@@ -48,8 +50,8 @@ final class EntityShadowCasters {
                 if (poser == null) continue;
                 Vector3d p = entity.getPosition();
                 float height = entity.getHeight();
-                // Room for limbs beyond the collision box.
-                float radius = Math.max(height, Math.max(entity.getWidth(), entity.getLength())) + 1f;
+                float limbs = entity instanceof LivingEntity mob ? mob.limbReach() : HULL_ROOM;
+                float radius = Math.max(height, Math.max(entity.getWidth(), entity.getLength())) + limbs;
                 casters.add(entity, p.x, p.y + height * .5f, p.z, radius, SUN_MARGIN, ShadowPass.SUN | ShadowPass.POINT, poser);
             }
         }

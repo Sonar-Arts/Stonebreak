@@ -3,10 +3,8 @@ package com.stonebreak.rendering.UI.backend.skija;
 import com.openmason.engine.ui.rendering.GpuMasonryBackend;
 import com.openmason.engine.ui.rendering.UiRenderTarget;
 import com.stonebreak.rendering.UI.backend.UIBackend;
-import io.github.humbleui.skija.Canvas;
-import io.github.humbleui.skija.Data;
-import io.github.humbleui.skija.FontMgr;
-import io.github.humbleui.skija.Typeface;
+import com.openmason.engine.ui.paint.Canvas;
+import com.openmason.engine.ui.paint.Typeface;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -38,7 +36,7 @@ public class SkijaUIBackend extends GpuMasonryBackend implements UIBackend {
                 return null;
             }
             byte[] bytes = in.readAllBytes();
-            return FontMgr.getDefault().makeFromData(Data.makeFromBytes(bytes));
+            return Typeface.makeFromData(bytes);
         } catch (IOException e) {
             System.err.println("[Skija] Failed to load typeface: " + e.getMessage());
             return null;

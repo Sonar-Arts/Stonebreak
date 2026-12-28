@@ -5,8 +5,7 @@ import com.stonebreak.items.ItemType;
 
 /**
  * What hangs on a socket: an authored model (hats, bandanas, earrings) or a held
- * item (weapons). Items are texture-only SBOs with no mesh of their own, so they
- * render through the voxelized-sprite path rather than the SBE model path.
+ * item (weapons), drawn as its item mesh.
  */
 public sealed interface AttachmentVisual {
 
@@ -17,7 +16,7 @@ public sealed interface AttachmentVisual {
         }
     }
 
-    /** A voxelized item; {@code state} selects an SBO state (the bow's draw frames), null for default. */
+    /** A sprite item; {@code state} selects an SBO state (the bow's draw frames), null for default. */
     record Item(ItemType type, String state) implements AttachmentVisual {
         public Item(ItemType type) {
             this(type, null);

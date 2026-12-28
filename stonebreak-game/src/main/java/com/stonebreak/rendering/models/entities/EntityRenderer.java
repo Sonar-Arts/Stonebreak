@@ -1,5 +1,7 @@
 package com.stonebreak.rendering.models.entities;
 
+import com.openmason.engine.rendering.debug.DebugDraw;
+import com.openmason.engine.rendering.debug.DebugStyle;
 import com.stonebreak.mobs.entities.Entity;
 import com.stonebreak.mobs.entities.EntityType;
 import org.joml.Matrix4f;
@@ -88,11 +90,6 @@ public class EntityRenderer {
      */
     public void setShadowMapRenderer(com.stonebreak.rendering.gameWorld.shadow.ShadowMapRenderer renderer) {
         sbeEntityRenderer.setShadowMapRenderer(renderer);
-    }
-
-    /** Wires the Shade's ground fog. Called by WorldRenderer once at construction. */
-    public void setGroundFog(com.stonebreak.rendering.gameWorld.fog.GroundFog fog) {
-        sbeEntityRenderer.setGroundFog(fog);
     }
 
     /**
@@ -254,9 +251,8 @@ public class EntityRenderer {
     /**
      * Draws a sprite item's generated mesh ({@link com.stonebreak.rendering.player.items.ItemMeshes}, SBO 1.13)
      * lit like any entity: by the world (sun/moon key light, the sky-light probe at {@code base}'s translation,
-     * torches, sun shadows) or, with {@code uiLighting}, by the UI preview rig. {@code base} is the render-space
-     * model matrix the voxelized sprite would be drawn under (its frame times the sprite transform), so the mesh
-     * lands exactly where the voxels did. Restores the GL program/texture/VAO it found; the caller re-binds its
+     * torches, sun shadows) or, with {@code uiLighting}, by the UI preview rig. {@code base} is its render-space
+     * model matrix (its frame times the sprite transform). Restores the GL program/texture/VAO it found; the caller re-binds its
      * own shader wrapper.
      *
      * @param cameraPos world camera position for underwater/weather fog, or null for none
@@ -266,6 +262,17 @@ public class EntityRenderer {
                                   Matrix4f viewMatrix, Matrix4f projectionMatrix,
                                   org.joml.Vector3dc cameraPos, boolean uiLighting) {
         return drawStaticAsset(asset, base, viewMatrix, projectionMatrix, cameraPos, uiLighting);
+    }
+
+    /**
+     * Draws food {@code cooked} (0 .. 1) of the way from raw to cooked
+     * ({@link com.stonebreak.rendering.player.items.ItemMeshes#cooking}), lit and placed as {@link #renderItemMesh} does.
+     */
+    public void renderCookingMesh(com.openmason.engine.entity.model.EntityAsset asset, float cooked, Matrix4f base,
+                                  Matrix4f viewMatrix, Matrix4f projectionMatrix, org.joml.Vector3dc cameraPos) {
+        if (!initialized || asset == null) return;
+        sbeEntityRenderer.renderTransition(asset, cooked, base, viewMatrix, projectionMatrix,
+                com.stonebreak.core.Game.getWorld(), cameraPos);
     }
 
     /** One rest-pose, default-variant draw of {@code asset} under {@code base} (item models and item meshes). */
@@ -366,36 +373,37 @@ public class EntityRenderer {
     }
 
     /**
-     * Draws a debug wireframe overlay of an entity's actual model.
+     * Adds the edges of an entity's actual model to {@code debug}'s shapes.
      *
-     * <p>Unlike a bounding box, this re-draws the model's own mesh through the
-     * same animated transform pipeline used by {@link #renderEntity}, so the
-     * overlay always tracks the rendered entity exactly. Supported for SBE-driven
-     * mobs and player-shaped bodies (remote players, decoys); other entity types are ignored.
-     *
-     * @param color RGBA line colour for the wireframe
+     * <p>Unlike a bounding box, these are the model's own mesh in the pose
+     * {@link #renderEntity} draws, so they track the rendered entity exactly.
+     * Supported for SBE-driven mobs and player-shaped bodies (remote players,
+     * decoys); other entity types are ignored.
      */
-    public void renderEntityWireframe(Entity entity, Matrix4f viewMatrix,
-                                      Matrix4f projectionMatrix, Vector4f color) {
+    public void wireframe(DebugDraw debug, Entity entity, DebugStyle style) {
         if (!initialized || !entity.isAlive()) return;
 
         // Same generic SBE-mob bindings (state, clip time, ground anchoring) as
         // renderEntity, so the wireframe tracks the rendered model exactly.
         if (SbeMobRenderer.handles(entity)) {
-            mobRenderer.renderWireframe((com.stonebreak.mobs.entities.LivingEntity) entity,
-                    viewMatrix, projectionMatrix, color);
+            mobRenderer.wireframe(debug, (com.stonebreak.mobs.entities.LivingEntity) entity, style);
             return;
         }
         // Player-shaped bodies: the very palette the figure and its shadow draw (#457).
         if (entity instanceof com.stonebreak.mobs.entities.RemotePlayer rp) {
             PosedPlayerBody body = PosedPlayerBody.of(rp);
             if (body != null) {
-                sbeEntityRenderer.renderWireframePosed(body.asset(),
+                sbeEntityRenderer.wireframePosed(debug, body.asset(),
                         com.openmason.engine.entity.model.EntityAsset.DEFAULT_VARIANT, body.palette(), body.base(),
-                        viewMatrix, projectionMatrix, color, body.appearance());
-                playerFigureRenderer.garments().renderWireframe(body, viewMatrix, projectionMatrix, color);
+                        body.appearance(), style);
+                playerFigureRenderer.garments().wireframe(debug, body, style);
             }
         }
+    }
+
+    /** Draws the frame's debug shapes, wire models included. */
+    public void drawDebug(DebugDraw debug, Matrix4f viewMatrix, Matrix4f projectionMatrix) {
+        if (initialized) sbeEntityRenderer.drawDebug(debug, viewMatrix, projectionMatrix);
     }
 
     /**

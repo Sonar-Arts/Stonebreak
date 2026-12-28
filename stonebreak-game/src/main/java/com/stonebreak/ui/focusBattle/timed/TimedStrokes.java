@@ -3,12 +3,12 @@ package com.stonebreak.ui.focusBattle.timed;
 import com.openmason.engine.ui.masonry.MColor;
 import com.openmason.engine.ui.masonry.MPainter;
 import com.openmason.engine.ui.masonry.MStyle;
-import io.github.humbleui.skija.Canvas;
-import io.github.humbleui.skija.Paint;
-import io.github.humbleui.skija.PaintMode;
-import io.github.humbleui.skija.PaintStrokeCap;
-import io.github.humbleui.skija.Path;
-import io.github.humbleui.skija.PathBuilder;
+import com.openmason.engine.ui.paint.Canvas;
+import com.openmason.engine.ui.paint.Paint;
+import com.openmason.engine.ui.paint.PaintMode;
+import com.openmason.engine.ui.paint.PaintStrokeCap;
+import com.openmason.engine.ui.paint.Path;
+import com.openmason.engine.ui.paint.PathBuilder;
 
 /**
  * The battle-specific line work of the timed-input overlays: reticle notches, burst rays, parry

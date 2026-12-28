@@ -5,6 +5,8 @@ import com.openmason.engine.entity.model.EntityAsset;
 import com.openmason.engine.entity.model.EntityGeometry;
 import com.openmason.engine.entity.model.EntityPart;
 import com.openmason.engine.rendering.RenderOrigin;
+import com.openmason.engine.rendering.debug.DebugDraw;
+import com.openmason.engine.rendering.debug.DebugStyle;
 import com.openmason.engine.rendering.model.draw.MaterialTextures;
 import com.openmason.engine.rendering.model.draw.ModelAppearance;
 import com.openmason.engine.rendering.model.draw.ModelDrawPlan;
@@ -21,12 +23,12 @@ import com.openmason.engine.rig.JointPalette;
 import com.openmason.engine.voxel.terrain.ShadowPass;
 import com.stonebreak.core.Game;
 import com.stonebreak.mobs.sbe.AnimState;
-import com.stonebreak.rendering.gameWorld.fog.GroundFog;
 import com.stonebreak.rendering.gameWorld.shadow.ShadowMapRenderer;
 import com.stonebreak.rendering.lighting.DynamicLights;
 import com.stonebreak.rendering.lighting.SceneLight;
 import com.stonebreak.world.World;
 import org.joml.Matrix4f;
+import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
@@ -53,7 +55,7 @@ import java.util.Set;
 public final class SbeEntityRenderer {
 
     private static final ModelShaderExtension SHADING = new ModelShaderExtension(
-            "#define MODEL_HOST_FINISH\n#define MASON_FOG_HOST_LAYER\n",
+            "#define MODEL_HOST_FINISH\n",
             ShaderResourceLoader.load("/shaders/world/model_host.glsl", p -> SbeEntityRenderer.class.getResourceAsStream(p)),
             ShadowMapRenderer.SHADOW_TEXTURE_UNIT);
     /** The key light of a scene without a time of day. */
@@ -68,14 +70,6 @@ public final class SbeEntityRenderer {
     /** Wires the cascaded-shadow state used when rendering entities in the world. */
     public void setShadowMapRenderer(ShadowMapRenderer renderer) {
         this.shadowMapRenderer = renderer;
-    }
-
-    /** The Shade's ground fog; null outside the world pipeline (UI previews). */
-    private GroundFog groundFog;
-
-    /** Wires the ground fog, so creatures in it fade as the terrain behind them does. */
-    public void setGroundFog(GroundFog fog) {
-        this.groundFog = fog;
     }
 
     /** True while UI previews draw; see {@link #setUiPreviewLighting}. */
@@ -199,7 +193,18 @@ public final class SbeEntityRenderer {
         EntityGeometry geometry = asset.geometryFor(variantName);
         SbePoseSolver.pose(geometry, asset, anim, baseMatrix, headYawDeg, headPitchDeg, overrides, palette);
         lit(model, geometry, palette, null, withClipWeights(model, geometry, asset, anim), baseMatrix, viewMatrix,
-                projectionMatrix, world, cameraPos);
+                projectionMatrix, world, cameraPos, ModelRenderer.Extras.PLAIN);
+    }
+
+    /** Draws one sprite {@code t} (0 .. 1) of the way into another: the model of an engine {@code SpriteTransition}. */
+    public void renderTransition(EntityAsset asset, float t, Matrix4f baseMatrix, Matrix4f viewMatrix, Matrix4f projectionMatrix,
+                                 World world, Vector3dc cameraPos) {
+        UploadedModel model = modelOf(asset, EntityAsset.DEFAULT_VARIANT);
+        if (model == null) return;
+        EntityGeometry geometry = asset.geometryFor(EntityAsset.DEFAULT_VARIANT);
+        SbePoseSolver.pose(geometry, asset, null, baseMatrix, 0f, 0f, null, palette);
+        lit(model, geometry, palette, null, null, baseMatrix, viewMatrix, projectionMatrix, world, cameraPos,
+                Math.clamp(t, 0f, 1f));
     }
 
     /**
@@ -212,18 +217,18 @@ public final class SbeEntityRenderer {
         UploadedModel model = posed == null ? null : modelOf(asset, variantName);
         if (model == null) return;
         lit(model, asset.geometryFor(variantName), posed, baseMatrix, appearance, baseMatrix, viewMatrix, projectionMatrix,
-                world, cameraPos);
+                world, cameraPos, ModelRenderer.Extras.PLAIN);
     }
 
     private void lit(UploadedModel model, EntityGeometry geometry, JointPalette pose, Matrix4f base,
                      ModelAppearance appearance, Matrix4f place, Matrix4f viewMatrix, Matrix4f projectionMatrix, World world,
-                     Vector3dc cameraPos) {
+                     Vector3dc cameraPos, float transition) {
         // The base matrix is in render space; the sky-light probe looks blocks up in the world.
         float skyLight = uiPreviewLighting ? 1f
                 : sampleEntityLight(world, RenderOrigin.toWorld(place.getTranslation(new Vector3f()), new org.joml.Vector3d()));
         models.drawLit(model.mesh(), model.plan(), model, pose, viewMatrix, projectionMatrix,
                 lighting(viewMatrix, cameraPos, skyLight), this::environment,
-                new ModelRenderer.Extras(base, appearance, look.perPart(geometry), look.isTranslucent()));
+                new ModelRenderer.Extras(base, appearance, look.perPart(geometry), look.isTranslucent(), transition));
     }
 
     /** The light of the draw: the world's at this moment, or the preview rig's. */
@@ -236,7 +241,7 @@ public final class SbeEntityRenderer {
                 cameraPos != null ? RenderOrigin.toRender(cameraPos, new Vector3f()) : NO_CAMERA, ModelLighting.DEFAULT_BASE_COLOR);
     }
 
-    /** The frame's torches, sun shadows and ground fog on the bound shader; a UI preview has none of them. */
+    /** The frame's torches and sun shadows on the bound shader; a UI preview has none of them. */
     private void environment(ShaderProgram shader) {
         if (uiPreviewLighting) {
             DynamicLights.applyNoneTo(shader);
@@ -247,11 +252,6 @@ public final class SbeEntityRenderer {
             ShadowUniforms.applyDisabled(shader, ShadowMapRenderer.SHADOW_TEXTURE_UNIT);
         } else {
             shadowMapRenderer.applyToShader(shader);
-        }
-        if (uiPreviewLighting || groundFog == null) {
-            GroundFog.applyDisabled(shader);
-        } else {
-            groundFog.applyTo(shader);
         }
         shader.setFloat("u_time", Game.getInstance() != null ? Game.getInstance().getTotalTimeElapsed() : 0f);
     }
@@ -392,7 +392,7 @@ public final class SbeEntityRenderer {
         else pass.addModel(caster, model.mesh(), ranges, palette, null, null);
     }
 
-    // ─── Flat colour and wireframe ───────────────────────────────────────────────────────────────────
+    // ─── Flat colour and debug shapes ───────────────────────────────────────────────────────────────────
 
     /**
      * Draws one model in one solid colour, by no light: an asset without textures yet. Geometry, animation and transforms
@@ -426,26 +426,34 @@ public final class SbeEntityRenderer {
         models.drawFlat(model.mesh(), model.plan(), posed, baseMatrix, viewMatrix, projectionMatrix, color, appearance);
     }
 
-    /** Debug wireframe at a double world position. */
-    public void renderWireframe(EntityAsset asset, String variantName, String stateName, float animationTime,
-                                Vector3dc position, float yawDegrees, Vector3f scale, Matrix4f viewMatrix,
-                                Matrix4f projectionMatrix, Vector4f color) {
+    /** The model's edges among {@code debug}'s shapes, at a double world position. */
+    public void wireframe(DebugDraw debug, EntityAsset asset, String variantName, String stateName, float animationTime,
+                          Vector3dc position, float yawDegrees, Vector3f scale, DebugStyle style) {
         UploadedModel model = modelOf(asset, variantName);
         if (model == null) return;
         EntityGeometry geometry = asset.geometryFor(variantName);
         AnimState anim = AnimState.single(stateName, animationTime);
         SbePoseSolver.pose(geometry, asset, anim, SbePoseSolver.baseMatrix(position, yawDegrees, scale), 0f, 0f, null, palette);
-        models.drawWireframe(model.mesh(), model.plan(), palette, viewMatrix, projectionMatrix, color,
-                withClipWeights(model, geometry, asset, anim));
+        models.wireframe(debug, model.mesh(), model.plan(), palette, null, renderOrigin(),
+                withClipWeights(model, geometry, asset, anim), style);
     }
 
-    /** {@link #renderWireframe} in a pose computed ahead, with the body's appearance (shape keys, hidden parts / groups). */
-    public void renderWireframePosed(EntityAsset asset, String variantName, JointPalette posed, Matrix4f base,
-                                     Matrix4f viewMatrix, Matrix4f projectionMatrix, Vector4f color,
-                                     ModelAppearance appearance) {
+    /** {@link #wireframe} in a pose computed ahead, with the body's appearance (shape keys, hidden parts / groups). */
+    public void wireframePosed(DebugDraw debug, EntityAsset asset, String variantName, JointPalette posed, Matrix4f base,
+                               ModelAppearance appearance, DebugStyle style) {
         UploadedModel model = posed == null ? null : modelOf(asset, variantName);
         if (model == null) return;
-        models.drawWireframe(model.mesh(), model.plan(), posed, base, viewMatrix, projectionMatrix, color, appearance);
+        models.wireframe(debug, model.mesh(), model.plan(), posed, base, renderOrigin(), appearance, style);
+    }
+
+    /** What the poses here are relative to. */
+    private static Vector3d renderOrigin() {
+        return RenderOrigin.toWorld(new Vector3f(), new Vector3d());
+    }
+
+    /** Draws the frame's debug shapes, wire models included; the caller ends their frame. */
+    public void drawDebug(DebugDraw debug, Matrix4f viewMatrix, Matrix4f projectionMatrix) {
+        debug.draw(viewMatrix, projectionMatrix, renderOrigin(), models);
     }
 
     // ─── Cubes: what has no model ────────────────────────────────────────────────────────────────────

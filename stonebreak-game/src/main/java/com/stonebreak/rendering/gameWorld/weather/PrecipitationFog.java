@@ -4,7 +4,9 @@ import com.openmason.engine.rendering.postfx.FullscreenQuad;
 import com.openmason.engine.rendering.postfx.RenderTarget;
 import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.openmason.engine.rendering.shaders.ShaderResourceLoader;
+import com.stonebreak.rendering.gameWorld.fog.AtmosphereFog;
 import com.stonebreak.world.weather.CloudType;
+import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL30;
@@ -16,8 +18,8 @@ import static org.lwjgl.opengl.GL11.*;
  * thick as the rain or snow there ({@link WeatherEffects#extinction()}) and gone
  * above the clouds. It is the MEDIUM of the engine's fog model ({@code /shaders/atmosphere/fog.glsl}):
  * {@code AtmosphereFog} hands the engine its density, depth and colour once a frame, and terrain, water,
- * mobs and clouds take it from the fog block. {@link #renderSky} veils the sky, and {@link #sunVisibility}
- * tells the god rays how much sky shows through it.
+ * mobs and clouds take it from the fog block. {@link #renderSky} fogs the sky, the Shade's ground fog included, and
+ * {@link #sunVisibility} tells the god rays how much sky shows through it.
  *
  * <p>It used to hang under every distant raining cloud as a volume, but seen
  * from outside those shafts were hard-edged grey columns; the user had them
@@ -47,12 +49,13 @@ public final class PrecipitationFog {
     private float density;
     private final Vector3f color = new Vector3f();
     private final int[] viewport = new int[4];
+    private final Matrix4f invViewProj = new Matrix4f();
 
     public PrecipitationFog() {
         String vert = load("/shaders/postfx/fullscreen.vert");
         skyShader = new ShaderProgram();
         skyShader.createVertexShader(vert);
-        skyShader.createFragmentShader(load("/shaders/weather/precip_fog_sky.frag"));
+        skyShader.createFragmentShader(load("/shaders/weather/sky_fog.frag"));
         skyShader.link();
         visibilityShader = new ShaderProgram();
         visibilityShader.createVertexShader(vert);
@@ -84,6 +87,17 @@ public final class PrecipitationFog {
         effects.localFogColor(color);
     }
 
+    /** Hands the sky's fog the frame's fog block and the ground fog's map. */
+    public void attachFog(AtmosphereFog fog) {
+        fog.attach(skyShader);
+        fog.attach(visibilityShader);
+    }
+
+    /** Whether there is rain or snow fog this frame. */
+    public boolean enabled() {
+        return enabled;
+    }
+
     /** The fog's extinction per block round the camera this frame; 0 for none. */
     public float density() {
         return density;
@@ -94,27 +108,24 @@ public final class PrecipitationFog {
         return color;
     }
 
-    /** Fogs the sky just drawn: each pixel by its whole ray through the fog (the fog block's sky veil). */
-    public void renderSky() {
-        if (!enabled) return;
-        boolean depthTest = glIsEnabled(GL_DEPTH_TEST);
-        boolean blend = glIsEnabled(GL_BLEND);
-        boolean depthMask = glGetBoolean(GL_DEPTH_WRITEMASK);
-        int blendSrc = glGetInteger(GL_BLEND_SRC);
-        int blendDst = glGetInteger(GL_BLEND_DST);
-        glDisable(GL_DEPTH_TEST);
+    /**
+     * Fogs the sky: each pixel by its whole ray through the rain and snow and through the ground fog. Drawn after the
+     * land, at the far plane, so only the pixels it left open are shaded. From the frame graph's baseline GL state,
+     * which the graph restores after it.
+     */
+    public void renderSky(Matrix4f projection, Matrix4f view, Vector3f cameraRenderPos) {
         glDepthMask(false);
+        glDepthFunc(GL_LEQUAL);
+        glDepthRange(1.0, 1.0);
         glEnable(GL_BLEND);
         glBlendFunc(GL_ONE, GL_SRC_ALPHA);
-
         skyShader.bind();
+        skyShader.setMat4("u_invViewProj", invViewProj.set(projection).mul(view).invert());
+        skyShader.setVec3("u_camPos", cameraRenderPos);
         quad.draw();
         skyShader.unbind();
-
-        glBlendFunc(blendSrc, blendDst);
-        if (!blend) glDisable(GL_BLEND);
-        if (depthTest) glEnable(GL_DEPTH_TEST);
-        glDepthMask(depthMask);
+        glDepthRange(0.0, 1.0);
+        glDepthFunc(GL_LESS);
     }
 
     /**

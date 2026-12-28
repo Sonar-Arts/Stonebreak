@@ -12,7 +12,7 @@ import com.openmason.engine.ui.runtime.UiRect;
 import com.openmason.engine.ui.runtime.UiRuntimeContext;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.items.ItemType;
-import io.github.humbleui.types.Rect;
+import com.openmason.engine.ui.paint.Rect;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;

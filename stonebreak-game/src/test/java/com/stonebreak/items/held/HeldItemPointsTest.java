@@ -1,14 +1,13 @@
 package com.stonebreak.items.held;
 
 import com.openmason.engine.cenda.CendaKernels;
-import com.openmason.engine.rendering.sprite.VoxelData;
 import com.stonebreak.blocks.torch.TorchBlock;
 import com.stonebreak.items.Item;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.mobs.entities.RemotePlayer;
 import com.stonebreak.network.packet.player.PlayerStateFlags;
 import com.stonebreak.rendering.models.entities.HeldItemFrames;
-import com.stonebreak.rendering.player.items.voxelization.SpriteVoxelizer;
+import com.stonebreak.rendering.player.items.FrozenSpriteVoxels;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.joml.Vector3d;
@@ -36,8 +35,8 @@ class HeldItemPointsTest {
     static Vector3f legacyTip(ItemType type) {
         Vector3f best = null;
         Vector3f p = new Vector3f();
-        for (VoxelData voxel : SpriteVoxelizer.voxelizeSpriteWithPalette(type, null).getVoxels()) {
-            HeldItemFrames.SPRITE.transformPosition(voxel.getPosition(), p);
+        for (FrozenSpriteVoxels.Voxel voxel : FrozenSpriteVoxels.of(type)) {
+            HeldItemFrames.SPRITE.transformPosition(voxel.position(), p);
             if (best == null || p.y > best.y) best = new Vector3f(p);
         }
         return best;
@@ -47,9 +46,9 @@ class HeldItemPointsTest {
     static Vector3f legacyStaffHead() {
         Vector3f sum = new Vector3f();
         int count = 0;
-        for (VoxelData voxel : SpriteVoxelizer.voxelizeSpriteWithPalette(ItemType.STAFF, null).getVoxels()) {
-            if (voxel.getTextureY() < 5) {
-                sum.add(voxel.getPosition());
+        for (FrozenSpriteVoxels.Voxel voxel : FrozenSpriteVoxels.of(ItemType.STAFF)) {
+            if (voxel.y() < 5) {
+                sum.add(voxel.position());
                 count++;
             }
         }
@@ -78,10 +77,12 @@ class HeldItemPointsTest {
     }
 
     @Test
-    void aSpriteWithoutAnAuthoredTipGetsItsVoxelTip() {
+    void aSpriteWithoutAnAuthoredTipGetsItsFarthestPixel() {
         HeldGrip grip = HeldGrips.of(ItemType.SWORD);
         Map<String, Matrix4fc> points = HeldItemFrames.points(ItemType.SWORD, grip);
-        assertTrue(points.get(HeldItemFrames.TIP).getTranslation(new Vector3f()).equals(legacyTip(ItemType.SWORD), EPS));
+        Vector3f tip = legacyTip(ItemType.SWORD);
+        tip.z = 0; // in the middle of the blade: the cubes each stood a little further out than the one before
+        assertTrue(points.get(HeldItemFrames.TIP).getTranslation(new Vector3f()).equals(tip, EPS));
     }
 
     /** On a posed body a point = the held frame (posed socket x grip) x the point, as the old code computed it. */

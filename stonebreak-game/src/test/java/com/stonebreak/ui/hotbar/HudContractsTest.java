@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-import com.openmason.engine.ui.cenda.CendaLua;
+import com.openmason.engine.ui.paint.MasonPaint;
 import com.openmason.engine.format.omui.UiValue;
 import com.openmason.engine.ui.data.DataCell;
 import com.openmason.engine.ui.data.DataCollection;
@@ -31,7 +31,7 @@ class HudContractsTest {
 
     @Test
     void aSelectionMovesTheRingAndTheTooltipWithoutRebuildingSlots() throws Exception {
-        assumeTrue(CendaLua.isAvailable(), "Cenda Lua host unavailable");
+        assumeTrue(MasonPaint.isAvailable(), "the native UI library is not built");
         HudFixtures.Hud fixture = HudFixtures.hud("tip");
         try (DocumentHudCapture.Stage hud = new DocumentHudCapture.Stage(
                 GameUiDocuments.readScreen(DocumentHudCapture.ID), 1920, 1080, 1f, fixture)) {

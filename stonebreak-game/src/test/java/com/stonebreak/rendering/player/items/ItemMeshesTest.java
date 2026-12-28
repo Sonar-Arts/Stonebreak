@@ -81,11 +81,12 @@ class ItemMeshesTest {
     }
 
     @Test
-    void itemsWithoutAMeshDrawTheirSprite() {
+    void everyItemHasAMeshInEveryState() {
+        assumeTrue(CendaKernels.isAvailable(), "Cenda native kernels unavailable");
         for (ItemType type : ItemType.values()) {
-            if (ItemMeshes.meshBytes(type, null) == null) {
-                assertNull(ItemMeshes.get(type, null), type + " has no mesh");
-            }
+            assertDrawable(ItemMeshes.get(type, null));
+            assertNotNull(ItemMeshes.sprite(type), type + " shows its sprite");
+            for (String state : type.entry().orElseThrow().stateNames()) assertDrawable(ItemMeshes.get(type, state));
         }
         assertNull(ItemMeshes.get(null, null));
     }

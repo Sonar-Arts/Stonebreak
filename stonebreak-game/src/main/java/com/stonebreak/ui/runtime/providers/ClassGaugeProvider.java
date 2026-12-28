@@ -13,9 +13,9 @@ import com.stonebreak.rendering.UI.components.hotbar.MomentumGauge;
 import com.stonebreak.rendering.UI.components.hotbar.QuarryGauge;
 import com.stonebreak.rendering.UI.components.hotbar.RageGauge;
 import com.stonebreak.rendering.UI.components.hotbar.ResonanceGauge;
-import io.github.humbleui.skija.Canvas;
-import io.github.humbleui.skija.Font;
-import io.github.humbleui.skija.Typeface;
+import com.openmason.engine.ui.paint.Canvas;
+import com.openmason.engine.ui.paint.Font;
+import com.openmason.engine.ui.paint.Typeface;
 
 import java.util.List;
 import java.util.function.Supplier;

@@ -39,7 +39,6 @@ public class ChatCommandExecutor {
         registerCommand(new Test3DNearCommand());
         registerCommand(new Test3DFarCommand());
         registerCommand(new DiagnoseOpenALCommand());
-        registerCommand(new VoxelAdjCommand());
         registerCommand(new TimeSetCommand());
         registerCommand(new AttachCommand());
         registerCommand(new TeleportCommand());
@@ -72,7 +71,7 @@ public class ChatCommandExecutor {
     /**
      * Register a command under its name and each of its aliases
      */
-    private void registerCommand(ChatCommand command) {
+    public void registerCommand(ChatCommand command) {
         commands.put(command.getName().toLowerCase(), command);
         for (String alias : command.getAliases()) {
             commands.put(alias.toLowerCase(), command);

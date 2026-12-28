@@ -9,10 +9,10 @@ import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
 /**
- * Draws arrow projectiles as the arrow item's voxelized SBO sprite, pointed along the arrow's
+ * Draws arrow projectiles as the arrow item's mesh, pointed along the arrow's
  * flight path (pitch included, so it noses over as it arcs).
  *
- * <p>Voxelized items draw with the world shader in the drop pass, so the arrow is queued on the
+ * <p>Items draw in the drop pass, so the arrow is queued on the
  * {@link SocketItemQueue} like a mob's held item. In that socket frame the sprite lies in the XY
  * plane, one unit across, and the arrow sprite's top-left-to-bottom-right diagonal (head to
  * fletching) lands on the X axis with the head at -X. Two copies are queued, rolled 90° about the

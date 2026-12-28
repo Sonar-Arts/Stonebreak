@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-import com.openmason.engine.ui.cenda.CendaLua;
+import com.openmason.engine.ui.paint.MasonPaint;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
 import com.stonebreak.ui.runtime.GameUiDocuments;
@@ -30,7 +30,7 @@ class HudDocumentInputTest {
 
     @Test
     void noPointerOrKeyEventIsConsumed() throws Exception {
-        assumeTrue(CendaLua.isAvailable(), "Cenda Lua host unavailable");
+        assumeTrue(MasonPaint.isAvailable(), "the native UI library is not built");
         try (DocumentHudCapture.Stage hud = new DocumentHudCapture.Stage(
                 GameUiDocuments.readScreen(DocumentHudCapture.ID), W, H, 1f, HudFixtures.hud("tip"))) {
             var router = hud.view.input();
