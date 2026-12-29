@@ -2,15 +2,25 @@ package com.stonebreak.openmason;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.openmason.api.fx.FxExportInput;
+import com.openmason.api.fx.FxExportTarget;
 import com.openmason.api.target.GameTarget;
 import com.openmason.api.viewport.HeldItemProvider;
+import com.openmason.engine.rendering.particles.FxPresets;
+import com.openmason.engine.rendering.particles.FxSystem;
+import com.openmason.engine.rendering.particles.ParticleEffect;
+import com.openmason.engine.rendering.particles.omfx.OmfxCodec;
+import com.openmason.engine.rendering.particles.omfx.OmfxDocument;
 import com.openmason.main.systems.menus.mainHub.model.ProjectTemplate;
+import com.stonebreak.fx.sbfx.SbfxDocument;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.items.held.HeldKind;
+import com.stonebreak.openmason.fx.SbfxExport;
 import com.stonebreak.openmason.item.StonebreakHeldItems;
 import org.joml.Matrix4f;
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -21,9 +31,12 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
+import java.util.zip.ZipInputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -167,6 +180,46 @@ class StonebreakManifestTest {
         }
         assertTrue(differences.isEmpty(), String.join("\n", differences));
         assertTrue(compared >= 30, "compared " + compared + " held items");
+    }
+
+    @Test
+    void theFxContainerIsTheJavaOne() throws IOException {
+        JsonNode manifest = json("plugin.json");
+        assertEquals(1, manifest.at("/contributes/fxContainers").size());
+        JsonNode container = manifest.at("/contributes/fxContainers/0");
+        FxExportTarget java = SbfxExport.target();
+        assertEquals(java.id(), container.path("id").asText());
+        assertEquals(java.displayName(), container.path("title").asText());
+        assertEquals(java.fileType().displayName(), container.path("name").asText());
+        assertEquals(java.fileType().extension(), container.path("extension").asText());
+        assertEquals(java.gameTargetId(), container.path("target").asText());
+        assertEquals(java.fileType().save().subdir(), container.path("folder").asText());
+        assertEquals(SbfxExport.FOLDER, manifest.at("/contributes/gameTargets/0/folders").path(container.path("folder").asText()).asText());
+
+        // It has the fields of a file the game's own writer makes, in their order, and says the same in each that is always the same.
+        OmfxDocument fx = OmfxDocument.of(FxPresets.CAMPFIRE).withAuthor("somebody");
+        JsonNode written = null;
+        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(java.exporter().export(FxExportInput.prepare(fx))))) {
+            for (ZipEntry e; written == null && (e = zip.getNextEntry()) != null; ) {
+                if (e.getName().equals("manifest.json")) written = JSON.readTree(zip.readAllBytes());
+            }
+        }
+        assertNotNull(written);
+        Map<String, String> words = Map.of("$objectId", SbfxDocument.objectIdFor(fx.id()), "$id", fx.id(), "$author", fx.author(),
+                "$format", OmfxCodec.FORMAT, "$formatVersion", String.valueOf(OmfxCodec.VERSION),
+                "$checksum", written.path("checksum").asText());
+        List<String> wanted = new ArrayList<>(), described = new ArrayList<>();
+        written.properties().forEach(f -> wanted.add(f.getKey() + " " + f.getValue().asText()));
+        container.path("manifest").properties().forEach(f -> {
+            String value = f.getValue().asText();
+            described.add(f.getKey() + " " + words.getOrDefault(value, value));
+        });
+        assertEquals(wanted, described);
+
+        // Pictures must lie in it.
+        assertTrue(container.path("selfContained").asBoolean());
+        ParticleEffect outside = ParticleEffect.builder("outside").texture("elsewhere").build();
+        assertFalse(java.exporter().problems(FxExportInput.prepare(OmfxDocument.of(FxSystem.of(outside, 1)))).isEmpty());
     }
 
     @Test
