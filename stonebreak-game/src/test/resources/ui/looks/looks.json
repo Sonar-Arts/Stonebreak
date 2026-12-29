@@ -1,0 +1,3061 @@
+{
+  "backdrop": 4280299584,
+  "seconds": 12.34,
+  "millis": 1767225612340,
+  "sheets": {
+    "surfaces": {
+      "width": 720,
+      "height": 864,
+      "cases": [
+        {
+          "kind": "surface",
+          "name": "stonebreak:container",
+          "rect": [
+            12,
+            12,
+            88,
+            40
+          ],
+          "scale": 1
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:container",
+          "rect": [
+            124.4000015258789,
+            12.399999618530273,
+            132,
+            60
+          ],
+          "scale": 1.5
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:dirt",
+          "rect": [
+            280,
+            12,
+            88,
+            40
+          ],
+          "scale": 1
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:dirt",
+          "rect": [
+            392.3999938964844,
+            12.399999618530273,
+            132,
+            60
+          ],
+          "scale": 1.5
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:filter-bar",
+          "rect": [
+            548,
+            12,
+            88,
+            40
+          ],
+          "scale": 1
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:filter-bar",
+          "rect": [
+            12.399999618530273,
+            96.4000015258789,
+            132,
+            60
+          ],
+          "scale": 1.5
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:folder-tab",
+          "rect": [
+            168,
+            96,
+            88,
+            40
+          ],
+          "scale": 1
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:folder-tab",
+          "rect": [
+            280.3999938964844,
+            96.4000015258789,
+            132,
+            60
+          ],
+          "scale": 1.5
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:folder-tab-active",
+          "rect": [
+            436,
+            96,
+            88,
+            40
+          ],
+          "scale": 1
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:folder-tab-active",
+          "rect": [
+            548.4000244140625,
+            96.4000015258789,
+            132,
+            60
+          ],
+          "scale": 1.5
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:hotbar",
+          "rect": [
+            12,
+            180,
+            88,
+            40
+          ],
+          "scale": 1
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:hotbar",
+          "rect": [
+            124.4000015258789,
+            180.39999389648438,
+            132,
+            60
+          ],
+          "scale": 1.5
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:hud",
+          "rect": [
+            280,
+            180,
+            88,
+            40
+          ],
+          "scale": 1
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:hud",
+          "rect": [
+            392.3999938964844,
+            180.39999389648438,
+            132,
+            60
+          ],
+          "scale": 1.5
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:input-well",
+          "rect": [
+            548,
+            180,
+            88,
+            40
+          ],
+          "scale": 1
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:input-well",
+          "rect": [
+            12.399999618530273,
+            264.3999938964844,
+            132,
+            60
+          ],
+          "scale": 1.5
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:mini-button",
+          "rect": [
+            168,
+            264,
+            88,
+            40
+          ],
+          "scale": 1
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:mini-button",
+          "rect": [
+            280.3999938964844,
+            264.3999938964844,
+            132,
+            60
+          ],
+          "scale": 1.5
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:mini-button-disabled",
+          "rect": [
+            436,
+            264,
+            88,
+            40
+          ],
+          "scale": 1
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:mini-button-disabled",
+          "rect": [
+            548.4000244140625,
+            264.3999938964844,
+            132,
+            60
+          ],
+          "scale": 1.5
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:mini-button-hover",
+          "rect": [
+            12,
+            348,
+            88,
+            40
+          ],
+          "scale": 1
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:mini-button-hover",
+          "rect": [
+            124.4000015258789,
+            348.3999938964844,
+            132,
+            60
+          ],
+          "scale": 1.5
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:panel-deep",
+          "rect": [
+            280,
+            348,
+            88,
+            40
+          ],
+          "scale": 1
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:panel-deep",
+          "rect": [
+            392.3999938964844,
+            348.3999938964844,
+            132,
+            60
+          ],
+          "scale": 1.5
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:search-field",
+          "rect": [
+            548,
+            348,
+            88,
+            40
+          ],
+          "scale": 1
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:search-field",
+          "rect": [
+            12.399999618530273,
+            432.3999938964844,
+            132,
+            60
+          ],
+          "scale": 1.5
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:search-field-active",
+          "rect": [
+            168,
+            432,
+            88,
+            40
+          ],
+          "scale": 1
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:search-field-active",
+          "rect": [
+            280.3999938964844,
+            432.3999938964844,
+            132,
+            60
+          ],
+          "scale": 1.5
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:slot",
+          "rect": [
+            436,
+            432,
+            88,
+            40
+          ],
+          "scale": 1
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:slot",
+          "rect": [
+            548.4000244140625,
+            432.3999938964844,
+            132,
+            60
+          ],
+          "scale": 1.5
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:tab",
+          "rect": [
+            12,
+            516,
+            88,
+            40
+          ],
+          "scale": 1
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:tab",
+          "rect": [
+            124.4000015258789,
+            516.4000244140625,
+            132,
+            60
+          ],
+          "scale": 1.5
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:tab-active",
+          "rect": [
+            280,
+            516,
+            88,
+            40
+          ],
+          "scale": 1
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:tab-active",
+          "rect": [
+            392.3999938964844,
+            516.4000244140625,
+            132,
+            60
+          ],
+          "scale": 1.5
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:tab-dim",
+          "rect": [
+            548,
+            516,
+            88,
+            40
+          ],
+          "scale": 1
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:tab-dim",
+          "rect": [
+            12.399999618530273,
+            600.4000244140625,
+            132,
+            60
+          ],
+          "scale": 1.5
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:tab-disabled",
+          "rect": [
+            168,
+            600,
+            88,
+            40
+          ],
+          "scale": 1
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:tab-disabled",
+          "rect": [
+            280.3999938964844,
+            600.4000244140625,
+            132,
+            60
+          ],
+          "scale": 1.5
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:tab-hover",
+          "rect": [
+            436,
+            600,
+            88,
+            40
+          ],
+          "scale": 1
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:tab-hover",
+          "rect": [
+            548.4000244140625,
+            600.4000244140625,
+            132,
+            60
+          ],
+          "scale": 1.5
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:tip-strip",
+          "rect": [
+            12,
+            684,
+            88,
+            40
+          ],
+          "scale": 1
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:tip-strip",
+          "rect": [
+            124.4000015258789,
+            684.4000244140625,
+            132,
+            60
+          ],
+          "scale": 1.5
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:hotbar",
+          "rect": [
+            280,
+            684,
+            300,
+            48
+          ],
+          "scale": 1
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:hotbar",
+          "rect": [
+            12.399999618530273,
+            768.4000244140625,
+            450,
+            72
+          ],
+          "scale": 1.5
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:tab",
+          "rect": [
+            486,
+            768,
+            9,
+            7
+          ],
+          "scale": 1
+        },
+        {
+          "kind": "surface",
+          "name": "stonebreak:tab",
+          "rect": [
+            519.4000244140625,
+            768.4000244140625,
+            13.5,
+            10.5
+          ],
+          "scale": 1.5
+        },
+        {
+          "kind": "surface",
+          "name": "slot",
+          "rect": [
+            557,
+            768,
+            40,
+            40
+          ],
+          "scale": 1
+        },
+        {
+          "kind": "surface",
+          "name": "slot",
+          "rect": [
+            621.4000244140625,
+            768.4000244140625,
+            60,
+            60
+          ],
+          "scale": 1.5
+        }
+      ]
+    },
+    "symbols": {
+      "width": 720,
+      "height": 192,
+      "cases": [
+        {
+          "kind": "symbol",
+          "name": "stonebreak:crafting-arrow",
+          "rect": [
+            12,
+            12,
+            24,
+            24
+          ],
+          "scale": 1,
+          "color": 4294440946,
+          "shadow": 4279900698
+        },
+        {
+          "kind": "symbol",
+          "name": "stonebreak:crafting-arrow",
+          "rect": [
+            60.400001525878906,
+            12.399999618530273,
+            36,
+            36
+          ],
+          "scale": 1.5,
+          "color": 4294440946,
+          "shadow": 4279900698
+        },
+        {
+          "kind": "symbol",
+          "name": "stonebreak:crafting-arrow",
+          "rect": [
+            120,
+            12,
+            24,
+            24
+          ],
+          "scale": 1,
+          "color": 2160861730,
+          "shadow": 0
+        },
+        {
+          "kind": "symbol",
+          "name": "stonebreak:crafting-arrow",
+          "rect": [
+            168.39999389648438,
+            12.399999618530273,
+            36,
+            36
+          ],
+          "scale": 1.5,
+          "color": 2160861730,
+          "shadow": 0
+        },
+        {
+          "kind": "symbol",
+          "name": "stonebreak:crafting-arrow",
+          "rect": [
+            228,
+            12,
+            40,
+            18
+          ],
+          "scale": 1,
+          "color": 4294954069,
+          "shadow": 0
+        },
+        {
+          "kind": "symbol",
+          "name": "stonebreak:crafting-arrow",
+          "rect": [
+            292.3999938964844,
+            12.399999618530273,
+            60,
+            27
+          ],
+          "scale": 1.5,
+          "color": 4294954069,
+          "shadow": 0
+        },
+        {
+          "kind": "symbol",
+          "name": "stonebreak:heart",
+          "rect": [
+            376,
+            12,
+            24,
+            24
+          ],
+          "scale": 1,
+          "color": 4294440946,
+          "shadow": 4279900698
+        },
+        {
+          "kind": "symbol",
+          "name": "stonebreak:heart",
+          "rect": [
+            424.3999938964844,
+            12.399999618530273,
+            36,
+            36
+          ],
+          "scale": 1.5,
+          "color": 4294440946,
+          "shadow": 4279900698
+        },
+        {
+          "kind": "symbol",
+          "name": "stonebreak:heart",
+          "rect": [
+            484,
+            12,
+            24,
+            24
+          ],
+          "scale": 1,
+          "color": 2160861730,
+          "shadow": 0
+        },
+        {
+          "kind": "symbol",
+          "name": "stonebreak:heart",
+          "rect": [
+            532.4000244140625,
+            12.399999618530273,
+            36,
+            36
+          ],
+          "scale": 1.5,
+          "color": 2160861730,
+          "shadow": 0
+        },
+        {
+          "kind": "symbol",
+          "name": "stonebreak:heart",
+          "rect": [
+            592,
+            12,
+            40,
+            18
+          ],
+          "scale": 1,
+          "color": 4294954069,
+          "shadow": 0
+        },
+        {
+          "kind": "symbol",
+          "name": "stonebreak:heart",
+          "rect": [
+            12.399999618530273,
+            72.4000015258789,
+            60,
+            27
+          ],
+          "scale": 1.5,
+          "color": 4294954069,
+          "shadow": 0
+        },
+        {
+          "kind": "symbol",
+          "name": "stonebreak:nav-left",
+          "rect": [
+            96,
+            72,
+            24,
+            24
+          ],
+          "scale": 1,
+          "color": 4294440946,
+          "shadow": 4279900698
+        },
+        {
+          "kind": "symbol",
+          "name": "stonebreak:nav-left",
+          "rect": [
+            144.39999389648438,
+            72.4000015258789,
+            36,
+            36
+          ],
+          "scale": 1.5,
+          "color": 4294440946,
+          "shadow": 4279900698
+        },
+        {
+          "kind": "symbol",
+          "name": "stonebreak:nav-left",
+          "rect": [
+            204,
+            72,
+            24,
+            24
+          ],
+          "scale": 1,
+          "color": 2160861730,
+          "shadow": 0
+        },
+        {
+          "kind": "symbol",
+          "name": "stonebreak:nav-left",
+          "rect": [
+            252.39999389648438,
+            72.4000015258789,
+            36,
+            36
+          ],
+          "scale": 1.5,
+          "color": 2160861730,
+          "shadow": 0
+        },
+        {
+          "kind": "symbol",
+          "name": "stonebreak:nav-left",
+          "rect": [
+            312,
+            72,
+            40,
+            18
+          ],
+          "scale": 1,
+          "color": 4294954069,
+          "shadow": 0
+        },
+        {
+          "kind": "symbol",
+          "name": "stonebreak:nav-left",
+          "rect": [
+            376.3999938964844,
+            72.4000015258789,
+            60,
+            27
+          ],
+          "scale": 1.5,
+          "color": 4294954069,
+          "shadow": 0
+        },
+        {
+          "kind": "symbol",
+          "name": "stonebreak:nav-right",
+          "rect": [
+            460,
+            72,
+            24,
+            24
+          ],
+          "scale": 1,
+          "color": 4294440946,
+          "shadow": 4279900698
+        },
+        {
+          "kind": "symbol",
+          "name": "stonebreak:nav-right",
+          "rect": [
+            508.3999938964844,
+            72.4000015258789,
+            36,
+            36
+          ],
+          "scale": 1.5,
+          "color": 4294440946,
+          "shadow": 4279900698
+        },
+        {
+          "kind": "symbol",
+          "name": "stonebreak:nav-right",
+          "rect": [
+            568,
+            72,
+            24,
+            24
+          ],
+          "scale": 1,
+          "color": 2160861730,
+          "shadow": 0
+        },
+        {
+          "kind": "symbol",
+          "name": "stonebreak:nav-right",
+          "rect": [
+            616.4000244140625,
+            72.4000015258789,
+            36,
+            36
+          ],
+          "scale": 1.5,
+          "color": 2160861730,
+          "shadow": 0
+        },
+        {
+          "kind": "symbol",
+          "name": "stonebreak:nav-right",
+          "rect": [
+            12,
+            132,
+            40,
+            18
+          ],
+          "scale": 1,
+          "color": 4294954069,
+          "shadow": 0
+        },
+        {
+          "kind": "symbol",
+          "name": "stonebreak:nav-right",
+          "rect": [
+            76.4000015258789,
+            132.39999389648438,
+            60,
+            27
+          ],
+          "scale": 1.5,
+          "color": 4294954069,
+          "shadow": 0
+        },
+        {
+          "kind": "symbol",
+          "name": "stonebreak:smiley",
+          "rect": [
+            160,
+            132,
+            24,
+            24
+          ],
+          "scale": 1,
+          "color": 4294440946,
+          "shadow": 4279900698
+        },
+        {
+          "kind": "symbol",
+          "name": "stonebreak:smiley",
+          "rect": [
+            208.39999389648438,
+            132.39999389648438,
+            36,
+            36
+          ],
+          "scale": 1.5,
+          "color": 4294440946,
+          "shadow": 4279900698
+        },
+        {
+          "kind": "symbol",
+          "name": "stonebreak:smiley",
+          "rect": [
+            268,
+            132,
+            24,
+            24
+          ],
+          "scale": 1,
+          "color": 2160861730,
+          "shadow": 0
+        },
+        {
+          "kind": "symbol",
+          "name": "stonebreak:smiley",
+          "rect": [
+            316.3999938964844,
+            132.39999389648438,
+            36,
+            36
+          ],
+          "scale": 1.5,
+          "color": 2160861730,
+          "shadow": 0
+        },
+        {
+          "kind": "symbol",
+          "name": "stonebreak:smiley",
+          "rect": [
+            376,
+            132,
+            40,
+            18
+          ],
+          "scale": 1,
+          "color": 4294954069,
+          "shadow": 0
+        },
+        {
+          "kind": "symbol",
+          "name": "stonebreak:smiley",
+          "rect": [
+            440.3999938964844,
+            132.39999389648438,
+            60,
+            27
+          ],
+          "scale": 1.5,
+          "color": 4294954069,
+          "shadow": 0
+        }
+      ]
+    },
+    "widgets": {
+      "width": 720,
+      "height": 186,
+      "cases": [
+        {
+          "kind": "widget",
+          "name": "stonebreak:ItemSlot",
+          "rect": [
+            12,
+            12,
+            40,
+            40
+          ],
+          "scale": 1
+        },
+        {
+          "kind": "widget",
+          "name": "stonebreak:ItemSlot",
+          "rect": [
+            76.4000015258789,
+            12.399999618530273,
+            60,
+            60
+          ],
+          "scale": 1.5
+        },
+        {
+          "kind": "widget",
+          "name": "stonebreak:ItemSlot",
+          "rect": [
+            160,
+            12,
+            40,
+            40
+          ],
+          "scale": 1,
+          "states": [
+            "hover"
+          ]
+        },
+        {
+          "kind": "widget",
+          "name": "stonebreak:ItemSlot",
+          "rect": [
+            224.39999389648438,
+            12.399999618530273,
+            60,
+            60
+          ],
+          "scale": 1.5,
+          "states": [
+            "hover"
+          ]
+        },
+        {
+          "kind": "widget",
+          "name": "stonebreak:ItemSlot",
+          "rect": [
+            308,
+            12,
+            40,
+            40
+          ],
+          "scale": 1,
+          "props": {
+            "stack": {
+              "selected": true
+            }
+          }
+        },
+        {
+          "kind": "widget",
+          "name": "stonebreak:ItemSlot",
+          "rect": [
+            372.3999938964844,
+            12.399999618530273,
+            60,
+            60
+          ],
+          "scale": 1.5,
+          "props": {
+            "stack": {
+              "selected": true
+            }
+          }
+        },
+        {
+          "kind": "widget",
+          "name": "stonebreak:ItemSlot",
+          "rect": [
+            456,
+            12,
+            40,
+            40
+          ],
+          "scale": 1,
+          "props": {
+            "stack": {
+              "selected": true
+            }
+          },
+          "classes": [
+            "skinned"
+          ],
+          "states": [
+            "hover"
+          ]
+        },
+        {
+          "kind": "widget",
+          "name": "stonebreak:ItemSlot",
+          "rect": [
+            520.4000244140625,
+            12.399999618530273,
+            60,
+            60
+          ],
+          "scale": 1.5,
+          "props": {
+            "stack": {
+              "selected": true
+            }
+          },
+          "classes": [
+            "skinned"
+          ],
+          "states": [
+            "hover"
+          ]
+        },
+        {
+          "kind": "widget",
+          "name": "ItemSlot",
+          "rect": [
+            604,
+            12,
+            32,
+            44
+          ],
+          "scale": 1,
+          "props": {
+            "provider": "p"
+          },
+          "states": [
+            "hover"
+          ]
+        },
+        {
+          "kind": "widget",
+          "name": "ItemSlot",
+          "rect": [
+            12.399999618530273,
+            96.4000015258789,
+            48,
+            66
+          ],
+          "scale": 1.5,
+          "props": {
+            "provider": "p"
+          },
+          "states": [
+            "hover"
+          ]
+        }
+      ]
+    },
+    "providers": {
+      "width": 720,
+      "height": 4350,
+      "cases": [
+        {
+          "kind": "provider",
+          "name": "stonebreak:furnace-crucible",
+          "rect": [
+            12,
+            12,
+            200,
+            152
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "fuel": 0,
+              "progress": 1,
+              "cooking": true
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:furnace-crucible",
+          "rect": [
+            236.39999389648438,
+            12.399999618530273,
+            300,
+            228
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "fuel": 0,
+              "progress": 1,
+              "cooking": true
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:furnace-progress",
+          "rect": [
+            12,
+            264,
+            200,
+            152
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "fuel": 0,
+              "progress": 1,
+              "cooking": true
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:furnace-progress",
+          "rect": [
+            236.39999389648438,
+            264.3999938964844,
+            300,
+            228
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "fuel": 0,
+              "progress": 1,
+              "cooking": true
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:furnace-crucible",
+          "rect": [
+            12,
+            516,
+            200,
+            152
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "fuel": 0.12,
+              "progress": 0.88,
+              "cooking": true
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:furnace-crucible",
+          "rect": [
+            236.39999389648438,
+            516.4000244140625,
+            300,
+            228
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "fuel": 0.12,
+              "progress": 0.88,
+              "cooking": true
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:furnace-progress",
+          "rect": [
+            12,
+            768,
+            200,
+            152
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "fuel": 0.12,
+              "progress": 0.88,
+              "cooking": true
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:furnace-progress",
+          "rect": [
+            236.39999389648438,
+            768.4000244140625,
+            300,
+            228
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "fuel": 0.12,
+              "progress": 0.88,
+              "cooking": true
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:furnace-crucible",
+          "rect": [
+            12,
+            1020,
+            200,
+            152
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "fuel": 0.45,
+              "progress": 0.55,
+              "cooking": false
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:furnace-crucible",
+          "rect": [
+            236.39999389648438,
+            1020.4000244140625,
+            300,
+            228
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "fuel": 0.45,
+              "progress": 0.55,
+              "cooking": false
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:furnace-progress",
+          "rect": [
+            12,
+            1272,
+            200,
+            152
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "fuel": 0.45,
+              "progress": 0.55,
+              "cooking": false
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:furnace-progress",
+          "rect": [
+            236.39999389648438,
+            1272.4000244140625,
+            300,
+            228
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "fuel": 0.45,
+              "progress": 0.55,
+              "cooking": false
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:furnace-crucible",
+          "rect": [
+            12,
+            1524,
+            200,
+            152
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "fuel": 0.8,
+              "progress": 0.19999999999999996,
+              "cooking": false
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:furnace-crucible",
+          "rect": [
+            236.39999389648438,
+            1524.4000244140625,
+            300,
+            228
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "fuel": 0.8,
+              "progress": 0.19999999999999996,
+              "cooking": false
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:furnace-progress",
+          "rect": [
+            12,
+            1776,
+            200,
+            152
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "fuel": 0.8,
+              "progress": 0.19999999999999996,
+              "cooking": false
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:furnace-progress",
+          "rect": [
+            236.39999389648438,
+            1776.4000244140625,
+            300,
+            228
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "fuel": 0.8,
+              "progress": 0.19999999999999996,
+              "cooking": false
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:furnace-crucible",
+          "rect": [
+            12,
+            2028,
+            200,
+            152
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "fuel": 1,
+              "progress": 0,
+              "cooking": false
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:furnace-crucible",
+          "rect": [
+            236.39999389648438,
+            2028.4000244140625,
+            300,
+            228
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "fuel": 1,
+              "progress": 0,
+              "cooking": false
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:furnace-progress",
+          "rect": [
+            12,
+            2280,
+            200,
+            152
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "fuel": 1,
+              "progress": 0,
+              "cooking": false
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:furnace-progress",
+          "rect": [
+            236.39999389648438,
+            2280.39990234375,
+            300,
+            228
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "fuel": 1,
+              "progress": 0,
+              "cooking": false
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:furnace-crucible",
+          "rect": [
+            12,
+            2532,
+            200,
+            160
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "slotSize": 48,
+              "slotGap": 4
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:furnace-crucible",
+          "rect": [
+            236.39999389648438,
+            2532.39990234375,
+            300,
+            240
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "slotSize": 48,
+              "slotGap": 4
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:furnace-progress",
+          "rect": [
+            12,
+            2796,
+            200,
+            160
+          ],
+          "scale": 1
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:furnace-progress",
+          "rect": [
+            236.39999389648438,
+            2796.39990234375,
+            300,
+            240
+          ],
+          "scale": 1.5
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:chat-emoji",
+          "rect": [
+            560,
+            2796,
+            40,
+            22
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "emoji": "banana"
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:chat-emoji",
+          "rect": [
+            624.4000244140625,
+            2796.39990234375,
+            60,
+            33
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "emoji": "banana"
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:chat-emoji",
+          "rect": [
+            12,
+            3060,
+            40,
+            22
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "emoji": "sword"
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:chat-emoji",
+          "rect": [
+            76.4000015258789,
+            3060.39990234375,
+            60,
+            33
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "emoji": "sword"
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:chat-emoji",
+          "rect": [
+            160,
+            3060,
+            40,
+            22
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "emoji": "swords_crossed"
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:chat-emoji",
+          "rect": [
+            224.39999389648438,
+            3060.39990234375,
+            60,
+            33
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "emoji": "swords_crossed"
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:chat-emoji",
+          "rect": [
+            308,
+            3060,
+            40,
+            22
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "emoji": "rage"
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:chat-emoji",
+          "rect": [
+            372.3999938964844,
+            3060.39990234375,
+            60,
+            33
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "emoji": "rage"
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:chat-emoji",
+          "rect": [
+            456,
+            3060,
+            40,
+            22
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "emoji": "rampage"
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:chat-emoji",
+          "rect": [
+            520.4000244140625,
+            3060.39990234375,
+            60,
+            33
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "emoji": "rampage"
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:chat-emoji",
+          "rect": [
+            604,
+            3060,
+            40,
+            22
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "emoji": "skull_crusher"
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:chat-emoji",
+          "rect": [
+            12.399999618530273,
+            3117.39990234375,
+            60,
+            33
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "emoji": "skull_crusher"
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:chat-emoji",
+          "rect": [
+            96,
+            3117,
+            40,
+            22
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "emoji": "problem"
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:chat-emoji",
+          "rect": [
+            160.39999389648438,
+            3117.39990234375,
+            60,
+            33
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "emoji": "problem"
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:chat-emoji",
+          "rect": [
+            244,
+            3117,
+            40,
+            22
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "emoji": "nobody"
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:chat-emoji",
+          "rect": [
+            308.3999938964844,
+            3117.39990234375,
+            60,
+            33
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "emoji": "nobody"
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:dirt-backdrop",
+          "rect": [
+            392,
+            3117,
+            150,
+            90
+          ],
+          "scale": 1
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:dirt-backdrop",
+          "rect": [
+            12.399999618530273,
+            3231.39990234375,
+            225,
+            135
+          ],
+          "scale": 1.5
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:dirt-backdrop",
+          "rect": [
+            261,
+            3231,
+            70,
+            50
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "tileScale": 2
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:dirt-backdrop",
+          "rect": [
+            355.3999938964844,
+            3231.39990234375,
+            105,
+            75
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "tileScale": 2
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:wood-panel",
+          "rect": [
+            484,
+            3231,
+            150,
+            90
+          ],
+          "scale": 1
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:wood-panel",
+          "rect": [
+            12.399999618530273,
+            3390.39990234375,
+            225,
+            135
+          ],
+          "scale": 1.5
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:ability-icon",
+          "rect": [
+            261,
+            3390,
+            24,
+            24
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "path": "/ui/abilities/berserker/Rampage.png"
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:ability-icon",
+          "rect": [
+            309.3999938964844,
+            3390.39990234375,
+            36,
+            36
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "path": "/ui/abilities/berserker/Rampage.png"
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:ability-icon",
+          "rect": [
+            369,
+            3390,
+            36,
+            24
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "path": "/ui/abilities/ranger/Snare.png"
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:ability-icon",
+          "rect": [
+            429.3999938964844,
+            3390.39990234375,
+            54,
+            36
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "path": "/ui/abilities/ranger/Snare.png"
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:ability-icon",
+          "rect": [
+            507,
+            3390,
+            24,
+            24
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "path": ""
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:ability-icon",
+          "rect": [
+            555.4000244140625,
+            3390.39990234375,
+            36,
+            36
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "path": ""
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:pips",
+          "rect": [
+            12,
+            3549,
+            100,
+            16
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "count": 5,
+              "filled": 3
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:pips",
+          "rect": [
+            136.39999389648438,
+            3549.39990234375,
+            150,
+            24
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "count": 5,
+              "filled": 3
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:pips",
+          "rect": [
+            310,
+            3549,
+            100,
+            16
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "shape": "diamond",
+              "count": 4,
+              "filled": 2,
+              "size": 11,
+              "gap": 3,
+              "color": "#3366CC",
+              "dim": "#11224480"
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:pips",
+          "rect": [
+            434.3999938964844,
+            3549.39990234375,
+            150,
+            24
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "shape": "diamond",
+              "count": 4,
+              "filled": 2,
+              "size": 11,
+              "gap": 3,
+              "color": "#3366CC",
+              "dim": "#11224480"
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:pips",
+          "rect": [
+            608,
+            3549,
+            20,
+            16
+          ],
+          "scale": 1
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:pips",
+          "rect": [
+            652.4000244140625,
+            3549.39990234375,
+            30,
+            24
+          ],
+          "scale": 1.5
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:setup-icon",
+          "rect": [
+            12,
+            3597,
+            34,
+            26
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "status": "pending",
+              "angle": 77
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:setup-icon",
+          "rect": [
+            70.4000015258789,
+            3597.39990234375,
+            51,
+            39
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "status": "pending",
+              "angle": 77
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:setup-icon",
+          "rect": [
+            145,
+            3597,
+            34,
+            26
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "status": "running",
+              "angle": 77
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:setup-icon",
+          "rect": [
+            203.39999389648438,
+            3597.39990234375,
+            51,
+            39
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "status": "running",
+              "angle": 77
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:setup-icon",
+          "rect": [
+            278,
+            3597,
+            34,
+            26
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "status": "done",
+              "angle": 77
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:setup-icon",
+          "rect": [
+            336.3999938964844,
+            3597.39990234375,
+            51,
+            39
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "status": "done",
+              "angle": 77
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:setup-icon",
+          "rect": [
+            411,
+            3597,
+            34,
+            26
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "status": "failed",
+              "angle": 77
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:setup-icon",
+          "rect": [
+            469.3999938964844,
+            3597.39990234375,
+            51,
+            39
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "status": "failed",
+              "angle": 77
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:setup-icon",
+          "rect": [
+            544,
+            3597,
+            34,
+            26
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "status": "skipped",
+              "angle": 77
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:setup-icon",
+          "rect": [
+            602.4000244140625,
+            3597.39990234375,
+            51,
+            39
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "status": "skipped",
+              "angle": 77
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:screen-vignette",
+          "rect": [
+            12,
+            3660,
+            200,
+            112
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "intensity": 1
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:screen-vignette",
+          "rect": [
+            236.39999389648438,
+            3660.39990234375,
+            300,
+            168
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "intensity": 1
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:screen-vignette",
+          "rect": [
+            12,
+            3852,
+            200,
+            112
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "vignette": 0.4,
+              "color": "#2266FF",
+              "inner": 0.2
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:screen-vignette",
+          "rect": [
+            236.39999389648438,
+            3852.39990234375,
+            300,
+            168
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "vignette": 0.4,
+              "color": "#2266FF",
+              "inner": 0.2
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:screen-vignette",
+          "rect": [
+            12,
+            4044,
+            200,
+            112
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "intensity": 0.7
+            }
+          },
+          "customs": {
+            "--vignette-inner": 0.7,
+            "--vignette-color": "#22AA44"
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:screen-vignette",
+          "rect": [
+            236.39999389648438,
+            4044.39990234375,
+            300,
+            168
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "intensity": 0.7
+            }
+          },
+          "customs": {
+            "--vignette-inner": 0.7,
+            "--vignette-color": "#22AA44"
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:class-gauge",
+          "rect": [
+            560,
+            4044,
+            60,
+            30
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "classId": "berserker"
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:class-gauge",
+          "rect": [
+            12.399999618530273,
+            4236.39990234375,
+            90,
+            45
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "classId": "berserker"
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:intro-video",
+          "rect": [
+            126,
+            4236,
+            60,
+            30
+          ],
+          "scale": 1
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:intro-video",
+          "rect": [
+            210.39999389648438,
+            4236.39990234375,
+            90,
+            45
+          ],
+          "scale": 1.5
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:terrain-map",
+          "rect": [
+            324,
+            4236,
+            90,
+            60
+          ],
+          "scale": 1
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:terrain-map",
+          "rect": [
+            438.3999938964844,
+            4236.39990234375,
+            135,
+            90
+          ],
+          "scale": 1.5
+        }
+      ]
+    },
+    "battle": {
+      "width": 720,
+      "height": 4050,
+      "cases": [
+        {
+          "kind": "provider",
+          "name": "stonebreak:battle-hud",
+          "rect": [
+            12,
+            12,
+            250,
+            216
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "piece": "command",
+              "w": 1280,
+              "h": 720
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:battle-hud",
+          "rect": [
+            286.3999938964844,
+            12.399999618530273,
+            375,
+            324
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "piece": "command",
+              "w": 1280,
+              "h": 720
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:battle-hud",
+          "rect": [
+            12,
+            360,
+            430,
+            140
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "piece": "party",
+              "w": 1280,
+              "h": 720
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:battle-hud",
+          "rect": [
+            12.399999618530273,
+            524.4000244140625,
+            645,
+            210
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "piece": "party",
+              "w": 1280,
+              "h": 720
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:battle-hud",
+          "rect": [
+            12,
+            758,
+            420,
+            92
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "piece": "enemy",
+              "w": 1280,
+              "h": 720
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:battle-hud",
+          "rect": [
+            12.399999618530273,
+            874.4000244140625,
+            630,
+            138
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "piece": "enemy",
+              "w": 1280,
+              "h": 720
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:battle-hud",
+          "rect": [
+            12,
+            1036,
+            84,
+            22
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "piece": "mode",
+              "w": 1280,
+              "h": 720
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:battle-hud",
+          "rect": [
+            120.4000015258789,
+            1036.4000244140625,
+            126,
+            33
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "piece": "mode",
+              "w": 1280,
+              "h": 720
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:battle-hud",
+          "rect": [
+            270,
+            1036,
+            250,
+            216
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "piece": "command",
+              "w": 1920,
+              "h": 1080
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:battle-hud",
+          "rect": [
+            12.399999618530273,
+            1276.4000244140625,
+            375,
+            324
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "piece": "command",
+              "w": 1920,
+              "h": 1080
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:battle-hud",
+          "rect": [
+            12,
+            1624,
+            430,
+            140
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "piece": "party",
+              "w": 1920,
+              "h": 1080
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:battle-hud",
+          "rect": [
+            12.399999618530273,
+            1788.4000244140625,
+            645,
+            210
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "piece": "party",
+              "w": 1920,
+              "h": 1080
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:battle-hud",
+          "rect": [
+            12,
+            2022,
+            420,
+            92
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "piece": "enemy",
+              "w": 1920,
+              "h": 1080
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:battle-hud",
+          "rect": [
+            12.399999618530273,
+            2138.39990234375,
+            630,
+            138
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "piece": "enemy",
+              "w": 1920,
+              "h": 1080
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:battle-hud",
+          "rect": [
+            12,
+            2300,
+            84,
+            22
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "piece": "mode",
+              "w": 1920,
+              "h": 1080
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:battle-hud",
+          "rect": [
+            120.4000015258789,
+            2300.39990234375,
+            126,
+            33
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "piece": "mode",
+              "w": 1920,
+              "h": 1080
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:battle-hud",
+          "rect": [
+            270,
+            2300,
+            250,
+            216
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "piece": "command",
+              "w": 900,
+              "h": 500
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:battle-hud",
+          "rect": [
+            12.399999618530273,
+            2540.39990234375,
+            375,
+            324
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "piece": "command",
+              "w": 900,
+              "h": 500
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:battle-hud",
+          "rect": [
+            12,
+            2888,
+            430,
+            140
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "piece": "party",
+              "w": 900,
+              "h": 500
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:battle-hud",
+          "rect": [
+            12.399999618530273,
+            3052.39990234375,
+            645,
+            210
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "piece": "party",
+              "w": 900,
+              "h": 500
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:battle-hud",
+          "rect": [
+            12,
+            3286,
+            420,
+            92
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "piece": "enemy",
+              "w": 900,
+              "h": 500
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:battle-hud",
+          "rect": [
+            12.399999618530273,
+            3402.39990234375,
+            630,
+            138
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "piece": "enemy",
+              "w": 900,
+              "h": 500
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:battle-hud",
+          "rect": [
+            12,
+            3564,
+            84,
+            22
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "piece": "mode",
+              "w": 900,
+              "h": 500
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:battle-hud",
+          "rect": [
+            120.4000015258789,
+            3564.39990234375,
+            126,
+            33
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "piece": "mode",
+              "w": 900,
+              "h": 500
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:battle-hud",
+          "rect": [
+            270,
+            3564,
+            160,
+            90
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "piece": "command",
+              "w": 1280,
+              "h": 720
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:battle-hud",
+          "rect": [
+            454.3999938964844,
+            3564.39990234375,
+            240,
+            135
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "piece": "command",
+              "w": 1280,
+              "h": 720
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:battle-hud",
+          "rect": [
+            12,
+            3723,
+            220,
+            90
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "piece": "party",
+              "w": 1280,
+              "h": 720
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:battle-hud",
+          "rect": [
+            256.3999938964844,
+            3723.39990234375,
+            330,
+            135
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "piece": "party",
+              "w": 1280,
+              "h": 720
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:battle-hud",
+          "rect": [
+            12,
+            3882,
+            180,
+            60
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "piece": "enemy",
+              "w": 1280,
+              "h": 720
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:battle-hud",
+          "rect": [
+            216.39999389648438,
+            3882.39990234375,
+            270,
+            90
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "piece": "enemy",
+              "w": 1280,
+              "h": 720
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:battle-hud",
+          "rect": [
+            510,
+            3882,
+            40,
+            20
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "piece": "underlays",
+              "w": 640,
+              "h": 360
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:battle-hud",
+          "rect": [
+            574.4000244140625,
+            3882.39990234375,
+            60,
+            30
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "piece": "underlays",
+              "w": 640,
+              "h": 360
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:battle-hud",
+          "rect": [
+            12,
+            3996,
+            40,
+            20
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "piece": "overlays",
+              "w": 640,
+              "h": 360
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:battle-hud",
+          "rect": [
+            76.4000015258789,
+            3996.39990234375,
+            60,
+            30
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "piece": "overlays",
+              "w": 640,
+              "h": 360
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:battle-hud",
+          "rect": [
+            160,
+            3996,
+            40,
+            20
+          ],
+          "scale": 1,
+          "props": {
+            "params": {
+              "piece": "topmost",
+              "w": 640,
+              "h": 360
+            }
+          }
+        },
+        {
+          "kind": "provider",
+          "name": "stonebreak:battle-hud",
+          "rect": [
+            224.39999389648438,
+            3996.39990234375,
+            60,
+            30
+          ],
+          "scale": 1.5,
+          "props": {
+            "params": {
+              "piece": "topmost",
+              "w": 640,
+              "h": 360
+            }
+          }
+        }
+      ]
+    }
+  }
+}

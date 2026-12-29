@@ -12,11 +12,14 @@ import com.openmason.engine.rendering.particles.ParticleEffect;
 import com.openmason.engine.rendering.particles.omfx.OmfxCodec;
 import com.openmason.engine.rendering.particles.omfx.OmfxDocument;
 import com.openmason.main.systems.menus.mainHub.model.ProjectTemplate;
+import com.stonebreak.format.sbt.SBTCodec;
+import com.stonebreak.format.sbt.SBTFormat;
 import com.stonebreak.fx.sbfx.SbfxDocument;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.items.held.HeldKind;
 import com.stonebreak.openmason.fx.SbfxExport;
 import com.stonebreak.openmason.item.StonebreakHeldItems;
+import com.stonebreak.ui.runtime.GameUiResources;
 import org.joml.Matrix4f;
 import org.junit.jupiter.api.Test;
 
@@ -26,6 +29,7 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -220,6 +224,57 @@ class StonebreakManifestTest {
         assertTrue(container.path("selfContained").asBoolean());
         ParticleEffect outside = ParticleEffect.builder("outside").texture("elsewhere").build();
         assertFalse(java.exporter().problems(FxExportInput.prepare(OmfxDocument.of(FxSystem.of(outside, 1)))).isEmpty());
+    }
+
+    /** What host.json and widgets.json say is held to the game by UiHostFilesTest, looks.lua by OpenMason (UiLooksRecordingTest). */
+    @Test
+    void theUiHostIsTheJavaOne() throws IOException {
+        JsonNode manifest = json("plugin.json");
+        assertEquals(1, manifest.at("/contributes/uiHosts").size());
+        JsonNode host = manifest.at("/contributes/uiHosts/0");
+        GameTarget java = StonebreakGameTarget.create();
+        assertEquals(java.id(), host.path("target").asText());
+        assertEquals(java.uiHost().fixtureName(), host.path("fixture").asText());
+        assertEquals(GameUiResources.TYPEFACE_RESOURCE, "/" + host.path("font").asText());
+        for (String file : List.of("host", "widgets", "looks")) {
+            try (InputStream in = StonebreakPlugin.class.getResourceAsStream("/META-INF/openmason/" + host.path(file).asText())) {
+                assertNotNull(in, file);
+            }
+        }
+        for (String file : List.of("fixture", "font")) {
+            assertTrue(Files.isRegularFile(StonebreakTestTree.resources().resolve(host.path(file).asText())), file);
+        }
+    }
+
+    @Test
+    void theTextureContainerIsTheSbt() throws IOException {
+        JsonNode manifest = json("plugin.json");
+        assertEquals(1, manifest.at("/contributes/textureContainers").size());
+        JsonNode container = manifest.at("/contributes/textureContainers/0");
+        assertEquals(SBTFormat.FILE_EXTENSION, container.path("extension").asText());
+        assertEquals(SBTFormat.MANIFEST_FILENAME, container.path("manifest").asText());
+        assertEquals(SBTFormat.EMBEDDED_OMT_FILENAME, container.path("texture").asText());
+
+        // Of what a shipped one says about itself, a new .omt changes these two fields and no other.
+        byte[] sbt = Files.readAllBytes(StonebreakTestTree.resources().resolve("ui/recipeScreen/Elm_UI.sbt"));
+        SBTCodec codec = new SBTCodec();
+        byte[] omt = Arrays.copyOf(codec.unwrapOmt(sbt), 1000);
+        JsonNode before = sbtManifest(sbt), after = sbtManifest(codec.rewrap(sbt, omt));
+        List<String> changed = new ArrayList<>();
+        after.properties().forEach(f -> {
+            if (!f.getValue().equals(before.path(f.getKey()))) changed.add("/" + f.getKey());
+        });
+        assertEquals(List.of(container.path("checksum").asText(), container.path("written").asText()), changed);
+        assertEquals(before.size(), after.size());
+    }
+
+    private static JsonNode sbtManifest(byte[] sbt) throws IOException {
+        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(sbt))) {
+            for (ZipEntry e; (e = zip.getNextEntry()) != null; ) {
+                if (e.getName().equals(SBTFormat.MANIFEST_FILENAME)) return JSON.readTree(zip.readAllBytes());
+            }
+        }
+        throw new IOException("no manifest");
     }
 
     @Test

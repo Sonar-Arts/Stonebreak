@@ -2,7 +2,7 @@
   "id": "stonebreak",
   "name": "Stonebreak",
   "version": "1.0",
-  "api": "1.3",
+  "api": "1.4",
   "contributes": {
     "fileTypes": [
       { "id": "sbe", "name": "Stonebreak Entity", "extension": ".sbe" },
@@ -129,6 +129,20 @@
           "marker": "sbo",
           "packaged": true
         }
+      }
+    ],
+    "textureContainers": [
+      { "id": "stonebreak.sbt", "extension": ".sbt", "texture": "texture.omt", "manifest": "manifest.json", "checksum": "/checksum", "written": "/createdAt" }
+    ],
+    "uiHosts": [
+      {
+        "id": "stonebreak.ui",
+        "target": "stonebreak",
+        "host": "ui/host.json",
+        "fixture": "ui/fixtures/game-host.fixture.json",
+        "font": "fonts/Minecraft.ttf",
+        "widgets": "ui/widgets.json",
+        "looks": "ui/looks.lua"
       }
     ],
     "projectTemplates": [

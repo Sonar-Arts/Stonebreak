@@ -1,0 +1,58 @@
+{
+  "widgets": [
+    {
+      "type": "stonebreak:ItemSlot",
+      "version": 1,
+      "description": "Masonry slot frame; a host draw provider paints the icon and count",
+      "role": "cell",
+      "acceptsChildren": false,
+      "measured": false,
+      "drawsProvider": true,
+      "properties": [
+        {
+          "name": "provider",
+          "type": "string",
+          "description": "Host draw provider id"
+        },
+        {
+          "name": "slot",
+          "type": "int",
+          "description": "Slot index passed to the provider"
+        },
+        {
+          "name": "item",
+          "type": "string",
+          "description": "Item shown by an item provider: objectId or numeric id"
+        },
+        {
+          "name": "count",
+          "type": "int",
+          "description": "Stack count shown by an item provider (drawn when above 1)"
+        },
+        {
+          "name": "state",
+          "type": "string",
+          "description": "SBO state of the shown item"
+        },
+        {
+          "name": "durability",
+          "type": "number",
+          "description": "Remaining durability 0..1 (a bar below 1)"
+        },
+        {
+          "name": "stack",
+          "type": "object",
+          "description": "Whole slot record {objectId, count, state, durability}"
+        },
+        {
+          "name": "params",
+          "type": "object",
+          "description": "Provider-specific parameters"
+        }
+      ]
+    }
+  ],
+  "aliases": {
+    "ItemSlot": "stonebreak:ItemSlot"
+  }
+}

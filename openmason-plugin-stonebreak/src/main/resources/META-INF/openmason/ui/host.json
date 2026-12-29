@@ -1,0 +1,3251 @@
+{
+  "uiApi": 1,
+  "layoutSemantics": [
+    "flex-1"
+  ],
+  "hostApis": {
+    "stonebreak:battle": 1,
+    "stonebreak:chat": 1,
+    "stonebreak:chest": 1,
+    "stonebreak:crafting": 2,
+    "stonebreak:crosshair": 1,
+    "stonebreak:debug": 2,
+    "stonebreak:furnace": 3,
+    "stonebreak:hotbar": 1,
+    "stonebreak:hud": 3,
+    "stonebreak:inventory": 1,
+    "stonebreak:network.resync": 1,
+    "stonebreak:player.character": 1,
+    "stonebreak:player.progression": 1,
+    "stonebreak:player.stats": 1,
+    "stonebreak:player.vitals": 1,
+    "stonebreak:runes": 1,
+    "stonebreak:screen.character-creation": 7,
+    "stonebreak:screen.character-sheet": 5,
+    "stonebreak:screen.death": 1,
+    "stonebreak:screen.glossary": 1,
+    "stonebreak:screen.host-world": 1,
+    "stonebreak:screen.intro": 2,
+    "stonebreak:screen.inventory": 3,
+    "stonebreak:screen.join-world": 1,
+    "stonebreak:screen.loading": 2,
+    "stonebreak:screen.main-menu": 3,
+    "stonebreak:screen.model-setup": 1,
+    "stonebreak:screen.multiplayer": 1,
+    "stonebreak:screen.pause": 2,
+    "stonebreak:screen.save-changes": 1,
+    "stonebreak:screen.settings": 2,
+    "stonebreak:screen.statistics": 1,
+    "stonebreak:screen.terrain-mapper": 2,
+    "stonebreak:screen.world-select": 1,
+    "stonebreak:session": 1,
+    "stonebreak:settings": 2,
+    "stonebreak:world.hud": 1
+  },
+  "providers": {
+    "stonebreak:ItemSlot": 1,
+    "stonebreak:ability-icon": 1,
+    "stonebreak:battle-hud": 1,
+    "stonebreak:chat-emoji": 1,
+    "stonebreak:class-gauge": 1,
+    "stonebreak:dirt-backdrop": 1,
+    "stonebreak:entity-preview": 1,
+    "stonebreak:furnace-crucible": 1,
+    "stonebreak:furnace-progress": 1,
+    "stonebreak:intro-video": 1,
+    "stonebreak:item-icon": 1,
+    "stonebreak:pips": 1,
+    "stonebreak:screen-vignette": 1,
+    "stonebreak:setup-icon": 1,
+    "stonebreak:terrain-map": 1,
+    "stonebreak:wood-panel": 1
+  },
+  "roots": {
+    "battleHud": {
+      "contract": "stonebreak:battle",
+      "type": "any"
+    },
+    "carried": {
+      "contract": "stonebreak:inventory",
+      "type": {
+        "fields": {
+          "item": "int",
+          "objectId": "string",
+          "name": "string",
+          "tooltip": "string",
+          "count": "int",
+          "state": "string",
+          "maxStack": "int"
+        },
+        "nullable": false
+      }
+    },
+    "ccAccessories": {
+      "contract": "stonebreak:screen.character-creation",
+      "type": {
+        "item": {
+          "fields": {
+            "id": "string",
+            "name": "string",
+            "equipped": "bool",
+            "rule": "bool"
+          },
+          "nullable": false
+        },
+        "identity": "id",
+        "nullable": false
+      }
+    },
+    "ccBackgrounds": {
+      "contract": "stonebreak:screen.character-creation",
+      "type": {
+        "item": {
+          "fields": {
+            "id": "string",
+            "name": "string",
+            "description": "string",
+            "bonus": "string",
+            "selected": "bool"
+          },
+          "nullable": false
+        },
+        "identity": "id",
+        "nullable": false
+      }
+    },
+    "ccClasses": {
+      "contract": "stonebreak:screen.character-creation",
+      "type": {
+        "item": {
+          "fields": {
+            "id": "string",
+            "index": "int",
+            "name": "string",
+            "icon": {
+              "fields": {
+                "path": "string"
+              },
+              "nullable": false
+            },
+            "hasIcon": "bool",
+            "selected": "bool"
+          },
+          "nullable": false
+        },
+        "identity": "id",
+        "nullable": false
+      }
+    },
+    "ccFeats": {
+      "contract": "stonebreak:screen.character-creation",
+      "type": {
+        "item": {
+          "fields": {
+            "id": "string",
+            "name": "string",
+            "description": "string",
+            "acquired": "bool",
+            "canAfford": "bool",
+            "rule": "bool"
+          },
+          "nullable": false
+        },
+        "identity": "id",
+        "nullable": false
+      }
+    },
+    "ccHair": {
+      "contract": "stonebreak:screen.character-creation",
+      "type": {
+        "item": {
+          "fields": {
+            "id": "string",
+            "name": "string",
+            "equipped": "bool",
+            "rule": "bool"
+          },
+          "nullable": false
+        },
+        "identity": "id",
+        "nullable": false
+      }
+    },
+    "ccHats": {
+      "contract": "stonebreak:screen.character-creation",
+      "type": {
+        "item": {
+          "fields": {
+            "id": "string",
+            "name": "string",
+            "equipped": "bool",
+            "rule": "bool"
+          },
+          "nullable": false
+        },
+        "identity": "id",
+        "nullable": false
+      }
+    },
+    "ccOutfit": {
+      "contract": "stonebreak:screen.character-creation",
+      "type": {
+        "item": {
+          "fields": {
+            "slot": "string",
+            "label": "string",
+            "item": "string",
+            "cycles": "bool",
+            "rule": "bool"
+          },
+          "nullable": false
+        },
+        "identity": "slot",
+        "nullable": false
+      }
+    },
+    "ccSkills": {
+      "contract": "stonebreak:screen.character-creation",
+      "type": {
+        "item": {
+          "fields": {
+            "id": "string",
+            "name": "string",
+            "level": "string",
+            "canInvest": "bool"
+          },
+          "nullable": false
+        },
+        "identity": "id",
+        "nullable": false
+      }
+    },
+    "ccTree": {
+      "contract": "stonebreak:screen.character-creation",
+      "type": "any"
+    },
+    "ccWeapons": {
+      "contract": "stonebreak:screen.character-creation",
+      "type": {
+        "item": {
+          "fields": {
+            "id": "string",
+            "name": "string",
+            "rank": "string",
+            "note": "string",
+            "gated": "bool",
+            "canTrain": "bool"
+          },
+          "nullable": false
+        },
+        "identity": "id",
+        "nullable": false
+      }
+    },
+    "character": {
+      "contract": "stonebreak:player.character",
+      "type": {
+        "fields": {
+          "present": "bool",
+          "level": "int",
+          "levelText": "string",
+          "xp": "int",
+          "xpNext": "int",
+          "xpText": "string",
+          "xpFraction": "number",
+          "hp": {
+            "fields": {
+              "value": "number",
+              "max": "number",
+              "text": "string",
+              "fraction": "number"
+            },
+            "nullable": false
+          },
+          "mp": {
+            "fields": {
+              "value": "number",
+              "max": "number",
+              "text": "string",
+              "fraction": "number"
+            },
+            "nullable": false
+          },
+          "sp": {
+            "fields": {
+              "value": "number",
+              "max": "number",
+              "text": "string",
+              "fraction": "number"
+            },
+            "nullable": false
+          },
+          "str": {
+            "fields": {
+              "score": "int",
+              "text": "string",
+              "fraction": "number"
+            },
+            "nullable": false
+          },
+          "dex": {
+            "fields": {
+              "score": "int",
+              "text": "string",
+              "fraction": "number"
+            },
+            "nullable": false
+          },
+          "con": {
+            "fields": {
+              "score": "int",
+              "text": "string",
+              "fraction": "number"
+            },
+            "nullable": false
+          },
+          "int": {
+            "fields": {
+              "score": "int",
+              "text": "string",
+              "fraction": "number"
+            },
+            "nullable": false
+          },
+          "wis": {
+            "fields": {
+              "score": "int",
+              "text": "string",
+              "fraction": "number"
+            },
+            "nullable": false
+          },
+          "cha": {
+            "fields": {
+              "score": "int",
+              "text": "string",
+              "fraction": "number"
+            },
+            "nullable": false
+          }
+        },
+        "nullable": false
+      }
+    },
+    "characterCreation": {
+      "contract": "stonebreak:screen.character-creation",
+      "type": {
+        "fields": {
+          "tab": "string",
+          "pane": "string",
+          "layout": {
+            "fields": {
+              "left": {
+                "item": "number",
+                "nullable": false
+              },
+              "right": {
+                "item": "number",
+                "nullable": false
+              },
+              "footer": {
+                "item": "number",
+                "nullable": false
+              },
+              "tabBar": {
+                "item": "number",
+                "nullable": false
+              },
+              "content": {
+                "item": "number",
+                "nullable": false
+              },
+              "talentBar": {
+                "item": "number",
+                "nullable": false
+              },
+              "talentContent": {
+                "item": "number",
+                "nullable": false
+              },
+              "preview": {
+                "item": "number",
+                "nullable": false
+              },
+              "hasPreview": "bool",
+              "gridX": "number",
+              "lvlX": "number"
+            },
+            "nullable": false
+          },
+          "talents": {
+            "item": {
+              "fields": {
+                "sub": "string",
+                "label": "string",
+                "x": "number",
+                "w": "number",
+                "selected": "bool"
+              },
+              "nullable": false
+            },
+            "identity": "sub",
+            "nullable": false
+          },
+          "talentBaseline": "number",
+          "undoDisabled": "bool",
+          "tabs": {
+            "item": {
+              "fields": {
+                "tab": "string",
+                "label": "string",
+                "x": "number",
+                "width": "number",
+                "fontSize": "number",
+                "baseline": "number",
+                "active": "bool"
+              },
+              "nullable": false
+            },
+            "identity": "tab",
+            "nullable": false
+          },
+          "backLabel": "string",
+          "nextLabel": "string",
+          "appearanceOnly": "bool",
+          "classLabel": "string",
+          "backgroundLabel": "string",
+          "ap": "string",
+          "cp": "string",
+          "sp": "string",
+          "fp": "string",
+          "className": "string",
+          "classDesc": "string",
+          "noClass": "bool",
+          "tiles": {
+            "item": {
+              "fields": {
+                "tile": "string",
+                "abbrev": "string",
+                "score": "string",
+                "mod": "string",
+                "bonus": "string",
+                "bonusUp": "bool",
+                "minusEnabled": "bool",
+                "plusEnabled": "bool"
+              },
+              "nullable": false
+            },
+            "identity": "tile",
+            "nullable": false
+          },
+          "classScroll": "number",
+          "skillScroll": "number",
+          "featScroll": "number",
+          "wtpHint": "string"
+        },
+        "nullable": false
+      }
+    },
+    "characterSheet": {
+      "contract": "stonebreak:screen.character-sheet",
+      "type": "any"
+    },
+    "chat": {
+      "contract": "stonebreak:chat",
+      "type": {
+        "fields": {
+          "open": "bool",
+          "tab": "string",
+          "display": "string",
+          "input": "string",
+          "ghost": "string",
+          "scroll": "int",
+          "maxScroll": "int",
+          "commandScroll": "int",
+          "maxCommandScroll": "int",
+          "commandCount": "int",
+          "pickerOpen": "bool"
+        },
+        "nullable": false
+      }
+    },
+    "chatCommands": {
+      "contract": "stonebreak:chat",
+      "type": {
+        "item": {
+          "fields": {
+            "command": "string",
+            "label": "string",
+            "description": "string"
+          },
+          "nullable": false
+        },
+        "identity": "command",
+        "nullable": false
+      }
+    },
+    "chatLines": {
+      "contract": "stonebreak:chat",
+      "type": {
+        "item": {
+          "fields": {
+            "line": "string",
+            "color": "string",
+            "shadow": "string",
+            "fill": "string",
+            "divider": "bool",
+            "dividerColor": "string",
+            "runs": {
+              "item": {
+                "fields": {
+                  "run": "string",
+                  "text": "string",
+                  "emoji": "string"
+                },
+                "nullable": false
+              },
+              "identity": "run",
+              "nullable": false
+            }
+          },
+          "nullable": false
+        },
+        "identity": "line",
+        "nullable": false
+      }
+    },
+    "chest": {
+      "contract": "stonebreak:chest",
+      "type": {
+        "item": {
+          "fields": {
+            "slot": "string",
+            "item": "int",
+            "objectId": "string",
+            "name": "string",
+            "tooltip": "string",
+            "count": "int",
+            "state": "string",
+            "maxStack": "int",
+            "selected": "bool"
+          },
+          "nullable": false
+        },
+        "identity": "slot",
+        "nullable": false
+      }
+    },
+    "constrained": {
+      "contract": "stonebreak:hud",
+      "type": {
+        "fields": {
+          "held": "bool",
+          "talons": "bool",
+          "shake": "number",
+          "sway": "number",
+          "message": "number"
+        },
+        "nullable": false
+      }
+    },
+    "crafting": {
+      "contract": "stonebreak:crafting",
+      "type": {
+        "fields": {
+          "station": "string",
+          "nearBench": "bool",
+          "result": {
+            "fields": {
+              "number": "int",
+              "recipe": "string",
+              "stack": {
+                "fields": {
+                  "item": "int",
+                  "objectId": "string",
+                  "name": "string",
+                  "tooltip": "string",
+                  "count": "int",
+                  "state": "string",
+                  "maxStack": "int"
+                },
+                "nullable": false
+              },
+              "report": "string",
+              "good": "bool",
+              "outcomes": {
+                "item": {
+                  "fields": {
+                    "ok": "bool",
+                    "slot": "string",
+                    "opened": "bool"
+                  },
+                  "nullable": false
+                },
+                "nullable": false
+              }
+            },
+            "nullable": false
+          }
+        },
+        "nullable": false
+      }
+    },
+    "crosshair": {
+      "contract": "stonebreak:crosshair",
+      "type": {
+        "fields": {
+          "style": "string",
+          "size": "number",
+          "thickness": "number",
+          "gap": "number",
+          "outline": "bool",
+          "outlineThickness": "number",
+          "color": "string",
+          "edge": "string"
+        },
+        "nullable": false
+      }
+    },
+    "debugCards": {
+      "contract": "stonebreak:debug",
+      "type": {
+        "item": {
+          "fields": {
+            "card": "string",
+            "column": "string",
+            "title": "string",
+            "bar": "bool",
+            "barFraction": "number",
+            "barTone": "string",
+            "barCaption": "string",
+            "lines": {
+              "item": {
+                "fields": {
+                  "line": "string",
+                  "section": "bool",
+                  "first": "bool",
+                  "label": "string",
+                  "value": "string",
+                  "tone": "string",
+                  "meter": "bool",
+                  "meterFraction": "number"
+                },
+                "nullable": false
+              },
+              "identity": "line",
+              "nullable": false
+            }
+          },
+          "nullable": false
+        },
+        "identity": "card",
+        "nullable": false
+      }
+    },
+    "debugFrame": {
+      "contract": "stonebreak:debug",
+      "type": {
+        "fields": {
+          "fps": "string",
+          "frameMs": "string",
+          "low": "string",
+          "max": "string",
+          "tone": "string",
+          "samples": {
+            "item": "number",
+            "nullable": false
+          },
+          "compact": "bool"
+        },
+        "nullable": false
+      }
+    },
+    "emojiPicker": {
+      "contract": "stonebreak:chat",
+      "type": {
+        "fields": {
+          "sections": {
+            "item": {
+              "fields": {
+                "section": "string",
+                "label": "string",
+                "empty": "bool",
+                "emojis": {
+                  "item": {
+                    "fields": {
+                      "emoji": "string",
+                      "favorite": "bool"
+                    },
+                    "nullable": false
+                  },
+                  "identity": "emoji",
+                  "nullable": false
+                }
+              },
+              "nullable": false
+            },
+            "identity": "section",
+            "nullable": false
+          }
+        },
+        "nullable": false
+      }
+    },
+    "equipment": {
+      "contract": "stonebreak:screen.inventory",
+      "type": {
+        "fields": {
+          "trinket1": {
+            "fields": {
+              "slot": "string",
+              "item": "int",
+              "objectId": "string",
+              "name": "string",
+              "tooltip": "string",
+              "count": "int",
+              "state": "string",
+              "maxStack": "int",
+              "selected": "bool"
+            },
+            "nullable": false
+          },
+          "trinket2": {
+            "fields": {
+              "slot": "string",
+              "item": "int",
+              "objectId": "string",
+              "name": "string",
+              "tooltip": "string",
+              "count": "int",
+              "state": "string",
+              "maxStack": "int",
+              "selected": "bool"
+            },
+            "nullable": false
+          }
+        },
+        "nullable": false
+      }
+    },
+    "furnace": {
+      "contract": "stonebreak:furnace",
+      "type": {
+        "fields": {
+          "open": "bool",
+          "lit": "bool",
+          "progress": "number",
+          "fuel": "number",
+          "ingredientSlot": {
+            "fields": {
+              "item": "int",
+              "objectId": "string",
+              "name": "string",
+              "tooltip": "string",
+              "count": "int",
+              "state": "string",
+              "maxStack": "int"
+            },
+            "nullable": false
+          },
+          "fuelSlot": {
+            "fields": {
+              "item": "int",
+              "objectId": "string",
+              "name": "string",
+              "tooltip": "string",
+              "count": "int",
+              "state": "string",
+              "maxStack": "int"
+            },
+            "nullable": false
+          },
+          "outputSlot": {
+            "fields": {
+              "item": "int",
+              "objectId": "string",
+              "name": "string",
+              "tooltip": "string",
+              "count": "int",
+              "state": "string",
+              "maxStack": "int"
+            },
+            "nullable": false
+          },
+          "cooking": "bool"
+        },
+        "nullable": false
+      }
+    },
+    "glossary": {
+      "contract": "stonebreak:screen.glossary",
+      "type": {
+        "fields": {
+          "observedText": "string",
+          "observedFraction": "number",
+          "name": "string",
+          "badge": "string",
+          "defeated": "bool",
+          "discovered": "bool",
+          "cycler": "bool",
+          "chip": "string",
+          "preview": {
+            "fields": {
+              "entity": "string",
+              "variant": "string"
+            },
+            "nullable": false
+          },
+          "unlocked": "bool",
+          "attributes": {
+            "fields": {
+              "str": {
+                "fields": {
+                  "value": "string",
+                  "fraction": "number"
+                },
+                "nullable": false
+              },
+              "dex": {
+                "fields": {
+                  "value": "string",
+                  "fraction": "number"
+                },
+                "nullable": false
+              },
+              "con": {
+                "fields": {
+                  "value": "string",
+                  "fraction": "number"
+                },
+                "nullable": false
+              },
+              "int": {
+                "fields": {
+                  "value": "string",
+                  "fraction": "number"
+                },
+                "nullable": false
+              },
+              "wis": {
+                "fields": {
+                  "value": "string",
+                  "fraction": "number"
+                },
+                "nullable": false
+              },
+              "cha": {
+                "fields": {
+                  "value": "string",
+                  "fraction": "number"
+                },
+                "nullable": false
+              }
+            },
+            "nullable": false
+          },
+          "derived": {
+            "fields": {
+              "hp": "string",
+              "spd": "string",
+              "atk": "string"
+            },
+            "nullable": false
+          },
+          "weaknessKnown": "bool",
+          "weaknessName": "string",
+          "weaknessText": "string",
+          "hasAbilities": "bool",
+          "entries": {
+            "item": {
+              "fields": {
+                "id": "string",
+                "index": "int",
+                "name": "string",
+                "sub": "string",
+                "observed": "bool",
+                "complete": "bool",
+                "selected": "bool"
+              },
+              "nullable": false
+            },
+            "identity": "id",
+            "nullable": false
+          }
+        },
+        "nullable": false
+      }
+    },
+    "glossaryAbilities": {
+      "contract": "stonebreak:screen.glossary",
+      "type": {
+        "item": {
+          "fields": {
+            "id": "string",
+            "text": "string"
+          },
+          "nullable": false
+        },
+        "identity": "id",
+        "nullable": false
+      }
+    },
+    "hearts": {
+      "contract": "stonebreak:hud",
+      "type": {
+        "item": {
+          "fields": {
+            "heart": "string",
+            "state": "string"
+          },
+          "nullable": false
+        },
+        "identity": "heart",
+        "nullable": false
+      }
+    },
+    "hostWorld": {
+      "contract": "stonebreak:screen.host-world",
+      "type": {
+        "fields": {
+          "worlds": {
+            "item": {
+              "fields": {
+                "id": "string",
+                "index": "int",
+                "name": "string",
+                "selected": "bool"
+              },
+              "nullable": false
+            },
+            "identity": "id",
+            "nullable": false
+          },
+          "selected": "int",
+          "port": "string",
+          "status": "string",
+          "empty": "bool"
+        },
+        "nullable": false
+      }
+    },
+    "hotbar": {
+      "contract": "stonebreak:hotbar",
+      "type": {
+        "item": {
+          "fields": {
+            "slot": "string",
+            "item": "int",
+            "objectId": "string",
+            "name": "string",
+            "tooltip": "string",
+            "count": "int",
+            "state": "string",
+            "maxStack": "int",
+            "selected": "bool"
+          },
+          "nullable": false
+        },
+        "identity": "slot",
+        "nullable": false
+      }
+    },
+    "hud": {
+      "contract": "stonebreak:hud",
+      "type": {
+        "fields": {
+          "present": "bool",
+          "heartSize": "int",
+          "hearts": "int",
+          "stamina": {
+            "fields": {
+              "shown": "bool",
+              "fraction": "number"
+            },
+            "nullable": false
+          },
+          "mana": {
+            "fields": {
+              "shown": "bool",
+              "fraction": "number"
+            },
+            "nullable": false
+          },
+          "dodge": {
+            "fields": {
+              "ready": "bool",
+              "fraction": "number",
+              "text": "string"
+            },
+            "nullable": false
+          },
+          "classId": "string",
+          "tooltip": {
+            "fields": {
+              "shown": "bool",
+              "text": "string",
+              "alpha": "number",
+              "slot": "int"
+            },
+            "nullable": false
+          }
+        },
+        "nullable": false
+      }
+    },
+    "hurt": {
+      "contract": "stonebreak:hud",
+      "type": {
+        "fields": {
+          "flash": "number",
+          "lowHealth": "number",
+          "vignette": "number"
+        },
+        "nullable": false
+      }
+    },
+    "intro": {
+      "contract": "stonebreak:screen.intro",
+      "type": {
+        "fields": {
+          "time": "number",
+          "duration": "number",
+          "phase": "string"
+        },
+        "nullable": false
+      }
+    },
+    "inventory": {
+      "contract": "stonebreak:inventory",
+      "type": {
+        "item": {
+          "fields": {
+            "slot": "string",
+            "item": "int",
+            "objectId": "string",
+            "name": "string",
+            "tooltip": "string",
+            "count": "int",
+            "state": "string",
+            "maxStack": "int",
+            "selected": "bool"
+          },
+          "nullable": false
+        },
+        "identity": "slot",
+        "nullable": false
+      }
+    },
+    "joinWorld": {
+      "contract": "stonebreak:screen.join-world",
+      "type": {
+        "fields": {
+          "host": "string",
+          "port": "string",
+          "username": "string",
+          "status": "string"
+        },
+        "nullable": false
+      }
+    },
+    "loading": {
+      "contract": "stonebreak:screen.loading",
+      "type": {
+        "fields": {
+          "stage": "string",
+          "detail": "string",
+          "progress": "number",
+          "percent": "string"
+        },
+        "nullable": false
+      }
+    },
+    "mainMenu": {
+      "contract": "stonebreak:screen.main-menu",
+      "type": {
+        "fields": {
+          "splash": "string",
+          "fade": "number",
+          "reveal": "number",
+          "staticBackdrop": "bool",
+          "seedLine": "string",
+          "loading": "number",
+          "progress": "number",
+          "percent": "string",
+          "canResume": "bool",
+          "exit": "number"
+        },
+        "nullable": false
+      }
+    },
+    "modelSetup": {
+      "contract": "stonebreak:screen.model-setup",
+      "type": "any"
+    },
+    "progression": {
+      "contract": "stonebreak:player.progression",
+      "type": "any"
+    },
+    "recipes": {
+      "contract": "stonebreak:crafting",
+      "type": {
+        "item": {
+          "fields": {
+            "id": "string",
+            "stack": {
+              "fields": {
+                "item": "int",
+                "objectId": "string",
+                "name": "string",
+                "tooltip": "string",
+                "count": "int",
+                "state": "string",
+                "maxStack": "int"
+              },
+              "nullable": false
+            },
+            "can": "bool",
+            "cannot": "bool",
+            "times": "int",
+            "chance": "string",
+            "certain": "bool",
+            "blocked": "bool",
+            "odds": "string",
+            "parts": {
+              "item": {
+                "fields": {
+                  "stack": {
+                    "fields": {
+                      "item": "int",
+                      "objectId": "string",
+                      "name": "string",
+                      "tooltip": "string",
+                      "count": "int",
+                      "state": "string",
+                      "maxStack": "int"
+                    },
+                    "nullable": false
+                  },
+                  "label": "string",
+                  "amount": "string",
+                  "enough": "bool",
+                  "items": {
+                    "item": "int",
+                    "nullable": false
+                  }
+                },
+                "nullable": false
+              },
+              "nullable": false
+            }
+          },
+          "nullable": false
+        },
+        "identity": "id",
+        "nullable": false
+      }
+    },
+    "runes": {
+      "contract": "stonebreak:runes",
+      "type": {
+        "fields": {
+          "open": "bool",
+          "tab": "string",
+          "canRest": "bool",
+          "canEdit": "bool",
+          "message": "string",
+          "mana": "string",
+          "fresh": {
+            "item": {
+              "fields": {
+                "id": "string",
+                "name": "string",
+                "glyph": "string",
+                "color": "string",
+                "count": "string",
+                "has": "bool"
+              },
+              "nullable": false
+            },
+            "identity": "id",
+            "nullable": false
+          },
+          "stable": {
+            "item": {
+              "fields": {
+                "id": "string",
+                "name": "string",
+                "glyph": "string",
+                "color": "string",
+                "count": "string",
+                "has": "bool"
+              },
+              "nullable": false
+            },
+            "identity": "id",
+            "nullable": false
+          },
+          "palette": {
+            "item": {
+              "fields": {
+                "id": "string",
+                "name": "string",
+                "glyph": "string",
+                "color": "string",
+                "count": "string",
+                "has": "bool"
+              },
+              "nullable": false
+            },
+            "identity": "id",
+            "nullable": false
+          },
+          "slots": {
+            "item": {
+              "fields": {
+                "id": "string",
+                "key": "string",
+                "name": "string",
+                "runes": "string",
+                "status": "string",
+                "cost": "string",
+                "armed": "bool",
+                "editing": "bool"
+              },
+              "nullable": false
+            },
+            "identity": "id",
+            "nullable": false
+          },
+          "draft": {
+            "fields": {
+              "text": "string",
+              "cost": "string",
+              "problem": "string"
+            },
+            "nullable": false
+          },
+          "cantrip": {
+            "fields": {
+              "key": "string",
+              "name": "string",
+              "glyph": "string",
+              "color": "string",
+              "cost": "string",
+              "open": "bool",
+              "tiles": {
+                "item": {
+                  "fields": {
+                    "id": "string",
+                    "name": "string",
+                    "glyph": "string",
+                    "color": "string",
+                    "chosen": "bool"
+                  },
+                  "nullable": false
+                },
+                "identity": "id",
+                "nullable": false
+              }
+            },
+            "nullable": false
+          },
+          "rest": {
+            "fields": {
+              "rows": {
+                "item": {
+                  "fields": {
+                    "id": "string",
+                    "name": "string",
+                    "glyph": "string",
+                    "color": "string",
+                    "candidates": "string",
+                    "keep": "string",
+                    "swapIn": "string",
+                    "stored": "string",
+                    "swapOut": "string",
+                    "batch": "string"
+                  },
+                  "nullable": false
+                },
+                "identity": "id",
+                "nullable": false
+              },
+              "summary": "string",
+              "problem": "string",
+              "ready": "bool"
+            },
+            "nullable": false
+          }
+        },
+        "nullable": false
+      }
+    },
+    "session": {
+      "contract": "stonebreak:session",
+      "type": {
+        "fields": {
+          "mode": "string",
+          "online": "bool",
+          "hosting": "bool"
+        },
+        "nullable": false
+      }
+    },
+    "settings": {
+      "contract": "stonebreak:settings",
+      "type": {
+        "fields": {
+          "windowWidth": "int",
+          "windowHeight": "int",
+          "vsyncEnabled": "bool",
+          "maxFps": "int",
+          "masterVolume": "number",
+          "musicVolume": "number",
+          "musicEnabled": "bool",
+          "crosshairStyle": "string",
+          "crosshairSize": "number",
+          "crosshairThickness": "number",
+          "crosshairGap": "number",
+          "crosshairOpacity": "number",
+          "crosshairColorR": "number",
+          "crosshairColorG": "number",
+          "crosshairColorB": "number",
+          "crosshairOutline": "bool",
+          "leafTransparency": "bool",
+          "cosmeticShapes": "bool",
+          "waterShaderEnabled": "bool",
+          "cloudsEnabled": "bool",
+          "godRaysEnabled": "bool",
+          "bloomEnabled": "bool",
+          "ambientOcclusionEnabled": "bool",
+          "antiAliasing": "string",
+          "toneMapping": "string",
+          "shadowsEnabled": "bool",
+          "playerNameTagsEnabled": "bool",
+          "pauseSingleplayerWorld": "bool",
+          "hideArmWithHud": "bool",
+          "liveMenuBackground": "bool",
+          "shadowQuality": "string",
+          "shadowDistance": "int",
+          "maxLightSources": "int",
+          "particlesEnabled": "bool",
+          "particleDensity": "number",
+          "smoothLightingEnabled": "bool",
+          "renderDistance": "int",
+          "verticalRenderDistance": "int",
+          "lodDistance": "int",
+          "lodEnabled": "bool",
+          "lodQuality": "string",
+          "uiScale": "number",
+          "uiTextScale": "number",
+          "reducedMotion": "bool"
+        },
+        "nullable": false
+      },
+      "commit": "stonebreak:settings.apply"
+    },
+    "settingsMenu": {
+      "contract": "stonebreak:screen.settings",
+      "type": {
+        "fields": {
+          "open": "bool",
+          "context": "string",
+          "category": "string",
+          "categories": {
+            "item": {
+              "fields": {
+                "id": "string",
+                "index": "int",
+                "name": "string",
+                "selected": "bool"
+              },
+              "nullable": false
+            },
+            "identity": "id",
+            "nullable": false
+          },
+          "rows": {
+            "item": {
+              "fields": {
+                "id": "string",
+                "index": "int",
+                "kind": "string",
+                "group": "string",
+                "name": "string",
+                "value": "string",
+                "on": "bool",
+                "fraction": "number",
+                "open": "bool",
+                "focused": "bool",
+                "items": {
+                  "item": {
+                    "fields": {
+                      "id": "string",
+                      "text": "string",
+                      "current": "bool"
+                    },
+                    "nullable": false
+                  },
+                  "identity": "id",
+                  "nullable": false
+                }
+              },
+              "nullable": false
+            },
+            "identity": "id",
+            "nullable": false
+          },
+          "focus": "string",
+          "confirm": {
+            "fields": {
+              "shown": "bool",
+              "pending": "string",
+              "countdown": "string"
+            },
+            "nullable": false
+          }
+        },
+        "nullable": false
+      }
+    },
+    "stats": {
+      "contract": "stonebreak:player.stats",
+      "type": {
+        "fields": {
+          "present": "bool",
+          "entitiesKilled": "int",
+          "killsCow": "int",
+          "killsSheep": "int",
+          "killsChicken": "int",
+          "killsGoblin": "int",
+          "damageDealt": "number",
+          "totalDistance": "number",
+          "distanceWalked": "number",
+          "distanceSprinted": "number",
+          "distanceInAir": "number",
+          "timeInAir": "number",
+          "timeFishing": "number",
+          "bassCaught": "int",
+          "itemsCrafted": "int",
+          "text": {
+            "fields": {
+              "entitiesKilled": "string",
+              "killsCow": "string",
+              "killsSheep": "string",
+              "killsChicken": "string",
+              "killsGoblin": "string",
+              "damageDealt": "string",
+              "totalDistance": "string",
+              "distanceWalked": "string",
+              "distanceSprinted": "string",
+              "distanceInAir": "string",
+              "timeInAir": "string",
+              "timeFishing": "string",
+              "bassCaught": "string",
+              "itemsCrafted": "string"
+            },
+            "nullable": false
+          }
+        },
+        "nullable": false
+      }
+    },
+    "stealth": {
+      "contract": "stonebreak:world.hud",
+      "type": {
+        "fields": {
+          "shown": "bool",
+          "label": "string",
+          "color": "string",
+          "cooling": "bool",
+          "fraction": "number"
+        },
+        "nullable": false
+      }
+    },
+    "terrainMapper": {
+      "contract": "stonebreak:screen.terrain-mapper",
+      "type": {
+        "fields": {
+          "name": "string",
+          "nameDisplay": "string",
+          "nameEmpty": "bool",
+          "seed": "string",
+          "seedDisplay": "string",
+          "seedEmpty": "bool",
+          "field": "string",
+          "caretOn": "bool",
+          "nameFocused": "bool",
+          "seedFocused": "bool",
+          "nameCaret": "bool",
+          "seedCaret": "bool",
+          "generators": {
+            "item": {
+              "fields": {
+                "gen": "string",
+                "label": "string",
+                "selected": "bool",
+                "warn": "bool",
+                "y": "number"
+              },
+              "nullable": false
+            },
+            "identity": "gen",
+            "nullable": false
+          },
+          "modes": {
+            "item": {
+              "fields": {
+                "mode": "string",
+                "label": "string",
+                "selected": "bool",
+                "x": "number",
+                "y": "number",
+                "w": "number"
+              },
+              "nullable": false
+            },
+            "identity": "mode",
+            "nullable": false
+          },
+          "hasModes": "bool",
+          "genCaption": "number",
+          "modeCaption": "number",
+          "spawnCaption": "number",
+          "spawnY": "number",
+          "centerY": "number",
+          "spawnSet": "bool",
+          "spawnLabel": "string",
+          "createEnabled": "bool",
+          "createDisabled": "bool",
+          "warning": "string",
+          "error": "string",
+          "modeLabel": "string",
+          "hover": "string",
+          "scale": "string",
+          "scaleLabel": "string",
+          "scales": {
+            "item": {
+              "fields": {
+                "scale": "string",
+                "label": "string",
+                "selected": "bool"
+              },
+              "nullable": false
+            },
+            "identity": "scale",
+            "nullable": false
+          },
+          "climate": "string",
+          "climateLabel": "string",
+          "climates": {
+            "item": {
+              "fields": {
+                "climate": "string",
+                "label": "string",
+                "selected": "bool"
+              },
+              "nullable": false
+            },
+            "identity": "climate",
+            "nullable": false
+          },
+          "hasOptions": "bool",
+          "optionsCaption": "number",
+          "optionsX": "number",
+          "optionsY": "number",
+          "climateX": "number",
+          "scaleButton": "string",
+          "scaleTip": "string",
+          "climateButton": "string",
+          "climateTip": "string",
+          "climateEnabled": "bool",
+          "climateDisabled": "bool"
+        },
+        "nullable": false
+      }
+    },
+    "vitals": {
+      "contract": "stonebreak:player.vitals",
+      "type": {
+        "fields": {
+          "present": "bool",
+          "health": "number",
+          "maxHealth": "number",
+          "stamina": "number",
+          "maxStamina": "number",
+          "mana": "number",
+          "maxMana": "number",
+          "level": "int",
+          "xp": "int",
+          "xpNext": "int",
+          "dead": "bool"
+        },
+        "nullable": false
+      }
+    },
+    "worldMarkers": {
+      "contract": "stonebreak:world.hud",
+      "type": {
+        "item": {
+          "fields": {
+            "marker": "string",
+            "kind": "string",
+            "x": "number",
+            "y": "number",
+            "text": "string",
+            "size": "number",
+            "color": "string",
+            "shadow": "string",
+            "fraction": "number",
+            "half": "number"
+          },
+          "nullable": false
+        },
+        "identity": "marker",
+        "nullable": false
+      }
+    },
+    "worldSelect": {
+      "contract": "stonebreak:screen.world-select",
+      "type": {
+        "fields": {
+          "rows": {
+            "item": {
+              "fields": {
+                "id": "string",
+                "index": "int",
+                "name": "string",
+                "meta": "string",
+                "size": "string",
+                "selected": "bool",
+                "hovered": "bool"
+              },
+              "nullable": false
+            },
+            "identity": "id",
+            "nullable": false
+          },
+          "empty": "bool",
+          "hasSelection": "bool",
+          "titleY": "number",
+          "subtitleY": "number",
+          "panelY": "number",
+          "scrollbar": "bool",
+          "thumbOffset": "number",
+          "thumbHeight": "number",
+          "card": {
+            "fields": {
+              "shown": "bool",
+              "x": "number",
+              "y": "number",
+              "title": "string",
+              "size": "string",
+              "chunks": "string",
+              "seed": "string",
+              "created": "string",
+              "lastPlayed": "string",
+              "playTime": "string",
+              "backupLabel": "string",
+              "backupEnabled": "bool",
+              "status": "string",
+              "statusKind": "string",
+              "running": "bool",
+              "progress": "number"
+            },
+            "nullable": false
+          },
+          "delete": {
+            "fields": {
+              "shown": "bool",
+              "line": "string"
+            },
+            "nullable": false
+          }
+        },
+        "nullable": false
+      }
+    }
+  },
+  "actions": {
+    "stonebreak:battle.pointer": {
+      "contract": "stonebreak:battle",
+      "since": 1,
+      "params": {
+        "fields": {
+          "down": "bool",
+          "x": "number",
+          "y": "number",
+          "button": "number"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:chat.command": {
+      "contract": "stonebreak:chat",
+      "since": 1,
+      "params": {
+        "fields": {
+          "name": "string"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:chat.emoji-favorite": {
+      "contract": "stonebreak:chat",
+      "since": 1,
+      "params": {
+        "fields": {
+          "emoji": "string"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:chat.emoji-insert": {
+      "contract": "stonebreak:chat",
+      "since": 1,
+      "params": {
+        "fields": {
+          "emoji": "string"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:chat.emoji-toggle": {
+      "contract": "stonebreak:chat",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:chat.picker-close": {
+      "contract": "stonebreak:chat",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:chat.scroll": {
+      "contract": "stonebreak:chat",
+      "since": 1,
+      "params": {
+        "fields": {
+          "delta": "number"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:chat.scroll-to": {
+      "contract": "stonebreak:chat",
+      "since": 1,
+      "params": {
+        "fields": {
+          "offset": "number"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:chat.tab": {
+      "contract": "stonebreak:chat",
+      "since": 1,
+      "params": {
+        "fields": {
+          "tab": "string"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:crafting.craft": {
+      "contract": "stonebreak:crafting",
+      "since": 1,
+      "params": {
+        "fields": {
+          "recipe": "string",
+          "times": "number"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:hotbar.select": {
+      "contract": "stonebreak:hotbar",
+      "since": 1,
+      "params": {
+        "fields": {
+          "index": "int"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:inventory.close": {
+      "contract": "stonebreak:inventory",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:inventory.slot-click": {
+      "contract": "stonebreak:inventory",
+      "since": 1,
+      "params": {
+        "fields": {
+          "slot": "string",
+          "button": "int?",
+          "shift": "bool?"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:inventory.slot-drag": {
+      "contract": "stonebreak:inventory",
+      "since": 1,
+      "params": {
+        "fields": {
+          "slot": "string",
+          "button": "int?"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:inventory.slot-press": {
+      "contract": "stonebreak:inventory",
+      "since": 1,
+      "params": {
+        "fields": {
+          "slot": "string",
+          "button": "int?",
+          "shift": "bool?"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:inventory.slot-release": {
+      "contract": "stonebreak:inventory",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:inventory.sort": {
+      "contract": "stonebreak:inventory",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:network.resync": {
+      "contract": "stonebreak:network.resync",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": {
+        "fields": {
+          "audited": "int"
+        },
+        "nullable": false
+      },
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:player.progression.ability": {
+      "contract": "stonebreak:player.progression",
+      "since": 1,
+      "params": {
+        "fields": {
+          "index": "number",
+          "delta": "number"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:player.progression.confirm": {
+      "contract": "stonebreak:player.progression",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:player.progression.refund": {
+      "contract": "stonebreak:player.progression",
+      "since": 1,
+      "params": {
+        "fields": {
+          "index": "number"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:runes.cantrip": {
+      "contract": "stonebreak:runes",
+      "since": 1,
+      "params": {
+        "fields": {
+          "index": "int"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:runes.cantrip-list": {
+      "contract": "stonebreak:runes",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:runes.close": {
+      "contract": "stonebreak:runes",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:runes.draft-add": {
+      "contract": "stonebreak:runes",
+      "since": 1,
+      "params": {
+        "fields": {
+          "index": "int"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:runes.draft-cancel": {
+      "contract": "stonebreak:runes",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:runes.draft-clear": {
+      "contract": "stonebreak:runes",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:runes.draft-remove": {
+      "contract": "stonebreak:runes",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:runes.draft-save": {
+      "contract": "stonebreak:runes",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:runes.edit": {
+      "contract": "stonebreak:runes",
+      "since": 1,
+      "params": {
+        "fields": {
+          "slot": "int"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:runes.rest": {
+      "contract": "stonebreak:runes",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:runes.step": {
+      "contract": "stonebreak:runes",
+      "since": 1,
+      "params": {
+        "fields": {
+          "column": "string",
+          "index": "int",
+          "delta": "int"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:runes.tab": {
+      "contract": "stonebreak:runes",
+      "since": 1,
+      "params": {
+        "fields": {
+          "tab": "string"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:screen.character-creation.ability": {
+      "contract": "stonebreak:screen.character-creation",
+      "since": 1,
+      "params": {
+        "fields": {
+          "index": "number",
+          "delta": "number"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.character-creation.accessory": {
+      "contract": "stonebreak:screen.character-creation",
+      "since": 1,
+      "params": {
+        "fields": {
+          "id": "string"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.character-creation.background": {
+      "contract": "stonebreak:screen.character-creation",
+      "since": 1,
+      "params": {
+        "fields": {
+          "id": "string"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.character-creation.class": {
+      "contract": "stonebreak:screen.character-creation",
+      "since": 1,
+      "params": {
+        "fields": {
+          "id": "string"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.character-creation.feat": {
+      "contract": "stonebreak:screen.character-creation",
+      "since": 1,
+      "params": {
+        "fields": {
+          "id": "string"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.character-creation.hair": {
+      "contract": "stonebreak:screen.character-creation",
+      "since": 1,
+      "params": {
+        "fields": {
+          "id": "string"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.character-creation.hat": {
+      "contract": "stonebreak:screen.character-creation",
+      "since": 1,
+      "params": {
+        "fields": {
+          "id": "string"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.character-creation.hover": {
+      "contract": "stonebreak:screen.character-creation",
+      "since": 1,
+      "params": {
+        "fields": {
+          "key": "string"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.character-creation.nav": {
+      "contract": "stonebreak:screen.character-creation",
+      "since": 1,
+      "params": {
+        "fields": {
+          "name": "string"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.character-creation.outfit": {
+      "contract": "stonebreak:screen.character-creation",
+      "since": 1,
+      "params": {
+        "fields": {
+          "slot": "string",
+          "delta": "number"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.character-creation.rank": {
+      "contract": "stonebreak:screen.character-creation",
+      "since": 1,
+      "params": {
+        "fields": {
+          "key": "string"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.character-creation.refund": {
+      "contract": "stonebreak:screen.character-creation",
+      "since": 1,
+      "params": {
+        "fields": {
+          "target": "string",
+          "key": "string"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.character-creation.skill": {
+      "contract": "stonebreak:screen.character-creation",
+      "since": 1,
+      "params": {
+        "fields": {
+          "id": "string"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.character-creation.tab": {
+      "contract": "stonebreak:screen.character-creation",
+      "since": 1,
+      "params": {
+        "fields": {
+          "tab": "string"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.character-creation.talent": {
+      "contract": "stonebreak:screen.character-creation",
+      "since": 1,
+      "params": {
+        "fields": {
+          "sub": "string"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.character-creation.train": {
+      "contract": "stonebreak:screen.character-creation",
+      "since": 1,
+      "params": {
+        "fields": {
+          "id": "string"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.character-creation.wheel": {
+      "contract": "stonebreak:screen.character-creation",
+      "since": 1,
+      "params": {
+        "fields": {
+          "dy": "number"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.character-sheet.acquire": {
+      "contract": "stonebreak:screen.character-sheet",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.character-sheet.class": {
+      "contract": "stonebreak:screen.character-sheet",
+      "since": 1,
+      "params": {
+        "fields": {
+          "id": "string"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.character-sheet.feat": {
+      "contract": "stonebreak:screen.character-sheet",
+      "since": 1,
+      "params": {
+        "fields": {
+          "id": "string"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.character-sheet.general": {
+      "contract": "stonebreak:screen.character-sheet",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.character-sheet.hover": {
+      "contract": "stonebreak:screen.character-sheet",
+      "since": 1,
+      "params": {
+        "fields": {
+          "key": "string"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.character-sheet.level-filter": {
+      "contract": "stonebreak:screen.character-sheet",
+      "since": 1,
+      "params": {
+        "fields": {
+          "direction": "number"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.character-sheet.rank": {
+      "contract": "stonebreak:screen.character-sheet",
+      "since": 1,
+      "params": {
+        "fields": {
+          "key": "string"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.character-sheet.refund": {
+      "contract": "stonebreak:screen.character-sheet",
+      "since": 1,
+      "params": {
+        "fields": {
+          "target": "string",
+          "key": "string"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.character-sheet.skill": {
+      "contract": "stonebreak:screen.character-sheet",
+      "since": 1,
+      "params": {
+        "fields": {
+          "index": "number"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.character-sheet.skill-mode": {
+      "contract": "stonebreak:screen.character-sheet",
+      "since": 1,
+      "params": {
+        "fields": {
+          "mode": "string"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.character-sheet.tab": {
+      "contract": "stonebreak:screen.character-sheet",
+      "since": 1,
+      "params": {
+        "fields": {
+          "tab": "string"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.character-sheet.talent": {
+      "contract": "stonebreak:screen.character-sheet",
+      "since": 1,
+      "params": {
+        "fields": {
+          "sub": "string"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.character-sheet.train": {
+      "contract": "stonebreak:screen.character-sheet",
+      "since": 1,
+      "params": {
+        "fields": {
+          "group": "string"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.character-sheet.wheel": {
+      "contract": "stonebreak:screen.character-sheet",
+      "since": 1,
+      "params": {
+        "fields": {
+          "dy": "number",
+          "sidebar": "bool"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.death.respawn": {
+      "contract": "stonebreak:screen.death",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.glossary.back": {
+      "contract": "stonebreak:screen.glossary",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.glossary.cycle": {
+      "contract": "stonebreak:screen.glossary",
+      "since": 1,
+      "params": {
+        "fields": {
+          "delta": "int"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:screen.glossary.select": {
+      "contract": "stonebreak:screen.glossary",
+      "since": 1,
+      "params": {
+        "fields": {
+          "index": "int"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:screen.host-world.back": {
+      "contract": "stonebreak:screen.host-world",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.host-world.select": {
+      "contract": "stonebreak:screen.host-world",
+      "since": 1,
+      "params": {
+        "fields": {
+          "index": "int"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:screen.host-world.start": {
+      "contract": "stonebreak:screen.host-world",
+      "since": 1,
+      "params": {
+        "fields": {
+          "port": "string"
+        },
+        "nullable": false
+      },
+      "result": {
+        "fields": {
+          "status": "string"
+        },
+        "nullable": false
+      },
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.intro.skip": {
+      "contract": "stonebreak:screen.intro",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.inventory.tab": {
+      "contract": "stonebreak:screen.inventory",
+      "since": 1,
+      "params": {
+        "fields": {
+          "tab": "string"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.join-world.back": {
+      "contract": "stonebreak:screen.join-world",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.join-world.connect": {
+      "contract": "stonebreak:screen.join-world",
+      "since": 1,
+      "params": {
+        "fields": {
+          "host": "string",
+          "port": "string",
+          "username": "string"
+        },
+        "nullable": false
+      },
+      "result": {
+        "fields": {
+          "status": "string",
+          "username": "string"
+        },
+        "nullable": false
+      },
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.main-menu.multiplayer": {
+      "contract": "stonebreak:screen.main-menu",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.main-menu.quit": {
+      "contract": "stonebreak:screen.main-menu",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.main-menu.resume": {
+      "contract": "stonebreak:screen.main-menu",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.main-menu.settings": {
+      "contract": "stonebreak:screen.main-menu",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.main-menu.singleplayer": {
+      "contract": "stonebreak:screen.main-menu",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.model-setup.press": {
+      "contract": "stonebreak:screen.model-setup",
+      "since": 1,
+      "params": {
+        "fields": {
+          "id": "string"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.multiplayer.back": {
+      "contract": "stonebreak:screen.multiplayer",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.multiplayer.host": {
+      "contract": "stonebreak:screen.multiplayer",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.multiplayer.join": {
+      "contract": "stonebreak:screen.multiplayer",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.pause.appearance": {
+      "contract": "stonebreak:screen.pause",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.pause.glossary": {
+      "contract": "stonebreak:screen.pause",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.pause.quit": {
+      "contract": "stonebreak:screen.pause",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.pause.resume": {
+      "contract": "stonebreak:screen.pause",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.pause.settings": {
+      "contract": "stonebreak:screen.pause",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.pause.statistics": {
+      "contract": "stonebreak:screen.pause",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.save-changes.cancel": {
+      "contract": "stonebreak:screen.save-changes",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.save-changes.no": {
+      "contract": "stonebreak:screen.save-changes",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.save-changes.yes": {
+      "contract": "stonebreak:screen.save-changes",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.settings.drag": {
+      "contract": "stonebreak:screen.settings",
+      "since": 1,
+      "params": {
+        "fields": {
+          "fraction": "number"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:screen.settings.key": {
+      "contract": "stonebreak:screen.settings",
+      "since": 1,
+      "params": {
+        "fields": {
+          "key": "int",
+          "shift": "bool"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:screen.settings.press": {
+      "contract": "stonebreak:screen.settings",
+      "since": 1,
+      "params": {
+        "fields": {
+          "target": "string",
+          "fraction": "number"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:screen.settings.release": {
+      "contract": "stonebreak:screen.settings",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:screen.statistics.back": {
+      "contract": "stonebreak:screen.statistics",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.terrain-mapper.button": {
+      "contract": "stonebreak:screen.terrain-mapper",
+      "since": 1,
+      "params": {
+        "fields": {
+          "name": "string"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.terrain-mapper.field": {
+      "contract": "stonebreak:screen.terrain-mapper",
+      "since": 1,
+      "params": {
+        "fields": {
+          "field": "string"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.terrain-mapper.map-press": {
+      "contract": "stonebreak:screen.terrain-mapper",
+      "since": 1,
+      "params": {
+        "fields": {
+          "x": "number",
+          "y": "number"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.terrain-mapper.move": {
+      "contract": "stonebreak:screen.terrain-mapper",
+      "since": 1,
+      "params": {
+        "fields": {
+          "x": "number",
+          "y": "number"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.terrain-mapper.release": {
+      "contract": "stonebreak:screen.terrain-mapper",
+      "since": 1,
+      "params": {
+        "fields": {
+          "x": "number",
+          "y": "number"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.terrain-mapper.wheel": {
+      "contract": "stonebreak:screen.terrain-mapper",
+      "since": 1,
+      "params": {
+        "fields": {
+          "x": "number",
+          "y": "number",
+          "dy": "number"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:screen.world-select.activate": {
+      "contract": "stonebreak:screen.world-select",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:screen.world-select.back": {
+      "contract": "stonebreak:screen.world-select",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:screen.world-select.backup": {
+      "contract": "stonebreak:screen.world-select",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:screen.world-select.cancel-delete": {
+      "contract": "stonebreak:screen.world-select",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:screen.world-select.confirm-delete": {
+      "contract": "stonebreak:screen.world-select",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:screen.world-select.create": {
+      "contract": "stonebreak:screen.world-select",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:screen.world-select.delete": {
+      "contract": "stonebreak:screen.world-select",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:screen.world-select.hover": {
+      "contract": "stonebreak:screen.world-select",
+      "since": 1,
+      "params": {
+        "fields": {
+          "index": "number"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:screen.world-select.hover-card": {
+      "contract": "stonebreak:screen.world-select",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:screen.world-select.move": {
+      "contract": "stonebreak:screen.world-select",
+      "since": 1,
+      "params": {
+        "fields": {
+          "delta": "number"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:screen.world-select.open-folder": {
+      "contract": "stonebreak:screen.world-select",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:screen.world-select.play": {
+      "contract": "stonebreak:screen.world-select",
+      "since": 1,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:screen.world-select.select": {
+      "contract": "stonebreak:screen.world-select",
+      "since": 1,
+      "params": {
+        "fields": {
+          "index": "number"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:screen.world-select.wheel": {
+      "contract": "stonebreak:screen.world-select",
+      "since": 1,
+      "params": {
+        "fields": {
+          "dy": "number"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    },
+    "stonebreak:settings.apply": {
+      "contract": "stonebreak:settings",
+      "since": 1,
+      "params": {
+        "fields": {
+          "value": {
+            "fields": {
+              "windowWidth": "int?",
+              "windowHeight": "int?",
+              "vsyncEnabled": "bool?",
+              "maxFps": "int?",
+              "masterVolume": "number?",
+              "musicVolume": "number?",
+              "musicEnabled": "bool?",
+              "crosshairStyle": "string?",
+              "crosshairSize": "number?",
+              "crosshairThickness": "number?",
+              "crosshairGap": "number?",
+              "crosshairOpacity": "number?",
+              "crosshairColorR": "number?",
+              "crosshairColorG": "number?",
+              "crosshairColorB": "number?",
+              "crosshairOutline": "bool?",
+              "leafTransparency": "bool?",
+              "cosmeticShapes": "bool?",
+              "waterShaderEnabled": "bool?",
+              "cloudsEnabled": "bool?",
+              "godRaysEnabled": "bool?",
+              "bloomEnabled": "bool?",
+              "ambientOcclusionEnabled": "bool?",
+              "antiAliasing": "string?",
+              "toneMapping": "string?",
+              "shadowsEnabled": "bool?",
+              "playerNameTagsEnabled": "bool?",
+              "pauseSingleplayerWorld": "bool?",
+              "hideArmWithHud": "bool?",
+              "liveMenuBackground": "bool?",
+              "shadowQuality": "string?",
+              "shadowDistance": "int?",
+              "maxLightSources": "int?",
+              "particlesEnabled": "bool?",
+              "particleDensity": "number?",
+              "smoothLightingEnabled": "bool?",
+              "renderDistance": "int?",
+              "verticalRenderDistance": "int?",
+              "lodDistance": "int?",
+              "lodEnabled": "bool?",
+              "lodQuality": "string?",
+              "uiScale": "number?",
+              "uiTextScale": "number?",
+              "reducedMotion": "bool?"
+            },
+            "nullable": false
+          }
+        },
+        "nullable": false
+      },
+      "result": {
+        "fields": {
+          "uiScaleChanged": "bool",
+          "previousUiScale": "number"
+        },
+        "nullable": false
+      },
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:settings.keep-ui-scale": {
+      "contract": "stonebreak:settings",
+      "since": 2,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:settings.revert-ui-scale": {
+      "contract": "stonebreak:settings",
+      "since": 2,
+      "params": {
+        "fields": {},
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "reject",
+      "cancellable": false
+    },
+    "stonebreak:settings.set-live": {
+      "contract": "stonebreak:settings",
+      "since": 2,
+      "params": {
+        "fields": {
+          "field": "string",
+          "value": "any"
+        },
+        "nullable": false
+      },
+      "result": "any",
+      "reentrancy": "parallel",
+      "cancellable": false
+    }
+  }
+}
