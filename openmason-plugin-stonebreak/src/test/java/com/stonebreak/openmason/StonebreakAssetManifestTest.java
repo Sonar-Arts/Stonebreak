@@ -2,7 +2,8 @@ package com.stonebreak.openmason;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.openmason.api.target.NumericIdSource;
+import com.stonebreak.blocks.BlockType;
+import com.stonebreak.blocks.registry.BlockRegistry;
 import com.stonebreak.format.sbe.SBEFormat;
 import com.stonebreak.format.sbe.SBEParser;
 import com.stonebreak.format.sbe.SBESerializer;
@@ -15,9 +16,6 @@ import com.stonebreak.format.sbt.SBTSerializer;
 import com.stonebreak.gameplay.SboGameplay;
 import com.stonebreak.gameplay.SboGameplayCodec;
 import com.stonebreak.mobs.sbe.SbeEntityKind;
-import com.stonebreak.openmason.editor.StonebreakFileTypes;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -27,7 +25,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -54,18 +54,8 @@ class StonebreakAssetManifestTest {
     @TempDir
     Path tmp;
 
-    @BeforeEach
-    void stonebreakTarget() {
-        StonebreakSession.install();
-    }
-
-    @AfterEach
-    void reset() {
-        StonebreakSession.clear();
-    }
-
     private static String text(String name) throws IOException {
-        try (InputStream in = StonebreakPlugin.class.getResourceAsStream("/META-INF/openmason/" + name)) {
+        try (InputStream in = StonebreakAssetManifestTest.class.getResourceAsStream("/META-INF/openmason/" + name)) {
             assertNotNull(in, name);
             return new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
         }
@@ -228,9 +218,13 @@ class StonebreakAssetManifestTest {
     @Test
     void theFoldersAndTheGatheredFieldsAreTheGames() throws IOException {
         JsonNode sbo = container("sbo"), sbe = container("sbe");
-        assertEquals(StonebreakFileTypes.SBO.save().subdir(), "sbo." + sbo.path("openIn").asText());
-        assertEquals(StonebreakFileTypes.SBO.save().fallbackName(), sbo.path("fileName").asText());
-        assertEquals(StonebreakFileTypes.SBE.save().fallbackName(), sbe.path("fileName").asText());
+        for (JsonNode type : contributes("fileTypes")) {  // a window and an agent begin at the same place
+            if (type.path("id").asText().equals("sbo")) {
+                assertEquals(type.at("/save/folder").asText(), "sbo." + sbo.path("openIn").asText());
+                assertEquals(type.at("/save/name").asText(), sbo.path("fileName").asText());
+            }
+            if (type.path("id").asText().equals("sbe")) assertEquals(type.at("/save/name").asText(), sbe.path("fileName").asText());
+        }
         assertEquals(GAMEPLAY, sbo.at("/gather/into").asText());
         List<String> gathered = strings(sbo.at("/gather/fields"));
         assertEquals(new TreeSet<>(SboGameplayCodec.LEGACY_FIELDS), new TreeSet<>(gathered));
@@ -288,18 +282,23 @@ class StonebreakAssetManifestTest {
 
     @Test
     void theNumericIdsAreTheGames() throws IOException {
-        StonebreakNumericIds java = new StonebreakNumericIds();
         JsonNode folders = contributes("gameTargets").get(0).path("folders");
+        // Blocks without an SBO (air, water) are in the code alone; without them the editor would give away their numbers.
+        BlockRegistry registry = BlockRegistry.getInstance();
+        registry.ensureLoaded();
+        List<String> builtIn = Arrays.stream(BlockType.values()).filter(b -> registry.getById(b.getId()).isEmpty())
+                .sorted(Comparator.comparingInt(BlockType::getId))
+                .map(b -> b.getId() + " builtin:" + b.name().toLowerCase(Locale.ROOT) + " " + b.getName() + " (engine sentinel)").toList();
+        assertTrue(builtIn.size() >= 2, builtIn.toString());
         for (JsonNode n : contributes("numericIds")) {
-            String type = n.path("type").asText();
-            assertTrue(java.numbers(type));
-            assertEquals(java.firstId(type), n.path("first").asInt(), type);
-            assertEquals(type.equals(StonebreakNumericIds.BLOCK) ? StonebreakNumericIds.BLOCKS_FOLDER : StonebreakNumericIds.ITEMS_FOLDER,
-                    folders.path(n.path("folder").asText()).asText());
-            assertEquals(type.equals(StonebreakNumericIds.ITEM), n.path("texturesOnly").asBoolean());
-            List<NumericIdSource.TakenId> reserved = new ArrayList<>();
-            n.path("reserved").forEach(r -> reserved.add(new NumericIdSource.TakenId(r.path("number").asInt(), r.path("object").asText(), r.path("name").asText())));
-            assertEquals(java.taken(type).stream().filter(t -> t.objectId().startsWith("builtin:")).toList(), reserved, type);
+            boolean blocks = n.path("type").asText().equals("block");
+            assertTrue(blocks || n.path("type").asText().equals("item"));
+            assertEquals(blocks ? 1 : 1000, n.path("first").asInt());  // ItemRegistry: items begin at 1000
+            assertEquals(blocks ? "sbo/blocks" : "sbo/items", folders.path(n.path("folder").asText()).asText());
+            assertEquals(!blocks, n.path("texturesOnly").asBoolean());
+            List<String> reserved = new ArrayList<>();
+            n.path("reserved").forEach(r -> reserved.add(r.path("number").asInt() + " " + r.path("object").asText() + " " + r.path("name").asText()));
+            assertEquals(blocks ? builtIn : List.of(), reserved);
         }
         assertEquals(2, contributes("numericIds").size());
         assertEquals(SboGameplay.DICTIONARY_PREFIX, contributes("objectGroups").get(0).path("prefix").asText());

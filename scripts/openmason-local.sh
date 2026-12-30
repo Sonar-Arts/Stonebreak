@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Builds Open Mason (Sonar-Arts/OpenMason: the engine modules, the tool and the Cenda SDK) on this
+# Builds Open Mason (Sonar-Arts/OpenMason: the engine modules and the Cenda SDK) on this
 # machine and installs it into the local Maven repository (~/.m2), so Stonebreak builds without a
 # GitHub Packages token and runs against natives built here (#388).
 #

@@ -134,16 +134,11 @@ jobs:
           exit $status
 
       - name: Check the Open Mason drop-in plugin
-        # openmason-plugin-stonebreak-*-dropin.jar is what users put in Open Mason's plugin folder:
-        # the plugin + the game + the game's dependencies Open Mason lacks, one jar for every OS. The
-        # script checks its contents, that its bundled dependencies match the dependency trees, and
-        # that Open Mason's own loader registers it (scripts/plugin-dropin-check.sh). Linux only:
-        # the jar is platform-independent.
+        # openmason-plugin-stonebreak-*-dropin.jar is what users put in Open Mason's plugin folder: the
+        # plugin's data and the game's resources, one jar for every OS. Linux only for that reason.
         if: runner.os == 'Linux'
-        env:
-          GITHUB_TOKEN: ${{ secrets.OPENMASON_PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
         # Through bash: core.fileMode is false here, so the executable bit is not committed.
-        run: bash scripts/plugin-dropin-check.sh -B -ntp -U -s .mvn/settings.xml
+        run: bash scripts/plugin-dropin-check.sh
 
       - name: Stage the plugin for the nightly
         if: runner.os == 'Linux' && github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -158,7 +153,7 @@ jobs:
           # (timestamp-build) when it came from GitHub Packages.
           om=$(mvn -B -q -ntp -s .mvn/settings.xml help:evaluate -Dexpression=openmason.version -DforceStdout)
           resolved="$om"
-          meta="$HOME/.m2/repository/com/openmason/openmason-tool/$om/maven-metadata-github.xml"
+          meta="$HOME/.m2/repository/com/openmason/openmason-engine-core/$om/maven-metadata-github.xml"
           if [[ "$om" == *-SNAPSHOT && -f "$meta" ]]; then
             ts=$(sed -n 's:.*<timestamp>\(.*\)</timestamp>.*:\1:p' "$meta" | head -n 1)
             bn=$(sed -n 's:.*<buildNumber>\(.*\)</buildNumber>.*:\1:p' "$meta" | head -n 1)

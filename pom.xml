@@ -9,7 +9,7 @@
     <version>1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
 
-    <!-- Open Mason (the engine modules and the tool) lives in Sonar-Arts/OpenMason since #388 and is
+    <!-- Open Mason (the engine modules and the editor) lives in Sonar-Arts/OpenMason since #388 and is
          consumed as published artifacts at ${openmason.version} (for now a snapshot that follows
          OpenMason main): GitHub Packages (a read:packages token under server id "github"), or a
          local build installed by scripts/openmason-local.sh, which is also the cross-repo dev loop. -->
@@ -17,7 +17,7 @@
         <!-- Stonebreak's asset containers SBO/SBE/SBT (OpenMason#88): game formats, out of the engine -->
         <module>stonebreak-formats</module>
         <module>stonebreak-game</module>
-        <!-- Stonebreak's Open Mason plugin (#382): depends on the tool and the game -->
+        <!-- Stonebreak's Open Mason plugin (#382): data for the editor, held to the game by its tests -->
         <module>openmason-plugin-stonebreak</module>
         <!-- Launch glue for Stonebreak's worldgen natives (#386): pom packaging, no dependencies.
              Unpacks the Open Mason Cenda SDK (shared FastNoise2 pin + noise_nodes.hpp, #388) at
@@ -106,11 +106,6 @@
             <dependency>
                 <groupId>com.openmason</groupId>
                 <artifactId>openmason-engine-platform</artifactId>
-                <version>${openmason.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.openmason</groupId>
-                <artifactId>openmason-tool</artifactId>
                 <version>${openmason.version}</version>
             </dependency>
 

@@ -2,19 +2,9 @@ package com.stonebreak.openmason;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.openmason.api.files.FileType;
-import com.openmason.api.fx.FxExportInput;
-import com.openmason.api.fx.FxExportTarget;
-import com.openmason.api.target.GameTarget;
-import com.openmason.api.viewport.HeldItemProvider;
 import com.openmason.engine.rendering.particles.FxPresets;
-import com.openmason.engine.rendering.particles.FxSystem;
-import com.openmason.engine.rendering.particles.ParticleEffect;
 import com.openmason.engine.rendering.particles.omfx.OmfxCodec;
 import com.openmason.engine.rendering.particles.omfx.OmfxDocument;
-import com.openmason.main.systems.menus.mainHub.model.ProjectTemplate;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.format.sbt.SBTCodec;
 import com.stonebreak.format.sbt.SBTFormat;
@@ -22,9 +12,12 @@ import com.stonebreak.fx.sbfx.SbfxDocument;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.items.held.HeldGrip;
 import com.stonebreak.items.held.HeldGrips;
-import com.stonebreak.openmason.editor.StonebreakFileTypes;
-import com.stonebreak.openmason.fx.SbfxExport;
-import com.stonebreak.openmason.item.StonebreakHeldItems;
+import com.stonebreak.ui.runtime.GameUiAssets;
+import com.stonebreak.ui.runtime.GameUiHost;
+import com.stonebreak.fx.sbfx.SbfxCodec;
+import com.stonebreak.rendering.models.entities.HeldItemFrames;
+import com.stonebreak.format.sbo.SBOFormat;
+import com.stonebreak.format.sbe.SBEFormat;
 import com.stonebreak.ui.runtime.GameUiResources;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
@@ -37,9 +30,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -55,15 +46,15 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * {@code META-INF/openmason/plugin.json} describes this plugin to the C++ editor (OpenMason #7), the Java classes describe it
- * to the Java one. Until the Java editor retires both must say the same.
+ * {@code META-INF/openmason/plugin.json} is all of this plugin: what Open Mason knows about Stonebreak. It cannot ask the game's
+ * classes, so what it says is held to them here.
  */
 class StonebreakManifestTest {
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private static JsonNode json(String name) throws IOException {
-        try (InputStream in = StonebreakPlugin.class.getResourceAsStream("/META-INF/openmason/" + name)) {
+        try (InputStream in = StonebreakManifestTest.class.getResourceAsStream("/META-INF/openmason/" + name)) {
             assertNotNull(in, name);
             return JSON.readTree(in);
         }
@@ -112,48 +103,46 @@ class StonebreakManifestTest {
     }
 
     @Test
-    void theGameTargetIsTheJavaOne() throws IOException {
+    void theGameTargetIsThisGame() throws IOException {
         JsonNode manifest = json("plugin.json");
         JsonNode target = manifest.at("/contributes/gameTargets/0");
-        GameTarget java = StonebreakGameTarget.create();
-        assertEquals(StonebreakPlugin.ID, manifest.path("id").asText());
-        assertEquals(java.id(), target.path("id").asText());
-        assertEquals(java.displayName(), target.path("name").asText());
-        assertEquals(java.defaultNamespace(), target.path("namespace").asText());
-        assertEquals(java.assetFilePrefix(), target.path("filePrefix").asText());
-        assertEquals(java.legacyDefault(), target.path("legacyDefault").asBoolean());
-        assertEquals(java.uiDeploy().content(), target.path("uiContent").asText());
-        assertEquals(java.resources().searchPaths(), List.of(target.at("/resources/search").asText()));
-        Map<String, String> folders = new TreeMap<>();
-        target.path("folders").properties().forEach(e -> folders.put(e.getKey(), e.getValue().asText()));
-        assertEquals(new TreeMap<>(java.folders().folders()), folders);
+        assertEquals("stonebreak", manifest.path("id").asText());
+        assertEquals("stonebreak", target.path("id").asText());  // projects name it
+        assertEquals("stonebreak", target.path("namespace").asText());
+        assertEquals(GameUiAssets.RESOURCE_ROOT, target.path("uiContent").asText() + "/");
+
+        // Where a checkout has its resources, and in them what the target speaks of.
+        Path checkout = StonebreakTestTree.resources().getParent().getParent().getParent().getParent();
+        assertEquals(StonebreakTestTree.resources(), checkout.resolve(target.at("/resources/search").asText()));
+        assertTrue(Files.isDirectory(StonebreakTestTree.resources().resolve(target.at("/resources/marker").asText())));
+        for (String shipped : List.of("sbo.block", "sbo.item", "sbe.mob", "sbe.clothing", "sbfx")) {
+            Path folder = StonebreakTestTree.resources().resolve(target.path("folders").path(shipped).asText("(none)"));
+            assertTrue(Files.isDirectory(folder), shipped + ": " + folder);
+        }
     }
 
+    /** Every sprite item the game holds, on the socket and at the place of its held-item pass: {@code grip . HeldItemFrames.SPRITE}. */
     @Test
-    void theHeldItemsAreTheJavaOnes() throws IOException {
-        StonebreakHeldItems provider = new StonebreakHeldItems();
+    void theHeldItemsAreTheGames() throws IOException {
         HeldSource source = new HeldSource(0);
-        assertEquals(provider.id(), source.json.path("id").asText());
-        assertEquals(provider.label(), source.json.path("title").asText());
-
-        // The same items, called the same, in the same order.
-        List<String> wanted = provider.items().stream()
-                .map(i -> ItemType.objectIdFor(ItemType.valueOf(i.id())) + " " + i.label()).toList();
-        List<String> described = source.items.entrySet().stream()
-                .sorted(Comparator.comparing(e -> e.getValue().path("objectName").asText(), String.CASE_INSENSITIVE_ORDER))
-                .map(e -> e.getKey() + " " + e.getValue().path("objectName").asText()).toList();
-        assertEquals(wanted, described);
-
+        assertEquals("stonebreak.held", source.json.path("id").asText());  // previews that are saved name it
+        Set<String> wanted = new TreeSet<>();
         List<String> differences = new ArrayList<>();
-        for (HeldItemProvider.Item item : provider.items()) {
-            HeldItemProvider.Mount mount = provider.mount(item.id());
-            source.compare(ItemType.objectIdFor(ItemType.valueOf(item.id())), mount.socket(), mount.offset(), differences);
+        for (ItemType type : ItemType.values()) {
+            HeldGrip grip = type.entry().isPresent() ? HeldGrips.of(type) : null;
+            if (grip == null) continue;
+            String objectId = ItemType.objectIdFor(type);
+            wanted.add(objectId + " " + type.getName());
+            source.compare(objectId, grip.socket(), new Matrix4f(grip.local()).mul(HeldItemFrames.SPRITE), differences);
         }
+        Set<String> described = new TreeSet<>();
+        source.items.forEach((id, item) -> described.add(id + " " + item.path("objectName").asText()));
+        assertEquals(wanted, described);
         assertTrue(differences.isEmpty(), String.join("\n", differences));
         assertTrue(wanted.size() >= 30, "compared " + wanted.size() + " held items");
     }
 
-    /** The Java previews have no blocks; the game holds each by its grip, as a unit cube on the origin. */
+    /** The game holds a block by its grip, as a unit cube on the origin. */
     @Test
     void theHeldBlocksAreTheGamesOwn() throws IOException {
         HeldSource source = new HeldSource(1);
@@ -173,7 +162,6 @@ class StonebreakManifestTest {
     private static final class HeldSource {
         final JsonNode json;
         final Map<String, JsonNode> items = new TreeMap<>();  // the manifests of its SBOs by object id
-        private final Map<String, String> files = new TreeMap<>();
         private final JsonNode defaults;
         private final Matrix4f frame;
 
@@ -186,7 +174,6 @@ class StonebreakManifestTest {
                 for (Path sbo : sbos.filter(f -> f.toString().endsWith(".sbo")).toList()) {
                     JsonNode item = sboManifest(sbo);
                     items.put(item.path("objectId").asText(), item);
-                    files.put(item.path("objectId").asText(), sbo.getFileName().toString().replace(".sbo", ""));
                 }
             }
             defaults = JSON.readTree(Files.readString(resources.resolve(json.at("/defaults/file").asText())));
@@ -218,45 +205,25 @@ class StonebreakManifestTest {
             }
             Matrix4f described = trs(grip).mul(frame);
             if (!described.equals(offset, 1e-4f)) differences.add(objectId + ": offset " + offset + " != " + described);
-            record(item, files.get(objectId), socket, offset);
-        }
-
-        /**
-         * With {@code -Dstonebreak.held.record=<held_items/java.json of OpenMason's editor fixtures>}: puts what the Java
-         * side says about the items that file names into it.
-         */
-        private void record(JsonNode item, String file, String socket, Matrix4fc offset) throws IOException {
-            String into = System.getProperty("stonebreak.held.record");
-            if (into == null) return;
-            ObjectNode all = (ObjectNode) JSON.readTree(Path.of(into).toFile());
-            String id = json.path("id").asText() + ":" + file;
-            if (!all.has(id)) return;
-            ObjectNode one = JSON.createObjectNode().put("label", item.path("objectName").asText()).put("socket", socket);
-            ArrayNode matrix = one.putArray("offset");
-            for (float f : offset.get(new float[16])) matrix.add(f);
-            all.set(id, one);
-            Files.writeString(Path.of(into), JSON.writerWithDefaultPrettyPrinter().writeValueAsString(all) + "\n");
         }
     }
 
     @Test
-    void theFxContainerIsTheJavaOne() throws IOException {
+    void theFxContainerIsTheGames() throws IOException {
         JsonNode manifest = json("plugin.json");
         assertEquals(1, manifest.at("/contributes/fxContainers").size());
         JsonNode container = manifest.at("/contributes/fxContainers/0");
-        FxExportTarget java = SbfxExport.target();
-        assertEquals(java.id(), container.path("id").asText());
-        assertEquals(java.displayName(), container.path("title").asText());
-        assertEquals(java.fileType().displayName(), container.path("name").asText());
-        assertEquals(java.fileType().extension(), container.path("extension").asText());
-        assertEquals(java.gameTargetId(), container.path("target").asText());
-        assertEquals(java.fileType().save().subdir(), container.path("folder").asText());
-        assertEquals(SbfxExport.FOLDER, manifest.at("/contributes/gameTargets/0/folders").path(container.path("folder").asText()).asText());
+        assertEquals(SbfxCodec.FILE_EXTENSION, container.path("extension").asText());
+        assertEquals("stonebreak", container.path("target").asText());
+        String folder = manifest.at("/contributes/gameTargets/0/folders").path(container.path("folder").asText()).asText();
+        try (Stream<Path> shipped = Files.list(StonebreakTestTree.resources().resolve(folder))) {
+            assertTrue(shipped.anyMatch(f -> f.toString().endsWith(SbfxCodec.FILE_EXTENSION)), folder);
+        }
 
         // It has the fields of a file the game's own writer makes, in their order, and says the same in each that is always the same.
         OmfxDocument fx = OmfxDocument.of(FxPresets.CAMPFIRE).withAuthor("somebody");
         JsonNode written = null;
-        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(java.exporter().export(FxExportInput.prepare(fx))))) {
+        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(SbfxCodec.write(SbfxDocument.of(fx))))) {
             for (ZipEntry e; written == null && (e = zip.getNextEntry()) != null; ) {
                 if (e.getName().equals("manifest.json")) written = JSON.readTree(zip.readAllBytes());
             }
@@ -273,24 +240,20 @@ class StonebreakManifestTest {
         });
         assertEquals(wanted, described);
 
-        // Pictures must lie in it.
-        assertTrue(container.path("selfContained").asBoolean());
-        ParticleEffect outside = ParticleEffect.builder("outside").texture("elsewhere").build();
-        assertFalse(java.exporter().problems(FxExportInput.prepare(OmfxDocument.of(FxSystem.of(outside, 1)))).isEmpty());
+        assertTrue(container.path("selfContained").asBoolean(), "the game looks for pictures nowhere else");
     }
 
     /** What host.json and widgets.json say is held to the game by UiHostFilesTest, looks.lua by OpenMason (UiLooksRecordingTest). */
     @Test
-    void theUiHostIsTheJavaOne() throws IOException {
+    void theUiHostIsTheGames() throws IOException {
         JsonNode manifest = json("plugin.json");
         assertEquals(1, manifest.at("/contributes/uiHosts").size());
         JsonNode host = manifest.at("/contributes/uiHosts/0");
-        GameTarget java = StonebreakGameTarget.create();
-        assertEquals(java.id(), host.path("target").asText());
-        assertEquals(java.uiHost().fixtureName(), host.path("fixture").asText());
+        assertEquals("stonebreak", host.path("target").asText());
+        assertEquals(GameUiHost.FIXTURE_RESOURCE, host.path("fixture").asText());
         assertEquals(GameUiResources.TYPEFACE_RESOURCE, "/" + host.path("font").asText());
         for (String file : List.of("host", "widgets", "looks")) {
-            try (InputStream in = StonebreakPlugin.class.getResourceAsStream("/META-INF/openmason/" + host.path(file).asText())) {
+            try (InputStream in = StonebreakManifestTest.class.getResourceAsStream("/META-INF/openmason/" + host.path(file).asText())) {
                 assertNotNull(in, file);
             }
         }
@@ -330,31 +293,29 @@ class StonebreakManifestTest {
         throw new IOException("no manifest");
     }
 
+    /** The game's folder is a setting of the page the target names. */
     @Test
-    void bothEditorsShareTheCheckoutSetting() throws IOException {
+    void theCheckoutIsASetting() throws IOException {
         JsonNode manifest = json("plugin.json");
-        JsonNode page = manifest.at("/contributes/preferencePages/0");
-        assertEquals(StonebreakResources.defaultSettingsFile().getFileName().toString(), page.path("file").asText());
-        String key = manifest.at("/contributes/gameTargets/0/resources/setting/key").asText();
-        assertEquals("resources", key);
-        assertTrue(json(page.path("schema").asText()).path("properties").has(key));
+        JsonNode page = manifest.at("/contributes/preferencePages/0"), setting = manifest.at("/contributes/gameTargets/0/resources/setting");
+        assertEquals(page.path("id").asText(), setting.path("page").asText());
+        assertTrue(json(page.path("schema").asText()).path("properties").has(setting.path("key").asText()));
     }
 
+    /** The shapes a template borrows from the game are there. */
     @Test
-    void theBiomeTemplateIsTheJavaOne() throws IOException {
+    void theBiomeTemplateFindsItsModels() throws IOException {
         JsonNode template = json("plugin.json").at("/contributes/projectTemplates/0");
-        ProjectTemplate java = StonebreakGameTarget.newBiomeTemplate();
-        assertEquals(java.getId(), template.path("id").asText());
-        assertEquals(java.getDescription(), template.path("description").asText());
-        assertEquals(java.getOpenOnCreate(), template.path("open").asText());
-        List<String> wanted = new ArrayList<>(), models = new ArrayList<>();
-        for (ProjectTemplate.TemplateModel m : java.getModels()) {
-            wanted.add(m.name() + " " + (m.targetModel() != null ? m.targetModel()
-                : m.parts().getFirst().shape().name().toLowerCase(Locale.ROOT)));
+        assertEquals("stonebreak", template.path("target").asText());
+        Set<String> names = new TreeSet<>();
+        int borrowed = 0;
+        for (JsonNode m : template.path("models")) {
+            assertTrue(names.add(m.path("name").asText()));
+            if (!m.has("asset")) continue;
+            ++borrowed;
+            assertTrue(Files.isRegularFile(StonebreakTestTree.resources().resolve(m.path("asset").asText())), m.toString());
         }
-        template.path("models").forEach(m -> models.add(m.path("name").asText() + " "
-            + (m.has("asset") ? m.path("asset") : m.path("shape")).asText()));
-        assertEquals(wanted, models);
+        assertTrue(borrowed > 0 && names.contains(template.path("open").asText()), names.toString());
     }
 
     /** The agents' tools: each is described and says which operation of the editor it is. What they do is tested by OpenMason (editor_agent_assets). */
@@ -375,28 +336,26 @@ class StonebreakManifestTest {
 
     /** What agents read, and where they may write. */
     @Test
-    void theGuideAndTheConventionsAreThereAndTheSaveRulesAreTheJavaOnes() throws IOException {
+    void theGuideAndTheConventionsAreThereAndFilesAreSavedWhereTheGameLooks() throws IOException {
         JsonNode contributes = json("plugin.json").path("contributes");
         for (String kind : List.of("guides", "knowledge")) {
             assertFalse(contributes.path(kind).isEmpty(), kind);
             for (JsonNode text : contributes.path(kind)) assertFalse(resource(text.path("file").asText()).isBlank(), text.path("id").asText());
         }
 
-        List<FileType> types = List.of(StonebreakFileTypes.SBO, StonebreakFileTypes.SBE, StonebreakFileTypes.SBT);
-        assertEquals(types.size(), contributes.path("fileTypes").size());
-        for (int i = 0; i < types.size(); i++) {
-            JsonNode described = contributes.path("fileTypes").get(i);
-            assertEquals(types.get(i).id(), described.path("id").asText());
-            FileType.SaveRule save = types.get(i).save();
-            assertEquals(save != null, described.has("save"), types.get(i).id());
-            if (save == null) continue;
-            assertEquals(save, new FileType.SaveRule(described.at("/save/root").asText(), described.at("/save/folder").asText(), described.at("/save/name").asText()));
+        Map<String, String> extensions = new TreeMap<>();
+        for (JsonNode type : contributes.path("fileTypes")) {
+            extensions.put(type.path("id").asText(), type.path("extension").asText());
+            if (!type.has("save")) continue;
+            assertEquals("target", type.at("/save/root").asText());
+            assertTrue(contributes.at("/gameTargets/0/folders").has(type.at("/save/folder").asText()), type.toString());
         }
+        assertEquals(Map.of("sbo", SBOFormat.FILE_EXTENSION, "sbe", SBEFormat.FILE_EXTENSION, "sbt", SBTFormat.FILE_EXTENSION), extensions);
     }
 
     /** A file the manifest names that is not beside it, but in the plugin. */
     private static String resource(String name) throws IOException {
-        try (InputStream in = StonebreakPlugin.class.getResourceAsStream("/" + name)) {
+        try (InputStream in = StonebreakManifestTest.class.getResourceAsStream("/" + name)) {
             assertNotNull(in, name);
             return new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
         }

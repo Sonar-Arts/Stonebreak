@@ -104,11 +104,8 @@ settings.json
 
 # ImGui configuration (user-specific layout)
 imgui.ini
-openmason-tool/imgui.ini
 
-# Open Mason per-user state, written CWD-relative when the tool runs from this checkout
-# (PreferencesManager -> preferences.properties, ImGuiBackend -> imgui.ini, ThemeManager -> Theme.ini).
-# The tool itself lives in ../OpenMason since the repo split (#388); nothing here is tracked.
+# What Open Mason's old Java editor kept of its user's windows when it was started from this checkout.
 /openmason-tool/
 
 # Backup files
