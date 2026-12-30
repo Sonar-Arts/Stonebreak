@@ -6,8 +6,8 @@ import com.openmason.engine.rendering.shaders.ShaderResourceLoader;
 import com.stonebreak.world.World;
 import com.stonebreak.world.weather.ClientWeather;
 import com.stonebreak.world.weather.CloudColumn;
-import com.stonebreak.world.weather.CloudType;
-import com.stonebreak.world.weather.LightningScheduler;
+import com.stonebreak.world.weather.LightningStrike;
+import com.stonebreak.world.weather.NativeWeather;
 import com.stonebreak.world.weather.WeatherSurface;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -27,7 +27,7 @@ import static org.lwjgl.opengl.GL30.*;
 
 /**
  * Lightning the player sees: picks up this frame's strikes from the
- * {@link LightningScheduler} (via {@link ClientWeather}), draws each as a
+ * the weather library ({@link ClientWeather#strikesBetween}), draws each as a
  * jagged additive ribbon from the storm cloud's base to the ground for a few
  * tenths of a second, and reports the flash that lights up the scene and the
  * flash points that light the cloud right around each bolt.
@@ -51,7 +51,7 @@ public final class LightningRenderer {
     private static final int FALLBACK_GROUND = 64;
 
     /** @param cloudY base of the cloud the bolt leaves, where its column is known */
-    private record Bolt(LightningScheduler.Strike strike, float groundY, float cloudY, double distance) {}
+    private record Bolt(LightningStrike strike, float groundY, float cloudY, double distance) {}
 
     private final List<Bolt> bolts = new ArrayList<>();
     private double lastSeconds = Double.NaN;
@@ -109,7 +109,7 @@ public final class LightningRenderer {
         }
         double now = weather.seconds();
         if (!Double.isNaN(lastSeconds)) {
-            for (LightningScheduler.Strike s : weather.strikesBetween(lastSeconds, now,
+            for (LightningStrike s : weather.strikesBetween(lastSeconds, now,
                     cameraWorldPos.x(), cameraWorldPos.z(), Math.min(RANGE, reach))) {
                 int ground = world != null
                         ? WeatherSurface.groundY(world, (int) Math.floor(s.x()), (int) Math.floor(s.z()))
@@ -118,7 +118,7 @@ public final class LightningRenderer {
                 // The bolt leaves the cloud it struck from: its base, as the
                 // ground trims it, not a fixed storm altitude.
                 CloudColumn col = weather.columnAt(s.x(), s.z(), s.seconds());
-                float cloudY = col.isClear() ? CloudType.CUMULONIMBUS.baseY : col.baseY();
+                float cloudY = col.isClear() ? NativeWeather.LAYOUT.slabBottom() : col.baseY();
                 bolts.add(new Bolt(s, ground == WeatherSurface.UNKNOWN ? FALLBACK_GROUND : ground, cloudY, d));
                 if (bolts.size() > MAX_BOLTS) bolts.removeFirst();
             }
@@ -207,7 +207,7 @@ public final class LightningRenderer {
 
     /** Appends one bolt's camera-facing ribbon (render space); returns vertices added. */
     private int buildRibbon(Bolt bolt, float alpha, org.joml.Vector3dc camWorld) {
-        LightningScheduler.Strike s = bolt.strike();
+        LightningStrike s = bolt.strike();
         Random rng = new Random(s.seed());
         float top = bolt.cloudY();
         float bottom = Math.min(bolt.groundY(), top - 1f);

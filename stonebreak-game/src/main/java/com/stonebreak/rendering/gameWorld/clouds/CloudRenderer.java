@@ -14,11 +14,8 @@ import com.stonebreak.rendering.gameWorld.fog.AtmosphereFog;
 import com.stonebreak.rendering.gameWorld.weather.PrecipitationFog;
 import com.stonebreak.rendering.lighting.SkyLight;
 import com.stonebreak.world.weather.ClientWeather;
-import com.stonebreak.world.weather.CloudField;
-import com.stonebreak.world.weather.CloudType;
-import com.stonebreak.world.weather.MidDeck;
+import com.stonebreak.world.weather.NativeWeather;
 import org.joml.Matrix4f;
-import org.joml.Vector2f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.lwjgl.opengl.GL20;
@@ -26,8 +23,8 @@ import org.lwjgl.opengl.GL20;
 import static org.lwjgl.opengl.GL11.*;
 
 /**
- * Volumetric clouds, sculpted from the {@link CloudField} with 3D noise
- * ({@link CloudMaps#noise()}) into flat-based, billowing shapes. Each frame:
+ * Volumetric clouds after Andrew Schneider's "Real-Time Volumetric Cloudscapes" (GPU Pro 7): the weather library
+ * ({@link NativeWeather}) says where they are, 3D noise carves them into flat-based, billowing shapes. Each frame:
  * <ol>
  *   <li>{@link #prepareFrame} patches the {@link CloudMaps} around the camera and
  *       resolves this frame's {@link CloudUniforms} — before the world draws,
@@ -54,23 +51,12 @@ public final class CloudRenderer {
     private static final int[] PASS_TEXTURE_UNITS = {11, 14, 19, 21, 22};
 
     /**
-     * How fast the shape and detail noise rise through the clouds, blocks per
-     * second of weather time: billows slowly boil up and dissolve, the detail
-     * faster than the body, as in a time-lapse of real cumulus.
-     */
-    private static final double SHAPE_RISE_SPEED = 0.05;
-    private static final double DETAIL_RISE_SPEED = 0.3;
-
-    /**
      * Clouds are gone this far out (horizontally), inside the map's half-width
      * so no wrapped cell shows, or sooner, at the terrain's horizon...
      */
     private static final float FADE_END = CloudMaps.PERIOD_BLOCKS * 0.45f;
     /** ...and thin out over this last share of that distance. */
     private static final float FADE_SHARE = 0.3f;
-    /** The same two distances for the mid deck, which reaches past the terrain (see {@link MidDeck#FADE_END}). */
-    private static final Vector2f MID_DECK_FADE = new Vector2f(MidDeck.FADE_END * (1f - FADE_SHARE), MidDeck.FADE_END);
-
     /** Must match the {@code u_flashes} array length in clouds_module.glsl. */
     private static final String[] FLASH_UNIFORMS = {"u_flashes[0]", "u_flashes[1]", "u_flashes[2]", "u_flashes[3]"};
     private static final Vector4f NO_FLASH = new Vector4f();
@@ -78,44 +64,21 @@ public final class CloudRenderer {
     private final CloudMaps maps = new CloudMaps();
     private final CloudSiteCache siteCache = new CloudSiteCache();
     private final CloudUniforms uniforms = new CloudUniforms();
-    /** The clouds' key light by height ({@link CloudSunlight}). */
-    private final float[] sunlightTable = new float[3 * CloudSunlight.TEXELS];
-    /**
-     * The march variants of the engine pass, in the order it is built with (clouds_module.glsl's header): skies
-     * with no inversion deck, with one, and with one while the sun crosses the horizon.
-     */
-    private static final int VARIANT_PLAIN = 0, VARIANT_DECK = 1, VARIANT_DECK_FLIP = 2;
-    /**
-     * How many of the half-resolution cloud pixels are marched a frame: 1 = all, 2 = one of every 2x2 block in
-     * rotation, the rest carried by the reprojected history ({@code -Dstonebreak.clouds.interleave}).
-     */
-    private static final int INTERLEAVE = Integer.getInteger("stonebreak.clouds.interleave", 2);
-    /** {@code -Dstonebreak.clouds.variant=<0|1|2>}: draws with that march variant whatever the sky (dev, timing). */
-    private static final int FORCED_VARIANT = Integer.getInteger("stonebreak.clouds.variant", -1);
+    /** The clouds' key light by height ({@link NativeWeather#sunlight}). */
+    private final float[] sunlightTable = new float[3 * CloudMaps.SUNLIGHT_TEXELS];
     /** Units the engine pass binds the light volume's cascades on. */
     private static final int LIGHT_VOLUME_TEXTURE_UNIT = CloudUniforms.LIGHT_VOLUME_TEXTURE_UNIT;
-    /**
-     * Blocks over which a cloud's shadow on other cloud fades (the light volume's reach). The march this replaced
-     * reached about 130 blocks; the volume has no step limit, so a taller figure also lengthens the shadows.
-     */
-    private static final float LIGHT_REACH = Float.parseFloat(System.getProperty("stonebreak.clouds.lightReach", "160"));
-    /** Blocks of cloud overhead that hide the sky from a sample (the old probes read 15 blocks up). */
-    private static final float SKY_REACH = 15f;
     /** {@code -Dstonebreak.clouds.profile=true}: prints the engine pass's GPU stage times every few seconds. */
     private static final boolean PROFILE = Boolean.getBoolean("stonebreak.clouds.profile");
     private final double[] profileSum = new double[4];
     private int profileFrames, profileLayers;
     private CendaRender.Volume volume;
-    private final ShaderProgram[] volumeMarch;
-    private final ShaderProgram volumeLight, volumeTemporal, volumeComposite;
+    private final ShaderProgram volumeMarch, volumeLight;
+    /** What the pass is set to; null until the first frame. */
+    private CloudQuality quality;
     private final VolumeFrame volumeFrame = new VolumeFrame();
     private long volumeBytes;
-    private final Vector3f mirroredKey = new Vector3f();
     private boolean volumeBakedLastFrame;
-    /** Sine of the sun's elevation within which the deck cross-fades its light (clouds_module.glsl MID_DECK_FLIP). */
-    private static final float DECK_FLIP = 0.02f;
-    /** The weather has an inversion deck somewhere on the map this frame. */
-    private boolean deck;
     /** The pass holds last frame's clouds: its history may be read. False after a frame without clouds. */
     private boolean historyValid;
     private boolean prepared;
@@ -124,7 +87,6 @@ public final class CloudRenderer {
     private boolean drawnThisFrame;
 
     private final Vector3f sunColor = new Vector3f();
-    private final Vector3f tau = new Vector3f();
     private static final Vector3f DEFAULT_SUN = new Vector3f(0.7f, 0.1f, 0.5f).normalize();
     /** Daytime storm grey the deck's sky light dims toward (the old clouds' night tint). */
     private static final Vector3f STORM_TINT = new Vector3f(0.16f, 0.17f, 0.24f);
@@ -134,28 +96,20 @@ public final class CloudRenderer {
     private static final float MOONLIT_CLOUD = 0.3f;
     /** The overhead sun's light on the cloud, before the march's own exposure curve. */
     private static final float SUN_ON_CLOUD = 0.85f;
+    /** How far daylight pales the horizon. */
+    private static final float PALE_HORIZON = 0.8f;
     private final Vector3f ambientColor = new Vector3f();
     private final Vector3f ambientClear = new Vector3f();
+    private final Vector3f hazeColor = new Vector3f();
 
     public CloudRenderer() {
         volume = CendaRender.createVolume(new VolumeSources(
                 load("/shaders/clouds/clouds_module.glsl"), load("/shaders/clouds/clouds_entry.glsl"),
-                java.util.List.of("#define NO_INVERSION", "", "#define DECK_FLIP"), ""));
-        VolumeSettings settings = volume.settings();
-        settings.lightReach = LIGHT_REACH;
-        settings.skyReach = SKY_REACH;
-        settings.interleave = INTERLEAVE;
-        settings.bakeBudget = Integer.getInteger("stonebreak.clouds.bakeBudget", settings.bakeBudget);
-        settings.localLightStep = Float.parseFloat(System.getProperty("stonebreak.clouds.localLight",
-                Float.toString(settings.localLightStep)));
-        volume.settings(settings);
+                java.util.List.of(""), ""));
         volume.profile(PROFILE);
         uniforms.lightVolume(volume);
-        volumeMarch = new ShaderProgram[volume.variants()];
-        for (int i = 0; i < volumeMarch.length; i++) volumeMarch[i] = ShaderProgram.adopt(volume.marchProgram(i));
+        volumeMarch = ShaderProgram.adopt(volume.marchProgram(0));
         volumeLight = ShaderProgram.adopt(volume.lightProgram());
-        volumeTemporal = ShaderProgram.adopt(volume.temporalProgram());
-        volumeComposite = ShaderProgram.adopt(volume.compositeProgram());
         System.arraycopy(PASS_TEXTURE_UNITS, 0, volumeFrame.units2d, 0, PASS_TEXTURE_UNITS.length);
         volumeFrame.units3d[0] = LIGHT_VOLUME_TEXTURE_UNIT;
         volumeFrame.units3d[1] = LIGHT_VOLUME_TEXTURE_UNIT + 1;
@@ -174,16 +128,20 @@ public final class CloudRenderer {
     }
 
     /**
-     * Updates the map and this frame's uniforms. Call before any shader that
-     * receives cloud shadows is set up; with {@code enabled} false (setting
-     * off) receivers get unshadowed light and no cloud draws, but the maps stay
-     * current for the rain, which falls from the cloud field either way.
+     * Updates the maps and this frame's uniforms. Call before any shader that
+     * receives cloud shadows is set up; with {@link CloudQuality#OFF}
+     * receivers get unshadowed light and no cloud draws, but the maps stay
+     * current for the rain, which falls either way.
      */
     public void prepareFrame(ClientWeather weather, org.joml.Vector3dc cameraWorldPos, Vector3f sunDirection,
-                             boolean enabled) {
+                             CloudQuality quality) {
         drawnThisFrame = false;
         mapsReady = weather != null;
-        prepared = enabled && mapsReady;
+        prepared = quality != CloudQuality.OFF && mapsReady;
+        if (prepared && quality != this.quality) {
+            volume.settings(quality.applyTo(CendaRender.volumeDefaults()));
+            this.quality = quality;
+        }
         if (!prepared) historyValid = false; // stale by the time clouds return
         // The light volume holds last frame's clouds only if they were drawn then (not with clouds
         // off, nor under water, where the pass does not run): otherwise receivers of cloud shadows
@@ -194,20 +152,8 @@ public final class CloudRenderer {
             uniforms.disable();
             return;
         }
-        double s = weather.seconds();
-        // Wrapped to a tile in double precision, so float precision never runs out.
-        uniforms.prepareShape(maps.noise().shape(), maps.noise().detail(), maps.noise().curl(),
-                (float) (s * SHAPE_RISE_SPEED % CloudMaps.SHAPE_TILE_BLOCKS),
-                (float) (s * DETAIL_RISE_SPEED % CloudMaps.DETAIL_TILE_BLOCKS));
-        maps.update(weather, cameraWorldPos.x(), cameraWorldPos.z());
-        deck = weather.map().hasDeck();
-        // cloud = world - drift = render + origin - drift
-        uniforms.prepareLife(maps.cloudLifeTexture(), s);
-        uniforms.prepare(maps,
-                RenderOrigin.blockX() - CloudField.driftX(s),
-                RenderOrigin.blockZ() - CloudField.driftZ(s),
-                RenderOrigin.blockX(), RenderOrigin.blockZ(),
-                sunDirection, true);
+        maps.update(weather, cameraWorldPos.x(), cameraWorldPos.z(), quality);
+        uniforms.prepare(maps, weather.seconds(), RenderOrigin.blockX(), RenderOrigin.blockZ(), sunDirection, true);
         if (!prepared) uniforms.disable();
     }
 
@@ -223,7 +169,7 @@ public final class CloudRenderer {
 
     /** Hands the march, which fogs cloud as terrain is fogged, the frame's fog. */
     public void attachFog(AtmosphereFog fog) {
-        for (ShaderProgram march : volumeMarch) fog.attach(march);
+        fog.attach(volumeMarch);
     }
 
     /**
@@ -257,8 +203,8 @@ public final class CloudRenderer {
 
     /**
      * The frame's clouds through the engine's volumetrics pass: resolves the columns, sets the cloud module's
-     * uniforms on the pass's programs (the march variant this sky needs and the light bake, which runs the same
-     * module; the temporal and composite stages take only the layers), then one {@code cx_volume_render}.
+     * uniforms on the pass's programs (the march, and the light bake, which runs the same module), then one
+     * {@code cx_volume_render}.
      */
     private void renderVolume(Matrix4f projection, Matrix4f view, Vector3f renderCameraPos,
                               SkyState sky, Vector3f skyColor, Vector3f clearSkyColor, float ambientLight,
@@ -269,62 +215,47 @@ public final class CloudRenderer {
         siteCache.build(uniforms, renderCameraPos);
         com.stonebreak.core.dev.Perf.end("clouds.sites");
 
-        // The key light: the sun for as long as it lights the highest cloud, which is a
-        // little after it has set on the ground (CloudSunlight), and then the moon, which
-        // lines the deck in silver. Each sample takes the light at its own height.
+        // The key light: the sun for as long as it lights the highest cloud, which is a little after it has set on
+        // the ground, and then the moon, which lines the clouds in silver, the same at every height.
         Vector3f sunTrue = sky != null ? sky.sunDir() : DEFAULT_SUN;
-        boolean sunIsKey = sky == null || CloudSunlight.sunLightsHighestCloud(sunTrue.y);
-        Vector3f keyDirection = sunIsKey ? sunTrue : sky.keyDir();
-        int variant = !deck ? VARIANT_PLAIN
-                : Math.abs(keyDirection.y) < DECK_FLIP ? VARIANT_DECK_FLIP : VARIANT_DECK;
-        if (FORCED_VARIANT >= 0) variant = Math.min(FORCED_VARIANT, volumeMarch.length - 1);
-        float fadeEnd = Math.min(FADE_END, reach);
-        float fadeStart = fadeEnd * (1f - FADE_SHARE);
-
         float[] table = sunlightTable;
-        if (sunIsKey) {
-            Vector3f tau = sky != null ? CloudSunlight.tau(sky.aerosol(), this.tau) : CloudSunlight.TAU;
-            CloudSunlight.bake(sunTrue.y, tau, SUN_ON_CLOUD, table);
-        } else {
-            CloudSunlight.fill(sunColor.set(sky.keyLight()).mul(MOONLIT_CLOUD), table);
+        boolean sunIsKey = NativeWeather.sunlight(sunTrue.y, sky != null ? sky.aerosol() : 1f, SUN_ON_CLOUD, table)
+                || sky == null;
+        Vector3f keyDirection = sunIsKey ? sunTrue : sky.keyDir();
+        if (!sunIsKey) {
+            Vector3f moon = sunColor.set(sky.keyLight()).mul(MOONLIT_CLOUD);
+            for (int i = 0; i < table.length; i++) table[i] = moon.get(i % 3);
         }
         maps.sunlight(table);
         CloudUniforms.bindTexture(CloudUniforms.SUNLIGHT_TEXTURE_UNIT, maps.sunlightTexture());
+        float fadeEnd = Math.min(FADE_END, reach);
+        float fadeStart = fadeEnd * (1f - FADE_SHARE);
 
         // The module's density half, on the march and on the light bake.
-        ShaderProgram march = volumeMarch[variant];
+        ShaderProgram march = volumeMarch;
         for (ShaderProgram program : new ShaderProgram[] {volumeLight, march}) {
             program.bind();
             uniforms.applyTo(program);
             uniforms.applyShapeTo(program);
             siteCache.applyTo(program);
-            CloudUniforms.applyLayersTo(program);
-            CloudUniforms.applyMidDeckTo(program);
             program.setVec3("u_sunDir", keyDirection);
-            program.setFloat("u_detailMean", maps.noise().detailMean());
         }
         // Its shading half, on the march alone (it is the bound program now).
         march.setInt("u_keyLightLut", CloudUniforms.SUNLIGHT_TEXTURE_UNIT);
-        march.setFloat("u_keyLutBottom", CloudSunlight.tableBottom());
-        march.setFloat("u_keyLutTop", CloudSunlight.tableTop());
-        // The light the cirrus gets, the last to lose the sun: the golden-hour fall-off reads
+        // The light the highest cloud gets, the last to lose the sun: the golden-hour fall-off reads
         // its warmth from it.
-        int last = 3 * (CloudSunlight.TEXELS - 1);
+        int last = table.length - 3;
         march.setVec3("u_sunColor", sunColor.set(table[last], table[last + 1], table[last + 2]));
         march.setVec3("u_ambientColor", ambientColor(sky, skyColor, ambientLight, ambientColor));
         march.setVec3("u_ambientClear", ambientColor(sky, clearSkyColor, ambientLight, ambientClear));
-        march.setVec3("u_hazeColor", clearSkyColor);
+        march.setVec3("u_hazeColor", hazeColor(sky, clearSkyColor, hazeColor));
         march.setFloat("u_fadeStart", fadeStart);
         march.setFloat("u_fadeEnd", fadeEnd);
-        march.setVec2("u_midDeckFade", MID_DECK_FADE);
+        march.setBool("u_sunCone", quality.sunCone());
         march.setBool("u_cloudLodDebug", CloudLod.debug());
         for (int i = 0; i < FLASH_UNIFORMS.length; i++) {
             march.setVec4(FLASH_UNIFORMS[i], i < flashes.length ? flashes[i] : NO_FLASH);
         }
-        volumeTemporal.bind();
-        CloudUniforms.applyLayersTo(volumeTemporal);
-        volumeComposite.bind();
-        CloudUniforms.applyLayersTo(volumeComposite);
         GL20.glUseProgram(previousProgram);
 
         VolumeFrame f = volumeFrame;
@@ -334,21 +265,15 @@ public final class CloudRenderer {
         f.projection.set(projection);
         f.view.set(view);
         f.camera.set(renderCameraPos);
-        f.slabBottom = CloudType.slabBottom();
-        f.slabTop = CloudType.slabTop();
+        f.slabBottom = NativeWeather.LAYOUT.slabBottom();
+        f.slabTop = NativeWeather.LAYOUT.highTop();
         f.fadeStart = fadeStart;
         f.fadeEnd = fadeEnd;
         f.lodMedium = CloudLod.medium(lodQuality);
         f.lodLow = CloudLod.low(lodQuality);
         f.lightDirection[0].set(keyDirection);
-        if (variant == VARIANT_DECK_FLIP) {
-            // The deck's sunset cross-fade lights it from both faces: the key light's mirror image below.
-            f.lightCount = 2;
-            f.lightDirection[1].set(mirroredKey.set(keyDirection.x, -keyDirection.y, keyDirection.z));
-        } else {
-            f.lightCount = 1;
-        }
-        f.variant = variant;
+        f.lightCount = 1;
+        f.variant = 0;
         f.flags = VolumeFrame.LIGHT | VolumeFrame.DRAW | (historyValid ? 0 : VolumeFrame.RESET_HISTORY);
         volume.render(f);
         // Receivers of cloud shadows read the volume from the next frame's world pass on.
@@ -385,7 +310,7 @@ public final class CloudRenderer {
     }
 
     /**
-     * The half-resolution cloud buffer drawn this frame (alpha = transmittance),
+     * The cloud buffer drawn this frame (alpha = transmittance),
      * for screen-space effects that should see clouds; 0 when none was drawn.
      */
     public int transmittanceTexture() {
@@ -393,7 +318,7 @@ public final class CloudRenderer {
     }
 
     /**
-     * Each half-resolution pixel's distance to the cloud it shows (R32F;
+     * Each of its pixels' distance to the cloud it shows (R32F;
      * negative where the ray met none), drawn with {@link #transmittanceTexture}
      * this frame; 0 when no cloud was drawn.
      */
@@ -443,6 +368,16 @@ public final class CloudRenderer {
             }
         }
         return dest;
+    }
+
+    /**
+     * What far cloud fades toward, into {@code dest}: the horizon as the sky draws it, which by day is paler than its
+     * colour ({@code hazeColor} in sky.frag).
+     */
+    static Vector3f hazeColor(SkyState sky, Vector3f clearSkyColor, Vector3f dest) {
+        float bright = Math.max(clearSkyColor.x, Math.max(clearSkyColor.y, clearSkyColor.z));
+        return dest.set(clearSkyColor).lerp(new Vector3f(0.92f, 0.96f, 1f).mul(bright),
+                PALE_HORIZON * (sky != null ? sky.daylight() : 1f));
     }
 
     private static float lerp(float a, float b, float t) {

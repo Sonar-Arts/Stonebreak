@@ -75,7 +75,7 @@ class SettingsContractTest {
         List<String> pushed = new ArrayList<>();
         assertNull(SettingsContract.setLive(s, "musicVolume", UiValue.of(0.2), (f, set) -> pushed.add(f)));
         assertEquals(0.2f, s.getMusicVolume());
-        assertNull(SettingsContract.setLive(s, "cloudsEnabled", UiValue.FALSE, (f, set) -> pushed.add(f)));
+        assertNull(SettingsContract.setLive(s, "cloudQuality", UiValue.of("LOW"), (f, set) -> pushed.add(f)));
         assertEquals(List.of("musicVolume"), pushed, "read-live fields need no push");
 
         int before = s.getRenderDistance();

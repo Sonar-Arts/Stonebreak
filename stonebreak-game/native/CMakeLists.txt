@@ -98,14 +98,22 @@ set(STONEBREAK_WORLDGEN_SOURCES
         src/features.cpp
         src/hydro.cpp
         src/rocks.cpp
-        src/shape.cpp)
+        src/shape.cpp
+        src/weather/cloud_field.cpp
+        src/weather/cloud_light.cpp
+        src/weather/lightning.cpp
+        src/weather/pattern_store.cpp
+        src/weather/weather_api.cpp
+        src/weather/weather_map.cpp)
 
 # One object library feeds the shared library and the tests (which call internals directly).
 add_library(stonebreak_worldgen_obj OBJECT ${STONEBREAK_WORLDGEN_SOURCES})
 target_include_directories(stonebreak_worldgen_obj
         PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src
         PUBLIC ${STONEBREAK_ENGINE_CENDA_DIR}/native/kernels/include
-        PUBLIC ${STONEBREAK_VOXEL_WORLD_INCLUDE})
+        PUBLIC ${STONEBREAK_VOXEL_WORLD_INCLUDE}
+        # cloud_column.glsl: the weather compiles the shaders' own rule for where a cloud is
+        PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../src/main/resources/shaders/clouds)
 target_link_libraries(stonebreak_worldgen_obj PUBLIC FastNoise PRIVATE stonebreak_warnings)
 target_compile_definitions(stonebreak_worldgen_obj PUBLIC STONEBREAK_WORLDGEN_BUILD)
 set_target_properties(stonebreak_worldgen_obj PROPERTIES

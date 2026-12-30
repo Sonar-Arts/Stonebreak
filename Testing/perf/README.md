@@ -4,7 +4,7 @@ Measures the real game in fixed scenes, on its own, so an agent can answer "what
 
 ```
 Testing/perf.sh run vista,chests          # budget verdict (144 fps) + where the time goes
-Testing/perf.sh ab storm -b cloudsEnabled=false        # setting
+Testing/perf.sh ab storm -b cloudQuality=OFF        # setting
 Testing/perf.sh ab vista -b -Dstonebreak.hiz=off       # JVM flag
 Testing/perf.sh snapshot before                        # ... change code, compile ...
 Testing/perf.sh ab chests -a build:before              # old build against the working tree

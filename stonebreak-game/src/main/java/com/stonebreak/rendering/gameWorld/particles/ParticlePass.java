@@ -19,7 +19,6 @@ import com.stonebreak.fx.bindings.LightAmbientSources;
 import com.stonebreak.fx.sbfx.ShippedFx;
 import com.stonebreak.player.Player;
 import com.stonebreak.rendering.gameWorld.clouds.CloudRenderer;
-import com.stonebreak.rendering.gameWorld.clouds.CloudUniforms;
 import com.stonebreak.rendering.gameWorld.clouds.CloudsInFront;
 import com.stonebreak.rendering.lighting.DynamicLights;
 import com.stonebreak.world.World;
@@ -319,7 +318,6 @@ public final class ParticlePass implements AutoCloseable {
         shader.setVec3("u_sbFogColor", fogColor);
         CloudsInFront.bindSampler(shader);
         shader.setBool("u_cloudsInFront", cloudBuffer != 0 && cloudDistance != 0);
-        CloudUniforms.applyLayersTo(shader);
     }
 
     private static float sampleSky(World world, org.joml.Vector3dc cam) {

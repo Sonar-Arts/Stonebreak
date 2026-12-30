@@ -105,8 +105,9 @@ public final class FrozenSettingsContract {
             (s, v) -> s.setCosmeticShapes(b(v)), null, Live.PUSHED);
         add("waterShaderEnabled", DataType.bool(), s -> UiValue.of(s.getWaterShaderEnabled()),
             (s, v) -> s.setWaterShaderEnabled(b(v)), null, Live.READ_LIVE);
-        add("cloudsEnabled", DataType.bool(), s -> UiValue.of(s.getCloudsEnabled()), (s, v) -> s.setCloudsEnabled(b(v)),
-            null, Live.READ_LIVE);
+        add("cloudQuality", DataType.string(), s -> UiValue.of(s.getCloudQuality()), (s, v) -> s.setCloudQuality(str(v)),
+            oneOf("cloud quality", java.util.Arrays.stream(com.stonebreak.rendering.gameWorld.clouds.CloudQuality.values())
+                .map(Enum::name).toArray(String[]::new)), Live.READ_LIVE);
         add("godRaysEnabled", DataType.bool(), s -> UiValue.of(s.getGodRaysEnabled()),
             (s, v) -> s.setGodRaysEnabled(b(v)), null, Live.READ_LIVE);
         add("bloomEnabled", DataType.bool(), s -> UiValue.of(s.getBloomEnabled()),

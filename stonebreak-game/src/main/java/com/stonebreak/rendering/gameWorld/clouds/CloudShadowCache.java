@@ -12,15 +12,14 @@ import java.util.List;
 
 /**
  * The cloud-shadow column cache (2026-11-20) on an engine {@link ColumnCache}. A cloud shadow is a ring of eight taps per
- * lit pixel, and every tap was a full cloud-column lookup (terrain relief, weather, bicubic cloud map, terrain flow):
+ * lit pixel, and every tap was a full cloud-column lookup (ground, weather, bicubic cloud maps):
  * measured ~1 ms of GPU per frame on the LOD rings alone, ~30% of the frame rate under clouds. Once per frame the same
- * column - the values a tap needs: reach, base and sigma * clip at the cloud layer - is resolved on a render-space grid
+ * column - the values a tap needs: top, base and extinction at the cloud layer - is resolved on a render-space grid
  * around where nearby pixels' taps land, and the world shader's taps read it with one bilinear fetch
  * ({@code cloud_shadow.glsl}).
  *
  * <p>Only past the detail terrain ({@code near}: the render distance + 64 blocks, at least 192, cross-faded over
- * {@value #BLEND_BLOCKS}): near the ground terrain relief and flow vary the column faster than the grid follows (measured
- * up to ~0.1 of the shadow on near cliffs), and the cost was in the LOD rings anyway. Same picture far out: the per-pixel
+ * {@value #BLEND_BLOCKS}): near the ground the terrain cuts the column faster than the grid follows, and the cost was in the LOD rings anyway. Same picture far out: the per-pixel
  * geometry (sun-ray projection, penumbra ring, Beer-Lambert path through the column) is unchanged; only the column's three
  * values are interpolated over {@value #TEXEL_BLOCKS}-block texels, finer than the cloud map's own texels and well inside
  * the penumbra (radius >= 3 blocks). Taps outside the grid take the exact path.

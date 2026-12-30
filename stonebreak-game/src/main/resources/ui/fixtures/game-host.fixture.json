@@ -322,7 +322,7 @@
       "leafTransparency": true,
       "cosmeticShapes": true,
       "waterShaderEnabled": true,
-      "cloudsEnabled": true,
+      "cloudQuality": "MEDIUM",
       "godRaysEnabled": true,
       "bloomEnabled": true,
       "ambientOcclusionEnabled": false,
@@ -492,17 +492,38 @@
           "items": []
         },
         {
-          "id": "CLOUDS_ENABLED",
+          "id": "CLOUD_QUALITY",
           "index": 3,
-          "kind": "toggle",
+          "kind": "choice",
           "group": "",
           "name": "Clouds",
-          "value": "ON",
-          "on": true,
+          "value": "Medium",
+          "on": false,
           "fraction": 0.0,
           "open": false,
           "focused": false,
-          "items": []
+          "items": [
+            {
+              "id": "item0",
+              "text": "Off",
+              "current": false
+            },
+            {
+              "id": "item1",
+              "text": "Low",
+              "current": false
+            },
+            {
+              "id": "item2",
+              "text": "Medium",
+              "current": true
+            },
+            {
+              "id": "item3",
+              "text": "High",
+              "current": false
+            }
+          ]
         },
         {
           "id": "SMOOTH_LIGHTING",

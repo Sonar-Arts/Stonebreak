@@ -95,7 +95,8 @@ public final class InputHandler {
             case LEAF_TRANSPARENCY -> { if (direction != 0) actionHandler.toggleLeafTransparency(); }
             case COSMETIC_SHAPES -> { if (direction != 0) actionHandler.toggleCosmeticShapes(); }
             case WATER_SHADER -> { if (direction != 0) actionHandler.toggleWaterShader(); }
-            case CLOUDS_ENABLED -> { if (direction != 0) actionHandler.toggleClouds(); }
+            case CLOUD_QUALITY -> adjustChoice(stateManager.getCloudsButton(),
+                SettingsConfig.CLOUD_QUALITY_NAMES.length, direction, actionHandler::applyCloudQuality);
             case GOD_RAYS -> { if (direction != 0) actionHandler.toggleGodRays(); }
             case BLOOM -> { if (direction != 0) actionHandler.toggleBloom(); }
             case AMBIENT_OCCLUSION -> { if (direction != 0) actionHandler.toggleAmbientOcclusion(); }

@@ -20,29 +20,34 @@ const float CLOUD_PENUMBRA_SPREAD = 0.12;
 const int CLOUD_SHADOW_RING = 6;
 const float CLOUD_SHADOW_RING_R = 0.75;
 
-// Sunlight through the one column at render-space xz above a point at height y.
-float cloudShadowTap(vec2 xz, float y) {
-    float clip;
-    vec2 shift;
-    CloudColumn col = cloudColumnLocal(vec3(xz.x, u_cloudShadowY, xz.y), clip, shift);
-    if (col.density <= 0.0 || y >= col.reach) return 1.0;
-    // Path length through the column along the sun ray; the unsnapped top so
-    // the shadow has no 4-block steps.
-    float path = (col.reach - max(col.base, y)) / u_cloudSunDir.y;
-    return exp(-col.sigma * clip * path);
+// What a shadow needs of the cloud column a sun ray crosses at the cloud layer (u_cloudShadowY):
+// its top, its base, and its extinction per block (0 where there is no cloud).
+vec3 cloudShadowColumn(vec2 xz) {
+    CloudColumn c = cloudColumnAt(xz - cloudLeanAt(u_cloudShadowY));
+    float clip = cloudGroundClip(cloudGroundAt(xz), u_cloudShadowY);
+    return vec3(c.top, c.base, cloudSigma(c.wet, c.storm) * c.cover * clip);
 }
 
-// The column cache (2026-11-20, CloudShadowCache): the same column values a tap computes - reach, base and
-// sigma * clip (0 where no cloud) at the cloud layer - evaluated once per frame on a render-space grid, so a tap is
-// one bilinear fetch instead of a full column lookup (relief, weather, bicubic cloud map, terrain flow). Taps
+// Sunlight through a column `c` (cloudShadowColumn) down to height y.
+float cloudShadowThrough(vec3 c, float y) {
+    if (c.z <= 0.0 || y >= c.x) return 1.0;
+    return exp(-c.z * (c.x - max(c.y, y)) / u_cloudSunDir.y);
+}
+
+float cloudShadowTap(vec2 xz, float y) {
+    return cloudShadowThrough(cloudShadowColumn(xz), y);
+}
+
+// The column cache (2026-11-20, CloudShadowCache): cloudShadowColumn evaluated once per frame on a render-space
+// grid, so a tap is one bilinear fetch instead of a full column lookup (ground, weather, two bicubic maps). Taps
 // outside the cached square (half a texel in) take the exact path. Receivers that never bind it stay exact.
 uniform bool u_cloudCacheEnabled;
 uniform sampler2D u_cloudShadowCache;
 uniform vec2 u_cloudCacheOrigin;    // render-space xz of the cache's (0, 0) corner
 uniform float u_cloudCacheInvSpan;  // 1 / (blocks per texel * texels per side)
 uniform float u_cloudCacheHalfTexel; // half a texel in uv
-// Near the camera the shadow stays exact (near ground, terrain relief and flow vary the column faster than the
-// 4-block cache follows - measured up to ~0.1 of the shadow on near cliffs); the cache takes over from
+// Near the camera the shadow stays exact (near ground, the terrain cuts the column faster than the 4-block cache
+// follows); the cache takes over from
 // u_cloudCacheNear blocks (horizontal distance from u_cloudCacheEye), cross-faded over u_cloudCacheBlend blocks.
 uniform vec3 u_cloudCacheEye;
 uniform float u_cloudCacheNear;
@@ -53,10 +58,7 @@ float cloudShadowTapCached(vec2 xz, float y) {
     if (any(lessThan(uv, vec2(u_cloudCacheHalfTexel))) || any(greaterThan(uv, vec2(1.0 - u_cloudCacheHalfTexel)))) {
         return cloudShadowTap(xz, y);
     }
-    vec3 c = texture(u_cloudShadowCache, uv).rgb;   // reach, base, sigma * clip
-    if (c.z <= 0.0 || y >= c.x) return 1.0;
-    float path = (c.x - max(c.y, y)) / u_cloudSunDir.y;
-    return exp(-c.z * path);
+    return cloudShadowThrough(texture(u_cloudShadowCache, uv).rgb, y);
 }
 
 float cloudShadowRing(vec3 renderPos, bool cached) {

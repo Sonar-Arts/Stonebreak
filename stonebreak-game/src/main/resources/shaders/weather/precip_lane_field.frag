@@ -10,7 +10,6 @@
 // Output: x = intensity (0 = dry, the lane is not drawn), y = top, z = bottom
 // (render-space heights), w = snow (0..1).
 
-#include "/shaders/clouds/cloud_field.glsl"
 #include "/shaders/clouds/cloud_shape.glsl"
 #include "/shaders/weather/precip_lanes.glsl"
 
@@ -43,14 +42,15 @@ void main() {
     if (dist > uRadius || dist < uInnerRadius) return;
 
     CloudSite site = cloudSiteAt(lane.xz);
-    float intensity = cloudPrecipitation(site.col);
+    float intensity = site.rain;
     // Light rain fills fewer lanes.
     if (intensity <= 0.0 || fract(lane.seed * 31.7) > intensity + 0.25) return;
 
     float ground, snow;
     if (uFar) {
+        float relief = cloudGroundAt(lane.xz);
         // In a valley below the coarse relief the lanes reach down to the eye; in a cave they must not.
-        ground = (uCameraBuried ? site.ground : min(site.ground, uCameraPos.y)) - FAR_SINK;
+        ground = (uCameraBuried ? relief : min(relief, uCameraPos.y)) - FAR_SINK;
         ground = max(ground, uBuriedFloor);
         snow = uSnow;
     } else {
@@ -65,7 +65,7 @@ void main() {
     // shear, u_cloudLean): search the column the cloud at its base came from.
     // (`site` is the field at the lean pivot, which is what rains.)
     CloudSite drawn = cloudSiteAtHeight(lane.xz, site.bottom);
-    float top = cloudUnderside(drawn, LANE_FOOTPRINT, true);
+    float top = cloudUnderside(drawn, LANE_FOOTPRINT);
     if (top <= bottom) return;
     laneOut = vec4(intensity, top, bottom, snow);
 }

@@ -46,7 +46,7 @@ class SettingsPersistenceTest {
         s.setLeafTransparency(false);
         s.setCosmeticShapes(true); // the non-default value
         s.setWaterShaderEnabled(false);
-        s.setCloudsEnabled(false);
+        s.setCloudQuality("HIGH");
         s.setGodRaysEnabled(false);
         s.setBloomEnabled(false);
         s.setAmbientOcclusionEnabled(true);
@@ -111,7 +111,7 @@ class SettingsPersistenceTest {
         assertEquals(expected.getLeafTransparency(), actual.getLeafTransparency());
         assertEquals(expected.getCosmeticShapes(), actual.getCosmeticShapes());
         assertEquals(expected.getWaterShaderEnabled(), actual.getWaterShaderEnabled());
-        assertEquals(expected.getCloudsEnabled(), actual.getCloudsEnabled());
+        assertEquals(expected.getCloudQuality(), actual.getCloudQuality());
         assertEquals(expected.getGodRaysEnabled(), actual.getGodRaysEnabled());
         assertEquals(expected.getBloomEnabled(), actual.getBloomEnabled());
         assertEquals(expected.getShadowsEnabled(), actual.getShadowsEnabled());
@@ -305,6 +305,23 @@ class SettingsPersistenceTest {
                 { "cosmeticShapes": true }
                 """);
         assertTrue(chosen.getCosmeticShapes());
+    }
+
+    /** The Clouds row had a switch before it had presets: whoever turned them off keeps them off, once. */
+    @Test
+    void cloudsTurnedOffByTheOldSwitchStayOff() throws Exception {
+        assertEquals("MEDIUM", new Settings().getCloudQuality());
+        Settings off = new Settings();
+        load(off, """
+                { "cloudsEnabled": false }
+                """);
+        assertEquals("OFF", off.getCloudQuality());
+        assertFalse(tree(off).has("cloudsEnabled"));
+        Settings on = new Settings();
+        load(on, """
+                { "cloudsEnabled": true, "cloudQuality": "HIGH" }
+                """);
+        assertEquals("HIGH", on.getCloudQuality());
     }
 
     /** #459: the old cosmetic keys become the preferred look, once; the old keys are never written again. */

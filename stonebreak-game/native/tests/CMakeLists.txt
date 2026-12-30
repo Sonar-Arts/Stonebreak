@@ -93,6 +93,10 @@ if(WIN32)
     set_tests_properties(worldgen_lifetime PROPERTIES
             ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:stonebreak_worldgen>")
 endif()
+# Clouds and weather (src/weather/, 2026-12-30): layouts that never come back, the mix of skies, rain, lightning, sunlight.
+add_executable(weather_test weather_test.cpp)
+target_link_libraries(weather_test PRIVATE stonebreak_worldgen_obj stonebreak_warnings Threads::Threads)
+add_test(NAME weather COMMAND weather_test)
 # Differential golden digests (public ABI only): generate_cube, column_surface, populate and the samplers
 # must stay byte-identical to tests/golden/worldgen_golden.txt (re-capture with --write on intended changes).
 # The test skips (exit 77) where FastNoise2's SIMD path or libm rounds differently from the capture

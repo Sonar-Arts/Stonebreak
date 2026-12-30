@@ -70,7 +70,7 @@ public class FrozenSettings {
     private boolean leafTransparency = true;
     private boolean cosmeticShapes = false;
     private boolean waterShaderEnabled = true;
-    private boolean cloudsEnabled = true;
+    private String cloudQuality = com.stonebreak.rendering.gameWorld.clouds.CloudQuality.DEFAULT.name();
     private boolean godRaysEnabled = true;
     /** The sun's glow: the painted sky's aureole round it (golden hour to blue hour), the land haze that matches it and the god-ray pass, and the post stack's bloom (OpenMason #127). */
     private boolean bloomEnabled = true;
@@ -223,7 +223,7 @@ public class FrozenSettings {
             // ignored once instead of keeping every existing install on.
             boolField("cosmeticShapes", FrozenSettings::getCosmeticShapes, FrozenSettings::setCosmeticShapes),
             boolField("waterShaderEnabled", FrozenSettings::getWaterShaderEnabled, FrozenSettings::setWaterShaderEnabled),
-            boolField("cloudsEnabled", FrozenSettings::getCloudsEnabled, FrozenSettings::setCloudsEnabled),
+            stringField("cloudQuality", FrozenSettings::getCloudQuality, FrozenSettings::setCloudQuality),
             boolField("godRaysEnabled", FrozenSettings::getGodRaysEnabled, FrozenSettings::setGodRaysEnabled),
             boolField("bloomEnabled", FrozenSettings::getBloomEnabled, FrozenSettings::setBloomEnabled),
             boolField("ambientOcclusionEnabled", FrozenSettings::getAmbientOcclusionEnabled,
@@ -446,7 +446,7 @@ public class FrozenSettings {
      */
     public boolean getCosmeticShapes() { return cosmeticShapes; }
     public boolean getWaterShaderEnabled() { return waterShaderEnabled; }
-    public boolean getCloudsEnabled() { return cloudsEnabled; }
+    public String getCloudQuality() { return cloudQuality; }
     public boolean getGodRaysEnabled() { return godRaysEnabled; }
     public boolean getBloomEnabled() { return bloomEnabled; }
 
@@ -601,8 +601,8 @@ public class FrozenSettings {
         this.waterShaderEnabled = waterShaderEnabled;
     }
 
-    public void setCloudsEnabled(boolean cloudsEnabled) {
-        this.cloudsEnabled = cloudsEnabled;
+    public void setCloudQuality(String quality) {
+        this.cloudQuality = com.stonebreak.rendering.gameWorld.clouds.CloudQuality.parse(quality).name();
     }
 
     public void setGodRaysEnabled(boolean godRaysEnabled) {

@@ -37,7 +37,7 @@ public final class StateManager {
     private MButton leafTransparencyButton;
     private MButton cosmeticShapesButton;
     private MButton waterShaderButton;
-    private MButton cloudsButton;
+    private MDropdown cloudsButton;
     private MButton godRaysButton;
     private MButton bloomButton;
     private MButton ambientOcclusionButton;
@@ -83,7 +83,7 @@ public final class StateManager {
             case LEAF_TRANSPARENCY -> leafTransparencyButton;
             case COSMETIC_SHAPES -> cosmeticShapesButton;
             case WATER_SHADER     -> waterShaderButton;
-            case CLOUDS_ENABLED   -> cloudsButton;
+            case CLOUD_QUALITY    -> cloudsButton;
             case GOD_RAYS         -> godRaysButton;
             case BLOOM            -> bloomButton;
             case AMBIENT_OCCLUSION -> ambientOcclusionButton;
@@ -111,7 +111,7 @@ public final class StateManager {
     /** The open dropdown (at most one is), or null. */
     public MDropdown openDropdown() {
         for (MDropdown d : new MDropdown[]{resolutionButton, crosshairStyleButton,
-                shadowQualityButton, lodQualityButton, antiAliasingButton, toneMappingButton}) {
+                shadowQualityButton, lodQualityButton, antiAliasingButton, toneMappingButton, cloudsButton}) {
             if (d != null && d.isOpen()) return d;
         }
         return null;
@@ -222,7 +222,9 @@ public final class StateManager {
         leafTransparencyButton = new MButton(leafTransparencyLabel()).size(bw, bh);
         cosmeticShapesButton = new MButton(cosmeticShapesLabel()).size(bw, bh);
         waterShaderButton = new MButton(waterShaderLabel()).size(bw, bh);
-        cloudsButton = new MButton(cloudsLabel()).size(bw, bh);
+        cloudsButton = new MDropdown("Clouds", SettingsConfig.CLOUD_QUALITY_NAMES).itemHeight(dih);
+        cloudsButton.size(bw, bh);
+        cloudsButton.setSelectedIndex(cloudQualityIndex());
         godRaysButton = new MButton(godRaysLabel()).size(bw, bh);
         bloomButton = new MButton(bloomLabel()).size(bw, bh);
         ambientOcclusionButton = new MButton(ambientOcclusionLabel()).size(bw, bh);
@@ -339,7 +341,7 @@ public final class StateManager {
         leafTransparencyButton.size(bw, bh);
         cosmeticShapesButton.size(bw, bh);
         waterShaderButton.size(bw, bh);
-        cloudsButton.size(bw, bh);
+        cloudsButton.size(bw, bh).itemHeight(dih);
         godRaysButton.size(bw, bh);
         bloomButton.size(bw, bh);
         ambientOcclusionButton.size(bw, bh);
@@ -417,7 +419,7 @@ public final class StateManager {
         leafTransparencyButton.setOnClick(leafTransparencyAction);
         cosmeticShapesButton.setOnClick(cosmeticShapesAction);
         waterShaderButton.setOnClick(waterShaderAction);
-        cloudsButton.setOnClick(cloudsAction);
+        cloudsButton.setOnSelectionChanged(cloudsAction);
         godRaysButton.setOnClick(godRaysAction);
         bloomButton.setOnClick(bloomAction);
         ambientOcclusionButton.setOnClick(ambientOcclusionAction);
@@ -474,6 +476,7 @@ public final class StateManager {
         if (lodQualityButton != null) lodQualityButton.close();
         if (antiAliasingButton != null) antiAliasingButton.close();
         if (toneMappingButton != null) toneMappingButton.close();
+        if (cloudsButton != null) cloudsButton.close();
     }
 
     public void setSelectedCategory(CategoryState category) {
@@ -575,7 +578,11 @@ public final class StateManager {
     }
 
     private String cloudsLabel() {
-        return "Clouds: " + (settings.getCloudsEnabled() ? "ON" : "OFF");
+        return "Clouds: " + SettingsConfig.CLOUD_QUALITY_NAMES[cloudQualityIndex()];
+    }
+
+    private int cloudQualityIndex() {
+        return com.stonebreak.rendering.gameWorld.clouds.CloudQuality.parse(settings.getCloudQuality()).ordinal();
     }
 
     private String godRaysLabel() {
@@ -718,6 +725,7 @@ public final class StateManager {
     public MSlider getMusicVolumeSlider() { return musicVolumeSlider; }
     public MSlider getCrosshairSizeSlider() { return crosshairSizeSlider; }
     public MDropdown getAntiAliasingButton() { return antiAliasingButton; }
+    public MDropdown getCloudsButton() { return cloudsButton; }
     public MDropdown getToneMappingButton() { return toneMappingButton; }
     public MDropdown getShadowQualityButton() { return shadowQualityButton; }
     public MDropdown getLodQualityButton() { return lodQualityButton; }

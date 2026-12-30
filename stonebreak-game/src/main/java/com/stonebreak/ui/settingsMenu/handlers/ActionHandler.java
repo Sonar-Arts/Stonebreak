@@ -54,7 +54,7 @@ public class ActionHandler {
             case LEAF_TRANSPARENCY -> toggleLeafTransparency();
             case COSMETIC_SHAPES -> toggleCosmeticShapes();
             case WATER_SHADER -> toggleWaterShader();
-            case CLOUDS_ENABLED -> toggleClouds();
+            case CLOUD_QUALITY -> stateManager.getCloudsButton().toggle();
             case GOD_RAYS -> toggleGodRays();
             case BLOOM -> toggleBloom();
             case AMBIENT_OCCLUSION -> toggleAmbientOcclusion();
@@ -316,13 +316,13 @@ public class ActionHandler {
         System.out.println("Water animation toggled to: " + (!currentValue ? "ON" : "OFF"));
     }
 
-    /**
-     * Toggles the cloud layer rendering setting.
-     */
-    public void toggleClouds() {
-        boolean currentValue = settings.getCloudsEnabled();
-        settings.setCloudsEnabled(!currentValue);
-        System.out.println("Clouds toggled to: " + (!currentValue ? "ON" : "OFF"));
+    /** The clouds dropdown's pick (off, low, medium, high). Applies live. */
+    public void onCloudQualityChange() {
+        applyCloudQuality(stateManager.getCloudsButton().selectedIndex());
+    }
+
+    public void applyCloudQuality(int index) {
+        settings.setCloudQuality(com.stonebreak.rendering.gameWorld.clouds.CloudQuality.values()[index].name());
     }
 
     /**

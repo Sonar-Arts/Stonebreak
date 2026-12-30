@@ -90,7 +90,7 @@ public final class SettingsContract {
         add("leafTransparency", "leaf transparency", Live.PUSHED);
         add("cosmeticShapes", "cosmetic shapes", Live.PUSHED);
         add("waterShaderEnabled", "water shader", Live.READ_LIVE);
-        add("cloudsEnabled", "clouds", Live.READ_LIVE);
+        add("cloudQuality", "cloud quality", Live.READ_LIVE);
         add("godRaysEnabled", "god rays", Live.READ_LIVE);
         add("bloomEnabled", "bloom", Live.READ_LIVE);
         add("ambientOcclusionEnabled", "ambient occlusion", Live.READ_LIVE);

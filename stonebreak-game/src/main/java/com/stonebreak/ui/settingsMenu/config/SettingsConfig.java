@@ -104,6 +104,11 @@ public final class SettingsConfig {
     /** Tone curves as the dropdown shows them, in {@code Settings.TONE_MAPPINGS} order. */
     public static final String[] TONE_MAPPING_NAMES = {"ACES", "AgX"};
 
+    /** Cloud presets as the dropdown shows them, in {@link com.stonebreak.rendering.gameWorld.clouds.CloudQuality} order. */
+    public static final String[] CLOUD_QUALITY_NAMES =
+            java.util.Arrays.stream(com.stonebreak.rendering.gameWorld.clouds.CloudQuality.values())
+                    .map(com.stonebreak.rendering.gameWorld.clouds.CloudQuality::label).toArray(String[]::new);
+
     /** The index of {@code value} in {@code values}, 0 when absent. */
     public static int indexOf(String[] values, String value) {
         for (int i = 0; i < values.length; i++) if (values[i].equals(value)) return i;

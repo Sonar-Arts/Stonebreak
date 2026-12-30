@@ -17,14 +17,15 @@ public record WeatherZone(double x, double z, float radius, WeatherMode mode) {
 
     /** Radius a zone placed by {@code /weather <mode>} gets, blocks. */
     public static final float DEFAULT_RADIUS = 1500f;
-    /** Share of the radius the zone fades out over. */
+    /** Share of the radius the zone fades out over (ZONE_EDGE in native/src/weather/cloud_field.cpp). */
     static final float EDGE_FRACTION = 1f / 3f;
 
     /** How much of this zone's weather a world column sees: 1 inside, 0 outside, smooth between. */
     public float weight(double worldX, double worldZ) {
         double dx = worldX - x, dz = worldZ - z;
-        float d = (float) Math.sqrt(dx * dx + dz * dz);
-        return 1f - CloudField.smoothstep(radius * (1f - EDGE_FRACTION), radius, d);
+        float inner = radius * (1f - EDGE_FRACTION);
+        float t = Math.clamp(((float) Math.sqrt(dx * dx + dz * dz) - inner) / (radius - inner), 0f, 1f);
+        return 1f - t * t * (3f - 2f * t);
     }
 
     /** Zones as one save-file string, {@code "x,z,radius,MODE;..."}; see {@link #parseAll}. */

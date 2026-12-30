@@ -1,5 +1,5 @@
 // Translucent surfaces drawn AFTER the clouds were composited (ice, glass,
-// water). The framebuffer already holds cloud + T * scene, where the half-res
+// water). The framebuffer already holds cloud + T * scene, where the
 // cloud buffer carries the premultiplied cloud light (rgb) and its
 // transmittance T (a). A surface blended over that at its own alpha would paint
 // over cloud lying in front of it; thinning its alpha by T instead dimmed the

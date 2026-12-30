@@ -20,15 +20,12 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 /**
  * The clouds as a module of the engine's volumetrics pass ({@code clouds_module.glsl}, {@code clouds_entry.glsl};
  * Open Mason #112): the text the game hands the pass is complete, fills the module contract of
- * {@code /shaders/volume/volume_common.glsl}, and every program the pass links from it (three march variants,
- * the light bake, the temporal and composite stages) compiles. The splice is the native side's rule: a marker's
+ * {@code /shaders/volume/volume_common.glsl}, and every program the pass links from it (the march, the
+ * light bake, the temporal and composite stages) compiles. The splice is the native side's rule: a marker's
  * whole line is replaced. Compilation needs glslangValidator on the PATH and is skipped without it; a context
  * compiles the same text when the game starts.
  */
 class CloudModuleTest {
-
-    /** As CloudRenderer builds the pass. */
-    private static final List<String> VARIANTS = List.of("#define NO_INVERSION", "", "#define DECK_FLIP");
 
     @SuppressWarnings("Convert2MethodRef")
     private static String load(String path) {
@@ -82,9 +79,7 @@ class CloudModuleTest {
     @Test
     void everyProgramThePassLinksCompiles() throws IOException, InterruptedException {
         assumeTrue(validatorAvailable(), "glslangValidator not on the PATH");
-        for (String defines : VARIANTS) {
-            assertEquals("", validate(march(defines)), "march variant '" + defines + "'");
-        }
+        assertEquals("", validate(march("")), "march");
         String bake = splice(VolumeSources.stage(VolumeSources.LIGHT_BAKE), "// @volume-defines", "");
         assertEquals("", validate(splice(bake, "// @volume-module", load("/shaders/clouds/clouds_module.glsl"))),
                 "light bake");
@@ -98,7 +93,7 @@ class CloudModuleTest {
     @Test
     void theColumnCachesModulesCompile() throws IOException, InterruptedException {
         assumeTrue(validatorAvailable(), "glslangValidator not on the PATH");
-        for (String module : List.of("cloud_site_columns", "cloud_anvil_columns", "cloud_shadow_columns")) {
+        for (String module : List.of("cloud_site_columns", "cloud_shadow_columns")) {
             String text = load("/shaders/clouds/" + module + ".glsl");
             assertEquals("", validate(splice(VolumeSources.stage(ColumnCache.STAGE), "// @volume-module", text)), module);
         }

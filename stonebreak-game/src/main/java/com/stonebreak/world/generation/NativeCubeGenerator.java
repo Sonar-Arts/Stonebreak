@@ -33,7 +33,7 @@ import java.util.function.ToIntFunction;
 public final class NativeCubeGenerator implements AutoCloseable {
 
     /** SBW ABI this binding speaks (7: The Shade, {@link #FLAG_SHADE}; 6: wild blueberry bushes). */
-    public static final int EXPECTED_ABI = 7;
+    public static final int EXPECTED_ABI = 8;
     /** Water level of a dry column. */
     public static final int NO_WATER = Integer.MIN_VALUE;
     public static final int FLAG_PEAK_DAMP = 0x1, FLAG_DEEP_LAYERS = 0x2, FLAG_FEATURES = 0x4;
@@ -332,6 +332,7 @@ public final class NativeCubeGenerator implements AutoCloseable {
     private static final boolean AVAILABLE;
     private static final String UNAVAILABLE_REASON;
     private static final Path LIBRARY_PATH;
+    private static SymbolLookup symbols;
     private static MethodHandle CONFIG_DEFAULTS, CREATE, DESTROY, LAST_ERROR, SAMPLE_COLUMNS,
         LOD_COARSE, LOD_DISTANCE, QUERY_COLUMN, COLUMN_SURFACE,
         REGISTER_ROCK_BANK, STANDARD_SHAPE_MAX, PREVIEW_COLUMN;
@@ -357,6 +358,7 @@ public final class NativeCubeGenerator implements AutoCloseable {
                         reason = "sbw_gen_config is " + configSize + " bytes (expected " + CONFIG_SIZE + ")";
                     } else {
                         bind(lookup);
+                        symbols = lookup;
                         ok = true;
                     }
                 }
@@ -409,6 +411,14 @@ public final class NativeCubeGenerator implements AutoCloseable {
         } catch (Throwable t) {
             return 1;
         }
+    }
+
+    /** The library's symbols, for its other parts (the weather); throws when it did not load. */
+    public static SymbolLookup symbols() {
+        if (!AVAILABLE) {
+            throw new IllegalStateException("libstonebreak_worldgen unavailable: " + UNAVAILABLE_REASON);
+        }
+        return symbols;
     }
 
     /** True when the library loaded and passed its ABI handshake. */

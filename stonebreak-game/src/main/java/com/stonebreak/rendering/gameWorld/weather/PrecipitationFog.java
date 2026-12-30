@@ -5,7 +5,7 @@ import com.openmason.engine.rendering.postfx.RenderTarget;
 import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.openmason.engine.rendering.shaders.ShaderResourceLoader;
 import com.stonebreak.rendering.gameWorld.fog.AtmosphereFog;
-import com.stonebreak.world.weather.CloudType;
+import com.stonebreak.world.weather.NativeWeather;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.lwjgl.opengl.GL13;
@@ -33,7 +33,7 @@ public final class PrecipitationFog {
      */
     public static final float RISE = 32f;
     /** Highest base of a cloud type that rains. */
-    public static final float BASE = highestRainingBase();
+    public static final float BASE = NativeWeather.LAYOUT.rainBase();
     /**
      * Deepest the fog reaches, in blocks: the veil over the sky. Twice the
      * heaviest rain's visibility, so in a downpour the sky is hidden and in a
@@ -66,14 +66,6 @@ public final class PrecipitationFog {
     /** Lambda (not a method reference) so the caller-sensitive lookup happens in this module. */
     private static String load(String path) {
         return ShaderResourceLoader.load(path, p -> PrecipitationFog.class.getResourceAsStream(p));
-    }
-
-    private static float highestRainingBase() {
-        float top = 0f;
-        for (CloudType t : CloudType.values()) {
-            if (t.precipitates) top = Math.max(top, t.baseY);
-        }
-        return top;
     }
 
     /**

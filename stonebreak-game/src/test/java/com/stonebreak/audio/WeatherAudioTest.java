@@ -1,7 +1,6 @@
 package com.stonebreak.audio;
 
 import com.stonebreak.world.weather.CloudColumn;
-import com.stonebreak.world.weather.CloudType;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -17,7 +16,7 @@ class WeatherAudioTest {
     private static final int TOP = BASE + 96;
     /** A fully grown, fully dense storm column: the heaviest rain there is. */
     private static final CloudColumn STORM =
-            new CloudColumn(1f, CloudType.CUMULONIMBUS, BASE, TOP, 1f, 1f);
+            new CloudColumn(1f, BASE, TOP, 1f, 1f);
 
     @Test
     void belowTheCloudHearsAllOfItsRain() {
@@ -43,7 +42,7 @@ class WeatherAudioTest {
 
     @Test
     void aThinCloudIsSilentAtItsTop() {
-        CloudColumn thin = new CloudColumn(1f, CloudType.CUMULONIMBUS, BASE, BASE + 8, 1f, 1f);
+        CloudColumn thin = new CloudColumn(1f, BASE, BASE + 8, 1f, 1f);
         assertEquals(0f, WeatherAudio.rainHeard(thin, BASE + 8f));
         assertEquals(thin.precipitation() / 2f, WeatherAudio.rainHeard(thin, BASE + 4f), 1e-5f);
     }

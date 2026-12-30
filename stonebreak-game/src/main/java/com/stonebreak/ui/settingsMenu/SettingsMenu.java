@@ -47,7 +47,7 @@ public final class SettingsMenu {
                 actionHandler::toggleLeafTransparency,
                 actionHandler::toggleCosmeticShapes,
                 actionHandler::toggleWaterShader,
-                actionHandler::toggleClouds,
+                actionHandler::onCloudQualityChange,
                 actionHandler::toggleGodRays,
                 actionHandler::toggleBloom,
                 actionHandler::toggleAmbientOcclusion,

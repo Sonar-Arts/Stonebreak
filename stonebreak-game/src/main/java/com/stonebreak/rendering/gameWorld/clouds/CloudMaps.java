@@ -4,112 +4,90 @@ import com.openmason.engine.rendering.volume.NoiseVolumes;
 import com.openmason.engine.rendering.volume.StreamedMap;
 import com.openmason.engine.rendering.volume.StreamedMap.Format;
 import com.stonebreak.world.weather.ClientWeather;
-import com.stonebreak.world.weather.CloudCells;
-import com.stonebreak.world.weather.CloudField;
+import com.stonebreak.world.weather.NativeWeather;
 import com.stonebreak.world.weather.TerrainRelief;
-import com.stonebreak.world.weather.WeatherMap;
-
-import java.nio.FloatBuffer;
-import java.nio.IntBuffer;
-import java.util.stream.IntStream;
 
 /**
- * What the clouds are computed from, on the GPU: the {@link CloudField}'s raw channels around the camera, the local
- * weather, the terrain's relief, the stratocumulus cells, the key light by height, and the noise their bodies are
- * carved from. The engine keeps the textures ({@link StreamedMap}, {@link NoiseVolumes}); this class says what is in
- * them. All repeat, the first three with the {@link #PERIOD_BLOCKS} period, and are filtered as the CPU side samples
- * them.
+ * What the clouds are computed from, on the GPU: the pattern of the clouds and the weather around the camera (both worked
+ * out by {@link NativeWeather}), the ground's height, the key light by height, and the noise their bodies are carved
+ * from. The engine keeps the textures ({@link StreamedMap}, {@link NoiseVolumes}); this class says what is in them. The
+ * first three repeat with the {@link #PERIOD_BLOCKS} period.
  */
 final class CloudMaps {
 
-    /** Cells of the cloud map a side. */
-    private static final int CLOUD_CELLS = 1024;
-    /** Cells from which a fill is spread over the cores. */
-    private static final int PARALLEL_CELLS = CLOUD_CELLS * 32;
-    /** Blocks one wrap of the map spans; offsets are reduced modulo this. */
-    static final int PERIOD_BLOCKS = CLOUD_CELLS * CloudField.CELL;
+    private static final NativeWeather.Layout LAYOUT = NativeWeather.LAYOUT;
+    private static final int CELLS = LAYOUT.mapCells();
+    /** Blocks one wrap of the maps spans; offsets are reduced modulo this. */
+    static final int PERIOD_BLOCKS = LAYOUT.periodBlocks();
+    /** Heights the key light is resolved at, from the slab's bottom to the top of the high clouds. */
+    static final int SUNLIGHT_TEXELS = 32;
 
-    /**
-     * Texels per side of the shape volume, and the blocks one tile of it spans: 1.5 blocks per texel, billows 24
-     * blocks (R) and turrets 48 (G). Kept at 64³ RG8 (512 KiB): a 128³ RG8 volume over 192 blocks (4 MiB) left
-     * the GPU's L2 and cost ~1 ms more per frame in a storm view (measured 2026-11-21), for less tiling only.
-     */
-    private static final int SHAPE_SIZE = 64;
-    static final float SHAPE_TILE_BLOCKS = 96f;
-    private static final int DETAIL_SIZE = 32;
-    static final float DETAIL_TILE_BLOCKS = 48f;
     private static final int CURL_SIZE = 128;
-    static final float CURL_TILE_BLOCKS = 384f;   // divides the map period (12288): cloud-space lookups wrap with it
-
     /** Terrain tiles a frame, so a burst of finished ones never stalls one frame. */
     private static final int TILES_PER_FRAME = 4;
+    /**
+     * Share of an epoch after which the field needed at its end is worked out. Late, so that the camera and the wind have
+     * not moved far from it when it is used.
+     */
+    private static final double PREPARE_AT = 0.85;
 
-    /** {@link CloudField#raw} and {@link CloudField#rawLife}. */
-    private final StreamedMap clouds = StreamedMap.window(CLOUD_CELLS, Format.RGBA8, Format.RGBA8);
-    /** Coverage, wetness and inversion bias, and instability. */
-    private final StreamedMap weather = StreamedMap.still(WeatherMap.SIZE, WeatherMap.SIZE, true, Format.RGBA16F);
-    /** Height; and pile-up, steering shift x, z, steer. Zero = flat ground, which leaves clouds alone. */
-    private final StreamedMap terrain = StreamedMap.tiled(TerrainRelief.TILE_CELLS, TerrainRelief.PERIOD_TILES,
-            Format.R16F, Format.RGBA16F);
-    private final StreamedMap cells = StreamedMap.still(CloudCells.SIZE, CloudCells.SIZE, true, Format.R8);
-    private final StreamedMap sunlight = StreamedMap.still(CloudSunlight.TEXELS, 1, false, Format.RGB16F);
-    private final NoiseVolumes noise = new NoiseVolumes(SHAPE_SIZE, DETAIL_SIZE, CURL_SIZE);
+    /**
+     * The pattern: the sky turns from the field of one epoch into the next one's, so two are on the GPU, the even epoch's
+     * in the first map and the odd one's in the second. When an epoch ends its field has no weight left, and its map
+     * takes the field after the next.
+     */
+    private final StreamedMap[] pattern = {StreamedMap.window(CELLS, Format.RGBA8), StreamedMap.window(CELLS, Format.RGBA8)};
+    private final long[] patternEpoch = new long[2];
+    private final StreamedMap weather =
+            StreamedMap.still(LAYOUT.weatherSize(), LAYOUT.weatherSize(), true, Format.RGBA16F);
+    /** Height; 0 where unknown, which leaves clouds alone. */
+    private final StreamedMap terrain =
+            StreamedMap.tiled(TerrainRelief.TILE_CELLS, TerrainRelief.PERIOD_TILES, Format.R16F);
+    private final StreamedMap sunlight = StreamedMap.still(SUNLIGHT_TEXELS, 1, false, Format.RGB16F);
+    private NoiseVolumes noise;
+    private int noiseTexels;
 
-    private CloudField field;
-    private WeatherMap shownWeather;
+    private NativeWeather shown;
     private int shownWeatherVersion;
     private TerrainRelief relief;
 
-    CloudMaps() {
-        cells.refill(all -> all.bytes(0).put(CloudCells.texels()));
-    }
-
     /** Brings the maps up to date for a camera over world ({@code worldX}, {@code worldZ}). */
-    void update(ClientWeather now, double worldX, double worldZ) {
-        updateClouds(now.field(), CloudField.cellX(worldX, now.seconds()), CloudField.cellZ(worldZ, now.seconds()));
-        updateWeather(now.map());
+    void update(ClientWeather now, double worldX, double worldZ, CloudQuality quality) {
+        updatePattern(now.clouds(), now.seconds(), worldX, worldZ);
+        updateWeather(now);
         updateTerrain(now.relief(), worldX, worldZ);
-    }
-
-    /** Neither weather changes nor the clouds' own coming and going touch this map: both are applied on the GPU. */
-    private void updateClouds(CloudField current, int centerX, int centerZ) {
-        int x = centerX - CLOUD_CELLS / 2;
-        int z = centerZ - CLOUD_CELLS / 2;
-        StreamedMap.Fill raw = strip -> {
-            IntBuffer channels = strip.ints(0);
-            IntBuffer life = strip.ints(1);
-            int width = strip.width();
-            // The strips of a moving camera are small; a new world is a million cells.
-            IntStream rows = IntStream.range(0, strip.height());
-            (width * strip.height() >= PARALLEL_CELLS ? rows.parallel() : rows).forEach(j -> {
-                for (int i = 0; i < width; i++) {
-                    int cellX = (int) strip.x() + i;
-                    int cellZ = (int) strip.z() + j;
-                    channels.put(j * width + i, current.raw(cellX, cellZ));
-                    life.put(j * width + i, current.rawLife(cellX, cellZ));
-                }
-            });
-        };
-        if (current == field) {
-            clouds.move(x, z, raw);
-        } else {
-            clouds.restart(x, z, raw);
-            field = current;
+        if (noise == null || quality.shapeTexels != noiseTexels) {
+            if (noise != null) noise.close();
+            noise = new NoiseVolumes(quality.shapeTexels, quality.detailTexels, CURL_SIZE);
+            noiseTexels = quality.shapeTexels;
         }
+        shown = now.clouds();
     }
 
-    private void updateWeather(WeatherMap map) {
-        if (map == shownWeather && map.version() == shownWeatherVersion) return;
-        weather.refill(all -> {
-            FloatBuffer out = all.floats(0);
-            float[] coverage = map.coverage(), wetness = map.wetness(), inversion = map.inversion(),
-                    instability = map.instability();
-            for (int i = 0; i < coverage.length; i++) {
-                out.put(coverage[i]).put(wetness[i]).put(inversion[i]).put(instability[i]);
+    private void updatePattern(NativeWeather clouds, double seconds, double worldX, double worldZ) {
+        long x = (long) Math.floor((worldX - LAYOUT.windX() * seconds) / LAYOUT.cell()) - CELLS / 2;
+        long z = (long) Math.floor((worldZ - LAYOUT.windZ() * seconds) / LAYOUT.cell()) - CELLS / 2;
+        double turns = seconds / LAYOUT.epochSeconds();
+        long current = (long) Math.floor(turns);
+        for (long epoch = current; epoch <= current + 1; epoch++) {
+            int i = (int) (epoch & 1);
+            long e = epoch;
+            StreamedMap.Fill fill = strip ->
+                    clouds.fillPattern(e, strip.x(), strip.z(), strip.width(), strip.height(), strip.ints(0));
+            if (clouds == shown && patternEpoch[i] == epoch) {
+                pattern[i].move(x, z, fill);
+            } else {
+                pattern[i].restart(x, z, fill);
+                patternEpoch[i] = epoch;
             }
-        });
-        shownWeather = map;
-        shownWeatherVersion = map.version();
+        }
+        if (turns - current > PREPARE_AT) clouds.preparePattern(current + 2, x, z, CELLS);
+    }
+
+    private void updateWeather(ClientWeather now) {
+        if (now.clouds() == shown && now.mapVersion() == shownWeatherVersion) return;
+        weather.refill(all -> now.clouds().texels(all.floats(0)));
+        shownWeatherVersion = now.mapVersion();
     }
 
     private void updateTerrain(TerrainRelief current, double worldX, double worldZ) {
@@ -121,49 +99,27 @@ final class CloudMaps {
         terrain.updateTiles(Math.floorDiv((long) Math.floor(worldX), TerrainRelief.TILE_BLOCKS),
                 Math.floorDiv((long) Math.floor(worldZ), TerrainRelief.TILE_BLOCKS),
                 TerrainRelief.RADIUS_TILES, TILES_PER_FRAME, (x, z) -> {
-                    TerrainRelief.Tile tile = current.tile((int) x, (int) z);
-                    return tile == null ? null : place -> write(tile, place.floats(0), place.floats(1));
+                    float[] heights = current.tile((int) x, (int) z);
+                    return heights == null ? null : place -> place.floats(0).put(heights);
                 });
     }
 
-    private static void write(TerrainRelief.Tile tile, FloatBuffer height, FloatBuffer flow) {
-        int n = TerrainRelief.TILE_CELLS;
-        for (int j = 0; j < n; j++) {
-            for (int i = 0; i < n; i++) {
-                height.put(tile.at(TerrainRelief.HEIGHT, i, j));
-                flow.put(tile.at(TerrainRelief.PILEUP, i, j)).put(tile.at(TerrainRelief.SHIFT_X, i, j))
-                        .put(tile.at(TerrainRelief.SHIFT_Z, i, j)).put(tile.at(TerrainRelief.STEER, i, j));
-            }
-        }
-    }
-
-    /** The key light by height, {@link CloudSunlight#TEXELS} colours ({@link CloudSunlight#bake}). */
+    /** The key light by height, {@link #SUNLIGHT_TEXELS} colours. */
     void sunlight(float[] table) {
         sunlight.refill(all -> all.floats(0).put(table));
     }
 
-    int cloudTexture() {
-        return clouds.texture(0);
-    }
-
-    int cloudLifeTexture() {
-        return clouds.texture(1);
+    /** The pattern field of the even epoch under way (0), or of the odd one (1). */
+    int patternTexture(int parity) {
+        return pattern[parity].texture(0);
     }
 
     int weatherTexture() {
         return weather.texture(0);
     }
 
-    int terrainHeightTexture() {
+    int terrainTexture() {
         return terrain.texture(0);
-    }
-
-    int terrainFlowTexture() {
-        return terrain.texture(1);
-    }
-
-    int cellsTexture() {
-        return cells.texture(0);
     }
 
     int sunlightTexture() {
@@ -175,11 +131,10 @@ final class CloudMaps {
     }
 
     void cleanup() {
-        clouds.close();
+        for (StreamedMap map : pattern) map.close();
         weather.close();
         terrain.close();
-        cells.close();
         sunlight.close();
-        noise.close();
+        if (noise != null) noise.close();
     }
 }

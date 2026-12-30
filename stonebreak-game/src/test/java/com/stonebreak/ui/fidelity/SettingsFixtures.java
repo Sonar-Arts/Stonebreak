@@ -36,7 +36,7 @@ public final class SettingsFixtures {
         s.setPlayerNameTagsEnabled(true);
         s.setLeafTransparency(true);
         s.setWaterShaderEnabled(true);
-        s.setCloudsEnabled(true);
+        s.setCloudQuality("MEDIUM");
         s.setGodRaysEnabled(false);
         s.setBloomEnabled(true);
         s.setShadowsEnabled(true);

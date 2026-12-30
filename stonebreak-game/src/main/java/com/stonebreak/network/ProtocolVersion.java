@@ -152,8 +152,9 @@ public final class ProtocolVersion {
      *  53 = tilled dirt and wheat (blocks 114 and 115): BlockToggleC2S on soil with a hoe in hand tills it.
      *  54 = recipe crafting: CraftC2S (46) asks for a recipe and CraftResultS2C (44) says how it went; ContainerActionC2S
      *  loses its crafting-grid regions, the workbench kind, CRAFT_ALL and BALANCE, and gains the EQUIPMENT region;
-     *  InventorySyncS2C carries the ten equipment slots where the 2x2 grid was. */
-    public static final int CURRENT = 54;
+     *  InventorySyncS2C carries the ten equipment slots where the 2x2 grid was.
+     *  55 = new clouds (sbw_weather_*): both sides must place the rain by the same ones. */
+    public static final int CURRENT = 55;
 
     private ProtocolVersion() {}
 }

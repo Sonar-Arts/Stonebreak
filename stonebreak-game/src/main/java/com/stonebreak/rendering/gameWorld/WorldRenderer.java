@@ -485,7 +485,8 @@ public class WorldRenderer {
         }
         // Clouds resolve before any receiver of cloud shadows is set up.
         cloudRenderer.prepareFrame(frame.weather, frame.cameraPos, frame.keyDirection,
-                com.stonebreak.config.Settings.getInstance().getCloudsEnabled());
+                com.stonebreak.rendering.gameWorld.clouds.CloudQuality.parse(
+                        com.stonebreak.config.Settings.getInstance().getCloudQuality()));
         // The shadow column cache, from the uniforms just prepared, before any receiver is set up.
         // (Not while they read the clouds' light volume instead: cloud_shadow.glsl.)
         if (!cloudRenderer.uniforms().volumeShadows()) {

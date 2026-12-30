@@ -14,6 +14,7 @@ import com.openmason.engine.rendering.lighting.MasonLights;
 import com.openmason.engine.settings.Setting;
 import com.openmason.engine.settings.SettingsStore;
 import com.stonebreak.ui.crosshair.CrosshairSettings.CrosshairStyle;
+import com.stonebreak.rendering.gameWorld.clouds.CloudQuality;
 import com.stonebreak.world.fastlod.FastLodQuality;
 import com.stonebreak.world.operations.WorldConfiguration;
 
@@ -107,7 +108,9 @@ public class Settings {
     // ignored instead of keeping every existing install on.
     private final Setting<Boolean> cosmeticShapes = store.add(bool("cosmeticShapes", false));
     private final Setting<Boolean> waterShaderEnabled = store.add(bool("waterShaderEnabled", true));
-    private final Setting<Boolean> cloudsEnabled = store.add(bool("cloudsEnabled", true));
+    /** How finely the clouds are drawn, or not at all ({@link CloudQuality}). */
+    private final Setting<String> cloudQuality = store.add(choice("cloudQuality", CloudQuality.DEFAULT.name(),
+        Arrays.stream(CloudQuality.values()).map(Enum::name).toList()).ignoringCase());
     private final Setting<Boolean> godRaysEnabled = store.add(bool("godRaysEnabled", true));
     /** The sun's glow: the painted sky's aureole round it (golden hour to blue hour), the land haze that matches it and the god-ray pass, and the post stack's bloom (OpenMason #127). */
     private final Setting<Boolean> bloomEnabled = store.add(bool("bloomEnabled", true));
@@ -183,6 +186,8 @@ public class Settings {
     /** UI action bindings in UiActionMap wire form ("ui.submit" → ["key:257", "pad:0"]); empty = defaults, not written. */
     private final Setting<Map<String, List<String>>> uiBindings = store.add(lists("uiBindings").omittedByDefault());
 
+    /** The clouds' switch before {@link #cloudQuality}; false becomes its OFF once ({@link #load}). */
+    private final Setting<Boolean> cloudsEnabled = store.add(bool("cloudsEnabled", true).retired());
     // The pre-#459 cosmetic keys, read once to make the preferred look and not written again.
     private final Setting<String> selectedHat = store.add(optionalText("selectedHat").retired());
     private final Setting<String> selectedHair = store.add(optionalText("selectedHair").retired());
@@ -241,6 +246,10 @@ public class Settings {
         } catch (IOException e) {
             logger.error("Failed to load the settings; keeping defaults", e);
             return;
+        }
+        if (!cloudsEnabled.get()) {
+            setCloudQuality(CloudQuality.OFF.name());
+            cloudsEnabled.set(true);
         }
         if (getPreferredLook() == null) migrateLegacyLook();
     }
@@ -326,7 +335,7 @@ public class Settings {
      */
     public boolean getCosmeticShapes() { return cosmeticShapes.get(); }
     public boolean getWaterShaderEnabled() { return waterShaderEnabled.get(); }
-    public boolean getCloudsEnabled() { return cloudsEnabled.get(); }
+    public String getCloudQuality() { return cloudQuality.get(); }
     public boolean getGodRaysEnabled() { return godRaysEnabled.get(); }
     public boolean getBloomEnabled() { return bloomEnabled.get(); }
 
@@ -481,8 +490,8 @@ public class Settings {
         this.waterShaderEnabled.set(waterShaderEnabled);
     }
 
-    public void setCloudsEnabled(boolean cloudsEnabled) {
-        this.cloudsEnabled.set(cloudsEnabled);
+    public void setCloudQuality(String quality) {
+        cloudQuality.set(quality);
     }
 
     public void setGodRaysEnabled(boolean godRaysEnabled) {

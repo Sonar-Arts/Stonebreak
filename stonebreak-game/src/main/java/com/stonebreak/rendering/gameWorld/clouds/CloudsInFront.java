@@ -50,7 +50,6 @@ public final class CloudsInFront {
         glGetIntegerv(GL_VIEWPORT, VIEWPORT);
         shader.setVec4("u_cloudViewport", VIEWPORT_VEC.set(VIEWPORT[0], VIEWPORT[1],
                 Math.max(1, VIEWPORT[2]), Math.max(1, VIEWPORT[3])));
-        CloudUniforms.applyLayersTo(shader);
         shader.setBool("u_cloudsInFront", buffer != 0);
         return new Bindings(previous, previousDistance);
     }

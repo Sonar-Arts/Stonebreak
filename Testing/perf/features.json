@@ -1,5 +1,5 @@
 {
-  "clouds":        ["cloudsEnabled=false"],
+  "clouds":        ["cloudQuality=OFF"],
   "cloud_shadows": ["-Dstonebreak.debugShade=1"],
   "sun_shadows":   ["shadowsEnabled=false"],
   "ao":            ["ambientOcclusionEnabled=false"],
