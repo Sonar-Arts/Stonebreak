@@ -1,6 +1,6 @@
 package com.stonebreak.mobs.goblin.camp;
 
-import com.openmason.engine.util.BlockPos;
+import com.stonebreak.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.mobs.goblin.GoblinLoadout;
 import org.junit.jupiter.api.Test;

@@ -90,7 +90,7 @@ class ModelSetupDocumentTest {
         assertTrue(differ(unavailable, ready) > 1000);
     }
 
-    private static com.openmason.engine.ui.fidelity.FidelityImage render(Snapshot snap, String name) throws Exception {
+    private static com.stonebreak.ui.fidelity.FidelityImage render(Snapshot snap, String name) throws Exception {
         try (DocumentStage stage = stage(snap, new ArrayList<>(), 1280, 800, 1f)) {
             stage.paint();
             var image = stage.raster.capture();
@@ -99,8 +99,8 @@ class ModelSetupDocumentTest {
         }
     }
 
-    private static int differ(com.openmason.engine.ui.fidelity.FidelityImage a,
-                              com.openmason.engine.ui.fidelity.FidelityImage b) {
+    private static int differ(com.stonebreak.ui.fidelity.FidelityImage a,
+                              com.stonebreak.ui.fidelity.FidelityImage b) {
         int n = 0;
         for (int y = 0; y < 800; y += 2) {
             for (int x = 0; x < 1280; x += 2) {

@@ -261,7 +261,7 @@ class GoblinPackTest {
     void aMigrationIsNoScoutingWalk() {
         GoblinPack pack = band(goblin(0, 0), goblin(1, 0));
         pack.scoutTo(new Vector3d(60, 64, 0));
-        pack.migrate(new com.openmason.engine.util.BlockPos(0, 64, 0), new Vector3d(-60, 64, 0));
+        pack.migrate(new com.stonebreak.util.BlockPos(0, 64, 0), new Vector3d(-60, 64, 0));
         assertTrue(pack.trek() != null && !pack.scouting(), "a band leaving its camp does not stop to hunt");
     }
 
@@ -367,7 +367,7 @@ class GoblinPackTest {
     void aBandTrekkingToANewHomeDoesNotStopToHunt() {
         GoblinPack pack = band(goblin(0, 0), goblin(1, 0));
         animal(EntityType.SHEEP, 6, 0);
-        pack.migrate(new com.openmason.engine.util.BlockPos(0, 64, 0), new Vector3d(60, 64, 0));
+        pack.migrate(new com.stonebreak.util.BlockPos(0, 64, 0), new Vector3d(60, 64, 0));
         run(pack, nearby, 1);
         assertEquals(GoblinPack.Task.ROAM, pack.task(), "camp first: it hunts once it has looked for a site");
         pack.trekDone();

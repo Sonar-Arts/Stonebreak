@@ -330,7 +330,7 @@ public final class GameStateController {
      * Right-clicking a workbench: the inventory, whose crafting box says a bench is in range, and the server
      * hands back what an older grid in it held.
      */
-    public void useWorkbench(com.openmason.engine.util.BlockPos pos) {
+    public void useWorkbench(com.stonebreak.util.BlockPos pos) {
         if (currentState != GameState.PLAYING || paused) {
             return;
         }
@@ -339,7 +339,7 @@ public final class GameStateController {
         openInventoryScreen();
     }
 
-    public void openFurnaceScreen(com.openmason.engine.util.BlockPos pos) {
+    public void openFurnaceScreen(com.stonebreak.util.BlockPos pos) {
         FurnaceScreen furnaceScreen = game.getFurnaceScreen();
         if (furnaceScreen != null && currentState == GameState.PLAYING && !paused) {
             setState(GameState.FURNACE_UI);
@@ -357,7 +357,7 @@ public final class GameStateController {
         }
     }
 
-    public void openChestScreen(com.openmason.engine.util.BlockPos pos) {
+    public void openChestScreen(com.stonebreak.util.BlockPos pos) {
         com.stonebreak.ui.chest.ChestScreen chestScreen = game.getChestScreen();
         if (chestScreen != null && currentState == GameState.PLAYING && !paused) {
             setState(GameState.CHEST_UI);

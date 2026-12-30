@@ -1,6 +1,6 @@
 package com.stonebreak.blocks.campfire;
 
-import com.openmason.engine.util.BlockPos;
+import com.stonebreak.util.BlockPos;
 import com.stonebreak.world.chunk.Cube;
 
 /**

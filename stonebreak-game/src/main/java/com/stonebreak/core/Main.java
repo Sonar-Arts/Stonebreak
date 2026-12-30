@@ -4,7 +4,7 @@ import org.lwjgl.Version;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.openmason.engine.diagnostics.MemoryProfiler;
+import com.stonebreak.core.diagnostics.MemoryProfiler;
 import com.openmason.engine.loop.FramePacing;
 import com.openmason.engine.platform.input.InputChain;
 import com.openmason.engine.platform.loop.FrameLoop;
@@ -1010,7 +1010,7 @@ public class Main {
             int z = (int) Math.floor(pos.z);
             world.setBlockAt(x, y, z, com.stonebreak.blocks.BlockType.WORKBENCH, true);
             System.out.println("[autoscreen] using a workbench at " + x + "," + y + "," + z);
-            Game.getInstance().useWorkbench(new com.openmason.engine.util.BlockPos(x, y, z));
+            Game.getInstance().useWorkbench(new com.stonebreak.util.BlockPos(x, y, z));
         } else if (which.equals("character")) { // the Character key: the merged Character tab (the inventory)
             System.out.println("[autoscreen] opening the Character tab");
             Game.getInstance().toggleCharacterScreen();
@@ -1268,7 +1268,7 @@ public class Main {
             if (autoFurnaceFrames == openAt) {
                 System.out.println("[autofurnace] opening furnace UI");
                 Game.getInstance().openFurnaceScreen(
-                    new com.openmason.engine.util.BlockPos(autoFurnaceX, autoFurnaceY, autoFurnaceZ));
+                    new com.stonebreak.util.BlockPos(autoFurnaceX, autoFurnaceY, autoFurnaceZ));
             } else if (close && autoFurnaceFrames == openAt + 120) {
                 System.out.println("[autofurnace] closing furnace UI");
                 Game.getInstance().closeFurnaceScreen();
@@ -1411,7 +1411,7 @@ public class Main {
         }
     }
     private long autoChestStartNanos = -1;
-    private com.openmason.engine.util.BlockPos autoChestPos;
+    private com.stonebreak.util.BlockPos autoChestPos;
     private boolean autoChestLid;
 
     /**
@@ -1445,7 +1445,7 @@ public class Main {
             int z = (int) Math.floor(cam.z + fz / len * 2.5);
             int y = (int) world.topY(x, z); // on the ground of its own column
             var facing = com.stonebreak.blocks.SboFacing.placedFacing(front.x, front.z);
-            autoChestPos = new com.openmason.engine.util.BlockPos(x, y, z);
+            autoChestPos = new com.stonebreak.util.BlockPos(x, y, z);
             server.executeOnTick(() -> {
                 var sw = server.worldContext().world();
                 if (sw != null && com.stonebreak.world.SimBlockEdits.set(sw, x, y, z,

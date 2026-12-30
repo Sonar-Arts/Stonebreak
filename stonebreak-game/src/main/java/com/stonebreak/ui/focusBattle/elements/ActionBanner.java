@@ -6,7 +6,7 @@ import com.stonebreak.battle.api.BattleEvent;
 import com.stonebreak.battle.api.BattlePhase;
 import com.stonebreak.battle.api.BattleView;
 import com.stonebreak.battle.api.CombatantId;
-import com.openmason.engine.ui.masonry.MBanner;
+import com.stonebreak.ui.masonry.MBanner;
 import com.openmason.engine.ui.masonry.MasonryUI;
 import com.stonebreak.ui.focusBattle.BattleHudAnimState;
 import com.stonebreak.ui.focusBattle.BattlePalette;

@@ -2,7 +2,7 @@ package com.stonebreak.core.diagnostics;
 
 import com.stonebreak.core.Game;
 import com.stonebreak.ui.DebugOverlay;
-import com.openmason.engine.diagnostics.MemoryProfiler;
+import com.stonebreak.core.diagnostics.MemoryProfiler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

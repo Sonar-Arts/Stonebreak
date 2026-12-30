@@ -1,6 +1,6 @@
 package com.stonebreak.mobs.vulture.nest;
 
-import com.openmason.engine.util.BlockPos;
+import com.stonebreak.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.world.World;
 import com.stonebreak.world.operations.WorldConfiguration;

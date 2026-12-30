@@ -6,8 +6,8 @@ import com.stonebreak.battle.api.BattleView;
 import com.stonebreak.battle.api.CombatantId;
 import com.stonebreak.battle.api.CombatantView;
 import com.openmason.engine.ui.masonry.MColor;
-import com.openmason.engine.util.easing.EasingFunctions;
-import com.openmason.engine.util.easing.EasingType;
+import com.stonebreak.util.easing.EasingFunctions;
+import com.stonebreak.util.easing.EasingType;
 
 import java.util.List;
 

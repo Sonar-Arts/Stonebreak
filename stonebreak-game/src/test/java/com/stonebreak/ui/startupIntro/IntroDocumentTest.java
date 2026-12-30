@@ -1,7 +1,7 @@
 package com.stonebreak.ui.startupIntro;
 
 import com.openmason.engine.ui.paint.MasonPaint;
-import com.openmason.engine.ui.fidelity.FidelityImage;
+import com.stonebreak.ui.fidelity.FidelityImage;
 import com.stonebreak.network.MultiplayerSession;
 import com.stonebreak.ui.fidelity.DocumentStage;
 import com.stonebreak.ui.fidelity.RecordingServices;

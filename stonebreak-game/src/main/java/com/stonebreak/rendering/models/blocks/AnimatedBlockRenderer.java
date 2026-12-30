@@ -4,7 +4,7 @@ import com.openmason.engine.format.oma.ParsedAnimClip;
 import com.openmason.engine.format.omo.OMOReader;
 import com.stonebreak.format.sbo.SBOFormat;
 import com.stonebreak.format.sbo.SBOParseResult;
-import com.openmason.engine.util.BlockPos;
+import com.stonebreak.util.BlockPos;
 import com.openmason.engine.voxel.terrain.ShadowPass;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.anim.AnimatedBlockRegistry;

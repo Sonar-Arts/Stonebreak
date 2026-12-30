@@ -2,7 +2,7 @@ package com.stonebreak.ui.focusBattle.timed;
 
 import com.stonebreak.battle.api.ComboDirection;
 import com.stonebreak.battle.api.TimedGrade;
-import com.openmason.engine.ui.masonry.MPromptStrip;
+import com.stonebreak.ui.masonry.MPromptStrip;
 import com.openmason.engine.ui.masonry.MStyle;
 import com.openmason.engine.ui.masonry.MSymbol;
 import com.openmason.engine.ui.masonry.MasonryUI;

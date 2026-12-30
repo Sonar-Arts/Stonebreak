@@ -1,7 +1,7 @@
 package com.stonebreak.ui.focusBattle.intro;
 
-import com.openmason.engine.util.easing.EasingFunctions;
-import com.openmason.engine.util.easing.EasingType;
+import com.stonebreak.util.easing.EasingFunctions;
+import com.stonebreak.util.easing.EasingType;
 import com.openmason.engine.ui.paint.Canvas;
 import com.openmason.engine.ui.paint.FilterTileMode;
 import com.openmason.engine.ui.paint.Image;

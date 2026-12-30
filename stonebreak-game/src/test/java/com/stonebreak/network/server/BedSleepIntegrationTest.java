@@ -1,7 +1,7 @@
 package com.stonebreak.network.server;
 
 import com.openmason.engine.cenda.CendaKernels;
-import com.openmason.engine.util.BlockPos;
+import com.stonebreak.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.SboFacing;
 import com.stonebreak.network.packet.chat.ChatMessageS2C;

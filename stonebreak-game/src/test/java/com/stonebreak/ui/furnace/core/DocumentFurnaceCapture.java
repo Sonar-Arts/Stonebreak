@@ -2,13 +2,13 @@ package com.stonebreak.ui.furnace.core;
 
 import com.openmason.engine.format.omui.UiValue;
 import com.openmason.engine.format.sbui.SbuiArchive;
-import com.openmason.engine.ui.fidelity.FidelityCase;
-import com.openmason.engine.ui.fidelity.MigrationGate;
+import com.stonebreak.ui.fidelity.FidelityCase;
+import com.stonebreak.ui.fidelity.MigrationGate;
 import com.openmason.engine.ui.masonry.MasonryUI;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
 import com.openmason.engine.ui.runtime.paint.UiDocumentView;
-import com.openmason.engine.util.BlockPos;
+import com.stonebreak.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.furnace.FurnaceState;
 import com.stonebreak.crafting.SmeltingManager;

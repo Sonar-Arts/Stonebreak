@@ -1,6 +1,6 @@
 package com.stonebreak.blocks.workbench;
 
-import com.openmason.engine.util.BlockPos;
+import com.stonebreak.util.BlockPos;
 import com.stonebreak.blocks.BlockMeta;
 import com.stonebreak.blocks.container.SlotGridState;
 import com.stonebreak.items.ItemStack;

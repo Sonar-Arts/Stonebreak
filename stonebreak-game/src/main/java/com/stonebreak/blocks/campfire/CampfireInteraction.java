@@ -1,6 +1,6 @@
 package com.stonebreak.blocks.campfire;
 
-import com.openmason.engine.util.BlockPos;
+import com.stonebreak.util.BlockPos;
 import com.stonebreak.core.Game;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.network.MultiplayerSession;

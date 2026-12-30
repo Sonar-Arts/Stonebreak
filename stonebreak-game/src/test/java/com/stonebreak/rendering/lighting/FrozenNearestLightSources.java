@@ -1,6 +1,6 @@
 package com.stonebreak.rendering.lighting;
 
-import com.openmason.engine.util.BlockPos;
+import com.stonebreak.util.BlockPos;
 import com.stonebreak.mobs.entities.Entity;
 import java.util.Arrays;
 

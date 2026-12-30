@@ -5,7 +5,7 @@ import com.openmason.engine.physics.PhysicsBody;
 import com.openmason.engine.physics.PhysicsIntegrator;
 import com.openmason.engine.physics.PhysicsWorld;
 import com.openmason.engine.physics.RayHit;
-import com.openmason.engine.util.BlockPos;
+import com.stonebreak.util.BlockPos;
 import com.stonebreak.blocks.BlockFacing;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.anim.AnimatedBlockRegistry;

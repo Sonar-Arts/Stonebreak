@@ -1,6 +1,6 @@
 package com.stonebreak.ui.terrainMapper;
 
-import com.openmason.engine.ui.fidelity.FidelityCase;
+import com.stonebreak.ui.fidelity.FidelityCase;
 import com.stonebreak.ui.terrainMapper.config.TerrainMapperConfig;
 import com.stonebreak.ui.terrainMapper.managers.TerrainMapperStateManager;
 import com.stonebreak.ui.terrainMapper.managers.TerrainMapperStateManager.ActiveField;

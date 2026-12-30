@@ -2,7 +2,7 @@ package com.stonebreak.battletest;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.openmason.engine.util.BlockPos;
+import com.stonebreak.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.items.weapon.DamageType;
 import com.stonebreak.mobs.entities.EntityManager;

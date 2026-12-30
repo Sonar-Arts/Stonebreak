@@ -114,7 +114,7 @@ public final class ServerBlockHandler {
      *  {@code Chunk.setBlock} drops the cell's state on a type change). The state is read
      *  from the world at flush time: a later same-tick change wins, a broken block sends
      *  nothing. Insertion-ordered; a cell queued twice is echoed once. */
-    private final java.util.Set<com.openmason.engine.util.BlockPos> pendingStateEchoes =
+    private final java.util.Set<com.stonebreak.util.BlockPos> pendingStateEchoes =
             new java.util.LinkedHashSet<>();
 
     public ServerBlockHandler(ServerChunkHandler chunkHandler) {
@@ -564,7 +564,7 @@ public final class ServerBlockHandler {
             return;
         }
         for (ServerPlayer sp : ctx.players()) {
-            com.openmason.engine.util.BlockPos target = sp.breakTarget();
+            com.stonebreak.util.BlockPos target = sp.breakTarget();
             if (target == null || !sp.isMining() || nowNs < sp.miningHitDueNs()
                     || !inReach(sp, target.x(), target.y(), target.z())) {
                 continue;
@@ -1060,9 +1060,9 @@ public final class ServerBlockHandler {
      * Clients play the new state's animation clip when they observe the flip.
      */
     /** What using a bed does (the server's sleep rules); null = beds do nothing. */
-    private java.util.function.BiConsumer<ServerPlayer, com.openmason.engine.util.BlockPos> bedUse;
+    private java.util.function.BiConsumer<ServerPlayer, com.stonebreak.util.BlockPos> bedUse;
 
-    public void setBedUse(java.util.function.BiConsumer<ServerPlayer, com.openmason.engine.util.BlockPos> bedUse) {
+    public void setBedUse(java.util.function.BiConsumer<ServerPlayer, com.stonebreak.util.BlockPos> bedUse) {
         this.bedUse = bedUse;
     }
 
@@ -1106,7 +1106,7 @@ public final class ServerBlockHandler {
         }
         if (target == BlockType.BED) {
             if (bedUse != null) {
-                bedUse.accept(sp, new com.openmason.engine.util.BlockPos(t.x(), t.y(), t.z()));
+                bedUse.accept(sp, new com.stonebreak.util.BlockPos(t.x(), t.y(), t.z()));
             }
             return;
         }
@@ -1143,7 +1143,7 @@ public final class ServerBlockHandler {
      */
     private void cookOnCampfire(ServerPlayer sp, World world, int x, int y, int z) {
         com.stonebreak.blocks.campfire.CampfireRegistry fires = world.getCampfireRegistry();
-        com.openmason.engine.util.BlockPos pos = new com.openmason.engine.util.BlockPos(x, y, z);
+        com.stonebreak.util.BlockPos pos = new com.stonebreak.util.BlockPos(x, y, z);
         com.stonebreak.blocks.campfire.CampfireState fire = fires.get(pos);
         int heldId = sp.inventory().heldItemId();
         com.stonebreak.items.Item held = sp.inventory().slot(sp.inventory().selectedHotbarSlot()).getItem();
@@ -1162,7 +1162,7 @@ public final class ServerBlockHandler {
      */
     private void useMeatRack(ServerPlayer sp, World world, int x, int y, int z) {
         com.stonebreak.blocks.meatrack.MeatRackRegistry racks = world.getMeatRackRegistry();
-        com.openmason.engine.util.BlockPos pos = new com.openmason.engine.util.BlockPos(x, y, z);
+        com.stonebreak.util.BlockPos pos = new com.stonebreak.util.BlockPos(x, y, z);
         com.stonebreak.blocks.meatrack.MeatRackState rack = racks.getOrCreate(pos);
         com.stonebreak.items.ItemStack held = sp.inventory().slot(sp.inventory().selectedHotbarSlot());
         if (!held.isEmpty()) {
@@ -1402,7 +1402,7 @@ public final class ServerBlockHandler {
         if (!pendingStateEchoes.isEmpty()) {
             World world = ctx.world();
             if (world != null) {
-                for (com.openmason.engine.util.BlockPos p : pendingStateEchoes) {
+                for (com.stonebreak.util.BlockPos p : pendingStateEchoes) {
                     // The whole raw state, block meta included, marked as such (BlockMeta.SEP) even when
                     // the cell has no meta: the client then replaces its meta instead of keeping a stale one.
                     String state = world.getRawBlockStateAt(p.x(), p.y(), p.z());
@@ -1442,7 +1442,7 @@ public final class ServerBlockHandler {
      * player's own slot intents at this block (issue #353). Players that never edited this
      * block share one ack-0 packet; the common case (nobody did) stays a single broadcast.
      */
-    private void sendStateEcho(com.openmason.engine.util.BlockPos p, String state, ServerWorldContext ctx) {
+    private void sendStateEcho(com.stonebreak.util.BlockPos p, String state, ServerWorldContext ctx) {
         com.stonebreak.network.packet.world.BlockStateS2C plain =
                 new com.stonebreak.network.packet.world.BlockStateS2C(p.x(), p.y(), p.z(), state);
         java.util.Map<com.openmason.engine.net.server.ServerConnection, Integer> acks = null;
@@ -1476,7 +1476,7 @@ public final class ServerBlockHandler {
      */
     public void queueStateEcho(int x, int y, int z) {
         chunkHandler.onReplicatedEdit(x, y, z);
-        pendingStateEchoes.add(new com.openmason.engine.util.BlockPos(x, y, z));
+        pendingStateEchoes.add(new com.stonebreak.util.BlockPos(x, y, z));
     }
 
     // ─── Outgoing batching ─────────────────────────────────────────────────────────

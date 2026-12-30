@@ -2,7 +2,7 @@ package com.stonebreak.ui.mainMenu.showcase;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.openmason.engine.util.easing.EasingType;
+import com.stonebreak.util.easing.EasingType;
 import org.joml.Vector3f;
 
 import java.io.IOException;

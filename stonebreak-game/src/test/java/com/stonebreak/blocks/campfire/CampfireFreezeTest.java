@@ -1,6 +1,6 @@
 package com.stonebreak.blocks.campfire;
 
-import com.openmason.engine.util.BlockPos;
+import com.stonebreak.util.BlockPos;
 import com.openmason.engine.voxel.world.CubePos;
 import com.openmason.engine.voxel.world.CubeWorld;
 import com.stonebreak.crafting.SmeltingManager;

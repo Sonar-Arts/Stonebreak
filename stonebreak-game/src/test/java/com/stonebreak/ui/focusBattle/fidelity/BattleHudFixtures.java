@@ -1,6 +1,6 @@
 package com.stonebreak.ui.focusBattle.fidelity;
 
-import com.openmason.engine.ui.fidelity.FidelityCase;
+import com.stonebreak.ui.fidelity.FidelityCase;
 import com.stonebreak.battle.api.ActionView;
 import com.stonebreak.battle.api.BattleCommand;
 import com.stonebreak.battle.api.BattleEvent;

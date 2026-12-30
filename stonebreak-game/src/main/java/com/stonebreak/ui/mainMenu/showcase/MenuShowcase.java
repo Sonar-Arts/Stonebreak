@@ -259,7 +259,7 @@ public final class MenuShowcase {
                 (float) Math.sin(bearing) * PREVIEW_ORBIT_RADIUS);
         return new FlyoverShot("", FlyoverShot.Motion.ORBIT, eye, eye, look, look, 360f,
                 PREVIEW_FOV, PREVIEW_FOV, 0f, 0f, PREVIEW_ORBIT_SECONDS,
-                com.openmason.engine.util.easing.EasingType.Linear, null, null, true);
+                com.stonebreak.util.easing.EasingType.Linear, null, null, true);
     }
 
     // ─── Resume ────────────────────────────────────────────────────────────────

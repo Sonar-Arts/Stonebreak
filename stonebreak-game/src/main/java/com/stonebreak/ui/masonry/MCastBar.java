@@ -1,7 +1,7 @@
 package com.stonebreak.ui.masonry;
 
 import com.openmason.engine.ui.masonry.MColor;
-import com.openmason.engine.ui.masonry.MGauge;
+import com.stonebreak.ui.masonry.MGauge;
 import com.openmason.engine.ui.masonry.MPainter;
 import com.openmason.engine.ui.masonry.MStyle;
 import com.openmason.engine.ui.masonry.MasonryUI;

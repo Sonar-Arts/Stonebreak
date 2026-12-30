@@ -1,7 +1,7 @@
 package com.stonebreak.ui.modelSetup;
 
-import com.openmason.engine.ui.fidelity.FidelityCase;
-import com.openmason.engine.ui.fidelity.MigrationGate;
+import com.stonebreak.ui.fidelity.FidelityCase;
+import com.stonebreak.ui.fidelity.MigrationGate;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
 import com.stonebreak.ui.fidelity.DocumentStage;

@@ -2,7 +2,7 @@ package com.stonebreak.rendering.models.entities;
 
 import com.openmason.engine.rendering.RenderOrigin;
 import com.openmason.engine.rendering.lighting.MasonLights;
-import com.openmason.engine.util.BlockPos;
+import com.stonebreak.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.config.Settings;
 import com.stonebreak.core.Game;

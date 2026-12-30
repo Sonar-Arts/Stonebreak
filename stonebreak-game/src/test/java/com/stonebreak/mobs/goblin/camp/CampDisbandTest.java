@@ -1,6 +1,6 @@
 package com.stonebreak.mobs.goblin.camp;
 
-import com.openmason.engine.util.BlockPos;
+import com.stonebreak.util.BlockPos;
 import com.stonebreak.mobs.entities.EntityManager;
 import com.stonebreak.mobs.entities.combat.MobWeapon;
 import com.stonebreak.mobs.goblin.Goblin;

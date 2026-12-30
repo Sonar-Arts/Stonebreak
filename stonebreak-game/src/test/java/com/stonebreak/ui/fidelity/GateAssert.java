@@ -1,6 +1,6 @@
 package com.stonebreak.ui.fidelity;
 
-import com.openmason.engine.ui.fidelity.MigrationGate;
+import com.stonebreak.ui.fidelity.MigrationGate;
 
 import java.nio.file.Path;
 

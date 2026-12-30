@@ -6,7 +6,7 @@ import com.stonebreak.input.InputHandler;
 import com.stonebreak.items.Inventory;
 import com.stonebreak.ui.furnace.core.FurnaceController;
 import com.stonebreak.ui.furnace.core.FurnaceInputManager;
-import com.openmason.engine.util.BlockPos;
+import com.stonebreak.util.BlockPos;
 
 /**
  * A furnace screen for smelting items.

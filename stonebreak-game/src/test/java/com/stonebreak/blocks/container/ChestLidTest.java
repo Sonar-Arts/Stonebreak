@@ -1,6 +1,6 @@
 package com.stonebreak.blocks.container;
 
-import com.openmason.engine.util.BlockPos;
+import com.stonebreak.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.anim.AnimatedBlockRegistry;
 import com.stonebreak.blocks.anim.AnimatedBlockShapes;

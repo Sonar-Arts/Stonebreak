@@ -610,13 +610,13 @@ public class Game {
         return getInstance().services.musicManager();
     }
 
-    /** Delegates to {@link com.stonebreak.core.state.GameStateController#useWorkbench(com.openmason.engine.util.BlockPos)}. */
-    public void useWorkbench(com.openmason.engine.util.BlockPos pos) {
+    /** Delegates to {@link com.stonebreak.core.state.GameStateController#useWorkbench(com.stonebreak.util.BlockPos)}. */
+    public void useWorkbench(com.stonebreak.util.BlockPos pos) {
         stateController.useWorkbench(pos);
     }
 
-    /** Delegates to {@link com.stonebreak.core.state.GameStateController#openFurnaceScreen(com.openmason.engine.util.BlockPos)}. */
-    public void openFurnaceScreen(com.openmason.engine.util.BlockPos pos) {
+    /** Delegates to {@link com.stonebreak.core.state.GameStateController#openFurnaceScreen(com.stonebreak.util.BlockPos)}. */
+    public void openFurnaceScreen(com.stonebreak.util.BlockPos pos) {
         stateController.openFurnaceScreen(pos);
     }
 
@@ -625,8 +625,8 @@ public class Game {
         stateController.closeFurnaceScreen();
     }
 
-    /** Delegates to {@link com.stonebreak.core.state.GameStateController#openChestScreen(com.openmason.engine.util.BlockPos)}. */
-    public void openChestScreen(com.openmason.engine.util.BlockPos pos) {
+    /** Delegates to {@link com.stonebreak.core.state.GameStateController#openChestScreen(com.stonebreak.util.BlockPos)}. */
+    public void openChestScreen(com.stonebreak.util.BlockPos pos) {
         stateController.openChestScreen(pos);
     }
 

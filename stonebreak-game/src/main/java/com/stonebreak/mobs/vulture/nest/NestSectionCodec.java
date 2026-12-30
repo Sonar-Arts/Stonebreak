@@ -1,6 +1,6 @@
 package com.stonebreak.mobs.vulture.nest;
 
-import com.openmason.engine.util.BlockPos;
+import com.stonebreak.util.BlockPos;
 import com.openmason.engine.voxel.world.CubePos;
 import com.stonebreak.world.chunk.Cube;
 

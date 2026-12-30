@@ -431,7 +431,7 @@ public final class ServerPlayer {
 
     // ─── Break timing (issue #333) ─────────────────────────────────────────────
     /** The block this player is mining ({@code BlockBreakStartC2S}); null when none. */
-    private com.openmason.engine.util.BlockPos breakTarget;
+    private com.stonebreak.util.BlockPos breakTarget;
     /** When mining {@link #breakTarget} started on the server's clock. */
     private long breakStartNs;
     /** Until when an earlier break that arrived early is still "being mined": breaks are
@@ -444,13 +444,13 @@ public final class ServerPlayer {
      * a time, however early its finishes arrive.
      */
     public void startBreak(int x, int y, int z, long nowNs) {
-        breakTarget = new com.openmason.engine.util.BlockPos(x, y, z);
+        breakTarget = new com.stonebreak.util.BlockPos(x, y, z);
         breakStartNs = Math.max(nowNs, miningBusyUntilNs);
         miningHitDueNs = nowNs; // the client plays a hit as it starts; others hear it next tick
     }
 
     /** The block this player is mining, or null when none (finished, or never started). */
-    public com.openmason.engine.util.BlockPos breakTarget() {
+    public com.stonebreak.util.BlockPos breakTarget() {
         return breakTarget;
     }
 
@@ -477,7 +477,7 @@ public final class ServerPlayer {
 
     /** Whether the player's current break is on {@code (x, y, z)}. */
     public boolean isBreaking(int x, int y, int z) {
-        com.openmason.engine.util.BlockPos t = breakTarget;
+        com.stonebreak.util.BlockPos t = breakTarget;
         return t != null && t.x() == x && t.y() == y && t.z() == z;
     }
 
@@ -712,17 +712,17 @@ public final class ServerPlayer {
     // ─── Slot-intent acks (issue #353) ─────────────────────────────────────────
     /** Per furnace/workbench this player edited: seq of the last slot intent processed. One
      *  entry per block the player ever opened and edited this session — tiny. */
-    private final java.util.Map<com.openmason.engine.util.BlockPos, Integer> slotIntentSeqs =
+    private final java.util.Map<com.stonebreak.util.BlockPos, Integer> slotIntentSeqs =
             new java.util.HashMap<>();
 
     /** Records that the slot intent numbered {@code seq} for {@code pos} was processed
      *  (applied or refused): the next echo of that block to this player acknowledges it. */
-    public void recordSlotIntent(com.openmason.engine.util.BlockPos pos, int seq) {
+    public void recordSlotIntent(com.stonebreak.util.BlockPos pos, int seq) {
         slotIntentSeqs.put(pos, seq);
     }
 
     /** Seq of the last slot intent from this player processed at {@code pos}; 0 if none. */
-    public int slotIntentAck(com.openmason.engine.util.BlockPos pos) {
+    public int slotIntentAck(com.stonebreak.util.BlockPos pos) {
         return slotIntentSeqs.getOrDefault(pos, 0);
     }
 

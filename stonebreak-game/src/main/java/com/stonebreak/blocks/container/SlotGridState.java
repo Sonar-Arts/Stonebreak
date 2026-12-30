@@ -1,6 +1,6 @@
 package com.stonebreak.blocks.container;
 
-import com.openmason.engine.util.BlockPos;
+import com.stonebreak.util.BlockPos;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemStackStateCodec;
 import com.stonebreak.util.DropUtil;

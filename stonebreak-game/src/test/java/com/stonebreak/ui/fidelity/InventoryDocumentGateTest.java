@@ -1,12 +1,12 @@
 package com.stonebreak.ui.fidelity;
 
 import com.openmason.engine.ui.paint.MasonPaint;
-import com.openmason.engine.ui.fidelity.FidelityCase;
-import com.openmason.engine.ui.fidelity.FidelityCase.Viewport;
-import com.openmason.engine.ui.fidelity.FrozenCaptures;
-import com.openmason.engine.ui.fidelity.GeometryRule;
-import com.openmason.engine.ui.fidelity.MigrationGate;
-import com.openmason.engine.ui.fidelity.PixelTolerance;
+import com.stonebreak.ui.fidelity.FidelityCase;
+import com.stonebreak.ui.fidelity.FidelityCase.Viewport;
+import com.stonebreak.ui.fidelity.FrozenCaptures;
+import com.stonebreak.ui.fidelity.GeometryRule;
+import com.stonebreak.ui.fidelity.MigrationGate;
+import com.stonebreak.ui.fidelity.PixelTolerance;
 import com.stonebreak.ui.inventoryScreen.core.DocumentInventoryCapture;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;

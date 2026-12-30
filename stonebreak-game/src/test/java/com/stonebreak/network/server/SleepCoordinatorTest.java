@@ -1,6 +1,6 @@
 package com.stonebreak.network.server;
 
-import com.openmason.engine.util.BlockPos;
+import com.stonebreak.util.BlockPos;
 import com.stonebreak.network.server.SleepCoordinator.Body;
 import com.stonebreak.network.server.SleepCoordinator.Tick;
 import com.stonebreak.network.server.SleepCoordinator.Use;

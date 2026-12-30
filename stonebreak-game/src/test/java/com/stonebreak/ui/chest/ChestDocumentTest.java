@@ -6,7 +6,7 @@ import com.openmason.engine.ui.paint.MasonPaint;
 import com.openmason.engine.ui.data.CallSite;
 import com.openmason.engine.ui.data.UiScope;
 import com.openmason.engine.ui.runtime.paint.UiDocumentView;
-import com.openmason.engine.util.BlockPos;
+import com.stonebreak.util.BlockPos;
 import com.stonebreak.blocks.container.ChestState;
 import com.stonebreak.items.Inventory;
 import com.stonebreak.items.ItemStack;

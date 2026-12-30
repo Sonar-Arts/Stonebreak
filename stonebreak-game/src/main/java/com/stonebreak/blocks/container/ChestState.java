@@ -1,6 +1,6 @@
 package com.stonebreak.blocks.container;
 
-import com.openmason.engine.util.BlockPos;
+import com.stonebreak.util.BlockPos;
 
 /**
  * A placed chest's 27 slots (three rows of nine). Players open it like a crafting table; a goblin

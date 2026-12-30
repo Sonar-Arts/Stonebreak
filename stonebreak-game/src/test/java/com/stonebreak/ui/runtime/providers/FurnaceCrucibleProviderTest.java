@@ -1,6 +1,6 @@
 package com.stonebreak.ui.runtime.providers;
 
-import com.openmason.engine.ui.fidelity.FidelityCase;
+import com.stonebreak.ui.fidelity.FidelityCase;
 import com.openmason.engine.ui.runtime.UiRect;
 import com.stonebreak.ui.fidelity.UiRaster;
 import com.stonebreak.ui.furnace.core.FurnaceLayout;

@@ -1,6 +1,6 @@
 package com.stonebreak.mobs.goblin.behavior;
 
-import com.openmason.engine.util.BlockPos;
+import com.stonebreak.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.container.ChestRegistry;
 import com.stonebreak.blocks.container.ChestState;

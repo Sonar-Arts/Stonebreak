@@ -1,8 +1,8 @@
 package com.stonebreak.ui.saveChanges;
 
 import com.openmason.engine.format.sbui.SbuiArchive;
-import com.openmason.engine.ui.fidelity.FidelityCase;
-import com.openmason.engine.ui.fidelity.MigrationGate;
+import com.stonebreak.ui.fidelity.FidelityCase;
+import com.stonebreak.ui.fidelity.MigrationGate;
 import com.stonebreak.ui.fidelity.DocumentStage;
 import com.stonebreak.ui.runtime.GameUiDocuments;
 

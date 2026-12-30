@@ -7,7 +7,7 @@ import com.stonebreak.battle.api.FakeBattleView;
 import com.stonebreak.battle.api.PromptKind;
 import com.stonebreak.battle.api.TimedGrade;
 import com.openmason.engine.ui.masonry.MColor;
-import com.openmason.engine.ui.masonry.MPromptStrip;
+import com.stonebreak.ui.masonry.MPromptStrip;
 import com.openmason.engine.ui.masonry.MStyle;
 import com.openmason.engine.ui.masonry.MSymbol;
 import com.stonebreak.ui.focusBattle.BattlePalette;

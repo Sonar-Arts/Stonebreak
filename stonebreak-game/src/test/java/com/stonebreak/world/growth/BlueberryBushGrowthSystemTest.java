@@ -13,7 +13,7 @@ import java.util.Random;
 
 import org.junit.jupiter.api.Test;
 
-import com.openmason.engine.util.BlockPos;
+import com.stonebreak.util.BlockPos;
 import com.openmason.engine.voxel.world.CubePos;
 import com.stonebreak.world.chunk.Cube;
 import com.stonebreak.blocks.BlockType;

@@ -1,8 +1,8 @@
 package com.stonebreak.ui.focusBattle.timed;
 
 import com.openmason.engine.ui.masonry.MColor;
-import com.openmason.engine.util.easing.EasingFunctions;
-import com.openmason.engine.util.easing.EasingType;
+import com.stonebreak.util.easing.EasingFunctions;
+import com.stonebreak.util.easing.EasingType;
 
 /**
  * The few timeline shapes the timed-input overlays share, composed from the game's one easing

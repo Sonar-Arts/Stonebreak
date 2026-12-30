@@ -1,6 +1,6 @@
 package com.stonebreak.ui.characterScreen;
 
-import com.openmason.engine.ui.fidelity.FidelityCase;
+import com.stonebreak.ui.fidelity.FidelityCase;
 import com.stonebreak.config.Settings;
 import com.stonebreak.items.weapon.WeaponGroup;
 import com.stonebreak.player.CharacterStats;

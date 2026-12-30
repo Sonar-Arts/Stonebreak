@@ -1,7 +1,7 @@
 package com.stonebreak.player.interaction;
 
 import com.openmason.engine.physics.RayHit;
-import com.openmason.engine.util.BlockPos;
+import com.stonebreak.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.slabs.HalfCell;
 import com.stonebreak.mobs.entities.EntityManager;

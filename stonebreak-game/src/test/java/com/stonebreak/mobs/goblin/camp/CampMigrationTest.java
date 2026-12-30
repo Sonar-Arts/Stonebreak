@@ -1,6 +1,6 @@
 package com.stonebreak.mobs.goblin.camp;
 
-import com.openmason.engine.util.BlockPos;
+import com.stonebreak.util.BlockPos;
 import com.stonebreak.blocks.campfire.CampfireRegistry;
 import com.stonebreak.items.FoodRules;
 import com.stonebreak.items.ItemStack;

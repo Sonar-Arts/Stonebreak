@@ -2,7 +2,7 @@ package com.stonebreak.world.physics;
 
 import com.openmason.engine.physics.FluidSample;
 import com.openmason.engine.physics.RayHit;
-import com.openmason.engine.util.BlockPos;
+import com.stonebreak.util.BlockPos;
 import com.stonebreak.blocks.BlockShape;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.stairs.StairState;

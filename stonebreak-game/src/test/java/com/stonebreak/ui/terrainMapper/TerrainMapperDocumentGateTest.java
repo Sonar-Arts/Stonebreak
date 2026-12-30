@@ -1,9 +1,9 @@
 package com.stonebreak.ui.terrainMapper;
 
-import com.openmason.engine.ui.fidelity.FrozenCaptures;
-import com.openmason.engine.ui.fidelity.GeometryRule;
-import com.openmason.engine.ui.fidelity.MigrationGate;
-import com.openmason.engine.ui.fidelity.PixelTolerance;
+import com.stonebreak.ui.fidelity.FrozenCaptures;
+import com.stonebreak.ui.fidelity.GeometryRule;
+import com.stonebreak.ui.fidelity.MigrationGate;
+import com.stonebreak.ui.fidelity.PixelTolerance;
 import com.stonebreak.ui.UiWallClock;
 import com.stonebreak.ui.chat.ChatDocumentGateTest;
 import com.stonebreak.ui.fidelity.GateAssert;
@@ -52,12 +52,12 @@ class TerrainMapperDocumentGateTest {
             var root = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree(geometry.toFile());
             var all = (com.fasterxml.jackson.databind.node.ObjectNode) root.get("cases");
             DocumentTerrainMapperCapture live = DocumentTerrainMapperCapture.shipped();
-            java.util.Map<java.nio.file.Path, com.openmason.engine.ui.fidelity.FidelityImage> edits =
+            java.util.Map<java.nio.file.Path, com.stonebreak.ui.fidelity.FidelityImage> edits =
                 new java.util.LinkedHashMap<>();
             StringBuilder report = new StringBuilder();
-            for (com.openmason.engine.ui.fidelity.FidelityCase c : TerrainMapperFixtures.cases()) {
+            for (com.stonebreak.ui.fidelity.FidelityCase c : TerrainMapperFixtures.cases()) {
                 java.nio.file.Path png = geometry.resolveSibling(c.id() + ".png");
-                var old = com.openmason.engine.ui.fidelity.FidelityImage.read(png);
+                var old = com.stonebreak.ui.fidelity.FidelityImage.read(png);
                 MigrationGate.Capture cap = live.render(c);
                 var now = cap.image();
                 org.junit.jupiter.api.Assertions.assertEquals(old.width(), now.width(), c.id());
@@ -106,7 +106,7 @@ class TerrainMapperDocumentGateTest {
                 }
                 org.junit.jupiter.api.Assertions.assertTrue(inside > 0, c.id() + ": the row painted nothing");
                 java.util.Map<String, float[]> oracle = oracleRects(c);
-                edits.put(png, new com.openmason.engine.ui.fidelity.FidelityImage(old.width(), old.height(), merged));
+                edits.put(png, new com.stonebreak.ui.fidelity.FidelityImage(old.width(), old.height(), merged));
                 var rects = (com.fasterxml.jackson.databind.node.ObjectNode) all.get(c.id()).get("rects");
                 for (String n : java.util.List.of("scale", "climate")) {
                     var a = rects.putArray(n);
@@ -151,13 +151,13 @@ class TerrainMapperDocumentGateTest {
             var root = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree(geometry.toFile());
             var all = (com.fasterxml.jackson.databind.node.ObjectNode) root.get("cases");
             DocumentTerrainMapperCapture live = DocumentTerrainMapperCapture.shipped();
-            java.util.Map<java.nio.file.Path, com.openmason.engine.ui.fidelity.FidelityImage> edits =
+            java.util.Map<java.nio.file.Path, com.stonebreak.ui.fidelity.FidelityImage> edits =
                 new java.util.LinkedHashMap<>();
             java.util.Map<String, java.util.Map<String, float[]>> newRects = new java.util.LinkedHashMap<>();
             StringBuilder report = new StringBuilder();
-            for (com.openmason.engine.ui.fidelity.FidelityCase c : TerrainMapperFixtures.cases()) {
+            for (com.stonebreak.ui.fidelity.FidelityCase c : TerrainMapperFixtures.cases()) {
                 java.nio.file.Path png = geometry.resolveSibling(c.id() + ".png");
-                var old = com.openmason.engine.ui.fidelity.FidelityImage.read(png);
+                var old = com.stonebreak.ui.fidelity.FidelityImage.read(png);
                 MigrationGate.Capture cap = live.render(c);
                 var now = cap.image();
                 org.junit.jupiter.api.Assertions.assertEquals(old.width(), now.width(), c.id());
@@ -209,7 +209,7 @@ class TerrainMapperDocumentGateTest {
                     continue;
                 }
                 org.junit.jupiter.api.Assertions.assertTrue(inside > 0, c.id() + ": the grid painted nothing new");
-                edits.put(png, new com.openmason.engine.ui.fidelity.FidelityImage(old.width(), old.height(), merged));
+                edits.put(png, new com.stonebreak.ui.fidelity.FidelityImage(old.width(), old.height(), merged));
                 newRects.put(c.id(), oracleRects(c));
             }
             // every case passed: write the edits
@@ -237,7 +237,7 @@ class TerrainMapperDocumentGateTest {
     }
 
     /** The legacy-formula rects of a case's state (the geometry oracle). */
-    private static java.util.Map<String, float[]> oracleRects(com.openmason.engine.ui.fidelity.FidelityCase c) {
+    private static java.util.Map<String, float[]> oracleRects(com.stonebreak.ui.fidelity.FidelityCase c) {
         TerrainMapperScreen screen = new TerrainMapperScreen();
         try {
             TerrainMapperFixtures.prepare(screen.getStateManager(), c.variant());

@@ -3,7 +3,7 @@ package com.stonebreak.rendering.lighting;
 import com.openmason.engine.model.Facing;
 import com.openmason.engine.rendering.RenderOrigin;
 import com.openmason.engine.rendering.lighting.MasonLights;
-import com.openmason.engine.util.BlockPos;
+import com.stonebreak.util.BlockPos;
 import com.openmason.engine.voxel.world.CubePos;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.anim.AnimatedBlockRegistry;

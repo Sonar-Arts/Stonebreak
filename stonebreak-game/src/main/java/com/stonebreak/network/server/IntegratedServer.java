@@ -584,7 +584,7 @@ public final class IntegratedServer {
     }
 
     /** The block-toggle intent on a bed: lie down at night, or get up. */
-    private void useBed(ServerPlayer sp, com.openmason.engine.util.BlockPos bed) {
+    private void useBed(ServerPlayer sp, com.stonebreak.util.BlockPos bed) {
         ServerLevel level = ctx.serverLevel();
         if (level == null || level.timeOfDay() == null || !sp.isLiveInWorld()) {
             return;
@@ -1676,7 +1676,7 @@ public final class IntegratedServer {
                 && cv.kind() != ContainerActionC2S.ContainerKind.WORKBENCH) {
             return;
         }
-        com.openmason.engine.util.BlockPos pos = new com.openmason.engine.util.BlockPos(cv.x(), cv.y(), cv.z());
+        com.stonebreak.util.BlockPos pos = new com.stonebreak.util.BlockPos(cv.x(), cv.y(), cv.z());
         if (cv.open()) {
             double dx = sp.x() - (cv.x() + 0.5), dy = sp.y() - (cv.y() + 0.5), dz = sp.z() - (cv.z() + 0.5);
             if (dx * dx + dy * dy + dz * dz > CONTAINER_VIEW_REACH * CONTAINER_VIEW_REACH) {

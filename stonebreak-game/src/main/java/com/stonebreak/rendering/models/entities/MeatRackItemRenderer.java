@@ -1,7 +1,7 @@
 package com.stonebreak.rendering.models.entities;
 
 import com.openmason.engine.rendering.RenderOrigin;
-import com.openmason.engine.util.BlockPos;
+import com.stonebreak.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.meatrack.MeatRackState;
 import com.stonebreak.items.ItemStack;

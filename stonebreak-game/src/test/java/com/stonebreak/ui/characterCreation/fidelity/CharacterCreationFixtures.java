@@ -1,7 +1,7 @@
 package com.stonebreak.ui.characterCreation.fidelity;
 
 import com.openmason.engine.format.omui.UiValue;
-import com.openmason.engine.ui.fidelity.FidelityCase;
+import com.stonebreak.ui.fidelity.FidelityCase;
 import com.stonebreak.rpg.backgrounds.BackgroundRegistry;
 import com.stonebreak.rpg.classes.ClassRegistry;
 import com.stonebreak.rpg.feats.FeatRegistry;

@@ -4,7 +4,7 @@ import com.openmason.engine.input.KeyEdges;
 
 import org.joml.Vector3f;
 
-import com.openmason.engine.diagnostics.MemoryProfiler;
+import com.stonebreak.core.diagnostics.MemoryProfiler;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.core.Game;
 import com.stonebreak.core.render.Screenshots;

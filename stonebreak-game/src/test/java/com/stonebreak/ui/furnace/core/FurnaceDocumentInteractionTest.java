@@ -2,7 +2,7 @@ package com.stonebreak.ui.furnace.core;
 
 import com.openmason.engine.ui.paint.MasonPaint;
 import com.openmason.engine.ui.runtime.input.PointerEvent;
-import com.openmason.engine.util.BlockPos;
+import com.stonebreak.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.furnace.FurnaceState;
 import com.stonebreak.items.Inventory;

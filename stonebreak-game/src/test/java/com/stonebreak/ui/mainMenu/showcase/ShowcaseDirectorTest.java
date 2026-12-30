@@ -1,6 +1,6 @@
 package com.stonebreak.ui.mainMenu.showcase;
 
-import com.openmason.engine.util.easing.EasingType;
+import com.stonebreak.util.easing.EasingType;
 import com.stonebreak.battle.camera.CameraFrame;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;

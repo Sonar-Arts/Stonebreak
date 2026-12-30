@@ -1,11 +1,11 @@
 package com.stonebreak.ui.chat;
 
 import com.openmason.engine.ui.paint.MasonPaint;
-import com.openmason.engine.ui.fidelity.FidelityCase;
-import com.openmason.engine.ui.fidelity.FrozenCaptures;
-import com.openmason.engine.ui.fidelity.GeometryRule;
-import com.openmason.engine.ui.fidelity.MigrationGate;
-import com.openmason.engine.ui.fidelity.PixelTolerance;
+import com.stonebreak.ui.fidelity.FidelityCase;
+import com.stonebreak.ui.fidelity.FrozenCaptures;
+import com.stonebreak.ui.fidelity.GeometryRule;
+import com.stonebreak.ui.fidelity.MigrationGate;
+import com.stonebreak.ui.fidelity.PixelTolerance;
 import com.stonebreak.ui.fidelity.GateAssert;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;

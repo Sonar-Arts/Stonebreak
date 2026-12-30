@@ -1,10 +1,10 @@
 package com.stonebreak.ui.fidelity;
 
-import com.openmason.engine.ui.fidelity.FidelityCase;
-import com.openmason.engine.ui.fidelity.FrozenCaptures;
-import com.openmason.engine.ui.fidelity.GeometryRule;
-import com.openmason.engine.ui.fidelity.MigrationGate;
-import com.openmason.engine.ui.fidelity.PixelTolerance;
+import com.stonebreak.ui.fidelity.FidelityCase;
+import com.stonebreak.ui.fidelity.FrozenCaptures;
+import com.stonebreak.ui.fidelity.GeometryRule;
+import com.stonebreak.ui.fidelity.MigrationGate;
+import com.stonebreak.ui.fidelity.PixelTolerance;
 import com.stonebreak.ui.glossaryScreen.GlossaryScreen;
 import com.stonebreak.ui.runtime.GameUiDocuments;
 import org.junit.jupiter.api.Tag;

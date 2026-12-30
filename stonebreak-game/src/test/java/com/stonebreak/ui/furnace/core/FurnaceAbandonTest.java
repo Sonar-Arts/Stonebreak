@@ -1,6 +1,6 @@
 package com.stonebreak.ui.furnace.core;
 
-import com.openmason.engine.util.BlockPos;
+import com.stonebreak.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.furnace.FurnaceState;
 import com.stonebreak.items.Inventory;

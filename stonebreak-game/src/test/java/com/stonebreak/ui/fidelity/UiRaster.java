@@ -1,7 +1,7 @@
 package com.stonebreak.ui.fidelity;
 
 import com.openmason.engine.ui.paint.MasonPaint;
-import com.openmason.engine.ui.fidelity.FidelityImage;
+import com.stonebreak.ui.fidelity.FidelityImage;
 import com.stonebreak.config.Settings;
 import com.stonebreak.rendering.UI.backend.skija.SkijaUIBackend;
 import com.stonebreak.ui.UiWallClock;

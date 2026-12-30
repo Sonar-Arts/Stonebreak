@@ -1,8 +1,8 @@
 package com.stonebreak.ui.debug;
 
 import com.openmason.engine.format.sbui.SbuiArchive;
-import com.openmason.engine.ui.fidelity.FidelityCase;
-import com.openmason.engine.ui.fidelity.MigrationGate;
+import com.stonebreak.ui.fidelity.FidelityCase;
+import com.stonebreak.ui.fidelity.MigrationGate;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
 import com.stonebreak.ui.DebugOverlay;

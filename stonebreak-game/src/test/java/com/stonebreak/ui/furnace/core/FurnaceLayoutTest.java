@@ -15,8 +15,8 @@ import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.openmason.engine.ui.fidelity.GeometryComparator;
-import com.openmason.engine.ui.fidelity.GeometryRule;
+import com.stonebreak.ui.fidelity.GeometryComparator;
+import com.stonebreak.ui.fidelity.GeometryRule;
 import com.stonebreak.config.Settings;
 import com.stonebreak.ui.furnace.core.FurnaceLayout.Slots;
 import com.stonebreak.ui.inventoryScreen.core.InventoryLayoutCalculator;

@@ -4,7 +4,7 @@ import com.stonebreak.battle.api.BattleStageLayout;
 import com.stonebreak.battle.api.BattleView;
 import com.stonebreak.battle.api.PromptView;
 import com.openmason.engine.ui.masonry.MColor;
-import com.openmason.engine.ui.masonry.MKeyHint;
+import com.stonebreak.ui.masonry.MKeyHint;
 import com.openmason.engine.ui.masonry.MPainter;
 import com.openmason.engine.ui.masonry.MScreenFx;
 import com.openmason.engine.ui.masonry.MStyle;

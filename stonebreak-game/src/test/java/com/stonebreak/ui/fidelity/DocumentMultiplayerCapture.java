@@ -1,8 +1,8 @@
 package com.stonebreak.ui.fidelity;
 
 import com.openmason.engine.format.sbui.SbuiArchive;
-import com.openmason.engine.ui.fidelity.FidelityCase;
-import com.openmason.engine.ui.fidelity.MigrationGate;
+import com.stonebreak.ui.fidelity.FidelityCase;
+import com.stonebreak.ui.fidelity.MigrationGate;
 import com.openmason.engine.ui.runtime.UiRect;
 import com.stonebreak.network.MultiplayerSession;
 import com.stonebreak.ui.multiplayerMenu.HostWorldScreen;

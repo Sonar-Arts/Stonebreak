@@ -11,7 +11,7 @@ import com.openmason.engine.ui.data.DataPath;
 import com.openmason.engine.ui.data.ListChange;
 import com.openmason.engine.ui.data.Subscription;
 import com.openmason.engine.ui.data.UiScope;
-import com.openmason.engine.util.BlockPos;
+import com.stonebreak.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.furnace.FurnaceState;
 import com.stonebreak.config.Settings;

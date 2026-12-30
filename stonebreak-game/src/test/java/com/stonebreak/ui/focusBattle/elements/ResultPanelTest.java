@@ -10,7 +10,7 @@ import com.stonebreak.battle.api.BattleStats;
 import com.stonebreak.battle.api.ComboDirection;
 import com.stonebreak.battle.api.FakeBattleView;
 import com.stonebreak.config.Settings;
-import com.openmason.engine.ui.masonry.MResultCard;
+import com.stonebreak.ui.masonry.MResultCard;
 import com.openmason.engine.ui.masonry.MStyle;
 import com.stonebreak.ui.focusBattle.BattlePalette;
 import com.stonebreak.ui.focusBattle.BattleHudRules;

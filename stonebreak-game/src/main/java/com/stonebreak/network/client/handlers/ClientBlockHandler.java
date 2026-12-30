@@ -162,15 +162,15 @@ public final class ClientBlockHandler {
                 && payload != null
                 && payload.startsWith(com.stonebreak.blocks.furnace.FurnaceState.STATE_PREFIX)) {
             world.getFurnaceRegistry().applyAuthoritativeState(
-                new com.openmason.engine.util.BlockPos((int) s.x(), (int) s.y(), (int) s.z()), payload, s.ack());
+                new com.stonebreak.util.BlockPos((int) s.x(), (int) s.y(), (int) s.z()), payload, s.ack());
         }
         if (com.stonebreak.blocks.container.ChestState.isChestState(payload)) {
             world.getChestRegistry().applyAuthoritativeState(
-                new com.openmason.engine.util.BlockPos(Math.toIntExact(s.x()), Math.toIntExact(s.y()), Math.toIntExact(s.z())), payload, s.ack());
+                new com.stonebreak.util.BlockPos(Math.toIntExact(s.x()), Math.toIntExact(s.y()), Math.toIntExact(s.z())), payload, s.ack());
         }
         if (com.stonebreak.blocks.meatrack.MeatRackState.isMeatRackState(payload)) {
             world.getMeatRackRegistry().applyAuthoritativeState(
-                new com.openmason.engine.util.BlockPos(Math.toIntExact(s.x()), Math.toIntExact(s.y()), Math.toIntExact(s.z())), payload, s.ack());
+                new com.stonebreak.util.BlockPos(Math.toIntExact(s.x()), Math.toIntExact(s.y()), Math.toIntExact(s.z())), payload, s.ack());
         }
     }
 

@@ -19,7 +19,7 @@ import com.openmason.engine.ui.runtime.binding.UiActivation;
 import com.openmason.engine.ui.runtime.binding.UiBinder;
 import com.openmason.engine.ui.runtime.binding.UiConverter;
 import com.openmason.engine.ui.runtime.binding.UiConverters;
-import com.openmason.engine.util.BlockPos;
+import com.stonebreak.util.BlockPos;
 import com.stonebreak.blocks.furnace.FurnaceState;
 import com.stonebreak.config.Settings;
 import com.stonebreak.network.MultiplayerSession;

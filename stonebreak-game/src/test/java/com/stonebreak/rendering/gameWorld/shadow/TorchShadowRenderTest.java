@@ -56,7 +56,7 @@ class TorchShadowRenderTest {
         var world = mock(com.stonebreak.world.World.class);
         var registry = mock(com.stonebreak.blocks.anim.AnimatedBlockRegistry.class);
         when(world.getAnimatedBlockRegistry()).thenReturn(registry);
-        when(registry.positions()).thenReturn(java.util.Set.of(new com.openmason.engine.util.BlockPos(0, 0, 0)));
+        when(registry.positions()).thenReturn(java.util.Set.of(new com.stonebreak.util.BlockPos(0, 0, 0)));
         when(world.getBlockAt(0, 0, 0)).thenReturn(com.stonebreak.blocks.BlockType.TORCH_PLACED);
         var animated = mock(com.stonebreak.rendering.models.blocks.AnimatedBlockRenderer.class);
         var textures = mock(com.stonebreak.rendering.textures.BlockTextureArray.class);

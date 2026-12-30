@@ -5,7 +5,7 @@ import com.stonebreak.blocks.furnace.FurnaceStateRegistry;
 import com.stonebreak.core.Game;
 import com.stonebreak.crafting.SmeltingManager;
 import com.stonebreak.items.ItemStack;
-import com.openmason.engine.util.BlockPos;
+import com.stonebreak.util.BlockPos;
 
 /**
  * Coordinates the furnace UI for a single open block. The controller does NOT

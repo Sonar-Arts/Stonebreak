@@ -9,7 +9,7 @@ import com.openmason.engine.format.omui.UiValue;
 import com.openmason.engine.ui.masonry.MasonryUI;
 import com.openmason.engine.ui.rendering.GpuMasonryBackend;
 import com.openmason.engine.ui.rendering.MasonryBackend;
-import com.openmason.engine.ui.rendering.OffscreenFramebuffer;
+import com.stonebreak.rendering.UI.backend.skija.OffscreenFramebuffer;
 import com.openmason.engine.ui.rendering.UiRenderTarget;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.paint.UiDocumentView;

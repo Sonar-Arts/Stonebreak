@@ -8,7 +8,7 @@ import com.stonebreak.battle.api.CombatantId;
 import com.stonebreak.battle.api.FakeBattleView;
 import com.stonebreak.battle.api.PromptKind;
 import com.stonebreak.battle.api.TimedGrade;
-import com.openmason.engine.ui.masonry.MFloatingText;
+import com.stonebreak.ui.masonry.MFloatingText;
 import com.openmason.engine.ui.masonry.MStyle;
 import com.stonebreak.ui.masonry.MWorldMarker;
 import com.stonebreak.ui.focusBattle.BattlePalette;

@@ -1,6 +1,6 @@
 package com.stonebreak.blocks.meatrack;
 
-import com.openmason.engine.util.BlockPos;
+import com.stonebreak.util.BlockPos;
 import com.stonebreak.blocks.BlockRenderState;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;

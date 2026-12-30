@@ -6,7 +6,7 @@ import com.openmason.engine.format.oma.ParsedAnimClip;
 import com.openmason.engine.rendering.RenderOrigin;
 import com.openmason.engine.rig.JointPalette;
 import com.openmason.engine.rig.Skin;
-import com.openmason.engine.util.BlockPos;
+import com.stonebreak.util.BlockPos;
 import com.openmason.engine.voxel.terrain.ShadowPass;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.core.Game;
