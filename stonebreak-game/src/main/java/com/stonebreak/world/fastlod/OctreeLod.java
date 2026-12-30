@@ -10,7 +10,9 @@ import com.openmason.engine.voxel.world.LodStats;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.rendering.lighting.SavedLightReader;
 import com.stonebreak.world.World;
+import com.stonebreak.world.generation.NativeTerrain;
 import com.stonebreak.world.chunk.Cube;
+import com.stonebreak.world.operations.WorldConfiguration;
 import com.stonebreak.world.voxel.CubeEvents;
 import com.stonebreak.world.voxel.StonebreakBlockTable;
 import org.slf4j.Logger;
@@ -26,11 +28,11 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The native octree LOD ({@link CubeLod}, {@code cv_lod_*}) of the RENDERED world (Phase 5, cubic runtime): nodes
- * downsampled from the real cubes (loaded ones, the integrated server's stored records in singleplayer, synthesized
- * deep rock below generated columns) replace FastLOD's generator heightfield wherever cube data exists; FastLOD only
- * draws the {@code FALLBACK} footprints the octree hands back (never-explored land). GL-free: the GPU side is
- * {@code rendering.gameWorld.fastlod.OctreeLodRenderer}, fed through a {@link NodeSink}.
+ * The far terrain of the RENDERED world: the native octree LOD ({@link CubeLod}, {@code cv_lod_*}). Its nodes are downsampled
+ * from the real cubes (loaded ones, the integrated server's stored records in singleplayer, synthesized deep rock below
+ * generated columns); land nobody explored comes from the world's generator without generating it
+ * ({@link NativeTerrain#openFarLand}). GL-free: the GPU side is {@code rendering.gameWorld.fastlod.OctreeLodRenderer}, fed
+ * through a {@link NodeSink}.
  *
  * <p><b>Threads.</b> Everything but {@link #close()} and the coverage queries runs on the world's OWNER thread (the
  * client main/GL thread, which also ticks the client stream): listeners note cubes and column readiness inside
@@ -39,7 +41,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * monitor and a closed LOD ignores everything.
  *
  * <p><b>Lifetime.</b> The {@link CubeLod} reads the client world and (singleplayer) the integrated server's
- * {@link CubeStore}; both must outlive it. It closes with the FastLOD manager it is attached to (world switch /
+ * {@link CubeStore}; both must outlive it. It closes with the world it is attached to (world switch /
  * cleanup, before the world closes) and through {@link #releaseStore} before the server closes its store.
  */
 public final class OctreeLod implements AutoCloseable {
@@ -50,7 +52,7 @@ public final class OctreeLod implements AutoCloseable {
     public static final int MAX_LEVEL = 8;
     /** Bump when the LOD-relevant content rules change (block classes, fill, face layers). */
     private static final long CONTENT_RULES = 1;
-    /** Levels an incomplete (unexplored) footprint is refined before it falls back to FastLOD. */
+    /** Levels a partly explored footprint is refined. */
     private static final int INCOMPLETE_DEPTH = 3;
     /** How long a column that just turned UNREADY makes newly shown LOD over it appear solid at once. */
     private static final long SNAP_WINDOW_NANOS = 600_000_000L;
@@ -79,11 +81,13 @@ public final class OctreeLod implements AutoCloseable {
     private SavedLightReader savedLights;
     private volatile boolean closed;
 
-    /** FALLBACK footprints FastLOD must draw (owner thread). */
-    private final FootprintSet fallback = new FootprintSet();
-    /** Columns (cube columns cx, cz) that went UNREADY recently -> when. */
-    /** Packed cube column ({@link #column}) -> when it went UNREADY. No boxing per lookup (render pass, per node). */
-    private final LongKeyMap<Long> recentUnready = new LongKeyMap<>(64);
+    private final NativeTerrain terrain;
+    private final NativeTerrain.FarLand land;
+    /** How the generator was asked last ({@link #ask}): the quality and the ring. */
+    private FastLodQuality askedQuality;
+    private LodPolicy askedPolicy;
+    /** Packed cube column ({@link #column}) -> when it went UNREADY. */
+    private final Map<Long, Long> recentUnready = new HashMap<>();
 
     private long[] notes = new long[3 * 64];
     private int noteCount;
@@ -98,10 +102,13 @@ public final class OctreeLod implements AutoCloseable {
 
     // Counters (owner thread writes, F3 reads).
     private volatile int lastEventCount;
-    private volatile long showsTotal, hidesTotal, fallbackOnTotal, fallbackOffTotal;
+    private volatile long showsTotal, hidesTotal;
 
-    private OctreeLod(World world, CubeStore store, Path storeDir, CubeLod lod) {
+    private OctreeLod(World world, CubeStore store, Path storeDir, CubeLod lod, NativeTerrain terrain,
+                      NativeTerrain.FarLand land) {
         this.world = world;
+        this.terrain = terrain;
+        this.land = land;
         this.store = store;
         this.storeDir = storeDir;
         this.lod = lod;
@@ -122,7 +129,7 @@ public final class OctreeLod implements AutoCloseable {
 
     /**
      * Creates the octree LOD of a rendered (CLIENT) world, or null when the native LOD is unavailable or refused
-     * the store (logged). OWNER THREAD.
+     * the store (logged): no far terrain then. OWNER THREAD.
      *
      * @param cubeStore the integrated server's cube store (singleplayer / host: one store per directory - the
      *                  server's handle is shared, never reopened), or null (remote client: LOD from received
@@ -131,24 +138,33 @@ public final class OctreeLod implements AutoCloseable {
      */
     public static OctreeLod create(World world, CubeStore cubeStore, Path storeDir) {
         if (!CubeLod.isAvailable()) {
-            LOGGER.warn("Octree LOD unavailable (native library lacks cv_lod); FastLOD draws the far terrain");
+            LOGGER.warn("Octree LOD unavailable (native library lacks cv_lod): no far terrain");
             return null;
         }
         try {
             if (storeDir != null) {
                 java.nio.file.Files.createDirectories(storeDir);
             }
+            NativeTerrain terrain = world.terrain();
+            // One more than ever call the generator: edits reach the far terrain while those wait.
             CubeLod.Config config = new CubeLod.Config(MAX_LEVEL, 0, 0, BlockType.STONE.getId(), contentVersion(),
-                CACHE_BYTES, 2, true);
-            CubeLod lod = CubeLod.create(world.voxels(), cubeStore, storeDir, config);
-            OctreeLod o = new OctreeLod(world, cubeStore, storeDir, lod);
-            o.attach();
+                CACHE_BYTES, world.getConfig().getChunkBuildThreads() + 1, true);
+            NativeTerrain.FarLand land = terrain.openFarLand();
+            OctreeLod o = new OctreeLod(world, cubeStore, storeDir,
+                CubeLod.create(world.voxels(), cubeStore, storeDir, config), terrain, land);
+            try {
+                o.ask(null);
+                o.attach();
+            } catch (RuntimeException e) {
+                o.close();
+                throw e;
+            }
             LIVE.add(o);
             LOGGER.info("Octree LOD created: store={} dir={}", cubeStore != null ? "shared server store" : "none",
                 storeDir);
             return o;
         } catch (Exception | LinkageError e) {
-            LOGGER.error("Octree LOD creation failed (dir {}); FastLOD draws the far terrain", storeDir, e);
+            LOGGER.error("Octree LOD creation failed (dir {}): no far terrain", storeDir, e);
             return null;
         }
     }
@@ -164,6 +180,20 @@ public final class OctreeLod implements AutoCloseable {
             h = h * 31 + f;
         }
         return h & Long.MAX_VALUE;
+    }
+
+    /** Tells the generator's side what quality and ring are wanted, when they changed. OWNER THREAD. */
+    private void ask(LodPolicy policy) {
+        WorldConfiguration config = world.getConfig();
+        FastLodQuality quality = config.getLodQuality();
+        if (quality != askedQuality) {
+            lod.setSource(land.source(quality, config.getChunkBuildThreads()));
+        }
+        if (policy != null && (quality != askedQuality || !policy.equals(askedPolicy))) {
+            terrain.lodRing(config.getHorizontalRenderRadiusBlocks(), policy.radius(), policy.blocksPerCell());
+            askedPolicy = policy;
+        }
+        askedQuality = quality;
     }
 
     private void attach() {
@@ -224,8 +254,8 @@ public final class OctreeLod implements AutoCloseable {
 
     /**
      * OWNER THREAD, once per frame after the stream tick: notes the cubes seen since the last tick, updates the
-     * view when the viewer block or the policy changed, ticks the LOD and applies every event (meshes to
-     * {@code sink}, FALLBACK footprints to the coverage set FastLOD reads).
+     * view when the viewer block or the policy changed, ticks the LOD and hands every node event to {@code sink}. FALLBACK
+     * events only say that a footprint is not built yet: nothing else would draw it.
      *
      * @param policy null = draw nothing (LOD switched off)
      */
@@ -236,12 +266,13 @@ public final class OctreeLod implements AutoCloseable {
         }
         long now = System.nanoTime();
         if (!recentUnready.isEmpty()) {
-            recentUnready.removeValuesIf(t -> now - t > SNAP_WINDOW_NANOS);
+            recentUnready.values().removeIf(t -> now - t > SNAP_WINDOW_NANOS);
         }
         if (noteCount > 0) {
             lod.noteCubes(java.util.Arrays.copyOf(notes, noteCount));
             noteCount = 0;
         }
+        ask(policy);
         long bx = (long) Math.floor(vx), by = (long) Math.floor(vy), bz = (long) Math.floor(vz);
         if (bx != viewX || by != viewY || bz != viewZ || !java.util.Objects.equals(policy, viewPolicy)) {
             viewX = bx;
@@ -276,14 +307,6 @@ public final class OctreeLod implements AutoCloseable {
                         sink.hide(level, x, y, z);
                         hidesTotal++;
                     }
-                    case CubeLod.EV_FALLBACK_ON -> {
-                        fallback.add(level, x, z);
-                        fallbackOnTotal++;
-                    }
-                    case CubeLod.EV_FALLBACK_OFF -> {
-                        fallback.remove(level, x, z);
-                        fallbackOffTotal++;
-                    }
                     default -> { }
                 }
             } catch (RuntimeException e) {
@@ -297,7 +320,7 @@ public final class OctreeLod implements AutoCloseable {
         if (recentUnready.isEmpty()) {
             return false;
         }
-        return recentUnready.anyKey(k -> (columnX(k) >> level) == x && (columnZ(k) >> level) == z);
+        return recentUnready.keySet().stream().anyMatch(k -> (columnX(k) >> level) == x && (columnZ(k) >> level) == z);
     }
 
     private static long column(long cx, long cz) {
@@ -312,26 +335,10 @@ public final class OctreeLod implements AutoCloseable {
         return (int) k;
     }
 
-    /**
-     * OWNER THREAD. Whether FastLOD should draw the 16-block column (chunkX16, chunkZ16): it lies in a FALLBACK
-     * footprint.
-     */
-    /** OWNER THREAD. Stamp of the FALLBACK footprint set ({@link FootprintSet#stamp()}). */
-    public long fallbackStamp() {
-        return fallback.stamp();
-    }
-
-    public boolean fallbackCovers(int chunkX16, int chunkZ16) {
-        return fallback.covers((long) chunkX16 << 4, (long) chunkZ16 << 4);
-    }
-
-    /** OWNER THREAD. The cube column under a 16-block column turned UNREADY just now (show it solid at once). */
-    public boolean justUnready(int chunkX16, int chunkZ16) {
-        return !recentUnready.isEmpty() && recentUnready.get(column(chunkX16 >> 1, chunkZ16 >> 1)) != null;
-    }
-
-    public int fallbackFootprints() {
-        return fallback.size();
+    /** Everything in range is drawn at its level and nothing is being built. */
+    public boolean isSettled() {
+        LodStats s = stats();
+        return s != null && s.idle() && s.fallbackFootprints() == 0 && s.drawnNodes() > 0;
     }
 
     public int lastEventCount() {
@@ -351,7 +358,7 @@ public final class OctreeLod implements AutoCloseable {
         return closed ? null : lod.stats();
     }
 
-    /** The band policy for a FastLOD configuration: same bands, octree radius = the FastLOD ring's outer edge. */
+    /** The bands of a quality ({@link FastLodQuality#blocksPerCell}) out to {@code radiusBlocks}. */
     public static LodPolicy policy(int blocksPerCell, int radiusBlocks, int renderRadiusBlocks) {
         int k = Math.max(46, blocksPerCell);
         int maxLevel = 0;
@@ -400,13 +407,13 @@ public final class OctreeLod implements AutoCloseable {
             } catch (RuntimeException ignored) {
                 // world already torn down
             }
+            land.close();   // first: the LOD waits for its calls into the generator
             try {
                 lod.close();
             } catch (RuntimeException e) {
                 LOGGER.error("Octree LOD close failed", e);
             }
             lod = null;
-            fallback.clear();
             recentUnready.clear();
         }
         LOGGER.info("Octree LOD closed (dir {})", storeDir);

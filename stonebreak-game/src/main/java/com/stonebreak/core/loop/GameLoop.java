@@ -291,16 +291,11 @@ public final class GameLoop {
     private void tickWorld() {
         World world = Game.getWorld();
         Renderer renderer = Game.getRenderer();
-        // A render-only client world (two-world model) is driven by server packets: run the
-        // reduced client update (mesh building, client chunk unload sweep, FastLOD ring),
-        // never the authoritative sim. Every playable world — singleplayer included — is a
-        // createClientView world (SP = integrated server + local client), so updateClient is
-        // the live path; the full update() branch remains for non-networked/legacy worlds.
-        final boolean renderOnly = world != null && world.isRenderOnly();
+        // A render-only client world (two-world model) is driven by server packets and never runs the
+        // authoritative sim. Every playable world — singleplayer included — is a createClientView world
+        // (SP = integrated server + local client); update() remains for non-networked/legacy worlds.
         if (world != null) {
-            if (renderOnly) {
-                worldUpdateExecutor.submit(() -> world.updateClient(renderer));
-            } else {
+            if (!world.isRenderOnly()) {
                 worldUpdateExecutor.submit(() -> world.update(renderer));
             }
             world.updateMainThread();

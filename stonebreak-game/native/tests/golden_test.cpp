@@ -1,5 +1,5 @@
 /* Differential golden test of the cube generator (SBW ABI 3): digests of generate_cube (ids + layers),
- * column_surface, populate results and the FastLOD samplers over several seeds, both terrain-scale presets,
+ * column_surface, populate results and the far samplers over several seeds, both terrain-scale presets,
  * flag variants, the profile kind and a tiny cache (eviction paths), computed on several threads in a
  * shuffled order. Uses only the public C ABI, so the same file builds against any library revision.
  *
@@ -366,7 +366,7 @@ void runCase(const Case& k, int threads, Digests& out) {
             out[keyOf(k, "populated", cx, cz)] = h.h;
         }
     }
-    /* 4. the FastLOD samplers and point queries */
+    /* 4. the far samplers and point queries */
     {
         const int64_t x0 = k.cx0 * CE, z0 = k.cz0 * CE;
         const int count = n * CE;

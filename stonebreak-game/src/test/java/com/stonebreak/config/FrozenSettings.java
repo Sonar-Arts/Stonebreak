@@ -694,7 +694,6 @@ public class FrozenSettings {
      */
     public void setSmoothLightingEnabled(boolean value) {
         this.smoothLightingEnabled = value;
-        com.openmason.engine.voxel.lighting.VertexLightSampler.setSmoothLightingEnabled(value);
     }
 
     public void setRenderDistance(int value) {

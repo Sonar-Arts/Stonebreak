@@ -1,7 +1,6 @@
 package com.stonebreak.world.voxel;
 
-import com.openmason.engine.voxel.stamp.StampMeshProcessor;
-import com.openmason.engine.voxel.stamp.render.StampCache;
+import com.openmason.engine.voxel.stamp.BlockStamps;
 import com.openmason.engine.voxel.world.CendaVoxelWorld;
 import com.openmason.engine.voxel.world.CubeWorld;
 import com.stonebreak.blocks.BlockFacing;
@@ -10,11 +9,9 @@ import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.multipart.MultipartRegistry;
 import com.stonebreak.blocks.multipart.MultipartShape;
 import com.stonebreak.blocks.stairs.StairState;
-import com.stonebreak.format.sbo.SBOParser;
 import com.stonebreak.gameplay.MultipartData;
 import org.junit.jupiter.api.Test;
 
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Random;
 
@@ -44,13 +41,8 @@ class CubeShapesTest {
 
     private static final int AIR = BlockType.AIR.getId();
 
-    private static StampCache bake(BlockType type, String sbo) throws Exception {
-        StampCache cache = new StampCache();
-        assertTrue(new StampMeshProcessor().process(type,
-                com.stonebreak.rendering.sbo.SboBlockModels.of(
-                        new SBOParser().parse(Path.of("src/main/resources/sbo/blocks/" + sbo + ".sbo"))),
-                (block, face) -> new float[]{0f, 0f, 1f, 1f}, (block, face) -> face, cache));
-        return cache;
+    private static BlockStamps bake(BlockType type, String sbo) throws Exception {
+        return com.stonebreak.rendering.sbo.StampFixtures.bake(type, sbo + ".sbo");
     }
 
     private static CubeWorld world() {
@@ -74,12 +66,12 @@ class CubeShapesTest {
         }
     }
 
-    private static void checkLeaf(CubeWorld w, BlockType leaves, StampCache cache) {
+    private static void checkLeaf(CubeWorld w, BlockType leaves, BlockStamps stamps) {
         MultipartShape shape = MultipartRegistry.of(leaves);
         assertNotNull(shape, leaves + " must carry a multipart table");
         assertFalse(shape.hasBoxes(), "leaves keep their full-cube collision");
         int[] next = {1};
-        List<CubeShapes.Bound> bound = CubeRenderAssets.defineShapes(w, cache, () -> next[0]++, t -> true, t -> false,
+        List<CubeShapes.Bound> bound = CubeRenderAssets.defineShapes(w, stamps, () -> next[0]++, t -> true,
                 List.of(shape));
         assertEquals(1, bound.size());
         CubeShapes.Bound b = bound.getFirst();
@@ -126,21 +118,21 @@ class CubeShapesTest {
         BlockType wall = BlockType.PALISADE;
         try (CubeWorld w = world()) {
             BlockStateRegistry states = new BlockStateRegistry();
-            StampCache cache = bake(wall, "SB_Palisade");
+            BlockStamps stamps = bake(wall, "SB_Palisade");
             CubeRenderAssets.attach(w, states);
             try {
-                CubeRenderAssets.setEmitter(new com.openmason.engine.voxel.stamp.render.StampEmitter(cache, null));
+                CubeRenderAssets.setStamps(stamps);
                 int models = CubeRenderAssets.modelsDefined(w);
                 assertTrue(models > 0);
                 w.set(5, 5, 5, wall.getId());
                 w.set(6, 5, 5, wall.getId());
                 CubeWorld.ShapeCell before = w.shapeCell(5, 5, 5);
-                CubeRenderAssets.setEmitter(new com.openmason.engine.voxel.stamp.render.StampEmitter(cache, null));
+                CubeRenderAssets.setStamps(bake(wall, "SB_Palisade"));
                 assertEquals(models, CubeRenderAssets.modelsDefined(w));
                 assertEquals(before, w.shapeCell(5, 5, 5));
             } finally {
                 CubeRenderAssets.detach(w);
-                CubeRenderAssets.forgetEmitter();
+                CubeRenderAssets.forgetStamps();
             }
         }
     }
@@ -153,7 +145,7 @@ class CubeShapesTest {
         try (CubeWorld w = world()) {
             int[] next = {1};
             List<CubeShapes.Bound> bound = CubeRenderAssets.defineShapes(w, bake(wall, "SB_Palisade"), () -> next[0]++,
-                    t -> false, t -> false, List.of(shape));
+                    t -> false, List.of(shape));
             assertEquals(1, bound.size());
             assertFalse(bound.getFirst().cosmetic(), "a non-cube block's shape is its real form");
             BlockStateRegistry states = new BlockStateRegistry();

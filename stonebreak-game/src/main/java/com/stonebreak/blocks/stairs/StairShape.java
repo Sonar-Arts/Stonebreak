@@ -2,8 +2,8 @@ package com.stonebreak.blocks.stairs;
 
 import com.openmason.engine.format.mesh.ParsedMeshData;
 import com.stonebreak.format.sbo.SBOParseResult;
-import com.openmason.engine.voxel.stamp.StampNormalComputer;
-import com.openmason.engine.voxel.stamp.render.StampFaceConventions;
+import com.openmason.engine.voxel.stamp.BlockStamps;
+import com.openmason.engine.voxel.stamp.BlockStamps.Step;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.registry.BlockRegistry;
 import org.slf4j.Logger;
@@ -19,9 +19,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * height field over the cell footprint.
  *
  * <p>Nothing here is hardcoded to a particular asset: the profile is every
- * upward-facing surface of the block's SBO model — the same triangles the
- * renderer buckets into {@code MMS_TOP}, classified by
- * {@link StampNormalComputer}. Re-export the asset with four steps instead of
+ * upward-facing surface of the block's SBO model, the same ones the world
+ * draws facing up ({@link BlockStamps#steps}). Re-export the asset with four steps instead of
  * three and collision, ground height and targeting all follow.
  *
  * <p>Queries are in <em>cell space</em>: both horizontal coordinates in
@@ -31,8 +30,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * frame, so only one profile is ever built per block type.
  *
  * <p>Models are assumed to be authored in block-local space
- * ({@code [-0.5, 0.5]} on every axis) — the same assumption the SBO stamp
- * emitter makes when it stamps geometry at a cell's centre. A block whose
+ * ({@code [-0.5, 0.5]} on every axis), as its stamps are. A block whose
  * model cannot be read falls back to a full cube, which is safe (solid, just
  * not climbable) and logged once.
  */
@@ -42,7 +40,7 @@ public final class StairShape {
 
     /** Fallback profile: one plate covering the whole cell at full height. */
     private static final StairShape FULL_CUBE =
-            new StairShape(List.of(new Plate(0f, 0f, 1f, 1f, 1f)));
+            new StairShape(List.of(new Step(0f, 0f, 1f, 1f, 1f)));
 
     private static final Map<BlockType, StairShape> CACHE = new ConcurrentHashMap<>();
 
@@ -50,12 +48,9 @@ public final class StairShape {
         com.stonebreak.assets.AssetCaches.onReload(com.stonebreak.assets.AssetCaches.From.SBO, CACHE::clear);
     }
 
-    /** One upward-facing surface: its footprint in cell space and its height. */
-    private record Plate(float minX, float minZ, float maxX, float maxZ, float top) {}
+    private final List<Step> plates;
 
-    private final List<Plate> plates;
-
-    private StairShape(List<Plate> plates) {
+    private StairShape(List<Step> plates) {
         this.plates = plates;
     }
 
@@ -128,7 +123,7 @@ public final class StairShape {
         float qMaxZ = Math.max(a[1], b[1]);
 
         float height = 0f;
-        for (Plate plate : plates) {
+        for (Step plate : plates) {
             if (qMinX <= plate.maxX() && qMaxX >= plate.minX()
                     && qMinZ <= plate.maxZ() && qMaxZ >= plate.minZ()
                     && plate.top() > height) {
@@ -146,7 +141,7 @@ public final class StairShape {
     public List<float[]> cellBoxes(com.openmason.engine.model.Facing facing) {
         int turns = facing == null ? 0 : facing.quarterTurns();
         List<float[]> out = new ArrayList<>(plates.size());
-        for (Plate plate : plates) {
+        for (Step plate : plates) {
             float[] a = fromModelCell(turns, plate.minX(), plate.minZ());
             float[] b = fromModelCell(turns, plate.maxX(), plate.maxZ());
             out.add(new float[]{Math.min(a[0], b[0]), 0f, Math.min(a[1], b[1]),
@@ -208,36 +203,13 @@ public final class StairShape {
                 return FULL_CUBE;
             }
 
-            // Same classification the chunk mesher uses, so the collidable
-            // steps are exactly the surfaces drawn facing up.
-            StampNormalComputer.ProcessedMesh processed = StampNormalComputer.compute(
-                    mesh.vertices(), mesh.texCoords(), mesh.indices());
-            float[] verts = processed.vertices();
-            int[] faces = processed.triangleFaces();
-
-            List<Plate> plates = new ArrayList<>();
-            for (int tri = 0; tri < faces.length; tri++) {
-                if (faces[tri] != StampFaceConventions.MMS_TOP) {
-                    continue;
-                }
-                int base = tri * 9;
-                float top = verts[base + 1] + 0.5f;
-                if (top <= 0f) {
-                    continue; // a surface at or below the cell floor holds nothing up
-                }
-                float minX = Math.min(verts[base], Math.min(verts[base + 3], verts[base + 6])) + 0.5f;
-                float maxX = Math.max(verts[base], Math.max(verts[base + 3], verts[base + 6])) + 0.5f;
-                float minZ = Math.min(verts[base + 2], Math.min(verts[base + 5], verts[base + 8])) + 0.5f;
-                float maxZ = Math.max(verts[base + 2], Math.max(verts[base + 5], verts[base + 8])) + 0.5f;
-                plates.add(new Plate(minX, minZ, maxX, maxZ, Math.min(top, 1f)));
-            }
-
+            List<Step> plates = BlockStamps.steps(mesh);
             if (plates.isEmpty()) {
                 logger.warn("{} has no upward-facing geometry — it collides as a full cube", type.name());
                 return FULL_CUBE;
             }
             logger.info("Step profile for {}: {} step surface(s)", type.name(), plates.size());
-            return new StairShape(List.copyOf(plates));
+            return new StairShape(plates);
         } catch (Exception e) {
             logger.error("Failed to derive the step profile for {} — falling back to a full cube",
                     type.name(), e);

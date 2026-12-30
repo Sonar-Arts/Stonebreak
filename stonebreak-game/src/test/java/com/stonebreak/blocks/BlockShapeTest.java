@@ -33,7 +33,7 @@ class BlockShapeTest {
 
     @Test
     void aNullBlockAnswersNothing() {
-        // The IVoxelWorld#getBlockAt contract returns null out of bounds: a null block
+        // getBlockAt may answer null out of bounds: a null block
         // must answer nothing — passable, never ground — not throw.
         var mocked = Mockito.mock(com.stonebreak.world.World.class);
         Mockito.when(mocked.getBlockAt(3, Y, 3)).thenReturn(null);

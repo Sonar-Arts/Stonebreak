@@ -995,14 +995,14 @@ public final class ClientWorldView {
         org.joml.Vector3d spawn = new org.joml.Vector3d(w.spawnX(), w.spawnY(), w.spawnZ());
         // Build the client RENDER world: no terrain generation, no save service — chunks stream
         // in from the server. The local player is positioned at the authoritative spawn.
-        // A DaedalusTGM-Exp world: this process's TGMPipe (a remote client's FastLOD fallback and terrain queries) runs
+        // A DaedalusTGM-Exp world: this process's TGMPipe (a remote client's far terrain and terrain queries) runs
         // the model the server's world was made with (protocol 28, review-python HIGH-1). In-process (singleplayer /
         // host) the server already chose it: the same choice again, nothing restarts and nothing is said twice.
         if (w.generatorType() == com.stonebreak.world.generation.TerrainGeneratorType.DIFFUSION) {
             var choice = com.stonebreak.world.generation.diffusion.tgmpipe.TGMPipe.getInstance()
                 .useWorldModel(w.terrainModel());
             if (!choice.matches() && !com.stonebreak.network.MultiplayerSession.hasIntegratedServer()) {
-                // The server generates the real terrain; only this client's distant previews (FastLOD) differ.
+                // The server generates the real terrain; only this client's far terrain differs.
                 String shown = "This server's world uses terrain model " + w.terrainModel().displayName()
                     + ", which is not installed here: distant terrain previews will not match the real terrain until "
                     + "it streams in.";

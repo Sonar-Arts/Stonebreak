@@ -287,10 +287,7 @@ public final class SbeEntityRenderer {
             return 1.0f;
         }
         try {
-            com.stonebreak.world.lighting.WorldLightingContext ctx =
-                    new com.stonebreak.world.lighting.WorldLightingContext(world);
-            return com.openmason.engine.voxel.lighting.VertexLightSampler.samplePointSky(
-                    ctx, (float) position.x(), (float) position.y() + 0.5f, (float) position.z());
+            return com.stonebreak.world.lighting.SkyProbe.at(world, position.x(), position.y() + 0.5, position.z());
         } catch (Exception ignored) {
             return 1.0f;
         }

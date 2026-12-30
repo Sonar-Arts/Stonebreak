@@ -25,8 +25,7 @@ import java.util.function.ToIntFunction;
  * <p>{@link #generator()} is the {@code const cv_generator*} the engine's voxel streamer takes
  * ({@code cv_stream_desc.generator}); the engine calls it on its own workers, nothing crosses back into
  * Java except the column-profile upcall of {@link Kind#PROFILE} worlds (diffusion / TGM terrain). The
- * FastLOD samplers mirror {@code TerrainGenerator.sampleColumns / sampleRawColumns /
- * sampleCellOpenings / probeCellTrees}.
+ * column sampler mirrors {@code TerrainGenerator.sampleColumns / sampleRawColumns}.
  *
  * <p>Not wired into the game yet (#447 adopts it). Block ids come from the runtime registry
  * ({@link #registryBlockIds()}), never from constants.
@@ -334,7 +333,7 @@ public final class NativeCubeGenerator implements AutoCloseable {
     private static final String UNAVAILABLE_REASON;
     private static final Path LIBRARY_PATH;
     private static MethodHandle CONFIG_DEFAULTS, CREATE, DESTROY, LAST_ERROR, SAMPLE_COLUMNS,
-        SAMPLE_OPENINGS, SAMPLE_OPENINGS_WATER, PROBE_TREES, QUERY_COLUMN, COLUMN_SURFACE,
+        LOD_COARSE, LOD_DISTANCE, QUERY_COLUMN, COLUMN_SURFACE,
         REGISTER_ROCK_BANK, STANDARD_SHAPE_MAX, PREVIEW_COLUMN;
 
     static {
@@ -383,11 +382,8 @@ public final class NativeCubeGenerator implements AutoCloseable {
         LAST_ERROR = down(l, "sbw_last_error", FunctionDescriptor.of(A));
         COLUMN_SURFACE = down(l, "sbw_column_surface", FunctionDescriptor.of(I, A, J, J, A, A));
         SAMPLE_COLUMNS = down(l, "sbw_sample_columns", FunctionDescriptor.of(I, A, J, J, I, I, I, A, A, A, A));
-        SAMPLE_OPENINGS = down(l, "sbw_sample_cell_openings", FunctionDescriptor.of(I, A, J, J, I, I, A, A, A));
-        // Added within ABI 4 (2026-11-19): optional, so an older library still loads (its mouths read dry).
-        SAMPLE_OPENINGS_WATER = l.find("sbw_sample_cell_openings_water")
-            .map(s -> LINKER.downcallHandle(s, FunctionDescriptor.of(I, A, J, J, I, I, A, A, A, A)))
-            .orElse(null);
+        LOD_COARSE = down(l, "sbw_lod_coarse", FunctionDescriptor.of(I, A, I, A));
+        LOD_DISTANCE = down(l, "sbw_lod_distance", FunctionDescriptor.of(I));
         // Added within ABI 4/5 (2026-11-19, boulders): optional, so an older library still loads (no rock banks).
         REGISTER_ROCK_BANK = l.find("sbw_register_rock_bank")
             .map(s -> LINKER.downcallHandle(s, FunctionDescriptor.of(I, I, A, J)))
@@ -396,7 +392,6 @@ public final class NativeCubeGenerator implements AutoCloseable {
         STANDARD_SHAPE_MAX = l.find("sbw_standard_shape_max")
             .map(s -> LINKER.downcallHandle(s, FunctionDescriptor.of(I)))
             .orElse(null);
-        PROBE_TREES = down(l, "sbw_probe_cell_trees", FunctionDescriptor.of(I, A, J, J, I, I, A, A, A, A, I));
         QUERY_COLUMN = down(l, "sbw_query_column", FunctionDescriptor.of(I, A, J, J, A));
         // Added within ABI 7 (2026-12-02, terrain mapper): optional; without it the mapper's Standard modes are blank.
         PREVIEW_COLUMN = l.find("sbw_preview_column")
@@ -674,7 +669,7 @@ public final class NativeCubeGenerator implements AutoCloseable {
     }
 
     /**
-     * FastLOD column probe over a count x count grid at (x0 + ix*stride, z0 + iz*stride), indexed
+     * Column probe over a count x count grid at (x0 + ix*stride, z0 + iz*stride), indexed
      * [ix*count + iz] (TerrainGenerator.sampleColumns / sampleRawColumns). Outputs other than heights
      * may be null; trees are 0 or (kind + 1) | trunkHeight &lt;&lt; 8; surfaces are block ids.
      */
@@ -704,79 +699,25 @@ public final class NativeCubeGenerator implements AutoCloseable {
     }
 
     /**
-     * As below, plus the water standing in each mouth ({@code outWater}, native {@link #NO_WATER} when dry): sea
-     * level over a flooded sea shelf. A library without {@code sbw_sample_cell_openings_water} reports them dry.
+     * Blocks from the nearest viewer to what the far terrain's call running on this thread asks for
+     * ({@code cv_generator.lod_surface}), or -1 when none is.
      */
-    public void sampleCellOpenings(long x0, long z0, int cells, int cellSize, int[] cellHeights, int[] outFloor,
-                                   byte[] outCoverage, int[] outWater) {
-        if (outWater == null || SAMPLE_OPENINGS_WATER == null) {
-            sampleCellOpenings(x0, z0, cells, cellSize, cellHeights, outFloor, outCoverage);
-            if (outWater != null) java.util.Arrays.fill(outWater, NO_WATER);
-            return;
-        }
-        enter();
-        int n = cells * cells;
-        try (Arena a = Arena.ofConfined()) {
-            MemorySegment h = a.allocateFrom(ValueLayout.JAVA_INT, cellHeights);
-            MemorySegment f = a.allocate(ValueLayout.JAVA_INT, n), c = a.allocate(ValueLayout.JAVA_BYTE, n);
-            MemorySegment w = a.allocate(ValueLayout.JAVA_INT, n);
-            int r = (int) SAMPLE_OPENINGS_WATER.invokeExact(generator, x0, z0, cells, cellSize, h, f, c, w);
-            check(r, "sbw_sample_cell_openings_water");
-            MemorySegment.copy(f, ValueLayout.JAVA_INT, 0, outFloor, 0, n);
-            MemorySegment.copy(c, ValueLayout.JAVA_BYTE, 0, outCoverage, 0, n);
-            MemorySegment.copy(w, ValueLayout.JAVA_INT, 0, outWater, 0, n);
-        } catch (RuntimeException e) {
-            throw e;
+    public static int lodDistance() {
+        try {
+            return (int) LOD_DISTANCE.invokeExact();
         } catch (Throwable t) {
             throw new IllegalStateException(t);
-        } finally {
-            exit();
-        }
-    }
-
-    /** TerrainGenerator.sampleCellOpenings: floors (Integer.MIN_VALUE = none) and coverage 0..255. */
-    public void sampleCellOpenings(long x0, long z0, int cells, int cellSize, int[] cellHeights, int[] outFloor,
-                                   byte[] outCoverage) {
-        enter();
-        int n = cells * cells;
-        try (Arena a = Arena.ofConfined()) {
-            MemorySegment h = a.allocateFrom(ValueLayout.JAVA_INT, cellHeights);
-            MemorySegment f = a.allocate(ValueLayout.JAVA_INT, n), c = a.allocate(ValueLayout.JAVA_BYTE, n);
-            int r = (int) SAMPLE_OPENINGS.invokeExact(generator, x0, z0, cells, cellSize, h, f, c);
-            check(r, "sbw_sample_cell_openings");
-            MemorySegment.copy(f, ValueLayout.JAVA_INT, 0, outFloor, 0, n);
-            MemorySegment.copy(c, ValueLayout.JAVA_BYTE, 0, outCoverage, 0, n);
-        } catch (RuntimeException e) {
-            throw e;
-        } catch (Throwable t) {
-            throw new IllegalStateException(t);
-        } finally {
-            exit();
         }
     }
 
     /**
-     * TerrainGenerator.probeCellTrees: spots packed (lx &amp; 0xFF) | (lz &amp; 0xFF) &lt;&lt; 8 | kind &lt;&lt; 16 (3 bits,
-     * SBW ABI 7) | trunk &lt;&lt; 19, relative to (x0, z0).
+     * The far terrain asks {@code coarse} for cells of at least {@code minCell} blocks instead of this generator; at most two
+     * such, before it asks. {@code coarse} must be closed after everything that reads the far terrain.
      */
-    public int[] probeCellTrees(long x0, long z0, int cells, int cellSize, int[] cellHeights, int[] cellWater,
-                                short[] cellSurface) {
+    public void lodCoarse(int minCell, NativeCubeGenerator coarse) {
         enter();
-        try (Arena a = Arena.ofConfined()) {
-            MemorySegment h = a.allocateFrom(ValueLayout.JAVA_INT, cellHeights);
-            MemorySegment w = a.allocateFrom(ValueLayout.JAVA_INT, cellWater);
-            MemorySegment s = a.allocateFrom(ValueLayout.JAVA_SHORT, cellSurface);
-            int cap = 256;
-            for (;;) {
-                MemorySegment out = a.allocate(ValueLayout.JAVA_INT, cap);
-                int r = (int) PROBE_TREES.invokeExact(generator, x0, z0, cells, cellSize, h, w, s, out, cap);
-                if (r <= -16) {
-                    cap = -r - 16;
-                    continue;
-                }
-                check(r, "sbw_probe_cell_trees");
-                return out.asSlice(0, 4L * r).toArray(ValueLayout.JAVA_INT);
-            }
+        try {
+            check((int) LOD_COARSE.invokeExact(generator, minCell, coarse.generator()), "sbw_lod_coarse");
         } catch (RuntimeException e) {
             throw e;
         } catch (Throwable t) {
@@ -862,7 +803,7 @@ public final class NativeCubeGenerator implements AutoCloseable {
 
     /* ---------------------------------------------------------------------------- lifetime gate */
     // Every Java call into the native generator holds the gate (enter/exit); close() refuses new calls, waits for the
-    // ones in flight and only then destroys the generator. FastLOD workers, the weather relief thread, debug and spawn
+    // ones in flight and only then destroys the generator. The weather relief thread, debug and spawn
     // queries all run on their own threads and outlive their owners' shutdown calls by design (an executor that does
     // not stop in time is abandoned, the relief thread is never joined): without the gate a call in flight at quit ran
     // on a freed generator (SIGSEGV in Generator::base / buildCarve, 2026-11-19).

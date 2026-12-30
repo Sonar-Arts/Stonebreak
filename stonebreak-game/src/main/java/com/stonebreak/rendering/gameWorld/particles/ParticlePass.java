@@ -324,9 +324,7 @@ public final class ParticlePass implements AutoCloseable {
 
     private static float sampleSky(World world, org.joml.Vector3dc cam) {
         try {
-            return com.openmason.engine.voxel.lighting.VertexLightSampler.samplePointSky(
-                    new com.stonebreak.world.lighting.WorldLightingContext(world),
-                    (float) cam.x(), (float) cam.y(), (float) cam.z());
+            return com.stonebreak.world.lighting.SkyProbe.at(world, cam.x(), cam.y(), cam.z());
         } catch (RuntimeException e) {
             return 1f;
         }

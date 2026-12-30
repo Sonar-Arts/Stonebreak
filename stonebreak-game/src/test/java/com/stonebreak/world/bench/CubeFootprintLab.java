@@ -2,15 +2,13 @@ package com.stonebreak.world.bench;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
-import com.openmason.engine.voxel.mms.mmsCore.MmsVertexFormat;
 import com.openmason.engine.voxel.terrain.MasonTerrain;
-import com.openmason.engine.voxel.terrain.TerrainMeshes;
+import com.openmason.engine.voxel.terrain.TerrainCubes;
 import com.openmason.engine.voxel.world.CubePos;
 import com.openmason.engine.voxel.world.CubeWorld;
 import com.openmason.engine.voxel.world.StreamCenter;
 import com.openmason.engine.voxel.world.StreamMesh;
 import com.openmason.engine.voxel.world.StreamStats;
-import com.openmason.engine.vram.VramPolicy;
 import com.stonebreak.world.World;
 import com.stonebreak.world.generation.NativeCubeGenerator.TerrainScalePreset;
 import com.stonebreak.world.generation.TerrainGeneratorType;
@@ -57,25 +55,10 @@ public final class CubeFootprintLab {
                               int stampIndices, long bytes) {
     }
 
-    /** Planned VRAM of one layer: its regions, and the mesh of each cube in them. */
-    private static final class Plan {
-        final TerrainMeshes regions;
-        final Map<CubePos, TerrainMeshes.Mesh> meshes = new HashMap<>();
-
-        Plan(MasonTerrain terrain, MmsVertexFormat format, VramPolicy.Pool pool) {
-            regions = terrain.createQuads(format, pool);
-        }
-    }
-
     private final MasonTerrain terrain = MasonTerrain.dry(true);
-    /** Where the planned meshes' bytes would come from; never read. */
-    private java.lang.foreign.MemorySegment nothing = java.lang.foreign.Arena.ofAuto().allocate(1 << 20);
+    private final TerrainCubes planned = terrain.createCubes(new TerrainCubes.Settings(WorldConfiguration.MIN_Y >> 5,
+        WorldConfiguration.MAX_Y >> 5, 0, 0, false, false, false, 0));
     private final Map<CubePos, MeshRecord> meshes = new HashMap<>();
-    private final Plan[] plans = {new Plan(terrain, MmsVertexFormat.QUAD16, VramPolicy.Pool.CUBE_MESH),
-        new Plan(terrain, MmsVertexFormat.QUAD16, VramPolicy.Pool.CUBE_MESH),
-        new Plan(terrain, MmsVertexFormat.COMPACT20, VramPolicy.Pool.CUBE_STAMP),
-        new Plan(terrain, MmsVertexFormat.WATERQUAD16, VramPolicy.Pool.CUBE_WATER)};
-    private final String[] layerNames = {"solid", "translucent", "stamp", "water"};
     private int emptyMeshes;
     private int meshEvents;
 
@@ -188,10 +171,7 @@ public final class CubeFootprintLab {
     private void onMesh(StreamMesh mesh) {
         meshEvents++;
         CubePos pos = new CubePos(mesh.cx(), mesh.cy(), mesh.cz());
-        for (Plan plan : plans) {
-            TerrainMeshes.Mesh old = plan.meshes.remove(pos);
-            if (old != null) old.close();
-        }
+        planned.accept(mesh, true);
         if (mesh.isEmpty()) {
             emptyMeshes++;
             meshes.remove(pos);
@@ -201,22 +181,6 @@ public final class CubeFootprintLab {
             mesh.quadCount(StreamMesh.TRANSLUCENT), mesh.waterCount(), mesh.stampVertexCount(),
             mesh.stampIndexCount(), mesh.byteSize());
         meshes.put(pos, r);
-        // A pulled quad counts as 4 vertices of 4 bytes.
-        plan(0, pos, (r.opaque + r.cutout) * 4);
-        plan(1, pos, r.translucent * 4);
-        plan(2, pos, r.stampVertices);
-        plan(3, pos, r.water * 4);
-    }
-
-    private void plan(int layer, CubePos pos, int vertices) {
-        if (vertices <= 0) {
-            return;
-        }
-        TerrainMeshes regions = plans[layer].regions;
-        long bytes = (long) vertices * regions.format().stride();
-        if (nothing.byteSize() < bytes) nothing = java.lang.foreign.Arena.ofAuto().allocate(bytes * 2);
-        plans[layer].meshes.put(pos, regions.add(pos.x() >> 3, pos.y() >> 3, pos.z() >> 3, 0, 0, 0, nothing, vertices,
-            java.lang.foreign.MemorySegment.NULL, 0));
     }
 
     private static Map<String, Object> cubeRam(World world) {
@@ -271,18 +235,27 @@ public final class CubeFootprintLab {
         Map<String, Object> m = new LinkedHashMap<>();
         long reserved = 0, used = 0;
         int regions = 0;
-        for (int layer = 0; layer < plans.length; layer++) {
-            TerrainMeshes.Stats held = plans[layer].regions.stats();
-            long r = held.bytes(), u = held.usedBytes();
+        planned.beginFrame();   // gives back what the last changes left empty
+        TerrainCubes.Stats held = planned.stats();
+        for (TerrainCubes.Layer layer : TerrainCubes.Layer.values()) {
+            long r = held.bytes(layer), u = 0;
+            for (MeshRecord mesh : meshes.values()) {
+                u += switch (layer) {   // 16 bytes a quad, 20 a vertex of a stamp
+                    case SOLID -> 16L * (mesh.opaque + mesh.cutout);
+                    case WATER -> 16L * mesh.water;
+                    case STAMP -> 20L * mesh.stampVertices;
+                    case TRANSLUCENT -> 16L * mesh.translucent;
+                };
+            }
             Map<String, Object> l = new LinkedHashMap<>();
-            l.put("regions", held.regions());
+            l.put("regions", held.regions(layer));
             l.put("reservedBytes", r);
             l.put("usedBytes", u);
             l.put("utilization", r == 0 ? 1.0 : (double) u / r);
-            m.put(layerNames[layer], l);
+            m.put(layer.name().toLowerCase(java.util.Locale.ROOT), l);
             reserved += r;
             used += u;
-            regions += held.regions();
+            regions += held.regions(layer);
         }
         Map<String, Object> totals = new LinkedHashMap<>();
         totals.put("regions", regions);

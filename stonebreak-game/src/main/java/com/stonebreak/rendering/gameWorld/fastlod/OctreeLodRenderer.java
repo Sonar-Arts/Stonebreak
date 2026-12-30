@@ -8,7 +8,6 @@ import com.openmason.engine.voxel.world.LodMesh;
 import com.openmason.engine.voxel.world.LodPolicy;
 import com.openmason.engine.voxel.world.LodStats;
 import com.stonebreak.world.World;
-import com.stonebreak.world.fastlod.FastLodManager;
 import com.stonebreak.world.fastlod.OctreeLod;
 import com.stonebreak.world.operations.WorldConfiguration;
 import org.joml.Matrix4fc;
@@ -22,20 +21,19 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * GPU side of the octree LOD ({@link OctreeLod}, Phase 5): creates the rendered world's LOD next to its FastLOD
- * manager, ticks it once per frame and keeps one GPU mesh per drawn node.
+ * GPU side of the far terrain ({@link OctreeLod}): creates the rendered world's LOD, ticks it once per frame and keeps one
+ * GPU mesh per drawn node.
  *
- * <p><b>Meshes.</b> The engine's terrain pass holds them ({@link TerrainNodes}): LODQUAD16 records in node mode, terrain
+ * <p><b>Meshes.</b> The engine's terrain pass holds them ({@link TerrainNodes}): 16-byte quads, terrain
  * and the tops of fluid cells, in a few shared buffers, all solid nodes in one draw call. The world shader's node-mode pull
  * path decodes them ({@code aOrigin.w = -(4 + level)}: corner = cell * 2^level blocks + the node's origin); the water tops
- * draw through {@code water.vert}'s node path in the water pass.
+ * draw through {@code water_quads.vert}'s node path in the water pass.
  *
  * <p><b>Handover.</b> SHOW fades a node in (screen-door {@code u_lodFade}), or shows it solid at once when the
  * detail under it just stopped drawing; HIDE keeps the node drawn, unfaded, for {@link #HIDE_HOLD_SECONDS} so the
- * nodes / detail / FastLOD footprints that replace it are already there, then frees it. FastLOD draws only the
- * FALLBACK footprints ({@link FastLodRenderPass}).
+ * nodes or detail that replace it are already there, then frees it.
  *
- * <p>GL-thread confined. {@code -Dstonebreak.octreeLod=off} leaves FastLOD alone (pre-octree behaviour).
+ * <p>GL-thread confined. {@code -Dstonebreak.octreeLod=off}: no far terrain (smoke runs of the detail alone).
  */
 public final class OctreeLodRenderer {
 
@@ -47,6 +45,8 @@ public final class OctreeLodRenderer {
     /** Mesh bytes handed out per frame for roots not touched by readiness changes. */
     static final long MESH_BYTES_PER_TICK = 8L << 20;
     private static final float MAX_FRAME_DT = 0.1f;
+    /** Far terrain lies a constant few depth units behind near ground of the same plane, which differs only by rounding. */
+    private static final float LOD_DEPTH_SLOPE = 0.0f, LOD_DEPTH_UNITS = 4.0f;
 
     private static final boolean ENABLED =
         !"off".equalsIgnoreCase(System.getProperty("stonebreak.octreeLod", "on"));
@@ -56,7 +56,7 @@ public final class OctreeLodRenderer {
     private final TerrainNodes nodes = MasonTerrain.shared().createNodes(FADE_IN_PER_SEC, HIDE_HOLD_SECONDS);
     /**
      * Nearest node first (2026-11-20): the nodes came in map order, so far terrain was often shaded before the near
-     * terrain hiding it; front to back lets depth testing reject it first (FastLOD's regions: about half the GPU
+     * terrain hiding it; front to back lets depth testing reject it first (about half the GPU
      * time). {@code -Dstonebreak.sortFrontToBack=off} keeps map order.
      */
     static final boolean FRONT_TO_BACK =
@@ -67,8 +67,8 @@ public final class OctreeLodRenderer {
         return FRONT_TO_BACK;
     }
     private OctreeLod bound;
-    /** The FastLOD manager creation was last attempted for (a failure is not retried every frame). */
-    private FastLodManager attemptedFor;
+    /** The world whose LOD could not be made or failed (not tried again every frame). */
+    private World failedFor;
     private long lastFrameNanos;
 
     private final OctreeLod.NodeSink sink = new OctreeLod.NodeSink() {
@@ -90,7 +90,7 @@ public final class OctreeLodRenderer {
         active = this;
     }
 
-    /** The live octree LOD this renderer draws, or null (FastLOD alone then). */
+    /** The live octree LOD this renderer draws, or null. */
     public OctreeLod octree() {
         OctreeLod o = bound;
         return o != null && !o.isClosed() ? o : null;
@@ -99,18 +99,19 @@ public final class OctreeLodRenderer {
     // ─── per-frame update ────────────────────────────────────────────────────────────────────────────────────
 
     /**
-     * GL / owner thread, once per frame after the stream tick: creates the world's octree LOD next to its FastLOD
-     * manager when missing, ticks it from the viewer position and applies the events.
+     * GL / owner thread, once per frame after the stream tick: creates the world's octree LOD when missing, ticks it from
+     * the viewer position and applies the events.
      */
-    public void update(World world, FastLodManager manager, double vx, double vy, double vz) {
+    public void update(World world, double vx, double vy, double vz) {
         OctreeLod o = null;
-        if (ENABLED && manager != null && world != null && world.isRenderOnly()) {
-            o = manager.octree();
-            if (o == null && attemptedFor != manager) {
-                attemptedFor = manager;
+        if (ENABLED && world != null && world.isRenderOnly()) {
+            o = world.octreeLod();
+            if (o == null && failedFor != world) {
                 o = createFor(world, vx, vz);
                 if (o != null) {
-                    manager.attachOctree(o);
+                    world.attachOctreeLod(o);
+                } else {
+                    failedFor = world;
                 }
             }
             if (o != null && o.isClosed()) {
@@ -120,6 +121,8 @@ public final class OctreeLodRenderer {
         if (o != bound) {
             nodes.clear();
             bound = o;
+            boundNanos = System.nanoTime();
+            settledLogged = false;
         }
         if (o == null) {
             return;
@@ -135,8 +138,9 @@ public final class OctreeLodRenderer {
             o.tick(vx, vy, vz, policy, MESH_BYTES_PER_TICK, sink);
             maybeLog(o);
         } catch (RuntimeException e) {
-            LOGGER.error("Octree LOD tick failed; closing it (FastLOD takes over)", e);
-            o.close();
+            LOGGER.error("Octree LOD tick failed; closing it (no far terrain)", e);
+            failedFor = world;
+            world.attachOctreeLod(null);
             nodes.clear();
             bound = null;
         }
@@ -215,7 +219,7 @@ public final class OctreeLodRenderer {
 
     /**
      * Opaque LOD terrain: moves the fades on once a frame, picks the nodes inside the render-space {@code viewProj} and
-     * draws them with the bound world shader (polygon offset as FastLOD: detail wins coplanar ground). {@link #drawWater}
+     * draws them with the bound world shader (polygon offset: detail wins coplanar ground). {@link #drawWater}
      * draws the same nodes' water.
      */
     public void drawTerrain(ShaderProgram shader, Matrix4fc viewProj) {
@@ -226,7 +230,7 @@ public final class OctreeLodRenderer {
             return;
         }
         GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
-        GL11.glPolygonOffset(FastLodRenderPass.LOD_DEPTH_SLOPE, FastLodRenderPass.LOD_DEPTH_UNITS);
+        GL11.glPolygonOffset(LOD_DEPTH_SLOPE, LOD_DEPTH_UNITS);
         depthPass.draw(shader, () -> nodes.drawSolid(TerrainNodes.Layer.TERRAIN));
         // The few that cross-fade are cut out pixel by pixel: shaded straight away.
         nodes.drawFading(TerrainNodes.Layer.TERRAIN, shader.getUniformLocation("u_lodFade"));
@@ -242,13 +246,19 @@ public final class OctreeLodRenderer {
 
     private static final boolean LOG = Boolean.getBoolean("stonebreak.octreeLod.log");
     private long lastLogNanos;
+    private long boundNanos;
+    private boolean settledLogged;
 
-    /** {@code -Dstonebreak.octreeLod.log=true}: one status line every 5 s (smoke runs). */
+    /** {@code -Dstonebreak.octreeLod.log=true}: one status line every 5 s and when all of it was there first (smoke runs). */
     private void maybeLog(OctreeLod o) {
         if (!LOG) {
             return;
         }
         long now = System.nanoTime();
+        if (!settledLogged && now - boundNanos > 100_000_000L && o.isSettled()) {
+            settledLogged = true;
+            System.out.printf("[octree-lod] complete %.2f s after it began%n", (now - boundNanos) * 1e-9);
+        }
         if (now - lastLogNanos < 5_000_000_000L) {
             return;
         }
@@ -257,9 +267,9 @@ public final class OctreeLodRenderer {
         TerrainNodes.Stats held = nodes.stats();
         System.out.println("[octree-lod] nodes " + held.nodes() + " per level "
             + java.util.Arrays.toString(java.util.Arrays.copyOf(held.perLevel(), OctreeLod.MAX_LEVEL + 1)) + ", drawn "
-            + held.drawn() + ", culled " + held.culled() + ", gpu " + (held.bytes() >> 10) + " KiB, fallback "
-            + o.fallbackFootprints() + ", shows " + o.showsTotal() + ", hides " + o.hidesTotal()
-            + (s == null ? "" : ", built " + s.nodesBuiltTotal() + ", loaded " + s.nodesLoadedTotal() + ", meshes "
+            + held.drawn() + ", culled " + held.culled() + ", gpu " + (held.bytes() >> 10) + " KiB, shows " + o.showsTotal() + ", hides " + o.hidesTotal()
+            + (s == null ? "" : ", not built yet " + s.fallbackFootprints() + ", surfaces " + s.gridsSampledTotal() + " (failing "
+            + s.gridsFailing() + "), built " + s.nodesBuiltTotal() + ", loaded " + s.nodesLoadedTotal() + ", meshes "
             + s.meshesBuiltTotal() + ", dirty " + s.nodesDirty() + ", jobs " + s.jobsQueued() + "+" + s.jobsRunning()
             + ", standby " + s.standbyNodes() + ", ready cols " + s.readyColumns() + ", tick " + s.tickUsLast()
             + " us (max " + s.tickUsMax() + "), errors " + s.errorsTotal()));
@@ -285,20 +295,22 @@ public final class OctreeLodRenderer {
         }
         OctreeLod o = r.octree();
         if (o == null) {
-            rows.add(new String[] {"Octree LOD", ENABLED ? "off (no LOD manager / not a rendered world)"
-                : "off (-Dstonebreak.octreeLod=off: FastLOD only)"});
+            rows.add(new String[] {"Octree LOD", ENABLED ? "none (not a rendered world, or it failed)"
+                : "off (-Dstonebreak.octreeLod=off)"});
             return rows;
         }
         LodStats s = o.stats();
         TerrainNodes.Stats held = r.nodes.stats();
-        rows.add(new String[] {"Octree LOD", String.format("%d nodes (%d drawn, %d culled, %d draws), %.1f MiB GPU, %d fallback",
+        rows.add(new String[] {"Octree LOD", String.format("%d nodes (%d drawn, %d culled, %d draws), %.1f MiB GPU, %d not built yet",
             held.nodes(), held.drawn(), held.culled(), held.draws(), held.bytes() / (1024.0 * 1024.0),
-            o.fallbackFootprints())});
+            s == null ? 0 : s.fallbackFootprints())});
         if (s != null) {
             rows.add(new String[] {"LOD Build", String.format(
                 "%d dirty, %d+%d jobs, %d built, %d loaded, %d meshes, %d cached (%.0f MiB)",
                 s.nodesDirty(), s.jobsQueued(), s.jobsRunning(), s.nodesBuiltTotal(), s.nodesLoadedTotal(),
                 s.meshesBuiltTotal(), s.nodesCached(), s.cacheBytes() / (1024.0 * 1024.0))});
+            rows.add(new String[] {"LOD Surfaces", String.format("%d sampled, %d to ask for again", s.gridsSampledTotal(),
+                s.gridsFailing())});
             rows.add(new String[] {"LOD Tick", String.format("%d us (max %d), select %d us, %d standby, %d errors",
                 s.tickUsLast(), s.tickUsMax(), s.selectUsLast(), s.standbyNodes(), s.errorsTotal())});
         }

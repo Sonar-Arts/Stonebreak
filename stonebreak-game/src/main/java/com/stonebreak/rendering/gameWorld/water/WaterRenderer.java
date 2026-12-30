@@ -1,6 +1,5 @@
 package com.stonebreak.rendering.gameWorld.water;
 
-import java.util.List;
 
 import com.openmason.engine.rendering.CendaRender;
 import com.openmason.engine.rendering.RenderOrigin;
@@ -10,10 +9,8 @@ import com.openmason.engine.rendering.shaders.ShaderResourceLoader;
 import com.openmason.engine.rendering.water.WaterFrame;
 import com.openmason.engine.rendering.water.WaterShaderExtension;
 import com.openmason.engine.rendering.water.WaterShaderSource;
-import com.openmason.engine.voxel.mms.mmsCore.MmsQuadCodec;
-import com.openmason.engine.voxel.mms.mmsCore.MmsRenderableHandle;
-import com.openmason.engine.voxel.mms.mmsCore.MmsWaterShader;
-import com.openmason.engine.voxel.terrain.TerrainMeshes;
+import com.openmason.engine.voxel.terrain.MasonTerrain;
+import com.openmason.engine.voxel.terrain.WaterMeshShader;
 import com.stonebreak.rendering.gameWorld.UnderwaterFog;
 import com.stonebreak.rendering.gameWorld.regions.NearTerrain;
 import org.joml.Matrix4f;
@@ -23,7 +20,7 @@ import org.lwjgl.opengl.GL30;
 /**
  * Stonebreak's driver of the engine's water pass (OpenMason #124): the pass itself, its optics and its shaders are
  * the engine's ({@link CendaRender.Water}, {@code /shaders/water/water_surface.frag}, the voxel vertex stage
- * {@link MmsWaterShader}); this class supplies what is the game's - the look ({@link WaterLook}), the hooks into
+ * {@link WaterMeshShader}); this class supplies what is the game's - the look ({@link WaterLook}), the hooks into
  * this world's sky, fogs and lights ({@code shaders/world/water_host.glsl}) and the meshes to draw.
  *
  * <p>Water is shaded as ONE opaque layer from copies of the scene behind it: refracted and dimmed by its
@@ -37,31 +34,6 @@ import org.lwjgl.opengl.GL30;
  * (which blends over it), underwater after it.
  */
 public class WaterRenderer {
-
-    /**
-     * A FastLOD node's water-sheet mesh plus its crossfade opacity for this
-     * frame (collected by {@code FastLodRenderPass} alongside the terrain
-     * draw). Sheets render through this same shader as native water, so the
-     * near/far water handover is seamless; the fade drives the same
-     * screen-door dither the node's terrain mesh uses in the world shader.
-     *
-     * <p>With region batching active, only CROSSFADING sheets travel through
-     * this record (they need a per-node {@code uLodFade}); fully-faded sheets
-     * are bucketed into the {@code FastLodRegionBatcher}'s water regions and
-     * draw as multidraws. Exactly one of {@code handle} (legacy per-node
-     * mesh) / {@code regionHandle} (region-arena mesh) is non-null.
-     */
-    public record LodWaterNode(MmsRenderableHandle handle,
-                               TerrainMeshes.Mesh regionHandle,
-                               float fade) {
-        void render() {
-            if (regionHandle != null) {
-                regionHandle.draw();
-            } else if (handle != null) {
-                handle.render();
-            }
-        }
-    }
 
     /**
      * Texture unit of the pass's scene depth copy. Must not share a unit with any sampler point_lights.glsl
@@ -85,14 +57,14 @@ public class WaterRenderer {
             // live under shaders/world: the engine's module owns the resource package shaders.water.
             String hooks = ShaderResourceLoader.load("/shaders/world/water_host.glsl",
                     path -> WaterRenderer.class.getResourceAsStream(path));
-            shader.createVertexShader(MmsWaterShader.vertexSource());
+            shader.createVertexShader(WaterMeshShader.vertexSource());
             shader.createFragmentShader(WaterShaderSource.fragment(new WaterShaderExtension(hooks)));
             shader.link();
 
             // The octree LOD sets its nodes' fade itself (strict setter).
             shader.createUniform("uLodFade");
             shader.bind();
-            shader.setInt(MmsWaterShader.QUADS_UNIFORM, MmsQuadCodec.QUAD_TEXTURE_UNIT);
+            shader.setInt(MasonTerrain.QUADS_UNIFORM, MasonTerrain.QUAD_TEXTURE_UNIT);
             com.stonebreak.rendering.gameWorld.clouds.CloudsInFront.bindSampler(shader);
             shader.unbind();
         } catch (Exception e) {
@@ -125,11 +97,6 @@ public class WaterRenderer {
      * @param fogEnd            distance of full fog; {@code <= fogStart} disables
      * @param cameraUnderwater  the eye is inside the water: the fog is a volume, measured as a sphere around the
      *                          eye instead of a vertical cylinder
-     * @param lodWater          crossfading FastLOD water-sheet nodes for this frame
-     *                          (nullable/empty when LOD is off); fully-faded sheets
-     *                          come through {@code lodBatcher}'s buckets instead
-     * @param lodBatcher        LOD region batcher holding this frame's solid
-     *                          water-sheet buckets (null when LOD/regions off)
      * @param clouds            this frame's cloud-shadow uniforms
      * @param cloudBuffer       the clouds already composited over the scene
      *                          this frame (CloudsInFront reads their buffer and
@@ -141,8 +108,6 @@ public class WaterRenderer {
                        float ambientLight, boolean wavesEnabled,
                        Vector3f skyColor, Vector3f horizonColor,
                        Vector3f fogColor, float fogStart, float fogEnd, boolean cameraUnderwater,
-                       List<LodWaterNode> lodWater,
-                       com.stonebreak.rendering.gameWorld.fastlod.FastLodRegionBatcher lodBatcher,
                        com.stonebreak.rendering.gameWorld.clouds.CloudUniforms clouds,
                        com.stonebreak.rendering.gameWorld.clouds.CloudRenderer cloudBuffer,
                        com.stonebreak.rendering.gameWorld.weather.PrecipitationFog precipitationFog) {
@@ -171,7 +136,7 @@ public class WaterRenderer {
             frame.underwaterColor.setComponent(c, lit * (float) Math.pow(fog[3 + c], 1.0 / 2.2));
         }
         // Waves fade to zero at the edge of the near-chunk range so wavy near water
-        // meets the flat FastLOD sea sheets (which carry no displacement) seamlessly.
+        // meets the flat far sheets (which carry no displacement) seamlessly.
         frame.waveFadeEnd = com.stonebreak.config.Settings.getInstance().getRenderDistance()
                 * (float) com.stonebreak.world.operations.WorldConfiguration.CHUNK_SIZE;
         frame.flags = (wavesEnabled ? WaterFrame.WAVES : 0)
@@ -193,10 +158,10 @@ public class WaterRenderer {
         // Depth round: the nearest water surface into the depth buffer (no colour). LOD sheets take part, so
         // far water self-occludes exactly like near water; their dissolve discards here too, keeping both
         // rounds' coverage the same.
-        drawWaterMeshes(lodWater, lodBatcher);
+        drawWaterMeshes();
         // Colour round: only fragments on that nearest surface pass, so exactly one water layer is shaded.
         pass.colorStage();
-        drawWaterMeshes(lodWater, lodBatcher);
+        drawWaterMeshes();
 
         GL30.glBindVertexArray(0);
         com.stonebreak.rendering.gameWorld.clouds.CloudsInFront.disable(shader, previousCloudTexture);
@@ -210,36 +175,13 @@ public class WaterRenderer {
         this.octreeLod = octreeLod;
     }
 
-    private void drawWaterMeshes(List<LodWaterNode> lodWater,
-                                 com.stonebreak.rendering.gameWorld.fastlod.FastLodRegionBatcher lodBatcher) {
-        // Native chunks render fully solid; the depth prepass makes draw order
-        // between water meshes irrelevant (only the nearest layer survives),
-        // so LOD sheets can simply follow the cubes.
+    private void drawWaterMeshes() {
+        // The near world's water is solid; the depth round makes the order between water meshes irrelevant (only the nearest
+        // layer survives), so the far terrain's sheets follow the cubes.
         pass.fade(1.0f);
         if (NearTerrain.isEnabled()) NearTerrain.getInstance().cubes().drawWater();
-        // Fully-faded LOD sheets: one multidraw per touched LOD region
-        // (picked by this frame's FastLodRenderPass).
-        if (lodBatcher != null) {
-            lodBatcher.drawWater();
-        }
-        // Octree LOD nodes' water tops (node-mode records, this frame's drawn nodes).
         if (octreeLod != null) {
             octreeLod.drawWater(shader);
-        }
-        if (lodWater == null || lodWater.isEmpty()) {
-            return;
-        }
-        // Crossfading sheets (ring edges) draw individually with their fade.
-        float boundFade = 1.0f;
-        for (LodWaterNode node : lodWater) {
-            if (node.fade() != boundFade) {
-                pass.fade(node.fade());
-                boundFade = node.fade();
-            }
-            node.render();
-        }
-        if (boundFade != 1.0f) {
-            pass.fade(1.0f);
         }
     }
 

@@ -26,7 +26,7 @@ import java.util.function.Predicate;
  *
  * <p><b>Facing.</b> The table is written in the model's own frame. A block whose model turns with
  * a stored facing (the spiked wall) passes its quarter turns to {@link #evaluate(Neighbours, long,
- * long, long, int)}: each side is turned the same way the model is ({@code StampRotator.rotateY},
+ * long, long, int)}: each side is turned the same way the model is ({@code BlockStamps.turned},
  * {@code cv_block_shape_bind}'s turns), so "east" in the table is whatever the turned model's east
  * points at.
  */
@@ -215,7 +215,7 @@ public final class MultipartShape {
         return mask;
     }
 
-    /** {@code (dx, dy, dz)} turned like {@code StampRotator.rotateY}: one turn takes +Z (south) to +X (east). */
+    /** {@code (dx, dy, dz)} turned like {@code BlockStamps.turned}: one turn takes +Z (south) to +X (east). */
     static int[] turn(int dx, int dy, int dz, int quarterTurns) {
         return switch (Math.floorMod(quarterTurns, 4)) {
             case 1 -> new int[]{dz, dy, -dx};

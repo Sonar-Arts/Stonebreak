@@ -85,7 +85,7 @@ public final class StalagmiteShape {
                 Math.max(c1[0], c2[0]), maxY, Math.max(c1[1], c2[1])};
     }
 
-    /** {@code StampRotator}'s quarter turn: one turn maps +Z onto +X. */
+    /** {@code BlockStamps.turned}'s quarter turn: one turn maps +Z onto +X. */
     private static float[] turn(float x, float z, int turns) {
         return switch (Math.floorMod(turns, 4)) {
             case 1 -> new float[]{z, -x};

@@ -56,7 +56,7 @@ uniform bool u_derivedNormals;
 uniform float u_lightAt;
 // On while the opaque terrain is captured for ambient occlusion: write the ambient share to location 1.
 uniform bool u_ambientCapture;
-// FastLOD crossfade opacity (1.0 = solid). <1 engages the
+// Far-terrain crossfade opacity (1.0 = solid). <1 engages the
 // screen-door dither below so LOD nodes dissolve over/under the
 // native chunk mesh without blending or depth artifacts.
 uniform float u_lodFade;
@@ -72,7 +72,7 @@ const float LOD_BAYER[16] = float[16](
 
 void main() {
     masonAmbientOut = vec4(0.0);  // nothing captured unless the lit opaque path below says otherwise
-    // FastLOD crossfade: per-pixel screen-door discard. Only LOD
+    // Far-terrain crossfade: per-pixel screen-door discard. Only LOD
     // node draws ever set u_lodFade below 1.0, so this costs one
     // coherent branch for all other geometry. Covers the LOD
     // water branch too — sea sheets fade with their node.
@@ -153,9 +153,6 @@ void main() {
         }
 
         // --- Phong Lighting Model for World Objects ---
-        // (FastLOD water sheets no longer render through this
-        // shader — they have their own mesh drawn by the
-        // dedicated WaterRenderer, same as native water.)
         vec3 lightDir = normalize(u_sunDirection);
         vec3 viewDir = normalize(u_viewPos - fragPos);
 

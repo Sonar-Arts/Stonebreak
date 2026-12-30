@@ -1,28 +1,20 @@
 package com.stonebreak.world.voxel;
 
-import com.openmason.engine.voxel.IBlockType;
-import com.openmason.engine.voxel.ILayerIndexProvider;
-import com.openmason.engine.voxel.ITextureCoordProvider;
-import com.openmason.engine.voxel.stamp.StampMeshProcessor.BlockStamp;
-import com.openmason.engine.voxel.stamp.StampMeshProcessor.FaceStamp;
-import com.openmason.engine.voxel.stamp.render.StampCache;
-import com.openmason.engine.voxel.stamp.render.StampRendererAPI;
+import com.openmason.engine.voxel.stamp.BlockStamps;
+import com.openmason.engine.voxel.stamp.BlockStamps.Binding;
+import com.openmason.engine.voxel.stamp.BlockStamps.Look;
+import com.stonebreak.rendering.sbo.StampFixtures;
+import com.stonebreak.rendering.sbo.SboStamps;
 import com.openmason.engine.voxel.world.CubeWorld;
 import com.openmason.engine.voxel.world.CubeWorld.ModelQuad;
 import com.stonebreak.blocks.BlockRenderState;
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.blocks.anim.AnimatedBlockRegistry;
-import com.stonebreak.blocks.registry.BlockRegistry;
 import com.stonebreak.blocks.slabs.HalfCell;
 import com.stonebreak.blocks.stairs.StairState;
 import com.stonebreak.blocks.stalagmite.Stalagmite;
 import com.stonebreak.blocks.stalagmite.StalagmiteState;
 import com.stonebreak.format.sbo.SBOFormat;
 import com.stonebreak.format.sbo.SBOParseResult;
-import com.stonebreak.rendering.sbo.SBOBlockBridge;
-import com.stonebreak.rendering.sbo.SBOBlockRegistry;
-import com.stonebreak.rendering.sbo.SboBlockModels;
-import com.stonebreak.rendering.sbo.StampVariants;
 import com.stonebreak.world.operations.WorldConfiguration;
 import org.junit.jupiter.api.Test;
 
@@ -46,66 +38,42 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  */
 class CubeRenderAssetsStampCoverageTest {
 
-    /** Unit UVs and layer 0: the geometry is what is checked, not the textures (no GL). */
-    private static final class Textures implements ITextureCoordProvider, ILayerIndexProvider {
-        @Override
-        public float[] getBlockFaceUVs(IBlockType blockType, int face) {
-            return new float[]{0f, 0f, 1f, 1f};
-        }
-
-        @Override
-        public int getBlockFaceLayer(IBlockType blockType, int face) {
-            return 0;
-        }
-    }
-
     @Test
     void everyStampBecomesAModelTheEngineAccepts() {
-        SBOBlockRegistry registry = new SBOBlockRegistry();
-        assumeTrue(registry.scanAndLoad() > 0, "no SBO blocks on the classpath");
-        BlockRegistry.getInstance().loadFrom(registry);
-        SBOBlockBridge bridge = new SBOBlockBridge();
-        bridge.initialize(registry);
-
-        Map<BlockType, SBOParseResult> stamped = new LinkedHashMap<>();
-        for (BlockType type : BlockType.values()) {
-            if (bridge.isSBOBlock(type) && !AnimatedBlockRegistry.isAnimatedType(type)) {
-                stamped.put(type, bridge.getSBODefinition(type));
-            }
-        }
-        StampRendererAPI api = new StampRendererAPI();
-        Textures textures = new Textures();
-        assertTrue(api.initialize(SboBlockModels.of(stamped), textures, textures) > 0);
-        StampCache cache = api.getStampCache();
-        StampVariants.registerAll(cache, stamped.keySet());
+        Map<BlockType, SBOParseResult> stamped = StampFixtures.shipped();
+        BlockStamps stamps = SboStamps.of(stamped, StampFixtures.ONE_LAYER);
 
         List<String> problems = new ArrayList<>();
-        List<String> clipped = new ArrayList<>();
+        List<Binding> bindings = new ArrayList<>();
         List<String> drift = new ArrayList<>();
         Map<String, List<ModelQuad>> models = new LinkedHashMap<>();
         for (Map.Entry<BlockType, SBOParseResult> e : stamped.entrySet()) {
             BlockType type = e.getKey();
             for (String key : variantKeys(type, e.getValue())) {
-                BlockStamp stamp = key == null ? cache.get(type) : cache.get(type, key);
-                if (stamp == null || (key != null && stamp == cache.get(type))) {
+                int stamp = stamps.find(type.getId(), key);
+                if (stamp == BlockStamps.NONE || (key != null && stamp == stamps.find(type.getId(), null))) {
                     continue;
                 }
                 String what = type + (key == null ? "" : " [" + key + "]");
+                List<Look> looks = new ArrayList<>();
                 if (type == BlockType.SNOW) {
-                    for (int n = 1; n <= 8; n++) {
-                        check(what + " x" + n, CubeRenderAssets.snowQuads(stamp, n, false, true), stamp,
-                            problems, clipped, models);
-                    }
+                    for (int n = 1; n <= 8; n++) looks.add(CubeRenderAssets.snowLook(n));
                 } else {
-                    List<ModelQuad> quads = CubeRenderAssets.quads(stamp, type, false);
-                    check(what, quads, stamp, problems, clipped, models);
-                    checkSameSurface(what, quads, stamp, drift);
+                    looks.add(CubeRenderAssets.look(type, null));
+                }
+                for (Look look : looks) {
+                    List<ModelQuad> quads = stamps.quads(stamp, look);
+                    float[] vertices = stamps.geometry(stamp).vertices();
+                    String name = what + (type == BlockType.SNOW ? " x" + look.height() : "");
+                    if (vertices.length > 0 && quads.isEmpty()) problems.add(name + ": no quads left");
+                    models.put(name, quads);
+                    bindings.add(new Binding(stamp, models.size(), look, -1, -1, 0));
+                    if (type != BlockType.SNOW) checkSameSurface(name, quads, vertices, drift);
                 }
             }
         }
         assertTrue(problems.isEmpty(), "models that lost geometry or left the range: " + problems);
         assertEquals(List.of(), drift, "models whose drawn triangles differ from their stamp's triangles");
-        assertEquals(List.of(), clipped, "models clipped to the engine's corner range");
         assertTrue(models.size() > 20, "too few models checked: " + models.size());
         checkSharedCells(models);
         // The three-cell stalagmites are the models that need the wide range: their tips reach past [-1, 2].
@@ -119,17 +87,10 @@ class CubeRenderAssetsStampCoverageTest {
         assumeTrue(com.openmason.engine.voxel.world.CendaVoxelWorld.isAvailable(), "Cenda voxel world unavailable");
         try (CubeWorld world = CubeWorld.create(WorldConfiguration.MIN_Y, WorldConfiguration.MAX_Y,
                 BlockType.AIR.getId(), null)) {
-            int id = 1;
-            for (Map.Entry<String, List<ModelQuad>> m : models.entrySet()) {
-                int model = id++;
-                try {
-                    world.defineModel(model, m.getValue());
-                } catch (RuntimeException ex) {
-                    problems.add(m.getKey() + ": " + ex.getMessage());
-                }
-            }
+            // Neither refused nor clipped to the range a world takes.
+            for (BlockStamps.Problem p : stamps.bind(world, bindings)) problems.add(List.copyOf(models.keySet()).get(p.binding()));
         }
-        assertEquals(List.of(), problems, "cv_model_define refused");
+        assertEquals(List.of(), problems, "models the world does not take whole");
     }
 
     /** Two slabs or walls in one cell draw exactly the six whole faces of a block, with the whole texture on each. */
@@ -200,26 +161,6 @@ class CubeRenderAssetsStampCoverageTest {
         return new float[]{lo, hi};
     }
 
-    private static void check(String what, List<ModelQuad> quads, BlockStamp stamp, List<String> problems,
-                              List<String> clipped, Map<String, List<ModelQuad>> models) {
-        List<ModelQuad> fitted = CubeRenderAssets.fitModelRange(quads);
-        if (fitted != quads) {
-            clipped.add(what);
-        }
-        for (ModelQuad q : fitted) {
-            for (float v : q.pos()) {
-                if (!(v >= CubeRenderAssets.MODEL_MIN && v <= CubeRenderAssets.MODEL_MAX)) {
-                    problems.add(what + ": corner " + v);
-                    return;
-                }
-            }
-        }
-        if (hasGeometry(stamp) && fitted.isEmpty()) {
-            problems.add(what + ": no quads left");
-        }
-        models.put(what, fitted);
-    }
-
     /**
      * A size 2-3 stalagmite's anchor model reaches through its part cells (the same block, read as solid by the
      * native mesher): no quad of it may cull with the face along the spire axis, or the middle tiers vanish and the
@@ -233,8 +174,8 @@ class CubeRenderAssetsStampCoverageTest {
             if (!key.startsWith(BlockType.LIMESTONE_STALAGMITE.name() + " [stalagmite:")) continue;
             boolean hanging = key.contains("hanging=true");
             boolean big = !key.contains("size=1;");
-            int axis = hanging ? com.openmason.engine.voxel.stamp.render.StampFaceConventions.MMS_BOTTOM
-                : com.openmason.engine.voxel.stamp.render.StampFaceConventions.MMS_TOP;
+            int axis = hanging ? BlockStamps.BOTTOM
+                : BlockStamps.TOP;
             boolean reaches = false;
             for (ModelQuad q : m.getValue()) {
                 for (int c = 0; c < 4; c++) {
@@ -261,24 +202,13 @@ class CubeRenderAssetsStampCoverageTest {
      * edge as the 0-2 diagonal and their texture layer. A flipped diagonal folds a non-planar pair (stalagmite
      * facets) the other way: a malformed spire.
      */
-    private static void checkSameSurface(String what, List<ModelQuad> quads, BlockStamp stamp, List<String> drift) {
+    private static void checkSameSurface(String what, List<ModelQuad> quads, float[] vertices, List<String> drift) {
         List<String> source = new ArrayList<>();
-        List<FaceStamp> all = new ArrayList<>();
-        if (stamp.faces() != null) all.addAll(java.util.Arrays.asList(stamp.faces()));
-        if (stamp.interior() != null) all.addAll(java.util.Arrays.asList(stamp.interior()));
-        if (stamp.protruding() != null) {
-            for (FaceStamp[] side : stamp.protruding()) all.addAll(java.util.Arrays.asList(side));
-        }
-        for (FaceStamp fs : all) {
-            if (fs == null) continue;
-            float[] p = fs.positions();
-            for (int t = 0; t < fs.vertexCount() / 3; t++) {
-                float[] tri = new float[9];
-                for (int k = 0; k < 9; k++) tri[k] = p[t * 9 + k] + 0.5f;
-                int layer = fs.layers().length > t * 3 ? Math.max(0, Math.round(fs.layers()[t * 3])) : 0;
-                String key = triangleKey(tri, layer);
-                if (key != null) source.add(key);
-            }
+        for (int t = 0; t < vertices.length; t += 27) { // three vertices of nine floats: position, normal, uv, layer
+            float[] tri = new float[9];
+            for (int k = 0; k < 9; k++) tri[k] = vertices[t + k / 3 * 9 + k % 3] + 0.5f;
+            String key = triangleKey(tri, Math.max(0, Math.round(vertices[t + 8])));
+            if (key != null) source.add(key);
         }
         List<String> drawn = new ArrayList<>();
         for (ModelQuad q : quads) {
@@ -311,20 +241,6 @@ class CubeRenderAssetsStampCoverageTest {
         int s = 0;
         for (int i = 1; i < 3; i++) if (v[i].compareTo(v[s]) < 0) s = i;
         return layer + ":" + v[s] + "|" + v[(s + 1) % 3] + "|" + v[(s + 2) % 3];
-    }
-
-    private static boolean hasGeometry(BlockStamp stamp) {
-        if (stamp.faces() != null) {
-            for (FaceStamp f : stamp.faces()) {
-                if (f != null && f.vertexCount() > 0) return true;
-            }
-        }
-        if (stamp.interior() != null) {
-            for (FaceStamp f : stamp.interior()) {
-                if (f != null && f.vertexCount() > 0) return true;
-            }
-        }
-        return false;
     }
 
     /** null = the default stamp, then every state key the game can store for this block. */

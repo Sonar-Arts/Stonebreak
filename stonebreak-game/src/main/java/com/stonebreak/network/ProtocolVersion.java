@@ -77,7 +77,7 @@ public final class ProtocolVersion {
      *  EntityTeleportS2C, ProjectileSpawnC2S, PlayerStateC2S/S2C, PlayerPositionS2C, PlayerJoinS2C,
      *  PlayerLifeC2S, KillCreditS2C, FishingRodC2S, SoundEventS2C, VehicleActionC2S and VehicleMoveC2S.
      *  24: WelcomeS2C carries the world's terrain scale (1:4 / 1:2) after the generator type, so the client's
-     *  generator (FastLOD fallback, terrain queries) matches the server's world.
+     *  generator (far terrain, terrain queries) matches the server's world.
      *  25: WelcomeS2C carries the world's EXP-2 climate layout (ClimateLayout ordinal, one byte) after the terrain
      *  scale, so a DaedalusTGM-Exp client asks TGMPipe for the same layout's tiles as the server.
      *  26: WelcomeS2C carries the world's height-curve version (HeightCurveVersion number, one byte) after the
@@ -88,7 +88,7 @@ public final class ProtocolVersion {
      *  strings) after the height curve, so a DaedalusTGM-Exp client's TGMPipe runs the model the server's world was
      *  made with (review-python HIGH-1, FX1 2026-11-19).
      *  29: WelcomeS2C carries the world's Standard shape (StandardShapeVersion number, one byte) after the terrain
-     *  model, so a Standard client's generator (FastLOD, queries) builds the shape the server's world was made with
+     *  model, so a Standard client's generator (far terrain, queries) builds the shape the server's world was made with
      *  (2026-11-19: shape 2, distilled from DaedalusTGM-Exp-2).
      *  30 = Project-Heracles on top of 29: stealth perception (issue #321) - EntityAwarenessS2C (38) replicates a
      *  mob's awareness state to its shadows, StatCreditS2C (37) credits non-kill stats, and the state flags carry

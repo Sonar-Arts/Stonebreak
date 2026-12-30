@@ -1,7 +1,6 @@
 package com.stonebreak.rendering.gameWorld;
 
 import com.openmason.engine.voxel.terrain.TerrainCubes;
-import com.stonebreak.rendering.gameWorld.fastlod.FastLodRegionBatcher;
 import com.stonebreak.rendering.gameWorld.regions.NearTerrain;
 
 import java.util.ArrayList;
@@ -57,11 +56,6 @@ public final class TerrainRenderStats {
         rows.add(new String[] {"Handover", s.handover()
             ? String.format("on, %d cubes hidden (column not READY)", held.hidden())
             : "off (every resident cube draws)"});
-        FastLodRegionBatcher lod = FastLodRegionBatcher.active();
-        if (lod != null) {
-            rows.add(new String[] {"LOD Draws", String.format("%d cmds / %d region draws",
-                lod.publishedCommands(), lod.publishedRegionDraws())});
-        }
         rows.addAll(com.stonebreak.rendering.gameWorld.fastlod.OctreeLodRenderer.rows());
         rows.add(new String[] {"Cube Uploads", String.format("%d uploads, %d drops, %d failed",
             held.uploads(), held.drops(), held.failures())});

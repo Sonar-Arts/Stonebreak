@@ -7,9 +7,7 @@ package com.stonebreak.world.generation.noise;
  * [0, 1] remap, belongs to the caller).
  *
  * Contract: {@code sample(x, z)} and any cell of {@link #fill} at the same
- * block coordinate return the SAME value. FastLOD relies on this — the chunk
- * pipeline samples via grids while FastLOD samples per point, and both must
- * agree bit-for-bit at L0.
+ * block coordinate return the SAME value.
  *
  * @deprecated Channel type of the Java Standard mirror only. Part of the Java mirror of the native Standard generator
  * (shapes 1-2; the Java height path is deprecated since 2026-12-01, Cenda required since 2026-12-03).

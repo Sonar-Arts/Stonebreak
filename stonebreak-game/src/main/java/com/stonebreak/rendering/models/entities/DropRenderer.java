@@ -4,8 +4,6 @@ import com.openmason.engine.rendering.RenderOrigin;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.mobs.entities.Entity;
-import com.openmason.engine.rendering.blockdisplay.BlockDisplayMeshes;
-import com.openmason.engine.rendering.blockdisplay.DisplayMesh;
 import com.openmason.engine.rendering.sprite.SpriteMesher;
 import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.stonebreak.rendering.textures.BlockTextureArray;
@@ -55,10 +53,6 @@ public class DropRenderer {
 
     private final BlockTextureArray blockTextureArray;
     private final SBOHandMeshRegistry sboHandMeshRegistry;
-    private final BlockDisplayMeshes displayMeshes;
-
-    /** Per-block-type cube meshes for drops, textured from the block texture array. */
-    private final java.util.Map<BlockType, DisplayMesh> dropCubeMeshes = new java.util.HashMap<>();
 
     // Reusable matrices to avoid allocations
     private final Matrix4f dropModelMatrix = new Matrix4f();
@@ -66,11 +60,10 @@ public class DropRenderer {
     /**
      * Creates a DropRenderer with the required dependencies.
      */
-    public DropRenderer(BlockDisplayMeshes displayMeshes, BlockTextureArray blockTextureArray,
-                        SBOHandMeshRegistry sboHandMeshRegistry) {
+    /** @param sboHandMeshRegistry null when no SBO blocks loaded: then blocks are not drawn */
+    public DropRenderer(BlockTextureArray blockTextureArray, SBOHandMeshRegistry sboHandMeshRegistry) {
         this.blockTextureArray = blockTextureArray;
         this.sboHandMeshRegistry = sboHandMeshRegistry;
-        this.displayMeshes = displayMeshes;
     }
 
     /**
@@ -227,7 +220,7 @@ public class DropRenderer {
      */
     public void renderHeldItems(java.util.List<HeldDraw> draws, ShaderProgram shaderProgram,
                                 Matrix4f projectionMatrix, Matrix4f viewMatrix, org.joml.Vector3dc cameraPos) {
-        if (draws == null || draws.isEmpty() || displayMeshes == null) return;
+        if (draws == null || draws.isEmpty() || sboHandMeshRegistry == null) return;
 
         shaderProgram.bind();
         shaderProgram.setUniform("projectionMatrix", projectionMatrix);
@@ -250,14 +243,10 @@ public class DropRenderer {
             com.stonebreak.items.Item held = draw.item();
             Matrix4f frame = draw.frame();
             if (held instanceof BlockType blockType && blockType != BlockType.AIR) {
-                DisplayMesh sboMesh = sboHandMeshRegistry != null
-                        ? sboHandMeshRegistry.getMesh(blockType)
-                        : null;
-                boolean isFlower = sboMesh != null && sboHandMeshRegistry.isCutoutMesh(blockType);
+                boolean isFlower = sboHandMeshRegistry.isCutoutMesh(blockType);
                 beginLitBlock(shaderProgram, frame, viewMatrix,
                         RenderOrigin.toWorld(frame.getTranslation(new Vector3f()), new org.joml.Vector3d()));
 
-                DisplayMesh mesh = sboMesh != null ? sboMesh : getDropCubeMesh(blockType);
                 boolean isTransparent = isTransparentBlock(blockType);
                 if (isFlower || isTransparent) {
                     glEnable(GL_BLEND);
@@ -274,9 +263,7 @@ public class DropRenderer {
                 float alpha = isTransparent ? 0.95f : 1.0f;
                 shaderProgram.setUniform("u_color", new Vector4f(1.0f, 1.0f, 1.0f, alpha));
 
-                mesh.bind();
-                glDrawElements(GL_TRIANGLES, mesh.getIndexCount(), GL_UNSIGNED_INT, 0);
-                mesh.unbind();
+                sboHandMeshRegistry.getMesh(blockType).draw();
                 shaderProgram.setUniform("u_forceAlphaTest", false);
                 endLitBlock(shaderProgram);
                 glDepthMask(true);
@@ -397,17 +384,9 @@ public class DropRenderer {
         if (blockType == null || blockType == BlockType.AIR) {
             return;
         }
-        if (displayMeshes == null) {
+        if (sboHandMeshRegistry == null) {
             return;
         }
-
-        // Blocks with an SBO display mesh (flower crosses, the door panel)
-        // render as their actual model geometry; other blocks as cubes.
-        DisplayMesh sboMesh = sboHandMeshRegistry != null
-                ? sboHandMeshRegistry.getMesh(blockType)
-                : null;
-        boolean isFlowerMesh = sboMesh != null && sboHandMeshRegistry.isCutoutMesh(blockType);
-        DisplayMesh mesh = sboMesh != null ? sboMesh : getDropCubeMesh(blockType);
 
         // Note: blending and depth mask are now controlled by the caller
         // (renderOpaqueDrops sets glDepthMask(true)/blend OFF, renderTransparentDrops sets glDepthMask(false)/blend ON)
@@ -420,16 +399,14 @@ public class DropRenderer {
         shaderProgram.setUniform("u_transformUVsForItem", false);
         shaderProgram.setUniform("u_useTextureArray", true);
         // Flower cross meshes have no per-vertex alpha flag — force alpha test.
-        shaderProgram.setUniform("u_forceAlphaTest", isFlowerMesh);
+        shaderProgram.setUniform("u_forceAlphaTest", sboHandMeshRegistry.isCutoutMesh(blockType));
 
         // Set color - full opacity for opaque blocks, slight transparency for transparent blocks
         float alpha = isTransparentBlock(blockType) ? 0.95f : 1.0f;
         shaderProgram.setUniform("u_color", new Vector4f(1.0f, 1.0f, 1.0f, alpha));
 
         // Render the block mesh from the block texture array.
-        mesh.bind();
-        glDrawElements(GL_TRIANGLES, mesh.getIndexCount(), GL_UNSIGNED_INT, 0);
-        mesh.unbind();
+        sboHandMeshRegistry.getMesh(blockType).draw();
 
         shaderProgram.setUniform("u_forceAlphaTest", false);
         endLitBlock(shaderProgram);
@@ -437,23 +414,6 @@ public class DropRenderer {
         glDepthMask(true);
     }
 
-    /** Hot reload: builds block and item meshes again when they are next drawn. GL thread. */
-    public void blocksAndItemsReloaded() {
-        dropCubeMeshes.clear(); // the display meshes release the old one when its name is built again
-    }
-
-    /**
-     * Returns a cached cube mesh for the block type, textured from the block
-     * texture array. Built lazily on first use.
-     */
-    private DisplayMesh getDropCubeMesh(BlockType blockType) {
-        return dropCubeMeshes.computeIfAbsent(blockType, bt -> {
-            // Each world side (MMS face) takes the layer the block shows there.
-            return displayMeshes.createLayeredCube("drop_cube_" + bt.name(),
-                    mmsFace -> blockTextureArray.getBlockFaceLayer(bt, mmsFace));
-        });
-    }
-    
     /**
      * Renders an item drop as its mesh.
      */

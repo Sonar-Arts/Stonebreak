@@ -2,15 +2,14 @@
 layout (location=0) in vec3 position;
 layout (location=1) in vec2 texCoord;
 layout (location=2) in vec3 normal;
-// Packed flags attribute: x=LOD-water (FastLOD sea sheets — shaded by
-// the procedural distant-water branch; near water has its own mesh +
+// Packed flags attribute: x=water (unused by terrain, whose water has its own mesh and
 // shader), y=alphaTest, z=translucent, w=light.
 // GL provides this as a normalized [0,1] vec4 from 4 unsigned bytes — saves
 // 12 bytes per vertex compared to 4 separate float attributes.
 layout (location=3) in vec4 aFlags;
 // Texture-array layer index. Unbound VAOs (text/UI) read 0 — harmless.
 layout (location=4) in float aLayer;
-// Per-mesh origin + position scale for compact vertex formats (MmsVertexFormat):
+// Per-mesh origin + position scale for compact vertex formats :
 // a divisor-1 attribute on the mesh VAO, so positions arrive as fixed-point
 // offsets and are rebuilt here. VAOs that don't enable it (UI, items, legacy
 // chunk meshes) read the generic default (0,0,0,1) = identity.
@@ -83,11 +82,11 @@ vec3 swayPlant(inout vec2 uv, vec3 blockPos) {
     return reach * vec3(sin(13.0 * t + place) + 0.35 * sin(31.0 * t + 2.0 * place), 0.0,
                         0.7 * sin(17.0 * t + place + 1.9));
 }
-// ── Vertex pulling (MmsVertexFormat.QUAD16) ──────────────────────────────
+// ── Vertex pulling  ──────────────────────────────
 // When a VAO's origin attribute carries w < 0 the mesh has NO per-vertex
-// attributes: each quad is one RGBA32UI texel (MmsQuadCodec) and this stage
+// attributes: each quad is one RGBA32UI texel (cv_gpu_mesh, voxel_world.h) and this stage
 // rebuilds corner (gl_VertexID & 3) of quad (gl_VertexID >> 2). Tables mirror
-// MmsCuboidGenerator.FACE_VERTEX_OFFSETS / FACE_NORMALS exactly.
+// voxel_world.h cv_quad exactly.
 uniform usamplerBuffer u_quads;
 const vec3 QUAD_CORNER[24] = vec3[24](
     vec3(0,1,1), vec3(1,1,1), vec3(1,1,0), vec3(0,1,0),   // 0 top    (+Y)
@@ -113,7 +112,7 @@ void pullQuad(out vec3 localPos, out vec2 uv, out vec3 nrm, out vec4 flags, out 
     int face = int((w0 >> 26u) & 7u);
     if (face > 5) { face = 0; corner = 0; } // garbage record: collapse to a zero-area point
     // w/h are 5 bits since the cubic runtime (32-wide greedy merges): w at bits 25..29, h's low nibble
-    // at bits 0..3 and its fifth bit at bit 30 (MmsQuadCodec.word1).
+    // at bits 0..3 and its fifth bit at bit 30.
     float w = float((w1 >> 25u) & 31u) + 1.0;
     float h = float((w1 & 15u) | ((w1 >> 26u) & 16u)) + 1.0;
     int orient = int((w1 >> 4u) & 7u);
@@ -146,12 +145,10 @@ void pullQuad(out vec3 localPos, out vec2 uv, out vec3 nrm, out vec4 flags, out 
     layer = float((w1 >> 9u) & 65535u);
 }
 
-// FastLOD pulled quads (MmsLodQuadCodec): aOrigin.w < -1.5. Same corner tables;
-// half-block y/w/h, and four octahedral corner normals when smooth. UVs tile
-// once per block, anchored to the block grid (region-local position) and
-// oriented like native chunk faces — see MmsLodQuadCodec.texCoord.
+// Far terrain: the picture tiles once per block, turned like near faces.
 const float LOD_U_SIGN[6] = float[6](1.0, 1.0, -1.0, 1.0, -1.0, 1.0);
 const float LOD_V_SIGN[6] = float[6](1.0, -1.0, -1.0, -1.0, -1.0, -1.0);
+// Octahedral normal, two bytes of 0..254.
 vec3 lodOctDecode(uint p) {
     vec2 e = vec2(float(p & 255u), float((p >> 8u) & 255u)) / 254.0 * 2.0 - 1.0;
     vec3 n = vec3(e.x, 1.0 - abs(e.x) - abs(e.y), e.y);
@@ -162,72 +159,36 @@ vec3 lodOctDecode(uint p) {
     return normalize(n);
 }
 
-void pullLodQuad(out vec3 localPos, out vec2 uv, out vec3 nrm, out vec4 flags, out float layer) {
-    int qi = gl_VertexID >> 2;
-    int corner = gl_VertexID & 3;
-    uvec4 q = texelFetch(u_quads, qi);
-    uint w0 = q.x;
-    uint w1 = q.y;
-    float x = float(w0 & 511u) - 8.0;
-    float z = float((w0 >> 9u) & 511u) - 8.0;
-    float y = float((w0 >> 18u) & 2047u) * 0.5;
-    int face = int((w0 >> 29u) & 7u);
-    if (face > 5) { face = 0; corner = 0; } // garbage record: collapse to a zero-area point
-    float w = float(w1 & 63u) * 0.5;
-    float h = float((w1 >> 6u) & 2047u) * 0.5;
-    layer = float((w1 >> 17u) & 4095u);
-    float alpha = float((w1 >> 29u) & 1u);
-    bool smoothNormals = ((w1 >> 30u) & 1u) != 0u;
-    float light = float(w1 >> 31u);
-    vec3 c = QUAD_CORNER[face * 4 + corner];
-    int ua = QUAD_UAXIS[face];
-    int va = QUAD_VAXIS[face];
-    float a = c[ua];
-    float b = c[va];
-    vec3 off = vec3(0.0); // LOD records hold the plane coordinate: no normal-axis offset
-    off[ua] = a * w;
-    off[va] = b * h;
-    localPos = vec3(x, y, z) + off;
-    uv = vec2(LOD_U_SIGN[face] * localPos[ua], LOD_V_SIGN[face] * localPos[va]);
-    if (smoothNormals) {
-        uint pairWord = corner < 2 ? q.z : q.w;
-        nrm = lodOctDecode((pairWord >> (uint(corner & 1) * 16u)) & 65535u);
-    } else {
-        nrm = QUAD_NORMAL[face];
-    }
-    flags = vec4(0.0, alpha, 0.0, light);
-}
-
-// Octree LOD nodes (MmsLodQuadCodec NODE MODE, cv_lod): aOrigin.w = -(4 + level). Cell coordinates relative to
-// the node origin (aOrigin.xyz, camera-relative), x/z biased by 8 and y by 1024 cells, w/h in whole cells, one
-// cell = 2^level blocks. UVs tile once per block on the world grid (the node origin is block-aligned).
+// Octree LOD nodes (cv_lod, layout: voxel_world.h MESHES and UNEXPLORED LAND): aOrigin.w = -(4 + level). Coordinates relative
+// to the node's corner (aOrigin.xyz, camera-relative), x/z biased by 8 and y by 1024, in cells of 2^level blocks. Fine quads
+// (land nobody explored) have y and heights in blocks and four corner normals on tops; those with all bits of the third word
+// set have x, z and widths in blocks too, in the fourth.
 void pullLodNodeQuad(int level, out vec3 localPos, out vec2 uv, out vec3 nrm, out vec4 flags, out float layer) {
     int qi = gl_VertexID >> 2;
     int corner = gl_VertexID & 3;
     uvec4 q = texelFetch(u_quads, qi);
     uint w0 = q.x;
     uint w1 = q.y;
-    float cs = float(1 << level);
-    float x = float(int(w0 & 511u) - 8);
-    float z = float(int((w0 >> 9u) & 511u) - 8);
-    float y = float(int((w0 >> 18u) & 2047u) - 1024);
+    bool fine = ((w1 >> 30u) & 1u) != 0u;
+    bool allFine = fine && q.z == 0xFFFFFFFFu;
+    float cell = float(1 << level);
+    float unit = level > 5 ? float(1 << (level - 5)) : 1.0; // a fine step; more than a block where 11 bits need it
+    vec3 at = vec3(float(int(w0 & 511u) - 8), float(int((w0 >> 18u) & 2047u) - 1024), float(int((w0 >> 9u) & 511u) - 8));
+    if (allFine) at.xz = vec2(float(int(q.w & 65535u) - 64), float(int(q.w >> 16u) - 64));
     int face = int((w0 >> 29u) & 7u);
     if (face > 5) { face = 0; corner = 0; } // garbage record: collapse to a zero-area point
-    float w = float(w1 & 63u);
-    float h = float((w1 >> 6u) & 2047u);
     layer = float((w1 >> 17u) & 4095u);
-    float alpha = float((w1 >> 29u) & 1u);
-    float light = float(w1 >> 31u);
     vec3 c = QUAD_CORNER[face * 4 + corner];
     int ua = QUAD_UAXIS[face];
     int va = QUAD_VAXIS[face];
     vec3 off = vec3(0.0); // the record holds the plane coordinate: no normal-axis offset
-    off[ua] = c[ua] * w;
-    off[va] = c[va] * h;
-    localPos = (vec3(x, y, z) + off) * cs;
+    off[ua] = c[ua] * float(w1 & 63u);
+    off[va] = c[va] * float((w1 >> 6u) & 2047u);
+    localPos = (at + off) * vec3(allFine ? unit : cell, fine ? unit : cell, allFine ? unit : cell);
     uv = vec2(LOD_U_SIGN[face] * localPos[ua], LOD_V_SIGN[face] * localPos[va]);
-    nrm = QUAD_NORMAL[face];
-    flags = vec4(0.0, alpha, 0.0, light);
+    nrm = fine && !allFine && face == 0
+        ? lodOctDecode(((corner < 2 ? q.z : q.w) >> (uint(corner & 1) * 16u)) & 65535u) : QUAD_NORMAL[face];
+    flags = vec4(0.0, float((w1 >> 29u) & 1u), 0.0, float(w1 >> 31u));
 }
 
 void main() {
@@ -240,16 +201,13 @@ void main() {
     if (aOrigin.w < -3.5) {
         pullLodNodeQuad(int(-aOrigin.w - 4.0 + 0.5), localPos, uv, nrm, flags, layer);
         localPos += aOrigin.xyz;
-    } else if (aOrigin.w < -2.5) {
-        // Unknown pulled tag (e.g. water's -3): never decode it as LOD.
+    } else if (aOrigin.w < -1.5) {
+        // Another pulled tag (water's -3): not for this shader.
         localPos = aOrigin.xyz;
         uv = vec2(0.0);
         nrm = vec3(0.0, 1.0, 0.0);
         flags = vec4(0.0);
         layer = 0.0;
-    } else if (aOrigin.w < -1.5) {
-        pullLodQuad(localPos, uv, nrm, flags, layer);
-        localPos += aOrigin.xyz;
     } else if (aOrigin.w < 0.0) {
         pullQuad(localPos, uv, nrm, flags, layer);
         localPos += aOrigin.xyz;

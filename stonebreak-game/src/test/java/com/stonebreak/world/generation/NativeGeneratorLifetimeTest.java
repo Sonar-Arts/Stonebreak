@@ -19,10 +19,10 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * The generator's lifetime gate (2026-11-19, the quit crash): closing a {@link NativeCubeGenerator} /
- * {@link NativeTerrain} while other threads are inside native queries - FastLOD workers, the weather relief - must
+ * {@link NativeTerrain} while other threads are inside native queries - far-terrain workers, the weather relief - must
  * wait for those calls and refuse later ones with {@link TerrainClosedException}, never free the generator under a
  * running call. Before the gate the game died at quit with SIGSEGV in {@code Generator::base} / {@code buildCarve}
- * on a FastLOD worker; without it this test takes the JVM down the same way.
+ * on a far-terrain worker; without it this test takes the JVM down the same way.
  */
 class NativeGeneratorLifetimeTest {
 
@@ -205,8 +205,7 @@ class NativeGeneratorLifetimeTest {
                 case 0 -> terrain.sampleColumns(x0, z0, count, 4, new int[count * count], new int[count * count],
                     new BlockType[count * count], new VegetationGenerator.TreeSample[count * count]);
                 case 1 -> terrain.getFinalTerrainHeightAt(x0, z0);
-                default -> terrain.sampleCellOpenings(x0, z0, 2, 8, new int[] {200, 200, 200, 200}, new int[4],
-                    new byte[4], new int[4]);
+                default -> terrain.sampleRawColumns(x0, z0, count, 16, new int[count * count], new int[count * count], null);
             }
         });
         h.awaitOk(12);

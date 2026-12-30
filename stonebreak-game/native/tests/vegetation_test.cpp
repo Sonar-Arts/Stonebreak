@@ -5,7 +5,7 @@
  * no data / closed tall forest / half cover with clearings / savanna (sparse short trees, grass, shrubs) / bare
  * ground. Checks: no data = exactly the pre-ABI-5 features (same anchors as a generator whose column_fn never
  * touches the surface slots); tree density follows cover; tall canopy gives bigger trees than savanna; clearings
- * open tree-free gaps; shrubs give bushes; bare ground swaps grass to dirt; the FastLOD probe (treeAt) agrees with
+ * open tree-free gaps; shrubs give bushes; bare ground swaps grass to dirt; the far probe (treeAt) agrees with
  * population. */
 #include "gen.hpp"
 #include "stonebreak/worldgen.h"
@@ -150,7 +150,7 @@ int main() {
             if (q == NODATA)
                 for (const Feature& f : fp->fs)
                     plainNoData.insert({f.ax, f.az, static_cast<int>(f.kind) * 1000 + static_cast<int>(f.cells.size())});
-            /* the FastLOD tree probe sees the same trees (bushes are not trees) */
+            /* the far tree probe sees the same trees (bushes are not trees) */
             for (int lz = 0; lz < 32; lz++) {
                 for (int lx = 0; lx < 32; lx++) {
                     int trunk = 0;

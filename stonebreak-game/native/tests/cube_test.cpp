@@ -1276,7 +1276,7 @@ void testSeaFlood() {
     }
 }
 
-/* FastLOD cave mouths on a cliffed coast (sbw_sample_cell_openings_water): a coarse cell whose mouth floor is a
+/* Far cave mouths on a cliffed coast (sbw_sample_cell_openings_water): a coarse cell whose mouth floor is a
  * flooded shelf reports sea level as its water, so the LOD draws sea water in the notch instead of a dry pit under
  * the sea; dry mouths (behind a berm) report none; floors and coverage equal sbw_sample_cell_openings'. */
 void testSeaMouths() {

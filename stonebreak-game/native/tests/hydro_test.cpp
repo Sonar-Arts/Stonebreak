@@ -4,7 +4,7 @@
  *   - rivers run monotonically downhill on the lattice everywhere, ACROSS REGION BORDERS too (owner values), and each
  *     region's halo equals the owning region's cells (the margin certificate);
  *   - along every river curve the block columns stay wet and their water surface never rises downstream (block level);
- *   - tiles == Standard aprons == FastLOD point samples (heights, water, biome, surface) over river-rich tiles and
+ *   - tiles == Standard aprons == far point samples (heights, water, biome, surface) over river-rich tiles and
  *     region borders; far-zoom previews (sea-only lattice) == tiles under the sea, sea and lake;
  *   - a region built cold == the same region built after its neighbours; regions / tiles built from many threads in
  *     shuffled orders == single-threaded ones (byte for byte);

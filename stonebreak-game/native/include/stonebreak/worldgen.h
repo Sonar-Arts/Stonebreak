@@ -354,7 +354,7 @@ SBW_API int32_t sbw_populate(const cv_generator* g, const cv_gen_api* api, cv_wo
 SBW_API int32_t sbw_column_surface(const cv_generator* g, int64_t cx, int64_t cz,
                                    int64_t* out_sky, int64_t* out_top);
 
-/* ---- FastLOD sampling (mirrors TerrainGenerator.sampleColumns / sampleRawColumns /
+/* ---- far samples (mirrors TerrainGenerator.sampleColumns / sampleRawColumns /
  * sampleCellOpenings / probeCellTrees). Grids are count x count at (x0 + ix*stride, z0 + iz*stride),
  * indexed [ix * count + iz] like the Java. Outputs other than heights may be NULL. Return 0 or a
  * negative error. With SBW_SAMPLE_CARVED a sea-flooded cut (SBW_CARVE_SEA_STACKS) reports water = sea level over
@@ -382,6 +382,13 @@ SBW_API int32_t sbw_probe_cell_trees(const cv_generator* g, int64_t x0, int64_t 
                                      int32_t cell_size, const int32_t* cell_heights,
                                      const int32_t* cell_water, const uint16_t* cell_surface,
                                      int32_t* out_spots, int32_t out_cap);
+/* cv_generator.lod_surface (the engine's far terrain of unexplored land) is made of the samplers above. The table answers
+ * for cells of at least min_cell blocks from `coarse`, another generator of the same world with cheaper profiles; at most two
+ * such, before the far terrain asks. `coarse` must outlive the table's use by the engine. 0, or -1 with sbw_last_error. */
+SBW_API int32_t sbw_lod_coarse(const cv_generator* g, int32_t min_cell, const cv_generator* coarse);
+/* Blocks between the nearest viewer and what the lod_surface call running on this thread asks for; -1 outside of one. For
+ * column_fn, which runs on that thread: far land can wait behind near land. */
+SBW_API int32_t sbw_lod_distance(void);
 SBW_API int32_t sbw_query_column(const cv_generator* g, int64_t x, int64_t z, sbw_column_info* out);
 /* Terrain-mapper preview of one Standard column, without building its tile (added within ABI 7, 2026-12-02; optional
  * export, callers look it up). out_ints[4] = {surface height, water level (NO_WATER dry), biome (SBW_* id), river flow

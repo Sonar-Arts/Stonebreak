@@ -56,25 +56,25 @@ public final class ServerWorldContext {
         return level != null ? level.world().getGeneratorType() : TerrainGeneratorType.STANDARD;
     }
 
-    /** The world's terrain scale (1:4 / 1:2), so the client's generator (FastLOD, queries) matches. */
+    /** The world's terrain scale (1:4 / 1:2), so the client's generator (far terrain, queries) matches. */
     public com.stonebreak.world.generation.NativeCubeGenerator.TerrainScalePreset terrainScale() {
         ServerLevel level = serverLevel;
         return level != null ? level.world().getTerrainScale() : com.stonebreak.world.generation.NativeCubeGenerator.TerrainScalePreset.ONE_TO_FOUR;
     }
 
-    /** The world's climate layout, so a DaedalusTGM-Exp world's client generator (FastLOD, queries) matches. */
+    /** The world's climate layout, so a DaedalusTGM-Exp world's client generator (far terrain, queries) matches. */
     public com.stonebreak.world.generation.ClimateLayout climateLayout() {
         ServerLevel level = serverLevel;
         return level != null ? level.world().getClimateLayout() : com.stonebreak.world.generation.ClimateLayout.DEFAULT;
     }
 
-    /** The world's height-curve version, so a DaedalusTGM-Exp world's client generator (FastLOD, queries) matches. */
+    /** The world's height-curve version, so a DaedalusTGM-Exp world's client generator (far terrain, queries) matches. */
     public com.stonebreak.world.generation.HeightCurveVersion heightCurve() {
         ServerLevel level = serverLevel;
         return level != null ? level.world().getHeightCurve() : com.stonebreak.world.generation.HeightCurveVersion.CURRENT;
     }
 
-    /** The world's Standard shape, so a Standard world's client generator (FastLOD, queries) matches. */
+    /** The world's Standard shape, so a Standard world's client generator (far terrain, queries) matches. */
     public com.stonebreak.world.generation.StandardShapeVersion standardShape() {
         ServerLevel level = serverLevel;
         return level != null ? level.world().getStandardShape()
@@ -87,7 +87,7 @@ public final class ServerWorldContext {
         return level != null ? level.world().getWorldFeatures() : com.stonebreak.world.generation.WorldFeatureVersion.CURRENT;
     }
 
-    /** The world's terrain model, so a DaedalusTGM-Exp client's TGMPipe (FastLOD fallback, queries) runs the same one. */
+    /** The world's terrain model, so a DaedalusTGM-Exp client's TGMPipe (far terrain, queries) runs the same one. */
     public com.stonebreak.world.generation.TerrainModelRef terrainModel() {
         ServerLevel level = serverLevel;
         return level != null && level.worldData() != null ? level.worldData().getTerrainModel()

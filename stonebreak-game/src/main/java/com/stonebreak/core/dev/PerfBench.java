@@ -171,15 +171,12 @@ public final class PerfBench {
         if (world == null) return "no world";
         StreamStats stream = world.streamStats();
         if (stream != null && !stream.workIdle()) return "streaming " + stream;
-        var lod = world.getFastLodManager();
         long activity = stream == null ? 0 : stream.meshedTotal();
-        if (lod != null) {
-            if (!lod.isSettled()) return "LOD ring";
-            LodStats octree = lod.octree() == null ? null : lod.octree().stats();
-            if (octree != null) {
-                if (!octree.idle()) return "octree LOD " + octree;
-                activity += octree.meshesBuiltTotal();
-            }
+        var lod = world.octreeLod();
+        if (lod != null && world.getConfig().isLodEnabled() && world.getConfig().getLodRange() > 0) {
+            LodStats stats = lod.stats();
+            if (!lod.isSettled()) return "far terrain " + stats;
+            activity += stats == null ? 0 : stats.meshesBuiltTotal();
         }
         NearTerrain near = NearTerrain.peek();
         if (near != null) activity += near.stats().uploads() + near.stats().drops();

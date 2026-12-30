@@ -1,13 +1,8 @@
 package com.stonebreak.world.voxel;
 
-import com.openmason.engine.voxel.world.CubeWorld.ModelQuad;
-
-import java.util.ArrayList;
-import java.util.List;
-
 /**
- * Marks the quads of plants that sway, for {@code world.vert} to bend. The chunk vertex has no spare field, but its
- * texture coordinates repeat, so a whole number added to {@code u} changes nothing that is drawn: a swaying quad's u is
+ * Marks the models of plants that sway, for {@code world.vert} to bend. The chunk vertex has no spare field, but its
+ * texture coordinates repeat, so a whole number added to {@code u} changes nothing that is drawn: a swaying model's u is
  * shifted by {@link #MARK} + 2 x its {@link Bend}, which the shader reads and takes off again. The drawings themselves
  * stay as authored.
  */
@@ -41,19 +36,8 @@ final class PlantSway {
         };
     }
 
-    static List<ModelQuad> mark(List<ModelQuad> quads, Bend bend) {
-        if (bend == null) {
-            return quads;
-        }
-        float shift = MARK + 2f * bend.ordinal();
-        List<ModelQuad> out = new ArrayList<>(quads.size());
-        for (ModelQuad q : quads) {
-            float[] uv = q.uv().clone();
-            for (int c = 0; c < uv.length; c += 2) {
-                uv[c] += shift;
-            }
-            out.add(new ModelQuad(q.pos(), uv, q.normal(), q.textureLayer(), q.cullFace(), q.flags()));
-        }
-        return out;
+    /** What marks a model with {@code bend} (null: it does not sway). */
+    static float shift(Bend bend) {
+        return bend == null ? 0f : MARK + 2f * bend.ordinal();
     }
 }

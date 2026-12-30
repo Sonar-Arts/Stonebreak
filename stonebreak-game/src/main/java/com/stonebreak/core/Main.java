@@ -451,7 +451,7 @@ public class Main {
     /**
      * Development shortcut paired with {@code stonebreak.autoworld}: once the
      * world is entered, holds the player as a spectator at a fixed point with a
-     * fixed camera, so distant-terrain (FastLOD) changes can be screenshotted
+     * fixed camera, so distant-terrain changes can be screenshotted
      * from the same viewpoint run after run. {@code stonebreak.autolod}
      * overrides the LOD quality preset (and optionally the LOD distance) for
      * this session only — nothing is saved. An optional {@code bob} sways the
@@ -1966,16 +1966,7 @@ public class Main {
                 regions.append(' ').append(layer.name().toLowerCase(java.util.Locale.ROOT)).append('=')
                     .append(held.bytes(layer) >> 10).append("KiB/").append(held.meshes(layer));
             }
-            System.out.println(regions.append(" format=")
-                .append(com.openmason.engine.voxel.mms.mmsCore.MmsVertexFormat.active()));
-        }
-        var lod = com.stonebreak.rendering.gameWorld.fastlod.FastLodRegionBatcher.active();
-        if (lod != null) {
-            var ground = lod.stats(false);
-            var sheets = lod.stats(true);
-            System.out.println("[autoscreenshot] lod terrain=" + (ground.bytes() >> 10) + "KiB/" + ground.meshes()
-                + " nodes/" + ground.indices() / 6 + " quads water=" + (sheets.bytes() >> 10) + "KiB/" + sheets.meshes()
-                + " nodes/" + sheets.indices() / 6 + " quads");
+            System.out.println(regions);
         }
         String file = parts.length > 1 ? parts[1] : "autoscreenshot.png";
         if (autoShotRejoins > 0) {
@@ -2009,7 +2000,7 @@ public class Main {
         } else if (parts.length > 2 && parts[2].toLowerCase(java.util.Locale.ROOT).startsWith("rejoin")) {
             // <s>:<png>:rejoin[N] (agent Q, 2026-11-19): save and quit to the menu, load the same world again through
             // autoworld and shoot again (<png> with _rejoin<k> before .png), N times (default 1), then quit - world
-            // teardown (FastLOD, terrain, integrated server) plus a reload in one session.
+            // teardown (far terrain, terrain, integrated server) plus a reload in one session.
             int rounds = 1;
             try {
                 rounds = Math.max(1, Integer.parseInt(parts[2].substring("rejoin".length())));

@@ -5,7 +5,6 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 import com.openmason.engine.rendering.lighting.MasonLights;
-import com.openmason.engine.rendering.shadow.CascadeCalculator;
 import com.openmason.engine.rendering.shadow.ShadowCascade;
 import com.openmason.engine.rendering.shadow.ShadowSettings;
 import com.openmason.engine.rendering.shadow.ShadowUniforms;
@@ -18,8 +17,8 @@ import com.stonebreak.rendering.textures.BlockTextureArray;
 import com.stonebreak.world.World;
 
 /**
- * The sun's cascaded shadows on the game's values: when a cascade is drawn again ({@link MasonLights.SunSchedule}), what it
- * covers ({@link CascadeCalculator}), the quality settings. The engine's {@link ShadowPass} owns the map and draws the
+ * The sun's cascaded shadows on the game's values: when a cascade is drawn again and what it covers
+ * ({@link MasonLights.SunSchedule}), the quality settings. The engine's {@link ShadowPass} owns the map and draws the
  * terrain and the {@link ShadowCasters} into it. Receivers sample it through the {@code csmShadowFactor} GLSL;
  * {@link #applyToShader} gives them this frame's uniforms. GL thread only.
  */
@@ -46,7 +45,6 @@ public final class ShadowMapRenderer {
     private ShadowSettings settings;
     private final ShadowPass pass;
     private final ShadowCasters casters;
-    private final CascadeCalculator calculator = new CascadeCalculator();
     private final ShadowCascade[] cascades = new ShadowCascade[ShadowSettings.CASCADE_COUNT];
     private final boolean[] updateMask = new boolean[ShadowSettings.CASCADE_COUNT];
     private final float[] radii = new float[ShadowSettings.CASCADE_COUNT];
@@ -133,18 +131,8 @@ public final class ShadowMapRenderer {
         effectiveStrength = settings.strength() * plan.fade();
         sunDir.set(sunDirection).normalize();
         for (int i = 0; i < cascades.length; i++) updateMask[i] = plan.update(i);
-        // Cascades are fitted in RENDER space from the camera-relative view (small
-        // floats at any world coordinate) while the texel snap stays anchored to the
-        // absolute world (the engine computes the origin's light-space residue
-        // exactly at any int64 origin), so the shadow volume moves in whole texels
-        // both as the camera pans and when RenderOrigin steps.
-        calculator.updateRelative(cascades, player.getViewMatrix(), projectionMatrix, sunDir, settings, updateMask);
-        // Every cascade, not just the ones refitted this frame — a staggered
-        // cascade keeps last frame's fit but still has to draw against this
-        // frame's origin.
-        for (ShadowCascade cascade : cascades) {
-            cascade.rebaseToRenderSpace();
-        }
+        // The due cascades take this frame's view; the others keep their volume against this frame's origin.
+        schedule.fit(player.getViewMatrix(), projectionMatrix, settings, cascades);
 
         TerrainCubes terrain = NearTerrain.isEnabled() ? NearTerrain.getInstance().cubes() : null;
         pass.planSun(cascades, updateMask);

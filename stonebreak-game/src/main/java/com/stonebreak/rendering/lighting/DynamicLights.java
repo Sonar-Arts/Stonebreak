@@ -29,7 +29,7 @@ import java.util.WeakHashMap;
  * together by distance. The near tier is the {@link PointLightGlsl#MAX_LIGHTS} nearest within
  * 64 blocks, each with a point shadow and bounce light. The far tier is the next
  * ones (at most {@link #MAX_FAR_LIGHTS}), unshadowed, which keeps torches lit past that reach and on the
- * FastLOD terrain of unloaded chunks ({@link RememberedLights}); only the world shader reads it.
+ * far terrain of unloaded chunks ({@link RememberedLights}); only the world shader reads it.
  * The player's "Max Light Sources" setting caps both tiers together, keeping the nearest.
  *
  * <p>The ranking, the tiers, the flicker and the shaders' light block are the engine's (OpenMason #131,

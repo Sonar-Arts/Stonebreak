@@ -142,7 +142,7 @@ class TorchShadowRenderTest {
         // The water program is the engine's (OM#124) with the game's host hooks, as WaterRenderer builds it.
         ShaderProgram water = new ShaderProgram();
         try {
-            water.createVertexShader(com.openmason.engine.voxel.mms.mmsCore.MmsWaterShader.vertexSource());
+            water.createVertexShader(com.openmason.engine.voxel.terrain.WaterMeshShader.vertexSource());
             water.createFragmentShader(com.openmason.engine.rendering.water.WaterShaderSource.fragment(
                     new com.openmason.engine.rendering.water.WaterShaderExtension(
                             resource("/shaders/world/water_host.glsl"))));

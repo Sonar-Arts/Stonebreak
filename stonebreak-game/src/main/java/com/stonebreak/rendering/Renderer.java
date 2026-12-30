@@ -4,12 +4,10 @@ import com.openmason.engine.rendering.frame.FrameGraph;
 import com.openmason.engine.rendering.gl.RenderingConfigurationManager;
 import com.openmason.engine.rendering.postfx.PostFxFrameParams;
 import com.openmason.engine.rendering.postfx.PostProcessingPipeline;
-import com.openmason.engine.rendering.postfx.effects.GodRaysEffect;
 import com.stonebreak.rendering.core.ResourceManager;
 import com.stonebreak.rendering.models.blocks.BlockRenderer;
 import com.stonebreak.rendering.models.entities.EntityRenderer;
 import com.stonebreak.rendering.models.entities.DropRenderer;
-import com.openmason.engine.rendering.blockdisplay.BlockDisplayMeshes;
 import com.stonebreak.rendering.gameWorld.WorldRenderer;
 import com.stonebreak.rendering.UI.UIRenderer;
 import com.stonebreak.rendering.UI.backend.skija.SkijaUIBackend;
@@ -18,8 +16,7 @@ import com.stonebreak.rendering.textures.BlockTextureArray;
 import com.stonebreak.rendering.sbo.SBOBlockBridge;
 import com.stonebreak.rendering.sbo.SBOBlockRegistry;
 import com.stonebreak.rendering.sbo.SBOHandMeshRegistry;
-import com.openmason.engine.voxel.stamp.render.StampRendererAPI;
-import com.openmason.engine.voxel.stamp.render.StampEmitter;
+import com.openmason.engine.voxel.stamp.BlockStamps;
 import com.stonebreak.format.sbo.SBOParseResult;
 import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.stonebreak.ui.chat.ChatSystem;
@@ -44,19 +41,12 @@ public class Renderer {
     // Core managers
     private final ResourceManager resourceManager;
     private final RenderingConfigurationManager configManager;
-    // Standalone block meshes for the held item, drops and inventory icons
-    private final BlockDisplayMeshes displayMeshes;
-    
-    // SBO renderer API (the emitter is handed over by applySBODispatcher)
-    private StampRendererAPI sboRendererAPI;
-
     /** The baked SBO block stamps, or null if SBO initialization failed. */
-    public com.openmason.engine.voxel.stamp.render.StampCache getSboStampCache() {
-        return sboRendererAPI != null ? sboRendererAPI.getStampCache() : null;
-    }
+    private BlockStamps blockStamps;
     /** The block SBOs the game runs with. */
     private final SBOBlockRegistry sboBlocks = new SBOBlockRegistry();
-    private StampEmitter pendingSBOEmitter;
+    /** The stamps {@link #applySBODispatcher} has yet to hand to the worlds. */
+    private BlockStamps pendingStamps;
 
     // SBO bridge for debug/query access
     private SBOBlockBridge sboBlockBridge;
@@ -104,22 +94,20 @@ public class Renderer {
         configManager = new RenderingConfigurationManager(width, height);
 
         postPipeline = new PostProcessingPipeline(width, height);
-        postPipeline.addEffect(new GodRaysEffect());
         postDefaults = postPipeline.settings();
 
-        displayMeshes = new BlockDisplayMeshes();
         blockRenderer = new BlockRenderer();
 
         // Build the SBO display meshes. Runs after the SBO bridge and the block
         // texture array (initializeSBOBlocks above) are populated.
         if (sboBlockBridge != null && sboBlockBridge.size() > 0) {
-            sboHandMeshRegistry = new SBOHandMeshRegistry(displayMeshes, blockTextureArray);
-            int built = sboHandMeshRegistry.buildMeshes(sboBlockBridge, getSboStampCache());
-            logger.debug("[Renderer] SBO hand-mesh registry: built {} flower meshes", built);
+            sboHandMeshRegistry = new SBOHandMeshRegistry(blockTextureArray);
+            int built = sboHandMeshRegistry.buildMeshes(sboBlockBridge, blockStamps);
+            logger.debug("[Renderer] SBO hand-mesh registry: built {} meshes", built);
         }
 
         uiRenderer = new UIRenderer();
-        uiRenderer.initializeBlockIconRenderer(displayMeshes, blockTextureArray, sboHandMeshRegistry);
+        uiRenderer.initializeBlockIconRenderer(blockTextureArray, sboHandMeshRegistry);
 
         com.openmason.engine.ui.masonry.MasonryEnvironment.installClipboard(
                 new com.openmason.engine.platform.window.Clipboard(com.stonebreak.core.Main::getWindowHandle));
@@ -137,7 +125,7 @@ public class Renderer {
         entityRenderer = new EntityRenderer();
         entityRenderer.initialize();
 
-        dropRenderer = new DropRenderer(displayMeshes, blockTextureArray, sboHandMeshRegistry);
+        dropRenderer = new DropRenderer(blockTextureArray, sboHandMeshRegistry);
 
         // Animated SBO blocks (doors) — excluded from chunk meshing in
         // initializeSBOBlocks and drawn per-frame instead.
@@ -188,54 +176,21 @@ public class Renderer {
         }
     }
 
-    /**
-     * Bakes every chunk-meshed block's SBO model into stamps and prepares the emitter that draws them
-     * ({@link #applySBODispatcher} hands it to the worlds).
-     */
+    /** Bakes every chunk-meshed block's SBO models into stamps ({@link #applySBODispatcher} hands them to the worlds). */
     private void buildBlockStamps(SBOBlockBridge bridge) {
-        // Build SBO block map for the renderer API
-        java.util.Map<com.stonebreak.blocks.BlockType, SBOParseResult> sboBlockMap = new java.util.LinkedHashMap<>();
-        for (com.stonebreak.blocks.BlockType blockType : com.stonebreak.blocks.BlockType.values()) {
-            if (bridge.isSBOBlock(blockType)) {
-                // Blocks with animation clips are never baked into the
-                // chunk mesh — no stamp means the mesher skips them and
-                // AnimatedBlockRenderer draws them per-frame instead.
-                if (com.stonebreak.blocks.anim.AnimatedBlockRegistry.isAnimatedType(blockType)) {
-                    continue;
-                }
-                sboBlockMap.put(blockType, bridge.getSBODefinition(blockType));
+        java.util.Map<com.stonebreak.blocks.BlockType, SBOParseResult> sbos = new java.util.LinkedHashMap<>();
+        for (com.stonebreak.blocks.BlockType type : com.stonebreak.blocks.BlockType.values()) {
+            // Blocks with animation clips are never part of the chunk mesh: without a stamp the mesher skips them, and
+            // AnimatedBlockRenderer draws them every frame instead.
+            if (bridge.isSBOBlock(type) && !com.stonebreak.blocks.anim.AnimatedBlockRegistry.isAnimatedType(type)) {
+                sbos.put(type, bridge.getSBODefinition(type));
             }
         }
-
-        if (!sboBlockMap.isEmpty()) {
-            // Initialize the SBO Renderer API — processes all SBO meshes into stamps
-            var arrayAdapter = new com.stonebreak.world.chunk.api.voxel.TextureArrayAdapter(blockTextureArray);
-            sboRendererAPI = new StampRendererAPI();
-            int processed = sboRendererAPI.initialize(
-                    com.stonebreak.rendering.sbo.SboBlockModels.of(sboBlockMap), arrayAdapter, arrayAdapter);
-
-            if (processed > 0) {
-                // Stairs and spiked walls are orientable: bake one stamp per
-                // facing under that facing's state string, so the mesher's
-                // existing "block state selects a mesh variant" path draws
-                // them turned with no per-instance work.
-                com.stonebreak.rendering.sbo.StampVariants.registerAll(
-                        sboRendererAPI.getStampCache(), sboBlockMap.keySet());
-
-                // Translucency policy: the block's SBO-resolved render
-                // layer (BlockRenderTraits) — no code-side list of
-                // translucent block types.
-                java.util.function.Predicate<com.openmason.engine.voxel.IBlockType> translucencyPolicy = block ->
-                        block instanceof com.stonebreak.blocks.BlockType bt && bt.isTranslucent();
-
-                // Face culling is native (block table, face rules, model coverage): the emitter only carries the
-                // stamps and the translucency rule to CubeRenderAssets, so its own culling policy keeps every face.
-                pendingSBOEmitter = sboRendererAPI.createEmitter(
-                        (block, lx, ly, lz, face, chunkData) -> true, translucencyPolicy);
-
-                logger.debug("[Renderer] SBO Renderer API: {} block types processed (emitter deferred)", processed);
-            }
-        }
+        if (sbos.isEmpty()) return;
+        blockStamps = com.stonebreak.rendering.sbo.SboStamps.of(sbos,
+                (stamps, mesh, type, state) -> stamps.bake(mesh, blockTextureArray.tiles(), type.getId(), state));
+        pendingStamps = blockStamps;
+        logger.debug("[Renderer] stamps of {} block types baked", sbos.size());
     }
 
     /**
@@ -257,11 +212,9 @@ public class Renderer {
         boolean layersMoved = blockTextureArray.rebuild(sboBlockBridge);
         buildBlockStamps(sboBlockBridge);
         applySBODispatcher();
-        if (sboHandMeshRegistry != null) sboHandMeshRegistry.buildMeshes(sboBlockBridge, getSboStampCache());
+        if (sboHandMeshRegistry != null) sboHandMeshRegistry.buildMeshes(sboBlockBridge, blockStamps);
         animatedBlockRenderer.modelsReloaded();
         entityRenderer.modelsReloaded(); // item meshes are drawn as models
-        dropRenderer.blocksAndItemsReloaded();
-        uiRenderer.blocksReloaded();
         com.stonebreak.rendering.UI.masonryUI.textures.MTextureRegistry.itemsReloaded();
         com.stonebreak.ui.runtime.providers.GameDrawProviders.iconsReloaded();
         return layersMoved;
@@ -304,14 +257,11 @@ public class Renderer {
     }
 
 
-    /**
-     * Hands the deferred SBO stamp emitter to the native world configuration ({@link CubeRenderAssets}).
-     */
+    /** Hands freshly baked block stamps to the native world configuration ({@link CubeRenderAssets}). */
     public void applySBODispatcher() {
-        if (pendingSBOEmitter != null) {
-            CubeRenderAssets.setEmitter(pendingSBOEmitter);
-            logger.debug("[Renderer] SBO stamp emitter applied");
-            pendingSBOEmitter = null;
+        if (pendingStamps != null) {
+            CubeRenderAssets.setStamps(pendingStamps);
+            pendingStamps = null;
         }
     }
 
@@ -567,8 +517,8 @@ public class Renderer {
         if (blockRenderer != null) {
             blockRenderer.cleanup();
         }
-        if (displayMeshes != null) {
-            displayMeshes.close();
+        if (sboHandMeshRegistry != null) {
+            sboHandMeshRegistry.close();
         }
         if (entityRenderer != null) {
             entityRenderer.cleanup();

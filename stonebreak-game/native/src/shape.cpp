@@ -790,7 +790,7 @@ void Generator::landSurface(BaseTile& t) const {
 }
 
 /* One dry land column's surface from its channel bytes (0 = unchanged); landSurface's rule, also used by Standard
- * shape 2's point samples (FastLOD) so they match the tiles. */
+ * shape 2's point samples (far terrain) so they match the tiles. */
 uint16_t Generator::landSurfaceAt(int64_t x, int64_t z, int biome, uint8_t bRock, uint8_t bScree, uint8_t bRough,
                                   uint16_t carve) const {
     /* Shares of the block's ground (1 m lidar labels): rock walls / outcrop faces, talus. Pointwise in (seed,
@@ -1389,11 +1389,11 @@ void buildStandardBase(Generator& g, BaseTile& t) {
     hydroApplyTile(g, t); /* HYDRO HOOK */
 }
 
-/* One Standard column without building its tile (FastLOD's strided samples); identical to the tile's
+/* One Standard column without building its tile (the far terrain's strided samples); identical to the tile's
  * value at the same column: same positions, same GenPositionArray2D path, same formula. */
 bool standardRock(const Generator& g, int biome, int32_t refH, int32_t slope, uint8_t out[3]);
 
-/* One Standard column without building its tile. `surfacePass` (Standard shape 2, FastLOD samples): also the tile's
+/* One Standard column without building its tile. `surfacePass` (Standard shape 2, far samples): also the tile's
  * land-surface pass for a dry column - its slope from four more point samples - so the sample's surface (and the trees
  * that need grass) match the tile; the sea-floor pass (13 x 13 shelter window) is left out: under water only. */
 namespace {
@@ -1604,7 +1604,7 @@ bool standardRock(const Generator& g, int biome, int32_t refH, int32_t slope, ui
 
 /* Vegetation slots 0..7 of a dry Standard shape-2 column: the distilled mean of its (biome, height band) spread by the
  * measured std with smooth patch noise (uniform ranks of ~12-block patches: forest / clearing / grass patches, not
- * per-column noise). Pointwise in (seed, x, z, biome, refH), so tiles and FastLOD's strided samples agree. */
+ * per-column noise). Pointwise in (seed, x, z, biome, refH), so tiles and the far terrain's strided samples agree. */
 void standardVegChannels(const Generator& g, int64_t x, int64_t z, int biome, int32_t refH, uint8_t out[8]) {
     const int hb = bandOf(refH - g.cfg.sea, SC_H_EDGES, SC_HBANDS - 1);
     const uint8_t* m = SC_VEG_MEAN[biome][hb];

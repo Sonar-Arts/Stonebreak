@@ -82,7 +82,7 @@ public class SettingsManager {
     
     /**
      * Pushes render + LOD distance from Settings into the live world config.
-     * ChunkManager and FastLodManager both read from that config each tick, so the
+     * The stream and the far terrain both read from that config each tick, so the
      * change takes effect within ~1s without a world restart.
      *
      * <p>Also reports the new render distance to the server (ViewDistanceC2S) —

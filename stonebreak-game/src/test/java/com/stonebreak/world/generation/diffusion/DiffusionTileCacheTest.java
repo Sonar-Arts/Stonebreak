@@ -197,7 +197,7 @@ class DiffusionTileCacheTest {
     }
 
     /**
-     * FastLOD queues a tile at its low priority; then the player walks up and a chunk needs the
+     * The far terrain queues a tile at its low priority; then the player walks up and a chunk needs the
      * same tile. The chunk must not wait out the LOD queue: the cache asks again at the urgent
      * priority (the service moves its one job up), and the first answer serves everyone.
      */

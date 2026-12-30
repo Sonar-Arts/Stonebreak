@@ -1,7 +1,9 @@
 package com.stonebreak.world.generation;
 
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.world.fastlod.FastLodChunkData;
+import com.openmason.engine.voxel.world.CubeLod;
+import com.stonebreak.world.fastlod.FastLodQuality;
+import com.stonebreak.world.generation.diffusion.FarLandCalls;
 import com.stonebreak.world.generation.NativeCubeGenerator.TerrainScalePreset;
 import com.stonebreak.world.generation.biomes.BiomeType;
 import com.stonebreak.world.generation.diffusion.DiffusionTileCache;
@@ -17,7 +19,7 @@ import java.lang.foreign.MemorySegment;
 
 /**
  * A world's terrain: the native cube generator ({@link NativeCubeGenerator}, SBW ABI 3) configured for this
- * world, plus the {@link TerrainGenerator} queries FastLOD, the terrain mapper, weather relief and spawn
+ * world, plus the {@link TerrainGenerator} queries the terrain mapper, weather relief and spawn
  * finding ask - all answered natively ({@code sbw_query_column}, {@code sbw_sample_columns},
  * {@code sbw_sample_cell_openings}, {@code sbw_probe_cell_trees}). The Java generator is gone (#447).
  *
@@ -44,9 +46,11 @@ public final class NativeTerrain implements TerrainGenerator, AutoCloseable {
     private final DiffusionProfiles profiles;
     /** The config {@link #generator} was built from: the coarse generators copy it (DIFFUSION only). */
     private final NativeCubeGenerator.Config config;
+    /** The far terrain's calls into the generators, which may wait for tiles. */
+    private final FarLandCalls farLandCalls;
 
     /**
-     * Coarse-LOD generators of a DIFFUSION world (FX2, 2026-11-19; review R4 F5): FastLOD's coarse levels and the
+     * Coarse-LOD generators of a DIFFUSION world (FX2, 2026-11-19; review R4 F5): the far terrain's coarse levels and the
      * weather relief sample the terrain every 8-16 blocks, yet each sample's column profile used to come from a
      * full-detail (lod 1) TGMPipe tile - in a real session 431 of 477 tiles the service built were 46-170 km away, for
      * those rings. These generators are the same native generator (same config, flags and rules) whose profiles come
@@ -75,8 +79,9 @@ public final class NativeTerrain implements TerrainGenerator, AutoCloseable {
 
     private NativeTerrain(long seed, TerrainGeneratorType type, TerrainScalePreset scale, ClimateLayout climateLayout,
                           HeightCurveVersion heightCurve, NativeCubeGenerator generator, DiffusionProfiles profiles,
-                          NativeCubeGenerator.Config config) {
+                          NativeCubeGenerator.Config config, FarLandCalls farLandCalls) {
         this.seed = seed;
+        this.farLandCalls = farLandCalls;
         this.type = type;
         this.scale = scale;
         this.climateLayout = climateLayout;
@@ -88,7 +93,7 @@ public final class NativeTerrain implements TerrainGenerator, AutoCloseable {
     }
 
     /**
-     * The lod of the 16-block FastLOD cells' tiles: the first whose samples are whole 240 m planner cells (the service's
+     * The lod of the 16-block far-terrain cells' tiles: the first whose samples are whole 240 m planner cells (the service's
      * overview path, no river / detail pipeline), never under 4 - lod 4 at 1:4, 8 at 1:2, 16 at 1:1. Measured in the
      * service per lod-1 tile area (FX2): 1:4 lod 4 ~15 ms vs ~145-250 at lod 1 (R4); 1:2 lod 8 13 ms, lod 4 131 ms.
      */
@@ -166,10 +171,11 @@ public final class NativeTerrain implements TerrainGenerator, AutoCloseable {
         }
         com.stonebreak.world.generation.diffusion.biomes.ShadeOverlay shadeOverlay = shade ? com.stonebreak.world.generation.diffusion.biomes.ShadeOverlay.of(seed) : com.stonebreak.world.generation.diffusion.biomes.ShadeOverlay.NONE;
         DiffusionProfiles profiles = null;
+        FarLandCalls farLand = new FarLandCalls();
         if (t == TerrainGeneratorType.DIFFUSION) {
             profiles = new DiffusionProfiles(seed, s, l, c, shadeOverlay);
             config.kind = NativeCubeGenerator.Kind.PROFILE;
-            config.profiles = profiles;
+            config.profiles = farLand.profiles(profiles);
             // Terrain-aware ravines and sinkholes from the model's carve node (TGMPipe v2 plane 6).
             config.flags |= NativeCubeGenerator.FLAG_PROFILE_CARVE;
             // Height-curve v2 worlds: a sea floor of sand, gravel, clay and rock by depth / slope / shelter.
@@ -200,7 +206,7 @@ public final class NativeTerrain implements TerrainGenerator, AutoCloseable {
         }
         try {
             NativeTerrain terrain = new NativeTerrain(seed, t, s, l, c, NativeCubeGenerator.create(config), profiles,
-                config);
+                config, farLand);
             terrain.standardShape = sv;
             terrain.shadeOverlay = shadeOverlay;
             return terrain;
@@ -270,6 +276,45 @@ public final class NativeTerrain implements TerrainGenerator, AutoCloseable {
         return generator;
     }
 
+    /** This terrain as the far terrain's {@link CubeLod.Source}: one user at a time, closed before its {@link CubeLod}. */
+    public FarLand openFarLand() {
+        if (profiles != null && COARSE_ENABLED) {
+            // Cells of 8 and 16 blocks from coarse tiles, as every other query of that spacing.
+            synchronized (coarseLock) {
+                for (int cell : new int[] {8, 16}) {
+                    NativeCubeGenerator coarse = samplerFor(cell);
+                    if (coarse != generator) generator.lodCoarse(cell, coarse);
+                }
+            }
+        }
+        farLandCalls.open();
+        return new FarLand();
+    }
+
+    /** What the far terrain needs of this terrain. */
+    public final class FarLand implements AutoCloseable {
+
+        /**
+         * @param quality how far caves and trees reach
+         * @param threads calls into the generator at a time
+         */
+        public CubeLod.Source source(FastLodQuality quality, int threads) {
+            String tag = seed + "|" + lodCacheTag();
+            long version = 0xcbf29ce484222325L;
+            for (int i = 0; i < tag.length(); i++) version = (version ^ tag.charAt(i)) * 0x100000001b3L;
+            // Sampling a Standard world again is cheaper than reading it; tiles of a model are not, and without the service
+            // there is no telling whose they would be.
+            boolean keep = profiles != null && !tag.endsWith(":offline");
+            return new CubeLod.Source(cvGenerator(), version, quality.carveLevel(), quality.treeLevel(), threads, keep);
+        }
+
+        /** Fails the calls that wait for a tile, so that the LOD can end; the terrain itself goes on. */
+        @Override
+        public void close() {
+            farLandCalls.close();
+        }
+    }
+
     /** The {@code const cv_generator*} for the world's stream. */
     public MemorySegment cvGenerator() {
         return generator.generator();
@@ -301,7 +346,7 @@ public final class NativeTerrain implements TerrainGenerator, AutoCloseable {
 
     /**
      * Destroys the native generator (no stream may still use it) and the tile source. Queries still running on other
-     * threads (FastLOD workers, the weather relief, debug/spawn queries) finish first and later ones are refused with
+     * threads (the weather relief, debug/spawn queries) finish first and later ones are refused with
      * {@link TerrainClosedException}: the generator stops admitting calls and fails its profile upcalls, the tile
      * source is closed (cancelling the tile waits those calls may be blocked in), then the generator waits for the
      * calls in flight and frees itself ({@link NativeCubeGenerator#close()}).
@@ -362,7 +407,7 @@ public final class NativeTerrain implements TerrainGenerator, AutoCloseable {
                 source.setMaxCachedTiles(coarseBudget[i]);
                 source.setGrowLimit(COARSE_TILES_MAX);
                 NativeCubeGenerator.Config c = copyConfig(config);
-                c.profiles = source;
+                c.profiles = farLandCalls.profiles(source);
                 c.cacheColumns = COARSE_CACHE_COLUMNS;
                 coarseGenerators[i] = NativeCubeGenerator.create(c);
                 coarseProfiles[i] = source;
@@ -484,7 +529,7 @@ public final class NativeTerrain implements TerrainGenerator, AutoCloseable {
             TerrainGenerator.super.sampleReliefHeights(worldX0, worldZ0, count, stride, outHeights);
             return;
         }
-        // Background work: only once the chunks and FastLOD have stopped asking for tiles for a moment (at most 20 s).
+        // Background work: only once the chunks and the far terrain have stopped asking for tiles for a moment (at most 20 s).
         TGMPipe.awaitQuiet(RELIEF_QUIET_MS, RELIEF_MAX_WAIT_MS);
         DiffusionTileCache.deferred(TGMPipe.PRIORITY_RELIEF, () -> {
             int[] water = new int[count * count];
@@ -557,30 +602,6 @@ public final class NativeTerrain implements TerrainGenerator, AutoCloseable {
     }
 
     @Override
-    public void sampleCellOpenings(int worldX0, int worldZ0, int cellsPerAxis, int cellSize,
-                                   int[] cellHeights, int[] outFloor, byte[] outCoverage) {
-        try {
-            samplerFor(cellSize).sampleCellOpenings(worldX0, worldZ0, cellsPerAxis, cellSize, cellHeights, outFloor, outCoverage);
-        } catch (RuntimeException e) {
-            throw failure(e);
-        }
-    }
-
-    @Override
-    public void sampleCellOpenings(int worldX0, int worldZ0, int cellsPerAxis, int cellSize,
-                                   int[] cellHeights, int[] outFloor, byte[] outCoverage, int[] outWater) {
-        try {
-            samplerFor(cellSize).sampleCellOpenings(worldX0, worldZ0, cellsPerAxis, cellSize, cellHeights, outFloor, outCoverage,
-                outWater);
-        } catch (RuntimeException e) {
-            throw failure(e);
-        }
-        if (outWater != null) {
-            for (int i = 0; i < outWater.length; i++) outWater[i] = water(outWater[i]);
-        }
-    }
-
-    @Override
     public void sampleColumns(int worldX0, int worldZ0, int count, int stride, int[] outHeights,
                               int[] outWaterLevels, BlockType[] outSurface,
                               VegetationGenerator.TreeSample[] outTrees) {
@@ -628,34 +649,6 @@ public final class NativeTerrain implements TerrainGenerator, AutoCloseable {
             return null;
         }
         return new VegetationGenerator.TreeSample(kinds[kind], (code >>> 8) & 0xFF);
-    }
-
-    @Override
-    public int[] probeCellTrees(int chunkX, int chunkZ, int cellsPerAxis, int cellSize,
-                                int[] cellHeights, int[] cellWaterLevels, BlockType[] cellSurface) {
-        int n = cellsPerAxis * cellsPerAxis;
-        int[] water = new int[n];
-        short[] surface = new short[n];
-        for (int i = 0; i < n; i++) {
-            water[i] = cellWaterLevels[i] == WorldConfiguration.NO_WATER ? NativeCubeGenerator.NO_WATER : cellWaterLevels[i];
-            surface[i] = (short) (cellSurface[i] != null ? cellSurface[i].getId() : 0);
-        }
-        int[] spots;
-        try {
-            spots = samplerFor(cellSize).probeCellTrees((long) chunkX * WorldConfiguration.CHUNK_SIZE,
-                (long) chunkZ * WorldConfiguration.CHUNK_SIZE, cellsPerAxis, cellSize, cellHeights, water, surface);
-        } catch (RuntimeException e) {
-            throw failure(e);
-        }
-        VegetationGenerator.TreeKind[] kinds = VegetationGenerator.TreeKind.values();
-        int[] out = new int[spots.length];
-        for (int i = 0; i < spots.length; i++) {
-            int s = spots[i];
-            // SBW ABI 7: kind in 3 bits (DRY_OAK = 4), trunk from bit 19
-            int lx = s & 0xFF, lz = (s >>> 8) & 0xFF, kind = (s >>> 16) & 7, trunk = (s >>> 19) & 0xFF;
-            out[i] = FastLodChunkData.packTreeSpot(lx, lz, kinds[kind], trunk);
-        }
-        return out;
     }
 
     /**
@@ -792,7 +785,7 @@ public final class NativeTerrain implements TerrainGenerator, AutoCloseable {
     /**
      * Column profiles from coarse (lod L) DaedalusTGM-Exp tiles, for the coarse-LOD generators only: each block column
      * takes the tile sample covering it ({@code floor(x / L)}, sample units), so a profile is the lod-L terrain with
-     * L x L-block plateaus - what a FastLOD cell of 4L blocks averages anyway. Biomes, water, rivers, carve codes and
+     * L x L-block plateaus - what a far-terrain cell of 4L blocks averages anyway. Biomes, water, rivers, carve codes and
      * surface channels by the same rules as {@link DiffusionProfiles}; a column cube never straddles two coarse tiles
      * (32 divides 256 L).
      */

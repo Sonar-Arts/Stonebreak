@@ -45,14 +45,14 @@ public final class TGMPipe {
     /** Official name of the terrain generation model every world uses. */
     public static final String MODEL_NAME = "DaedalusTGM-Exp";
     /**
-     * Tile priorities (lower goes first; one unsigned byte on the wire): chunks being generated, then FastLOD's terrain
+     * Tile priorities (lower goes first; one unsigned byte on the wire): chunks being generated, then the far terrain
      * nearest first ({@link #lodPriority}: {@code PRIORITY_LOD} .. {@link #LOD_PRIORITY_MAX}), then the weather's
      * relief, then the terrain mapper. A tile already queued is moved up when a more urgent request lands on it
      * ({@code DiffusionTileCache}).
      */
     public static final int PRIORITY_WORLD = 0;
     public static final int PRIORITY_LOD = 1;
-    /** Least urgent LOD priority: FastLOD nodes this far ({@value #LOD_PRIORITY_BLOCKS} blocks per step) or further. */
+    /** Least urgent LOD priority: far terrain this far ({@value #LOD_PRIORITY_BLOCKS} blocks per step) or further. */
     public static final int LOD_PRIORITY_MAX = 199;
     /** Blocks of distance from the player per LOD priority step (FX2, 2026-11-19). */
     public static final int LOD_PRIORITY_BLOCKS = 64;
@@ -67,7 +67,7 @@ public final class TGMPipe {
     /**
      * Blocks the calling (background) thread until no tile more urgent than {@link #PRIORITY_RELIEF} has been asked for
      * during {@code quietMs}, or {@code maxWaitMs} passed. The service builds one tile at a time and never preempts:
-     * chunk and FastLOD work arrives a request at a time from threads that wait for each answer, so background work
+     * chunk and far-terrain work arrives a request at a time from threads that wait for each answer, so background work
      * queued meanwhile slips into every gap and each near tile then waits behind a background tile (measured in-game,
      * FX2). The weather relief waits for a quiet service instead.
      */
@@ -84,7 +84,7 @@ public final class TGMPipe {
     }
 
     /**
-     * Priority of a FastLOD tile {@code distanceBlocks} from the player (Chebyshev, blocks): nearest first, all after
+     * Priority of a far-terrain tile {@code distanceBlocks} from the player (blocks): nearest first, all after
      * the chunks being generated. In the real game ~90 % of the tiles were for the far rings and went FIFO at
      * priority 0 in sweep order, ahead of the near ones (review R4, F5).
      */
@@ -402,7 +402,7 @@ public final class TGMPipe {
     /**
      * Fingerprint of everything that decides a tile's content — world config, model checkpoint and
      * generator source — as the pipeline reported it when it started; null before the first
-     * start. Anything the game caches from tiles (FastLOD's node store) keys on it, so a retrained
+     * start. Anything the game caches from tiles (the far terrain's kept grids) keys on it, so a retrained
      * model or edited pipeline is never shown from a stale cache.
      */
     public String cacheNamespace() {
@@ -512,7 +512,7 @@ public final class TGMPipe {
 
     /**
      * Runs the terrain model a world was created with (review-python HIGH-1): the server calls this when it loads a
-     * DaedalusTGM-Exp world, a remote client with the model the server's welcome names (its FastLOD fallback must
+     * DaedalusTGM-Exp world, a remote client with the model the server's welcome names (its far terrain must
      * match). When the world's model is installed it is used; otherwise the default model is, and the returned
      * {@link TerrainModels.Choice#notice()} says so (the caller shows it in chat). A service already running another
      * model is stopped; the world's next {@link #ensureRunning} starts the chosen one (tiles in flight are cancelled:

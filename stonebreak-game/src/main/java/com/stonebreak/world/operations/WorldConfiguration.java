@@ -25,8 +25,8 @@ public class WorldConfiguration {
 
     /**
      * The column-era 16-block chunk edge. Nothing in the world model uses it any more (cubes are
-     * {@link #CUBE_EDGE}); it survives only for code that still buckets by 16 (FastLOD L0 nodes,
-     * network keys, entity bookkeeping) until the 3B agents move those to cubes.
+     * {@link #CUBE_EDGE}); it survives only for code that still buckets by 16 (network
+     * keys, entity bookkeeping) until the 3B agents move those to cubes.
      */
     @Deprecated
     public static final int CHUNK_SIZE = 16;
@@ -39,8 +39,7 @@ public class WorldConfiguration {
     /**
      * Sentinel water level for a column that holds no standing water. {@code Integer.MIN_VALUE}: it can never be
      * a height (the world reaches y = -384, so the old -1 was a real water level), equal to the native
-     * generator's own sentinel. Stored formats map it to their own value (FastLOD i16: {@code Short.MIN_VALUE});
-     * the DaedalusTGM tile planes keep their -1 ({@code TerrainTile.NO_WATER}, tile domain only).
+     * generator's own sentinel. The DaedalusTGM tile planes keep their -1 ({@code TerrainTile.NO_WATER}, tile domain only).
      */
     public static final int NO_WATER = Integer.MIN_VALUE;
 

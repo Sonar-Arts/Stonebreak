@@ -13,7 +13,6 @@ import org.slf4j.LoggerFactory;
 import com.openmason.engine.rendering.lighting.MasonLights;
 import com.openmason.engine.settings.Setting;
 import com.openmason.engine.settings.SettingsStore;
-import com.openmason.engine.voxel.lighting.VertexLightSampler;
 import com.stonebreak.ui.crosshair.CrosshairSettings.CrosshairStyle;
 import com.stonebreak.world.fastlod.FastLodQuality;
 import com.stonebreak.world.operations.WorldConfiguration;
@@ -158,7 +157,7 @@ public class Settings {
             .range(MIN_VERTICAL_RENDER_DISTANCE, MAX_VERTICAL_RENDER_DISTANCE).step(VERTICAL_RENDER_DISTANCE_STEP));
     private final Setting<Boolean> lodEnabled =
         store.add(bool("lodEnabled", WorldConfiguration.DEFAULT_LOD_ENABLED));
-    /** FastLOD fidelity preset name ({@link FastLodQuality}). */
+    /** Far-terrain fidelity preset name ({@link FastLodQuality}). */
     private final Setting<String> lodQuality = store.add(choice("lodQuality", FastLodQuality.DEFAULT.name(),
         Arrays.stream(FastLodQuality.values()).map(Enum::name).toList()).ignoringCase());
 
@@ -219,9 +218,6 @@ public class Settings {
     public static Settings getInstance() {
         if (instance == null) {
             instance = new Settings();
-            // Smooth lighting is baked by the engine's mesh sampler; built chunks keep theirs until rebuilt
-            // (SettingsEffects).
-            instance.smoothLightingEnabled.onChange(VertexLightSampler::setSmoothLightingEnabled);
             instance.load(SETTINGS_FILE);
             // Masonry (engine) reads the player's UI scale through this seam, never Settings.
             com.openmason.engine.ui.masonry.MasonryEnvironment.installUiScale(instance::getUiScale);
@@ -581,7 +577,7 @@ public class Settings {
         lodEnabled.set(value);
     }
 
-    /** FastLOD fidelity preset; unknown names fall back to the default (MEDIUM). */
+    /** Far-terrain fidelity preset; unknown names fall back to the default (MEDIUM). */
     public void setLodQuality(String quality) {
         lodQuality.set(quality);
     }

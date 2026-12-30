@@ -65,7 +65,7 @@ class StairStateTest {
         assertEquals(0.75f, mapped[1], EPS);
     }
 
-    /** JOML rotateY in cell space, matching StampRotator. */
+    /** JOML rotateY in cell space, matching BlockStamps.turned. */
     private static float[] rotateCell(float x, float z, int turns) {
         float u = x - 0.5f;
         float v = z - 0.5f;

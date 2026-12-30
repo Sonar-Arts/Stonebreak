@@ -68,7 +68,7 @@ public final class ServerLevel {
      * until {@link #promoteFromPreview} makes it the world being played.
      */
     private volatile boolean preview;
-    /** Where the client's FastLOD cache lives for this world (its save folder), or null for none. */
+    /** Where the client's far terrain lives for this world (its save folder), or null for none. */
     private String lodCachePath;
 
     private ServerLevel(long seed, World world, EntityManager entityManager,
@@ -96,7 +96,7 @@ public final class ServerLevel {
      * anchor as given (no spawn search, no pre-gen: the server streams around the camera the moment
      * it reports in). The local player of such a level is an observer: mobs neither see nor hurt it.
      *
-     * @param lodCacheDir where the client keeps its FastLOD cache for this seed (survives launches,
+     * @param lodCacheDir where the client keeps its far terrain for this seed (survives launches,
      *                    so distant terrain is instant the second time), or null for none
      */
     public static ServerLevel createEphemeral(long seed, Vector3f anchor, long timeTicks,
@@ -556,7 +556,7 @@ public final class ServerLevel {
         System.out.println("[SERVER-LEVEL] Menu preview resumed: the world is live.");
     }
 
-    /** The folder the client's FastLOD cache for this world lives in, or null for none. */
+    /** The folder the client's far terrain for this world lives in, or null for none. */
     public String lodCachePath() { return lodCachePath; }
 
     /**

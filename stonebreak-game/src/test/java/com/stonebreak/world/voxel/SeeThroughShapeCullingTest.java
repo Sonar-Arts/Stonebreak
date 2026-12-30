@@ -1,32 +1,19 @@
 package com.stonebreak.world.voxel;
 
-import com.openmason.engine.voxel.IBlockType;
-import com.openmason.engine.voxel.ILayerIndexProvider;
-import com.openmason.engine.voxel.ITextureCoordProvider;
-import com.openmason.engine.voxel.stamp.StampMeshProcessor.BlockStamp;
-import com.openmason.engine.voxel.stamp.render.StampCache;
-import com.openmason.engine.voxel.stamp.render.StampEmitter;
-import com.openmason.engine.voxel.stamp.render.StampRendererAPI;
+import com.openmason.engine.voxel.stamp.BlockStamps;
+import com.stonebreak.rendering.sbo.StampFixtures;
+import com.stonebreak.rendering.sbo.SboStamps;
+import java.util.List;
 import com.openmason.engine.voxel.world.BlockFlags;
 import com.openmason.engine.voxel.world.CendaVoxelWorld;
 import com.openmason.engine.voxel.world.CubeWorld;
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.blocks.anim.AnimatedBlockRegistry;
 import com.stonebreak.blocks.blueberrybush.BlueberryBushState.Stage;
-import com.stonebreak.blocks.registry.BlockRegistry;
-import com.stonebreak.format.sbo.SBOParseResult;
-import com.stonebreak.rendering.sbo.SBOBlockBridge;
-import com.stonebreak.rendering.sbo.SBOBlockRegistry;
-import com.stonebreak.rendering.sbo.SboBlockModels;
-import com.stonebreak.rendering.sbo.StampVariants;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -46,45 +33,17 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  */
 class SeeThroughShapeCullingTest {
 
-    /** Unit UVs and layer 0: only geometry and culling are checked (no GL). */
-    private static final class Textures implements ITextureCoordProvider, ILayerIndexProvider {
-        @Override
-        public float[] getBlockFaceUVs(IBlockType blockType, int face) {
-            return new float[]{0f, 0f, 1f, 1f};
-        }
-
-        @Override
-        public int getBlockFaceLayer(IBlockType blockType, int face) {
-            return 0;
-        }
-    }
-
     private static final int[][] ABOVE = {{0, 1, 0}};
     private static final int[][] ALL_SIDES = {{0, 1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}};
 
-    private static StampCache cache;
+    private static BlockStamps stamps;
     private static Boolean[] cubeOverride;
     private static int nextModel = 1;
 
     @BeforeAll
     static void buildStamps() {
-        SBOBlockRegistry registry = new SBOBlockRegistry();
-        assumeTrue(registry.scanAndLoad() > 0, "no SBO blocks on the classpath");
-        BlockRegistry.getInstance().loadFrom(registry);
-        SBOBlockBridge bridge = new SBOBlockBridge();
-        bridge.initialize(registry);
-        Map<BlockType, SBOParseResult> stamped = new LinkedHashMap<>();
-        for (BlockType type : BlockType.values()) {
-            if (bridge.isSBOBlock(type) && !AnimatedBlockRegistry.isAnimatedType(type)) {
-                stamped.put(type, bridge.getSBODefinition(type));
-            }
-        }
-        StampRendererAPI api = new StampRendererAPI();
-        Textures textures = new Textures();
-        assertTrue(api.initialize(SboBlockModels.of(stamped), textures, textures) > 0);
-        cache = api.getStampCache();
-        StampVariants.registerAll(cache, stamped.keySet());
-        cubeOverride = CubeRenderAssets.cubeOverride(new SboCubeFaces(new StampEmitter(cache, (b, x, y, z, f, c) -> true)));
+        stamps = SboStamps.of(StampFixtures.shipped(), StampFixtures.ONE_LAYER);
+        cubeOverride = CubeRenderAssets.cubeOverride(new SboCubeFaces(stamps));
     }
 
     /** A client-like world: the stamp cube verdicts, one empty cube at the origin. */
@@ -96,21 +55,21 @@ class SeeThroughShapeCullingTest {
         return w;
     }
 
-    /** Defines {@code stamp}'s model quads as {@link CubeRenderAssets} does; returns the model id. */
-    private static int define(CubeWorld w, BlockType type, BlockStamp stamp) {
-        assertNotNull(stamp, type + " has a stamp");
+    /** Defines the model of {@code type} in {@code state} as {@link CubeRenderAssets} does; returns the model id. */
+    private static int define(CubeWorld w, BlockType type, String state) {
+        int stamp = stamps.find(type.getId(), state);
+        assertTrue(stamp != BlockStamps.NONE, type + " has a stamp for " + state);
         int model = nextModel++;
-        w.defineModel(model, CubeRenderAssets.quads(stamp, type, false));
+        assertEquals(List.of(), stamps.bind(w, List.of(new BlockStamps.Binding(stamp, model, CubeRenderAssets.look(type, null), -1, -1, 0))));
         return model;
     }
 
     /** Binds the bush as {@code CubeRenderAssets.install} does: the default model, then each stage on STATE. */
     private static void bindBush(CubeWorld w) {
         BlockType bush = BlockType.BLUEBERRY_BUSH;
-        w.bindBlockModel(bush.getId(), -1, 0, define(w, bush, cache.get(bush)));
+        w.bindBlockModel(bush.getId(), -1, 0, define(w, bush, null));
         for (Stage stage : Stage.values()) {
-            BlockStamp variant = cache.get(bush, stage.sboStateName());
-            w.bindBlockModel(bush.getId(), VoxelLayers.STATE, stateId(stage), define(w, bush, variant));
+            w.bindBlockModel(bush.getId(), VoxelLayers.STATE, stateId(stage), define(w, bush, stage.sboStateName()));
         }
     }
 
@@ -182,7 +141,7 @@ class SeeThroughShapeCullingTest {
         // Control: the one-way shape rule still culls under a non-transparent shape whose model fills the plane.
         try (CubeWorld w = world()) {
             w.bindBlockModel(BlockType.OAK_STAIRS.getId(), -1, 0,
-                define(w, BlockType.OAK_STAIRS, cache.get(BlockType.OAK_STAIRS)));
+                define(w, BlockType.OAK_STAIRS, null));
             assertEquals(5, groundFacesWith(w, BlockType.STONE, BlockType.OAK_STAIRS, 0, ABOVE),
                 "a stair's full bottom covers the stone top");
         }

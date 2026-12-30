@@ -20,7 +20,6 @@ public final class DebugFormat {
     public static String shortCategoryName(GpuMemoryTracker.Category c) {
         return switch (c) {
             case CHUNK_MESH      -> "Chunk Meshes";
-            case BUFFER_POOL_IDLE-> "Idle Pool";
             case TEXTURE_ATLAS   -> "Tex Atlas";
             case ENTITY_MESH     -> "Entity Meshes";
             case PLAYER_GEOMETRY -> "Player Geom";

@@ -4,7 +4,6 @@ import com.openmason.engine.format.mesh.ParsedFaceMapping;
 import com.openmason.engine.format.mesh.ParsedMaterialData;
 import com.openmason.engine.format.omo.OMOReader;
 import com.stonebreak.format.sbo.SBOParseResult;
-import com.openmason.engine.voxel.stamp.render.StampFaceConventions;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.rendering.sbo.SBOBlockBridge;
 import org.lwjgl.BufferUtils;
@@ -25,6 +24,10 @@ import java.util.Map;
  * test's reference: never edit it.
  */
 final class FrozenBlockTextureArray {
+
+    /** The cube face id of each side (OMO 1.10). */
+    private static final int[] SIDE_FACE_IDS = {4, 5, 0, 1, 3, 2};
+    private static final String[] SIDE_NAMES = {"top", "bottom", "north", "south", "east", "west"};
 
     private static final Logger logger = LoggerFactory.getLogger(FrozenBlockTextureArray.class);
 
@@ -223,8 +226,7 @@ final class FrozenBlockTextureArray {
         }
 
         for (int mmsFace = 0; mmsFace < 6; mmsFace++) {
-            String faceName = StampFaceConventions.mmsToAtlasName(mmsFace);
-            int gmrFaceId = StampFaceConventions.atlasNameToGmr(faceName);
+            int gmrFaceId = SIDE_FACE_IDS[mmsFace];
             BufferedImage faceTexture = null;
             if (gmrFaceId >= 0) {
                 Integer materialId = faceToMaterialId.get(gmrFaceId);
@@ -290,8 +292,7 @@ final class FrozenBlockTextureArray {
         }
 
         for (int mmsFace = 0; mmsFace < 6; mmsFace++) {
-            String faceName = StampFaceConventions.mmsToAtlasName(mmsFace);
-            int gmrFaceId = StampFaceConventions.atlasNameToGmr(faceName);
+            int gmrFaceId = SIDE_FACE_IDS[mmsFace];
             BufferedImage faceTexture = null;
             if (gmrFaceId >= 0) {
                 Integer materialId = faceToMaterialId.get(gmrFaceId);

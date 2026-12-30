@@ -7,7 +7,7 @@
  * routing surface, outlets = sub-sea cells), steepest-descent D8 receivers, runoff-weighted flow accumulation, river
  * cells (accumulation >= threshold), the monotone river water surface and channel widths / depths, lake shore
  * distances. The region stores its own cells plus a HALO; a column reads only the region that owns its cell, so tiles,
- * aprons and FastLOD point samples run one per-column function on the same data and agree exactly. Region results do
+ * aprons and far point samples run one per-column function on the same data and agree exactly. Region results do
  * not depend on any other region or on build order; adjacent regions agree on their shared halo cells whenever every
  * drainage path involved stays inside both windows (the margin; counted by the region's certificate).
  *
@@ -69,7 +69,7 @@ void hydroApplyColumn(Generator& g, int64_t x, int64_t z, int32_t& h, int32_t& w
 /* sbw_sample_columns' scope (api.cpp, HYDRO HOOK): coarse requests - stride >= HYDRO_FAR_STRIDE (far LOD views, world
  * maps, distillation windows) and single-column previews (count 1, stride > 1: the terrain mapper) - read the pointwise
  * column and the sea-only lattice (sea vs lake), not the full lattice: a full region per far sample would cost
- * 50-200x the column itself; strides above HYDRO_SEA_MAX_STRIDE read the pure shape. Rivers (a few blocks wide) are invisible at those strides; FastLOD (strides <= 16) and
+ * 50-200x the column itself; strides above HYDRO_SEA_MAX_STRIDE read the pure shape. Rivers (a few blocks wide) are invisible at those strides; far samples (strides <= 16) and
  * every tile keep the fine lattice, so they agree exactly. */
 constexpr int32_t HYDRO_FAR_STRIDE = 64;
 /* Coarser still (samples farther apart than this: statistical far-field scans, sparse distillation windows) read the

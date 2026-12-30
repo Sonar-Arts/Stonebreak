@@ -2,7 +2,6 @@ package com.stonebreak.blocks;
 
 import com.openmason.engine.format.mesh.ParsedMaterialData;
 import com.stonebreak.format.sbo.SBOFormat;
-import com.openmason.engine.voxel.RenderLayer;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

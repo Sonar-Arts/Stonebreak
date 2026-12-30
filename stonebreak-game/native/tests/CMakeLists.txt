@@ -62,6 +62,13 @@ target_link_libraries(worldgen_kelp_test PRIVATE stonebreak_worldgen_obj stonebr
 target_compile_options(worldgen_kelp_test PRIVATE $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-ffp-contract=off>)
 add_test(NAME worldgen_kelp COMMAND worldgen_kelp_test)
 
+# The far terrain's surface (cv_generator.lod_surface): trees against the recorded Java ones, columns against the samplers.
+add_executable(worldgen_lod_surface_test lod_surface_test.cpp)
+target_link_libraries(worldgen_lod_surface_test PRIVATE stonebreak_worldgen_obj stonebreak_warnings Threads::Threads)
+target_compile_options(worldgen_lod_surface_test PRIVATE $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-ffp-contract=off>)
+target_compile_definitions(worldgen_lod_surface_test PRIVATE LOD_TREES_GOLDEN="${CMAKE_CURRENT_SOURCE_DIR}/golden/lod_trees.txt")
+add_test(NAME worldgen_lod_surface COMMAND worldgen_lod_surface_test)
+
 add_executable(worldgen_shade_test shade_test.cpp)
 target_link_libraries(worldgen_shade_test PRIVATE stonebreak_worldgen_obj stonebreak_warnings Threads::Threads)
 target_compile_options(worldgen_shade_test PRIVATE $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-ffp-contract=off>)

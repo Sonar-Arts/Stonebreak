@@ -3,7 +3,7 @@ package com.stonebreak.rendering.textures;
 import com.openmason.engine.format.mesh.ParsedFaceMapping;
 import com.openmason.engine.format.mesh.ParsedMaterialData;
 import com.openmason.engine.format.omo.OMOReader;
-import com.openmason.engine.voxel.stamp.render.StampFaceConventions;
+import com.openmason.engine.voxel.stamp.BlockStamps;
 import com.openmason.engine.voxel.tiles.BlockTiles;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.format.sbo.SBOParseResult;
@@ -131,14 +131,18 @@ public class BlockTextureArray {
 
         int[] sides = new int[6];
         for (int side = 0; side < 6; side++) {
-            int faceId = StampFaceConventions.atlasNameToGmr(StampFaceConventions.mmsToAtlasName(side));
-            int image = images.getOrDefault(materialOf.get(faceId), defaultImage);
+            int image = images.getOrDefault(materialOf.get(BlockStamps.cubeFace(side)), defaultImage);
             sides[side] = image == BlockTiles.NONE ? BlockTiles.NONE : tiles.layer(image);
         }
         tiles.faces(block.getId(), state, sides);
     }
 
     // ---- lookups: any thread -------------------------------------------------------------------------------------------
+
+    /** The engine's table of them, which the block stamps and display meshes read. */
+    public BlockTiles tiles() {
+        return tiles;
+    }
 
     /** Number of layers in the array. */
     public int getLayerCount() {

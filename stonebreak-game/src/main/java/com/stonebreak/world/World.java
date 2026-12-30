@@ -15,7 +15,7 @@ import com.stonebreak.blocks.waterSystem.WorldFlowWorld;
 import com.stonebreak.core.Game;
 import com.stonebreak.world.chunk.ChunkWaterLayer;
 import com.stonebreak.world.chunk.Cube;
-import com.stonebreak.world.fastlod.FastLodManager;
+import com.stonebreak.world.fastlod.OctreeLod;
 import com.stonebreak.world.generation.ClimateLayout;
 import com.stonebreak.world.generation.HeightCurveVersion;
 import com.stonebreak.world.generation.NativeCubeGenerator.TerrainScalePreset;
@@ -181,7 +181,8 @@ public class World {
     // How thick the Shade's night fog is, 0..1, for the creatures that hunt in it. The server level
     // binds its clock; none (0) until then, so unbound worlds have no fog-born spawns.
     private volatile java.util.function.DoubleSupplier nightFogSource;
-    private final FastLodLifecycle fastLod;
+    /** The far terrain of a rendered world, made by its renderer; null before that and once closed. */
+    private volatile OctreeLod octreeLod;
 
     // Event listeners (Phase 3 API).
     private volatile java.util.function.Consumer<CubePos> localCubeListener;
@@ -313,7 +314,7 @@ public class World {
 
     /**
      * A client render-view world: REMOTE stream (cubes arrive from the server, 3B-N), no simulation, no
-     * persistence. Its {@link #terrain()} (native generator, same seed) only serves FastLOD and queries.
+     * persistence. Its {@link #terrain()} (native generator, same seed) only serves the far terrain and queries.
      */
     public static World createClientView(WorldConfiguration config, long seed, TerrainGeneratorType generatorType) {
         return createClientView(config, seed, generatorType, TerrainScalePreset.ONE_TO_FOUR);
@@ -469,7 +470,6 @@ public class World {
             new com.stonebreak.world.growth.WorldSaplingWorld(this));
         this.cactusContact = new com.stonebreak.blocks.cactus.CactusContactSystem(this);
         this.spikeContact = new com.stonebreak.blocks.palisade.SpikeContactSystem(this);
-        this.fastLod = new FastLodLifecycle(config, this::terrain);
         LOGGER.info("World created: mode={} seed={} generator={} scale={} climate={} store={}", mode, seed,
             this.generatorType, this.terrainScale, this.climateLayout, storeDir);
     }
@@ -917,11 +917,9 @@ public class World {
 
     // ===== update entry points ==================================================================================
 
-    /** Legacy rendered update: the client tick for render-only worlds, the sim for authoritative ones. */
+    /** Legacy rendered update: the sim of an authoritative world. A render-only one has none. */
     public void update(com.stonebreak.rendering.Renderer renderer) {
-        if (isRenderOnly()) {
-            updateClient(renderer);
-        } else {
+        if (!isRenderOnly()) {
             updateSimulation(Game.getDeltaTime());
         }
     }
@@ -967,17 +965,6 @@ public class World {
      */
     public void updateStreaming() {
         tickStream();
-    }
-
-    /**
-     * Render-only client update off the main thread: only the FastLOD ring tick now (streaming, meshing and
-     * unloading are native and ticked on the main thread by {@link #updateMainThread()}).
-     */
-    public void updateClient(com.stonebreak.rendering.Renderer renderer) {
-        var lodPlayer = Game.getPlayer();
-        if (lodPlayer != null) {
-            fastLod.updateRing(lodPlayer.getPosition());
-        }
     }
 
     /**
@@ -1633,7 +1620,7 @@ public class World {
         if (p != null) p.blockShapesReloaded();
         if (isRenderOnly()) {
             rebuildAllLoadedChunks();
-            if (layersMoved) fastLod.shutdownInline(); // the next frame creates it again
+            if (layersMoved) attachOctreeLod(null); // the next frame creates it again
         }
     }
 
@@ -1881,12 +1868,17 @@ public class World {
         return config;
     }
 
-    public void ensureFastLodManager(com.stonebreak.rendering.textures.BlockTextureArray textureArray) {
-        fastLod.ensure(textureArray);
+    /** The far terrain of this rendered world, or null. */
+    public OctreeLod octreeLod() {
+        return octreeLod;
     }
 
-    public FastLodManager getFastLodManager() {
-        return fastLod.get();
+    /** Hands over the far terrain, which closes with this world; the one before is closed now. Null: none. */
+    public void attachOctreeLod(OctreeLod lod) {
+        OctreeLod old = octreeLod;
+        octreeLod = lod;
+        if (old != null && old != lod) old.close();
+        if (cleanedUp && lod != null) lod.close();
     }
 
     /** Stream: meshes waiting for the hand-out budget (debug). */
@@ -1914,9 +1906,9 @@ public class World {
 
     // ===== lifecycle ============================================================================================
 
-    /** World switch on the main thread: closes the FastLOD cache (its SQLite files would stay locked). */
+    /** World switch on the main thread: closes the far terrain, which holds files of the world's folder. */
     public void clearWorldData() {
-        fastLod.shutdownInline();
+        attachOctreeLod(null);
         spawnPosition.set(0, 100, 0);
     }
 
@@ -1941,7 +1933,7 @@ public class World {
                 physics = null;
             }
         }
-        fastLod.shutdownDeferred();
+        attachOctreeLod(null);
         try {
             if (stream != null) {
                 if (store != null) {
@@ -1975,9 +1967,8 @@ public class World {
         cubes.clear();
         readyColumns.clear();
         voxels.close();
-        // Last: the native generator. Its own gate refuses new queries and waits for the ones in flight (FastLOD
-        // workers abandoned by an executor that did not stop in time, the weather relief thread, debug and spawn
-        // queries) before freeing it, so no thread can run on a destroyed generator. Taken under the build lock so a
+        // Last: the native generator. Its own gate refuses new queries and waits for the ones in flight (the
+        // weather relief thread, debug and spawn queries) before freeing it, so no thread can run on a destroyed generator. Taken under the build lock so a
         // terrain() racing this cleanup is either closed here or refuses (cleanedUp is already set).
         NativeTerrain t;
         boolean borrowed;

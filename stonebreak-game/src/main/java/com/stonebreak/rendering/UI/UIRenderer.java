@@ -2,7 +2,6 @@ package com.stonebreak.rendering.UI;
 
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.ui.chat.ChatSystem;
-import com.openmason.engine.rendering.blockdisplay.BlockDisplayMeshes;
 import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.stonebreak.ui.crosshair.CrosshairSettings;
 import com.stonebreak.rendering.UI.menus.BlockIconRenderer;
@@ -22,17 +21,10 @@ public class UIRenderer {
     /**
      * Initializes the block icon renderer with the necessary dependencies.
      * This should be called after the main renderer and block renderer have been set up.
-     * @param displayMeshes Builds the icons' block cube meshes
      */
-    public void initializeBlockIconRenderer(BlockDisplayMeshes displayMeshes,
-                                            com.stonebreak.rendering.textures.BlockTextureArray blockTextureArray,
+    public void initializeBlockIconRenderer(com.stonebreak.rendering.textures.BlockTextureArray blockTextureArray,
                                             com.stonebreak.rendering.sbo.SBOHandMeshRegistry sboHandMeshRegistry) {
-        this.blockIconRenderer = new BlockIconRenderer(displayMeshes, blockTextureArray, sboHandMeshRegistry);
-    }
-
-    /** Hot reload: block icons follow the reloaded blocks. */
-    public void blocksReloaded() {
-        if (blockIconRenderer != null) blockIconRenderer.blocksReloaded();
+        this.blockIconRenderer = new BlockIconRenderer(blockTextureArray, sboHandMeshRegistry);
     }
 
     // ===== Chat Rendering Delegation =====

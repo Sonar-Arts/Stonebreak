@@ -159,9 +159,17 @@ def cpu_seconds(pid):
         return 0.0, 0.0
 
 
+def process_name(pid):
+    """What runs as `pid`; a shell whose command line only mentions the game is not the game. "java" where /proc is missing."""
+    try:
+        return Path(f"/proc/{pid}/comm").read_text().strip()
+    except OSError:
+        return "" if Path("/proc/self/comm").exists() else "java"
+
+
 def refuse_if_busy():
     r = subprocess.run(["pgrep", "-fa", "com.stonebreak.core.Main"], capture_output=True, text=True)
-    if any("java" in l for l in r.stdout.splitlines()):
+    if any(process_name(l.split()[0]) == "java" for l in r.stdout.splitlines()):
         die("the game is running: close it first (two games share the GPU and ruin both numbers)")
 
 

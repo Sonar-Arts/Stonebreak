@@ -220,7 +220,7 @@ struct CarveTile {
     }
 };
 
-/* L1 surface: the carved surface of a column cube (small; FastLOD keeps many). */
+/* L1 surface: the carved surface of a column cube (small). */
 struct CarvedTile {
     int32_t carvedH[COLS]{};  /* one past the highest solid block (river voids and water excluded) */
     uint8_t carved[COLS]{};   /* carvedH < raw height */
@@ -513,6 +513,12 @@ public:
 
     const Config cfg;
     cv_generator table{};
+    /* Who answers lod_surface for cells of at least minCell blocks (sbw_lod_coarse); set before the far terrain asks. */
+    struct LodCoarse {
+        int32_t minCell = 0;
+        const cv_generator* generator = nullptr;
+    };
+    LodCoarse lodCoarse[2];
     uint64_t serial = 0; /* distinguishes generators in thread-local memos (addresses get reused) */
 
     /* noise */
@@ -582,7 +588,7 @@ public:
      * the enumeration order) */
     std::shared_ptr<const FeatureTile> features(int64_t cx, int64_t cz);
     void gatherFeatures(int64_t x0, int64_t z0, int64_t x1, int64_t z1, FeatureSet& out);
-    /* tree probe of one column (FastLOD + population share it); returns kind or -1 */
+    /* tree probe of one column (far samples + population share it); returns kind or -1 */
     int treeAt(int64_t x, int64_t z, uint16_t surfaceBlock, int biome, int& trunk);
     /* the pre-ABI-5 rule (biome base rate x forest lattice); treeAt uses it where a column carries no vegetation */
     int treeAtRule(int64_t x, int64_t z, uint16_t surfaceBlock, int biome, int& trunk);
@@ -737,5 +743,13 @@ void standardShapeProbes(const Generator& g, const int64_t* xs, const int64_t* z
 /* the pointwise lake rule's continent threshold: a sub-sea column with land >= it is a lake (shape 3: the fitted
  * lakeLand, shapes 1-2: PIT_LAND 0.999) */
 double standardLakeLand(const Generator& g);
+
+/* lod_surface.cpp: cv_generator.lod_surface (throws when a profile is unavailable), and one tree as boxes: the count. */
+int32_t lodSurface(Generator& g, int64_t x0, int64_t z0, int32_t cells, int32_t cell, uint32_t flags, int32_t distance, cv_lod_column* out,
+                   cv_lod_box* boxes, int32_t boxCap);
+int32_t lodTree(const Config& c, int kind, int trunk, int width, bool fullCrown, int x, int z, int64_t wx, int64_t wz, int base, cv_lod_box* out,
+                int32_t cap);
+/* The distance given to the lod_surface call this thread is in, or -1. */
+int32_t currentLodDistance();
 
 } // namespace sbw

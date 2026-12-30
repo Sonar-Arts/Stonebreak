@@ -1,18 +1,15 @@
 package com.stonebreak.world.voxel;
 
-import com.openmason.engine.voxel.stamp.StampMeshProcessor;
-import com.openmason.engine.voxel.stamp.StampMeshProcessor.BlockStamp;
-import com.openmason.engine.voxel.stamp.render.StampCache;
+import com.openmason.engine.voxel.stamp.BlockStamps;
+import com.openmason.engine.voxel.stamp.BlockStamps.Look;
 import com.openmason.engine.voxel.world.CubeWorld;
 import com.openmason.engine.voxel.world.CubeWorld.ModelQuad;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.multipart.MultipartRegistry;
 import com.stonebreak.blocks.multipart.MultipartShape;
-import com.stonebreak.format.sbo.SBOParser;
 import com.stonebreak.gameplay.MultipartData;
 import org.junit.jupiter.api.Test;
 
-import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -21,15 +18,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The shipped seaweed and kelp SBOs as the world draws it: which piece a cell shows and the sway marks. */
 class WaterPlantMeshTest {
-
-    private static StampCache bake(BlockType plant, String sbo) throws Exception {
-        StampCache cache = new StampCache();
-        assertTrue(new StampMeshProcessor().process(plant,
-                com.stonebreak.rendering.sbo.SboBlockModels.of(
-                        new SBOParser().parse(Path.of("src/main/resources/sbo/blocks/" + sbo))),
-                (block, face) -> new float[]{0f, 0f, 1f, 1f}, (block, face) -> face, cache));
-        return cache;
-    }
 
     private static String piece(BlockType plant, boolean above, boolean below) {
         MultipartShape shape = MultipartRegistry.of(plant);
@@ -73,11 +61,13 @@ class WaterPlantMeshTest {
     }
 
     private static void assertMarksHold(BlockType plant, String sbo) throws Exception {
-        BlockStamp stamp = bake(plant, sbo).get(plant);
-        List<ModelQuad> plain = CubeRenderAssets.quads(stamp, plant, false);
+        BlockStamps stamps = com.stonebreak.rendering.sbo.StampFixtures.bake(plant, sbo);
+        int stamp = stamps.find(plant.getId(), null);
+        Look look = CubeRenderAssets.look(plant, null);
+        List<ModelQuad> plain = stamps.quads(stamp, look);
         assertTrue(!plain.isEmpty());
         for (PlantSway.Bend bend : PlantSway.Bend.values()) {
-            List<ModelQuad> marked = PlantSway.mark(plain, bend);
+            List<ModelQuad> marked = stamps.quads(stamp, new Look(look.rules(), look.flags(), 1f, PlantSway.shift(bend)));
             for (int q = 0; q < plain.size(); q++) {
                 assertEquals(CubeWorld.CULL_NEVER, marked.get(q).cullFace());
                 for (int c = 0; c < 4; c++) {

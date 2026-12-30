@@ -1,4 +1,4 @@
-/* SBW ABI 3 exports: config, the cv_generator table and the FastLOD samplers (worldgen.h). */
+/* SBW ABI 3 exports: config, the cv_generator table and the far samplers (worldgen.h). */
 #include "decide.hpp"
 #include "rocks.hpp"
 #include "hydro.hpp" /* HYDRO HOOK */
@@ -112,6 +112,11 @@ int32_t thunkPopulate(void* user, const cv_gen_api* api, cv_world* world, int64_
         const int32_t r = static_cast<Generator*>(user)->populate(api, world, cx, cy, cz);
         return r < 0 ? r : 0;
     });
+}
+
+int32_t thunkLodSurface(void* user, int64_t x0, int64_t z0, int32_t cells, int32_t cell, uint32_t flags, int32_t distance, cv_lod_column* out,
+                        cv_lod_box* boxes, int32_t boxCap) {
+    return guarded([&] { return lodSurface(*static_cast<Generator*>(user), x0, z0, cells, cell, flags, distance, out, boxes, boxCap); });
 }
 
 /* SwampPoolGenerator.probePoolDepth with a chosen surface oracle (carved or raw heights) */
@@ -275,6 +280,7 @@ const cv_generator* sbw_cv_generator_create(const sbw_gen_config* in) {
         g->table.column_surface = thunkColumnSurface;
         g->table.generate_cube = thunkGenerate;
         g->table.populate = thunkPopulate;
+        g->table.lod_surface = thunkLodSurface;
         {
             std::lock_guard<std::mutex> lock(liveMutex());
             liveGenerators()[&g->table] = LiveGenerator{g, 0, false};
@@ -520,6 +526,21 @@ int32_t sbw_probe_cell_trees(const cv_generator* gp, int64_t x0, int64_t z0, int
         return n <= outCap ? n : CV_NEED(n);
     });
 }
+
+int32_t sbw_lod_coarse(const cv_generator* gp, int32_t minCell, const cv_generator* coarse) {
+    Lease lease(gp);
+    Generator* g = lease.get();
+    if (g == nullptr) return -1;
+    for (Generator::LodCoarse& c : g->lodCoarse) {
+        if (c.generator != nullptr && c.minCell != minCell) continue;
+        c = Generator::LodCoarse{minCell, coarse};
+        return 0;
+    }
+    setError("sbw_lod_coarse: both places are taken");
+    return -1;
+}
+
+int32_t sbw_lod_distance(void) { return sbw::currentLodDistance(); }
 
 int32_t sbw_preview_column(const cv_generator* gp, int64_t x, int64_t z, int32_t hydro, int32_t* outInts,
                            float* outFields) {

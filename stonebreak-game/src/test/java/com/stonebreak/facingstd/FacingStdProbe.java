@@ -1,5 +1,7 @@
 package com.stonebreak.facingstd;
 
+import com.openmason.engine.voxel.stamp.BlockStamps;
+import com.stonebreak.rendering.sbo.SboStamps;
 import com.openmason.engine.entity.model.EntityAsset;
 import com.openmason.engine.entity.model.EntityGeometry;
 import com.openmason.engine.format.oma.OMAReader;
@@ -9,14 +11,6 @@ import com.openmason.engine.rendering.model.draw.ModelPoseSolver;
 import com.openmason.engine.rig.JointPalette;
 import com.openmason.engine.rig.RigModel;
 import com.openmason.engine.rig.Skin;
-import com.openmason.engine.voxel.IBlockType;
-import com.openmason.engine.voxel.ILayerIndexProvider;
-import com.openmason.engine.voxel.ITextureCoordProvider;
-import com.openmason.engine.voxel.stamp.StampMeshProcessor.BlockStamp;
-import com.openmason.engine.voxel.stamp.StampMeshProcessor.FaceStamp;
-import com.openmason.engine.voxel.stamp.StampRotator;
-import com.openmason.engine.voxel.stamp.render.StampCache;
-import com.openmason.engine.voxel.stamp.render.StampRendererAPI;
 import com.openmason.engine.entity.model.EntityModelLoader;
 import com.openmason.engine.format.omo.OMOReader;
 import com.stonebreak.blocks.BlockFacing;
@@ -35,7 +29,6 @@ import com.stonebreak.mobs.entities.EntityType;
 import com.stonebreak.mobs.sbe.SbeEntityRegistry;
 import com.stonebreak.rendering.sbo.SBOBlockBridge;
 import com.stonebreak.rendering.sbo.SBOBlockRegistry;
-import com.stonebreak.rendering.sbo.SboBlockModels;
 import com.stonebreak.rendering.sbo.StampVariants;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -135,57 +128,37 @@ final class FacingStdProbe {
     // ---- stamped blocks ------------------------------------------------------------------------------------
 
     /**
-     * The game's texture-array path ({@code TextureArrayAdapter} over {@code BlockTextureArray}) with SBO MATERIAL IDS
+     * The game's texture-array path ({@code BlockTextureArray}) with SBO MATERIAL IDS
      * standing in for layers: every face spans the unit square, a flush face takes the material of the cube face-id
-     * its SIDE names (engine {@code StampFaceConventions}; a state's
+     * its SIDE names ({@code mbs_cube_face}; a state's
      * own mapping first, then the base model's), an interior face the material of its own authored face id. So a
      * capture tracks which material lands where, exactly as the game resolves it.
      */
-    private static final class Textures implements ITextureCoordProvider, ILayerIndexProvider {
-        private static final float[] UNIT = {0f, 0f, 1f, 1f};
+    private static final class Textures {
         private final Map<Integer, SBOParseResult> byId = new java.util.HashMap<>();
 
         Textures(Map<BlockType, SBOParseResult> stamped) {
             stamped.forEach((t, sbo) -> byId.put(t.getId(), sbo));
         }
 
-        @Override
-        public float[] getBlockFaceUVs(IBlockType blockType, int face) {
-            return UNIT;
-        }
-
-        @Override
-        public int getBlockFaceLayer(IBlockType blockType, int face) {
-            SBOParseResult sbo = byId.get(blockType.getId());
-            return sbo == null ? -1 : material(sbo.faceMappings(), sideFaceId(face), -1);
-        }
-
-        @Override
-        public int getBlockFaceLayer(IBlockType blockType, String stateName, int face) {
-            SBOParseResult sbo = byId.get(blockType.getId());
+        int side(BlockType type, String stateName, int side) {
+            SBOParseResult sbo = byId.get(type.getId());
             var state = sbo == null || stateName == null ? null : sbo.stateOmoData().get(stateName);
-            int base = getBlockFaceLayer(blockType, face);
-            return state == null ? base : material(state.faceMappings(), sideFaceId(face), base);
+            int faceId = BlockStamps.cubeFace(side);
+            int base = sbo == null ? -1 : material(sbo.faceMappings(), faceId, -1);
+            return state == null ? base : material(state.faceMappings(), faceId, base);
         }
 
-        @Override
-        public float getBlockFaceLayerForAuthoredFace(IBlockType blockType, String stateName, int authoredFaceId,
-                                                      int mmsFace) {
-            SBOParseResult sbo = byId.get(blockType.getId());
-            if (sbo != null) {
-                var state = stateName == null ? null : sbo.stateOmoData().get(stateName);
-                List<com.openmason.engine.format.mesh.ParsedFaceMapping> mappings =
-                        state != null ? state.faceMappings() : sbo.faceMappings();
-                int m = material(mappings, authoredFaceId, Integer.MIN_VALUE);
-                if (m != Integer.MIN_VALUE) return m;
-            }
-            return getBlockFaceLayer(blockType, stateName, mmsFace);
-        }
-
-        /** The cube face id the engine's convention gives a world side (MMS face). */
-        private static int sideFaceId(int mmsFace) {
-            return com.openmason.engine.voxel.stamp.render.StampFaceConventions.atlasNameToGmr(
-                    com.openmason.engine.voxel.stamp.render.StampFaceConventions.mmsToAtlasName(mmsFace));
+        BlockStamps.FaceLayers layers(BlockType type, String stateName) {
+            SBOParseResult sbo = byId.get(type.getId());
+            var state = sbo == null || stateName == null ? null : sbo.stateOmoData().get(stateName);
+            List<com.openmason.engine.format.mesh.ParsedFaceMapping> mappings =
+                    state != null ? state.faceMappings() : sbo == null ? null : sbo.faceMappings();
+            int[] sides = new int[6];
+            for (int side = 0; side < 6; side++) sides[side] = side(type, stateName, side);
+            if (mappings == null) return new BlockStamps.FaceLayers(sides);
+            return new BlockStamps.FaceLayers(sides, mappings.stream().mapToInt(m -> m.faceId()).toArray(),
+                    mappings.stream().mapToInt(m -> m.materialId()).toArray());
         }
 
         /** The LAST mapping of a face wins, as in {@code BlockTextureArray}. */
@@ -199,7 +172,7 @@ final class FacingStdProbe {
         }
     }
 
-    private static StampCache cacheFor(BlockType... types) {
+    private static BlockStamps stampsFor(BlockType... types) {
         SBOBlockRegistry registry = new SBOBlockRegistry();
         registry.scanAndLoad();
         BlockRegistry.getInstance().loadFrom(registry);
@@ -207,17 +180,18 @@ final class FacingStdProbe {
         bridge.initialize(registry);
         Map<BlockType, SBOParseResult> stamped = new LinkedHashMap<>();
         for (BlockType t : types) stamped.put(t, bridge.getSBODefinition(t));
-        StampCache cache = rawCache(stamped);
-        StampVariants.registerAll(cache, stamped.keySet());
-        return cache;
+        BlockStamps stamps = rawStamps(stamped);
+        StampVariants.registerAll(stamps, stamped.keySet());
+        return stamps;
     }
 
     /** Stamps of the given SBOs as authored (no derived variants registered). */
-    static StampCache rawCache(Map<BlockType, SBOParseResult> stamped) {
-        StampRendererAPI api = new StampRendererAPI();
+    static BlockStamps rawStamps(Map<BlockType, SBOParseResult> stamped) {
+        BlockStamps stamps = new BlockStamps();
         Textures tx = new Textures(stamped);
-        api.initialize(SboBlockModels.of(stamped), tx, tx);
-        return api.getStampCache();
+        stamped.forEach((type, sbo) -> SboStamps.bake(stamps, type, sbo,
+                (s, mesh, t, state) -> s.bake(mesh, tx.layers(t, state))));
+        return stamps;
     }
 
     /** An SBO from a test resource (the frozen pre-standard copies under facing-std/old/). */
@@ -263,13 +237,13 @@ final class FacingStdProbe {
     record Wall(List<String> triangles, List<String> boxes) {
     }
 
-    static Wall wall(MultipartShape shape, Map<String, BlockStamp> variants, int turns, int layout) {
+    static Wall wall(MultipartShape shape, BlockStamps stamps, int turns, int layout) {
         int mask = shape.evaluate(layout(layout), 0, 0, 0, turns);
         List<String> tris = new ArrayList<>();
         for (int p = 0; p < shape.parts().size(); p++) {
             if ((mask & shape.partCare(p)) != shape.partWant(p)) continue;
-            BlockStamp stamp = variants.get(shape.parts().get(p).state());
-            if (stamp != null) tris.addAll(triangles(StampRotator.rotateY(stamp, turns)));
+            int stamp = stamps.find(BlockType.PALISADE.getId(), shape.parts().get(p).state());
+            if (stamp != BlockStamps.NONE) tris.addAll(triangles(stamps, stamps.turned(stamp, turns)));
         }
         tris.sort(null);
         float[] boxes = shape.boxes(mask, turns);
@@ -287,23 +261,22 @@ final class FacingStdProbe {
         SBOParseResult sbo = oldSbo("SB_Palisade");
         MultipartShape shape = new MultipartShape(BlockType.PALISADE,
                 com.stonebreak.gameplay.SboGameplay.of(sbo.manifest()).multipart(), t -> false, t -> List.of());
-        Map<String, BlockStamp> variants = rawCache(Map.of(BlockType.PALISADE, sbo)).variants(BlockType.PALISADE);
+        BlockStamps stamps = rawStamps(Map.of(BlockType.PALISADE, sbo));
         Map<String, Wall> out = new TreeMap<>();
         for (Facing f : Facing.values()) {
-            for (int layout : LAYOUTS) out.put(f.name() + "/" + layout, wall(shape, variants, oldTurns(f), layout));
+            for (int layout : LAYOUTS) out.put(f.name() + "/" + layout, wall(shape, stamps, oldTurns(f), layout));
         }
         return out;
     }
 
     /** The spiked wall as the game draws it now: shipped SBO, the game's own turn ({@code BlockFacing}). */
     static Map<String, Wall> newPalisade() {
-        StampCache cache = cacheFor(BlockType.PALISADE);
+        BlockStamps stamps = stampsFor(BlockType.PALISADE);
         MultipartShape shape = MultipartRegistry.of(BlockType.PALISADE);
-        Map<String, BlockStamp> variants = cache.variants(BlockType.PALISADE);
         Map<String, Wall> out = new TreeMap<>();
         for (Facing f : Facing.values()) {
             int turns = BlockFacing.quarterTurns(BlockType.PALISADE, PalisadeState.stateStringFor(f));
-            for (int layout : LAYOUTS) out.put(f.name() + "/" + layout, wall(shape, variants, turns, layout));
+            for (int layout : LAYOUTS) out.put(f.name() + "/" + layout, wall(shape, stamps, turns, layout));
         }
         return out;
     }
@@ -311,15 +284,14 @@ final class FacingStdProbe {
     /** Stalagmites as the OLD game drew them: each size's old stamp, flipped for hanging, old turns. */
     static Map<String, List<String>> oldStalagmite() throws Exception {
         BlockType type = BlockType.LIMESTONE_STALAGMITE;
-        StampCache cache = rawCache(Map.of(type, oldSbo("SB_Limestone_Stalagmite")));
+        BlockStamps stamps = rawStamps(Map.of(type, oldSbo("SB_Limestone_Stalagmite")));
         Map<String, List<String>> out = new TreeMap<>();
         for (int size = 1; size <= Stalagmite.MAX_SIZE; size++) {
-            BlockStamp upright = cache.get(type, new StalagmiteState(size, false, null).sboStateName());
-            if (upright == null) upright = cache.get(type);
+            int upright = stamps.get(type.getId(), new StalagmiteState(size, false, null).sboStateName());
             for (boolean hang : new boolean[]{false, true}) {
-                BlockStamp base = hang ? StampRotator.flipY(upright) : upright;
+                int base = hang ? stamps.flipped(upright) : upright;
                 for (Facing f : Facing.values()) {
-                    out.put(size + (hang ? "h" : "u") + "/" + f.name(), triangles(StampRotator.rotateY(base, oldTurns(f))));
+                    out.put(size + (hang ? "h" : "u") + "/" + f.name(), triangles(stamps, stamps.turned(base, oldTurns(f))));
                 }
             }
         }
@@ -329,14 +301,14 @@ final class FacingStdProbe {
     /** Stalagmites as the game draws them now: the variants the game registers under each state string. */
     static Map<String, List<String>> newStalagmite() {
         BlockType type = BlockType.LIMESTONE_STALAGMITE;
-        StampCache cache = cacheFor(type);
+        BlockStamps stamps = stampsFor(type);
         Map<String, List<String>> out = new TreeMap<>();
         for (int size = 1; size <= Stalagmite.MAX_SIZE; size++) {
             for (boolean hang : new boolean[]{false, true}) {
                 for (Facing f : Facing.values()) {
                     String key = BlockRenderState.meshVariantKey(new StalagmiteState(size, hang, f).toStateString());
-                    BlockStamp s = cache.get(type, key);
-                    out.put(size + (hang ? "h" : "u") + "/" + f.name(), s == null ? List.of("MISSING") : triangles(s));
+                    int s = stamps.get(type.getId(), key);
+                    out.put(size + (hang ? "h" : "u") + "/" + f.name(), s == BlockStamps.NONE ? List.of("MISSING") : triangles(stamps, s));
                 }
             }
         }
@@ -371,17 +343,14 @@ final class FacingStdProbe {
 
     /**
      * Every drawn triangle of a block's stamps - the default and each SBO state - turned {@code turns} quarter turns
-     * like a facing cell is ({@code StampRotator}), with the game's material resolution ({@link Textures}).
+     * like a facing cell is, with the game's material resolution ({@link Textures}).
      */
     static Map<String, List<String>> drawn(BlockType type, SBOParseResult sbo, int turns) {
-        StampCache cache = rawCache(Map.of(type, sbo));
+        BlockStamps stamps = rawStamps(Map.of(type, sbo));
         Map<String, List<String>> out = new java.util.TreeMap<>();
-        out.put("default", triangles(com.openmason.engine.voxel.stamp.StampRotator.rotateY(cache.get(type), turns)));
+        out.put("default", triangles(stamps, stamps.turned(stamps.find(type.getId(), null), turns)));
         for (String name : stateNames(sbo)) {
-            var stamp = cache.get(type, name);
-            if (stamp != null) {
-                out.put(name, triangles(com.openmason.engine.voxel.stamp.StampRotator.rotateY(stamp, turns)));
-            }
+            out.put(name, triangles(stamps, stamps.turned(stamps.get(type.getId(), name), turns)));
         }
         return out;
     }
@@ -405,8 +374,8 @@ final class FacingStdProbe {
         for (String state : states) {
             StringBuilder sb = new StringBuilder();
             for (int mms = 0; mms < 6; mms++) {
-                sb.append(com.openmason.engine.voxel.stamp.render.StampFaceConventions.mmsToAtlasName(mms)).append('=')
-                        .append(tx.getBlockFaceLayer(type, state, mms)).append(' ');
+                sb.append(List.of("top", "bottom", "north", "south", "east", "west").get(mms)).append('=')
+                        .append(tx.side(type, state, mms)).append(' ');
             }
             out.put(state == null ? "default" : state, sb.toString().trim());
         }
@@ -414,111 +383,21 @@ final class FacingStdProbe {
     }
 
     /** Every drawn triangle (position + uv + layer per corner), each from its smallest corner, sorted. */
-    static List<String> triangles(BlockStamp s) {
-        List<FaceStamp> all = new ArrayList<>(List.of(s.faces()));
-        if (s.interior() != null) all.addAll(List.of(s.interior()));
-        if (s.protruding() != null) for (FaceStamp[] row : s.protruding()) if (row != null) all.addAll(List.of(row));
+    static List<String> triangles(BlockStamps stamps, int stamp) {
+        float[] p = stamps.geometry(stamp).vertices(); // nine floats each: position, normal, uv, layer
         List<String> out = new ArrayList<>();
-        for (FaceStamp f : all) {
-            if (f == null || f.vertexCount() == 0) continue;
-            float[] p = f.positions();
-            float[] uv = f.atlasUVs();
-            float[] layer = f.layers();
-            for (int t = 0; t + 2 < f.vertexCount(); t += 3) {
-                String[] v = new String[3];
-                for (int k = 0; k < 3; k++) {
-                    int i = t + k;
-                    v[k] = n(p[i * 3]) + "," + n(p[i * 3 + 1]) + "," + n(p[i * 3 + 2])
-                            + "|" + (uv != null && uv.length >= i * 2 + 2 ? n(uv[i * 2]) + "," + n(uv[i * 2 + 1]) : "")
-                            + "|" + (layer != null && layer.length > i ? n(layer[i]) : "");
-                }
-                int min = 0;
-                for (int k = 1; k < 3; k++) if (v[k].compareTo(v[min]) < 0) min = k;
-                out.add(v[min] + " " + v[(min + 1) % 3] + " " + v[(min + 2) % 3]);
+        for (int t = 0; t < p.length; t += 27) {
+            String[] v = new String[3];
+            for (int k = 0; k < 3; k++) {
+                int i = t + k * 9;
+                v[k] = n(p[i]) + "," + n(p[i + 1]) + "," + n(p[i + 2]) + "|" + n(p[i + 6]) + "," + n(p[i + 7])
+                        + "|" + n(p[i + 8]);
             }
+            int min = 0;
+            for (int k = 1; k < 3; k++) if (v[k].compareTo(v[min]) < 0) min = k;
+            out.add(v[min] + " " + v[(min + 1) % 3] + " " + v[(min + 2) % 3]);
         }
         out.sort(null);
-        return out;
-    }
-
-    /** Spiked wall: 4 facings x a set of neighbour layouts -> drawn triangles, collision boxes, mask. */
-    static Map<String, Object> palisade() {
-        StampCache cache = cacheFor(BlockType.PALISADE);
-        MultipartShape shape = MultipartRegistry.of(BlockType.PALISADE);
-        Map<String, BlockStamp> variants = cache.variants(BlockType.PALISADE);
-        int[][] around = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}, {1, -1}, {1, 1}, {-1, 1}, {-1, -1}};
-        int[] layouts = {0, 0b1, 0b10, 0b100, 0b1000, 0b101, 0b1010, 0b11, 0b110, 0b1111, 0b10000, 0b100000,
-                0b11110000, 0b10001, 0b100010, 0b11111111};
-        Map<String, Object> out = new TreeMap<>();
-        for (Facing f : Facing.values()) {
-            String raw = PalisadeState.stateStringFor(f);
-            int turns = BlockFacing.quarterTurns(BlockType.PALISADE, raw);
-            for (int layout : layouts) {
-                MultipartShape.Neighbours n = (x, y, z) -> {
-                    if (y != 0) return BlockType.AIR;
-                    for (int i = 0; i < around.length; i++) {
-                        if ((layout >> i & 1) != 0 && x == around[i][0] && z == around[i][1]) return BlockType.PALISADE;
-                    }
-                    return BlockType.AIR;
-                };
-                int mask = shape.evaluate(n, 0, 0, 0, turns);
-                List<String> tris = new ArrayList<>();
-                for (int p = 0; p < shape.parts().size(); p++) {
-                    if ((mask & shape.partCare(p)) != shape.partWant(p)) continue;
-                    BlockStamp stamp = variants.get(shape.parts().get(p).state());
-                    if (stamp == null) continue;
-                    tris.addAll(triangles(StampRotator.rotateY(stamp, turns)));
-                }
-                tris.sort(null);
-                float[] boxes = shape.boxes(mask, turns);
-                List<String> bs = new ArrayList<>();
-                for (int b = 0; b + 5 < boxes.length; b += 6) {
-                    bs.add(n(boxes[b]) + " " + n(boxes[b + 1]) + " " + n(boxes[b + 2]) + " "
-                            + n(boxes[b + 3]) + " " + n(boxes[b + 4]) + " " + n(boxes[b + 5]));
-                }
-                bs.sort(null);
-                Map<String, Object> e = new TreeMap<>();
-                e.put("triangles", hash(tris));
-                e.put("boxes", bs);
-                out.put("palisade/" + f.name() + "/" + Integer.toBinaryString(layout), e);
-            }
-        }
-        return out;
-    }
-
-    /** Stalagmites: size x hanging x facing -> drawn triangles. */
-    static Map<String, Object> stalagmite() {
-        BlockType type = BlockType.LIMESTONE_STALAGMITE;
-        StampCache cache = cacheFor(type);
-        Map<String, Object> out = new TreeMap<>();
-        for (int size = 1; size <= Stalagmite.MAX_SIZE; size++) {
-            for (boolean hang : new boolean[]{false, true}) {
-                for (Facing f : Facing.values()) {
-                    String key = BlockRenderState.meshVariantKey(new StalagmiteState(size, hang, f).toStateString());
-                    BlockStamp s = cache.get(type, key);
-                    out.put("stalagmite/" + size + (hang ? "h" : "u") + "/" + f.name(),
-                            s == null ? "MISSING" : hash(triangles(s)));
-                }
-            }
-        }
-        return out;
-    }
-
-    /** Furnace: every model of it, as drawn in a cell whose stamp key is {@code key(variant)}. */
-    static Map<String, Object> furnace(java.util.function.UnaryOperator<String> key) {
-        BlockType type = BlockType.FURNACE;
-        StampCache cache = cacheFor(type);
-        Map<String, Object> out = new TreeMap<>();
-        List<String> variants = new ArrayList<>();
-        variants.add(null);
-        for (String k : cache.variants(type).keySet()) {
-            if (k != null && k.indexOf('^') < 0) variants.add(k);
-        }
-        for (String v : variants) {
-            String k = key == null ? v : key.apply(v);
-            BlockStamp s = k == null ? cache.get(type) : cache.get(type, k);
-            out.put("furnace/" + (v == null ? "default" : v), s == null ? List.of("MISSING") : triangles(s));
-        }
         return out;
     }
 

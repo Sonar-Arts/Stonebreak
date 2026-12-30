@@ -23,7 +23,7 @@ public final class WorldLifecycle {
      * The one way out of a world to the main menu (issue #368): Pause → Quit to menu, a host
      * quit, kick or timeout, a failed client-world build and leaving character creation all
      * come here. Resets the world first (held stacks back to the player while the session
-     * can still ship them, client world + GPU meshes + shadow entities freed, FastLOD store
+     * can still ship them, client world + GPU meshes + shadow entities freed, far terrain
      * closed, world name cleared), then ends the session and shows the menu.
      */
     public void leaveToMenu() {

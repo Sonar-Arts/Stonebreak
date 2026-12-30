@@ -17,7 +17,7 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * Guards the world size / saved-cube count walk and the byte formatting shown on the card.
  *
- * <p>The size has to be the whole directory, not just the chunk files: the fastlod cache can
+ * <p>The size has to be the whole directory, not just the chunk files: the far terrain can
  * outweigh the saved chunks, and a number that quietly omits it would tell a player their
  * 1 GB world is 80 MB.
  */
@@ -60,12 +60,12 @@ class WorldStatsServiceTest {
         Files.write(world.resolve("world.json"), new byte[100]);
         Files.createDirectories(world.resolve("chunks/r.0.0"));
         Files.write(world.resolve("chunks/r.0.0/c.0.0.sbc"), new byte[1000]);
-        Files.createDirectories(world.resolve("fastlod"));
-        Files.write(world.resolve("fastlod/cache.sqlite"), new byte[4000]);
+        Files.createDirectories(world.resolve("lod"));
+        Files.write(world.resolve("lod/lod.meta"), new byte[4000]);
 
         WorldStatsService.Stats stats = await("My World");
         assertNotNull(stats, "stats never arrived");
-        assertEquals(5100L, stats.bytes(), "the fastlod cache counts toward a world's size");
+        assertEquals(5100L, stats.bytes(), "the far terrain counts toward a world's size");
     }
 
     @Test

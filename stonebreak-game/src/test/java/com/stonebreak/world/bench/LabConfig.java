@@ -10,7 +10,7 @@ import java.nio.file.Path;
  * <ul>
  *   <li>{@code lab.tier} — side of the measured chunk square: 1, 3, 8 or 16
  *       (chunks {@code [0,tier)²}, so 8 is exactly one 8×8 region and 16 is
- *       four regions / one FastLOD region)</li>
+ *       four regions)</li>
  *   <li>{@code lab.label} — ledger file name for this iteration (e.g. {@code baseline},
  *       {@code compact16})</li>
  *   <li>{@code lab.seed} — world seed (default {@value #DEFAULT_SEED})</li>

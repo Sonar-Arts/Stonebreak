@@ -22,7 +22,7 @@ import java.util.function.Supplier;
  * <p>Closing it withdraws every request still in flight: the service drops them if it has not
  * started them, and their waiters get {@link TileRequestCancelledException}.
  *
- * <p>Work that can wait (FastLOD's distant rings) runs under {@link #deferred}, which asks for
+ * <p>Work that can wait (the far terrain) runs under {@link #deferred}, which asks for
  * its tiles at a less urgent priority. When urgent work later lands on a tile still queued that
  * way, the cache asks again at the urgent priority — the service moves the queued job up — so a
  * chunk the player needs never waits behind the horizon.
@@ -40,8 +40,10 @@ public class DiffusionTileCache implements TerrainTileSource, AutoCloseable {
     /** A tile request and the most urgent priority it has been asked for at. */
     private record Pending(CompletableFuture<TerrainTile> future, int priority) {}
 
-    /** Priority the current thread's work asked for; see {@link #deferred}. */
-    private static final ThreadLocal<Integer> DEFERRED_PRIORITY = new ThreadLocal<>();
+    /** How the current thread's work asks for tiles ({@link #deferred}): how urgent, and until when it waits. */
+    private record Deferral(int priority, CompletableFuture<?> until) {}
+
+    private static final ThreadLocal<Deferral> DEFERRAL = new ThreadLocal<>();
 
     private final TileFetcher fetcher;
     private final long seed;
@@ -117,7 +119,12 @@ public class DiffusionTileCache implements TerrainTileSource, AutoCloseable {
     @Override
     public TerrainTile getTile(int worldX, int worldZ) {
         try {
-            return getTileAsync(worldX, worldZ).join();
+            CompletableFuture<TerrainTile> tile = getTileAsync(worldX, worldZ);
+            Deferral d = DEFERRAL.get();
+            if (d != null && d.until() != null && !tile.isDone()) {
+                CompletableFuture.anyOf(tile, d.until()).join();
+            }
+            return tile.join();
         } catch (CompletionException e) {
             Throwable cause = e.getCause();
             if (cause instanceof RuntimeException re) {
@@ -159,22 +166,27 @@ public class DiffusionTileCache implements TerrainTileSource, AutoCloseable {
      * sooner than a cache's own priority. For work that can wait behind chunk generation.
      */
     public static <T> T deferred(int priority, Supplier<T> work) {
-        Integer outer = DEFERRED_PRIORITY.get();
-        DEFERRED_PRIORITY.set(priority);
+        return deferred(priority, null, work);
+    }
+
+    /** ... giving up its wait for a tile when {@code until} (nullable) fails, with that failure. The tile still comes. */
+    static <T> T deferred(int priority, CompletableFuture<?> until, Supplier<T> work) {
+        Deferral outer = DEFERRAL.get();
+        DEFERRAL.set(new Deferral(priority, until));
         try {
             return work.get();
         } finally {
             if (outer == null) {
-                DEFERRED_PRIORITY.remove();
+                DEFERRAL.remove();
             } else {
-                DEFERRED_PRIORITY.set(outer);
+                DEFERRAL.set(outer);
             }
         }
     }
 
     private int effectivePriority() {
-        Integer deferred = DEFERRED_PRIORITY.get();
-        return deferred == null ? priority : Math.max(priority, deferred);
+        Deferral d = DEFERRAL.get();
+        return d == null ? priority : Math.max(priority, d.priority());
     }
 
     /**
@@ -223,7 +235,7 @@ public class DiffusionTileCache implements TerrainTileSource, AutoCloseable {
 
     /**
      * Resizes the cache (2026-11-20): the tiles a sweep over the area its users cover needs at once. Below that an LRU
-     * misses on nearly every request (FastLOD's ring sweeps round the player nearest-first, cube generation spirals):
+     * misses on nearly every request (the far terrain sweeps round the player nearest-first, cube generation spirals):
      * a 64-tile lod-1 cache under an Ultra ring re-read ~100 tiles per second from the disk tile cache, ~190 MB/s of
      * fresh tile arrays. Shrinking evicts the least recent tiles on the next insertion.
      */
@@ -235,7 +247,7 @@ public class DiffusionTileCache implements TerrainTileSource, AutoCloseable {
      * Lets the cache grow by itself, up to {@code limit} tiles (0 = fixed size): a request for a tile it evicted
      * recently (it remembers twice its size of evicted keys) means the working set is larger than the cache, so it
      * grows by {@link #GROW_STEP}. Measured 2026-11-20: a ring-sized lod-1 cache still re-read every tile ~19 times
-     * when FastLOD's nearest-first sweep and cube generation interleaved; with room for the real working set every
+     * when the far terrain's nearest-first sweep and cube generation interleaved; with room for the real working set every
      * tile was read once.
      */
     public void setGrowLimit(int limit) {

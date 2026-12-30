@@ -48,7 +48,7 @@ class EntityPreviewProviderTest {
         Vector3f expected = referenceView.transformPosition(new Vector3f(0f, 1f, 0f));
 
         // A world session snapped the origin to a far grid cell (camera at ±100k).
-        RenderOrigin.update(100_000.7f, -100_000.7f);
+        RenderOrigin.update(100_000.7, 0.0, -100_000.7);
         try {
             Matrix4f view = EntityPreviewProvider.orbit(params(0.3f, 0.2f), false, BOUNDS, 0f, 1f).view();
             // The model matrix exactly as SbePoseSolver.baseMatrix builds it at the preview's anchor.

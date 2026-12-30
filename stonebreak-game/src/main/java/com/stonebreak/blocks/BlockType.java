@@ -2,8 +2,6 @@ package com.stonebreak.blocks;
 
 import com.stonebreak.gameplay.SboGameplay;
 import com.stonebreak.format.sbo.SBOFormat;
-import com.openmason.engine.voxel.RenderLayer;
-import com.openmason.engine.voxel.IBlockType;
 import com.stonebreak.blocks.registry.BlockRegistry;
 import com.stonebreak.items.Item;
 import com.stonebreak.items.ItemCategory;
@@ -34,7 +32,7 @@ import java.util.Map;
  * <p>API mirrors {@link Enum}: {@link #values()}, {@link #valueOf(String)},
  * {@link #name()} all behave as the original enum did.
  */
-public final class BlockType implements Item, IBlockType {
+public final class BlockType implements Item {
 
     // ----- Registry storage. Initialized FIRST so the static initializer
     //       blocks below can populate them. ---------------------------------
@@ -352,7 +350,6 @@ public final class BlockType implements Item, IBlockType {
         return breakable;
     }
 
-    @Override
     public boolean isAir() {
         return this == AIR;
     }

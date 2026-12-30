@@ -3,10 +3,7 @@ package com.stonebreak.config;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.openmason.engine.format.omui.UiValue;
-import com.openmason.engine.voxel.lighting.VertexLightSampler;
 import com.stonebreak.ui.runtime.contracts.SettingsContract;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -37,18 +34,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SettingsParityTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
-
-    private boolean smoothLighting;
-
-    @BeforeEach
-    void rememberTheSampler() {
-        smoothLighting = VertexLightSampler.isSmoothLightingEnabled(); // the old setter reaches it from any instance
-    }
-
-    @AfterEach
-    void restoreTheSampler() {
-        VertexLightSampler.setSmoothLightingEnabled(smoothLighting);
-    }
 
     private static String written(FrozenSettings old) throws Exception {
         return MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(old.toJson());

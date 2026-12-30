@@ -2,7 +2,7 @@ package com.stonebreak.rendering.gameWorld.fastlod;
 
 import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.openmason.engine.rendering.shaders.ShaderResourceLoader;
-import com.openmason.engine.voxel.mms.mmsCore.MmsQuadCodec;
+import com.openmason.engine.voxel.terrain.MasonTerrain;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.joml.Vector3f;
@@ -99,7 +99,7 @@ public final class LodDepthPass {
             }
             p.setUniform("modelMatrix", new Matrix4f());
             p.setUniform("block_sampler", 1);
-            p.setUniform("u_quads", MmsQuadCodec.QUAD_TEXTURE_UNIT);
+            p.setUniform("u_quads", MasonTerrain.QUAD_TEXTURE_UNIT);
             p.setUniform("u_transformUVsForItem", false);
             p.setUniform("u_cullBackQuads", false);
             depth = p;

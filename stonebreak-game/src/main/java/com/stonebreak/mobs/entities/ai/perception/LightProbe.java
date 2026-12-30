@@ -1,7 +1,7 @@
 package com.stonebreak.mobs.entities.ai.perception;
 
 import com.stonebreak.world.World;
-import com.stonebreak.world.lighting.WorldLightingContext;
+import com.stonebreak.world.lighting.SkyProbe;
 import org.joml.Vector3dc;
 
 /**
@@ -27,10 +27,7 @@ public interface LightProbe {
         if (world == null) {
             return 1f;
         }
-        int x = (int) Math.floor(position.x());
-        int z = (int) Math.floor(position.z());
-        int column = new WorldLightingContext(world).getColumnHeight(x, z);
-        boolean covered = column >= 0 && column > (int) Math.floor(position.y()) + 1;
+        boolean covered = SkyProbe.covered(world, position.x(), position.y() + 1, position.z());
         return covered ? Math.min(COVERED_LIGHT, world.getDaylight()) : world.getDaylight();
     };
 }

@@ -4,7 +4,7 @@
  * distilled surface channels feeding the sea-floor / land-surface / boulder / vegetation passes). Checks:
  *   - shape 0 (unset) == shape 1: the field is backward compatible (saved Standard worlds keep their terrain);
  *   - shape 2 differs from shape 1 and stays inside the column; sbw_standard_shape_max() reports it;
- *   - FastLOD's strided point samples (no tile) equal the tiles: height, water, biome, and the trees the pointwise
+ *   - the far terrain's strided point samples (no tile) equal the tiles: height, water, biome, and the trees the pointwise
  *     vegetation channels give;
  *   - the channels: dry land carries them, sea and lake columns do not (no data -> the biome rules); rock exposure
  *     rises with slope;

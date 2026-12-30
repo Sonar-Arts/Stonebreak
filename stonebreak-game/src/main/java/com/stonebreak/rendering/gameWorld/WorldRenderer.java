@@ -43,7 +43,6 @@ import com.stonebreak.rendering.gameWorld.weather.PrecipitationFx;
 import com.stonebreak.rendering.gameWorld.weather.PrecipitationRenderer;
 import com.stonebreak.rendering.gameWorld.weather.WeatherEffects;
 import com.stonebreak.world.weather.ClientWeather;
-import com.stonebreak.rendering.gameWorld.fastlod.FastLodRenderPass;
 import com.stonebreak.world.World;
 
 /**
@@ -90,8 +89,6 @@ public class WorldRenderer {
     private final com.stonebreak.rendering.gameWorld.shadow.TorchShadowRenderer torchShadowRenderer;
     private final com.stonebreak.rendering.lighting.TorchIndirectLighting torchIndirectLighting =
             new com.stonebreak.rendering.lighting.TorchIndirectLighting();
-    private final FastLodRenderPass lodRenderPass;
-    private static final boolean OCTREE_ONLY = Boolean.getBoolean("stonebreak.octreeLod.noFallback");
     /**
      * Dev cost probe of the world shader's per-pixel terms ({@code -Dstonebreak.debugShade=<mask>}): 1 = no cloud
      * shadow, 2 = no sun cascades, 4 = no torch lights, 8 = texture only. Wrong pictures on purpose; 0 = normal.
@@ -101,10 +98,6 @@ public class WorldRenderer {
             new com.stonebreak.rendering.gameWorld.fastlod.LodDepthPass();
     private final com.stonebreak.rendering.gameWorld.fastlod.OctreeLodRenderer octreeLodRenderer =
             new com.stonebreak.rendering.gameWorld.fastlod.OctreeLodRenderer(lodDepthPass);
-    // Shared region arenas for FastLOD nodes (multidraw batching); created
-    // lazily on the GL thread once region rendering is known to be enabled.
-    private com.stonebreak.rendering.gameWorld.fastlod.FastLodRegionBatcher lodRegionBatcher;
-    private final ChunkFrustumCuller frustumCuller = new ChunkFrustumCuller();
     private final com.stonebreak.rendering.models.entities.FishingLineRenderer fishingLineRenderer;
     private final WorldDebugDraw debugDraw;
     /** Open Mason FX (Stonebreak#436): simulation, ambient FX and the particle draw around the water pass. */
@@ -125,7 +118,6 @@ public class WorldRenderer {
     private final int[] viewport = new int[4];
     /** Render-space camera clip matrix of this frame. */
     private final Matrix4f cameraViewProj = new Matrix4f();
-    private final List<com.stonebreak.rendering.gameWorld.water.WaterRenderer.LodWaterNode> reusableLodWater = new ArrayList<>();
     
     /**
      * Creates a WorldRenderer with the required dependencies.
@@ -161,7 +153,6 @@ public class WorldRenderer {
         }
         this.torchShadowRenderer = new com.stonebreak.rendering.gameWorld.shadow.TorchShadowRenderer(blockTextureArray,
                 shadowCasters);
-        this.lodRenderPass = new FastLodRenderPass(lodDepthPass);
         this.fishingLineRenderer = new com.stonebreak.rendering.models.entities.FishingLineRenderer(shaderProgram, projectionMatrix);
         this.waterRenderer = new com.stonebreak.rendering.gameWorld.water.WaterRenderer();
         this.waterRenderer.setOctreeLod(octreeLodRenderer);
@@ -433,7 +424,7 @@ public class WorldRenderer {
         resolveLight();
 
         // Cube terrain: this world's stream events feed the terrain pass (idempotent attach), which closes
-        // the last frame before this one's first draws. The FastLOD handover
+        // the last frame before this one's first draws. The handover
         // hides detail cubes of non-READY columns whenever the LOD is there to cover them.
         com.stonebreak.rendering.gameWorld.regions.CubeTerrain.attach(world);
         if (NearTerrain.isEnabled()) {
@@ -621,33 +612,13 @@ public class WorldRenderer {
 
     private void drawLod() {
         shaderProgram.bind();
-        // Render distant-terrain LOD between detail opaque and SBO; shares shader/atlas state.
-        // frustumCuller was updated for this frame's camera by the terrain pass —
-        // the LOD pass reuses those planes, so keep this call after it. Surviving nodes'
-        // water sheets are collected for the dedicated water pass below.
-        frame.world.ensureFastLodManager(blockTextureArray);
-        int lodPlayerCx = (int) Math.floor(frame.player.getPosition().x / WorldConfiguration.CHUNK_SIZE);
-        int lodPlayerCz = (int) Math.floor(frame.player.getPosition().z / WorldConfiguration.CHUNK_SIZE);
-        reusableLodWater.clear();
-        if (lodRegionBatcher == null
-                && NearTerrain.isEnabled()) {
-            lodRegionBatcher = new com.stonebreak.rendering.gameWorld.fastlod.FastLodRegionBatcher();
-        }
-        if (lodRegionBatcher != null) lodRegionBatcher.begin();
-        // Octree LOD (cv_lod): ticked here on the owner thread after the stream tick; FastLOD then draws only
-        // the FALLBACK footprints it hands back, the octree nodes draw right after.
+        // Far terrain between the detail and the entities, with the same shader; its water waits for the water pass.
+        // Ticked here on the owner thread, after the stream.
         org.joml.Vector3d lodEye = frame.player.getCamera().getPosition();
         Perf.begin("lod.tick");
-        octreeLodRenderer.update(frame.world, frame.world.getFastLodManager(), lodEye.x, lodEye.y, lodEye.z);
+        octreeLodRenderer.update(frame.world, lodEye.x, lodEye.y, lodEye.z);
         Perf.end("lod.tick");
-        // Dev: -Dstonebreak.octreeLod.noFallback=true hides FastLOD (octree nodes + detail only, smoke checks).
         lodDepthPass.setCamera(projectionMatrix, frame.player.getViewMatrix());
-        Perf.begin("lod.fallback");
-        if (!OCTREE_ONLY) {
-            lodRenderPass.render(shaderProgram, frame.world.getFastLodManager(), lodPlayerCx, lodPlayerCz,
-                    frustumCuller, this::lodColumnCovered, lodRegionBatcher, reusableLodWater, octreeLodRenderer.octree());
-        }
-        Perf.end("lod.fallback");
         Perf.begin("lod.octree");
         octreeLodRenderer.drawTerrain(shaderProgram, cameraViewProj);
         Perf.end("lod.octree");
@@ -708,7 +679,7 @@ public class WorldRenderer {
                 // Waves + flow scroll; also the LOD sea-sheet drift.
                 com.stonebreak.config.Settings.getInstance().getWaterShaderEnabled(),
                 frame.air.skyColor(), frame.air.clearSkyColor(), frame.fogColor, frame.fogStart, frame.fogEnd,
-                frame.cameraUnderwater, reusableLodWater, lodRegionBatcher, cloudRenderer.uniforms(),
+                frame.cameraUnderwater, cloudRenderer.uniforms(),
                 cloudRenderer, precipitationFog);
     }
 
@@ -850,7 +821,7 @@ public class WorldRenderer {
     }
 
     /**
-     * Whether detail cubes of non-READY columns stay hidden this frame: only while the FastLOD ring is on
+     * Whether detail cubes of non-READY columns stay hidden this frame: only while the far terrain is there
      * to draw those columns instead ({@code -Dstonebreak.lodHandover=off} always draws every resident cube).
      */
     private static boolean lodHandoverActive(World world) {
@@ -859,12 +830,7 @@ public class WorldRenderer {
         }
         com.stonebreak.config.Settings settings = com.stonebreak.config.Settings.getInstance();
         return world.isRenderOnly() && settings.getLodEnabled() && settings.getLodDistance() > 0
-                && world.getFastLodManager() != null;
-    }
-
-    /** FastLOD node test: the native detail of this 16-block LOD column is drawn (its cube column READY). */
-    private boolean lodColumnCovered(int chunkX16, int chunkZ16) {
-        return NearTerrain.isEnabled() && NearTerrain.getInstance().cubes().isReady(chunkX16 >> 1, chunkZ16 >> 1);
+                && world.octreeLod() != null;
     }
 
     /**
@@ -872,7 +838,6 @@ public class WorldRenderer {
      * walk of the visibility graph from the camera cube.
      */
     private void cullCubes(World world, Player player) {
-        frustumCuller.update(projectionMatrix, player.getViewMatrix());
         projectionMatrix.mul(player.getViewMatrix(), cameraViewProj);
         if (!NearTerrain.isEnabled()) {
             return;
@@ -1314,9 +1279,6 @@ public class WorldRenderer {
             waterRenderer.cleanup();
         }
         particlePass.close();
-        if (lodRegionBatcher != null) {
-            lodRegionBatcher.cleanup();
-        }
         octreeLodRenderer.cleanup();
         lodDepthPass.cleanup();
         cloudShadowCache.cleanup();

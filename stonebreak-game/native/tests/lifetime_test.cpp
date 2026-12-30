@@ -3,7 +3,7 @@
  * call with the stale handle reach freed memory. In-flight calls finish (destroy waits for them), calls that start
  * after destroy began fail with -1 and a "destroyed" message, and a second destroy is a no-op.
  *
- * Without the live-handle registry in api.cpp this test dies with SIGSEGV / heap corruption (the FastLOD workers of
+ * Without the live-handle registry in api.cpp this test dies with SIGSEGV / heap corruption (the far workers of
  * the game did exactly this at quit). */
 #include "stonebreak/worldgen.h"
 #include "cenda/voxel_world.h"

@@ -121,7 +121,7 @@ class ServerLevelPreviewTest {
         try (Stream<Path> walk = Files.walk(dir)) {
             for (Path p : walk.filter(Files::isRegularFile).toList()) {
                 String rel = dir.relativize(p).toString();
-                if (rel.startsWith("fastlod")) {
+                if (rel.startsWith("lod")) {
                     continue; // the client's LOD cache, not the world
                 }
                 try {

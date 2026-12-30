@@ -2,6 +2,8 @@ package com.stonebreak.network.server;
 
 import com.openmason.engine.net.protocol.Packet;
 import com.openmason.engine.voxel.world.CubeStream;
+import com.openmason.engine.voxel.world.LodMesh;
+import com.openmason.engine.voxel.world.LodPolicy;
 import com.openmason.engine.voxel.world.StreamCenter;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.network.client.ClientCubeStreamer;
@@ -12,6 +14,7 @@ import com.stonebreak.network.packet.world.BlockStateNamesS2C;
 import com.stonebreak.network.packet.world.CubeDataS2C;
 import com.stonebreak.network.packet.world.MultiBlockChangeS2C;
 import com.stonebreak.world.World;
+import com.stonebreak.world.fastlod.OctreeLod;
 import com.stonebreak.world.generation.NativeTerrain;
 import com.stonebreak.world.generation.TerrainGeneratorType;
 import com.stonebreak.world.operations.WorldConfiguration;
@@ -21,8 +24,11 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -398,6 +404,83 @@ class CubeStreamingIntegrationTest {
      * stream center stayed behind. Now the client asks for the top cube of each unknown column of its disc and
      * the server answers with the record; the report at y 1000 is accepted.
      */
+    /**
+     * A client of a remote server has no cube store: its far terrain is what the server sent, and everything else its own
+     * generator's. What it saw it still has in a later session, before a single cube arrives.
+     */
+    @Test
+    void theFarTerrainOfARemoteClient() throws Exception {
+        server = ServerHarness.boot(home.resolve("world"), "far-219");
+        Path lodDir = home.resolve("remote-lod");
+        LodPolicy policy = OctreeLod.policy(48, 400, 0);
+        long[] spawn;
+        try (Rig ann = new Rig(server, "Ann")) {
+            List<Rig> one = List.of(ann);
+            OctreeLod lod = OctreeLod.create(ann.world, null, lodDir);
+            ann.world.attachOctreeLod(lod);
+            Set<List<Long>> drawn = new HashSet<>();
+            OctreeLod.NodeSink sink = footprints(drawn);
+            frameUntil(one, () -> {
+                lod.tick(ann.spawnX, ann.spawnY, ann.spawnZ, policy, 0, sink);
+                return ann.world.isColumnReadyAt(ann.spawnX, ann.spawnZ) && ann.world.streamStats().workIdle() && lod.isSettled();
+            }, "the far terrain around the client's cubes");
+            assertTrue(lod.stats().gridsSampledTotal() > 0, "land the server never sent");
+            assertCovered(ann, drawn);
+            spawn = new long[] {ann.spawnX, ann.spawnY, ann.spawnZ};
+            assertTrue(lod.stats().nodesSavedTotal() > 0, "what it saw is kept");
+        }
+        assertTrue(Files.size(lodDir.resolve("explored.bin")) < 1024, "one bit per column seen");
+
+        // The next session, not a cube yet, seen from where that land is drawn at level 1 or coarser: level 0 is not kept,
+        // its cubes come from the server again.
+        World later = World.createClientView(new WorldConfiguration(VIEW_CHUNKS, 4), server.onTick(() -> server.ctx().world().getSeed()),
+            TerrainGeneratorType.STANDARD);
+        try {
+            OctreeLod lod = OctreeLod.create(later, null, lodDir);
+            later.attachOctreeLod(lod);
+            long deadline = System.nanoTime() + TIMEOUT_NS;
+            for (int i = 0; i < 3 || !lod.isSettled(); i++) {
+                lod.tick(spawn[0] + 200, spawn[1], spawn[2], policy, 0, footprints(new HashSet<>()));
+                assertTrue(System.nanoTime() < deadline, "settles without a server " + lod.stats());
+                Thread.sleep(2);
+            }
+            assertTrue(lod.stats().nodesLoadedTotal() > 0, "the nodes of the last session are drawn again " + lod.stats());
+        } finally {
+            later.cleanup();
+        }
+    }
+
+    private static OctreeLod.NodeSink footprints(Set<List<Long>> drawn) {
+        return new OctreeLod.NodeSink() {
+            @Override
+            public void show(int level, long x, long y, long z, LodMesh mesh, boolean replace, boolean snap) {
+                drawn.add(List.of((long) level, x, y, z));
+            }
+
+            @Override
+            public void hide(int level, long x, long y, long z) {
+                drawn.remove(List.of((long) level, x, y, z));
+            }
+        };
+    }
+
+    /** Every column within 350 blocks is READY or under one drawn footprint. */
+    private static void assertCovered(Rig rig, Set<List<Long>> drawn) {
+        Set<List<Long>> feet = new HashSet<>();
+        for (List<Long> n : drawn) feet.add(List.of(n.get(0), n.get(1), n.get(3)));
+        long cx0 = rig.spawnX >> 5, cz0 = rig.spawnZ >> 5;
+        for (long cx = cx0 - 10; cx <= cx0 + 10; cx++) {
+            for (long cz = cz0 - 10; cz <= cz0 + 10; cz++) {
+                if (Math.hypot(cx * 32 + 16 - rig.spawnX, cz * 32 + 16 - rig.spawnZ) > 350) continue;
+                int covers = rig.world.isColumnReady(cx, cz) ? 1 : 0;
+                for (long level = 0; level <= OctreeLod.MAX_LEVEL; level++) {
+                    if (feet.contains(List.of(level, cx >> level, cz >> level))) covers++;
+                }
+                assertEquals(1, covers, "column " + cx + ", " + cz);
+            }
+        }
+    }
+
     @Test
     void viewerAboveTheWorldStillLoadsTheSurfaceBand() throws Exception {
         server = ServerHarness.bootWithLocal(home, "above-world");

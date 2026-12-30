@@ -2,7 +2,6 @@ package com.stonebreak.mobs.goblin.camp;
 
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.world.World;
-import com.stonebreak.world.lighting.WorldLightingContext;
 import com.stonebreak.world.operations.WorldConfiguration;
 
 /**
@@ -68,7 +67,6 @@ public interface CampTerrain {
     }
 
     static CampTerrain of(World world) {
-        WorldLightingContext light = new WorldLightingContext(world);
         return new CampTerrain() {
             @Override
             public BlockType block(int x, int y, int z) {
@@ -86,7 +84,7 @@ public interface CampTerrain {
                 if (!world.isColumnReadyAt(x, z)) {
                     return NO_COLUMN;
                 }
-                return light.getColumnHeight(x, z);
+                return (int) Math.clamp(world.surfaceY(x, z), WorldConfiguration.MIN_Y, WorldConfiguration.MAX_Y);
             }
         };
     }

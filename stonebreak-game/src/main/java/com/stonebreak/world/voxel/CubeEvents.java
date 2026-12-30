@@ -79,7 +79,7 @@ public final class CubeEvents {
     }
 
     /**
-     * Column readiness for the FastLOD handover (3B-R): READY = every band cube of column cube (cx, cz) is
+     * Column readiness for the far terrain's handover (3B-R): READY = every band cube of column cube (cx, cz) is
      * installed and meshed, far LOD may stop drawing it; UNREADY = draw it again (sent the tick BEFORE the
      * detail cubes' UNLOADED events).
      */

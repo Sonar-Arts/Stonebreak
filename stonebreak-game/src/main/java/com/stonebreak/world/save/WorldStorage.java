@@ -17,7 +17,7 @@ import java.nio.file.Paths;
  * The {@value #DATA_DIR_PROPERTY} system property overrides the platform choice.
  *
  * <p>All world paths produced here are absolute, so they may be handed directly to
- * {@code SaveService} and resolved against (e.g. {@code worldDir/fastlod/cache.sqlite}).
+ * {@code SaveService} and resolved against (e.g. {@code worldDir/lod}).
  */
 public final class WorldStorage {
 
@@ -46,7 +46,7 @@ public final class WorldStorage {
     }
 
     /**
-     * The main menu showcase's folder (its FastLOD cache only — the showcase world itself is never
+     * The main menu showcase's folder (its far terrain only — the showcase world itself is never
      * saved). A sibling of {@link #worldsRoot()}, so world discovery never lists it.
      */
     public static Path menuShowcaseDir() {

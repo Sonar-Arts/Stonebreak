@@ -10,8 +10,7 @@ import java.lang.ref.Cleaner;
 /**
  * Channel construction for Standard world-generation noise: FastNoise2 (SIMD) through the Cenda
  * kernels library. Positions are raw block coordinates (frequency lives inside the node), so
- * per-point and batched sampling are bit-identical at the same coordinate - the FastLOD/chunk
- * parity requirement - and the native worldgen library reproduces the same values.
+ * per-point and batched sampling are bit-identical at the same coordinate, and the native worldgen library reproduces the same values.
  *
  * <p>Cenda is required: there is no Java noise fallback (the classic Java simplex backend was
  * retired, 2026-12-03). Building a channel without the Cenda kernels fails loudly instead of

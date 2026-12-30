@@ -1,6 +1,5 @@
 package com.stonebreak.world.fastlod;
 
-import com.openmason.engine.voxel.mms.mmsCore.MmsLodQuadCodec;
 import com.openmason.engine.voxel.world.CubeLod;
 import com.openmason.engine.voxel.world.LodMesh;
 import com.openmason.engine.voxel.world.LodPolicy;
@@ -22,15 +21,14 @@ import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
- * The game's octree LOD wiring over a real streamed world (headless): READY columns are never covered (no octree
- * node over them, no FALLBACK footprint), explored land beyond them gets octree nodes whose node-mode records stay
- * inside their node, unexplored land falls back to FastLOD, and releasing the shared cube store closes the LOD.
+ * The far terrain's wiring over a real streamed world (headless): READY columns are never covered, everything else within
+ * the radius is drawn once - explored land from its cubes, the rest from the generator - with records that stay inside their
+ * nodes, another quality samples again, and releasing the shared cube store closes the LOD.
  */
 class OctreeLodTest {
 
@@ -82,30 +80,30 @@ class OctreeLodTest {
                 }
             };
             LodPolicy policy = OctreeLod.policy(48, 600, 64);
-            deadline = System.nanoTime() + TIMEOUT_NANOS;
-            int quiet = 0;
-            while (quiet < 20) {
-                world.tickStream();
-                lod.tick(x, top, z, policy, 0, sink);
-                LodStats s = lod.stats();
-                quiet = s.idle() && lod.lastEventCount() == 0 ? quiet + 1 : 0;
-                assertTrue(System.nanoTime() < deadline, "LOD idle timeout " + s);
-                Thread.sleep(5);
-            }
-            assertFalse(drawn.isEmpty(), "octree nodes drawn around the explored area");
+            settle(world, lod, x, top, z, policy, sink);
             assertTrue(meshes[0] > 0, "non-empty node meshes");
-            assertTrue(lod.fallbackFootprints() > 0, "unexplored land falls back to FastLOD");
+            LodStats before = lod.stats();
+            assertEquals(0, before.fallbackFootprints(), "nothing is left undrawn");
+            assertTrue(before.gridsSampledTotal() > 0, "unexplored land is sampled");
+            assertEquals(0, before.gridsFailing());
 
-            // Never over READY detail: no fallback footprint and no drawn node over the viewer's READY column.
-            long cx = Math.floorDiv(x, 32), cz = Math.floorDiv(z, 32);
-            assertTrue(world.isColumnReady(cx, cz));
-            assertFalse(lod.fallbackCovers((int) (cx * 2), (int) (cz * 2)), "fallback over a READY column");
-            for (Node n : drawn) {
-                boolean over = (cx >> n.level()) == n.x() && (cz >> n.level()) == n.z();
-                assertFalse(over, "octree node " + n + " over the READY column");
+            // Each column once: READY detail, or one drawn footprint.
+            Set<List<Long>> feet = new HashSet<>();
+            for (Node n : drawn) feet.add(List.of((long) n.level(), n.x(), n.z()));
+            for (long cx = -600 >> 5; cx <= 600 >> 5; cx++) {
+                for (long cz = -600 >> 5; cz <= 600 >> 5; cz++) {
+                    if (Math.hypot(cx * 32 + 16 - x, cz * 32 + 16 - z) > 570) continue;
+                    int covers = world.isColumnReady(cx, cz) ? 1 : 0;
+                    for (long level = 0; level <= OctreeLod.MAX_LEVEL; level++) {
+                        if (feet.contains(List.of(level, cx >> level, cz >> level))) covers++;
+                    }
+                    assertEquals(1, covers, "column " + cx + ", " + cz);
+                }
             }
-            // Far, never generated land is FastLOD's.
-            assertTrue(lod.fallbackCovers(500 / 16, 0), "far unexplored column falls back");
+
+            world.getConfig().setLodQuality(FastLodQuality.ULTRA);
+            settle(world, lod, x, top, z, policy, sink);
+            assertTrue(lod.stats().gridsSampledTotal() > before.gridsSampledTotal(), "trees and caves reach further");
 
             OctreeLod.releaseStore(world.cubeStore());
             assertTrue(lod.isClosed(), "releasing the shared store closes the LOD");
@@ -117,18 +115,30 @@ class OctreeLodTest {
         }
     }
 
-    /** Every node-mode corner stays inside the node's 32^3 cells (+ the codec's plane extent). */
+    private static void settle(World world, OctreeLod lod, long x, long y, long z, LodPolicy policy, OctreeLod.NodeSink sink)
+        throws InterruptedException {
+        long deadline = System.nanoTime() + TIMEOUT_NANOS;
+        for (int quiet = 0; quiet < 20; ) {
+            world.tickStream();
+            lod.tick(x, y, z, policy, 0, sink);
+            quiet = lod.isSettled() && lod.lastEventCount() == 0 ? quiet + 1 : 0;
+            assertTrue(System.nanoTime() < deadline, "LOD idle timeout " + lod.stats());
+            Thread.sleep(5);
+        }
+    }
+
+    /** Cells stay inside the node; what is measured in blocks (trees, cave mouths) reaches out by a crown at most. */
     private static void checkRecords(LodMesh mesh) {
         ByteBuffer quads = mesh.quads().asByteBuffer().order(ByteOrder.nativeOrder());
         for (int q = 0; q < mesh.quadCount(); q++) {
-            int w0 = quads.getInt(q * MmsLodQuadCodec.QUAD_BYTES);
-            assertTrue(MmsLodQuadCodec.face(w0) <= 5, "face");
-            for (int c = 0; c < 4; c++) {
-                for (int a = 0; a < 3; a++) {
-                    int p = MmsLodQuadCodec.nodeCellPosition(quads, q, c, a);
-                    assertTrue(p >= 0 && p <= 32, "corner " + p + " outside the node (axis " + a + ")");
-                }
-            }
+            int w0 = quads.getInt(q * 16), w1 = quads.getInt(q * 16 + 4), face = w0 >>> 29;
+            boolean blocks = (w1 & 1 << 30) != 0 && quads.getInt(q * 16 + 8) == -1;
+            int at = quads.getInt(q * 16 + 12);
+            int px = blocks ? (at & 0xFFFF) - 64 : (w0 & 511) - 8, pz = blocks ? (at >>> 16) - 64 : (w0 >>> 9 & 511) - 8;
+            int w = w1 & 63, h = w1 >>> 6 & 2047, out = blocks ? 8 : 0, across = blocks ? 32 * mesh.cellSize() : 32;
+            assertTrue(face <= 5 && w >= 1 && h >= 1, "face " + face + ", " + w + " x " + h);
+            assertTrue(px >= -out && px + (face <= 3 ? w : 0) <= across + out, "x " + px);
+            assertTrue(pz >= -out && pz + (face >= 4 ? w : face <= 1 ? h : 0) <= across + out, "z " + pz);
         }
     }
 }

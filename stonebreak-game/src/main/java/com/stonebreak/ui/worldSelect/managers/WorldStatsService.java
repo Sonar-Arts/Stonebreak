@@ -22,7 +22,7 @@ import java.util.function.Function;
  * Computes on-disk statistics of world directories off the render thread.
  *
  * <p>A world's size is the sum of every file under its directory (cube store regions, the
- * fastlod cache, the json metadata) and its "chunk" count is the number of saved CUBES: the
+ * far terrain, the json metadata) and its "chunk" count is the number of saved CUBES: the
  * records listed in the committed headers of its cube store's region files
  * ({@code cubes/r.*.cvr}, read with {@link CubeRegionFiles} without opening the store). Walking
  * that tree is far too slow to do while drawing a frame: stats are computed by a single

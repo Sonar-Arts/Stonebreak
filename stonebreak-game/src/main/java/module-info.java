@@ -41,7 +41,6 @@ module stonebreak.game{
     requires jdk.management;  // DaedalusRequirements reads total system RAM
     requires java.logging;
     requires java.net.http;   // ModelSetup downloads uv on a first launch without it
-    requires java.sql;        // SQLite JDBC driver for FastLod persistent cache
 
     // JUnit 5 for testing (requires static = compile-time only)
 

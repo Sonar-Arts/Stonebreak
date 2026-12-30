@@ -130,7 +130,7 @@ class PacketRoundTripTest {
             assertEquals(modelled, roundTrip(WelcomeS2C.CODEC, modelled));
             assertEquals(model, roundTrip(WelcomeS2C.CODEC, modelled).terrainModel());
         }
-        // protocol 29: the world's Standard shape (a Standard client's FastLOD builds the server world's shape)
+        // protocol 29: the world's Standard shape (a Standard client's far terrain has the server world's shape)
         for (var shape : com.stonebreak.world.generation.StandardShapeVersion.values()) {
             WelcomeS2C shaped = new WelcomeS2C(7, 1L, TerrainGeneratorType.STANDARD, half,
                     com.stonebreak.world.generation.ClimateLayout.BELTS,

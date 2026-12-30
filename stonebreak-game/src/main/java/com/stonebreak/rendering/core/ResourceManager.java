@@ -55,10 +55,10 @@ public class ResourceManager {
         // samples this; text/UI keep using the 2D texture_sampler on unit 0.
         shaderProgram.createUniform("block_sampler");
         shaderProgram.setUniform("block_sampler", 1);
-        // Pulled-quad buffer texture (MmsVertexFormat.QUAD16); regions/handles
+        // Pulled-quad buffer texture of the terrain pass; regions/handles
         // bind it on this unit when their VAO flags pull mode.
         shaderProgram.createUniform("u_quads");
-        shaderProgram.setUniform("u_quads", com.openmason.engine.voxel.mms.mmsCore.MmsQuadCodec.QUAD_TEXTURE_UNIT);
+        shaderProgram.setUniform("u_quads", com.openmason.engine.voxel.terrain.MasonTerrain.QUAD_TEXTURE_UNIT);
         shaderProgram.createUniform("u_useTextureArray");
         shaderProgram.setUniform("u_useTextureArray", false);
         // Layer override for geometry without a per-vertex layer attribute
@@ -102,7 +102,7 @@ public class ResourceManager {
         shaderProgram.setUniform("u_derivedNormals", false);
         shaderProgram.createUniform("u_lightAt");
         shaderProgram.setUniform("u_lightAt", -1.0f);
-        // FastLOD crossfade opacity — 1.0 for everything except LOD nodes
+        // Far-terrain crossfade opacity — 1.0 for everything except LOD nodes
         // mid-transition (screen-door dither discard, no blending). The LOD
         // pass sets it per node and restores 1.0 before the next pass.
         shaderProgram.createUniform("u_lodFade");

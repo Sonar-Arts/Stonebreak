@@ -3,7 +3,7 @@ package com.stonebreak.rendering.gameWorld.clouds;
 import com.stonebreak.world.fastlod.FastLodQuality;
 
 /**
- * The volumetric clouds' detail levels: like the FastLOD terrain, far cloud is drawn cheaper. The engine's
+ * The volumetric clouds' detail levels: like the far terrain, far cloud is drawn cheaper. The engine's
  * volumetrics pass picks a quality per slab sample from its distance along the ray, and {@code clouds_module.glsl}
  * answers it:
  * <ul>

@@ -1,30 +1,20 @@
 package com.stonebreak.blocks.stairs;
 
+import com.openmason.engine.voxel.stamp.BlockStamps;
+import com.stonebreak.rendering.sbo.StampFixtures;
+import com.stonebreak.rendering.sbo.SboStamps;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.openmason.engine.voxel.IBlockType;
-import com.openmason.engine.voxel.ILayerIndexProvider;
-import com.openmason.engine.voxel.ITextureCoordProvider;
-import com.openmason.engine.voxel.stamp.StampMeshProcessor.BlockStamp;
-import com.openmason.engine.voxel.stamp.StampMeshProcessor.FaceStamp;
-import com.openmason.engine.voxel.stamp.render.StampCache;
-import com.openmason.engine.voxel.stamp.render.StampRendererAPI;
 import com.stonebreak.blocks.BlockMeta;
 import com.stonebreak.blocks.BlockRenderState;
 import com.stonebreak.blocks.BlockType;
 import com.openmason.engine.model.Facing;
 import com.stonebreak.blocks.SboFacing;
-import com.stonebreak.blocks.registry.BlockRegistry;
 import com.stonebreak.format.sbo.SBOParseResult;
-import com.stonebreak.rendering.sbo.SBOBlockBridge;
-import com.stonebreak.rendering.sbo.SBOBlockRegistry;
-import com.stonebreak.rendering.sbo.SboBlockModels;
-import com.stonebreak.rendering.sbo.StampVariants;
 import org.junit.jupiter.api.Test;
 
 import java.io.InputStream;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -44,41 +34,22 @@ class StairFacingParityTest {
     private static final BlockType[] STAIRS = {BlockType.OAK_STAIRS, BlockType.ELM_STAIRS, BlockType.PINE_STAIRS,
             BlockType.DRY_OAK_STAIRS};
 
-    private static final class Textures implements ITextureCoordProvider, ILayerIndexProvider {
-        @Override
-        public float[] getBlockFaceUVs(IBlockType blockType, int face) {
-            return new float[]{0f, 0f, 1f, 1f};
-        }
-
-        @Override
-        public int getBlockFaceLayer(IBlockType blockType, int face) {
-            return 0;
-        }
-    }
-
     private static String r(float v) {
         return String.format(java.util.Locale.ROOT, "%.4f", Math.abs(v) < 5e-5f ? 0f : v);
     }
 
     /** Every drawn triangle, each rotated to its smallest starting corner (winding kept), sorted. */
-    private static List<String> triangles(BlockStamp s) {
-        List<FaceStamp> all = new ArrayList<>(List.of(s.faces()));
-        if (s.interior() != null) all.addAll(List.of(s.interior()));
-        if (s.protruding() != null) for (FaceStamp[] row : s.protruding()) if (row != null) all.addAll(List.of(row));
+    private static List<String> triangles(float[] p) {
         List<String> out = new ArrayList<>();
-        for (FaceStamp f : all) {
-            if (f == null || f.vertexCount() == 0) continue;
-            float[] p = f.positions();
-            for (int t = 0; t + 2 < f.vertexCount(); t += 3) {
-                String[] v = new String[3];
-                for (int k = 0; k < 3; k++) {
-                    int b = (t + k) * 3;
-                    v[k] = r(p[b]) + "," + r(p[b + 1]) + "," + r(p[b + 2]);
-                }
-                int min = 0;
-                for (int k = 1; k < 3; k++) if (v[k].compareTo(v[min]) < 0) min = k;
-                out.add(v[min] + " " + v[(min + 1) % 3] + " " + v[(min + 2) % 3]);
+        for (int t = 0; t < p.length; t += 27) { // three vertices of nine floats
+            String[] v = new String[3];
+            for (int k = 0; k < 3; k++) {
+                int b = t + k * 9;
+                v[k] = r(p[b]) + "," + r(p[b + 1]) + "," + r(p[b + 2]);
             }
+            int min = 0;
+            for (int k = 1; k < 3; k++) if (v[k].compareTo(v[min]) < 0) min = k;
+            out.add(v[min] + " " + v[(min + 1) % 3] + " " + v[(min + 2) % 3]);
         }
         out.sort(null);
         return out;
@@ -108,18 +79,9 @@ class StairFacingParityTest {
             assertNotNull(in, "frozen capture missing");
             frozen = new ObjectMapper().readTree(in);
         }
-        SBOBlockRegistry registry = new SBOBlockRegistry();
-        assertTrue(registry.scanAndLoad() > 0);
-        BlockRegistry.getInstance().loadFrom(registry);
-        SBOBlockBridge bridge = new SBOBlockBridge();
-        bridge.initialize(registry);
-        Map<BlockType, SBOParseResult> stamped = new LinkedHashMap<>();
-        for (BlockType t : STAIRS) stamped.put(t, bridge.getSBODefinition(t));
-        StampRendererAPI api = new StampRendererAPI();
-        Textures tx = new Textures();
-        assertTrue(api.initialize(SboBlockModels.of(stamped), tx, tx) > 0);
-        StampCache cache = api.getStampCache();
-        StampVariants.registerAll(cache, stamped.keySet());
+        Map<BlockType, SBOParseResult> stamped = StampFixtures.shipped();
+        stamped.keySet().retainAll(List.of(STAIRS));
+        BlockStamps stamps = SboStamps.of(stamped, StampFixtures.ONE_LAYER);
 
         int cases = 0;
         for (BlockType t : STAIRS) {
@@ -132,9 +94,9 @@ class StairFacingParityTest {
                 assertEquals(strings(was.get("boxes")), boxes(StairShape.of(t).cellBoxes(facing)),
                         t + " climbing " + climb + ": collision");
                 String key = BlockRenderState.meshVariantKey(BlockMeta.withFacing(null, facing));
-                BlockStamp stamp = key == null ? cache.get(t) : cache.get(t, key);
-                assertNotNull(stamp, t + " at " + facing);
-                assertEquals(strings(was.get("triangles")), triangles(stamp), t + " climbing " + climb + ": mesh");
+                int stamp = stamps.find(t.getId(), key);
+                assertTrue(stamp != BlockStamps.NONE, t + " at " + facing);
+                assertEquals(strings(was.get("triangles")), triangles(stamps.geometry(stamp).vertices()), t + " climbing " + climb + ": mesh");
                 cases++;
             }
         }

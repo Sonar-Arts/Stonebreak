@@ -188,7 +188,7 @@ void checkProfile(const char* name, sbw_column_fn fn, uint32_t flags) {
     CHECK(false);
 }
 
-/* FastLOD's coarse tree spots (sbw_probe_cell_trees): dry oaks in the Shade, their kind in 3 bits (SBW_TREE_DRY_OAK = 4
+/* The far terrain's coarse tree spots (sbw_probe_cell_trees): dry oaks in the Shade, their kind in 3 bits (SBW_TREE_DRY_OAK = 4
  * overflowed the old 2-bit field into the trunk height) */
 void checkCoarseSpots() {
     Gen gen(makeConfig(SBW_KIND_PROFILE, shadeProfile, 0, true));
@@ -224,7 +224,7 @@ void checkCoarseSpots() {
     CHECK(wrongTrunk == 0);
 }
 
-/* FastLOD point samples of a Standard shape-2 world with vegetation (its distilled channels): the Shade keeps dry oaks */
+/* Far point samples of a Standard shape-2 world with vegetation (its distilled channels): the Shade keeps dry oaks */
 void checkPointSamplesShape2() {
     sbw_gen_config c = makeConfig(SBW_KIND_STANDARD, nullptr, SBW_FLAG_VEGETATION, true);
     c.standard_shape = SBW_STANDARD_SHAPE_V2;

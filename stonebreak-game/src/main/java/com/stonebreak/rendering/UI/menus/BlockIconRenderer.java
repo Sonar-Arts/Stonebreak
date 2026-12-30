@@ -1,7 +1,5 @@
 package com.stonebreak.rendering.UI.menus;
 
-import com.openmason.engine.rendering.blockdisplay.BlockDisplayMeshes;
-import com.openmason.engine.rendering.blockdisplay.DisplayMesh;
 import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.rendering.sbo.SBOHandMeshRegistry;
@@ -22,40 +20,18 @@ public class BlockIconRenderer {
     /** Half the height of what the icon's camera sees, blocks. */
     private static final float HALF_VIEW = 0.6f;
 
-    private final BlockDisplayMeshes displayMeshes;
     private final BlockTextureArray blockTextureArray;
     private final SBOHandMeshRegistry sboHandMeshRegistry;
 
-    /** Per-block-type cube meshes for 3D icons, textured from the block texture array. */
-    private final java.util.Map<BlockType, DisplayMesh> iconCubeMeshes = new java.util.HashMap<>();
-
-    public BlockIconRenderer(BlockDisplayMeshes displayMeshes, BlockTextureArray blockTextureArray,
-                             SBOHandMeshRegistry sboHandMeshRegistry) {
-        this.displayMeshes = displayMeshes;
+    /** @param sboHandMeshRegistry null when no SBO blocks loaded: then there are no icons */
+    public BlockIconRenderer(BlockTextureArray blockTextureArray, SBOHandMeshRegistry sboHandMeshRegistry) {
         this.blockTextureArray = blockTextureArray;
         this.sboHandMeshRegistry = sboHandMeshRegistry;
     }
 
-    /** Hot reload: builds the icon cubes again when they are next drawn. */
-    public void blocksReloaded() {
-        iconCubeMeshes.clear();
-    }
-
-    /**
-     * Returns a cached cube mesh for the block type, textured from the block
-     * texture array, side by side.
-     */
-    private DisplayMesh getIconCubeMesh(BlockType blockType) {
-        return iconCubeMeshes.computeIfAbsent(blockType, bt -> {
-            // Each world side (MMS face) takes the layer the block shows there.
-            return displayMeshes.createLayeredCube("icon_cube_" + bt.name(),
-                    mmsFace -> blockTextureArray.getBlockFaceLayer(bt, mmsFace));
-        });
-    }
-    
     /** Draws {@code type}'s icon into the bound cell, whose depth is clear and tested. */
     public void draw(ShaderProgram shaderProgram, BlockType type) {
-        if (!SBOHandMeshRegistry.isDisplayable(type)) return;
+        if (sboHandMeshRegistry == null || !SBOHandMeshRegistry.isDisplayable(type)) return;
         int previousProgram = glGetInteger(GL_CURRENT_PROGRAM);
         int previousVao = glGetInteger(GL_VERTEX_ARRAY_BINDING);
         if (type.isLeaves() && type.isTransparent()) {
@@ -98,13 +74,9 @@ public class BlockIconRenderer {
 
     /** Blocks with an SBO display mesh (flower crosses, the door panel) show their model, others a cube. */
     private void drawMesh(ShaderProgram shaderProgram, BlockType type) {
-        DisplayMesh sboMesh = sboHandMeshRegistry != null ? sboHandMeshRegistry.getMesh(type) : null;
-        DisplayMesh mesh = sboMesh != null ? sboMesh : getIconCubeMesh(type);
         // Flower and pane / X meshes carry no per-vertex alpha flag — force alpha test.
-        shaderProgram.setUniform("u_forceAlphaTest", sboMesh != null && sboHandMeshRegistry.isCutoutMesh(type));
-        mesh.bind();
-        glDrawElements(GL_TRIANGLES, mesh.getIndexCount(), GL_UNSIGNED_INT, 0);
-        mesh.unbind();
+        shaderProgram.setUniform("u_forceAlphaTest", sboHandMeshRegistry.isCutoutMesh(type));
+        sboHandMeshRegistry.getMesh(type).draw();
         shaderProgram.setUniform("u_forceAlphaTest", false);
     }
 }

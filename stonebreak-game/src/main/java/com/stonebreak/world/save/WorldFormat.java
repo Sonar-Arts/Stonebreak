@@ -22,7 +22,7 @@ import java.util.stream.Stream;
  *   players/*.json    remote players
  *   cubes/            the native cv_store: r.X.Y.Z.cvr cube regions (8^3 cubes), c.X.Z.cvc column regions,
  *                     block_states.txt (STATE layer ids)
- *   fastlod/          FastLOD cache
+ *   lod/              far terrain (octree LOD nodes)
  * </pre>
  */
 public final class WorldFormat {

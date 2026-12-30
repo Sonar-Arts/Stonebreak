@@ -1,9 +1,8 @@
 package com.stonebreak.blocks.farming;
 
+import com.openmason.engine.voxel.stamp.BlockStamps;
 import com.openmason.engine.net.server.ConnectionRegistry;
 import com.openmason.engine.net.server.ServerConnection;
-import com.openmason.engine.voxel.stamp.StampMeshProcessor;
-import com.openmason.engine.voxel.stamp.render.StampCache;
 import com.openmason.engine.voxel.world.CubePos;
 import com.stonebreak.blocks.BlockShape;
 import com.stonebreak.blocks.BlockType;
@@ -11,7 +10,6 @@ import com.stonebreak.blocks.waterSystem.WorldFlowWorld;
 import com.stonebreak.crafting.CraftingManager;
 import com.stonebreak.crafting.RecipeLoader;
 import com.stonebreak.crafting.ShippedRecipesTest;
-import com.stonebreak.format.sbo.SBOParser;
 import com.stonebreak.items.Item;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;
@@ -36,7 +34,6 @@ import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 
-import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -45,8 +42,6 @@ import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -368,15 +363,11 @@ class FarmingTest {
 
     @Test
     void everyStageHasAModelOfItsOwn() throws Exception {
-        StampCache cache = new StampCache();
-        assertTrue(new StampMeshProcessor().process(BlockType.WHEAT_CROP,
-                com.stonebreak.rendering.sbo.SboBlockModels.of(
-                        new SBOParser().parse(Path.of("src/main/resources/sbo/blocks/SB_Wheat_Crop.sbo"))),
-                (block, face) -> new float[]{0f, 0f, 1f, 1f}, (block, face) -> face, cache));
+        BlockStamps stamps = com.stonebreak.rendering.sbo.StampFixtures.bake(BlockType.WHEAT_CROP, "SB_Wheat_Crop.sbo");
+        int crop = BlockType.WHEAT_CROP.getId();
         for (WheatStage s : List.of(WheatStage.values()).subList(1, WheatStage.values().length)) {
-            Object model = cache.get(BlockType.WHEAT_CROP, com.stonebreak.blocks.BlockRenderState.meshVariantKey(s.toStateString()));
-            assertNotNull(model, s.name());
-            assertNotSame(cache.get(BlockType.WHEAT_CROP), model, s.name());
+            int model = stamps.find(crop, com.stonebreak.blocks.BlockRenderState.meshVariantKey(s.toStateString()));
+            assertTrue(model != BlockStamps.NONE && model != stamps.find(crop, null), s.name());
         }
     }
 }
