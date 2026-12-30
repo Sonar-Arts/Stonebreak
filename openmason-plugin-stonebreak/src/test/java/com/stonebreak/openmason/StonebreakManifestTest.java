@@ -2,6 +2,8 @@ package com.stonebreak.openmason;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.openmason.api.fx.FxExportInput;
 import com.openmason.api.fx.FxExportTarget;
 import com.openmason.api.target.GameTarget;
@@ -12,15 +14,18 @@ import com.openmason.engine.rendering.particles.ParticleEffect;
 import com.openmason.engine.rendering.particles.omfx.OmfxCodec;
 import com.openmason.engine.rendering.particles.omfx.OmfxDocument;
 import com.openmason.main.systems.menus.mainHub.model.ProjectTemplate;
+import com.stonebreak.blocks.BlockType;
 import com.stonebreak.format.sbt.SBTCodec;
 import com.stonebreak.format.sbt.SBTFormat;
 import com.stonebreak.fx.sbfx.SbfxDocument;
 import com.stonebreak.items.ItemType;
-import com.stonebreak.items.held.HeldKind;
+import com.stonebreak.items.held.HeldGrip;
+import com.stonebreak.items.held.HeldGrips;
 import com.stonebreak.openmason.fx.SbfxExport;
 import com.stonebreak.openmason.item.StonebreakHeldItems;
 import com.stonebreak.ui.runtime.GameUiResources;
 import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
@@ -30,6 +35,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -121,69 +127,112 @@ class StonebreakManifestTest {
 
     @Test
     void theHeldItemsAreTheJavaOnes() throws IOException {
-        JsonNode manifest = json("plugin.json");
-        JsonNode source = manifest.at("/contributes/heldItems/0");
-        assertEquals(StonebreakHeldItems.ID, source.path("id").asText());
-        JsonNode folders = manifest.at("/contributes/gameTargets/0/folders");
-        String folderKey = source.path("folder").asText();
-        assertTrue(folders.has(folderKey), "game target folder " + folderKey);
-        String folder = folders.path(folderKey).asText();
-
-        Map<String, JsonNode> manifests = new TreeMap<>();
-        Path resources = StonebreakTestTree.resources();
-        try (Stream<Path> files = Files.list(resources.resolve(folder))) {
-            for (Path sbo : files.filter(f -> f.toString().endsWith(".sbo")).toList()) {
-                JsonNode itemManifest = sboManifest(sbo);
-                manifests.put(itemManifest.path("objectId").asText(), itemManifest);
-            }
-        }
-        JsonNode defaults = JSON.readTree(Files.readString(resources.resolve(source.at("/defaults/file").asText())));
-        Matrix4f frame = trs(source.path("frame"));
-
         StonebreakHeldItems provider = new StonebreakHeldItems();
+        HeldSource source = new HeldSource(0);
+        assertEquals(provider.id(), source.json.path("id").asText());
+        assertEquals(provider.label(), source.json.path("title").asText());
+
+        // The same items, called the same, in the same order.
+        List<String> wanted = provider.items().stream()
+                .map(i -> ItemType.objectIdFor(ItemType.valueOf(i.id())) + " " + i.label()).toList();
+        List<String> described = source.items.entrySet().stream()
+                .sorted(Comparator.comparing(e -> e.getValue().path("objectName").asText(), String.CASE_INSENSITIVE_ORDER))
+                .map(e -> e.getKey() + " " + e.getValue().path("objectName").asText()).toList();
+        assertEquals(wanted, described);
+
         List<String> differences = new ArrayList<>();
-        int compared = 0;
         for (HeldItemProvider.Item item : provider.items()) {
-            ItemType type = ItemType.valueOf(item.id());
-            if (HeldKind.of(type) == HeldKind.MODEL) continue;
-            String objectId = ItemType.objectIdFor(type);
-            JsonNode itemManifest = manifests.get(objectId);
-            if (itemManifest == null) {
-                differences.add(item.id() + ": no SBO manifest for " + objectId);
-                continue;
-            }
-
-            JsonNode grip = firstPresent(itemManifest, source.path("grip"));
-            if (grip == null) {
-                for (JsonNode candidate : source.at("/defaults/grips")) {
-                    if (!candidate.has("when") || whenMatches(itemManifest, candidate.path("when"))) {
-                        grip = defaults.at(candidate.path("grip").asText());
-                        break;
-                    }
-                }
-            }
-            if (grip == null || grip.isMissingNode()) {
-                differences.add(item.id() + ": no grip");
-                continue;
-            }
-
             HeldItemProvider.Mount mount = provider.mount(item.id());
-            if (mount == null) {
-                differences.add(item.id() + ": no Java mount");
-                continue;
-            }
-            compared++;
-            String socket = grip.path("socket").asText();
-            if (!socket.equals(mount.socket())) {
-                differences.add(item.id() + ": socket " + mount.socket() + " != " + socket);
-            }
-            Matrix4f expected = trs(grip).mul(frame);
-            if (!expected.equals(mount.offset(), 1e-4f)) {
-                differences.add(item.id() + ": offset " + mount.offset() + " != " + expected);
-            }
+            source.compare(ItemType.objectIdFor(ItemType.valueOf(item.id())), mount.socket(), mount.offset(), differences);
         }
         assertTrue(differences.isEmpty(), String.join("\n", differences));
-        assertTrue(compared >= 30, "compared " + compared + " held items");
+        assertTrue(wanted.size() >= 30, "compared " + wanted.size() + " held items");
+    }
+
+    /** The Java previews have no blocks; the game holds each by its grip, as a unit cube on the origin. */
+    @Test
+    void theHeldBlocksAreTheGamesOwn() throws IOException {
+        HeldSource source = new HeldSource(1);
+        assertTrue(source.json.at("/frame/fit").asBoolean());
+        List<String> differences = new ArrayList<>();
+        for (String objectId : source.items.keySet()) {
+            BlockType block = BlockType.getByObjectId(objectId);
+            HeldGrip grip = block == null ? null : HeldGrips.of(block);
+            if (grip == null) differences.add(objectId + ": the game does not hold it");
+            else source.compare(objectId, grip.socket(), grip.local(), differences);
+        }
+        assertTrue(differences.isEmpty(), String.join("\n", differences));
+        assertTrue(source.items.size() >= 30, "compared " + source.items.size() + " held blocks");
+    }
+
+    /** One of the manifest's {@code heldItems}, read by the rules of OpenMason's plugins.md. */
+    private static final class HeldSource {
+        final JsonNode json;
+        final Map<String, JsonNode> items = new TreeMap<>();  // the manifests of its SBOs by object id
+        private final Map<String, String> files = new TreeMap<>();
+        private final JsonNode defaults;
+        private final Matrix4f frame;
+
+        HeldSource(int index) throws IOException {
+            JsonNode manifest = json("plugin.json");
+            json = manifest.at("/contributes/heldItems/" + index);
+            String folder = manifest.at("/contributes/gameTargets/0/folders").path(json.path("folder").asText()).asText();
+            Path resources = StonebreakTestTree.resources();
+            try (Stream<Path> sbos = Files.list(resources.resolve(folder))) {
+                for (Path sbo : sbos.filter(f -> f.toString().endsWith(".sbo")).toList()) {
+                    JsonNode item = sboManifest(sbo);
+                    items.put(item.path("objectId").asText(), item);
+                    files.put(item.path("objectId").asText(), sbo.getFileName().toString().replace(".sbo", ""));
+                }
+            }
+            defaults = JSON.readTree(Files.readString(resources.resolve(json.at("/defaults/file").asText())));
+            frame = trs(json.path("frame"));
+        }
+
+        private JsonNode grip(JsonNode item) {
+            JsonNode own = firstPresent(item, json.path("grip"));
+            if (own != null) return own;
+            for (JsonNode rule : json.at("/defaults/grips")) {
+                boolean fits = !rule.has("when") || whenMatches(item, rule.path("when"));
+                for (Map.Entry<String, JsonNode> is : rule.path("is").properties()) {
+                    fits &= item.at(is.getKey()).asText().equals(is.getValue().asText());
+                }
+                if (fits) return defaults.at(rule.path("grip").asText());
+            }
+            return null;
+        }
+
+        void compare(String objectId, String socket, Matrix4fc offset, List<String> differences) throws IOException {
+            JsonNode item = items.get(objectId);
+            JsonNode grip = item == null ? null : grip(item);
+            if (grip == null || grip.isMissingNode()) {
+                differences.add(objectId + (item == null ? ": no SBO" : ": no grip"));
+                return;
+            }
+            if (!socket.equals(grip.path("socket").asText())) {
+                differences.add(objectId + ": socket " + socket + " != " + grip.path("socket").asText());
+            }
+            Matrix4f described = trs(grip).mul(frame);
+            if (!described.equals(offset, 1e-4f)) differences.add(objectId + ": offset " + offset + " != " + described);
+            record(item, files.get(objectId), socket, offset);
+        }
+
+        /**
+         * With {@code -Dstonebreak.held.record=<held_items/java.json of OpenMason's editor fixtures>}: puts what the Java
+         * side says about the items that file names into it.
+         */
+        private void record(JsonNode item, String file, String socket, Matrix4fc offset) throws IOException {
+            String into = System.getProperty("stonebreak.held.record");
+            if (into == null) return;
+            ObjectNode all = (ObjectNode) JSON.readTree(Path.of(into).toFile());
+            String id = json.path("id").asText() + ":" + file;
+            if (!all.has(id)) return;
+            ObjectNode one = JSON.createObjectNode().put("label", item.path("objectName").asText()).put("socket", socket);
+            ArrayNode matrix = one.putArray("offset");
+            for (float f : offset.get(new float[16])) matrix.add(f);
+            all.set(id, one);
+            Files.writeString(Path.of(into), JSON.writerWithDefaultPrettyPrinter().writeValueAsString(all) + "\n");
+        }
     }
 
     @Test

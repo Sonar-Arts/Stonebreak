@@ -2,7 +2,7 @@
   "id": "stonebreak",
   "name": "Stonebreak",
   "version": "1.0",
-  "api": "1.5",
+  "api": "1.6",
   "contributes": {
     "fileTypes": [
       { "id": "sbe", "name": "Stonebreak Entity", "extension": ".sbe" },
@@ -205,18 +205,27 @@
     "heldItems": [
       {
         "id": "stonebreak.held",
-        "title": "Stonebreak Items",
+        "title": "Stonebreak items",
         "folder": "sbo.item",
         "frame": { "position": [-0.66291261, -0.66291261, 0], "rotation": [0, 0, -45], "scale": 3.125 },
         "grip": ["/held", "/extensions/stonebreak:gameplay/held"],
         "defaults": {
           "file": "held/held_grips.json",
           "grips": [
+            { "is": { "/objectId": "stonebreak:dinghy" }, "grip": "/kinds/model" },
             { "when": ["/tool", "/extensions/stonebreak:gameplay/tool"], "grip": "/kinds/two_handed" },
             { "when": ["/weapon", "/extensions/stonebreak:gameplay/weapon"], "grip": "/kinds/tool" },
             { "grip": "/kinds/item" }
           ]
         }
+      },
+      {
+        "id": "stonebreak.held-blocks",
+        "title": "Stonebreak blocks",
+        "folder": "sbo.block",
+        "frame": { "fit": true },
+        "grip": ["/held", "/extensions/stonebreak:gameplay/held"],
+        "defaults": { "file": "held/held_grips.json", "grips": [{ "grip": "/kinds/block" }] }
       }
     ],
     "fxContainers": [
