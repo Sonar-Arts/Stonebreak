@@ -1,11 +1,11 @@
 package com.stonebreak.ui.fidelity;
 
-import com.openmason.engine.format.sbui.SbuiArchive;
+import com.openmason.engine.ui.runtime.UiDocument;
+import com.stonebreak.ui.controls.Choice;
+import com.stonebreak.ui.controls.Control;
+import com.stonebreak.ui.controls.Slider;
 import com.stonebreak.ui.fidelity.FidelityCase;
 import com.stonebreak.ui.fidelity.MigrationGate;
-import com.openmason.engine.ui.masonry.MDropdown;
-import com.openmason.engine.ui.masonry.MSlider;
-import com.openmason.engine.ui.masonry.MWidget;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
 import com.stonebreak.network.MultiplayerSession;
@@ -30,11 +30,11 @@ public final class DocumentSettingsCapture implements MigrationGate.Renderer {
 
     /** A stage plus the pinned values to restore when it closes. */
     static final class Stage extends DocumentStage {
-        private final com.openmason.engine.format.omui.UiValue.Obj restore;
+        private final com.openmason.engine.ui.data.UiValue.Obj restore;
 
-        Stage(SbuiArchive sbui, FidelityCase c, RecordingServices services,
-              com.openmason.engine.format.omui.UiValue.Obj restore) throws Exception {
-            super(sbui, c.viewport().width(), c.viewport().height(), c.viewport().uiScale(), services,
+        Stage(UiDocument document, FidelityCase c, RecordingServices services,
+              com.openmason.engine.ui.data.UiValue.Obj restore) throws Exception {
+            super(document, c.viewport().width(), c.viewport().height(), c.viewport().uiScale(), services,
                 MultiplayerSession.Mode.MENU, Map.of());
             this.restore = restore;
         }
@@ -63,7 +63,7 @@ public final class DocumentSettingsCapture implements MigrationGate.Renderer {
         services.window = new int[]{w, h};
         // the case's UI scale and pinned clock while the menu lays out
         UiRaster probe = new UiRaster(w, h, c.viewport().uiScale());
-        com.openmason.engine.format.omui.UiValue.Obj before;
+        com.openmason.engine.ui.data.UiValue.Obj before;
         try {
             before = SettingsFixtures.pin();
             services.settingsMenu = SettingsFixtures.menu(c.variant());
@@ -88,7 +88,7 @@ public final class DocumentSettingsCapture implements MigrationGate.Renderer {
             return out;
         }
         CategoryState.SettingType[] rows = st.getSelectedCategory().getSettings();
-        MDropdown open = st.openDropdown();
+        Choice open = st.openDropdown();
         if (open != null) {
             int r = rowOf(st, open);
             out.put("row" + r, "row" + r + "-select");
@@ -102,16 +102,16 @@ public final class DocumentSettingsCapture implements MigrationGate.Renderer {
         }
         out.put("viewport", "viewport");
         for (int i = 0; i < rows.length; i++) {
-            MWidget w = st.widget(rows[i]);
+            Control w = st.widget(rows[i]);
             // a toggle is pressed anywhere on its row; a slider on its track, a choice on its field
-            out.put("row" + i, "row" + i + (w instanceof MSlider ? "-slider" : w instanceof MDropdown ? "-select" : ""));
+            out.put("row" + i, "row" + i + (w instanceof Slider ? "-slider" : w instanceof Choice ? "-select" : ""));
         }
         out.put("apply", "apply");
         out.put("back", "back");
         return out;
     }
 
-    static int rowOf(StateManager st, MWidget w) {
+    static int rowOf(StateManager st, Control w) {
         CategoryState.SettingType[] s = st.getSelectedCategory().getSettings();
         for (int i = 0; i < s.length; i++) {
             if (st.widget(s[i]) == w) {

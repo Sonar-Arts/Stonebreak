@@ -1,6 +1,6 @@
 package com.stonebreak.ui.runtime.screens;
 
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.stonebreak.core.Game;
 import com.stonebreak.core.GameState;
 import com.stonebreak.ui.PauseMenu;

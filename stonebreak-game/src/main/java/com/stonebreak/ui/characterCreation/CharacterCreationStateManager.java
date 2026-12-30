@@ -1,27 +1,23 @@
 package com.stonebreak.ui.characterCreation;
 
+import com.stonebreak.ui.controls.Button;
 import com.stonebreak.player.CharacterStats;
-import com.openmason.engine.ui.masonry.MButton;
-import com.openmason.engine.ui.masonry.MStyle;
 import com.stonebreak.rpg.TalentSubTab;
 
 /**
- * All mutable state for the character creation screen. Pure state plus widget
- * references — no rendering, no input dispatch, no business actions.
+ * All mutable state for the character creation screen. Pure state plus its
+ * buttons — no rendering, no input dispatch, no business actions.
  */
 public final class CharacterCreationStateManager {
-
-    private static final float NAV_BTN_W = 180f;
-    private static final float NAV_BTN_H = 44f;
 
     private CharacterStats characterStats;
     /** The blank character creation started from: what right-click refunds stop at. */
     private CharacterStats.RpgSnapshot baseline;
     private CharacterCreationTab activeTab = CharacterCreationTab.BACKGROUND;
 
-    private final MButton backToWorldSelectButton;
-    private final MButton terrainMapperButton;
-    private final MButton undoButton;
+    private final Button backToWorldSelectButton;
+    private final Button terrainMapperButton;
+    private final Button undoButton;
 
     private float classScroll  = 0f;
     private float skillScroll  = 0f;
@@ -42,12 +38,9 @@ public final class CharacterCreationStateManager {
     public CharacterCreationStateManager() {
         this.characterStats = new CharacterStats(null);
         this.baseline = characterStats.snapshotRpgState();
-        this.backToWorldSelectButton = new MButton("World Select")
-                .arrow(MButton.Arrow.LEFT).size(NAV_BTN_W, NAV_BTN_H);
-        this.terrainMapperButton     = new MButton("Terrain Mapper")
-                .arrow(MButton.Arrow.RIGHT).size(NAV_BTN_W, NAV_BTN_H);
-        this.undoButton              = new MButton("Undo")
-                .fontSize(MStyle.FONT_BUTTON).size(120f, NAV_BTN_H);
+        this.backToWorldSelectButton = new Button("World Select");
+        this.terrainMapperButton     = new Button("Terrain Mapper");
+        this.undoButton              = new Button("Undo");
     }
 
     public CharacterStats getCharacterStats() { return characterStats; }
@@ -56,9 +49,9 @@ public final class CharacterCreationStateManager {
     public CharacterCreationTab getActiveTab()              { return activeTab; }
     public void setActiveTab(CharacterCreationTab tab)      { this.activeTab = tab; }
 
-    public MButton getBackToWorldSelectButton() { return backToWorldSelectButton; }
-    public MButton getTerrainMapperButton()     { return terrainMapperButton; }
-    public MButton getUndoButton()              { return undoButton; }
+    public Button getBackToWorldSelectButton() { return backToWorldSelectButton; }
+    public Button getTerrainMapperButton()     { return terrainMapperButton; }
+    public Button getUndoButton()              { return undoButton; }
 
     public float getClassScroll()           { return classScroll; }
     public void  setClassScroll(float v)    { this.classScroll = v; }

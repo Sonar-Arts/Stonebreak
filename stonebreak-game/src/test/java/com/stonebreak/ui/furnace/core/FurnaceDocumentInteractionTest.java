@@ -1,7 +1,8 @@
 package com.stonebreak.ui.furnace.core;
 
+import com.openmason.engine.input.InputCodes;
 import com.openmason.engine.ui.paint.MasonPaint;
-import com.openmason.engine.ui.runtime.input.PointerEvent;
+import com.stonebreak.ui.fidelity.Elements;
 import com.stonebreak.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.furnace.FurnaceState;
@@ -37,9 +38,9 @@ class FurnaceDocumentInteractionTest {
 
     private static final int W = 1920;
     private static final int H = 1080;
-    private static final int LEFT = PointerEvent.PRIMARY;
-    private static final int RIGHT = PointerEvent.SECONDARY;
-    private static final int MIDDLE = PointerEvent.MIDDLE;
+    private static final int LEFT = InputCodes.MOUSE_BUTTON_LEFT;
+    private static final int RIGHT = InputCodes.MOUSE_BUTTON_RIGHT;
+    private static final int MIDDLE = InputCodes.MOUSE_BUTTON_MIDDLE;
     private static final int SHIFT = 1;
 
     /** One step: a press at {@code at} ({@code shift}-held), optionally swept over more slots before release. */
@@ -216,7 +217,7 @@ class FurnaceDocumentInteractionTest {
         b.append("| in=").append(shown(doc.slot("ingredient"))).append(" fuel=").append(shown(doc.slot("fuel")))
             .append(" out=").append(shown(doc.slot("output")));
         var carried = doc.q("#carried");
-        b.append(" | carried=").append(carried.computedStyle().collapsed() ? "-" : record(carried.prop("stack")));
+        b.append(" | carried=").append(Elements.collapsed(carried) ? "-" : record(carried.prop("stack")));
         return b.toString();
     }
 
@@ -225,12 +226,12 @@ class FurnaceDocumentInteractionTest {
         return record(instance.children().getFirst().prop("stack"));
     }
 
-    private static String record(com.openmason.engine.format.omui.UiValue v) {
-        if (!(v instanceof com.openmason.engine.format.omui.UiValue.Obj o)
-                || !(o.get("count") instanceof com.openmason.engine.format.omui.UiValue.Num c) || c.value() <= 0) {
+    private static String record(com.openmason.engine.ui.data.UiValue v) {
+        if (!(v instanceof com.openmason.engine.ui.data.UiValue.Obj o)
+                || !(o.get("count") instanceof com.openmason.engine.ui.data.UiValue.Num c) || c.value() <= 0) {
             return "-";
         }
-        return (int) ((com.openmason.engine.format.omui.UiValue.Num) o.get("item")).value() + "x" + (int) c.value();
+        return (int) ((com.openmason.engine.ui.data.UiValue.Num) o.get("item")).value() + "x" + (int) c.value();
     }
 
     private static String stack(ItemStack s) {

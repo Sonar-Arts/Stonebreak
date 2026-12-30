@@ -1,9 +1,6 @@
 package com.stonebreak.openmason.ui;
 
-import com.openmason.engine.format.omui.UiValue;
-import com.openmason.engine.format.omui.UiVocabulary;
-import com.openmason.engine.format.omui.io.CanonicalJson;
-import com.openmason.engine.ui.runtime.widget.BuiltInWidgets;
+import com.openmason.engine.ui.data.UiValue;
 import com.openmason.engine.ui.runtime.widget.PropertyDescriptor;
 import com.openmason.engine.ui.runtime.widget.WidgetDescriptor;
 import com.openmason.engine.ui.theme.UiThemeWidget;
@@ -14,7 +11,6 @@ import com.openmason.engine.ui.theme.UiThemes;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -43,13 +39,12 @@ class UiHostFilesTest {
 
     @Test
     void theWidgetsAreTheGames() throws IOException {
-        UiTheme theme = UiThemes.compose(UiThemes.neutral(), List.of(new StonebreakUiTheme()));
+        UiTheme theme = UiThemes.compose(List.of(new StonebreakUiTheme()));
         List<UiValue> widgets = new ArrayList<>();
         for (UiThemeWidget w : theme.widgets()) {
             WidgetDescriptor d = w.descriptor();
             List<UiValue> properties = new ArrayList<>();
-            for (PropertyDescriptor p : d.properties().values()) {
-                if (BuiltInWidgets.BOX.property(p.name()) != null) continue; // every widget has it
+            for (PropertyDescriptor p : d.properties()) {
                 Map<String, UiValue> out = new LinkedHashMap<>();
                 out.put("name", UiValue.of(p.name()));
                 out.put("type", UiValue.of(p.type().wire()));
@@ -73,7 +68,7 @@ class UiHostFilesTest {
         }
         Map<String, UiValue> aliases = new TreeMap<>();
         new StonebreakUiTheme().widgetAliases().forEach((name, type) -> aliases.put(name, UiValue.of(type)));
-        assertEquals(new TreeMap<>(UiVocabulary.widgetAliases()).keySet(), aliases.keySet());
+        assertEquals(new TreeMap<>(UiThemes.widgetAliases()).keySet(), aliases.keySet());
         Map<String, UiValue> all = new LinkedHashMap<>();
         all.put("widgets", new UiValue.Arr(widgets));
         all.put("aliases", new UiValue.Obj(aliases));
@@ -81,7 +76,9 @@ class UiHostFilesTest {
     }
 
     private static void check(String name, UiValue says) throws IOException {
-        String wanted = new String(CanonicalJson.write(says), StandardCharsets.UTF_8).strip() + "\n";
+        StringBuilder text = new StringBuilder();
+        write(says, "\n", text);
+        String wanted = text.append('\n').toString();
         Path file = FOLDER.resolve(name);
         if (Boolean.getBoolean("stonebreak.ui.host.write")) {
             Files.createDirectories(FOLDER);
@@ -89,5 +86,36 @@ class UiHostFilesTest {
         }
         assertEquals(wanted, Files.isRegularFile(file) ? Files.readString(file).replace("\r\n", "\n") : "",
             name + " is not what the game says; see the comment of this test");
+    }
+
+    /** JSON with two spaces an indent, members in the value's order. */
+    private static void write(UiValue value, String line, StringBuilder out) {
+        switch (value) {
+            case UiValue.Null n -> out.append("null");
+            case UiValue.Bool b -> out.append(b.value());
+            case UiValue.Num n -> out.append(n.isIntegral() ? Long.toString((long) n.value()) : Double.toString(n.value()));
+            case UiValue.Str s -> out.append(quoted(s.value()));
+            case UiValue.Arr a -> {
+                String before = "[";
+                for (UiValue item : a.items()) {
+                    write(item, line + "  ", out.append(before).append(line).append("  "));
+                    before = ",";
+                }
+                out.append(a.items().isEmpty() ? "[]" : line + "]");
+            }
+            case UiValue.Obj o -> {
+                String before = "{";
+                for (Map.Entry<String, UiValue> f : o.fields().entrySet()) {
+                    out.append(before).append(line).append("  ").append(quoted(f.getKey())).append(": ");
+                    write(f.getValue(), line + "  ", out);
+                    before = ",";
+                }
+                out.append(o.isEmpty() ? "{}" : line + "}");
+            }
+        }
+    }
+
+    private static String quoted(String s) {
+        return '"' + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + '"';
     }
 }

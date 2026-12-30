@@ -1,13 +1,13 @@
 package com.stonebreak.ui.fidelity;
 
-import com.openmason.engine.format.sbui.SbuiArchive;
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.runtime.UiDocument;
+import com.openmason.engine.ui.data.UiValue;
 import com.stonebreak.ui.fidelity.FidelityCase;
 import com.stonebreak.ui.fidelity.MigrationGate;
 import com.openmason.engine.ui.masonry.MasonryUI;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
-import com.openmason.engine.ui.runtime.paint.UiDocumentView;
+import com.openmason.engine.ui.runtime.UiDocumentView;
 import com.stonebreak.network.MultiplayerSession;
 import com.stonebreak.ui.runtime.GameUiDocuments;
 import com.stonebreak.ui.runtime.GameUiHost;
@@ -35,9 +35,9 @@ public final class DocumentPauseCapture implements MigrationGate.Renderer {
 
     public static final List<String> BUTTONS = List.of("resume", "statistics", "glossary", "appearance", "settings", "resync", "quit");
 
-    private final SbuiArchive shipped;
+    private final UiDocument shipped;
 
-    public DocumentPauseCapture(SbuiArchive shipped) {
+    public DocumentPauseCapture(UiDocument shipped) {
         this.shipped = shipped;
     }
 
@@ -79,12 +79,12 @@ public final class DocumentPauseCapture implements MigrationGate.Renderer {
         final MasonryUI masonry;
         final float scale;
 
-        Stage(SbuiArchive sbui, int w, int h, float scale, boolean online) throws Exception {
+        Stage(UiDocument document, int w, int h, float scale, boolean online) throws Exception {
             raster = new UiRaster(w, h, scale);
             this.scale = scale;
             host = new GameUiHost(services, online ? MultiplayerSession.Mode.HOST : MultiplayerSession.Mode.SINGLEPLAYER);
-            view = GameUiDocuments.openBound(sbui, Map.of(), raster.backend()::getMinecraftTypeface, Map.of(),
-                host.host(), null, new GameUiScriptServices(null), UiLayer.SCREEN);
+            view = GameUiDocuments.openBound(document, raster.backend()::getMinecraftTypeface, Map.of(),
+                host.host(), new GameUiScriptServices(null), UiLayer.SCREEN);
             masonry = new MasonryUI(raster.backend());
             settle();
         }

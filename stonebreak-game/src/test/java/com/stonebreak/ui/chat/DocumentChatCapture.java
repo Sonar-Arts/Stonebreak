@@ -1,6 +1,6 @@
 package com.stonebreak.ui.chat;
 
-import com.openmason.engine.format.sbui.SbuiArchive;
+import com.openmason.engine.ui.runtime.UiDocument;
 import com.stonebreak.ui.fidelity.FidelityCase;
 import com.stonebreak.ui.fidelity.MigrationGate;
 import com.openmason.engine.ui.runtime.UiRect;
@@ -21,9 +21,9 @@ import java.util.Map;
  */
 public final class DocumentChatCapture implements MigrationGate.Renderer {
 
-    private final SbuiArchive shipped;
+    private final UiDocument shipped;
 
-    public DocumentChatCapture(SbuiArchive shipped) {
+    public DocumentChatCapture(UiDocument shipped) {
         this.shipped = shipped;
     }
 
@@ -41,8 +41,8 @@ public final class DocumentChatCapture implements MigrationGate.Renderer {
         };
     }
 
-    public static DocumentStage stage(SbuiArchive sbui, ChatSystem chat, int w, int h, float uiScale) throws Exception {
-        return new DocumentStage(sbui, w, h, uiScale, services(chat), MultiplayerSession.Mode.SINGLEPLAYER,
+    public static DocumentStage stage(UiDocument document, ChatSystem chat, int w, int h, float uiScale) throws Exception {
+        return new DocumentStage(document, w, h, uiScale, services(chat), MultiplayerSession.Mode.SINGLEPLAYER,
             Map.of(ChatEmojiProvider.ID, new ChatEmojiProvider()));
     }
 

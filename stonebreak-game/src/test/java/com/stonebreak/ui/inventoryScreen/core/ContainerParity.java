@@ -1,11 +1,12 @@
 package com.stonebreak.ui.inventoryScreen.core;
 
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.input.InputCodes;
+import com.openmason.engine.ui.data.UiValue;
 import com.openmason.engine.ui.runtime.UiElement;
-import com.openmason.engine.ui.runtime.input.PointerEvent;
-import com.openmason.engine.ui.runtime.paint.UiDocumentView;
+import com.openmason.engine.ui.runtime.UiDocumentView;
 import com.stonebreak.items.Inventory;
 import com.stonebreak.items.ItemStack;
+import com.stonebreak.ui.fidelity.Elements;
 import com.stonebreak.ui.inventoryScreen.handlers.ContainerSlotInput;
 import com.stonebreak.ui.inventoryScreen.handlers.InventoryDragDropHandler;
 import com.stonebreak.ui.inventoryScreen.handlers.PointerFrame;
@@ -23,9 +24,9 @@ import java.util.function.Function;
  */
 public final class ContainerParity {
 
-    public static final int LEFT = PointerEvent.PRIMARY;
-    public static final int RIGHT = PointerEvent.SECONDARY;
-    public static final int MIDDLE = PointerEvent.MIDDLE;
+    public static final int LEFT = InputCodes.MOUSE_BUTTON_LEFT;
+    public static final int RIGHT = InputCodes.MOUSE_BUTTON_RIGHT;
+    public static final int MIDDLE = InputCodes.MOUSE_BUTTON_MIDDLE;
     public static final int SHIFT = 1;
 
     private ContainerParity() {
@@ -133,7 +134,7 @@ public final class ContainerParity {
         }
         b.append("| e8=").append(shown(element.apply("equip8")));
         b.append(" e9=").append(shown(element.apply("equip9")));
-        b.append(" | carried=").append(carried.computedStyle().collapsed() ? "-" : record(carried.prop("stack")));
+        b.append(" | carried=").append(Elements.collapsed(carried) ? "-" : record(carried.prop("stack")));
         return b.toString();
     }
 

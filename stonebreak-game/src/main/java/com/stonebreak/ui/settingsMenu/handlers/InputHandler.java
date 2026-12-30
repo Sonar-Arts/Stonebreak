@@ -1,10 +1,10 @@
 package com.stonebreak.ui.settingsMenu.handlers;
 
+import com.stonebreak.ui.controls.Choice;
+import com.stonebreak.ui.controls.Slider;
 import static com.openmason.engine.input.InputCodes.*;
 
 import com.stonebreak.config.Settings;
-import com.openmason.engine.ui.masonry.MDropdown;
-import com.openmason.engine.ui.masonry.MSlider;
 import com.stonebreak.ui.settingsMenu.config.CategoryState;
 import com.stonebreak.ui.settingsMenu.config.SettingsConfig;
 import com.stonebreak.ui.settingsMenu.managers.StateManager;
@@ -123,7 +123,7 @@ public final class InputHandler {
     }
 
     private void adjustResolution(int direction) {
-        MDropdown dropdown = stateManager.getResolutionButton();
+        Choice dropdown = stateManager.getResolutionButton();
         if (dropdown.isOpen()) {
             dropdown.adjustSelection(direction);
             stateManager.setSelectedResolutionIndex(dropdown.selectedIndex());
@@ -138,7 +138,7 @@ public final class InputHandler {
     }
 
     private void adjustCrosshairStyle(int direction) {
-        MDropdown dropdown = stateManager.getCrosshairStyleButton();
+        Choice dropdown = stateManager.getCrosshairStyleButton();
         if (dropdown.isOpen()) {
             dropdown.adjustSelection(direction);
             stateManager.setSelectedCrosshairStyleIndex(dropdown.selectedIndex());
@@ -153,7 +153,7 @@ public final class InputHandler {
     }
 
     private void adjustShadowQuality(int direction) {
-        MDropdown dropdown = stateManager.getShadowQualityButton();
+        Choice dropdown = stateManager.getShadowQualityButton();
         if (dropdown.isOpen()) {
             dropdown.adjustSelection(direction);
             stateManager.setSelectedShadowQualityIndex(dropdown.selectedIndex());
@@ -168,7 +168,7 @@ public final class InputHandler {
     }
 
     /** Left / right on a dropdown row: moves the open list's highlight, else steps the setting itself. */
-    private void adjustChoice(MDropdown dropdown, int count, int direction, java.util.function.IntConsumer apply) {
+    private void adjustChoice(Choice dropdown, int count, int direction, java.util.function.IntConsumer apply) {
         if (direction == 0) return;
         if (dropdown.isOpen()) {
             dropdown.adjustSelection(direction);
@@ -180,7 +180,7 @@ public final class InputHandler {
     }
 
     private void adjustLodQuality(int direction) {
-        MDropdown dropdown = stateManager.getLodQualityButton();
+        Choice dropdown = stateManager.getLodQualityButton();
         if (dropdown.isOpen()) {
             dropdown.adjustSelection(direction);
             stateManager.setSelectedLodQualityIndex(dropdown.selectedIndex());
@@ -192,7 +192,7 @@ public final class InputHandler {
         }
     }
 
-    private void adjustSlider(MSlider slider, float step) { slider.adjustValue(step); }
+    private void adjustSlider(Slider slider, float step) { slider.adjustValue(step); }
 
     private void confirmResolutionSelection() {
         settings.setResolutionByIndex(stateManager.getSelectedResolutionIndex());

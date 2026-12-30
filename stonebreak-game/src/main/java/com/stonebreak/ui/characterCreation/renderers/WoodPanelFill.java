@@ -54,7 +54,7 @@ public final class WoodPanelFill {
             if (planks == null || planks.image() == null) {
                 return null;
             }
-            shader = planks.image().makeShader(FilterTileMode.REPEAT, FilterTileMode.REPEAT, SamplingMode.DEFAULT, null);
+            shader = planks.image().makeShader(FilterTileMode.REPEAT, FilterTileMode.REPEAT, SamplingMode.DEFAULT);
         }
         return shader;
     }

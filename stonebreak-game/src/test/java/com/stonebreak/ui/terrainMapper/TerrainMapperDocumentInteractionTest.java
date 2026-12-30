@@ -1,6 +1,6 @@
 package com.stonebreak.ui.terrainMapper;
 
-import com.openmason.engine.format.sbui.SbuiArchive;
+import com.openmason.engine.ui.runtime.UiDocument;
 import com.stonebreak.ui.UiWallClock;
 import com.stonebreak.ui.chat.ChatDocumentGateTest;
 import com.stonebreak.ui.fidelity.DocumentStage;
@@ -32,7 +32,7 @@ import static com.openmason.engine.input.InputCodes.KEY_TAB;
 @Tag("regression")
 class TerrainMapperDocumentInteractionTest {
 
-    private static SbuiArchive shipped;
+    private static UiDocument shipped;
 
     @BeforeAll
     static void load() throws Exception {

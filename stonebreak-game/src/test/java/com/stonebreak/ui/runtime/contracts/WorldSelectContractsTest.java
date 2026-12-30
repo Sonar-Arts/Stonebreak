@@ -1,6 +1,6 @@
 package com.stonebreak.ui.runtime.contracts;
 
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.stonebreak.config.Settings;
 import com.stonebreak.ui.fidelity.WorldSelectFixtures;
 import com.stonebreak.ui.worldSelect.SectionBounds;

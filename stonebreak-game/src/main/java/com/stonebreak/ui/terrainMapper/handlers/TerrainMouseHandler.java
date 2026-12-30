@@ -1,6 +1,6 @@
 package com.stonebreak.ui.terrainMapper.handlers;
 
-import com.openmason.engine.ui.masonry.MCategoryButton;
+import com.stonebreak.ui.controls.TaggedButton;
 import com.stonebreak.ui.terrainMapper.TerrainMapperLayout;
 import com.stonebreak.ui.terrainMapper.config.TerrainMapperConfig;
 import com.stonebreak.ui.terrainMapper.managers.PreviewSnapshot;
@@ -42,7 +42,7 @@ public final class TerrainMouseHandler {
      */
     public boolean pressButton(String name) {
         if (name.startsWith("generator:")) {
-            for (MCategoryButton<TerrainGeneratorType> generator : state.getGeneratorButtons()) {
+            for (TaggedButton<TerrainGeneratorType> generator : state.getGeneratorButtons()) {
                 if (generator.tag().name().equals(name.substring(10))) {
                     generator.click();
                     return true;
@@ -76,7 +76,7 @@ public final class TerrainMouseHandler {
             return true;
         }
         if (name.startsWith("mode:")) {
-            for (MCategoryButton<VisualizerKind> mode : state.getModeButtons()) {
+            for (TaggedButton<VisualizerKind> mode : state.getModeButtons()) {
                 if (mode.tag().name().equals(name.substring(5))) {
                     mode.click();
                     return true;

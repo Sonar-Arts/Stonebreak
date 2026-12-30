@@ -1,7 +1,7 @@
 package com.stonebreak.ui.focusBattle;
 
 import com.openmason.engine.ui.paint.MasonPaint;
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.stonebreak.config.Settings;
 import com.stonebreak.rendering.UI.backend.skija.SkijaUIBackend;
 import com.stonebreak.ui.runtime.contracts.BattleHudContracts;

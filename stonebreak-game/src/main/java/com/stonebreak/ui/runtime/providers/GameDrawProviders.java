@@ -1,7 +1,7 @@
 package com.stonebreak.ui.runtime.providers;
 
 import com.openmason.engine.ui.data.UiHost;
-import com.openmason.engine.ui.runtime.paint.UiPaintHost;
+import com.openmason.engine.ui.runtime.UiDrawProvider;
 import com.stonebreak.core.Game;
 import com.stonebreak.rendering.Renderer;
 import com.stonebreak.ui.runtime.GameUiProviders;
@@ -71,7 +71,7 @@ public final class GameDrawProviders implements AutoCloseable {
     private static boolean installed;
 
     private final ItemIconAtlas atlas;
-    private final Map<String, UiPaintHost.UiDrawProvider> providers;
+    private final Map<String, UiDrawProvider> providers;
 
     /**
      * @param blockIcons renders block icons into the shared atlas (GL), or null for a GL-free set (CPU
@@ -86,7 +86,7 @@ public final class GameDrawProviders implements AutoCloseable {
     public GameDrawProviders(ItemIconAtlas.BlockIconPainter blockIcons, Supplier<Typeface> typeface,
                              Supplier<com.stonebreak.player.Player> player) {
         this.atlas = blockIcons == null ? null : new ItemIconAtlas(blockIcons);
-        Map<String, UiPaintHost.UiDrawProvider> map = new LinkedHashMap<>();
+        Map<String, UiDrawProvider> map = new LinkedHashMap<>();
         map.put(ItemIconProvider.ID, new ItemIconProvider(atlas, typeface));
         map.put(EntityPreviewProvider.ID, new EntityPreviewProvider());
         map.put(FurnaceCrucibleProvider.BOWL_ID, FurnaceCrucibleProvider.bowl());
@@ -148,8 +148,8 @@ public final class GameDrawProviders implements AutoCloseable {
         }
     }
 
-    /** Provider id → implementation, for {@code UiPaintHost}. */
-    public Map<String, UiPaintHost.UiDrawProvider> providers() {
+    /** Provider id → implementation, for {@link com.openmason.engine.ui.runtime.UiDrawProvider}s of the documents. */
+    public Map<String, UiDrawProvider> providers() {
         return providers;
     }
 
@@ -157,7 +157,7 @@ public final class GameDrawProviders implements AutoCloseable {
      * The providers that paint with Skia alone (no GL, no running game): what an editor preview
      * or a raster capture can draw too, instead of placeholders. Fresh instances per call.
      */
-    public static Map<String, UiPaintHost.UiDrawProvider> skiaOnly() {
+    public static Map<String, UiDrawProvider> skiaOnly() {
         return Map.ofEntries(Map.entry(FurnaceCrucibleProvider.BOWL_ID, FurnaceCrucibleProvider.bowl()),
             Map.entry(FurnaceCrucibleProvider.RINGS_ID, FurnaceCrucibleProvider.rings()),
             Map.entry(DirtBackdropProvider.ID, new DirtBackdropProvider()),
@@ -183,7 +183,7 @@ public final class GameDrawProviders implements AutoCloseable {
         if (atlas != null) {
             atlas.close();
         }
-        for (UiPaintHost.UiDrawProvider p : providers.values()) {
+        for (UiDrawProvider p : providers.values()) {
             if (p instanceof AutoCloseable c) {
                 try {
                     c.close();

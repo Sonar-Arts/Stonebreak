@@ -16,6 +16,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** E15: flash → radial wipe → name card over the intro, and a clean exit when the intro is skipped. */
 class EncounterTransitionTest {
 
+    /** The edge of a HUD frame, as the engine draws it. */
+    private static final int HUD_BORDER = 0xFF141414;
+
     private static final int W = 1280;
     private static final int H = 720;
     private static final float UI = 1f;
@@ -80,7 +83,7 @@ class EncounterTransitionTest {
         float[] card = EncounterTransition.nameCardRect(W, H, SCALE);
         BattleRasterFixture shown = paint();
         assertTrue(shown.countPainted(card) > card[2] * card[3] * 0.95f, "a HUD frame fills the card");
-        assertTrue(shown.countExactly(MStyle.HUD_BORDER, (int) card[0], (int) card[1], (int) (card[0] + card[2]),
+        assertTrue(shown.countExactly(HUD_BORDER, (int) card[0], (int) card[1], (int) (card[0] + card[2]),
                 (int) (card[1] + card[3])) > 500, "with the house near-black border");
         assertTrue(shown.countExactly(MStyle.TEXT_ACCENT, (int) card[0], (int) card[1], (int) (card[0] + card[2]),
                 (int) (card[1] + card[3] * 0.6f)) > 1500, "large gold title glyphs");

@@ -1,6 +1,6 @@
 package com.stonebreak.ui.characterCreation.fidelity;
 
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.stonebreak.ui.fidelity.FidelityCase;
 import com.stonebreak.rpg.backgrounds.BackgroundRegistry;
 import com.stonebreak.rpg.classes.ClassRegistry;
@@ -226,21 +226,26 @@ public final class CharacterCreationFixtures {
 
     /**
      * The footer buttons of the legacy layout: Back 16 px in, Next 16 px from the right, Undo centred, each
-     * {@code MButton.preferredWidth} wide (measured with {@code ui}'s fonts) and 44 high, 14 below the footer's top.
+     * as wide as its text (in {@code ui}'s fonts), its arrow and 16 px on both sides, and 44 high, 14 below the footer's top.
      */
     public static Map<String, float[]> footerButtons(CharacterCreationScreen screen,
                                                      com.openmason.engine.ui.masonry.MasonryUI ui, int w, int h) {
         CharacterCreationLayout.Rect f = screen.layout().footer(w, h);
         CharacterCreationStateManager s = screen.state();
         float y = f.y() + (f.height() - 44f) / 2f;
-        float back = s.getBackToWorldSelectButton().preferredWidth(ui);
-        float next = s.getTerrainMapperButton().preferredWidth(ui);
-        float undo = s.getUndoButton().preferredWidth(ui);
+        float back = footerWidth(ui, s.getBackToWorldSelectButton().text(), true);
+        float next = footerWidth(ui, s.getTerrainMapperButton().text(), true);
+        float undo = footerWidth(ui, s.getUndoButton().text(), false);
         Map<String, float[]> out = new LinkedHashMap<>();
         out.put("back", new float[]{f.x() + 16f, y, back, 44f});
         out.put("next", new float[]{f.x() + f.width() - next - 16f, y, next, 44f});
         out.put("undo", new float[]{f.x() + (f.width() - undo) / 2f, y, undo, 44f});
         return out;
+    }
+
+    private static float footerWidth(com.openmason.engine.ui.masonry.MasonryUI ui, String text, boolean arrow) {
+        com.openmason.engine.ui.paint.Font font = ui.fonts().get(com.openmason.engine.ui.masonry.MStyle.FONT_BUTTON);
+        return com.openmason.engine.ui.masonry.MPainter.measureWidth(font, text) + (arrow ? font.getSize() + 7f : 0f) + 32f;
     }
 
     private static void put(Map<String, float[]> out, String name, CharacterCreationLayout.Rect r) {

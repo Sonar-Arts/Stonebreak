@@ -6,7 +6,7 @@ import com.openmason.engine.ui.runtime.input.CancelReason;
 import com.openmason.engine.ui.runtime.input.InputCapability;
 import com.openmason.engine.ui.runtime.input.UiActionMap;
 import com.openmason.engine.ui.runtime.input.UiInputRouter;
-import com.openmason.engine.ui.runtime.paint.UiDocumentView;
+import com.openmason.engine.ui.runtime.UiDocumentView;
 import com.stonebreak.config.Settings;
 import com.stonebreak.ui.runtime.screens.UiLayer;
 

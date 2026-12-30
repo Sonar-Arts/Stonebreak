@@ -1,18 +1,16 @@
 package com.stonebreak.ui.masonry;
 
-import com.openmason.engine.ui.masonry.MButton;
 import com.openmason.engine.ui.masonry.MColor;
 import com.openmason.engine.ui.masonry.MPainter;
 import com.openmason.engine.ui.masonry.MScreenFx;
-import com.openmason.engine.ui.masonry.MStatRow;
 import com.openmason.engine.ui.masonry.MStyle;
-import com.openmason.engine.ui.masonry.MWidget;
 import com.openmason.engine.ui.masonry.MasonryUI;
 
 import com.stonebreak.util.easing.EasingFunctions;
 import com.stonebreak.util.easing.EasingType;
 import com.openmason.engine.ui.paint.Canvas;
 import com.openmason.engine.ui.paint.Font;
+import com.openmason.engine.ui.paint.Looks;
 import com.openmason.engine.ui.paint.Rect;
 
 import java.util.ArrayList;
@@ -23,7 +21,7 @@ import java.util.Locale;
 /**
  * A modal result / summary card: how a battle went, what a crafting run produced, the day's totals.
  * A title (the gold extruded house title when its accent is {@link MStyle#TEXT_ACCENT}), an optional
- * subtitle, a block of label/value stats in columns ({@link MStatRow}s; numeric ones can count up),
+ * subtitle, a block of label/value stats in columns (numeric ones can count up),
  * and a row of {@link MButton}s along the bottom.
  *
  * <p>The card owns its buttons' layout and focus: keyboard ({@link #moveFocus}), pointer
@@ -51,19 +49,19 @@ public class MResultCard extends MWidget {
     private static final int EXTRUDE_LAYERS = 4;
 
     private static final class Stat {
-        final MStatRow row = new MStatRow();
+        final String label;
         final boolean numeric;
         final float value;
         final String format;
-        final String text;
+        /** What its row shows now. */
+        String text;
 
         Stat(String label, String text, boolean numeric, float value, String format) {
+            this.label = label == null ? "" : label;
             this.text = text == null ? "" : text;
             this.numeric = numeric;
             this.value = value;
             this.format = format;
-            row.label(label == null ? "" : label);
-            if (!numeric) row.value(this.text);
         }
     }
 
@@ -218,7 +216,7 @@ public class MResultCard extends MWidget {
     }
 
     private void refreshNumbers() {
-        for (Stat s : stats) if (s.numeric) s.row.value(format(s.format, shown(s)));
+        for (Stat s : stats) if (s.numeric) s.text = format(s.format, shown(s));
     }
 
     static String format(String pattern, float value) {
@@ -402,7 +400,7 @@ public class MResultCard extends MWidget {
             }
             MPainter.panel(canvas, x, y, width, height);
             paintHeader(ui, canvas, u);
-            paintStats(ui, u);
+            paintStats(ui, canvas, u);
             paintButtons(ui, u);
         } finally {
             canvas.restoreToCount(saved);   // pops the fade layer too
@@ -469,16 +467,14 @@ public class MResultCard extends MWidget {
         }
     }
 
-    private void paintStats(MasonryUI ui, float u) {
+    private void paintStats(MasonryUI ui, Canvas canvas, float u) {
         for (int i = 0; i < stats.size(); i++) {
             float[] cell = statRect(i);
             if (cell[2] <= 0f || cell[3] <= 0f) continue;
             // Rows shorter than the design shrink their text with them.
             float rowScale = u * Math.min(1f, cell[3] / (STAT_ROW_H * u));
-            MStatRow row = stats.get(i).row;
-            row.scale(rowScale);
-            row.bounds(cell[0], cell[1], cell[2], cell[3]);
-            row.render(ui);
+            Stat s = stats.get(i);
+            Looks.statRow(canvas, ui.fonts().get(MStyle.FONT_META, rowScale), cell[0], cell[1], cell[2], cell[3], rowScale, s.label, s.text);
         }
     }
 

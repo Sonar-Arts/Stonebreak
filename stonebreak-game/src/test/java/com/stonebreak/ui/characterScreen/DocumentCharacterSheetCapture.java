@@ -1,6 +1,6 @@
 package com.stonebreak.ui.characterScreen;
 
-import com.openmason.engine.format.sbui.SbuiArchive;
+import com.openmason.engine.ui.runtime.UiDocument;
 import com.stonebreak.ui.fidelity.FidelityCase;
 import com.stonebreak.ui.fidelity.MigrationGate;
 import com.openmason.engine.ui.runtime.UiElement;
@@ -25,14 +25,14 @@ import java.util.Map;
  */
 public final class DocumentCharacterSheetCapture implements MigrationGate.Renderer {
 
-    private final SbuiArchive shipped;
+    private final UiDocument shipped;
     private final boolean oracleRects;
 
-    public DocumentCharacterSheetCapture(SbuiArchive shipped) {
+    public DocumentCharacterSheetCapture(UiDocument shipped) {
         this(shipped, false);
     }
 
-    private DocumentCharacterSheetCapture(SbuiArchive shipped, boolean oracleRects) {
+    private DocumentCharacterSheetCapture(UiDocument shipped, boolean oracleRects) {
         this.shipped = shipped;
         this.oracleRects = oracleRects;
     }
@@ -50,7 +50,7 @@ public final class DocumentCharacterSheetCapture implements MigrationGate.Render
         return new DocumentCharacterSheetCapture(GameUiDocuments.readScreen(CharacterScreen.DOCUMENT_ID), true);
     }
 
-    public static DocumentStage stage(SbuiArchive sbui, CharacterScreen screen, int w, int h, float uiScale)
+    public static DocumentStage stage(UiDocument document, CharacterScreen screen, int w, int h, float uiScale)
             throws Exception {
         RecordingServices services = new RecordingServices() {
             @Override
@@ -63,7 +63,7 @@ public final class DocumentCharacterSheetCapture implements MigrationGate.Render
                 return new int[]{w, h};
             }
         };
-        DocumentStage stage = new DocumentStage(sbui, w, h, uiScale, services, MultiplayerSession.Mode.SINGLEPLAYER,
+        DocumentStage stage = new DocumentStage(document, w, h, uiScale, services, MultiplayerSession.Mode.SINGLEPLAYER,
             Map.of(AbilityIconProvider.ID, new AbilityIconProvider(), PipsProvider.ID, new PipsProvider(),
                 EntityPreviewProvider.ID, DocumentStage.NO_GL));
         stage.host.characterSheet().poll();

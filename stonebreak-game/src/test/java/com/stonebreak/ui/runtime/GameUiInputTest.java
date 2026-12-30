@@ -1,24 +1,22 @@
 package com.stonebreak.ui.runtime;
 
-import com.openmason.engine.format.omui.OmuiArchive;
-import com.openmason.engine.format.omui.UiDocument;
-import com.openmason.engine.format.omui.UiManifest;
-import com.openmason.engine.format.omui.UiNode;
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.openmason.engine.ui.masonry.MKeys;
+import com.openmason.engine.ui.runtime.UiDocument;
+import com.openmason.engine.ui.runtime.UiDocuments;
+import com.openmason.engine.ui.runtime.UiDocumentView;
 import com.openmason.engine.ui.runtime.UiMetrics;
 import com.openmason.engine.ui.runtime.input.CancelReason;
-import com.openmason.engine.ui.runtime.input.DragEvent;
-import com.openmason.engine.ui.runtime.input.DragSession;
 import com.openmason.engine.ui.runtime.input.InputCapability;
-import com.openmason.engine.ui.runtime.input.UiEventType;
 import com.openmason.engine.ui.runtime.input.UiInputGate;
-import com.openmason.engine.ui.runtime.paint.UiDocumentView;
 import com.stonebreak.config.Settings;
+import com.stonebreak.ui.fidelity.DocumentEvents;
+import com.stonebreak.ui.fidelity.DocumentParts;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -32,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class GameUiInputTest {
 
     private final List<UiDocumentView> opened = new ArrayList<>();
+    private final Map<UiDocumentView, UiDocument> documents = new IdentityHashMap<>();
 
     @AfterEach
     void closeAll() {
@@ -42,9 +41,9 @@ class GameUiInputTest {
         Settings.getInstance().setReducedMotion(false);
     }
 
-    private static UiNode node(String id, String type, Map<String, UiValue> props, Map<String, UiValue> style,
-                               List<UiNode> children) {
-        return new UiNode(id, null, type, 1, List.of(), props, style, null, List.of(), null, children, Map.of());
+    private static UiValue.Obj node(String id, String type, Map<String, UiValue> props, Map<String, UiValue> style,
+                                    List<UiValue.Obj> children) {
+        return DocumentParts.node(id, type, props, style, children);
     }
 
     private static Map<String, UiValue> rect(float x, float y, float w, float h) {
@@ -52,12 +51,12 @@ class GameUiInputTest {
             "width", UiValue.of(w), "height", UiValue.of(h));
     }
 
-    private UiDocumentView open(String id, List<UiNode> kids) throws Exception {
-        UiNode root = node("root", "Box", Map.of(), Map.of("width", UiValue.of("100%"), "height", UiValue.of("100%"),
+    private UiDocumentView open(String id, List<UiValue.Obj> kids) throws Exception {
+        UiValue.Obj root = node("root", "Box", Map.of(), Map.of("width", UiValue.of("100%"), "height", UiValue.of("100%"),
             "picking-mode", UiValue.of("ignore")), kids);
-        OmuiArchive doc = OmuiArchive.of(UiManifest.create(id, UiManifest.DocumentKind.SCREEN, id),
-            new UiDocument(root, List.of(), null, null, Map.of()));
-        UiDocumentView v = GameUiDocuments.open(doc, () -> null, Map.of());
+        UiDocument doc = DocumentParts.document(id, root);
+        UiDocumentView v = UiDocuments.open(doc, UiDocuments.Options.of(() -> null, Map.of()));
+        documents.put(v, doc);
         v.instance().setMetrics(UiMetrics.of(400, 300, 1));
         v.instance().update();
         v.input().sync();
@@ -111,14 +110,13 @@ class GameUiInputTest {
         UiDocumentView inv = open("t:ui/inv", List.of(
             node("slot", "ItemSlot", Map.of("draggable", UiValue.TRUE), rect(0, 0, 50, 50), List.of())));
         List<String> ends = new ArrayList<>();
-        inv.instance().find("slot").on(UiEventType.DRAG_START, e -> ((DragEvent) e).setPayload(com.openmason.engine.format.omui.UiValue.of("stack")));
-        inv.instance().find("slot").on(UiEventType.DRAG_END,
-            e -> ends.add(String.valueOf(((DragEvent) e).session().cancelReason())));
+        DocumentEvents.on(inv.instance().find("slot"), "DRAG_START",
+            e -> e.startDrag(UiValue.of("stack")));
+        DocumentEvents.on(inv.instance().find("slot"), "DRAG_END", e -> ends.add(e.cancelReason()));
         GameUiInput in = GameUiInput.get();
         in.onMouseButton(25, 25, 0, MKeys.PRESS, 0, false);
         in.onMouseMove(60, 25, false);
-        DragSession s = inv.input().drag().session();
-        assertTrue(s.isLive());
+        assertTrue(DocumentEvents.dragging(inv.instance()));
         in.cancelAll(CancelReason.DISCONNECT);
         assertEquals(List.of("DISCONNECT"), ends);
         in.onMouseButton(25, 25, 0, MKeys.PRESS, 0, false);
@@ -141,14 +139,16 @@ class GameUiInputTest {
         UiDocumentView v = open("t:ui/name", List.of(node("field", "TextField",
             Map.of("inputFilter", UiValue.of("ascii")), rect(0, 0, 100, 30), List.of())));
         assertTrue(GameUiDocuments.inputGate(v, Locale.ENGLISH).isEmpty(), "an ASCII field is within the game font");
-        assertThrows(IllegalStateException.class, () -> GameUiDocuments.requireInputGate(v, Locale.JAPANESE),
+        assertThrows(IllegalStateException.class,
+            () -> GameUiDocuments.requireInputGate(documents.get(v), v, Locale.JAPANESE),
             "no IME source in GLFW: Japanese name entry stays on the legacy screen");
         assertFalse(GameUiInput.CAPABILITIES.contains(InputCapability.IME_COMPOSITION));
         assertEquals(InputCapability.IME_COMPOSITION,
             UiInputGate.check(v.instance(), Locale.JAPANESE, GameUiInput.CAPABILITIES).getFirst().capability());
         UiDocumentView any = open("t:ui/any", List.of(node("field", "TextField", Map.of(), rect(0, 0, 100, 30), List.of())));
         assertFalse(GameUiInput.CAPABILITIES.contains(InputCapability.FONT_FALLBACK), "one Latin font, no fallback");
-        assertThrows(IllegalStateException.class, () -> GameUiDocuments.requireInputGate(any, Locale.ENGLISH),
+        assertThrows(IllegalStateException.class,
+            () -> GameUiDocuments.requireInputGate(documents.get(any), any, Locale.ENGLISH),
             "a field accepting any text would draw emoji as boxes: the screen keeps its legacy form");
     }
 
@@ -157,7 +157,7 @@ class GameUiInputTest {
     @Test
     void aConsumedPressHidesTheKeyFromGameplayPollsUntilReleased() throws Exception {
         UiDocumentView menu = open("t:ui/esc", List.of(node("b", "Button", Map.of(), rect(0, 0, 50, 50), List.of())));
-        menu.instance().find("b").on(UiEventType.KEY_DOWN, e -> e.stopPropagation());
+        DocumentEvents.on(menu.instance().find("b"), "KEY_DOWN", e -> e.stop());
         GameUiInput in = GameUiInput.get();
         in.onMouseButton(25, 25, 0, MKeys.PRESS, 0, false);
         in.onMouseButton(25, 25, 0, MKeys.RELEASE, 0, false);
@@ -187,7 +187,7 @@ class GameUiInputTest {
         UiDocumentView v = open("t:ui/modal", List.of(node("dialog", "Box", Map.of(), rect(0, 0, 100, 100),
             List.of(node("ok", "Button", Map.of(), rect(10, 10, 40, 20), List.of())))));
         GameUiInput in = GameUiInput.get();
-        v.input().focus().openModal(v.instance().find("dialog"));
+        v.instance().call("open_modal", v.instance().find("dialog").handle());
         in.onMouseMove(0, 0, true);
         assertTrue(in.ownsKeyboard());
         assertTrue(in.masksKey(MKeys.KEY_ESCAPE), "Escape closes the dialog only, never toggles pause too");
@@ -207,11 +207,10 @@ class GameUiInputTest {
     @Test
     void layersOrderBothDrawingAndInput() throws Exception {
         UiDocumentView overlay = open("t:ui/top", List.of(node("o", "Button", Map.of(), rect(0, 0, 60, 60), List.of())));
-        UiNode root = node("root", "Box", Map.of(), Map.of("width", UiValue.of("100%"), "height", UiValue.of("100%"),
+        UiValue.Obj root = node("root", "Box", Map.of(), Map.of("width", UiValue.of("100%"), "height", UiValue.of("100%"),
             "picking-mode", UiValue.of("ignore")), List.of(node("s", "Button", Map.of(), rect(0, 0, 60, 60), List.of())));
-        UiDocumentView screen = GameUiDocuments.open(OmuiArchive.of(
-            UiManifest.create("t:ui/screen", UiManifest.DocumentKind.SCREEN, "t:ui/screen"),
-            new UiDocument(root, List.of(), null, null, Map.of())), () -> null, Map.of());
+        UiDocumentView screen = UiDocuments.open(DocumentParts.document("t:ui/screen", root),
+            UiDocuments.Options.of(() -> null, Map.of()));
         screen.instance().setMetrics(UiMetrics.of(400, 300, 1));
         screen.instance().update();
         screen.input().sync();
@@ -228,9 +227,9 @@ class GameUiInputTest {
     void shiftWheelReachesDocumentsWithItsModifiers() throws Exception {
         UiDocumentView v = open("t:ui/wheel", List.of(node("list", "Button", Map.of(), rect(0, 0, 100, 100), List.of())));
         int[] mods = {-1};
-        v.instance().find("list").on(UiEventType.WHEEL, e -> {
-            mods[0] = ((com.openmason.engine.ui.runtime.input.WheelEvent) e).modifiers();
-            e.stopPropagation();
+        DocumentEvents.on(v.instance().find("list"), "WHEEL", e -> {
+            mods[0] = e.number("mods");
+            e.stop();
         });
         GameUiInput.get().onScroll(50, 50, 0, 1, MKeys.MOD_SHIFT, false);
         assertEquals(MKeys.MOD_SHIFT, mods[0], "Shift+wheel scrolls sideways in the game as in the preview");
@@ -240,9 +239,9 @@ class GameUiInputTest {
     void documentsSeeLayoutKeysWhileGameplayMasksThePhysicalOne() throws Exception {
         UiDocumentView v = open("t:ui/qwertz", List.of(node("b", "Button", Map.of(), rect(0, 0, 50, 50), List.of())));
         int[] seen = {-1};
-        v.instance().find("b").on(UiEventType.KEY_DOWN, e -> {
-            seen[0] = ((com.openmason.engine.ui.runtime.input.KeyEvent) e).key();
-            e.stopPropagation();
+        DocumentEvents.on(v.instance().find("b"), "KEY_DOWN", e -> {
+            seen[0] = e.number("key");
+            e.stop();
         });
         GameUiInput in = GameUiInput.get();
         in.setKeyTranslator(k -> k == MKeys.KEY_Y ? MKeys.KEY_Z : k); // QWERTZ: the key labelled Z sends Y

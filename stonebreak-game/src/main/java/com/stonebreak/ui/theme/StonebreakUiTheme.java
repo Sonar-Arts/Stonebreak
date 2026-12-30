@@ -1,6 +1,5 @@
 package com.stonebreak.ui.theme;
 
-import com.openmason.engine.format.omui.UiVocabularyProvider;
 import com.openmason.engine.ui.masonry.MPainter;
 import com.openmason.engine.ui.masonry.MStyle;
 import com.openmason.engine.ui.theme.SurfacePainter;
@@ -14,12 +13,11 @@ import java.util.Map;
  * Stonebreak's UI theme (#384): the stone screens' {@code stonebreak:} surfaces and symbols and the
  * {@code stonebreak:ItemSlot} widget, each with the bare name documents used before the engine
  * stopped naming them (so every shipped document paints byte-for-byte as before). Found by the
- * engine with {@link java.util.ServiceLoader} (this module {@code provides} it); Open Mason's
- * Stonebreak plugin registers it explicitly for its preview.
+ * engine with {@link java.util.ServiceLoader} (this module {@code provides} it).
  *
  * <p>Surface radii are device pixels, as the legacy painters drew them.
  */
-public final class StonebreakUiTheme implements UiThemeProvider, UiVocabularyProvider {
+public final class StonebreakUiTheme implements UiThemeProvider {
 
     public static final String NAMESPACE = "stonebreak";
 
@@ -37,9 +35,9 @@ public final class StonebreakUiTheme implements UiThemeProvider, UiVocabularyPro
         surface(t, "folder-tab-active", (c, r, s) ->
             StonePainter.folderTab(c, r.x(), r.y(), r.width(), r.height(), true));
         surface(t, "input-well", (c, r, s) -> StonePainter.inputWell(c, r.x(), r.y(), r.width(), r.height()));
-        surface(t, "search-field", (c, r, s) -> MPainter.searchWell(c, r.x(), r.y(), r.width(), r.height(), false));
+        surface(t, "search-field", (c, r, s) -> StonePainter.searchWell(c, r.x(), r.y(), r.width(), r.height(), false));
         surface(t, "search-field-active", (c, r, s) ->
-            MPainter.searchWell(c, r.x(), r.y(), r.width(), r.height(), true));
+            StonePainter.searchWell(c, r.x(), r.y(), r.width(), r.height(), true));
         // the gameplay hotbar's frame (#300): dark translucent stone, radius 8
         surface(t, "hotbar", (c, r, s) -> MPainter.stoneSurface(c, r.x(), r.y(), r.width(), r.height(), 8f,
             0xC8282828, 0xFF505050, 0x22FFFFFF, 0x44000000, 0x78000000,

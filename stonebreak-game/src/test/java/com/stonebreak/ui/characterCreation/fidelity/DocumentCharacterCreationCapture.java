@@ -1,6 +1,6 @@
 package com.stonebreak.ui.characterCreation.fidelity;
 
-import com.openmason.engine.format.sbui.SbuiArchive;
+import com.openmason.engine.ui.runtime.UiDocument;
 import com.stonebreak.ui.fidelity.FidelityCase;
 import com.stonebreak.ui.fidelity.MigrationGate;
 import com.openmason.engine.ui.runtime.UiElement;
@@ -27,14 +27,14 @@ import java.util.Map;
  */
 public final class DocumentCharacterCreationCapture implements MigrationGate.Renderer {
 
-    private final SbuiArchive shipped;
+    private final UiDocument shipped;
     private final boolean oracleRects;
 
-    public DocumentCharacterCreationCapture(SbuiArchive shipped) {
+    public DocumentCharacterCreationCapture(UiDocument shipped) {
         this(shipped, false);
     }
 
-    private DocumentCharacterCreationCapture(SbuiArchive shipped, boolean oracleRects) {
+    private DocumentCharacterCreationCapture(UiDocument shipped, boolean oracleRects) {
         this.shipped = shipped;
         this.oracleRects = oracleRects;
     }
@@ -52,7 +52,7 @@ public final class DocumentCharacterCreationCapture implements MigrationGate.Ren
     }
 
     /** The document on a stage serving {@code screen} in a {@code w}x{@code h} window. */
-    public static DocumentStage stage(SbuiArchive sbui, CharacterCreationScreen screen, int w, int h, float uiScale)
+    public static DocumentStage stage(UiDocument document, CharacterCreationScreen screen, int w, int h, float uiScale)
             throws Exception {
         RecordingServices services = new RecordingServices() {
             @Override
@@ -65,7 +65,7 @@ public final class DocumentCharacterCreationCapture implements MigrationGate.Ren
                 return new int[]{w, h};
             }
         };
-        DocumentStage stage = new DocumentStage(sbui, w, h, uiScale, services, MultiplayerSession.Mode.SINGLEPLAYER,
+        DocumentStage stage = new DocumentStage(document, w, h, uiScale, services, MultiplayerSession.Mode.SINGLEPLAYER,
             Map.of(AbilityIconProvider.ID, new AbilityIconProvider(), WoodPanelProvider.ID, new WoodPanelProvider(),
                 EntityPreviewProvider.ID, DocumentStage.NO_GL));
         stage.host.characterCreation().poll();

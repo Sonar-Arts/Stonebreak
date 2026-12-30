@@ -1,10 +1,7 @@
 package com.stonebreak.ui.characterCreation.fidelity;
 
-import com.openmason.engine.format.omui.UiValue;
-import com.openmason.engine.format.sbui.SbuiArchive;
-import com.openmason.engine.ui.data.ActionCall;
-import com.openmason.engine.ui.data.CallSite;
-import com.openmason.engine.ui.data.UiScope;
+import com.openmason.engine.ui.data.UiValue;
+import com.openmason.engine.ui.runtime.UiDocument;
 import com.openmason.engine.ui.runtime.UiRect;
 import com.stonebreak.player.CharacterStats;
 import com.stonebreak.player.PlayerLooks;
@@ -21,6 +18,7 @@ import com.stonebreak.ui.chat.ChatDocumentGateTest;
 import com.stonebreak.ui.fidelity.DocumentStage;
 import com.stonebreak.ui.fidelity.UiRaster;
 import com.stonebreak.ui.runtime.GameUiDocuments;
+import com.stonebreak.ui.runtime.HostProbe;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -49,7 +47,7 @@ import static com.openmason.engine.input.InputCodes.KEY_TAB;
 @Tag("regression")
 class CharacterCreationDocumentInteractionTest {
 
-    private static SbuiArchive shipped;
+    private static UiDocument shipped;
 
     @BeforeAll
     static void load() throws Exception {
@@ -249,13 +247,13 @@ class CharacterCreationDocumentInteractionTest {
                 assertEquals(List.of("hair MALE_HAIR_2", "hair NONE", "hat NONE", "hat TOP_HAT"), equipped,
                     "the hat list equips hats only");
 
-                UiScope scope = stage.host.host().openScope("stonebreak:ui/screens/test", null, p -> { });
-                CallSite site = scope.site("t", CallSite.Origin.SCRIPT);
+                HostProbe scope = HostProbe.on(stage.host.host(), "stonebreak:ui/screens/test");
+                String site = "t";
                 for (String kind : new String[]{"hair", "hat"}) {
                     String id = kind.equals("hair") ? hair[0] : hat[0];
-                    ActionCall call = scope.invoke("stonebreak:screen.character-creation." + kind,
+                    HostProbe.Call call = scope.invoke("stonebreak:screen.character-creation." + kind,
                         new UiValue.Obj(Map.of("id", UiValue.of(id))), site);
-                    assertEquals(ActionCall.State.SUCCEEDED, call.state());
+                    assertEquals(HostProbe.State.SUCCEEDED, call.state());
                 }
                 assertEquals(4, equipped.size(), "pressing the equipped cosmetic changes nothing");
             } finally {
@@ -283,7 +281,7 @@ class CharacterCreationDocumentInteractionTest {
             });
             CharacterCreationScreen screen = new CharacterCreationScreen(fonts.backend());
             int[] backs = {0};
-            screen.state().getBackToWorldSelectButton().onClick(() -> backs[0]++);
+            screen.state().getBackToWorldSelectButton().setOnClick(() -> backs[0]++);
             screen.state().enterAppearance(com.stonebreak.core.GameState.PLAYING);
             try (DocumentStage stage = DocumentCharacterCreationCapture.stage(shipped, screen, 1920, 1080, 1f)) {
                 assertEquals(CharacterCreationTab.LOOKS, screen.state().getActiveTab());
@@ -296,11 +294,11 @@ class CharacterCreationDocumentInteractionTest {
                 click(stage, "acc1");
                 assertEquals(List.of("GOLD_EARRING"), equipped, "the accessory list equips accessories");
 
-                UiScope scope = stage.host.host().openScope("stonebreak:ui/screens/test", null, p -> { });
-                CallSite site = scope.site("t", CallSite.Origin.SCRIPT);
-                ActionCall refused = scope.invoke("stonebreak:screen.character-creation.tab",
+                HostProbe scope = HostProbe.on(stage.host.host(), "stonebreak:ui/screens/test");
+                String site = "t";
+                HostProbe.Call refused = scope.invoke("stonebreak:screen.character-creation.tab",
                     new UiValue.Obj(Map.of("tab", UiValue.of("BACKGROUND"))), site);
-                assertEquals(ActionCall.State.FAILED, refused.state(), "no other tab while changing the look");
+                assertEquals(HostProbe.State.FAILED, refused.state(), "no other tab while changing the look");
                 assertEquals(CharacterCreationTab.LOOKS, screen.state().getActiveTab());
 
                 stage.key(KEY_ESCAPE);
@@ -352,7 +350,7 @@ class CharacterCreationDocumentInteractionTest {
         try (UiRaster fonts = new UiRaster(1920, 1080, 1f)) {
             CharacterCreationScreen screen = new CharacterCreationScreen(fonts.backend());
             int[] backs = {0};
-            screen.state().getBackToWorldSelectButton().onClick(() -> backs[0]++);
+            screen.state().getBackToWorldSelectButton().setOnClick(() -> backs[0]++);
             try (DocumentStage stage = DocumentCharacterCreationCapture.stage(shipped, screen, 1920, 1080, 1f)) {
                 java.util.function.BooleanSupplier asking = () -> !stage.q("#cc-confirm").isCollapsed();
                 Runnable poll = () -> {

@@ -1,6 +1,6 @@
 package com.stonebreak.ui.debug;
 
-import com.openmason.engine.format.sbui.SbuiArchive;
+import com.openmason.engine.ui.runtime.UiDocument;
 import com.stonebreak.ui.fidelity.FidelityCase;
 import com.stonebreak.ui.fidelity.MigrationGate;
 import com.openmason.engine.ui.runtime.UiElement;
@@ -16,9 +16,9 @@ import java.util.Map;
 /** The candidate side of the F3 gate (#301): {@code screens/debug_overlay.omui} on a stage. Not a test class. */
 public final class DocumentDebugOverlayCapture implements MigrationGate.Renderer {
 
-    private final SbuiArchive shipped;
+    private final UiDocument shipped;
 
-    public DocumentDebugOverlayCapture(SbuiArchive shipped) {
+    public DocumentDebugOverlayCapture(UiDocument shipped) {
         this.shipped = shipped;
     }
 

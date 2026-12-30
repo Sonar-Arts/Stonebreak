@@ -12,6 +12,7 @@ import com.openmason.engine.ui.paint.MasonPaint;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
 import com.stonebreak.player.combat.ConstrainedGuard;
+import com.stonebreak.ui.fidelity.Elements;
 import com.stonebreak.ui.runtime.GameUiDocuments;
 import com.stonebreak.vehicles.PlayerRiding;
 import org.junit.jupiter.api.BeforeEach;
@@ -61,7 +62,7 @@ class ConstrainedHudTest {
             assertEquals(9, dims.size());
             for (int i = 0; i < 9; i++) {
                 assertEquals(slots.get(i).rect(), dims.get(i).rect(), "slot " + i + " is covered");
-                assertEquals(i == 4, !claws.get(i).computedStyle().collapsed(), "claw on slot " + i);
+                assertEquals(i == 4, !Elements.collapsed(claws.get(i)), "claw on slot " + i);
             }
             UiRect left = hud.q("#talons-left").rect();
             UiRect right = hud.q("#talons-right").rect();
@@ -106,10 +107,10 @@ class ConstrainedHudTest {
 
     private static boolean shows(DocumentHudCapture.Stage hud, String selector) {
         UiElement el = hud.q(selector);
-        return el != null && !el.computedStyle().collapsed();
+        return el != null && !Elements.collapsed(el);
     }
 
     private static double opacity(DocumentHudCapture.Stage hud) {
-        return hud.q("#pinned-message").computedStyle().number("opacity", 1);
+        return Elements.number(hud.q("#pinned-message"), "opacity", 1);
     }
 }

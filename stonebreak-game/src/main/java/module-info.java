@@ -67,7 +67,6 @@ module stonebreak.game{
 
     // #384: the stonebreak: surfaces/symbols/ItemSlot and their legacy bare aliases
     provides com.openmason.engine.ui.theme.UiThemeProvider with com.stonebreak.ui.theme.StonebreakUiTheme;
-    provides com.openmason.engine.format.omui.UiVocabularyProvider with com.stonebreak.ui.theme.StonebreakUiTheme;
     exports com.stonebreak.ui.runtime.contracts;
 
     // Open packages for Jackson JSON processing

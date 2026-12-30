@@ -1,11 +1,10 @@
 package com.stonebreak.ui.chest;
 
-import com.openmason.engine.format.omui.UiValue;
-import com.openmason.engine.format.sbui.SbuiArchive;
+import com.openmason.engine.ui.data.UiValue;
+import com.openmason.engine.ui.runtime.UiDocument;
 import com.openmason.engine.ui.paint.MasonPaint;
-import com.openmason.engine.ui.data.CallSite;
-import com.openmason.engine.ui.data.UiScope;
-import com.openmason.engine.ui.runtime.paint.UiDocumentView;
+import com.openmason.engine.ui.runtime.UiDocumentView;
+import com.stonebreak.ui.runtime.HostProbe;
 import com.stonebreak.util.BlockPos;
 import com.stonebreak.blocks.container.ChestState;
 import com.stonebreak.items.Inventory;
@@ -33,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
- * The shipped {@code chest.sbui} opens bound to the game host, and its slot addresses land on the
+ * The shipped {@code chest} screen opens bound to the game host, and its slot addresses land on the
  * chest screen's slot rules: pressing {@code chest:0} picks the stack up, pressing {@code main:0}
  * puts it down in the inventory — the path every item slot in the document takes.
  */
@@ -49,7 +48,7 @@ class ChestDocumentTest {
             assumeTrue(Boolean.getBoolean("ui.script.allowMissingNative"), "the native UI library is not built");
             throw new AssertionError("the native UI library is not built (scripts/openmason-local.sh)");
         }
-        SbuiArchive sbui = GameUiDocuments.readScreen("chest");
+        UiDocument document = GameUiDocuments.readScreen("chest");
         Inventory inv = UiTestFixtures.emptyInventory();
         ChestController controller = new ChestController(null);
         ChestInputManager input = new ChestInputManager(inv, controller);
@@ -64,8 +63,8 @@ class ChestDocumentTest {
              GameDrawProviders providers = new GameDrawProviders((t, s) -> { },
                  raster.backend()::getMinecraftTypeface)) {
             host.drain();
-            UiDocumentView view = GameUiDocuments.openBound(sbui, Map.of(), raster.backend()::getMinecraftTypeface,
-                providers.providers(), host.host(), null, new GameUiScriptServices(null), UiLayer.SCREEN);
+            UiDocumentView view = GameUiDocuments.openBound(document, raster.backend()::getMinecraftTypeface,
+                providers.providers(), host.host(), new GameUiScriptServices(null), UiLayer.SCREEN);
             assertNotNull(view, "the document passes its activation, asset and input gates");
             for (int f = 0; f < 3; f++) {
                 host.drain();
@@ -73,8 +72,8 @@ class ChestDocumentTest {
                 view.layout(W, H, 1f, 1f);
             }
 
-            UiScope scope = host.host().openScope("stonebreak:ui/screens/chest", null, p -> { });
-            CallSite site = scope.site("test", CallSite.Origin.SCRIPT);
+            HostProbe scope = HostProbe.on(host.host(), "stonebreak:ui/screens/chest");
+            String site = "test";
             press(host, scope, site, "chest:0");
             assertTrue(input.getDragState().isDragging(), "picked up from the chest");
             assertTrue(chest.getSlots()[0].isEmpty());
@@ -87,7 +86,7 @@ class ChestDocumentTest {
         }
     }
 
-    private static void press(GameUiHost host, UiScope scope, CallSite site, String slot) {
+    private static void press(GameUiHost host, HostProbe scope, String site, String slot) {
         var call = scope.invoke("stonebreak:inventory.slot-press",
             new UiValue.Obj(Map.of("slot", UiValue.of(slot))), site);
         host.drain();

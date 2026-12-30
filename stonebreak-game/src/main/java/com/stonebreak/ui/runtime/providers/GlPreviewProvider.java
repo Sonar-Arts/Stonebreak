@@ -2,12 +2,10 @@ package com.stonebreak.ui.runtime.providers;
 
 import com.openmason.engine.rendering.model.draw.ThumbnailTarget;
 import com.openmason.engine.ui.rendering.GlStateSnapshot;
-import com.openmason.engine.ui.rendering.GlTextureImages;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
-import com.openmason.engine.ui.runtime.paint.UiPaintHost;
+import com.openmason.engine.ui.runtime.UiDrawProvider;
 import com.openmason.engine.ui.paint.Canvas;
-import com.openmason.engine.ui.paint.Image;
 import com.openmason.engine.ui.paint.SamplingMode;
 import com.openmason.engine.ui.paint.Rect;
 import org.slf4j.Logger;
@@ -31,7 +29,7 @@ import java.util.function.LongSupplier;
  * change any GL state. Targets of elements that stop being prepared (hidden, removed, document
  * closed) are freed after {@link #EVICT_AFTER_NANOS}; {@link #close} frees all. GL thread only.
  */
-public abstract class GlPreviewProvider implements UiPaintHost.UiDrawProvider, AutoCloseable {
+public abstract class GlPreviewProvider implements UiDrawProvider, AutoCloseable {
 
     /** An element's target survives this long without a prepare (a frame or two of hiding). */
     static final long EVICT_AFTER_NANOS = 2_000_000_000L;
@@ -96,12 +94,9 @@ public abstract class GlPreviewProvider implements UiPaintHost.UiDrawProvider, A
             return;
         }
         ThumbnailTarget t = slot.target;
-        Image image = GlTextureImages.borrow(canvas, t.texture(), t.width(), t.height(), true);
-        if (image == null) {
-            return;
-        }
         Rect dst = Rect.makeXYWH(Math.round(rect.x()), Math.round(rect.y()), t.width(), t.height());
-        canvas.drawImageRect(image, Rect.makeWH(t.width(), t.height()), dst, SamplingMode.DEFAULT, null);
+        canvas.drawTexture(t.texture(), t.width(), t.height(), true, Rect.makeWH(t.width(), t.height()), dst,
+            SamplingMode.DEFAULT);
     }
 
     /** Live per-element targets (tests and diagnostics). */

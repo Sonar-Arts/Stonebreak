@@ -1,6 +1,6 @@
 package com.stonebreak.ui.fidelity;
 
-import com.openmason.engine.format.sbui.SbuiArchive;
+import com.openmason.engine.ui.runtime.UiDocument;
 import com.stonebreak.ui.fidelity.FidelityCase;
 import com.stonebreak.ui.fidelity.MigrationGate;
 import com.openmason.engine.ui.runtime.UiRect;
@@ -98,8 +98,8 @@ public final class DocumentMultiplayerCapture implements MigrationGate.Renderer 
             }
             default -> { }
         }
-        SbuiArchive sbui = GameUiDocuments.readScreen(documentId(c.screen()));
-        return new DocumentStage(sbui, c.viewport().width(), c.viewport().height(), c.viewport().uiScale(), services,
+        UiDocument document = GameUiDocuments.readScreen(documentId(c.screen()));
+        return new DocumentStage(document, c.viewport().width(), c.viewport().height(), c.viewport().uiScale(), services,
             MultiplayerSession.Mode.MENU, Map.of(DirtBackdropProvider.ID, new DirtBackdropProvider()));
     }
 

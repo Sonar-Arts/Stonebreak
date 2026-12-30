@@ -1,9 +1,9 @@
 package com.stonebreak.ui.runtime.providers;
 
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
-import com.openmason.engine.ui.runtime.paint.UiPaintHost;
+import com.openmason.engine.ui.runtime.UiDrawProvider;
 import com.stonebreak.ui.UiWallClock;
 import com.stonebreak.ui.furnace.core.FurnaceLayout;
 import com.stonebreak.ui.furnace.renderers.CruciblePainter;
@@ -28,7 +28,7 @@ import com.openmason.engine.ui.paint.Canvas;
  * default 40 and 8) say how far the slots sit from the centre. Pure Skia: no GL, nothing to
  * prepare.
  */
-public final class FurnaceCrucibleProvider implements UiPaintHost.UiDrawProvider {
+public final class FurnaceCrucibleProvider implements UiDrawProvider {
 
     public static final String BOWL_ID = "stonebreak:furnace-crucible";
     public static final String RINGS_ID = "stonebreak:furnace-progress";

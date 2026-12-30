@@ -130,10 +130,10 @@ class IntroDocumentTest {
             stage.host.intro().poll();
             stage.settle();
             var source = (com.openmason.engine.ui.data.DataCell) stage.host.host().data().root("intro").source();
-            var intro = (com.openmason.engine.format.omui.UiValue.Obj) source.value();
-            assertEquals("playing", ((com.openmason.engine.format.omui.UiValue.Str) intro.fields().get("phase")).value());
-            assertEquals(1.25, ((com.openmason.engine.format.omui.UiValue.Num) intro.fields().get("time")).value(), 1e-6);
-            assertEquals(2.0, ((com.openmason.engine.format.omui.UiValue.Num) intro.fields().get("duration")).value(), 1e-6);
+            var intro = (com.openmason.engine.ui.data.UiValue.Obj) source.value();
+            assertEquals("playing", ((com.openmason.engine.ui.data.UiValue.Str) intro.fields().get("phase")).value());
+            assertEquals(1.25, ((com.openmason.engine.ui.data.UiValue.Num) intro.fields().get("time")).value(), 1e-6);
+            assertEquals(2.0, ((com.openmason.engine.ui.data.UiValue.Num) intro.fields().get("duration")).value(), 1e-6);
             stage.view.instance().clocks().set(IntroDocument.CLOCK, film.time());
             assertEquals(1.25, stage.view.instance().clocks().now(IntroDocument.CLOCK), 1e-9);
         }

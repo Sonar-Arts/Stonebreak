@@ -1,6 +1,6 @@
 package com.stonebreak.ui.fidelity;
 
-import com.openmason.engine.format.sbui.SbuiArchive;
+import com.openmason.engine.ui.runtime.UiDocument;
 import com.stonebreak.ui.fidelity.FidelityCase;
 import com.stonebreak.ui.fidelity.MigrationGate;
 import com.stonebreak.mobs.entities.EntityType;
@@ -112,9 +112,9 @@ public final class DocumentGlossaryCapture implements MigrationGate.Renderer {
         return out;
     }
 
-    private final SbuiArchive shipped;
+    private final UiDocument shipped;
 
-    public DocumentGlossaryCapture(SbuiArchive shipped) {
+    public DocumentGlossaryCapture(UiDocument shipped) {
         this.shipped = shipped;
     }
 
@@ -122,10 +122,10 @@ public final class DocumentGlossaryCapture implements MigrationGate.Renderer {
         return new DocumentGlossaryCapture(GameUiDocuments.readScreen(GlossaryScreen.DOCUMENT_ID));
     }
 
-    static DocumentStage stage(SbuiArchive sbui, FidelityCase.Viewport vp, String variant) throws Exception {
+    static DocumentStage stage(UiDocument document, FidelityCase.Viewport vp, String variant) throws Exception {
         RecordingServices services = new RecordingServices();
         services.glossary = screen(variant);
-        return new DocumentStage(sbui, vp.width(), vp.height(), vp.uiScale(), services,
+        return new DocumentStage(document, vp.width(), vp.height(), vp.uiScale(), services,
             MultiplayerSession.Mode.SINGLEPLAYER, Map.of(EntityPreviewProvider.ID, DocumentStage.NO_GL));
     }
 

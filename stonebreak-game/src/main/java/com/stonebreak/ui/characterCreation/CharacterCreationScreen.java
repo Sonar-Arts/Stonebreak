@@ -30,9 +30,9 @@ public final class CharacterCreationScreen {
     }
 
     private void wireCallbacks() {
-        state.getBackToWorldSelectButton().onClick(actionHandler::goBackToWorldSelect);
-        state.getTerrainMapperButton().onClick(actionHandler::goToTerrainMapper);
-        state.getUndoButton().onClick(() -> state.getCharacterStats().undoLastAllocation());
+        state.getBackToWorldSelectButton().setOnClick(actionHandler::goBackToWorldSelect);
+        state.getTerrainMapperButton().setOnClick(actionHandler::goToTerrainMapper);
+        state.getUndoButton().setOnClick(() -> state.getCharacterStats().undoLastAllocation());
     }
 
     // ─────────────────────────────────────────────── Lifecycle
@@ -40,14 +40,14 @@ public final class CharacterCreationScreen {
     /** Update navigation button labels for JOIN mode. */
     public void updateLabelsForMode() {
         if (state.isAppearanceOnly()) {
-            state.getBackToWorldSelectButton().text("Back");
-            state.getTerrainMapperButton().text("Done");
+            state.getBackToWorldSelectButton().setText("Back");
+            state.getTerrainMapperButton().setText("Done");
         } else if (MultiplayerSession.isInMode(MultiplayerSession.Mode.JOIN)) {
-            state.getBackToWorldSelectButton().text("Main Menu");
-            state.getTerrainMapperButton().text("Enter World");
+            state.getBackToWorldSelectButton().setText("Main Menu");
+            state.getTerrainMapperButton().setText("Enter World");
         } else {
-            state.getBackToWorldSelectButton().text("World Select");
-            state.getTerrainMapperButton().text("Terrain Mapper");
+            state.getBackToWorldSelectButton().setText("World Select");
+            state.getTerrainMapperButton().setText("Terrain Mapper");
         }
     }
 

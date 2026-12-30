@@ -1,6 +1,6 @@
 package com.stonebreak.ui.runtime;
 
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.stonebreak.network.MultiplayerSession;
 import com.stonebreak.ui.UiOnlineState;
 import org.junit.jupiter.api.AfterEach;

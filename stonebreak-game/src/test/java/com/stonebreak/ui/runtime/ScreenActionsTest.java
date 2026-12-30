@@ -1,9 +1,6 @@
 package com.stonebreak.ui.runtime;
 
-import com.openmason.engine.format.omui.UiValue;
-import com.openmason.engine.ui.data.ActionCall;
-import com.openmason.engine.ui.data.CallSite;
-import com.openmason.engine.ui.data.UiScope;
+import com.openmason.engine.ui.data.UiValue;
 import com.stonebreak.network.MultiplayerSession;
 import com.stonebreak.ui.runtime.contracts.SettingsContract;
 import org.junit.jupiter.api.Test;
@@ -67,17 +64,17 @@ class ScreenActionsTest {
 
     private final Services services = new Services();
     private final GameUiHost game = new GameUiHost(services, MultiplayerSession.Mode.SINGLEPLAYER);
-    private final UiScope scope = game.host().openScope("stonebreak:ui/screens/death", null, p -> { });
-    private final CallSite site = scope.site("respawn", CallSite.Origin.SCRIPT);
+    private final HostProbe scope = HostProbe.on(game.host(), "stonebreak:ui/screens/death");
+    private final String site = "respawn";
 
     @Test
     void respawnRunsOnlyWhileTheDeathMenuIsUp() {
-        assertEquals(ActionCall.State.FAILED, scope.invoke("stonebreak:screen.death.respawn", null, site).state(),
+        assertEquals(HostProbe.State.FAILED, scope.invoke("stonebreak:screen.death.respawn", null, site).state(),
             "a living player is never respawned by a script");
         services.dead = true;
-        assertEquals(ActionCall.State.SUCCEEDED, scope.invoke("stonebreak:screen.death.respawn", null, site).state());
+        assertEquals(HostProbe.State.SUCCEEDED, scope.invoke("stonebreak:screen.death.respawn", null, site).state());
         assertEquals(1, services.respawns);
-        assertEquals(ActionCall.State.FAILED, scope.invoke("stonebreak:screen.death.respawn", null, site).state(),
+        assertEquals(HostProbe.State.FAILED, scope.invoke("stonebreak:screen.death.respawn", null, site).state(),
             "a second click after the respawn does nothing");
         assertEquals(1, services.respawns);
     }
@@ -85,17 +82,17 @@ class ScreenActionsTest {
     @Test
     void theDeclarationHostRefusesRespawn() {
         GameUiHost declared = GameUiHost.declaration();
-        UiScope s = declared.host().openScope("stonebreak:ui/screens/death", null, p -> { });
-        assertEquals(ActionCall.State.FAILED,
-            s.invoke("stonebreak:screen.death.respawn", null, s.site("respawn", CallSite.Origin.SCRIPT)).state());
+        HostProbe s = HostProbe.on(declared.host(), "stonebreak:ui/screens/death");
+        assertEquals(HostProbe.State.FAILED,
+            s.invoke("stonebreak:screen.death.respawn", null, "respawn").state());
     }
 
     @Test
     void statisticsBackClosesOnlyAnOpenScreen() {
-        CallSite back = scope.site("back", CallSite.Origin.SCRIPT);
-        assertEquals(ActionCall.State.FAILED, scope.invoke("stonebreak:screen.statistics.back", null, back).state());
+        String back = "back";
+        assertEquals(HostProbe.State.FAILED, scope.invoke("stonebreak:screen.statistics.back", null, back).state());
         services.statisticsOpen = true;
-        assertEquals(ActionCall.State.SUCCEEDED, scope.invoke("stonebreak:screen.statistics.back", null, back).state());
+        assertEquals(HostProbe.State.SUCCEEDED, scope.invoke("stonebreak:screen.statistics.back", null, back).state());
         assertEquals(1, services.statisticsClosed);
     }
 
@@ -145,8 +142,8 @@ class ScreenActionsTest {
 
     @Test
     void theGlossaryIsPublishedOnlyWhileOpenAndItsActionsChangeTheGamesSelection() {
-        CallSite site = scope.site("glossary", CallSite.Origin.SCRIPT);
-        assertEquals(ActionCall.State.FAILED, scope.invoke("stonebreak:screen.glossary.select",
+        String site = "glossary";
+        assertEquals(HostProbe.State.FAILED, scope.invoke("stonebreak:screen.glossary.select",
             new UiValue.Obj(java.util.Map.of("index", UiValue.of(1))), site).state(), "closed");
         var g = openGlossary();
         game.drain();
@@ -156,16 +153,16 @@ class ScreenActionsTest {
         assertEquals(UiValue.of("Default  1/2"), root.get("chip"));
         assertEquals(UiValue.of("1 / 9 observed"), root.get("observedText"));
 
-        assertEquals(ActionCall.State.SUCCEEDED, scope.invoke("stonebreak:screen.glossary.cycle",
+        assertEquals(HostProbe.State.SUCCEEDED, scope.invoke("stonebreak:screen.glossary.cycle",
             new UiValue.Obj(java.util.Map.of("delta", UiValue.of(1))), site).state());
         assertEquals(UiValue.of("Highland  2/2"), glossaryRoot().get("chip"), "published before the next frame");
 
-        assertEquals(ActionCall.State.SUCCEEDED, scope.invoke("stonebreak:screen.glossary.select",
+        assertEquals(HostProbe.State.SUCCEEDED, scope.invoke("stonebreak:screen.glossary.select",
             new UiValue.Obj(java.util.Map.of("index", UiValue.of(1))), site).state());
         assertEquals(1, g.getSelectedEntityIndex());
-        assertEquals(ActionCall.State.FAILED, scope.invoke("stonebreak:screen.glossary.cycle",
+        assertEquals(HostProbe.State.FAILED, scope.invoke("stonebreak:screen.glossary.cycle",
             new UiValue.Obj(java.util.Map.of("delta", UiValue.of(1))), site).state(), "the sheep has no second variant");
-        assertEquals(ActionCall.State.FAILED, scope.invoke("stonebreak:screen.glossary.select",
+        assertEquals(HostProbe.State.FAILED, scope.invoke("stonebreak:screen.glossary.select",
             new UiValue.Obj(java.util.Map.of("index", UiValue.of(9))), site).state(), "no such row");
         assertEquals(1, g.getSelectedEntityIndex());
     }

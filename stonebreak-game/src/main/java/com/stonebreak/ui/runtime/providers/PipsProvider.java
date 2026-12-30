@@ -1,10 +1,10 @@
 package com.stonebreak.ui.runtime.providers;
 
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
-import com.openmason.engine.ui.runtime.paint.UiPaintHost;
-import com.openmason.engine.ui.runtime.style.StyleValues;
+import com.openmason.engine.ui.runtime.UiDrawProvider;
+import com.openmason.engine.ui.runtime.StyleValues;
 import com.openmason.engine.ui.paint.Canvas;
 import com.openmason.engine.ui.paint.Paint;
 import com.openmason.engine.ui.paint.Path;
@@ -16,7 +16,7 @@ import com.openmason.engine.ui.paint.PathBuilder;
  * {@code count}, {@code filled} (pips with index &lt; filled take {@code color}, the rest {@code dim}), {@code size}
  * and {@code gap} in logical px (times the UI scale). Pure Skia (#301).
  */
-public final class PipsProvider implements UiPaintHost.UiDrawProvider {
+public final class PipsProvider implements UiDrawProvider {
 
     public static final String ID = "stonebreak:pips";
     public static final int VERSION = 1;

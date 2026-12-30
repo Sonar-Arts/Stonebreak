@@ -4,7 +4,6 @@ import com.openmason.engine.ui.masonry.MColor;
 import com.openmason.engine.ui.masonry.MPainter;
 import com.openmason.engine.ui.masonry.MStyle;
 import com.openmason.engine.ui.masonry.MSymbol;
-import com.openmason.engine.ui.masonry.MWidget;
 import com.openmason.engine.ui.masonry.MasonryUI;
 
 import com.stonebreak.util.easing.EasingFunctions;

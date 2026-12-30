@@ -4,7 +4,7 @@ import com.openmason.engine.ui.masonry.MPainter;
 import com.openmason.engine.ui.masonry.MStyle;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
-import com.openmason.engine.ui.runtime.paint.UiPaintHost;
+import com.openmason.engine.ui.runtime.UiDrawProvider;
 import com.stonebreak.core.Game;
 import com.stonebreak.ui.terrainMapper.TerrainMapperLayout;
 import com.stonebreak.ui.terrainMapper.TerrainMapperScreen;
@@ -24,7 +24,7 @@ import java.util.function.Supplier;
  * current pan/zoom/mode/seed, the spawn waypoint, the hover crosshair and the 2 px frame. No params: the map
  * is game state. Pure Skia. Without a game (the editor preview) it shows the empty map: background and frame.
  */
-public final class TerrainMapProvider implements UiPaintHost.UiDrawProvider, AutoCloseable {
+public final class TerrainMapProvider implements UiDrawProvider, AutoCloseable {
 
     public static final String ID = "stonebreak:terrain-map";
     public static final int VERSION = 1;

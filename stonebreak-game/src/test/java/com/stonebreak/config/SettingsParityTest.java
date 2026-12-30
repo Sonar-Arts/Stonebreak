@@ -2,7 +2,7 @@ package com.stonebreak.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.stonebreak.ui.runtime.contracts.SettingsContract;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;

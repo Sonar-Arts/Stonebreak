@@ -2,15 +2,8 @@ package com.stonebreak.ui.runtime;
 
 import com.stonebreak.items.Inventory.EquipmentSlot;
 import com.stonebreak.items.ItemType;
-import com.openmason.engine.format.omui.UiHostProfile;
-import com.openmason.engine.format.omui.UiValue;
-import com.openmason.engine.ui.data.ActionCall;
-import com.openmason.engine.ui.data.CallSite;
+import com.openmason.engine.ui.data.UiValue;
 import com.openmason.engine.ui.data.DataCollection;
-import com.openmason.engine.ui.data.DataPath;
-import com.openmason.engine.ui.data.ListChange;
-import com.openmason.engine.ui.data.Subscription;
-import com.openmason.engine.ui.data.UiScope;
 import com.stonebreak.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.furnace.FurnaceState;
@@ -33,7 +26,6 @@ import java.util.Map;
 import static com.stonebreak.ui.support.UiTestFixtures.emptyInventory;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -74,27 +66,27 @@ class GameUiHostContractsTest {
 
     private Services services;
     private GameUiHost game;
-    private UiScope scope;
-    private CallSite site;
+    private HostProbe scope;
+    private String site;
 
     @BeforeEach
     void setUp() {
         services = new Services();
         game = new GameUiHost(services, MultiplayerSession.Mode.SINGLEPLAYER);
-        scope = game.host().openScope("stonebreak:ui/inventory", null, p -> { });
-        site = scope.site("slot", CallSite.Origin.SCRIPT);
+        scope = HostProbe.on(game.host(), "stonebreak:ui/inventory");
+        site = "slot";
     }
 
     private InventoryInputManager inventoryScreen() {
         return new InventoryInputManager(services.inventory, new InventorySlotManager(services.inventory));
     }
 
-    private ActionCall slot(String action, String slot, int button, boolean shift) {
+    private HostProbe.Call slot(String action, String slot, int button, boolean shift) {
         return scope.invoke("stonebreak:inventory." + action, new UiValue.Obj(Map.of("slot", UiValue.of(slot),
             "button", UiValue.of(button), "shift", UiValue.of(shift))), site);
     }
 
-    private ActionCall click(String slot) {
+    private HostProbe.Call click(String slot) {
         return slot("slot-click", slot, 0, false);
     }
 
@@ -116,11 +108,11 @@ class GameUiHostContractsTest {
         services.inventory.setMainInventorySlot(0, new ItemStack(BlockType.DIRT, 10));
         services.inventory.setMainInventorySlot(5, new ItemStack(BlockType.DIRT, 5));
 
-        assertEquals(ActionCall.State.SUCCEEDED, click("main:0").state());
+        assertEquals(HostProbe.State.SUCCEEDED, click("main:0").state());
         assertEquals(10, count(carried()), "the stack is on the cursor, and the document already sees it");
         assertTrue(services.inventory.getMainInventorySlot(0).isEmpty());
 
-        assertEquals(ActionCall.State.SUCCEEDED, click("main:5").state());
+        assertEquals(HostProbe.State.SUCCEEDED, click("main:5").state());
         assertEquals(15, services.inventory.getMainInventorySlot(5).getCount(), "stacked by the legacy rule");
         assertEquals(0, count(carried()));
         game.drain();
@@ -154,12 +146,11 @@ class GameUiHostContractsTest {
 
         services.inventory.setHotbarSlot(3, new ItemStack(ItemType.TINKERING_TOOLS, 1));
         click("hotbar:3");
-        assertEquals(ActionCall.State.SUCCEEDED, click("equip:" + EquipmentSlot.TRINKET_1.ordinal()).state());
+        assertEquals(HostProbe.State.SUCCEEDED, click("equip:" + EquipmentSlot.TRINKET_1.ordinal()).state());
         assertEquals(1, services.inventory.getEquipment(EquipmentSlot.TRINKET_1).getCount());
         game.drain();
-        assertEquals(1, count(DataPath.parse("equipment.trinket1").evaluate(
-            game.host().data().root("equipment").source().state().valueOrNull())), "and the document sees it");
-        assertEquals(ActionCall.State.FAILED, click("equip:0").state(), "a slot that takes nothing yet");
+        assertEquals(1, count(HostProbe.at(game.host().data().root("equipment").source().state().valueOrNull(), "equipment.trinket1")), "and the document sees it");
+        assertEquals(HostProbe.State.FAILED, click("equip:0").state(), "a slot that takes nothing yet");
     }
 
     @Test
@@ -187,10 +178,10 @@ class GameUiHostContractsTest {
 
     @Test
     void slotActionsFailClearlyWithoutAContainer() {
-        assertEquals(ActionCall.State.FAILED, click("main:0").state());
+        assertEquals(HostProbe.State.FAILED, click("main:0").state());
         services.container = inventoryScreen();
-        assertEquals(ActionCall.State.FAILED, click("main:99").state());
-        assertEquals(ActionCall.State.FAILED, slot("slot-click", "main:0", 7, false).state());
+        assertEquals(HostProbe.State.FAILED, click("main:99").state());
+        assertEquals(HostProbe.State.FAILED, slot("slot-click", "main:0", 7, false).state());
         scope.invoke("stonebreak:inventory.close", null, site);
         assertEquals(1, services.closes);
     }
@@ -203,24 +194,23 @@ class GameUiHostContractsTest {
         a.applyStateString("furnace:state=Lit;burn=50;burnTotal=100;cook=10"); // queues a refresh
         game.furnaceClosed();
         game.drain();
-        assertEquals(UiValue.FALSE, DataPath.parse("furnace.open").evaluate(game.furnaceCell().value()));
+        assertEquals(UiValue.FALSE, HostProbe.at(game.furnaceCell().value(), "furnace.open"));
 
         game.furnaceOpened(a);
         a.applyStateString("furnace:state=Lit;burn=50;burnTotal=100;cook=20");
         b.setIngredient(new ItemStack(BlockType.SAND, 3));
         game.furnaceOpened(b); // switched before the drain
         game.drain();
-        assertEquals(3, count(DataPath.parse("furnace.ingredientSlot").evaluate(game.furnaceCell().value())),
+        assertEquals(3, count(HostProbe.at(game.furnaceCell().value(), "furnace.ingredientSlot")),
             "shows the furnace that is open now");
-        assertEquals(UiValue.FALSE, DataPath.parse("furnace.lit").evaluate(game.furnaceCell().value()));
+        assertEquals(UiValue.FALSE, HostProbe.at(game.furnaceCell().value(), "furnace.lit"));
     }
 
     @Test
     void gridsRepublishOnlyTheRowThatChangedInPlace() {
-        DataCollection inv = (DataCollection) game.host().data().root("inventory").source();
         game.drain();
-        List<List<ListChange>> seen = new ArrayList<>();
-        Subscription sub = inv.subscribe((state, changes) -> seen.add(changes));
+        List<List<UiValue>> seen = new ArrayList<>();
+        assertTrue(scope.watch("inventory", (state, changes) -> seen.add(changes)));
         game.drain();
         assertTrue(seen.isEmpty(), "an unchanged frame publishes nothing");
 
@@ -230,10 +220,10 @@ class GameUiHostContractsTest {
         game.drain();
         assertEquals(2, seen.size());
         assertEquals(1, seen.get(1).size());
-        ListChange.Updated u = assertInstanceOf(ListChange.Updated.class, seen.get(1).get(0));
-        assertEquals(7, u.index());
-        assertEquals(5, count(u.item()));
-        sub.close();
+        List<UiValue> change = ((UiValue.Arr) seen.get(1).get(0)).items();
+        assertEquals(UiValue.of("update"), change.get(0));
+        assertEquals(UiValue.of(7), change.get(1));
+        assertEquals(5, count(change.get(2)));
     }
 
     @Test
@@ -245,7 +235,7 @@ class GameUiHostContractsTest {
         game.drain();
         assertEquals(UiValue.FALSE, ((UiValue.Obj) row("hotbar", 0)).get("selected"));
         assertEquals(UiValue.TRUE, ((UiValue.Obj) row("hotbar", 4)).get("selected"));
-        assertEquals(ActionCall.State.FAILED, scope.invoke("stonebreak:hotbar.select",
+        assertEquals(HostProbe.State.FAILED, scope.invoke("stonebreak:hotbar.select",
             new UiValue.Obj(Map.of("index", UiValue.of(9))), site).state());
     }
 
@@ -255,30 +245,30 @@ class GameUiHostContractsTest {
         services.vitals = new Vitals(10, 20, 5, 10, 1, 2, 3, 4, 5, false, true);
         game.furnaceOpened(new FurnaceState(new BlockPos(0, 0, 0)));
         game.drain();
-        assertEquals(UiValue.of(10), DataPath.parse("vitals.health").evaluate(
-            game.host().data().root("vitals").source().state().valueOrNull()));
+        assertEquals(UiValue.of(10), HostProbe.at(game.host().data().root("vitals").source().state().valueOrNull(), "vitals.health"));
 
         services.inventory = null;
         services.vitals = Vitals.NONE;
         game.sessionChanged(MultiplayerSession.Mode.MENU);
         game.drain();
-        assertEquals(UiValue.FALSE, DataPath.parse("furnace.open").evaluate(game.furnaceCell().value()));
+        assertEquals(UiValue.FALSE, HostProbe.at(game.furnaceCell().value(), "furnace.open"));
         assertTrue(((DataCollection) game.host().data().root("hotbar").source()).items().isEmpty());
-        assertEquals(UiValue.FALSE, DataPath.parse("vitals.present").evaluate(
-            game.host().data().root("vitals").source().state().valueOrNull()));
+        assertEquals(UiValue.FALSE, HostProbe.at(game.host().data().root("vitals").source().state().valueOrNull(), "vitals.present"));
     }
 
     @Test
     void theDeclaredProfileNeedsNoGame() {
-        UiHostProfile p = GameUiHost.declaredProfile();
+        UiValue.Obj said = (UiValue.Obj) GameUiHost.declaration().host().describe();
+        Map<String, UiValue> hostApis = ((UiValue.Obj) said.get("hostApis")).fields();
+        Map<String, UiValue> providers = ((UiValue.Obj) said.get("providers")).fields();
         for (String c : List.of("stonebreak:session", "stonebreak:furnace", "stonebreak:settings",
             "stonebreak:screen.pause", "stonebreak:network.resync", "stonebreak:inventory", "stonebreak:hotbar",
             "stonebreak:player.vitals")) {
-            assertTrue(p.hostApis().containsKey(c), c);
+            assertTrue(hostApis.containsKey(c), c);
         }
-        assertEquals(3, p.hostApis().get("stonebreak:furnace"));
-        assertEquals(2, p.hostApis().get("stonebreak:settings"));
-        assertFalse(p.providers().isEmpty(), "draw providers are declared");
-        assertTrue(p.providers().containsKey("stonebreak:item-icon"));
+        assertEquals(UiValue.of(3), hostApis.get("stonebreak:furnace"));
+        assertEquals(UiValue.of(2), hostApis.get("stonebreak:settings"));
+        assertFalse(providers.isEmpty(), "draw providers are declared");
+        assertTrue(providers.containsKey("stonebreak:item-icon"));
     }
 }

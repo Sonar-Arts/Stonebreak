@@ -1,13 +1,13 @@
 package com.stonebreak.ui.inventoryScreen.core;
 
-import com.openmason.engine.format.omui.UiValue;
-import com.openmason.engine.format.sbui.SbuiArchive;
+import com.openmason.engine.ui.data.UiValue;
+import com.openmason.engine.ui.runtime.UiDocument;
 import com.stonebreak.ui.fidelity.FidelityCase;
 import com.stonebreak.ui.fidelity.MigrationGate;
 import com.openmason.engine.ui.masonry.MasonryUI;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
-import com.openmason.engine.ui.runtime.paint.UiDocumentView;
+import com.openmason.engine.ui.runtime.UiDocumentView;
 import com.stonebreak.items.Inventory;
 import com.stonebreak.network.MultiplayerSession;
 import com.stonebreak.ui.fidelity.UiRaster;
@@ -39,9 +39,9 @@ import java.util.Map;
  */
 public final class DocumentInventoryCapture implements MigrationGate.Renderer {
 
-    private final SbuiArchive shipped;
+    private final UiDocument shipped;
 
-    public DocumentInventoryCapture(SbuiArchive shipped) {
+    public DocumentInventoryCapture(UiDocument shipped) {
         this.shipped = shipped;
     }
 
@@ -64,11 +64,11 @@ public final class DocumentInventoryCapture implements MigrationGate.Renderer {
         final MasonryUI masonry;
         final float scale;
 
-        public Stage(SbuiArchive sbui, int w, int h, float scale, InventoryFixtures.Player3 player) throws Exception {
-            this(sbui, w, h, scale, player, InventoryFixtures.recipes());
+        public Stage(UiDocument document, int w, int h, float scale, InventoryFixtures.Player3 player) throws Exception {
+            this(document, w, h, scale, player, InventoryFixtures.recipes());
         }
 
-        public Stage(SbuiArchive sbui, int w, int h, float scale, InventoryFixtures.Player3 player,
+        public Stage(UiDocument document, int w, int h, float scale, InventoryFixtures.Player3 player,
                      CraftingManager recipes) throws Exception {
             raster = new UiRaster(w, h, scale);
             this.scale = scale;
@@ -79,12 +79,12 @@ public final class DocumentInventoryCapture implements MigrationGate.Renderer {
             host = new GameUiHost(services(input, player, w, h, requests, crafting), MultiplayerSession.Mode.SINGLEPLAYER);
             providers = new GameDrawProviders(null, raster.backend()::getMinecraftTypeface);
             // the paper doll's 3D figure is GL: the raster stage stands it in, as the character sheet's does
-            Map<String, com.openmason.engine.ui.runtime.paint.UiPaintHost.UiDrawProvider> drawn =
+            Map<String, com.openmason.engine.ui.runtime.UiDrawProvider> drawn =
                 new java.util.HashMap<>(providers.providers());
             drawn.put(com.stonebreak.ui.runtime.providers.EntityPreviewProvider.ID,
                 com.stonebreak.ui.fidelity.DocumentStage.NO_GL);
-            view = GameUiDocuments.openBound(sbui, Map.of(), raster.backend()::getMinecraftTypeface,
-                drawn, host.host(), null, new GameUiScriptServices(null), UiLayer.SCREEN);
+            view = GameUiDocuments.openBound(document, raster.backend()::getMinecraftTypeface,
+                drawn, host.host(), new GameUiScriptServices(null), UiLayer.SCREEN);
             view.input().setSettings(ContainerDocument.SETTINGS);
             masonry = new MasonryUI(raster.backend());
             settle();

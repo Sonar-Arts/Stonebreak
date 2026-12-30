@@ -1,7 +1,7 @@
 package com.stonebreak.ui.theme;
 
-import com.openmason.engine.format.omui.UiValue;
-import com.openmason.engine.format.omui.ValueType;
+import com.openmason.engine.ui.data.UiValue;
+import com.openmason.engine.ui.data.ValueType;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.widget.PropertyDescriptor;
 import com.openmason.engine.ui.runtime.widget.WidgetDescriptor;

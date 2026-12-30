@@ -1,7 +1,7 @@
 package com.stonebreak.ui.terrainMapper.managers;
 
-import com.openmason.engine.ui.masonry.MButton;
-import com.openmason.engine.ui.masonry.MCategoryButton;
+import com.stonebreak.ui.controls.Button;
+import com.stonebreak.ui.controls.TaggedButton;
 import com.stonebreak.ui.terrainMapper.components.TerrainMapViewport;
 import com.stonebreak.ui.terrainMapper.config.TerrainMapperConfig;
 import com.stonebreak.ui.terrainMapper.visualization.VisualizerKind;
@@ -13,8 +13,8 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * All mutable state for the terrain mapper screen. Pure state plus widget
- * references — no rendering, no input dispatch, no business actions. Handlers,
+ * All mutable state for the terrain mapper screen. Pure state plus its
+ * buttons — no rendering, no input dispatch, no business actions. Handlers,
  * the map renderer and the UI host collaborate around this object.
  *
  * Name + seed are stored as plain Strings rather than a NanoVG-backed
@@ -26,16 +26,16 @@ public final class TerrainMapperStateManager {
     /** Which field receives character input. */
     public enum ActiveField { NONE, WORLD_NAME, SEED }
 
-    // ─────────────────────────────────────────────── Widgets
-    private final MButton backButton;
-    private final MButton characterButton;
-    private final MButton createButton;
-    private final MButton simulateSeedButton;
-    private final List<MCategoryButton<TerrainGeneratorType>> generatorButtons = new ArrayList<>();
+    // ─────────────────────────────────────────────── Buttons
+    private final Button backButton;
+    private final Button characterButton;
+    private final Button createButton;
+    private final Button simulateSeedButton;
+    private final List<TaggedButton<TerrainGeneratorType>> generatorButtons = new ArrayList<>();
     /** The selected generator's modes; empty until one is picked. See {@link #selectGenerator}. */
-    private final List<MCategoryButton<VisualizerKind>> modeButtons = new ArrayList<>();
-    private final MButton setSpawnButton;
-    private final MButton centerOnSpawnButton;
+    private final List<TaggedButton<VisualizerKind>> modeButtons = new ArrayList<>();
+    private final Button setSpawnButton;
+    private final Button centerOnSpawnButton;
 
     // ─────────────────────────────────────────────── Spawn point
     private boolean spawnSet = false;
@@ -77,43 +77,34 @@ public final class TerrainMapperStateManager {
         this.seedText = Long.toString(initialSeed);
         this.visualizers = new VisualizerRegistry(initialSeed);
 
-        this.backButton = new MButton("Back")
-                .size(TerrainMapperConfig.FOOTER_BUTTON_WIDTH, TerrainMapperConfig.FOOTER_BUTTON_HEIGHT);
-        this.characterButton = new MButton("Character")
-                .arrow(MButton.Arrow.LEFT)
-                .size(TerrainMapperConfig.FOOTER_BUTTON_WIDTH, TerrainMapperConfig.FOOTER_BUTTON_HEIGHT);
-        this.createButton = new MButton("Create World")
-                .enabled(false)
-                .size(TerrainMapperConfig.FOOTER_BUTTON_WIDTH, TerrainMapperConfig.FOOTER_BUTTON_HEIGHT);
-        this.simulateSeedButton = new MButton("Simulate Seed")
-                .size(TerrainMapperConfig.FOOTER_BUTTON_WIDTH, TerrainMapperConfig.FOOTER_BUTTON_HEIGHT);
+        this.backButton = new Button("Back");
+        this.characterButton = new Button("Character");
+        this.createButton = new Button("Create World");
+        createButton.setEnabled(false);
+        this.simulateSeedButton = new Button("Simulate Seed");
 
-        float btnWidth = TerrainMapperConfig.SIDEBAR_WIDTH - TerrainMapperConfig.SIDEBAR_PADDING * 2f;
         for (TerrainGeneratorType type : TerrainGeneratorType.values()) {
-            MCategoryButton<TerrainGeneratorType> button = new MCategoryButton<>(type, type.displayName());
-            button.size(btnWidth, TerrainMapperConfig.MODE_BUTTON_HEIGHT);
-            button.onClick(() -> selectGenerator(type));
+            TaggedButton<TerrainGeneratorType> button = new TaggedButton<>(type, type.displayName());
+            button.setOnClick(() -> selectGenerator(type));
             generatorButtons.add(button);
         }
 
-        this.setSpawnButton = new MButton("Click map to set spawn")
-                .enabled(false)
-                .size(btnWidth, TerrainMapperConfig.MODE_BUTTON_HEIGHT);
-        this.centerOnSpawnButton = new MButton("Center on Spawn")
-                .enabled(false)
-                .size(btnWidth, TerrainMapperConfig.MODE_BUTTON_HEIGHT);
+        this.setSpawnButton = new Button("Click map to set spawn");
+        this.centerOnSpawnButton = new Button("Center on Spawn");
+        setSpawnButton.setEnabled(false);
+        centerOnSpawnButton.setEnabled(false);
     }
 
-    // ─────────────────────────────────────────────── Widgets
+    // ─────────────────────────────────────────────── Buttons
 
-    public MButton getBackButton() { return backButton; }
-    public MButton getCharacterButton() { return characterButton; }
-    public MButton getCreateButton() { return createButton; }
-    public MButton getSimulateSeedButton() { return simulateSeedButton; }
-    public List<MCategoryButton<TerrainGeneratorType>> getGeneratorButtons() { return generatorButtons; }
-    public List<MCategoryButton<VisualizerKind>> getModeButtons() { return modeButtons; }
-    public MButton getSetSpawnButton() { return setSpawnButton; }
-    public MButton getCenterOnSpawnButton() { return centerOnSpawnButton; }
+    public Button getBackButton() { return backButton; }
+    public Button getCharacterButton() { return characterButton; }
+    public Button getCreateButton() { return createButton; }
+    public Button getSimulateSeedButton() { return simulateSeedButton; }
+    public List<TaggedButton<TerrainGeneratorType>> getGeneratorButtons() { return generatorButtons; }
+    public List<TaggedButton<VisualizerKind>> getModeButtons() { return modeButtons; }
+    public Button getSetSpawnButton() { return setSpawnButton; }
+    public Button getCenterOnSpawnButton() { return centerOnSpawnButton; }
 
     // ─────────────────────────────────────────────── Spawn point
 
@@ -276,13 +267,9 @@ public final class TerrainMapperStateManager {
 
     private void rebuildModeButtons() {
         modeButtons.clear();
-        float width = (TerrainMapperConfig.SIDEBAR_WIDTH - TerrainMapperConfig.SIDEBAR_PADDING * 2f
-                - TerrainMapperConfig.MODE_BUTTON_SPACING) / 2f;
         for (VisualizerKind kind : visualizers.modes()) {
-            MCategoryButton<VisualizerKind> button = new MCategoryButton<>(kind, kind.displayName());
-            button.size(width, TerrainMapperConfig.MODE_BUTTON_HEIGHT);
-            button.fontSize(TerrainMapperConfig.MODE_BUTTON_FONT_SIZE);
-            button.onClick(() -> setActiveVisualizer(kind));
+            TaggedButton<VisualizerKind> button = new TaggedButton<>(kind, kind.displayName());
+            button.setOnClick(() -> setActiveVisualizer(kind));
             modeButtons.add(button);
         }
         activeVisualizer = modeButtons.isEmpty() ? null : modeButtons.get(0).tag();

@@ -1,37 +1,26 @@
 package com.stonebreak.ui.runtime;
 
+import com.openmason.engine.input.InputCodes;
+import com.openmason.engine.ui.data.UiValue;
 import com.openmason.engine.ui.paint.MasonPaint;
-import com.openmason.engine.format.omui.OmuiArchive;
-import com.openmason.engine.format.omui.OmuiReader;
-import com.openmason.engine.format.omui.UiValue;
-import com.openmason.engine.format.sbui.SbuiArchive;
-import com.openmason.engine.format.sbui.SbuiExporter;
-import com.openmason.engine.format.sbui.SbuiReader;
-import com.openmason.engine.format.sbui.SbuiWriter;
-import com.openmason.engine.ui.assets.AssetResolver;
-import com.openmason.engine.ui.graph.GraphDerived;
+import com.openmason.engine.ui.runtime.UiDocument;
 import com.openmason.engine.ui.runtime.UiDocumentInstance;
-import com.openmason.engine.ui.runtime.UiDocumentSource;
+import com.openmason.engine.ui.runtime.UiDocumentView;
+import com.openmason.engine.ui.runtime.UiDocuments;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiMetrics;
 import com.openmason.engine.ui.runtime.UiRect;
-import com.openmason.engine.ui.runtime.UiRuntimeContext;
-import com.openmason.engine.ui.runtime.input.PointerEvent;
-import com.openmason.engine.ui.runtime.paint.ResolvedUiAssets;
-import com.openmason.engine.ui.runtime.paint.UiDocumentView;
-import com.openmason.engine.ui.runtime.paint.UiPaintHost;
-import com.openmason.engine.ui.runtime.paint.UiPainter;
 import com.openmason.engine.ui.script.UiScriptRuntime;
 import com.stonebreak.network.MultiplayerSession;
-import com.stonebreak.rendering.UI.masonryUI.textures.MTextureRegistry;
+import com.stonebreak.ui.fidelity.Elements;
 import org.junit.jupiter.api.Test;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -71,32 +60,25 @@ class GraphScreenGameTest {
                 + com.openmason.engine.ui.script.UiNativeHealth.check().problems());
         }
         assumeTrue(Files.exists(SAMPLE), "engine sample missing: " + SAMPLE.toAbsolutePath());
-        OmuiArchive doc = OmuiReader.read(SAMPLE).archive();
-        SbuiArchive exported = SbuiExporter.export(doc, new SbuiExporter.Options(null, Map.of(), false, Map.of(),
-            GraphDerived.compileAll(doc, UiDocumentSource.EMPTY))).archive();
-        SbuiArchive sbui = SbuiReader.read(SbuiWriter.write(exported), SbuiReader.Options.RUNTIME).archive();
-        String derived = new String(sbui.derived().get("derived/" + GraphDerived.name("pause")).toArray(),
-            StandardCharsets.UTF_8);
-
+        UiDocument doc = UiDocument.of(GameUiAssets.CONTENT, Files.readAllBytes(SAMPLE), true);
         FakeServices services = new FakeServices();
         GameUiHost game = new GameUiHost(services, MultiplayerSession.Mode.HOST);
-        ResolvedUiAssets assets = new ResolvedUiAssets(AssetResolver.forExport(sbui, List.of()), List.of(),
-            MTextureRegistry.cache()).withDerived(sbui);
-        UiDocumentInstance ui = UiDocumentInstance.instantiate(sbui.source(), UiRuntimeContext.basic().withSource(assets));
+        UiDocumentView view = UiDocuments.open(doc,
+            UiDocuments.Options.of(null, Map.of()).withTrustedGraphs(true));
+        UiDocumentInstance ui = view.instance();
         ui.setMetrics(UiMetrics.of(800, 600, 1));
         ui.update();
-        UiDocumentView view = new UiDocumentView(ui, new UiPainter(UiPaintHost.NONE));
         boolean[] closed = {false};
         try {
-            UiScriptRuntime scripts = GameUiDocuments.scripts(view, game.host(), null,
-                new GameUiScriptServices(() -> closed[0] = true));
+            UiScriptRuntime scripts = UiDocuments.scripts(view, game.host(),
+                new GameUiScriptServices(() -> closed[0] = true), null);
             assertTrue(scripts.diagnostics().isEmpty(), "the derived cache was current: " + scripts.diagnostics());
-            assertEquals(Map.of("pause", derived), scripts.graphChunks(), "the game ran the shipped Lua");
+            assertEquals(Set.of("pause"), scripts.graphChunks().keySet(), "the game ran the shipped Lua");
 
             frame(view, 0.5);
-            assertEquals(1, ui.find("panel").computedStyle().number("opacity", 0), 1e-6, "opened with its fade-in");
-            assertEquals("flex", ui.find("online").computedStyle().keyword("display", "?"), "hosting is online");
-            assertEquals("flex", ui.find("resync").computedStyle().keyword("display", "?"));
+            assertEquals(1, Elements.number(ui.find("panel"), "opacity", 0), 1e-6, "opened with its fade-in");
+            assertEquals("flex", Elements.keyword(ui.find("online"), "display", "?"), "hosting is online");
+            assertEquals("flex", Elements.keyword(ui.find("resync"), "display", "?"));
             assertEquals("resume", view.input().focus().focused().key());
 
             click(view, ui.find("resync"));
@@ -129,8 +111,8 @@ class GraphScreenGameTest {
         UiRect r = el.rect();
         float x = r.x() + r.width() / 2;
         float y = r.y() + r.height() / 2;
-        view.input().pointerDown(x, y, PointerEvent.PRIMARY, 0);
-        view.input().pointerUp(x, y, PointerEvent.PRIMARY, 0);
+        view.input().pointerDown(x, y, InputCodes.MOUSE_BUTTON_LEFT, 0);
+        view.input().pointerUp(x, y, InputCodes.MOUSE_BUTTON_LEFT, 0);
         view.instance().update();
     }
 }

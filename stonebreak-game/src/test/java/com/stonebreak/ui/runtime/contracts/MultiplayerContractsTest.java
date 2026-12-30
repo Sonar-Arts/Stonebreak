@@ -1,13 +1,11 @@
 package com.stonebreak.ui.runtime.contracts;
 
-import com.openmason.engine.format.omui.UiValue;
-import com.openmason.engine.ui.data.ActionCall;
-import com.openmason.engine.ui.data.CallSite;
-import com.openmason.engine.ui.data.UiScope;
+import com.openmason.engine.ui.data.UiValue;
 import com.stonebreak.network.MultiplayerSession;
 import com.stonebreak.ui.multiplayerMenu.HostWorldScreen;
 import com.stonebreak.ui.multiplayerMenu.JoinWorldScreen;
 import com.stonebreak.ui.runtime.GameUiHost;
+import com.stonebreak.ui.runtime.HostProbe;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -43,8 +41,8 @@ class MultiplayerContractsTest {
 
     private final Services services = new Services();
     private final GameUiHost game = new GameUiHost(services, MultiplayerSession.Mode.MENU);
-    private final UiScope scope = game.host().openScope("stonebreak:ui/screens/test", null, p -> { });
-    private final CallSite site = scope.site("t", CallSite.Origin.SCRIPT);
+    private final HostProbe scope = HostProbe.on(game.host(), "stonebreak:ui/screens/test");
+    private final String site = "t";
 
     private UiValue.Obj root(String name) {
         return (UiValue.Obj) game.host().data().root(name).source().state().valueOrNull();
@@ -57,22 +55,22 @@ class MultiplayerContractsTest {
         game.drain();
         assertEquals(8, ((UiValue.Arr) root("hostWorld").get("worlds")).items().size(), "the first eight, as legacy");
 
-        assertEquals(ActionCall.State.SUCCEEDED, scope.invoke("stonebreak:screen.host-world.select",
+        assertEquals(HostProbe.State.SUCCEEDED, scope.invoke("stonebreak:screen.host-world.select",
             new UiValue.Obj(Map.of("index", UiValue.of(3))), site).state());
         assertEquals(UiValue.of(3), root("hostWorld").get("selected"));
-        assertEquals(ActionCall.State.FAILED, scope.invoke("stonebreak:screen.host-world.select",
+        assertEquals(HostProbe.State.FAILED, scope.invoke("stonebreak:screen.host-world.select",
             new UiValue.Obj(Map.of("index", UiValue.of(8))), site).state(), "the ninth world has no row");
 
-        ActionCall start = scope.invoke("stonebreak:screen.host-world.start",
+        HostProbe.Call start = scope.invoke("stonebreak:screen.host-world.start",
             new UiValue.Obj(Map.of("port", UiValue.of("70000"))), site);
-        assertEquals(ActionCall.State.SUCCEEDED, start.state());
+        assertEquals(HostProbe.State.SUCCEEDED, start.state());
         assertEquals(UiValue.of("Invalid port (1-65535)."), ((UiValue.Obj) start.result()).get("status"));
         assertEquals(UiValue.of("Invalid port (1-65535)."), root("hostWorld").get("status"), "published at once");
     }
 
     @Test
     void theJoinFormValidatesAndCutsWhatWasTyped() {
-        ActionCall c = scope.invoke("stonebreak:screen.join-world.connect", new UiValue.Obj(Map.of(
+        HostProbe.Call c = scope.invoke("stonebreak:screen.join-world.connect", new UiValue.Obj(Map.of(
             "host", UiValue.of(" "), "port", UiValue.of("12a34"), "username", UiValue.of("x".repeat(40)))), site);
         assertEquals(UiValue.of("Host required."), ((UiValue.Obj) c.result()).get("status"));
         assertEquals("1234", services.join.portText(), "digits only, as the legacy field accepts them");

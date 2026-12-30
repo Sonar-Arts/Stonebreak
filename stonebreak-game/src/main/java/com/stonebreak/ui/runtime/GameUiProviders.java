@@ -1,6 +1,6 @@
 package com.stonebreak.ui.runtime;
 
-import com.openmason.engine.ui.runtime.paint.UiPaintHost;
+import com.openmason.engine.ui.runtime.UiDrawProvider;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -14,13 +14,13 @@ import java.util.Map;
  */
 public final class GameUiProviders {
 
-    private static final Map<String, UiPaintHost.UiDrawProvider> PROVIDERS = new LinkedHashMap<>();
+    private static final Map<String, UiDrawProvider> PROVIDERS = new LinkedHashMap<>();
 
     private GameUiProviders() {
     }
 
     /** Registers (or replaces) the provider for {@code id}. */
-    public static void register(String id, UiPaintHost.UiDrawProvider provider) {
+    public static void register(String id, UiDrawProvider provider) {
         if (provider == null) {
             PROVIDERS.remove(id);
         } else {
@@ -32,12 +32,12 @@ public final class GameUiProviders {
      * The game providers that paint with Skia alone (the furnace crucible), for hosts without the
      * game's GL (the editor preview, raster captures). Fresh instances per call.
      */
-    public static Map<String, UiPaintHost.UiDrawProvider> skiaOnly() {
+    public static Map<String, UiDrawProvider> skiaOnly() {
         return com.stonebreak.ui.runtime.providers.GameDrawProviders.skiaOnly();
     }
 
     /** A snapshot of every registered provider, for a document being opened. */
-    public static Map<String, UiPaintHost.UiDrawProvider> all() {
+    public static Map<String, UiDrawProvider> all() {
         com.stonebreak.ui.runtime.providers.GameDrawProviders.install(); // item icons, 3D previews (once)
         return Map.copyOf(PROVIDERS);
     }

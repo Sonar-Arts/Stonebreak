@@ -1,6 +1,6 @@
 package com.stonebreak.ui.focusBattle.fidelity;
 
-import com.openmason.engine.format.sbui.SbuiArchive;
+import com.openmason.engine.ui.runtime.UiDocument;
 import com.stonebreak.ui.fidelity.FidelityCase;
 import com.stonebreak.ui.fidelity.MigrationGate;
 import com.openmason.engine.ui.runtime.UiElement;
@@ -24,9 +24,9 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 public final class DocumentBattleHudCapture implements MigrationGate.Renderer {
 
-    private final SbuiArchive shipped;
+    private final UiDocument shipped;
 
-    public DocumentBattleHudCapture(SbuiArchive shipped) {
+    public DocumentBattleHudCapture(UiDocument shipped) {
         this.shipped = shipped;
     }
 
@@ -34,7 +34,7 @@ public final class DocumentBattleHudCapture implements MigrationGate.Renderer {
         return new DocumentBattleHudCapture(GameUiDocuments.readScreen(FocusBattleScreen.DOCUMENT_ID));
     }
 
-    public static DocumentStage stage(SbuiArchive sbui, FocusBattleScreen screen, int w, int h, float uiScale)
+    public static DocumentStage stage(UiDocument document, FocusBattleScreen screen, int w, int h, float uiScale)
             throws Exception {
         AtomicReference<DocumentStage> holder = new AtomicReference<>();
         RecordingServices services = new RecordingServices() {
@@ -53,7 +53,7 @@ public final class DocumentBattleHudCapture implements MigrationGate.Renderer {
                 return holder.get() == null ? null : holder.get().raster.backend().getMinecraftTypeface();
             }
         };
-        DocumentStage stage = new DocumentStage(sbui, w, h, uiScale, services, MultiplayerSession.Mode.SINGLEPLAYER,
+        DocumentStage stage = new DocumentStage(document, w, h, uiScale, services, MultiplayerSession.Mode.SINGLEPLAYER,
             Map.of(BattleHudProvider.ID, new BattleHudProvider(() -> screen,
                 () -> holder.get() == null ? null : holder.get().raster.backend().getMinecraftTypeface())));
         holder.set(stage);

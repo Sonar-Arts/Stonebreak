@@ -1,6 +1,6 @@
 package com.stonebreak.ui.runtime.providers;
 
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.openmason.engine.rendering.RenderOrigin;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.stonebreak.core.Game;

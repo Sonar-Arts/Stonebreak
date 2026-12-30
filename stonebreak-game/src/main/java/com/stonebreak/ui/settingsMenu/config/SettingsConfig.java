@@ -2,7 +2,7 @@ package com.stonebreak.ui.settingsMenu.config;
 
 /**
  * Configuration constants and static data for the settings menu.
- * Contains all UI dimensions, setting options, and configuration values.
+ * Contains the setting options and their ranges.
  */
 public final class SettingsConfig {
     
@@ -62,17 +62,6 @@ public final class SettingsConfig {
     public static final float MAX_PARTICLE_DENSITY = 100.0f;
     public static final float PARTICLE_DENSITY_STEP = 25.0f;
     
-    // ===== UI DIMENSIONS =====
-    public static final float BUTTON_WIDTH = 400;
-    public static final float BUTTON_HEIGHT = 40;
-    public static final float SLIDER_WIDTH = 300;
-    public static final float SLIDER_HEIGHT = 20;
-    public static final float DROPDOWN_ITEM_HEIGHT = 30;
-    
-    // ===== CATEGORY PANEL DIMENSIONS =====
-    public static final float CATEGORY_BUTTON_WIDTH = 150;
-    public static final float CATEGORY_BUTTON_HEIGHT = 35;
-    
     // ===== UI SCALE CONFIGURATION =====
     public static final float MIN_UI_SCALE = 0.5f;
     public static final float MAX_UI_SCALE = 2.0f;
@@ -122,31 +111,6 @@ public final class SettingsConfig {
             LOD_QUALITY_NAMES[i] = q[i].label();
         }
     }
-    
-    // ===== TWO-PANEL LAYOUT POSITIONING =====
-    
-    
-    // ===== BUTTON POSITIONING OFFSETS (Updated for settings panel) =====
-    
-    // ===== SLIDER POSITIONING OFFSETS (Updated for settings panel) =====
-    
-    // ===== SEPARATOR POSITIONING OFFSETS (Updated for new layout) =====
-    
-    // ===== SCROLLABLE CONTAINER CONFIGURATION =====
-    
-    // ===== SCROLL BEHAVIOR SETTINGS =====
-    
-    // ===== SCALED GETTERS (apply current uiScale) =====
-
-    private static float s() { return com.stonebreak.config.Settings.getInstance().getUiScale(); }
-
-    public static float getScaledButtonWidth()           { return BUTTON_WIDTH           * s(); }
-    public static float getScaledButtonHeight()          { return BUTTON_HEIGHT          * s(); }
-    public static float getScaledSliderWidth()           { return SLIDER_WIDTH           * s(); }
-    public static float getScaledSliderHeight()          { return SLIDER_HEIGHT          * s(); }
-    public static float getScaledDropdownItemHeight()    { return DROPDOWN_ITEM_HEIGHT   * s(); }
-    public static float getScaledCategoryButtonWidth()   { return CATEGORY_BUTTON_WIDTH  * s(); }
-    public static float getScaledCategoryButtonHeight()  { return CATEGORY_BUTTON_HEIGHT * s(); }
 
     /**
      * Gets the shadow quality index for the specified tier.

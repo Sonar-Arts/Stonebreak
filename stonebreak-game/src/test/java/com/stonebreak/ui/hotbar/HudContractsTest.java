@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.openmason.engine.ui.paint.MasonPaint;
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.openmason.engine.ui.data.DataCell;
 import com.openmason.engine.ui.data.DataCollection;
 import com.openmason.engine.ui.runtime.UiElement;

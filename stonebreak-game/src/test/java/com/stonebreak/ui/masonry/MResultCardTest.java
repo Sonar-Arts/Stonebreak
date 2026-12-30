@@ -1,6 +1,5 @@
 package com.stonebreak.ui.masonry;
 
-import com.openmason.engine.ui.masonry.MButton;
 import com.openmason.engine.ui.masonry.MStyle;
 
 import org.junit.jupiter.api.Test;
@@ -201,8 +200,7 @@ class MResultCardTest {
                 float[] r = with.card.buttonRect(i);
                 int inside = a.diff(b, (int) r[0] + 2, (int) r[1] + 2, (int) (r[0] + r[2]) - 2, (int) (r[1] + r[3]) - 2);
                 assertTrue(inside > 0.9f * (r[2] - 4f) * (r[3] - 4f), "button " + i + " fills its rect at scale " + scale);
-                assertArrayEquals(r, new float[]{with.card.buttons().get(i).x(), with.card.buttons().get(i).y(),
-                        with.card.buttons().get(i).width(), with.card.buttons().get(i).height()}, 0f);
+                assertArrayEquals(r, WidgetRect.of(with.card.buttons().get(i)), 0f);
             }
             assertEquals(0, a.diff(b, 0, 0, W, top - 1), "nothing above the button row changes");
             assertEquals(0, a.diff(b, 0, top - 1, (int) first[0] - 1, bottom), "nothing left of the first button");
@@ -256,7 +254,7 @@ class MResultCardTest {
         float[] button = rig.card.buttonRect(0);
         float[] lastStat = rig.card.statRect(3);
         assertEquals(20f, button[3], 1f, "half the height, half the button");
-        assertTrue(button[1] + button[3] <= 50f + rig.card.height());
+        assertTrue(button[1] + button[3] <= 50f + WidgetRect.of(rig.card)[3]);
         assertTrue(lastStat[1] + lastStat[3] <= button[1] + 0.5f);
         assertTrue(rig.card.statRect(0)[1] >= 50f);
     }

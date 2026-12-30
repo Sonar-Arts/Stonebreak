@@ -1,7 +1,6 @@
 package com.stonebreak.ui.runtime;
 
-import com.openmason.engine.format.omui.UiHostProfile;
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.openmason.engine.ui.data.ActionHandler;
 import com.openmason.engine.ui.data.ActionSpec;
 import com.openmason.engine.ui.data.DataCell;
@@ -44,9 +43,9 @@ import java.util.function.Consumer;
 /**
  * Stonebreak's implementation of the UI host contract (#289): the live data sources and game
  * actions every migrated screen (and the {@code -Dstonebreak.uidoc} overlay) binds to. The
- * editor preview offers the same contracts from fixtures ({@code FixtureHost}; the canonical
- * fixture is the {@code ui/fixtures/game-host.fixture.json} resource, kept equal to these
- * schemas by {@code GameHostFixtureParityTest}), so a document behaves the same in both.
+ * editor preview offers the same contracts from fixtures (the canonical one is the
+ * {@code ui/fixtures/game-host.fixture.json} resource, kept equal to these schemas by
+ * {@code GameHostFixtureParityTest}), so a document behaves the same in both.
  *
  * <table>
  *   <caption>Contracts</caption>
@@ -176,7 +175,7 @@ public final class GameUiHost {
 
     /**
      * Classpath resource of the canonical preview fixture for every contract above
-     * ({@code FixtureHost} format): what the editor preview binds to when a document has no
+     * (docs/ui-program/ui-data-binding.md has the format): what the editor preview binds to when a document has no
      * fixture of its own. {@code GameHostFixtureParityTest} keeps it true to these schemas.
      */
     public static final String FIXTURE_RESOURCE = "ui/fixtures/game-host.fixture.json";
@@ -479,14 +478,9 @@ public final class GameUiHost {
     }
 
     /**
-     * What the game's host offers — every contract, data root type, action and provider —
-     * without a running game (C15): the editor checks exports and fixtures against it.
+     * A host with every contract, data root, action and provider registered and no game behind it (C15): the editor checks
+     * exports and fixtures against what it says ({@link UiHost#describe}).
      */
-    public static UiHostProfile declaredProfile() {
-        return declaration().host().profile();
-    }
-
-    /** A host with every contract registered and no game behind it (declarations, schema checks). */
     public static GameUiHost declaration() {
         return new GameUiHost(new Declaration(), MultiplayerSession.Mode.MENU);
     }
@@ -917,7 +911,7 @@ public final class GameUiHost {
         return CompletableFuture.completedFuture(v);
     }
 
-    /** No game: defaults only. Backs {@link #declaredProfile()}. */
+    /** No game: defaults only. Backs {@link #declaration()}. */
     private static final class Declaration implements Services {
         @Override public void resume() { }
         @Override public void openStatistics() { }

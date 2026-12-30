@@ -30,12 +30,12 @@ public final class TerrainMapperScreen {
     }
 
     private void wireCallbacks() {
-        state.getBackButton().onClick(actionHandler::goBack);
-        state.getCharacterButton().onClick(actionHandler::goToCharacterCreation);
-        state.getSimulateSeedButton().onClick(actionHandler::simulateSeed);
-        state.getCreateButton().onClick(actionHandler::createWorld);
-        state.getSetSpawnButton().onClick(state::clearSpawnPoint);
-        state.getCenterOnSpawnButton().onClick(actionHandler::centerOnSpawn);
+        state.getBackButton().setOnClick(actionHandler::goBack);
+        state.getCharacterButton().setOnClick(actionHandler::goToCharacterCreation);
+        state.getSimulateSeedButton().setOnClick(actionHandler::simulateSeed);
+        state.getCreateButton().setOnClick(actionHandler::createWorld);
+        state.getSetSpawnButton().setOnClick(state::clearSpawnPoint);
+        state.getCenterOnSpawnButton().setOnClick(actionHandler::centerOnSpawn);
     }
 
     // ─────────────────────────────────────────────── Keyboard (the document leaves it here)

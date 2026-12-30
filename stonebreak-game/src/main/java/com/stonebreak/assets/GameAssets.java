@@ -8,7 +8,7 @@ import com.openmason.engine.assets.AssetSource;
 import com.openmason.engine.assets.AssetType;
 import com.openmason.engine.entity.model.EntityAsset;
 import com.openmason.engine.entity.model.EntityModelLoader;
-import com.openmason.engine.format.sbui.SbuiArchive;
+import com.openmason.engine.ui.runtime.UiDocument;
 import com.stonebreak.format.sbo.SBOParseResult;
 import com.stonebreak.format.sbo.SBOParser;
 import com.stonebreak.fx.FxLibrary;
@@ -106,7 +106,7 @@ public final class GameAssets {
         load -> new FxLibrary(each(load, FX, load.id(), SbfxCodec.FILE_EXTENSION)));
 
     /** A UI screen imported for the runtime, by screen id; made from its document and everything that uses. */
-    static final AssetType<SbuiArchive> SCREENS = REGISTRY.type("ui screen",
+    static final AssetType<UiDocument> SCREENS = REGISTRY.type("ui screen",
         load -> GameUiDocuments.importScreen(load.id(), load::open));
 
     /** The bytes of a file something else decodes, by path; only used while hot reload is on. */
@@ -177,7 +177,7 @@ public final class GameAssets {
     }
 
     /** The shipped UI screen {@code id}. @throws IOException why it could not be imported */
-    public static SbuiArchive screen(String id) throws IOException {
+    public static UiDocument screen(String id) throws IOException {
         try {
             return hold(SCREENS, id).get();
         } catch (IllegalStateException e) {

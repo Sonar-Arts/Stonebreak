@@ -1,14 +1,12 @@
 package com.stonebreak.ui.runtime.screens;
 
-import com.openmason.engine.format.omui.OmuiArchive;
-import com.openmason.engine.format.omui.UiDocument;
-import com.openmason.engine.format.omui.UiManifest;
-import com.openmason.engine.format.omui.UiNode;
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
+import com.openmason.engine.ui.runtime.UiDocuments;
 import com.openmason.engine.ui.runtime.UiMetrics;
-import com.openmason.engine.ui.runtime.paint.UiDocumentView;
+import com.openmason.engine.ui.runtime.UiDocumentView;
 import com.openmason.engine.ui.script.UiScriptServices;
-import com.stonebreak.ui.runtime.GameUiDocuments;
+import com.stonebreak.ui.fidelity.DocumentEvents;
+import com.stonebreak.ui.fidelity.DocumentParts;
 import com.stonebreak.ui.runtime.GameUiInput;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -42,15 +40,13 @@ class DocumentScreenHostTest {
         }
         opened.add(id);
         services.add(s);
-        UiNode button = new UiNode("b", null, "Button", 1, List.of(), Map.of(),
+        UiValue.Obj button = DocumentParts.node("b", "Button", Map.of(),
             Map.of("position", UiValue.of("absolute"), "left", UiValue.of(10), "top", UiValue.of(10),
-                "width", UiValue.of(50), "height", UiValue.of(20)), null, List.of(), null, List.of(), Map.of());
-        UiNode root = new UiNode("root", null, "Box", 1, List.of(), Map.of(),
-            Map.of("width", UiValue.of("100%"), "height", UiValue.of("100%")), null, List.of(), null, List.of(button),
-            Map.of());
-        OmuiArchive doc = OmuiArchive.of(UiManifest.create("t:ui/" + id, UiManifest.DocumentKind.SCREEN, id),
-            new UiDocument(root, List.of(), null, null, Map.of()));
-        UiDocumentView v = GameUiDocuments.open(doc, () -> null, Map.of());
+                "width", UiValue.of(50), "height", UiValue.of(20)), List.of());
+        UiValue.Obj root = DocumentParts.node("root", "Box", Map.of(),
+            Map.of("width", UiValue.of("100%"), "height", UiValue.of("100%")), List.of(button));
+        UiDocumentView v = UiDocuments.open(DocumentParts.document("t:ui/" + id, root),
+            UiDocuments.Options.of(() -> null, Map.of()));
         v.instance().setMetrics(UiMetrics.of(400, 300, 1));
         v.instance().update();
         GameUiInput.get().open(v, layer); // as openBound does
@@ -170,7 +166,7 @@ class DocumentScreenHostTest {
         UiDocumentView v = open("dev", host.services(dev), UiLayer.OVERLAY);
         host.adopt(dev, v);
         int[] clicks = {0};
-        v.instance().find("b").on(com.openmason.engine.ui.runtime.input.UiEventType.CLICK, e -> clicks[0]++);
+        DocumentEvents.on(v.instance().find("b"), "CLICK", e -> clicks[0]++);
         host.attachAutoClick(dev, com.openmason.engine.ui.runtime.input.UiAutoClick.parse("b@0"), () -> armed[0]);
         for (int i = 0; i < 3; i++) {
             host.frame();

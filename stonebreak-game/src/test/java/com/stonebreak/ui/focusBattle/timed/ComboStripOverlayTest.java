@@ -13,6 +13,7 @@ import com.openmason.engine.ui.masonry.MSymbol;
 import com.stonebreak.ui.focusBattle.BattlePalette;
 import com.stonebreak.ui.focusBattle.BattleRasterFixture;
 import com.stonebreak.ui.focusBattle.FocusBattleLayout;
+import com.stonebreak.ui.masonry.WidgetRect;
 import org.junit.jupiter.api.Test;
 
 import static com.stonebreak.ui.focusBattle.timed.TimedScenes.H;
@@ -62,10 +63,11 @@ class ComboStripOverlayTest {
         TimedInputLayers layers = opened(view);
         BattleRasterFixture fx = stripOnly(layers, view);
         MPromptStrip strip = widget(layers);
-        assertEquals(STRIP[0], strip.x(), 0f);
-        assertEquals(STRIP[1], strip.y(), 0f);
-        assertEquals(STRIP[2], strip.width(), 0f);
-        assertEquals(STRIP[3], strip.height(), 0f);
+        float[] at = WidgetRect.of(strip);
+        assertEquals(STRIP[0], at[0], 0f);
+        assertEquals(STRIP[1], at[1], 0f);
+        assertEquals(STRIP[2], at[2], 0f);
+        assertEquals(STRIP[3], at[3], 0f);
         assertEquals(0f, strip.slideOffset(), 0f, "at rest once slid in");
         assertTrue(fx.countPainted(STRIP) > STRIP[2] * STRIP[3] * 0.9f, "a HUD frame fills the reserved rect");
         assertEquals(0, fx.countPainted(0, 0, W, (int) STRIP[1] - 8), "nothing above it");
@@ -233,7 +235,7 @@ class ComboStripOverlayTest {
 
         // Fully out means below the window, whatever the window size.
         strip.slide(0f);
-        assertTrue(strip.y() + strip.slideOffset() >= H);
+        assertTrue(WidgetRect.of(strip)[1] + strip.slideOffset() >= H);
         strip.slide(layers.state().comboSlide());
 
         view.prompt = null;

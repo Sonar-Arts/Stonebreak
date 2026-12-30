@@ -3,7 +3,7 @@ package com.stonebreak.ui.debug;
 import com.stonebreak.network.packet.world.GoblinWatchS2C;
 import com.stonebreak.ui.DebugOverlay;
 import com.stonebreak.ui.runtime.contracts.DebugContracts;
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 

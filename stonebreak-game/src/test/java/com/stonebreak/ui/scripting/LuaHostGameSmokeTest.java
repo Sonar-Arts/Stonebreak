@@ -1,9 +1,10 @@
 package com.stonebreak.ui.scripting;
 
+import com.openmason.engine.ui.data.UiValue;
 import com.openmason.engine.ui.paint.MasonPaint;
 import com.openmason.engine.ui.runtime.NativeUi;
-import com.openmason.engine.ui.script.UiScriptChecker;
-import com.openmason.engine.ui.script.UiScriptDiagnostic;
+import com.openmason.engine.ui.runtime.Wire;
+import com.stonebreak.ui.fidelity.UiTools;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -23,10 +24,14 @@ class LuaHostGameSmokeTest {
     void codeBehindRunsThroughTheEngineLuaHost() {
         assumeTrue(MasonPaint.isAvailable(), "the native UI library is not built");
         NativeUi.require();
-        assertEquals(List.of(), UiScriptChecker.check("local slots = {'resume', 'quit'} return #slots", "main.lua"));
-        List<UiScriptDiagnostic> found = UiScriptChecker.check("local x = = 1", "main.lua");
+        assertEquals(List.of(), check("local slots = {'resume', 'quit'} return #slots"));
+        List<UiValue> found = check("local x = = 1");
         assertEquals(1, found.size(), found.toString());
-        assertEquals(UiScriptDiagnostic.Code.SYNTAX, found.getFirst().code());
-        assertEquals(1, found.getFirst().line());
+        assertEquals("SYNTAX", Wire.text(Wire.get(found.getFirst(), "code")));
+        assertEquals(1, Wire.whole(Wire.get(found.getFirst(), "line")));
+    }
+
+    private static List<UiValue> check(String lua) {
+        return Wire.items(UiTools.ask("script_check", UiValue.of(lua), UiValue.of("main.lua")));
     }
 }

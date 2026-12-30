@@ -1,6 +1,5 @@
 package com.stonebreak.ui.theme;
 
-import com.openmason.engine.ui.masonry.MPainter;
 import com.openmason.engine.ui.theme.SymbolPainter;
 import com.openmason.engine.ui.paint.Canvas;
 import com.openmason.engine.ui.paint.Paint;
@@ -9,7 +8,7 @@ import com.openmason.engine.ui.paint.Path;
 import com.openmason.engine.ui.paint.PathBuilder;
 
 /**
- * Stonebreak's {@code -sb-symbol}s (moved out of the engine's {@code MSymbol}, #384). Like the
+ * Stonebreak's {@code -sb-symbol}s (#384). Like the
  * engine's symbols each ignores degenerate boxes and fully transparent colours, so the shadow
  * pass of {@link SymbolPainter#drawWithShadow} draws exactly what the legacy symbols drew.
  */
@@ -37,14 +36,14 @@ final class StoneSymbols {
         drawHeart(c, x + w / 2f, y + h / 2f, Math.min(w, h), color));
 
     /**
-     * The stone buttons' navigation arrows ({@link MPainter#navArrow}, {@code MButton.Arrow}): a shaft
+     * The navigation arrows beside a button's text ({@link StonePainter#navArrow}): a shaft
      * and open head spanning the box (#301). With {@code drawWithShadow} they are exactly the legacy
      * two-pass arrow.
      */
     static final SymbolPainter NAV_LEFT = guarded((c, x, y, w, h, color) ->
-        MPainter.navArrow(c, x, y, w, h, true, color, 0));
+        StonePainter.navArrow(c, x, y, w, h, true, color));
     static final SymbolPainter NAV_RIGHT = guarded((c, x, y, w, h, color) ->
-        MPainter.navArrow(c, x, y, w, h, false, color, 0));
+        StonePainter.navArrow(c, x, y, w, h, false, color));
 
     private static SymbolPainter guarded(SymbolPainter p) {
         return (c, x, y, w, h, color) -> {

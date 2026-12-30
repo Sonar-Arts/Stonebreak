@@ -1,11 +1,11 @@
 package com.stonebreak.ui.settingsMenu.managers;
 
+import com.stonebreak.ui.controls.Button;
+import com.stonebreak.ui.controls.Choice;
+import com.stonebreak.ui.controls.Control;
+import com.stonebreak.ui.controls.Slider;
+import com.stonebreak.ui.controls.TaggedButton;
 import com.stonebreak.config.Settings;
-import com.openmason.engine.ui.masonry.MButton;
-import com.openmason.engine.ui.masonry.MCategoryButton;
-import com.openmason.engine.ui.masonry.MDropdown;
-import com.openmason.engine.ui.masonry.MSlider;
-import com.openmason.engine.ui.masonry.MWidget;
 import com.stonebreak.ui.settingsMenu.config.CategoryState;
 import com.stonebreak.ui.settingsMenu.config.SettingsConfig;
 
@@ -13,7 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Holds the MasonryUI widgets and navigation state for the settings menu.
+ * Holds the controls and navigation state for the settings menu.
  * Pure state — no rendering, no GL, no NanoVG. Handlers and the UI host read
  * and mutate these fields; the shipped document lays them out.
  */
@@ -21,54 +21,54 @@ public final class StateManager {
 
     private final Settings settings;
 
-    // ─────────────────────────────────────────────── Widgets
-    private MButton applyButton;
-    private MButton backButton;
-    private MDropdown resolutionButton;
-    private MDropdown crosshairStyleButton;
-    private MSlider volumeSlider;
-    private MSlider musicVolumeSlider;
-    private MButton musicEnabledButton;
-    private MSlider crosshairSizeSlider;
-    private MButton playerNameTagsButton;
-    private MButton pauseWorldButton;
-    private MButton hideArmWithHudButton;
-    private MButton liveMenuBackgroundButton;
-    private MButton leafTransparencyButton;
-    private MButton cosmeticShapesButton;
-    private MButton waterShaderButton;
-    private MButton cloudsButton;
-    private MButton godRaysButton;
-    private MButton bloomButton;
-    private MButton ambientOcclusionButton;
-    private MDropdown antiAliasingButton;
-    private MDropdown toneMappingButton;
-    private MButton shadowsButton;
-    private MDropdown shadowQualityButton;
-    private MSlider shadowDistanceSlider;
-    private MSlider maxLightSourcesSlider;
-    private MButton smoothLightingButton;
-    private MButton particlesButton;
-    private MSlider particleDensitySlider;
-    private MSlider renderDistanceSlider;
-    private MSlider verticalRenderDistanceSlider;
-    private MSlider lodDistanceSlider;
-    private MButton lodEnabledButton;
-    private MDropdown lodQualityButton;
-    private MButton vsyncButton;
-    private MSlider maxFpsSlider;
-    private MSlider uiScaleSlider;
+    // ─────────────────────────────────────────────── Controls
+    private Button applyButton;
+    private Button backButton;
+    private Choice resolutionButton;
+    private Choice crosshairStyleButton;
+    private Slider volumeSlider;
+    private Slider musicVolumeSlider;
+    private Button musicEnabledButton;
+    private Slider crosshairSizeSlider;
+    private Button playerNameTagsButton;
+    private Button pauseWorldButton;
+    private Button hideArmWithHudButton;
+    private Button liveMenuBackgroundButton;
+    private Button leafTransparencyButton;
+    private Button cosmeticShapesButton;
+    private Button waterShaderButton;
+    private Button cloudsButton;
+    private Button godRaysButton;
+    private Button bloomButton;
+    private Button ambientOcclusionButton;
+    private Choice antiAliasingButton;
+    private Choice toneMappingButton;
+    private Button shadowsButton;
+    private Choice shadowQualityButton;
+    private Slider shadowDistanceSlider;
+    private Slider maxLightSourcesSlider;
+    private Button smoothLightingButton;
+    private Button particlesButton;
+    private Slider particleDensitySlider;
+    private Slider renderDistanceSlider;
+    private Slider verticalRenderDistanceSlider;
+    private Slider lodDistanceSlider;
+    private Button lodEnabledButton;
+    private Choice lodQualityButton;
+    private Button vsyncButton;
+    private Slider maxFpsSlider;
+    private Slider uiScaleSlider;
 
     // Confirmation popup shown after applying a UI-scale change (Keep / Revert).
-    private MButton keepUiScaleButton;
-    private MButton revertUiScaleButton;
+    private Button keepUiScaleButton;
+    private Button revertUiScaleButton;
 
-    private List<MCategoryButton<CategoryState>> categoryButtons;
+    private List<TaggedButton<CategoryState>> categoryButtons;
 
     // ─────────────────────────────────────────────── Rows
 
-    /** The widget a setting row shows, or null for the virtual Apply/Back rows. */
-    public MWidget widget(CategoryState.SettingType type) {
+    /** The control a setting row shows, or null for the virtual Apply/Back rows. */
+    public Control widget(CategoryState.SettingType type) {
         return switch (type) {
             case RESOLUTION       -> resolutionButton;
             case VOLUME           -> volumeSlider;
@@ -109,8 +109,8 @@ public final class StateManager {
     }
 
     /** The open dropdown (at most one is), or null. */
-    public MDropdown openDropdown() {
-        for (MDropdown d : new MDropdown[]{resolutionButton, crosshairStyleButton,
+    public Choice openDropdown() {
+        for (Choice d : new Choice[]{resolutionButton, crosshairStyleButton,
                 shadowQualityButton, lodQualityButton, antiAliasingButton, toneMappingButton}) {
             if (d != null && d.isOpen()) return d;
         }
@@ -118,8 +118,8 @@ public final class StateManager {
     }
 
     /** Every slider, for drag routing. */
-    public MSlider[] sliders() {
-        return new MSlider[]{volumeSlider, musicVolumeSlider, crosshairSizeSlider, shadowDistanceSlider,
+    public Slider[] sliders() {
+        return new Slider[]{volumeSlider, musicVolumeSlider, crosshairSizeSlider, shadowDistanceSlider,
                 maxLightSourcesSlider, particleDensitySlider,
                 renderDistanceSlider, verticalRenderDistanceSlider, lodDistanceSlider, maxFpsSlider, uiScaleSlider};
     }
@@ -170,201 +170,95 @@ public final class StateManager {
 
     private void initCategoryButtons() {
         categoryButtons = new ArrayList<>();
-        float cbw = SettingsConfig.getScaledCategoryButtonWidth();
-        float cbh = SettingsConfig.getScaledCategoryButtonHeight();
         for (CategoryState category : CategoryState.values()) {
-            MCategoryButton<CategoryState> button = new MCategoryButton<>(category, category.getDisplayName());
-            button.size(cbw, cbh).scaleText(true);
-            categoryButtons.add(button);
+            categoryButtons.add(new TaggedButton<>(category, category.getDisplayName()));
         }
     }
 
     public void initSettingWidgets() {
-        float bw  = SettingsConfig.getScaledButtonWidth();
-        float bh  = SettingsConfig.getScaledButtonHeight();
-        float sw  = SettingsConfig.getScaledSliderWidth();
-        float sh  = SettingsConfig.getScaledSliderHeight();
-        float dih = SettingsConfig.getScaledDropdownItemHeight();
+        applyButton = new Button("Apply Settings");
+        backButton = new Button("Back");
 
-        applyButton = new MButton("Apply Settings").size(bw, bh);
-        backButton = new MButton("Back").size(bw, bh);
-
-        resolutionButton = new MDropdown("Resolution", resolutionNames()).itemHeight(dih);
-        resolutionButton.size(bw, bh);
+        resolutionButton = new Choice("Resolution", resolutionNames());
         resolutionButton.setSelectedIndex(selectedResolutionIndex);
 
-        crosshairStyleButton = new MDropdown("Crosshair", SettingsConfig.CROSSHAIR_STYLE_NAMES).itemHeight(dih);
-        crosshairStyleButton.size(bw, bh);
+        crosshairStyleButton = new Choice("Crosshair", SettingsConfig.CROSSHAIR_STYLE_NAMES);
         crosshairStyleButton.setSelectedIndex(selectedCrosshairStyleIndex);
 
-        volumeSlider = new MSlider("Master Volume",
-                SettingsConfig.MIN_VOLUME, SettingsConfig.MAX_VOLUME, settings.getMasterVolume())
-                .trackHeight(sh);
-        volumeSlider.size(sw, sh);
+        volumeSlider = new Slider("Master Volume",
+                SettingsConfig.MIN_VOLUME, SettingsConfig.MAX_VOLUME, settings.getMasterVolume(), true);
 
-        musicVolumeSlider = new MSlider("Music Volume",
-                SettingsConfig.MIN_VOLUME, SettingsConfig.MAX_VOLUME, settings.getMusicVolume())
-                .trackHeight(sh);
-        musicVolumeSlider.size(sw, sh);
+        musicVolumeSlider = new Slider("Music Volume",
+                SettingsConfig.MIN_VOLUME, SettingsConfig.MAX_VOLUME, settings.getMusicVolume(), true);
 
-        musicEnabledButton = new MButton(musicEnabledLabel()).size(bw, bh);
+        musicEnabledButton = new Button(musicEnabledLabel());
 
-        crosshairSizeSlider = new MSlider("Crosshair Size",
-                SettingsConfig.MIN_CROSSHAIR_SIZE, SettingsConfig.MAX_CROSSHAIR_SIZE, settings.getCrosshairSize())
-                .trackHeight(sh);
-        crosshairSizeSlider.size(sw, sh);
+        crosshairSizeSlider = new Slider("Crosshair Size",
+                SettingsConfig.MIN_CROSSHAIR_SIZE, SettingsConfig.MAX_CROSSHAIR_SIZE, settings.getCrosshairSize(), true);
 
-        playerNameTagsButton = new MButton(playerNameTagsLabel()).size(bw, bh);
-        pauseWorldButton = new MButton(pauseWorldLabel()).size(bw, bh);
-        hideArmWithHudButton = new MButton(hideArmWithHudLabel()).size(bw, bh);
-        liveMenuBackgroundButton = new MButton(liveMenuBackgroundLabel()).size(bw, bh);
+        playerNameTagsButton = new Button(playerNameTagsLabel());
+        pauseWorldButton = new Button(pauseWorldLabel());
+        hideArmWithHudButton = new Button(hideArmWithHudLabel());
+        liveMenuBackgroundButton = new Button(liveMenuBackgroundLabel());
 
-        leafTransparencyButton = new MButton(leafTransparencyLabel()).size(bw, bh);
-        cosmeticShapesButton = new MButton(cosmeticShapesLabel()).size(bw, bh);
-        waterShaderButton = new MButton(waterShaderLabel()).size(bw, bh);
-        cloudsButton = new MButton(cloudsLabel()).size(bw, bh);
-        godRaysButton = new MButton(godRaysLabel()).size(bw, bh);
-        bloomButton = new MButton(bloomLabel()).size(bw, bh);
-        ambientOcclusionButton = new MButton(ambientOcclusionLabel()).size(bw, bh);
-        antiAliasingButton = new MDropdown("Anti-Aliasing", SettingsConfig.ANTI_ALIASING_NAMES).itemHeight(dih);
-        antiAliasingButton.size(bw, bh);
+        leafTransparencyButton = new Button(leafTransparencyLabel());
+        cosmeticShapesButton = new Button(cosmeticShapesLabel());
+        waterShaderButton = new Button(waterShaderLabel());
+        cloudsButton = new Button(cloudsLabel());
+        godRaysButton = new Button(godRaysLabel());
+        bloomButton = new Button(bloomLabel());
+        ambientOcclusionButton = new Button(ambientOcclusionLabel());
+        antiAliasingButton = new Choice("Anti-Aliasing", SettingsConfig.ANTI_ALIASING_NAMES);
         antiAliasingButton.setSelectedIndex(antiAliasingIndex());
-        toneMappingButton = new MDropdown("Tone Mapping", SettingsConfig.TONE_MAPPING_NAMES).itemHeight(dih);
-        toneMappingButton.size(bw, bh);
+        toneMappingButton = new Choice("Tone Mapping", SettingsConfig.TONE_MAPPING_NAMES);
         toneMappingButton.setSelectedIndex(toneMappingIndex());
-        shadowsButton = new MButton(shadowsLabel()).size(bw, bh);
+        shadowsButton = new Button(shadowsLabel());
 
-        shadowQualityButton = new MDropdown("Shadow Quality", SettingsConfig.SHADOW_QUALITY_NAMES).itemHeight(dih);
-        shadowQualityButton.size(bw, bh);
+        shadowQualityButton = new Choice("Shadow Quality", SettingsConfig.SHADOW_QUALITY_NAMES);
         shadowQualityButton.setSelectedIndex(selectedShadowQualityIndex);
 
-        shadowDistanceSlider = new MSlider(shadowDistanceLabel(),
+        shadowDistanceSlider = new Slider(shadowDistanceLabel(),
                 SettingsConfig.MIN_SHADOW_DISTANCE, SettingsConfig.MAX_SHADOW_DISTANCE,
-                settings.getShadowDistance())
-                .trackHeight(sh).showPercent(false);
-        shadowDistanceSlider.size(sw, sh);
+                settings.getShadowDistance(), false);
 
-        maxLightSourcesSlider = new MSlider(maxLightSourcesLabel(),
+        maxLightSourcesSlider = new Slider(maxLightSourcesLabel(),
                 0, SettingsConfig.MAX_LIGHT_SOURCES_NOTCH,
-                SettingsConfig.lightSourcesNotch(settings.getMaxLightSources()))
-                .trackHeight(sh).showPercent(false);
-        maxLightSourcesSlider.size(sw, sh);
+                SettingsConfig.lightSourcesNotch(settings.getMaxLightSources()), false);
 
-        smoothLightingButton = new MButton(smoothLightingLabel()).size(bw, bh);
+        smoothLightingButton = new Button(smoothLightingLabel());
 
-        particlesButton = new MButton(particlesLabel()).size(bw, bh);
-        particleDensitySlider = new MSlider(particleDensityLabel(),
+        particlesButton = new Button(particlesLabel());
+        particleDensitySlider = new Slider(particleDensityLabel(),
                 SettingsConfig.MIN_PARTICLE_DENSITY, SettingsConfig.MAX_PARTICLE_DENSITY,
-                Math.round(settings.getParticleDensity() * 100f))
-                .trackHeight(sh).showPercent(false);
-        particleDensitySlider.size(sw, sh);
+                Math.round(settings.getParticleDensity() * 100f), false);
 
-        renderDistanceSlider = new MSlider(renderDistanceLabel(),
+        renderDistanceSlider = new Slider(renderDistanceLabel(),
                 SettingsConfig.MIN_RENDER_DISTANCE, SettingsConfig.MAX_RENDER_DISTANCE,
-                settings.getRenderDistance())
-                .trackHeight(sh).showPercent(false);
-        renderDistanceSlider.size(sw, sh);
+                settings.getRenderDistance(), false);
 
-        verticalRenderDistanceSlider = new MSlider(verticalRenderDistanceLabel(),
+        verticalRenderDistanceSlider = new Slider(verticalRenderDistanceLabel(),
                 SettingsConfig.MIN_VERTICAL_RENDER_DISTANCE, SettingsConfig.MAX_VERTICAL_RENDER_DISTANCE,
-                settings.getVerticalRenderDistance())
-                .trackHeight(sh).showPercent(false);
-        verticalRenderDistanceSlider.size(sw, sh);
+                settings.getVerticalRenderDistance(), false);
 
-        lodDistanceSlider = new MSlider(lodDistanceLabel(),
+        lodDistanceSlider = new Slider(lodDistanceLabel(),
                 SettingsConfig.MIN_LOD_DISTANCE, SettingsConfig.MAX_LOD_DISTANCE,
-                settings.getLodDistance())
-                .trackHeight(sh).showPercent(false);
-        lodDistanceSlider.size(sw, sh);
+                settings.getLodDistance(), false);
 
-        lodEnabledButton = new MButton(lodEnabledLabel()).size(bw, bh);
+        lodEnabledButton = new Button(lodEnabledLabel());
 
-        lodQualityButton = new MDropdown("LOD Quality", SettingsConfig.LOD_QUALITY_NAMES).itemHeight(dih);
-        lodQualityButton.size(bw, bh);
+        lodQualityButton = new Choice("LOD Quality", SettingsConfig.LOD_QUALITY_NAMES);
         lodQualityButton.setSelectedIndex(selectedLodQualityIndex);
-        vsyncButton = new MButton(vsyncLabel()).size(bw, bh);
+        vsyncButton = new Button(vsyncLabel());
 
-        maxFpsSlider = new MSlider(maxFpsLabel(),
+        maxFpsSlider = new Slider(maxFpsLabel(),
                 SettingsConfig.MIN_MAX_FPS, SettingsConfig.MAX_MAX_FPS,
-                settings.getMaxFps())
-                .trackHeight(sh).showPercent(false);
-        maxFpsSlider.size(sw, sh);
+                settings.getMaxFps(), false);
 
-        uiScaleSlider = new MSlider("UI Scale",
-                SettingsConfig.MIN_UI_SCALE, SettingsConfig.MAX_UI_SCALE, settings.getUiScale())
-                .trackHeight(sh).showPercent(false);
-        uiScaleSlider.size(sw, sh);
+        uiScaleSlider = new Slider("UI Scale",
+                SettingsConfig.MIN_UI_SCALE, SettingsConfig.MAX_UI_SCALE, settings.getUiScale(), false);
 
-        keepUiScaleButton   = new MButton("Keep").size(bw, bh);
-        revertUiScaleButton = new MButton("Revert").size(bw, bh);
-
-        // Text on every settings widget tracks the UI scale (opt-in; persists across resizeWidgets).
-        for (MWidget w : new MWidget[]{
-                applyButton, backButton, resolutionButton, crosshairStyleButton,
-                volumeSlider, musicVolumeSlider, musicEnabledButton, crosshairSizeSlider, playerNameTagsButton, pauseWorldButton, hideArmWithHudButton, liveMenuBackgroundButton, leafTransparencyButton, cosmeticShapesButton, waterShaderButton,
-                cloudsButton, godRaysButton, bloomButton, ambientOcclusionButton, antiAliasingButton, toneMappingButton,
-                shadowsButton,
-                shadowQualityButton, shadowDistanceSlider, maxLightSourcesSlider,
-                smoothLightingButton, particlesButton, particleDensitySlider, renderDistanceSlider, verticalRenderDistanceSlider, lodDistanceSlider,
-                lodEnabledButton, lodQualityButton, vsyncButton, maxFpsSlider, uiScaleSlider, keepUiScaleButton, revertUiScaleButton}) {
-            w.scaleText(true);
-        }
-    }
-
-    /**
-     * Re-sizes all existing widgets to match the current uiScale.
-     * Call this whenever the scale setting changes.
-     */
-    public void resizeWidgets() {
-        float bw  = SettingsConfig.getScaledButtonWidth();
-        float bh  = SettingsConfig.getScaledButtonHeight();
-        float sw  = SettingsConfig.getScaledSliderWidth();
-        float sh  = SettingsConfig.getScaledSliderHeight();
-        float dih = SettingsConfig.getScaledDropdownItemHeight();
-        float cbw = SettingsConfig.getScaledCategoryButtonWidth();
-        float cbh = SettingsConfig.getScaledCategoryButtonHeight();
-
-        applyButton.size(bw, bh);
-        backButton.size(bw, bh);
-        resolutionButton.size(bw, bh).itemHeight(dih);
-        crosshairStyleButton.size(bw, bh).itemHeight(dih);
-        volumeSlider.size(sw, sh);
-        musicVolumeSlider.size(sw, sh);
-        musicEnabledButton.size(bw, bh);
-        crosshairSizeSlider.size(sw, sh);
-        playerNameTagsButton.size(bw, bh);
-        pauseWorldButton.size(bw, bh);
-        hideArmWithHudButton.size(bw, bh);
-        liveMenuBackgroundButton.size(bw, bh);
-        leafTransparencyButton.size(bw, bh);
-        cosmeticShapesButton.size(bw, bh);
-        waterShaderButton.size(bw, bh);
-        cloudsButton.size(bw, bh);
-        godRaysButton.size(bw, bh);
-        bloomButton.size(bw, bh);
-        ambientOcclusionButton.size(bw, bh);
-        antiAliasingButton.size(bw, bh).itemHeight(dih);
-        toneMappingButton.size(bw, bh).itemHeight(dih);
-        shadowsButton.size(bw, bh);
-        shadowQualityButton.size(bw, bh).itemHeight(dih);
-        shadowDistanceSlider.size(sw, sh);
-        maxLightSourcesSlider.size(sw, sh);
-        smoothLightingButton.size(bw, bh);
-        particlesButton.size(bw, bh);
-        particleDensitySlider.size(sw, sh);
-        renderDistanceSlider.size(sw, sh);
-        verticalRenderDistanceSlider.size(sw, sh);
-        lodDistanceSlider.size(sw, sh);
-        lodEnabledButton.size(bw, bh);
-        lodQualityButton.size(bw, bh).itemHeight(dih);
-        vsyncButton.size(bw, bh);
-        maxFpsSlider.size(sw, sh);
-        uiScaleSlider.size(sw, sh);
-        keepUiScaleButton.size(bw, bh);
-        revertUiScaleButton.size(bw, bh);
-        for (MCategoryButton<CategoryState> button : categoryButtons) {
-            button.size(cbw, cbh);
-        }
+        keepUiScaleButton   = new Button("Keep");
+        revertUiScaleButton = new Button("Revert");
     }
 
     /**
@@ -441,7 +335,7 @@ public final class StateManager {
         keepUiScaleButton.setOnClick(keepUiScaleAction);
         revertUiScaleButton.setOnClick(revertUiScaleAction);
 
-        for (MCategoryButton<CategoryState> button : categoryButtons) {
+        for (TaggedButton<CategoryState> button : categoryButtons) {
             CategoryState category = button.tag();
             button.setOnClick(() -> setSelectedCategory(category));
         }
@@ -710,27 +604,27 @@ public final class StateManager {
     public void setSelectedLodQualityIndex(int i) { this.selectedLodQualityIndex = i; }
     public void setSelectedShadowQualityIndex(int i) { this.selectedShadowQualityIndex = i; }
 
-    public MButton getApplyButton() { return applyButton; }
-    public MButton getBackButton() { return backButton; }
-    public MDropdown getResolutionButton() { return resolutionButton; }
-    public MDropdown getCrosshairStyleButton() { return crosshairStyleButton; }
-    public MSlider getVolumeSlider() { return volumeSlider; }
-    public MSlider getMusicVolumeSlider() { return musicVolumeSlider; }
-    public MSlider getCrosshairSizeSlider() { return crosshairSizeSlider; }
-    public MDropdown getAntiAliasingButton() { return antiAliasingButton; }
-    public MDropdown getToneMappingButton() { return toneMappingButton; }
-    public MDropdown getShadowQualityButton() { return shadowQualityButton; }
-    public MDropdown getLodQualityButton() { return lodQualityButton; }
-    public MSlider getShadowDistanceSlider() { return shadowDistanceSlider; }
-    public MSlider getMaxLightSourcesSlider() { return maxLightSourcesSlider; }
-    public MSlider getParticleDensitySlider() { return particleDensitySlider; }
-    public MSlider getRenderDistanceSlider() { return renderDistanceSlider; }
-    public MSlider getVerticalRenderDistanceSlider() { return verticalRenderDistanceSlider; }
-    public MSlider getLodDistanceSlider() { return lodDistanceSlider; }
-    public MSlider getMaxFpsSlider() { return maxFpsSlider; }
-    public MSlider getUiScaleSlider() { return uiScaleSlider; }
-    public MButton getKeepUiScaleButton() { return keepUiScaleButton; }
-    public MButton getRevertUiScaleButton() { return revertUiScaleButton; }
-    public List<MCategoryButton<CategoryState>> getCategoryButtons() { return categoryButtons; }
+    public Button getApplyButton() { return applyButton; }
+    public Button getBackButton() { return backButton; }
+    public Choice getResolutionButton() { return resolutionButton; }
+    public Choice getCrosshairStyleButton() { return crosshairStyleButton; }
+    public Slider getVolumeSlider() { return volumeSlider; }
+    public Slider getMusicVolumeSlider() { return musicVolumeSlider; }
+    public Slider getCrosshairSizeSlider() { return crosshairSizeSlider; }
+    public Choice getAntiAliasingButton() { return antiAliasingButton; }
+    public Choice getToneMappingButton() { return toneMappingButton; }
+    public Choice getShadowQualityButton() { return shadowQualityButton; }
+    public Choice getLodQualityButton() { return lodQualityButton; }
+    public Slider getShadowDistanceSlider() { return shadowDistanceSlider; }
+    public Slider getMaxLightSourcesSlider() { return maxLightSourcesSlider; }
+    public Slider getParticleDensitySlider() { return particleDensitySlider; }
+    public Slider getRenderDistanceSlider() { return renderDistanceSlider; }
+    public Slider getVerticalRenderDistanceSlider() { return verticalRenderDistanceSlider; }
+    public Slider getLodDistanceSlider() { return lodDistanceSlider; }
+    public Slider getMaxFpsSlider() { return maxFpsSlider; }
+    public Slider getUiScaleSlider() { return uiScaleSlider; }
+    public Button getKeepUiScaleButton() { return keepUiScaleButton; }
+    public Button getRevertUiScaleButton() { return revertUiScaleButton; }
+    public List<TaggedButton<CategoryState>> getCategoryButtons() { return categoryButtons; }
 
 }

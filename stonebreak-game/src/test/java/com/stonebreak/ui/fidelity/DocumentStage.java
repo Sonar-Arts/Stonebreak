@@ -1,10 +1,10 @@
 package com.stonebreak.ui.fidelity;
 
-import com.openmason.engine.format.sbui.SbuiArchive;
+import com.openmason.engine.ui.runtime.UiDocument;
 import com.openmason.engine.ui.masonry.MasonryUI;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
-import com.openmason.engine.ui.runtime.paint.UiDocumentView;
+import com.openmason.engine.ui.runtime.UiDocumentView;
 import com.stonebreak.network.MultiplayerSession;
 import com.stonebreak.ui.runtime.GameUiDocuments;
 import com.stonebreak.ui.runtime.GameUiHost;
@@ -29,13 +29,13 @@ public class DocumentStage implements AutoCloseable {
     public final MasonryUI masonry;
     public final float scale;
 
-    public DocumentStage(SbuiArchive sbui, int w, int h, float scale) throws Exception {
-        this(sbui, w, h, scale, new RecordingServices(), MultiplayerSession.Mode.SINGLEPLAYER);
+    public DocumentStage(UiDocument document, int w, int h, float scale) throws Exception {
+        this(document, w, h, scale, new RecordingServices(), MultiplayerSession.Mode.SINGLEPLAYER);
     }
 
-    public DocumentStage(SbuiArchive sbui, int w, int h, float scale, RecordingServices services,
+    public DocumentStage(UiDocument document, int w, int h, float scale, RecordingServices services,
                          MultiplayerSession.Mode mode) throws Exception {
-        this(sbui, w, h, scale, services, mode, Map.of());
+        this(document, w, h, scale, services, mode, Map.of());
     }
 
     /**
@@ -43,17 +43,17 @@ public class DocumentStage implements AutoCloseable {
      *                  raster equivalent, so stages stand them in with {@link #NO_GL} as the legacy
      *                  raster captures draw nothing there either
      */
-    public DocumentStage(SbuiArchive sbui, int w, int h, float scale, RecordingServices services,
+    public DocumentStage(UiDocument document, int w, int h, float scale, RecordingServices services,
                          MultiplayerSession.Mode mode,
-                         Map<String, com.openmason.engine.ui.runtime.paint.UiPaintHost.UiDrawProvider> providers)
+                         Map<String, com.openmason.engine.ui.runtime.UiDrawProvider> providers)
             throws Exception {
-        this(sbui, w, h, scale, services, mode, providers, host -> { });
+        this(document, w, h, scale, services, mode, providers, host -> { });
     }
 
     /** @param beforeOpen publishes host data before the document opens, as a game screen's owner does */
-    public DocumentStage(SbuiArchive sbui, int w, int h, float scale, RecordingServices services,
+    public DocumentStage(UiDocument document, int w, int h, float scale, RecordingServices services,
                          MultiplayerSession.Mode mode,
-                         Map<String, com.openmason.engine.ui.runtime.paint.UiPaintHost.UiDrawProvider> providers,
+                         Map<String, com.openmason.engine.ui.runtime.UiDrawProvider> providers,
                          java.util.function.Consumer<GameUiHost> beforeOpen)
             throws Exception {
         raster = new UiRaster(w, h, scale);
@@ -62,14 +62,14 @@ public class DocumentStage implements AutoCloseable {
         host = new GameUiHost(services, mode);
         beforeOpen.accept(host);
         host.drain(); // the game's host publishes before a screen opens (DocumentScreenHost.open)
-        view = GameUiDocuments.openBound(sbui, Map.of(), raster.backend()::getMinecraftTypeface, providers,
-            host.host(), null, new GameUiScriptServices(null), UiLayer.SCREEN);
+        view = GameUiDocuments.openBound(document, raster.backend()::getMinecraftTypeface, providers,
+            host.host(), new GameUiScriptServices(null), UiLayer.SCREEN);
         masonry = new MasonryUI(raster.backend());
         settle();
     }
 
     /** A provider that paints nothing: the stand-in for GL-only content on a CPU raster. */
-    public static final com.openmason.engine.ui.runtime.paint.UiPaintHost.UiDrawProvider NO_GL =
+    public static final com.openmason.engine.ui.runtime.UiDrawProvider NO_GL =
         (canvas, element, rect, scale) -> { };
 
     /** Scripts, bindings and layout caught up (the game's frame, minus painting). */

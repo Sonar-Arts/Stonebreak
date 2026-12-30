@@ -1,6 +1,6 @@
 package com.stonebreak.ui.debug;
 
-import com.openmason.engine.ui.diag.UiBudgetTracker;
+import com.openmason.engine.ui.diag.UiFrameMonitor;
 import com.stonebreak.ui.runtime.GameUiDiagnostics;
 
 import java.util.List;
@@ -21,28 +21,28 @@ public final class UiBudgetPanel implements DebugPanel {
         }
         DebugCard card = new DebugCard("ui", "UI Documents", DebugCard.Column.RIGHT);
         for (GameUiDiagnostics.Entry e : live) {
-            UiBudgetTracker.Snapshot s = e.monitor().snapshot();
-            card.section(shortName(e.name()) + " (" + s.budgets().kind().name().toLowerCase(Locale.ROOT) + ")");
+            UiFrameMonitor.Snapshot s = e.snapshot();
+            card.section(shortName(e.name()) + " (" + s.kind().name().toLowerCase(Locale.ROOT) + ")");
             card.row("Lua / frame",
-                String.format(Locale.ROOT, "%.3f / %.2f ms", s.scriptMeanMillis(), s.budgets().scriptFrameMillis()),
-                tone(s, UiBudgetTracker.Metric.SCRIPT_FRAME));
+                String.format(Locale.ROOT, "%.3f / %.2f ms", s.scriptMeanMillis(), s.scriptBudgetMillis()),
+                tone(s, UiFrameMonitor.Metric.SCRIPT_FRAME));
             card.row("Lua frame max",
-                String.format(Locale.ROOT, "%.3f / %.2f ms", s.scriptMaxMillis(), s.budgets().scriptSpikeMillis()),
-                tone(s, UiBudgetTracker.Metric.SCRIPT_SPIKE));
+                String.format(Locale.ROOT, "%.3f / %.2f ms", s.scriptMaxMillis(), s.spikeBudgetMillis()),
+                tone(s, UiFrameMonitor.Metric.SCRIPT_SPIKE));
             card.row("Lua heap",
-                DebugFormat.formatBytes(s.memoryBytes()) + " / " + DebugFormat.formatBytes(s.budgets().memoryBytes()),
-                tone(s, UiBudgetTracker.Metric.MEMORY));
+                DebugFormat.formatBytes(s.memoryBytes()) + " / " + DebugFormat.formatBytes(s.memoryBudgetBytes()),
+                tone(s, UiFrameMonitor.Metric.MEMORY));
             card.row("Relayout max",
-                String.format(Locale.ROOT, "%.3f / %.2f ms", s.layoutMaxMillis(), s.budgets().layoutMillisFor(s.nodes())),
-                tone(s, UiBudgetTracker.Metric.LAYOUT));
-            if (s.overruns() > 0) {
-                card.row("Overruns", Long.toString(s.overruns()), DebugCard.Tone.WARN);
+                String.format(Locale.ROOT, "%.3f / %.2f ms", s.layoutMaxMillis(), s.layoutBudgetMillis()),
+                tone(s, UiFrameMonitor.Metric.LAYOUT));
+            if (s.overrunCount() > 0) {
+                card.row("Overruns", Long.toString(s.overrunCount()), DebugCard.Tone.WARN);
             }
         }
         return List.of(card);
     }
 
-    private static DebugCard.Tone tone(UiBudgetTracker.Snapshot s, UiBudgetTracker.Metric m) {
+    private static DebugCard.Tone tone(UiFrameMonitor.Snapshot s, UiFrameMonitor.Metric m) {
         return s.over().contains(m) ? DebugCard.Tone.BAD : DebugCard.Tone.NORMAL;
     }
 

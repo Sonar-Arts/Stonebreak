@@ -1,6 +1,6 @@
 package com.stonebreak.ui.classTree;
 
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.stonebreak.player.CharacterStats;
 import com.stonebreak.player.PlayerConstants;
 import com.stonebreak.rpg.classes.ClassAbility;

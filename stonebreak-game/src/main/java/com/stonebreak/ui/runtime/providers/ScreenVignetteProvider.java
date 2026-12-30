@@ -1,14 +1,13 @@
 package com.stonebreak.ui.runtime.providers;
 
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.openmason.engine.ui.masonry.MScreenFx;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
-import com.openmason.engine.ui.runtime.paint.UiPaintHost;
-import com.openmason.engine.ui.runtime.style.StyleValues;
+import com.openmason.engine.ui.runtime.UiDrawProvider;
+import com.openmason.engine.ui.runtime.StyleValues;
 import com.openmason.engine.ui.paint.Canvas;
 
-import java.util.Map;
 
 /**
  * {@value #ID}: an elliptical screen-edge vignette over the element's rect (engine
@@ -24,7 +23,7 @@ import java.util.Map;
  * {@code params.color} / {@code params.inner} work too. Element {@code opacity} scales it as usual.
  * Pure Skia, so the editor preview draws it too.
  */
-public final class ScreenVignetteProvider implements UiPaintHost.UiDrawProvider {
+public final class ScreenVignetteProvider implements UiDrawProvider {
 
     public static final String ID = "stonebreak:screen-vignette";
     public static final int VERSION = 1;
@@ -41,9 +40,9 @@ public final class ScreenVignetteProvider implements UiPaintHost.UiDrawProvider 
         if (!(intensity > 0.002f) || !(rect.width() > 0f) || !(rect.height() > 0f)) {
             return;
         }
-        Map<String, UiValue> customs = element.computedStyle().customs();
-        int color = StyleValues.color(customs.getOrDefault("--vignette-color", p.get("color")), DEFAULT_COLOR);
-        float inner = customs.get("--vignette-inner") instanceof UiValue.Num n && Double.isFinite(n.value())
+        UiValue styled = element.style("--vignette-color");
+        int color = StyleValues.color(styled instanceof UiValue.Null ? p.get("color") : styled, DEFAULT_COLOR);
+        float inner = element.style("--vignette-inner") instanceof UiValue.Num n && Double.isFinite(n.value())
             ? (float) n.value() : (float) num(p, "inner", DEFAULT_INNER);
         float peak = Math.min(1f, intensity) * MScreenFx.VIGNETTE_MAX_ALPHA;
         canvas.save();

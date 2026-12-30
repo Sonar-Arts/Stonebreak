@@ -5,14 +5,16 @@ import com.openmason.engine.ui.masonry.MStyle;
 import com.openmason.engine.ui.paint.Canvas;
 import com.openmason.engine.ui.paint.Paint;
 import com.openmason.engine.ui.paint.PaintMode;
+import com.openmason.engine.ui.paint.PaintStrokeCap;
+import com.openmason.engine.ui.paint.PaintStrokeJoin;
 import com.openmason.engine.ui.paint.Path;
 import com.openmason.engine.ui.paint.PathBuilder;
 import com.openmason.engine.ui.paint.RRect;
 import com.openmason.engine.ui.paint.Rect;
 
 /**
- * Stonebreak's own Masonry shapes (moved out of the engine's {@code MPainter}, #384): the
- * container panel, the chat's folder tab and input well, the crafting arrow. Built from the
+ * Stonebreak's own Masonry shapes (#384): the container panel, the chat's folder tab and input well,
+ * the search field, the navigation and crafting arrows. Built from the
  * engine's stone look ({@link MPainter#stoneSurface}, {@link MStyle}); documents reach them
  * through {@link StonebreakUiTheme}.
  */
@@ -62,6 +64,42 @@ public final class StonePainter {
         try (Paint border = new Paint().setColor(MStyle.SLIDER_FILL)
                 .setMode(PaintMode.STROKE).setStrokeWidth(1.5f).setAntiAlias(true)) {
             canvas.drawRRect(RRect.makeXYWH(x + 0.5f, y + 0.5f, w - 1f, h - 1f, r), border);
+        }
+    }
+
+    /**
+     * The search field's well (#301): a recessed rounded fill (radius 3, lighter
+     * when active) and a rim (slider blue 1.5 px when active, near-black 1 px otherwise).
+     */
+    public static void searchWell(Canvas canvas, float x, float y, float w, float h, boolean active) {
+        MPainter.fillRoundedRect(canvas, x, y, w, h, 3f, active ? 0xFF2A2A2A : 0xFF1F1F1F);
+        canvas.drawRRect(RRect.makeXYWH(x + 0.5f, y + 0.5f, w - 1f, h - 1f, 3f),
+                new Paint().setColor(active ? MStyle.SLIDER_FILL : 0xFF0F0F0F)
+                        .setMode(PaintMode.STROKE).setStrokeWidth(active ? 1.5f : 1f));
+    }
+
+    /**
+     * Clean horizontal navigation arrow: a shaft and an open chevron head spanning the box
+     * {@code (x, y, w, h)}, pointing left or right.
+     */
+    public static void navArrow(Canvas canvas, float x, float y, float w, float h, boolean pointLeft, int color) {
+        float cy = y + h / 2f;
+        float padX = w * 0.18f;
+        float tip  = pointLeft ? x + padX : x + w - padX;
+        float tail = pointLeft ? x + w - padX : x + padX;
+        float head = h * 0.30f;                       // barb reach from tip
+        float headBackX = pointLeft ? tip + head : tip - head;
+        try (PathBuilder pb = new PathBuilder()) {
+            pb.moveTo(tail, cy);                       // shaft
+            pb.lineTo(tip, cy);
+            pb.moveTo(headBackX, cy - head);           // upper barb → tip → lower barb
+            pb.lineTo(tip, cy);
+            pb.lineTo(headBackX, cy + head);
+            try (Path path = pb.build()) {
+                canvas.drawPath(path, new Paint().setColor(color).setMode(PaintMode.STROKE)
+                        .setStrokeWidth(Math.max(2f, h * 0.13f))
+                        .setStrokeCap(PaintStrokeCap.ROUND).setStrokeJoin(PaintStrokeJoin.ROUND));
+            }
         }
     }
 

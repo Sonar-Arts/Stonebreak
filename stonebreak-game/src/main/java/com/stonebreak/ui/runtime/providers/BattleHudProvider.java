@@ -1,10 +1,10 @@
 package com.stonebreak.ui.runtime.providers;
 
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.openmason.engine.ui.masonry.MasonryUI;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
-import com.openmason.engine.ui.runtime.paint.UiPaintHost;
+import com.openmason.engine.ui.runtime.UiDrawProvider;
 import com.stonebreak.core.Game;
 import com.stonebreak.ui.focusBattle.BattleCanvasBackend;
 import com.stonebreak.ui.focusBattle.FocusBattleScreen;
@@ -22,7 +22,7 @@ import java.util.function.Supplier;
  * document places, stacks and moves them. Pure Skia. Without a game battle (the editor preview) it draws the still
  * {@link com.stonebreak.ui.focusBattle.BattleHudPreview} battle.
  */
-public final class BattleHudProvider implements UiPaintHost.UiDrawProvider {
+public final class BattleHudProvider implements UiDrawProvider {
 
     public static final String ID = "stonebreak:battle-hud";
     public static final int VERSION = 1;

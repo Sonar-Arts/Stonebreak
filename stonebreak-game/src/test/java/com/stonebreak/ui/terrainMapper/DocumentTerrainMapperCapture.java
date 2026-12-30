@@ -1,6 +1,6 @@
 package com.stonebreak.ui.terrainMapper;
 
-import com.openmason.engine.format.sbui.SbuiArchive;
+import com.openmason.engine.ui.runtime.UiDocument;
 import com.stonebreak.ui.fidelity.FidelityCase;
 import com.stonebreak.ui.fidelity.MigrationGate;
 import com.openmason.engine.ui.runtime.UiElement;
@@ -23,14 +23,14 @@ import java.util.Map;
  */
 public final class DocumentTerrainMapperCapture implements MigrationGate.Renderer {
 
-    private final SbuiArchive shipped;
+    private final UiDocument shipped;
     private final boolean oracleRects;
 
-    public DocumentTerrainMapperCapture(SbuiArchive shipped) {
+    public DocumentTerrainMapperCapture(UiDocument shipped) {
         this(shipped, false);
     }
 
-    private DocumentTerrainMapperCapture(SbuiArchive shipped, boolean oracleRects) {
+    private DocumentTerrainMapperCapture(UiDocument shipped, boolean oracleRects) {
         this.shipped = shipped;
         this.oracleRects = oracleRects;
     }
@@ -48,13 +48,13 @@ public final class DocumentTerrainMapperCapture implements MigrationGate.Rendere
     }
 
     /** The document on a stage serving {@code screen} in a {@code w}x{@code h} window. */
-    public static DocumentStage stage(SbuiArchive sbui, TerrainMapperScreen screen, int w, int h, float uiScale,
+    public static DocumentStage stage(UiDocument document, TerrainMapperScreen screen, int w, int h, float uiScale,
                                       double clock) throws Exception {
-        return stage(sbui, screen, w, h, uiScale, clock, () -> null);
+        return stage(document, screen, w, h, uiScale, clock, () -> null);
     }
 
     /** As above, the map's status text in {@code typeface}. */
-    public static DocumentStage stage(SbuiArchive sbui, TerrainMapperScreen screen, int w, int h, float uiScale,
+    public static DocumentStage stage(UiDocument document, TerrainMapperScreen screen, int w, int h, float uiScale,
                                       double clock, java.util.function.Supplier<com.openmason.engine.ui.paint.Typeface> typeface)
             throws Exception {
         RecordingServices services = new RecordingServices() {
@@ -68,7 +68,7 @@ public final class DocumentTerrainMapperCapture implements MigrationGate.Rendere
                 return new int[]{w, h};
             }
         };
-        DocumentStage stage = new DocumentStage(sbui, w, h, uiScale, services, MultiplayerSession.Mode.SINGLEPLAYER,
+        DocumentStage stage = new DocumentStage(document, w, h, uiScale, services, MultiplayerSession.Mode.SINGLEPLAYER,
             Map.of(TerrainMapProvider.ID, new TerrainMapProvider(
                 () -> TerrainMapperFixtures.sampledMap(screen.getStateManager()), typeface)));
         UiWallClock.pin(clock, UiWallClock.DEFAULT_SEED); // the stage's raster pinned its own reading

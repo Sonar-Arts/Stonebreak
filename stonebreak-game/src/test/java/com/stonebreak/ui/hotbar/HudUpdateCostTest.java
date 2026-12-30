@@ -1,15 +1,15 @@
 package com.stonebreak.ui.hotbar;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotSame;
-import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.mockito.Mockito.when;
 
 import com.openmason.engine.ui.paint.MasonPaint;
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.stonebreak.ui.runtime.GameUiDocuments;
+import com.stonebreak.ui.runtime.HostProbe;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
  */
 @Tag("regression")
 @Tag("timing")
+@Tag("data")
 class HudUpdateCostTest {
 
     private static final int W = 1920;
@@ -40,10 +41,14 @@ class HudUpdateCostTest {
 
             // unchanged frames: the record is not republished
             UiValue before = ((com.openmason.engine.ui.data.DataCell) root).value();
-            for (int i = 0; i < 60; i++) {
-                frame(hud);
+            try (HostProbe probe = HostProbe.on(hud.host.host(), "stonebreak:ui/test")) {
+                int[] published = {0};
+                assertTrue(probe.watch("hud", (state, changes) -> published[0]++));
+                for (int i = 0; i < 60; i++) {
+                    frame(hud);
+                }
+                assertEquals(0, published[0], "an unchanged HUD republished");
             }
-            assertSame(before, ((com.openmason.engine.ui.data.DataCell) root).value(), "an unchanged HUD republished");
 
             // a regenerating bar: republished every frame, and the fill follows
             for (int i = 0; i < 60; i++) { // warm-up (JIT, Lua)
@@ -60,7 +65,7 @@ class HudUpdateCostTest {
                 total += dt;
                 worst = Math.max(worst, dt);
             }
-            assertNotSame(before, ((com.openmason.engine.ui.data.DataCell) root).value());
+            assertNotEquals(before, ((com.openmason.engine.ui.data.DataCell) root).value());
             float fill = hud.q("#stamina-fill").rect().width();
             float bar = hud.q("#stamina").rect().width();
             assertEquals(bar * (stamina[0] / 40f), fill, 0.01f, "the fill follows the last value");

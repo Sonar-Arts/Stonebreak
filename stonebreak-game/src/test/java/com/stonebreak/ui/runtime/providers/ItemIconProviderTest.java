@@ -1,18 +1,16 @@
 package com.stonebreak.ui.runtime.providers;
 
-import com.openmason.engine.format.omui.OmuiArchive;
-import com.openmason.engine.format.omui.UiDocument;
-import com.openmason.engine.format.omui.UiManifest;
-import com.openmason.engine.format.omui.UiNode;
-import com.openmason.engine.format.omui.UiValue;
 import com.openmason.engine.ui.data.UiHost;
+import com.openmason.engine.ui.data.UiValue;
+import com.openmason.engine.ui.paint.Rect;
+import com.openmason.engine.ui.runtime.UiDocument;
 import com.openmason.engine.ui.runtime.UiDocumentInstance;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
-import com.openmason.engine.ui.runtime.UiRuntimeContext;
+import com.openmason.engine.ui.runtime.Wire;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.items.ItemType;
-import com.openmason.engine.ui.paint.Rect;
+import com.stonebreak.ui.fidelity.DocumentParts;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
@@ -28,13 +26,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** The GL-free parts of the item icon provider: what an element names and where the icon goes. */
 class ItemIconProviderTest {
 
-    private static UiElement element(String type, Map<String, UiValue> props) {
-        UiNode node = new UiNode("icon", null, type, 1, List.of(), props, Map.of(), null, List.of(), null,
-            List.of(), Map.of());
-        UiNode root = UiNode.of("root", "Box", List.of(node));
-        UiManifest m = UiManifest.create("stonebreak:ui/test_icons", UiManifest.DocumentKind.SCREEN, "Icons");
-        OmuiArchive doc = OmuiArchive.of(m, new UiDocument(root, List.of(), null, null, Map.of()));
-        UiDocumentInstance ui = UiDocumentInstance.instantiate(doc, UiRuntimeContext.basic());
+    private static UiElement element(String type, Map<String, UiValue> props) throws Exception {
+        UiValue.Obj node = DocumentParts.node("icon", type, props, Map.of(), List.of());
+        UiValue.Obj root = DocumentParts.node("root", "Box", Map.of(), Map.of(), List.of(node));
+        UiDocument doc = DocumentParts.document("stonebreak:ui/test_icons", root);
+        UiDocumentInstance ui = DocumentParts.instance(doc);
         return ui.find("icon");
     }
 
@@ -49,7 +45,7 @@ class ItemIconProviderTest {
     }
 
     @Test
-    void typedSlotPropsNameTheItemAndCount() {
+    void typedSlotPropsNameTheItemAndCount() throws Exception {
         UiElement el = element("ItemSlot", props("provider", ItemIconProvider.ID,
             "item", "stonebreak:dirt", "count", 12));
         ItemRef ref = ItemRef.of(el);
@@ -60,8 +56,8 @@ class ItemIconProviderTest {
     }
 
     @Test
-    void aBoundSlotRecordWorksLikeTheInventoryContractPublishesIt() {
-        UiValue.Obj stack = UiValue.Obj.sorted(Map.of(
+    void aBoundSlotRecordWorksLikeTheInventoryContractPublishesIt() throws Exception {
+        UiValue.Obj stack = new UiValue.Obj(Map.of(
             "objectId", UiValue.of("stonebreak:stone"), "count", UiValue.of(3.0)));
         ItemRef ref = ItemRef.of(element("ItemSlot", props("stack", stack)));
         assertNotNull(ref);
@@ -70,9 +66,9 @@ class ItemIconProviderTest {
     }
 
     @Test
-    void hostSlotRecordsResolveByObjectIdOrNumericItem() {
+    void hostSlotRecordsResolveByObjectIdOrNumericItem() throws Exception {
         // contracts.SlotRecords shape: {slot, item, objectId, name, count, state, maxStack}
-        UiValue.Obj withId = UiValue.Obj.sorted(Map.of("slot", UiValue.of("main:4"),
+        UiValue.Obj withId = new UiValue.Obj(Map.of("slot", UiValue.of("main:4"),
             "item", UiValue.of((double) BlockType.DIRT.getId()), "objectId", UiValue.of("stonebreak:dirt"),
             "name", UiValue.of("Dirt"), "count", UiValue.of(5.0), "state", UiValue.of(""), "maxStack", UiValue.of(64.0)));
         ItemRef a = ItemRef.of(element("ItemSlot", props("stack", withId)));
@@ -81,18 +77,18 @@ class ItemIconProviderTest {
         assertEquals(5, a.count());
         assertNull(a.state(), "a blank state is no state");
 
-        UiValue.Obj blankId = UiValue.Obj.sorted(Map.of("item", UiValue.of((double) BlockType.STONE.getId()),
+        UiValue.Obj blankId = new UiValue.Obj(Map.of("item", UiValue.of((double) BlockType.STONE.getId()),
             "objectId", UiValue.of(""), "count", UiValue.of(2.0)));
         assertSame(BlockType.STONE, ItemRef.of(element("ItemSlot", props("stack", blankId))).item());
 
-        UiValue.Obj empty = UiValue.Obj.sorted(Map.of("item", UiValue.of(0.0), "objectId", UiValue.of(""),
+        UiValue.Obj empty = new UiValue.Obj(Map.of("item", UiValue.of(0.0), "objectId", UiValue.of(""),
             "count", UiValue.of(0.0)));
         assertNull(ItemRef.of(element("ItemSlot", props("stack", empty))), "an empty host slot shows nothing");
     }
 
     @Test
-    void aDrawProviderReadsItsParams() {
-        UiValue.Obj params = UiValue.Obj.sorted(Map.of(
+    void aDrawProviderReadsItsParams() throws Exception {
+        UiValue.Obj params = new UiValue.Obj(Map.of(
             "item", UiValue.of(Integer.toString(BlockType.DIRT.getId())), "count", UiValue.of(64.0)));
         ItemRef ref = ItemRef.of(element("DrawProvider", props("provider", ItemIconProvider.ID, "params", params)));
         assertNotNull(ref);
@@ -101,7 +97,7 @@ class ItemIconProviderTest {
     }
 
     @Test
-    void emptyUnknownAirAndZeroCountShowNothing() {
+    void emptyUnknownAirAndZeroCountShowNothing() throws Exception {
         assertNull(ItemRef.of(element("ItemSlot", props())));
         assertNull(ItemRef.of(element("ItemSlot", props("item", "stonebreak:no_such_thing"))));
         assertNull(ItemRef.of(element("ItemSlot", props("item", Integer.toString(BlockType.AIR.getId())))));
@@ -143,8 +139,10 @@ class ItemIconProviderTest {
         }
         UiHost host = new UiHost();
         GameDrawProviders.offerTo(host);
-        assertEquals(ItemIconProvider.VERSION, host.profile().providers().get(ItemIconProvider.ID));
-        assertEquals(EntityPreviewProvider.VERSION, host.profile().providers().get(EntityPreviewProvider.ID));
+        assertEquals(UiValue.of(ItemIconProvider.VERSION),
+            Wire.get(Wire.get(host.describe(), "providers"), ItemIconProvider.ID));
+        assertEquals(UiValue.of(EntityPreviewProvider.VERSION),
+            Wire.get(Wire.get(host.describe(), "providers"), EntityPreviewProvider.ID));
     }
 
     @Test
