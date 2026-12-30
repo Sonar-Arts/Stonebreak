@@ -132,7 +132,8 @@ if [[ "$NATIVES" -eq 1 ]]; then
   (
     cd "$SRC/openmason-engine/cenda"
     cmake --preset release ${CMAKE_DEPS_ARGS[@]+"${CMAKE_DEPS_ARGS[@]}"} >/dev/null
-    cmake --build --preset release --parallel >/dev/null
+    # Never without a number: make then starts a compiler for every file at once. Older releases have no build-jobs.sh.
+    cmake --build --preset release --parallel "$(./build-jobs.sh 2>/dev/null || echo 4)" >/dev/null
   ) || die "Cenda failed to build (re-run cmake --build --preset release in $SRC/openmason-engine/cenda to see why)"
 fi
 

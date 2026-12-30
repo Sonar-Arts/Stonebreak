@@ -228,10 +228,9 @@ local function record(names, values) return mason.object(names, values) end
 local ANIMATION = { "clipName", "duration", "fps", "loop", "filename" }
 local SOUND = { "event", "filename", "resourcePath", "volume", "pitchMin", "pitchMax", "variation" }
 
--- An open asset has no more to say of a clip than where it lies: name and length are read from it when the file is written.
-local function open_animation(a, fps, name)
+local function open_animation(a)
   if not given(a) then return nil end
-  return record(ANIMATION, { clipName = name, duration = 0.0, fps = fps, loop = name == nil and a.loop or false, filename = a.file })
+  return record(ANIMATION, { clipName = plain(a.clipName), duration = a.duration, fps = a.fps, loop = a.loop, filename = a.file })
 end
 
 local function sound_rows(v)
@@ -281,7 +280,7 @@ local function describe_sbo(now, read, asset)
   local data = object(object(now.extensions)[GAMEPLAY])
   local states = {}
   for i, s in ipairs(rows(now.states)) do
-    states[i] = record({ "name", "filename", "model", "animation" }, { name = s.name, filename = s.file, model = s.model, animation = open_animation(s.animation, 0.0) })
+    states[i] = record({ "name", "filename", "model", "animation" }, { name = s.name, filename = s.file, model = s.model, animation = open_animation(s.animation) })
   end
   local out = head(now, read)
   out.gameProperties = told_properties(data.gameProperties, now.rendering)
@@ -301,7 +300,7 @@ end
 local function describe_sbe(now, read, asset)
   local states, variants = {}, {}
   for i, s in ipairs(rows(now.states)) do
-    states[i] = record({ "name", "modelOverride", "animation" }, { name = s.name, modelOverride = object(s.model).file, animation = open_animation(s.animation, 30.0, s.name) })
+    states[i] = record({ "name", "modelOverride", "animation" }, { name = s.name, modelOverride = object(s.model).file, animation = open_animation(s.animation) })
   end
   for i, v in ipairs(rows(now.variants)) do variants[i] = record({ "name", "modelOverride" }, { name = v.name, modelOverride = object(v.model).file }) end
   local out = head(now, read)

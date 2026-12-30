@@ -3,13 +3,10 @@ package com.stonebreak.openmason;
 import com.openmason.api.OpenMasonPlugin;
 import com.openmason.api.PluginContext;
 import com.openmason.api.ServiceRegistry;
-import com.openmason.api.knowledge.KnowledgePack;
-import com.openmason.api.knowledge.ResourceText;
 import com.openmason.api.lifecycle.LifecycleListener;
 import com.openmason.main.systems.ViewportController;
 import com.openmason.main.plugins.PluginManager;
 import com.openmason.engine.ui.theme.UiThemes;
-import com.stonebreak.openmason.assets.mcp.StonebreakMcpTools;
 import com.stonebreak.openmason.editor.StonebreakFileTypes;
 import com.stonebreak.openmason.item.StonebreakItemContent;
 import com.stonebreak.ui.theme.StonebreakUiTheme;
@@ -19,8 +16,8 @@ import java.util.Set;
 /**
  * Stonebreak's tooling for Open Mason (#382, epic #390): the Stonebreak game target (#380: its
  * folders, UI host and numeric-id registries), the SBO/SBE/SBT asset kinds (OpenMason#88: file types
- * and codecs), the asset export and asset-lens MCP tools, the {@code assets} guide topic, the {@code stonebreak_conventions} knowledge
- * pack, the game-item viewport content and the New Biome template.
+ * and codecs), the game-item viewport content and the New Biome template. The agents' tools, guide and conventions are the C++ editor's
+ * (OpenMason #9): {@code META-INF/openmason/plugin.json} names them.
  *
  * <p>This module depends on the tool and on {@code stonebreak-game}; the tool never depends on it.
  * The tool finds it on the module path ({@code provides com.openmason.api.OpenMasonPlugin}) or the
@@ -51,10 +48,6 @@ public final class StonebreakPlugin implements OpenMasonPlugin {
         // The SBO/SBE/SBT asset kinds: file types and codecs (OpenMason#88).
         StonebreakFileTypes.register(context);
 
-        StonebreakMcpTools.all().forEach(context.mcpTools()::register);
-        context.guideTopics().register(StonebreakMcpTools.assetsTopic());
-        context.knowledgePacks().register(conventionsPack());
-
         ViewportController viewport = services.find(ViewportController.class).orElse(null);
         StonebreakItemContent items = new StonebreakItemContent(() -> viewport);
         context.viewportContent().register(items);
@@ -75,19 +68,12 @@ public final class StonebreakPlugin implements OpenMasonPlugin {
         context.gameTargets().register(StonebreakGameTarget.create());
         // Shipped FX: .omfx systems export (and deploy) as self-contained .sbfx (#435).
         context.fxExporters().register(com.stonebreak.openmason.fx.SbfxExport.target());
-        // ...and the shipped ones are known to the FX bindings check of the asset MCP tools.
+        // ...and the shipped ones are listed.
         context.fxCatalogSources().register(com.stonebreak.openmason.fx.SbfxCatalog.source());
         // The stone screens' surfaces, symbols and ItemSlot (#384) for the UI editor and preview. The
         // engine also finds them as a service when the game module is on the boot layer; registering
         // here covers a plugin loaded in its own module layer (idempotent either way).
         UiThemes.register(new StonebreakUiTheme());
         context.templates().register(StonebreakGameTarget.newBiomeTemplate());
-    }
-
-    /** Stonebreak's scale, facing, clip-name and asset-data conventions for agents. */
-    static KnowledgePack conventionsPack() {
-        // The opener is written here, so the lookup runs in this module (resources are encapsulated).
-        return new KnowledgePack("stonebreak_conventions",
-                ResourceText.of(StonebreakPlugin.class::getResourceAsStream, "/openmason/kb/stonebreak_conventions.md"));
     }
 }

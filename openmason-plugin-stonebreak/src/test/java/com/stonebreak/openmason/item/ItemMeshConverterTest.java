@@ -1,93 +1,33 @@
 package com.stonebreak.openmason.item;
 
-import com.openmason.engine.entity.model.EntityModelLoader;
-import com.openmason.engine.format.omo.OMOReader;
 import com.openmason.engine.rendering.sprite.SpriteMeshOmo;
 import com.openmason.engine.rendering.sprite.SpriteMesher;
-import com.stonebreak.format.sbo.SBOParseResult;
-import com.stonebreak.format.sbo.SBOParser;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
 import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-/** Item sprites -> mesh.omo inside the SBO, everything else passed through (native-gated). */
+/** Every shipped item has the mesh of the sprite it has now (native-gated). */
 class ItemMeshConverterTest {
 
     private static final Path ITEMS = Path.of("../stonebreak-game/src/main/resources/sbo/items");
 
-    @TempDir
-    Path tmp;
-
     @BeforeAll
     static void nativeMesher() {
         assumeTrue(SpriteMesher.isAvailable(), () -> "sprite mesher unavailable: " + SpriteMesher.unavailableReason());
-    }
-
-    private Path copy(String name) throws Exception {
-        Path src = ITEMS.resolve(name);
-        assumeTrue(Files.exists(src), "shipped item missing: " + src);
-        Path dst = tmp.resolve(name);
-        Files.copy(src, dst);
-        return dst;
-    }
-
-    @Test
-    void statefulItemGetsAMeshPerSpriteAndKeepsEverythingElse() throws Exception {
-        Path sbo = copy("SB_Bow.sbo");
-        SBOParser parser = new SBOParser();
-        SBOParser.RawParse before = parser.parseRaw(sbo);
-
-        // The shipped bow already carries its meshes; re-meshing it unmerged (one quad per pixel face) gives
-        // different bytes, so this exercises a real write over an existing SBO.
-        ItemMeshConverter converter = new ItemMeshConverter(SpriteMesher.Params.voxelCompatible().withMerge(false));
-        ItemMeshConverter.Plan plan = converter.plan(sbo);
-        assertFalse(plan.unchanged());
-        assertNotNull(plan.meshBytes());
-        String def = before.manifest().defaultStateName();
-        for (String state : before.stateBytes().keySet()) {
-            if (!state.equals(def)) assertTrue(plan.stateMeshBytes().containsKey(state), state);
-        }
-        converter.write(plan);
-
-        SBOParser.RawParse after = parser.parseRaw(sbo);
-        assertArrayEquals(before.defaultBytes(), after.defaultBytes());
-        assertEquals(before.stateBytes().keySet(), after.stateBytes().keySet());
-        for (Map.Entry<String, byte[]> e : before.stateBytes().entrySet()) {
-            assertArrayEquals(e.getValue(), after.stateBytes().get(e.getKey()), e.getKey());
-        }
-        assertEquals(before.manifest().extensions(), after.manifest().extensions());
-        assertArrayEquals(plan.meshBytes(), after.meshBytes());
-
-        SBOParseResult parsed = parser.parse(sbo);
-        assertTrue(parsed.hasMesh());
-        for (String state : before.stateBytes().keySet()) {
-            byte[] omo = parsed.meshBytesFor(state);
-            assertNotNull(omo, state);
-            var geometry = EntityModelLoader.buildGeometry(new OMOReader().read(new ByteArrayInputStream(omo)));
-            assertTrue(geometry.indices().length > 0, state);
-        }
-
-        assertTrue(converter.plan(sbo).unchanged(), "a second run writes nothing");
-        assertFalse(new ItemMeshConverter(null).plan(sbo).unchanged(), "other parameters are a change");
     }
 
     @Test
@@ -99,7 +39,7 @@ class ItemMeshConverterTest {
                 ItemMeshConverter.Plan plan = converter.plan(p);
                 assertNotNull(plan.meshBytes(), p.toString());
                 // A difference means the sprite changed after its mesh was made.
-                assertTrue(plan.unchanged(), p.getFileName() + ": stale mesh - rerun the sbo_item_mesh MCP tool");
+                assertTrue(plan.unchanged(), p.getFileName() + ": stale mesh - rerun sbo_item_mesh (Open Mason)");
                 for (ItemMeshConverter.SpriteResult s : plan.sprites()) {
                     assertTrue(s.quads() >= 6, p + " " + s);
                     assertEquals(2 * s.quads(), s.triangles(), p + " " + s);
@@ -147,12 +87,5 @@ class ItemMeshConverterTest {
             writer.dispose();
         }
         return out.toByteArray();
-    }
-
-    @Test
-    void refusesModelBearingSbos() throws Exception {
-        Path block = Path.of("../stonebreak-game/src/main/resources/sbo/blocks/SB_Bedrock.sbo");
-        assumeTrue(Files.exists(block));
-        assertThrows(IllegalArgumentException.class, () -> new ItemMeshConverter(null).plan(block));
     }
 }

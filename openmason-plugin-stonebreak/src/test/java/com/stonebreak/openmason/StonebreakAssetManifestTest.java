@@ -15,7 +15,6 @@ import com.stonebreak.format.sbt.SBTSerializer;
 import com.stonebreak.gameplay.SboGameplay;
 import com.stonebreak.gameplay.SboGameplayCodec;
 import com.stonebreak.mobs.sbe.SbeEntityKind;
-import com.stonebreak.openmason.assets.mcp.AssetExportBuilder;
 import com.stonebreak.openmason.editor.StonebreakFileTypes;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -204,8 +203,7 @@ class StonebreakAssetManifestTest {
     void theTypesAreTheGames() throws IOException {
         JsonNode sbo = container("sbo");
         assertEquals(Arrays.stream(SBOFormat.ObjectType.values()).map(SBOFormat.ObjectType::getId).toList(), List.copyOf(names(sbo.path("types"), true)));
-        assertEquals(Arrays.stream(SBOFormat.ObjectType.values()).filter(t -> !AssetExportBuilder.textureObjectTypeAllowed(t))
-                .map(SBOFormat.ObjectType::getId).toList(), strings(sbo.path("needModel")));
+        assertEquals(List.of(SBOFormat.ObjectType.BLOCK.getId(), SBOFormat.ObjectType.ENTITY.getId()), strings(sbo.path("needModel")));
         // Sprite items are SBOs by now: there is no .sbt of that type any more.
         assertEquals(Arrays.stream(SBTFormat.TextureType.values()).filter(t -> t != SBTFormat.TextureType.ITEM).map(SBTFormat.TextureType::getId).toList(),
                 List.copyOf(names(container("sbt").path("types"), true)));

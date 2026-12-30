@@ -7,7 +7,6 @@ import com.openmason.engine.rendering.sprite.SpriteMeshOmo;
 import com.openmason.engine.rendering.sprite.SpriteMesher;
 import com.stonebreak.format.sbo.SBOFormat;
 import com.stonebreak.format.sbo.SBOParser;
-import com.stonebreak.format.sbo.SBOSerializer;
 
 import javax.imageio.ImageIO;
 import java.awt.AlphaComposite;
@@ -15,9 +14,7 @@ import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -33,8 +30,7 @@ import java.util.zip.ZipInputStream;
  * the layer opacity), extruded by the engine's native sprite mesher in the layout every item has
  * ({@link SpriteMesher.Params#voxelCompatible()}: the held grips are authored against it), and embedded as an OMO whose one material is the sprite.
  *
- * <p>Pure file work, no UI: {@link #plan} builds everything in memory, {@link #write} replaces the SBO atomically
- * (every other entry - textures, clips, sounds, game data - passes through the serializer unchanged).
+ * <p>What the {@code sbo_item_mesh} tool of the C++ editor writes, made here again to tell a stale mesh from a current one.
  */
 public final class ItemMeshConverter {
 
@@ -43,7 +39,7 @@ public final class ItemMeshConverter {
                                int omoBytes) {
     }
 
-    /** One SBO's conversion, ready to write. */
+    /** One SBO's meshes, beside those it has. */
     public record Plan(Path sbo, String objectId, SBOParser.RawParse raw, byte[] meshBytes,
                        Map<String, byte[]> stateMeshBytes, List<SpriteResult> sprites) {
 
@@ -66,11 +62,6 @@ public final class ItemMeshConverter {
 
     public ItemMeshConverter(SpriteMesher.Params params) {
         this.params = params == null ? SpriteMesher.Params.voxelCompatible() : params;
-    }
-
-    /** True when the native mesher can run; otherwise {@link SpriteMesher#unavailableReason()} says why. */
-    public static boolean isAvailable() {
-        return SpriteMesher.isAvailable();
     }
 
     /**
@@ -97,27 +88,6 @@ public final class ItemMeshConverter {
             if (m != null) stateMeshes.put(e.getKey(), m);
         }
         return new Plan(sbo, doc.objectId(), raw, mesh, stateMeshes, List.copyOf(sprites));
-    }
-
-    /**
-     * Writes {@code plan}'s meshes into its SBO: serialized to a sibling temp file, then moved over the original.
-     *
-     * @throws IOException the serializer refused or the move failed (the original is untouched)
-     */
-    public void write(Plan plan) throws IOException {
-        SBOParser.RawParse raw = plan.raw();
-        // The serializer forces the .sbo extension, so the temp name keeps it.
-        String name = plan.sbo().getFileName().toString();
-        String stem = name.toLowerCase(java.util.Locale.ROOT).endsWith(".sbo") ? name.substring(0, name.length() - 4) : name;
-        Path tmp = plan.sbo().resolveSibling("." + stem + ".mesh-tmp.sbo");
-        try {
-            boolean ok = new SBOSerializer().exportFromDocument(raw.manifest(), raw.defaultBytes(), raw.stateBytes(),
-                    raw.stateClipBytes(), raw.soundBytes(), plan.meshBytes(), plan.stateMeshBytes(), tmp.toString());
-            if (!ok) throw new IOException("the SBO serializer refused " + plan.objectId() + " (see the log)");
-            Files.move(tmp, plan.sbo(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } finally {
-            Files.deleteIfExists(tmp);
-        }
     }
 
     /** The OMO of one OMT sprite, or null when the sprite has no visible pixel. */

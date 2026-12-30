@@ -62,15 +62,6 @@ class StonebreakGameTargetTest {
     }
 
     @Test
-    void theConventionsPackIsReadableFromThePluginModule() {
-        // The pack the plugin registers, read the way the knowledge tool reads it (through the tool's
-        // ResourceText, so module encapsulation applies).
-        String text = StonebreakPlugin.conventionsPack().markdown().get();
-        assertTrue(text.startsWith("# Stonebreak conventions"), text);
-        assertTrue(text.contains("## Clip conventions"));
-    }
-
-    @Test
     void theEditorDiscoversThePluginOnTheModulePath() {
         List<OpenMasonPlugin> found = new PluginManager(new EditorRegistries()).discover();
         assertTrue(found.stream().anyMatch(p -> p instanceof StonebreakPlugin), found.toString());
