@@ -1,5 +1,8 @@
 package com.stonebreak.ui.runtime;
 
+import com.openmason.engine.platform.window.DisplayBackend;
+import com.openmason.engine.platform.window.Window;
+import com.openmason.engine.platform.window.WindowSpec;
 import com.openmason.engine.format.omui.OmuiArchive;
 import com.openmason.engine.format.omui.UiDocument;
 import com.openmason.engine.format.omui.UiManifest;
@@ -33,9 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
-import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL33C.*;
-import static org.lwjgl.system.MemoryUtil.NULL;
 
 /**
  * #287 AC: pseudo-state rules behave identically in preview and game. One document, hosted by
@@ -51,24 +52,16 @@ class UiDocumentGlTest {
     private static final int H = 200;
     private static final int BG = 0xFF203040;
 
-    private static long window;
+    private static Window window;
     private static Typeface typeface;
 
     @BeforeAll
     static void openContext() throws Exception {
         assumeTrue(Boolean.getBoolean("stonebreak.ui.gl"), "needs a display: -Dstonebreak.ui.gl=true");
-        assertTrue(glfwInit(), "glfwInit");
-        glfwDefaultWindowHints();
-        glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
-        glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-        glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
-        glfwWindowHint(GLFW_STENCIL_BITS, 8);
-        window = glfwCreateWindow(W, H, "ui-document-gl", NULL, NULL);
-        assertTrue(window != NULL, "hidden window");
-        glfwMakeContextCurrent(window);
-        GL.createCapabilities();
+        DisplayBackend.initialize();
+        window = new Window(new WindowSpec("ui-document-gl", W, H).forwardCompatible().hidden());
+        window.create();
+        
         try (InputStream in = UiDocumentGlTest.class.getResourceAsStream("/fonts/Minecraft.ttf")) {
             typeface = Typeface.makeFromData(in.readAllBytes());
         }
@@ -76,12 +69,12 @@ class UiDocumentGlTest {
 
     @AfterAll
     static void closeContext() {
-        if (window != NULL) {
+        if (window != null) {
             MTextureRegistry.disposeAll();
             GL.setCapabilities(null);
-            glfwDestroyWindow(window);
-            glfwTerminate();
-            window = NULL;
+            window.destroy();
+            DisplayBackend.terminate();
+            window = null;
         }
     }
 

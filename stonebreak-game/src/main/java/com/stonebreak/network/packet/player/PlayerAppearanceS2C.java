@@ -1,10 +1,9 @@
 package com.stonebreak.network.packet.player;
 
-import com.openmason.engine.net.protocol.ByteBufIO;
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 import com.stonebreak.player.appearance.PlayerAppearance;
-import io.netty.buffer.ByteBuf;
 
 /**
  * Server → clients (#459): a player's look (binary omlook record) - to everyone when it changed, to its owner on
@@ -14,14 +13,14 @@ public record PlayerAppearanceS2C(int playerId, byte[] appearance) implements Pa
 
     public static final PacketCodec<PlayerAppearanceS2C> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, PlayerAppearanceS2C p) {
+        public void encode(PacketBuffer out, PlayerAppearanceS2C p) {
             out.writeInt(p.playerId());
-            ByteBufIO.writeByteArray(out, p.appearance(), PlayerAppearance.MAX_BYTES);
+            out.writeByteArray(p.appearance(), PlayerAppearance.MAX_BYTES);
         }
 
         @Override
-        public PlayerAppearanceS2C decode(ByteBuf in) {
-            return new PlayerAppearanceS2C(in.readInt(), ByteBufIO.readByteArray(in, PlayerAppearance.MAX_BYTES));
+        public PlayerAppearanceS2C decode(PacketBuffer in) {
+            return new PlayerAppearanceS2C(in.readInt(), in.readByteArray(PlayerAppearance.MAX_BYTES));
         }
     };
 

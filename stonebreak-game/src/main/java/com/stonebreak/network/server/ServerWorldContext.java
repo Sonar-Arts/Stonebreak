@@ -1,10 +1,10 @@
 package com.stonebreak.network.server;
 
-import com.stonebreak.world.generation.TerrainGeneratorType;
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.server.ConnectionRegistry;
+import com.openmason.engine.net.ConnectionRegistry;
+import com.openmason.engine.net.Packet;
 import com.stonebreak.mobs.entities.EntityManager;
 import com.stonebreak.world.World;
+import com.stonebreak.world.generation.TerrainGeneratorType;
 import org.joml.Vector3f;
 
 import java.util.Collection;

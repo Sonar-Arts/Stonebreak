@@ -13,7 +13,6 @@ import com.openmason.engine.ui.data.CallSite;
 import com.openmason.engine.ui.data.UiScope;
 import com.openmason.engine.ui.runtime.paint.UiDocumentView;
 import com.stonebreak.core.GameState;
-import com.stonebreak.input.InputHandler;
 import com.stonebreak.network.MultiplayerSession;
 import com.stonebreak.ui.fidelity.UiRaster;
 import com.stonebreak.ui.inventoryScreen.handlers.ContainerSlotInput;
@@ -101,7 +100,7 @@ class InventoryDocumentLifecycleTest {
 
     @Test
     void theDocumentShowsOnlyInTheInventoryState() {
-        InventoryScreen screen = new InventoryScreen(UiTestFixtures.emptyInventory(), mock(InputHandler.class));
+        InventoryScreen screen = new InventoryScreen(UiTestFixtures.emptyInventory());
         List<String> events = new ArrayList<>();
         screen.setPresentation(new ScreenPresentation() {
             boolean shown;

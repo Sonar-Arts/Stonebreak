@@ -1,8 +1,8 @@
 package com.stonebreak.network.packet.player;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
-import io.netty.buffer.ByteBuf;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 
 /**
  * Client → server: the local player hit another player (PvP, issue #343). The player-target twin
@@ -24,7 +24,7 @@ public record PlayerDamageC2S(int targetPlayerId, float amount, byte sourceOrdin
 
     public static final PacketCodec<PlayerDamageC2S> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, PlayerDamageC2S p) {
+        public void encode(PacketBuffer out, PlayerDamageC2S p) {
             out.writeInt(p.targetPlayerId());
             out.writeFloat(p.amount());
             out.writeByte(p.sourceOrdinal());
@@ -34,7 +34,7 @@ public record PlayerDamageC2S(int targetPlayerId, float amount, byte sourceOrdin
         }
 
         @Override
-        public PlayerDamageC2S decode(ByteBuf in) {
+        public PlayerDamageC2S decode(PacketBuffer in) {
             return new PlayerDamageC2S(in.readInt(), in.readFloat(), in.readByte(), in.readByte(),
                     in.readByte(), in.readBoolean());
         }

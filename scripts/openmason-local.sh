@@ -147,6 +147,10 @@ if [[ "$NATIVES" -eq 1 ]]; then
   if [[ -f "$jar" ]] && ! jar tf "$jar" | grep -q '^natives/.*cenda_kernels'; then
     die "$jar carries no Cenda library; check the Cenda build output in $SRC/openmason-engine/cenda/build/release"
   fi
+  jar="$HOME/.m2/repository/com/openmason/openmason-engine-platform/$VERSION/openmason-engine-platform-$VERSION.jar"
+  if [[ -f "$jar" ]] && ! jar tf "$jar" | grep -q '^natives/.*mason_platform'; then
+    die "$jar carries no platform library (windows, input); check the Cenda build output in $SRC/openmason-engine/cenda/build/release"
+  fi
 fi
 
 if [[ "$USE" -eq 1 ]]; then

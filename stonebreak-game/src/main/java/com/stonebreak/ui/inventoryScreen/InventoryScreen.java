@@ -1,7 +1,6 @@
 package com.stonebreak.ui.inventoryScreen;
 
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.input.InputHandler;
 import com.stonebreak.items.Inventory;
 import com.stonebreak.ui.HotbarScreen;
 import com.stonebreak.ui.inventoryScreen.core.InventoryController;
@@ -41,8 +40,8 @@ public class InventoryScreen {
     /**
      * Creates a new inventory screen using modular architecture.
      */
-    public InventoryScreen(Inventory inventory, InputHandler inputHandler) {
-        InventoryInputManager inputManager = new InventoryInputManager(inputHandler, inventory,
+    public InventoryScreen(Inventory inventory) {
+        InventoryInputManager inputManager = new InventoryInputManager(inventory,
             new InventorySlotManager(inventory));
 
         this.controller = new InventoryController(inventory, inputManager);

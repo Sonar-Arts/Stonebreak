@@ -1,14 +1,14 @@
 package com.stonebreak.network.packet.handshake;
 
-import com.openmason.engine.net.protocol.ByteBufIO;
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
-import io.netty.buffer.ByteBuf;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
+import com.stonebreak.network.packet.PacketLimits;
 
 /**
  * Client → server: first packet of the HANDSHAKE phase (version + username + the join secret
  * this server issued the client last time, "" if none — issue #335 — and the compression
- * codecs the client decodes, a {@code WireCompression} bitmask — issue #346).
+ * codecs the client decodes, {@code PacketBuffer.blobMethods} — issue #346).
  */
 public record HandshakeC2S(int protocolVersion, String username, String clientSecret,
                            int compressionCodecs) implements Packet {
@@ -33,21 +33,21 @@ public record HandshakeC2S(int protocolVersion, String username, String clientSe
 
     public static final PacketCodec<HandshakeC2S> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, HandshakeC2S p) {
+        public void encode(PacketBuffer out, HandshakeC2S p) {
             out.writeInt(p.protocolVersion());
-            ByteBufIO.writeString(out, p.username(), ByteBufIO.MAX_USERNAME_CHARS);
-            ByteBufIO.writeString(out, p.clientSecret(), MAX_SECRET_CHARS);
+            out.writeString(p.username(), PacketLimits.MAX_USERNAME_CHARS);
+            out.writeString(p.clientSecret(), MAX_SECRET_CHARS);
             out.writeByte(p.compressionCodecs());
         }
 
         @Override
-        public HandshakeC2S decode(ByteBuf in) {
+        public HandshakeC2S decode(PacketBuffer in) {
             int version = in.readInt();
-            String username = ByteBufIO.readString(in, ByteBufIO.MAX_USERNAME_CHARS);
+            String username = in.readString(PacketLimits.MAX_USERNAME_CHARS);
             // Absent from a pre-v16 client's handshake (secret) and a pre-v20 one (codecs):
             // decode it anyway, so the server can answer with "Protocol mismatch" instead of a
             // decoder error closing the channel.
-            String secret = in.isReadable() ? ByteBufIO.readString(in, MAX_SECRET_CHARS) : "";
+            String secret = in.isReadable() ? in.readString(MAX_SECRET_CHARS) : "";
             int codecs = in.isReadable() ? in.readUnsignedByte() : 0;
             return new HandshakeC2S(version, username, secret, codecs);
         }

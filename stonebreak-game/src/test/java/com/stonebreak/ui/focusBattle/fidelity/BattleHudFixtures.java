@@ -29,8 +29,8 @@ import org.joml.Matrix4f;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER;
-import static org.lwjgl.glfw.GLFW.GLFW_PRESS;
+import static com.openmason.engine.input.InputCodes.KEY_ENTER;
+import static com.openmason.engine.input.InputCodes.PRESS;
 
 /**
  * The focus battle HUD's #301 fidelity cases: a headless {@link FocusBattleScreen} bound to a
@@ -102,7 +102,7 @@ public final class BattleHudFixtures {
                 view.commandWindowOpen = true;
                 frames(screen, view, 0.4f, new BattleEvent.ActionStarted(CombatantId.ARCHON, "Glacial Overhead", null,
                     EnemyAction.OVERHEAD, 0.1f));
-                screen.handleKeyInput(GLFW_KEY_ENTER, GLFW_PRESS, 0);   // Strike → choose a target
+                screen.handleKeyInput(KEY_ENTER, PRESS, 0);   // Strike → choose a target
                 frames(screen, view, 0.02f,
                     new BattleEvent.DamageDealt(CombatantId.ARCHON, 204f, DamageFlavor.CRITICAL),
                     new BattleEvent.StatusApplied(CombatantId.ARCHON, BattleStatus.STUNNED, 4f),

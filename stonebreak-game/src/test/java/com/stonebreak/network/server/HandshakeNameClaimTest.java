@@ -1,13 +1,11 @@
 package com.stonebreak.network.server;
 
-import com.stonebreak.network.ProtocolVersion;
-import com.openmason.engine.net.server.ServerConnection;
+import com.openmason.engine.net.ServerConnection;
 import com.stonebreak.network.PlayerNames;
+import com.stonebreak.network.ProtocolVersion;
 import com.stonebreak.network.packet.handshake.HandshakeC2S;
 import com.stonebreak.network.packet.handshake.KickS2C;
 import com.stonebreak.world.save.serialization.JsonPlayerSerializer;
-import io.netty.channel.Channel;
-import io.netty.channel.local.LocalChannel;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -32,8 +30,7 @@ class HandshakeNameClaimTest {
 
     private static ServerConnection connection(boolean local, boolean active) {
         ServerConnection conn = mock(ServerConnection.class);
-        Channel channel = local ? mock(LocalChannel.class) : mock(Channel.class);
-        when(conn.channel()).thenReturn(channel);
+        when(conn.isLocal()).thenReturn(local);
         when(conn.isActive()).thenReturn(active);
         return conn;
     }

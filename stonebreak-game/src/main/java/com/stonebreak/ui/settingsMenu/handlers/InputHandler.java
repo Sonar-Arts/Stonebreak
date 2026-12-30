@@ -1,6 +1,6 @@
 package com.stonebreak.ui.settingsMenu.handlers;
 
-import static org.lwjgl.glfw.GLFW.*;
+import static com.openmason.engine.input.InputCodes.*;
 
 import com.stonebreak.config.Settings;
 import com.openmason.engine.ui.masonry.MDropdown;
@@ -33,12 +33,12 @@ public final class InputHandler {
      */
     public void key(int key, boolean shift) {
         if (stateManager.isUiScaleConfirmActive()) {
-            if (key == GLFW_KEY_ENTER) actionHandler.confirmUiScale();
-            else if (key == GLFW_KEY_ESCAPE) actionHandler.revertUiScale();
+            if (key == KEY_ENTER) actionHandler.confirmUiScale();
+            else if (key == KEY_ESCAPE) actionHandler.revertUiScale();
             return;
         }
-        boolean left = key == GLFW_KEY_LEFT || key == GLFW_KEY_A;
-        boolean right = key == GLFW_KEY_RIGHT || key == GLFW_KEY_D;
+        boolean left = key == KEY_LEFT || key == KEY_A;
+        boolean right = key == KEY_RIGHT || key == KEY_D;
         if (left || right) {
             if (shift) {
                 adjustSelectedSettingValue(left ? -1 : 1);
@@ -47,13 +47,13 @@ public final class InputHandler {
             } else {
                 stateManager.navigateToNextCategory();
             }
-        } else if (key == GLFW_KEY_UP || key == GLFW_KEY_W) {
+        } else if (key == KEY_UP || key == KEY_W) {
             stateManager.navigateToPreviousSettingInCategory();
-        } else if (key == GLFW_KEY_DOWN || key == GLFW_KEY_S) {
+        } else if (key == KEY_DOWN || key == KEY_S) {
             stateManager.navigateToNextSettingInCategory();
-        } else if (key == GLFW_KEY_ENTER) {
+        } else if (key == KEY_ENTER) {
             enter();
-        } else if (key == GLFW_KEY_ESCAPE) {
+        } else if (key == KEY_ESCAPE) {
             actionHandler.goBack();
         }
     }

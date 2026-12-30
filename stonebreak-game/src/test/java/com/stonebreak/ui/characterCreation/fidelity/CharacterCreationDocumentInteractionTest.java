@@ -35,9 +35,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_TAB;
+import static com.openmason.engine.input.InputCodes.KEY_ENTER;
+import static com.openmason.engine.input.InputCodes.KEY_ESCAPE;
+import static com.openmason.engine.input.InputCodes.KEY_TAB;
 
 /**
  * The character creation document's presses (#301) run the legacy rules through the screen's own actions:
@@ -303,7 +303,7 @@ class CharacterCreationDocumentInteractionTest {
                 assertEquals(ActionCall.State.FAILED, refused.state(), "no other tab while changing the look");
                 assertEquals(CharacterCreationTab.LOOKS, screen.state().getActiveTab());
 
-                stage.key(GLFW_KEY_ESCAPE);
+                stage.key(KEY_ESCAPE);
                 stage.host.characterCreation().poll();
                 stage.settle();
                 assertTrue(stage.q("#cc-confirm").isCollapsed(), "no 'leave?' question");
@@ -361,21 +361,21 @@ class CharacterCreationDocumentInteractionTest {
                 };
                 assertFalse(asking.getAsBoolean(), "closed when the screen opens");
 
-                assertTrue(stage.view.input().keyDown(GLFW_KEY_TAB, 0, false), "Tab is consumed");
-                assertTrue(stage.view.input().keyDown(GLFW_KEY_TAB, 0, true), "a held Tab too");
-                stage.view.input().keyUp(GLFW_KEY_TAB, 0);
+                assertTrue(stage.view.input().keyDown(KEY_TAB, 0, false), "Tab is consumed");
+                assertTrue(stage.view.input().keyDown(KEY_TAB, 0, true), "a held Tab too");
+                stage.view.input().keyUp(KEY_TAB, 0);
                 stage.settle();
                 assertFalse(asking.getAsBoolean());
                 assertEquals(CharacterCreationTab.BACKGROUND, screen.state().getActiveTab(), "Tab cycles nothing");
 
-                stage.key(GLFW_KEY_ESCAPE);
+                stage.key(KEY_ESCAPE);
                 assertTrue(asking.getAsBoolean(), "Escape asks");
-                stage.key(GLFW_KEY_ESCAPE);
+                stage.key(KEY_ESCAPE);
                 assertFalse(asking.getAsBoolean(), "Escape again stays");
-                stage.key(GLFW_KEY_ESCAPE);
+                stage.key(KEY_ESCAPE);
                 stage.click("cc-confirm-stay");
                 assertFalse(asking.getAsBoolean(), "Stay closes it");
-                stage.key(GLFW_KEY_ESCAPE);
+                stage.key(KEY_ESCAPE);
                 UiRect tab = stage.view.instance().qAll(".cc-tab").get(3).rect();
                 stage.clickAt(tab.x() + tab.width() / 2f, tab.y() + tab.height() / 2f);
                 poll.run();
@@ -383,16 +383,16 @@ class CharacterCreationDocumentInteractionTest {
                 assertEquals(CharacterCreationTab.BACKGROUND, screen.state().getActiveTab(), "and reaches nothing under it");
                 assertEquals(0, backs[0]);
 
-                stage.key(GLFW_KEY_ESCAPE);
+                stage.key(KEY_ESCAPE);
                 stage.click("cc-confirm-leave");
                 poll.run();
                 assertEquals(1, backs[0], "Leave runs Back");
                 assertFalse(asking.getAsBoolean());
-                stage.key(GLFW_KEY_ESCAPE);
-                stage.key(GLFW_KEY_ENTER);
+                stage.key(KEY_ESCAPE);
+                stage.key(KEY_ENTER);
                 poll.run();
                 assertEquals(2, backs[0], "Enter confirms");
-                stage.key(GLFW_KEY_ENTER);
+                stage.key(KEY_ENTER);
                 poll.run();
                 assertEquals(2, backs[0], "Enter does nothing while nobody asked");
             } finally {

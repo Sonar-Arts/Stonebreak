@@ -1,15 +1,15 @@
 package com.stonebreak.network.server;
 
-import com.openmason.engine.net.server.ServerConnection;
+import com.openmason.engine.net.ServerConnection;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.player.CharacterStats;
 import com.stonebreak.rpg.backgrounds.BackgroundRegistry;
+import com.stonebreak.rpg.skills.SkillRegistry;
 import com.stonebreak.world.save.model.PlayerData;
 import com.stonebreak.world.save.serialization.JsonPlayerSerializer;
 import org.joml.Vector2f;
 import org.joml.Vector3f;
-import com.stonebreak.rpg.skills.SkillRegistry;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;

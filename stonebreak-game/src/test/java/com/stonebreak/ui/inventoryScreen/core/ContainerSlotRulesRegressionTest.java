@@ -52,7 +52,7 @@ class ContainerSlotRulesRegressionTest {
     }
 
     private InventoryInputManager inventoryScreen() {
-        return new InventoryInputManager(null, inventory, new InventorySlotManager(inventory));
+        return new InventoryInputManager(inventory, new InventorySlotManager(inventory));
     }
 
     /** An inventory screen whose double-click window is measured on {@link #now}, not the wall clock. */

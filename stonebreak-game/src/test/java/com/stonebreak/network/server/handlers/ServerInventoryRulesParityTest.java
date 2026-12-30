@@ -1,14 +1,13 @@
 package com.stonebreak.network.server.handlers;
 
-import com.openmason.engine.net.server.ServerConnection;
-import com.stonebreak.util.BlockPos;
+import com.openmason.engine.net.ServerConnection;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.furnace.FurnaceState;
 import com.stonebreak.blocks.furnace.FurnaceStateRegistry;
 import com.stonebreak.crafting.SmeltingManager;
 import com.stonebreak.crafting.SmeltingRecipe;
-import com.stonebreak.items.Inventory;
 import com.stonebreak.items.Inventory.EquipmentSlot;
+import com.stonebreak.items.Inventory;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.mobs.entities.EntityManager;
@@ -19,6 +18,7 @@ import com.stonebreak.network.server.ServerInventory;
 import com.stonebreak.network.server.ServerPlayer;
 import com.stonebreak.network.server.ServerPlayerDataFactory;
 import com.stonebreak.network.server.ServerWorldContext;
+import com.stonebreak.util.BlockPos;
 import com.stonebreak.world.World;
 import com.stonebreak.world.save.model.PlayerData;
 import org.junit.jupiter.api.BeforeEach;

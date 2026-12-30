@@ -118,8 +118,8 @@ public class SettingsManager {
      */
     private void applyWindowResize() {
         com.openmason.engine.platform.window.Window window = Main.window();
-        if (window == null || window.handle() == 0) {
-            System.err.println("Warning: Could not apply window resolution - window handle is null");
+        if (window == null || !window.isOpen()) {
+            System.err.println("Warning: Could not apply window resolution - there is no window");
             return;
         }
 
@@ -127,7 +127,7 @@ public class SettingsManager {
         int newHeight = settings.getWindowHeight();
 
         // Skip the resize entirely when the size is unchanged. Every "Apply"
-        // funnels through here, and forcing a redundant glfwSetWindowSize causes
+        // funnels through here, and forcing a redundant resize causes
         // a needless compositor round-trip that visibly glitches on Wayland.
         int[] current = window.windowSize();
         if (current[0] == newWidth && current[1] == newHeight) {

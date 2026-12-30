@@ -1,7 +1,7 @@
 package com.stonebreak.network.server.handlers;
 
-import com.openmason.engine.net.server.ConnectionRegistry;
-import com.openmason.engine.net.server.ServerConnection;
+import com.openmason.engine.net.ConnectionRegistry;
+import com.openmason.engine.net.ServerConnection;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;

@@ -1,8 +1,8 @@
 package com.stonebreak.network.packet.entity;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
-import io.netty.buffer.ByteBuf;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 
 /**
  * Client → server: the local player dealt damage to a replicated entity. The server is
@@ -27,7 +27,7 @@ public record EntityDamageC2S(int targetNetworkId, float amount, byte sourceOrdi
 
     public static final PacketCodec<EntityDamageC2S> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, EntityDamageC2S p) {
+        public void encode(PacketBuffer out, EntityDamageC2S p) {
             out.writeInt(p.targetNetworkId());
             out.writeFloat(p.amount());
             out.writeByte(p.sourceOrdinal());
@@ -37,7 +37,7 @@ public record EntityDamageC2S(int targetNetworkId, float amount, byte sourceOrdi
         }
 
         @Override
-        public EntityDamageC2S decode(ByteBuf in) {
+        public EntityDamageC2S decode(PacketBuffer in) {
             return new EntityDamageC2S(in.readInt(), in.readFloat(), in.readByte(), in.readByte(),
                     in.readByte(), in.readBoolean());
         }

@@ -1,6 +1,6 @@
 package com.stonebreak.network;
 
-import com.openmason.engine.net.transport.NetAddress;
+import com.openmason.engine.net.NetAddress;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.config.Settings;
 import com.stonebreak.core.Game;
@@ -339,7 +339,7 @@ public final class MultiplayerSession {
      * A runic spell intent ({@code RuneCastC2S}, {@code RuneHoldC2S}): the SERVER plays the spell out. Returns false
      * when there is no live client connection (caller plays it locally).
      */
-    public static boolean sendRuneSpell(com.openmason.engine.net.protocol.Packet packet) {
+    public static boolean sendRuneSpell(com.openmason.engine.net.Packet packet) {
         ClientWorldView c = getClient();
         if (c == null || c.isDisconnected()) {
             return false;
@@ -657,7 +657,7 @@ public final class MultiplayerSession {
             // Stop requested: apply what the client sent last (shutdown() pushed a final
             // prefs report) before the host's record is saved from this server's state.
             s.drainInboundForShutdown();
-            Thread.sleep(SHUTDOWN_DRAIN_GRACE_MS); // local-channel delivery is one event-loop hop
+            Thread.sleep(SHUTDOWN_DRAIN_GRACE_MS); // a remote client's last packets are still on their way
             s.drainInboundForShutdown();
             s.stopTicking();
         } catch (InterruptedException ie) {
@@ -701,7 +701,7 @@ public final class MultiplayerSession {
     /**
      * Join a remote host: client only (the host owns the authoritative world + persistence).
      * Connects on a background thread — an unreachable host used to freeze the window for
-     * Netty's 30 s default while holding the session lock every frame's tick takes. The session
+     * the system's default while holding the session lock every frame's tick takes. The session
      * goes live on the main thread once connected; {@code onFailure} gets the reason otherwise
      * (main thread). Main thread.
      */

@@ -1,7 +1,7 @@
 package com.stonebreak.network;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.server.ServerConnection;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.ServerConnection;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.core.Game;
 import com.stonebreak.items.Inventory;

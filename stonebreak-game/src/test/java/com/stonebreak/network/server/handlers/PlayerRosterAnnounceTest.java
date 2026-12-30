@@ -1,8 +1,8 @@
 package com.stonebreak.network.server.handlers;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.server.ConnectionRegistry;
-import com.openmason.engine.net.server.ServerConnection;
+import com.openmason.engine.net.ConnectionRegistry;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.ServerConnection;
 import com.stonebreak.network.packet.player.PlayerHeldItemS2C;
 import com.stonebreak.network.packet.player.PlayerJoinS2C;
 import com.stonebreak.network.packet.player.PlayerStateC2S;

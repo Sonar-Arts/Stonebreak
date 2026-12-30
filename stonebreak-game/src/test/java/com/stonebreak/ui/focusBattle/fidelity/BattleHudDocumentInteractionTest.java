@@ -24,9 +24,9 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_SPACE;
+import static com.openmason.engine.input.InputCodes.KEY_ENTER;
+import static com.openmason.engine.input.InputCodes.KEY_ESCAPE;
+import static com.openmason.engine.input.InputCodes.KEY_SPACE;
 
 /**
  * The battle HUD document's pointer (#301) reaches the screen's pointer rules unchanged: a hover selects the row
@@ -69,7 +69,7 @@ class BattleHudDocumentInteractionTest {
             assertTrue(screen.menuState().targeting(), "a press on a targeted command enters the target step");
             assertEquals(BattleCommand.FLURRY, screen.menuState().targetCommand());
 
-            for (int key : new int[]{GLFW_KEY_ENTER, GLFW_KEY_SPACE, GLFW_KEY_ESCAPE}) {
+            for (int key : new int[]{KEY_ENTER, KEY_SPACE, KEY_ESCAPE}) {
                 assertFalse(stage.view.input().keyDown(key, 0, false), "the document leaves key " + key + " alone");
                 stage.view.input().keyUp(key, 0);
             }

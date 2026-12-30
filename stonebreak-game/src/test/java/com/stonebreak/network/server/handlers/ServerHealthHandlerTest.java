@@ -1,8 +1,8 @@
 package com.stonebreak.network.server.handlers;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.server.ConnectionRegistry;
-import com.openmason.engine.net.server.ServerConnection;
+import com.openmason.engine.net.ConnectionRegistry;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.ServerConnection;
 import com.stonebreak.mobs.entities.Arrow;
 import com.stonebreak.mobs.entities.EntityType;
 import com.stonebreak.mobs.entities.HitKind;

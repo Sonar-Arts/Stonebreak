@@ -1,5 +1,8 @@
 package com.stonebreak.rendering.models.entities;
 
+import com.openmason.engine.platform.window.DisplayBackend;
+import com.openmason.engine.platform.window.Window;
+import com.openmason.engine.platform.window.WindowSpec;
 import com.openmason.engine.rendering.lighting.MasonLights;
 import com.openmason.engine.rig.CendaRig;
 import com.stonebreak.core.Game;
@@ -18,10 +21,8 @@ import java.nio.ByteBuffer;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
-import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL30.*;
 
 /**
@@ -38,19 +39,11 @@ class HeldTorchFillGlTest {
     void aHeldTorchLightsItsHolderAtNightOnly() {
         assumeTrue(Boolean.getBoolean("stonebreak.lighting.gl"), "opt in with -Dstonebreak.lighting.gl=true");
         assumeTrue(CendaRig.isAvailable(), "native rig unavailable");
-        glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_NULL);
-        assertTrue(glfwInit());
-        glfwDefaultWindowHints();
-        glfwWindowHint(GLFW_CONTEXT_CREATION_API, GLFW_EGL_CONTEXT_API);
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
-        glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-        long window = glfwCreateWindow(SIZE, SIZE, "Held torch fill test", 0, 0);
-        assertNotEquals(0, window);
+        DisplayBackend.initializeHeadless();
+        Window window = new Window(new WindowSpec("Held torch fill test", SIZE, SIZE).forwardCompatible().hidden());
+        window.create();
         SbeEntityRenderer renderer = new SbeEntityRenderer();
         try {
-            glfwMakeContextCurrent(window);
-            GL.createCapabilities();
             glViewport(0, 0, SIZE, SIZE);
             glEnable(GL_DEPTH_TEST);
             renderer.initialize();
@@ -75,9 +68,8 @@ class HeldTorchFillGlTest {
             renderer.cleanup();
             MasonLights.Block.shared().close(); // the process-wide light block must not outlive this context
             GL.setCapabilities(null);
-            glfwDestroyWindow(window);
-            glfwTerminate();
-            glfwInitHint(GLFW_PLATFORM, GLFW_ANY_PLATFORM);
+            window.destroy();
+            DisplayBackend.terminate();
         }
     }
 

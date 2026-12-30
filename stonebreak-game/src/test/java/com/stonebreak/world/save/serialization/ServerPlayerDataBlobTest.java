@@ -1,6 +1,6 @@
 package com.stonebreak.world.save.serialization;
 
-import com.openmason.engine.net.server.ServerConnection;
+import com.openmason.engine.net.ServerConnection;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.network.server.ServerPlayer;

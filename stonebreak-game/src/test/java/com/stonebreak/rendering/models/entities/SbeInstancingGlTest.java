@@ -1,5 +1,8 @@
 package com.stonebreak.rendering.models.entities;
 
+import com.openmason.engine.platform.window.DisplayBackend;
+import com.openmason.engine.platform.window.Window;
+import com.openmason.engine.platform.window.WindowSpec;
 import com.openmason.engine.entity.model.EntityAsset;
 import com.openmason.engine.entity.model.EntityFace;
 import com.openmason.engine.entity.model.EntityGeometry;
@@ -30,10 +33,8 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
-import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL30.*;
 
 /**
@@ -88,19 +89,11 @@ class SbeInstancingGlTest {
     void blocksDrawnTogetherLookLikeBlocksDrawnAlone() {
         assumeTrue(Boolean.getBoolean("stonebreak.lighting.gl"), "opt in with -Dstonebreak.lighting.gl=true");
         assumeTrue(CendaRig.isAvailable(), "native rig unavailable");
-        glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_NULL);
-        assertTrue(glfwInit());
-        glfwDefaultWindowHints();
-        glfwWindowHint(GLFW_CONTEXT_CREATION_API, GLFW_EGL_CONTEXT_API);
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
-        glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-        long window = glfwCreateWindow(SIZE, SIZE, "SBE instancing test", 0, 0);
-        assertNotEquals(0, window);
+        DisplayBackend.initializeHeadless();
+        Window window = new Window(new WindowSpec("SBE instancing test", SIZE, SIZE).forwardCompatible().hidden());
+        window.create();
         SbeEntityRenderer renderer = new SbeEntityRenderer();
         try {
-            glfwMakeContextCurrent(window);
-            GL.createCapabilities();
             glViewport(0, 0, SIZE, SIZE);
             renderer.initialize();
             EntityAsset asset = asset();
@@ -179,9 +172,8 @@ class SbeInstancingGlTest {
             renderer.cleanup();
             MasonLights.Block.shared().close(); // the process-wide light block must not outlive this context
             GL.setCapabilities(null);
-            glfwDestroyWindow(window);
-            glfwTerminate();
-            glfwInitHint(GLFW_PLATFORM, GLFW_ANY_PLATFORM);
+            window.destroy();
+            DisplayBackend.terminate();
         }
     }
 

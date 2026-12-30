@@ -1,6 +1,5 @@
 package com.stonebreak.audio;
 
-import com.openmason.engine.audio.DelayedSoundQueue;
 import com.openmason.engine.audio.SoundSystem;
 import com.stonebreak.world.World;
 import com.stonebreak.world.weather.ClientWeather;
@@ -54,8 +53,6 @@ public final class WeatherAudio {
     /** Claps arriving closer together than this are heard as one, the louder. */
     private static final double THUNDER_MERGE_SECONDS = 0.4;
 
-    /** Thunder on its way: as late after each flash as sound takes to travel. */
-    private final DelayedSoundQueue pendingThunder = new DelayedSoundQueue(THUNDER_MERGE_SECONDS);
     private double lastSeconds = Double.NaN;
     private float level;
     /** Blocks of world over the ear this tick (0 = open sky, or no world). */
@@ -139,7 +136,7 @@ public final class WeatherAudio {
     /** Queues thunder for each new strike, delayed by distance, and plays what is due. */
     private void updateThunder(ClientWeather weather, Vector3dc ear) {
         if (weather == null) {
-            pendingThunder.clear();
+            SoundSystem.getInstance().clearDelayed();
             lastSeconds = Double.NaN;
             return;
         }
@@ -151,12 +148,13 @@ public final class WeatherAudio {
                 float volume = shelter * (float) (1.0 / (1.0 + d / THUNDER_HALF_DISTANCE));
                 // Far thunder rumbles lower.
                 float pitch = (float) (1.0 - 0.25 * Math.min(1.0, d / THUNDER_RANGE));
-                pendingThunder.schedule(DelayedSoundQueue.arrival(strike.seconds(), d),
+                // Heard as late after the flash as sound takes to travel.
+                SoundSystem.getInstance().playDelayed(strike.seconds(), d, THUNDER_MERGE_SECONDS,
                         THUNDER[(int) Math.floorMod(strike.seed(), (long) THUNDER.length)], volume, pitch);
             }
         }
         lastSeconds = now;
-        pendingThunder.playDue(now, SoundSystem.getInstance());
+        SoundSystem.getInstance().playArrived(now);
     }
 
 }

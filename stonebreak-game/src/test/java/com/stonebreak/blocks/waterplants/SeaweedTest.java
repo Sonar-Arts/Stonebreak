@@ -1,8 +1,8 @@
 package com.stonebreak.blocks.waterplants;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.server.ConnectionRegistry;
-import com.openmason.engine.net.server.ServerConnection;
+import com.openmason.engine.net.ConnectionRegistry;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.ServerConnection;
 import com.openmason.engine.physics.FluidSample;
 import com.openmason.engine.voxel.world.CubePos;
 import com.stonebreak.blocks.BlockType;

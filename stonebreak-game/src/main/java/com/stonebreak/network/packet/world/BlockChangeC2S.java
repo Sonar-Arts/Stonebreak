@@ -1,10 +1,9 @@
 package com.stonebreak.network.packet.world;
 
-import com.openmason.engine.net.protocol.ByteBufIO;
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 import com.stonebreak.network.packet.SequencedIntent;
-import io.netty.buffer.ByteBuf;
 
 /**
  * Client → server: the local player placed or broke a block (an intent, server-validated).
@@ -54,20 +53,20 @@ public record BlockChangeC2S(int x, int y, int z, short blockTypeId, short prevB
 
     public static final PacketCodec<BlockChangeC2S> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, BlockChangeC2S p) {
+        public void encode(PacketBuffer out, BlockChangeC2S p) {
             out.writeInt(p.x());
             out.writeInt(p.y());
             out.writeInt(p.z());
             out.writeShort(p.blockTypeId());
             out.writeShort(p.prevBlockTypeId());
-            ByteBufIO.writeString(out, p.placementState(), MAX_STATE_CHARS);
-            ByteBufIO.writeVarInt(out, p.seq());
+            out.writeString(p.placementState(), MAX_STATE_CHARS);
+            out.writeVarInt(p.seq());
         }
 
         @Override
-        public BlockChangeC2S decode(ByteBuf in) {
+        public BlockChangeC2S decode(PacketBuffer in) {
             return new BlockChangeC2S(in.readInt(), in.readInt(), in.readInt(), in.readShort(), in.readShort(),
-                    ByteBufIO.readString(in, MAX_STATE_CHARS), ByteBufIO.readVarInt(in));
+                    in.readString(MAX_STATE_CHARS), in.readVarInt());
         }
     };
 }

@@ -1,5 +1,6 @@
 package com.stonebreak.network.server.handlers;
 
+import com.openmason.engine.format.sound.SoundData;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.slabs.HalfCell;
 import com.stonebreak.blocks.slabs.HalfEdit;
@@ -16,7 +17,6 @@ import com.stonebreak.network.server.ServerInventory;
 import com.stonebreak.network.server.ServerPlayer;
 import com.stonebreak.network.server.ServerSounds;
 import com.stonebreak.network.server.ServerWorldContext;
-import com.openmason.engine.format.sound.SoundData;
 import com.stonebreak.world.World;
 import com.stonebreak.world.operations.WorldConfiguration;
 
@@ -1427,7 +1427,7 @@ public final class ServerBlockHandler {
      * stream scan runs on this same tick thread, so a chunk is either streamed with the change
      * already in it or marked sent before this flush.
      */
-    private static void sendToHolders(ServerWorldContext ctx, SectionBatch sb, com.openmason.engine.net.protocol.Packet packet) {
+    private static void sendToHolders(ServerWorldContext ctx, SectionBatch sb, com.openmason.engine.net.Packet packet) {
         com.openmason.engine.voxel.world.CubePos cube =
             new com.openmason.engine.voxel.world.CubePos(sb.sx >> 1, sb.sy >> 1, sb.sz >> 1);
         for (ServerPlayer sp : ctx.players()) {
@@ -1445,7 +1445,7 @@ public final class ServerBlockHandler {
     private void sendStateEcho(com.stonebreak.util.BlockPos p, String state, ServerWorldContext ctx) {
         com.stonebreak.network.packet.world.BlockStateS2C plain =
                 new com.stonebreak.network.packet.world.BlockStateS2C(p.x(), p.y(), p.z(), state);
-        java.util.Map<com.openmason.engine.net.server.ServerConnection, Integer> acks = null;
+        java.util.Map<com.openmason.engine.net.ServerConnection, Integer> acks = null;
         for (ServerPlayer sp : ctx.players()) {
             int ack = sp.slotIntentAck(p);
             if (ack != 0) {
@@ -1457,7 +1457,7 @@ public final class ServerBlockHandler {
             ctx.broadcast(plain, false);
             return;
         }
-        for (com.openmason.engine.net.server.ServerConnection c : ctx.connections().all()) {
+        for (com.openmason.engine.net.ServerConnection c : ctx.connections().all()) {
             ServerPlayer viewer = c.attachment();
             if (viewer != null && !viewer.handshakeDone()) {
                 continue; // not in the world yet (the broadcast path filters these too)

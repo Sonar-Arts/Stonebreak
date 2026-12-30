@@ -84,7 +84,7 @@ public final class DocumentFurnaceCapture implements MigrationGate.Renderer {
             this.inventory = inventory;
             this.furnace = furnace;
             controller = new FurnaceController(null, null, smelting());
-            input = new FurnaceInputManager(null, inventory, controller);
+            input = new FurnaceInputManager(inventory, controller);
             controller.setInputManager(input);
             controller.setFurnaceAt(p -> true);
             controller.bind(furnace);

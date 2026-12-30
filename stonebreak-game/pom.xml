@@ -35,7 +35,7 @@
             <groupId>com.openmason</groupId>
             <artifactId>openmason-engine-voxel</artifactId>
         </dependency>
-        <!-- window, input devices, frame loop over GLFW (#96) -->
+        <!-- windows, input devices, frame loop -->
         <dependency>
             <groupId>com.openmason</groupId>
             <artifactId>openmason-engine-platform</artifactId>
@@ -65,17 +65,6 @@
             <scope>runtime</scope>
         </dependency>
         
-        <!-- LWJGL GLFW for window creation -->
-        <dependency>
-            <groupId>org.lwjgl</groupId>
-            <artifactId>lwjgl-glfw</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.lwjgl</groupId>
-            <artifactId>lwjgl-glfw</artifactId>
-            <classifier>${lwjgl.natives}</classifier>
-            <scope>runtime</scope>
-        </dependency>
         
         <!-- LWJGL STB for image loading -->
         <dependency>
@@ -179,14 +168,11 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
-                    <!-- add-reads: PacketDecoderFuzzTest drives the engine's inbound chain directly
-                         (Netty's codec handlers and channel attributes); test JVM only — the game
-                         itself never touches io.netty.codec.
-                         add-opens tgmpipe: @RequiresDaedalus's ExecutionCondition lives in that package and
+                    <!-- add-opens tgmpipe: @RequiresDaedalus's ExecutionCondition lives in that package and
                          JUnit (unnamed module) instantiates it for tests in OTHER packages; surefire only
                          opens it when a tgmpipe test class happens to be selected, so a filtered run of
                          e.g. ChunkCodecZstdTest errored instead of skipping. -->
-                    <argLine>${test.jvm.args} -Dnet.bytebuddy.experimental=true --enable-native-access=ALL-UNNAMED,openmason.engine.core,openmason.engine.ui,openmason.engine.voxel,stonebreak.game --add-reads stonebreak.game=io.netty.codec,io.netty.common --add-opens stonebreak.game/com.stonebreak.world.generation.diffusion.tgmpipe=ALL-UNNAMED</argLine>
+                    <argLine>${test.jvm.args} -Dnet.bytebuddy.experimental=true --enable-native-access=ALL-UNNAMED,openmason.engine.core,openmason.engine.ui,openmason.engine.voxel,openmason.engine.platform,stonebreak.game --add-opens stonebreak.game/com.stonebreak.world.generation.diffusion.tgmpipe=ALL-UNNAMED</argLine>
                 </configuration>
             </plugin>
             <!-- Stonebreak's own native library (#386: the worldgen kernels moved out of the engine's
@@ -253,7 +239,7 @@
                         <configuration>
                             <!-- Attach the uber-jar as -shaded instead of replacing the main
                                  artifact: the Open Mason plugin depends on this module, and compiling it
-                                 against the uber-jar puts the bundled engine/Netty/SLF4J packages
+                                 against the uber-jar puts the bundled engine/SLF4J packages
                                  in both their own modules and stonebreak.game (split packages). -->
                             <shadedArtifactAttached>true</shadedArtifactAttached>
                             <shadedClassifierName>shaded</shadedClassifierName>
@@ -261,7 +247,7 @@
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
                                     <mainClass>com.stonebreak.core.Main</mainClass>
                                 </transformer>
-                                <!-- Netty ships SPI service files under META-INF/services;
+                                <!-- The formats and the UI are found through META-INF/services;
                                      merge them or the shaded jar fails at runtime (IDE/exec runs pass). -->
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
                             </transformers>
@@ -276,9 +262,9 @@
                     <mainClass>com.stonebreak.core.Main</mainClass>
                     <options>
                         <!-- Enable native access for LWJGL modules (Java 21+ requirement, critical for Java 24+) -->
-                        <option>--enable-native-access=ALL-UNNAMED,openmason.engine.core,openmason.engine.ui,openmason.engine.voxel</option>
+                        <option>--enable-native-access=ALL-UNNAMED,openmason.engine.core,openmason.engine.ui,openmason.engine.voxel,openmason.engine.platform</option>
                         <!-- Alternative: specific modules if needed -->
-                        <!-- <option>enable-native-access=org.lwjgl,org.lwjgl.opengl,org.lwjgl.glfw,org.lwjgl.stb,org.lwjgl.nanovg,org.lwjgl.openal</option> -->
+                        <!-- <option>enable-native-access=org.lwjgl,org.lwjgl.opengl,org.lwjgl.stb,org.lwjgl.nanovg,org.lwjgl.openal</option> -->
                         
                         <!-- Java 24+ compatibility flags -->
                         <option>--add-exports=java.base/sun.nio.ch=ALL-UNNAMED</option>

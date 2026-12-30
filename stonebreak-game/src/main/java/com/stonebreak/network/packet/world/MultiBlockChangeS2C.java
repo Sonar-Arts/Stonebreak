@@ -1,10 +1,10 @@
 package com.stonebreak.network.packet.world;
 
-import com.openmason.engine.net.protocol.ByteBufIO;
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 import com.stonebreak.network.packet.NetCoords;
-import io.netty.buffer.ByteBuf;
+import com.stonebreak.network.packet.PacketLimits;
 
 /**
  * Server → client: batched block changes within one 16×16×16 section, addressed by its 64-bit section
@@ -17,21 +17,21 @@ public record MultiBlockChangeS2C(long sectionX, long sectionY, long sectionZ, i
 
     public static final PacketCodec<MultiBlockChangeS2C> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, MultiBlockChangeS2C p) {
+        public void encode(PacketBuffer out, MultiBlockChangeS2C p) {
             NetCoords.writeBlock(out, p.sectionX(), p.sectionY(), p.sectionZ());
             int[] packed = p.packed();
-            ByteBufIO.writeVarInt(out, packed.length);
+            out.writeVarInt(packed.length);
             for (int v : packed) {
                 out.writeInt(v);
             }
         }
 
         @Override
-        public MultiBlockChangeS2C decode(ByteBuf in) {
+        public MultiBlockChangeS2C decode(PacketBuffer in) {
             long sx = NetCoords.readVarLong(in);
             long sy = NetCoords.readVarLong(in);
             long sz = NetCoords.readVarLong(in);
-            int n = NetCoords.readCount(in, ByteBufIO.MAX_MULTI_BLOCK_ENTRIES, "multi-block-change");
+            int n = NetCoords.readCount(in, PacketLimits.MAX_MULTI_BLOCK_ENTRIES, "multi-block-change");
             int[] packed = new int[n];
             for (int i = 0; i < n; i++) {
                 packed[i] = in.readInt();

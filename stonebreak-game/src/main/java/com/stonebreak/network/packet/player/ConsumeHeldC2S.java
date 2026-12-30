@@ -1,9 +1,8 @@
 package com.stonebreak.network.packet.player;
 
-import com.openmason.engine.net.protocol.ByteBufIO;
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
-import io.netty.buffer.ByteBuf;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 
 /**
  * Client → server: the player consumed (ate) one {@code itemId} from the selected hotbar
@@ -17,14 +16,14 @@ public record ConsumeHeldC2S(int itemId, int seq)
 
     public static final PacketCodec<ConsumeHeldC2S> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, ConsumeHeldC2S p) {
-            ByteBufIO.writeVarInt(out, p.itemId());
-            ByteBufIO.writeVarInt(out, p.seq());
+        public void encode(PacketBuffer out, ConsumeHeldC2S p) {
+            out.writeVarInt(p.itemId());
+            out.writeVarInt(p.seq());
         }
 
         @Override
-        public ConsumeHeldC2S decode(ByteBuf in) {
-            return new ConsumeHeldC2S(ByteBufIO.readVarInt(in), ByteBufIO.readVarInt(in));
+        public ConsumeHeldC2S decode(PacketBuffer in) {
+            return new ConsumeHeldC2S(in.readVarInt(), in.readVarInt());
         }
     };
 }

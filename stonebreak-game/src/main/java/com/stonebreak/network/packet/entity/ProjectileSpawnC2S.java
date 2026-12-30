@@ -1,11 +1,10 @@
 package com.stonebreak.network.packet.entity;
 
-import com.openmason.engine.net.protocol.ByteBufIO;
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
-import com.stonebreak.network.packet.SequencedIntent;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 import com.stonebreak.network.packet.NetCoords;
-import io.netty.buffer.ByteBuf;
+import com.stonebreak.network.packet.SequencedIntent;
 
 /**
  * Client → server: intent to launch a projectile / place an ability entity. The SERVER
@@ -61,22 +60,22 @@ public record ProjectileSpawnC2S(byte kind, double x, double y, double z,
 
     public static final PacketCodec<ProjectileSpawnC2S> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, ProjectileSpawnC2S p) {
+        public void encode(PacketBuffer out, ProjectileSpawnC2S p) {
             out.writeByte(p.kind());
             NetCoords.writePosition(out, p.x(), p.y(), p.z());
             out.writeFloat(p.vx());
             out.writeFloat(p.vy());
             out.writeFloat(p.vz());
             float[] params = p.params();
-            ByteBufIO.writeVarInt(out, params.length);
+            out.writeVarInt(params.length);
             for (float v : params) {
                 out.writeFloat(v);
             }
-            ByteBufIO.writeVarInt(out, p.seq());
+            out.writeVarInt(p.seq());
         }
 
         @Override
-        public ProjectileSpawnC2S decode(ByteBuf in) {
+        public ProjectileSpawnC2S decode(PacketBuffer in) {
             byte kind = in.readByte();
             double x = NetCoords.readPosition(in);
             double y = NetCoords.readPosition(in);
@@ -84,7 +83,7 @@ public record ProjectileSpawnC2S(byte kind, double x, double y, double z,
             float vx = in.readFloat();
             float vy = in.readFloat();
             float vz = in.readFloat();
-            int n = ByteBufIO.readVarInt(in);
+            int n = in.readVarInt();
             if (n < 0 || n > MAX_PARAMS) {
                 throw new IllegalArgumentException("Invalid projectile param count: " + n);
             }
@@ -92,7 +91,7 @@ public record ProjectileSpawnC2S(byte kind, double x, double y, double z,
             for (int i = 0; i < n; i++) {
                 params[i] = in.readFloat();
             }
-            return new ProjectileSpawnC2S(kind, x, y, z, vx, vy, vz, params, ByteBufIO.readVarInt(in));
+            return new ProjectileSpawnC2S(kind, x, y, z, vx, vy, vz, params, in.readVarInt());
         }
     };
 }

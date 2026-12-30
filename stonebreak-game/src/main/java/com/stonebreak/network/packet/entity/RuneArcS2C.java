@@ -1,9 +1,9 @@
 package com.stonebreak.network.packet.entity;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 import com.stonebreak.network.packet.NetCoords;
-import io.netty.buffer.ByteBuf;
 
 /**
  * Server → nearby clients: an Electricity rune jumped between two soaked creatures (protocol 45), from the middle of
@@ -16,13 +16,13 @@ public record RuneArcS2C(double fromX, double fromY, double fromZ, double toX, d
 
     public static final PacketCodec<RuneArcS2C> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, RuneArcS2C p) {
+        public void encode(PacketBuffer out, RuneArcS2C p) {
             NetCoords.writePosition(out, p.fromX(), p.fromY(), p.fromZ());
             NetCoords.writePosition(out, p.toX(), p.toY(), p.toZ());
         }
 
         @Override
-        public RuneArcS2C decode(ByteBuf in) {
+        public RuneArcS2C decode(PacketBuffer in) {
             return new RuneArcS2C(NetCoords.readPosition(in), NetCoords.readPosition(in), NetCoords.readPosition(in),
                     NetCoords.readPosition(in), NetCoords.readPosition(in), NetCoords.readPosition(in));
         }

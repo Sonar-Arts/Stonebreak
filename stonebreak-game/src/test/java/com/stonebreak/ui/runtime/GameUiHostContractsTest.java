@@ -86,7 +86,7 @@ class GameUiHostContractsTest {
     }
 
     private InventoryInputManager inventoryScreen() {
-        return new InventoryInputManager(null, services.inventory, new InventorySlotManager(services.inventory));
+        return new InventoryInputManager(services.inventory, new InventorySlotManager(services.inventory));
     }
 
     private ActionCall slot(String action, String slot, int button, boolean shift) {

@@ -1,22 +1,17 @@
 package com.stonebreak.network.server;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.stonebreak.mobs.entities.HitKind;
-import com.stonebreak.mobs.entities.LivingEntity;
-import com.stonebreak.network.ProtocolVersion;
-import com.openmason.engine.net.server.NetworkServer;
-import com.openmason.engine.net.server.ServerConnection;
-import com.openmason.engine.net.server.ServerInboundQueue;
-import com.openmason.engine.net.transport.NetAddress;
+import com.openmason.engine.net.NetAddress;
+import com.openmason.engine.net.NetworkServer;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.ServerConnection;
+import com.stonebreak.blocks.BlockType;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.mobs.entities.Entity;
 import com.stonebreak.mobs.entities.EntitySpawner;
-import com.stonebreak.blocks.BlockType;
+import com.stonebreak.mobs.entities.HitKind;
+import com.stonebreak.mobs.entities.LivingEntity;
+import com.stonebreak.network.ProtocolVersion;
 import com.stonebreak.network.StonebreakProtocol;
-import com.stonebreak.network.packet.player.PlayerDamageC2S;
-import com.stonebreak.rpg.backgrounds.BackgroundRegistry;
-import com.stonebreak.rpg.classes.ClassRegistry;
-import com.stonebreak.rpg.feats.FeatRegistry;
 import com.stonebreak.network.packet.NetItemStack;
 import com.stonebreak.network.packet.chat.ChatMessageC2S;
 import com.stonebreak.network.packet.entity.EntityDamageC2S;
@@ -26,18 +21,19 @@ import com.stonebreak.network.packet.handshake.KeepAliveC2S;
 import com.stonebreak.network.packet.handshake.KeepAliveS2C;
 import com.stonebreak.network.packet.handshake.NeedsCharacterCreationS2C;
 import com.stonebreak.network.packet.handshake.WelcomeS2C;
+import com.stonebreak.network.packet.player.CharacterCreationC2S;
+import com.stonebreak.network.packet.player.ContainerActionC2S;
 import com.stonebreak.network.packet.player.DropItemC2S;
 import com.stonebreak.network.packet.player.GiveItemS2C;
-import com.stonebreak.network.packet.player.ContainerActionC2S;
 import com.stonebreak.network.packet.player.HotbarSelectC2S;
 import com.stonebreak.network.packet.player.InventorySyncS2C;
+import com.stonebreak.network.packet.player.PlayerDamageC2S;
 import com.stonebreak.network.packet.player.PlayerDataS2C;
-import com.stonebreak.network.packet.player.PlayerPrefsC2S;
-import com.stonebreak.network.packet.player.ViewDistanceC2S;
-import com.stonebreak.network.packet.player.CharacterCreationC2S;
 import com.stonebreak.network.packet.player.PlayerJoinS2C;
 import com.stonebreak.network.packet.player.PlayerLeaveS2C;
+import com.stonebreak.network.packet.player.PlayerPrefsC2S;
 import com.stonebreak.network.packet.player.PlayerStateC2S;
+import com.stonebreak.network.packet.player.ViewDistanceC2S;
 import com.stonebreak.network.packet.world.BlockChangeC2S;
 import com.stonebreak.network.packet.world.TimeSyncS2C;
 import com.stonebreak.network.server.handlers.ServerBlockHandler;
@@ -47,6 +43,9 @@ import com.stonebreak.network.server.handlers.ServerEntityHandler;
 import com.stonebreak.network.server.handlers.ServerFishingHandler;
 import com.stonebreak.network.server.handlers.ServerIllusionHandler;
 import com.stonebreak.network.server.handlers.ServerPlayerHandler;
+import com.stonebreak.rpg.backgrounds.BackgroundRegistry;
+import com.stonebreak.rpg.classes.ClassRegistry;
+import com.stonebreak.rpg.feats.FeatRegistry;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -62,8 +61,8 @@ import org.joml.Vector3d;
  * {@code MultiplayerSession.startWithServer}): it drains the inbound queue
  * (connect/disconnect/handshake inline, PLAY packets routed to handlers) and then advances
  * a fixed <b>20 Hz</b> replication step (the engine's headless {@code FixedStep}, #96: a 50 ms
- * period with a 5-tick spiral-of-death clamp, inherited from the old session pump). Netty
- * event-loop threads only ever enqueue.
+ * period with a 5-tick spiral-of-death clamp, inherited from the old session pump). The
+ * engine's socket thread only ever enqueues.
  */
 public final class IntegratedServer {
 
@@ -132,7 +131,7 @@ public final class IntegratedServer {
     private boolean wasPausedByHost;
 
     public IntegratedServer() {
-        this(com.openmason.engine.net.server.ServerLimits.DEFAULTS, INBOUND_SILENCE_TIMEOUT_NS,
+        this(com.openmason.engine.net.ServerLimits.DEFAULTS, INBOUND_SILENCE_TIMEOUT_NS,
                 KEEPALIVE_INTERVAL_TICKS);
     }
 
@@ -140,19 +139,18 @@ public final class IntegratedServer {
      * A server with its own abuse limits and silence timing — the tests' seam (issue #347), so a
      * timeout or admission deadline can be exercised in seconds rather than the real minutes.
      */
-    IntegratedServer(com.openmason.engine.net.server.ServerLimits limits, long inboundSilenceTimeoutNs,
+    IntegratedServer(com.openmason.engine.net.ServerLimits limits, long inboundSilenceTimeoutNs,
                      int keepaliveIntervalTicks) {
         this.keepaliveIntervalTicks = keepaliveIntervalTicks;
         this.inboundSilenceTimeoutNs = inboundSilenceTimeoutNs;
-        this.networkServer = new NetworkServer(StonebreakProtocol.registry(), limits);
+        this.networkServer = new NetworkServer(StonebreakProtocol.registry(), limits, HandshakeC2S.class);
         this.ctx = new ServerWorldContext(networkServer.connections());
         // World traffic only reaches players past the handshake (not one still handshaking or
         // creating a character — unauthenticated, and not in the world yet).
         networkServer.connections().setBroadcastFilter(IntegratedServer::inWorld);
         // Abuse limits (issue #336): a remote connection must open with a handshake (within
         // the engine's admission deadline), and a kick for abuse carries its reason.
-        networkServer.setAdmissionFilter(p -> p instanceof HandshakeC2S);
-        networkServer.setKickPacketFactory(com.stonebreak.network.packet.handshake.KickS2C::new);
+        networkServer.setKickPacket(new com.stonebreak.network.packet.handshake.KickS2C("Sending packets too fast."));
         this.chunkHandler = new ServerChunkHandler();
         this.blockHandler = new ServerBlockHandler(chunkHandler);
         this.blockHandler.setBedUse(this::useBed);
@@ -279,9 +277,9 @@ public final class IntegratedServer {
 
     private volatile NetAddress localAddress;
 
-    /** The bound TCP listen address (port 0 resolved), or null when not listening on TCP. */
-    public java.net.SocketAddress tcpBoundAddress() {
-        return networkServer.tcpBoundAddress();
+    /** The TCP port it listens on (port 0 resolved), or -1 when not listening on TCP. */
+    public int tcpPort() {
+        return networkServer.tcpPort();
     }
 
     private List<EntitySpawner.SpawnAnchor> collectPlayerSpawnAnchors() {
@@ -358,7 +356,7 @@ public final class IntegratedServer {
      */
     public void drainInboundForShutdown() {
         tickThread = Thread.currentThread();
-        networkServer.inboundQueue().drain(this::dispatch);
+        networkServer.drain(this::dispatch);
         drainTickTasks();
     }
 
@@ -371,16 +369,15 @@ public final class IntegratedServer {
         tickThread = Thread.currentThread();
         // Every packet this tick sends is written now and flushed once per connection at the
         // end (issue #346), not flushed one segment at a time.
-        com.openmason.engine.net.server.OutboundBatch batch = networkServer.outboundBatch();
-        batch.begin();
+        networkServer.beginBatch();
         try {
-            tickBatched(batch);
+            tickBatched();
         } finally {
-            batch.end();
+            networkServer.endBatch();
         }
     }
 
-    private void tickBatched(com.openmason.engine.net.server.OutboundBatch batch) {
+    private void tickBatched() {
         drainTickTasks();
         if (pausedByHost) {
             // Like Minecraft's integrated server: a paused singleplayer world does not tick, and
@@ -396,7 +393,7 @@ public final class IntegratedServer {
                     });
                 }
             }
-            networkServer.inboundQueue().drain(this::dispatch, MAX_INBOUND_PER_DRAIN);
+            networkServer.drain(this::dispatch, MAX_INBOUND_PER_DRAIN);
             for (ServerPlayer sp : ctx.players()) {
                 sp.flushInventoryResync();
             }
@@ -409,8 +406,7 @@ public final class IntegratedServer {
             step.reset(System.nanoTime());
             return;
         }
-        ServerInboundQueue queue = networkServer.inboundQueue();
-        queue.drain(this::dispatch, MAX_INBOUND_PER_DRAIN);
+        networkServer.drain(this::dispatch, MAX_INBOUND_PER_DRAIN);
         // After the drain: one answer per player however many InventoryResyncC2S arrived, built
         // after every intent drained with them.
         for (ServerPlayer sp : ctx.players()) {
@@ -425,12 +421,12 @@ public final class IntegratedServer {
         }
         while (step.consumeTick()) {
             replicationTick();
-            batch.flush(); // each tick of a catch-up burst goes out as it finishes
+            networkServer.flushBatch(); // each tick of a catch-up burst goes out as it finishes
             if (step.hasPendingTick()) {
                 // Catching up: packets that arrived during the last tick apply before the next
                 // one (as Minecraft runs its queued tasks between ticks), so input isn't held
                 // back for a whole catch-up burst.
-                queue.drain(this::dispatch, MAX_INBOUND_PER_DRAIN);
+                networkServer.drain(this::dispatch, MAX_INBOUND_PER_DRAIN);
                 for (ServerPlayer sp : ctx.players()) {
                     sp.flushInventoryResync();
                 }
@@ -479,7 +475,7 @@ public final class IntegratedServer {
                 if (!sp.isLocal() && now - sp.lastInboundNs() > inboundSilenceTimeoutNs) {
                     System.out.println("[SERVER] Kicking " + sp.username() + " (id "
                         + sp.playerId() + "): connection timed out.");
-                    sp.disconnect(); // channelInactive → normal DISCONNECT flow (persist + leave)
+                    sp.disconnect(); // → normal DISCONNECT flow (persist + leave)
                     continue;
                 }
                 long nonce = nextKeepaliveNonce++;
@@ -761,7 +757,7 @@ public final class IntegratedServer {
 
     // ─── Inbound dispatch (tick thread) ───────────────────────────────────────────
 
-    private void dispatch(ServerInboundQueue.Envelope e) {
+    private void dispatch(NetworkServer.Event e) {
         switch (e.kind()) {
             case CONNECT -> handleConnect(e.connection());
             case PACKET -> handlePacket(e.connection(), e.packet(), e.receivedNanos());
@@ -799,7 +795,7 @@ public final class IntegratedServer {
         routePlay(sp, packet, receivedNs);
     }
 
-    /** {@code receivedNs}: when the packet arrived on the event loop — break timing measures
+    /** {@code receivedNs}: when the packet arrived — break timing measures
      *  the start→finish interval with it (issue #333). */
     private void routePlay(ServerPlayer sp, Packet packet, long receivedNs) {
         // A numbered intent is recorded on arrival, whatever its handler then decides — every
@@ -924,7 +920,7 @@ public final class IntegratedServer {
         // Chunks compress with a codec this client can decode (issue #346); Local channels
         // pass packet objects and never encode.
         if (sp.connection() != null) {
-            sp.connection().setPeerCompression(hs.compressionCodecs());
+            sp.connection().setPeerMethods(hs.compressionCodecs());
         }
 
         // Stable identity: the id is derived from the username, so the same player keeps

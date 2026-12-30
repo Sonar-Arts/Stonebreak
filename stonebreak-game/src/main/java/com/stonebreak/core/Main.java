@@ -5,10 +5,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.stonebreak.core.diagnostics.MemoryProfiler;
-import com.openmason.engine.loop.FramePacing;
 import com.openmason.engine.platform.input.InputChain;
 import com.openmason.engine.platform.loop.FrameLoop;
-import com.openmason.engine.platform.window.BackendPolicy;
 import com.openmason.engine.platform.window.DisplayBackend;
 import com.openmason.engine.platform.window.Window;
 import com.openmason.engine.platform.window.WindowSpec;
@@ -34,7 +32,7 @@ import static org.lwjgl.opengl.GL11.glFrontFace;
  * down — and nothing else.
  *
  * <p>The pieces it drives each own one concern. The engine's platform layer (#96) picks and starts
- * the GLFW backend ({@link DisplayBackend}, native Wayland unless the NVIDIA driver is blocklisted),
+ * the window system ({@link DisplayBackend}, native Wayland unless the NVIDIA driver is blocklisted),
  * owns the window and its GL context ({@link Window}) and runs the frame loop ({@link FrameLoop});
  * {@link MenuInputRouter} decides which screen an input event belongs to, and {@link FrameRenderer}
  * draws the frame.</p>
@@ -90,15 +88,14 @@ public class Main {
         Settings settings = Settings.getInstance();
         logger.info("Settings loaded - Window size: {}x{}", settings.getWindowWidth(), settings.getWindowHeight());
 
-        DisplayBackend.initialize(BackendPolicy.AUTO_WAYLAND);
+        DisplayBackend.initialize();
 
         // GL 3.2 compatibility profile; swap interval 0 always: VSync is the limiter's monitor-rate
         // cap (see frameBudgetNanos), never a driver block.
-        window = new Window(WindowSpec.builder(WINDOW_TITLE, settings.getWindowWidth(), settings.getWindowHeight())
+        window = new Window(new WindowSpec(WINDOW_TITLE, settings.getWindowWidth(), settings.getWindowHeight())
                 .gl(3, 2, WindowSpec.GlProfile.COMPAT)
-                .waylandAppId("stonebreak")
-                .swapInterval(0)
-                .build());
+                .appId("stonebreak")
+                .swapInterval(0));
         window.addResizeListener(this::onFramebufferResized);
         // The resolution setting follows a window resized by hand, so Apply never puts the old size back.
         window.addWindowSizeListener((width, height) -> {
@@ -199,7 +196,7 @@ public class Main {
             return 0L; // dev: -Dstonebreak.uncapped=true (benchmarks), never saved
         }
         Settings settings = Settings.getInstance();
-        return FramePacing.budgetNanos(settings.isVsyncEnabled(), w.monitorRefreshHz(),
+        return FrameLoop.budgetNanos(settings.isVsyncEnabled(), w.monitorRefreshHz(),
                 settings.isMaxFpsUnlimited() ? 0 : settings.getMaxFps());
     }
 
@@ -220,7 +217,7 @@ public class Main {
         renderer = new Renderer(window.width(), window.height());
         profiler.takeSnapshot("after_renderer_init");
 
-        inputHandler = new InputHandler(window.handle());
+        inputHandler = new InputHandler(window.keys());
         inputRouter.setInputHandler(inputHandler);
 
         Game.getInstance().initCoreComponents(renderer, inputHandler, window);
@@ -246,9 +243,6 @@ public class Main {
             @Override
             public void beforePoll() {
                 if (PERF != null) PERF.frameStart();
-                if (inputHandler != null) {
-                    inputHandler.prepareForNewFrame();
-                }
             }
 
             @Override
@@ -2296,7 +2290,7 @@ public class Main {
 
         if (window != null) {
             window.destroy();
-            Game.logDetailedMemoryInfo("After GLFW window cleanup");
+            Game.logDetailedMemoryInfo("After window cleanup");
         }
 
         Game.forceGCAndReport("Final cleanup");
@@ -2306,14 +2300,9 @@ public class Main {
 
     // ─── Access for systems that outlive a single screen ──────────────────────
 
-    /** The live GLFW window handle, or 0 before startup completes. */
-    public static long getWindowHandle() {
-        return instance != null && instance.window != null ? instance.window.handle() : 0;
-    }
-
     /** Re-reads the real framebuffer size after a programmatic resize (e.g. a resolution change). */
     public static void refreshWindowSize() {
-        if (instance != null && instance.window != null && instance.window.handle() != 0) {
+        if (instance != null && instance.window != null && instance.window.isOpen()) {
             instance.window.syncFramebufferSize();
         }
     }
@@ -2323,7 +2312,7 @@ public class Main {
      * only re-asserts swap interval 0 and logs the active cap.
      */
     public static void applyVsyncSetting() {
-        if (instance != null && instance.window != null && instance.window.handle() != 0) {
+        if (instance != null && instance.window != null && instance.window.isOpen()) {
             instance.window.setSwapInterval(0);
             instance.logVsyncSetting();
         }

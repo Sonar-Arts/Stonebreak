@@ -1,6 +1,6 @@
 package com.stonebreak.network.client;
 
-import com.openmason.engine.net.protocol.Packet;
+import com.openmason.engine.net.Packet;
 import com.openmason.engine.voxel.world.CubePos;
 import com.openmason.engine.voxel.world.CubeStream;
 import com.openmason.engine.voxel.world.CubeWorld;

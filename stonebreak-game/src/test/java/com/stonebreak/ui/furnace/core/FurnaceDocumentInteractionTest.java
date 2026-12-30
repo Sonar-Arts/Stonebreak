@@ -92,7 +92,7 @@ class FurnaceDocumentInteractionTest {
         Inventory legacyInv = inventory();
         FurnaceState legacyFurnace = new FurnaceState(new BlockPos(0, 64, 0));
         FurnaceController legacy = new FurnaceController(null, null, DocumentFurnaceCapture.smelting());
-        FurnaceInputManager legacyInput = new FurnaceInputManager(null, legacyInv, legacy);
+        FurnaceInputManager legacyInput = new FurnaceInputManager(legacyInv, legacy);
         legacy.setInputManager(legacyInput);
         legacy.bind(legacyFurnace);
         List<String> legacyDrops = new ArrayList<>();

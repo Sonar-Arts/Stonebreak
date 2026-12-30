@@ -1,11 +1,11 @@
 package com.stonebreak.network.packet.world;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 import com.stonebreak.world.weather.WeatherMode;
 import com.stonebreak.world.weather.WeatherState;
 import com.stonebreak.world.weather.WeatherZone;
-import io.netty.buffer.ByteBuf;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -25,7 +25,7 @@ public record WeatherSyncS2C(double weatherSeconds, WeatherMode mode, List<Weath
 
     public static final PacketCodec<WeatherSyncS2C> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, WeatherSyncS2C p) {
+        public void encode(PacketBuffer out, WeatherSyncS2C p) {
             out.writeDouble(p.weatherSeconds());
             out.writeByte(p.mode().ordinal());
             out.writeByte(p.zones().size());
@@ -38,7 +38,7 @@ public record WeatherSyncS2C(double weatherSeconds, WeatherMode mode, List<Weath
         }
 
         @Override
-        public WeatherSyncS2C decode(ByteBuf in) {
+        public WeatherSyncS2C decode(PacketBuffer in) {
             double seconds = in.readDouble();
             WeatherMode mode = WeatherMode.byId(in.readUnsignedByte());
             int count = Math.min(in.readUnsignedByte(), WeatherState.MAX_ZONES);

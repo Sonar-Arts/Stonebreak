@@ -121,7 +121,7 @@ public final class InventoryFixtures {
 
     /** The screen's slot rules over {@code p}. */
     public static InventoryInputManager input(Player3 p) {
-        return new InventoryInputManager(null, p.inventory(), new InventorySlotManager(p.inventory()));
+        return new InventoryInputManager(p.inventory(), new InventorySlotManager(p.inventory()));
     }
 
     /**

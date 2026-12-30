@@ -1,9 +1,8 @@
 package com.stonebreak.network.server.handlers;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.server.ConnectionRegistry;
-import com.openmason.engine.net.server.ServerConnection;
-import com.stonebreak.util.BlockPos;
+import com.openmason.engine.net.ConnectionRegistry;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.ServerConnection;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.container.ChestRegistry;
 import com.stonebreak.crafting.SmeltingManager;
@@ -12,6 +11,7 @@ import com.stonebreak.network.packet.world.BlockStateS2C;
 import com.stonebreak.network.server.ServerLevel;
 import com.stonebreak.network.server.ServerPlayer;
 import com.stonebreak.network.server.ServerWorldContext;
+import com.stonebreak.util.BlockPos;
 import com.stonebreak.world.World;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

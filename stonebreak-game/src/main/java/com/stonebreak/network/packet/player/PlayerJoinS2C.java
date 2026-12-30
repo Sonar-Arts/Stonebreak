@@ -1,11 +1,11 @@
 package com.stonebreak.network.packet.player;
 
-import com.openmason.engine.net.protocol.ByteBufIO;
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 import com.stonebreak.network.packet.NetCoords;
+import com.stonebreak.network.packet.PacketLimits;
 import com.stonebreak.player.appearance.PlayerAppearance;
-import io.netty.buffer.ByteBuf;
 
 /**
  * Server → all: a player joined; carries their id, name, spawn position and look (#459: the binary omlook record,
@@ -25,20 +25,20 @@ public record PlayerJoinS2C(int playerId, String username,
 
     public static final PacketCodec<PlayerJoinS2C> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, PlayerJoinS2C p) {
+        public void encode(PacketBuffer out, PlayerJoinS2C p) {
             out.writeInt(p.playerId());
-            ByteBufIO.writeString(out, p.username(), ByteBufIO.MAX_USERNAME_CHARS);
+            out.writeString(p.username(), PacketLimits.MAX_USERNAME_CHARS);
             NetCoords.writePosition(out, p.x(), p.y(), p.z());
-            ByteBufIO.writeByteArray(out, p.appearance(), PlayerAppearance.MAX_BYTES);
+            out.writeByteArray(p.appearance(), PlayerAppearance.MAX_BYTES);
         }
 
         @Override
-        public PlayerJoinS2C decode(ByteBuf in) {
+        public PlayerJoinS2C decode(PacketBuffer in) {
             return new PlayerJoinS2C(
                 in.readInt(),
-                ByteBufIO.readString(in, ByteBufIO.MAX_USERNAME_CHARS),
+                in.readString(PacketLimits.MAX_USERNAME_CHARS),
                 NetCoords.readPosition(in), NetCoords.readPosition(in), NetCoords.readPosition(in),
-                ByteBufIO.readByteArray(in, PlayerAppearance.MAX_BYTES));
+                in.readByteArray(PlayerAppearance.MAX_BYTES));
         }
     };
 

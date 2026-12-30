@@ -1,13 +1,12 @@
 package com.stonebreak.network.client;
 
-import com.openmason.engine.net.client.ClientConnection;
-import com.openmason.engine.net.client.ClientInboundQueue;
-import com.openmason.engine.net.client.NetworkClient;
-import com.openmason.engine.net.protocol.Packet;
-import com.stonebreak.network.ProtocolVersion;
-import com.openmason.engine.net.transport.NetAddress;
+import com.openmason.engine.net.ClientConnection;
+import com.openmason.engine.net.NetAddress;
+import com.openmason.engine.net.NetworkClient;
+import com.openmason.engine.net.Packet;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.core.Game;
+import com.stonebreak.network.ProtocolVersion;
 import com.stonebreak.network.StonebreakProtocol;
 import com.stonebreak.network.client.handlers.ClientBlockHandler;
 import com.stonebreak.network.client.handlers.ClientChatHandler;
@@ -49,7 +48,7 @@ import org.joml.Vector3f;
  * (player state at 20 Hz, held item, block edits, chat).
  *
  * <p>Per the design, the client keeps {@code Game.get*()} — the locally rendered world is
- * the legitimate Game. {@link #tick()} runs on the game thread; the engine event-loop only
+ * the legitimate Game. {@link #tick()} runs on the game thread; the engine's socket thread only
  * enqueues.
  */
 public final class ClientWorldView {
@@ -132,7 +131,7 @@ public final class ClientWorldView {
      */
     public void connect(NetAddress address, String username, String secret,
                         java.util.function.Consumer<String> secretSink) throws InterruptedException {
-        this.remote = address.type() == com.openmason.engine.net.transport.TransportType.TCP;
+        this.remote = !address.isLocal();
         this.serverKey = remote ? String.valueOf(address) : "";
         this.presentedSecret = secret == null ? "" : secret;
         this.secretSink = secretSink;
@@ -141,7 +140,7 @@ public final class ClientWorldView {
         com.stonebreak.network.SlotIntentSeq.markSessionStart();
         InventorySyncApplier.resetSession();
         connection.send(new HandshakeC2S(ProtocolVersion.CURRENT, username, presentedSecret,
-                com.openmason.engine.net.protocol.codec.WireCompression.localDecodeMask()));
+                com.openmason.engine.net.PacketBuffer.blobMethods()));
         if (!remote) {
             // The in-process host created its character in the menu, before the server
             // existed. Hand it over right behind the handshake (the channel is FIFO): when the
@@ -204,7 +203,7 @@ public final class ClientWorldView {
     public void tick() {
         // Budgeted: after a stall the backlog spreads over a few frames instead of one long
         // one (and past a deep backlog the queue pauses network reads — engine backpressure).
-        networkClient.inboundQueue().drain(this::dispatch, INBOUND_DRAIN_BUDGET_NS);
+        networkClient.drain(this::dispatch, INBOUND_DRAIN_BUDGET_NS);
         applyPendingInventorySync();
 
         // Install pump runs PER FRAME, not on the 20 Hz client tick: cube records
@@ -250,7 +249,7 @@ public final class ClientWorldView {
         sendPlayerPrefsIfDue();
     }
 
-    private boolean sendReliable(com.openmason.engine.net.protocol.Packet packet) {
+    private boolean sendReliable(com.openmason.engine.net.Packet packet) {
         ClientConnection conn = connection;
         return conn != null && conn.isActive() && conn.send(packet, false);
     }
@@ -656,7 +655,7 @@ public final class ClientWorldView {
     }
 
     /** Any vehicle intent or rower's report (see {@code VehicleActionC2S}, {@code VehicleMoveC2S}). */
-    public void sendVehiclePacket(com.openmason.engine.net.protocol.Packet packet, boolean droppable) {
+    public void sendVehiclePacket(com.openmason.engine.net.Packet packet, boolean droppable) {
         ClientConnection conn = connection;
         if (conn != null && conn.isActive()) {
             conn.send(packet, droppable);
@@ -737,7 +736,7 @@ public final class ClientWorldView {
     }
 
     /** Any runic spell intent (see {@code RuneCastC2S}, {@code RuneHoldC2S}). */
-    public void sendRuneSpell(com.openmason.engine.net.protocol.Packet packet) {
+    public void sendRuneSpell(com.openmason.engine.net.Packet packet) {
         ClientConnection conn = connection;
         if (conn != null && conn.isActive()) {
             conn.send(packet, false);
@@ -831,7 +830,7 @@ public final class ClientWorldView {
 
     // ─── Inbound dispatch ─────────────────────────────────────────────────────
 
-    private void dispatch(ClientInboundQueue.Event e) {
+    private void dispatch(NetworkClient.Event e) {
         lastInboundNs = System.nanoTime();
         switch (e.kind()) {
             case CONNECT -> { /* nothing — handshake already sent on connect() */ }

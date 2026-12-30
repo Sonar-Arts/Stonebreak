@@ -1,9 +1,8 @@
 package com.stonebreak.network.packet.player;
 
-import com.openmason.engine.net.protocol.ByteBufIO;
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
-import io.netty.buffer.ByteBuf;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -35,16 +34,16 @@ public record CraftResultS2C(String recipeId, List<Integer> landings) implements
 
     public static final PacketCodec<CraftResultS2C> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, CraftResultS2C p) {
-            ByteBufIO.writeString(out, p.recipeId(), MAX_ID_CHARS);
-            ByteBufIO.writeVarInt(out, p.landings().size());
+        public void encode(PacketBuffer out, CraftResultS2C p) {
+            out.writeString(p.recipeId(), MAX_ID_CHARS);
+            out.writeVarInt(p.landings().size());
             p.landings().forEach(out::writeByte);
         }
 
         @Override
-        public CraftResultS2C decode(ByteBuf in) {
-            String recipeId = ByteBufIO.readString(in, MAX_ID_CHARS);
-            int n = ByteBufIO.readVarInt(in);
+        public CraftResultS2C decode(PacketBuffer in) {
+            String recipeId = in.readString(MAX_ID_CHARS);
+            int n = in.readVarInt();
             if (n < 0 || n > MAX_ATTEMPTS) {
                 throw new IllegalArgumentException("Invalid craft attempt count: " + n);
             }

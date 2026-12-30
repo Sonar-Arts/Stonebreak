@@ -7,7 +7,6 @@ module stonebreak.game{
     // LWJGL for graphics and input
     requires org.lwjgl;
     requires org.lwjgl.opengl;
-    requires org.lwjgl.glfw; // key/button constants only; the window is the engine's (#96)
     requires org.lwjgl.stb;
     // Audio is the engine's native Cenda mixer (com.openmason.engine.audio); no OpenAL.
     
@@ -20,11 +19,6 @@ module stonebreak.game{
     requires openmason.engine.ui;
     requires openmason.engine.platform; // window, input devices, frame loop (#96)
     requires openmason.engine.voxel;
-
-    // Netty transport: ServerPlayer detects in-JVM hosts via LocalChannel
-    // (io.netty.channel.local). buffer comes transitively through the engine,
-    // but transport does not, so require it explicitly.
-    requires io.netty.transport;
 
     // JSON processing
     requires com.fasterxml.jackson.databind;

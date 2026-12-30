@@ -1,6 +1,6 @@
 package com.stonebreak.network.server;
 
-import com.openmason.engine.net.protocol.Packet;
+import com.openmason.engine.net.Packet;
 import com.stonebreak.network.packet.world.SoundEventS2C;
 
 /**

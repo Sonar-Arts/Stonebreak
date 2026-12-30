@@ -1,8 +1,8 @@
 package com.stonebreak.network.packet.world;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
-import io.netty.buffer.ByteBuf;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 
 /**
  * Client → server desync audit (cubic voxel runtime, #447; successor of {@code ChunkHashesC2S}): for each
@@ -22,7 +22,7 @@ public record CubeHashesC2S(long[] cubes, int[] hashes) implements Packet {
 
     public static final PacketCodec<CubeHashesC2S> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, CubeHashesC2S p) {
+        public void encode(PacketBuffer out, CubeHashesC2S p) {
             CubeListCodec.write(out, p.cubes());
             for (int h : p.hashes()) {
                 out.writeInt(h);
@@ -30,7 +30,7 @@ public record CubeHashesC2S(long[] cubes, int[] hashes) implements Packet {
         }
 
         @Override
-        public CubeHashesC2S decode(ByteBuf in) {
+        public CubeHashesC2S decode(PacketBuffer in) {
             long[] cubes = CubeListCodec.read(in, MAX_CUBES, "cube hash");
             int n = cubes.length / 3;
             if (in.readableBytes() < n * 4L) {

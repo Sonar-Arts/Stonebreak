@@ -1,7 +1,7 @@
 package com.stonebreak.network.server;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.server.ServerConnection;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.ServerConnection;
 
 /**
  * Server-side state for one connected player. Successor to the old {@code RemoteClient}'s
@@ -338,8 +338,8 @@ public final class ServerPlayer {
      */
     static final int CUBE_REQUEST_BURST = 8192;
     static final double CUBE_REQUESTS_PER_SECOND = 1024.0;
-    private final com.openmason.engine.net.pipeline.TokenBucket cubeRequests =
-            new com.openmason.engine.net.pipeline.TokenBucket(CUBE_REQUEST_BURST, CUBE_REQUESTS_PER_SECOND);
+    private final TokenBucket cubeRequests =
+            new TokenBucket(CUBE_REQUEST_BURST, CUBE_REQUESTS_PER_SECOND);
 
     /** Debits one cube request; false = over budget, the client asks again later. */
     public boolean allowCubeRequest(long nowNanos) {
@@ -349,8 +349,8 @@ public final class ServerPlayer {
     /** Chat lines (and chat commands) this player may send: a burst of 8, then one a second. */
     static final double CHAT_BURST = 8;
     static final double CHAT_PER_SECOND = 1.0;
-    private final com.openmason.engine.net.pipeline.TokenBucket chat =
-            new com.openmason.engine.net.pipeline.TokenBucket(CHAT_BURST, CHAT_PER_SECOND);
+    private final TokenBucket chat =
+            new TokenBucket(CHAT_BURST, CHAT_PER_SECOND);
 
     /** Debits one chat line; false = sending too fast, the line is not relayed. */
     public boolean allowChat(long nowNanos) {
@@ -362,8 +362,8 @@ public final class ServerPlayer {
     /** Look changes this player may ask for: a burst of 8 (a few clicks through the options), then two a second. */
     static final double LOOK_BURST = 8;
     static final double LOOK_PER_SECOND = 2.0;
-    private final com.openmason.engine.net.pipeline.TokenBucket lookChanges =
-            new com.openmason.engine.net.pipeline.TokenBucket(LOOK_BURST, LOOK_PER_SECOND);
+    private final TokenBucket lookChanges =
+            new TokenBucket(LOOK_BURST, LOOK_PER_SECOND);
 
     private volatile com.stonebreak.player.appearance.PlayerAppearance appearance;
     /** True once the look was set for real (a save, character creation, a change); an offer is then ignored. */
@@ -706,7 +706,7 @@ public final class ServerPlayer {
     /** True for the in-process (host/singleplayer) player on the in-JVM Local channel. Its state
      *  is persisted same-JVM, so it is excluded from the network player-data sync. */
     public boolean isLocal() {
-        return connection.channel() instanceof io.netty.channel.local.LocalChannel;
+        return connection.isLocal();
     }
 
     // ─── Slot-intent acks (issue #353) ─────────────────────────────────────────

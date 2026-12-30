@@ -1,10 +1,10 @@
 package com.stonebreak.network.server.handlers;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.server.ServerConnection;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.ServerConnection;
 import com.stonebreak.mobs.cow.Cow;
-import com.stonebreak.network.EntityStream;
 import com.stonebreak.network.EntityStream.Kind;
+import com.stonebreak.network.EntityStream;
 import com.stonebreak.network.server.ServerPlayer;
 import com.stonebreak.network.server.ServerWorldContext;
 import com.stonebreak.world.World;

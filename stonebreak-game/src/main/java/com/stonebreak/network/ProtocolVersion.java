@@ -5,7 +5,7 @@ package com.stonebreak.network;
  * server rejects clients whose advertised version differs from {@link #CURRENT} during
  * the handshake.
  *
- * <p>Reset to {@code 1} for the Netty rewrite — the wire format is entirely new, so the
+ * <p>Reset to {@code 1} for the rewrite over an engine transport — the wire format is entirely new, so the
  * legacy version counter does not carry over.
  *
  * <p>Game-owned since #386: the history below is a list of Stonebreak packets. The engine's

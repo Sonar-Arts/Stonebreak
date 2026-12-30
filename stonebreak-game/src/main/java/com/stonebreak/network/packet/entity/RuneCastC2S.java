@@ -1,12 +1,11 @@
 package com.stonebreak.network.packet.entity;
 
-import com.openmason.engine.net.protocol.ByteBufIO;
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 import com.stonebreak.network.packet.NetCoords;
 import com.stonebreak.player.combat.magic.runes.RuneType;
 import com.stonebreak.player.combat.magic.runes.SpellPattern;
-import io.netty.buffer.ByteBuf;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,7 +25,7 @@ public record RuneCastC2S(int castId, double x, double y, double z, float dx, fl
 
     public static final PacketCodec<RuneCastC2S> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, RuneCastC2S p) {
+        public void encode(PacketBuffer out, RuneCastC2S p) {
             out.writeInt(p.castId());
             NetCoords.writePosition(out, p.x(), p.y(), p.z());
             out.writeFloat(p.dx());
@@ -34,12 +33,12 @@ public record RuneCastC2S(int castId, double x, double y, double z, float dx, fl
             out.writeFloat(p.dz());
             out.writeFloat(p.damageMult());
             out.writeBoolean(p.overloaded());
-            ByteBufIO.writeVarInt(out, p.runes().size());
+            out.writeVarInt(p.runes().size());
             for (RuneType rune : p.runes()) out.writeByte(rune.ordinal());
         }
 
         @Override
-        public RuneCastC2S decode(ByteBuf in) {
+        public RuneCastC2S decode(PacketBuffer in) {
             int castId = in.readInt();
             double x = NetCoords.readPosition(in);
             double y = NetCoords.readPosition(in);
@@ -49,7 +48,7 @@ public record RuneCastC2S(int castId, double x, double y, double z, float dx, fl
             float dz = in.readFloat();
             float damageMult = in.readFloat();
             boolean overloaded = in.readBoolean();
-            int n = ByteBufIO.readVarInt(in);
+            int n = in.readVarInt();
             if (n < 0 || n > SpellPattern.MAX_RUNES) {
                 throw new IllegalArgumentException("Invalid rune count: " + n);
             }

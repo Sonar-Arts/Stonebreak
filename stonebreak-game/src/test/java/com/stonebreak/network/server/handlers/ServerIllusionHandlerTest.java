@@ -1,6 +1,6 @@
 package com.stonebreak.network.server.handlers;
 
-import com.openmason.engine.net.server.ServerConnection;
+import com.openmason.engine.net.ServerConnection;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.mobs.entities.Entity;

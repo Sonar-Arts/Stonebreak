@@ -76,7 +76,6 @@
         <argLine>${test.jvm.args}</argLine>
         <mockito.version>5.25.0</mockito.version>
         <skija.version>0.145.0</skija.version>
-        <netty.version>4.2.22.Final</netty.version>
     </properties>
 
     <dependencyManagement>
@@ -136,19 +135,6 @@
                 <scope>runtime</scope>
             </dependency>
             
-            <!-- LWJGL GLFW for window creation -->
-            <dependency>
-                <groupId>org.lwjgl</groupId>
-                <artifactId>lwjgl-glfw</artifactId>
-                <version>${lwjgl.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.lwjgl</groupId>
-                <artifactId>lwjgl-glfw</artifactId>
-                <version>${lwjgl.version}</version>
-                <classifier>${lwjgl.natives}</classifier>
-                <scope>runtime</scope>
-            </dependency>
             
             <!-- LWJGL STB for image loading -->
             <dependency>
@@ -203,34 +189,6 @@
                 <version>${jackson.version}</version>
             </dependency>
             
-            <!-- Netty 4.1.x (FOSS transport for multiplayer). NIO + Local channels
-                 only — no native epoll/kqueue artifacts, so shading stays simple. -->
-            <dependency>
-                <groupId>io.netty</groupId>
-                <artifactId>netty-buffer</artifactId>
-                <version>${netty.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>io.netty</groupId>
-                <artifactId>netty-common</artifactId>
-                <version>${netty.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>io.netty</groupId>
-                <artifactId>netty-transport</artifactId>
-                <version>${netty.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>io.netty</groupId>
-                <artifactId>netty-codec</artifactId>
-                <version>${netty.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>io.netty</groupId>
-                <artifactId>netty-handler</artifactId>
-                <version>${netty.version}</version>
-            </dependency>
-
             <!-- JUnit 5 (Jupiter) for testing -->
             <dependency>
                 <groupId>org.junit.jupiter</groupId>

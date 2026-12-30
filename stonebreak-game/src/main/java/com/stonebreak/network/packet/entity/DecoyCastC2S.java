@@ -1,8 +1,8 @@
 package com.stonebreak.network.packet.entity;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
-import io.netty.buffer.ByteBuf;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 
 /**
  * Client → server: the sender cast Mirrored Deceit (issue #341). The SERVER spawns the
@@ -15,12 +15,12 @@ public record DecoyCastC2S() implements Packet {
 
     public static final PacketCodec<DecoyCastC2S> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, DecoyCastC2S p) {
+        public void encode(PacketBuffer out, DecoyCastC2S p) {
             // no payload
         }
 
         @Override
-        public DecoyCastC2S decode(ByteBuf in) {
+        public DecoyCastC2S decode(PacketBuffer in) {
             return new DecoyCastC2S();
         }
     };

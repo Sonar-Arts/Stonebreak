@@ -1,7 +1,7 @@
 package com.stonebreak.audio;
 
-import com.openmason.engine.audio.SoundEventCache;
-import com.openmason.engine.audio.SoundEvents;
+import com.openmason.engine.audio.AssetSounds;
+import com.openmason.engine.audio.SoundSystem;
 import com.stonebreak.format.sbo.SBOParseResult;
 import com.openmason.engine.format.sound.SoundData;
 import com.stonebreak.blocks.BlockType;
@@ -23,19 +23,21 @@ import com.stonebreak.rendering.sbo.SBOBlockBridge;
  *
  * <p>Resolution is lazy and cached per block type: the first trigger for a
  * block loads its samples into the engine sound system (deduped across blocks
- * that share a sample — see {@link SoundEvents}). Safe from any thread: the
+ * that share a sample). Safe from any thread: the
  * native mixer queues plays, so nothing is handed to the main thread.
  */
 public final class BlockSounds {
 
-    private static final SoundEventCache<BlockType> CACHE = new SoundEventCache<>(BlockSounds::resolve);
+    private static final String ASSET = "block/";
 
     private BlockSounds() {
     }
 
     /** Footstep for the local player: 2D, listener-relative. */
     public static void playStepLocal(BlockType block, float volumeScale) {
-        eventsFor(block).play2D(Game.getSoundSystem(), SoundData.EVENT_STEP, volumeScale);
+        SoundSystem sounds = Game.getSoundSystem();
+        if (sounds == null || block == null || block == BlockType.AIR) return;
+        sounds.playEvent(ASSET + block.name(), SoundData.EVENT_STEP, volumeScale, () -> soundsOf(block));
     }
 
     /** Footstep at a world position (feet): positional 3D. */
@@ -61,26 +63,23 @@ public final class BlockSounds {
     /** Any (possibly custom) event as positional 3D audio at a world position; unbound events no-op. */
     public static void playEventAt(BlockType block, String event,
                                    double x, double y, double z, float volumeScale) {
-        eventsFor(block).playAt(Game.getSoundSystem(), event, AudioSpace.x(x), AudioSpace.y(y), AudioSpace.z(z),
-            volumeScale);
+        SoundSystem sounds = Game.getSoundSystem();
+        if (sounds == null || block == null || block == BlockType.AIR) return;
+        sounds.playEventAt(ASSET + block.name(), event, AudioSpace.x(x), AudioSpace.y(y), AudioSpace.z(z), volumeScale,
+            () -> soundsOf(block));
     }
 
     /** Drop all cached resolutions (e.g. after the SBO bridge re-initializes). */
     public static void invalidate() {
-        CACHE.invalidate();
+        SoundSystem sounds = Game.getSoundSystem();
+        if (sounds != null) sounds.forgetAssets(ASSET);
     }
 
-    private static SoundEvents eventsFor(BlockType block) {
-        return block == null || block == BlockType.AIR ? SoundEvents.EMPTY : CACHE.get(block);
-    }
-
-    /** Null while the SBO bridge or audio is not up yet, so the miss is not cached. */
-    private static SoundEvents resolve(BlockType block) {
+    /** Null while the SBO bridge is not up yet: asked again at the next sound. */
+    private static AssetSounds soundsOf(BlockType block) {
         Renderer renderer = Game.getRenderer();
         SBOBlockBridge bridge = renderer != null ? renderer.getSBOBlockBridge() : null;
         SBOParseResult sbo = bridge != null ? bridge.getSBODefinition(block) : null;
-        if (sbo == null || Game.getSoundSystem() == null) return null;
-        return SoundEvents.resolve(Game.getSoundSystem(), sbo.getObjectId(), sbo.sounds(), sbo::soundBytesFor,
-                GameSoundLoader.RESOURCES);
+        return sbo == null ? null : new AssetSounds(sbo.getObjectId(), sbo.sounds(), sbo::soundBytesFor, GameSoundLoader.RESOURCES);
     }
 }

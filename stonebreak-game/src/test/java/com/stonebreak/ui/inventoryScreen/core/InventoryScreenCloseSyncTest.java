@@ -28,7 +28,7 @@ class InventoryScreenCloseSyncTest {
     void setUp() {
         inventory = new Inventory();
         InventorySlotManager slots = new InventorySlotManager(inventory);
-        input = new InventoryInputManager(null, inventory, slots);
+        input = new InventoryInputManager(inventory, slots);
         controller = new InventoryController(inventory, input);
         slots.actions.setCapture(sent::add);
     }

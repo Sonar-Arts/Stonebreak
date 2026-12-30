@@ -1,10 +1,9 @@
 package com.stonebreak.network.packet.world;
 
-import com.openmason.engine.net.protocol.ByteBufIO;
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 import com.stonebreak.network.packet.NetCoords;
-import io.netty.buffer.ByteBuf;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -27,17 +26,17 @@ public record BlockStateNamesS2C(int firstId, List<String> names) implements Pac
 
     public static final PacketCodec<BlockStateNamesS2C> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, BlockStateNamesS2C p) {
-            ByteBufIO.writeVarInt(out, p.firstId());
+        public void encode(PacketBuffer out, BlockStateNamesS2C p) {
+            out.writeVarInt(p.firstId());
             NetCoords.writeCount(out, p.names().size());
             for (String s : p.names()) {
-                ByteBufIO.writeString(out, s, MAX_NAME_CHARS);
+                out.writeString(s, MAX_NAME_CHARS);
             }
         }
 
         @Override
-        public BlockStateNamesS2C decode(ByteBuf in) {
-            int first = ByteBufIO.readVarInt(in);
+        public BlockStateNamesS2C decode(PacketBuffer in) {
+            int first = in.readVarInt();
             if (first < 1 || first > 0xFFFF) {
                 throw new IllegalArgumentException("Invalid block-state id: " + first);
             }
@@ -47,7 +46,7 @@ public record BlockStateNamesS2C(int firstId, List<String> names) implements Pac
             }
             List<String> names = new ArrayList<>(n);
             for (int i = 0; i < n; i++) {
-                names.add(ByteBufIO.readString(in, MAX_NAME_CHARS));
+                names.add(in.readString(MAX_NAME_CHARS));
             }
             return new BlockStateNamesS2C(first, names);
         }

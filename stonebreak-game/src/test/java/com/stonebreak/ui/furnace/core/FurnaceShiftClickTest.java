@@ -32,7 +32,7 @@ class FurnaceShiftClickTest {
         inventory = new Inventory();
         maxStack = new ItemStack(STONE, 1).getMaxStackSize();
         FurnaceController controller = new FurnaceController(null, null, null);
-        input = new FurnaceInputManager(null, inventory, controller);
+        input = new FurnaceInputManager(inventory, controller);
         controller.setInputManager(input);
         furnace = new FurnaceState(new BlockPos(0, 64, 0));
         controller.bind(furnace);

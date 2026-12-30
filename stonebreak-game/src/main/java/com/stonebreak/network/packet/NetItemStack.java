@@ -1,11 +1,10 @@
 package com.stonebreak.network.packet;
 
-import com.openmason.engine.net.protocol.ByteBufIO;
+import com.openmason.engine.net.PacketBuffer;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.items.Item;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;
-import io.netty.buffer.ByteBuf;
 
 /**
  * The ONE network form of an item stack (issue #342): item id, count and the stack's named
@@ -88,21 +87,21 @@ public record NetItemStack(int itemId, int count, String state) {
 
     // ─── Binary form (packets) ──────────────────────────────────────────────────
 
-    public static void write(ByteBuf out, NetItemStack s) {
+    public static void write(PacketBuffer out, NetItemStack s) {
         NetItemStack v = s != null ? s : EMPTY;
-        ByteBufIO.writeVarInt(out, Math.max(0, v.itemId()));
-        ByteBufIO.writeVarInt(out, Math.max(0, v.count()));
-        ByteBufIO.writeString(out, v.state(), MAX_STATE_CHARS);
+        out.writeVarInt(Math.max(0, v.itemId()));
+        out.writeVarInt(Math.max(0, v.count()));
+        out.writeString(v.state(), MAX_STATE_CHARS);
     }
 
     /** Reads a stack written by {@link #write}; negative fields or an oversized state fail the decode (IllegalArgumentException, like the other codecs). */
-    public static NetItemStack read(ByteBuf in) {
-        int itemId = ByteBufIO.readVarInt(in);
-        int count = ByteBufIO.readVarInt(in);
+    public static NetItemStack read(PacketBuffer in) {
+        int itemId = in.readVarInt();
+        int count = in.readVarInt();
         if (itemId < 0 || count < 0) {
             throw new IllegalArgumentException("Item stack out of range: id=" + itemId + " count=" + count);
         }
-        String state = ByteBufIO.readString(in, MAX_STATE_CHARS);
+        String state = in.readString(MAX_STATE_CHARS);
         return new NetItemStack(itemId, count, state);
     }
 

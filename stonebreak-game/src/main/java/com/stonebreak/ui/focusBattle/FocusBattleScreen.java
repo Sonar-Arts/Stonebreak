@@ -27,23 +27,23 @@ import org.joml.Matrix4fc;
 
 import java.util.List;
 
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_A;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_D;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_E;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_Q;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_S;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_SPACE;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_UP;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_W;
-import static org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LEFT;
-import static org.lwjgl.glfw.GLFW.GLFW_PRESS;
-import static org.lwjgl.glfw.GLFW.GLFW_REPEAT;
+import static com.openmason.engine.input.InputCodes.KEY_A;
+import static com.openmason.engine.input.InputCodes.KEY_D;
+import static com.openmason.engine.input.InputCodes.KEY_DOWN;
+import static com.openmason.engine.input.InputCodes.KEY_E;
+import static com.openmason.engine.input.InputCodes.KEY_ENTER;
+import static com.openmason.engine.input.InputCodes.KEY_ESCAPE;
+import static com.openmason.engine.input.InputCodes.KEY_KP_ENTER;
+import static com.openmason.engine.input.InputCodes.KEY_LEFT;
+import static com.openmason.engine.input.InputCodes.KEY_Q;
+import static com.openmason.engine.input.InputCodes.KEY_RIGHT;
+import static com.openmason.engine.input.InputCodes.KEY_S;
+import static com.openmason.engine.input.InputCodes.KEY_SPACE;
+import static com.openmason.engine.input.InputCodes.KEY_UP;
+import static com.openmason.engine.input.InputCodes.KEY_W;
+import static com.openmason.engine.input.InputCodes.MOUSE_BUTTON_LEFT;
+import static com.openmason.engine.input.InputCodes.PRESS;
+import static com.openmason.engine.input.InputCodes.REPEAT;
 
 /**
  * Focus battle HUD screen: owns the command-menu cursor and routes keyboard and pointer to the
@@ -301,7 +301,7 @@ public final class FocusBattleScreen {
      */
     public void documentPointer(boolean down, float x, float y, int windowWidth, int windowHeight, int button) {
         if (down) {
-            handleMouseClick(x, y, windowWidth, windowHeight, button, GLFW_PRESS);
+            handleMouseClick(x, y, windowWidth, windowHeight, button, PRESS);
         } else {
             handleMouseMove(x, y, windowWidth, windowHeight);
         }
@@ -313,10 +313,10 @@ public final class FocusBattleScreen {
     public boolean handleKeyInput(int key, int action, int mods) {
         if (view == null) return false;
         syncMenu();
-        boolean press = action == GLFW_PRESS;
-        if (!press && action != GLFW_REPEAT) return true;   // releases are swallowed, never routed
+        boolean press = action == PRESS;
+        if (!press && action != REPEAT) return true;   // releases are swallowed, never routed
 
-        if (key == GLFW_KEY_ESCAPE) {
+        if (key == KEY_ESCAPE) {
             if (press) handleEscape();
             return true;
         }
@@ -331,7 +331,7 @@ public final class FocusBattleScreen {
             ComboDirection direction = directionOf(key);
             if (press && direction != null && input != null) input.pressDirection(direction);
         } else if (prompt instanceof PromptView.Parry p && !p.canParry() && menuIsLive()
-                && key != GLFW_KEY_SPACE && key != GLFW_KEY_E) {
+                && key != KEY_SPACE && key != KEY_E) {
             handleMenuKey(key, press);
         } else if (prompt != null) {
             if (press && isConfirm(key) && input != null) input.pressConfirm();
@@ -351,7 +351,7 @@ public final class FocusBattleScreen {
         if (menu.targeting()) {
             // One target: directions have nowhere to go, and must not move the list underneath.
             if (press && isConfirm(key)) confirmTarget();
-            else if (press && key == GLFW_KEY_Q) menu.cancelTargeting();
+            else if (press && key == KEY_Q) menu.cancelTargeting();
             return;
         }
         if (direction != null) {
@@ -363,7 +363,7 @@ public final class FocusBattleScreen {
             }
         } else if (press && isConfirm(key)) {
             confirmSelection();
-        } else if (press && key == GLFW_KEY_Q) {
+        } else if (press && key == KEY_Q) {
             if (!menu.back() && host != null) host.openPauseMenu();
         }
     }
@@ -424,15 +424,15 @@ public final class FocusBattleScreen {
     }
 
     private static boolean isConfirm(int key) {
-        return key == GLFW_KEY_ENTER || key == GLFW_KEY_KP_ENTER || key == GLFW_KEY_SPACE || key == GLFW_KEY_E;
+        return key == KEY_ENTER || key == KEY_KP_ENTER || key == KEY_SPACE || key == KEY_E;
     }
 
     private static ComboDirection directionOf(int key) {
         return switch (key) {
-            case GLFW_KEY_W, GLFW_KEY_UP -> ComboDirection.UP;
-            case GLFW_KEY_S, GLFW_KEY_DOWN -> ComboDirection.DOWN;
-            case GLFW_KEY_A, GLFW_KEY_LEFT -> ComboDirection.LEFT;
-            case GLFW_KEY_D, GLFW_KEY_RIGHT -> ComboDirection.RIGHT;
+            case KEY_W, KEY_UP -> ComboDirection.UP;
+            case KEY_S, KEY_DOWN -> ComboDirection.DOWN;
+            case KEY_A, KEY_LEFT -> ComboDirection.LEFT;
+            case KEY_D, KEY_RIGHT -> ComboDirection.RIGHT;
             default -> null;
         };
     }
@@ -446,7 +446,7 @@ public final class FocusBattleScreen {
     public boolean handleMouseClick(double x, double y, int windowWidth, int windowHeight, int button, int action) {
         if (view == null) return false;
         syncMenu();
-        if (button != GLFW_MOUSE_BUTTON_LEFT || action != GLFW_PRESS) return true;
+        if (button != MOUSE_BUTTON_LEFT || action != PRESS) return true;
         float px = (float) x, py = (float) y;
 
         if (view.phase() == BattlePhase.INTRO) {

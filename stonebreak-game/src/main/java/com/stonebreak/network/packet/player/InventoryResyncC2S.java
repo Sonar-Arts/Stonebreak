@@ -1,8 +1,8 @@
 package com.stonebreak.network.packet.player;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
-import io.netty.buffer.ByteBuf;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 
 /**
  * Client → server: this client skipped an {@code InventorySyncS2C} because it was built before
@@ -19,12 +19,12 @@ public record InventoryResyncC2S() implements Packet {
 
     public static final PacketCodec<InventoryResyncC2S> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, InventoryResyncC2S p) {
+        public void encode(PacketBuffer out, InventoryResyncC2S p) {
             // no payload
         }
 
         @Override
-        public InventoryResyncC2S decode(ByteBuf in) {
+        public InventoryResyncC2S decode(PacketBuffer in) {
             return new InventoryResyncC2S();
         }
     };

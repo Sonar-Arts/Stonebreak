@@ -15,10 +15,10 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_A;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_SPACE;
+import static com.openmason.engine.input.InputCodes.KEY_A;
+import static com.openmason.engine.input.InputCodes.KEY_ENTER;
+import static com.openmason.engine.input.InputCodes.KEY_ESCAPE;
+import static com.openmason.engine.input.InputCodes.KEY_SPACE;
 
 /**
  * The shipped {@code screens/intro.omui}: it activates against the game's host (contract
@@ -112,10 +112,10 @@ class IntroDocumentTest {
         requireLua();
         try (DocumentStage stage = stage(blueFilm(), 1920, 1080)) {
             String skip = "stonebreak:screen.intro.skip";
-            assertEquals(List.of(), stage.key(GLFW_KEY_A));
-            assertEquals(List.of(skip), stage.key(GLFW_KEY_ESCAPE));
-            assertEquals(List.of(skip), stage.key(GLFW_KEY_SPACE));
-            assertEquals(List.of(skip), stage.key(GLFW_KEY_ENTER));
+            assertEquals(List.of(), stage.key(KEY_A));
+            assertEquals(List.of(skip), stage.key(KEY_ESCAPE));
+            assertEquals(List.of(skip), stage.key(KEY_SPACE));
+            assertEquals(List.of(skip), stage.key(KEY_ENTER));
             assertEquals(List.of(skip), stage.clickAt(300, 900), "a left press anywhere");
         }
     }

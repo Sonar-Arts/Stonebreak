@@ -1,11 +1,11 @@
 package com.stonebreak.network.packet.entity;
 
-import com.openmason.engine.net.protocol.Packet;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.replication.ReplicationPacket;
 import com.stonebreak.mobs.entities.EntityType;
 import com.stonebreak.mobs.entities.ai.MobBehaviorState;
 import com.stonebreak.mobs.sbe.MobStateMapping;
 import com.stonebreak.network.EntityStream;
-import com.openmason.engine.replication.ReplicationPacket;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;

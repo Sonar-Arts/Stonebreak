@@ -1,5 +1,8 @@
 package com.stonebreak.ui.runtime;
 
+import com.openmason.engine.platform.window.DisplayBackend;
+import com.openmason.engine.platform.window.Window;
+import com.openmason.engine.platform.window.WindowSpec;
 import com.openmason.engine.format.omui.OmuiArchive;
 import com.openmason.engine.format.omui.UiAnimationClip.LoopMode;
 import com.openmason.engine.format.omui.UiBytes;
@@ -60,9 +63,7 @@ import java.util.zip.ZipOutputStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
-import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL33C.*;
-import static org.lwjgl.system.MemoryUtil.NULL;
 
 /**
  * #328: sprites and nine-slices on the GPU Skia backend. Every other sprite gate (the #294
@@ -111,29 +112,18 @@ class SpriteGpuParityGlTest {
 
     private static final Path FAILURES = Path.of("target", "ui-fidelity", "sprite-gpu");
 
-    private static long window;
+    private static Window window;
     private static Typeface typeface;
 
     @BeforeAll
     static void openContext() throws Exception {
         assumeTrue(Boolean.getBoolean("stonebreak.ui.gl"), "needs a display: -Dstonebreak.ui.gl=true");
-        assertTrue(glfwInit(), "glfwInit");
-        glfwDefaultWindowHints();
-        glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
-        glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-        glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
-        glfwWindowHint(GLFW_STENCIL_BITS, 8);
-        window = glfwCreateWindow(WIN_W, WIN_H, "sprite-gpu-parity", NULL, NULL);
-        assertNotEquals(NULL, window, "hidden window");
-        glfwMakeContextCurrent(window);
-        GL.createCapabilities();
-        int[] fbw = new int[1];
-        int[] fbh = new int[1];
-        glfwGetFramebufferSize(window, fbw, fbh);
-        assumeTrue(fbw[0] == WIN_W && fbh[0] == WIN_H,
-            "the window framebuffer is " + fbw[0] + "x" + fbh[0] + ", not " + WIN_W + "x" + WIN_H + " (display scaling)");
+        DisplayBackend.initialize();
+        window = new Window(new WindowSpec("sprite-gpu-parity", WIN_W, WIN_H).forwardCompatible().hidden());
+        window.create();
+        
+        assumeTrue(window.width() == WIN_W && window.height() == WIN_H,
+            "the window framebuffer is " + window.width() + "x" + window.height() + ", not " + WIN_W + "x" + WIN_H + " (display scaling)");
         try (InputStream in = SpriteGpuParityGlTest.class.getResourceAsStream("/fonts/Minecraft.ttf")) {
             typeface = Typeface.makeFromData(in.readAllBytes());
         }
@@ -141,12 +131,12 @@ class SpriteGpuParityGlTest {
 
     @AfterAll
     static void closeContext() {
-        if (window != NULL) {
+        if (window != null) {
             MTextureRegistry.disposeAll();
             GL.setCapabilities(null);
-            glfwDestroyWindow(window);
-            glfwTerminate();
-            window = NULL;
+            window.destroy();
+            DisplayBackend.terminate();
+            window = null;
         }
     }
 

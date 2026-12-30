@@ -1,8 +1,8 @@
 package com.stonebreak.network.packet.world;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
-import io.netty.buffer.ByteBuf;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 
 /**
  * Server → client authoritative world-time sample. Sent non-droppably right after
@@ -21,14 +21,14 @@ public record TimeSyncS2C(long worldTimeTicks, float timeSpeed, boolean frozen) 
 
     public static final PacketCodec<TimeSyncS2C> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, TimeSyncS2C p) {
+        public void encode(PacketBuffer out, TimeSyncS2C p) {
             out.writeLong(p.worldTimeTicks());
             out.writeFloat(p.timeSpeed());
             out.writeBoolean(p.frozen());
         }
 
         @Override
-        public TimeSyncS2C decode(ByteBuf in) {
+        public TimeSyncS2C decode(PacketBuffer in) {
             return new TimeSyncS2C(in.readLong(), in.readFloat(), in.readBoolean());
         }
     };

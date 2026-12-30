@@ -1,5 +1,8 @@
 package com.stonebreak.rendering.gameWorld.shadow;
 
+import com.openmason.engine.platform.window.DisplayBackend;
+import com.openmason.engine.platform.window.Window;
+import com.openmason.engine.platform.window.WindowSpec;
 import com.openmason.engine.rendering.lighting.MasonLights;
 import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.openmason.engine.rendering.shaders.ShaderResourceLoader;
@@ -14,7 +17,6 @@ import org.lwjgl.opengl.GL;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
-import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL33.*;
 
 /**
@@ -39,7 +41,7 @@ class MultiLightShadowRenderTest {
     private static final int LAST_SLOT = PointLightGlsl.MAX_LIGHTS - 1;
     private static final int[] BOX_INDICES = {0,1,2, 0,2,3, 4,6,5, 4,7,6, 0,4,5, 0,5,1,
             3,2,6, 3,6,7, 0,3,7, 0,7,4, 1,5,6, 1,6,2};
-    private long window;
+    private Window window;
     private int vao, vbo, colorFbo, colorTexture;
     private ShaderProgram caster, receiver;
     private MasonLights.PointShadows shadows;
@@ -58,16 +60,10 @@ class MultiLightShadowRenderTest {
     @BeforeEach
     void createContextAndScene() {
         assumeTrue(Boolean.getBoolean("stonebreak.lighting.gl"));
-        assertTrue(glfwInit(), "GLFW display unavailable");
-        glfwDefaultWindowHints();
-        glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
-        glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-        window = glfwCreateWindow(16, 16, "Multiple light regression", 0, 0);
-        assertNotEquals(0, window);
-        glfwMakeContextCurrent(window);
-        GL.createCapabilities();
+        DisplayBackend.initialize();
+        window = new Window(new WindowSpec("Multiple light regression", 16, 16).forwardCompatible().hidden());
+        window.create();
+        
         caster = DepthShader.create();
         receiver = new ShaderProgram();
         receiver.createVertexShader("""
@@ -137,7 +133,7 @@ class MultiLightShadowRenderTest {
 
     @AfterEach
     void cleanup() {
-        if (window == 0) return;
+        if (window == null) return;
         if (indirect != null) indirect.close();
         if (shadows != null) shadows.close();
         if (block != null) block.close();
@@ -149,8 +145,8 @@ class MultiLightShadowRenderTest {
         glDeleteVertexArrays(vao);
         int error = glGetError();
         GL.setCapabilities(null);
-        glfwDestroyWindow(window);
-        glfwTerminate();
+        window.destroy();
+        DisplayBackend.terminate();
         assertEquals(GL_NO_ERROR, error);
     }
 

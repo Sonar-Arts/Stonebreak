@@ -1,7 +1,7 @@
 package com.stonebreak.network.server;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.server.ServerConnection;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.ServerConnection;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;
@@ -21,9 +21,9 @@ import com.stonebreak.network.server.handlers.ServerEntityHandler;
 import com.stonebreak.network.server.handlers.ServerPlayerHandler;
 import com.stonebreak.world.SnowLayerManager;
 import com.stonebreak.world.World;
-import org.mockito.Mockito;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.Mockito;
 
 import java.util.List;
 

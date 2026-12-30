@@ -4,30 +4,30 @@ import java.util.Arrays;
 
 import com.openmason.engine.input.ActionMap;
 
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_1;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_A;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_B;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_C;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_D;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_E;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_F;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_G;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_H;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_ALT;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_CONTROL;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SHIFT;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_Q;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_R;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_CONTROL;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_SHIFT;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_S;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_SPACE;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_T;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_V;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_W;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_X;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_Z;
+import static com.openmason.engine.input.InputCodes.KEY_1;
+import static com.openmason.engine.input.InputCodes.KEY_A;
+import static com.openmason.engine.input.InputCodes.KEY_B;
+import static com.openmason.engine.input.InputCodes.KEY_C;
+import static com.openmason.engine.input.InputCodes.KEY_D;
+import static com.openmason.engine.input.InputCodes.KEY_E;
+import static com.openmason.engine.input.InputCodes.KEY_ESCAPE;
+import static com.openmason.engine.input.InputCodes.KEY_F;
+import static com.openmason.engine.input.InputCodes.KEY_G;
+import static com.openmason.engine.input.InputCodes.KEY_H;
+import static com.openmason.engine.input.InputCodes.KEY_LEFT_ALT;
+import static com.openmason.engine.input.InputCodes.KEY_LEFT_CONTROL;
+import static com.openmason.engine.input.InputCodes.KEY_LEFT_SHIFT;
+import static com.openmason.engine.input.InputCodes.KEY_Q;
+import static com.openmason.engine.input.InputCodes.KEY_R;
+import static com.openmason.engine.input.InputCodes.KEY_RIGHT_CONTROL;
+import static com.openmason.engine.input.InputCodes.KEY_RIGHT_SHIFT;
+import static com.openmason.engine.input.InputCodes.KEY_S;
+import static com.openmason.engine.input.InputCodes.KEY_SPACE;
+import static com.openmason.engine.input.InputCodes.KEY_T;
+import static com.openmason.engine.input.InputCodes.KEY_V;
+import static com.openmason.engine.input.InputCodes.KEY_W;
+import static com.openmason.engine.input.InputCodes.KEY_X;
+import static com.openmason.engine.input.InputCodes.KEY_Z;
 
 /**
  * Stonebreak's polled gameplay actions (#96): the game declares the action set and its default keys,
@@ -37,44 +37,44 @@ import static org.lwjgl.glfw.GLFW.GLFW_KEY_Z;
  */
 public enum GameplayAction {
 
-    MOVE_FORWARD("move.forward", GLFW_KEY_W),
-    MOVE_BACK("move.back", GLFW_KEY_S),
-    MOVE_LEFT("move.left", GLFW_KEY_A),
-    MOVE_RIGHT("move.right", GLFW_KEY_D),
-    JUMP("move.jump", GLFW_KEY_SPACE),
+    MOVE_FORWARD("move.forward", KEY_W),
+    MOVE_BACK("move.back", KEY_S),
+    MOVE_LEFT("move.left", KEY_A),
+    MOVE_RIGHT("move.right", KEY_D),
+    JUMP("move.jump", KEY_SPACE),
     /** Sprint on the ground, faster flight; also gets out of a seat. */
-    SPRINT("move.sprint", GLFW_KEY_LEFT_SHIFT, GLFW_KEY_RIGHT_SHIFT),
+    SPRINT("move.sprint", KEY_LEFT_SHIFT, KEY_RIGHT_SHIFT),
     /** Crouch, flight descent, and the stealth toggle (on its press). */
-    CROUCH("move.crouch", GLFW_KEY_LEFT_CONTROL, GLFW_KEY_RIGHT_CONTROL),
-    DODGE("combat.dodge", GLFW_KEY_LEFT_ALT),
+    CROUCH("move.crouch", KEY_LEFT_CONTROL, KEY_RIGHT_CONTROL),
+    DODGE("combat.dodge", KEY_LEFT_ALT),
     /** Rampage / Snare / Mirrored Deceit / Shadow Step, by class. */
-    ABILITY_PRIMARY("combat.ability.primary", GLFW_KEY_R),
+    ABILITY_PRIMARY("combat.ability.primary", KEY_R),
     /** Skull Crusher / Culling Shot / Fracture / Caltrop Scatter, by class. */
-    ABILITY_SECONDARY("combat.ability.secondary", GLFW_KEY_F),
+    ABILITY_SECONDARY("combat.ability.secondary", KEY_F),
     /** Arcanist: cast spell slot 1-4. */
-    SPELL_SLOT_1("combat.spell.1", GLFW_KEY_Z),
-    SPELL_SLOT_2("combat.spell.2", GLFW_KEY_X),
-    SPELL_SLOT_3("combat.spell.3", GLFW_KEY_V),
-    SPELL_SLOT_4("combat.spell.4", GLFW_KEY_C),
+    SPELL_SLOT_1("combat.spell.1", KEY_Z),
+    SPELL_SLOT_2("combat.spell.2", KEY_X),
+    SPELL_SLOT_3("combat.spell.3", KEY_V),
+    SPELL_SLOT_4("combat.spell.4", KEY_C),
     /** Arcanist: cast the chosen cantrip (mana only, never runes). */
-    CAST_CANTRIP("combat.cantrip", GLFW_KEY_G),
+    CAST_CANTRIP("combat.cantrip", KEY_G),
     /** Arcanist: open the Runes screen (spellings, cantrip, rest). */
-    RUNE_POUCH("ui.runes", GLFW_KEY_H),
+    RUNE_POUCH("ui.runes", KEY_H),
     /** Close the topmost surface, else toggle the pause menu. */
-    PAUSE("ui.pause", GLFW_KEY_ESCAPE),
-    INVENTORY("ui.inventory", GLFW_KEY_E),
-    CHARACTER("ui.character", GLFW_KEY_B),
-    CHAT("ui.chat", GLFW_KEY_T),
-    DROP_ITEM("item.drop", GLFW_KEY_Q),
-    HOTBAR_1("hotbar.1", GLFW_KEY_1),
-    HOTBAR_2("hotbar.2", GLFW_KEY_1 + 1),
-    HOTBAR_3("hotbar.3", GLFW_KEY_1 + 2),
-    HOTBAR_4("hotbar.4", GLFW_KEY_1 + 3),
-    HOTBAR_5("hotbar.5", GLFW_KEY_1 + 4),
-    HOTBAR_6("hotbar.6", GLFW_KEY_1 + 5),
-    HOTBAR_7("hotbar.7", GLFW_KEY_1 + 6),
-    HOTBAR_8("hotbar.8", GLFW_KEY_1 + 7),
-    HOTBAR_9("hotbar.9", GLFW_KEY_1 + 8);
+    PAUSE("ui.pause", KEY_ESCAPE),
+    INVENTORY("ui.inventory", KEY_E),
+    CHARACTER("ui.character", KEY_B),
+    CHAT("ui.chat", KEY_T),
+    DROP_ITEM("item.drop", KEY_Q),
+    HOTBAR_1("hotbar.1", KEY_1),
+    HOTBAR_2("hotbar.2", KEY_1 + 1),
+    HOTBAR_3("hotbar.3", KEY_1 + 2),
+    HOTBAR_4("hotbar.4", KEY_1 + 3),
+    HOTBAR_5("hotbar.5", KEY_1 + 4),
+    HOTBAR_6("hotbar.6", KEY_1 + 5),
+    HOTBAR_7("hotbar.7", KEY_1 + 6),
+    HOTBAR_8("hotbar.8", KEY_1 + 7),
+    HOTBAR_9("hotbar.9", KEY_1 + 8);
 
     /** Every action, by its wire id. */
     public static final ActionMap.ActionSet<GameplayAction> ACTIONS =
@@ -108,7 +108,7 @@ public enum GameplayAction {
     /** The default key as a short label ("Z"), for HUD hints; the id for keys without one. */
     public String defaultKeyName() {
         int key = defaultKeys.length == 0 ? -1 : defaultKeys[0];
-        if ((key >= GLFW_KEY_A && key <= GLFW_KEY_Z) || (key >= GLFW_KEY_1 - 1 && key <= GLFW_KEY_1 + 8)) {
+        if ((key >= KEY_A && key <= KEY_Z) || (key >= KEY_1 - 1 && key <= KEY_1 + 8)) {
             return String.valueOf((char) key);
         }
         return id;

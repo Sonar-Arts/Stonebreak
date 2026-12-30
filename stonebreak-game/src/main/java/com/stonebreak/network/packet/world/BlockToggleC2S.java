@@ -1,10 +1,9 @@
 package com.stonebreak.network.packet.world;
 
-import com.openmason.engine.net.protocol.ByteBufIO;
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 import com.stonebreak.network.packet.SequencedIntent;
-import io.netty.buffer.ByteBuf;
 
 /**
  * Client → server: intent to toggle an interactable block's state at a
@@ -24,16 +23,16 @@ public record BlockToggleC2S(int x, int y, int z, int seq) implements Packet, Se
 
     public static final PacketCodec<BlockToggleC2S> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, BlockToggleC2S p) {
+        public void encode(PacketBuffer out, BlockToggleC2S p) {
             out.writeInt(p.x());
             out.writeInt(p.y());
             out.writeInt(p.z());
-            ByteBufIO.writeVarInt(out, p.seq());
+            out.writeVarInt(p.seq());
         }
 
         @Override
-        public BlockToggleC2S decode(ByteBuf in) {
-            return new BlockToggleC2S(in.readInt(), in.readInt(), in.readInt(), ByteBufIO.readVarInt(in));
+        public BlockToggleC2S decode(PacketBuffer in) {
+            return new BlockToggleC2S(in.readInt(), in.readInt(), in.readInt(), in.readVarInt());
         }
     };
 }

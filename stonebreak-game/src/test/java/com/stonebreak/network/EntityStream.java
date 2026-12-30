@@ -1,6 +1,6 @@
 package com.stonebreak.network;
 
-import com.openmason.engine.net.protocol.Packet;
+import com.openmason.engine.net.Packet;
 import com.openmason.engine.replication.ReplicationClient;
 import com.openmason.engine.replication.ReplicationPacket;
 import com.openmason.engine.replication.ReplicationServer;

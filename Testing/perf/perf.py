@@ -28,7 +28,7 @@ ROOT = HERE.parent.parent
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "stonebreak" / "perf"
 SEED = 640231
 BUSY_CORES = 2.0  # more than this used by other programs is reported beside the result
-NATIVES = "org.lwjgl.natives,org.lwjgl.opengl.natives,org.lwjgl.glfw.natives,org.lwjgl.stb.natives"
+NATIVES = "org.lwjgl.natives,org.lwjgl.opengl.natives,org.lwjgl.stb.natives"
 
 
 def die(text):
@@ -211,7 +211,7 @@ def measure(scene_name, changes, tag, opt):
         props["worldgen.path"] = worldgen
     cmd = [str(jdk() / "bin/java"), "-XX:+UseZGC", "-Xms2g", "-Xmx8g", "-XX:SoftMaxHeapSize=3g",
            "-XX:+UnlockDiagnosticVMOptions", "-XX:-ReduceAllocationMerges",
-           "--enable-native-access=ALL-UNNAMED,openmason.engine.core,openmason.engine.ui,openmason.engine.voxel",
+           "--enable-native-access=ALL-UNNAMED,openmason.engine.core,openmason.engine.ui,openmason.engine.voxel,openmason.engine.platform",
            "--add-exports=java.base/sun.nio.ch=ALL-UNNAMED", "--add-exports=java.base/sun.security.util=ALL-UNNAMED",
            *([f"-XX:StartFlightRecording=filename={base.with_suffix('.jfr')},settings=none,"
               "+jdk.CPUTimeSample#enabled=true,+jdk.CPUTimeSample#throttle=1ms,+jdk.CPUTimeSample#stackTrace=true"]

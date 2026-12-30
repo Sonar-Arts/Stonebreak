@@ -20,11 +20,11 @@ import com.stonebreak.network.MultiplayerSession;
 import com.stonebreak.network.packet.entity.ProjectileSpawnC2S;
 import com.stonebreak.player.Player;
 
-import static org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LEFT;
-import static org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_MIDDLE;
-import static org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_RIGHT;
-import static org.lwjgl.glfw.GLFW.GLFW_PRESS;
-import static org.lwjgl.glfw.GLFW.GLFW_RELEASE;
+import static com.openmason.engine.input.InputCodes.MOUSE_BUTTON_LEFT;
+import static com.openmason.engine.input.InputCodes.MOUSE_BUTTON_MIDDLE;
+import static com.openmason.engine.input.InputCodes.MOUSE_BUTTON_RIGHT;
+import static com.openmason.engine.input.InputCodes.PRESS;
+import static com.openmason.engine.input.InputCodes.RELEASE;
 
 /**
  * World interaction clicks while PLAYING: left-click attack, right-click item
@@ -45,19 +45,19 @@ final class WorldMouseHandler {
             return;
         }
 
-        if (action == GLFW_PRESS) {
+        if (action == PRESS) {
             if (player.getConstrained().refuses(player)) {
                 return; // held in talons: no swing, no use, no sorting
             }
-            if (button == GLFW_MOUSE_BUTTON_LEFT) {
+            if (button == MOUSE_BUTTON_LEFT) {
                 handleAttack(player);
-            } else if (button == GLFW_MOUSE_BUTTON_RIGHT) {
+            } else if (button == MOUSE_BUTTON_RIGHT) {
                 handleUse(player);
-            } else if (button == GLFW_MOUSE_BUTTON_MIDDLE) {
+            } else if (button == MOUSE_BUTTON_MIDDLE) {
                 // Inventory Tweaks-style: sort the inventory anywhere, even mid-world.
                 player.getInventory().sortInventory();
             }
-        } else if (action == GLFW_RELEASE && button == GLFW_MOUSE_BUTTON_RIGHT) {
+        } else if (action == RELEASE && button == MOUSE_BUTTON_RIGHT) {
             handleBowRelease(player);
         }
     }

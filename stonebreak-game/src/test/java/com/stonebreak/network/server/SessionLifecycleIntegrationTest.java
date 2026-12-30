@@ -1,7 +1,7 @@
 package com.stonebreak.network.server;
 
 import com.stonebreak.network.ProtocolVersion;
-import com.openmason.engine.net.protocol.codec.WireCompression;
+import com.openmason.engine.net.PacketBuffer;
 import com.stonebreak.network.packet.handshake.HandshakeC2S;
 import com.stonebreak.network.packet.handshake.KeepAliveC2S;
 import com.stonebreak.network.packet.handshake.KickS2C;
@@ -100,7 +100,7 @@ class SessionLifecycleIntegrationTest {
 
         try (ServerHarness again = ServerHarness.boot(home, "quit-347");
              HarnessClient back = HarnessClient.connect(again)) {
-            back.send(new HandshakeC2S(ProtocolVersion.CURRENT, "Ann", "", WireCompression.localDecodeMask()));
+            back.send(new HandshakeC2S(ProtocolVersion.CURRENT, "Ann", "", PacketBuffer.blobMethods()));
             assertTrue(back.await(WelcomeS2C.class, HarnessClient.PROMPT).isPresent());
             assertTrue(back.received(NeedsCharacterCreationS2C.class).isEmpty(),
                     "the saved character came back — no new one was asked for");

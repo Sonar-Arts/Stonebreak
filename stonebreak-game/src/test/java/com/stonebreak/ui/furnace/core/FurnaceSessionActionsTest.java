@@ -52,7 +52,7 @@ class FurnaceSessionActionsTest {
             new ItemStack(BlockType.STONE, 1)));
         inventory = emptyInventory();
         controller = new FurnaceController(null, null, smelting);
-        input = new FurnaceInputManager(null, inventory, controller);
+        input = new FurnaceInputManager(inventory, controller);
         controller.setInputManager(input);
         controller.setFurnaceAt(p -> true);
         furnace = new FurnaceState(new BlockPos(0, 64, 0));

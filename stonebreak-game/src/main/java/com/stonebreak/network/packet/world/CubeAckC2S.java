@@ -1,8 +1,8 @@
 package com.stonebreak.network.packet.world;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
-import io.netty.buffer.ByteBuf;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 
 /**
  * Client → server cube flow control (cubic voxel runtime, #447; successor of the column {@code ChunkAckC2S},
@@ -19,14 +19,14 @@ public record CubeAckC2S(int processedCubes, int processedKiB, float desiredCube
 
     public static final PacketCodec<CubeAckC2S> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, CubeAckC2S p) {
+        public void encode(PacketBuffer out, CubeAckC2S p) {
             out.writeInt(p.processedCubes());
             out.writeInt(p.processedKiB());
             out.writeFloat(p.desiredCubesPerTick());
         }
 
         @Override
-        public CubeAckC2S decode(ByteBuf in) {
+        public CubeAckC2S decode(PacketBuffer in) {
             int cubes = in.readInt();
             int kib = in.readInt();
             float desired = in.readFloat();

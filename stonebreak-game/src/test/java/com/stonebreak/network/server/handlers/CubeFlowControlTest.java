@@ -1,6 +1,6 @@
 package com.stonebreak.network.server.handlers;
 
-import com.openmason.engine.net.server.ServerConnection;
+import com.openmason.engine.net.ServerConnection;
 import com.openmason.engine.voxel.world.CubePos;
 import com.stonebreak.network.server.PlayerCubeView;
 import com.stonebreak.network.server.ServerPlayer;

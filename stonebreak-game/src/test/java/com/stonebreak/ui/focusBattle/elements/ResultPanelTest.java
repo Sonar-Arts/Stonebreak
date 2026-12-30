@@ -27,17 +27,17 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_A;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_D;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_SPACE;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_UP;
-import static org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LEFT;
-import static org.lwjgl.glfw.GLFW.GLFW_PRESS;
+import static com.openmason.engine.input.InputCodes.KEY_A;
+import static com.openmason.engine.input.InputCodes.KEY_D;
+import static com.openmason.engine.input.InputCodes.KEY_DOWN;
+import static com.openmason.engine.input.InputCodes.KEY_ENTER;
+import static com.openmason.engine.input.InputCodes.KEY_ESCAPE;
+import static com.openmason.engine.input.InputCodes.KEY_LEFT;
+import static com.openmason.engine.input.InputCodes.KEY_RIGHT;
+import static com.openmason.engine.input.InputCodes.KEY_SPACE;
+import static com.openmason.engine.input.InputCodes.KEY_UP;
+import static com.openmason.engine.input.InputCodes.MOUSE_BUTTON_LEFT;
+import static com.openmason.engine.input.InputCodes.PRESS;
 
 /** E16: the result panel's delay, rise and count-up, its buttons, and the screen's RESULT input. */
 class ResultPanelTest {
@@ -105,7 +105,7 @@ class ResultPanelTest {
     }
 
     private boolean press(int key) {
-        return screen.handleKeyInput(key, GLFW_PRESS, 0);
+        return screen.handleKeyInput(key, PRESS, 0);
     }
 
     // ── timing ───────────────────────────────────────────────────────────────
@@ -188,16 +188,16 @@ class ResultPanelTest {
     void inputIsSwallowedUntilThePanelIsUpButEscapeStillPauses() {
         end(BattleOutcome.VICTORY);
         run(1f);
-        assertTrue(press(GLFW_KEY_ENTER), "consumed");
-        assertTrue(press(GLFW_KEY_RIGHT));
-        assertTrue(screen.handleMouseClick(W / 2.0, H / 2.0, W, H, GLFW_MOUSE_BUTTON_LEFT, GLFW_PRESS));
+        assertTrue(press(KEY_ENTER), "consumed");
+        assertTrue(press(KEY_RIGHT));
+        assertTrue(screen.handleMouseClick(W / 2.0, H / 2.0, W, H, MOUSE_BUTTON_LEFT, PRESS));
         float[] retry = ResultPanel.buttonRect(0, W, H, uiScale());
-        screen.handleMouseClick(retry[0] + 5, retry[1] + 5, W, H, GLFW_MOUSE_BUTTON_LEFT, GLFW_PRESS);
+        screen.handleMouseClick(retry[0] + 5, retry[1] + 5, W, H, MOUSE_BUTTON_LEFT, PRESS);
         assertTrue(host.calls.isEmpty(), "a confirm mashed at the killing blow must not pick Retry");
         assertTrue(input.calls.isEmpty(), "and nothing reaches the model");
         assertEquals(0, screen.resultPanel().focusedIndex());
 
-        press(GLFW_KEY_ESCAPE);
+        press(KEY_ESCAPE);
         assertEquals(List.of("openPauseMenu"), host.calls);
     }
 
@@ -205,15 +205,15 @@ class ResultPanelTest {
     void retryIsTheDefaultAndConfirmActivatesTheFocusedButton() {
         endAndRaise(BattleOutcome.VICTORY);
         assertEquals(ResultPanel.Button.RETRY, screen.resultPanel().focusedButton());
-        press(GLFW_KEY_SPACE);
+        press(KEY_SPACE);
         assertEquals(List.of("retry"), host.calls);
 
-        press(GLFW_KEY_RIGHT);
+        press(KEY_RIGHT);
         assertEquals(ResultPanel.Button.EXPLORE_ARENA, screen.resultPanel().focusedButton());
-        press(GLFW_KEY_ENTER);
-        press(GLFW_KEY_DOWN);
+        press(KEY_ENTER);
+        press(KEY_DOWN);
         assertEquals(ResultPanel.Button.RETURN_TO_WORLD, screen.resultPanel().focusedButton());
-        press(GLFW_KEY_ENTER);
+        press(KEY_ENTER);
         assertEquals(List.of("retry", "exploreArena", "returnToWorld"), host.calls);
         assertTrue(input.calls.isEmpty(), "the result panel never talks to the model");
     }
@@ -222,16 +222,16 @@ class ResultPanelTest {
     void focusMovesWithAnyDirectionAndWraps() {
         endAndRaise(BattleOutcome.DEFEAT);
         ResultPanel panel = screen.resultPanel();
-        press(GLFW_KEY_LEFT);
+        press(KEY_LEFT);
         assertEquals(2, panel.focusedIndex(), "left from Retry wraps to Return to world");
-        press(GLFW_KEY_D);
+        press(KEY_D);
         assertEquals(0, panel.focusedIndex());
-        press(GLFW_KEY_UP);
+        press(KEY_UP);
         assertEquals(2, panel.focusedIndex());
-        press(GLFW_KEY_A);
+        press(KEY_A);
         assertEquals(1, panel.focusedIndex());
-        press(GLFW_KEY_DOWN);
-        press(GLFW_KEY_DOWN);
+        press(KEY_DOWN);
+        press(KEY_DOWN);
         assertEquals(0, panel.focusedIndex());
         assertTrue(host.calls.isEmpty(), "moving is not activating");
     }
@@ -257,7 +257,7 @@ class ResultPanelTest {
                 assertEquals(i, screen.resultPanel().focusedIndex(), where + " hover");
                 assertTrue(host.calls.isEmpty());
                 screen.handleMouseClick(r[0] + r[2] / 2f, r[1] + r[3] / 2f, win[0], win[1],
-                        GLFW_MOUSE_BUTTON_LEFT, GLFW_PRESS);
+                        MOUSE_BUTTON_LEFT, PRESS);
                 assertEquals(List.of(expected[i]), host.calls, where + " click");
             }
             // Buttons never overlap, and a click between or outside them does nothing.
@@ -288,7 +288,7 @@ class ResultPanelTest {
         next.phase = BattlePhase.INTRO;
         host.onRetry = () -> screen.bind(next, input, FakeBattleView.crucibleLayout(), host);
         endAndRaise(BattleOutcome.DEFEAT);
-        press(GLFW_KEY_ENTER);
+        press(KEY_ENTER);
 
         assertEquals(List.of("retry"), host.calls);
         assertFalse(screen.resultPanel().ended(), "the panel is gone");
@@ -304,7 +304,7 @@ class ResultPanelTest {
         assertTrue(screen.encounterTransition().active(), "and the encounter transition plays again");
         assertEquals(1f, screen.encounterTransition().flashAlpha(), 1e-6f);
 
-        press(GLFW_KEY_ENTER);
+        press(KEY_ENTER);
         assertEquals(List.of("retry", "skipIntro"), host.calls, "input is the new battle's from the same press on");
     }
 

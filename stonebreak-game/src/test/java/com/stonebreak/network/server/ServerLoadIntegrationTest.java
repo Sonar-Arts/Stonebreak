@@ -62,7 +62,7 @@ class ServerLoadIntegrationTest {
                 ServerHarness.limits(5_000, cap), IntegratedServer.INBOUND_SILENCE_TIMEOUT_NS,
                 IntegratedServer.KEEPALIVE_INTERVAL_TICKS);
              HarnessClient stuck = HarnessClient.join(server, "Stuck")) {
-            stuck.net().connection().channel().config().setAutoRead(false); // stops reading, keeps the socket
+            stuck.stopReading(); // stops reading, keeps the socket
             ServerPlayer sp = server.player("Stuck");
             String line = "x".repeat(200);
 

@@ -21,8 +21,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_TAB;
+import static com.openmason.engine.input.InputCodes.KEY_ENTER;
+import static com.openmason.engine.input.InputCodes.KEY_TAB;
 
 /**
  * The terrain mapper document's pointer (#301) runs the screen's mouse rules: view modes, field focus, a map
@@ -213,7 +213,7 @@ class TerrainMapperDocumentInteractionTest {
         TerrainMapperFixtures.prepare(screen.getStateManager(), "default");
         try (DocumentStage stage = DocumentTerrainMapperCapture.stage(shipped, screen, 1920, 1080, 1f, 0.1)) {
             click(stage, screen.getStateManager(), "name");
-            for (int key : new int[]{GLFW_KEY_TAB, GLFW_KEY_ENTER}) {
+            for (int key : new int[]{KEY_TAB, KEY_ENTER}) {
                 assertFalse(stage.view.input().keyDown(key, 0, false), "key " + key + " falls through");
                 stage.view.input().keyUp(key, 0);
             }

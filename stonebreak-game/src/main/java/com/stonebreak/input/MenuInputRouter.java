@@ -1,12 +1,10 @@
 package com.stonebreak.input;
 
-import java.nio.DoubleBuffer;
 import java.util.function.Consumer;
-
-import org.lwjgl.system.MemoryStack;
 
 import com.stonebreak.core.Game;
 import com.stonebreak.core.GameState;
+import com.openmason.engine.input.InputCodes;
 import com.openmason.engine.platform.window.Window;
 import com.stonebreak.player.Player;
 import com.stonebreak.ui.runtime.GameUiInput;
@@ -114,9 +112,6 @@ public final class MenuInputRouter {
         double x = window.toUiX(rawX);
         double y = window.toUiY(rawY);
 
-        if (inputHandler != null) {
-            inputHandler.updateMousePosition((float) x, (float) y);
-        }
         GameUiInput.get().onMouseMove(x, y, cursorCaptured(game));
     }
 
@@ -185,19 +180,19 @@ public final class MenuInputRouter {
      */
     private boolean routeBattleKey(Game game, int key, int action, int mods) {
         if (key >= 0) {
-            if (action == org.lwjgl.glfw.GLFW.GLFW_PRESS) {
+            if (action == InputCodes.PRESS) {
                 battleKeysDown.set(key);
             } else if (!battleKeysDown.get(key)) {
                 return true;
-            } else if (action == org.lwjgl.glfw.GLFW.GLFW_RELEASE) {
+            } else if (action == InputCodes.RELEASE) {
                 battleKeysDown.clear(key);
             }
         }
         com.stonebreak.ui.focusBattle.FocusBattleScreen screen = game.getFocusBattleScreen();
         boolean handled = screen != null && com.stonebreak.battle.stage.FocusBattle.guardHudInput("hud key",
                 () -> screen.handleKeyInput(key, action, mods));
-        if (!handled && key == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE
-                && action == org.lwjgl.glfw.GLFW.GLFW_PRESS) {
+        if (!handled && key == InputCodes.KEY_ESCAPE
+                && action == InputCodes.PRESS) {
             com.stonebreak.battle.stage.FocusBattle.requestPauseMenu();
         }
         return true;
@@ -212,31 +207,29 @@ public final class MenuInputRouter {
     }
 
     private boolean withUiCursor(CursorConsumer consumer) {
-        try (MemoryStack stack = MemoryStack.stackPush()) {
-            DoubleBuffer x = stack.mallocDouble(1);
-            DoubleBuffer y = stack.mallocDouble(1);
-            window.uiCursorPos(x, y);
-            return consumer.accept(x.get(0), y.get(0));
-        }
+        return consumer.accept(window.cursorUiX(), window.cursorUiY());
     }
 
-    /** Modifier bits held right now; GLFW's scroll callback carries none. */
+    /** Modifier bits held right now; a scroll event carries none. */
     private int heldMods() {
-        long h = window.handle();
         int mods = 0;
-        if (PolledKeys.physicallyDown(h, org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SHIFT)
-                || PolledKeys.physicallyDown(h, org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_SHIFT)) {
-            mods |= org.lwjgl.glfw.GLFW.GLFW_MOD_SHIFT;
+        if (isHeld(InputCodes.KEY_LEFT_SHIFT)
+                || isHeld(InputCodes.KEY_RIGHT_SHIFT)) {
+            mods |= InputCodes.MOD_SHIFT;
         }
-        if (PolledKeys.physicallyDown(h, org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_CONTROL)
-                || PolledKeys.physicallyDown(h, org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_CONTROL)) {
-            mods |= org.lwjgl.glfw.GLFW.GLFW_MOD_CONTROL;
+        if (isHeld(InputCodes.KEY_LEFT_CONTROL)
+                || isHeld(InputCodes.KEY_RIGHT_CONTROL)) {
+            mods |= InputCodes.MOD_CONTROL;
         }
-        if (PolledKeys.physicallyDown(h, org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_ALT)
-                || PolledKeys.physicallyDown(h, org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_ALT)) {
-            mods |= org.lwjgl.glfw.GLFW.GLFW_MOD_ALT;
+        if (isHeld(InputCodes.KEY_LEFT_ALT)
+                || isHeld(InputCodes.KEY_RIGHT_ALT)) {
+            mods |= InputCodes.MOD_ALT;
         }
         return mods;
+    }
+
+    private boolean isHeld(int key) {
+        return window.keys().get(java.lang.foreign.ValueLayout.JAVA_BYTE, key) != 0;
     }
 
     private static boolean cursorCaptured(Game game) {

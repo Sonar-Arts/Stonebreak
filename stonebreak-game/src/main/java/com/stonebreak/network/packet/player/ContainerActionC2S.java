@@ -1,9 +1,8 @@
 package com.stonebreak.network.packet.player;
 
-import com.openmason.engine.net.protocol.ByteBufIO;
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
-import io.netty.buffer.ByteBuf;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 
 /**
  * Client → server: one atomic slot action on a container screen (furnace, chest
@@ -91,7 +90,7 @@ public record ContainerActionC2S(int x, int y, int z,
 
     public static final PacketCodec<ContainerActionC2S> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, ContainerActionC2S p) {
+        public void encode(PacketBuffer out, ContainerActionC2S p) {
             out.writeInt(p.x());
             out.writeInt(p.y());
             out.writeInt(p.z());
@@ -103,14 +102,14 @@ public record ContainerActionC2S(int x, int y, int z,
             out.writeByte(p.action());
             out.writeShort(p.count());
             out.writeBoolean(p.shift());
-            ByteBufIO.writeVarInt(out, p.seq());
+            out.writeVarInt(p.seq());
         }
 
         @Override
-        public ContainerActionC2S decode(ByteBuf in) {
+        public ContainerActionC2S decode(PacketBuffer in) {
             return new ContainerActionC2S(in.readInt(), in.readInt(), in.readInt(),
                 in.readByte(), in.readByte(), in.readByte(), in.readByte(), in.readByte(),
-                in.readByte(), in.readShort(), in.readBoolean(), ByteBufIO.readVarInt(in));
+                in.readByte(), in.readShort(), in.readBoolean(), in.readVarInt());
         }
     };
 }

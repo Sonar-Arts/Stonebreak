@@ -1,8 +1,8 @@
 package com.stonebreak.network.packet.player;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
-import io.netty.buffer.ByteBuf;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 
 /**
  * Server → every client: a player lay down in a bed, or got up (protocol 36). The server owns who is asleep
@@ -15,7 +15,7 @@ public record PlayerSleepS2C(int playerId, boolean sleeping, int bedX, int bedY,
 
     public static final PacketCodec<PlayerSleepS2C> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, PlayerSleepS2C p) {
+        public void encode(PacketBuffer out, PlayerSleepS2C p) {
             out.writeInt(p.playerId());
             out.writeBoolean(p.sleeping());
             out.writeInt(p.bedX());
@@ -25,7 +25,7 @@ public record PlayerSleepS2C(int playerId, boolean sleeping, int bedX, int bedY,
         }
 
         @Override
-        public PlayerSleepS2C decode(ByteBuf in) {
+        public PlayerSleepS2C decode(PacketBuffer in) {
             return new PlayerSleepS2C(in.readInt(), in.readBoolean(), in.readInt(), in.readInt(), in.readInt(),
                     in.readFloat());
         }

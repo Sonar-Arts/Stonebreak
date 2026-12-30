@@ -1,8 +1,8 @@
 package com.stonebreak.network.packet.entity;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
-import io.netty.buffer.ByteBuf;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 
 /**
  * Client → server: an ability knocked back a replicated entity it just hit (e.g. Rampage's T3
@@ -17,7 +17,7 @@ public record EntityKnockbackC2S(int targetNetworkId, float dirX, float dirZ,
 
     public static final PacketCodec<EntityKnockbackC2S> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, EntityKnockbackC2S p) {
+        public void encode(PacketBuffer out, EntityKnockbackC2S p) {
             out.writeInt(p.targetNetworkId());
             out.writeFloat(p.dirX());
             out.writeFloat(p.dirZ());
@@ -26,7 +26,7 @@ public record EntityKnockbackC2S(int targetNetworkId, float dirX, float dirZ,
         }
 
         @Override
-        public EntityKnockbackC2S decode(ByteBuf in) {
+        public EntityKnockbackC2S decode(PacketBuffer in) {
             return new EntityKnockbackC2S(in.readInt(), in.readFloat(), in.readFloat(),
                     in.readFloat(), in.readFloat());
         }

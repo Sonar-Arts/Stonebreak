@@ -1,10 +1,10 @@
 package com.stonebreak.network.packet.world;
 
-import com.openmason.engine.net.protocol.ByteBufIO;
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 import com.stonebreak.network.packet.NetCoords;
-import io.netty.buffer.ByteBuf;
+import com.stonebreak.network.packet.PacketLimits;
 
 /**
  * Server → client: batched per-block METADATA changes within one 16×16×16 section (64-bit section
@@ -27,23 +27,23 @@ public record BlockMetaS2C(long sectionX, long sectionY, long sectionZ, byte met
 
     public static final PacketCodec<BlockMetaS2C> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, BlockMetaS2C p) {
+        public void encode(PacketBuffer out, BlockMetaS2C p) {
             NetCoords.writeBlock(out, p.sectionX(), p.sectionY(), p.sectionZ());
             out.writeByte(p.metaKind());
             int[] packed = p.packed();
-            ByteBufIO.writeVarInt(out, packed.length);
+            out.writeVarInt(packed.length);
             for (int v : packed) {
                 out.writeInt(v);
             }
         }
 
         @Override
-        public BlockMetaS2C decode(ByteBuf in) {
+        public BlockMetaS2C decode(PacketBuffer in) {
             long sx = NetCoords.readVarLong(in);
             long sy = NetCoords.readVarLong(in);
             long sz = NetCoords.readVarLong(in);
             byte kind = in.readByte();
-            int n = NetCoords.readCount(in, ByteBufIO.MAX_MULTI_BLOCK_ENTRIES, "block-meta");
+            int n = NetCoords.readCount(in, PacketLimits.MAX_MULTI_BLOCK_ENTRIES, "block-meta");
             int[] packed = new int[n];
             for (int i = 0; i < n; i++) {
                 packed[i] = in.readInt();

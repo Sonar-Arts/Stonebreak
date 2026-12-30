@@ -19,7 +19,7 @@ public class DiagnoseOpenALCommand implements ChatCommand {
 
         messageManager.addMessage("Running audio engine diagnosis...", ChatColors.CYAN);
         messageManager.addMessage("Check console for detailed information!", ChatColors.YELLOW);
-        Game.getSoundSystem().testBasicFunctionality();
+        System.out.println(Game.getSoundSystem().summary());
     }
 
     @Override

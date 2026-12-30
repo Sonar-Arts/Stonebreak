@@ -175,7 +175,7 @@ public final class GameScreens {
      */
     public void createWorldScreens(Game game, Player player, Renderer renderer, InputHandler inputHandler,
                                    CraftingManager craftingManager, SmeltingManager smeltingManager) {
-        inventoryScreen = new InventoryScreen(player.getInventory(), inputHandler);
+        inventoryScreen = new InventoryScreen(player.getInventory());
         // The inventory needs the back-reference to drive tooltips and hover state.
         player.getInventory().setInventoryScreen(inventoryScreen);
         // The shipped inventory screen (#300).
@@ -194,11 +194,11 @@ public final class GameScreens {
                 com.stonebreak.ui.runtime.screens.DocumentScreen.Options.screen()));
         characterScreen.syncPresentation(game.getState());
 
-        furnaceScreen = new FurnaceScreen(game, player.getInventory(), inputHandler, smeltingManager);
+        furnaceScreen = new FurnaceScreen(game, player.getInventory(), smeltingManager);
         // The shipped OMUI/SBUI furnace screen (#298).
         furnaceScreen.setPresentation(new com.stonebreak.ui.furnace.FurnaceDocument(
                 com.stonebreak.ui.runtime.screens.DocumentScreenHost.get()));
-        chestScreen = new com.stonebreak.ui.chest.ChestScreen(game, player.getInventory(), inputHandler);
+        chestScreen = new com.stonebreak.ui.chest.ChestScreen(game, player.getInventory());
         chestScreen.setPresentation(new com.stonebreak.ui.chest.ChestDocument(
                 com.stonebreak.ui.runtime.screens.DocumentScreenHost.get()));
         runeScreen = new com.stonebreak.ui.runes.RuneScreen(new com.stonebreak.ui.runes.RuneScreenController(

@@ -3,7 +3,6 @@ package com.stonebreak.core.services;
 import com.openmason.engine.audio.SoundSystem;
 import com.stonebreak.audio.MusicManager;
 import com.stonebreak.audio.PlayerSounds;
-import com.openmason.engine.audio.emitters.SoundEmitterManager;
 import com.stonebreak.crafting.CraftingManager;
 import com.stonebreak.crafting.SmeltingManager;
 import com.stonebreak.input.InputHandler;
@@ -39,7 +38,6 @@ public final class GameServices {
     private ChatSystem chatSystem;
     private CraftingManager craftingManager;
     private SmeltingManager smeltingManager;
-    private SoundEmitterManager soundEmitterManager;
     private MusicManager musicManager;
     private DebugOverlay debugOverlay;
     private TimeOfDay timeOfDay;
@@ -78,9 +76,6 @@ public final class GameServices {
 
     public SmeltingManager smeltingManager() { return smeltingManager; }
     public void setSmeltingManager(SmeltingManager smeltingManager) { this.smeltingManager = smeltingManager; }
-
-    public SoundEmitterManager soundEmitterManager() { return soundEmitterManager; }
-    public void setSoundEmitterManager(SoundEmitterManager m) { this.soundEmitterManager = m; }
 
     public MusicManager musicManager() { return musicManager; }
     public void setMusicManager(MusicManager musicManager) { this.musicManager = musicManager; }

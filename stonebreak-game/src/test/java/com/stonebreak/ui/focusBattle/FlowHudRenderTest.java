@@ -26,8 +26,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER;
-import static org.lwjgl.glfw.GLFW.GLFW_PRESS;
+import static com.openmason.engine.input.InputCodes.KEY_ENTER;
+import static com.openmason.engine.input.InputCodes.PRESS;
 
 /**
  * The flow elements assembled on the real screen: that the screen's own layers reach the canvas
@@ -103,7 +103,7 @@ class FlowHudRenderTest {
         Matrix4f camera = shoulderCamera();
         BattleRasterFixture list = hud(camera);
 
-        screen.handleKeyInput(GLFW_KEY_ENTER, GLFW_PRESS, 0);
+        screen.handleKeyInput(KEY_ENTER, PRESS, 0);
         assertTrue(screen.menuState().targeting());
         frame();
         BattleRasterFixture aiming = hud(camera);
@@ -137,7 +137,7 @@ class FlowHudRenderTest {
     void anOffScreenTargetPinsTheCursorToTheEnemyPlate() {
         view.commandWindowOpen = true;
         run(0.4f);
-        screen.handleKeyInput(GLFW_KEY_ENTER, GLFW_PRESS, 0);
+        screen.handleKeyInput(KEY_ENTER, PRESS, 0);
         frame();
 
         for (Matrix4f camera : new Matrix4f[]{awayCamera(), null}) {
@@ -154,7 +154,7 @@ class FlowHudRenderTest {
     void theTargetCursorBobs() {
         view.commandWindowOpen = true;
         run(0.4f);
-        screen.handleKeyInput(GLFW_KEY_ENTER, GLFW_PRESS, 0);
+        screen.handleKeyInput(KEY_ENTER, PRESS, 0);
         frame();
         Matrix4f camera = shoulderCamera();
         BattleRasterFixture a = hud(camera);

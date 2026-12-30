@@ -1,6 +1,6 @@
 package com.stonebreak.audio.music;
 
-import com.openmason.engine.audio.MusicDirector.Track;
+import com.openmason.engine.audio.MusicTrack;
 import com.stonebreak.world.generation.biomes.BiomeType;
 
 import java.util.Objects;
@@ -14,7 +14,7 @@ import java.util.Set;
  * @param biomes  the biomes the player must stand in; empty = any biome
  * @param surface true = on the sky surface, false = below it (caves), null = either
  */
-public record MusicCue(String id, Track track, Time time, Set<BiomeType> biomes, Boolean surface) {
+public record MusicCue(String id, MusicTrack track, Time time, Set<BiomeType> biomes, Boolean surface) {
 
     /** When on the world clock a cue may play ({@code TimeOfDay}). */
     public enum Time {

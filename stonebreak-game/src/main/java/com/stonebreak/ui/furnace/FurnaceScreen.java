@@ -2,7 +2,6 @@ package com.stonebreak.ui.furnace;
 
 import com.stonebreak.core.Game;
 import com.stonebreak.crafting.SmeltingManager;
-import com.stonebreak.input.InputHandler;
 import com.stonebreak.items.Inventory;
 import com.stonebreak.ui.furnace.core.FurnaceController;
 import com.stonebreak.ui.furnace.core.FurnaceInputManager;
@@ -25,13 +24,12 @@ public class FurnaceScreen {
     private final FurnaceController controller;
     private Presentation presentation;
 
-    public FurnaceScreen(Game game, Inventory inventory, InputHandler inputHandler, SmeltingManager smeltingManager) {
+    public FurnaceScreen(Game game, Inventory inventory, SmeltingManager smeltingManager) {
         // Break circular dependency: create controller with null-inputManager first,
         // then wire inputManager after both exist.
         FurnaceController controllerInstance = new FurnaceController(game, null, smeltingManager);
 
-        FurnaceInputManager inputManager = new FurnaceInputManager(
-            inputHandler, inventory, controllerInstance
+        FurnaceInputManager inputManager = new FurnaceInputManager(inventory, controllerInstance
         );
 
         // Retroactively wire inputManager into controller

@@ -54,7 +54,7 @@ class FurnaceDocumentLifecycleTest {
         Inventory inv = UiTestFixtures.emptyInventory();
         inv.setMainInventorySlot(0, new ItemStack(BlockType.IRON_ORE, 10));
         FurnaceController controller = new FurnaceController(null, null, DocumentFurnaceCapture.smelting());
-        FurnaceInputManager input = new FurnaceInputManager(null, inv, controller);
+        FurnaceInputManager input = new FurnaceInputManager(inv, controller);
         controller.setInputManager(input);
         controller.setFurnaceAt(p -> true);
         boolean[] open = {false};

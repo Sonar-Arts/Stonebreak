@@ -1,8 +1,8 @@
 package com.stonebreak.network.packet.player;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
-import io.netty.buffer.ByteBuf;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 
 import java.nio.charset.StandardCharsets;
 
@@ -57,7 +57,7 @@ public record PlayerPrefsC2S(int seq, boolean provisional, String json) implemen
 
     public static final PacketCodec<PlayerPrefsC2S> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, PlayerPrefsC2S p) {
+        public void encode(PacketBuffer out, PlayerPrefsC2S p) {
             byte[] bytes = p.json().getBytes(StandardCharsets.UTF_8);
             if (bytes.length > MAX_JSON_BYTES) {
                 bytes = new byte[0]; // never a frame the decoder rejects; the server refuses it
@@ -69,7 +69,7 @@ public record PlayerPrefsC2S(int seq, boolean provisional, String json) implemen
         }
 
         @Override
-        public PlayerPrefsC2S decode(ByteBuf in) {
+        public PlayerPrefsC2S decode(PacketBuffer in) {
             int seq = in.readInt();
             boolean provisional = in.readBoolean();
             int len = in.readInt();

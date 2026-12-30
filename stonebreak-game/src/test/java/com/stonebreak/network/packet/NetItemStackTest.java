@@ -1,11 +1,9 @@
 package com.stonebreak.network.packet;
 
-import com.openmason.engine.net.protocol.ByteBufIO;
+import com.openmason.engine.net.PacketBuffer;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;
-import io.netty.buffer.ByteBuf;
-import io.netty.buffer.Unpooled;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -24,15 +22,11 @@ class NetItemStackTest {
     private static final String WATER = ItemType.BUCKET_STATE_WATER;
 
     private static NetItemStack binaryRoundTrip(NetItemStack s) {
-        ByteBuf buf = Unpooled.buffer();
-        try {
-            NetItemStack.write(buf, s);
-            NetItemStack decoded = NetItemStack.read(buf);
-            assertEquals(0, buf.readableBytes(), "the codec read exactly what it wrote");
-            return decoded;
-        } finally {
-            buf.release();
-        }
+        PacketBuffer buf = new PacketBuffer();
+        NetItemStack.write(buf, s);
+        NetItemStack decoded = NetItemStack.read(buf);
+        assertEquals(0, buf.readableBytes(), "the codec read exactly what it wrote");
+        return decoded;
     }
 
     @Test
@@ -88,40 +82,28 @@ class NetItemStackTest {
 
     @Test
     void negativeFieldsAreRefusedOnDecode() {
-        ByteBuf buf = Unpooled.buffer();
-        try {
-            ByteBufIO.writeVarInt(buf, 5);
-            ByteBufIO.writeVarInt(buf, -1); // a hostile count
-            ByteBufIO.writeString(buf, "", NetItemStack.MAX_STATE_CHARS);
-            assertThrows(IllegalArgumentException.class, () -> NetItemStack.read(buf));
-        } finally {
-            buf.release();
-        }
+        PacketBuffer buf = new PacketBuffer();
+        buf.writeVarInt(5);
+        buf.writeVarInt(-1); // a hostile count
+        buf.writeString("", NetItemStack.MAX_STATE_CHARS);
+        assertThrows(IllegalArgumentException.class, () -> NetItemStack.read(buf));
     }
 
     @Test
     void anOversizedStateIsRefusedOnDecode() {
-        ByteBuf buf = Unpooled.buffer();
-        try {
-            ByteBufIO.writeVarInt(buf, 5);
-            ByteBufIO.writeVarInt(buf, 1);
-            ByteBufIO.writeVarInt(buf, NetItemStack.MAX_STATE_CHARS * 4 + 1); // byte length past the bound
-            buf.writeZero(NetItemStack.MAX_STATE_CHARS * 4 + 1);
-            assertThrows(RuntimeException.class, () -> NetItemStack.read(buf));
-        } finally {
-            buf.release();
-        }
+        PacketBuffer buf = new PacketBuffer();
+        buf.writeVarInt(5);
+        buf.writeVarInt(1);
+        buf.writeVarInt(NetItemStack.MAX_STATE_CHARS * 4 + 1); // byte length past the bound
+        buf.writeBytes(new byte[NetItemStack.MAX_STATE_CHARS * 4 + 1]);
+        assertThrows(RuntimeException.class, () -> NetItemStack.read(buf));
     }
 
     @Test
     void aTruncatedStackIsRefusedOnDecode() {
-        ByteBuf buf = Unpooled.buffer();
-        try {
-            ByteBufIO.writeVarInt(buf, 5); // id only
-            assertThrows(RuntimeException.class, () -> NetItemStack.read(buf));
-        } finally {
-            buf.release();
-        }
+        PacketBuffer buf = new PacketBuffer();
+        buf.writeVarInt(5); // id only
+        assertThrows(RuntimeException.class, () -> NetItemStack.read(buf));
     }
 
     @Test

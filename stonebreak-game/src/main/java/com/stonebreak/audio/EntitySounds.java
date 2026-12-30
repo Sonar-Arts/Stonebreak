@@ -1,7 +1,7 @@
 package com.stonebreak.audio;
 
-import com.openmason.engine.audio.SoundEventCache;
-import com.openmason.engine.audio.SoundEvents;
+import com.openmason.engine.audio.AssetSounds;
+import com.openmason.engine.audio.SoundSystem;
 import com.stonebreak.core.Game;
 import com.stonebreak.mobs.entities.Entity;
 import com.stonebreak.mobs.entities.EntityType;
@@ -28,7 +28,7 @@ public final class EntitySounds {
     /** Standard entity event: idle/ambient vocalization. */
     public static final String EVENT_AMBIENT = "ambient";
 
-    private static final SoundEventCache<String> CACHE = new SoundEventCache<>(EntitySounds::resolve);
+    private static final String ASSET = "entity/";
 
     static {
         com.stonebreak.assets.AssetCaches.onReload(com.stonebreak.assets.AssetCaches.From.MODELS, EntitySounds::invalidate);
@@ -78,20 +78,22 @@ public final class EntitySounds {
      */
     public static void playAt(EntityType type, String event, double x, double y, double z) {
         if (type == null) return;
-        CACHE.get(type.getSbeObjectId()).playAt(Game.getSoundSystem(), event,
-            AudioSpace.x(x), AudioSpace.y(y), AudioSpace.z(z), 1f);
+        SoundSystem sounds = Game.getSoundSystem();
+        String objectId = type.getSbeObjectId();
+        if (sounds == null || objectId == null) return;
+        sounds.playEventAt(ASSET + objectId, event, AudioSpace.x(x), AudioSpace.y(y), AudioSpace.z(z), 1f,
+            () -> soundsOf(objectId));
     }
 
     /** Drop all cached resolutions (e.g. after the SBE registry reloads). */
     public static void invalidate() {
-        CACHE.invalidate();
+        SoundSystem sounds = Game.getSoundSystem();
+        if (sounds != null) sounds.forgetAssets(ASSET);
     }
 
-    /** Null while the SBE registry or audio is not up yet, so the miss is not cached. */
-    private static SoundEvents resolve(String objectId) {
+    /** Null while the SBE registry is not up yet: asked again at the next sound. */
+    private static AssetSounds soundsOf(String objectId) {
         EntityAsset asset = SbeEntityRegistry.get(objectId);
-        if (asset == null || Game.getSoundSystem() == null) return null;
-        return SoundEvents.resolve(Game.getSoundSystem(), objectId, asset.sounds(), asset::soundBytesFor,
-                GameSoundLoader.RESOURCES);
+        return asset == null ? null : new AssetSounds(objectId, asset.sounds(), asset::soundBytesFor, GameSoundLoader.RESOURCES);
     }
 }

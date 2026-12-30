@@ -13,7 +13,7 @@ import com.stonebreak.ui.runtime.screens.DocumentScreen;
 import com.stonebreak.ui.runtime.screens.UiLayer;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.lwjgl.glfw.GLFW;
+import com.openmason.engine.input.InputCodes;
 
 /**
  * #300 acceptance 4 for the HUD: informational elements never capture gameplay input. Every pointer
@@ -48,8 +48,8 @@ class HudDocumentInputTest {
                 assertFalse(router.wheel(x, y, 0, 1, 0), target + ": wheel");
                 hud.settle();
             }
-            for (int key : new int[]{GLFW.GLFW_KEY_1, GLFW.GLFW_KEY_9, GLFW.GLFW_KEY_E, GLFW.GLFW_KEY_ESCAPE,
-                    GLFW.GLFW_KEY_W, GLFW.GLFW_KEY_SPACE, GLFW.GLFW_KEY_TAB, GLFW.GLFW_KEY_ENTER}) {
+            for (int key : new int[]{InputCodes.KEY_1, InputCodes.KEY_9, InputCodes.KEY_E, InputCodes.KEY_ESCAPE,
+                    InputCodes.KEY_W, InputCodes.KEY_SPACE, InputCodes.KEY_TAB, InputCodes.KEY_ENTER}) {
                 assertFalse(router.keyDown(key, 0, false), "key " + key);
                 assertFalse(router.keyUp(key, 0), "key up " + key);
             }

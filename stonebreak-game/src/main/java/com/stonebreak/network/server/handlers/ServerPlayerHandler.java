@@ -71,7 +71,7 @@ public final class ServerPlayerHandler {
     }
 
     /**
-     * {@code receivedNs}: when the report arrived on the event loop — the movement budget
+     * {@code receivedNs}: when the report arrived — the movement budget
      * refills by arrival time, so reports bunched by a tick hitch are not judged as a sprint.
      *
      * @return whether the report was accepted (and is now the player's server-side transform)

@@ -1,15 +1,14 @@
 package com.stonebreak.network.server;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.server.ConnectionRegistry;
-import com.openmason.engine.net.server.ServerConnection;
+import com.openmason.engine.net.ConnectionRegistry;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.ServerConnection;
 import com.stonebreak.network.packet.chat.ChatMessageC2S;
 import com.stonebreak.network.packet.chat.ChatMessageS2C;
 import com.stonebreak.network.packet.player.PlayerPositionS2C;
 import com.stonebreak.network.packet.player.PlayerStateC2S;
 import com.stonebreak.network.server.handlers.ServerChatHandler;
 import com.stonebreak.network.server.handlers.ServerPlayerHandler;
-import io.netty.channel.local.LocalChannel;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -155,7 +154,7 @@ class AbuseLimitsServerTest {
     @Test
     void theHostIsNeverLimited() {
         ServerConnection conn = mock(ServerConnection.class);
-        when(conn.channel()).thenReturn(mock(LocalChannel.class));
+        when(conn.isLocal()).thenReturn(true);
         ServerPlayer host = new ServerPlayer(conn, 1);
         host.markHandshakeDone();
         host.updateState(5f, 64f, 5f, 0f, 0f);
@@ -203,11 +202,11 @@ class AbuseLimitsServerTest {
 
     @Test
     void connectionsWithoutAPlayerOrHandshakeGetNoBroadcasts() {
-        ServerConnection stranger = new ServerConnection(new io.netty.channel.embedded.EmbeddedChannel());
+        ServerConnection stranger = mock(ServerConnection.class);
         assertFalse(IntegratedServer.inWorld(stranger), "not attached yet: not in the world");
 
         ServerPlayer handshaking = new ServerPlayer(stranger, 1);
-        stranger.setAttachment(handshaking);
+        when(stranger.attachment()).thenReturn(handshaking);
         assertFalse(IntegratedServer.inWorld(stranger));
 
         handshaking.markHandshakeDone();

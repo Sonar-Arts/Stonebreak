@@ -1,7 +1,7 @@
 package com.stonebreak.audio;
 
-import com.openmason.engine.audio.MusicDirector;
-import com.openmason.engine.audio.SoundEvents;
+import com.openmason.engine.audio.AssetSounds;
+import com.openmason.engine.audio.MusicTrack;
 import com.openmason.engine.audio.SoundSystem;
 
 import com.stonebreak.assets.GameAssets;
@@ -21,12 +21,9 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class GameSoundLoader {
 
-    /** Opens game resources for {@link SoundEvents#resolve} (SBO/SBE resource-referenced sounds). */
-    public static final SoundEvents.ResourceOpener RESOURCES =
-            path -> openEffect("res:" + path, path); // the key SoundEvents loads it under
-
-    /** Loads playlist tracks for {@link MusicDirector}. */
-    public static final MusicDirector.TrackLoader MUSIC = (sounds, track) -> loadMusic(sounds, track.name(), track.resourcePath());
+    /** Opens game resources for {@link AssetSounds} (SBO/SBE resource-referenced sounds). */
+    public static final AssetSounds.ResourceOpener RESOURCES =
+            path -> openEffect("res:" + path, path); // the name the engine loads it under
 
     private GameSoundLoader() {
     }
@@ -52,7 +49,7 @@ public final class GameSoundLoader {
         }
     }
 
-    private static InputStream orNull(SoundEvents.ResourceOpener opener, String resourcePath) {
+    private static InputStream orNull(AssetSounds.ResourceOpener opener, String resourcePath) {
         try {
             return opener.open(resourcePath);
         } catch (IOException e) {
@@ -71,16 +68,17 @@ public final class GameSoundLoader {
         if (stream == null) {
             System.err.println("[GameSoundLoader] Sound resource not found in game module: " + resourcePath);
         }
-        // The engine handles a null stream (logs + skips) and closes the stream after decoding.
+        // The engine handles a null stream (skips it) and closes the stream after decoding.
         soundSystem.loadSound(name, stream);
     }
 
     /** Same resolution as {@link #load}, registered as a streamed music track. */
-    public static void loadMusic(SoundSystem soundSystem, String name, String resourcePath) {
+    public static void loadMusic(SoundSystem soundSystem, MusicTrack track) {
+        String resourcePath = track.resourcePath();
         InputStream stream = orNull(GameSoundLoader::open, resourcePath);
         if (stream == null) {
             System.err.println("[GameSoundLoader] Music resource not found in game module: " + resourcePath);
         }
-        soundSystem.loadMusic(name, stream);
+        soundSystem.loadMusic(track.name(), stream);
     }
 }

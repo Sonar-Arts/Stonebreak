@@ -1,12 +1,13 @@
 package com.stonebreak.network.server.bench;
 
-import com.openmason.engine.net.client.NetworkClient;
-import com.openmason.engine.net.protocol.ProtocolPhase;
-import com.openmason.engine.net.protocol.codec.WireCompression;
-import com.openmason.engine.net.server.NetworkServer;
-import com.openmason.engine.net.server.ServerConnection;
-import com.openmason.engine.net.server.ServerLimits;
-import com.openmason.engine.net.transport.NetAddress;
+import com.openmason.engine.net.NetAddress;
+import com.openmason.engine.net.NetStats;
+import com.openmason.engine.net.NetworkClient;
+import com.openmason.engine.net.NetworkServer;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.ServerConnection;
+import com.openmason.engine.net.ServerLimits;
 import com.openmason.engine.voxel.world.CubeWorld;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.mobs.cow.Cow;
@@ -18,19 +19,13 @@ import com.stonebreak.network.server.ServerPlayer;
 import com.stonebreak.network.server.ServerWorldContext;
 import com.stonebreak.network.server.handlers.ServerEntityHandler;
 import com.stonebreak.world.World;
-import io.netty.buffer.ByteBuf;
-import io.netty.channel.ChannelHandlerContext;
-import io.netty.channel.ChannelInboundHandlerAdapter;
-import io.netty.channel.ChannelOutboundHandlerAdapter;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 
-import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
-import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.mockito.Mockito.mock;
@@ -73,58 +68,33 @@ class ServerTickBenchTest {
             Math.max(d.maxConnections(), clients), Math.max(d.maxConnectionsPerAddress(), clients),
             d.admissionTimeoutMillis(), d.readIdleTimeoutSeconds(), d.maxOutboundBytes(),
             d.maxInboundFrameBytes(), d.packetsPerSecond(), d.packetBurst(), d.bytesPerSecond(),
-            d.byteBurst(), d.readPauseDepth(), d.readResumeDepth()));
+            d.byteBurst(), d.readPauseDepth(), d.readResumeDepth()), HandshakeC2S.class);
         server.start(null, NetAddress.tcp("127.0.0.1", 0));
-        InetSocketAddress bound = (InetSocketAddress) server.tcpBoundAddress();
 
         List<NetworkClient> netClients = new ArrayList<>();
-        AtomicLong[] received = new AtomicLong[clients];
         for (int i = 0; i < clients; i++) {
             NetworkClient c = new NetworkClient(StonebreakProtocol.registry());
-            c.connect(NetAddress.tcp("127.0.0.1", bound.getPort()));
-            AtomicLong counter = new AtomicLong();
-            received[i] = counter;
-            c.connection().channel().pipeline().addFirst("benchCount", new ChannelInboundHandlerAdapter() {
-                @Override
-                public void channelRead(ChannelHandlerContext ctx, Object msg) {
-                    if (msg instanceof ByteBuf b) {
-                        counter.addAndGet(b.readableBytes());
-                    }
-                    ctx.fireChannelRead(msg);
-                }
-            });
+            c.connect(NetAddress.tcp("127.0.0.1", server.tcpPort()));
             c.connection().send(new HandshakeC2S(1, "bench" + i)); // admits the connection
             netClients.add(c);
         }
         long waitUntil = System.nanoTime() + 5_000_000_000L;
         while (server.connections().size() < clients && System.nanoTime() < waitUntil) {
+            server.drain(e -> { });
             Thread.sleep(10);
         }
         List<ServerConnection> conns = new ArrayList<>(server.connections().all());
         if (conns.size() != clients) {
             throw new IllegalStateException("only " + conns.size() + " of " + clients + " clients connected");
         }
-        for (NetworkClient c : netClients) {
-            c.connection().setPhase(ProtocolPhase.PLAY);
-        }
-
-        AtomicLong flushes = new AtomicLong();
         ServerWorldContext ctx = new ServerWorldContext(server.connections());
         Random rnd = new Random(346);
         List<ServerPlayer> players = new ArrayList<>();
         for (int i = 0; i < clients; i++) {
             ServerConnection conn = conns.get(i);
-            conn.setPhase(ProtocolPhase.PLAY);
             if (compressed) {
-                conn.setPeerCompression(WireCompression.localDecodeMask()); // as the handshake reports it
+                conn.setPeerMethods(PacketBuffer.blobMethods()); // as the handshake reports it
             }
-            conn.channel().pipeline().addFirst("benchFlushCount", new ChannelOutboundHandlerAdapter() {
-                @Override
-                public void flush(ChannelHandlerContext c) {
-                    flushes.incrementAndGet();
-                    c.flush();
-                }
-            });
             ServerPlayer sp = new ServerPlayer(conn, i + 1);
             conn.setAttachment(sp);
             sp.markHandshakeDone();
@@ -133,13 +103,12 @@ class ServerTickBenchTest {
             ctx.addPlayer(sp);
             players.add(sp);
         }
-        Thread.sleep(200); // phase attributes settle on both ends before PLAY traffic
 
         // Clients drain their decoded packets so the inbound queues stay bounded.
         Thread drainer = new Thread(() -> {
             while (!Thread.currentThread().isInterrupted()) {
                 for (NetworkClient c : netClients) {
-                    c.inboundQueue().drain(e -> { });
+                    c.drain(e -> { });
                 }
                 try {
                     Thread.sleep(2);
@@ -177,15 +146,13 @@ class ServerTickBenchTest {
         MobBehaviorState[] animStates = {MobBehaviorState.IDLE, MobBehaviorState.WANDERING, MobBehaviorState.GRAZING};
 
         long[] tickNs = new long[ticks];
-        long bytesAtStart = 0;
-        long flushesAtStart = 0;
+        NetStats atStart = server.stats();
         long measureStartNs = 0;
         long next = System.nanoTime();
         int chunkCursor = 0;
         for (int t = -warmup; t < ticks; t++) {
             if (t == 0) {
-                bytesAtStart = sum(received);
-                flushesAtStart = flushes.get();
+                atStart = server.stats();
                 measureStartNs = System.nanoTime();
             }
             // Simulation stand-in (not timed): half the herd walks, a few change animation state.
@@ -210,7 +177,7 @@ class ServerTickBenchTest {
 
             long start = System.nanoTime();
             if (batched) {
-                server.outboundBatch().begin();
+                server.beginBatch();
             }
             handler.tick(ctx);
             for (ServerPlayer sp : players) {
@@ -223,7 +190,7 @@ class ServerTickBenchTest {
                 }
             }
             if (batched) {
-                server.outboundBatch().end(); // IntegratedServer: one flush per connection per tick
+                server.endBatch(); // IntegratedServer: one flush per connection per tick
             }
             long elapsed = System.nanoTime() - start;
             if (t >= 0) {
@@ -240,30 +207,29 @@ class ServerTickBenchTest {
         }
         Thread.sleep(300); // let the last ticks reach the clients
         double seconds = (System.nanoTime() - measureStartNs) / 1e9;
-        long bytes = sum(received) - bytesAtStart;
-        long flushCount = flushes.get() - flushesAtStart;
+        NetStats atEnd = server.stats();
+        long bytes = atEnd.bytesOut() - atStart.bytesOut();
+        long writes = atEnd.writes() - atStart.writes();
 
         long[] sorted = tickNs.clone();
         Arrays.sort(sorted);
         double median = sorted[sorted.length / 2] / 1e6;
         double p99 = sorted[Math.min(sorted.length - 1, (int) Math.ceil(sorted.length * 0.99) - 1)] / 1e6;
         double mean = Arrays.stream(tickNs).average().orElse(0) / 1e6;
-        System.out.printf("%n[bench #346] clients=%d mobs=%d ticks=%d chunks/client/tick=%d batched=%s compressed=%s (zstd %s)%n",
-            clients, mobs, ticks, chunksPerTick, batched, compressed,
-            com.openmason.engine.cenda.CendaKernels.isAvailable() ? "native" : "unavailable, deflate");
+        System.out.printf("%n[bench #346] clients=%d mobs=%d ticks=%d chunks/client/tick=%d batched=%s compressed=%s%n",
+            clients, mobs, ticks, chunksPerTick, batched, compressed);
         System.out.printf("[bench #346] tick ms: median %.3f  p99 %.3f  mean %.3f  max %.3f%n",
             median, p99, mean, sorted[sorted.length - 1] / 1e6);
-        System.out.printf("[bench #346] per client: %.1f KiB/s, %.1f flushes/s%n",
-            bytes / seconds / clients / 1024.0, flushCount / seconds / clients);
+        System.out.printf("[bench #346] per client: %.1f KiB/s, %.1f writes/s%n",
+            bytes / seconds / clients / 1024.0, writes / seconds / clients);
         System.out.printf("[bench #346] cube record (raw PARTS_NETWORK) avg %d bytes%n",
             (int) Arrays.stream(chunkPool).mapToInt(p -> p.bytes().length).average().orElse(0));
         if (compressed) {
-            int codec = WireCompression.choose(WireCompression.localDecodeMask(), Integer.MAX_VALUE);
-            System.out.printf("[bench #346] cube record (%s) avg %d bytes%n",
-                codec == WireCompression.ZSTD ? "zstd" : "deflate",
+            System.out.printf("[bench #346] cube record (compressed) avg %d bytes%n",
                 (int) Arrays.stream(chunkPool).mapToInt(p -> {
-                    byte[] c = WireCompression.compress(codec, p.bytes());
-                    return c != null ? c.length : p.bytes().length;
+                    PacketBuffer out = new PacketBuffer().setPeerMethods(PacketBuffer.blobMethods());
+                    out.writeBlob(PacketBuffer.of(p.bytes()), CubeDataS2C.MAX_RAW_BYTES);
+                    return out.readableBytes();
                 }).average().orElse(0));
         }
 
@@ -272,14 +238,6 @@ class ServerTickBenchTest {
             c.shutdown();
         }
         server.shutdown();
-    }
-
-    private static long sum(AtomicLong[] counters) {
-        long s = 0;
-        for (AtomicLong c : counters) {
-            s += c.get();
-        }
-        return s;
     }
 
     /** Layered terrain with ores, caves and a sea: roughly what a surface cube compresses like. */

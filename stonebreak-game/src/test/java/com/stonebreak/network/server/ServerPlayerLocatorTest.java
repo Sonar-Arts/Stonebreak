@@ -1,6 +1,6 @@
 package com.stonebreak.network.server;
 
-import com.openmason.engine.net.server.ConnectionRegistry;
+import com.openmason.engine.net.ConnectionRegistry;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.mobs.entities.EntityType;
 import com.stonebreak.mobs.entities.StubMob;

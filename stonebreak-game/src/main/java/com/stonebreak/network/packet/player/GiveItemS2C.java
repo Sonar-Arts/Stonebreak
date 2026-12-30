@@ -1,9 +1,9 @@
 package com.stonebreak.network.packet.player;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 import com.stonebreak.network.packet.NetItemStack;
-import io.netty.buffer.ByteBuf;
 
 /**
  * Server → one client: hand the receiving client this item stack (authoritative drop
@@ -24,12 +24,12 @@ public record GiveItemS2C(NetItemStack stack) implements Packet {
 
     public static final PacketCodec<GiveItemS2C> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, GiveItemS2C p) {
+        public void encode(PacketBuffer out, GiveItemS2C p) {
             NetItemStack.write(out, p.stack());
         }
 
         @Override
-        public GiveItemS2C decode(ByteBuf in) {
+        public GiveItemS2C decode(PacketBuffer in) {
             return new GiveItemS2C(NetItemStack.read(in));
         }
     };

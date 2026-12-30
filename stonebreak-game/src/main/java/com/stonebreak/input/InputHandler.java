@@ -2,9 +2,8 @@ package com.stonebreak.input;
 
 
 import com.openmason.engine.input.ActionKeys;
-import com.openmason.engine.input.InputState;
 import com.openmason.engine.input.KeyEdges;
-import com.openmason.engine.platform.input.GlfwKeys;
+import com.openmason.engine.input.MouseButtons;
 import com.stonebreak.core.Game;
 import com.stonebreak.core.GameState;
 import com.stonebreak.player.Player;
@@ -13,17 +12,17 @@ import com.stonebreak.ui.chat.ChatSystem;
 import com.stonebreak.ui.inventoryScreen.InventoryScreen;
 import com.stonebreak.ui.runtime.GameUiInput;
 
-import static org.lwjgl.glfw.GLFW.GLFW_PRESS;
-import static org.lwjgl.glfw.GLFW.GLFW_REPEAT;
+import static com.openmason.engine.input.InputCodes.PRESS;
+import static com.openmason.engine.input.InputCodes.REPEAT;
 
 /**
  * Facade for player input. Owns the raw input state and delegates to focused
- * collaborators; Main's GLFW callbacks and the game loop only talk to this
+ * collaborators; Main's window events and the game loop only talk to this
  * class, and UI screens poll it for mouse/key state.
  *
  * Collaborators (all package-private, in this package):
  * <ul>
- *   <li>engine {@link InputState} — button/cursor state</li>
+ *   <li>engine {@link MouseButtons} — which mouse buttons are down</li>
  *   <li>engine {@link KeyEdges} — polled key edge detection, masked by open UI documents (#288)</li>
  *   <li>engine {@link ActionKeys} over {@link GameplayAction} — the gameplay keys as actions (#96)</li>
  *   <li>{@link UiToggleKeyHandler} — Escape/E/C/T/Q UI toggles</li>
@@ -37,7 +36,7 @@ import static org.lwjgl.glfw.GLFW.GLFW_REPEAT;
  */
 public class InputHandler {
 
-    private final InputState mouse = new InputState();
+    private final MouseButtons mouse = new MouseButtons();
     private final KeyEdges keys;
     private final ActionKeys<GameplayAction> actions;
     private final HotbarSelector hotbar = new HotbarSelector();
@@ -47,9 +46,10 @@ public class InputHandler {
     private final ChatInputRouter chatRouter;
     private final UiMouseRouter mouseRouter;
 
-    public InputHandler(long window) {
+    /** @param heldKeys the window's held keys ({@code Window.keys()}) */
+    public InputHandler(java.lang.foreign.MemorySegment heldKeys) {
         // A key an open UI document owns reads as up, and its edge is spent (#288).
-        this.keys = new KeyEdges(GlfwKeys.source(window), key -> GameUiInput.get().masksKey(key));
+        this.keys = new KeyEdges(heldKeys, key -> GameUiInput.get().masksKey(key));
         this.actions = new ActionKeys<>(GameplayAction.defaults(), keys);
         this.uiToggleKeys = new UiToggleKeyHandler(actions);
         this.gameplayKeys = new GameplayKeyHandler(actions, mouse, hotbar);
@@ -68,12 +68,7 @@ public class InputHandler {
         uiToggleKeys.suppressUntilReleased();
     }
 
-    /** Call at the START of each frame's input processing cycle. */
-    public void prepareForNewFrame() {
-        mouse.beginFrame();
-    }
-
-    /** Per-frame polled input, called from the game loop after {@link #prepareForNewFrame()}. */
+    /** Per-frame polled input, called from the game loop. */
     public void handleInput(Player player) {
         if (player == null) {
             return;
@@ -107,7 +102,7 @@ public class InputHandler {
         }
     }
 
-    /** GLFW mouse button callback receiver (wired in Main). */
+    /** A mouse button event (wired in Main). */
     public void processMouseButton(int button, int action, int mods) {
         // Record raw state first so screens polling this frame see the event,
         // then route it to whichever UI surface (or the world) should react.
@@ -115,7 +110,7 @@ public class InputHandler {
         mouseRouter.route(button, action);
     }
 
-    /** GLFW scroll callback receiver: chat/screen scrolling first, else hotbar cycling. */
+    /** A scroll event: chat/screen scrolling first, else hotbar cycling. */
     public void handleScroll(double yOffset) {
         Game game = Game.getInstance();
         ChatSystem chatSystem = game.getChatSystem();
@@ -141,24 +136,13 @@ public class InputHandler {
         hotbar.cycle(yOffset);
     }
 
-    /** Updates the UI-space cursor position (called from Main's cursor callback). */
-    public void updateMousePosition(float xpos, float ypos) {
-        mouse.setCursor(xpos, ypos);
-    }
-
-    // ── Mouse state polling (used by UI screens) ─────────────────────────
-
-    public void consumeMouseButtonPress(int button) {
-        mouse.consumePress(button);
-    }
-
     /**
-     * Forgets all held/pressed mouse button state. Called when the game state
+     * Forgets which mouse buttons are down. Called when the game state
      * transitions back to PLAYING so clicks consumed by a menu (e.g. the pause
      * menu's Resume button) don't leak into gameplay as attacks/block breaking.
      */
     public void clearMouseButtonStates() {
-        mouse.clearAll();
+        mouse.clear();
     }
 
     // ── Key/char callback routing ────────────────────────────────────────

@@ -110,7 +110,17 @@ public class Renderer {
         uiRenderer.initializeBlockIconRenderer(blockTextureArray, sboHandMeshRegistry);
 
         com.openmason.engine.ui.masonry.MasonryEnvironment.installClipboard(
-                new com.openmason.engine.platform.window.Clipboard(com.stonebreak.core.Main::getWindowHandle));
+                new com.openmason.engine.ui.masonry.MasonryEnvironment.ClipboardProvider() {
+                    @Override
+                    public String read() {
+                        return com.openmason.engine.platform.window.Clipboard.read();
+                    }
+
+                    @Override
+                    public void write(String text) {
+                        com.openmason.engine.platform.window.Clipboard.write(text);
+                    }
+                });
         skijaBackend = new SkijaUIBackend();
         try {
             skijaBackend.initialize(configManager.getWindowWidth(), configManager.getWindowHeight());

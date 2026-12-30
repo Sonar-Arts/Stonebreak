@@ -1,8 +1,8 @@
 package com.stonebreak.network.packet.player;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
-import io.netty.buffer.ByteBuf;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 
 /**
  * Server → player: credit for a statistic the SERVER decided (issue #180). Crafting and fishing
@@ -22,13 +22,13 @@ public record StatCreditS2C(byte stat, int amount) implements Packet {
 
     public static final PacketCodec<StatCreditS2C> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, StatCreditS2C p) {
+        public void encode(PacketBuffer out, StatCreditS2C p) {
             out.writeByte(p.stat());
             out.writeInt(p.amount());
         }
 
         @Override
-        public StatCreditS2C decode(ByteBuf in) {
+        public StatCreditS2C decode(PacketBuffer in) {
             return new StatCreditS2C(in.readByte(), in.readInt());
         }
     };

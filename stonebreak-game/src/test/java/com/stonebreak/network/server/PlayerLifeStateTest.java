@@ -1,8 +1,8 @@
 package com.stonebreak.network.server;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.server.ConnectionRegistry;
-import com.openmason.engine.net.server.ServerConnection;
+import com.openmason.engine.net.ConnectionRegistry;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.ServerConnection;
 import com.stonebreak.mobs.entities.EntitySpawner;
 import com.stonebreak.network.packet.player.PlayerHealthS2C;
 import com.stonebreak.network.packet.player.PlayerLifeC2S;

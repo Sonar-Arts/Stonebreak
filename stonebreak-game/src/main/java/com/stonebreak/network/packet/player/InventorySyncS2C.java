@@ -1,9 +1,8 @@
 package com.stonebreak.network.packet.player;
 
-import com.openmason.engine.net.protocol.ByteBufIO;
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
-import io.netty.buffer.ByteBuf;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 
 import java.nio.charset.StandardCharsets;
 
@@ -42,15 +41,15 @@ public record InventorySyncS2C(String payload, int ack) implements Packet {
 
     public static final PacketCodec<InventorySyncS2C> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, InventorySyncS2C p) {
+        public void encode(PacketBuffer out, InventorySyncS2C p) {
             byte[] bytes = p.payload().getBytes(StandardCharsets.UTF_8);
             out.writeInt(bytes.length);
             out.writeBytes(bytes);
-            ByteBufIO.writeVarInt(out, p.ack());
+            out.writeVarInt(p.ack());
         }
 
         @Override
-        public InventorySyncS2C decode(ByteBuf in) {
+        public InventorySyncS2C decode(PacketBuffer in) {
             int len = in.readInt();
             if (len < 0 || len > MAX_PAYLOAD) {
                 throw new IllegalArgumentException("InventorySyncS2C payload out of range: " + len);
@@ -58,7 +57,7 @@ public record InventorySyncS2C(String payload, int ack) implements Packet {
             byte[] bytes = new byte[len];
             in.readBytes(bytes);
             return new InventorySyncS2C(new String(bytes, StandardCharsets.UTF_8),
-                    ByteBufIO.readVarInt(in));
+                    in.readVarInt());
         }
     };
 }

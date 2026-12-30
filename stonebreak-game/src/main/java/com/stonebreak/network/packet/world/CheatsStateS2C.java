@@ -1,8 +1,8 @@
 package com.stonebreak.network.packet.world;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
-import io.netty.buffer.ByteBuf;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 
 /**
  * Server → client: the world's authoritative cheats flag. Sent right after
@@ -13,12 +13,12 @@ public record CheatsStateS2C(boolean enabled) implements Packet {
 
     public static final PacketCodec<CheatsStateS2C> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, CheatsStateS2C p) {
+        public void encode(PacketBuffer out, CheatsStateS2C p) {
             out.writeBoolean(p.enabled());
         }
 
         @Override
-        public CheatsStateS2C decode(ByteBuf in) {
+        public CheatsStateS2C decode(PacketBuffer in) {
             return new CheatsStateS2C(in.readBoolean());
         }
     };

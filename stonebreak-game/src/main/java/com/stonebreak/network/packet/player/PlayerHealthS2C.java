@@ -1,8 +1,8 @@
 package com.stonebreak.network.packet.player;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
-import io.netty.buffer.ByteBuf;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 
 /**
  * Server → every in-world client: a player's health as the server holds it (issue #343). Player
@@ -32,7 +32,7 @@ public record PlayerHealthS2C(int playerId, float health, float maxHealth, boole
 
     public static final PacketCodec<PlayerHealthS2C> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, PlayerHealthS2C p) {
+        public void encode(PacketBuffer out, PlayerHealthS2C p) {
             out.writeInt(p.playerId());
             out.writeFloat(p.health());
             out.writeFloat(p.maxHealth());
@@ -41,7 +41,7 @@ public record PlayerHealthS2C(int playerId, float health, float maxHealth, boole
         }
 
         @Override
-        public PlayerHealthS2C decode(ByteBuf in) {
+        public PlayerHealthS2C decode(PacketBuffer in) {
             return new PlayerHealthS2C(in.readInt(), in.readFloat(), in.readFloat(), in.readBoolean(),
                     in.readByte());
         }

@@ -1,8 +1,8 @@
 package com.stonebreak.network.packet.handshake;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
-import io.netty.buffer.ByteBuf;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 
 /**
  * Server → client: the joining player has no saved data and must create a character
@@ -13,13 +13,13 @@ public record NeedsCharacterCreationS2C(int playerId, long worldSeed) implements
 
     public static final PacketCodec<NeedsCharacterCreationS2C> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, NeedsCharacterCreationS2C p) {
+        public void encode(PacketBuffer out, NeedsCharacterCreationS2C p) {
             out.writeInt(p.playerId());
             out.writeLong(p.worldSeed());
         }
 
         @Override
-        public NeedsCharacterCreationS2C decode(ByteBuf in) {
+        public NeedsCharacterCreationS2C decode(PacketBuffer in) {
             return new NeedsCharacterCreationS2C(in.readInt(), in.readLong());
         }
     };

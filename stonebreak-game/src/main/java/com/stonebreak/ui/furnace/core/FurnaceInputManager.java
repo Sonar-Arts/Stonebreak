@@ -1,7 +1,6 @@
 package com.stonebreak.ui.furnace.core;
 
 import com.stonebreak.core.Game;
-import com.stonebreak.input.InputHandler;
 import com.stonebreak.items.Inventory;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.ui.inventoryScreen.handlers.ContainerSlotInput;
@@ -9,7 +8,6 @@ import com.stonebreak.ui.inventoryScreen.handlers.InventoryDragDropHandler;
 import com.stonebreak.ui.inventoryScreen.handlers.PointerFrame;
 import com.stonebreak.ui.inventoryScreen.handlers.SlotActionSink;
 import com.stonebreak.ui.inventoryScreen.core.InventoryLayoutCalculator;
-import org.lwjgl.glfw.GLFW;
 
 import static com.stonebreak.network.packet.player.ContainerActionC2S.Action;
 import static com.stonebreak.network.packet.player.ContainerActionC2S.Region;
@@ -20,7 +18,6 @@ import static com.stonebreak.network.packet.player.ContainerActionC2S.Region;
  */
 public class FurnaceInputManager implements ContainerSlotInput {
 
-    protected final InputHandler inputHandler;
     protected final Inventory inventory;
     protected final InventoryDragDropHandler.DragState dragState;
     protected final FurnaceController controller;
@@ -50,9 +47,8 @@ public class FurnaceInputManager implements ContainerSlotInput {
         };
     }
 
-    public FurnaceInputManager(InputHandler inputHandler, Inventory inventory,
+    public FurnaceInputManager(Inventory inventory,
                                FurnaceController controller) {
-        this.inputHandler = inputHandler;
         this.inventory = inventory;
         this.controller = controller;
         this.dragState = new InventoryDragDropHandler.DragState();
@@ -84,9 +80,6 @@ public class FurnaceInputManager implements ContainerSlotInput {
                 handleShiftClick(mouseX, mouseY, layout);
             } else {
                 handleLeftClick(mouseX, mouseY, layout);
-            }
-            if (inputHandler != null) {
-                inputHandler.consumeMouseButtonPress(GLFW.GLFW_MOUSE_BUTTON_LEFT);
             }
         } else if (rightDown && dragState.isDragging()) {
             handleRightDrag(mouseX, mouseY, layout);

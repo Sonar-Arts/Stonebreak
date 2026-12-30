@@ -10,7 +10,7 @@ import com.stonebreak.core.GameState;
 /**
  * Stonebreak's mouse-capture rules: which game states, menus and documents keep the cursor free,
  * and when look input reaches the {@link Camera}. The mechanics (hiding/locking the cursor with raw
- * motion, focus requests, temporary release on focus loss, jump-free deltas x sensitivity) are the
+ * motion, focus requests, temporary release on focus loss, jump-free deltas) are the
  * engine's {@link PointerCapture} (#96).
  */
 public class MouseCaptureManager {
@@ -85,7 +85,7 @@ public class MouseCaptureManager {
     
     /**
      * Processes mouse movement for camera look.
-     * This should be called from the GLFW cursor position callback.
+     * This should be called for every cursor event.
      */
     public void processMouseMovement(double xpos, double ypos) {
         // Look only while captured, with a camera, and with no chat open; otherwise only the anchor
@@ -123,8 +123,6 @@ public class MouseCaptureManager {
      * Cleanup resources.
      */
     public void cleanup() {
-        if (pointer.isCaptured()) {
-            pointer.release();
-        }
+        pointer.setCaptured(false);
     }
 }

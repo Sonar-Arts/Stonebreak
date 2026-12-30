@@ -1,8 +1,8 @@
 package com.stonebreak.network.packet.player;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
-import io.netty.buffer.ByteBuf;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 
 /**
  * Server → the hit player: a push from a blow the server landed on them (issue #343) — a mob's
@@ -13,14 +13,14 @@ public record PlayerKnockbackS2C(float vx, float vy, float vz) implements Packet
 
     public static final PacketCodec<PlayerKnockbackS2C> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, PlayerKnockbackS2C p) {
+        public void encode(PacketBuffer out, PlayerKnockbackS2C p) {
             out.writeFloat(p.vx());
             out.writeFloat(p.vy());
             out.writeFloat(p.vz());
         }
 
         @Override
-        public PlayerKnockbackS2C decode(ByteBuf in) {
+        public PlayerKnockbackS2C decode(PacketBuffer in) {
             return new PlayerKnockbackS2C(in.readFloat(), in.readFloat(), in.readFloat());
         }
     };

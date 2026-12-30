@@ -1,13 +1,11 @@
 package com.stonebreak.ui.inventoryScreen.core;
 
-import com.stonebreak.input.InputHandler;
 import com.stonebreak.items.Inventory;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.ui.inventoryScreen.handlers.ContainerSlotInput;
 import com.stonebreak.ui.inventoryScreen.handlers.InventoryDragDropHandler;
 import com.stonebreak.ui.inventoryScreen.handlers.PointerFrame;
 import org.joml.Vector2f;
-import org.lwjgl.glfw.GLFW;
 
 /**
  * The inventory screen's slot rules. The screen's buttons and tabs are the document's own: they reach
@@ -15,7 +13,6 @@ import org.lwjgl.glfw.GLFW;
  */
 public class InventoryInputManager implements ContainerSlotInput {
 
-    private final InputHandler inputHandler;
     private final Inventory inventory;
     private final InventorySlotManager slotManager;
     private final InventoryDragDropHandler.DragState dragState;
@@ -36,10 +33,8 @@ public class InventoryInputManager implements ContainerSlotInput {
     // Right-click drag state
     private final java.util.Set<Integer> rightDragVisitedSlots = new java.util.HashSet<>();
 
-    public InventoryInputManager(InputHandler inputHandler,
-                                Inventory inventory,
+    public InventoryInputManager(Inventory inventory,
                                 InventorySlotManager slotManager) {
-        this.inputHandler = inputHandler;
         this.inventory = inventory;
         this.slotManager = slotManager;
         this.dragState = new InventoryDragDropHandler.DragState();
@@ -73,7 +68,6 @@ public class InventoryInputManager implements ContainerSlotInput {
             // Never sorts mid-drag (handleSort guards). The sort ships as SORT like the Sort
             // button's — a local-only sort would be undone by the next sync (#334).
             handleSort();
-            consumePress(GLFW.GLFW_MOUSE_BUTTON_MIDDLE);
             return;
         }
 
@@ -125,13 +119,6 @@ public class InventoryInputManager implements ContainerSlotInput {
         return InventoryLayoutCalculator.calculateThreeColumnLayout(screenWidth, screenHeight).center;
     }
 
-    /** Marks the real button press handled, so nothing else acts on it this frame. */
-    private final void consumePress(int button) {
-        if (inputHandler != null) {
-            inputHandler.consumeMouseButtonPress(button);
-        }
-    }
-
     protected void handleLeftClick(float mouseX, float mouseY, boolean shiftDown,
                                   InventoryLayoutCalculator.InventoryLayout layout) {
         String slot = slotManager.slotAt(mouseX, mouseY, layout);
@@ -139,7 +126,6 @@ public class InventoryInputManager implements ContainerSlotInput {
         pickUpSlot = null;
         if (shiftDown) {
             handleShiftClickTransfer(mouseX, mouseY, layout);
-            consumePress(GLFW.GLFW_MOUSE_BUTTON_LEFT);
             return;
         }
 
@@ -148,11 +134,9 @@ public class InventoryInputManager implements ContainerSlotInput {
             if (doubleClick) {
                 handleDoubleClickGather();
                 recordPickUp(slot);
-                consumePress(GLFW.GLFW_MOUSE_BUTTON_LEFT);
                 return;
             }
             placeDraggedItem(layout);
-            consumePress(GLFW.GLFW_MOUSE_BUTTON_LEFT);
             return;
         }
 
@@ -160,7 +144,6 @@ public class InventoryInputManager implements ContainerSlotInput {
             // Try to pick up item
             if (tryPickUpItem(mouseX, mouseY, layout)) {
                 recordPickUp(slot);
-                consumePress(GLFW.GLFW_MOUSE_BUTTON_LEFT);
             }
         }
     }
@@ -169,10 +152,7 @@ public class InventoryInputManager implements ContainerSlotInput {
                                    InventoryLayoutCalculator.InventoryLayout layout) {
         // Single right-click just drops one item when dragging (old behavior)
         if (dragState.draggedItemStack != null && !dragState.draggedItemStack.isEmpty()) {
-            boolean placedOne = tryHandleRightClickDropSingle(mouseX, mouseY, layout);
-            if (placedOne) {
-                consumePress(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
-            }
+            tryHandleRightClickDropSingle(mouseX, mouseY, layout);
         }
     }
 

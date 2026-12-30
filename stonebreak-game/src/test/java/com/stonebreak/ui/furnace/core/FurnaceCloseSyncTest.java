@@ -37,7 +37,7 @@ class FurnaceCloseSyncTest {
     void setUp() {
         Inventory inventory = new Inventory();
         controller = new FurnaceController(null, null, null);
-        input = new FurnaceInputManager(null, inventory, controller);
+        input = new FurnaceInputManager(inventory, controller);
         controller.setInputManager(input);
         furnace = new FurnaceState(new BlockPos(0, 64, 0));
         furnace.setFuel(new ItemStack(STONE, 5));

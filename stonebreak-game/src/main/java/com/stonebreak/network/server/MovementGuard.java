@@ -1,6 +1,5 @@
 package com.stonebreak.network.server;
 
-import com.openmason.engine.net.pipeline.TokenBucket;
 
 /**
  * How far a remote player may move between position reports (issue #336). A client that

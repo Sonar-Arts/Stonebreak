@@ -15,15 +15,15 @@ import com.stonebreak.ui.chat.ChatSystem;
 import com.stonebreak.world.save.SaveService;
 import com.stonebreak.world.save.diagnostics.SaveSystemDiagnostics;
 
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_F1;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_F2;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_F3;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_F5;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_F6;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_F7;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_F8;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SHIFT;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_SHIFT;
+import static com.openmason.engine.input.InputCodes.KEY_F1;
+import static com.openmason.engine.input.InputCodes.KEY_F2;
+import static com.openmason.engine.input.InputCodes.KEY_F3;
+import static com.openmason.engine.input.InputCodes.KEY_F5;
+import static com.openmason.engine.input.InputCodes.KEY_F6;
+import static com.openmason.engine.input.InputCodes.KEY_F7;
+import static com.openmason.engine.input.InputCodes.KEY_F8;
+import static com.openmason.engine.input.InputCodes.KEY_LEFT_SHIFT;
+import static com.openmason.engine.input.InputCodes.KEY_RIGHT_SHIFT;
 
 /**
  * Function keys: F1 hide HUD, F2 screenshot, F3 debug overlay,
@@ -43,37 +43,37 @@ final class DebugKeyHandler {
     }
 
     void poll() {
-        if (keys.pressedOnce(GLFW_KEY_F1)) {
+        if (keys.pressedOnce(KEY_F1)) {
             Game.toggleHudHidden();
         }
 
-        if (keys.pressedOnce(GLFW_KEY_F2)) {
+        if (keys.pressedOnce(KEY_F2)) {
             Screenshots.request();
         }
 
-        if (keys.pressedOnce(GLFW_KEY_F3)) {
+        if (keys.pressedOnce(KEY_F3)) {
             Game.toggleDebugOverlay();
         }
 
-        if (keys.pressedOnce(GLFW_KEY_F5)) {
+        if (keys.pressedOnce(KEY_F5)) {
             handlePerspectiveOrProfiling();
         }
 
-        if (keys.pressedOnce(GLFW_KEY_F6)) {
+        if (keys.pressedOnce(KEY_F6)) {
             spawnTestCow();
         }
 
-        if (keys.pressedOnce(GLFW_KEY_F7)) {
+        if (keys.pressedOnce(KEY_F7)) {
             triggerManualSave();
         }
 
-        if (keys.pressedOnce(GLFW_KEY_F8)) {
+        if (keys.pressedOnce(KEY_F8)) {
             runSaveDiagnostics();
         }
     }
 
     private void handlePerspectiveOrProfiling() {
-        boolean shiftHeld = keys.isDown(GLFW_KEY_LEFT_SHIFT) || keys.isDown(GLFW_KEY_RIGHT_SHIFT);
+        boolean shiftHeld = keys.isDown(KEY_LEFT_SHIFT) || keys.isDown(KEY_RIGHT_SHIFT);
         if (shiftHeld) {
             System.out.println("[DEBUG] Detailed memory profiling triggered by Shift+F5...");
             MemoryProfiler profiler = MemoryProfiler.getInstance();

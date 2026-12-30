@@ -241,9 +241,10 @@ public final class GameLoop {
             chatSystem.update(deltaTime);
         }
 
-        com.openmason.engine.audio.emitters.SoundEmitterManager soundEmitterManager = Game.getSoundEmitterManager();
-        if (soundEmitterManager != null && Game.getWorld() != null) { // emitters only sound in a world
-            soundEmitterManager.update(deltaTime);
+        com.openmason.engine.audio.SoundSystem sounds = Game.getSoundSystem();
+        if (sounds != null && Game.getWorld() != null && Game.getPlayer() != null) { // emitters only sound in a world
+            double[] origin = com.stonebreak.audio.AudioSpace.origin();
+            sounds.updateEmitters(deltaTime, origin[0], origin[1], origin[2]);
         }
 
         var battle = com.stonebreak.battletest.BattleTestSession.current();

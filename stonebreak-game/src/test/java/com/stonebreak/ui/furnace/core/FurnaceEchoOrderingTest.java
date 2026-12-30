@@ -37,7 +37,7 @@ class FurnaceEchoOrderingTest {
     void setUp() {
         inventory = new Inventory();
         controller = new FurnaceController(null, null, null);
-        input = new FurnaceInputManager(null, inventory, controller);
+        input = new FurnaceInputManager(inventory, controller);
         controller.setInputManager(input);
         controller.actions().setCapture(sent::add);
         controller.setFurnaceAt(p -> true);

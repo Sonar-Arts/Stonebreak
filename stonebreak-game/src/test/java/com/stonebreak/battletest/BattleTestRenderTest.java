@@ -2,35 +2,29 @@ package com.stonebreak.battletest;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
-import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL33.*;
 import static org.lwjgl.system.MemoryUtil.*;
 
+import com.openmason.engine.platform.window.DisplayBackend;
+import com.openmason.engine.platform.window.Window;
+import com.openmason.engine.platform.window.WindowSpec;
 import java.awt.image.BufferedImage;
 import java.nio.file.Path;
 import javax.imageio.ImageIO;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
-import org.lwjgl.opengl.GL;
 
 /** Opt-in real GL shader/asset smoke check. Never opens a visible game window. */
 class BattleTestRenderTest {
     @Test
     void renderAuthoredArenaWithPolarSky() throws Exception {
         assumeTrue(Boolean.getBoolean("stonebreak.battletest.gl"));
-        assertTrue(glfwInit(), "GLFW display unavailable");
-        glfwDefaultWindowHints();
-        glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
-        glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
         int width = 1400, height = 900;
-        long window = glfwCreateWindow(width, height, "Arena smoke test", 0, 0);
-        assertNotEquals(0, window);
+        DisplayBackend.initialize();
+        Window window = new Window(new WindowSpec("Arena smoke test", width, height).hidden());
+        window.create();
         try {
-            glfwMakeContextCurrent(window);
-            GL.createCapabilities();
             try (var renderer = new BattleTestRenderer()) {
                 var mesh = BattleTestMesh.load(BattleTestArena.load());
                 Matrix4f projection =
@@ -42,8 +36,8 @@ class BattleTestRenderTest {
                 assertEquals(GL_NO_ERROR, glGetError());
             }
         } finally {
-            glfwDestroyWindow(window);
-            glfwTerminate();
+            window.destroy();
+            DisplayBackend.terminate();
         }
     }
     private void capture(BattleTestRenderer renderer, BattleTestMesh mesh, Matrix4f projection, Vector3f eye,

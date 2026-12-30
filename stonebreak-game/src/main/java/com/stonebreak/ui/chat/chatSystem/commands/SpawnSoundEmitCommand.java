@@ -19,13 +19,13 @@ public class SpawnSoundEmitCommand implements ChatCommand {
         }
 
         Player player = Game.getPlayer();
-        // Debug emitters keep a float world position (engine audio.emitters); played through AudioSpace.
+        // Debug emitters keep a float world position ; played through AudioSpace.
         var playerPos = player.getPosition();
         Vector3f spawnPos = new Vector3f((float) playerPos.x, (float) (playerPos.y + 1.0), (float) playerPos.z);
 
-        var emitterManager = Game.getSoundEmitterManager();
-        if (emitterManager != null) {
-            emitterManager.addEmitter(new com.stonebreak.audio.emitters.types.BlockPickupSoundEmitter(spawnPos));
+        var sounds = Game.getSoundSystem();
+        if (sounds != null) {
+            sounds.addEmitter("blockpickup", spawnPos.x, spawnPos.y, spawnPos.z, 3.0f, 0.8f);
             messageManager.addMessage(
                 String.format("Sound emitter spawned at (%.1f, %.1f, %.1f)",
                     spawnPos.x, spawnPos.y, spawnPos.z),

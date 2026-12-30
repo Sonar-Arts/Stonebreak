@@ -1,8 +1,8 @@
 package com.stonebreak.network.packet.handshake;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
-import io.netty.buffer.ByteBuf;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 
 /**
  * Server → client keepalive probe, sent every ~5 s per connection. The client echoes the
@@ -17,13 +17,13 @@ public record KeepAliveS2C(long nonce, int lastRttMs) implements Packet {
 
     public static final PacketCodec<KeepAliveS2C> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, KeepAliveS2C p) {
+        public void encode(PacketBuffer out, KeepAliveS2C p) {
             out.writeLong(p.nonce());
             out.writeInt(p.lastRttMs());
         }
 
         @Override
-        public KeepAliveS2C decode(ByteBuf in) {
+        public KeepAliveS2C decode(PacketBuffer in) {
             return new KeepAliveS2C(in.readLong(), in.readInt());
         }
     };

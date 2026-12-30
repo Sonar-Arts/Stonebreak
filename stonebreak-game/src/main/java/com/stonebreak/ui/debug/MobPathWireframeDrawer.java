@@ -1,7 +1,6 @@
 package com.stonebreak.ui.debug;
 
-import com.openmason.engine.audio.emitters.SoundEmitter;
-import com.openmason.engine.audio.emitters.SoundEmitterManager;
+import com.openmason.engine.audio.SoundSystem;
 import com.openmason.engine.rendering.debug.DebugDraw;
 import com.openmason.engine.rendering.debug.DebugStyle;
 import com.stonebreak.core.Game;
@@ -92,15 +91,16 @@ public final class MobPathWireframeDrawer {
         }
     }
 
-    /** An upright triangle at each sound emitter that shows itself, turned to the player. */
+    /** An upright triangle at each sound emitter, turned to the player. */
     private static void drawSoundEmitters(DebugDraw debug) {
-        SoundEmitterManager emitters = Game.getSoundEmitterManager();
-        if (emitters == null || Game.getPlayer() == null) {
+        SoundSystem sounds = Game.getSoundSystem();
+        if (sounds == null || Game.getPlayer() == null) {
             return;
         }
         org.joml.Vector3d player = Game.getPlayer().getPosition();
-        for (SoundEmitter emitter : emitters.getDebugVisibleEmitters()) {
-            Vector3f at = emitter.getPosition();
+        float[] positions = sounds.emitterPositions();
+        for (int i = 0; i < positions.length; i += 3) {
+            Vector3f at = new Vector3f(positions[i], positions[i + 1], positions[i + 2]);
             double yaw = Math.atan2(player.x - at.x, player.z - at.z);
             double sideX = Math.cos(yaw) * EMITTER_SIZE, sideZ = -Math.sin(yaw) * EMITTER_SIZE;
             debug.path(new double[] {

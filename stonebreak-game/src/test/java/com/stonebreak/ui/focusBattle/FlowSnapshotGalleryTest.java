@@ -28,8 +28,8 @@ import java.util.Map;
 import java.util.function.BiConsumer;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER;
-import static org.lwjgl.glfw.GLFW.GLFW_PRESS;
+import static com.openmason.engine.input.InputCodes.KEY_ENTER;
+import static com.openmason.engine.input.InputCodes.PRESS;
 
 /**
  * Every representative state of the flow elements (banner, target cursor, floaters, encounter
@@ -81,7 +81,7 @@ class FlowSnapshotGalleryTest {
             view.commandWindowOpen = true;
             frames(screen, view, 0.4f, new BattleEvent.ActionStarted(CombatantId.ARCHON, "Glacial Overhead", null,
                     EnemyAction.OVERHEAD, 0.1f));
-            screen.handleKeyInput(GLFW_KEY_ENTER, GLFW_PRESS, 0);   // Strike → choose a target
+            screen.handleKeyInput(KEY_ENTER, PRESS, 0);   // Strike → choose a target
             frames(screen, view, 0.02f,
                     new BattleEvent.DamageDealt(CombatantId.ARCHON, 204f, DamageFlavor.CRITICAL),
                     new BattleEvent.StatusApplied(CombatantId.ARCHON, BattleStatus.STUNNED, 4f),

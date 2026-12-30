@@ -1,8 +1,8 @@
 package com.stonebreak.network.packet.world;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
-import io.netty.buffer.ByteBuf;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 
 /**
  * Client → server: cubes the client's REMOTE stream wants and does not hold ({@code CubeStream.missing()},
@@ -17,12 +17,12 @@ public record CubeRequestC2S(long[] cubes) implements Packet {
 
     public static final PacketCodec<CubeRequestC2S> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, CubeRequestC2S p) {
+        public void encode(PacketBuffer out, CubeRequestC2S p) {
             CubeListCodec.write(out, p.cubes());
         }
 
         @Override
-        public CubeRequestC2S decode(ByteBuf in) {
+        public CubeRequestC2S decode(PacketBuffer in) {
             return new CubeRequestC2S(CubeListCodec.read(in, MAX_CUBES, "cube request"));
         }
     };

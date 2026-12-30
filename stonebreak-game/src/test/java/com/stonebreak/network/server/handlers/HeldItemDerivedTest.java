@@ -1,7 +1,7 @@
 package com.stonebreak.network.server.handlers;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.server.ServerConnection;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.ServerConnection;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.network.packet.player.HotbarSelectC2S;
 import com.stonebreak.network.packet.player.InventorySyncS2C;

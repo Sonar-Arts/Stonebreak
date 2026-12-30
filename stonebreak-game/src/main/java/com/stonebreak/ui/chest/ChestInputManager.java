@@ -2,7 +2,6 @@ package com.stonebreak.ui.chest;
 
 import com.stonebreak.blocks.container.ChestState;
 import com.stonebreak.blocks.container.SlotGridState;
-import com.stonebreak.input.InputHandler;
 import com.stonebreak.items.Inventory;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.ui.inventoryScreen.core.InventoryLayoutCalculator;
@@ -10,7 +9,6 @@ import com.stonebreak.ui.inventoryScreen.handlers.ContainerSlotInput;
 import com.stonebreak.ui.inventoryScreen.handlers.InventoryDragDropHandler;
 import com.stonebreak.ui.inventoryScreen.handlers.PointerFrame;
 import com.stonebreak.ui.inventoryScreen.handlers.SlotActionSink;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -35,7 +33,6 @@ public class ChestInputManager implements ContainerSlotInput {
     /** A carried stack's origin index for a chest slot: {@code CHEST_ORIGIN + slot}. */
     static final int CHEST_ORIGIN = 3000;
 
-    private final InputHandler inputHandler;
     private final Inventory inventory;
     private final ChestController controller;
     private final InventoryDragDropHandler.DragState dragState = new InventoryDragDropHandler.DragState();
@@ -43,8 +40,7 @@ public class ChestInputManager implements ContainerSlotInput {
     private SlotActionSink actions = new SlotActionSink();
     private Consumer<InventoryDragDropHandler.DragState> worldDrop = InventoryDragDropHandler::dropEntireStackIntoWorld;
 
-    public ChestInputManager(InputHandler inputHandler, Inventory inventory, ChestController controller) {
-        this.inputHandler = inputHandler;
+    public ChestInputManager(Inventory inventory, ChestController controller) {
         this.inventory = inventory;
         this.controller = controller;
     }
@@ -167,9 +163,6 @@ public class ChestInputManager implements ContainerSlotInput {
                 shiftClick(hitTest(mx, my, layout));
             } else {
                 leftClick(mx, my, layout);
-            }
-            if (inputHandler != null) {
-                inputHandler.consumeMouseButtonPress(GLFW.GLFW_MOUSE_BUTTON_LEFT);
             }
         } else if (pointer.rightDown() && dragState.isDragging()) {
             rightDrag(hitTest(mx, my, layout));

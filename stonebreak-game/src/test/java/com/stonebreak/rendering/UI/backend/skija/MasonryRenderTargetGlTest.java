@@ -1,5 +1,8 @@
 package com.stonebreak.rendering.UI.backend.skija;
 
+import com.openmason.engine.platform.window.DisplayBackend;
+import com.openmason.engine.platform.window.Window;
+import com.openmason.engine.platform.window.WindowSpec;
 import com.openmason.engine.ui.masonry.MButton;
 import com.openmason.engine.ui.masonry.MDropdown;
 import com.openmason.engine.ui.masonry.MPainter;
@@ -34,9 +37,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
-import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL33C.*;
-import static org.lwjgl.system.MemoryUtil.NULL;
 
 /**
  * #286 real-GL checks of the shared Masonry renderer: one scene drawn by the same widget code
@@ -56,7 +57,7 @@ class MasonryRenderTargetGlTest {
     private static final int WIN_H = 200;
     private static final int BG = 0xFF203040;
 
-    private static long window;
+    private static Window window;
     private static Typeface typeface;
 
     @BeforeAll
@@ -70,12 +71,12 @@ class MasonryRenderTargetGlTest {
 
     @AfterAll
     static void closeContext() {
-        if (window != NULL) {
+        if (window != null) {
             MTextureRegistry.disposeAll();
             GL.setCapabilities(null);
-            glfwDestroyWindow(window);
-            glfwTerminate();
-            window = NULL;
+            window.destroy();
+            DisplayBackend.terminate();
+            window = null;
         }
     }
 
@@ -465,8 +466,7 @@ class MasonryRenderTargetGlTest {
 
     @Test
     void aRecreatedGlContextRendersTheSameFrame() {
-        long previous = glfwGetCurrentContext();
-        long first = createWindow();
+        Window first = createWindow();
         GpuMasonryBackend backend = previewBackend();
         OffscreenFramebuffer fbo = new OffscreenFramebuffer();
         int[] before = paintScene(backend, fbo, W, H);
@@ -474,7 +474,7 @@ class MasonryRenderTargetGlTest {
         backend.abandonContext();                 // the context is about to disappear
         destroyWindow(first);
 
-        long second = createWindow();
+        Window second = createWindow();
         try {
             backend.initialize(UiRenderTarget.offscreen(0, W, H, 1f));
             OffscreenFramebuffer again = new OffscreenFramebuffer();
@@ -485,7 +485,7 @@ class MasonryRenderTargetGlTest {
             backend.dispose();
         } finally {
             destroyWindow(second);
-            glfwMakeContextCurrent(previous);
+            window.makeContextCurrent();
             GL.createCapabilities();
         }
     }
@@ -716,25 +716,16 @@ class MasonryRenderTargetGlTest {
         glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
     }
 
-    private static long createWindow() {
-        assertTrue(glfwInit(), "glfwInit");
-        glfwDefaultWindowHints();
-        glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
-        glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-        glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
-        glfwWindowHint(GLFW_STENCIL_BITS, 8);
-        long w = glfwCreateWindow(WIN_W, WIN_H, "masonry-render-target", NULL, NULL);
-        assertNotEquals(NULL, w, "hidden window");
-        glfwMakeContextCurrent(w);
-        GL.createCapabilities();
+    private static Window createWindow() {
+        DisplayBackend.initialize();
+        Window w = new Window(new WindowSpec("masonry-render-target", WIN_W, WIN_H).forwardCompatible().hidden());
+        w.create();
+        
         return w;
     }
 
-    private static void destroyWindow(long w) {
-        glfwMakeContextCurrent(NULL);
+    private static void destroyWindow(Window w) {
         GL.setCapabilities(null);
-        glfwDestroyWindow(w);
+        w.destroy();
     }
 }

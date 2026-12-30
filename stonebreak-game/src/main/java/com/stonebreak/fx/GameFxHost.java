@@ -1,10 +1,11 @@
 package com.stonebreak.fx;
 
+import com.openmason.engine.audio.AssetSounds;
 import com.openmason.engine.audio.SoundSystem;
 import com.openmason.engine.rendering.particles.FxHost;
 import com.openmason.engine.rendering.particles.FxInstance;
 import com.openmason.engine.rendering.particles.FxSystem;
-import com.openmason.engine.audio.SoundEvents;
+import com.stonebreak.audio.AudioSpace;
 import com.stonebreak.audio.GameSoundLoader;
 import com.stonebreak.core.Game;
 import com.stonebreak.fx.sbfx.SbfxDocument;
@@ -15,7 +16,7 @@ import java.util.function.Supplier;
 
 /**
  * The game side of FX systems: their sound cues play the samples embedded in their SBFX ({@code format.sound}
- * definitions + {@code sounds/} files), registered through {@link SoundEvents} exactly like SBO/SBE
+ * definitions + {@code sounds/} files), registered through {@link SoundSystem#playEventAt} exactly like SBO/SBE
  * sounds — content-keyed, so a sample shared with a block loads once. Forwarded FX events have no game logic yet.
  *
  * <p>Runs on the thread that updates the {@link FxRuntime} (the main thread).
@@ -24,7 +25,8 @@ public final class GameFxHost implements FxHost {
 
     private final Supplier<FxLibrary> library;
     private final Supplier<SoundSystem> sounds;
-    private final Map<FxSystem, SoundEvents> resolved = new IdentityHashMap<>();
+    /** The name each system's sounds go by; a reloaded system is a new object and gets a new one. */
+    private final Map<FxSystem, String> names = new IdentityHashMap<>();
 
     public GameFxHost(Supplier<FxLibrary> library) {
         this(library, Game::getSoundSystem);
@@ -44,19 +46,14 @@ public final class GameFxHost implements FxHost {
         if (soundSystem == null) {
             return;
         }
-        eventsFor(instance.system(), soundSystem).playAt(soundSystem, sound, com.stonebreak.audio.AudioSpace.x(x),
-            com.stonebreak.audio.AudioSpace.y(y), com.stonebreak.audio.AudioSpace.z(z), volume);
+        FxSystem system = instance.system();
+        String asset = names.computeIfAbsent(system, s -> "fx/" + names.size());
+        soundSystem.playEventAt(asset, sound, AudioSpace.x(x), AudioSpace.y(y), AudioSpace.z(z), volume, () -> soundsOf(system));
     }
 
-    private SoundEvents eventsFor(FxSystem system, SoundSystem soundSystem) {
-        SoundEvents events = resolved.get(system);
-        if (events == null) {
-            SbfxDocument doc = library.get().documentOf(system);
-            String owner = doc != null ? doc.objectId() : system.name();
-            events = SoundEvents.resolve(soundSystem, owner, system.sounds(),
-                    doc != null ? doc.fx()::soundFile : path -> null, GameSoundLoader.RESOURCES);
-            resolved.put(system, events);
-        }
-        return events;
+    private AssetSounds soundsOf(FxSystem system) {
+        SbfxDocument doc = library.get().documentOf(system);
+        return new AssetSounds(doc != null ? doc.objectId() : system.name(), system.sounds(),
+            doc != null ? doc.fx()::soundFile : path -> null, GameSoundLoader.RESOURCES);
     }
 }

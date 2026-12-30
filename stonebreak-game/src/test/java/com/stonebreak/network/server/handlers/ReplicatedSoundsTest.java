@@ -1,9 +1,9 @@
 package com.stonebreak.network.server.handlers;
 
 import com.openmason.engine.format.sound.SoundData;
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.server.ConnectionRegistry;
-import com.openmason.engine.net.server.ServerConnection;
+import com.openmason.engine.net.ConnectionRegistry;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.ServerConnection;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.items.ToolMiningRules;
 import com.stonebreak.mobs.entities.EntityManager;

@@ -1,7 +1,7 @@
 package com.stonebreak.network.server;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.server.ServerConnection;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.ServerConnection;
 import com.stonebreak.items.Inventory.EquipmentSlot;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;

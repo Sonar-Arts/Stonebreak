@@ -38,7 +38,7 @@ class FurnaceSlotAddressTest {
     void documentSlotClicksUseTheFurnaceRulesAndSync() {
         Inventory inv = emptyInventory();
         FurnaceController controller = new FurnaceController(null, null, null);
-        FurnaceInputManager input = new FurnaceInputManager(null, inv, controller);
+        FurnaceInputManager input = new FurnaceInputManager(inv, controller);
         controller.setInputManager(input);
         List<com.stonebreak.network.packet.player.ContainerActionC2S> sent = new ArrayList<>();
         FurnaceState furnace = new FurnaceState(new BlockPos(0, 64, 0));
@@ -87,7 +87,7 @@ class FurnaceSlotAddressTest {
     void everyFurnaceAddressResolves() {
         Inventory inv = emptyInventory();
         FurnaceController controller = new FurnaceController(null, null, null);
-        FurnaceInputManager input = new FurnaceInputManager(null, inv, controller);
+        FurnaceInputManager input = new FurnaceInputManager(inv, controller);
         for (String s : List.of("ingredient", "fuel", "output", "hotbar:0", "hotbar:8", "main:0", "main:26", "outside",
                 "panel")) {
             assertNotNull(input.slotOrigin(s, W, H), s);
@@ -101,7 +101,7 @@ class FurnaceSlotAddressTest {
     void aPressOnTheBarePanelPutsTheCarriedStackBack() {
         Inventory inv = emptyInventory();
         FurnaceController controller = new FurnaceController(null, null, null);
-        FurnaceInputManager input = new FurnaceInputManager(null, inv, controller);
+        FurnaceInputManager input = new FurnaceInputManager(inv, controller);
         controller.setInputManager(input);
         controller.bind(new FurnaceState(new BlockPos(0, 64, 0)));
         inv.setMainInventorySlot(3, new ItemStack(BlockType.DIRT, 7));

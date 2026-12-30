@@ -32,7 +32,7 @@ import java.util.function.IntUnaryOperator;
  * {@link UiLayer}, then open order): the game draws them in that order and offers input in the
  * reverse, so what is on top is what gets the click.
  *
- * <p>Polled input ({@code glfwGetKey} for movement, Escape, E, 1-9 ...) cannot be stopped by
+ * <p>Polled input (held keys for movement, Escape, E, 1-9 ...) cannot be stopped by
  * consuming a callback, so the game's key polls ask {@link #masksKey}: a key whose press a
  * document consumed reads as up until it is released, and every key reads as up while a document
  * owns the keyboard (a focused text field, an open modal, or a screen that claims it).
@@ -94,7 +94,7 @@ public final class GameUiInput {
 
     /**
      * Maps GLFW key tokens to the keyboard layout before documents see them (C8); the game
-     * installs the engine's {@code LayoutKeys} once GLFW is up. Identity until then (tests, headless).
+     * installs the engine's {@code Window.layoutKey}. Identity until then (tests, headless).
      */
     public void setKeyTranslator(IntUnaryOperator translator) {
         keyTranslator = translator == null ? IntUnaryOperator.identity() : translator;
@@ -214,12 +214,12 @@ public final class GameUiInput {
 
     public boolean onKey(int key, int action, int mods, boolean cursorCaptured) {
         this.cursorCaptured = cursorCaptured;
-        boolean release = action == org.lwjgl.glfw.GLFW.GLFW_RELEASE;
+        boolean release = action == com.openmason.engine.input.InputCodes.RELEASE;
         boolean consumed = route(keyTranslator.applyAsInt(key), action, mods, cursorCaptured);
         if (key >= 0) {
             if (release) {
                 uiHeld.clear(key);
-            } else if (consumed && action == org.lwjgl.glfw.GLFW.GLFW_PRESS) {
+            } else if (consumed && action == com.openmason.engine.input.InputCodes.PRESS) {
                 uiHeld.set(key);
             }
         }
@@ -231,7 +231,7 @@ public final class GameUiInput {
         for (int i = entries.size() - 1; i >= 0; i--) {
             Entry e = entries.get(i);
             UiInputRouter r = e.view.input();
-            if (cursorCaptured && action == org.lwjgl.glfw.GLFW.GLFW_PRESS && r.focus().activeModal() == null
+            if (cursorCaptured && action == com.openmason.engine.input.InputCodes.PRESS && r.focus().activeModal() == null
                     && !e.claimsKeyboard) {
                 continue;
             }
@@ -261,12 +261,12 @@ public final class GameUiInput {
     /** @param x framebuffer pixels (the UI space) */
     public boolean onMouseButton(double x, double y, int button, int action, int mods, boolean cursorCaptured) {
         this.cursorCaptured = cursorCaptured;
-        if (cursorCaptured && action == org.lwjgl.glfw.GLFW.GLFW_PRESS) {
+        if (cursorCaptured && action == com.openmason.engine.input.InputCodes.PRESS) {
             return false;
         }
         for (int i = entries.size() - 1; i >= 0; i--) {
             UiInputRouter r = entries.get(i).view.input();
-            boolean consumed = action == org.lwjgl.glfw.GLFW.GLFW_PRESS
+            boolean consumed = action == com.openmason.engine.input.InputCodes.PRESS
                 ? r.pointerDown((float) x, (float) y, button, mods)
                 : r.pointerUp((float) x, (float) y, button, mods);
             if (consumed) {

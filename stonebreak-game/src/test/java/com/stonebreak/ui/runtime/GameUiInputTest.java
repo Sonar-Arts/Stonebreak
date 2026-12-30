@@ -164,7 +164,7 @@ class GameUiInputTest {
         assertFalse(in.masksKey(MKeys.KEY_ESCAPE));
         assertTrue(in.onKey(MKeys.KEY_ESCAPE, MKeys.PRESS, 0, false), "the focused button takes Escape");
         assertTrue(in.masksKey(MKeys.KEY_ESCAPE), "so the pause toggle's poll must not see it held");
-        assertFalse(in.masksKey(org.lwjgl.glfw.GLFW.GLFW_KEY_E), "other keys stay gameplay's");
+        assertFalse(in.masksKey(com.openmason.engine.input.InputCodes.KEY_E), "other keys stay gameplay's");
         in.onKey(MKeys.KEY_ESCAPE, MKeys.RELEASE, 0, false);
         assertFalse(in.masksKey(MKeys.KEY_ESCAPE), "released: the next press is gameplay's again");
     }
@@ -177,7 +177,7 @@ class GameUiInputTest {
         in.onMouseButton(10, 10, 0, MKeys.PRESS, 0, false);
         in.onMouseButton(10, 10, 0, MKeys.RELEASE, 0, false);
         assertTrue(in.ownsKeyboard(), "typing 'e' must not open the inventory");
-        assertTrue(in.masksKey(org.lwjgl.glfw.GLFW.GLFW_KEY_E) && in.masksKey(org.lwjgl.glfw.GLFW.GLFW_KEY_W) && in.masksKey(org.lwjgl.glfw.GLFW.GLFW_KEY_3));
+        assertTrue(in.masksKey(com.openmason.engine.input.InputCodes.KEY_E) && in.masksKey(com.openmason.engine.input.InputCodes.KEY_W) && in.masksKey(com.openmason.engine.input.InputCodes.KEY_3));
         in.onMouseMove(10, 10, true);
         assertFalse(in.ownsKeyboard(), "with the cursor captured presses never reach the field");
     }
@@ -197,11 +197,11 @@ class GameUiInputTest {
     void aScreenCanClaimTheKeyboardOutright() throws Exception {
         UiDocumentView v = open("t:ui/claim", List.of());
         GameUiInput in = GameUiInput.get();
-        assertFalse(in.masksKey(org.lwjgl.glfw.GLFW.GLFW_KEY_W));
+        assertFalse(in.masksKey(com.openmason.engine.input.InputCodes.KEY_W));
         in.setClaimsKeyboard(v, true);
-        assertTrue(in.masksKey(org.lwjgl.glfw.GLFW.GLFW_KEY_W));
+        assertTrue(in.masksKey(com.openmason.engine.input.InputCodes.KEY_W));
         in.close(v);
-        assertFalse(in.masksKey(org.lwjgl.glfw.GLFW.GLFW_KEY_W), "closing the screen gives the keyboard back");
+        assertFalse(in.masksKey(com.openmason.engine.input.InputCodes.KEY_W), "closing the screen gives the keyboard back");
     }
 
     @Test

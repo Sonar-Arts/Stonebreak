@@ -1,11 +1,10 @@
 package com.stonebreak.network.server;
 
-import com.openmason.engine.net.server.ServerLimits;
-import com.openmason.engine.net.transport.NetAddress;
+import com.openmason.engine.net.NetAddress;
+import com.openmason.engine.net.ServerLimits;
 import com.stonebreak.world.operations.WorldConfiguration;
 import com.stonebreak.world.save.WorldStorage;
 
-import java.net.InetSocketAddress;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.concurrent.Callable;
@@ -130,7 +129,7 @@ public final class ServerHarness implements AutoCloseable {
     public ServerWorldContext ctx() { return server.worldContext(); }
 
     public int port() {
-        return ((InetSocketAddress) server.tcpBoundAddress()).getPort();
+        return server.tcpPort();
     }
 
     /** The first exception a tick threw, or null while every tick has completed. */

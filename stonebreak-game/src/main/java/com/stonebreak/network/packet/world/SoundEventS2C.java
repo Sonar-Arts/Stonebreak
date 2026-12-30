@@ -1,10 +1,9 @@
 package com.stonebreak.network.packet.world;
 
-import com.openmason.engine.net.protocol.ByteBufIO;
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 import com.stonebreak.network.packet.NetCoords;
-import io.netty.buffer.ByteBuf;
 
 /**
  * Server → nearby clients: play a data-driven sound event at a world position (issue #344) — the
@@ -39,17 +38,17 @@ public record SoundEventS2C(byte subject, int subjectId, String event, double x,
 
     public static final PacketCodec<SoundEventS2C> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, SoundEventS2C p) {
+        public void encode(PacketBuffer out, SoundEventS2C p) {
             out.writeByte(p.subject());
-            ByteBufIO.writeVarInt(out, p.subjectId());
-            ByteBufIO.writeString(out, p.event(), MAX_EVENT_CHARS);
+            out.writeVarInt(p.subjectId());
+            out.writeString(p.event(), MAX_EVENT_CHARS);
             NetCoords.writePosition(out, p.x(), p.y(), p.z());
         }
 
         @Override
-        public SoundEventS2C decode(ByteBuf in) {
-            return new SoundEventS2C(in.readByte(), ByteBufIO.readVarInt(in),
-                    ByteBufIO.readString(in, MAX_EVENT_CHARS),
+        public SoundEventS2C decode(PacketBuffer in) {
+            return new SoundEventS2C(in.readByte(), in.readVarInt(),
+                    in.readString(MAX_EVENT_CHARS),
                     NetCoords.readPosition(in), NetCoords.readPosition(in), NetCoords.readPosition(in));
         }
     };

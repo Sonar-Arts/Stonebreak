@@ -1,5 +1,8 @@
 package com.stonebreak.rendering.gameWorld.shadow;
 
+import com.openmason.engine.platform.window.DisplayBackend;
+import com.openmason.engine.platform.window.Window;
+import com.openmason.engine.platform.window.WindowSpec;
 import com.openmason.engine.rendering.lighting.MasonLights;
 import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.openmason.engine.rendering.shaders.ShaderResourceLoader;
@@ -13,7 +16,6 @@ import org.lwjgl.opengl.GL;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
-import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL33.*;
 import static org.mockito.Mockito.*;
 
@@ -28,17 +30,10 @@ class TorchShadowRenderTest {
     @Test
     void allDirectionsOccludeAndMovingShadowsDoNotLeaveTrails() {
         assumeTrue(Boolean.getBoolean("stonebreak.lighting.gl"));
-        assertTrue(glfwInit(), "GLFW display unavailable");
-        glfwDefaultWindowHints();
-        glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
-        glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-        long window = glfwCreateWindow(32, 32, "Torch shadow regression", 0, 0);
-        assertNotEquals(0, window);
+        DisplayBackend.initialize();
+        Window window = new Window(new WindowSpec("Torch shadow regression", 32, 32).forwardCompatible().hidden());
+        window.create();
         try {
-            glfwMakeContextCurrent(window);
-            GL.createCapabilities();
             compileReceivers();
             verifyDepthAndMotion();
             verifyLiveCasterScheduling();
@@ -47,8 +42,8 @@ class TorchShadowRenderTest {
             // The shared block's buffer dies with this context: let the next context create its own.
             if (MasonLights.isAvailable()) MasonLights.Block.shared().close();
             GL.setCapabilities(null);
-            glfwDestroyWindow(window);
-            glfwTerminate();
+            window.destroy();
+            DisplayBackend.terminate();
         }
     }
 

@@ -359,7 +359,7 @@ public final class GameUiDocuments {
      * Skia frame, then the paint inside it.
      *
      * <p>UI space is framebuffer pixels: {@code width}/{@code height} are the framebuffer size
-     * (engine {@code Window.width()}, from {@code glfwGetFramebufferSize}) and pointer input arrives in
+     * (engine {@code Window.width()}, the framebuffer's) and pointer input arrives in
      * the same space ({@code Window.toUiX}), so layout and hit-testing agree on HiDPI
      * displays. The pixel ratio stays 1, as for every legacy Skija screen: the player's UI scale
      * setting is the only magnification, so documents match the legacy screens they replace.

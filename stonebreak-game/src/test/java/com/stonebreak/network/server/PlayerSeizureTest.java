@@ -1,7 +1,7 @@
 package com.stonebreak.network.server;
 
-import com.openmason.engine.net.server.ConnectionRegistry;
-import com.openmason.engine.net.server.ServerConnection;
+import com.openmason.engine.net.ConnectionRegistry;
+import com.openmason.engine.net.ServerConnection;
 import com.stonebreak.items.weapon.FixedRolls;
 import com.stonebreak.mobs.vulture.DireVulture;
 import com.stonebreak.network.packet.player.PlayerHealthS2C;

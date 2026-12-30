@@ -6,7 +6,7 @@ import com.stonebreak.player.Player;
 
 import com.openmason.engine.input.ActionKeys;
 import com.openmason.engine.input.InputCodes;
-import com.openmason.engine.input.InputState;
+import com.openmason.engine.input.MouseButtons;
 
 
 /**
@@ -18,7 +18,7 @@ import com.openmason.engine.input.InputState;
 final class GameplayKeyHandler {
 
     private final ActionKeys<GameplayAction> keys;
-    private final InputState mouse;
+    private final MouseButtons mouse;
     private final HotbarSelector hotbar;
 
     // Stealth toggles on the crouch action going down while either of its keys is
@@ -27,7 +27,7 @@ final class GameplayKeyHandler {
     /** Whether the player was held in talons last frame. */
     private boolean wasCaptive;
 
-    GameplayKeyHandler(ActionKeys<GameplayAction> keys, InputState mouse, HotbarSelector hotbar) {
+    GameplayKeyHandler(ActionKeys<GameplayAction> keys, MouseButtons mouse, HotbarSelector hotbar) {
         this.keys = keys;
         this.mouse = mouse;
         this.hotbar = hotbar;

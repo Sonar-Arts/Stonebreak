@@ -1,13 +1,12 @@
 package com.stonebreak.network.packet.handshake;
 
-import com.openmason.engine.net.protocol.ByteBufIO;
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 import com.stonebreak.world.generation.ClimateLayout;
 import com.stonebreak.world.generation.HeightCurveVersion;
-import com.stonebreak.world.generation.TerrainModelRef;
 import com.stonebreak.world.generation.TerrainGeneratorType;
-import io.netty.buffer.ByteBuf;
+import com.stonebreak.world.generation.TerrainModelRef;
 
 /**
  * Server → client: handshake accepted; carries the assigned player id, world seed, terrain
@@ -92,23 +91,23 @@ public record WelcomeS2C(int playerId, long worldSeed, TerrainGeneratorType gene
 
     public static final PacketCodec<WelcomeS2C> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, WelcomeS2C p) {
+        public void encode(PacketBuffer out, WelcomeS2C p) {
             out.writeInt(p.playerId());
             out.writeLong(p.worldSeed());
             out.writeByte(p.generatorType().ordinal());
             out.writeByte(p.terrainScale().ordinal());
             out.writeByte(p.climateLayout().ordinal());
             out.writeByte(p.heightCurve().number());
-            ByteBufIO.writeString(out, p.terrainModel().path(), TerrainModelRef.MAX_CHARS);
-            ByteBufIO.writeString(out, p.terrainModel().contentId(), TerrainModelRef.MAX_CHARS);
+            out.writeString(p.terrainModel().path(), TerrainModelRef.MAX_CHARS);
+            out.writeString(p.terrainModel().contentId(), TerrainModelRef.MAX_CHARS);
             out.writeByte(p.standardShape().number());
             out.writeByte(p.worldFeatures().number());
             com.stonebreak.network.packet.NetCoords.writePosition(out, p.spawnX(), p.spawnY(), p.spawnZ());
-            ByteBufIO.writeString(out, p.clientSecret(), HandshakeC2S.MAX_SECRET_CHARS);
+            out.writeString(p.clientSecret(), HandshakeC2S.MAX_SECRET_CHARS);
         }
 
         @Override
-        public WelcomeS2C decode(ByteBuf in) {
+        public WelcomeS2C decode(PacketBuffer in) {
             int id = in.readInt();
             long seed = in.readLong();
             int type = in.readUnsignedByte();
@@ -130,8 +129,8 @@ public record WelcomeS2C(int playerId, long worldSeed, TerrainGeneratorType gene
             if (curve == null) {
                 throw new IllegalArgumentException("Unknown height curve " + curveNumber);
             }
-            String modelPath = ByteBufIO.readString(in, TerrainModelRef.MAX_CHARS);
-            String modelId = ByteBufIO.readString(in, TerrainModelRef.MAX_CHARS);
+            String modelPath = in.readString(TerrainModelRef.MAX_CHARS);
+            String modelId = in.readString(TerrainModelRef.MAX_CHARS);
             TerrainModelRef model = TerrainModelRef.parse(modelPath, modelId);
             int shapeNumber = in.readUnsignedByte();
             var shape = com.stonebreak.world.generation.StandardShapeVersion.of(shapeNumber);
@@ -148,7 +147,7 @@ public record WelcomeS2C(int playerId, long worldSeed, TerrainGeneratorType gene
             double z = com.stonebreak.network.packet.NetCoords.readPosition(in);
             return new WelcomeS2C(id, seed, TerrainGeneratorType.values()[type], scales[scale], climates[climate], curve,
                 model, shape, features, x, y, z,
-                ByteBufIO.readString(in, HandshakeC2S.MAX_SECRET_CHARS));
+                in.readString(HandshakeC2S.MAX_SECRET_CHARS));
         }
     };
 }

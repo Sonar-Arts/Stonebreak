@@ -1,6 +1,6 @@
 package com.stonebreak.network.server.handlers;
 
-import com.openmason.engine.net.server.ServerConnection;
+import com.openmason.engine.net.ServerConnection;
 import com.stonebreak.network.packet.player.ProgressS2C;
 import com.stonebreak.network.server.PlayerPrefsValidator;
 import com.stonebreak.network.server.ServerLevel;

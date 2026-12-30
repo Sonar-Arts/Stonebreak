@@ -52,7 +52,7 @@ class ChestDocumentTest {
         SbuiArchive sbui = GameUiDocuments.readScreen("chest");
         Inventory inv = UiTestFixtures.emptyInventory();
         ChestController controller = new ChestController(null);
-        ChestInputManager input = new ChestInputManager(null, inv, controller);
+        ChestInputManager input = new ChestInputManager(inv, controller);
         controller.setInputManager(input);
         controller.setChestAt(p -> true);
         ChestState chest = new ChestState(new BlockPos(0, 64, 0));

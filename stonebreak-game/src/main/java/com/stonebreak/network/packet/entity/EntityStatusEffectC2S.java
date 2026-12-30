@@ -1,8 +1,8 @@
 package com.stonebreak.network.packet.entity;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
-import io.netty.buffer.ByteBuf;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 
 /**
  * Client → server: one of the local player's abilities put a status effect (stun, root,
@@ -21,7 +21,7 @@ public record EntityStatusEffectC2S(int targetNetworkId, byte effectId, float du
 
     public static final PacketCodec<EntityStatusEffectC2S> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, EntityStatusEffectC2S p) {
+        public void encode(PacketBuffer out, EntityStatusEffectC2S p) {
             out.writeInt(p.targetNetworkId());
             out.writeByte(p.effectId());
             out.writeFloat(p.duration());
@@ -29,7 +29,7 @@ public record EntityStatusEffectC2S(int targetNetworkId, byte effectId, float du
         }
 
         @Override
-        public EntityStatusEffectC2S decode(ByteBuf in) {
+        public EntityStatusEffectC2S decode(PacketBuffer in) {
             return new EntityStatusEffectC2S(in.readInt(), in.readByte(), in.readFloat(), in.readFloat());
         }
     };

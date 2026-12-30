@@ -2,7 +2,6 @@ package com.stonebreak.ui.chest;
 
 import com.stonebreak.util.BlockPos;
 import com.stonebreak.core.Game;
-import com.stonebreak.input.InputHandler;
 import com.stonebreak.items.Inventory;
 
 /**
@@ -20,9 +19,9 @@ public class ChestScreen {
     private final ChestController controller;
     private Presentation presentation;
 
-    public ChestScreen(Game game, Inventory inventory, InputHandler inputHandler) {
+    public ChestScreen(Game game, Inventory inventory) {
         this.controller = new ChestController(game);
-        controller.setInputManager(new ChestInputManager(inputHandler, inventory, controller));
+        controller.setInputManager(new ChestInputManager(inventory, controller));
     }
 
     public void setPresentation(Presentation presentation) {

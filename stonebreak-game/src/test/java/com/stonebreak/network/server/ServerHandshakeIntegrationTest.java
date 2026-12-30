@@ -1,7 +1,7 @@
 package com.stonebreak.network.server;
 
 import com.stonebreak.network.ProtocolVersion;
-import com.openmason.engine.net.protocol.codec.WireCompression;
+import com.openmason.engine.net.PacketBuffer;
 import com.stonebreak.network.packet.chat.ChatMessageC2S;
 import com.stonebreak.network.packet.chat.ChatMessageS2C;
 import com.stonebreak.network.packet.handshake.HandshakeC2S;
@@ -61,7 +61,7 @@ class ServerHandshakeIntegrationTest {
     }
 
     private static HandshakeC2S handshake(int version, String name) {
-        return new HandshakeC2S(version, name, "", WireCompression.localDecodeMask());
+        return new HandshakeC2S(version, name, "", PacketBuffer.blobMethods());
     }
 
     @Test

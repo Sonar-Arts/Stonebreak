@@ -1,12 +1,12 @@
 package com.stonebreak.network;
 
-import com.openmason.engine.net.server.ServerConnection;
+import com.openmason.engine.net.ServerConnection;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;
+import com.stonebreak.network.packet.player.PlayerHealthS2C;
 import com.stonebreak.network.packet.player.PlayerLifeC2S;
 import com.stonebreak.network.server.ServerInventory;
 import com.stonebreak.network.server.ServerPlayer;
-import com.stonebreak.network.packet.player.PlayerHealthS2C;
 import com.stonebreak.network.server.handlers.ServerHealthHandler;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;

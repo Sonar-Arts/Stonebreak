@@ -33,7 +33,7 @@ class FurnaceDoubleClickTest {
         previousScale = Settings.getInstance().getUiScale();
         Settings.getInstance().setUiScale(0.75f);
         inventory = new Inventory();
-        input = new FurnaceInputManager(null, inventory, new FurnaceController(null, null, null));
+        input = new FurnaceInputManager(inventory, new FurnaceController(null, null, null));
     }
 
     @AfterEach

@@ -157,8 +157,6 @@ public class Game {
                 new float[]{1.0f, 0.35f, 0.35f, 1.0f});
         }
 
-        services.setSoundEmitterManager(new com.openmason.engine.audio.emitters.SoundEmitterManager());
-
         services.setDebugOverlay(com.stonebreak.core.bootstrap.GameBootstrap.createDebugOverlay());
         com.stonebreak.core.bootstrap.GameBootstrap.initializeEntityAssets();
         com.stonebreak.core.bootstrap.GameBootstrap.configureEngine(renderer);
@@ -594,13 +592,6 @@ public class Game {
      */
     public static CraftingManager getCraftingManager() {
         return getInstance().services.craftingManager();
-    }
-
-    /**
-     * Gets the sound emitter manager.
-     */
-    public static com.openmason.engine.audio.emitters.SoundEmitterManager getSoundEmitterManager() {
-        return getInstance().services.soundEmitterManager();
     }
 
     /**

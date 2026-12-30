@@ -2,7 +2,7 @@ package com.stonebreak.audio.music;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.openmason.engine.audio.MusicDirector.Track;
+import com.openmason.engine.audio.MusicTrack;
 import com.stonebreak.world.generation.biomes.BiomeType;
 
 import java.io.IOException;
@@ -26,19 +26,19 @@ import java.util.Set;
  *   "cues": [ { "id": "the_shade", "track": "biome music/The Shade.ogg",
  *               "time": "night", "biomes": ["SHADE"], "surface": true } ] }
  * }</pre>
- * Track paths are relative to {@value #ROOT}. Playlists follow the engine's {@code MusicDirector}
- * rules (in order from the first track, then rotating; one track loops). A cue is a one-shot theme
+ * Track paths are relative to {@value #ROOT}. Playlists follow the engine's rules
+ * (in order from the first track, then rotating; one track loops). A cue is a one-shot theme
  * ({@link MusicCue}): {@code time} = {@code any|day|night} on the world clock (default any),
  * {@code biomes} = biome names (default any), {@code surface} = true/false (default either).
  * A track's sound name is derived from its file name ({@code music_look_beyond}).
  */
-public record MusicCatalog(Map<String, List<Track>> playlists, List<MusicCue> cues) {
+public record MusicCatalog(Map<String, List<MusicTrack>> playlists, List<MusicCue> cues) {
 
     public static final String RESOURCE = "/songs/music.json";
     public static final String ROOT = "/songs/";
 
     public MusicCatalog {
-        Map<String, List<Track>> copy = new LinkedHashMap<>();
+        Map<String, List<MusicTrack>> copy = new LinkedHashMap<>();
         playlists.forEach((k, v) -> copy.put(k, List.copyOf(v)));
         playlists = java.util.Collections.unmodifiableMap(copy);
         cues = List.copyOf(cues);
@@ -49,7 +49,7 @@ public record MusicCatalog(Map<String, List<Track>> playlists, List<MusicCue> cu
     }
 
     /** A playlist's tracks; empty when the catalog has none of that name. */
-    public List<Track> playlist(String name) {
+    public List<MusicTrack> playlist(String name) {
         return playlists.getOrDefault(name, List.of());
     }
 
@@ -66,10 +66,10 @@ public record MusicCatalog(Map<String, List<Track>> playlists, List<MusicCue> cu
         if (root == null || !root.isObject()) throw new IOException("music catalog: expected a JSON object");
         Map<String, String> pathByName = new HashMap<>();
 
-        Map<String, List<Track>> playlists = new LinkedHashMap<>();
+        Map<String, List<MusicTrack>> playlists = new LinkedHashMap<>();
         var fields = root.path("playlists").properties();
         for (var entry : fields) {
-            List<Track> tracks = new ArrayList<>();
+            List<MusicTrack> tracks = new ArrayList<>();
             for (JsonNode path : entry.getValue()) {
                 tracks.add(track(path, "playlist '" + entry.getKey() + "'", pathByName));
             }
@@ -83,7 +83,7 @@ public record MusicCatalog(Map<String, List<Track>> playlists, List<MusicCue> cu
             if (id.isBlank()) throw new IOException("music catalog: a cue has no id");
             if (!ids.add(id)) throw new IOException("music catalog: duplicate cue id '" + id + "'");
             String where = "cue '" + id + "'";
-            Track track = track(c.get("track"), where, pathByName);
+            MusicTrack track = track(c.get("track"), where, pathByName);
             MusicCue.Time time = time(c.path("time").asText("any"), where);
             Set<BiomeType> biomes = EnumSet.noneOf(BiomeType.class);
             for (JsonNode b : c.path("biomes")) biomes.add(biome(b.asText(), where));
@@ -103,7 +103,7 @@ public record MusicCatalog(Map<String, List<Track>> playlists, List<MusicCue> cu
         return "music_" + slug;
     }
 
-    private static Track track(JsonNode node, String where, Map<String, String> pathByName) throws IOException {
+    private static MusicTrack track(JsonNode node, String where, Map<String, String> pathByName) throws IOException {
         if (node == null || !node.isTextual() || node.asText().isBlank()) {
             throw new IOException("music catalog: " + where + " needs a track path");
         }
@@ -113,7 +113,7 @@ public record MusicCatalog(Map<String, List<Track>> playlists, List<MusicCue> cu
         if (other != null && !other.equals(path)) {
             throw new IOException("music catalog: '" + path + "' and '" + other + "' share the sound name " + name);
         }
-        return new Track(name, path);
+        return new MusicTrack(name, path);
     }
 
     private static MusicCue.Time time(String text, String where) throws IOException {

@@ -1,9 +1,9 @@
 package com.stonebreak.network.packet.vehicle;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 import com.stonebreak.network.packet.NetCoords;
-import io.netty.buffer.ByteBuf;
 
 /**
  * Client → server, at the player-state rate: where the boat this player is rowing is, and how
@@ -17,7 +17,7 @@ public record VehicleMoveC2S(int networkId, double x, double y, double z, float 
 
     public static final PacketCodec<VehicleMoveC2S> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, VehicleMoveC2S p) {
+        public void encode(PacketBuffer out, VehicleMoveC2S p) {
             out.writeInt(p.networkId());
             NetCoords.writePosition(out, p.x(), p.y(), p.z());
             out.writeFloat(p.yaw());
@@ -26,7 +26,7 @@ public record VehicleMoveC2S(int networkId, double x, double y, double z, float 
         }
 
         @Override
-        public VehicleMoveC2S decode(ByteBuf in) {
+        public VehicleMoveC2S decode(PacketBuffer in) {
             return new VehicleMoveC2S(in.readInt(), NetCoords.readPosition(in), NetCoords.readPosition(in), NetCoords.readPosition(in),
                     in.readFloat(), in.readByte(), in.readByte());
         }

@@ -1,8 +1,8 @@
 package com.stonebreak.blocks.farming;
 
+import com.openmason.engine.net.ConnectionRegistry;
+import com.openmason.engine.net.ServerConnection;
 import com.openmason.engine.voxel.stamp.BlockStamps;
-import com.openmason.engine.net.server.ConnectionRegistry;
-import com.openmason.engine.net.server.ServerConnection;
 import com.openmason.engine.voxel.world.CubePos;
 import com.stonebreak.blocks.BlockShape;
 import com.stonebreak.blocks.BlockType;

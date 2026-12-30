@@ -1,5 +1,8 @@
 package com.stonebreak.ui.runtime.providers;
 
+import com.openmason.engine.platform.window.DisplayBackend;
+import com.openmason.engine.platform.window.Window;
+import com.openmason.engine.platform.window.WindowSpec;
 import com.openmason.engine.format.omui.OmuiArchive;
 import com.openmason.engine.format.omui.UiDocument;
 import com.openmason.engine.format.omui.UiManifest;
@@ -26,12 +29,9 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
-import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL33C.*;
-import static org.lwjgl.system.MemoryUtil.NULL;
 
 /**
  * Real-GL checks of the game's GL-backed draw providers: block icons render once per block and
@@ -49,23 +49,16 @@ class ItemProvidersGlTest {
     private static final int GREEN = 0xFF00FF00;
     private static final int BG = 0xFF000000;
 
-    private static long window;
+    private static Window window;
     private static Typeface typeface;
 
     @BeforeAll
     static void openContext() throws Exception {
         assumeTrue(Boolean.getBoolean("stonebreak.ui.gl"), "needs a display: -Dstonebreak.ui.gl=true");
-        assertTrue(glfwInit(), "glfwInit");
-        glfwDefaultWindowHints();
-        glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
-        glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-        glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
-        window = glfwCreateWindow(64, 64, "item-providers", NULL, NULL);
-        assertNotEquals(NULL, window, "hidden window");
-        glfwMakeContextCurrent(window);
-        GL.createCapabilities();
+        DisplayBackend.initialize();
+        window = new Window(new WindowSpec("item-providers", 64, 64).forwardCompatible().hidden());
+        window.create();
+        
         try (InputStream in = ItemProvidersGlTest.class.getResourceAsStream("/fonts/Minecraft.ttf")) {
             typeface = Typeface.makeFromData(in.readAllBytes());
         }
@@ -73,11 +66,11 @@ class ItemProvidersGlTest {
 
     @AfterAll
     static void closeContext() {
-        if (window != NULL) {
+        if (window != null) {
             GL.setCapabilities(null);
-            glfwDestroyWindow(window);
-            glfwTerminate();
-            window = NULL;
+            window.destroy();
+            DisplayBackend.terminate();
+            window = null;
         }
     }
 

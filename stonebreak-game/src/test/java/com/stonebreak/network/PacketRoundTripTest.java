@@ -1,23 +1,26 @@
 package com.stonebreak.network;
 
-import com.openmason.engine.net.protocol.ByteBufIO;
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
-import com.openmason.engine.net.protocol.PacketRegistry;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
+import com.openmason.engine.net.PacketDirection;
+import com.openmason.engine.net.PacketRegistry;
+import com.stonebreak.network.packet.PacketLimits;
 import com.stonebreak.network.packet.chat.ChatMessageC2S;
 import com.stonebreak.network.packet.chat.ChatMessageS2C;
 import com.stonebreak.network.packet.entity.EntityDamageC2S;
+import com.stonebreak.network.packet.entity.EntityResyncC2S;
+import com.stonebreak.network.packet.entity.ProjectileSpawnC2S;
 import com.stonebreak.network.packet.handshake.DisconnectC2S;
 import com.stonebreak.network.packet.handshake.HandshakeC2S;
 import com.stonebreak.network.packet.handshake.KeepAliveC2S;
 import com.stonebreak.network.packet.handshake.KeepAliveS2C;
 import com.stonebreak.network.packet.handshake.KickS2C;
 import com.stonebreak.network.packet.handshake.WelcomeS2C;
-import com.stonebreak.world.generation.TerrainGeneratorType;
-import com.stonebreak.network.packet.player.DropItemC2S;
 import com.stonebreak.network.packet.player.ContainerActionC2S;
 import com.stonebreak.network.packet.player.CraftC2S;
 import com.stonebreak.network.packet.player.CraftResultS2C;
+import com.stonebreak.network.packet.player.DropItemC2S;
 import com.stonebreak.network.packet.player.GiveItemS2C;
 import com.stonebreak.network.packet.player.HotbarSelectC2S;
 import com.stonebreak.network.packet.player.InventorySyncS2C;
@@ -31,10 +34,8 @@ import com.stonebreak.network.packet.player.PlayerStateS2C;
 import com.stonebreak.network.packet.world.BlockChangeC2S;
 import com.stonebreak.network.packet.world.BlockChangeS2C;
 import com.stonebreak.network.packet.world.BlockMetaS2C;
-import com.stonebreak.network.packet.world.BlockStateS2C;
-import com.stonebreak.network.packet.entity.EntityResyncC2S;
-import com.stonebreak.network.packet.entity.ProjectileSpawnC2S;
 import com.stonebreak.network.packet.world.BlockStateNamesS2C;
+import com.stonebreak.network.packet.world.BlockStateS2C;
 import com.stonebreak.network.packet.world.CubeAckC2S;
 import com.stonebreak.network.packet.world.CubeDataS2C;
 import com.stonebreak.network.packet.world.CubeHashesC2S;
@@ -43,14 +44,12 @@ import com.stonebreak.network.packet.world.CubeUnloadC2S;
 import com.stonebreak.network.packet.world.MultiBlockChangeS2C;
 import com.stonebreak.network.packet.world.SnowLayerC2S;
 import com.stonebreak.network.packet.world.TimeSyncS2C;
-import io.netty.buffer.ByteBuf;
-import io.netty.buffer.Unpooled;
+import com.stonebreak.world.generation.TerrainGeneratorType;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-import static com.openmason.engine.net.protocol.PacketDirection.CLIENTBOUND;
-import static com.openmason.engine.net.protocol.PacketDirection.SERVERBOUND;
-import static com.openmason.engine.net.protocol.ProtocolPhase.PLAY;
+import static com.openmason.engine.net.PacketDirection.CLIENTBOUND;
+import static com.openmason.engine.net.PacketDirection.SERVERBOUND;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -65,16 +64,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class PacketRoundTripTest {
 
     private static <T extends Packet> T roundTrip(PacketCodec<T> codec, T value) {
-        ByteBuf buf = Unpooled.buffer();
-        try {
-            codec.encode(buf, value);
-            T decoded = codec.decode(buf);
-            assertEquals(0, buf.readableBytes(),
-                "codec left unread bytes for " + value.getClass().getSimpleName());
-            return decoded;
-        } finally {
-            buf.release();
-        }
+        PacketBuffer buf = new PacketBuffer();
+        codec.encode(buf, value);
+        T decoded = codec.decode(buf);
+        assertEquals(0, buf.readableBytes(),
+            "codec left unread bytes for " + value.getClass().getSimpleName());
+        return decoded;
     }
 
     @Test
@@ -85,13 +80,11 @@ class PacketRoundTripTest {
         assertEquals(new HandshakeC2S(1, "Bob", "Zx9-_secret"), roundTrip(HandshakeC2S.CODEC, new HandshakeC2S(1, "Bob", "Zx9-_secret")));
         assertEquals("", roundTrip(HandshakeC2S.CODEC, new HandshakeC2S(1, "Bob", null)).clientSecret());
         // A pre-v16 handshake (no secret) still decodes, so the server can kick it with
-        // "Protocol mismatch" instead of the decoder closing the channel.
-        ByteBuf legacy = Unpooled.buffer();
+        // "Protocol mismatch" instead of the decoder closing the connection.
+        PacketBuffer legacy = new PacketBuffer();
         legacy.writeInt(15);
-        com.openmason.engine.net.protocol.ByteBufIO.writeString(legacy, "Bob",
-                com.openmason.engine.net.protocol.ByteBufIO.MAX_USERNAME_CHARS);
+        legacy.writeString("Bob", PacketLimits.MAX_USERNAME_CHARS);
         assertEquals(new HandshakeC2S(15, "Bob", ""), HandshakeC2S.CODEC.decode(legacy));
-        legacy.release();
         // Compression codecs the client decodes (issue #346); a pre-v20 handshake lists none.
         assertEquals(new HandshakeC2S(20, "Bob", "s", 0b110), roundTrip(HandshakeC2S.CODEC, new HandshakeC2S(20, "Bob", "s", 0b110)));
         assertEquals(0, new HandshakeC2S(20, "Bob", "s").compressionCodecs());
@@ -336,25 +329,21 @@ class PacketRoundTripTest {
 
     @Test
     void positionCellAndOffsetEncodingIsCompactAndRejectsBadOffsets() {
-        ByteBuf buf = Unpooled.buffer();
-        try {
-            com.stonebreak.network.packet.NetCoords.writePosition(buf, 0.5);
-            assertEquals(5, buf.readableBytes(), "a cell near the origin is one varint byte + a float");
-            assertEquals(0.5, com.stonebreak.network.packet.NetCoords.readPosition(buf));
-            // A just-below-integer value whose float offset rounds to 1 moves to the next cell.
-            com.stonebreak.network.packet.NetCoords.writePosition(buf, 4.999999999);
-            assertEquals(5.0, com.stonebreak.network.packet.NetCoords.readPosition(buf), 1e-6);
-            com.stonebreak.network.packet.NetCoords.writeVarLong(buf, 3);
-            buf.writeFloat(1.5f); // offset outside [0, 1)
-            org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
-                () -> com.stonebreak.network.packet.NetCoords.readPosition(buf));
-            buf.clear();
-            for (long v : new long[]{0, -1, 1, Long.MIN_VALUE, Long.MAX_VALUE, -384, 3_000_000_000L}) {
-                com.stonebreak.network.packet.NetCoords.writeVarLong(buf, v);
-                assertEquals(v, com.stonebreak.network.packet.NetCoords.readVarLong(buf));
-            }
-        } finally {
-            buf.release();
+        PacketBuffer buf = new PacketBuffer();
+        com.stonebreak.network.packet.NetCoords.writePosition(buf, 0.5);
+        assertEquals(5, buf.readableBytes(), "a cell near the origin is one varint byte + a float");
+        assertEquals(0.5, com.stonebreak.network.packet.NetCoords.readPosition(buf));
+        // A just-below-integer value whose float offset rounds to 1 moves to the next cell.
+        com.stonebreak.network.packet.NetCoords.writePosition(buf, 4.999999999);
+        assertEquals(5.0, com.stonebreak.network.packet.NetCoords.readPosition(buf), 1e-6);
+        com.stonebreak.network.packet.NetCoords.writeVarLong(buf, 3);
+        buf.writeFloat(1.5f); // offset outside [0, 1)
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+            () -> com.stonebreak.network.packet.NetCoords.readPosition(buf));
+        PacketBuffer coordinates = new PacketBuffer();
+        for (long v : new long[]{0, -1, 1, Long.MIN_VALUE, Long.MAX_VALUE, -384, 3_000_000_000L}) {
+            com.stonebreak.network.packet.NetCoords.writeVarLong(coordinates, v);
+            assertEquals(v, com.stonebreak.network.packet.NetCoords.readVarLong(coordinates));
         }
     }
 
@@ -387,10 +376,9 @@ class PacketRoundTripTest {
         assertArrayEquals(cubes, h.cubes());
         assertArrayEquals(hashes, h.hashes());
         // Small coordinates stay small on the wire (zigzag varlongs: one byte each near the origin).
-        ByteBuf buf = Unpooled.buffer();
+        PacketBuffer buf = new PacketBuffer();
         CubeRequestC2S.CODEC.encode(buf, new CubeRequestC2S(new long[]{1, -1, 0}));
         assertEquals(4, buf.readableBytes());
-        buf.release();
     }
 
     @Test
@@ -463,7 +451,7 @@ class PacketRoundTripTest {
     void runeArcRoundTrips() {
         var arc = new com.stonebreak.network.packet.entity.RuneArcS2C(-12.25, 64.5, 1_000_000.75, -9.5, 65.125, 1_000_003);
         assertEquals(arc, roundTrip(com.stonebreak.network.packet.entity.RuneArcS2C.CODEC, arc));
-        assertEquals(arc, viaRegistry(StonebreakProtocol.registry(), PLAY, CLIENTBOUND, arc));
+        assertEquals(arc, viaRegistry(StonebreakProtocol.registry(), CLIENTBOUND, arc));
     }
 
     @Test
@@ -545,24 +533,17 @@ class PacketRoundTripTest {
 
     @Test
     void cubeDataCompressesForAPeerThatDecodesIt() {
-        // Issue #346 / #447: over TCP the whole batch is one blob compressed with a negotiated codec.
+        // Issue #346 / #447: over TCP the whole batch is one blob, compressed when the peer reads that.
         CubeDataS2C batch = sampleBatch();
-        int deflateOnly = com.openmason.engine.net.protocol.codec.WireCompression.bit(
-                com.openmason.engine.net.protocol.codec.WireCompression.DEFLATE);
-        for (int peer : new int[]{0, deflateOnly, com.openmason.engine.net.protocol.codec.WireCompression.localDecodeMask()}) {
-            ByteBuf buf = Unpooled.buffer();
-            try {
-                CubeDataS2C.CODEC.encode(buf, batch, peer);
-                int wireBytes = buf.readableBytes();
-                CubeDataS2C decoded = CubeDataS2C.CODEC.decode(buf);
-                assertEquals(0, buf.readableBytes());
-                assertSameBatch(batch, decoded);
-                int raw = batch.rawSize();
-                assertTrue(peer == 0 ? wireBytes > 20_000 : wireBytes < raw / 2,
-                        "codec mask " + peer + ": " + wireBytes + " wire bytes for ~" + raw);
-            } finally {
-                buf.release();
-            }
+        for (int peer : new int[]{0, PacketBuffer.blobMethods()}) {
+            PacketBuffer buf = new PacketBuffer().setPeerMethods(peer);
+            CubeDataS2C.CODEC.encode(buf, batch);
+            int wireBytes = buf.readableBytes();
+            assertSameBatch(batch, CubeDataS2C.CODEC.decode(buf));
+            assertEquals(0, buf.readableBytes());
+            int raw = batch.rawSize();
+            assertTrue(peer == 0 ? wireBytes > 20_000 : wireBytes < raw / 2,
+                    "methods " + peer + ": " + wireBytes + " wire bytes for ~" + raw);
         }
     }
 
@@ -629,61 +610,61 @@ class PacketRoundTripTest {
                 new com.stonebreak.network.packet.entity.DecoyCastC2S()));
 
         PacketRegistry reg = StonebreakProtocol.registry();
-        assertEquals(use, viaRegistry(reg, PLAY, SERVERBOUND, use));
+        assertEquals(use, viaRegistry(reg, SERVERBOUND, use));
         assertEquals(new com.stonebreak.network.packet.entity.DecoyCastC2S(),
-            viaRegistry(reg, PLAY, SERVERBOUND, new com.stonebreak.network.packet.entity.DecoyCastC2S()));
+            viaRegistry(reg, SERVERBOUND, new com.stonebreak.network.packet.entity.DecoyCastC2S()));
         var water = new com.stonebreak.network.packet.NetItemStack(1040, 1, "sb_wooden_bucket_water");
-        assertEquals(new GiveItemS2C(water), viaRegistry(reg, PLAY, CLIENTBOUND, new GiveItemS2C(water)));
-        assertEquals(new DropItemC2S(water, 3), viaRegistry(reg, PLAY, SERVERBOUND, new DropItemC2S(water, 3)));
+        assertEquals(new GiveItemS2C(water), viaRegistry(reg, CLIENTBOUND, new GiveItemS2C(water)));
+        assertEquals(new DropItemC2S(water, 3), viaRegistry(reg, SERVERBOUND, new DropItemC2S(water, 3)));
     }
 
     @Test
     void registryRoundTripsById() {
         PacketRegistry reg = StonebreakProtocol.registry();
-        assertEquals(new HandshakeC2S(1, "p"), viaRegistry(reg, PLAY, SERVERBOUND, new HandshakeC2S(1, "p")));
-        assertEquals(new WelcomeS2C(1, 2L, TerrainGeneratorType.STANDARD, 3f, 4f, 5f), viaRegistry(reg, PLAY, CLIENTBOUND, new WelcomeS2C(1, 2L, TerrainGeneratorType.STANDARD, 3f, 4f, 5f)));
-        assertEquals(new BlockChangeC2S(1, 2, 3, (short) 4, (short) 5), viaRegistry(reg, PLAY, SERVERBOUND, new BlockChangeC2S(1, 2, 3, (short) 4, (short) 5)));
-        assertEquals(new PlayerLeaveS2C(8), viaRegistry(reg, PLAY, CLIENTBOUND, new PlayerLeaveS2C(8)));
-        assertEquals(new EntityDamageC2S(9, 4.5f, (byte) 1, (byte) 2, (byte) 1, false), viaRegistry(reg, PLAY, SERVERBOUND, new EntityDamageC2S(9, 4.5f, (byte) 1, (byte) 2, (byte) 1, false)));
+        assertEquals(new HandshakeC2S(1, "p"), viaRegistry(reg, SERVERBOUND, new HandshakeC2S(1, "p")));
+        assertEquals(new WelcomeS2C(1, 2L, TerrainGeneratorType.STANDARD, 3f, 4f, 5f), viaRegistry(reg, CLIENTBOUND, new WelcomeS2C(1, 2L, TerrainGeneratorType.STANDARD, 3f, 4f, 5f)));
+        assertEquals(new BlockChangeC2S(1, 2, 3, (short) 4, (short) 5), viaRegistry(reg, SERVERBOUND, new BlockChangeC2S(1, 2, 3, (short) 4, (short) 5)));
+        assertEquals(new PlayerLeaveS2C(8), viaRegistry(reg, CLIENTBOUND, new PlayerLeaveS2C(8)));
+        assertEquals(new EntityDamageC2S(9, 4.5f, (byte) 1, (byte) 2, (byte) 1, false), viaRegistry(reg, SERVERBOUND, new EntityDamageC2S(9, 4.5f, (byte) 1, (byte) 2, (byte) 1, false)));
         assertEquals(new com.stonebreak.network.packet.entity.EntityStatusEffectC2S(9, (byte) 1, 1.5f, 0f),
-            viaRegistry(reg, PLAY, SERVERBOUND, new com.stonebreak.network.packet.entity.EntityStatusEffectC2S(9, (byte) 1, 1.5f, 0f)));
+            viaRegistry(reg, SERVERBOUND, new com.stonebreak.network.packet.entity.EntityStatusEffectC2S(9, (byte) 1, 1.5f, 0f)));
         org.junit.jupiter.api.Assertions.assertArrayEquals(new byte[] {2, 9}, ((com.openmason.engine.replication.ReplicationPacket) viaRegistry(
-            reg, PLAY, CLIENTBOUND, new com.openmason.engine.replication.ReplicationPacket(new byte[] {2, 9}))).data());
-        assertEquals(new KeepAliveC2S(42L), viaRegistry(reg, PLAY, SERVERBOUND, new KeepAliveC2S(42L)));
-        assertEquals(new DropItemC2S(3, 5), viaRegistry(reg, PLAY, SERVERBOUND, new DropItemC2S(3, 5)));
+            reg, CLIENTBOUND, new com.openmason.engine.replication.ReplicationPacket(new byte[] {2, 9}))).data());
+        assertEquals(new KeepAliveC2S(42L), viaRegistry(reg, SERVERBOUND, new KeepAliveC2S(42L)));
+        assertEquals(new DropItemC2S(3, 5), viaRegistry(reg, SERVERBOUND, new DropItemC2S(3, 5)));
         assertEquals(new com.stonebreak.network.packet.player.InventoryResyncC2S(),
-            viaRegistry(reg, PLAY, SERVERBOUND, new com.stonebreak.network.packet.player.InventoryResyncC2S()));
+            viaRegistry(reg, SERVERBOUND, new com.stonebreak.network.packet.player.InventoryResyncC2S()));
         assertEquals(new com.stonebreak.network.packet.world.BlockBreakStartC2S(-7, 300, 12),
-            viaRegistry(reg, PLAY, SERVERBOUND, new com.stonebreak.network.packet.world.BlockBreakStartC2S(-7, 300, 12)));
-        assertEquals(new KeepAliveS2C(42L, 17), viaRegistry(reg, PLAY, CLIENTBOUND, new KeepAliveS2C(42L, 17)));
-        assertEquals(new TimeSyncS2C(6000L, 1f, false), viaRegistry(reg, PLAY, CLIENTBOUND, new TimeSyncS2C(6000L, 1f, false)));
+            viaRegistry(reg, SERVERBOUND, new com.stonebreak.network.packet.world.BlockBreakStartC2S(-7, 300, 12)));
+        assertEquals(new KeepAliveS2C(42L, 17), viaRegistry(reg, CLIENTBOUND, new KeepAliveS2C(42L, 17)));
+        assertEquals(new TimeSyncS2C(6000L, 1f, false), viaRegistry(reg, CLIENTBOUND, new TimeSyncS2C(6000L, 1f, false)));
         assertEquals(new com.stonebreak.network.packet.world.CheatsSetC2S(true),
-            viaRegistry(reg, PLAY, SERVERBOUND, new com.stonebreak.network.packet.world.CheatsSetC2S(true)));
+            viaRegistry(reg, SERVERBOUND, new com.stonebreak.network.packet.world.CheatsSetC2S(true)));
         assertEquals(new com.stonebreak.network.packet.world.CheatsStateS2C(true),
-            viaRegistry(reg, PLAY, CLIENTBOUND, new com.stonebreak.network.packet.world.CheatsStateS2C(true)));
+            viaRegistry(reg, CLIENTBOUND, new com.stonebreak.network.packet.world.CheatsStateS2C(true)));
         assertEquals(new com.stonebreak.network.packet.world.WeatherSyncS2C(42.5, com.stonebreak.world.weather.WeatherMode.STORM, java.util.List.of()),
-            viaRegistry(reg, PLAY, CLIENTBOUND,
+            viaRegistry(reg, CLIENTBOUND,
                 new com.stonebreak.network.packet.world.WeatherSyncS2C(42.5, com.stonebreak.world.weather.WeatherMode.STORM, java.util.List.of())));
         assertEquals(new com.stonebreak.network.packet.world.WeatherSetC2S(com.stonebreak.world.weather.WeatherMode.CLEAR, false),
-            viaRegistry(reg, PLAY, SERVERBOUND,
+            viaRegistry(reg, SERVERBOUND,
                 new com.stonebreak.network.packet.world.WeatherSetC2S(com.stonebreak.world.weather.WeatherMode.CLEAR, false)));
         assertEquals(new com.stonebreak.network.packet.player.ProgressS2C(9, 3, 40, 1, 2, 1, 5),
-            viaRegistry(reg, PLAY, CLIENTBOUND,
+            viaRegistry(reg, CLIENTBOUND,
                 new com.stonebreak.network.packet.player.ProgressS2C(9, 3, 40, 1, 2, 1, 5)));
         com.stonebreak.network.packet.world.SoundEventS2C sound =
             com.stonebreak.network.packet.world.SoundEventS2C.entity(3, "death", -12.5f, 70.25f, 400f);
-        assertEquals(sound, viaRegistry(reg, PLAY, CLIENTBOUND, sound));
+        assertEquals(sound, viaRegistry(reg, CLIENTBOUND, sound));
         assertEquals(sound, roundTrip(com.stonebreak.network.packet.world.SoundEventS2C.CODEC, sound));
         // #343: server-owned player health.
         var health = new com.stonebreak.network.packet.player.PlayerHealthS2C(9, 12.5f, 22f, true,
             com.stonebreak.network.packet.player.PlayerHealthS2C.CAUSE_MOB);
-        assertEquals(health, viaRegistry(reg, PLAY, CLIENTBOUND, health));
+        assertEquals(health, viaRegistry(reg, CLIENTBOUND, health));
         var knockback = new com.stonebreak.network.packet.player.PlayerKnockbackS2C(-3f, 4f, 0.5f);
-        assertEquals(knockback, viaRegistry(reg, PLAY, CLIENTBOUND, knockback));
+        assertEquals(knockback, viaRegistry(reg, CLIENTBOUND, knockback));
         var pvp = new com.stonebreak.network.packet.world.PvpStateS2C(true);
-        assertEquals(pvp, viaRegistry(reg, PLAY, CLIENTBOUND, pvp));
+        assertEquals(pvp, viaRegistry(reg, CLIENTBOUND, pvp));
         var hit = new com.stonebreak.network.packet.player.PlayerDamageC2S(77, 6.5f, (byte) 1, (byte) 2, (byte) 0, true);
-        assertEquals(hit, viaRegistry(reg, PLAY, SERVERBOUND, hit));
+        assertEquals(hit, viaRegistry(reg, SERVERBOUND, hit));
     }
 
     @Test
@@ -694,7 +675,7 @@ class PacketRoundTripTest {
                         new com.stonebreak.network.packet.world.GoblinWatchS2C.Row(false, "food", "2.0 meals cooked", 2),
                         new com.stonebreak.network.packet.world.GoblinWatchS2C.Row(true, "Pack of 2 - hunt", "", 0))),
                 new com.stonebreak.network.packet.world.GoblinWatchS2C.Card("Band of 3 (no camp)", java.util.List.of())));
-        assertEquals(watch, viaRegistry(reg, PLAY, CLIENTBOUND, watch));
+        assertEquals(watch, viaRegistry(reg, CLIENTBOUND, watch));
         assertEquals(watch, roundTrip(com.stonebreak.network.packet.world.GoblinWatchS2C.CODEC, watch));
 
         var sleep = new com.stonebreak.network.packet.player.PlayerSleepS2C(-7, true, 12, -40, 600, 270f);
@@ -703,26 +684,13 @@ class PacketRoundTripTest {
         assertEquals(off, roundTrip(com.stonebreak.network.packet.world.GoblinWatchS2C.CODEC, off));
     }
 
-    /** Encode/decode through the registry exactly as the pipeline does (id varint + codec). */
-    private static Packet viaRegistry(PacketRegistry reg,
-                                      com.openmason.engine.net.protocol.ProtocolPhase phase,
-                                      com.openmason.engine.net.protocol.PacketDirection dir,
-                                      Packet packet) {
-        ByteBuf buf = Unpooled.buffer();
-        try {
-            int id = reg.idForClass(phase, dir, packet.getClass());
-            ByteBufIO.writeVarInt(buf, id);
-            @SuppressWarnings("unchecked")
-            PacketCodec<Packet> enc = (PacketCodec<Packet>) reg.codecForClass(phase, dir, packet.getClass());
-            enc.encode(buf, packet);
-
-            int readId = ByteBufIO.readVarInt(buf);
-            assertEquals(id, readId, "id mismatch for " + packet.getClass().getSimpleName());
-            return reg.codecForId(phase, dir, readId).decode(buf);
-        } finally {
-            buf.release();
-        }
+    /** Encode/decode by number, as a connection does. */
+    private static Packet viaRegistry(PacketRegistry reg, PacketDirection dir, Packet packet) {
+        PacketBuffer buf = new PacketBuffer();
+        reg.encode(dir, packet, buf);
+        return reg.decode(dir, reg.idOf(dir, packet.getClass()), buf);
     }
+
     @Test
     void containerViewRoundTrips() {
         com.stonebreak.network.packet.player.ContainerViewC2S open =

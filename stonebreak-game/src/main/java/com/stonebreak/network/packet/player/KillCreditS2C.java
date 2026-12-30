@@ -1,9 +1,9 @@
 package com.stonebreak.network.packet.player;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 import com.stonebreak.network.packet.NetCoords;
-import io.netty.buffer.ByteBuf;
 
 /**
  * Server → attacker: the result of an authoritative hit YOU dealt (melee/ability intent or a
@@ -48,7 +48,7 @@ public record KillCreditS2C(int entityTypeOrdinal, float damageDealt, boolean ki
 
     public static final PacketCodec<KillCreditS2C> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, KillCreditS2C p) {
+        public void encode(PacketBuffer out, KillCreditS2C p) {
             out.writeInt(p.entityTypeOrdinal());
             out.writeFloat(p.damageDealt());
             out.writeBoolean(p.killed());
@@ -62,7 +62,7 @@ public record KillCreditS2C(int entityTypeOrdinal, float damageDealt, boolean ki
         }
 
         @Override
-        public KillCreditS2C decode(ByteBuf in) {
+        public KillCreditS2C decode(PacketBuffer in) {
             return new KillCreditS2C(in.readInt(), in.readFloat(), in.readBoolean(), in.readInt(),
                 in.readInt(), in.readByte(), in.readByte(), in.readBoolean(), in.readBoolean(),
                 NetCoords.readPosition(in), NetCoords.readPosition(in), NetCoords.readPosition(in));

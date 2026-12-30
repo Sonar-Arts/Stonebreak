@@ -1,6 +1,6 @@
 package com.stonebreak.audio.music;
 
-import com.openmason.engine.audio.MusicDirector.Track;
+import com.openmason.engine.audio.MusicTrack;
 import com.stonebreak.world.generation.biomes.BiomeType;
 import org.junit.jupiter.api.Test;
 
@@ -30,11 +30,11 @@ class MusicCatalogTest {
     void shippedCatalogKeepsTheMenuAndBattlePlaylists() throws IOException {
         MusicCatalog catalog = MusicCatalog.load();
         assertEquals(List.of(
-                new Track("music_look_beyond", "/songs/menu music/Look Beyond.ogg"),
-                new Track("music_venusian_drift", "/songs/menu music/Venusian Drift.ogg"),
-                new Track("music_whispering_woods_lofi_lullaby", "/songs/menu music/Whispering Woods (Lofi Lullaby).ogg")),
+                new MusicTrack("music_look_beyond", "/songs/menu music/Look Beyond.ogg"),
+                new MusicTrack("music_venusian_drift", "/songs/menu music/Venusian Drift.ogg"),
+                new MusicTrack("music_whispering_woods_lofi_lullaby", "/songs/menu music/Whispering Woods (Lofi Lullaby).ogg")),
                 catalog.playlist("menu"), "Look Beyond first: a fresh launch opens on the main menu theme");
-        assertEquals(List.of(new Track("music_the_deadly_dance", "/songs/battle music/The Deadly Dance.ogg")),
+        assertEquals(List.of(new MusicTrack("music_the_deadly_dance", "/songs/battle music/The Deadly Dance.ogg")),
                 catalog.playlist("battle"));
     }
 
@@ -42,7 +42,7 @@ class MusicCatalogTest {
     void shippedShadeThemePlaysAtNightOnTheShadeSurface() throws IOException {
         MusicCue shade = MusicCatalog.load().cues().stream()
                 .filter(c -> c.id().equals("the_shade")).findFirst().orElseThrow();
-        assertEquals(new Track("music_the_shade", "/songs/biome music/The Shade.ogg"), shade.track());
+        assertEquals(new MusicTrack("music_the_shade", "/songs/biome music/The Shade.ogg"), shade.track());
         assertEquals(MusicCue.Time.NIGHT, shade.time());
         assertEquals(Set.of(BiomeType.SHADE), shade.biomes());
         assertEquals(Boolean.TRUE, shade.surface());
@@ -51,11 +51,11 @@ class MusicCatalogTest {
     @Test
     void everyShippedTrackExists() throws IOException {
         MusicCatalog catalog = MusicCatalog.load();
-        List<Track> tracks = new ArrayList<>();
+        List<MusicTrack> tracks = new ArrayList<>();
         catalog.playlists().values().forEach(tracks::addAll);
         catalog.cues().forEach(c -> tracks.add(c.track()));
         assertFalse(tracks.isEmpty());
-        for (Track t : tracks) {
+        for (MusicTrack t : tracks) {
             try (InputStream in = MusicCatalog.class.getResourceAsStream(t.resourcePath())) {
                 assertNotNull(in, "missing music resource " + t.resourcePath());
             }

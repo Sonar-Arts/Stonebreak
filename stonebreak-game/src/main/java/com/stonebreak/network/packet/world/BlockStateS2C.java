@@ -1,10 +1,9 @@
 package com.stonebreak.network.packet.world;
 
-import com.openmason.engine.net.protocol.ByteBufIO;
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 import com.stonebreak.network.packet.NetCoords;
-import io.netty.buffer.ByteBuf;
 
 /**
  * Server → client: the authoritative per-block SBO state STRING at a position (furnace
@@ -30,18 +29,18 @@ public record BlockStateS2C(long x, long y, long z, String state, int ack) imple
 
     public static final PacketCodec<BlockStateS2C> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, BlockStateS2C p) {
+        public void encode(PacketBuffer out, BlockStateS2C p) {
             NetCoords.writeBlock(out, p.x(), p.y(), p.z());
-            ByteBufIO.writeString(out, p.state(), MAX_STATE_LENGTH);
-            ByteBufIO.writeVarInt(out, p.ack());
+            out.writeString(p.state(), MAX_STATE_LENGTH);
+            out.writeVarInt(p.ack());
         }
 
         @Override
-        public BlockStateS2C decode(ByteBuf in) {
+        public BlockStateS2C decode(PacketBuffer in) {
             long x = NetCoords.readVarLong(in);
             long y = NetCoords.readVarLong(in);
             long z = NetCoords.readVarLong(in);
-            return new BlockStateS2C(x, y, z, ByteBufIO.readString(in, MAX_STATE_LENGTH), ByteBufIO.readVarInt(in));
+            return new BlockStateS2C(x, y, z, in.readString(MAX_STATE_LENGTH), in.readVarInt());
         }
     };
 }

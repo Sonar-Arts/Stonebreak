@@ -1,16 +1,12 @@
 package com.stonebreak.ui.chat.chatSystem;
 
 import com.openmason.engine.platform.window.Clipboard;
-import com.stonebreak.core.Main;
 
 /**
  * Handles all chat input operations including character input, backspace, copy, and paste.
  * Follows Single Responsibility Principle by focusing solely on input management.
  */
 public class ChatInputHandler {
-    /** The game window's clipboard (engine, #96); reads empty before the window exists. */
-    private static final Clipboard CLIPBOARD = new Clipboard(Main::getWindowHandle);
-
     private static final int MAX_INPUT_LENGTH = 256;
     private static final char MIN_VALID_CHAR = 32;
     private static final char MAX_VALID_CHAR = 126;
@@ -48,7 +44,7 @@ public class ChatInputHandler {
      */
     public void handlePaste() {
         try {
-            String clipboardText = CLIPBOARD.read();
+            String clipboardText = Clipboard.read();
             if (clipboardText.isEmpty()) {
                 return;
             }
@@ -77,7 +73,7 @@ public class ChatInputHandler {
     public void copyToClipboard(String text) {
         try {
             if (text != null && !text.isEmpty()) {
-                CLIPBOARD.write(text);
+                Clipboard.write(text);
             }
         } catch (Exception e) {
             System.err.println("Failed to copy to clipboard: " + e.getMessage());

@@ -1,6 +1,6 @@
 package com.stonebreak.audio.music;
 
-import com.openmason.engine.audio.MusicDirector.Track;
+import com.openmason.engine.audio.MusicTrack;
 import com.stonebreak.world.generation.biomes.BiomeType;
 import org.junit.jupiter.api.Test;
 
@@ -23,7 +23,7 @@ class MusicCuesTest {
     private static final boolean NIGHT = true;
 
     private static final MusicCue SHADE = new MusicCue("the_shade",
-            new Track("music_the_shade", "/songs/biome music/The Shade.ogg"),
+            new MusicTrack("music_the_shade", "/songs/biome music/The Shade.ogg"),
             MusicCue.Time.NIGHT, Set.of(BiomeType.SHADE), true);
 
     private static Supplier<MusicPlace> at(BiomeType biome, boolean surface) {
@@ -94,7 +94,7 @@ class MusicCuesTest {
 
     @Test
     void oneCheckAsksThePlaceOnceForEveryCue() {
-        MusicCue desert = new MusicCue("desert", new Track("music_desert", "/songs/d.ogg"),
+        MusicCue desert = new MusicCue("desert", new MusicTrack("music_desert", "/songs/d.ogg"),
                 MusicCue.Time.ANY, Set.of(BiomeType.DESERT), null);
         MusicCues cues = new MusicCues(List.of(SHADE, desert));
         AtomicInteger asked = new AtomicInteger();
@@ -104,7 +104,7 @@ class MusicCuesTest {
 
     @Test
     void anAnyTimeCuePlaysOncePerWorld() {
-        MusicCue desert = new MusicCue("desert", new Track("music_desert", "/songs/d.ogg"),
+        MusicCue desert = new MusicCue("desert", new MusicTrack("music_desert", "/songs/d.ogg"),
                 MusicCue.Time.ANY, Set.of(BiomeType.DESERT), null);
         MusicCues cues = new MusicCues(List.of(desert));
         Supplier<MusicPlace> inDesert = at(BiomeType.DESERT, false);
@@ -117,7 +117,7 @@ class MusicCuesTest {
 
     @Test
     void aCueWithoutPlaceConditionsNeverAsksThePlace() {
-        MusicCue dusk = new MusicCue("night", new Track("music_night", "/songs/n.ogg"),
+        MusicCue dusk = new MusicCue("night", new MusicTrack("music_night", "/songs/n.ogg"),
                 MusicCue.Time.NIGHT, Set.of(), null);
         MusicCues cues = new MusicCues(List.of(dusk));
         assertSame(dusk, cues.update(NIGHT, STEP, () -> { throw new AssertionError("asked"); }));

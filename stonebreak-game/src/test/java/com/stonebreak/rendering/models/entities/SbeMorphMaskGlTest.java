@@ -1,5 +1,8 @@
 package com.stonebreak.rendering.models.entities;
 
+import com.openmason.engine.platform.window.DisplayBackend;
+import com.openmason.engine.platform.window.Window;
+import com.openmason.engine.platform.window.WindowSpec;
 import com.openmason.engine.entity.model.EntityAsset;
 import com.openmason.engine.entity.model.EntityFace;
 import com.openmason.engine.entity.model.EntityGeometry;
@@ -32,10 +35,8 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
-import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL30.*;
 
 /**
@@ -79,20 +80,12 @@ class SbeMorphMaskGlTest {
     void theGameShadersMorphAndMask() {
         assumeTrue(Boolean.getBoolean("stonebreak.lighting.gl"), "opt in with -Dstonebreak.lighting.gl=true");
         assumeTrue(CendaRig.isAvailable() && MaskPlan.isAvailable(), "native rig / masks unavailable");
-        assertTrue(glfwInit(), "GLFW display unavailable");
-        glfwDefaultWindowHints();
-        glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
-        glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-        glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
-        long window = glfwCreateWindow(16, 16, "SBE morph test", 0, 0);
-        assertNotEquals(0, window);
+        DisplayBackend.initialize();
+        Window window = new Window(new WindowSpec("SBE morph test", 16, 16).forwardCompatible().hidden());
+        window.create();
         SbeEntityRenderer renderer = new SbeEntityRenderer();
         int fbo = 0, color = 0, depth = 0;
         try {
-            glfwMakeContextCurrent(window);
-            GL.createCapabilities();
             color = glGenTextures();
             glBindTexture(GL_TEXTURE_2D, color);
             glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, SIZE, SIZE, 0, GL_RGBA, GL_UNSIGNED_BYTE, (ByteBuffer) null);
@@ -163,8 +156,8 @@ class SbeMorphMaskGlTest {
             if (depth != 0) glDeleteRenderbuffers(depth);
             if (color != 0) glDeleteTextures(color);
             GL.setCapabilities(null);
-            glfwDestroyWindow(window);
-            glfwTerminate();
+            window.destroy();
+            DisplayBackend.terminate();
         }
     }
 

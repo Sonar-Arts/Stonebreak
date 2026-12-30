@@ -1,10 +1,9 @@
 package com.stonebreak.network.packet.world;
 
-import com.openmason.engine.net.protocol.ByteBufIO;
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 import com.stonebreak.network.packet.SequencedIntent;
-import io.netty.buffer.ByteBuf;
 
 /**
  * Client → server: intent to set the snow layer count at a position ({@code layers} 1-8;
@@ -24,18 +23,18 @@ public record SnowLayerC2S(int x, int y, int z, byte layers, int seq) implements
 
     public static final PacketCodec<SnowLayerC2S> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, SnowLayerC2S p) {
+        public void encode(PacketBuffer out, SnowLayerC2S p) {
             out.writeInt(p.x());
             out.writeInt(p.y());
             out.writeInt(p.z());
             out.writeByte(p.layers());
-            ByteBufIO.writeVarInt(out, p.seq());
+            out.writeVarInt(p.seq());
         }
 
         @Override
-        public SnowLayerC2S decode(ByteBuf in) {
+        public SnowLayerC2S decode(PacketBuffer in) {
             return new SnowLayerC2S(in.readInt(), in.readInt(), in.readInt(), in.readByte(),
-                    ByteBufIO.readVarInt(in));
+                    in.readVarInt());
         }
     };
 }

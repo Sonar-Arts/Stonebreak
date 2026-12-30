@@ -1,6 +1,6 @@
 package com.stonebreak.audio;
 
-import com.openmason.engine.audio.MusicDirector;
+import com.openmason.engine.audio.MusicTrack;
 import com.openmason.engine.audio.SoundSystem;
 import com.stonebreak.audio.music.MusicCatalog;
 import com.stonebreak.audio.music.MusicCue;
@@ -13,16 +13,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
-import java.util.EnumMap;
 import java.util.Locale;
-import java.util.Map;
 
 /**
  * Stonebreak's background music, all of it declared in {@link MusicCatalog} ({@code songs/music.json}):
  * the {@code menu} playlist while a menu screen is active, the {@code battle} playlist while a Focus
  * battle runs, and silence during ordinary play apart from one-shot cues (biome themes and the like,
  * {@link #updateCues}). Playlist rules — advance on finish, a one-track playlist loops, coming back to
- * a scene resumes from its NEXT track — are the engine's {@link MusicDirector}.
+ * a scene resumes from its NEXT track — are the engine's ({@link SoundSystem#updateMusic}).
  *
  * <p>Which scene is active is the caller's to classify — see {@code GameLoop.musicScene()}. Tracks
  * are Ogg Vorbis under {@code /songs/}, streamed while they play, and loaded on their scene's first
@@ -43,7 +41,6 @@ public final class MusicManager {
     }
 
     private final SoundSystem sounds;
-    private final MusicDirector<Scene> director;
     private final MusicCues cues;
     /** A cue owns the music voice (only ever during {@link Scene#NONE}). */
     private boolean cuePlaying;
@@ -54,10 +51,9 @@ public final class MusicManager {
 
     public MusicManager(SoundSystem soundSystem, MusicCatalog catalog) {
         this.sounds = soundSystem;
-        Map<Scene, java.util.List<MusicDirector.Track>> playlists = new EnumMap<>(Scene.class);
-        playlists.put(Scene.MENU, catalog.playlist(Scene.MENU.playlist()));
-        playlists.put(Scene.BATTLE, catalog.playlist(Scene.BATTLE.playlist()));
-        this.director = new MusicDirector<>(soundSystem, playlists, GameSoundLoader.MUSIC);
+        for (Scene scene : new Scene[] {Scene.MENU, Scene.BATTLE}) {
+            sounds.setPlaylist(scene.playlist(), catalog.playlist(scene.playlist()));
+        }
         this.cues = new MusicCues(catalog.cues());
     }
 
@@ -73,11 +69,11 @@ public final class MusicManager {
 
     /** Toggles the setting only; {@link #update(float, Scene)} applies it on the next tick. */
     public void setEnabled(boolean enabled) {
-        director.setEnabled(enabled);
+        sounds.setMusicEnabled(enabled);
     }
 
     public void setVolume(float volume) {
-        director.setVolume(volume);
+        sounds.setMusicVolume(volume);
     }
 
     /**
@@ -89,12 +85,12 @@ public final class MusicManager {
         if (cuePlaying) {
             if (!sounds.isMusicPlaying()) {
                 cuePlaying = false; // finished on its own: it never loops
-            } else if (scene != Scene.NONE || !director.isEnabled()) {
+            } else if (scene != Scene.NONE || !sounds.isMusicEnabled()) {
                 sounds.stopMusic(); // a menu/battle playlist (or the setting) takes over
                 cuePlaying = false;
             }
         }
-        director.update(scene == Scene.NONE ? null : scene);
+        sounds.updateMusic(scene == Scene.NONE ? null : scene.playlist(), this::loadTrack);
     }
 
     /**
@@ -118,12 +114,12 @@ public final class MusicManager {
      * Returns whether it started.
      */
     public boolean playCue(MusicCue cue) {
-        if (!director.isEnabled() || director.playingScene() != null || sounds.isMusicPlaying()) {
+        if (!sounds.isMusicEnabled() || sounds.musicScene() != null || sounds.isMusicPlaying()) {
             return false;
         }
-        MusicDirector.Track track = cue.track();
+        MusicTrack track = cue.track();
         if (!sounds.isMusicLoaded(track.name())) {
-            GameSoundLoader.MUSIC.load(sounds, track);
+            loadTrack(track);
         }
         if (!sounds.isMusicLoaded(track.name())) return false;
         sounds.playMusic(track.name());
@@ -131,8 +127,12 @@ public final class MusicManager {
         return true;
     }
 
+    private void loadTrack(MusicTrack track) {
+        GameSoundLoader.loadMusic(sounds, track);
+    }
+
     /** Loads a scene's tracks ahead of its first activation. Idempotent. */
     public void preload(Scene scene) {
-        if (scene != null && scene != Scene.NONE) director.preload(scene);
+        if (scene != null && scene != Scene.NONE) sounds.preloadMusic(scene.playlist(), this::loadTrack);
     }
 }

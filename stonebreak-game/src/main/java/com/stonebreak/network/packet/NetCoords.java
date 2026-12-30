@@ -1,6 +1,6 @@
 package com.stonebreak.network.packet;
 
-import io.netty.buffer.ByteBuf;
+import com.openmason.engine.net.PacketBuffer;
 
 /**
  * 64-bit coordinates on the wire (cubic voxel runtime, #445/#447). Block and cube coordinates are
@@ -16,7 +16,7 @@ public final class NetCoords {
 
     // ─── varlong (zigzag) ────────────────────────────────────────────────────────
 
-    public static void writeVarLong(ByteBuf out, long value) {
+    public static void writeVarLong(PacketBuffer out, long value) {
         long v = (value << 1) ^ (value >> 63); // zigzag
         while ((v & ~0x7FL) != 0) {
             out.writeByte((int) ((v & 0x7F) | 0x80));
@@ -25,7 +25,7 @@ public final class NetCoords {
         out.writeByte((int) v);
     }
 
-    public static long readVarLong(ByteBuf in) {
+    public static long readVarLong(PacketBuffer in) {
         long v = 0;
         int shift = 0;
         while (true) {
@@ -44,14 +44,14 @@ public final class NetCoords {
         }
     }
 
-    /** Unsigned varint helpers for counts (same encoding as the engine's ByteBufIO varint). */
-    public static void writeCount(ByteBuf out, int count) {
-        com.openmason.engine.net.protocol.ByteBufIO.writeVarInt(out, count);
+    /** Unsigned varint helpers for counts (same encoding as the engine's varint). */
+    public static void writeCount(PacketBuffer out, int count) {
+        out.writeVarInt(count);
     }
 
     /** A count in [0, max]; anything else is a malformed packet. */
-    public static int readCount(ByteBuf in, int max, String what) {
-        int n = com.openmason.engine.net.protocol.ByteBufIO.readVarInt(in);
+    public static int readCount(PacketBuffer in, int max, String what) {
+        int n = in.readVarInt();
         if (n < 0 || n > max) {
             throw new IllegalArgumentException("Invalid " + what + " count: " + n);
         }
@@ -60,7 +60,7 @@ public final class NetCoords {
 
     // ─── block / cube coordinates ───────────────────────────────────────────────
 
-    public static void writeBlock(ByteBuf out, long x, long y, long z) {
+    public static void writeBlock(PacketBuffer out, long x, long y, long z) {
         writeVarLong(out, x);
         writeVarLong(out, y);
         writeVarLong(out, z);
@@ -69,7 +69,7 @@ public final class NetCoords {
     // ─── world positions: int64 cell + float offset ─────────────────────────────
 
     /** Writes a world position axis as its cell ({@code floor}) and the float offset in [0, 1). */
-    public static void writePosition(ByteBuf out, double value) {
+    public static void writePosition(PacketBuffer out, double value) {
         if (!Double.isFinite(value)) {
             value = 0.0;
         }
@@ -84,7 +84,7 @@ public final class NetCoords {
     }
 
     /** Reads an axis written by {@link #writePosition}; a non-finite or out-of-cell offset is malformed. */
-    public static double readPosition(ByteBuf in) {
+    public static double readPosition(PacketBuffer in) {
         long cell = readVarLong(in);
         float offset = in.readFloat();
         if (!Float.isFinite(offset) || offset < 0f || offset >= 1f) {
@@ -93,7 +93,7 @@ public final class NetCoords {
         return (double) cell + offset;
     }
 
-    public static void writePosition(ByteBuf out, double x, double y, double z) {
+    public static void writePosition(PacketBuffer out, double x, double y, double z) {
         writePosition(out, x);
         writePosition(out, y);
         writePosition(out, z);

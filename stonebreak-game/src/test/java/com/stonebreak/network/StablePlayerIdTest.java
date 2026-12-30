@@ -36,7 +36,7 @@ class StablePlayerIdTest {
     @Test
     void staleSessionCannotEvictTakeoverFromRoster() {
         ServerWorldContext ctx = new ServerWorldContext(
-            new com.openmason.engine.net.server.ConnectionRegistry());
+            new com.openmason.engine.net.ConnectionRegistry());
         int id = ServerWorldContext.stablePlayerIdFor("Chace");
 
         ServerPlayer oldSession = new ServerPlayer(null, ctx.allocatePlayerId());
@@ -59,7 +59,7 @@ class StablePlayerIdTest {
     @Test
     void provisionalConnectionIdsAreNegative() {
         ServerWorldContext ctx = new ServerWorldContext(
-            new com.openmason.engine.net.server.ConnectionRegistry());
+            new com.openmason.engine.net.ConnectionRegistry());
         assertTrue(ctx.allocatePlayerId() < 0,
             "pre-handshake ids must be negative so they can never collide with stable ids");
     }

@@ -41,7 +41,7 @@ class FurnaceAbandonTest {
     void setUp() {
         inventory = emptyInventory();
         controller = new FurnaceController(null, null, null);
-        input = new FurnaceInputManager(null, inventory, controller);
+        input = new FurnaceInputManager(inventory, controller);
         controller.setInputManager(input);
         controller.actions().setCapture(sent::add);
         controller.setFurnaceAt(p -> true);

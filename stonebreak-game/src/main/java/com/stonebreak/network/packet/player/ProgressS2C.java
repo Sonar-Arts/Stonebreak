@@ -1,8 +1,8 @@
 package com.stonebreak.network.packet.player;
 
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
-import io.netty.buffer.ByteBuf;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 
 /**
  * Server → client: the authoritative progression fields (issue #334). Level and xp live
@@ -29,7 +29,7 @@ public record ProgressS2C(int ackSeq, int level, int xp, int remainingCp, int re
 
     public static final PacketCodec<ProgressS2C> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, ProgressS2C p) {
+        public void encode(PacketBuffer out, ProgressS2C p) {
             out.writeInt(p.ackSeq());
             out.writeInt(p.level());
             out.writeInt(p.xp());
@@ -40,7 +40,7 @@ public record ProgressS2C(int ackSeq, int level, int xp, int remainingCp, int re
         }
 
         @Override
-        public ProgressS2C decode(ByteBuf in) {
+        public ProgressS2C decode(PacketBuffer in) {
             return new ProgressS2C(in.readInt(), in.readInt(), in.readInt(), in.readInt(),
                 in.readInt(), in.readInt(), in.readInt());
         }

@@ -1,9 +1,8 @@
 package com.stonebreak.network.packet.player;
 
-import com.openmason.engine.net.protocol.ByteBufIO;
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
-import io.netty.buffer.ByteBuf;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketCodec;
 
 /**
  * Server → client: the joining player's restored {@code PlayerData} JSON blob (inventory +
@@ -18,13 +17,13 @@ public record PlayerDataS2C(byte[] json) implements Packet {
 
     public static final PacketCodec<PlayerDataS2C> CODEC = new PacketCodec<>() {
         @Override
-        public void encode(ByteBuf out, PlayerDataS2C p) {
-            ByteBufIO.writeByteArray(out, p.json(), MAX_PLAYER_BYTES);
+        public void encode(PacketBuffer out, PlayerDataS2C p) {
+            out.writeByteArray(p.json(), MAX_PLAYER_BYTES);
         }
 
         @Override
-        public PlayerDataS2C decode(ByteBuf in) {
-            return new PlayerDataS2C(ByteBufIO.readByteArray(in, MAX_PLAYER_BYTES));
+        public PlayerDataS2C decode(PacketBuffer in) {
+            return new PlayerDataS2C(in.readByteArray(MAX_PLAYER_BYTES));
         }
     };
 }

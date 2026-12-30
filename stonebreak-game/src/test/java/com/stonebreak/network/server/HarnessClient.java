@@ -1,11 +1,10 @@
 package com.stonebreak.network.server;
 
-import com.openmason.engine.net.client.ClientInboundQueue;
-import com.openmason.engine.net.client.NetworkClient;
-import com.openmason.engine.net.protocol.Packet;
+import com.openmason.engine.net.NetAddress;
+import com.openmason.engine.net.NetworkClient;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
 import com.stonebreak.network.ProtocolVersion;
-import com.openmason.engine.net.protocol.codec.WireCompression;
-import com.openmason.engine.net.transport.NetAddress;
 import com.stonebreak.network.StonebreakProtocol;
 import com.stonebreak.network.packet.handshake.HandshakeC2S;
 import com.stonebreak.network.packet.handshake.KickS2C;
@@ -35,6 +34,7 @@ public final class HarnessClient implements AutoCloseable {
     private final Thread drainer;
     private volatile boolean disconnected;
     private volatile boolean closing;
+    private volatile boolean reading = true;
 
     private HarnessClient(int port) throws InterruptedException {
         this(NetAddress.tcp("127.0.0.1", port));
@@ -97,7 +97,7 @@ public final class HarnessClient implements AutoCloseable {
     }
 
     public void handshake(String username, String secret) {
-        send(new HandshakeC2S(ProtocolVersion.CURRENT, username, secret, WireCompression.localDecodeMask()));
+        send(new HandshakeC2S(ProtocolVersion.CURRENT, username, secret, PacketBuffer.blobMethods()));
     }
 
     /**
@@ -136,18 +136,21 @@ public final class HarnessClient implements AutoCloseable {
         return net.connection().send(packet, false);
     }
 
-    /** The underlying Netty client, for tests that need the raw channel. */
-    public NetworkClient net() { return net; }
+    /** Handles nothing more: once the engine's queue is full it stops reading, and the server's data stays in the socket. */
+    public void stopReading() { reading = false; }
 
     private void drainLoop() {
-        ClientInboundQueue queue = net.inboundQueue();
         while (!closing) {
-            queue.drain(e -> {
-                if (e.kind() == ClientInboundQueue.Kind.PACKET) {
+            if (!reading) {
+                java.util.concurrent.locks.LockSupport.parkNanos(2_000_000L);
+                continue;
+            }
+            net.drain(e -> {
+                if (e.kind() == NetworkClient.Kind.PACKET) {
                     synchronized (received) {
                         received.add(e.packet());
                     }
-                } else if (e.kind() == ClientInboundQueue.Kind.DISCONNECT) {
+                } else if (e.kind() == NetworkClient.Kind.DISCONNECT) {
                     disconnected = true;
                 }
             });

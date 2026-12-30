@@ -1,21 +1,11 @@
 package com.stonebreak.network;
 
 import com.openmason.engine.cenda.CendaKernels;
-import com.openmason.engine.net.pipeline.PacketDecoder;
-import com.openmason.engine.net.pipeline.PipelineAttributes;
-import com.openmason.engine.net.protocol.ByteBufIO;
-import com.openmason.engine.net.protocol.Packet;
-import com.openmason.engine.net.protocol.PacketCodec;
-import com.openmason.engine.net.protocol.PacketDirection;
-import com.openmason.engine.net.protocol.PacketRegistry;
-import com.openmason.engine.net.protocol.ProtocolPhase;
-import com.openmason.engine.net.server.ServerLimits;
-import io.netty.buffer.ByteBuf;
-import io.netty.buffer.Unpooled;
-import io.netty.channel.embedded.EmbeddedChannel;
-import io.netty.handler.codec.DecoderException;
-import io.netty.handler.codec.LengthFieldBasedFrameDecoder;
-import io.netty.handler.codec.TooLongFrameException;
+import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketDirection;
+import com.openmason.engine.net.PacketException;
+import com.openmason.engine.net.PacketRegistry;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -33,29 +23,23 @@ import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
-import static com.openmason.engine.net.protocol.PacketDirection.CLIENTBOUND;
-import static com.openmason.engine.net.protocol.PacketDirection.SERVERBOUND;
-import static com.openmason.engine.net.protocol.ProtocolPhase.PLAY;
+import static com.openmason.engine.net.PacketDirection.CLIENTBOUND;
+import static com.openmason.engine.net.PacketDirection.SERVERBOUND;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 /**
- * Issue #347: hostile bytes against every registered packet, through the inbound chain a server
- * socket has (length framing, then the packet decoder). Random frames, truncated and padded
- * encodings of a real packet, and oversized frames must each be rejected cleanly — a
- * {@link DecoderException} the pipeline turns into a closed connection — or decode to a packet;
- * never hang, throw an {@link Error}, or allocate more than a frame could justify (a codec that
- * trusts a length field from the wire).
+ * Issue #347: hostile bytes against every registered packet: random bodies and truncated and padded encodings of a real packet must
+ * each be rejected with a RuntimeException, for which the engine closes the connection, or decode to a packet; never hang, throw an
+ * {@link Error}, or allocate more than a frame could justify (a codec that trusts a length field from the wire). Frames
+ * themselves are the engine's (its ctest {@code net}).
  */
 @Tag("regression")
 class PacketDecoderFuzzTest {
 
     private static final PacketRegistry REGISTRY = StonebreakProtocol.registry();
-    /** A server's inbound frame cap. */
-    private static final int MAX_FRAME = ServerLimits.DEFAULTS.maxInboundFrameBytes();
     /** No frame a fuzzer sends justifies allocating more than this while decoding it. */
     private static final long MAX_ALLOCATION_PER_FRAME = 32L << 20;
     private static final int RANDOM_FRAMES_PER_PACKET = 400;
@@ -96,7 +80,7 @@ class PacketDecoderFuzzTest {
     void randomFramesAreRejectedOrDecodedCleanly() {
         Random rnd = new Random(347);
         for (PacketDirection dir : List.of(SERVERBOUND, CLIENTBOUND)) {
-            for (Map.Entry<Integer, Class<?>> e : REGISTRY.registeredTypes(PLAY, dir).entrySet()) {
+            for (Map.Entry<Integer, Class<?>> e : REGISTRY.registeredTypes(dir).entrySet()) {
                 for (int i = 0; i < RANDOM_FRAMES_PER_PACKET; i++) {
                     int len = i % 10 == 0 ? rnd.nextInt(4096) : rnd.nextInt(48);
                     byte[] body = new byte[len];
@@ -104,7 +88,7 @@ class PacketDecoderFuzzTest {
                     if (i % 7 == 0) {
                         hostileLengths(body); // varints and ints that claim huge sizes
                     }
-                    decodeSafely(dir, e.getValue(), withId(e.getKey(), body));
+                    decodeSafely(dir, e.getValue(), e.getKey(), body);
                 }
             }
         }
@@ -113,10 +97,10 @@ class PacketDecoderFuzzTest {
     @Test
     void unknownPacketIdsAreRejected() {
         for (PacketDirection dir : List.of(SERVERBOUND, CLIENTBOUND)) {
-            Set<Integer> known = REGISTRY.registeredTypes(PLAY, dir).keySet();
+            Set<Integer> known = REGISTRY.registeredTypes(dir).keySet();
             int unknown = known.stream().mapToInt(Integer::intValue).max().orElse(0) + 1;
-            assertThrows(DecoderException.class, () -> channel(dir).writeInbound(frame(withId(unknown, new byte[4]))));
-            assertThrows(DecoderException.class, () -> channel(dir).writeInbound(frame(withId(-1, new byte[0]))));
+            assertThrows(PacketException.class, () -> decode(dir, unknown, new byte[4]));
+            assertThrows(PacketException.class, () -> decode(dir, -1, new byte[0]));
         }
     }
 
@@ -127,7 +111,7 @@ class PacketDecoderFuzzTest {
     void truncatedPacketsAreRejectedOrDecodedCleanly() {
         int covered = 0;
         for (PacketDirection dir : List.of(SERVERBOUND, CLIENTBOUND)) {
-            for (Map.Entry<Integer, Class<?>> e : REGISTRY.registeredTypes(PLAY, dir).entrySet()) {
+            for (Map.Entry<Integer, Class<?>> e : REGISTRY.registeredTypes(dir).entrySet()) {
                 byte[] whole = encodedSample(dir, e.getValue());
                 if (whole == null) {
                     continue;
@@ -135,7 +119,7 @@ class PacketDecoderFuzzTest {
                 covered++;
                 for (int cut = 0; cut < whole.length; cut++) {
                     byte[] prefix = java.util.Arrays.copyOf(whole, cut);
-                    decodeSafely(dir, e.getValue(), withId(e.getKey(), prefix));
+                    decodeSafely(dir, e.getValue(), e.getKey(), prefix);
                 }
             }
         }
@@ -147,7 +131,7 @@ class PacketDecoderFuzzTest {
         int covered = 0;
         List<String> accepted = new ArrayList<>();
         for (PacketDirection dir : List.of(SERVERBOUND, CLIENTBOUND)) {
-            for (Map.Entry<Integer, Class<?>> e : REGISTRY.registeredTypes(PLAY, dir).entrySet()) {
+            for (Map.Entry<Integer, Class<?>> e : REGISTRY.registeredTypes(dir).entrySet()) {
                 byte[] whole = encodedSample(dir, e.getValue());
                 if (whole == null) {
                     continue;
@@ -157,11 +141,11 @@ class PacketDecoderFuzzTest {
                     byte[] padded = java.util.Arrays.copyOf(whole, whole.length + extra);
                     padded[padded.length - 1] = (byte) 0x5A;
                     try {
-                        Packet p = decode(dir, withId(e.getKey(), padded));
+                        Packet p = decode(dir, e.getKey(), padded);
                         if (p != null) {
                             accepted.add(e.getValue().getSimpleName() + "+" + extra);
                         }
-                    } catch (DecoderException rejected) {
+                    } catch (RuntimeException rejected) {
                         // expected
                     }
                 }
@@ -175,87 +159,34 @@ class PacketDecoderFuzzTest {
     void everySampleDecodesBackToItself() {
         int covered = 0;
         for (PacketDirection dir : List.of(SERVERBOUND, CLIENTBOUND)) {
-            for (Map.Entry<Integer, Class<?>> e : REGISTRY.registeredTypes(PLAY, dir).entrySet()) {
+            for (Map.Entry<Integer, Class<?>> e : REGISTRY.registeredTypes(dir).entrySet()) {
                 Packet sample = sample(e.getValue());
                 byte[] whole = sample == null ? null : encode(dir, sample);
                 if (whole == null) {
                     continue;
                 }
                 covered++;
-                Packet back = decode(dir, withId(e.getKey(), whole));
+                Packet back = decode(dir, e.getKey(), whole);
                 assertEquals(e.getValue(), back.getClass());
             }
         }
         assertSampleCoverage(covered);
     }
 
-    // ─── oversized frames ───────────────────────────────────────────────────────
-
-    @Test
-    void aFrameOverTheServersCapIsRejectedWithoutBufferingIt() {
-        EmbeddedChannel ch = channel(SERVERBOUND);
-        ByteBuf huge = Unpooled.buffer();
-        huge.writeInt(MAX_FRAME + 1);
-        huge.writeZero(MAX_FRAME + 1);
-        assertThrows(TooLongFrameException.class, () -> ch.writeInbound(huge));
-        assertNull(ch.readInbound());
-    }
-
-    @Test
-    void aLengthHeaderClaimingGigabytesIsRejectedAtOnce() {
-        EmbeddedChannel ch = channel(SERVERBOUND);
-        ByteBuf header = Unpooled.buffer();
-        header.writeInt(Integer.MAX_VALUE);
-        header.writeZero(16);
-        long before = allocatedBytes();
-        assertThrows(TooLongFrameException.class, () -> ch.writeInbound(header));
-        assertTrue(allocatedBytes() - before < MAX_ALLOCATION_PER_FRAME,
-                "the claimed size was never allocated");
-    }
-
     // ─── helpers ────────────────────────────────────────────────────────────────
 
-    /** The server-side inbound chain of a TCP channel: length framing, then the packet decoder. */
-    private static EmbeddedChannel channel(PacketDirection inbound) {
-        EmbeddedChannel ch = new EmbeddedChannel(
-                new LengthFieldBasedFrameDecoder(MAX_FRAME, 0, 4, 0, 4),
-                new PacketDecoder(REGISTRY, inbound));
-        ch.attr(PipelineAttributes.PHASE).set(PLAY);
-        return ch;
-    }
-
-    private static ByteBuf frame(byte[] payload) {
-        ByteBuf buf = Unpooled.buffer(payload.length + 4);
-        buf.writeInt(payload.length);
-        buf.writeBytes(payload);
-        return buf;
-    }
-
-    private static byte[] withId(int id, byte[] body) {
-        ByteBuf buf = Unpooled.buffer();
-        ByteBufIO.writeVarInt(buf, id);
-        buf.writeBytes(body);
-        byte[] out = new byte[buf.readableBytes()];
-        buf.readBytes(out);
-        return out;
-    }
-
-    /** One frame through the chain: the packet it decoded to, or a {@link DecoderException}. */
-    private static Packet decode(PacketDirection dir, byte[] payload) {
-        EmbeddedChannel ch = channel(dir);
-        ch.writeInbound(frame(payload));
-        Packet p = ch.readInbound();
-        assertNull(ch.readInbound(), "one frame is at most one packet");
-        return p;
+    /** A frame's body as the server takes it: the engine has read its length and the packet's number. */
+    private static Packet decode(PacketDirection dir, int id, byte[] body) {
+        return REGISTRY.decode(dir, id, PacketBuffer.of(body));
     }
 
     /** Decodes, accepting a clean rejection; fails on any {@link Error} or an oversized allocation. */
-    private static void decodeSafely(PacketDirection dir, Class<?> type, byte[] payload) {
+    private static void decodeSafely(PacketDirection dir, Class<?> type, int id, byte[] payload) {
         long before = allocatedBytes();
         try {
-            decode(dir, payload);
-        } catch (DecoderException rejected) {
-            // the pipeline closes the connection
+            decode(dir, id, payload);
+        } catch (RuntimeException rejected) {
+            // the connection is closed
         } catch (Throwable t) {
             fail(type.getSimpleName() + " threw " + t + " for " + payload.length + " byte(s)", t);
         }
@@ -278,8 +209,8 @@ class PacketDecoderFuzzTest {
     }
 
     private static void assertSampleCoverage(int covered) {
-        int registered = REGISTRY.registeredTypes(PLAY, SERVERBOUND).size()
-                + REGISTRY.registeredTypes(PLAY, CLIENTBOUND).size();
+        int registered = REGISTRY.registeredTypes(SERVERBOUND).size()
+                + REGISTRY.registeredTypes(CLIENTBOUND).size();
         assertTrue(covered * 10 >= registered * 9, "only " + covered + " of " + registered
                 + " packets have a sample; missing: " + missingSamples());
     }
@@ -287,7 +218,7 @@ class PacketDecoderFuzzTest {
     private static List<String> missingSamples() {
         List<String> missing = new ArrayList<>();
         for (PacketDirection dir : List.of(SERVERBOUND, CLIENTBOUND)) {
-            for (Class<?> type : REGISTRY.registeredTypes(PLAY, dir).values()) {
+            for (Class<?> type : REGISTRY.registeredTypes(dir).values()) {
                 if (encodedSample(dir, type) == null) {
                     missing.add(type.getSimpleName());
                 }
@@ -305,12 +236,9 @@ class PacketDecoderFuzzTest {
 
     private static byte[] encode(PacketDirection dir, Packet packet) {
         try {
-            PacketCodec<Packet> codec = REGISTRY.codecForClass(PLAY, dir, packet.getClass());
-            ByteBuf buf = Unpooled.buffer();
-            codec.encode(buf, packet);
-            byte[] out = new byte[buf.readableBytes()];
-            buf.readBytes(out);
-            return out;
+            PacketBuffer out = new PacketBuffer();
+            REGISTRY.encode(dir, packet, out);
+            return out.toByteArray();
         } catch (RuntimeException unencodable) {
             return null;
         }
