@@ -7,7 +7,7 @@ local PROPERTIES = { "numericId", "hardness", "solid", "breakable", "atlasX", "a
                      "material", "requiredTier", "facing" }
 
 -- f: numbers and texts as they are in the form.
-local function write_properties(all, f)
+function sb.write_properties(all, f)
   local hardness = sb.float(f.hardness)
   all.gameProperties = sb.record(PROPERTIES, {
     numericId = f.numericId,
@@ -280,7 +280,7 @@ mason.form("game_properties", {
   end,
 
   write = function(form, all, asset)
-    if form.hasGameProperties then write_properties(all, form) else all.gameProperties = nil end
+    if form.hasGameProperties then sb.write_properties(all, form) else all.gameProperties = nil end
     all.fuel = form.isFuel and sb.record({ "burnTicks" }, { burnTicks = math.max(1, form.fuelBurnTicks) }, all.fuel) or nil
     local dictionaries, tags = sb.distinct(form.dictionaries, clean_dictionary), sb.distinct(form.connectTags, clean_tag)
     all.dictionaries = #dictionaries > 0 and dictionaries or nil
@@ -291,7 +291,7 @@ mason.form("game_properties", {
 -- An export: the number, and what a new object of that type begins with ---------------------------------------------------------------------
 
 -- The first tile of the texture atlas that no picture baked into it and no block has, row by row.
-local function free_atlas_tile()
+function sb.free_atlas_tile()
   if #mason.objects.list() == 0 then return -1, -1 end  -- no game
   -- The game's is an empty file by now, and may as well be missing: 16 x 16 tiles, and none baked in.
   local atlas = sb.table(mason.objects.json("texture atlas/atlas_metadata.json")) or {}
@@ -383,8 +383,8 @@ mason.form("export_game_properties", {
     end
     local block = asset.type == "block"
     local x, y = -1, -1
-    if block and asset.model then x, y = free_atlas_tile() end
-    write_properties(all, {
+    if block and asset.model then x, y = sb.free_atlas_tile() end
+    sb.write_properties(all, {
       numericId = number,
       hardness = asset.model and 1.0 or 0.0,
       solid = asset.model and block,
@@ -456,6 +456,9 @@ mason.form("export_rendering", {
 -- The type of an entity (SbeEntityKind) -----------------------------------------------------------------------------------------------------
 
 local ENTITIES = { { "mob", "Mob" }, { "npc", "NPC" }, { "projectile", "Projectile" }, { "vehicle", "Vehicle" }, { "other", "Other" } }
+
+sb.ENTITIES = {}
+for i, kind in ipairs(ENTITIES) do sb.ENTITIES[i] = kind[1] end
 
 local function entity(id)
   for _, kind in ipairs(ENTITIES) do

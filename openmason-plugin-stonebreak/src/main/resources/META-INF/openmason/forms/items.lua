@@ -80,11 +80,26 @@ local function draw_materials(ui, form, asset)
   if ui.hovered() then ui.help("Re-read every SBO on disk for block materials and tools") end
 end
 
+local NO_MATERIALS = "Tool: add at least one material it is effective on"
+
 local function check_tool(form)
   if not form.enabled then return nil end
   if sb.blank(form.toolClass) then return "Tool: a tool class is required (e.g. pickaxe)" end
   if not (form.speedMultiplier > 0) then return "Tool: speed multiplier must be greater than 0" end
-  if #form.materials == 0 then return "Tool: add at least one material it is effective on" end
+  if #form.materials == 0 then return NO_MATERIALS end
+end
+
+function sb.write_tool(form, all)
+  local problem = check_tool(form)
+  if problem and problem ~= NO_MATERIALS then return end  -- that alone can be shown, though not saved
+  all.tool = form.enabled and sb.record(sb.TOOL, {
+    toolClass = sb.trim(form.toolClass):lower(),
+    tier = math.max(0, form.tier),
+    speedMultiplier = sb.float(form.speedMultiplier),
+    materials = sb.distinct(form.materials, sb.normal_material),
+    durability = form.hasDurability and math.max(1, form.durability) or nil,
+    attackDamage = form.hasAttackDamage and sb.float(math.max(0.0, form.attackDamage)) or nil,
+  }, all.tool) or nil
 end
 
 mason.form("tool", {
@@ -144,23 +159,13 @@ mason.form("tool", {
 
   check = check_tool,
 
-  write = function(form, all, asset)
-    if check_tool(form) then return end
-    all.tool = form.enabled and sb.record(sb.TOOL, {
-      toolClass = sb.trim(form.toolClass):lower(),
-      tier = math.max(0, form.tier),
-      speedMultiplier = sb.float(form.speedMultiplier),
-      materials = sb.distinct(form.materials, sb.normal_material),
-      durability = form.hasDurability and math.max(1, form.durability) or nil,
-      attackDamage = form.hasAttackDamage and sb.float(math.max(0.0, form.attackDamage)) or nil,
-    }, all.tool) or nil
-  end,
+  write = sb.write_tool,
 })
 
 -- Weapon ----------------------------------------------------------------------------------------------------------------------------------
 
 -- "2d4+1", "1d8", "3": as the game writes it (DamageDice), or nil.
-local function dice(text)
+function sb.dice(text)
   local s = sb.trim(text or ""):lower()
   local count, sides, bonus = s:match("^(%d%d?%d?)d(%d%d?%d?%d?)%s*(.-)$")
   if not count then bonus = s end
@@ -189,7 +194,7 @@ local function read_weapon(w)
     group = sb.trim(sb.text(w.group, "")):lower(),
     damageType = sb.trim(sb.text(w.damageType, "")):lower(),
     -- Older files have a plain number.
-    dice = dice(w.dice ~= nil and sb.text(w.dice) or sb.float_text(sb.double(w.damage, -1.0))),
+    dice = sb.dice(w.dice ~= nil and sb.text(w.dice) or sb.float_text(sb.double(w.damage, -1.0))),
     swingSeconds = sb.float(sb.double(w.swingSeconds, 0.0)),
   }
   if out.group == "" or out.damageType == "" or not out.dice or not sb.finite(out.swingSeconds) or out.swingSeconds <= 0 then return nil end
@@ -200,8 +205,23 @@ local function check_weapon(form)
   if not form.enabled then return nil end
   if sb.blank(form.group) then return "Weapon: a weapon group is required (e.g. one_handed)" end
   if sb.blank(form.damageType) then return "Weapon: a damage type is required (e.g. slashing)" end
-  if not dice(form.dice) then return "Weapon: damage dice must look like 1d8 or 1d8+1" end
+  if not sb.dice(form.dice) then return "Weapon: damage dice must look like 1d8 or 1d8+1" end
   if not (form.swingSeconds > 0) then return "Weapon: swing time must be greater than 0" end
+end
+
+function sb.write_weapon(form, all)
+  if check_weapon(form) then return end
+  if not form.enabled then
+    all.weapon = nil
+    return
+  end
+  all.weapon = sb.record(WEAPON, {
+    group = sb.trim(form.group):lower(),
+    damageType = sb.trim(form.damageType):lower(),
+    dice = sb.dice(form.dice),
+    swingSeconds = sb.float(form.swingSeconds),
+  }, all.weapon)
+  all.weapon.damage = nil
 end
 
 mason.form("weapon", {
@@ -240,20 +260,7 @@ mason.form("weapon", {
 
   check = check_weapon,
 
-  write = function(form, all, asset)
-    if check_weapon(form) then return end
-    if not form.enabled then
-      all.weapon = nil
-      return
-    end
-    all.weapon = sb.record(WEAPON, {
-      group = sb.trim(form.group):lower(),
-      damageType = sb.trim(form.damageType):lower(),
-      dice = dice(form.dice),
-      swingSeconds = sb.float(form.swingSeconds),
-    }, all.weapon)
-    all.weapon.damage = nil
-  end,
+  write = sb.write_weapon,
 })
 
 -- Held ------------------------------------------------------------------------------------------------------------------------------------
@@ -328,6 +335,26 @@ local function draw_vector(ui, form, field, label, format)
   end
 end
 
+function sb.write_held(form, all)
+  if check_held(form) then return end
+  if not form.enabled then
+    all.held = nil
+    return
+  end
+  local names, points = {}, {}
+  for i, p in ipairs(form.points) do
+    names[i] = sb.trim(p.name)
+    points[names[i]] = sb.record(POINT, { position = sb.floats(p.position), rotation = sb.floats(p.rotation) }, sb.copy(p.kept))
+  end
+  all.held = sb.record(HELD, {
+    socket = sb.trim(form.socket),
+    position = sb.floats(form.position),
+    rotation = sb.floats(form.rotation),
+    scale = sb.float(form.scale),
+    points = #names > 0 and sb.record(names, points) or nil,
+  }, all.held)
+end
+
 mason.form("held", {
   load = function(all, asset)
     local h = read_held(all.held)
@@ -392,23 +419,5 @@ mason.form("held", {
 
   check = check_held,
 
-  write = function(form, all, asset)
-    if check_held(form) then return end
-    if not form.enabled then
-      all.held = nil
-      return
-    end
-    local names, points = {}, {}
-    for i, p in ipairs(form.points) do
-      names[i] = sb.trim(p.name)
-      points[names[i]] = sb.record(POINT, { position = sb.floats(p.position), rotation = sb.floats(p.rotation) }, sb.copy(p.kept))
-    end
-    all.held = sb.record(HELD, {
-      socket = sb.trim(form.socket),
-      position = sb.floats(form.position),
-      rotation = sb.floats(form.rotation),
-      scale = sb.float(form.scale),
-      points = #names > 0 and sb.record(names, points) or nil,
-    }, all.held)
-  end,
+  write = sb.write_held,
 })

@@ -1,0 +1,265 @@
+{
+  "tools": [
+    {
+      "name": "sbo_export",
+      "description": "Export the model editor's model as a new .sbo; params.source=\"texture\" exports the texture editor's .omt (or params.omt) as a texture-only item instead. Saves the .omo/.omt first if needed. params shape: describe_api topic=saving (objectId/objectName/objectType/gameProperties/states/sounds/drops; missing fields get the same defaults as in the editor). Target defaults to target:<type folder>/ and asks the user; the result becomes the draft of the sbo_editor_* tools.",
+      "does": {
+        "asset": "export",
+        "fileType": "sbo"
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "params": {
+            "type": "object",
+            "description": "Export parameters (see description)"
+          },
+          "file_path": {
+            "type": "string",
+            "description": "Target .sbo path"
+          },
+          "prompt": {
+            "type": "boolean",
+            "description": "Always ask the user in the in-app Save Sheet"
+          },
+          "overwrite": {
+            "type": "boolean",
+            "description": "Acknowledge replacing an existing file"
+          }
+        }
+      }
+    },
+    {
+      "name": "sbe_export",
+      "description": "Export the model editor's model as a new .sbe. Saves the .omo first if needed. params shape: describe_api topic=saving (objectId/objectName/entityType/states/variants/sounds). Target defaults to target:<type folder>/ and asks the user; the result becomes the draft of the sbe_editor_* tools.",
+      "does": {
+        "asset": "export",
+        "fileType": "sbe"
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "params": {
+            "type": "object",
+            "description": "Export parameters (see description)"
+          },
+          "file_path": {
+            "type": "string",
+            "description": "Target .sbe path"
+          },
+          "prompt": {
+            "type": "boolean",
+            "description": "Always ask the user in the in-app Save Sheet"
+          },
+          "overwrite": {
+            "type": "boolean",
+            "description": "Acknowledge replacing an existing file"
+          }
+        }
+      }
+    },
+    {
+      "name": "sbo_editor_open",
+      "description": "Open a .sbo in the SBO editor, where the user sees it: the draft of these tools. asset: objectId from asset_list, or a path inside a root. Unsaved changes of the draft trigger the approval dialog.",
+      "does": {
+        "asset": "draft_open",
+        "fileType": "sbo"
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "asset": {
+            "type": "string",
+            "description": "objectId or .sbo path"
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "description": "Approval wait (default 60, max 240)"
+          }
+        },
+        "required": [
+          "asset"
+        ]
+      }
+    },
+    {
+      "name": "sbo_editor_get",
+      "description": "The SBO draft's manifest as JSON (metadata, gameProperties, states, sounds, drops, fuel, recipe counts), plus path and dirty flag.",
+      "does": {
+        "asset": "draft_get",
+        "fileType": "sbo"
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "sbo_editor_set",
+      "description": "Patch the SBO draft with a partial object of manifest fields (see describe_api topic=saving). States and embedded bytes are untouched; the draft turns dirty.",
+      "does": {
+        "asset": "draft_set",
+        "fileType": "sbo"
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "patch": {
+            "type": "object",
+            "description": "Partial manifest fields"
+          }
+        },
+        "required": [
+          "patch"
+        ]
+      }
+    },
+    {
+      "name": "sbo_editor_save",
+      "description": "Validate and write the SBO draft. Without file_path: its own file (a shipped asset under game resources always asks the user). Returns a structured outcome.",
+      "does": {
+        "asset": "draft_save",
+        "fileType": "sbo"
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file_path": {
+            "type": "string",
+            "description": "Target .sbo path (see save_targets)"
+          },
+          "prompt": {
+            "type": "boolean",
+            "description": "Always ask the user in the in-app Save Sheet"
+          },
+          "overwrite": {
+            "type": "boolean",
+            "description": "Acknowledge replacing an existing file"
+          }
+        }
+      }
+    },
+    {
+      "name": "sbe_editor_open",
+      "description": "Open a .sbe in the SBE editor, where the user sees it: the draft of these tools. asset: objectId from asset_list, or a path inside a root. Unsaved changes of the draft trigger the approval dialog.",
+      "does": {
+        "asset": "draft_open",
+        "fileType": "sbe"
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "asset": {
+            "type": "string",
+            "description": "objectId or .sbe path"
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "description": "Approval wait (default 60, max 240)"
+          }
+        },
+        "required": [
+          "asset"
+        ]
+      }
+    },
+    {
+      "name": "sbe_editor_get",
+      "description": "The SBE draft's manifest as JSON (metadata, states, variants, sounds), plus path and dirty flag.",
+      "does": {
+        "asset": "draft_get",
+        "fileType": "sbe"
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "sbe_editor_set",
+      "description": "Patch the SBE draft with a partial object of manifest fields (see describe_api topic=saving). States and embedded bytes are untouched; the draft turns dirty. character: an .omchar path to embed (SBE 1.7) or null to remove.",
+      "does": {
+        "asset": "draft_set",
+        "fileType": "sbe"
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "patch": {
+            "type": "object",
+            "description": "Partial manifest fields"
+          }
+        },
+        "required": [
+          "patch"
+        ]
+      }
+    },
+    {
+      "name": "sbe_editor_save",
+      "description": "Validate and write the SBE draft. Without file_path: its own file (a shipped asset under game resources always asks the user). Returns a structured outcome.",
+      "does": {
+        "asset": "draft_save",
+        "fileType": "sbe"
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file_path": {
+            "type": "string",
+            "description": "Target .sbe path (see save_targets)"
+          },
+          "prompt": {
+            "type": "boolean",
+            "description": "Always ask the user in the in-app Save Sheet"
+          },
+          "overwrite": {
+            "type": "boolean",
+            "description": "Acknowledge replacing an existing file"
+          }
+        }
+      }
+    },
+    {
+      "name": "sbo_item_mesh",
+      "description": "Extrude item SBO sprites into real 3D meshes (native sprite mesher, voxel-compatible layout so held grips fit) and embed them as mesh.omo (SBO 1.13; every state too). items: objectIds, omit = all items. dry_run reports quads per sprite without writing; a write asks the user once for the whole batch.",
+      "does": {
+        "asset": "item_mesh",
+        "fileType": "sbo",
+        "type": "item"
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "Item objectIds / SBO names; omit for every item SBO",
+            "items": {
+              "type": "string"
+            }
+          },
+          "dry_run": {
+            "type": "boolean",
+            "description": "Report only (default false)"
+          },
+          "merge": {
+            "type": "boolean",
+            "description": "Greedy-merge faces (default true; false = one quad per pixel face)"
+          },
+          "depth": {
+            "type": "number",
+            "description": "Thickness in model units (default 0.02 = one pixel)"
+          },
+          "alpha_threshold": {
+            "type": "integer",
+            "description": "Pixels below this alpha are empty (default 10)"
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "description": "Approval wait (default 60, max 240)"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,335 @@
+{
+  "tools": [
+    {
+      "name": "asset_list",
+      "description": "List/search the game's SBO/SBE assets on disk (blocks, items, mobs, ...). Ranked substring search over objectId and name.",
+      "does": {
+        "asset": "list",
+        "fileType": [
+          "sbo",
+          "sbe"
+        ]
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Substring of objectId or name; omit for all"
+          },
+          "kind": {
+            "type": "string",
+            "description": "Container filter",
+            "enum": [
+              "sbo",
+              "sbe"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "description": "Type filter: block, item, model, mob, clothing, ..."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Max rows (default 50, cap 200)"
+          },
+          "offset": {
+            "type": "integer",
+            "description": "Pagination offset"
+          },
+          "refresh": {
+            "type": "boolean",
+            "description": "Force a folder rescan (default false)"
+          }
+        }
+      }
+    },
+    {
+      "name": "asset_manifest",
+      "description": "Full manifest of one SBO/SBE asset (game properties, recipes, drops, sounds, states/variants inventory).",
+      "does": {
+        "asset": "manifest",
+        "fileType": [
+          "sbo",
+          "sbe"
+        ]
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "asset": {
+            "type": "string",
+            "description": "Asset objectId (e.g. 'SB_Oak_Door'); a path inside game resources also works"
+          }
+        },
+        "required": [
+          "asset"
+        ]
+      }
+    },
+    {
+      "name": "asset_mesh_summary",
+      "description": "Mesh overview of an asset's embedded model: parts, counts, bounds, materials, attachment points. Optional state/variant selectors.",
+      "does": {
+        "asset": "mesh_summary",
+        "fileType": [
+          "sbo",
+          "sbe"
+        ]
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "asset": {
+            "type": "string",
+            "description": "Asset objectId (e.g. 'SB_Oak_Door'); a path inside game resources also works"
+          },
+          "state": {
+            "type": "string",
+            "description": "State name (SBO/SBE); omit for default model"
+          },
+          "variant": {
+            "type": "string",
+            "description": "SBE variant name"
+          }
+        },
+        "required": [
+          "asset"
+        ]
+      }
+    },
+    {
+      "name": "asset_face_data",
+      "description": "Per-face geometry of an asset's model: ordered winding loop, geometric normal/orientation, material and UV region. Paginated (32/page, max 128).",
+      "does": {
+        "asset": "face_data",
+        "fileType": [
+          "sbo",
+          "sbe"
+        ]
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "asset": {
+            "type": "string",
+            "description": "Asset objectId (e.g. 'SB_Oak_Door'); a path inside game resources also works"
+          },
+          "state": {
+            "type": "string",
+            "description": "State name; omit for default"
+          },
+          "variant": {
+            "type": "string",
+            "description": "SBE variant name"
+          },
+          "part": {
+            "type": "string",
+            "description": "Limit to one part (name or id)"
+          },
+          "face_ids": {
+            "type": "array",
+            "description": "Only these face ids",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "offset": {
+            "type": "integer",
+            "description": "Pagination offset"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Faces per page"
+          }
+        },
+        "required": [
+          "asset"
+        ]
+      }
+    },
+    {
+      "name": "asset_texture_describe",
+      "description": "Glyph-grid description of an asset texture (material PNG or flattened default OMT) straight from the file — no editor session needed. Grids over 64px are downsampled unless rect is given.",
+      "does": {
+        "asset": "texture_describe",
+        "fileType": [
+          "sbo",
+          "sbe"
+        ]
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "asset": {
+            "type": "string",
+            "description": "Asset objectId (e.g. 'SB_Oak_Door'); a path inside game resources also works"
+          },
+          "state": {
+            "type": "string",
+            "description": "State name; omit for default"
+          },
+          "variant": {
+            "type": "string",
+            "description": "SBE variant name"
+          },
+          "material": {
+            "type": "integer",
+            "description": "Material id (see asset_mesh_summary); omit = default/single"
+          },
+          "rect": {
+            "type": "array",
+            "description": "Sub-rectangle [x,y,w,h]; omit for the whole image",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "tolerance": {
+            "type": "integer",
+            "description": "Merge colours within this RGB distance into one glyph (default 0)"
+          },
+          "max_colors": {
+            "type": "integer",
+            "description": "Max glyphs, 1-76 (default all)"
+          },
+          "alpha_threshold": {
+            "type": "integer",
+            "description": "Alpha below this counts as transparent (default 8)"
+          },
+          "rle": {
+            "type": "boolean",
+            "description": "Also emit per-row run-lengths (default false)"
+          },
+          "hex": {
+            "type": "boolean",
+            "description": "Also emit hexRows: exact per-pixel hex (rrggbb[aa], '......' = transparent), unaffected by tolerance — for judging shading/ramps (default false)"
+          },
+          "rulers": {
+            "type": "boolean",
+            "description": "Row/column coordinate rulers on the grid (default true)"
+          }
+        },
+        "required": [
+          "asset"
+        ]
+      }
+    },
+    {
+      "name": "asset_texture_export",
+      "description": "Export an asset texture as PNG into ~/.openmason/exports/<assetId>/ (never into game resources). inline=true returns the image for viewing instead of an ack.",
+      "does": {
+        "asset": "texture_export",
+        "fileType": [
+          "sbo",
+          "sbe"
+        ]
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "asset": {
+            "type": "string",
+            "description": "Asset objectId (e.g. 'SB_Oak_Door'); a path inside game resources also works"
+          },
+          "state": {
+            "type": "string",
+            "description": "State name; omit for default"
+          },
+          "variant": {
+            "type": "string",
+            "description": "SBE variant name"
+          },
+          "material": {
+            "type": "integer",
+            "description": "Material id; omit = default/single"
+          },
+          "out": {
+            "type": "string",
+            "description": "Output file name (sanitized, .png forced)"
+          },
+          "inline": {
+            "type": "boolean",
+            "description": "Also return the image content (default false)"
+          },
+          "max_size": {
+            "type": "integer",
+            "description": "Inline longest-side cap, <= 512"
+          }
+        },
+        "required": [
+          "asset"
+        ]
+      }
+    },
+    {
+      "name": "asset_check_winding",
+      "description": "Validate an asset model's triangle winding: inverted/degenerate/non-planar faces, face-id contract violations. Open/flat geometry reports indeterminate, never errors.",
+      "does": {
+        "asset": "check_winding",
+        "fileType": [
+          "sbo",
+          "sbe"
+        ]
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "asset": {
+            "type": "string",
+            "description": "Asset objectId (e.g. 'SB_Oak_Door'); a path inside game resources also works"
+          },
+          "state": {
+            "type": "string",
+            "description": "State name; omit for default"
+          },
+          "variant": {
+            "type": "string",
+            "description": "SBE variant name"
+          },
+          "part": {
+            "type": "string",
+            "description": "Limit to one part"
+          }
+        },
+        "required": [
+          "asset"
+        ]
+      }
+    },
+    {
+      "name": "asset_open",
+      "description": "Open an asset's embedded model into the editor as an UNSAVED COPY (never edits the SBO/SBE file). It opens beside the others; nobody is asked.",
+      "does": {
+        "asset": "open",
+        "fileType": [
+          "sbo",
+          "sbe"
+        ]
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "asset": {
+            "type": "string",
+            "description": "Asset objectId (e.g. 'SB_Oak_Door'); a path inside game resources also works"
+          },
+          "state": {
+            "type": "string",
+            "description": "State model to open; omit for default"
+          },
+          "variant": {
+            "type": "string",
+            "description": "SBE variant model to open"
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "description": "Wait for the user this long (default 60, max 240)"
+          }
+        },
+        "required": [
+          "asset"
+        ]
+      }
+    }
+  ]
+}

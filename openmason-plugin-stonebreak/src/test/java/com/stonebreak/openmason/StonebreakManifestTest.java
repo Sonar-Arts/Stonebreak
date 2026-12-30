@@ -1,11 +1,14 @@
 package com.stonebreak.openmason;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.openmason.api.files.FileType;
 import com.openmason.api.fx.FxExportInput;
 import com.openmason.api.fx.FxExportTarget;
+import com.openmason.api.mcp.McpToolContribution;
 import com.openmason.api.target.GameTarget;
 import com.openmason.api.viewport.HeldItemProvider;
 import com.openmason.engine.rendering.particles.FxPresets;
@@ -13,6 +16,11 @@ import com.openmason.engine.rendering.particles.FxSystem;
 import com.openmason.engine.rendering.particles.ParticleEffect;
 import com.openmason.engine.rendering.particles.omfx.OmfxCodec;
 import com.openmason.engine.rendering.particles.omfx.OmfxDocument;
+import com.openmason.main.systems.mcp.McpSurface;
+import com.openmason.main.systems.mcp.McpTool;
+import com.openmason.main.systems.mcp.McpToolRegistry;
+import com.openmason.main.systems.mcp.McpToolRegistryFactory;
+import com.openmason.main.systems.mcp.ToolCapabilities;
 import com.openmason.main.systems.menus.mainHub.model.ProjectTemplate;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.format.sbt.SBTCodec;
@@ -21,6 +29,8 @@ import com.stonebreak.fx.sbfx.SbfxDocument;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.items.held.HeldGrip;
 import com.stonebreak.items.held.HeldGrips;
+import com.stonebreak.openmason.assets.mcp.StonebreakMcpTools;
+import com.stonebreak.openmason.editor.StonebreakFileTypes;
 import com.stonebreak.openmason.fx.SbfxExport;
 import com.stonebreak.openmason.item.StonebreakHeldItems;
 import com.stonebreak.ui.runtime.GameUiResources;
@@ -39,6 +49,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
@@ -351,5 +362,63 @@ class StonebreakManifestTest {
         template.path("models").forEach(m -> models.add(m.path("name").asText() + " "
             + (m.has("asset") ? m.path("asset") : m.path("shape")).asText()));
         assertEquals(wanted, models);
+    }
+
+    /** What is another thing in the C++ editor: objects are open in a window there, and a model opens beside the others without a question. */
+    private static final Set<String> DESCRIBED_ANEW = Set.of("sbo_editor_open", "sbe_editor_open", "asset_open");
+
+    /** The agents' tools: called, described and with the arguments as here. What they do is held to these by OpenMason (editor_agent_assets). */
+    @Test
+    void theAgentToolsAreTheJavaOnes() throws IOException {
+        JsonNode groups = json("plugin.json").at("/contributes/agentTools");
+        List<McpToolContribution> java = StonebreakMcpTools.all();
+        assertEquals(java.size(), groups.size());
+        ObjectMapper mapper = new ObjectMapper();
+        mapper.setDefaultPropertyInclusion(JsonInclude.Value.construct(JsonInclude.Include.NON_NULL, JsonInclude.Include.NON_NULL));
+        for (int i = 0; i < java.size(); i++) {
+            assertEquals(java.get(i).id(), groups.get(i).path("id").asText());
+            McpToolRegistry registry = new McpToolRegistry();
+            java.get(i).contributor().contribute(McpToolRegistryFactory.context(null, mapper, ToolCapabilities.none(), registry, McpSurface.builtin()));
+            Map<String, JsonNode> tools = new TreeMap<>();
+            json(groups.get(i).path("file").asText()).path("tools").forEach(t -> tools.put(t.path("name").asText(), t));
+            Map<String, McpTool> wanted = new TreeMap<>();
+            registry.all().forEach(t -> wanted.put(t.name(), t));
+            assertEquals(wanted.keySet(), tools.keySet());
+            for (McpTool tool : wanted.values()) {
+                JsonNode described = tools.get(tool.name());
+                assertEquals(!DESCRIBED_ANEW.contains(tool.name()), tool.description().equals(described.path("description").asText()), tool.name());
+                assertEquals(JSON.readTree(mapper.writeValueAsString(tool.inputSchema())), described.path("inputSchema"), tool.name());
+                assertTrue(described.has("does"), tool.name());
+            }
+        }
+    }
+
+    /** What agents read, and where they may write. */
+    @Test
+    void theGuideTheConventionsAndTheSaveRulesAreTheJavaOnes() throws IOException {
+        JsonNode contributes = json("plugin.json").path("contributes");
+        assertEquals(StonebreakMcpTools.assetsTopic().id(), contributes.at("/guides/0/id").asText());
+        assertEquals(StonebreakMcpTools.assetsTopic().markdown().get(), resource(contributes.at("/guides/0/file").asText()));
+        assertEquals(StonebreakPlugin.conventionsPack().id(), contributes.at("/knowledge/0/id").asText());
+        assertEquals(StonebreakPlugin.conventionsPack().markdown().get(), resource(contributes.at("/knowledge/0/file").asText()));
+
+        List<FileType> types = List.of(StonebreakFileTypes.SBO, StonebreakFileTypes.SBE, StonebreakFileTypes.SBT);
+        assertEquals(types.size(), contributes.path("fileTypes").size());
+        for (int i = 0; i < types.size(); i++) {
+            JsonNode described = contributes.path("fileTypes").get(i);
+            assertEquals(types.get(i).id(), described.path("id").asText());
+            FileType.SaveRule save = types.get(i).save();
+            assertEquals(save != null, described.has("save"), types.get(i).id());
+            if (save == null) continue;
+            assertEquals(save, new FileType.SaveRule(described.at("/save/root").asText(), described.at("/save/folder").asText(), described.at("/save/name").asText()));
+        }
+    }
+
+    /** A file the manifest names that is not beside it, but in the plugin. */
+    private static String resource(String name) throws IOException {
+        try (InputStream in = StonebreakPlugin.class.getResourceAsStream("/" + name)) {
+            assertNotNull(in, name);
+            return new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        }
     }
 }

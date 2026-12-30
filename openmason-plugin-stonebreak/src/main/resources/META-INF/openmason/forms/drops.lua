@@ -234,6 +234,21 @@ local function take_picked(ui, form, session)
   ui.edit()
 end
 
+function sb.write_drops(form, all)
+  if not form.enabled then
+    all.drops = nil
+    return
+  end
+  local overrides, seen = {}, {}
+  for _, o in ipairs(form.overrides) do
+    if not sb.blank(o.toolObjectId) and not seen[o.toolObjectId] then
+      seen[o.toolObjectId] = true
+      overrides[#overrides + 1] = sb.record(OVERRIDE, { tool = o.toolObjectId, drops = write_drops(o.drops) }, sb.copy(o.kept))
+    end
+  end
+  all.drops = sb.record(TABLE, { default = write_drops(form.defaults), byTool = mason.list(overrides) }, all.drops)
+end
+
 mason.form("drops", {
   load = function(all, asset)
     local drops = sb.table(all.drops)
@@ -309,18 +324,5 @@ mason.form("drops", {
     end
   end,
 
-  write = function(form, all, asset)
-    if not form.enabled then
-      all.drops = nil
-      return
-    end
-    local overrides, seen = {}, {}
-    for _, o in ipairs(form.overrides) do
-      if not sb.blank(o.toolObjectId) and not seen[o.toolObjectId] then
-        seen[o.toolObjectId] = true
-        overrides[#overrides + 1] = sb.record(OVERRIDE, { tool = o.toolObjectId, drops = write_drops(o.drops) }, sb.copy(o.kept))
-      end
-    end
-    all.drops = sb.record(TABLE, { default = write_drops(form.defaults), byTool = mason.list(overrides) }, all.drops)
-  end,
+  write = sb.write_drops,
 })

@@ -2,11 +2,11 @@
   "id": "stonebreak",
   "name": "Stonebreak",
   "version": "1.0",
-  "api": "1.6",
+  "api": "1.7",
   "contributes": {
     "fileTypes": [
-      { "id": "sbe", "name": "Stonebreak Entity", "extension": ".sbe" },
-      { "id": "sbo", "name": "Stonebreak Object", "extension": ".sbo" },
+      { "id": "sbo", "name": "Stonebreak Object", "extension": ".sbo", "save": { "root": "target", "folder": "sbo.block", "name": "object" } },
+      { "id": "sbe", "name": "Stonebreak Entity", "extension": ".sbe", "save": { "root": "target", "folder": "sbe.mob", "name": "entity" } },
       { "id": "sbt", "name": "Stonebreak Texture", "extension": ".sbt" }
     ],
     "modelContainers": [
@@ -147,7 +147,7 @@
     "assetForms": [
       {
         "id": "stonebreak.forms",
-        "files": ["forms/common.lua", "forms/properties.lua", "forms/recipes.lua", "forms/smelting.lua", "forms/drops.lua", "forms/items.lua", "forms/multipart.lua"]
+        "files": ["forms/common.lua", "forms/properties.lua", "forms/recipes.lua", "forms/smelting.lua", "forms/drops.lua", "forms/items.lua", "forms/multipart.lua", "forms/agents.lua"]
       }
     ],
     "assetSections": [
@@ -227,6 +227,16 @@
         "grip": ["/held", "/extensions/stonebreak:gameplay/held"],
         "defaults": { "file": "held/held_grips.json", "grips": [{ "grip": "/kinds/block" }] }
       }
+    ],
+    "agentTools": [
+      { "id": "stonebreak.assets", "summary": "sbo_export, sbe_export, sbo_editor_open, sbo_editor_get, ...", "file": "agent/assets.json" },
+      { "id": "stonebreak.lens", "summary": "asset_list, asset_manifest, asset_mesh_summary, asset_face_data, ...", "file": "agent/lens.json" }
+    ],
+    "guides": [
+      { "id": "assets", "file": "openmason/guide/assets.md" }
+    ],
+    "knowledge": [
+      { "id": "stonebreak_conventions", "file": "openmason/kb/stonebreak_conventions.md" }
     ],
     "fxContainers": [
       {
