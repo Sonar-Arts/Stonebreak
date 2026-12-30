@@ -2,7 +2,7 @@
   "id": "stonebreak",
   "name": "Stonebreak",
   "version": "1.0",
-  "api": "1.7",
+  "api": "1.8",
   "contributes": {
     "fileTypes": [
       { "id": "sbo", "name": "Stonebreak Object", "extension": ".sbo", "save": { "root": "target", "folder": "sbo.block", "name": "object" } },
@@ -15,6 +15,7 @@
         "objectId": "/objectId",
         "title": "/objectName",
         "model": "/omoFile",
+        "character": "/character/file",
         "variants": { "list": "/variants", "name": "/name", "model": "/model/file" },
         "states": { "list": "/states", "name": "/name", "model": "/model/file", "clip": "/animation/file" }
       },
