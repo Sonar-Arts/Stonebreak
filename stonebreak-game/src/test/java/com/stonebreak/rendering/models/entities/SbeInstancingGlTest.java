@@ -66,8 +66,8 @@ class SbeInstancingGlTest {
                         List.of(new EntityFace(0, 1, 0, 36))),
                 new EntityPart("l", "lid", null, new Vector3f(), new Vector3f(), new Vector3f(), new Vector3f(1),
                         List.of(new EntityFace(1, 2, 36, 36))));
-        RigModel rig = RigModel.build(EntityGeometry.partSpecs(parts), List.of(), null, null,
-                EntityGeometry.partJointOfVertex(parts, idx, v), null);
+        RigModel rig = RigModel.ofParts(EntityGeometry.partSpecs(parts),
+                EntityGeometry.partJointOfVertex(parts, idx, v));
         EntityGeometry g = new EntityGeometry(v, new float[32], idx, parts, Map.of(
                 1, new MaterialImage(1, 1, new byte[] {-56, 60, 60, -1}),
                 2, new MaterialImage(1, 1, new byte[] {60, -56, 60, -1})), -0.5f, List.of(), rig, null, null);

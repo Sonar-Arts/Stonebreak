@@ -65,7 +65,7 @@ class SbeMorphMaskGlTest {
         MaskPlan mask = MaskPlan.create(idx, 8, new int[]{0, 0, 1, 1}, List.of(CoveredSkin.groupFor("shirt")),
                 new int[]{0, 4}, new int[]{0, 1, 2, 3}, null);
         int[] partOf = EntityGeometry.partJointOfVertex(parts, idx, v);
-        RigModel rig = RigModel.build(EntityGeometry.partSpecs(parts), List.of(), null, null, partOf, morphs);
+        RigModel rig = RigModel.build(EntityGeometry.partSpecs(parts), List.of(), null, partOf, morphs);
         MaterialImage white = new MaterialImage(1, 1, new byte[]{-1, -1, -1, -1});
         EntityGeometry g = new EntityGeometry(v, new float[16], mask.indices(), parts, Map.of(1, white), -h,
                 List.of(), rig, null, mask);
