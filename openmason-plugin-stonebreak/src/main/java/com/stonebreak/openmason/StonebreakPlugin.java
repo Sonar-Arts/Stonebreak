@@ -9,8 +9,8 @@ import com.openmason.api.lifecycle.LifecycleListener;
 import com.openmason.main.systems.ViewportController;
 import com.openmason.main.plugins.PluginManager;
 import com.openmason.engine.ui.theme.UiThemes;
-import com.stonebreak.openmason.assets.StonebreakAssetSections;
 import com.stonebreak.openmason.assets.mcp.StonebreakMcpTools;
+import com.stonebreak.openmason.editor.StonebreakFileTypes;
 import com.stonebreak.openmason.item.StonebreakItemContent;
 import com.stonebreak.ui.theme.StonebreakUiTheme;
 
@@ -18,10 +18,8 @@ import java.util.Set;
 
 /**
  * Stonebreak's tooling for Open Mason (#382, epic #390): the Stonebreak game target (#380: its
- * folders, UI host and numeric-id registries), the SBO/SBE/SBT asset kinds (OpenMason#88: file types,
- * codecs, the editor/export windows and their menus), the game-data sections of those windows (#431:
- * game properties, mining, fuel, recipes, smelting, drops, tool, weapon, entity type), the asset export
- * and asset-lens MCP tools, the {@code assets} guide topic, the {@code stonebreak_conventions} knowledge
+ * folders, UI host and numeric-id registries), the SBO/SBE/SBT asset kinds (OpenMason#88: file types
+ * and codecs), the asset export and asset-lens MCP tools, the {@code assets} guide topic, the {@code stonebreak_conventions} knowledge
  * pack, the game-item viewport content and the New Biome template.
  *
  * <p>This module depends on the tool and on {@code stonebreak-game}; the tool never depends on it.
@@ -50,10 +48,8 @@ public final class StonebreakPlugin implements OpenMasonPlugin {
     @Override
     public void register(PluginContext context) {
         ServiceRegistry services = context.services();
-        // The SBO/SBE/SBT asset kinds: file types, codecs, editor/export windows, menus (OpenMason#88).
-        new com.stonebreak.openmason.editor.StonebreakEditors(services).register(context);
-        // Game data in the SBO/SBE editor and export windows (#431).
-        StonebreakAssetSections.register(context);
+        // The SBO/SBE/SBT asset kinds: file types and codecs (OpenMason#88).
+        StonebreakFileTypes.register(context);
 
         StonebreakMcpTools.all().forEach(context.mcpTools()::register);
         context.guideTopics().register(StonebreakMcpTools.assetsTopic());
@@ -79,7 +75,7 @@ public final class StonebreakPlugin implements OpenMasonPlugin {
         context.gameTargets().register(StonebreakGameTarget.create());
         // Shipped FX: .omfx systems export (and deploy) as self-contained .sbfx (#435).
         context.fxExporters().register(com.stonebreak.openmason.fx.SbfxExport.target());
-        // ...and the shipped ones are known to the SBO/SBE editors' FX bindings check and picker.
+        // ...and the shipped ones are known to the FX bindings check of the asset MCP tools.
         context.fxCatalogSources().register(com.stonebreak.openmason.fx.SbfxCatalog.source());
         // The stone screens' surfaces, symbols and ItemSlot (#384) for the UI editor and preview. The
         // engine also finds them as a service when the game module is on the boot layer; registering

@@ -18,7 +18,7 @@ public final class StonebreakMcpTools {
     private StonebreakMcpTools() {
     }
 
-    /** {@code stonebreak.assets}: SBO/SBE export and the SBO/SBE editor seams. */
+    /** {@code stonebreak.assets}: SBO/SBE export and the SBO/SBE drafts. */
     public static final McpToolContribution ASSET_EXPORT = new McpToolContribution("stonebreak.assets", c -> {
         McpSharedServices s = McpSharedServices.of(c);
         new AssetExportToolDefinitions(new AssetExportService(s.editor(), s.writes(), s.modelFiles(), s.texture()),

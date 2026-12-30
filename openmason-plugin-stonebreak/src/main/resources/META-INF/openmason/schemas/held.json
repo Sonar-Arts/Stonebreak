@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["socket"],
+  "properties": {
+    "socket": { "type": "string", "title": "Socket", "description": "grip_r, grip_l, back, head ..." },
+    "position": { "type": "array", "title": "Position", "description": "x, y, z on the socket, in blocks", "items": { "type": "number" } },
+    "rotation": { "type": "array", "title": "Rotation", "description": "Degrees about X, then Y, then Z", "items": { "type": "number" } },
+    "scale": { "type": "number", "title": "Scale", "minimum": 0 },
+    "points": { "type": "object", "title": "Points", "description": "Named places on the object as it is held, {position, rotation} each: tip, flame, head, grip_2" }
+  }
+}

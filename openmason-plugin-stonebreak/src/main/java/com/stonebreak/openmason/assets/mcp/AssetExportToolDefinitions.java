@@ -31,8 +31,8 @@ public final class AssetExportToolDefinitions {
                         + "texture editor's .omt (or params.omt) as a texture-only item instead. Saves the "
                         + ".omo/.omt first if needed. params shape: describe_api topic=saving (objectId/"
                         + "objectName/objectType/gameProperties/states/sounds/drops; missing fields get the "
-                        + "export window's defaults). Target defaults to target:<type folder>/ and asks the user; "
-                        + "the result opens in the SBO editor.",
+                        + "same defaults as in the editor). Target defaults to target:<type folder>/ and asks the user; "
+                        + "the result becomes the draft of the sbo_editor_* tools.",
                 exportSchema("Target .sbo path").build(),
                 args -> service.exportSbo(params(args), optString(args, "file_path"),
                         optBool(args, "prompt", false), optBool(args, "overwrite", false))));
@@ -42,7 +42,7 @@ public final class AssetExportToolDefinitions {
                 "Export the model editor's model as a new .sbe. Saves the .omo first if needed. "
                         + "params shape: describe_api topic=saving (objectId/objectName/entityType/"
                         + "states/variants/sounds). Target defaults to target:<type folder>/ and asks the user; "
-                        + "the result opens in the SBE editor.",
+                        + "the result becomes the draft of the sbe_editor_* tools.",
                 exportSchema("Target .sbe path").build(),
                 args -> service.exportSbe(params(args), optString(args, "file_path"),
                         optBool(args, "prompt", false), optBool(args, "overwrite", false))));
@@ -52,9 +52,9 @@ public final class AssetExportToolDefinitions {
             String ext = "." + k;
             registry.register(new McpTool(
                     k + "_editor_open",
-                    "Load a " + ext + " into the " + kind + " editor window (visible to the user). asset: "
-                            + "objectId from asset_list, or a path inside a root. Unsaved editor changes "
-                            + "trigger the approval dialog.",
+                    "Load a " + ext + " as the " + kind + " draft of these tools (no window shows it). asset: "
+                            + "objectId from asset_list, or a path inside a root. Unsaved changes of the "
+                            + "draft trigger the approval dialog.",
                     McpSchema.of(mapper)
                             .str("asset", "objectId or " + ext + " path").required("asset")
                             .intg("timeout_seconds", "Approval wait (default 60, max 240)")
@@ -63,7 +63,7 @@ public final class AssetExportToolDefinitions {
 
             registry.register(new McpTool(
                     k + "_editor_get",
-                    "The " + kind + " editor's draft manifest as JSON (metadata, "
+                    "The " + kind + " draft's manifest as JSON (metadata, "
                             + (kind == Kind.SBO ? "gameProperties, states, sounds, drops, fuel, recipe counts"
                             : "states, variants, sounds") + "), plus path and dirty flag.",
                     McpSchema.of(mapper).build(),
@@ -71,9 +71,9 @@ public final class AssetExportToolDefinitions {
 
             registry.register(new McpTool(
                     k + "_editor_set",
-                    "Patch the " + kind + " editor's draft with a partial object of manifest fields "
+                    "Patch the " + kind + " draft with a partial object of manifest fields "
                             + "(see describe_api topic=saving). States and embedded bytes are untouched; "
-                            + "the window refreshes and turns dirty."
+                            + "the draft turns dirty."
                             + (kind == Kind.SBE ? " character: an .omchar path to embed (SBE 1.7) or null to remove." : ""),
                     McpSchema.of(mapper)
                             .obj("patch", "Partial manifest fields").required("patch")
@@ -82,7 +82,7 @@ public final class AssetExportToolDefinitions {
 
             registry.register(new McpTool(
                     k + "_editor_save",
-                    "Validate and write the " + kind + " editor's draft. Without file_path: its own file "
+                    "Validate and write the " + kind + " draft. Without file_path: its own file "
                             + "(a shipped asset under game resources always asks the user). Returns a "
                             + "structured outcome.",
                     McpSchema.of(mapper)

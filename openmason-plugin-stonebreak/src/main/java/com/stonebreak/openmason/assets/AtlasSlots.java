@@ -18,7 +18,7 @@ import java.util.Iterator;
 import java.util.Set;
 
 /**
- * Stonebreak's texture-atlas layout rule (#431, was {@code SBOExportWindow.findFreeAtlasSlot}): new
+ * Stonebreak's texture-atlas layout rule (#431): new
  * blocks get the first atlas tile no baked texture and no shipped block SBO already uses.
  */
 public final class AtlasSlots {

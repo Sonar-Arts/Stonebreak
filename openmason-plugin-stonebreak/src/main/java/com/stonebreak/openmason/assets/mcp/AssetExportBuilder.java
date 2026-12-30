@@ -11,7 +11,6 @@ import com.stonebreak.format.sbo.SBOFormat;
 import com.openmason.engine.format.sound.SoundData;
 import com.openmason.engine.format.sound.SoundDef;
 import com.openmason.engine.format.sound.SoundSpec;
-import com.stonebreak.openmason.editor.SBOExportWindow;
 import com.openmason.main.systems.menus.dialogs.validation.NumericIdValidator;
 import com.openmason.main.systems.target.GameTargets;
 
@@ -28,8 +27,7 @@ import java.util.function.Function;
 /**
  * JSON ⇄ SBO/SBE parameter plumbing for the {@code sbo_export} /
  * {@code sbe_export} / {@code *_editor_get} / {@code *_editor_set} tools.
- * Pure (no UI, no threads) so the defaults the export windows apply are
- * reproduced and tested here.
+ * Pure (no UI, no threads), so the defaults of an export are tested here.
  */
 public final class AssetExportBuilder {
 
@@ -56,7 +54,6 @@ public final class AssetExportBuilder {
      * object type defaults to {@code item} (block/entity are refused — they need
      * a model), game properties get the {@link #spriteGameProperties sprite
      * defaults}, and states take {@code omt} sources and cannot carry clips.
-     * Mirrors {@code SBOExportWindow.showForTexture()}.
      *
      * @param defaultOmt  the texture's on-disk .omt (used for every state without {@code omt})
      */
@@ -92,7 +89,7 @@ public final class AssetExportBuilder {
 
     /** Object types a texture-only SBO can be. Blocks and entities need a model. */
     public static boolean textureObjectTypeAllowed(SBOFormat.ObjectType type) {
-        return SBOExportWindow.textureObjectTypeAllowed(type);
+        return type != SBOFormat.ObjectType.BLOCK && type != SBOFormat.ObjectType.ENTITY;
     }
 
     private static SBOFormat.ExportParameters sbo(JsonNode p, Path defaultSource, String defaultName,
@@ -418,7 +415,7 @@ public final class AssetExportBuilder {
         return params;
     }
 
-    /** Blank / duplicate state or variant names, mirroring the export window. */
+    /** The first blank or duplicate state or variant name, or null. */
     public static String validateSbeBindings(SBEFormat.ExportParameters params) {
         Set<String> seen = new HashSet<>();
         for (SBEFormat.StateBinding b : params.getStates()) {
@@ -712,7 +709,7 @@ public final class AssetExportBuilder {
                 text(p, "author", b.author()),
                 p.has("description") ? (p.get("description").isNull() ? null : p.get("description").asText())
                         : b.description(),
-                b.createdAt(), b.omoFilename(), b.states(), b.variants(), sounds, patchFx(b.fx(), p), b.extensions());
+                b.createdAt(), b.omoFilename(), b.states(), b.variants(), sounds, patchFx(b.fx(), p), b.extensions(), b.character());
     }
 
     /** The FX bindings (SBO 1.12 / SBE 1.6 {@code fx[]}) in their manifest wire shape, or null. */

@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "assembly": {
+      "type": "array",
+      "title": "Recipes",
+      "description": "Each makes this object",
+      "items": {
+        "type": "object",
+        "required": ["ingredients"],
+        "properties": {
+          "ingredients": {
+            "type": "array",
+            "title": "Ingredients",
+            "items": {
+              "type": "object",
+              "required": ["item"],
+              "properties": {
+                "item": { "type": "string", "title": "Item", "description": "An object id, or \"#\" and the id of a dictionary: any object in it" },
+                "count": { "type": "integer", "title": "Count", "minimum": 1 }
+              }
+            }
+          },
+          "outputCount": { "type": "integer", "title": "Makes", "minimum": 1 },
+          "alwaysSucceeds": { "type": "boolean", "title": "Never fails", "description": "Off: made by hand, away from a workbench, it can fail" }
+        }
+      }
+    },
+    "shaped": {
+      "type": "array",
+      "title": "Patterns",
+      "description": "Of older files: only how many of each count",
+      "items": {
+        "type": "object",
+        "properties": {
+          "pattern": { "type": "array", "title": "Pattern", "items": { "type": ["string", "null"] } },
+          "outputCount": { "type": "integer", "title": "Makes", "minimum": 1 }
+        }
+      }
+    }
+  }
+}

@@ -4,18 +4,44 @@
   "properties": {
     "default": {
       "type": "array",
-      "title": "Always",
+      "title": "Default drops",
+      "description": "By hand, or with a tool that is not listed below",
       "items": {
         "type": "object",
         "required": ["objectId"],
         "properties": {
           "objectId": { "type": "string", "title": "Object" },
-          "min": { "type": "integer", "minimum": 0, "title": "At least" },
-          "max": { "type": "integer", "minimum": 0, "title": "At most" },
-          "chance": { "type": "number", "minimum": 0, "maximum": 1, "title": "Chance" }
+          "min": { "type": "integer", "title": "At least", "minimum": 0 },
+          "max": { "type": "integer", "title": "At most", "minimum": 0 },
+          "chance": { "type": "number", "title": "Chance", "minimum": 0, "maximum": 1 }
         }
       }
     },
-    "byTool": { "type": "array", "title": "By tool" }
+    "byTool": {
+      "type": "array",
+      "title": "Tool overrides",
+      "description": "What drops instead with a tool",
+      "items": {
+        "type": "object",
+        "required": ["tool"],
+        "properties": {
+          "tool": { "type": "string", "title": "Tool" },
+          "drops": {
+            "type": "array",
+            "title": "Drops",
+            "items": {
+              "type": "object",
+              "required": ["objectId"],
+              "properties": {
+                "objectId": { "type": "string", "title": "Object" },
+                "min": { "type": "integer", "title": "At least", "minimum": 0 },
+                "max": { "type": "integer", "title": "At most", "minimum": 0 },
+                "chance": { "type": "number", "title": "Chance", "minimum": 0, "maximum": 1 }
+              }
+            }
+          }
+        }
+      }
+    }
   }
 }

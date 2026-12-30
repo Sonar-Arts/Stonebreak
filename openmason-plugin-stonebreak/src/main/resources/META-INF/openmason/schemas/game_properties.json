@@ -3,20 +3,21 @@
   "type": "object",
   "required": ["numericId"],
   "properties": {
-    "numericId": { "type": "integer", "minimum": 0, "title": "Numeric id" },
-    "category": { "type": "string", "enum": ["BLOCKS", "TOOLS", "MATERIALS", "FOOD", "ITEM", "DECORATIVE"], "title": "Category" },
-    "material": { "type": ["string", "null"], "title": "Material", "description": "What tools work on it: stone, wood, plant ..." },
+    "numericId": { "type": "integer", "title": "Numeric id", "description": "Unique among the blocks or among the items; saved chunks name blocks by it. -1: none" },
     "hardness": { "title": "Hardness", "description": "Seconds to break it by hand, or \"Infinity\"" },
     "solid": { "type": "boolean", "title": "Solid" },
     "breakable": { "type": "boolean", "title": "Breakable" },
-    "placeable": { "type": "boolean", "title": "Placeable" },
-    "facing": { "type": "boolean", "title": "Faces the placer" },
-    "flower": { "type": "boolean", "title": "Flower" },
+    "atlasX": { "type": "integer", "title": "Atlas X", "description": "-1: no tile of the texture atlas" },
+    "atlasY": { "type": "integer", "title": "Atlas Y" },
+    "flower": { "type": "boolean", "title": "Flower", "description": "Flowing water breaks it" },
     "stackable": { "type": "boolean", "title": "Stackable" },
-    "maxStackSize": { "type": "integer", "minimum": 1, "maximum": 64, "title": "Stack size" },
-    "renderLayer": { "type": "string", "enum": ["OPAQUE", "CUTOUT", "TRANSLUCENT"], "title": "Render layer" },
-    "transparent": { "type": "boolean", "title": "Transparent" },
-    "atlasX": { "type": "integer", "title": "Atlas X" },
-    "atlasY": { "type": "integer", "title": "Atlas Y" }
+    "maxStackSize": { "type": "integer", "title": "Max stack size" },
+    "category": { "type": "string", "title": "Category", "description": "BLOCKS, TOOLS, MATERIALS, FOOD, DECORATIVE ..." },
+    "placeable": { "type": "boolean", "title": "Placeable" },
+    "material": { "type": ["string", "null"], "title": "Material", "description": "What tools work on: stone, wood, plant ... None: no tool is any faster" },
+    "requiredTier": { "title": "Required tier", "description": "The least tier of a tool that is faster: a number, or the name of one. 0: any" },
+    "facing": { "type": "boolean", "title": "Faces placer", "description": "Placed, it turns its front to whoever placed it" },
+    "renderLayer": { "type": "string", "enum": ["OPAQUE", "CUTOUT", "TRANSLUCENT"], "title": "Render layer", "description": "Of older files; it is in \"rendering\" now" },
+    "transparent": { "type": "boolean", "title": "Transparent", "description": "Of older files; it is in \"rendering\" now" }
   }
 }

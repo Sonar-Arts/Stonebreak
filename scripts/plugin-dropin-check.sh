@@ -5,7 +5,7 @@
 #
 #   scripts/plugin-dropin-check.sh [extra mvn args...]      (CI: -B -ntp -s .mvn/settings.xml)
 #
-#  1. Contents: the plugin's service entry; none of Open Mason's own classes or libraries (it supplies
+#  1. Contents: the plugin's service entry; plugin.json with its schemas, forms and UI files; none of Open Mason's own classes or libraries (it supplies
 #     them, and a second copy could shadow nothing but would only grow the jar); no module-info; no
 #     game music or natives.
 #  2. Bundled dependencies: the plugin POM's shade <includes> must be exactly the plugin's runtime
@@ -41,6 +41,14 @@ for prefix in com/openmason/main/ com/openmason/api/ com/openmason/engine/format
               com/fasterxml/jackson/databind/ songs/ intro/ natives/; do
   if grep -q "^$prefix" "$WORK/entries.txt"; then err "drop-in carries $prefix (Open Mason provides it / not needed)"; fi
 done
+# What the C++ editor reads (OpenMason docs/plugins.md): the manifest and every file it names, but for the UI host's
+# "fixture", which is one of the game's own resources.
+(cd "$WORK" && jar xf "$ROOT/$jar" META-INF/openmason/plugin.json) || true
+grep -v '"fixture":' "$WORK/META-INF/openmason/plugin.json" 2>/dev/null | grep -oE '"(schemas|forms|ui)/[^"]+\.(json|lua)"' | tr -d '"' | sort -u > "$WORK/named.txt" || true
+grep -q '^forms/' "$WORK/named.txt" && grep -q '^schemas/' "$WORK/named.txt" || err "no META-INF/openmason/plugin.json that names forms and schemas"
+while read -r file; do
+  grep -qx "META-INF/openmason/$file" "$WORK/entries.txt" || err "drop-in lacks META-INF/openmason/$file, which its plugin.json names"
+done < "$WORK/named.txt"
 grep -q "module-info.class$" "$WORK/entries.txt" && err "drop-in carries a module-info.class"
 grep -q "^com/openmason/engine/voxel/" "$WORK/entries.txt" || err "drop-in lacks engine-voxel (the game needs it)"
 

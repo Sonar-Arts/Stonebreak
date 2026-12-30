@@ -207,8 +207,11 @@ class UiLooksRecordingTest {
         provider(s, "stonebreak:screen-vignette", 200, 112, object("intensity", UiValue.of(1)));
         provider(s, "stonebreak:screen-vignette", 200, 112, object("vignette", UiValue.of(0.4), "color", UiValue.of("#2266FF"),
             "inner", UiValue.of(0.2)));
+        Map<String, UiValue> style = new LinkedHashMap<>();   // Map.of has another order in every JVM, and the text keeps it
+        style.put("--vignette-inner", UiValue.of(0.7));
+        style.put("--vignette-color", UiValue.of("#22AA44"));
         s.add("provider", "stonebreak:screen-vignette", 200, 112, 0, false, Map.of("params", object("intensity", UiValue.of(0.7))),
-            Map.of("--vignette-color", UiValue.of("#22AA44"), "--vignette-inner", UiValue.of(0.7)), List.of(), List.of());
+            style, List.of(), List.of());
         provider(s, "stonebreak:class-gauge", 60, 30, object("classId", UiValue.of("berserker")));
         provider(s, "stonebreak:intro-video", 60, 30, null);
         provider(s, "stonebreak:terrain-map", 90, 60, null);

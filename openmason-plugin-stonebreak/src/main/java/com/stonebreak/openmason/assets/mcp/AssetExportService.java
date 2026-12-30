@@ -1,7 +1,7 @@
 package com.stonebreak.openmason.assets.mcp;
 
-import com.stonebreak.gameplay.SboGameplay;import com.openmason.main.systems.mcp.McpApprovals;
-
+import com.stonebreak.gameplay.SboGameplay;
+import com.openmason.main.systems.mcp.McpApprovals;
 import com.openmason.main.systems.mcp.ModelFileService;
 import com.openmason.main.systems.mcp.TextureEditingService;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -11,6 +11,7 @@ import com.stonebreak.format.sbe.SBESerializer;
 import com.stonebreak.format.sbo.SBOFormat;
 import com.stonebreak.format.sbo.SBOSerializer;
 import com.openmason.main.systems.services.EditorServices;
+import com.openmason.main.systems.services.ProjectDirectory;
 import com.stonebreak.openmason.catalog.AssetCatalog;
 import com.stonebreak.openmason.catalog.AssetEntry;
 import com.openmason.main.systems.io.AssetWriteService;
@@ -19,8 +20,8 @@ import com.openmason.main.systems.io.AssetWriteService.WriteRequest;
 import com.openmason.main.systems.io.WriteKind;
 import com.openmason.main.systems.io.WriteRoot;
 import com.openmason.main.systems.target.GameTargets;
-import com.stonebreak.openmason.editor.SBEEditorWindow;
-import com.stonebreak.openmason.editor.SBOEditorWindow;
+import com.openmason.main.systems.particles.FxCatalog;
+import com.stonebreak.openmason.editor.StonebreakFileTypes;
 import com.openmason.main.systems.menus.dialogs.validation.NumericIdValidator;
 import com.openmason.main.systems.stateHandling.ModelState;
 import com.openmason.main.systems.threading.MainThreadExecutor;
@@ -41,18 +42,16 @@ import java.util.concurrent.TimeoutException;
  *
  * <ul>
  *   <li>{@code sbo_export} / {@code sbe_export}: the current model → a new
- *       asset, through the same {@code ExportParameters} the export windows
- *       build, the same validation, and the write sandbox / Save Sheet. The
- *       model is saved as .omo first when it has to be (the serializers read
- *       it from disk). The written file is handed to the matching editor
- *       window, exactly as the UI export does. {@code sbo_export} with
- *       {@code source: "texture"} is the Texture Editor's Export SBO: the
- *       current .omt (saved first when needed) or an explicit {@code omt}
- *       becomes a texture-only SBO.</li>
- *   <li>{@code sbo_editor_*} / {@code sbe_editor_*}: drive the editor windows
- *       the human sees — open a shipped asset, read/patch the draft manifest,
- *       save through the sandbox (a shipped asset lives under game resources,
- *       so overwriting it always asks).</li>
+ *       asset, through the write sandbox / Save Sheet. The model is saved as
+ *       .omo first when it has to be (the serializers read it from disk). The
+ *       written file becomes the open draft of its kind. {@code sbo_export}
+ *       with {@code source: "texture"} takes the current .omt (saved first
+ *       when needed) or an explicit {@code omt}: a texture-only SBO.</li>
+ *   <li>{@code sbo_editor_*} / {@code sbe_editor_*}: one {@link AssetDraft} of
+ *       each kind — open a shipped asset, read/patch its manifest, save
+ *       through the sandbox (a shipped asset lives under game resources, so
+ *       overwriting it always asks). Nothing is shown; the drafts are only
+ *       touched on the main thread.</li>
  * </ul>
  */
 public final class AssetExportService {
@@ -68,6 +67,8 @@ public final class AssetExportService {
     private final TextureEditingService textures;
     private final SBOSerializer sboSerializer = new SBOSerializer();
     private final SBESerializer sbeSerializer = new SBESerializer();
+    private final SboDraft sboDraft = new SboDraft(this::fxCatalog);
+    private final SbeDraft sbeDraft = new SbeDraft(this::fxCatalog);
 
     public AssetExportService(EditorServices editorServices, AssetWriteService writes,
                               ModelFileService modelFiles, TextureEditingService textures) {
@@ -75,6 +76,13 @@ public final class AssetExportService {
         this.writes = writes;
         this.modelFiles = modelFiles;
         this.textures = textures;
+    }
+
+    /** The FX a draft's bindings are checked against: the open project's, the game's and the engine's presets. */
+    private FxCatalog fxCatalog() {
+        String project = editorServices == null ? null
+                : editorServices.registry().find(ProjectDirectory.class).map(ProjectDirectory::get).orElse(null);
+        return FxCatalog.scan(project == null || project.isBlank() ? null : Path.of(project));
     }
 
     // ================================================================ export
@@ -101,9 +109,8 @@ public final class AssetExportService {
     }
 
     /**
-     * The Texture Editor's Export SBO: a texture-only SBO from {@code params.omt}
-     * or the editor's current .omt (saved first when needed), with the same
-     * defaults and checks as {@code SBOExportWindow.showForTexture()}.
+     * A texture-only SBO from {@code params.omt} or the texture editor's current
+     * .omt (saved first when needed).
      */
     private Map<String, Object> exportSboTexture(JsonNode params, String filePath, boolean prompt,
                                                  boolean overwrite) {
@@ -165,8 +172,8 @@ public final class AssetExportService {
                                          AssetWriteService.Writer writer) {
         String suggested = GameTargets.shared().suggestedFileName(p.getObjectName(), "sbo", "object.sbo");
         WriteOutcome out = writes.save(
-                suggestTargetFolder(WriteRequest.of(com.stonebreak.openmason.editor.StonebreakFileTypes.SBO_KIND, filePath, prompt, overwrite, suggested),
-                        com.stonebreak.openmason.editor.StonebreakFileTypes.SBO_KIND, p.getObjectType().getId())
+                suggestTargetFolder(WriteRequest.of(StonebreakFileTypes.SBO_KIND, filePath, prompt, overwrite, suggested),
+                        StonebreakFileTypes.SBO_KIND, p.getObjectType().getId())
                         .withDetails(List.of("Object: " + p.getObjectId() + " (" + p.getObjectType().getId() + ")",
                                 sourceDetail)),
                 writer);
@@ -201,8 +208,8 @@ public final class AssetExportService {
         String suggested = GameTargets.shared().suggestedFileName(p.getObjectName(), "sbe", "entity.sbe");
         Path omoPath = omo.path();
         WriteOutcome out = writes.save(
-                suggestTargetFolder(WriteRequest.of(com.stonebreak.openmason.editor.StonebreakFileTypes.SBE_KIND, filePath, prompt, overwrite, suggested),
-                        com.stonebreak.openmason.editor.StonebreakFileTypes.SBE_KIND, p.getEntityType())
+                suggestTargetFolder(WriteRequest.of(StonebreakFileTypes.SBE_KIND, filePath, prompt, overwrite, suggested),
+                        StonebreakFileTypes.SBE_KIND, p.getEntityType())
                         .withDetails(List.of("Entity: " + p.getObjectId() + " (" + p.getEntityType() + ")",
                                 "Model: " + omoPath.getFileName())),
                 target -> sbeSerializer.export(p, omoPath, target.toString()));
@@ -218,8 +225,8 @@ public final class AssetExportService {
 
     public Map<String, Object> editorOpen(Kind kind, String asset, int timeoutSeconds) {
         Path path = resolveAsset(kind, asset);
-        Editor editor = editor(kind);
-        boolean dirty = onMain(editor::dirty);
+        AssetDraft draft = draft(kind);
+        boolean dirty = onMain(draft::dirty);
         if (dirty) {
             Map<String, Object> declined = McpApprovals.confirm(
                     editorServices != null ? editorServices.getApprovalGate() : null,
@@ -231,7 +238,7 @@ public final class AssetExportService {
                 return declined;
             }
         }
-        boolean ok = onMain(() -> editor.open(path.toString()));
+        boolean ok = onMain(() -> draft.open(path.toString()));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("opened", ok);
         out.put("path", path.toString());
@@ -243,13 +250,13 @@ public final class AssetExportService {
     }
 
     public Map<String, Object> editorGet(Kind kind) {
-        Editor editor = editor(kind);
+        AssetDraft draft = draft(kind);
         return onMain(() -> {
-            requireLoaded(editor, kind);
+            requireLoaded(draft, kind);
             Map<String, Object> out = new LinkedHashMap<>();
-            out.put("path", editor.path() == null ? null : editor.path().toString());
-            out.put("dirty", editor.dirty());
-            out.put("document", editor.describe());
+            out.put("path", draft.path() == null ? null : draft.path().toString());
+            out.put("dirty", draft.dirty());
+            out.put("document", draft.describe());
             return out;
         });
     }
@@ -258,7 +265,7 @@ public final class AssetExportService {
         if (patch == null || !patch.isObject() || patch.isEmpty()) {
             throw new IllegalArgumentException("patch must be a non-empty object of manifest fields");
         }
-        Editor editor = editor(kind);
+        AssetDraft draft = draft(kind);
         // SBE 1.7 character: {"character": "<.omchar path>" | null}, read through the sandbox (not a manifest field).
         byte[] character = null;
         boolean setCharacter = false, clearCharacter = false;
@@ -283,33 +290,33 @@ public final class AssetExportService {
         final JsonNode manifestPatch = rest;
         final String characterLabel = setCharacter ? patch.get("character").asText() : null;
         return onMain(() -> {
-            requireLoaded(editor, kind);
-            if (!manifestPatch.isEmpty()) editor.apply(manifestPatch);
-            if (editor instanceof SbeEditor sbe) {
-                if (doSet) sbe.w().setCharacter(characterBytes, Path.of(characterLabel).getFileName().toString());
-                if (doClear) sbe.w().clearCharacter();
+            requireLoaded(draft, kind);
+            if (!manifestPatch.isEmpty()) draft.apply(manifestPatch);
+            if (draft instanceof SbeDraft sbe) {
+                if (doSet) sbe.setCharacter(characterBytes, Path.of(characterLabel).getFileName().toString());
+                if (doClear) sbe.clearCharacter();
             }
             Map<String, Object> out = new LinkedHashMap<>();
-            out.put("path", editor.path() == null ? null : editor.path().toString());
-            out.put("dirty", editor.dirty());
-            out.put("document", editor.describe());
+            out.put("path", draft.path() == null ? null : draft.path().toString());
+            out.put("dirty", draft.dirty());
+            out.put("document", draft.describe());
             return out;
         });
     }
 
     public Map<String, Object> editorSave(Kind kind, String filePath, boolean prompt, boolean overwrite) {
-        Editor editor = editor(kind);
+        AssetDraft draft = draft(kind);
         String problem = onMain(() -> {
-            requireLoaded(editor, kind);
-            return editor.validate();
+            requireLoaded(draft, kind);
+            return draft.validate();
         });
         if (problem != null) {
             throw new IllegalArgumentException("invalid_draft: " + problem);
         }
-        Path current = onMain(editor::path);
-        WriteKind wk = kind == Kind.SBO ? com.stonebreak.openmason.editor.StonebreakFileTypes.SBO_KIND : com.stonebreak.openmason.editor.StonebreakFileTypes.SBE_KIND;
+        Path current = onMain(draft::path);
+        WriteKind wk = kind == Kind.SBO ? StonebreakFileTypes.SBO_KIND : StonebreakFileTypes.SBE_KIND;
         String suggested = current != null ? current.getFileName().toString() : wk.fallbackName();
-        AssetWriteService.Writer writer = target -> editor.write(target.toString());
+        AssetWriteService.Writer writer = target -> draft.write(target.toString());
         WriteOutcome out;
         String raw = filePath != null ? filePath : current != null ? current.toString() : null;
         try {
@@ -327,7 +334,7 @@ public final class AssetExportService {
         }
         Map<String, Object> result = outcomeMap(out, "saved");
         if (out.ok()) {
-            result.put("objectId", onMain(() -> editor.describe().get("objectId")));
+            result.put("objectId", onMain(() -> draft.describe().get("objectId")));
         }
         return result;
     }
@@ -474,8 +481,7 @@ public final class AssetExportService {
     private void handToEditor(Kind kind, String path) {
         try {
             MainThreadExecutor.submit(() -> {
-                Editor e = editor(kind);
-                e.open(path);
+                draft(kind).open(path);
                 return null;
             }).get(MAIN_TIMEOUT_S, TimeUnit.SECONDS);
         } catch (Exception e) {
@@ -498,7 +504,7 @@ public final class AssetExportService {
             return entry.sourcePath();
         }
         Path p = writes.sandbox().resolveExisting(asset);
-        var type = kind == Kind.SBO ? com.stonebreak.openmason.editor.StonebreakFileTypes.SBO : com.stonebreak.openmason.editor.StonebreakFileTypes.SBE;
+        var type = kind == Kind.SBO ? StonebreakFileTypes.SBO : StonebreakFileTypes.SBE;
         if (!type.matches(p)) {
             throw new IllegalArgumentException("wrong_kind: " + asset + " is not a " + type.extension() + " file");
         }
@@ -530,65 +536,17 @@ public final class AssetExportService {
         }
     }
 
-    private static void requireLoaded(Editor editor, Kind kind) {
-        if (!editor.has()) {
+    private static void requireLoaded(AssetDraft draft, Kind kind) {
+        if (!draft.has()) {
             throw new IllegalStateException("nothing is loaded in the " + kind + " editor — call "
                     + kind.name().toLowerCase(Locale.ROOT) + "_editor_open first");
         }
     }
 
-    // ----------------------------------------------------------- adapters
-
-    /** Uniform view over the two editor windows (main-thread only). */
-    private interface Editor {
-        boolean open(String path);
-        boolean has();
-        boolean dirty();
-        Path path();
-        Map<String, Object> describe();
-        void apply(JsonNode patch);
-        String validate();
-        boolean write(String path);
-    }
-
-    private Editor editor(Kind kind) {
+    private AssetDraft draft(Kind kind) {
         if (editorServices == null) {
             throw new IllegalStateException("Open Mason UI is not running — the editors are unavailable");
         }
-        return kind == Kind.SBO ? new SboEditor(requireWindow(editorServices.registry().find(com.stonebreak.openmason.editor.SBOEditorWindow.class).orElse(null), kind))
-                : new SbeEditor(requireWindow(editorServices.registry().find(com.stonebreak.openmason.editor.SBEEditorWindow.class).orElse(null), kind));
-    }
-
-    private static <W> W requireWindow(W window, Kind kind) {
-        if (window == null) {
-            throw new IllegalStateException(kind + " editor window is not wired yet");
-        }
-        return window;
-    }
-
-    private record SboEditor(SBOEditorWindow w) implements Editor {
-        public boolean open(String path) { return w.openFile(path); }
-        public boolean has() { return w.hasDocument(); }
-        public boolean dirty() { return w.isDirty(); }
-        public Path path() { return w.currentPath(); }
-        public Map<String, Object> describe() { return AssetExportBuilder.describe(w.snapshotDocument()); }
-        public void apply(JsonNode patch) { w.applyDocument(AssetExportBuilder.patchSbo(w.snapshotDocument(), patch)); }
-        public String validate() { return w.validateForWrite(); }
-        public boolean write(String path) { return w.writeDocumentTo(path); }
-    }
-
-    private record SbeEditor(SBEEditorWindow w) implements Editor {
-        public boolean open(String path) { return w.openFile(path); }
-        public boolean has() { return w.hasDocument(); }
-        public boolean dirty() { return w.isDirty(); }
-        public Path path() { return w.currentPath(); }
-        public Map<String, Object> describe() {
-            Map<String, Object> out = AssetExportBuilder.describe(w.snapshotDocument());
-            out.put("character", w.describeCharacter());
-            return out;
-        }
-        public void apply(JsonNode patch) { w.applyDocument(AssetExportBuilder.patchSbe(w.snapshotDocument(), patch)); }
-        public String validate() { return w.validateForWrite(); }
-        public boolean write(String path) { return w.writeDocumentTo(path); }
+        return kind == Kind.SBO ? sboDraft : sbeDraft;
     }
 }

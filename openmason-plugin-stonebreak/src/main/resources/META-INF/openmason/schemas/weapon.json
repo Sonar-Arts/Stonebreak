@@ -1,10 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
+  "required": ["group", "damageType"],
   "properties": {
-    "group": { "type": "string", "enum": ["one_handed", "two_handed"], "title": "Group" },
-    "damageType": { "type": "string", "enum": ["slashing", "piercing", "blunt"], "title": "Damage type" },
-    "dice": { "type": "string", "title": "Damage dice" },
-    "swingSeconds": { "type": "number", "minimum": 0, "title": "Swing (seconds)" }
+    "group": { "type": "string", "title": "Group", "description": "unarmed, one_handed, two_handed, ranged ..." },
+    "damageType": { "type": "string", "title": "Damage type", "description": "slashing, piercing, blunt, fire, arcane ..." },
+    "dice": { "type": "string", "title": "Damage dice", "description": "1d8, 2d4+1 ..." },
+    "swingSeconds": { "type": "number", "title": "Swing seconds", "minimum": 0, "description": "Between two hits of somebody trained" },
+    "damage": { "type": "number", "title": "Damage", "description": "Of older files, without dice" }
   }
 }

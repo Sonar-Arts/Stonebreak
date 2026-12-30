@@ -70,7 +70,7 @@ class AssetExportBuilderTest {
     }
 
     @Test
-    void sboDefaultsMirrorTheExportWindow() {
+    void sboDefaultsAreTheEditors() {
         SBOFormat.ExportParameters p = AssetExportBuilder.sbo(null, omo, "My Block.omo", this::resolve);
         assertEquals("My Block", p.getObjectName());
         assertEquals("stonebreak:my_block", p.getObjectId());
@@ -304,7 +304,7 @@ class AssetExportBuilderTest {
     }
 
     @Test
-    void textureSourceDefaultsMirrorTheTextureContextWindow() throws Exception {
+    void textureSourceDefaultsAreTheEditors() throws Exception {
         Path omt = tmp.resolve("Iron Sword.omt");
         Files.write(omt, new byte[]{1});
         SBOFormat.ExportParameters p = AssetExportBuilder.sboTexture(

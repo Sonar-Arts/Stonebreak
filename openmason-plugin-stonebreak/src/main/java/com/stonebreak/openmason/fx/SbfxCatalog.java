@@ -24,7 +24,7 @@ import java.util.Locale;
 import java.util.function.Supplier;
 
 /**
- * The FX Stonebreak ships, for the SBO/SBE editors' FX bindings check: every {@code sbfx/*.sbfx} by its object id
+ * The FX Stonebreak ships, for the FX bindings check of the asset MCP tools: every {@code sbfx/*.sbfx} by its object id
  * ({@code stonebreak:torch_fire}) with its parameters. Read from the checkout the Stonebreak target uses
  * (Preferences > Stonebreak, or the launch property), else from the copy bundled with the plugin — the same rule
  * as the numeric ids. Listed only while the Stonebreak target is active.

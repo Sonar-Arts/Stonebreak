@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "entries": {
+      "type": "array",
+      "title": "Fuels",
+      "description": "How long other objects burn; one that says so itself counts before this",
+      "items": {
+        "type": "object",
+        "required": ["ingredient", "burnTicks"],
+        "properties": {
+          "ingredient": { "type": "string", "title": "Fuel", "description": "An object id, or \"#\" and the id of a dictionary: any object in it" },
+          "burnTicks": { "type": "integer", "title": "Burn ticks", "minimum": 1, "description": "200 are one smelt" }
+        }
+      }
+    }
+  }
+}

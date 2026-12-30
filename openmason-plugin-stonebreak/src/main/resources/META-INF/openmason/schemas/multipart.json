@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "array",
+  "title": "Parts",
+  "items": {
+    "type": "object",
+    "required": ["state"],
+    "properties": {
+      "state": { "type": "string", "title": "State", "description": "One of the states of this object, drawn while all of \"when\" holds" },
+      "when": {
+        "type": "object",
+        "title": "When",
+        "description": "What is beside it: full_cube, same or tag:<id>, with ! in front for the opposite. A side that is not named can be anything",
+        "properties": {
+          "up": { "type": "string", "title": "Up" },
+          "down": { "type": "string", "title": "Down" },
+          "north": { "type": "string", "title": "North" },
+          "south": { "type": "string", "title": "South" },
+          "east": { "type": "string", "title": "East" },
+          "west": { "type": "string", "title": "West" },
+          "northeast": { "type": "string", "title": "Northeast" },
+          "northwest": { "type": "string", "title": "Northwest" },
+          "southeast": { "type": "string", "title": "Southeast" },
+          "southwest": { "type": "string", "title": "Southwest" }
+        }
+      },
+      "boxes": {
+        "type": "array",
+        "title": "Boxes",
+        "description": "What one runs against while it is drawn: from x, y, z, to x, y, z in the cell",
+        "items": { "type": "array", "items": { "type": "number" } }
+      }
+    }
+  }
+}

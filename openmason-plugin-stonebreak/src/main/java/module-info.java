@@ -10,11 +10,8 @@ module openmason.plugin.stonebreak {
     requires stonebreak.formats;
 
     requires org.lwjgl;
-    requires org.lwjgl.opengl;
     requires org.lwjgl.nfd;
     requires org.joml;
-    requires io.github.humbleui.skija.shared;
-    requires io.github.humbleui.types;
     requires imgui.binding;
     requires com.fasterxml.jackson.databind;
     requires java.desktop;

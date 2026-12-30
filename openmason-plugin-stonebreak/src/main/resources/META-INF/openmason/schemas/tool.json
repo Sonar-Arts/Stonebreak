@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["toolClass"],
+  "properties": {
+    "toolClass": { "type": "string", "title": "Tool class", "description": "pickaxe, axe, shovel, hoe ..." },
+    "tier": { "title": "Tier", "description": "A number, or in older files the name of one: wood 0, stone 1, iron 2, diamond 3" },
+    "speedMultiplier": { "type": "number", "title": "Speed multiplier", "minimum": 0, "description": "Of a block's hardness: lower is faster" },
+    "materials": { "type": "array", "title": "Effective on", "description": "Materials of blocks", "items": { "type": "string" } },
+    "durability": { "type": ["integer", "null"], "minimum": 1, "title": "Durability" },
+    "attackDamage": { "type": ["number", "null"], "minimum": 0, "title": "Attack damage" }
+  }
+}

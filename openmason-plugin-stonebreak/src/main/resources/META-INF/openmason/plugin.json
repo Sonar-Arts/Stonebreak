@@ -2,11 +2,12 @@
   "id": "stonebreak",
   "name": "Stonebreak",
   "version": "1.0",
-  "api": "1.4",
+  "api": "1.5",
   "contributes": {
     "fileTypes": [
       { "id": "sbe", "name": "Stonebreak Entity", "extension": ".sbe" },
-      { "id": "sbo", "name": "Stonebreak Object", "extension": ".sbo" }
+      { "id": "sbo", "name": "Stonebreak Object", "extension": ".sbo" },
+      { "id": "sbt", "name": "Stonebreak Texture", "extension": ".sbt" }
     ],
     "modelContainers": [
       {
@@ -25,38 +26,180 @@
         "states": { "list": "/states", "name": "/name", "model": ["/meshFile", "/file"], "clip": "/animation/file" }
       }
     ],
+    "assetContainers": [
+      {
+        "fileType": "sbo",
+        "name": "SBO",
+        "model": "model.omo",
+        "texture": "texture.omt",
+        "mesh": "mesh.omo",
+        "sounds": "sounds/",
+        "fields": {
+          "version": "1.13",
+          "objectId": "$id",
+          "objectName": "$name",
+          "objectType": "$type",
+          "objectPack": "$pack",
+          "checksum": "$checksum",
+          "checksumAlgorithm": "SHA-256",
+          "author": "$author",
+          "description": "$description",
+          "createdAt": "$created",
+          "omoFile": "$model",
+          "textureFile": "$texture",
+          "meshFile": "$mesh?",
+          "meshChecksum": "$meshChecksum?",
+          "rendering": { "keep": { "renderLayer": "OPAQUE", "transparent": false } },
+          "states": "$states",
+          "defaultState": "$defaultState",
+          "sounds": "$sounds",
+          "fx": "$fx?"
+        },
+        "states": {
+          "folder": "states/",
+          "model": "model.omo",
+          "texture": "texture.omt",
+          "mesh": "mesh.omo",
+          "clip": "clip.omanim",
+          "chooseLoop": true,
+          "fields": {
+            "name": "$name",
+            "file": "$file",
+            "model": "$isModel",
+            "checksum": "$checksum",
+            "meshFile": "$mesh?",
+            "meshChecksum": "$meshChecksum?",
+            "animation": "$clip"
+          }
+        },
+        "gather": {
+          "into": "/extensions/stonebreak:gameplay",
+          "fields": ["gameProperties", "recipes", "smeltingRecipes", "fuel", "drops", "tool", "weapon", "dictionaries", "fuelTable", "connectTags", "multipart", "held"]
+        },
+        "types": { "block": "Block", "item": "Item", "entity": "Entity", "decoration": "Decoration", "particle": "Particle", "other": "Other" },
+        "needModel": ["block", "entity"],
+        "textureType": "item",
+        "folderBy": "/objectType",
+        "openIn": "block",
+        "fileName": "object",
+        "example": { "id": "oak_planks", "name": "Oak Planks" },
+        "tabs": { "states": 200, "sounds": 500, "fx": 550 },
+        "menu": { "export": 200, "editor": 300 },
+        "textureMenu": { "export": 110, "editor": 200 }
+      },
+      {
+        "fileType": "sbe",
+        "name": "SBE",
+        "model": "model.omo",
+        "character": "character.omchar",
+        "sounds": "sounds/",
+        "fields": {
+          "version": "1.7",
+          "objectId": "$id",
+          "objectName": "$name",
+          "entityType": { "keep": "other" },
+          "objectPack": "$pack",
+          "checksum": "$checksum",
+          "checksumAlgorithm": "SHA-256",
+          "author": "$author",
+          "description": "$description",
+          "createdAt": "$created",
+          "omoFile": "$model",
+          "states": "$states",
+          "variants": "$variants",
+          "sounds": "$sounds",
+          "fx": "$fx?",
+          "character": "$character?"
+        },
+        "states": { "folder": "states/", "model": "model.omo", "clip": "clip.omanim", "fields": { "name": "$name", "model": "$model", "animation": "$clip" } },
+        "variants": { "folder": "variants/", "model": "model.omo", "fields": { "name": "$name", "model": "$model" } },
+        "folderBy": "/entityType",
+        "fileName": "entity",
+        "example": { "id": "cow", "name": "Cow" },
+        "idList": "entities",
+        "tabs": { "states": 100, "variants": 200, "sounds": 300, "fx": 350, "character": 380 },
+        "menu": { "export": 210, "editor": 310 }
+      },
+      {
+        "fileType": "sbt",
+        "name": "SBT",
+        "noun": "Texture",
+        "texture": "texture.omt",
+        "fields": {
+          "version": "1.0",
+          "textureId": "$id",
+          "textureName": "$name",
+          "textureType": "$type",
+          "texturePack": "$pack",
+          "checksum": "$checksum",
+          "checksumAlgorithm": "SHA-256",
+          "author": "$author",
+          "description": "$description",
+          "createdAt": "$created",
+          "omtFile": "$texture"
+        },
+        "types": { "block": "Block", "entity": "Entity", "ui": "UI", "other": "Other" },
+        "fileName": "texture",
+        "example": { "id": "cow_default", "name": "Cow Default" },
+        "textureMenu": { "export": 100 }
+      }
+    ],
+    "assetForms": [
+      {
+        "id": "stonebreak.forms",
+        "files": ["forms/common.lua", "forms/properties.lua", "forms/recipes.lua", "forms/smelting.lua", "forms/drops.lua", "forms/items.lua", "forms/multipart.lua"]
+      }
+    ],
     "assetSections": [
+      { "id": "stonebreak.sbo.game-properties", "title": "Game Properties", "fileType": "sbo", "order": 100,
+        "pointer": ["/gameProperties", "/extensions/stonebreak:gameplay/gameProperties"], "schema": "schemas/game_properties.json", "form": "game_properties" },
+      { "id": "stonebreak.sbo.neighbour-shapes", "title": "Neighbour Shapes", "fileType": "sbo", "order": 250,
+        "pointer": ["/multipart", "/extensions/stonebreak:gameplay/multipart"], "schema": "schemas/multipart.json", "form": "multipart" },
+      { "id": "stonebreak.sbo.recipes", "title": "Recipes", "fileType": "sbo", "order": 300,
+        "pointer": ["/recipes", "/extensions/stonebreak:gameplay/recipes"], "schema": "schemas/recipes.json", "form": "recipes" },
+      { "id": "stonebreak.sbo.smelting", "title": "Smelting", "fileType": "sbo", "order": 400,
+        "pointer": ["/smeltingRecipes", "/extensions/stonebreak:gameplay/smeltingRecipes"], "schema": "schemas/smelting.json", "form": "smelting" },
+      { "id": "stonebreak.sbo.fuel-table", "title": "Fuel Table", "fileType": "sbo", "order": 450,
+        "pointer": ["/fuelTable", "/extensions/stonebreak:gameplay/fuelTable"], "schema": "schemas/fuel_table.json", "form": "fuel_table" },
+      { "id": "stonebreak.sbo.drops", "title": "Drops", "fileType": "sbo", "order": 600,
+        "pointer": ["/drops", "/extensions/stonebreak:gameplay/drops"], "schema": "schemas/drops.json", "form": "drops" },
+      { "id": "stonebreak.sbo.tool", "title": "Tool", "fileType": "sbo", "order": 700,
+        "pointer": ["/tool", "/extensions/stonebreak:gameplay/tool"], "schema": "schemas/tool.json", "form": "tool" },
+      { "id": "stonebreak.sbo.weapon", "title": "Weapon", "fileType": "sbo", "order": 800,
+        "pointer": ["/weapon", "/extensions/stonebreak:gameplay/weapon"], "schema": "schemas/weapon.json", "form": "weapon" },
+      { "id": "stonebreak.sbo.held", "title": "Held", "fileType": "sbo", "order": 850,
+        "pointer": ["/held", "/extensions/stonebreak:gameplay/held"], "schema": "schemas/held.json", "form": "held" },
+      { "id": "stonebreak.sbo.rendering", "title": "Rendering", "fileType": "sbo", "order": 10, "place": "metadata",
+        "pointer": "/rendering", "schema": "schemas/rendering.json", "form": "rendering" },
+      { "id": "stonebreak.sbo-export.game-properties", "title": "Game Properties", "fileType": "sbo", "order": 100,
+        "pointer": ["/gameProperties", "/extensions/stonebreak:gameplay/gameProperties"], "schema": "schemas/game_properties.json", "form": "export_game_properties", "in": "export" },
+      { "id": "stonebreak.sbo-export.rendering", "title": "Rendering", "fileType": "sbo", "order": 110, "place": "metadata", "in": "export",
+        "pointer": "/rendering", "schema": "schemas/rendering.json", "form": "export_rendering" },
+      { "id": "stonebreak.sbe.entity-type", "title": "Entity", "fileType": "sbe", "order": 100, "place": "metadata", "in": ["editor", "export"],
+        "pointer": "/entityType", "schema": { "type": "string", "title": "Entity Type", "enum": ["mob", "npc", "projectile", "vehicle", "other"] }, "form": "entity_type" }
+    ],
+    "numericIds": [
       {
-        "id": "stonebreak.sbo.properties",
-        "title": "Game Properties",
-        "fileType": "sbo",
-        "order": 10,
-        "pointer": ["/gameProperties", "/extensions/stonebreak:gameplay/gameProperties"],
-        "schema": "schemas/game_properties.json"
+        "id": "stonebreak.blocks", "title": "Blocks", "fileType": "sbo", "type": "block", "folder": "sbo.block",
+        "number": ["/gameProperties/numericId", "/extensions/stonebreak:gameplay/gameProperties/numericId"],
+        "first": 1,
+        "warning": "Saving with this ID will create a registry collision. The conflicting objects will fight over the same slot in chunk saves and item lookups, and the load order will determine which one wins. Existing worlds may load the wrong block where this ID was placed.",
+        "reserved": [
+          { "number": 0, "object": "builtin:air", "name": "Air (engine sentinel)" },
+          { "number": 8, "object": "builtin:water", "name": "Water (engine sentinel)" }
+        ]
       },
       {
-        "id": "stonebreak.sbo.weapon",
-        "title": "Weapon",
-        "fileType": "sbo",
-        "order": 20,
-        "pointer": ["/weapon", "/extensions/stonebreak:gameplay/weapon"],
-        "schema": "schemas/weapon.json"
-      },
+        "id": "stonebreak.items", "title": "Items", "fileType": "sbo", "type": "item", "folder": "sbo.item", "texturesOnly": true,
+        "number": ["/gameProperties/numericId", "/extensions/stonebreak:gameplay/gameProperties/numericId"],
+        "first": 1000,
+        "warning": "Saving with this ID will create a registry collision. The conflicting objects will fight over the same slot in chunk saves and item lookups, and the load order will determine which one wins. Existing worlds may load the wrong block where this ID was placed."
+      }
+    ],
+    "objectGroups": [
       {
-        "id": "stonebreak.sbo.drops",
-        "title": "Drops",
-        "fileType": "sbo",
-        "order": 30,
-        "pointer": ["/drops", "/extensions/stonebreak:gameplay/drops"],
-        "schema": "schemas/drops.json"
-      },
-      {
-        "id": "stonebreak.sbo.fuel",
-        "title": "Fuel",
-        "fileType": "sbo",
-        "order": 40,
-        "pointer": ["/fuel", "/extensions/stonebreak:gameplay/fuel"],
-        "schema": "schemas/fuel.json"
+        "id": "stonebreak.dictionaries", "title": "Dictionaries", "label": "dict", "prefix": "#",
+        "pointer": ["/dictionaries", "/extensions/stonebreak:gameplay/dictionaries"]
       }
     ],
     "heldItems": [

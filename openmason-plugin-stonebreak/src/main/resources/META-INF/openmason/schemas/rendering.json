@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "renderLayer": { "type": "string", "enum": ["OPAQUE", "CUTOUT", "TRANSLUCENT"], "title": "Render layer" },
+    "transparent": { "type": "boolean", "title": "Transparent", "description": "What is behind it is drawn too" }
+  }
+}
