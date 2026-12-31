@@ -37,6 +37,7 @@ class JsonWorldSerializerTest {
             .cheatsEnabled(true)
             .weatherSeconds(987654L)
             .weatherMode(com.stonebreak.world.weather.WeatherMode.STORM)
+            .supercells(java.util.List.of(new com.stonebreak.world.weather.Supercell(986_500.5, -1200, 340.25, 7L)))
             .weatherZones(java.util.List.of(new com.stonebreak.world.weather.WeatherZone(
                 -512.5, 2048, 1500f, com.stonebreak.world.weather.WeatherMode.RAIN)))
             .formatVersion(3)
@@ -57,6 +58,7 @@ class JsonWorldSerializerTest {
         assertEquals(987654L, deserialized.getWeatherSeconds());
         assertEquals(com.stonebreak.world.weather.WeatherMode.STORM, deserialized.getWeatherMode());
         assertEquals(original.getWeatherZones(), deserialized.getWeatherZones());
+        assertEquals(original.getSupercells(), deserialized.getSupercells());
         assertEquals(3, deserialized.getFormatVersion());
     }
 

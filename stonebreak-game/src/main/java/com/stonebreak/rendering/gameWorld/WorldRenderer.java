@@ -486,7 +486,7 @@ public class WorldRenderer {
         // Clouds resolve before any receiver of cloud shadows is set up.
         cloudRenderer.prepareFrame(frame.weather, frame.cameraPos, frame.keyDirection,
                 com.stonebreak.rendering.gameWorld.clouds.CloudQuality.parse(
-                        com.stonebreak.config.Settings.getInstance().getCloudQuality()));
+                        com.stonebreak.config.Settings.getInstance().getCloudQuality()), frame.weatherReach);
         // The shadow column cache, from the uniforms just prepared, before any receiver is set up.
         // (Not while they read the clouds' light volume instead: cloud_shadow.glsl.)
         if (!cloudRenderer.uniforms().volumeShadows()) {
@@ -643,17 +643,15 @@ public class WorldRenderer {
     }
 
     private void drawLightning(FrameGraph.Pass pass) {
-        if (!lightningRenderer.render(projectionMatrix, frame.player.getViewMatrix(), frame.cameraPos)) {
+        if (!lightningRenderer.render(projectionMatrix, frame.player.getViewMatrix(), frame.cameraPos, cloudRenderer.curve())) {
             pass.wrote(FrameGraph.NONE);
         }
     }
 
     private void drawClouds(FrameGraph.Pass pass) {
         cloudRenderer.render(pass, projectionMatrix, frame.player.getViewMatrix(),
-                frame.player.getRenderPosition(new Vector3f()), frame.sky, frame.air.skyColor(), frame.air.clearSkyColor(),
-                Game.getTimeOfDay() != null ? com.stonebreak.rendering.lighting.SceneLight.steadyAmbient()
-                        : frame.ambientLight,
-                lightningRenderer.flashes(), precipitationFog, frame.weatherReach,
+                frame.player.getRenderPosition(new Vector3f()), frame.sky, frame.air.clearSkyColor(),
+                lightningRenderer.flashes(), precipitationFog,
                 frame.world.getConfig().getLodQuality());
     }
 

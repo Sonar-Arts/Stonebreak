@@ -28,13 +28,14 @@ std::vector<Strike> strikesBetween(int64_t seed, double from, double to, double 
             for (int64_t j = cell(cz - range); j <= cell(cz + range); j++) {
                 const uint64_t h = mix64(static_cast<uint64_t>(seed) ^ mix64(static_cast<uint64_t>(bucket)
                         ^ mix64(static_cast<uint64_t>(i) << 32 ^ (static_cast<uint64_t>(j) & 0xFFFFFFFFu))));
-                if (unit(h) >= STRIKE_CHANCE) continue;
+                if (unit(h) >= STRIKE_CHANCE * static_cast<double>(FIERCEST)) continue;
                 const double seconds = start + unit(mix64(h + 1)) * BUCKET_SECONDS;
                 if (seconds < from || seconds >= to) continue;
                 const double sx = x + (static_cast<double>(i) + unit(mix64(h + 2))) * CELL_BLOCKS - cx;
                 const double sz = z + (static_cast<double>(j) + unit(mix64(h + 3))) * CELL_BLOCKS - cz;
                 /* Judged at the bucket's start, so everyone asks the same question. */
-                if (std::hypot(sx - x, sz - z) > range || !storms(sx, sz, start)) continue;
+                if (std::hypot(sx - x, sz - z) > range
+                    || unit(h) >= STRIKE_CHANCE * static_cast<double>(storms(sx, sz, start))) continue;
                 out.push_back({seconds, sx, sz, mix64(h + 4)});
             }
         }

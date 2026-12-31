@@ -85,7 +85,12 @@ public final class WeatherEffects {
     /** Time constant of the fog clearing (or returning) as the camera goes under (or out of) ground. */
     private static final float SHELTER_SECONDS = 1.5f;
 
+    /** The part of a supercell's dry base that dims and greys as rain cloud does, less for the bright sky around it. */
+    private static final float GLOOM = 0.8f;
+
     private float storminess;
+    /** 0..1: how dark the cloud over the camera is, whether or not it rains. */
+    private float gloom;
     private float snow;
     /** 1 in the open, 0 under ground: how much of the rain fog reaches the camera. */
     private float open = 1f;
@@ -103,10 +108,12 @@ public final class WeatherEffects {
      */
     public void update(ClientWeather weather, World world, org.joml.Vector3dc cameraPos, float totalTime, float flash) {
         float target = weather == null ? 0f : sampleAround(weather, cameraPos);
+        float targetGloom = weather == null ? 0f : GLOOM * weather.gloomAt(cameraPos.x(), cameraPos.z());
         float targetSnow = world == null ? snow : snowAround(world, cameraPos);
         float targetOpen = world == null || world.isClosed() ? 1f
                 : openness(WeatherSurface.coverAround(world, cameraPos.x(), cameraPos.y(), cameraPos.z()));
         if (Float.isNaN(lastTime)) {
+            gloom = Math.max(target, targetGloom);
             storminess = target; // first frame: start where the weather already is
             snow = targetSnow;
             open = targetOpen;
@@ -114,6 +121,7 @@ public final class WeatherEffects {
             float dt = Math.max(0f, totalTime - lastTime);
             float ease = 1f - (float) Math.exp(-dt / RESPONSE_SECONDS);
             storminess += (target - storminess) * ease;
+            gloom += (Math.max(target, targetGloom) - gloom) * ease;
             snow += (targetSnow - snow) * ease;
             open += (targetOpen - open) * (1f - (float) Math.exp(-dt / SHELTER_SECONDS));
         }
@@ -123,7 +131,7 @@ public final class WeatherEffects {
         float under = smoothstep(Math.clamp(
                 (float) ((PrecipitationFog.BASE + PrecipitationFog.RISE - cameraPos.y()) / PrecipitationFog.RISE), 0f, 1f));
         extinction = extinction(storminess, snow) * under * open;
-        SceneLight.setWeather(1f - MAX_DIMMING * storminess, flash);
+        SceneLight.setWeather(1f - MAX_DIMMING * gloom, flash);
     }
 
     private static float sampleAround(ClientWeather weather, org.joml.Vector3dc p) {
@@ -205,7 +213,7 @@ public final class WeatherEffects {
      * @param seaHorizon the sea's edge from the eye ({@code SkyModel.seaHorizon})
      */
     public SkyVeil veil(float aureole, float seaHorizon) {
-        float storm = Math.clamp(storminess, 0f, 1f);
+        float storm = Math.clamp(gloom, 0f, 1f);
         return new SkyVeil(storm, MAX_GREYING * storm, STORM_GREY, LUMINANCE, aureole, seaHorizon);
     }
 

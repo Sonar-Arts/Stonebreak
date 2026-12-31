@@ -99,6 +99,7 @@ set(STONEBREAK_WORLDGEN_SOURCES
         src/hydro.cpp
         src/rocks.cpp
         src/shape.cpp
+        src/weather/air.cpp src/weather/storms.cpp
         src/weather/cloud_field.cpp
         src/weather/cloud_light.cpp
         src/weather/lightning.cpp

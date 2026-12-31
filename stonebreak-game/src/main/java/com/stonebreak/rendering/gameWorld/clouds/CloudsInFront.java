@@ -51,6 +51,7 @@ public final class CloudsInFront {
         shader.setVec4("u_cloudViewport", VIEWPORT_VEC.set(VIEWPORT[0], VIEWPORT[1],
                 Math.max(1, VIEWPORT[2]), Math.max(1, VIEWPORT[3])));
         shader.setBool("u_cloudsInFront", buffer != 0);
+        shader.setFloat("u_cloudCurve", buffer != 0 ? clouds.curve() : 0f);
         return new Bindings(previous, previousDistance);
     }
 

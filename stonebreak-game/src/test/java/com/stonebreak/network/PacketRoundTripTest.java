@@ -201,10 +201,12 @@ class PacketRoundTripTest {
         java.util.List<com.stonebreak.world.weather.WeatherZone> zones = java.util.List.of(
             new com.stonebreak.world.weather.WeatherZone(-1234.5, 6789.25, 1500f, com.stonebreak.world.weather.WeatherMode.STORM),
             new com.stonebreak.world.weather.WeatherZone(10, -20, 800f, com.stonebreak.world.weather.WeatherMode.CLEAR));
+        java.util.List<com.stonebreak.world.weather.Supercell> storms = java.util.List.of(
+            new com.stonebreak.world.weather.Supercell(-812.25, 1700.5, -3.75, -99L));
         for (com.stonebreak.world.weather.WeatherMode mode : com.stonebreak.world.weather.WeatherMode.values()) {
-            assertEquals(new com.stonebreak.network.packet.world.WeatherSyncS2C(123_456.75, mode, zones),
+            assertEquals(new com.stonebreak.network.packet.world.WeatherSyncS2C(123_456.75, mode, zones, storms),
                 roundTrip(com.stonebreak.network.packet.world.WeatherSyncS2C.CODEC,
-                    new com.stonebreak.network.packet.world.WeatherSyncS2C(123_456.75, mode, zones)));
+                    new com.stonebreak.network.packet.world.WeatherSyncS2C(123_456.75, mode, zones, storms)));
             assertEquals(new com.stonebreak.network.packet.world.WeatherSetC2S(mode, mode.ordinal() % 2 == 0),
                 roundTrip(com.stonebreak.network.packet.world.WeatherSetC2S.CODEC,
                     new com.stonebreak.network.packet.world.WeatherSetC2S(mode, mode.ordinal() % 2 == 0)));
@@ -642,9 +644,9 @@ class PacketRoundTripTest {
             viaRegistry(reg, SERVERBOUND, new com.stonebreak.network.packet.world.CheatsSetC2S(true)));
         assertEquals(new com.stonebreak.network.packet.world.CheatsStateS2C(true),
             viaRegistry(reg, CLIENTBOUND, new com.stonebreak.network.packet.world.CheatsStateS2C(true)));
-        assertEquals(new com.stonebreak.network.packet.world.WeatherSyncS2C(42.5, com.stonebreak.world.weather.WeatherMode.STORM, java.util.List.of()),
+        assertEquals(new com.stonebreak.network.packet.world.WeatherSyncS2C(42.5, com.stonebreak.world.weather.WeatherMode.STORM, java.util.List.of(), java.util.List.of()),
             viaRegistry(reg, CLIENTBOUND,
-                new com.stonebreak.network.packet.world.WeatherSyncS2C(42.5, com.stonebreak.world.weather.WeatherMode.STORM, java.util.List.of())));
+                new com.stonebreak.network.packet.world.WeatherSyncS2C(42.5, com.stonebreak.world.weather.WeatherMode.STORM, java.util.List.of(), java.util.List.of())));
         assertEquals(new com.stonebreak.network.packet.world.WeatherSetC2S(com.stonebreak.world.weather.WeatherMode.CLEAR, false),
             viaRegistry(reg, SERVERBOUND,
                 new com.stonebreak.network.packet.world.WeatherSetC2S(com.stonebreak.world.weather.WeatherMode.CLEAR, false)));

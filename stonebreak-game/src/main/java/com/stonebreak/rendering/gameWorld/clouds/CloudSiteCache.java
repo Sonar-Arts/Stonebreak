@@ -25,7 +25,7 @@ import java.util.List;
  *   <li>far: texels of {@value #FAR_TEXEL} blocks (+-6144, past the clouds' fade distance), the pattern's own cell
  *       size. Every {@value #FAR_EVERY} frames: the wind moves the clouds well under a block in that time.</li>
  * </ul>
- * A = cover, bottom, top, rain cloud; B = storm less deck, high clouds, curl xz.
+ * A = cover, bottom, top, rain cloud; B = storm less deck, the covers of the middle and the high layer, storms near.
  *
  * <p>The grids are the cloud at the shear's pivot; a sample at height y reads where the wind carried it from.
  * {@code -Dstonebreak.cloudSiteCache=off} resolves every sample from the maps. GL thread only.</p>
@@ -64,6 +64,7 @@ final class CloudSiteCache {
         program.bind();
         uniforms.applyTo(program);
         uniforms.applyShapeTo(program);
+        uniforms.applyStormsTo(program);
         program.unbind();
         columns.draw();
     }

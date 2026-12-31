@@ -9,39 +9,39 @@ constexpr float BROAD_CELLS = 60.0f, FINE_CELLS = 26.0f, TYPE_CELLS = 46.0f, HIG
 /* Spreads the fractal noise, which clusters near 0, over most of a byte. */
 constexpr float NOISE_GAIN = 1.7f;
 
-/* AUTO's weather systems: blocks across, and seconds over which they change where they are. */
-constexpr double SYSTEM_BLOCKS = 8000.0;
-constexpr double COVERAGE_SECONDS = 1500.0, WETNESS_SECONDS = 2300.0, INVERSION_SECONDS = 2900.0;
-constexpr double INSTABILITY_SECONDS = 4000.0;
-/* AUTO's mix of skies, held by weather_test (climatology): mostly broken cumulus, rain on a point about a tenth of the
- * time, thunderstorms 1-3%. */
-constexpr float COVERAGE_MEAN = 0.30f, COVERAGE_SWING = 2.6f;
-constexpr float WETNESS_MEAN = -0.36f, WETNESS_FOLLOW = 0.32f, WETNESS_SWING = 0.50f;
-constexpr float INVERSION_MEAN = 0.35f, INVERSION_SWING = 3.6f;
-constexpr float INSTABILITY_SWING = 1.6f;
-
 /* Clouds gather in fields this many blocks across, which live this many seconds. */
 constexpr double FIELD_BLOCKS = 1920.0, FIELD_SECONDS = 1100.0;
 constexpr double MOISTURE_BLOCKS = 2400.0, MOISTURE_SECONDS = 1300.0;
-/* Lift of the middle of a field against its gaps, and per unit of the climate's coverage. */
+/* Lift of the middle of a field against its gaps, and per unit of the air's coverage. */
 constexpr float FIELD_LIFT = 0.95f, COVERAGE_LIFT = 0.84f;
-/* Where the moisture makes a storm, a field fuses into one supercell: the lift and moisture its middle gains. */
-constexpr float SUPERCELL_LIFT = 0.30f, SUPERCELL_WET = 0.16f;
+/* All of it changes over a few hundred blocks: any steeper, and the map would draw the edge of a cloud, which is the
+ * noise's to draw. The lift a storm gives the air under it, and the moisture there; over a desert much of its rain dries up. */
+constexpr float STORM_LIFT = 0.60f, STORM_WET = 1.10f, STORM_LAND = 0.16f, STORM_LEAST = 0.9f;
+/* The air that rises in it sinks around it, and clears the sky there: the lift and moisture that costs. So its towers are
+ * seen from the ground. */
+constexpr float MOAT_LIFT = 0.50f, MOAT_WET = 0.20f, SUPER_MOAT = 1.1f;
 
 /* Inversion from which the deck forms and is whole, and moisture over which convection breaks it. */
 constexpr float DECK_ONSET = 0.5f, DECK_FULL = 0.75f, DECK_DRY = 0.5f, DECK_BROKEN = 0.64f;
+
+/* Instability from which heaps grow into towers in the middle of a field, and with nothing to stop them. */
+constexpr float GROW_FROM = 0.45f, GROW_FREE = 0.95f;
+
+/* The most moisture of air without a storm in it, which only rains. */
+constexpr float CALM_WET = 0.78f;
 
 constexpr float ZONE_EDGE = 1.0f / 3.0f;
 
 float unit(uint64_t h) { return static_cast<float>(h >> 40) * 0x1.0p-24f; }
 
-uint32_t toByte(float noise) {
-    return static_cast<uint32_t>(std::lround(clamp(0.5f + 0.5f * noise * NOISE_GAIN, 0.0f, 1.0f) * 255.0f));
+/* How far a place, relative to a supercell's middle, is under its updraft: there everything rises, and nothing falls. */
+float updraft(const Storm& s, float dx, float dz) {
+    const float r = s.radius();
+    return 1.0f - smoothstep(0.35f * r, 1.05f * r, std::hypot(dx, dz));
 }
 
-Climate lerp(const Climate& a, const Climate& b, float t) {
-    return {mix(a.coverage, b.coverage, t), mix(a.wetness, b.wetness, t), mix(a.inversion, b.inversion, t),
-            mix(a.instability, b.instability, t)};
+uint32_t toByte(float noise) {
+    return static_cast<uint32_t>(std::lround(clamp(0.5f + 0.5f * noise * NOISE_GAIN, 0.0f, 1.0f) * 255.0f));
 }
 
 } // namespace
@@ -56,8 +56,9 @@ Epoch Epoch::at(double seconds) {
 CloudField::CloudField(int64_t seed)
     : seed_(seed),
       pattern_(seed ^ 0x434C4F5544LL, 2, 0.5, 2.0),
-      systems_(seed ^ 0x434C494DLL, 2, 0.5, 2.0),
-      places_(seed ^ 0x4F5247LL, 2, 0.5, 2.0) {}
+      places_(seed ^ 0x4F5247LL, 2, 0.5, 2.0),
+      masses_(seed),
+      storms_(seed) {}
 
 uint32_t CloudField::cell(int64_t epoch, int64_t cellX, int64_t cellZ) const {
     /* An epoch's field is a far-off part of the noise, mirrored and transposed by chance. */
@@ -94,63 +95,68 @@ CloudColumn CloudField::column(const CloudLocal& local, double x, double z, doub
     return shared::cloudResolve(local, CloudPattern{sum[0], sum[1], sum[2], sum[3]});
 }
 
-CloudLocal CloudField::local(const Climate& climate, double x, double z, double seconds) const {
-    const double cx = cloudX(x, seconds), cz = cloudZ(z, seconds);
+CloudLocal CloudField::local(const State& state, double x, double z, std::span<const Storm> storms) const {
+    const Air air = this->air(state, x, z);
+    const double seconds = state.seconds, cx = cloudX(x, seconds), cz = cloudZ(z, seconds);
     /* Offsets keep the axes off the simplex lattice's planes, where the noise is muted. */
     const float field = clamp(0.5f + 0.5f * NOISE_GAIN * places_.noise3D(static_cast<float>(cx / FIELD_BLOCKS) + 0.31f,
             static_cast<float>(cz / FIELD_BLOCKS) + 0.67f, static_cast<float>(seconds / FIELD_SECONDS)), 0.0f, 1.0f);
     const float moisture = clamp(0.5f + 0.5f * NOISE_GAIN * places_.noise3D(static_cast<float>(cz / MOISTURE_BLOCKS) + 41.9f,
             static_cast<float>(cx / MOISTURE_BLOCKS) + 17.3f, static_cast<float>(seconds / MOISTURE_SECONDS) + 5.7f), 0.0f, 1.0f);
-    const float wet = moisture + climate.wetness;
-    const float supercell = smoothstep(0.5f, 0.75f, field)
-            * smoothstep(shared::CLOUD_WET_RAIN, shared::CLOUD_WET_STORM, wet);
+    float storm = 0.0f, moat = 0.0f, dry = 0.0f;
+    for (const Storm& s : storms) {
+        const auto dx = static_cast<float>(cx - s.x), dz = static_cast<float>(cz - s.z);
+        if (std::hypot(dx, dz) > static_cast<float>(Storms::REACH)) continue;
+        const Storm::Rain rain = s.rain();
+        const float d = std::hypot(dx - rain.x, dz - rain.z) / rain.radius, strength = s.strength(seconds);
+        storm = std::max(storm, strength * (1.0f - (s.super ? smoothstep(0.30f, 1.45f, d) : smoothstep(0.80f, 1.05f, d))));
+        moat = std::max(moat, strength * (1.0f - smoothstep(1.5f, Storms::MOAT, d)));
+        if (s.super) {
+            dry = std::max(dry, strength * updraft(s, dx, dz));
+            moat = std::max(moat, SUPER_MOAT * strength * (1.0f - smoothstep(2.4f, 3.8f, std::hypot(dx, dz) / s.radius())));
+        }
+    }
+    storm *= 1.0f - dry;
+    moat = std::max(moat * (1.0f - storm), 1.8f * dry);
+    const float wet = mix(std::min(moisture + air.wetness, CALM_WET) - MOAT_WET * moat, STORM_WET + STORM_LAND * land_.at(x, z).moisture, storm);
     CloudLocal out;
-    out.lift = COVERAGE_LIFT * climate.coverage + FIELD_LIFT * (field - 0.5f) + SUPERCELL_LIFT * supercell;
-    out.wet = wet + SUPERCELL_WET * supercell;
-    out.deck = smoothstep(DECK_ONSET, DECK_FULL, climate.inversion) * (1.0f - smoothstep(DECK_DRY, DECK_BROKEN, wet));
-    out.instability = climate.instability;
+    out.lift = COVERAGE_LIFT * air.coverage + FIELD_LIFT * (field - 0.5f) + STORM_LIFT * storm - MOAT_LIFT * moat;
+    /* It makes its own cloud, even in a clear sky. */
+    out.lift = std::max(out.lift, mix(out.lift, STORM_LEAST, storm));
+    out.wet = wet;
+    out.deck = smoothstep(DECK_ONSET, DECK_FULL, air.inversion) * (1.0f - smoothstep(DECK_DRY, DECK_BROKEN, wet));
+    out.instability = air.instability;
+    out.base = air.base;
+    out.grow = smoothstep(GROW_FROM, GROW_FREE, air.instability) * smoothstep(0.35f, 0.75f, field) * (1.0f - air.inversion);
+    out.mid = air.mid;
+    out.high = air.high;
     return out;
 }
 
-Climate CloudField::modeClimate(Mode mode, double x, double z, double seconds) const {
-    const auto rx = static_cast<float>(cloudX(x, seconds) / SYSTEM_BLOCKS), rz = static_cast<float>(cloudZ(z, seconds) / SYSTEM_BLOCKS);
-    const auto time = [seconds](double period) { return static_cast<float>(seconds / period); };
-    Climate c{};
-    switch (mode) {
-        case Mode::Clear:  c = {-1.80f, -0.60f, 0.00f, 0.40f}; break;
-        case Mode::Cloudy: c = { 0.22f, -0.32f, 0.00f, 0.55f}; break;
-        case Mode::Rain:   c = { 0.50f,  0.09f, 0.00f, 0.40f}; break;
-        case Mode::Storm:  c = { 0.60f,  0.40f, 0.00f, 0.80f}; break;
-        case Mode::Auto: {
-            c.coverage = clamp(COVERAGE_MEAN + COVERAGE_SWING
-                    * systems_.noise3D(rx + 0.31f, rz + 0.67f, time(COVERAGE_SECONDS)), -1.0f, 1.0f);
-            /* Rain comes with cloud: the moist systems are the overcast ones. */
-            c.wetness = clamp(WETNESS_MEAN + WETNESS_FOLLOW * c.coverage + WETNESS_SWING
-                    * systems_.noise3D(rz + 41.9f, time(WETNESS_SECONDS), rx + 0.53f), -0.5f, 0.5f);
-            /* An inversion needs cloud to cap, and air too dry for convection to break it. */
-            c.inversion = smoothstep(0.1f, 0.35f, c.coverage) * (1.0f - smoothstep(-0.15f, 0.1f, c.wetness))
-                    * clamp(INVERSION_MEAN + INVERSION_SWING
-                            * systems_.noise3D(rx + 23.71f, rz + 11.37f, time(INVERSION_SECONDS)), 0.0f, 1.0f);
-            c.instability = 0.5f;
-            break;
-        }
-    }
-    /* No two days alike: the instability wanders about the mode's own. A lid goes with stable air. */
-    const float free = clamp(c.instability + INSTABILITY_SWING
-            * systems_.noise3D(rx + 57.43f, rz + 83.19f, time(INSTABILITY_SECONDS)), 0.0f, 1.0f);
-    c.instability = free * (1.0f - 0.5f * smoothstep(DECK_ONSET, DECK_FULL, c.inversion));
-    return c;
+std::vector<Storm> CloudField::storms(const State& state, double x, double z, double range) const {
+    return storms_.near(x, z, state.seconds, state.day, range, state.summoned, [&](double bx, double bz, double born, float day) {
+        return airOver(LandMap::NEUTRAL, {state.mode, state.zones, born, day}, bx, bz);
+    });
 }
 
-Climate CloudField::climate(Mode mode, std::span<const Zone> zones, double x, double z, double seconds) const {
-    Climate c = modeClimate(mode, x, z, seconds);
-    for (const Zone& zone : zones) {
+float CloudField::gloom(const State& state, double x, double z) const {
+    const double cx = cloudX(x, state.seconds), cz = cloudZ(z, state.seconds);
+    float out = 0.0f;
+    for (const Storm& s : storms(state, x, z, 1000.0)) {
+        if (s.super) out = std::max(out, s.strength(state.seconds) * updraft(s, static_cast<float>(cx - s.x), static_cast<float>(cz - s.z)));
+    }
+    return out;
+}
+
+Air CloudField::airOver(const Land& land, const State& state, double x, double z) const {
+    Air a = masses_.at(state.mode, x, z, state.seconds, state.day, land);
+    for (const Zone& zone : state.zones) {
         const auto d = static_cast<float>(std::hypot(x - zone.x, z - zone.z));
         const float w = 1.0f - smoothstep(zone.radius * (1.0f - ZONE_EDGE), zone.radius, d);
-        if (w > 0.0f) c = lerp(c, modeClimate(zone.mode, x, z, seconds), w);
+        if (w > 0.0f) a = lerp(a, masses_.at(zone.mode, x, z, state.seconds, state.day, land), w);
     }
-    if (!std::isnan(forcedInversion_)) c.inversion = forcedInversion_;
-    return c;
+    if (!std::isnan(forcedInversion_)) a.inversion = forcedInversion_;
+    return a;
 }
 
 } // namespace stonebreak::weather

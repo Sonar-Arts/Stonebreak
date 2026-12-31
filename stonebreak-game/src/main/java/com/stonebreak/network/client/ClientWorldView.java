@@ -687,6 +687,13 @@ public final class ClientWorldView {
     }
 
     /** /weather intent: ask the server to set the world's weather mode. */
+    public void sendSupercellSummon(long seed) {
+        ClientConnection conn = connection;
+        if (conn != null && conn.isActive()) {
+            conn.send(new com.stonebreak.network.packet.world.SupercellSummonC2S(seed), false);
+        }
+    }
+
     public void sendWeatherSet(com.stonebreak.world.weather.WeatherMode mode, boolean world) {
         ClientConnection conn = connection;
         if (conn != null && conn.isActive()) {
@@ -958,7 +965,7 @@ public final class ClientWorldView {
         pendingWeatherSync = ws;
         com.stonebreak.world.weather.ClientWeather weather = Game.getWeather();
         if (weather != null) {
-            weather.sync(ws.weatherSeconds(), ws.mode(), ws.zones());
+            weather.sync(ws.weatherSeconds(), ws.mode(), ws.zones(), ws.supercells());
         }
     }
 

@@ -34,8 +34,10 @@ import static org.lwjgl.opengl.GL30.*;
  */
 public final class LightningRenderer {
 
-    /** Strikes farther than this (or than the terrain's horizon) are neither seen nor lit. */
+    /** Strikes farther than this show no bolt and light nothing around the camera... */
     static final double RANGE = 1500;
+    /** ...but the storm cloud is seen to light up from within. How far up a strike that far off glows, blocks over the base: anywhere between these. */
+    private static final float GLOW_LOW = 60f, GLOW_HIGH = 420f;
     private static final float BOLT_SECONDS = 0.35f;
     private static final float FLASH_DECAY_SECONDS = 0.12f;
     /** Distance at which a strike's flash has halved. */
@@ -53,7 +55,11 @@ public final class LightningRenderer {
     /** @param cloudY base of the cloud the bolt leaves, where its column is known */
     private record Bolt(LightningStrike strike, float groundY, float cloudY, double distance) {}
 
+    /** A strike too far off for a bolt. */
+    private record Glow(LightningStrike strike, float y) {}
+
     private final List<Bolt> bolts = new ArrayList<>();
+    private final List<Glow> glows = new ArrayList<>();
     private double lastSeconds = Double.NaN;
 
     private final ShaderProgram shader;
@@ -103,6 +109,7 @@ public final class LightningRenderer {
     public float update(ClientWeather weather, World world, org.joml.Vector3dc cameraWorldPos, float reach) {
         if (weather == null) {
             bolts.clear();
+            glows.clear();
             lastSeconds = Double.NaN;
             for (Vector4f f : flashes) f.w = 0f;
             return 0f;
@@ -110,11 +117,17 @@ public final class LightningRenderer {
         double now = weather.seconds();
         if (!Double.isNaN(lastSeconds)) {
             for (LightningStrike s : weather.strikesBetween(lastSeconds, now,
-                    cameraWorldPos.x(), cameraWorldPos.z(), Math.min(RANGE, reach))) {
+                    cameraWorldPos.x(), cameraWorldPos.z(), reach)) {
                 int ground = world != null
                         ? WeatherSurface.groundY(world, (int) Math.floor(s.x()), (int) Math.floor(s.z()))
                         : WeatherSurface.UNKNOWN;
                 double d = Math.hypot(s.x() - cameraWorldPos.x(), s.z() - cameraWorldPos.z());
+                if (d > RANGE) {
+                    float up = GLOW_LOW + (GLOW_HIGH - GLOW_LOW) * new Random(s.seed()).nextFloat();
+                    glows.add(new Glow(s, NativeWeather.LAYOUT.slabBottom() + up));
+                    if (glows.size() > MAX_FLASHES) glows.removeFirst();
+                    continue;
+                }
                 // The bolt leaves the cloud it struck from: its base, as the
                 // ground trims it, not a fixed storm altitude.
                 CloudColumn col = weather.columnAt(s.x(), s.z(), s.seconds());
@@ -135,9 +148,7 @@ public final class LightningRenderer {
                 it.remove();
                 continue;
             }
-            // Two or three return strokes: a decaying flicker.
-            float flicker = 0.65f + 0.35f * (float) Math.cos(age * 70.0);
-            float glow = (float) Math.exp(-age / FLASH_DECAY_SECONDS) * flicker;
+            float glow = glow(age);
             flash += glow / (1f + (float) bolt.distance() / FLASH_HALF_DISTANCE);
             // Bolts are in strike order, so the ring keeps the newest flashes.
             flashes[flashIndex++ % MAX_FLASHES].set(
@@ -146,7 +157,19 @@ public final class LightningRenderer {
                     RenderOrigin.relativeZ(bolt.strike().z()),
                     glow);
         }
+        // The near ones come first; what is left of the four is for the far.
+        glows.removeIf(g -> now - g.strike().seconds() > BOLT_SECONDS * 2f || now < g.strike().seconds());
+        for (Glow g : glows) {
+            if (flashIndex >= MAX_FLASHES) break;
+            flashes[flashIndex++].set(RenderOrigin.relativeX(g.strike().x()), RenderOrigin.relativeY((double) g.y()),
+                    RenderOrigin.relativeZ(g.strike().z()), glow((float) (now - g.strike().seconds())));
+        }
         return Math.min(flash, 1f);
+    }
+
+    /** Two or three return strokes: a decaying flicker. */
+    private static float glow(float age) {
+        return (float) Math.exp(-age / FLASH_DECAY_SECONDS) * (0.65f + 0.35f * (float) Math.cos(age * 70.0));
     }
 
     /**
@@ -161,15 +184,17 @@ public final class LightningRenderer {
      * Draws live bolts additively, depth-tested against the scene. Writes depth
      * so the cloud pass drawn next treats bolts as scene: cloud in front of a
      * bolt veils it, cloud behind it does not cover it.
+     *
+     * @param cloudCurve how much lower far cloud is seen ({@code CloudRenderer.curve}): a bolt starts from it there
      */
-    public boolean render(Matrix4f projection, Matrix4f view, org.joml.Vector3dc cameraWorldPos) {
+    public boolean render(Matrix4f projection, Matrix4f view, org.joml.Vector3dc cameraWorldPos, float cloudCurve) {
         if (bolts.isEmpty() || Double.isNaN(lastSeconds)) return false;
         vertices.clear();
         int count = 0;
         for (Bolt bolt : bolts) {
             float age = (float) (lastSeconds - bolt.strike().seconds());
             if (age > BOLT_SECONDS) continue;
-            count += buildRibbon(bolt, 1f - age / BOLT_SECONDS, cameraWorldPos);
+            count += buildRibbon(bolt, 1f - age / BOLT_SECONDS, cameraWorldPos, cloudCurve);
         }
         if (count == 0) return false;
         vertices.flip();
@@ -206,10 +231,11 @@ public final class LightningRenderer {
     private final Vector3f camRender = new Vector3f();
 
     /** Appends one bolt's camera-facing ribbon (render space); returns vertices added. */
-    private int buildRibbon(Bolt bolt, float alpha, org.joml.Vector3dc camWorld) {
+    private int buildRibbon(Bolt bolt, float alpha, org.joml.Vector3dc camWorld, float cloudCurve) {
         LightningStrike s = bolt.strike();
         Random rng = new Random(s.seed());
-        float top = bolt.cloudY();
+        double dx = s.x() - camWorld.x(), dz = s.z() - camWorld.z();
+        float top = bolt.cloudY() - cloudCurve * (float) (dx * dx + dz * dz);
         float bottom = Math.min(bolt.groundY(), top - 1f);
         float width = Math.max(0.7f, (float) bolt.distance() * 0.004f);
         // Render space on all three axes (exact double differences against the origin).

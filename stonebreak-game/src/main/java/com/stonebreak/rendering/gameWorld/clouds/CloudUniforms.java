@@ -29,6 +29,7 @@ public final class CloudUniforms {
     private static final int PATTERN_TEXTURE_UNIT = 10;
     private static final int PATTERN_ODD_TEXTURE_UNIT = 45;
     private static final int WEATHER_MAP_TEXTURE_UNIT = 15;
+    private static final int WEATHER_MAP_HIGH_TEXTURE_UNIT = 46;
     private static final int TERRAIN_MAP_TEXTURE_UNIT = 16;
     private static final int SHAPE_NOISE_TEXTURE_UNIT = 12;
     private static final int DETAIL_NOISE_TEXTURE_UNIT = 13;
@@ -60,7 +61,9 @@ public final class CloudUniforms {
     private float detailRise;
     private float detailMean;
     private boolean shadowsEnabled;
-    private int patternTexture, patternOddTexture, weatherTexture, terrainTexture;
+    private int patternTexture, patternOddTexture, weatherTexture, weatherHighTexture, terrainTexture;
+    private final Vector2f lowCloudSpan = new Vector2f();
+    private final CloudStorms storms = new CloudStorms();
     private int shapeNoise, detailNoise, curlNoise;
 
     /** Unit the clouds' light volume is bound on for every receiver (its second cascade takes the next). */
@@ -101,7 +104,9 @@ public final class CloudUniforms {
         NativeWeather.Layout layout = NativeWeather.LAYOUT;
         patternTexture = maps.patternTexture(0);
         patternOddTexture = maps.patternTexture(1);
-        weatherTexture = maps.weatherTexture();
+        weatherTexture = maps.weatherTexture(0);
+        weatherHighTexture = maps.weatherTexture(1);
+        lowCloudSpan.set(maps.lowCloudSpan()[0], maps.lowCloudSpan()[1]);
         terrainTexture = maps.terrainTexture();
         // A quarter turn from the field of one epoch into the next one's (Epoch in cloud_field.hpp).
         double turns = weatherSeconds / layout.epochSeconds();
@@ -122,6 +127,26 @@ public final class CloudUniforms {
         detailMean = maps.noise().detailMean();
         this.sunDir.set(sunDirection).normalize();
         this.shadowsEnabled = shadowsEnabled;
+    }
+
+    /** Takes the storms round the camera, before {@link #prepare}. */
+    void prepareStorms(com.stonebreak.world.weather.ClientWeather weather, double cameraX, double cameraZ, float reach, double originX, double originZ) {
+        storms.prepare(weather, cameraX, cameraZ, reach, originX, originZ);
+    }
+
+    /** The highest there may be cloud this frame. */
+    float slabTop() {
+        return storms.slabTop();
+    }
+
+    /** Whether a supercell is about ({@link CloudStorms#supercell}). */
+    boolean supercell() {
+        return storms.supercell();
+    }
+
+    /** Applies the storms' bodies to a BOUND shader that {@link #applyShapeTo} set up: the clouds' own. */
+    void applyStormsTo(ShaderProgram shader) {
+        storms.applyTo(shader);
     }
 
     static float wrap(double v, double period) {
@@ -171,6 +196,7 @@ public final class CloudUniforms {
         bind(PATTERN_TEXTURE_UNIT, GL_TEXTURE_2D, patternTexture);
         bind(PATTERN_ODD_TEXTURE_UNIT, GL_TEXTURE_2D, patternOddTexture);
         bind(WEATHER_MAP_TEXTURE_UNIT, GL_TEXTURE_2D, weatherTexture);
+        bind(WEATHER_MAP_HIGH_TEXTURE_UNIT, GL_TEXTURE_2D, weatherHighTexture);
         bind(TERRAIN_MAP_TEXTURE_UNIT, GL_TEXTURE_2D, terrainTexture);
         GL13.glActiveTexture(previous);
 
@@ -179,6 +205,7 @@ public final class CloudUniforms {
         shader.setVec2("u_cloudEpoch", epoch);
         shader.setVec2("u_cloudOffset", offset);
         shader.setInt("u_weatherMap", WEATHER_MAP_TEXTURE_UNIT);
+        shader.setInt("u_weatherMapHigh", WEATHER_MAP_HIGH_TEXTURE_UNIT);
         shader.setVec2("u_worldOffset", worldOffset);
         shader.setInt("u_terrainMap", TERRAIN_MAP_TEXTURE_UNIT);
         shader.setVec2("u_cloudLean", LEAN);
@@ -215,6 +242,7 @@ public final class CloudUniforms {
         shader.setVec2("u_shapeDrift", shapeDrift);
         shader.setFloat("u_detailRise", detailRise);
         shader.setFloat("u_detailMean", detailMean);
+        shader.setVec2("u_cloudSpan", lowCloudSpan);
         // The site cache is off unless CloudSiteCache.applyTo turns it on (the march); its samplers still get
         // their own units so they never alias another sampler type on unit 0.
         shader.setBool("u_siteCacheOn", false);

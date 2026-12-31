@@ -15,8 +15,9 @@ struct Strike {
     uint64_t seed;  /* for the bolt's shape and sound */
 };
 
-/* Whether a thundercloud stands over a world column at a weather time. */
-using StormsAt = std::function<bool(double x, double z, double seconds)>;
+/* How fiercely it storms over a world column at a weather time: 0 = no thundercloud, 1 = one, up to FIERCEST. */
+constexpr float FIERCEST = 3.0f;
+using StormsAt = std::function<float(double x, double z, double seconds)>;
 
 /* Strikes with from <= seconds < to within `range` blocks of a world column, in time order. */
 std::vector<Strike> strikesBetween(int64_t seed, double from, double to, double x, double z, double range,

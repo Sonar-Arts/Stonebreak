@@ -6,16 +6,10 @@
 
 #include "cloud_field.hpp"
 
+#include <utility>
 #include <vector>
 
 namespace stonebreak::weather {
-
-/* What the weather is doing, as the server says. */
-struct State {
-    Mode mode;
-    std::span<const Zone> zones;
-    double seconds;
-};
 
 class WeatherMap {
 public:
@@ -29,13 +23,15 @@ public:
 
     [[nodiscard]] CloudLocal sample(double x, double z) const;
 
-    /* SIZE^2 texels of CloudLocal, z-major. */
-    [[nodiscard]] const float* texels() const { return &texels_.front().lift; }
+    /* The texels as two pictures of SIZE^2 x 4 floats, z-major: the first four of CloudLocal, and the rest. */
+    void copy(float* first, float* second) const;
+    /* No low cloud on the map has its base under the first or its top over the second, blocks. */
+    [[nodiscard]] std::pair<float, float> span() const;
     /* Goes up when all of it has been brought up to date: time to upload it. */
     [[nodiscard]] int32_t version() const { return version_; }
 
 private:
-    void refreshRow(const CloudField& field, const State& state, int row, float ease);
+    void refreshRow(const CloudField& field, const State& state, std::span<const Storm> storms, int row, float ease);
 
     std::vector<CloudLocal> texels_ = std::vector<CloudLocal>(static_cast<size_t>(SIZE) * SIZE);
     /* The cell each texel holds. */

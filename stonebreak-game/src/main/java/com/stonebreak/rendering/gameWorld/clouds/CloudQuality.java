@@ -41,12 +41,19 @@ public enum CloudQuality {
         return this != LOW;
     }
 
-    /** Sets what this preset changes of the engine's {@code defaults}. */
-    VolumeSettings applyTo(VolumeSettings defaults) {
+    /**
+     * Sets what this preset changes of the engine's {@code defaults}.
+     *
+     * @param supercell one is about: it fills the sky with thick cloud, which costs far more than any other weather, so
+     *                  no preset draws the clouds finer than half the screen's resolution then
+     */
+    VolumeSettings applyTo(VolumeSettings defaults, boolean supercell) {
         VolumeSettings s = defaults;
         // Blocks over which a cloud's shadow on other cloud fades: a tower shades its own foot.
         s.lightReach = 240f;
         s.skyReach = 24f;
+        // How much of the light one step inside a cloud may take: a cloud's face is only a few steps deep.
+        s.maxStepDepth = 0.55f;
         // One cloud pixel of each 2x2 is marched a frame, the rest carried over from the last ones.
         s.interleave = 2;
         s.lightLayers[0] = s.lightLayers[1] = this == LOW ? 32 : 48;
@@ -61,7 +68,7 @@ public enum CloudQuality {
                 s.localSkyStep = 0f;
             }
             case HIGH -> {
-                s.divisor = 1; // clouds as sharp as the screen, not half
+                if (!supercell) s.divisor = 1; // clouds as sharp as the screen, not half
                 s.localQuality = 1;
                 s.bakeBudget *= 2;
             }

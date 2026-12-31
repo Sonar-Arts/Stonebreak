@@ -8,6 +8,7 @@ import com.stonebreak.world.generation.HeightCurveVersion;
 import com.stonebreak.world.generation.TerrainModelRef;
 import com.stonebreak.world.generation.WorldFeatureVersion;
 import com.stonebreak.world.generation.TerrainGeneratorType;
+import com.stonebreak.world.weather.Supercell;
 import com.stonebreak.world.weather.WeatherMode;
 import com.stonebreak.world.weather.WeatherZone;
 import org.joml.Vector3d;
@@ -36,6 +37,7 @@ public final class WorldData {
     private final long weatherSeconds;
     private final WeatherMode weatherMode;
     private final List<WeatherZone> weatherZones;
+    private final List<Supercell> supercells;
     private final int formatVersion;
     private final TerrainGeneratorType generatorType;
     /** Terrain scale preset chosen at world creation (#447); missing/unknown = ONE_TO_FOUR. */
@@ -94,6 +96,7 @@ public final class WorldData {
             @JsonProperty("weatherSeconds") long weatherSeconds,
             @JsonProperty("weatherMode") String weatherMode,
             @JsonProperty("weatherZones") String weatherZones,
+            @JsonProperty("supercells") String supercells,
             @JsonProperty("formatVersion") int formatVersion,
             @JsonProperty("generatorType") String generatorType,
             @JsonProperty("terrainScale") String terrainScale,
@@ -109,7 +112,7 @@ public final class WorldData {
         this(seed, worldName, spawnPosition != null ? spawnPosition : new Vector3d(0, 100, 0), hasExplicitSpawn,
              createdTime, lastPlayed, totalPlayTimeMillis,
              worldTimeTicks, cheatsEnabled, pvpEnabled, weatherSeconds, parseWeatherMode(weatherMode),
-             WeatherZone.parseAll(weatherZones), formatVersion,
+             WeatherZone.parseAll(weatherZones), Supercell.parseAll(supercells), formatVersion,
              TerrainGeneratorType.parse(generatorType, LEGACY_GENERATOR), parseTerrainScale(terrainScale),
              parseClimateLayout(climateLayout), parseHeightCurve(heightCurve),
              worldFeatures != null ? WorldFeatureVersion.of(worldFeatures, WorldFeatureVersion.LEGACY)
@@ -158,7 +161,7 @@ public final class WorldData {
     private WorldData(long seed, String worldName, Vector3dc spawnPosition, boolean hasExplicitSpawn,
                       LocalDateTime createdTime, LocalDateTime lastPlayed, long totalPlayTimeMillis,
                       long worldTimeTicks, boolean cheatsEnabled, boolean pvpEnabled, long weatherSeconds,
-                      WeatherMode weatherMode, List<WeatherZone> weatherZones, int formatVersion,
+                      WeatherMode weatherMode, List<WeatherZone> weatherZones, List<Supercell> supercells, int formatVersion,
                       TerrainGeneratorType generatorType, com.stonebreak.world.generation.NativeCubeGenerator.TerrainScalePreset terrainScale,
                       ClimateLayout climateLayout, HeightCurveVersion heightCurve, WorldFeatureVersion worldFeatures,
                       com.stonebreak.world.generation.StandardShapeVersion standardShape,
@@ -176,6 +179,7 @@ public final class WorldData {
         this.weatherSeconds = weatherSeconds;
         this.weatherMode = weatherMode;
         this.weatherZones = List.copyOf(weatherZones);
+        this.supercells = List.copyOf(supercells);
         this.formatVersion = formatVersion;
         this.generatorType = generatorType;
         this.terrainScale = terrainScale != null ? terrainScale : com.stonebreak.world.generation.NativeCubeGenerator.TerrainScalePreset.ONE_TO_FOUR;
@@ -194,7 +198,8 @@ public final class WorldData {
         this(builder.seed, builder.worldName, builder.spawnPosition,
              builder.hasExplicitSpawn, builder.createdTime, builder.lastPlayed,
              builder.totalPlayTimeMillis, builder.worldTimeTicks, builder.cheatsEnabled,
-             builder.pvpEnabled, builder.weatherSeconds, builder.weatherMode, builder.weatherZones, builder.formatVersion,
+             builder.pvpEnabled, builder.weatherSeconds, builder.weatherMode, builder.weatherZones, builder.supercells,
+             builder.formatVersion,
              builder.generatorType, builder.terrainScale, builder.climateLayout, builder.heightCurve,
              builder.worldFeatures, builder.standardShape, builder.terrainModelOrCurrent(), builder.minY, builder.maxY,
              builder.cubeEdge);
@@ -217,6 +222,8 @@ public final class WorldData {
     public WeatherMode getWeatherMode() { return weatherMode; }
     /** Regions held at their own weather by {@code /weather}. */
     public List<WeatherZone> getWeatherZones() { return weatherZones; }
+    /** Storms called up by {@code /weather supercell}. */
+    public List<Supercell> getSupercells() { return supercells; }
     public int getFormatVersion() { return formatVersion; }
     public TerrainGeneratorType getGeneratorType() { return generatorType; }
     public com.stonebreak.world.generation.NativeCubeGenerator.TerrainScalePreset getTerrainScale() { return terrainScale; }
@@ -284,13 +291,15 @@ public final class WorldData {
     }
 
     /**
-     * Creates a new WorldData with updated weather clock, mode and zones.
+     * Creates a new WorldData with updated weather clock, mode, zones and called-up storms.
      */
-    public WorldData withWeather(long weatherSeconds, WeatherMode weatherMode, List<WeatherZone> weatherZones) {
+    public WorldData withWeather(long weatherSeconds, WeatherMode weatherMode, List<WeatherZone> weatherZones,
+                                 List<Supercell> supercells) {
         return new Builder(this)
             .weatherSeconds(weatherSeconds)
             .weatherMode(weatherMode)
             .weatherZones(weatherZones)
+            .supercells(supercells)
             .build();
     }
 
@@ -312,6 +321,7 @@ public final class WorldData {
         private long weatherSeconds = 0;
         private WeatherMode weatherMode = WeatherMode.AUTO;
         private List<WeatherZone> weatherZones = List.of();
+        private List<Supercell> supercells = List.of();
         /** New worlds are always written in the current format (a loaded record keeps its own). */
         private int formatVersion = com.stonebreak.world.save.WorldFormat.CURRENT_VERSION;
         private TerrainGeneratorType generatorType = TerrainGeneratorType.STANDARD;
@@ -346,6 +356,7 @@ public final class WorldData {
             this.weatherSeconds = data.weatherSeconds;
             this.weatherMode = data.weatherMode;
             this.weatherZones = data.weatherZones;
+            this.supercells = data.supercells;
             this.formatVersion = data.formatVersion;
             this.generatorType = data.generatorType;
             this.terrainScale = data.terrainScale;
@@ -422,6 +433,11 @@ public final class WorldData {
 
         public Builder weatherMode(WeatherMode weatherMode) {
             this.weatherMode = weatherMode;
+            return this;
+        }
+
+        public Builder supercells(List<Supercell> supercells) {
+            this.supercells = List.copyOf(supercells);
             return this;
         }
 

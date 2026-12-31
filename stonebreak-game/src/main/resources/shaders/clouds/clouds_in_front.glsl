@@ -17,6 +17,7 @@ uniform sampler2D u_cloudBuffer;
 uniform sampler2D u_cloudDistanceBuffer; // NO_CLOUD (-1) / OCCLUDED (-2) where none
 uniform bool u_cloudsInFront;       // a cloud buffer is bound for this pass
 uniform vec4 u_cloudViewport;       // x, y, width, height of the scene
+uniform float u_cloudCurve;         // cloudLayerEntry's
 
 #include "/shaders/clouds/cloud_layers.glsl"
 
@@ -28,7 +29,7 @@ vec3 behindClouds(vec3 color, vec3 eye, vec3 pos) {
     // buffer holds the cloud behind it (a window looking at the sky).
     vec3 ray = pos - eye;
     float d = length(ray);
-    if (d < cloudLayerEntry(eye.y, ray.y / max(d, 1e-4))) return color;
+    if (d < cloudLayerEntry(eye.y, ray.y / max(d, 1e-4), u_cloudCurve)) return color;
     vec2 uv = (gl_FragCoord.xy - u_cloudViewport.xy) / u_cloudViewport.zw;
     float cloudDist = texture(u_cloudDistanceBuffer, uv).r;
     if (cloudDist < 0.0) return color;

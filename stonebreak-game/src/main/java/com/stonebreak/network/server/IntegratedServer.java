@@ -716,6 +716,18 @@ public final class IntegratedServer {
                 + Math.round(sp.x()) + ", " + Math.round(sp.z())) + " by " + sp.username());
     }
 
+    /** C2S: /weather supercell. Host-only; the storm is saved and synced with the weather. */
+    private void handleSupercellSummon(ServerPlayer sp, com.stonebreak.network.packet.world.SupercellSummonC2S ss) {
+        ServerLevel level = ctx.serverLevel();
+        if (!sp.isLocal() || level == null) {
+            return;
+        }
+        var weather = level.weather();
+        weather.summon(com.stonebreak.world.weather.Supercell.near(sp.x(), sp.z(), weather.seconds(), ss.seed()));
+        ctx.broadcast(currentWeatherSync(), false);
+        System.out.println("[SERVER] Supercell " + ss.seed() + " called up by " + sp.username());
+    }
+
     /** Authoritative weather sample for WeatherSyncS2C, or null before the level is booted. */
     private com.stonebreak.network.packet.world.WeatherSyncS2C currentWeatherSync() {
         ServerLevel level = ctx.serverLevel();
@@ -724,7 +736,7 @@ public final class IntegratedServer {
         }
         var weather = level.weather();
         return new com.stonebreak.network.packet.world.WeatherSyncS2C(weather.seconds(), weather.mode(),
-                weather.zones());
+                weather.zones(), weather.supercells());
     }
 
     /** The goblin watch (/goblins) for every player who has it on; off again if cheats went off. */
@@ -837,6 +849,7 @@ public final class IntegratedServer {
             case com.stonebreak.network.packet.world.TimeSetC2S ts -> handleTimeSet(sp, ts);
             case com.stonebreak.network.packet.world.CheatsSetC2S cs -> handleCheatsSet(sp, cs);
             case com.stonebreak.network.packet.world.WeatherSetC2S ws -> handleWeatherSet(sp, ws);
+            case com.stonebreak.network.packet.world.SupercellSummonC2S ss -> handleSupercellSummon(sp, ss);
             case PlayerStateC2S ps -> {
                 if (playerHandler.handlePlayerState(sp, ps, ctx, receivedNs)) {
                     healthHandler.onPlayerState(sp, ps.flags(), receivedNs, ctx); // falls (#343)

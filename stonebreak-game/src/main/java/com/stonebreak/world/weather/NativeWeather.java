@@ -30,9 +30,12 @@ public final class NativeWeather implements AutoCloseable {
     private static final MethodHandle DESTROY = down("destroy", FunctionDescriptor.ofVoid(A));
     private static final MethodHandle FORCE_INVERSION = down("force_inversion", FunctionDescriptor.ofVoid(A, F));
     private static final MethodHandle UPDATE = down("update", FunctionDescriptor.of(I, A, A, D, D, F, I));
-    private static final MethodHandle TEXELS = down("texels", FunctionDescriptor.of(A, A));
+    private static final MethodHandle SET_LAND = down("set_land", FunctionDescriptor.ofVoid(A, I, I, F, F, F));
+    private static final MethodHandle TEXELS = down("texels", FunctionDescriptor.ofVoid(A, A, A, A));
     private static final MethodHandle COLUMN = down("column", FunctionDescriptor.ofVoid(A, A, D, D, D, F, A));
     private static final MethodHandle STRIKES = down("strikes", FunctionDescriptor.of(I, A, D, D, D, D, D, A, I));
+    private static final MethodHandle GLOOM = down("gloom", FunctionDescriptor.of(F, A, D, D));
+    private static final MethodHandle STORMS = down("storms", FunctionDescriptor.of(I, A, A, D, D, D, A, I));
     private static final MethodHandle PREPARE_PATTERN = down("prepare_pattern", FunctionDescriptor.ofVoid(A, J, J, J, I));
     private static final MethodHandle FILL_PATTERN = down("fill_pattern", FunctionDescriptor.ofVoid(A, J, J, J, I, I, A));
     private static final MethodHandle SUNLIGHT = down("sunlight", FunctionDescriptor.of(I, F, F, F, I, A));
@@ -41,8 +44,9 @@ public final class NativeWeather implements AutoCloseable {
     public static final Layout LAYOUT = layout();
 
     /** {@code sbw_weather_layout}. Winds are blocks a second, heights and the cell blocks. */
-    public record Layout(double windX, double windZ, double epochSeconds, float slabBottom, float slabTop, float highTop,
-                         float rainBase, float leanX, float leanZ, float cell, int mapCells, int weatherSize) {
+    public record Layout(double windX, double windZ, double epochSeconds, float slabBottom, float slabTop, float lowTop,
+                         float rainBase, float leanX, float leanZ, float cell, int mapCells, int weatherSize,
+                         int landCell, float calmTop) {
 
         /** Blocks at which every cloud and weather map repeats. */
         public int periodBlocks() {
@@ -57,9 +61,12 @@ public final class NativeWeather implements AutoCloseable {
     private static final float FORCED_INVERSION =
             Float.parseFloat(System.getProperty("stonebreak.weather.inversion", "NaN"));
 
+    /** {@code SBW_STORM_FLOATS}. */
+    public static final int STORM_FLOATS = 60;
     private static final int MAX_STRIKES = 16;
-    private static final long STRIKE_BYTES = 32, ZONE_BYTES = 24;
-    private static final long ZONES_AT = 64, COLUMN_AT = ZONES_AT + WeatherState.MAX_ZONES * ZONE_BYTES;
+    private static final long STRIKE_BYTES = 32, ZONE_BYTES = 24, SUMMON_BYTES = 32;
+    private static final long ZONES_AT = 64, SUMMONS_AT = ZONES_AT + WeatherState.MAX_ZONES * ZONE_BYTES,
+            COLUMN_AT = SUMMONS_AT + WeatherState.MAX_SUPERCELLS * SUMMON_BYTES;
 
     private final Arena arena = Arena.ofShared();
     /** The state (its zones at {@link #ZONES_AT}), then a column. */
@@ -85,15 +92,27 @@ public final class NativeWeather implements AutoCloseable {
         }
     }
 
-    /** Copies the weather around the camera: {@code weatherSize}² texels of 4 floats. */
-    public void texels(FloatBuffer out) {
-        int count = LAYOUT.weatherSize * LAYOUT.weatherSize * 4;
+    /** What the ground gives the air over one cell of land ({@code landCell} blocks a side). */
+    public void setLand(int cellX, int cellZ, LandClimate land) {
         try {
-            MemorySegment texels = (MemorySegment) TEXELS.invokeExact(live());
-            MemorySegment.copy(texels.reinterpret(4L * count), F, 0, MemorySegment.ofBuffer(out), F, 0, count);
+            SET_LAND.invokeExact(live(), cellX, cellZ, land.heat(), land.moisture(), land.swing());
         } catch (Throwable t) {
             throw rethrow(t);
         }
+    }
+
+    /**
+     * Copies the weather around the camera into two direct buffers of {@code weatherSize}² texels of 4 floats, and the
+     * heights between which all its low cloud lies into {@code span}.
+     */
+    public void texels(FloatBuffer first, FloatBuffer second, float[] span) {
+        MemorySegment heights = scratch.asSlice(COLUMN_AT);
+        try {
+            TEXELS.invokeExact(live(), MemorySegment.ofBuffer(first), MemorySegment.ofBuffer(second), heights);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+        MemorySegment.copy(heights, F, 0, span, 0, 2);
     }
 
     /** The cloud over a world column near the camera, with the ground at {@code ground}. */
@@ -135,6 +154,29 @@ public final class NativeWeather implements AutoCloseable {
         }
     }
 
+    /**
+     * The storms within {@code range} blocks of a world column, supercells and then the nearest first, as many as fit into {@code out} (a
+     * direct buffer) at {@link #STORM_FLOATS} each, as {@code cloud_storm.glsl} takes them; their places are relative to
+     * the column.
+     */
+    public int storms(WeatherState state, double x, double z, double range, FloatBuffer out) {
+        try {
+            return (int) STORMS.invokeExact(live(), write(state), x, z, range, MemorySegment.ofBuffer(out),
+                    out.remaining() / STORM_FLOATS);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    /** How dark a supercell's dry base makes the air below it over a world column near the camera, 0..1. */
+    public float gloom(double x, double z) {
+        try {
+            return (float) GLOOM.invokeExact(live(), x, z);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
     /** Works out {@code size}² cells of an epoch's pattern on a thread, for {@link #fillPattern} to copy later. */
     public void preparePattern(long epoch, long cellX, long cellZ, int size) {
         try {
@@ -154,7 +196,7 @@ public final class NativeWeather implements AutoCloseable {
     }
 
     /**
-     * Fills {@code rgb} with the sunlight on the clouds by height, from the slab's bottom to the top of the high clouds.
+     * Fills {@code rgb} with the sunlight on the clouds by height, from the slab's bottom to its top.
      *
      * @param sunY     height of the sun's direction
      * @param aerosol  the air's haze against a clear day's
@@ -187,6 +229,19 @@ public final class NativeWeather implements AutoCloseable {
         scratch.set(ValueLayout.ADDRESS, 8, scratch.asSlice(ZONES_AT));
         scratch.set(I, 16, count);
         scratch.set(I, 20, state.mode().ordinal());
+        scratch.set(F, 24, state.day());
+        List<Supercell> supercells = state.supercells();
+        int summons = Math.min(supercells.size(), WeatherState.MAX_SUPERCELLS);
+        for (int i = 0; i < summons; i++) {
+            Supercell s = supercells.get(i);
+            long at = SUMMONS_AT + i * SUMMON_BYTES;
+            scratch.set(D, at, s.born());
+            scratch.set(D, at + 8, s.x());
+            scratch.set(D, at + 16, s.z());
+            scratch.set(J, at + 24, s.seed());
+        }
+        scratch.set(I, 28, summons);
+        scratch.set(ValueLayout.ADDRESS, 32, scratch.asSlice(SUMMONS_AT));
         return scratch;
     }
 
@@ -213,7 +268,8 @@ public final class NativeWeather implements AutoCloseable {
             MemorySegment out = local.allocate(72, 8);
             down("get_layout", FunctionDescriptor.ofVoid(A)).invokeExact(out);
             return new Layout(out.get(D, 0), out.get(D, 8), out.get(D, 16), out.get(F, 24), out.get(F, 28), out.get(F, 32),
-                    out.get(F, 36), out.get(F, 40), out.get(F, 44), out.get(F, 48), out.get(I, 52), out.get(I, 56));
+                    out.get(F, 36), out.get(F, 40), out.get(F, 44), out.get(F, 48), out.get(I, 52), out.get(I, 56),
+                    out.get(I, 60), out.get(F, 64));
         } catch (Throwable t) {
             throw rethrow(t);
         }

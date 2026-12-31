@@ -6,5 +6,5 @@
 #include "/shaders/clouds/cloud_layers.glsl"
 
 float volEntry(float y, float dirY) {
-    return cloudLayerEntry(y, dirY);
+    return cloudLayerEntry(y, dirY, uVolLightSlab.w);
 }

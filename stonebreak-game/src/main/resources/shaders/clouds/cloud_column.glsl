@@ -20,13 +20,21 @@
 #define CLOUD_FUNCTION
 #endif
 
-// The slab every low cloud lies in, blocks.
+// The slab all cloud lies in, blocks; but for a supercell it ends at CLOUD_CALM_TOP.
 CLOUD_CONST CLOUD_SLAB_BOTTOM = 152.0f;
-CLOUD_CONST CLOUD_SLAB_TOP = 400.0f;
-// The high clouds above it: altocumulus and cirrus, as solid as the low ones.
-CLOUD_CONST CLOUD_HIGH_BOTTOM = 440.0f;
-CLOUD_CONST CLOUD_HIGH_TOP = 490.0f;
-CLOUD_CONST CLOUD_HIGH_COVER = 0.52f;
+CLOUD_CONST CLOUD_SLAB_TOP = 1010.0f;
+CLOUD_CONST CLOUD_CALM_TOP = 690.0f;
+// The highest a low cloud grows: everything that has its base down there, heaps and towers.
+CLOUD_CONST CLOUD_LOW_TOP = 650.0f;
+// Two thin layers with weather of their own, which a tower may stand through: altocumulus, which closes
+// into altostratus ahead of a warm front, and cirrus. As solid as the low clouds.
+CLOUD_CONST CLOUD_MID_BOTTOM = 430.0f;
+CLOUD_CONST CLOUD_MID_TOP = 480.0f;
+CLOUD_CONST CLOUD_HIGH_BOTTOM = 640.0f;
+CLOUD_CONST CLOUD_HIGH_TOP = 690.0f;
+// Their cover, heads and fibres with sky between them; and that of altostratus, which is closed.
+CLOUD_CONST CLOUD_THIN_COVER = 0.52f;
+CLOUD_CONST CLOUD_SHEET_COVER = 0.90f;
 
 // Blocks a cell of the pattern maps spans, and their cells a side.
 CLOUD_CONST CLOUD_CELL = 12.0f;
@@ -48,15 +56,19 @@ CLOUD_CONST CLOUD_HEAP_COVER = 0.68f;
 
 // Type: 0 = stratus, a thin level sheet .. 1 = cumulus, heaps this tall at most; rain and storm go on from
 // there to cumulonimbus.
-CLOUD_CONST CLOUD_FAIR_BASE = 176.0f;
+// Where the air is dry the base is high (CloudLocal.base).
 CLOUD_CONST CLOUD_STRATUS = 28.0f;
-CLOUD_CONST CLOUD_CUMULUS = 200.0f;
+CLOUD_CONST CLOUD_CUMULUS = 170.0f;
+// What unstable air adds in the middle of a mass of cloud: there one updraft shelters the next, and
+// heaps grow on into towers. At its edge the dry air around eats them, and they stay small.
+CLOUD_CONST CLOUD_TOWERING = 260.0f;
 // Rain cloud: a deck this tall...
 CLOUD_CONST CLOUD_RAIN_BASE = 164.0f;
 CLOUD_CONST CLOUD_RAIN_TOP = 270.0f;
-// ...and where it storms, towers through the whole slab.
+// ...and the foot of a storm, whose towers and anvil are a body of their own (cloud_storm.glsl).
 CLOUD_CONST CLOUD_STORM_BASE = 152.0f;
-CLOUD_CONST CLOUD_STORM_TOP = 394.0f;
+CLOUD_CONST CLOUD_STORM_LOW = 270.0f;
+CLOUD_CONST CLOUD_STORM_TOP = 390.0f;
 
 // Moisture from which it rains and rains fully, and storms and storms fully.
 CLOUD_CONST CLOUD_WET_RAIN = 0.64f;
@@ -69,7 +81,7 @@ CLOUD_CONST CLOUD_WET_CELLS = 0.26f;
 CLOUD_CONST CLOUD_RAIN_COVER = 0.94f;
 
 // Sea of clouds: a temperature inversion's lid spreads the cloud out under it into a level, closed deck.
-CLOUD_CONST CLOUD_DECK_TOP = 210.0f;
+CLOUD_CONST CLOUD_DECK_DEPTH = 34.0f;
 
 // The weather over a place, smooth over a hundred blocks (WeatherMap).
 struct CloudLocal {
@@ -77,6 +89,10 @@ struct CloudLocal {
     float wet;          // moisture: rain, storm
     float deck;         // 0..1: how far an inversion has levelled the cloud
     float instability;  // 0..1: calm day of small flat puffs .. day of tall heaps
+    float base;         // blocks: where rising air condenses, higher in dry air
+    float grow;         // 0..1: how far nothing caps the heaps
+    float mid;          // added to the pattern of the middle layer...
+    float high;         // ...and of the high one: how much of them there is
 };
 
 // The pattern over a place, each -0.5 .. 0.5 about 0 (CloudField's noise, two epochs mixed).
@@ -95,8 +111,28 @@ struct CloudColumn {
     float wet;          // 0..1: rain cloud
     float storm;        // 0..1: thundercloud
     float deck;
-    float high;         // the high clouds: 0 = none, above = altocumulus, below = cirrus
+    float mid;          // cover of the middle layer...
+    float high;         // ...and of the cirrus
 };
+
+// How far a mass of cloud reaches up over its base in a place where the pattern is n and type, in air that
+// rains and storms this much. Grows with every argument but rain.
+CLOUD_FUNCTION float cloudTop(CloudLocal w, float n, float patternType, float type, float rain, float storm) {
+    float heaps = w.base + mix(CLOUD_STRATUS, CLOUD_CUMULUS, type)
+            + CLOUD_TOWERING * w.grow * type * smoothstep(0.0f, 0.45f, n);
+    float sheet = CLOUD_RAIN_TOP + 60.0f * patternType;
+    float tower = mix(CLOUD_STORM_LOW, CLOUD_STORM_TOP, clamp(0.45f + 0.35f * w.grow + 0.5f * n + 0.7f * patternType, 0.0f, 1.0f));
+    return min(mix(mix(heaps, sheet, rain), tower, storm), CLOUD_LOW_TOP);
+}
+
+// The highest cloudTop there can be anywhere in weather w.
+CLOUD_FUNCTION float cloudCeiling(CloudLocal w) {
+    float heaps = cloudTop(w, 0.8f, 0.5f, 1.0f, 0.0f, 0.0f);
+    float wet = w.wet + 0.8f * CLOUD_WET_CELLS;
+    float rain = CLOUD_RAIN_TOP + 30.0f;
+    if (wet > CLOUD_WET_STORM) return max(heaps, CLOUD_STORM_TOP);
+    return wet > CLOUD_WET_RAIN ? max(heaps, rain) : heaps;
+}
 
 CLOUD_FUNCTION CloudColumn cloudResolve(CloudLocal w, CloudPattern p) {
     CloudColumn col;
@@ -117,15 +153,14 @@ CLOUD_FUNCTION CloudColumn cloudResolve(CloudLocal w, CloudPattern p) {
     float type = clamp(0.42f + 0.75f * w.instability + 1.5f * p.type - 0.25f * smoothstep(0.6f, 1.0f, cover), 0.0f, 1.0f);
     cover = min(cover, mix(1.0f, CLOUD_HEAP_COVER, type));
     col.cover = mix(mix(cover, 1.0f, deck), CLOUD_RAIN_COVER, rain);
-    float top = CLOUD_FAIR_BASE + mix(CLOUD_STRATUS, CLOUD_CUMULUS, type);
-    top = mix(top, CLOUD_RAIN_TOP + 60.0f * p.type, rain);
-    top = mix(top, CLOUD_STORM_TOP + min(0.0f, 120.0f * p.type), storm);
-    col.top = mix(top, CLOUD_DECK_TOP, deck);
-    col.base = mix(mix(CLOUD_FAIR_BASE, CLOUD_RAIN_BASE, rain), CLOUD_STORM_BASE, storm);
+    col.base = mix(mix(w.base, min(w.base, CLOUD_RAIN_BASE), rain), CLOUD_STORM_BASE, storm);
+    col.top = mix(cloudTop(w, n, p.type, type, rain, storm), col.base + CLOUD_DECK_DEPTH, deck);
     col.rain = rain * mix(0.6f, 1.0f, storm);
 
-    // Never closed: heads and fibres with sky between them.
-    col.high = CLOUD_HIGH_COVER * smoothstep(0.0f, 0.6f, 0.22f + 0.30f * clamp(w.lift, -1.0f, 1.0f) + 1.4f * p.high) * clamp(8.0f * p.type, -1.0f, 1.0f);
+    // One pattern for both, turned over, so that where one is the other mostly is not.
+    col.mid = CLOUD_THIN_COVER * smoothstep(0.0f, 0.6f, w.mid + 1.4f * p.high);
+    col.mid = mix(col.mid, CLOUD_SHEET_COVER, smoothstep(0.7f, 1.2f, w.mid + 0.5f * p.high));
+    col.high = CLOUD_THIN_COVER * smoothstep(0.0f, 0.6f, w.high - 1.4f * p.high);
     return col;
 }
 

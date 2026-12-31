@@ -19,8 +19,8 @@ final class CloudMaps {
     private static final int CELLS = LAYOUT.mapCells();
     /** Blocks one wrap of the maps spans; offsets are reduced modulo this. */
     static final int PERIOD_BLOCKS = LAYOUT.periodBlocks();
-    /** Heights the key light is resolved at, from the slab's bottom to the top of the high clouds. */
-    static final int SUNLIGHT_TEXELS = 32;
+    /** Heights the key light is resolved at, from the slab's bottom to its top. */
+    static final int SUNLIGHT_TEXELS = 48;
 
     private static final int CURL_SIZE = 128;
     /** Terrain tiles a frame, so a burst of finished ones never stalls one frame. */
@@ -38,8 +38,10 @@ final class CloudMaps {
      */
     private final StreamedMap[] pattern = {StreamedMap.window(CELLS, Format.RGBA8), StreamedMap.window(CELLS, Format.RGBA8)};
     private final long[] patternEpoch = new long[2];
+    /** The weather around the camera, eight values a texel ({@code CloudLocal}): two textures of four. */
     private final StreamedMap weather =
-            StreamedMap.still(LAYOUT.weatherSize(), LAYOUT.weatherSize(), true, Format.RGBA16F);
+            StreamedMap.still(LAYOUT.weatherSize(), LAYOUT.weatherSize(), true, Format.RGBA16F, Format.RGBA16F);
+    private final float[] span = new float[2];
     /** Height; 0 where unknown, which leaves clouds alone. */
     private final StreamedMap terrain =
             StreamedMap.tiled(TerrainRelief.TILE_CELLS, TerrainRelief.PERIOD_TILES, Format.R16F);
@@ -86,7 +88,7 @@ final class CloudMaps {
 
     private void updateWeather(ClientWeather now) {
         if (now.clouds() == shown && now.mapVersion() == shownWeatherVersion) return;
-        weather.refill(all -> now.clouds().texels(all.floats(0)));
+        weather.refill(all -> now.clouds().texels(all.floats(0), all.floats(1), span));
         shownWeatherVersion = now.mapVersion();
     }
 
@@ -114,8 +116,14 @@ final class CloudMaps {
         return pattern[parity].texture(0);
     }
 
-    int weatherTexture() {
-        return weather.texture(0);
+    /** The weather's first four values (0), or the other four (1). */
+    int weatherTexture(int part) {
+        return weather.texture(part);
+    }
+
+    /** Lowest base and highest top any low cloud on the map can have, blocks. */
+    float[] lowCloudSpan() {
+        return span;
     }
 
     int terrainTexture() {

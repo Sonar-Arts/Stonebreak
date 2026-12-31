@@ -9,6 +9,7 @@ import com.stonebreak.mobs.entities.status.StatusEffectType;
 import com.stonebreak.world.World;
 import com.stonebreak.world.weather.CloudColumn;
 import com.stonebreak.world.weather.NativeWeather;
+import com.stonebreak.world.weather.WeatherLand;
 import com.stonebreak.world.weather.WeatherState;
 import com.stonebreak.world.weather.WeatherSurface;
 import org.joml.Vector3dc;
@@ -31,6 +32,8 @@ final class RainSoaking implements AutoCloseable {
     private final EntityManager entities;
     private final WeatherState weather;
     private final NativeWeather clouds;
+    /** The land under those clouds, as the clients read it; null until there is terrain. */
+    private WeatherLand land;
     private float sinceCheck;
 
     RainSoaking(World world, EntityManager entities, WeatherState weather, long seed) {
@@ -55,6 +58,8 @@ final class RainSoaking implements AutoCloseable {
     boolean rainsOn(Vector3dc feet) {
         long x = (long) Math.floor(feet.x()), z = (long) Math.floor(feet.z());
         if (WeatherSurface.coverAbove(world, x, z, feet.y()) > OPEN_COVER) return false;
+        if (land == null && world.terrainIfStarted() != null) land = new WeatherLand(world.terrainIfStarted());
+        if (land != null) land.update(clouds, feet.x(), feet.z(), 1);
         CloudColumn cloud = clouds.column(weather, feet.x(), feet.z());
         return cloud.precipitation() >= RAIN_SOAK_MIN_RATE && feet.y() < cloud.topY()
                 && !WeatherSurface.isSnow(world, x, z);
@@ -62,6 +67,7 @@ final class RainSoaking implements AutoCloseable {
 
     @Override
     public void close() {
+        if (land != null) land.close();
         clouds.close();
     }
 }

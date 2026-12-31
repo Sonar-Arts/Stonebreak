@@ -5,6 +5,6 @@
 void volColumn(vec2 xz, ivec2 texel, out vec4 a, out vec4 b, out vec4 c, out vec4 d) {
     CloudSite s = cloudSiteAt(xz);
     a = vec4(s.cover, s.bottom, s.top, s.wet);
-    b = vec4(s.storm - s.deck, s.high, s.curl);
+    b = vec4(s.storm - s.deck, s.mid, s.high, s.storms);
     c = d = vec4(0.0);
 }

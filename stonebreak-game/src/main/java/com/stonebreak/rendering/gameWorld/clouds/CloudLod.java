@@ -26,7 +26,7 @@ final class CloudLod {
     static final int LEVEL1_CELLS = 4;
     /** C2 begins this many (Medium: 512 blocks). */
     static final int LEVEL2_CELLS = 8;
-    /** A boundary no ray reaches: the clouds fade out by ~5530 blocks. */
+    /** A boundary no ray reaches: the clouds end at the terrain's horizon. */
     static final float NEVER = 1e9f;
 
     private static final boolean ENABLED = !"false".equalsIgnoreCase(System.getProperty("stonebreak.clouds.lod"));

@@ -229,7 +229,7 @@ public final class ClientWorldBuilder {
         var weatherSync = MultiplayerSession.pendingWeatherSync();
         game.setWeather(weatherSync != null
                 ? new com.stonebreak.world.weather.ClientWeather(seed, weatherSync.weatherSeconds(), weatherSync.mode(),
-                        weatherSync.zones())
+                        weatherSync.zones(), weatherSync.supercells())
                 : new com.stonebreak.world.weather.ClientWeather(seed, 0.0, com.stonebreak.world.weather.WeatherMode.AUTO));
     }
 

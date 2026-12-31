@@ -51,12 +51,23 @@ public final class CloudRenderer {
     private static final int[] PASS_TEXTURE_UNITS = {11, 14, 19, 21, 22};
 
     /**
-     * Clouds are gone this far out (horizontally), inside the map's half-width
-     * so no wrapped cell shows, or sooner, at the terrain's horizon...
+     * Clouds are gone at the terrain's horizon, and never farther out (horizontally) than this: inside the maps'
+     * half-width, so that no wrapped cell shows...
      */
-    private static final float FADE_END = CloudMaps.PERIOD_BLOCKS * 0.45f;
+    static final float MAX_REACH = 5000f;
     /** ...and thin out over this last share of that distance. */
     private static final float FADE_SHARE = 0.3f;
+    /**
+     * The clouds sink a little toward the horizon, as over a round world. All the way down to it, one with its base at
+     * the first height would stand on the eye's own level this share of the way to where the last of them ends; they go
+     * {@link #BEND} of that. The higher the eye the less they sink, and from among them they lie flat.
+     */
+    private static final float HORIZON_BASE = 190f;
+    private static final float HORIZON_SHARE = 0.85f;
+    /** How far down to the horizon they come: 0 = a level sky, 1 = all the way. Slight, by the user's choice. */
+    static final float BEND = 0.2f;
+    /** ...but never by more blocks than this there (an eye deep under ground), nor in less than this distance. */
+    private static final float MAX_SINK = 130f, MIN_SINK_REACH = 500f;
     /** Must match the {@code u_flashes} array length in clouds_module.glsl. */
     private static final String[] FLASH_UNIFORMS = {"u_flashes[0]", "u_flashes[1]", "u_flashes[2]", "u_flashes[3]"};
     private static final Vector4f NO_FLASH = new Vector4f();
@@ -68,14 +79,19 @@ public final class CloudRenderer {
     private final float[] sunlightTable = new float[3 * CloudMaps.SUNLIGHT_TEXELS];
     /** Units the engine pass binds the light volume's cascades on. */
     private static final int LIGHT_VOLUME_TEXTURE_UNIT = CloudUniforms.LIGHT_VOLUME_TEXTURE_UNIT;
-    /** {@code -Dstonebreak.clouds.profile=true}: prints the engine pass's GPU stage times every few seconds. */
+    /** {@code -Dstonebreak.clouds.profile=true}: prints the engine pass's mean GPU stage times over and over. */
     private static final boolean PROFILE = Boolean.getBoolean("stonebreak.clouds.profile");
+    private static final int PROFILE_FRAMES = 60;
     private final double[] profileSum = new double[4];
     private int profileFrames, profileLayers;
+    /** Blocks out to which clouds are drawn this frame. */
+    private float reach = MAX_REACH;
+    private float curve;
     private CendaRender.Volume volume;
     private final ShaderProgram volumeMarch, volumeLight;
     /** What the pass is set to; null until the first frame. */
     private CloudQuality quality;
+    private boolean supercell;
     private final VolumeFrame volumeFrame = new VolumeFrame();
     private long volumeBytes;
     private boolean volumeBakedLastFrame;
@@ -88,8 +104,8 @@ public final class CloudRenderer {
 
     private final Vector3f sunColor = new Vector3f();
     private static final Vector3f DEFAULT_SUN = new Vector3f(0.7f, 0.1f, 0.5f).normalize();
-    /** Daytime storm grey the deck's sky light dims toward (the old clouds' night tint). */
-    private static final Vector3f STORM_TINT = new Vector3f(0.16f, 0.17f, 0.24f);
+    /** What the sky light on the clouds dims toward as the evening goes. */
+    private static final Vector3f DUSK_TINT = new Vector3f(0.16f, 0.17f, 0.24f);
     /** Night sky light on the cloud as a share of the sky's colour behind it. */
     static final float NIGHT_SHARE = 0.9f;
     /** Moonlight on the deck relative to the key light it casts on the ground. */
@@ -132,16 +148,16 @@ public final class CloudRenderer {
      * receives cloud shadows is set up; with {@link CloudQuality#OFF}
      * receivers get unshadowed light and no cloud draws, but the maps stay
      * current for the rain, which falls either way.
+     *
+     * @param horizon blocks to the edge of the drawn terrain: no cloud is drawn beyond it
      */
     public void prepareFrame(ClientWeather weather, org.joml.Vector3dc cameraWorldPos, Vector3f sunDirection,
-                             CloudQuality quality) {
+                             CloudQuality quality, float horizon) {
+        reach = Math.min(horizon, MAX_REACH);
+        curve = curve(cameraWorldPos.y(), reach);
         drawnThisFrame = false;
         mapsReady = weather != null;
         prepared = quality != CloudQuality.OFF && mapsReady;
-        if (prepared && quality != this.quality) {
-            volume.settings(quality.applyTo(CendaRender.volumeDefaults()));
-            this.quality = quality;
-        }
         if (!prepared) historyValid = false; // stale by the time clouds return
         // The light volume holds last frame's clouds only if they were drawn then (not with clouds
         // off, nor under water, where the pass does not run): otherwise receivers of cloud shadows
@@ -153,8 +169,29 @@ public final class CloudRenderer {
             return;
         }
         maps.update(weather, cameraWorldPos.x(), cameraWorldPos.z(), quality);
+        uniforms.prepareStorms(weather, cameraWorldPos.x(), cameraWorldPos.z(), reach, RenderOrigin.blockX(), RenderOrigin.blockZ());
+        if (prepared && (quality != this.quality || supercell != uniforms.supercell())) {
+            this.quality = quality;
+            supercell = uniforms.supercell();
+            volume.settings(quality.applyTo(CendaRender.volumeDefaults(), supercell));
+        }
         uniforms.prepare(maps, weather.seconds(), RenderOrigin.blockX(), RenderOrigin.blockZ(), sunDirection, true);
         if (!prepared) uniforms.disable();
+    }
+
+    /**
+     * How fast the clouds sink toward the horizon this frame: one {@code d} blocks off over the ground is drawn
+     * {@code curve * d * d} blocks lower than it is. Only what is seen sinks: rain, shadows and lightning are asked of
+     * the level clouds, and whatever hangs from one in the picture is lowered by as much.
+     */
+    public float curve() {
+        return curve;
+    }
+
+    static float curve(double eyeY, float reach) {
+        float sink = Math.clamp(HORIZON_BASE - (float) eyeY, 0f, MAX_SINK);
+        float at = HORIZON_SHARE * Math.max(reach, MIN_SINK_REACH);
+        return BEND * sink / (at * at);
     }
 
     /** Whether {@link #uniforms} hold this frame's cloud field (for the rain). */
@@ -178,27 +215,26 @@ public final class CloudRenderer {
      *
      * @param renderCameraPos camera position in render space
      * @param sky             this frame's sky (null outside a world: plain daylight)
-     * @param skyColor        the sky colour as the weather tints it, sunset gold included
-     * @param clearSkyColor   the same without the gold: the haze and sky light away from it,
-     *                        which the march turns gold toward the sun per pixel
+     * @param seenSkyColor    the sky's colour as the weather round the camera tints it, without the sunset's gold: far
+     *                        cloud fades toward it. What lights the cloud is {@code sky}'s own: a cloud is not
+     *                        greyer for the storm its viewer stands in
      * @param flashes         lightning flash points (render-space xyz, intensity w; 0 = unused),
      *                        each lighting only the cloud around it
      * @param fog             rain and snow fog, which hides the cloud behind it
-     * @param reach           blocks to the terrain's horizon: no cloud hangs beyond it
      * @param lodQuality      the LOD quality preset, which also sets where far cloud is drawn cheaper ({@link CloudLod})
      */
     public void render(FrameGraph.Pass scene, Matrix4f projection, Matrix4f view, Vector3f renderCameraPos,
-                       SkyState sky, Vector3f skyColor, Vector3f clearSkyColor, float ambientLight,
+                       SkyState sky, Vector3f seenSkyColor,
                        Vector4f[] flashes,
-                       PrecipitationFog fog, float reach,
+                       PrecipitationFog fog,
                        com.stonebreak.world.fastlod.FastLodQuality lodQuality) {
         if (!prepared) {
             scene.wrote(FrameGraph.NONE);
             return;
         }
         volume.scene(scene.sceneDepth());
-        renderVolume(projection, view, renderCameraPos, sky, skyColor, clearSkyColor, ambientLight, flashes,
-                fog, reach, lodQuality);
+        renderVolume(projection, view, renderCameraPos, sky, seenSkyColor, flashes,
+                fog, lodQuality);
     }
 
     /**
@@ -207,8 +243,8 @@ public final class CloudRenderer {
      * {@code cx_volume_render}.
      */
     private void renderVolume(Matrix4f projection, Matrix4f view, Vector3f renderCameraPos,
-                              SkyState sky, Vector3f skyColor, Vector3f clearSkyColor, float ambientLight,
-                              Vector4f[] flashes, PrecipitationFog fog, float reach,
+                              SkyState sky, Vector3f seenSkyColor,
+                              Vector4f[] flashes, PrecipitationFog fog,
                               com.stonebreak.world.fastlod.FastLodQuality lodQuality) {
         int previousProgram = glGetInteger(GL20.GL_CURRENT_PROGRAM);
         com.stonebreak.core.dev.Perf.begin("clouds.sites");
@@ -228,8 +264,7 @@ public final class CloudRenderer {
         }
         maps.sunlight(table);
         CloudUniforms.bindTexture(CloudUniforms.SUNLIGHT_TEXTURE_UNIT, maps.sunlightTexture());
-        float fadeEnd = Math.min(FADE_END, reach);
-        float fadeStart = fadeEnd * (1f - FADE_SHARE);
+        float fadeStart = reach * (1f - FADE_SHARE);
 
         // The module's density half, on the march and on the light bake.
         ShaderProgram march = volumeMarch;
@@ -237,6 +272,7 @@ public final class CloudRenderer {
             program.bind();
             uniforms.applyTo(program);
             uniforms.applyShapeTo(program);
+            uniforms.applyStormsTo(program);
             siteCache.applyTo(program);
             program.setVec3("u_sunDir", keyDirection);
         }
@@ -244,13 +280,16 @@ public final class CloudRenderer {
         march.setInt("u_keyLightLut", CloudUniforms.SUNLIGHT_TEXTURE_UNIT);
         // The light the highest cloud gets, the last to lose the sun: the golden-hour fall-off reads
         // its warmth from it.
-        int last = table.length - 3;
+        int last = 3 * Math.round((table.length / 3 - 1) * (NativeWeather.LAYOUT.calmTop() - NativeWeather.LAYOUT.slabBottom())
+                / (NativeWeather.LAYOUT.slabTop() - NativeWeather.LAYOUT.slabBottom()));
         march.setVec3("u_sunColor", sunColor.set(table[last], table[last + 1], table[last + 2]));
-        march.setVec3("u_ambientColor", ambientColor(sky, skyColor, ambientLight, ambientColor));
-        march.setVec3("u_ambientClear", ambientColor(sky, clearSkyColor, ambientLight, ambientClear));
-        march.setVec3("u_hazeColor", hazeColor(sky, clearSkyColor, hazeColor));
+        float ambient = sky != null ? sky.ambient() : 1f;
+        march.setVec3("u_ambientColor", ambientColor(sky, sky != null ? sky.skyColor() : seenSkyColor, ambient, ambientColor));
+        march.setVec3("u_ambientClear", ambientColor(sky, sky != null ? sky.clearSkyColor() : seenSkyColor, ambient, ambientClear));
+        march.setVec3("u_hazeColor", hazeColor(sky, seenSkyColor, hazeColor));
         march.setFloat("u_fadeStart", fadeStart);
-        march.setFloat("u_fadeEnd", fadeEnd);
+        march.setFloat("u_fadeEnd", reach);
+        march.setVec3("u_eye", renderCameraPos);
         march.setBool("u_sunCone", quality.sunCone());
         march.setBool("u_cloudLodDebug", CloudLod.debug());
         for (int i = 0; i < FLASH_UNIFORMS.length; i++) {
@@ -266,15 +305,18 @@ public final class CloudRenderer {
         f.view.set(view);
         f.camera.set(renderCameraPos);
         f.slabBottom = NativeWeather.LAYOUT.slabBottom();
-        f.slabTop = NativeWeather.LAYOUT.highTop();
+        boolean reslabbed = f.slabTop != uniforms.slabTop();
+        f.slabTop = uniforms.slabTop();
+        f.curve = curve;
         f.fadeStart = fadeStart;
-        f.fadeEnd = fadeEnd;
+        f.fadeEnd = reach;
         f.lodMedium = CloudLod.medium(lodQuality);
         f.lodLow = CloudLod.low(lodQuality);
         f.lightDirection[0].set(keyDirection);
         f.lightCount = 1;
         f.variant = 0;
-        f.flags = VolumeFrame.LIGHT | VolumeFrame.DRAW | (historyValid ? 0 : VolumeFrame.RESET_HISTORY);
+        f.flags = VolumeFrame.LIGHT | VolumeFrame.DRAW | (historyValid ? 0 : VolumeFrame.RESET_HISTORY)
+                | (reslabbed ? VolumeFrame.REBUILD_LIGHT : 0);
         volume.render(f);
         // Receivers of cloud shadows read the volume from the next frame's world pass on.
         uniforms.lightVolumeBaked(true, keyDirection);
@@ -289,11 +331,11 @@ public final class CloudRenderer {
             float[] ms = volume.timings();
             for (int i = 0; i < 4; i++) profileSum[i] += ms[i];
             profileLayers += volume.lastBake();
-            if (++profileFrames == 600) {
+            if (++profileFrames == PROFILE_FRAMES) {
                 System.out.printf(java.util.Locale.ROOT,
                         "[cloudprof] bake=%.3f march=%.3f temporal=%.3f composite=%.3f ms, %.2f layers/frame%n",
-                        profileSum[0] / 600, profileSum[1] / 600, profileSum[2] / 600, profileSum[3] / 600,
-                        profileLayers / 600.0);
+                        profileSum[0] / PROFILE_FRAMES, profileSum[1] / PROFILE_FRAMES, profileSum[2] / PROFILE_FRAMES,
+                        profileSum[3] / PROFILE_FRAMES, (double) profileLayers / PROFILE_FRAMES);
                 java.util.Arrays.fill(profileSum, 0.0);
                 profileFrames = 0;
                 profileLayers = 0;
@@ -327,8 +369,8 @@ public final class CloudRenderer {
     }
 
     /**
-     * The sky's light on the cloud, into {@code dest}. By day it is sky-tinted and
-     * dims toward a storm grey as the weather darkens the ambient. With the sun
+     * The sky's light on the cloud, into {@code dest}. By day it is sky-tinted; no
+     * weather greys it, for what darkens a storm is its own thickness. With the sun
      * down it is the sky's own colour behind the deck ({@code skyTint}: gold toward
      * the sun's afterglow, blue elsewhere, as the march picks per direction), a
      * little under it, and never above the horizon's brightness, so the deck never
@@ -340,7 +382,7 @@ public final class CloudRenderer {
     static Vector3f ambientColor(SkyState sky, Vector3f skyTint, float ambient, Vector3f dest) {
         float a = Math.clamp(ambient, 0f, 1f);
         float day = sky != null ? sky.daylight() : 1f;
-        float fx = STORM_TINT.x, fy = STORM_TINT.y, fz = STORM_TINT.z;
+        float fx = DUSK_TINT.x, fy = DUSK_TINT.y, fz = DUSK_TINT.z;
         if (sky != null) {
             fx = lerp(skyTint.x * NIGHT_SHARE, fx, day);
             fy = lerp(skyTint.y * NIGHT_SHARE, fy, day);
@@ -349,10 +391,10 @@ public final class CloudRenderer {
         float t = a * day;
         if (sky != null) {
             // Through the evening the deck is lit as it was before the moon: the
-            // sunset sky's tint, dimming toward the storm grey with the ambient.
-            fx = lerp(fx, STORM_TINT.x, sky.evening());
-            fy = lerp(fy, STORM_TINT.y, sky.evening());
-            fz = lerp(fz, STORM_TINT.z, sky.evening());
+            // sunset sky's tint, dimming toward the dusk's with the ambient.
+            fx = lerp(fx, DUSK_TINT.x, sky.evening());
+            fy = lerp(fy, DUSK_TINT.y, sky.evening());
+            fz = lerp(fz, DUSK_TINT.z, sky.evening());
             t = lerp(t, a, sky.evening());
         }
         dest.set(

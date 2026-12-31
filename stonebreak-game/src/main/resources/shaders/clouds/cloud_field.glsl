@@ -13,7 +13,8 @@ uniform vec2 u_cloudEpoch;          // how much of each there is now; squares su
 // small enough for float precision.
 uniform vec2 u_cloudOffset;
 // The local weather: CloudLocal, world-anchored texels, GL_REPEAT (WeatherMap).
-uniform sampler2D u_weatherMap;
+uniform sampler2D u_weatherMap;     // lift, wet, deck, instability
+uniform sampler2D u_weatherMapHigh; // base, grow, mid, high
 // Render-space XZ + this = world XZ, wrapped to the maps' shared period.
 uniform vec2 u_worldOffset;
 // Height of the ground, world-anchored cells of CLOUD_CELL blocks (TerrainRelief); 0 where unknown.
@@ -45,12 +46,17 @@ vec4 cloudMapCubic(sampler2D map, vec2 texel) {
 // The local weather at a render-space position (WeatherMap::sample).
 CloudLocal cloudWeatherAt(vec2 renderXZ) {
     vec2 uv = (renderXZ + u_worldOffset) / CLOUD_PERIOD;
-    vec4 t = cloudMapCubic(u_weatherMap, uv * vec2(textureSize(u_weatherMap, 0)));
+    vec2 texel = uv * vec2(textureSize(u_weatherMap, 0));
+    vec4 t = cloudMapCubic(u_weatherMap, texel), h = cloudMapCubic(u_weatherMapHigh, texel);
     CloudLocal w;
     w.lift = t.x;
     w.wet = t.y;
     w.deck = t.z;
     w.instability = t.w;
+    w.base = h.x;
+    w.grow = h.y;
+    w.mid = h.z;
+    w.high = h.w;
     return w;
 }
 
@@ -91,8 +97,8 @@ float cloudSigma(float wet, float storm) {
 }
 
 // Share of it the light meets on its way in: what a droplet scatters aside is mostly not lost, so
-// light gets deeper than sight. Rain clouds take in more of it (Schneider), which is what darkens
-// them.
+// light gets deeper than sight. Rain clouds take in more of it, with cloudSigma 3.6 times as much and
+// storms 5 (Schneider plots gains of 3 to 9), which is what darkens them and leaves fair cloud white.
 float cloudAbsorption(float wet, float storm) {
-    return mix(mix(0.30, 0.42, wet), 0.55, storm);
+    return mix(mix(0.14, 0.36, wet), 0.36, storm);
 }

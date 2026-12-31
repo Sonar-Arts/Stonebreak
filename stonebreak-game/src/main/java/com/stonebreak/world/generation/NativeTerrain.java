@@ -542,6 +542,38 @@ public final class NativeTerrain implements TerrainGenerator, AutoCloseable {
         });
     }
 
+    /** From the same tiles as {@link #sampleReliefHeights}, and as patiently. */
+    @Override
+    public void sampleReliefBiomes(int worldX0, int worldZ0, int count, int stride, BiomeType[] outBiomes) {
+        if (profiles == null) {
+            for (int i = 0; i < count * count; i++) {
+                outBiomes[i] = pointBiome(worldX0 + i / count * stride, worldZ0 + i % count * stride);
+            }
+            return;
+        }
+        TGMPipe.awaitQuiet(RELIEF_QUIET_MS, RELIEF_MAX_WAIT_MS);
+        DiffusionTileCache.deferred(TGMPipe.PRIORITY_RELIEF, () -> {
+            boolean coarse = samplerFor(16) != generator;
+            for (int i = 0; i < count * count; i++) {
+                int x = worldX0 + i / count * stride, z = worldZ0 + i % count * stride;
+                outBiomes[i] = coarse ? coarseProfiles[1].biomeAt(x, z) : getBiomeAt(x, z);
+            }
+            return null;
+        });
+    }
+
+    /** A Standard column's biome from the shape alone: {@link #getBiomeAt} carves the caves of all its tile first. */
+    private BiomeType pointBiome(int x, int z) {
+        if (!NativeCubeGenerator.hasPreviewColumn()) return getBiomeAt(x, z);
+        int[] column = new int[4];
+        try {
+            generator.previewColumn(x, z, false, column, null);
+        } catch (RuntimeException e) {
+            throw failure(e);
+        }
+        return biome(column[2]);
+    }
+
     /** True once {@link #close()} began (every query is refused from then on). */
     public boolean isClosing() {
         return generator.isClosing();
@@ -581,7 +613,10 @@ public final class NativeTerrain implements TerrainGenerator, AutoCloseable {
 
     @Override
     public BiomeType getBiomeAt(int x, int z) {
-        int b = queryColumn(x, z).biome();
+        return biome(queryColumn(x, z).biome());
+    }
+
+    private static BiomeType biome(int b) {
         BiomeType[] all = BiomeType.values();
         return b >= 0 && b < all.length ? all[b] : BiomeType.PLAINS;
     }
@@ -800,6 +835,25 @@ public final class NativeTerrain implements TerrainGenerator, AutoCloseable {
         /** The world's Shade overlay, at each sample's centre block. */
         private com.stonebreak.world.generation.diffusion.biomes.ShadeOverlay shade = com.stonebreak.world.generation.diffusion.biomes.ShadeOverlay.NONE;
 
+        /** The biome {@link #fill} gives a column. */
+        BiomeType biomeAt(int x, int z) {
+            int si = Math.floorDiv(x, lod), sj = Math.floorDiv(z, lod);
+            TerrainTile tile = tiles.getTile(si, sj);
+            return biome(tile, si, sj, height(tile, si, sj),
+                    com.stonebreak.world.generation.diffusion.biomes.BiomeManager.seaProbe(tiles, lod));
+        }
+
+        private static int height(TerrainTile tile, int si, int sj) {
+            return Math.max(1, Math.min(tile.heightAt(si, sj), TOP - 1));
+        }
+
+        private BiomeType biome(TerrainTile tile, int si, int sj, int h,
+                                com.stonebreak.world.generation.diffusion.biomes.ShadeOverlay.SeaProbe seaProbe) {
+            BiomeType bt = com.stonebreak.world.generation.diffusion.biomes.BiomeManager.biomeAt(tile, si, sj, h, beach);
+            bt = shade.apply(bt, tile.biomeIdAt(si, sj), (long) si * lod + lod / 2, (long) sj * lod + lod / 2, seaProbe);
+            return bt != null ? bt : BiomeType.PLAINS;
+        }
+
         CoarseProfiles(long seed, int lod, TerrainScalePreset scale, ClimateLayout layout, HeightCurveVersion curve,
                        com.stonebreak.world.generation.diffusion.biomes.ShadeOverlay shade) {
             this(lod, new DiffusionTileCache(seed, lod, TGMPipe.PRIORITY_LOD, scale, layout, curve,
@@ -857,16 +911,13 @@ public final class NativeTerrain implements TerrainGenerator, AutoCloseable {
             for (int a = 0; a < n; a++) {
                 for (int b = 0; b < n; b++) {
                     int si = si0 + a, sj = sj0 + b;
-                    int h = Math.max(1, Math.min(tile.heightAt(si, sj), TOP - 1));
+                    int h = height(tile, si, sj);
                     short w = tile.waterLevelAt(si, sj);
                     int wv = w == TerrainTile.NO_WATER ? NativeCubeGenerator.NO_WATER : w;
                     int fl = tile.riverFloorAt(si, sj), rf = tile.riverRoofAt(si, sj);
                     short f = tile.riverFlowAt(si, sj);
                     byte flow = (byte) (f < 0 || f > 7 ? -1 : f);
-                    BiomeType bt = com.stonebreak.world.generation.diffusion.biomes.BiomeManager.biomeAt(tile, si, sj, h, beach);
-                    bt = shade.apply(bt, tile.biomeIdAt(si, sj), (long) si * lod + lod / 2, (long) sj * lod + lod / 2,
-                            seaProbe);
-                    byte bo = (byte) (bt != null ? bt.ordinal() : 0);
+                    byte bo = (byte) biome(tile, si, sj, h, seaProbe).ordinal();
                     short cv = tile.carveAt(si, sj);
                     int src = (si - tile.worldI1()) * tile.width() + (sj - tile.worldJ1());
                     for (int x = a * lod; x < (a + 1) * lod; x++) {

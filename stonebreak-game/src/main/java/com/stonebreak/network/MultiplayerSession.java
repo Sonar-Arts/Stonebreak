@@ -449,6 +449,16 @@ public final class MultiplayerSession {
         return true;
     }
 
+    /** Asks the server for a supercell near this player; false when this client may not. */
+    public static boolean requestServerSupercell(long seed) {
+        ClientWorldView c = getClient();
+        if (mode == Mode.JOIN || c == null || c.isDisconnected()) {
+            return false;
+        }
+        c.sendSupercellSummon(seed);
+        return true;
+    }
+
     /**
      * Route a /timeset to the authoritative server clock. Returns false when this client
      * has no authority to set time (a remote JOIN client — the server would ignore it),

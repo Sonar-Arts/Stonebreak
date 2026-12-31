@@ -208,6 +208,7 @@ public final class PrecipitationRenderer {
         fieldShader.setInt("uGround", GROUND_TEXTURE_UNIT);
         fieldShader.setVec2("uGroundOrigin", groundOrigin);
         fieldShader.setFloat("uSnow", snow);
+        fieldShader.setFloat("u_cloudCurve", cloudRenderer.curve());
         for (int i = firstRing; i < RINGS.length; i++) {
             Ring ring = RINGS[i];
             lanes[i].bind();

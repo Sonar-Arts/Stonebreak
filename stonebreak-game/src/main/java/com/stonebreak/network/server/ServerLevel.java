@@ -82,6 +82,7 @@ public final class ServerLevel {
         this.timeOfDay = new TimeOfDay(worldTimeTicks);
         this.weather = new com.stonebreak.world.weather.WeatherState(
                 worldData.getWeatherSeconds(), worldData.getWeatherMode(), worldData.getWeatherZones());
+        this.weather.setSupercells(worldData.getSupercells());
         this.rainSoaking = new RainSoaking(world, entityManager, weather, seed);
         this.saveService = saveService;
         this.worldData = worldData;
@@ -593,6 +594,7 @@ public final class ServerLevel {
         entitySpawner.update(deltaTime);
         timeOfDay.update(deltaTime);
         weather.advance(deltaTime);
+        weather.setDay(timeOfDay.getNormalizedTime());
         rainSoaking.tick(deltaTime);
     }
 

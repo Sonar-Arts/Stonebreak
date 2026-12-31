@@ -318,6 +318,7 @@ public final class ParticlePass implements AutoCloseable {
         shader.setVec3("u_sbFogColor", fogColor);
         CloudsInFront.bindSampler(shader);
         shader.setBool("u_cloudsInFront", cloudBuffer != 0 && cloudDistance != 0);
+        shader.setFloat("u_cloudCurve", clouds != null ? clouds.curve() : 0f);
     }
 
     private static float sampleSky(World world, org.joml.Vector3dc cam) {

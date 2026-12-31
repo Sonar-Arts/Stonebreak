@@ -40,6 +40,7 @@ public final class ParticleShaderGlsl {
             uniform sampler2D u_cloudBuffer;
             uniform sampler2D u_cloudDistanceBuffer;
             uniform bool u_cloudsInFront;
+            uniform float u_cloudCurve;
 
             %s
 
@@ -52,7 +53,7 @@ public final class ParticleShaderGlsl {
                 if (!u_cloudsInFront) return color;
                 vec3 ray = renderPos - u_camPos;
                 float d = length(ray);
-                if (d < cloudLayerEntry(u_camPos.y, ray.y / max(d, 1e-4))) return color;
+                if (d < cloudLayerEntry(u_camPos.y, ray.y / max(d, 1e-4), u_cloudCurve)) return color;
                 vec4 clip = u_viewProj * vec4(renderPos, 1.0);
                 if (clip.w <= 1e-4) return color;
                 vec2 uv = clip.xy / clip.w * 0.5 + 0.5;

@@ -27,6 +27,7 @@ uniform sampler2D uGround;
 uniform vec2 uGroundOrigin; // render space
 // Far ring: share of the ground around the camera that is snowy.
 uniform float uSnow;
+uniform float u_cloudCurve; // far cloud is seen this much lower, times the distance squared (cloud_layers.glsl)
 
 // Blocks the underside search filters the cloud's noise over: the full detail
 // the march draws at these distances.
@@ -66,6 +67,8 @@ void main() {
     // (`site` is the field at the lean pivot, which is what rains.)
     CloudSite drawn = cloudSiteAtHeight(lane.xz, site.bottom);
     float top = cloudUnderside(drawn, LANE_FOOTPRINT);
+    if (top == NO_UNDERSIDE) return;
+    top -= u_cloudCurve * dist * dist;
     if (top <= bottom) return;
     laneOut = vec4(intensity, top, bottom, snow);
 }

@@ -136,6 +136,8 @@ public final class StonebreakProtocol {
                 com.stonebreak.network.packet.entity.RuneHoldC2S.CODEC);
         r.register(SERVERBOUND, 46, com.stonebreak.network.packet.player.CraftC2S.class,
                 com.stonebreak.network.packet.player.CraftC2S.CODEC);
+        r.register(SERVERBOUND, 47, com.stonebreak.network.packet.world.SupercellSummonC2S.class,
+            com.stonebreak.network.packet.world.SupercellSummonC2S.CODEC);
 
         // ── clientbound (S2C) ──────────────────────────────────────────────
         r.register(CLIENTBOUND, 1, CubeDataS2C.class, CubeDataS2C.CODEC);

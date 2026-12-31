@@ -66,10 +66,10 @@ class CloudModuleTest {
         assertTrue(shading > module.indexOf("float volLightEntry("), "the density half comes first");
         assertTrue(module.indexOf("uniform sampler2D u_keyLightLut") > shading
                 && module.indexOf("VolHostRay volRayBegin") > shading);
-        // One definition of the layers: the module takes them through the entry file.
+        // One definition of the layers, whoever includes the file: the module's shape and its entry file both do.
         String entry = load("/shaders/clouds/clouds_entry.glsl");
-        assertTrue(entry.contains("float cloudLayerEntry(float y, float dirY)"));
-        assertEquals(module.indexOf("float cloudLayerEntry("), module.lastIndexOf("float cloudLayerEntry("));
+        assertTrue(entry.contains("float cloudLayerEntry(float y, float dirY, float curve)"));
+        assertTrue(entry.contains("#ifndef CLOUD_LAYERS_GLSL"), "included twice, it is compiled once");
         // The module never reads the stage's own inputs behind its back: the ray is handed to it.
         for (String gone : List.of("u_camPos", "u_invViewProj", "u_sceneDepth", "u_frame", "sunOpticalDepth(")) {
             assertFalse(module.contains(gone), gone + " belonged to the march this module replaced");

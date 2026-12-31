@@ -5,7 +5,9 @@
 namespace stonebreak::weather {
 
 namespace {
-constexpr double SLAB_BASE_M = 1500.0, SLAB_TOP_M = 4000.0, HIGH_M = 9000.0;
+constexpr double BASE_M = 1500.0, HEAPS_M = 4000.0, TOP_M = 9000.0, SUPER_M = 13000.0;
+/* The height of a tall heap's head, which stands for HEAPS_M. */
+constexpr float HEAPS_Y = 400.0f;
 constexpr double EARTH_RADIUS_M = 6.371e6;
 /* Half-width of the sun's edge on the cloud's horizon, radians. */
 constexpr double SUN_EDGE = 0.005;
@@ -15,9 +17,11 @@ constexpr double RAYLEIGH[3] = {0.06, 0.097, 0.19};
 constexpr double AEROSOL[3] = {0.10, 0.103, 0.11};
 
 double altitude(float y) {
-    const float bottom = shared::CLOUD_SLAB_BOTTOM, top = shared::CLOUD_SLAB_TOP;
-    if (y <= top) return SLAB_BASE_M + (SLAB_TOP_M - SLAB_BASE_M) * clamp((y - bottom) / (top - bottom), 0.0f, 1.0f);
-    return SLAB_TOP_M + (HIGH_M - SLAB_TOP_M) * clamp((y - top) / (shared::CLOUD_HIGH_TOP - top), 0.0f, 1.0f);
+    const float bottom = shared::CLOUD_SLAB_BOTTOM;
+    if (y <= HEAPS_Y) return BASE_M + (HEAPS_M - BASE_M) * static_cast<double>(clamp((y - bottom) / (HEAPS_Y - bottom), 0.0f, 1.0f));
+    const float calm = shared::CLOUD_CALM_TOP;
+    if (y <= calm) return HEAPS_M + (TOP_M - HEAPS_M) * static_cast<double>((y - HEAPS_Y) / (calm - HEAPS_Y));
+    return TOP_M + (SUPER_M - TOP_M) * static_cast<double>((y - calm) / (shared::CLOUD_SLAB_TOP - calm));
 }
 
 /* The sun's elevation over the horizon of a cloud at `metres`, radians. */
@@ -28,10 +32,10 @@ double elevation(float sunY, double metres) {
 double airMass(double e) { return 1.0 / (std::sin(e) + 0.50572 * std::pow(e * DEGREES + 6.07995, -1.6364)); }
 } // namespace
 
-bool sunLightsHighestCloud(float sunY) { return elevation(sunY, HIGH_M) > -SUN_EDGE; }
+bool sunLightsHighestCloud(float sunY) { return elevation(sunY, TOP_M) > -SUN_EDGE; }
 
 void bakeSunlight(float sunY, float aerosol, float strength, int count, float* rgb) {
-    const float bottom = shared::CLOUD_SLAB_BOTTOM, top = shared::CLOUD_HIGH_TOP;
+    const float bottom = shared::CLOUD_SLAB_BOTTOM, top = shared::CLOUD_SLAB_TOP;
     for (int i = 0; i < count; i++) {
         const double e = elevation(sunY, altitude(bottom + (top - bottom) * static_cast<float>(i) / static_cast<float>(count - 1)));
         const double t = std::clamp((e + SUN_EDGE) / (2.0 * SUN_EDGE), 0.0, 1.0);

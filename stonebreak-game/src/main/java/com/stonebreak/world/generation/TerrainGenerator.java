@@ -84,4 +84,14 @@ public interface TerrainGenerator {
             outHeights[i] = Math.max(outHeights[i], water[i]);
         }
     }
+
+    /**
+     * The biomes under the weather, on a {@code count x count} grid indexed {@code [ix*count + iz]}. As with
+     * {@link #sampleReliefHeights}: worker threads only, and from as coarse a source as there is.
+     */
+    default void sampleReliefBiomes(int worldX0, int worldZ0, int count, int stride, BiomeType[] outBiomes) {
+        for (int i = 0; i < count * count; i++) {
+            outBiomes[i] = getBiomeAt(worldX0 + i / count * stride, worldZ0 + i % count * stride);
+        }
+    }
 }

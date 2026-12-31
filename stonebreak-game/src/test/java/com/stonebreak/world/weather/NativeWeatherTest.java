@@ -1,5 +1,6 @@
 package com.stonebreak.world.weather;
 
+import com.stonebreak.world.generation.biomes.BiomeType;
 import org.junit.jupiter.api.Test;
 import org.lwjgl.BufferUtils;
 
@@ -28,8 +29,8 @@ class NativeWeatherTest {
     @Test
     void theLayoutIsRead() {
         assertEquals(12288, LAYOUT.periodBlocks());
-        assertTrue(LAYOUT.slabBottom() < LAYOUT.rainBase() && LAYOUT.rainBase() < LAYOUT.slabTop()
-                && LAYOUT.slabTop() < LAYOUT.highTop(), LAYOUT.toString());
+        assertTrue(LAYOUT.slabBottom() < LAYOUT.rainBase() && LAYOUT.rainBase() < LAYOUT.lowTop()
+                && LAYOUT.lowTop() < LAYOUT.slabTop() && LAYOUT.landCell() > 0, LAYOUT.toString());
         assertTrue(Math.hypot(LAYOUT.windX(), LAYOUT.windZ()) > 0.5 && LAYOUT.epochSeconds() > 60, LAYOUT.toString());
         assertTrue(LAYOUT.leanX() > 0f && LAYOUT.weatherSize() > 0, LAYOUT.toString());
     }
@@ -45,6 +46,27 @@ class NativeWeatherTest {
     }
 
     @Test
+    void theHourAndTheLandReachTheLibrary() {
+        try (NativeWeather weather = new NativeWeather(3L)) {
+            WeatherState noon = new WeatherState(0, WeatherMode.CLOUDY), night = new WeatherState(0, WeatherMode.CLOUDY);
+            noon.setDay(0.36f);
+            night.setDay(0.86f);
+            assertTrue(cover(weather, noon) > 1.05f * cover(weather, night), "the day's heaps");
+            float base = weather.column(noon, 200, 200).baseY();
+            for (int x = -2; x < 3; x++) {
+                for (int z = -2; z < 3; z++) weather.setLand(x, z, LandClimate.of(BiomeType.DESERT));
+            }
+            assertTrue(weather.column(noon, 200, 200).baseY() > base + 5f, "dry land lifts the clouds");
+        }
+    }
+
+    private static float cover(NativeWeather weather, WeatherState state) {
+        float sum = 0f;
+        for (int x = 0; x < 20000; x += 50) sum += weather.column(state, x, 0).cover();
+        return sum;
+    }
+
+    @Test
     void aColumnIsCutOffByTheGround() {
         try (NativeWeather weather = new NativeWeather(3L)) {
             weather.update(new WeatherState(0, WeatherMode.STORM), 0, 0, 0f, true);
@@ -52,7 +74,7 @@ class NativeWeatherTest {
                 CloudColumn open = weather.column(x, 0, 0, 0f);
                 if (open.isClear()) continue;
                 assertTrue(open.baseY() >= LAYOUT.slabBottom() && open.baseY() < open.topY()
-                        && open.topY() <= LAYOUT.slabTop() && open.cover() <= 1f, open.toString());
+                        && open.topY() <= LAYOUT.lowTop() && open.cover() <= 1f, open.toString());
                 float hill = (open.baseY() + open.topY()) / 2;
                 CloudColumn onHill = weather.column(x, 0, 0, hill);
                 assertTrue(onHill.baseY() >= hill && onHill.topY() == open.topY(), onHill.toString());
@@ -68,7 +90,12 @@ class NativeWeatherTest {
         try (NativeWeather weather = new NativeWeather(3L)) {
             weather.update(new WeatherState(0, WeatherMode.AUTO), 0, 0, 0f, true);
             FloatBuffer texels = BufferUtils.createFloatBuffer(LAYOUT.weatherSize() * LAYOUT.weatherSize() * 4);
-            weather.texels(texels);
+            FloatBuffer high = BufferUtils.createFloatBuffer(texels.capacity());
+            float[] span = new float[2];
+            weather.texels(texels, high, span);
+            assertTrue(span[0] >= LAYOUT.slabBottom() && span[0] < span[1] && span[1] <= LAYOUT.lowTop());
+            float base = high.get(high.capacity() - 4);
+            assertTrue(base >= span[0] && base < LAYOUT.lowTop(), "base " + base);
             float most = 0f;    // instability in the last row, the last of a texel's four
             for (int i = texels.capacity() - 1; i > texels.capacity() - 4 * LAYOUT.weatherSize(); i -= 4) {
                 assertTrue(texels.get(i) >= 0f && texels.get(i) <= 1f, "instability " + texels.get(i));

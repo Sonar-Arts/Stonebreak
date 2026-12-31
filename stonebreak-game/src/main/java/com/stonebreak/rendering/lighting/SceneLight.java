@@ -43,14 +43,6 @@ public final class SceneLight {
     }
 
     /**
-     * {@link #ambient()} without the lightning flash: for the clouds, which take
-     * a bolt's light only around the bolt, not across the whole deck.
-     */
-    public static float steadyAmbient() {
-        return ambient() - flash;
-    }
-
-    /**
      * @param scale multiplier on the time-of-day ambient (1 = clear sky)
      * @param flashLight additive lightning light (0 = none)
      */

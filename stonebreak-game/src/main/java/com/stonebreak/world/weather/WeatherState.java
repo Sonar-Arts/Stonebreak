@@ -23,11 +23,18 @@ public final class WeatherState {
     private static final double CONVERGE_FRACTION = 0.25;
     /** Most zones a world keeps; placing another drops the oldest. */
     public static final int MAX_ZONES = 16;
+    /** Most called-up supercells a world keeps. */
+    public static final int MAX_SUPERCELLS = 4;
     /**
      * Dev hook: {@code -Dstonebreak.weatherclock=<seconds>} holds every weather clock (server and client) at that
      * time, so cloud A/B shots and benches see the identical sky run after run. NaN = free-running.
      */
     private static final double PINNED_SECONDS = pinned();
+
+    /** Whether the clock is held ({@code stonebreak.weatherclock}): a change of weather then shows at once too. */
+    static boolean isPinned() {
+        return !Double.isNaN(PINNED_SECONDS);
+    }
 
     private static double pinned() {
         String v = System.getProperty("stonebreak.weatherclock");
@@ -42,8 +49,11 @@ public final class WeatherState {
     // Volatile: the server ticks these while the save thread snapshots them.
     private volatile double seconds;
     private volatile WeatherMode mode;
+    private volatile float day = 0.25f;
     /** Immutable; replaced whole, so readers on other threads see a consistent list. */
     private volatile List<WeatherZone> zones;
+    /** As {@link #zones}. */
+    private volatile List<Supercell> supercells = List.of();
 
     public WeatherState(double seconds, WeatherMode mode) {
         this(seconds, mode, List.of());
@@ -84,14 +94,51 @@ public final class WeatherState {
         }
     }
 
+    /** The hour, which clouds and storms follow: 0 at dawn, 0.25 at noon ({@code TimeOfDay.getNormalizedTime}). */
+    public float day() {
+        return day;
+    }
+
+    /** Follows the world's day clock, which is saved and synced on its own. */
+    public void setDay(float day) {
+        this.day = day;
+    }
+
     public WeatherMode mode() {
         return mode;
     }
 
-    /** Sets the whole world's weather; every zone is lifted, so the new weather is seen everywhere. */
+    /** Sets the whole world's weather; every zone and called-up storm is lifted, so the new weather is seen everywhere. */
     public void setMode(WeatherMode mode) {
         this.mode = mode;
         this.zones = List.of();
+        this.supercells = List.of();
+    }
+
+    /** The supercells players called up that are still alive. */
+    public List<Supercell> supercells() {
+        return supercells;
+    }
+
+    /** Replaces them wholesale (a sync from the server, a save). */
+    public void setSupercells(List<Supercell> supercells) {
+        this.supercells = List.copyOf(supercells);
+    }
+
+    /** Adds one, and forgets those that are over; past {@link #MAX_SUPERCELLS} the oldest goes. */
+    public synchronized void summon(Supercell supercell) {
+        List<Supercell> next = new ArrayList<>(supercells);
+        next.removeIf(s -> s.isOver(seconds));
+        next.add(supercell);
+        while (next.size() > MAX_SUPERCELLS) next.removeFirst();
+        supercells = List.copyOf(next);
+    }
+
+    /** Lifts those standing in {@code zone}. */
+    private void dispel(WeatherZone zone) {
+        List<Supercell> next = new ArrayList<>(supercells);
+        next.removeIf(s -> s.isOver(seconds) || s.isIn(zone, seconds));
+        supercells = List.copyOf(next);
     }
 
     public List<WeatherZone> zones() {
@@ -116,6 +163,7 @@ public final class WeatherState {
         next.add(zone);
         while (next.size() > MAX_ZONES) next.removeFirst();
         zones = List.copyOf(next);
+        dispel(zone);
     }
 
     /** Lifts every zone that reaches ({@code x}, {@code z}); returns how many. */
@@ -126,6 +174,7 @@ public final class WeatherState {
         }
         int removed = zones.size() - next.size();
         zones = List.copyOf(next);
+        dispel(new WeatherZone(x, z, WeatherZone.DEFAULT_RADIUS, WeatherMode.CLEAR));
         return removed;
     }
 }

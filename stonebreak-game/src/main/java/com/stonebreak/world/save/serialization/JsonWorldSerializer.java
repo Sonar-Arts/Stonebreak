@@ -5,6 +5,7 @@ import com.stonebreak.world.generation.WorldFeatureVersion;
 import com.stonebreak.world.generation.TerrainGeneratorType;
 import com.stonebreak.world.save.model.WorldData;
 import com.stonebreak.world.save.util.JsonParsingUtil;
+import com.stonebreak.world.weather.Supercell;
 import com.stonebreak.world.weather.WeatherZone;
 import com.stonebreak.world.save.WorldFormat;
 import org.joml.Vector3d;
@@ -41,6 +42,7 @@ public class JsonWorldSerializer {
         json.append("  \"weatherSeconds\": ").append(world.getWeatherSeconds()).append(",\n");
         json.append("  \"weatherMode\": \"").append(world.getWeatherMode().name()).append("\",\n");
         json.append("  \"weatherZones\": \"").append(WeatherZone.formatAll(world.getWeatherZones())).append("\",\n");
+        json.append("  \"supercells\": \"").append(Supercell.formatAll(world.getSupercells())).append("\",\n");
         json.append("  \"formatVersion\": ").append(world.getFormatVersion()).append(",\n");
         json.append("  \"generatorType\": \"").append(world.getGeneratorType().name()).append("\",\n");
         json.append("  \"terrainScale\": \"").append(world.getTerrainScale().name()).append("\",\n");
@@ -77,6 +79,7 @@ public class JsonWorldSerializer {
                 .weatherMode(WorldData.parseWeatherMode(
                     JsonParsingUtil.extractStringOptional(json, "weatherMode")))
                 .weatherZones(WeatherZone.parseAll(JsonParsingUtil.extractStringOptional(json, "weatherZones")))
+                .supercells(Supercell.parseAll(JsonParsingUtil.extractStringOptional(json, "supercells")))
                 // A record without a version predates versioning: the column format.
                 .formatVersion(JsonParsingUtil.extractInt(json, "formatVersion", WorldFormat.LEGACY_COLUMN_VERSION))
                 .generatorType(TerrainGeneratorType.parse(

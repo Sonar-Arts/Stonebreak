@@ -324,7 +324,7 @@ public final class GameLoop {
         // The weather clock works the same way (WeatherSyncS2C converges it).
         com.stonebreak.world.weather.ClientWeather weather = Game.getWeather();
         if (weather != null) {
-            weather.update(deltaTime);
+            weather.update(deltaTime, timeOfDay != null ? timeOfDay.getNormalizedTime() : 0.25f);
         }
 
     }

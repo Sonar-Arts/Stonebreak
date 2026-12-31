@@ -2,11 +2,12 @@ package com.stonebreak.world.weather;
 
 import com.stonebreak.world.generation.TerrainGenerator;
 
+import java.nio.FloatBuffer;
 import java.util.List;
 
 /**
- * The client's view of the weather: this world's clouds ({@link NativeWeather}), the synced {@link WeatherState}, and the
- * ground that cuts the clouds off ({@link TerrainRelief}). The weather around the camera eases toward what the server
+ * The client's view of the weather: this world's clouds ({@link NativeWeather}), the synced {@link WeatherState}, the
+ * land that feeds them ({@link WeatherLand}) and the ground that cuts them off ({@link TerrainRelief}). The weather around the camera eases toward what the server
  * says, so {@code /weather storm} rolls clouds in rather than switching them.
  */
 public final class ClientWeather implements AutoCloseable {
@@ -15,23 +16,34 @@ public final class ClientWeather implements AutoCloseable {
     private final WeatherState state;
     private int mapVersion;
     private TerrainRelief relief;
+    private WeatherLand land;
+    /** Cells of land around the camera that the weather map lies over. */
+    private static final int LAND_RADIUS = 16;
     private TerrainGenerator reliefSource;
     private double focusX, focusZ;
     private boolean focused;
+    /** The map holds another weather than the state, and is to show the new one at once. */
+    private boolean stale;
 
     public ClientWeather(long worldSeed, double weatherSeconds, WeatherMode mode) {
-        this(worldSeed, weatherSeconds, mode, List.of());
+        this(worldSeed, weatherSeconds, mode, List.of(), List.of());
     }
 
-    public ClientWeather(long worldSeed, double weatherSeconds, WeatherMode mode, List<WeatherZone> zones) {
+    public ClientWeather(long worldSeed, double weatherSeconds, WeatherMode mode, List<WeatherZone> zones,
+                         List<Supercell> supercells) {
         this.clouds = new NativeWeather(worldSeed);
         this.state = new WeatherState(weatherSeconds, mode, zones);
+        state.setSupercells(supercells);
         mapVersion = clouds.update(state, 0, 0, 0f, true);
     }
 
-    public void update(float deltaSeconds) {
+    /** {@code day}: the hour, as {@code TimeOfDay.getNormalizedTime}. */
+    public void update(float deltaSeconds, float day) {
+        boolean jump = WeatherState.isPinned() && Math.abs(day - state.day()) > 0.02f;
+        state.setDay(day);
         state.advance(deltaSeconds);
-        mapVersion = clouds.update(state, focusX, focusZ, deltaSeconds, false);
+        mapVersion = clouds.update(state, focusX, focusZ, deltaSeconds, jump || stale);
+        stale = false;
     }
 
     /**
@@ -40,8 +52,9 @@ public final class ClientWeather implements AutoCloseable {
      */
     public void focus(double worldX, double worldZ, TerrainGenerator terrain) {
         if (terrain != reliefSource) {
-            if (relief != null) relief.close();
+            closeGround();
             relief = terrain != null ? new TerrainRelief(terrain::sampleReliefHeights) : null;
+            land = terrain != null ? new WeatherLand(terrain) : null;
             reliefSource = terrain;
         }
         boolean jumped = !focused || Math.abs(worldX - focusX) + Math.abs(worldZ - focusZ)
@@ -49,15 +62,20 @@ public final class ClientWeather implements AutoCloseable {
         focusX = worldX;
         focusZ = worldZ;
         focused = true;
-        if (jumped) mapVersion = clouds.update(state, worldX, worldZ, 0f, true);
+        // The weather of a world just entered is the one over its own land, from the start.
+        boolean landed = land != null && land.update(clouds, worldX, worldZ, LAND_RADIUS);
+        if (jumped || landed) mapVersion = clouds.update(state, worldX, worldZ, 0f, true);
         if (relief != null) relief.focus(worldX, worldZ);
     }
 
     /** Applies an authoritative sample from the server. */
-    public void sync(double serverSeconds, WeatherMode mode, List<WeatherZone> zones) {
+    public void sync(double serverSeconds, WeatherMode mode, List<WeatherZone> zones, List<Supercell> supercells) {
         state.nudgeTo(serverSeconds);
+        stale |= WeatherState.isPinned() && (mode != state.mode() || !zones.equals(state.zones())
+                || !supercells.equals(state.supercells()));
         state.setMode(mode);
         state.setZones(zones);
+        state.setSupercells(supercells);
     }
 
     public CloudColumn columnAt(double worldX, double worldZ) {
@@ -69,6 +87,16 @@ public final class ClientWeather implements AutoCloseable {
         return clouds.column(worldX, worldZ, weatherSeconds, relief != null ? relief.height(worldX, worldZ) : 0f);
     }
 
+    /** How dark a supercell's dry base makes the air below it, 0..1. */
+    public float gloomAt(double worldX, double worldZ) {
+        return clouds.gloom(worldX, worldZ);
+    }
+
+    /** Whether the clock is held still (a dev hook). */
+    public boolean isHeld() {
+        return WeatherState.isPinned();
+    }
+
     /** Rain or snow intensity falling at world column ({@code worldX}, {@code worldZ}). */
     public float precipitationAt(double worldX, double worldZ) {
         return columnAt(worldX, worldZ).precipitation();
@@ -77,6 +105,11 @@ public final class ClientWeather implements AutoCloseable {
     /** Lightning with {@code from <= seconds < to} within {@code range} blocks. */
     public List<LightningStrike> strikesBetween(double from, double to, double x, double z, double range) {
         return clouds.strikesBetween(from, to, x, z, range);
+    }
+
+    /** The storms round a world position, for the renderer ({@link NativeWeather#storms}). */
+    public int storms(double worldX, double worldZ, double range, FloatBuffer out) {
+        return clouds.storms(state, worldX, worldZ, range, out);
     }
 
     /** What the renderer fills its maps from. */
@@ -100,8 +133,14 @@ public final class ClientWeather implements AutoCloseable {
 
     @Override
     public void close() {
-        if (relief != null) relief.close();
-        relief = null;
+        closeGround();
         clouds.close();
+    }
+
+    private void closeGround() {
+        if (relief != null) relief.close();
+        if (land != null) land.close();
+        relief = null;
+        land = null;
     }
 }

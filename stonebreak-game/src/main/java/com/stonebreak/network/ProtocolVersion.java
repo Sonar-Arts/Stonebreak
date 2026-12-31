@@ -153,8 +153,10 @@ public final class ProtocolVersion {
      *  54 = recipe crafting: CraftC2S (46) asks for a recipe and CraftResultS2C (44) says how it went; ContainerActionC2S
      *  loses its crafting-grid regions, the workbench kind, CRAFT_ALL and BALANCE, and gains the EQUIPMENT region;
      *  InventorySyncS2C carries the ten equipment slots where the 2x2 grid was.
-     *  55 = new clouds (sbw_weather_*): both sides must place the rain by the same ones. */
-    public static final int CURRENT = 55;
+     *  55 = new clouds (sbw_weather_*): both sides must place the rain by the same ones.
+     *  56 = storms and supercells of their own (storms.hpp), which move the rain: WeatherSyncS2C carries the supercells players
+     *  called up, which SupercellSummonC2S (47) asks for. */
+    public static final int CURRENT = 56;
 
     private ProtocolVersion() {}
 }
