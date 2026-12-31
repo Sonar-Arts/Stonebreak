@@ -32,7 +32,8 @@ CLOUD_CONST CLOUD_MID_BOTTOM = 430.0f;
 CLOUD_CONST CLOUD_MID_TOP = 480.0f;
 CLOUD_CONST CLOUD_HIGH_BOTTOM = 640.0f;
 CLOUD_CONST CLOUD_HIGH_TOP = 690.0f;
-// Their cover, heads and fibres with sky between them; and that of altostratus, which is closed.
+// Their cover: heads packed into a group, or none; fibres with sky between them; and altostratus, which is closed.
+CLOUD_CONST CLOUD_HEADS_COVER = 0.60f;
 CLOUD_CONST CLOUD_THIN_COVER = 0.52f;
 CLOUD_CONST CLOUD_SHEET_COVER = 0.90f;
 
@@ -48,9 +49,10 @@ CLOUD_CONST CLOUD_SHEAR_PIVOT = 176.0f;
 
 // Coverage: how much of the 3D noise shows as cloud, 0 where the lift and the pattern (about 0) together
 // are below CLOUD_COVER_NONE, 1 above CLOUD_COVER_FULL. It is broad: it says how cloudy a place is, never
-// where one cloud ends. The noise does that.
-CLOUD_CONST CLOUD_COVER_NONE = -0.25f;
-CLOUD_CONST CLOUD_COVER_FULL = 0.75f;
+// where one cloud ends. The noise does that. Little cover shows as lone specks, the noise's peaks, so the
+// way from none to plenty is short: clouds stand in groups with clear sky between them.
+CLOUD_CONST CLOUD_COVER_NONE = 0.0f;
+CLOUD_CONST CLOUD_COVER_FULL = 0.50f;
 // Heaped cloud never closes: the noise must stand out of it as separate heads.
 CLOUD_CONST CLOUD_HEAP_COVER = 0.68f;
 
@@ -99,7 +101,7 @@ struct CloudLocal {
 
 // The pattern over a place, each -0.5 .. 0.5 about 0 (CloudField's noise, two epochs mixed).
 struct CloudPattern {
-    float broad;        // more and less cloud, over 700 blocks...
+    float broad;        // more and less cloud, over 900 blocks...
     float fine;         // ...and over 300
     float type;
     float high;
@@ -139,7 +141,8 @@ CLOUD_FUNCTION float cloudCeiling(CloudLocal w) {
 
 CLOUD_FUNCTION CloudColumn cloudResolve(CloudLocal w, CloudPattern p) {
     CloudColumn col;
-    float n = 0.9f * p.broad + 0.7f * p.fine;
+    // Mostly the broad part, so that clouds gather instead of being strewn about.
+    float n = 1.05f * p.broad + 0.45f * p.fine;
     // Its own moisture: storms stand out of a rain area as cells.
     float wet = w.wet + CLOUD_WET_CELLS * n;
     float cover = smoothstep(CLOUD_COVER_NONE, CLOUD_COVER_FULL, w.lift + n);
@@ -163,7 +166,7 @@ CLOUD_FUNCTION CloudColumn cloudResolve(CloudLocal w, CloudPattern p) {
     col.rain = rain * mix(0.6f, 1.0f, storm);
 
     // One pattern for both, turned over, so that where one is the other mostly is not.
-    col.mid = CLOUD_THIN_COVER * smoothstep(0.0f, 0.6f, w.mid + 1.4f * p.high);
+    col.mid = CLOUD_HEADS_COVER * smoothstep(0.25f, 0.54f, w.mid + 1.4f * p.high);
     col.mid = mix(col.mid, CLOUD_SHEET_COVER, smoothstep(0.7f, 1.2f, w.mid + 0.5f * p.high));
     col.high = CLOUD_THIN_COVER * smoothstep(0.0f, 0.6f, w.high - 1.4f * p.high);
     return col;

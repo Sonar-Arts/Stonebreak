@@ -5,7 +5,7 @@ namespace stonebreak::weather {
 namespace {
 
 /* Cells across one feature of each of CloudPattern. All broad: single clouds are the 3D noise's. */
-constexpr float BROAD_CELLS = 60.0f, FINE_CELLS = 26.0f, TYPE_CELLS = 46.0f, HIGH_CELLS = 90.0f;
+constexpr float BROAD_CELLS = 76.0f, FINE_CELLS = 26.0f, TYPE_CELLS = 46.0f, HIGH_CELLS = 90.0f;
 /* Spreads the fractal noise, which clusters near 0, over most of a byte. */
 constexpr float NOISE_GAIN = 1.7f;
 

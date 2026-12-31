@@ -79,9 +79,12 @@ const float SHAPE_CURL = 18.0;
 const float DETAIL_CURL = 12.0;
 // The cloud's base is this much thinner than its top (Schneider: less density at the base).
 const float BASE_DENSITY = 0.45;
-// The thin layers: altocumulus heads 48 blocks apart, which altostratus fuses into a veil; cirrus fibres,
+// The thin layers: altocumulus heads 64 blocks apart, which altostratus fuses into a veil; cirrus fibres,
 // along the wind and across it.
-const float HEADS_TILE = 192.0;
+const float HEADS_TILE = 256.0;
+// ...which gather into groups, the same noise larger: this much of a head's noise is its group's.
+const float HEAD_GROUPS_TILE = 768.0;
+const float HEAD_GROUPS = 0.60;
 const float HEADS_SIGMA = 0.020;
 const float SHEET_SIGMA = 0.008;
 const float SHEET_CLOSED = 0.70;
@@ -272,10 +275,13 @@ float puffs(float worley) {
     return worley * (2.0 - worley);
 }
 
-// The noise, 0..1, of altocumulus at a point: rows of small heads.
+// The noise, 0..1, of altocumulus at a point: small heads, in groups.
 float headBillows(vec3 q, vec2 curl, float footprint) {
     q.xz += curl * SHAPE_CURL;
-    return textureLod(u_shapeNoise, q / HEADS_TILE, noiseLod(u_shapeNoise, HEADS_TILE, footprint)).r;
+    float head = textureLod(u_shapeNoise, q / HEADS_TILE, noiseLod(u_shapeNoise, HEADS_TILE, footprint)).r;
+    float group = textureLod(u_shapeNoise, q / HEAD_GROUPS_TILE + 0.43, noiseLod(u_shapeNoise, HEAD_GROUPS_TILE, footprint)).r;
+    // As in cloudBillows, the spread the mix loses is restored: 1 / length(0.6, 0.4).
+    return clamp(0.5 + (mix(head, group, HEAD_GROUPS) - 0.5) * 1.39, 0.0, 1.0);
 }
 
 // ...and of cirrus: long fibres combed by the wind.
@@ -336,7 +342,7 @@ void thinBodyAt(CloudSite s, float y, float cover, float bottom, float top, bool
     if (profile <= floorAt) return;
     vec2 curl = cloudCurl(s.xz);
     vec3 q = vec3(s.xz.x - HIGH_WIND * u_shapeDrift.x, y, s.xz.y);
-    float sheet = smoothstep(CLOUD_THIN_COVER, CLOUD_SHEET_COVER, cover);
+    float sheet = smoothstep(CLOUD_HEADS_COVER, CLOUD_SHEET_COVER, cover);
     float billows = fibres ? fibreBillows(q, curl, footprint) : mix(headBillows(q, curl, footprint), 1.0, SHEET_CLOSED * sheet);
     float d = billows * profile - floorAt;
     if (d <= -0.05) return;

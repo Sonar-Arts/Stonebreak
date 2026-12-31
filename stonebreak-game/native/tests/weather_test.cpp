@@ -302,6 +302,26 @@ void sizes() {
     check(low / n > 0.03 && tall / n > 0.05 && tall / n < 0.45 && tallest > 330, "small ones and towers");
 }
 
+/* Clouds stand in groups: where there are any there are plenty, and little of the sky has so few that they are lone specks. */
+void groups() {
+    const CloudField f(SEED);
+    int specks = 0, headSpecks = 0, clouds = 0, heads = 0;
+    for (int k = 0; k < 40; k++) {
+        const double t = 4100.0 * k;
+        for (int i = 0; i < 900; i++) {
+            const double x = 150.0 * (i % 30), z = 150.0 * (i / 30);
+            const CloudColumn c = f.column(under(f, Mode::Cloudy, x, z, t), x, z, t);
+            clouds += c.cover > 0.05f ? 1 : 0;
+            specks += c.cover > 0.05f && c.cover < 0.4f ? 1 : 0;
+            heads += c.mid > 0.05f ? 1 : 0;
+            headSpecks += c.mid > 0.05f && c.mid < 0.4f ? 1 : 0;
+        }
+    }
+    const double low = static_cast<double>(specks) / clouds, mid = static_cast<double>(headSpecks) / heads;
+    std::printf("specks: %.2f of the cloudy sky, %.2f of the middle layer's\n", low, mid);
+    check(low < 0.33 && mid < 0.42, "clouds stand in groups");
+}
+
 void seaOfClouds() {
     const CloudField f(SEED);
     float thinnest = 1, low = 1e9f, high = 0;
@@ -530,6 +550,7 @@ int main() {
     landAndClock();
     fronts();
     sizes();
+    groups();
     seaOfClouds();
     rainIsSmooth();
     mapFollowsTheField();
