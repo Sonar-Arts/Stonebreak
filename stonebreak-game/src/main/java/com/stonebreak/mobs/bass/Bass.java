@@ -1,5 +1,6 @@
 package com.stonebreak.mobs.bass;
 
+import com.stonebreak.world.WorldRandom;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.mobs.entities.Entity;
@@ -14,7 +15,6 @@ import org.joml.Vector3d;
 import org.joml.Vector3dc;
 
 import java.util.List;
-import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * A largemouth bass: harmless life for the lakes and rivers. It lives in a {@link BassSchool}, is a
@@ -41,7 +41,7 @@ public class Bass extends LivingEntity {
 
     /** A bass of a random size. */
     public Bass(World world, Vector3dc position) {
-        this(world, position, BassSize.random(ThreadLocalRandom.current()));
+        this(world, position, BassSize.random(WorldRandom.of(world).stream("bass sizes")));
     }
 
     public Bass(World world, Vector3dc position, BassSize size) {
@@ -131,7 +131,7 @@ public class Bass extends LivingEntity {
     @Override
     protected void updateAI(float deltaTime) {
         if (school.leader() == this) {
-            school.tick(players, ThreadLocalRandom.current(), deltaTime);
+            school.tick(players, random(), deltaTime);
         }
         super.updateAI(deltaTime);
     }

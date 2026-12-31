@@ -92,13 +92,14 @@ public final class CampRegistry implements CampAnchor {
     private final Map<BlockPos, Float> heldFor = new HashMap<>();
     /** Seconds each thawing camp has waited for the cubes its goblins stood in. */
     private final Map<BlockPos, Float> spotWait = new HashMap<>();
-    private final java.util.Random random = new java.util.Random();
+    private final java.util.Random random;
     private float saveTimer;
     private float buildTimer = BUILD_INTERVAL;
     private float raidTimer = RAID_PLAN_INTERVAL;
 
     public CampRegistry(World world) {
         this.world = world;
+        this.random = com.stonebreak.world.WorldRandom.of(world).stream("camps");
         CampfireRegistry fires = world.getCampfireRegistry();
         if (fires != null) {
             fires.setAnchor(this);

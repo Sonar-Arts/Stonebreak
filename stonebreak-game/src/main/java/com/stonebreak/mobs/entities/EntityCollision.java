@@ -122,7 +122,7 @@ public class EntityCollision {
         float distance = separation.length();
         if (distance < 0.1f) {
             // Entities are too close, create arbitrary separation
-            separation.set((float) (Math.random() - 0.5), 0, (float) (Math.random() - 0.5));
+            separation.set((float) (entity1.random().nextDouble() - 0.5), 0, (float) (entity1.random().nextDouble() - 0.5));
             distance = separation.length();
         }
 

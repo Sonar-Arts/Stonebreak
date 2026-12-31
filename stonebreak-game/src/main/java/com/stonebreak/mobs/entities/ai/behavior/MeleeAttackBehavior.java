@@ -85,7 +85,7 @@ public final class MeleeAttackBehavior implements Behavior {
                 NoiseBus.emitIn(context.world(), context.entity().getPosition(), Loudness.MELEE_ATTACK, context.entity());
             }
             if (context.distanceTo(target.position(context)) <= weapon.reach() * REACH_GRACE) {
-                target.hurt(context, CombatRolls.attack(weapon.dice()).amount(), weapon.knockback());
+                target.hurt(context, CombatRolls.attack(context.random(), weapon.dice()).amount(), weapon.knockback());
             }
         }
     }

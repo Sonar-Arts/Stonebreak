@@ -11,7 +11,6 @@ import com.stonebreak.format.sbo.SBOFormat;
 import com.stonebreak.format.sbt.SBTFormat;
 import com.stonebreak.gameplay.SboGameplay;
 import com.stonebreak.gameplay.SboGameplayCodec;
-import com.stonebreak.mobs.sbe.SbeEntityKind;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -99,7 +98,7 @@ class StonebreakAssetManifestTest {
         }
         JsonNode keep = container("sbo").at("/fields/rendering/keep");
         assertEquals(SBOFormat.Rendering.DEFAULT, new SBOFormat.Rendering(keep.path("renderLayer").asText(), keep.path("transparent").asBoolean()));
-        assertEquals(SbeEntityKind.OTHER.id(), container("sbe").at("/fields/entityType/keep").asText());
+        assertEquals("other", container("sbe").at("/fields/entityType/keep").asText());
     }
 
     private static Set<String> names(JsonNode fields) {
@@ -108,16 +107,26 @@ class StonebreakAssetManifestTest {
         return out;
     }
 
+    /** What an SBE can say it is, and how the editor calls it. The game reads it for nothing. */
+    private static final java.util.SequencedMap<String, String> ENTITY_TYPES = new java.util.LinkedHashMap<>();
+    static {
+        ENTITY_TYPES.put("mob", "Mob");
+        ENTITY_TYPES.put("npc", "NPC");
+        ENTITY_TYPES.put("projectile", "Projectile");
+        ENTITY_TYPES.put("vehicle", "Vehicle");
+        ENTITY_TYPES.put("other", "Other");
+    }
+
     @Test
     void theTypesAreTheGames() throws IOException {
         assertTrue(names(container("sbo").path("types")).contains(SBOFormat.ITEM));
         for (JsonNode s : contributes("assetSections")) {
             if (!s.path("id").asText().equals("stonebreak.sbe.entity-type")) continue;
-            assertEquals(Arrays.stream(SbeEntityKind.values()).map(SbeEntityKind::id).toList(), strings(s.at("/schema/enum")));
+            assertEquals(List.copyOf(ENTITY_TYPES.keySet()), strings(s.at("/schema/enum")));
         }
         Matcher m = Pattern.compile("local ENTITIES = (.*)").matcher(text("forms/properties.lua"));
         assertTrue(m.find());
-        assertEquals(Arrays.stream(SbeEntityKind.values()).map(k -> "{ \"" + k.id() + "\", \"" + k.label() + "\" }").toList().toString()
+        assertEquals(ENTITY_TYPES.entrySet().stream().map(k -> "{ \"" + k.getKey() + "\", \"" + k.getValue() + "\" }").toList().toString()
                 .replace("[", "{ ").replace("]", " }"), m.group(1));
     }
 

@@ -1,24 +1,31 @@
 #!/usr/bin/env python3
 """Stonebreak test harness core: system registry, test plan, surefire summarizer.
 
-Driven by run-tests.sh; stdlib only. Which tests a change affects is worked out by impact.py.
+Driven by run-tests.sh; stdlib only. Which tests a change affects is worked out by impact.py (Java) and
+native_tests.py (C++ and C#).
 
 Subcommands:
   list                          print the system catalog (validates the registry)
   modules                       print every test module, in build order
+  has-java  --scope SCOPE       print yes when the scope has Java tests, else no
+  build     --scope SCOPE --log FILE [--verbose]
+                                bring the C++ build up to date; exit 1 when it fails
   needs-classpath               exit 0 when Maven has to write the test class paths again
   jvm-args / forks              what run-tests.sh passes to surefire
   plan      --scope SCOPE --out FILE [--data] [--slow] [--explain]
                                 after the compile: work out which test classes run, say why, write the plan
+  run       --plan FILE --log FILE [--verbose]
+                                run the C++ and C# tests of the plan; exit 1 when they could not be built or started
   summarize --plan FILE [--update-baseline] [--report FILE]
-                                parse the surefire reports, keep the records of what each test used, print the
+                                parse the reports, keep the records of what each test used, print the
                                 stats table, diff against the baseline, set the exit code (0 green,
                                 1 failures/regressions, 2 infra error)
-  infra-report --scope SCOPE --report FILE --log MVN_LOG --exit N
+  infra-report --scope SCOPE --report FILE --log LOG --what COMMAND --exit N
                                 write the Markdown report for a run whose build failed before any test ran
 
 SCOPE is "affected" (what the change touches), "all", "integration", "regression", or comma-separated system names
-from systems.map. Data-intensive tests (@Tag("data"), on a class or a method) are left out of every scope unless --data is given.
+from systems.map, CPP_BUILD below or "csharp". Data-intensive tests (@Tag("data") on a class or a method, the CTest label
+"data", the C# category "data") are left out of every scope unless --data is given.
 
 The baseline and the impact records live OUTSIDE the repo, in the per-user state dir
 (Linux: $XDG_STATE_HOME/stonebreak-tests, Windows: %APPDATA%\\stonebreak-tests,
@@ -32,12 +39,14 @@ import os
 import re
 import subprocess
 import sys
+import time
 import xml.etree.ElementTree as ET
 from collections import Counter
 from datetime import date
 from pathlib import Path
 
 import impact
+import native_tests
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -54,6 +63,12 @@ NATIVE_BUILDS = {
     "stonebreak_terrain": [ROOT / "stonebreak-game/native/build/release/src/terrain"],
     "cenda_kernels": [p / "openmason-engine/cenda/build/release/native/kernels" for p in _OPENMASON],
     "mason_paint": [p / "openmason-engine/cenda/build/release/native/paint" for p in _OPENMASON],
+}
+# The CMake build whose CTest tests run too: {preset, compilers side by side (a number, or a script that prints one),
+# systems: (name, pattern of its test names), first match wins}.
+CPP_BUILD = {
+    "source": ROOT / "stonebreak-game/native", "preset": "release", "jobs": 6,
+    "systems": [("native-terrain", "terrain_"), ("native-worldgen", "worldgen"), ("native", "")],
 }
 TAG_SCOPES = ("integration", "regression")
 # Tests that only run when asked for (--data, --slow), and never on CI.
@@ -193,14 +208,22 @@ def scan_tags(by_system):
     return on_class, on_method
 
 
-def scope_classes(scope, systems, by_system, tags):
+def scope_systems(scope, systems, others):
+    """(the Java systems of a scope, {kind: the systems of the C++ or C# tests}); a kind without any is left out."""
+    if scope in TAG_SCOPES:
+        return systems, {}
+    if scope in ("all", "affected"):
+        return systems, {o.kind: o.systems for o in others}
+    names = [s.strip() for s in scope.split(",") if s.strip()]
+    unknown = [n for n in names if n not in systems and not any(n in o.systems for o in others)]
+    if unknown:
+        fail(f"unknown system(s): {', '.join(unknown)} - run with --list to see the catalog")
+    return [n for n in names if n in systems], {
+        o.kind: found for o in others if (found := [n for n in names if n in o.systems])}
+
+
+def scope_classes(scope, wanted, by_system, tags):
     """{fqcn: module} of a scope, data-intensive classes included ("affected" starts from everything)."""
-    wanted = systems
-    if scope not in ("all", "affected", *TAG_SCOPES):
-        wanted = [s.strip() for s in scope.split(",") if s.strip()]
-        unknown = [s for s in wanted if s not in systems]
-        if unknown:
-            fail(f"unknown system(s): {', '.join(unknown)} - run with --list to see the catalog")
     found = {f: module for system in wanted for module, fqcns in by_system[system].items() for f in fqcns}
     if scope in TAG_SCOPES:
         on_class, on_method = tags
@@ -210,6 +233,62 @@ def scope_classes(scope, systems, by_system, tags):
 
 def test_impact():
     return impact.Impact(ROOT, MODULES, state_dir(), NATIVE_BUILDS)
+
+
+def other_tests(imp):
+    """The C++ and the C# tests."""
+    return [native_tests.CppTests(imp, CPP_BUILD), native_tests.CsTests(imp)]
+
+
+def pick(wanted, affected, on_class, on_method, asked, scope):
+    """(the tests of a scope that run, those left out as data-intensive or slow). Adds to affected why the former run."""
+    chosen, left_out = set(), []
+    for f in wanted:
+        whole = [t for t in LEFT_OUT_TAGS if f in on_class.get(t, ())]
+        if all(asked[t] for t in whole) and (scope != "affected" or (not whole and f in affected)):
+            chosen.add(f)
+        for t in LEFT_OUT_TAGS:
+            if t not in whole and f not in on_method.get(t, {}):
+                continue
+            if scope == "affected" and f"{f}@{t}" not in affected:
+                continue
+            if asked[t] and all(asked[w] for w in whole):
+                chosen.add(f)
+                affected.setdefault(f, affected.get(f"{f}@{t}", []))
+            else:
+                left_out += [f"{t}: {f}" + (f"#{m}" if m else "")
+                             for m in ([""] if t in whole else sorted(on_method[t][f]))]
+    return chosen, sorted(left_out)
+
+
+def record_names(tests, on_class, on_method):
+    """{record: test}: each test's own, and "<test>@<tag>" for a run with its left-out tests, if it has any."""
+    return {**{f: f for f in tests}, **{f"{f}@{t}": f for t in LEFT_OUT_TAGS for f in tests
+                                        if f in on_class.get(t, ()) or f in on_method.get(t, {})}}
+
+
+def outcomes(ran, red, on_class, on_method, asked):
+    """({record: test} of what passed, the records that failed)."""
+    passed = {}
+    for f in ran:
+        if f in red:
+            continue
+        # A run with the left-out tests also stands for the ordinary one: it used at least as much.
+        if not any(f in on_class.get(t, ()) for t in LEFT_OUT_TAGS):
+            passed[f] = f
+        for t in LEFT_OUT_TAGS:
+            if asked[t] and (f in on_class.get(t, ()) or f in on_method.get(t, {})):
+                passed[f"{f}@{t}"] = f
+    return passed, red | {f"{f}@{t}" for f in red for t in LEFT_OUT_TAGS if asked[t]}
+
+
+def test_of(cls):
+    """The test that a reported class belongs to: the top-level Java class, the C++ test or the C# project."""
+    return cls.split(":")[0] if cls.startswith(("cpp/", "cs/")) else cls.split("$")[0]
+
+
+def case_name(cls, method):
+    return f"{cls}#{method}" if method else cls
 
 
 # ---------------------------------------------------------------- baseline
@@ -242,12 +321,12 @@ def load_baseline():
     return entries
 
 
-def write_baseline(cases, ran, known, not_asked):
-    """Replaces the entries of the classes that ran and drops the classes that no longer exist."""
+def write_baseline(cases, ran, gone, not_asked):
+    """Replaces the entries of the tests that ran and drops the tests that no longer exist."""
     path = baseline_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    entries = {k: v for k, v in (load_baseline() or {}).items() 
-               if k[0].split("$")[0] in known and (k[0].split("$")[0] not in ran or k in not_asked)}
+    entries = {k: v for k, v in (load_baseline() or {}).items()
+               if not gone(k[0]) and (test_of(k[0]) not in ran or not_asked(*k))}
     entries.update({k: (rec["runs"], rec["skipped"]) for k, rec in cases.items()})
     lines = [f"# {PROJECT} test baseline - written {date.today().isoformat()} by run-tests.sh --update-baseline"]
     lines += [f"{cls}\t{method}\t{inv}\t{skip}" for (cls, method), (inv, skip) in sorted(entries.items())]
@@ -373,7 +452,7 @@ def write_markdown(path, result):
     ]
     if result.get("infra"):
         lines += [
-            f"The build failed before tests could run (mvn exit {result['infra']['exit']}).",
+            f"The build failed before tests could run ({result['infra']['what']} exit {result['infra']['exit']}).",
             "",
             "```",
             *result["infra"]["tail"],
@@ -383,7 +462,7 @@ def write_markdown(path, result):
         lines += [
             f"**{t['runs']}** tests &middot; **{t['passed']}** passed &middot;"
             f" **{t['failed']}** failed &middot; **{t['skipped']}** skipped"
-            f" &middot; {t['time']:.1f}s &middot; {result['classes'][0]} of {result['classes'][1]} test classes",
+            f" &middot; {t['time']:.1f}s &middot; {result['counts']}",
             "",
             "| System | Tests | Pass | Fail | Skip | Time |",
             "|---|--:|--:|--:|--:|--:|",
@@ -432,6 +511,18 @@ def cmd_list(_args):
         total += count
         print(f"{system:<14} {', '.join(buckets):<38} {count:>7}")
     print(f"{'TOTAL':<14} {'':<38} {total:>7}")
+    notes = []
+    for tests in other_tests(test_impact()):
+        notes += tests.notes
+        if tests.ready:
+            tests.load()
+            counts = Counter(tests.every.values())
+            print(f"\n{'SYSTEM':<54}{tests.noun.upper()}")
+            for system in tests.systems:
+                if counts[system]:
+                    print(f"{system:<54}{counts[system]:>7}")
+    for note in notes:
+        print(f"\n{note}")
     print(f"\ncategories (via @Tag): {', '.join(TAG_SCOPES)}")
 
 
@@ -451,71 +542,114 @@ def cmd_forks(_args):
     print(test_impact().forks())
 
 
-def cmd_plan(args):
-    systems, by_system = resolve_registry()
+def cmd_has_java(args):
+    systems, _by_system = resolve_registry()
+    print("yes" if scope_systems(args.scope, systems, other_tests(test_impact()))[0] else "no")
+
+
+def cmd_build(args):
+    systems, _by_system = resolve_registry()
+    others = other_tests(test_impact())
+    wanted = scope_systems(args.scope, systems, others)[1]
+    sys.exit(1 if any(o.build(args.log, args.verbose) for o in others if o.kind in wanted and o.ready) else 0)
+
+
+def print_affected(noun, chosen, every, affected, describe, more, explain):
+    """Which tests were chosen and why; returns how many have no record."""
+    new = sum(1 for f in chosen if affected[f] == ["no record yet"])
+    print(f"AFFECTED: {len(chosen)} of {len(every)} {noun}"
+          + (f" ({new} without a record: new, or not green last time)" if new else "") + more)
+    words = {f: list(dict.fromkeys(describe(c) for c in affected[f])) for f in chosen}
+    causes = Counter(w for reasons in words.values() for w in reasons if w != "no record yet")
+    for cause, count in causes.most_common(None if explain else 6):
+        print(f"  {count:>4}  {cause}")
+    if len(causes) > 6 and not explain:
+        print(f"        ... and {len(causes) - 6} more (--explain lists them)")
+    if explain:
+        for f in sorted(chosen):
+            why = words[f]
+            print(f"  {f}: {', '.join(why[:4])}" + (f" and {len(why) - 4} more" if len(why) > 4 else ""))
+    return new
+
+
+def plan_java(imp, scope, wanted, by_system, asked, explain):
+    """The Java part of a plan."""
     tags = on_class, on_method = scan_tags(by_system)
     every = {f: m for buckets in by_system.values() for m, fqcns in buckets.items() for f in fqcns}
-    wanted = scope_classes(args.scope, systems, by_system, tags)
-    asked = {"data": args.data, "slow": args.slow}
-
-    imp = test_impact()
+    wanted = scope_classes(scope, wanted, by_system, tags)
     if imp.needs_classpath():
         imp.classpath_written()   # the compile that just ran wrote them
     imp.snapshot()
     # A class with left-out tests has two records: its ordinary run's, and "<class>@<tag>" of a run with them.
-    extra = {f"{f}@{tag}": every[f] for tag in LEFT_OUT_TAGS
-             for f in on_class.get(tag, set()) | set(on_method.get(tag, {}))}
-    affected, unreached, changed = imp.select({**every, **extra})
-    chosen, left_out = set(), []
-    for f in wanted:
-        whole = [t for t in LEFT_OUT_TAGS if f in on_class.get(t, ())]
-        if all(asked[t] for t in whole) and (args.scope != "affected" or (not whole and f in affected)):
-            chosen.add(f)
-        for t in LEFT_OUT_TAGS:
-            if f"{f}@{t}" not in extra or (args.scope == "affected" and f"{f}@{t}" not in affected):
-                continue
-            if asked[t] and all(asked[w] for w in whole):
-                chosen.add(f)
-                affected.setdefault(f, affected.get(f"{f}@{t}", []))
-            else:
-                left_out += [f"{t}: {f}" + (f"#{m}" if m else "")
-                             for m in ([""] if t in whole else sorted(on_method[t][f]))]
-    left_out.sort()
-
-    if args.scope == "affected":
-        new = sum(1 for f in chosen if affected[f] == ["no record yet"])
-        print(f"AFFECTED: {len(chosen)} of {len(every)} test classes"
-              + (f" ({new} without a record: new, or not green last time)" if new else "")
-              + (f"; {changed} functions changed" if changed else ""))
-        words = {f: list(dict.fromkeys(impact.describe(c) for c in affected[f])) for f in chosen}
-        causes = Counter(w for reasons in words.values() for w in reasons if w != "no record yet")
-        for cause, count in causes.most_common(None if args.explain else 6):
-            print(f"  {count:>4}  {cause}")
-        if len(causes) > 6 and not args.explain:
-            print(f"        ... and {len(causes) - 6} more (--explain lists them)")
-        if args.explain:
-            for f in sorted(chosen):
-                why = words[f]
-                print(f"  {f}: {', '.join(why[:4])}" + (f" and {len(why) - 4} more" if len(why) > 4 else ""))
+    records = {r: every[f] for r, f in record_names(every, on_class, on_method).items()}
+    affected, unreached, changed = imp.select(records)
+    chosen, left_out = pick(wanted, affected, on_class, on_method, asked, scope)
+    if scope == "affected":
+        new = print_affected("test classes", chosen, every, affected, impact.describe,
+                             f"; {changed} functions changed" if changed else "", explain)
         if unreached and not new:   # a class without a record may well enter them
             print(f"NO TEST ENTERS {len(unreached)} changed function(s):")
-            for u in unreached[: None if args.explain else 6]:
+            for u in unreached[: None if explain else 6]:
                 print(f"        {impact.describe('m:' + u)}")
-            if len(unreached) > 6 and not args.explain:
+            if len(unreached) > 6 and not explain:
                 print(f"        ... and {len(unreached) - 6} more")
-    if left_out:
-        print(f"NOT RUN ({len(left_out)}); ask for them with --data / --slow:")
-        for f in left_out:
+    return {"modules": [m for m in MODULES if any(every[f] == m for f in chosen)],
+            "classes": {f: every[f] for f in sorted(chosen)},
+            "together": sorted(chosen - on_class.get("timing", set())),
+            "alone": sorted(chosen & on_class.get("timing", set()))}, left_out   # they measure time: nothing beside them
+
+
+def plan_others(tests, scope, wanted, asked, explain):
+    """The C++ or the C# part of a plan: (the tests to run, those left out)."""
+    tests.load()
+    in_scope = [t for t, system in tests.every.items() if system in wanted]
+    if scope == "affected":
+        ordinary = [t for t in in_scope if not any(t in tests.on_class.get(tag, ()) for tag in LEFT_OUT_TAGS)]
+        if line := tests.adopt(ordinary, keep=not explain):
+            print(line)
+    affected = tests.affected(record_names(in_scope, tests.on_class, tests.on_method)) if scope == "affected" else {}
+    chosen, left_out = pick(in_scope, affected, tests.on_class, tests.on_method, asked, scope)
+    if scope == "affected":
+        print_affected(tests.noun, chosen, tests.every, affected, tests.describe, "", explain)
+    return sorted(chosen), left_out
+
+
+def cmd_plan(args):
+    systems, by_system = resolve_registry()
+    asked = {"data": args.data, "slow": args.slow}
+    imp = test_impact()
+    others = other_tests(imp)
+    java, wanted = scope_systems(args.scope, systems, others)
+    plan = {"scope": args.scope, "java": bool(java), "modules": [], "classes": {}, "together": [], "alone": [], "others": {}, "left_out": [],
+            "work": str(Path(args.out).resolve().parent), "started": time.time_ns(), **asked}
+    if java:
+        part, plan["left_out"] = plan_java(imp, args.scope, java, by_system, asked, args.explain)
+        plan.update(part)
+    for tests in others:
+        if tests.kind in wanted:
+            for note in tests.notes:
+                print(note)
+            if tests.ready:
+                plan["others"][tests.kind], left_out = plan_others(
+                    tests, args.scope, wanted[tests.kind], asked, args.explain)
+                plan["left_out"] += left_out
+    if plan["left_out"]:
+        print(f"NOT RUN ({len(plan['left_out'])}); ask for them with --data / --slow:")
+        for f in plan["left_out"]:
             print(f"        {f}")
+    imp.hashes.save()
     if args.explain:
         return
     imp.forget_raw_records()
-    modules = [m for m in MODULES if any(every[f] == m for f in chosen)]
-    Path(args.out).write_text(json.dumps({
-        "scope": args.scope, "modules": modules, "classes": {f: every[f] for f in sorted(chosen)},
-        "together": sorted(chosen - on_class.get("timing", set())),
-        "alone": sorted(chosen & on_class.get("timing", set())),   # they measure time: nothing may run beside them
-        "left_out": left_out, "slow": args.slow, "data": args.data}))
+    Path(args.out).write_text(json.dumps(plan))
+
+
+def cmd_run(args):
+    plan = json.loads(Path(args.plan).read_text())
+    for tests in other_tests(test_impact()):
+        if chosen := plan["others"].get(tests.kind):
+            if tests.run(chosen, plan, args.log, args.verbose):
+                sys.exit(1)
 
 
 def cmd_plan_field(args):
@@ -538,20 +672,49 @@ def cmd_summarize(args):
     }
     every = {f: m for buckets in by_system.values() for m, fqcns in buckets.items() for f in fqcns}
     on_class, on_method = scan_tags(by_system)
-    not_asked = {(f, m) for tag in LEFT_OUT_TAGS if not plan[tag]
-                 for f, methods in on_method.get(tag, {}).items() for m in methods}
+    not_asked_java = {(f, m) for tag in LEFT_OUT_TAGS if not plan[tag]
+                      for f, methods in on_method.get(tag, {}).items() for m in methods}
 
     cases, failures, times = parse_reports(plan["modules"]) if ran else ({}, [], {})
     if cases is None:
         fail("no surefire reports found - the maven run produced nothing (see the mvn log)")
+    counts = [f"{len(ran)} of {len(every)} test classes"] if plan["java"] else []
+    imp = test_impact()
+    others = {tests.kind: tests for tests in other_tests(imp) if tests.kind in plan["others"]}
+    for kind, tests in others.items():
+        tests.load()
+        chosen = plan["others"][kind]
+        if chosen:
+            more = tests.results(chosen, plan)
+            cases.update(more[0])
+            failures += more[1]
+            times.update(more[2])
+        class_to_system.update(tests.every)
+        systems += tests.systems
+        counts.append(f"{len(chosen)} of {len(tests.every)} {tests.noun}")
+    all_ran = {*ran, *(t for chosen in plan["others"].values() for t in chosen)}
+
+    def other(cls):
+        return others.get(cls.split("/")[0]) if cls.startswith(("cpp/", "cs/")) else None
+
+    def gone(cls):
+        """True for a test that no longer exists (as far as this run has looked)."""
+        if cls.startswith(("cpp/", "cs/")):
+            return other(cls) is not None and test_of(cls) not in other(cls).every
+        return test_of(cls) not in every
+
+    def not_asked(cls, method):
+        if other(cls):
+            return any(other(cls).tagged(cls, method, t) for t in LEFT_OUT_TAGS if not plan[t])
+        return (cls, method) in not_asked_java
     # Every planned class has to have reported: a test JVM that died must not read as a pass.
-    lost = sorted(f for f in ran if f not in times)
-    failures += [{"case": f, "msg": "produced no report: its test JVM died or never started"} for f in lost]
+    lost = sorted(f for f in all_ran if f not in times)
+    failures += [{"case": f, "msg": "produced no report: its test process died or never started"} for f in lost]
 
     # Per-system rollup.
     stats = {}
     for (cls, _method), rec in cases.items():
-        system = class_to_system.get(cls.split("$")[0], "(unmapped)")
+        system = class_to_system.get(test_of(cls), "(unmapped)")
         row = stats.setdefault(system, {"runs": 0, "skipped": 0, "failed": 0, "time": 0.0})
         for key in row:
             row[key] += rec[key]
@@ -582,37 +745,32 @@ def cmd_summarize(args):
         for f in failures:
             print(f"  {f['case']} — {f['msg']}")
 
-    # Keep what each green class used; a red one is selected again next time.
+    # Keep what each green test used; a red one is selected again next time.
+    red = {test_of(f["case"].split("#")[0]) for f in failures}
+    unrecorded = []
     if ran:
-        failed = {f["case"].split("#")[0].split("$")[0] for f in failures}
-        imp = test_impact()
         imp.snapshot()
-        # A run with the left-out tests also stands for the ordinary one: it used at least as much.
-        passed = {}
-        for f in ran:
-            if f in failed:
-                continue
-            if not any(f in on_class.get(t, ()) for t in LEFT_OUT_TAGS):
-                passed[f] = f
-            for t in LEFT_OUT_TAGS:
-                if plan[t] and (f in on_class.get(t, ()) or f in on_method.get(t, {})):
-                    passed[f"{f}@{t}"] = f
-        tests = {**every, **{f"{f}@{t}": m for t in LEFT_OUT_TAGS for f, m in every.items()
-                             if f in on_class.get(t, ()) or f in on_method.get(t, {})}}
-        failed |= {f"{f}@{t}" for f in failed for t in LEFT_OUT_TAGS if plan[t]}
-        unrecorded = imp.store(passed, failed, tests)
-        if unrecorded:
-            print(f"\nNOT RECORDED ({len(unrecorded)}), they run again next time: {', '.join(unrecorded[:5])}"
-                  + (" ..." if len(unrecorded) > 5 else ""))
+        passed, failed = outcomes(ran, red & ran.keys(), on_class, on_method, plan)
+        records = {r: every[f] for r, f in record_names(every, on_class, on_method).items()}
+        unrecorded += imp.store(passed, failed, records)
+    for kind, tests in others.items():
+        if chosen := plan["others"][kind]:
+            passed, failed = outcomes(chosen, red & set(chosen), tests.on_class, tests.on_method, plan)
+            unrecorded += tests.store(passed, failed, record_names(tests.every, tests.on_class, tests.on_method), plan)
+    if unrecorded:
+        print(f"\nNOT RECORDED ({len(unrecorded)}), they run again next time: {', '.join(unrecorded[:5])}"
+              + (" ..." if len(unrecorded) > 5 else ""))
 
     def left_out_test(cls, method):
-        top = cls.split("$")[0]
+        if other(cls):
+            return any(other(cls).tagged(cls, method, t) for t in LEFT_OUT_TAGS)
+        top = test_of(cls)
         return any(top in on_class.get(t, ()) or method in on_method.get(t, {}).get(top, ()) for t in LEFT_OUT_TAGS)
 
-    over = sorted(((rec["time"] / rec["runs"], f"{cls}#{m}") for (cls, m), rec in cases.items()
+    over = sorted(((rec["time"] / rec["runs"], case_name(cls, m)) for (cls, m), rec in cases.items()
                    if rec["time"] / rec["runs"] > 2 * TEST_BUDGET_SECONDS and not left_out_test(cls, m)), reverse=True)
     if over:
-        print(f'\nOVER BUDGET ({TEST_BUDGET_SECONDS:.0f} s for a test on its own). Make it smaller or tag it @Tag("data"):')
+        print(f'\nOVER BUDGET ({TEST_BUDGET_SECONDS:.0f} s for a test on its own). Make it smaller or mark it as data (README.md):')
         for t, f in over:
             print(f"  {t:6.1f}s  {f}")
 
@@ -629,16 +787,16 @@ def cmd_summarize(args):
                  " - run with --update-baseline on a green run to create it"))
     else:
         newly_skipped = [
-            f"{cls}#{m}"
+            case_name(cls, m)
             for (cls, m), rec in cases.items()
             if cls not in ignore
             and rec["skipped"] > baseline.get((cls, m), (0, 0))[1]
         ]
         disappeared = [
-            f"{cls}#{m}"
+            case_name(cls, m)
             for (cls, m), (inv, _s) in baseline.items()
-            if (cls.split("$")[0] in ran and (cls, m) not in not_asked and cases.get((cls, m), {"runs": 0})["runs"] < inv)
-            or cls.split("$")[0] not in every
+            if (test_of(cls) in all_ran and not not_asked(cls, m) and cases.get((cls, m), {"runs": 0})["runs"] < inv)
+            or gone(cls)
         ]
         new_tests = sum(1 for key in cases if key not in baseline)
         diff = {"newly_skipped": sorted(newly_skipped),
@@ -659,15 +817,15 @@ def cmd_summarize(args):
         if not green:
             print("BASELINE NOT UPDATED: run is not green")
         else:
-            print(f"baseline written: {write_baseline(cases, set(ran), set(every), not_asked)}")
+            print(f"baseline written: {write_baseline(cases, all_ran, gone, not_asked)}")
 
     if args.report:
         result = {
             "scope": scope, "exit_code": exit_code, "totals": totals, "rows": rows,
             "failures": failures, "baseline": diff, "left_out": plan["left_out"],
-            "classes": (len(ran), len(every)),
+            "counts": ", ".join(counts),
             "skipped_cases": sorted(
-                f"{cls}#{m}" for (cls, m), rec in cases.items() if rec["skipped"]
+                case_name(cls, m) for (cls, m), rec in cases.items() if rec["skipped"]
             ),
         }
         print(f"report: {write_markdown(args.report, result)}")
@@ -681,9 +839,9 @@ def cmd_infra_report(args):
     try:
         tail = Path(args.log).read_text(errors="replace").splitlines()[-40:]
     except OSError:
-        tail = [f"(mvn log unavailable: {args.log})"]
+        tail = [f"(log unavailable: {args.log})"]
     result = {"scope": args.scope, "exit_code": 2, "totals": None,
-              "infra": {"exit": args.exit, "tail": tail}}
+              "infra": {"what": args.what, "exit": args.exit, "tail": tail}}
     print(f"report: {write_markdown(args.report, result)}")
 
 
@@ -695,6 +853,15 @@ def main():
     sub.add_parser("needs-classpath")
     sub.add_parser("jvm-args")
     sub.add_parser("forks")
+    p_java = sub.add_parser("has-java")
+    p_java.add_argument("--scope", required=True)
+    p_build = sub.add_parser("build")
+    p_build.add_argument("--scope", required=True)
+    p_run = sub.add_parser("run")
+    p_run.add_argument("--plan", required=True)
+    for p in (p_build, p_run):
+        p.add_argument("--log", required=True)
+        p.add_argument("--verbose", action="store_true")
     p_plan = sub.add_parser("plan")
     p_plan.add_argument("--scope", required=True)
     p_plan.add_argument("--out", required=True)
@@ -712,6 +879,7 @@ def main():
     p_infra.add_argument("--scope", required=True)
     p_infra.add_argument("--report", metavar="FILE", required=True)
     p_infra.add_argument("--log", required=True)
+    p_infra.add_argument("--what", default="mvn")
     p_infra.add_argument("--exit", type=int, required=True)
     args = parser.parse_args()
     {
@@ -720,6 +888,9 @@ def main():
         "needs-classpath": cmd_needs_classpath,
         "jvm-args": cmd_jvm_args,
         "forks": cmd_forks,
+        "has-java": cmd_has_java,
+        "build": cmd_build,
+        "run": cmd_run,
         "plan": cmd_plan,
         "plan-field": cmd_plan_field,
         "summarize": cmd_summarize,

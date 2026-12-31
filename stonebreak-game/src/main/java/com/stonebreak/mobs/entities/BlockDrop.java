@@ -12,7 +12,7 @@ import org.joml.Vector3f;
  */
 public class BlockDrop extends Entity {
     /** Starting angle (radians) of this drop's hover: its spin and its bob both start here. */
-    private final float hoverPhase = (float) (Math.random() * Math.PI * 2.0);
+    private final float hoverPhase = (float) (random().nextDouble() * Math.PI * 2.0);
 
     
     private final BlockType blockType;
@@ -57,9 +57,9 @@ public class BlockDrop extends Entity {
         
         // Add initial velocity for realistic drop behavior
         this.velocity.set(
-            (float)(Math.random() - 0.5) * 2.0f, // Random X velocity
+            (float)(random().nextDouble() - 0.5) * 2.0f, // Random X velocity
             2.0f,                                  // Upward Y velocity
-            (float)(Math.random() - 0.5) * 2.0f   // Random Z velocity
+            (float)(random().nextDouble() - 0.5) * 2.0f   // Random Z velocity
         );
     }
     

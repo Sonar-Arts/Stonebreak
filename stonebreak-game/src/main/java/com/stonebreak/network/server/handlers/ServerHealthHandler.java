@@ -1,5 +1,6 @@
 package com.stonebreak.network.server.handlers;
 
+import com.stonebreak.util.SimClock;
 import com.stonebreak.items.weapon.CombatRolls;
 import com.stonebreak.items.weapon.DamageRoll;
 import com.stonebreak.audio.EntitySounds;
@@ -96,7 +97,7 @@ public final class ServerHealthHandler {
             vitals.applyMaxHealth(sp.serverStats().computeMaxHealth());
             float burn = vitals.onBurnTick(dt);
             if (burn > 0f) {
-                hurt(sp, CombatRolls.tick(burn, 0).amount(), PlayerHealthS2C.CAUSE_MOB, nowNs, ctx);
+                hurt(sp, CombatRolls.tick(com.stonebreak.world.WorldRandom.of(world).stream("players"), burn, 0).amount(), PlayerHealthS2C.CAUSE_MOB, nowNs, ctx);
             }
             if (world != null) {
                 double half = PLAYER_WIDTH / 2.0;
@@ -174,7 +175,7 @@ public final class ServerHealthHandler {
             return;
         }
         HitKind kind = HitKind.fromWire(hit.hitKind());
-        long now = System.nanoTime();
+        long now = SimClock.nanoTime();
         float cap;
         LivingEntity.DamageSource source = LivingEntity.DamageSource.PLAYER;
         if (kind == HitKind.MELEE) {
@@ -222,7 +223,7 @@ public final class ServerHealthHandler {
         if (level == null || !level.pvpEnabled()) {
             return false;
         }
-        float dealt = hurt(target, roll.amount(), PlayerHealthS2C.CAUSE_PLAYER, System.nanoTime(), ctx);
+        float dealt = hurt(target, roll.amount(), PlayerHealthS2C.CAUSE_PLAYER, SimClock.nanoTime(), ctx);
         if (dealt > 0f && shooter != null) {
             credit(shooter, target, dealt, LivingEntity.DamageSource.ARROW, HitKind.PROJECTILE, roll.crit());
         }

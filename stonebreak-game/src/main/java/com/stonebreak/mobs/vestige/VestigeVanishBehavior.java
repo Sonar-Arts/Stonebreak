@@ -133,7 +133,7 @@ final class VestigeVanishBehavior extends VestigeBehavior {
                 if (!landed && elapsed >= SCRATCH_IMPACT) {
                     landed = true;
                     if (senses().distance() <= tuning().scratchReach() * REACH_GRACE) {
-                        context.hurtTarget(CombatRolls.attack(tuning().scratchDice()).amount(), SCRATCH_KNOCKBACK);
+                        context.hurtTarget(CombatRolls.attack(context.random(), tuning().scratchDice()).amount(), SCRATCH_KNOCKBACK);
                     }
                 }
                 if (elapsed >= SCRATCH_SECONDS) {

@@ -64,7 +64,7 @@ final class MobPrey implements Prey {
 
     @Override
     public boolean saves(int dc) {
-        return CombatRolls.save(dc, EntityAttributes.getModifier(mob.getType().getAttributes().dex()));
+        return CombatRolls.save(mob.random(), dc, EntityAttributes.getModifier(mob.getType().getAttributes().dex()));
     }
 
     @Override

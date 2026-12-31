@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <DefineConstants Condition="'$(ContentVersion)'=='2'">$(DefineConstants);VERSION_2</DefineConstants>
+  </PropertyGroup>
+</Project>

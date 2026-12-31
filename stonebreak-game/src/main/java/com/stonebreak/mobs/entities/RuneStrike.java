@@ -1,5 +1,6 @@
 package com.stonebreak.mobs.entities;
 
+import java.util.random.RandomGenerator;
 import static com.stonebreak.player.PlayerConstants.RUNE_PUSH_LIFT;
 import static com.stonebreak.player.PlayerConstants.RUNE_SAVE_DC;
 
@@ -69,8 +70,8 @@ public final class RuneStrike {
             return new Blow(elements, average, intModifier, RUNE_SAVE_DC + intModifier, true);
         }
 
-        DamageRoll roll() {
-            return repeating ? CombatRolls.tick(average, bonus) : CombatRolls.spell(average, bonus);
+        DamageRoll roll(RandomGenerator random) {
+            return repeating ? CombatRolls.tick(random, average, bonus) : CombatRolls.spell(random, average, bonus);
         }
     }
 
@@ -94,7 +95,7 @@ public final class RuneStrike {
                        Vector3dc from) {
         if (!strikes(target) || blow.average() <= 0f) return false;
         DamageRoll taken = new DamageRoll(Math.max(1f, Math.round(roll.amount() * reach)), roll.crit());
-        if (blow.saveDc() != Blow.NO_SAVE && CombatRolls.save(blow.saveDc(), dexModifier(target))) {
+        if (blow.saveDc() != Blow.NO_SAVE && CombatRolls.save(target.random(), blow.saveDc(), dexModifier(target))) {
             taken = taken.halved();
         }
         float dealt = ProjectileDamage.deal(world, ownerPlayerId, target, taken, LivingEntity.DamageSource.ARCANE);
@@ -119,7 +120,7 @@ public final class RuneStrike {
     static void area(Entity source, EntityManager em, Vector3dc center, float radius, Blow blow, Reach reach,
                      float knockback) {
         if (em == null) return;
-        DamageRoll roll = blow.roll();
+        DamageRoll roll = blow.roll(source.random());
         double outward = blow.elements().contains(RuneType.KINETIC) ? -1.0 : 1.0;
         for (LivingEntity le : em.getLivingEntities()) {
             double distance = le.getHitBox().distanceTo(center); // to the model, wherever on it the blast goes off

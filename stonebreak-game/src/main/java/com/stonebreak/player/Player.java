@@ -610,7 +610,7 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
         // Momentum (if any) amplifies it further and applies its tier debuff.
         float bonusCrit = opener || target.hasStatusEffect(StatusEffectType.FLAT_FOOTED)
                 ? c.stealth.getFlatFootedCritBonus(this) : 0f;
-        DamageRoll roll = CombatRolls.attack(weapon.dice(), bonusCrit).times(getMeleeDamageMultiplier());
+        DamageRoll roll = CombatRolls.attack(target.random(), weapon.dice(), bonusCrit).times(getMeleeDamageMultiplier());
         if (roll.crit()) {
             roll = roll.times(c.rogueAbilities.onCritLanded(this, target));
         }

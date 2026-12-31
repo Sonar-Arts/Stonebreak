@@ -94,7 +94,7 @@ public class EntitySpawner {
     // ─── Collaborators ────────────────────────────────────────────────────────
     private final World world;
     private final EntityManager entityManager;
-    private final Random random = new Random();
+    private final Random random;
     /**
      * Each chunk's weight toward the cap ({@link #packChance} at its centre), remembered: a biome
      * lookup runs the noise and the height map, the despawn sweep asks about every chunk in view
@@ -141,6 +141,7 @@ public class EntitySpawner {
     public EntitySpawner(World world, EntityManager entityManager) {
         this.world = world;
         this.entityManager = entityManager;
+        this.random = com.stonebreak.world.WorldRandom.of(world).stream("spawner");
         this.hostileSpawner = new HostileSpawner(this, entityManager, random);
         this.bassSpawner = new BassSpawner(this, entityManager, random);
     }

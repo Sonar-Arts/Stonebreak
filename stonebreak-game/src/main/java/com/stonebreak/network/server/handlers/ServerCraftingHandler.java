@@ -1,5 +1,6 @@
 package com.stonebreak.network.server.handlers;
 
+import com.stonebreak.world.WorldRandom;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.workbench.LegacyWorkbenchGrid;
 import com.stonebreak.crafting.Crafter;
@@ -45,7 +46,7 @@ public final class ServerCraftingHandler {
                     inv::equipment, ctx.world(), new Vector3d(sp.x(), sp.y(), sp.z())));
             int wanted = odds.possible() ? Math.clamp(request.count(), 0, CraftingRules.MAX_BATCH) : 0;
             while (landings.size() < wanted && takeParts(recipe, inv)) {
-                landings.add(CraftingRules.roll(odds) ? give(sp, recipe.getOutput().copy(), ctx)
+                landings.add(CraftingRules.roll(WorldRandom.of(ctx.world()).stream("crafting"), odds) ? give(sp, recipe.getOutput().copy(), ctx)
                         : CraftResultS2C.FAILED);
             }
         }

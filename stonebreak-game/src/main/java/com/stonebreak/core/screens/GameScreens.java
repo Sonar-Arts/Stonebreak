@@ -211,7 +211,8 @@ public final class GameScreens {
                             return time == null ? 0L : time.getDay();
                         },
                         () -> com.stonebreak.ui.runes.RuneCraftSpots.near(Game.getWorld(), player.getPosition(),
-                                com.stonebreak.player.PlayerConstants.RUNE_CRAFT_SPOT_RADIUS))));
+                                com.stonebreak.player.PlayerConstants.RUNE_CRAFT_SPOT_RADIUS),
+                        () -> com.stonebreak.world.WorldRandom.of(Game.getWorld()).stream("runes"))));
         runeScreen.setPresentation(new com.stonebreak.ui.runes.RuneDocument(
                 com.stonebreak.ui.runtime.screens.DocumentScreenHost.get()));
         // Waking from a slept-through night is an Arcanist's rest.

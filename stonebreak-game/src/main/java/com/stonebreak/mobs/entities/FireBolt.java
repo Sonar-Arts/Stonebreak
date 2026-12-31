@@ -206,7 +206,7 @@ public class FireBolt extends Entity {
         if (hit == null) {
             return false;
         }
-        ProjectileDamage.deal(this, hit, CombatRolls.attack(DAMAGE), LivingEntity.DamageSource.FIRE);
+        ProjectileDamage.deal(this, hit, CombatRolls.attack(random(), DAMAGE), LivingEntity.DamageSource.FIRE);
         return true;
     }
 

@@ -1,5 +1,6 @@
 package com.stonebreak.mobs.goblin;
 
+import com.stonebreak.world.WorldRandom;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.mobs.entities.EntityType;
@@ -52,7 +53,6 @@ import org.joml.Vector3f;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.Random;
 
 /**
  * Hostile goblin, the reference enemy of the stealth system (#321). It notices a player through its
@@ -110,7 +110,7 @@ public class Goblin extends LivingEntity {
 
     /** A goblin with a freshly rolled loadout. */
     public Goblin(World world, Vector3dc position) {
-        this(world, position, GoblinLoadout.roll(new Random()));
+        this(world, position, GoblinLoadout.roll(WorldRandom.of(world).stream("goblin loadouts")));
     }
 
     public Goblin(World world, Vector3dc position, GoblinLoadout loadout) {
@@ -316,7 +316,7 @@ public class Goblin extends LivingEntity {
     @Override
     public ItemStack[] getDrops() {
         ItemType weapon = loadout.weapon().itemType();
-        if (weapon != null && Math.random() < WEAPON_DROP_CHANCE) {
+        if (weapon != null && random().nextDouble() < WEAPON_DROP_CHANCE) {
             return new ItemStack[] { new ItemStack(weapon, 1) };
         }
         return new ItemStack[0];

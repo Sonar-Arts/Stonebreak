@@ -18,7 +18,8 @@ What the digests mean:
                  without that build (a library from a published jar) the whole library
   file / folder  content / names; third-party jar: its version and size
 
-This file and impact/ are the same in Stonebreak and OpenMason; what differs is in harness.py.
+C++ and C# tests: native_tests.py. This file, that one and impact/ are the same in Stonebreak and OpenMason; what
+differs is in harness.py.
 """
 
 import hashlib
@@ -99,6 +100,7 @@ class Impact:
         self.hashes = FileHashes(self.dir / "file-hashes.json")
         self.java_home = Path(os.environ.get("JAVA_HOME", ""))
         self._git = {}
+        self.now = {}
 
     # ------------------------------------------------------------ tools
 
@@ -296,21 +298,13 @@ class Impact:
         if not parts or not all(p.is_file() for p in parts):
             return None
         own = {str(p): self.hashes.of(p) for p in parts}
-        defines, needs, where = defaultdict(set), defaultdict(set), defaultdict(set)
+        defines, needs, where = {}, {}, defaultdict(set)
         for p in own:
-            archive = p.endswith(".a")
-            for line in run(["nm", "-P", *(["-g"] if archive else []), p]).stdout.splitlines():
-                f = line.split()
-                if len(f) < 2 or len(f[1]) != 1:
-                    continue
-                if f[1] == "U" or (f[1] in "wv" and len(f) == 2):
-                    needs[p].add(f[0])
-                else:
-                    defines[p].add(f[0])
+            defines[p], needs[p] = symbols_of(p)
         for p, names in defines.items():
             for n in names:
                 where[n].add(p)
-        edges = {p: {q for n in needs[p] - defines[p] for q in where.get(n, ())} - {p} for p in own}
+        edges = {p: {q for n in needs[p] - defines[p].keys() for q in where.get(n, ())} - {p} for p in own}
         exported = {l.split()[0] for l in run(["nm", "-D", "--defined-only", "-P", lib]).stdout.splitlines() if l}
         closure = {}
         symbols = {}
@@ -493,6 +487,20 @@ class Impact:
         tmp.replace(self.map_file)
         self.hashes.save()
         return missing
+
+
+def symbols_of(file):
+    """({name an object file or archive defines: nm's letter for it}, {names it needs})."""
+    defines, needs = {}, set()
+    for line in run(["nm", "-P", *(["-g"] if str(file).endswith(".a") else []), file]).stdout.splitlines():
+        f = line.split()
+        if len(f) < 2 or len(f[1]) != 1:
+            continue
+        if f[1] == "U" or (f[1] in "wv" and len(f) == 2):
+            needs.add(f[0])
+        else:
+            defines[f[0]] = f[1]
+    return defines, needs
 
 
 def jar_id(path):

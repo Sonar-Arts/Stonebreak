@@ -1,5 +1,6 @@
 package com.stonebreak.mobs.entities.ai.perception;
 
+import com.stonebreak.util.SimClock;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 
@@ -36,7 +37,7 @@ public final class NoiseBus {
     private long lastSeq;
 
     public NoiseBus() {
-        this(System::nanoTime);
+        this(SimClock::nanoTime);
     }
 
     /** With a controllable clock, for tests. */

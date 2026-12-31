@@ -60,7 +60,7 @@ module stonebreak.game{
     // (loadAttachable + the decoded geometry records the preview renderer draws)
     exports com.stonebreak.mobs.sbe;
 
-    // UI hosting seams other hosts use (#285 GameUiAssets, #286 GameUiResources for the Open Mason preview)
+    // UI hosting seams other hosts use (#285 GameUiAssets)
     exports com.stonebreak.ui.runtime;
     exports com.stonebreak.ui.theme;            // Stonebreak UI theme (#384): the OM plugin registers it
     exports com.stonebreak.ui.masonry;          // Stonebreak's own Masonry widgets (#384)

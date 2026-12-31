@@ -5,7 +5,6 @@ import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.joml.Vector3f;
 
-import java.util.Random;
 
 /**
  * Bobber entity spawned when the player casts a fishing rod.
@@ -25,8 +24,6 @@ public class FishingBobber extends Entity {
     private static final float BITE_DELAY_MAX = 15.0f;
     private static final float BITE_WINDOW    = 5.0f;
     private static final float BITE_DIP       = -0.15f;
-
-    private static final Random RNG = new Random();
 
     private boolean settled       = false;
     private double  floatY        = Double.NaN; // NaN = not floating (the world goes below y 0)
@@ -67,7 +64,7 @@ public class FishingBobber extends Entity {
                 floatY = by + 1.0f;
                 position.y = floatY;
                 inWaterSettled = true;
-                biteDelay = BITE_DELAY_MIN + RNG.nextFloat() * (BITE_DELAY_MAX - BITE_DELAY_MIN);
+                biteDelay = BITE_DELAY_MIN + random().nextFloat() * (BITE_DELAY_MAX - BITE_DELAY_MIN);
             }
         }
 
@@ -90,7 +87,7 @@ public class FishingBobber extends Entity {
                 if (biteWindowTimer >= BITE_WINDOW) {
                     fishBiting = false;
                     biteTimer = 0f;
-                    biteDelay = BITE_DELAY_MIN + RNG.nextFloat() * (BITE_DELAY_MAX - BITE_DELAY_MIN);
+                    biteDelay = BITE_DELAY_MIN + random().nextFloat() * (BITE_DELAY_MAX - BITE_DELAY_MIN);
                 }
             }
         }

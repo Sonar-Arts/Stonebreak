@@ -162,7 +162,7 @@ final class VultureWings {
 
     /** Writes the centre of the circle it is already on if it just starts to turn, one way or the other. */
     void circleFromHere(float radius, Vector3d centre) {
-        spin = Math.random() < 0.5 ? 1 : -1;
+        spin = bird.random().nextDouble() < 0.5 ? 1 : -1;
         Vector3f forward = bird.getForwardDirection();
         centre.set(bird.getX() - forward.z * spin * radius, bird.getY(), bird.getZ() + forward.x * spin * radius);
     }

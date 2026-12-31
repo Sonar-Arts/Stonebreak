@@ -1,5 +1,6 @@
 package com.stonebreak.network.server.handlers;
 
+import com.stonebreak.util.SimClock;
 import com.stonebreak.items.Item;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.mobs.entities.EntityManager;
@@ -53,7 +54,7 @@ public final class ServerIllusionHandler {
         EntityManager em = ctx.entityManager();
         if (em == null || ctx.world() == null || sp.lastStateNs() == 0L || sp.isDead()
                 || casts.containsKey(sp.playerId()) || !CombatRules.mayCastDecoy(sp.serverStats())
-                || !sp.combat().tryDecoyCast(System.nanoTime())) {
+                || !sp.combat().tryDecoyCast(SimClock.nanoTime())) {
             return;
         }
         Cast c = new Cast(sp);

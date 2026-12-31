@@ -1,5 +1,6 @@
 package com.stonebreak.mobs.entities;
 
+import com.stonebreak.util.SimClock;
 import static com.stonebreak.player.PlayerConstants.RUNE_MULTI_BOLT_SPREAD;
 
 import com.stonebreak.mobs.entities.runes.RuneHold;
@@ -130,7 +131,7 @@ public final class RuneSpellRunner {
             zone.steerBy(new RuneZone.Steering() {
                 @Override
                 public boolean held() {
-                    return caster.hold().holdsArea(area, cast.id(), System.nanoTime());
+                    return caster.hold().holdsArea(area, cast.id(), SimClock.nanoTime());
                 }
 
                 @Override

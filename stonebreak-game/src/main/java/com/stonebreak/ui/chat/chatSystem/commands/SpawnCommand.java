@@ -83,10 +83,11 @@ public class SpawnCommand implements ChatCommand {
 
         EntityManager entityManager = Game.getEntityManager();
         int spawned = 0;
+        java.util.Random jitter = com.stonebreak.world.WorldRandom.of(Game.getWorld()).stream("commands");
         for (int i = 0; i < count; i++) {
             // Jitter x/z slightly so multiple spawns don't stack on a single point.
-            float jitterX = count > 1 ? (float) (Math.random() - 0.5) * 2.0f : 0f;
-            float jitterZ = count > 1 ? (float) (Math.random() - 0.5) * 2.0f : 0f;
+            float jitterX = count > 1 ? (float) (jitter.nextDouble() - 0.5) * 2.0f : 0f;
+            float jitterZ = count > 1 ? (float) (jitter.nextDouble() - 0.5) * 2.0f : 0f;
             org.joml.Vector3d pos = new org.joml.Vector3d(base).add(jitterX, 0, jitterZ);
             Entity entity = entityManager.spawnEntity(type, pos);
             if (entity != null) {

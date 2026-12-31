@@ -115,12 +115,12 @@ public class Arrow extends Entity {
     private boolean strikePlayer() {
         PlayerLocator players = roster();
         if (players != null) {
-            return players.hitPlayerAt(position, HIT_RADIUS, CombatRolls.attack(mobArrowDice), -1);
+            return players.hitPlayerAt(position, HIT_RADIUS, CombatRolls.attack(random(), mobArrowDice), -1);
         }
         if (!hitsLocalPlayer()) {
             return false;
         }
-        Game.getPlayer().damage(CombatRolls.attack(mobArrowDice).amount());
+        Game.getPlayer().damage(CombatRolls.attack(random(), mobArrowDice).amount());
         return true;
     }
 
@@ -139,7 +139,7 @@ public class Arrow extends Entity {
         if (le == null) {
             return false;
         }
-        le.damage(CombatRolls.attack(mobArrowDice).amount(), LivingEntity.DamageSource.MOB, DamageType.PIERCING,
+        le.damage(CombatRolls.attack(random(), mobArrowDice).amount(), LivingEntity.DamageSource.MOB, DamageType.PIERCING,
                 shooter.getPosition(), false);
         return true;
     }
@@ -160,11 +160,11 @@ public class Arrow extends Entity {
             // Another player, where the world allows PvP (#343); never the shooter.
             PlayerLocator players = roster();
             return players != null && getOwnerPlayerId() >= 0
-                    && players.hitPlayerAt(position, ENTITY_HIT_MARGIN, CombatRolls.attack(dice), getOwnerPlayerId());
+                    && players.hitPlayerAt(position, ENTITY_HIT_MARGIN, CombatRolls.attack(random(), dice), getOwnerPlayerId());
         }
         // The hit result goes to the shooter (KillCreditS2C with the target's network id
         // and ARROW source); their client builds Quarry/Study from it.
-        ProjectileDamage.deal(this, le, CombatRolls.attack(dice), LivingEntity.DamageSource.ARROW);
+        ProjectileDamage.deal(this, le, CombatRolls.attack(random(), dice), LivingEntity.DamageSource.ARROW);
         return true;
     }
 

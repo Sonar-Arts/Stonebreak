@@ -117,7 +117,7 @@ public class Cow extends LivingEntity {
     @Override
     public ItemStack[] getDrops() {
         ItemStack beef = new ItemStack(ItemType.RAW_BEEF, 1);
-        if (Math.random() < 0.40) {
+        if (random().nextDouble() < 0.40) {
             return new ItemStack[] { beef, new ItemStack(ItemType.LEATHER, 1) };
         }
         return new ItemStack[] { beef };

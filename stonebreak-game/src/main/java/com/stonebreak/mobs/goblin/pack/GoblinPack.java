@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -138,9 +139,9 @@ public final class GoblinPack {
     private float lastFood;
     private boolean caughtSomething;
     /** Each hunter's own quarry. */
-    private final Map<Goblin, LivingEntity> preyOf = new HashMap<>();
+    private final Map<Goblin, LivingEntity> preyOf = new LinkedHashMap<>();
     /** How the chase after each quarry is going: the nearest any of its hunters has got, and for how long not nearer. */
-    private final Map<LivingEntity, Chase> chases = new HashMap<>();
+    private final Map<LivingEntity, Chase> chases = new LinkedHashMap<>();
     /** Animals the pack could not reach, and when it may try them again. */
     private final Map<LivingEntity, Float> unreachable = new HashMap<>();
     private float clock;
@@ -162,7 +163,7 @@ public final class GoblinPack {
     /** The rival packs this one is fighting, and how many it went into the fight with. */
     private final List<GoblinPack> enemies = new ArrayList<>();
     /** Each fighter's own rival. */
-    private final Map<Goblin, Goblin> rivalOf = new HashMap<>();
+    private final Map<Goblin, Goblin> rivalOf = new LinkedHashMap<>();
     private int startedWith;
     private float encounterTimer;
 

@@ -1,5 +1,6 @@
 package com.stonebreak.player.combat.arcanist;
 
+import com.stonebreak.util.SimClock;
 import com.stonebreak.core.Game;
 import com.stonebreak.mobs.entities.Entity;
 import com.stonebreak.mobs.entities.EntityAttributes;
@@ -67,8 +68,8 @@ public final class NetworkRuneLauncher implements RuneSpellLauncher {
         }
         EntityManager em = Game.getEntityManager();
         if (em == null) return false;
-        if (cast.plan().held() && !localHold.holding(cast.id(), System.nanoTime())) {
-            localHold.begin(cast, System.nanoTime());
+        if (cast.plan().held() && !localHold.holding(cast.id(), SimClock.nanoTime())) {
+            localHold.begin(cast, SimClock.nanoTime());
         }
         RuneSpellRunner.cast(Game.getWorld(), em, cast, localCaster(caster), from, dir);
         return true;
@@ -77,7 +78,7 @@ public final class NetworkRuneLauncher implements RuneSpellLauncher {
     @Override
     public void hold(Player caster, int castId, boolean holding) {
         if (MultiplayerSession.sendRuneSpell(new RuneHoldC2S(castId, holding))) return;
-        RuneCast letGo = localHold.report(castId, holding, System.nanoTime());
+        RuneCast letGo = localHold.report(castId, holding, SimClock.nanoTime());
         EntityManager em = Game.getEntityManager();
         if (letGo != null && em != null && letGo.plan().first().form() == SpellStep.Form.STREAM) {
             RuneSpellRunner.afterStream(Game.getWorld(), em, letGo, localCaster(caster));

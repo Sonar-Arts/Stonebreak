@@ -1,5 +1,6 @@
 package com.stonebreak.blocks.waterSystem;
 
+import com.stonebreak.util.SimClock;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
@@ -159,13 +160,13 @@ public final class WaterSim {
         if (pendingScans.isEmpty()) {
             return;
         }
-        long deadline = System.nanoTime() + SCAN_BUDGET_NANOS;
+        long deadline = SimClock.nanoTime() + SCAN_BUDGET_NANOS;
         var it = pendingScans.iterator();
         while (it.hasNext()) {
             CubePos cube = it.next();
             it.remove();
             scanLoadedCube(cube);
-            if (System.nanoTime() >= deadline) {
+            if (SimClock.nanoTime() >= deadline) {
                 break;
             }
         }

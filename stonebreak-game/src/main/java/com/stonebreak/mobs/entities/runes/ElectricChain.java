@@ -41,7 +41,7 @@ final class ElectricChain {
             visited.add(next);
             damage *= RUNE_ELECTRIC_CHAIN_FALLOFF;
             float healthBefore = next.getHealth();
-            ProjectileDamage.deal(hit.world(), hit.creditPlayerId(), next, CombatRolls.spell(damage, 0),
+            ProjectileDamage.deal(hit.world(), hit.creditPlayerId(), next, CombatRolls.spell(next.random(), damage, 0),
                     LivingEntity.DamageSource.ARCANE, LivingEntity.CHAIN_JUMP);
             // A jump onto a creature still invulnerable from the last one runs on, but shows nothing: a spell striking
             // a crowd starts a chain from everyone in it.

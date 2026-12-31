@@ -119,6 +119,8 @@ public class World {
     /** The Standard shape of a STANDARD world (saved in world.json; DIFFUSION worlds ignore it). */
     private final com.stonebreak.world.generation.StandardShapeVersion standardShape;
     private final BlockStateRegistry blockStates = new BlockStateRegistry();
+    private final WorldRandom random = WorldRandom.fresh();
+    private volatile boolean streamHeld;
     private final CubeWorld voxels;
     private final CubeStream stream;
     private final CubeStore store;
@@ -459,13 +461,13 @@ public class World {
         this.waterSim = new WaterSim(new WorldFlowWorld(this));
         this.leafDecay = new LeafDecaySystem(new WorldLeafWorld(this));
         this.saplingGrowth = new com.stonebreak.world.growth.SaplingGrowthSystem(
-            new com.stonebreak.world.growth.WorldSaplingWorld(this), new java.util.Random());
+            new com.stonebreak.world.growth.WorldSaplingWorld(this), random.stream("saplings"));
         this.blueberryBushGrowth = new com.stonebreak.world.growth.BlueberryBushGrowthSystem(
-            new com.stonebreak.world.growth.WorldSaplingWorld(this), new java.util.Random());
+            new com.stonebreak.world.growth.WorldSaplingWorld(this), random.stream("blueberries"));
         this.kelpGrowth = new com.stonebreak.world.growth.KelpGrowthSystem(
-            new com.stonebreak.world.growth.WorldSaplingWorld(this), new java.util.Random());
+            new com.stonebreak.world.growth.WorldSaplingWorld(this), random.stream("kelp"));
         this.wheatGrowth = new com.stonebreak.world.growth.WheatGrowthSystem(
-            new com.stonebreak.world.growth.WorldSaplingWorld(this), new java.util.Random());
+            new com.stonebreak.world.growth.WorldSaplingWorld(this), random.stream("wheat"));
         this.soilHydration = new com.stonebreak.world.growth.SoilHydration(
             new com.stonebreak.world.growth.WorldSaplingWorld(this));
         this.cactusContact = new com.stonebreak.blocks.cactus.CactusContactSystem(this);
@@ -501,6 +503,11 @@ public class World {
     }
 
     // ===== accessors =============================================================================================
+
+    /** Everything that is left to chance in this world. Ask through {@link WorldRandom#of}, which also takes stubs. */
+    public WorldRandom random() {
+        return random;
+    }
 
     public Mode mode() {
         return mode;
@@ -610,10 +617,26 @@ public class World {
      * world sets its own from the local player in {@link #updateMainThread()}.
      */
     public void setStreamCenters(List<StreamCenter> centers) {
-        if (stream != null && !cleanedUp) {
+        if (stream != null && !cleanedUp && !streamHeld) {
             streamCenters = List.copyOf(centers);
             stream.setCenters(centers);
         }
+    }
+
+    /**
+     * OWNER THREAD. Keeps the land as it is loaded now, for good: nothing comes, nothing goes, wherever the viewers move.
+     * Every system meets the loaded cubes once more, in the order of their positions. For recordings, whose world must not
+     * depend on how fast, or in which order, land loads.
+     */
+    public void holdStream() {
+        streamHeld = true;
+        List<CubePos> loaded = new ArrayList<>(cubes.keySet());
+        loaded.sort(java.util.Comparator.comparingLong(CubePos::y).thenComparingLong(CubePos::z).thenComparingLong(CubePos::x));
+        for (CubePos pos : loaded) {
+            writeBlob(cubes.get(pos));
+            onUnloaded(pos);
+        }
+        loaded.forEach(this::onInstalled);
     }
 
     /** The stream's current viewers (as last set; empty before the first {@link #setStreamCenters}). */
@@ -633,7 +656,7 @@ public class World {
      */
     public void tickStream() {
         CubeStream s = stream;
-        if (s == null || cleanedUp) {
+        if (s == null || cleanedUp || streamHeld) {
             return;
         }
         StreamEvents events = s.tick(budget);

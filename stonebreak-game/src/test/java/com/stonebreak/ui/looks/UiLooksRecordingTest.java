@@ -16,7 +16,6 @@ import com.stonebreak.ui.UiWallClock;
 import com.stonebreak.ui.fidelity.DocumentParts;
 import com.stonebreak.ui.fidelity.RasterMasonryBackend;
 import com.stonebreak.ui.runtime.GameUiProviders;
-import com.stonebreak.ui.runtime.GameUiResources;
 import com.stonebreak.ui.theme.StonebreakUiTheme;
 import org.junit.jupiter.api.Test;
 
@@ -261,7 +260,7 @@ class UiLooksRecordingTest {
                 "classes", DocumentParts.texts(c.classes.toArray(String[]::new))));
         }
         UiDocumentInstance ui = DocumentParts.instance(DocumentParts.document("test:looks", DocumentParts.node("root", "Box", Map.of(), Map.of(), nodes)));
-        RasterMasonryBackend backend = new RasterMasonryBackend(WIDTH, height, GameUiResources.loadTypeface(), true);
+        RasterMasonryBackend backend = new RasterMasonryBackend(WIDTH, height, font(), true);
         MasonryUI masonry = new MasonryUI(backend);
         int[] argb;
         try {
@@ -332,6 +331,12 @@ class UiLooksRecordingTest {
             BufferedImage image = ImageIO.read(in);
             assertEquals(height, image.getHeight(), name);
             assertArrayEquals(argb, image.getRGB(0, 0, WIDTH, height, null, 0, WIDTH), name + ".png");
+        }
+    }
+
+    private static com.openmason.engine.ui.paint.Typeface font() throws java.io.IOException {
+        try (java.io.InputStream in = UiLooksRecordingTest.class.getResourceAsStream("/fonts/Minecraft.ttf")) {
+            return com.openmason.engine.ui.paint.Typeface.makeFromData(in.readAllBytes());
         }
     }
 }

@@ -16,10 +16,10 @@ import com.stonebreak.player.combat.magic.runes.SpellPattern;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.SplittableRandom;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
+import java.util.random.RandomGenerator;
 
 /**
  * Everything the Runes screen does, with no drawing: the Pouch tab (see the runes and the spell
@@ -41,7 +41,7 @@ public final class RuneScreenController {
 
     /** What the screen works on; suppliers so the screen sees the world as it is now. */
     public record Context(RunePouch pouch, ManaController mana, Supplier<RestParams> params, LongSupplier today,
-                          BooleanSupplier nearCraftSpot) { }
+                          BooleanSupplier nearCraftSpot, Supplier<? extends RandomGenerator> random) { }
 
     private final Context ctx;
     private boolean visible;
@@ -253,7 +253,7 @@ public final class RuneScreenController {
         String problem = restProblem();
         if (problem != null) return say(problem);
         ctx.pouch().restore(RestResolver.resolve(ctx.pouch().snapshot(), plan(), params(),
-                ctx.today().getAsLong(), new SplittableRandom()));
+                ctx.today().getAsLong(), ctx.random().get()));
         clearPlan();
         tab = Tab.POUCH;
         return say("Rested. Your new runes are in the pouch.");

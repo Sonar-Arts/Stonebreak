@@ -13,7 +13,7 @@ import com.stonebreak.fx.sbfx.Sbfx;
 import com.stonebreak.rendering.models.entities.HeldItemFrames;
 import com.stonebreak.format.sbo.SBOFormat;
 import com.stonebreak.format.sbe.SBEFormat;
-import com.stonebreak.ui.runtime.GameUiResources;
+import com.stonebreak.rendering.UI.backend.skija.SkijaUIBackend;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.junit.jupiter.api.Test;
@@ -228,7 +228,7 @@ class StonebreakManifestTest {
         JsonNode host = manifest.at("/contributes/uiHosts/0");
         assertEquals("stonebreak", host.path("target").asText());
         assertEquals(GameUiHost.FIXTURE_RESOURCE, host.path("fixture").asText());
-        assertEquals(GameUiResources.TYPEFACE_RESOURCE, "/" + host.path("font").asText());
+        assertEquals(SkijaUIBackend.FONT, "/" + host.path("font").asText());
         for (String file : List.of("host", "widgets", "looks")) {
             try (InputStream in = StonebreakManifestTest.class.getResourceAsStream("/META-INF/openmason/" + host.path(file).asText())) {
                 assertNotNull(in, file);

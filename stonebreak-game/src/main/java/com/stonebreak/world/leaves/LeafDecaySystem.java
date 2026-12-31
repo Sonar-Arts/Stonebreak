@@ -1,5 +1,6 @@
 package com.stonebreak.world.leaves;
 
+import com.stonebreak.util.SimClock;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
@@ -121,7 +122,7 @@ public final class LeafDecaySystem {
     // Cubes rescanned this residency (mirrors WaterSim's scanned cubes).
     private final Set<CubePos> scannedCubes = new HashSet<>();
     // Cubes waiting for their load rescan; drained by the logical tick under a time budget.
-    private final java.util.ArrayDeque<CubePos> pendingRescans = new java.util.ArrayDeque<>();
+    private final Set<CubePos> pendingRescans = new java.util.LinkedHashSet<>();
 
     /** Wall-clock budget per logical tick for cube-load rescans (at least one runs per tick). */
     private static final long RESCAN_BUDGET_NANOS = 2_000_000L;
@@ -231,13 +232,13 @@ public final class LeafDecaySystem {
         if (pendingRescans.isEmpty()) {
             return;
         }
-        long deadline = System.nanoTime() + RESCAN_BUDGET_NANOS;
-        CubePos pos;
-        while ((pos = pendingRescans.poll()) != null) {
-            if (scannedCubes.contains(pos)) { // dropped on unload: the cube is gone
-                rescanCube(pos);
-            }
-            if (System.nanoTime() >= deadline) {
+        long deadline = SimClock.nanoTime() + RESCAN_BUDGET_NANOS;
+        Iterator<CubePos> it = pendingRescans.iterator();
+        while (it.hasNext()) {
+            CubePos pos = it.next();
+            it.remove();
+            rescanCube(pos);
+            if (SimClock.nanoTime() >= deadline) {
                 break;
             }
         }
@@ -309,6 +310,7 @@ public final class LeafDecaySystem {
     /** Drops pending work for an unloading cube (mirrors WaterSim). */
     public void onCubeUnloaded(CubePos pos) {
         scannedCubes.remove(pos);
+        pendingRescans.remove(pos);
         purgeCube(pendingRecomputes, scheduledRecomputes, pos);
         purgeCube(pendingDecays, scheduledDecays, pos);
         world.onCubeUnloaded(pos);

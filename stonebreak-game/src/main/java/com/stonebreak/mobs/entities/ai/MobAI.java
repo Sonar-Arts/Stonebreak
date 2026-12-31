@@ -36,9 +36,9 @@ public final class MobAI {
     /** The entity's clip clock: its state half is this AI's state timer (OpenMason #114). */
     private final EntityClipClock clock;
 
-    /** The usual case: reacts to the players sharing the mob's world, seeded from the shared random. */
+    /** The usual case: reacts to the players sharing the mob's world, with the mob's own chance. */
     public MobAI(LivingEntity entity, Steering steering, Behavior... behaviors) {
-        this(entity, new PathAgent(entity, steering), PlayerLocator.ofWorld(entity), new Random(),
+        this(entity, new PathAgent(entity, steering), PlayerLocator.ofWorld(entity), entity.random(),
                 List.of(behaviors));
     }
 

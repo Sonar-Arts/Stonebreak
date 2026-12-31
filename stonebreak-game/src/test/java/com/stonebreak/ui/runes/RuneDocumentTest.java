@@ -55,7 +55,7 @@ class RuneDocumentTest {
         RunePouch pouch = new RunePouch();
         pouch.restore(RunePouchSnapshot.EMPTY.withFresh(RuneCounts.of(RuneType.FIRE)));
         RuneScreenController controller = new RuneScreenController(new RuneScreenController.Context(
-                pouch, new ManaController(50f, 0f), () -> RestParams.BASE, () -> 1L, () -> true));
+                pouch, new ManaController(50f, 0f), () -> RestParams.BASE, () -> 1L, () -> true, java.util.Random::new));
         controller.open(RuneScreenController.Source.POUCH);
         Inventory inv = UiTestFixtures.emptyInventory();
         GameUiHost host = new GameUiHost(services(controller, inv), MultiplayerSession.Mode.SINGLEPLAYER);
@@ -99,7 +99,7 @@ class RuneDocumentTest {
         UiDocument document = GameUiDocuments.readScreen("runes");
         RunePouch pouch = new RunePouch();
         RuneScreenController controller = new RuneScreenController(new RuneScreenController.Context(
-                pouch, new ManaController(50f, 0f), () -> RestParams.BASE, () -> 1L, () -> false));
+                pouch, new ManaController(50f, 0f), () -> RestParams.BASE, () -> 1L, () -> false, java.util.Random::new));
         controller.open(RuneScreenController.Source.POUCH);
         GameUiHost host = new GameUiHost(services(controller, UiTestFixtures.emptyInventory()),
                 MultiplayerSession.Mode.SINGLEPLAYER);
