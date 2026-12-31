@@ -80,7 +80,7 @@ public final class BlockRegistry {
         int loaded = 0;
         int skipped = 0;
         for (SBOParseResult result : sboRegistry.getAll()) {
-            SboGameplay.GameProperties gp = SboGameplay.of(result.manifest()).gameProperties();
+            SboGameplay.GameProperties gp = SboGameplay.of(result).gameProperties();
             if (gp == null) {
                 logger.warn("Skipping legacy SBO without gameProperties: {} ({}). Run SBOMetadataBackfill.",
                         result.getObjectName(), result.getObjectId());

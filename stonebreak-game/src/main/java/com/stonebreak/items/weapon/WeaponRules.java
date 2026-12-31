@@ -45,8 +45,8 @@ public final class WeaponRules {
         if (objectId == null) return Optional.empty();
         try {
             return ItemRegistry.getInstance().get(objectId)
-                    .map(e -> e.sboData() != null && e.sboData().manifest() != null
-                            ? SboGameplay.of(e.sboData().manifest()).weapon() : null)
+                    .map(e -> e.sboData() != null
+                            ? SboGameplay.of(e.sboData()).weapon() : null)
                     .flatMap(w -> toStats(objectId, w));
         } catch (RuntimeException ex) {
             logger.warn("Failed to read weapon data for {}: {}", item, ex.getMessage());

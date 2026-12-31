@@ -1,5 +1,7 @@
 package com.stonebreak.rendering.models.entities;
 
+import com.openmason.engine.rendering.model.draw.ModelAppearance;
+import com.openmason.engine.rendering.model.draw.ModelDrawPlan;
 import com.openmason.engine.entity.model.EntityAsset;
 import com.openmason.engine.rig.CendaRig;
 import com.openmason.engine.rig.Rig;
@@ -42,11 +44,11 @@ class GarmentRendererTest {
     void everyGarmentFitsThePlayersSkeleton() {
         CosmeticCatalog catalog = CosmeticCatalog.get();
         EntityAsset body = PlayerCharacter.get().asset();
-        List<RigJoint> bodyJoints = body.geometryFor(EntityAsset.DEFAULT_VARIANT).rig().rig().joints();
+        List<RigJoint> bodyJoints = body.geometryFor(EntityAsset.DEFAULT_VARIANT).rig().joints();
         for (CosmeticCatalog.Slot slot : catalog.garmentSlots()) {
             for (CosmeticCatalog.Item item : catalog.itemsFor(slot.name())) {
                 EntityAsset garment = GameSbeAssets.loadAttachableResource(item.asset());
-                Rig rig = garment.geometryFor(EntityAsset.DEFAULT_VARIANT).rig().rig();
+                Rig rig = garment.geometryFor(EntityAsset.DEFAULT_VARIANT).rig();
                 int[] map = GarmentRenderer.remap(garment, EntityAsset.DEFAULT_VARIANT, body)
                         .orElseThrow(() -> new AssertionError(item.id() + " does not fit the player's skeleton")).joints();
                 assertEquals(rig.jointCount(), map.length);
@@ -87,14 +89,13 @@ class GarmentRendererTest {
         // jacket in a punch (user 2026-11-29)
         EntityAsset shirt = GameSbeAssets.loadAttachableResource(
                 CosmeticCatalog.get().item("LINEN_UNDERSHIRT").asset());
-        var plan = shirt.geometryFor(EntityAsset.DEFAULT_VARIANT).maskPlan();
-        assertNotNull(plan, "the undershirt carries vertex groups");
-        assertTrue(plan.groupNames().contains("covered_jacket"), "the undershirt knows what the jacket covers");
-        int all = visible(plan.ranges(Set.of(), Set.of()));
-        int dressed = visible(plan.ranges(Set.of("covered_jacket"), Set.of()));
+        ModelDrawPlan plan = ModelDrawPlan.of(shirt.geometryFor(EntityAsset.DEFAULT_VARIANT));
+        int all = visible(plan.depthRanges(null));
+        int dressed = visible(plan.depthRanges(new ModelAppearance().setHiddenGroups(Set.of("covered_jacket"))));
         assertTrue(dressed > 0 && dressed < all * 3 / 4,
                 "under the jacket a good part of the shirt is hidden: " + dressed + "/" + all + " drawn");
-        assertEquals(all, visible(plan.ranges(Set.of("covered_boots"), Set.of())), "a group it lacks hides nothing");
+        assertEquals(all, visible(plan.depthRanges(new ModelAppearance().setHiddenGroups(Set.of("covered_boots")))),
+                "a group it lacks hides nothing");
 
         try (PlayerBodyAnimator animator = PlayerBodyAnimator.player()) {
             animator.update(1 / 30f, new PlayerPoseInputs().standing(), PlayerBodyAnimator.Events.NONE);

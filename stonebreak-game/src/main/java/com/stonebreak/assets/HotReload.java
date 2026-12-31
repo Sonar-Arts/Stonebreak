@@ -213,7 +213,7 @@ public final class HotReload {
                 continue;
             }
             if (!Objects.equals(was, is) || !Objects.equals(old.getObjectName(), next.getObjectName())
-                || !Objects.equals(old.manifest().rendering(), next.manifest().rendering())) {
+                || !Objects.equals(old.rendering(), next.rendering())) {
                 LOGGER.warn("Hot reload: the game properties of {} changed; name, solidity, hardness, stack size and "
                     + "transparency apply from the next start", old.getObjectId());
             }
@@ -224,6 +224,6 @@ public final class HotReload {
     }
 
     private static SboGameplay.GameProperties properties(SBOParseResult sbo) {
-        return sbo.manifest() == null ? null : SboGameplay.of(sbo.manifest()).gameProperties();
+        return SboGameplay.of(sbo).gameProperties();
     }
 }

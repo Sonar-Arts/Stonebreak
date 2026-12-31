@@ -1,11 +1,10 @@
 package com.stonebreak.rendering.models.entities;
 
+import com.openmason.engine.rig.RigClip;
 import com.openmason.engine.entity.model.EntityAsset;
 import com.openmason.engine.entity.model.EntityGeometry;
-import com.openmason.engine.format.oma.ParsedAnimClip;
 import com.openmason.engine.rendering.RenderOrigin;
 import com.openmason.engine.rig.JointPalette;
-import com.openmason.engine.rig.Skin;
 import com.stonebreak.util.BlockPos;
 import com.openmason.engine.voxel.terrain.ShadowPass;
 import com.stonebreak.blocks.BlockType;
@@ -150,7 +149,7 @@ class ShadowCasterSphereTest {
         asset.variants().forEach((variant, geometry) -> {
             float reach = reach(asset, geometry, AnimState.single(null, 0f), sphere, base);
             if (reach > sphere.radius) note(name, variant, "rest", reach, sphere);
-            for (Map.Entry<String, ParsedAnimClip> clip : asset.clips().entrySet()) {
+            for (Map.Entry<String, RigClip> clip : asset.clips().entrySet()) {
                 float farthest = 0f;
                 for (int i = 0; i < POSES_PER_CLIP; i++) {
                     float time = clip.getValue().duration() * i / (POSES_PER_CLIP - 1) * 0.9999f; // the end would wrap
@@ -168,28 +167,10 @@ class ShadowCasterSphereTest {
     /** How far the farthest drawn vertex of the posed model is from the sphere's centre. */
     private static float reach(EntityAsset asset, EntityGeometry geometry, AnimState anim, Sphere sphere, Matrix4f base) {
         JointPalette pose = SbePoseSolver.pose(geometry, asset, anim, base, 0f, 0f, null, new JointPalette());
-        Matrix4f[] joints = new Matrix4f[pose.count()];
-        for (int i = 0; i < joints.length; i++) joints[i] = pose.skinMatrix(i, new Matrix4f());
-        float[] v = geometry.vertices();
-        Skin.Influence[] skinned = new Skin.Influence[v.length / 3];
-        for (Skin.Influence one : geometry.rig().influences()) skinned[one.vertex()] = one;
-        int[] partOf = geometry.rig().partJointOfVertex();
+        float[] v = geometry.posedVertices(pose);
         Vector3f centre = RenderOrigin.toRender(new Vector3d(sphere.x, sphere.y, sphere.z), new Vector3f());
-        Vector3f rest = new Vector3f(), moved = new Vector3f(), at = new Vector3f();
         float farthest = 0f;
-        for (int i : geometry.indices()) {
-            rest.set(v[i * 3], v[i * 3 + 1], v[i * 3 + 2]);
-            Skin.Influence skin = skinned[i];
-            if (skin == null || skin.joints().length == 0) {
-                joints[partOf[i]].transformPosition(rest, at);
-            } else {
-                at.zero();
-                int[] by = skin.joints();
-                float[] weights = skin.weights();
-                for (int k = 0; k < by.length; k++) at.fma(weights[k], joints[by[k]].transformPosition(rest, moved));
-            }
-            farthest = Math.max(farthest, at.distance(centre));
-        }
+        for (int i : geometry.indices()) farthest = Math.max(farthest, centre.distance(v[i * 3], v[i * 3 + 1], v[i * 3 + 2]));
         return farthest;
     }
 }

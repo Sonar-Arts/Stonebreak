@@ -4,9 +4,8 @@ import com.openmason.engine.assets.AssetRegistry;
 import com.openmason.engine.assets.AssetType;
 import com.openmason.engine.entity.model.EntityAsset;
 import com.stonebreak.format.sbo.SBOParseResult;
-import com.stonebreak.format.sbo.SBOParser;
 import com.stonebreak.fx.FxLibrary;
-import com.stonebreak.fx.sbfx.SbfxCodec;
+import com.stonebreak.fx.sbfx.Sbfx;
 import com.stonebreak.ui.runtime.GameUiDocuments;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -60,7 +59,7 @@ class GameAssetsTest {
     void everyShippedBlockAndItemIsInItsCatalog() throws Exception {
         for (String folder : List.of("sbo/blocks", "sbo/items")) {
             List<SBOParseResult> direct = new ArrayList<>();
-            for (Path p : files(folder, ".sbo")) direct.add(new SBOParser().parse(p));
+            for (Path p : files(folder, ".sbo")) direct.add(SBOParseResult.read(p));
             Collection<SBOParseResult> catalog = folder.endsWith("blocks") ? GameAssets.blocks() : GameAssets.items();
             assertFalse(direct.isEmpty());
             assertEquals(direct.size(), catalog.size(), folder);
@@ -76,7 +75,7 @@ class GameAssetsTest {
 
     @Test
     void everyShippedFxIsInTheLibrary() throws Exception {
-        assertEquals(files("sbfx", SbfxCodec.FILE_EXTENSION).size(), GameAssets.fx().size());
+        assertEquals(files("sbfx", Sbfx.FILE_EXTENSION).size(), GameAssets.fx().size());
     }
 
     @Test
@@ -151,7 +150,7 @@ class GameAssetsTest {
     @Test
     void aChangedFxReloadsTheLibrary() throws Exception {
         FxLibrary fx = GameAssets.fx();
-        String file = files("sbfx", SbfxCodec.FILE_EXTENSION).getFirst().getFileName().toString();
+        String file = files("sbfx", Sbfx.FILE_EXTENSION).getFirst().getFileName().toString();
         assertEquals(1, change("/sbfx/" + file));
         assertNotSame(fx, GameAssets.fx());
         assertEquals(fx.size(), GameAssets.fx().size());

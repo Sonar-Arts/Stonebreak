@@ -86,7 +86,7 @@ public final class MultipartRegistry {
 
     private static SboGameplay gameplay(BlockType type) {
         return BlockRegistry.getInstance().getById(type.getId())
-                .map(entry -> SboGameplay.of(entry.sboData().manifest()))
+                .map(entry -> SboGameplay.of(entry.sboData()))
                 .orElse(SboGameplay.NONE);
     }
 }

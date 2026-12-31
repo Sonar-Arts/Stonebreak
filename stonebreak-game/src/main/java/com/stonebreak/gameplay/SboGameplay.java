@@ -1,6 +1,6 @@
 package com.stonebreak.gameplay;
 
-import com.stonebreak.format.sbo.SBOFormat;
+import com.stonebreak.format.sbo.SBOParseResult;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -13,8 +13,8 @@ import java.util.Objects;
  * Stonebreak's game data in an SBO (#383): the {@code "stonebreak:gameplay"} manifest extension
  * ({@link SboGameplayCodec}). Before SBO 1.11 these sections were top-level manifest fields
  * ({@code gameProperties}, {@code recipes}, {@code smeltingRecipes}, {@code fuel}, {@code drops},
- * {@code tool}, {@code weapon}); such files still read through the codec's legacy fields, keep their
- * layout on disk, and move to the extension the next time a Stonebreak tool saves them.
+ * {@code tool}, {@code weapon}); such files read the same, keep their layout on disk, and move to the
+ * extension the next time Open Mason saves them ({@code sbo.json}, "gather").
  *
  * <p>Every section is optional (null = absent). The rules that interpret the data live in the game:
  * {@code ToolMiningRules} (mining), {@code BlockDropTables} (drops), {@code WeaponRules},
@@ -107,94 +107,9 @@ public record SboGameplay(
     /** No game data. */
     public static final SboGameplay NONE = new SboGameplay(null, null, null, null, null, null, null);
 
-    /** The game data of {@code manifest} (extension, else legacy fields); {@link #NONE} when it has none. */
-    public static SboGameplay of(SBOFormat.Document manifest) {
-        return manifest == null ? NONE : manifest.extension(SboGameplayCodec.INSTANCE).orElse(NONE);
-    }
-
-    /** {@code manifest} carrying this data in the extension (none at all = no extension). */
-    public SBOFormat.Document applyTo(SBOFormat.Document manifest) {
-        return manifest.withExtension(SboGameplayCodec.INSTANCE, isEmpty() ? null : this);
-    }
-
-    /** Sets this data on the parameters of a new SBO. */
-    public void applyTo(SBOFormat.ExportParameters params) {
-        params.setExtension(SboGameplayCodec.INSTANCE, isEmpty() ? null : this);
-    }
-
-    /** The game data an export is being given so far ({@link #NONE} when none). */
-    public static SboGameplay of(SBOFormat.ExportParameters params) {
-        return params.getExtension(SboGameplayCodec.INSTANCE).orElse(NONE);
-    }
-
-    public boolean isEmpty() {
-        return gameProperties == null && recipes == null && smeltingRecipes == null && fuel == null
-                && drops == null && tool == null && weapon == null && dictionaries.isEmpty() && fuelTable == null
-                && connectTags.isEmpty() && multipart == null && held == null;
-    }
-
-    public SboGameplay withGameProperties(GameProperties v) {
-        return new SboGameplay(v, recipes, smeltingRecipes, fuel, drops, tool, weapon, dictionaries,
-                fuelTable, connectTags, multipart, held);
-    }
-
-    public SboGameplay withRecipes(RecipeData v) {
-        return new SboGameplay(gameProperties, v, smeltingRecipes, fuel, drops, tool, weapon, dictionaries,
-                fuelTable, connectTags, multipart, held);
-    }
-
-    public SboGameplay withSmeltingRecipes(SmeltingRecipeData v) {
-        return new SboGameplay(gameProperties, recipes, v, fuel, drops, tool, weapon, dictionaries,
-                fuelTable, connectTags, multipart, held);
-    }
-
-    public SboGameplay withFuel(FuelData v) {
-        return new SboGameplay(gameProperties, recipes, smeltingRecipes, v, drops, tool, weapon, dictionaries,
-                fuelTable, connectTags, multipart, held);
-    }
-
-    public SboGameplay withDrops(DropData v) {
-        return new SboGameplay(gameProperties, recipes, smeltingRecipes, fuel, v, tool, weapon, dictionaries,
-                fuelTable, connectTags, multipart, held);
-    }
-
-    public SboGameplay withTool(ToolData v) {
-        return new SboGameplay(gameProperties, recipes, smeltingRecipes, fuel, drops, v, weapon, dictionaries,
-                fuelTable, connectTags, multipart, held);
-    }
-
-    public SboGameplay withWeapon(WeaponData v) {
-        return new SboGameplay(gameProperties, recipes, smeltingRecipes, fuel, drops, tool, v, dictionaries,
-                fuelTable, connectTags, multipart, held);
-    }
-
-    /** Replaces the dictionaries this object belongs to (null/empty = none). */
-    public SboGameplay withDictionaries(List<String> v) {
-        return new SboGameplay(gameProperties, recipes, smeltingRecipes, fuel, drops, tool, weapon, v,
-                fuelTable, connectTags, multipart, held);
-    }
-
-    public SboGameplay withFuelTable(FuelTableData v) {
-        return new SboGameplay(gameProperties, recipes, smeltingRecipes, fuel, drops, tool, weapon, dictionaries,
-                v, connectTags, multipart, held);
-    }
-
-    /** Replaces the tags neighbours' multipart conditions can test this block for. */
-    public SboGameplay withConnectTags(List<String> v) {
-        return new SboGameplay(gameProperties, recipes, smeltingRecipes, fuel, drops, tool, weapon, dictionaries,
-                fuelTable, v, multipart, held);
-    }
-
-    /** Replaces the neighbour-driven shape (null/empty = none). */
-    public SboGameplay withMultipart(MultipartData v) {
-        return new SboGameplay(gameProperties, recipes, smeltingRecipes, fuel, drops, tool, weapon, dictionaries,
-                fuelTable, connectTags, v == null || v.parts().isEmpty() ? null : v, held);
-    }
-
-    /** Replaces how the object sits in a hand (null = the held kind's default grip). */
-    public SboGameplay withHeld(HeldData v) {
-        return new SboGameplay(gameProperties, recipes, smeltingRecipes, fuel, drops, tool, weapon, dictionaries,
-                fuelTable, connectTags, multipart, v);
+    /** The game data of {@code sbo}; {@link #NONE} when it has none. */
+    public static SboGameplay of(SBOParseResult sbo) {
+        return sbo == null ? NONE : sbo.gameData(SboGameplayCodec::decode, NONE);
     }
 
     /** True when this SBO overrides its held kind's default grip. */
@@ -729,18 +644,6 @@ public record SboGameplay(
                               String category, boolean placeable, String material, int requiredTier) {
             this(numericId, hardness, solid, breakable, atlasX, atlasY, flower, stackable, maxStackSize,
                     category, placeable, material, requiredTier, false);
-        }
-
-        /** Copy with the 1.9 mining fields replaced. */
-        public GameProperties withMining(String newMaterial, int newRequiredTier) {
-            return new GameProperties(numericId, hardness, solid, breakable, atlasX, atlasY,
-                    flower, stackable, maxStackSize, category, placeable, newMaterial, newRequiredTier, facing);
-        }
-
-        /** Copy with the facing flag replaced. */
-        public GameProperties withFacing(boolean newFacing) {
-            return new GameProperties(numericId, hardness, solid, breakable, atlasX, atlasY,
-                    flower, stackable, maxStackSize, category, placeable, material, requiredTier, newFacing);
         }
 
         /** Convenience: returns the category or "BLOCKS" if absent. */

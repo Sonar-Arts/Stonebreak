@@ -34,7 +34,7 @@ class StampVariantsSboFacingTest {
         int id = type.getId();
         List<String> states = new ArrayList<>(stamps.states(id));
         // Every state the SBO names, including one without a model of its own (the furnace's Unlit).
-        for (var st : sbo.manifest().states()) {
+        for (var st : sbo.states()) {
             if (!states.contains(st.name())) states.add(st.name());
         }
         assumeTrue(!states.isEmpty(), "the furnace has SBO states");

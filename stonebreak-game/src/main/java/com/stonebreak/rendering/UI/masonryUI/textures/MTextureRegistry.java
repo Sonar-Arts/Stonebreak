@@ -2,6 +2,7 @@ package com.stonebreak.rendering.UI.masonryUI.textures;
 
 import com.openmason.engine.ui.masonry.textures.MTexture;
 import com.openmason.engine.ui.masonry.textures.MTextureCache;
+import com.stonebreak.format.sbt.SBTFormat;
 
 /**
  * The textures the game draws itself: classpath SBTs and SBO item icons (documents' pictures are the
@@ -46,14 +47,14 @@ public final class MTextureRegistry {
      */
     public static MTexture get(String classpathResource) {
         return CACHE.get(classpathResource,
-                path -> MTexture.loadFromResource(path, MTextureRegistry.class::getResourceAsStream));
+                path -> MTexture.loadFromResource(path, MTextureRegistry.class::getResourceAsStream, SBTFormat.format()));
     }
 
     /** Hot reload: item textures are decoded again when they are next drawn. */
     public static void itemsReloaded() {
         for (var item : com.stonebreak.items.registry.ItemRegistry.getInstance().all()) {
             CACHE.release("sbo:" + item.objectId());
-            for (var state : item.sboData().manifest().states()) {
+            for (var state : item.sboData().states()) {
                 CACHE.release("sbo:" + item.objectId() + "#" + state.name());
             }
         }

@@ -1,30 +1,22 @@
 package com.stonebreak.rendering.models.entities;
 
+import com.openmason.engine.rig.RigClip;
+import com.openmason.engine.anim.AnimClipDocument;
 import com.openmason.engine.platform.window.DisplayBackend;
 import com.openmason.engine.platform.window.Window;
 import com.openmason.engine.platform.window.WindowSpec;
 import com.openmason.engine.entity.model.EntityAsset;
-import com.openmason.engine.entity.model.EntityFace;
 import com.openmason.engine.entity.model.EntityGeometry;
-import com.openmason.engine.entity.model.EntityPart;
-import com.openmason.engine.entity.model.MaterialImage;
-import com.openmason.engine.format.oma.AnimLayerMeta;
-import com.openmason.engine.format.oma.ParsedAnimClip;
-import com.openmason.engine.format.oma.ParsedMorphTrack;
-import com.openmason.engine.format.omo.MaskPlan;
 import com.openmason.engine.rendering.model.draw.ClipLayers;
 import com.openmason.engine.rendering.model.draw.ModelAppearance;
 import com.openmason.engine.rendering.model.draw.ModelPoseSolver;
 import com.openmason.engine.rig.CendaRig;
 import com.openmason.engine.rig.JointPalette;
-import com.openmason.engine.rig.RigModel;
-import com.openmason.engine.rig.RigMorphs;
 import com.stonebreak.mobs.sbe.AnimState;
 import com.stonebreak.player.appearance.CoveredSkin;
 import com.openmason.engine.rendering.shadow.ShadowCascade;
 import com.openmason.engine.voxel.terrain.ShadowPass;
 import org.joml.Matrix4f;
-import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.junit.jupiter.api.Test;
 import org.lwjgl.BufferUtils;
@@ -51,35 +43,28 @@ class SbeMorphMaskGlTest {
     private static final int SIZE = 64;
 
     private static EntityAsset asset() {
-        float h = 0.15f;
-        float[] v = {
-                -0.5f - h, -h, -2, -0.5f + h, -h, -2, -0.5f + h, h, -2, -0.5f - h, h, -2,
-                0.5f - h, -h, -2, 0.5f + h, -h, -2, 0.5f + h, h, -2, 0.5f - h, h, -2};
-        int[] idx = {0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7};
-        List<EntityPart> parts = List.of(
-                new EntityPart("m", "mover", null, new Vector3f(), new Vector3f(), new Vector3f(), new Vector3f(1),
-                        List.of(new EntityFace(0, 1, 0, 6))),
-                new EntityPart("r", "rider", null, new Vector3f(), new Vector3f(), new Vector3f(), new Vector3f(1),
-                        List.of(new EntityFace(1, 1, 6, 6))));
-        RigMorphs morphs = RigMorphs.create(8, List.of("slide"), null, new int[]{0, 4}, new int[]{4, 5, 6, 7},
-                new float[]{1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0}, null);
-        MaskPlan mask = MaskPlan.create(idx, 8, new int[]{0, 0, 1, 1}, List.of(CoveredSkin.groupFor("shirt")),
-                new int[]{0, 4}, new int[]{0, 1, 2, 3}, null);
-        int[] partOf = EntityGeometry.partJointOfVertex(parts, idx, v);
-        RigModel rig = RigModel.build(EntityGeometry.partSpecs(parts), List.of(), null, partOf, morphs);
-        MaterialImage white = new MaterialImage(1, 1, new byte[]{-1, -1, -1, -1});
-        EntityGeometry g = new EntityGeometry(v, new float[16], mask.indices(), parts, Map.of(1, white), -h,
-                List.of(), rig, null, mask);
-        ParsedAnimClip slide = new ParsedAnimClip("slide", 30f, 1f, false, List.of(), AnimLayerMeta.base(),
-                List.of(new ParsedMorphTrack("slide", List.of(ParsedMorphTrack.Key.linear(0f, 0f),
-                        ParsedMorphTrack.Key.linear(1f, 1f)))));
-        return new EntityAsset("test:morph_mask", Map.of(EntityAsset.DEFAULT_VARIANT, g), Map.of("slide", slide));
+        EntityGeometry g = ModelInCode.load("""
+                "mesh": {"vertices": [-0.65,-0.15,-2, -0.35,-0.15,-2, -0.35,0.15,-2, -0.65,0.15,-2,
+                                      0.35,-0.15,-2, 0.65,-0.15,-2, 0.65,0.15,-2, 0.35,0.15,-2],
+                         "indices": [0,1,2, 0,2,3, 4,5,6, 4,6,7], "triangleToFaceId": [0,0,1,1]},
+                "faceTextures": {"mappings": [{"faceId": 0, "materialId": 1}, {"faceId": 1, "materialId": 1}],
+                                 "materials": [{"materialId": 1, "name": "white", "baseColor": [1, 1, 1, 1]}]},
+                "parts": [{"id": "m", "name": "mover", "vertexStart": 0, "vertexCount": 4, "faceStart": 0, "faceCount": 1},
+                          {"id": "r", "name": "rider", "vertexStart": 4, "vertexCount": 4, "faceStart": 1, "faceCount": 1}],
+                "vertexGroups": [{"name": "%s", "parts": [{"partId": "m", "vertices": [[0,1], [1,1], [2,1], [3,1]]}]}],
+                "morphs": [{"name": "slide", "defaultWeight": 0, "min": 0, "max": 1,
+                            "parts": [{"partId": "r", "deltas": [[0,1,0,0], [1,1,0,0], [2,1,0,0], [3,1,0,0]]}]}]
+                """.formatted(CoveredSkin.groupFor("shirt")));
+        AnimClipDocument slide = ModelInCode.clip(false);
+        slide.setMorphTrack(new AnimClipDocument.Curve("slide", List.of(
+                AnimClipDocument.CurveKey.linear(0f, 0f), AnimClipDocument.CurveKey.linear(1f, 1f))));
+        return new EntityAsset("test:morph_mask", Map.of(EntityAsset.DEFAULT_VARIANT, g), Map.of("slide", RigClip.of(slide)));
     }
 
     @Test
     void theGameShadersMorphAndMask() {
         assumeTrue(Boolean.getBoolean("stonebreak.lighting.gl"), "opt in with -Dstonebreak.lighting.gl=true");
-        assumeTrue(CendaRig.isAvailable() && MaskPlan.isAvailable(), "native rig / masks unavailable");
+        assumeTrue(CendaRig.isAvailable(), "native rig unavailable");
         DisplayBackend.initialize();
         Window window = new Window(new WindowSpec("SBE morph test", 16, 16).forwardCompatible().hidden());
         window.create();

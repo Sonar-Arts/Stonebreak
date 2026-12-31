@@ -10,6 +10,7 @@ import com.openmason.engine.character.Retargeter;
 import com.openmason.engine.entity.model.EntityAsset;
 import com.openmason.engine.entity.model.EntityGeometry;
 import com.openmason.engine.rig.Rig;
+import com.openmason.engine.rig.RigClip;
 import com.stonebreak.mobs.entities.EntityType;
 import com.stonebreak.mobs.entities.ai.MobBehaviorState;
 import com.stonebreak.player.PlayerCharacter;
@@ -105,10 +106,10 @@ public final class MobAnimationSet {
         if (spec == null) throw new IllegalArgumentException(type + " declares no graph animation");
         this.asset = asset;
         EntityGeometry geometry = asset.geometryFor(EntityAsset.DEFAULT_VARIANT);
-        if (geometry == null || geometry.rig() == null) {
+        if (geometry == null) {
             throw new IllegalStateException(asset.objectId() + ": no rigged default geometry");
         }
-        this.rig = geometry.rig().rig();
+        this.rig = geometry.rig();
         this.character = characterOf(asset, rig);
         String graphPath = character.animGraph();
         if (graphPath == null || graphPath.isBlank()) {
@@ -142,12 +143,9 @@ public final class MobAnimationSet {
         this.slotClips = new AnimClipDocument[slots.size()];
         List<String> missing = new ArrayList<>();
         for (int i = 0; i < slots.size(); i++) {
-            byte[] bytes = source.clipBytesFor(slots.get(i));
-            if (bytes == null) {
-                missing.add(slots.get(i));
-                continue;
-            }
-            slotClips[i] = readClip(source, slots.get(i), bytes);
+            RigClip clip = source.clipFor(slots.get(i));
+            if (clip != null) slotClips[i] = clip.document();
+            else missing.add(slots.get(i));
         }
         if (!missing.isEmpty()) {
             LOG.debug("{}: graph {} slots without a clip in {} (rest pose where used): {}", asset.objectId(),
@@ -157,10 +155,8 @@ public final class MobAnimationSet {
         // Montages: the mob's own clips that do not loop, by the behaviour state that plays them.
         for (MobBehaviorState state : MobBehaviorState.values()) {
             String name = MobStateMapping.sbeState(type, state);
-            byte[] bytes = asset.clipBytesFor(name);
-            if (bytes == null) continue;
-            AnimClipDocument clip = readClip(asset, name, bytes);
-            if (!clip.header().loop()) montages.put(state, clip);
+            RigClip clip = asset.clipFor(name);
+            if (clip != null && !clip.loop()) montages.put(state, clip.document());
         }
 
         this.speed = graph.param(SPEED);
@@ -233,16 +229,8 @@ public final class MobAnimationSet {
 
     private static Rig rigOf(EntityAsset asset) {
         EntityGeometry g = asset.geometryFor(EntityAsset.DEFAULT_VARIANT);
-        if (g == null || g.rig() == null) throw new IllegalStateException(asset.objectId() + ": no rigged geometry");
-        return g.rig().rig();
-    }
-
-    private static AnimClipDocument readClip(EntityAsset asset, String name, byte[] bytes) {
-        try {
-            return AnimClipDocument.read(bytes);
-        } catch (IOException e) {
-            throw new IllegalStateException(asset.objectId() + ": clip '" + name + "' does not read", e);
-        }
+        if (g == null) throw new IllegalStateException(asset.objectId() + ": no rigged geometry");
+        return g.rig();
     }
 
     private static byte[] resource(String path) {

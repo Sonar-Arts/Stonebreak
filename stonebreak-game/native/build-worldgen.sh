@@ -85,18 +85,4 @@ if [[ ! -f "$LIB" ]]; then
   exit 0
 fi
 
-# The failure mode that silently disables the native generator: the ABI the sources export must
-# match the one WorldgenNatives expects, or the library is rejected at load time.
-HEADER="$HERE/include/stonebreak/worldgen.h"
-BINDING="$HERE/../src/main/java/com/stonebreak/world/generation/WorldgenNatives.java"
-if [[ -f "$HEADER" && -f "$BINDING" ]]; then
-  NATIVE_ABI="$(sed -n 's/^#define SBW_ABI_VERSION[[:space:]]\+\([0-9]\+\).*/\1/p' "$HEADER" | head -1)"
-  JAVA_ABI="$(sed -n 's/.*EXPECTED_ABI[[:space:]]*=[[:space:]]*\([0-9]\+\).*/\1/p' "$BINDING" | head -1)"
-  if [[ -n "$NATIVE_ABI" && -n "$JAVA_ABI" && "$NATIVE_ABI" != "$JAVA_ABI" ]]; then
-    warn "ABI mismatch: worldgen.h exports $NATIVE_ABI but WorldgenNatives.EXPECTED_ABI is $JAVA_ABI."
-    warn "WorldgenNatives will REJECT the library; worm carving and chunk generation fall back to Java."
-    exit 0
-  fi
-fi
-
 echo "[worldgen] natives ready: $LIB"

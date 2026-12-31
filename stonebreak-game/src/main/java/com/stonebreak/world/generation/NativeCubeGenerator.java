@@ -2,25 +2,23 @@ package com.stonebreak.world.generation;
 
 import com.openmason.engine.cenda.NativeLibraryLocator;
 import com.stonebreak.blocks.BlockType;
+import com.stonebreak.world.generation.abi.WorldgenAbi;
+import com.stonebreak.world.generation.abi.WorldgenAbi.sbw_column_info;
+import com.stonebreak.world.generation.abi.WorldgenAbi.sbw_column_profile;
+import com.stonebreak.world.generation.abi.WorldgenAbi.sbw_gen_config;
+import com.stonebreak.world.generation.abi.WorldgenLibraries;
 
 import java.lang.foreign.Arena;
-import java.lang.foreign.FunctionDescriptor;
-import java.lang.foreign.Linker;
 import java.lang.foreign.MemorySegment;
-import java.lang.foreign.SymbolLookup;
 import java.lang.foreign.ValueLayout;
-import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.MethodType;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.function.ToIntFunction;
 
 /**
- * Thin FFM binding to the native cube generator ({@code libstonebreak_worldgen}, SBW ABI 6 (#446; 4 = profile carve codes; 5 = surface channels;
- * 6 = wild blueberry bushes)): the
- * whole Stonebreak world generator behind Open Mason's {@code cv_generator}. Layouts and semantics per
- * {@code stonebreak-game/native/include/stonebreak/worldgen.h}.
+ * The native cube generator ({@code libstonebreak_worldgen}, #446): the whole Stonebreak world generator behind Open
+ * Mason's {@code cv_generator}. Calls and layouts are generated ({@link WorldgenAbi}) from
+ * {@code stonebreak-game/native/include/stonebreak/worldgen.h}, which documents them.
  *
  * <p>{@link #generator()} is the {@code const cv_generator*} the engine's voxel streamer takes
  * ({@code cv_stream_desc.generator}); the engine calls it on its own workers, nothing crosses back into
@@ -32,58 +30,52 @@ import java.util.function.ToIntFunction;
  */
 public final class NativeCubeGenerator implements AutoCloseable {
 
-    /** SBW ABI this binding speaks (7: The Shade, {@link #FLAG_SHADE}; 6: wild blueberry bushes). */
-    public static final int EXPECTED_ABI = 7;
     /** Water level of a dry column. */
-    public static final int NO_WATER = Integer.MIN_VALUE;
-    public static final int FLAG_PEAK_DAMP = 0x1, FLAG_DEEP_LAYERS = 0x2, FLAG_FEATURES = 0x4;
+    public static final int NO_WATER = WorldgenAbi.SBW_NO_WATER;
+    public static final int FLAG_PEAK_DAMP = WorldgenAbi.SBW_FLAG_PEAK_DAMP, FLAG_DEEP_LAYERS = WorldgenAbi.SBW_FLAG_DEEP_LAYERS,
+        FLAG_FEATURES = WorldgenAbi.SBW_FLAG_FEATURES;
     /**
      * The Shade (SBW ABI 7, Project-Heracles): Standard's selector picks it for dry temperate land; Shade columns
      * (also profile-kind ones the column source marks Shade) lay dry grass and grow dry oaks. Set per world by
      * {@link WorldFeatureVersion#shade()} (V5+), so saved worlds never grow Shade beside their explored terrain.
      */
-    public static final int FLAG_SHADE = 0x200;
+    public static final int FLAG_SHADE = WorldgenAbi.SBW_FLAG_SHADE;
     /** PROFILE kind: ravines and sinkholes follow the profiles' carve codes (SBW ABI 4), not the hash. */
-    public static final int FLAG_PROFILE_CARVE = 0x8;
+    public static final int FLAG_PROFILE_CARVE = WorldgenAbi.SBW_FLAG_PROFILE_CARVE;
     /**
      * PROFILE kind: the ocean floor's surface block follows depth, slope and shelter (sand shallows, gravel on swept or
      * steep floors, clay in deep or sheltered water, rock on cliffed coasts) instead of ~97 % sand (2026-11-19; set for
      * height-curve v2 DaedalusTGM-Exp worlds, so saved v1 worlds keep their sea bed).
      */
-    public static final int FLAG_SEA_FLOOR = 0x10;
+    public static final int FLAG_SEA_FLOOR = WorldgenAbi.SBW_FLAG_SEA_FLOOR;
     /**
      * PROFILE kind: population places boulders - pebbles to glacial erratics, boulder fields, scree aprons - with shapes
      * from the procedural source and the rock bank {@link Config#rockBank} (2026-11-19; set per world by
      * {@link WorldFeatureVersion}, so saved worlds never grow boulders beside terrain generated without them).
      */
-    public static final int FLAG_BOULDERS = 0x20;
+    public static final int FLAG_BOULDERS = WorldgenAbi.SBW_FLAG_BOULDERS;
     /**
      * PROFILE kind: dry land's surface block follows the terrain model's surface-detail channels (rock exposure, scree,
      * roughness; 1 m lidar-trained, agent L 2026-11-19): bare rock, talus gravel / cobble, broken ground. A no-op where
      * a tile carries no such channel (models without {@code surface.pt}); set per world by {@link WorldFeatureVersion}
      * (V2+), so saved worlds never change surface materials at their explored edge.
      */
-    public static final int FLAG_LAND_SURFACE = 0x40;
+    public static final int FLAG_LAND_SURFACE = WorldgenAbi.SBW_FLAG_LAND_SURFACE;
     /**
      * PROFILE kind: trees (density, size, clearings) and ground vegetation (bushes, grass, flowers, bare and wet-meadow
      * patches) follow the terrain model's vegetation channels (SBW ABI 5 surface slots 0..7; agent V 2026-11-19). A
      * no-op where a tile carries no such channel (models without {@code veg.pt}); set per world by
      * {@link WorldFeatureVersion} (V3+), so saved worlds never change vegetation at their explored edge.
      */
-    public static final int FLAG_VEGETATION = 0x80;
+    public static final int FLAG_VEGETATION = WorldgenAbi.SBW_FLAG_VEGETATION;
     /**
      * With {@link #FLAG_VEGETATION}: open the land up - big meadow patches by biome on wooded land, a steeper cover-to-density curve - so
      * temperate land is not ~90 % closed forest (2026-11-20); set per world by {@link WorldFeatureVersion} (V4+).
      */
-    public static final int FLAG_VEG_OPEN_LAND = 0x100;
-    public static final int SAMPLE_CARVED = 1;
-    private static final int CONFIG_SIZE = 376;
-    private static final int PROFILE_SIZE = 36864;
-    /** Offset of {@code sbw_column_profile.surface[16][1024]} (SBW ABI 5). */
-    private static final int PROFILE_SURFACE_OFFSET = 20480;
+    public static final int FLAG_VEG_OPEN_LAND = WorldgenAbi.SBW_FLAG_VEG_OPEN_LAND;
+    public static final int SAMPLE_CARVED = WorldgenAbi.SBW_SAMPLE_CARVED;
     /** Surface channel slots per column profile ({@code SBW_SURFACE_SLOTS}). */
-    public static final int SURFACE_SLOTS = 16;
-    private static final int COLUMN_INFO_SIZE = 40;
+    public static final int SURFACE_SLOTS = WorldgenAbi.SBW_SURFACE_SLOTS;
 
     /** Generator kinds (worldgen.h SBW_KIND_*). */
     public enum Kind { STANDARD, PROFILE }
@@ -317,103 +309,39 @@ public final class NativeCubeGenerator implements AutoCloseable {
     }
 
     /* ------------------------------------------------------------------------------ library */
-    private static final NativeLibraryLocator.Spec LIBRARY = new NativeLibraryLocator.Spec(
-        "stonebreak_worldgen", "stonebreak.worldgen.path", "STONEBREAK_WORLDGEN_PATH",
-        List.of(
-            "stonebreak-game/native/build/release/",
-            "stonebreak-game/native/build/debug/",
-            "native/build/release/",
-            "native/build/debug/",
-            "../stonebreak-game/native/build/release/",
-            "../stonebreak-game/native/build/debug/"),
-        resource -> NativeCubeGenerator.class.getResourceAsStream("/" + resource));
+    private static final Path LIBRARY_PATH = NativeLibraryLocator.locate(WorldgenLibraries.WORLDGEN);
+    private static final String UNAVAILABLE_REASON = whyUnavailable();
+    /** Added within ABI 7 (2026-12-02, terrain mapper): without it the mapper's Standard modes are blank. */
+    private static final boolean HAS_PREVIEW_COLUMN = UNAVAILABLE_REASON == null && WorldgenAbi.API.has("sbw_preview_column");
 
-    private static final Linker LINKER = Linker.nativeLinker();
-    private static final boolean AVAILABLE;
-    private static final String UNAVAILABLE_REASON;
-    private static final Path LIBRARY_PATH;
-    private static MethodHandle CONFIG_DEFAULTS, CREATE, DESTROY, LAST_ERROR, SAMPLE_COLUMNS,
-        LOD_COARSE, LOD_DISTANCE, QUERY_COLUMN, COLUMN_SURFACE,
-        REGISTER_ROCK_BANK, STANDARD_SHAPE_MAX, PREVIEW_COLUMN;
-
-    static {
-        boolean ok = false;
-        String reason = null;
-        Path path = null;
-        try {
-            path = NativeLibraryLocator.locate(LIBRARY);
-            if (path == null) {
-                reason = "libstonebreak_worldgen not found";
-            } else {
-                SymbolLookup lookup = SymbolLookup.libraryLookup(path, Arena.global());
-                MethodHandle abi = down(lookup, "sbw_abi_version", FunctionDescriptor.of(ValueLayout.JAVA_INT));
-                int version = (int) abi.invokeExact();
-                if (version != EXPECTED_ABI) {
-                    reason = "SBW ABI " + version + " (expected " + EXPECTED_ABI + ") at " + path;
-                } else {
-                    MethodHandle size = down(lookup, "sbw_config_size", FunctionDescriptor.of(ValueLayout.JAVA_INT));
-                    int configSize = (int) size.invokeExact();
-                    if (configSize != CONFIG_SIZE) {
-                        reason = "sbw_gen_config is " + configSize + " bytes (expected " + CONFIG_SIZE + ")";
-                    } else {
-                        bind(lookup);
-                        ok = true;
-                    }
-                }
+    private static String whyUnavailable() {
+        if (LIBRARY_PATH == null) {
+            return "libstonebreak_worldgen not found";
+        }
+        if (!WorldgenAbi.API.available()) {
+            return WorldgenAbi.API.failure();
+        }
+        int configSize = WorldgenAbi.sbw_config_size();
+        if (configSize != sbw_gen_config.BYTES) {
+            return "sbw_gen_config is " + configSize + " bytes (expected " + sbw_gen_config.BYTES + ")";
+        }
+        // Added within ABI 7 as well: a library built before them has the version, but not these.
+        for (String name : List.of("sbw_lod_coarse", "sbw_lod_distance")) {
+            if (!WorldgenAbi.API.has(name)) {
+                return "failed to load: missing native symbol " + name + " at " + LIBRARY_PATH;
             }
-        } catch (Throwable t) {
-            reason = "failed to load: " + t;
         }
-        AVAILABLE = ok;
-        UNAVAILABLE_REASON = reason;
-        LIBRARY_PATH = path;
+        return null;
     }
 
-    private static MethodHandle down(SymbolLookup lookup, String name, FunctionDescriptor fd) {
-        return LINKER.downcallHandle(lookup.find(name)
-            .orElseThrow(() -> new IllegalStateException("missing native symbol " + name)), fd);
-    }
-
-    private static void bind(SymbolLookup l) {
-        ValueLayout A = ValueLayout.ADDRESS, I = ValueLayout.JAVA_INT, J = ValueLayout.JAVA_LONG;
-        CONFIG_DEFAULTS = down(l, "sbw_config_defaults", FunctionDescriptor.ofVoid(A));
-        CREATE = down(l, "sbw_cv_generator_create", FunctionDescriptor.of(A, A));
-        DESTROY = down(l, "sbw_cv_generator_destroy", FunctionDescriptor.ofVoid(A));
-        LAST_ERROR = down(l, "sbw_last_error", FunctionDescriptor.of(A));
-        COLUMN_SURFACE = down(l, "sbw_column_surface", FunctionDescriptor.of(I, A, J, J, A, A));
-        SAMPLE_COLUMNS = down(l, "sbw_sample_columns", FunctionDescriptor.of(I, A, J, J, I, I, I, A, A, A, A));
-        LOD_COARSE = down(l, "sbw_lod_coarse", FunctionDescriptor.of(I, A, I, A));
-        LOD_DISTANCE = down(l, "sbw_lod_distance", FunctionDescriptor.of(I));
-        // Added within ABI 4/5 (2026-11-19, boulders): optional, so an older library still loads (no rock banks).
-        REGISTER_ROCK_BANK = l.find("sbw_register_rock_bank")
-            .map(s -> LINKER.downcallHandle(s, FunctionDescriptor.of(I, I, A, J)))
-            .orElse(null);
-        // Added within ABI 5 (2026-11-19, Standard shape 2): optional; a library without it knows only shape 1.
-        STANDARD_SHAPE_MAX = l.find("sbw_standard_shape_max")
-            .map(s -> LINKER.downcallHandle(s, FunctionDescriptor.of(I)))
-            .orElse(null);
-        QUERY_COLUMN = down(l, "sbw_query_column", FunctionDescriptor.of(I, A, J, J, A));
-        // Added within ABI 7 (2026-12-02, terrain mapper): optional; without it the mapper's Standard modes are blank.
-        PREVIEW_COLUMN = l.find("sbw_preview_column")
-            .map(s -> LINKER.downcallHandle(s, FunctionDescriptor.of(I, A, J, J, I, A, A)))
-            .orElse(null);
-    }
-
-    /** The highest Standard shape the loaded library generates (1 for a library older than shape 2). */
+    /** The highest Standard shape the loaded library generates (1 without a library). */
     public static int standardShapeMax() {
-        if (!AVAILABLE || STANDARD_SHAPE_MAX == null) {
-            return 1;
-        }
-        try {
-            return (int) STANDARD_SHAPE_MAX.invokeExact();
-        } catch (Throwable t) {
-            return 1;
-        }
+        return isAvailable() ? WorldgenAbi.sbw_standard_shape_max() : 1;
     }
 
     /** True when the library loaded and passed its ABI handshake. */
     public static boolean isAvailable() {
-        return AVAILABLE;
+        return UNAVAILABLE_REASON == null;
     }
 
     /** Why {@link #isAvailable()} is false (null when it is true). */
@@ -434,9 +362,6 @@ public final class NativeCubeGenerator implements AutoCloseable {
         if (id == 0 || REGISTERED_BANKS.contains(id)) {
             return;
         }
-        if (REGISTER_ROCK_BANK == null) {
-            throw new IllegalStateException("libstonebreak_worldgen has no sbw_register_rock_bank (rebuild the natives)");
-        }
         String resource = "/worldgen/rocks/rock_bank_v" + id + ".sbrb";
         byte[] data;
         try (java.io.InputStream in = NativeCubeGenerator.class.getResourceAsStream(resource)) {
@@ -449,14 +374,10 @@ public final class NativeCubeGenerator implements AutoCloseable {
         }
         try (Arena a = Arena.ofConfined()) {
             MemorySegment seg = a.allocateFrom(ValueLayout.JAVA_BYTE, data);
-            int r = (int) REGISTER_ROCK_BANK.invokeExact(id, seg, (long) data.length);
+            int r = WorldgenAbi.sbw_register_rock_bank(id, seg, data.length);
             if (r != 0) {
                 throw new IllegalStateException("rock bank " + resource + " refused: " + lastError());
             }
-        } catch (IllegalStateException e) {
-            throw e;
-        } catch (Throwable t) {
-            throw new IllegalStateException(t);
         }
         REGISTERED_BANKS.add(id);
     }
@@ -482,51 +403,46 @@ public final class NativeCubeGenerator implements AutoCloseable {
     private boolean closed;
 
     private NativeCubeGenerator(Config config) {
-        if (!AVAILABLE) {
+        if (!isAvailable()) {
             throw new IllegalStateException("native cube generator unavailable: " + UNAVAILABLE_REASON);
         }
         this.profiles = config.profiles;
-        MemorySegment cfg = arena.allocate(CONFIG_SIZE, 8);
-        try {
-            CONFIG_DEFAULTS.invokeExact(cfg);
-        } catch (Throwable t) {
-            throw new IllegalStateException(t);
-        }
-        cfg.set(ValueLayout.JAVA_INT, 4, config.kind.ordinal());
-        cfg.set(ValueLayout.JAVA_LONG, 8, config.seed);
-        cfg.set(ValueLayout.JAVA_LONG, 16, config.minY);
-        cfg.set(ValueLayout.JAVA_LONG, 24, config.maxY);
-        cfg.set(ValueLayout.JAVA_INT, 32, config.seaLevel);
-        cfg.set(ValueLayout.JAVA_INT, 36, config.flags);
-        cfg.set(ValueLayout.JAVA_DOUBLE, 40, config.scale.horizontalMetresPerBlock());
+        MemorySegment cfg = sbw_gen_config.allocate(arena);
+        WorldgenAbi.sbw_config_defaults(cfg);
+        sbw_gen_config.set_kind(cfg, config.kind.ordinal());
+        sbw_gen_config.set_seed(cfg, config.seed);
+        sbw_gen_config.set_min_y(cfg, config.minY);
+        sbw_gen_config.set_max_y(cfg, config.maxY);
+        sbw_gen_config.set_sea_level(cfg, config.seaLevel);
+        sbw_gen_config.set_flags(cfg, config.flags);
+        sbw_gen_config.set_horizontal_m_per_block(cfg, config.scale.horizontalMetresPerBlock());
         double[] rates = config.curveRates != null ? config.curveRates.clone() : config.scale.curveRates();
         double[] knots = config.curveKnots != null ? config.curveKnots.clone() : config.scale.curveKnots();
-        for (int i = 0; i < 4; i++) cfg.set(ValueLayout.JAVA_DOUBLE, 48 + 8L * i, rates[i]);
-        for (int i = 0; i < 5; i++) cfg.set(ValueLayout.JAVA_DOUBLE, 80 + 8L * i, knots[i]);
+        for (int i = 0; i < 4; i++) sbw_gen_config.set_curve_rates(cfg, i, rates[i]);
+        for (int i = 0; i < 5; i++) sbw_gen_config.set_curve_knots(cfg, i, knots[i]);
         if (config.blockFlags.length > 0) {
-            MemorySegment flags = arena.allocateFrom(ValueLayout.JAVA_SHORT, config.blockFlags);
-            cfg.set(ValueLayout.ADDRESS, 120, flags);
-            cfg.set(ValueLayout.JAVA_INT, 128, config.blockFlags.length);
+            sbw_gen_config.set_block_flags(cfg, arena.allocateFrom(ValueLayout.JAVA_SHORT, config.blockFlags));
+            sbw_gen_config.set_block_flags_count(cfg, config.blockFlags.length);
         }
-        cfg.set(ValueLayout.JAVA_INT, 132, config.waterLayer);
-        cfg.set(ValueLayout.JAVA_INT, 136, config.stateLayer);
-        cfg.set(ValueLayout.JAVA_INT, 140, config.snowLayer);
+        sbw_gen_config.set_water_layer(cfg, config.waterLayer);
+        sbw_gen_config.set_state_layer(cfg, config.stateLayer);
+        sbw_gen_config.set_snow_layer(cfg, config.snowLayer);
         if (config.kind == Kind.PROFILE) {
             if (config.profiles == null) {
                 throw new IllegalArgumentException("PROFILE kind needs Config.profiles");
             }
-            cfg.set(ValueLayout.ADDRESS, 144, profileUpcall());
+            sbw_gen_config.set_column_fn(cfg, WorldgenAbi.sbw_column_fn.pointer(this::fillProfile, arena));
         }
-        cfg.set(ValueLayout.JAVA_INT, 160, config.cacheColumns);
-        cfg.set(ValueLayout.JAVA_SHORT, 164, config.waterSourceValue);
-        copyShorts(cfg, 168, config.waterRiverValues, 8);
-        copyShorts(cfg, 184, config.stalagmiteStates, 24);
-        copyShorts(cfg, 232, config.stalagmitePartStates, 2);
-        copyShorts(cfg, 240, config.blockIds, Math.min(config.blockIds.length, 64));
-        copyShorts(cfg, 368, config.blueberryStates, 4);
+        sbw_gen_config.set_cache_columns(cfg, config.cacheColumns);
+        sbw_gen_config.set_water_source_value(cfg, (char) config.waterSourceValue);
+        copyShorts(cfg, sbw_gen_config.water_river_values, config.waterRiverValues, 8);
+        copyShorts(cfg, sbw_gen_config.stalagmite_states, config.stalagmiteStates, 24);
+        copyShorts(cfg, sbw_gen_config.stalagmite_part_states, config.stalagmitePartStates, 2);
+        copyShorts(cfg, sbw_gen_config.block_ids, config.blockIds, WorldgenAbi.SBW_BLOCK_CAP);
+        copyShorts(cfg, sbw_gen_config.blueberry_states, config.blueberryStates, 4);
         if ((config.flags & FLAG_BOULDERS) != 0 && config.rockBank != 0) {
             ensureRockBank(config.rockBank);
-            cfg.set(ValueLayout.JAVA_SHORT, 236, (short) config.rockBank);
+            sbw_gen_config.set_rock_bank(cfg, (char) config.rockBank);
         }
         if (config.kind == Kind.STANDARD && config.standardShape > 1) {
             // A library older than the shape would ignore the field and silently build shape 1 terrain into a shape-2
@@ -537,14 +453,9 @@ public final class NativeCubeGenerator implements AutoCloseable {
                     + " up to " + standardShapeMax() + ", the world needs " + config.standardShape
                     + " (rebuild stonebreak-game/native)");
             }
-            cfg.set(ValueLayout.JAVA_SHORT, 238, (short) config.standardShape);
+            sbw_gen_config.set_standard_shape(cfg, (char) config.standardShape);
         }
-        MemorySegment created;
-        try {
-            created = (MemorySegment) CREATE.invokeExact(cfg);
-        } catch (Throwable t) {
-            throw new IllegalStateException(t);
-        }
+        MemorySegment created = WorldgenAbi.sbw_cv_generator_create(cfg);
         if (created.address() == 0L) {
             arena.close();
             throw new IllegalArgumentException("sbw_cv_generator_create failed: " + lastError());
@@ -558,21 +469,7 @@ public final class NativeCubeGenerator implements AutoCloseable {
     }
 
     private static void copyShorts(MemorySegment seg, long offset, short[] values, int count) {
-        for (int i = 0; i < count && i < values.length; i++) {
-            seg.set(ValueLayout.JAVA_SHORT, offset + 2L * i, values[i]);
-        }
-    }
-
-    private MemorySegment profileUpcall() {
-        try {
-            MethodHandle target = MethodHandles.lookup().findVirtual(NativeCubeGenerator.class, "fillProfile",
-                    MethodType.methodType(int.class, MemorySegment.class, long.class, long.class, MemorySegment.class))
-                .bindTo(this);
-            return LINKER.upcallStub(target, FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS,
-                ValueLayout.JAVA_LONG, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS), arena);
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException(e);
-        }
+        MemorySegment.copy(values, 0, seg, ValueLayout.JAVA_SHORT, offset, Math.min(count, values.length));
     }
 
     /**
@@ -603,7 +500,6 @@ public final class NativeCubeGenerator implements AutoCloseable {
     private static final ThreadLocal<ProfileScratch> PROFILE_SCRATCH = ThreadLocal.withInitial(ProfileScratch::new);
 
     /** The upcall: never lets an exception unwind into native code. */
-    @SuppressWarnings("unused")
     private int fillProfile(MemorySegment user, long cx, long cz, MemorySegment out) {
         if (isClosing()) {
             return 0;   // closing: fail fast so the calls in flight (and the prefetch helpers) wind down
@@ -619,15 +515,15 @@ public final class NativeCubeGenerator implements AutoCloseable {
             if (!profiles.fill(cx, cz, height, water, floor, roof, biome, flow, carve, surface)) {
                 return 0;
             }
-            MemorySegment p = out.reinterpret(PROFILE_SIZE);
-            MemorySegment.copy(height, 0, p, ValueLayout.JAVA_INT, 0, 1024);
-            MemorySegment.copy(water, 0, p, ValueLayout.JAVA_INT, 4096, 1024);
-            MemorySegment.copy(floor, 0, p, ValueLayout.JAVA_INT, 8192, 1024);
-            MemorySegment.copy(roof, 0, p, ValueLayout.JAVA_INT, 12288, 1024);
-            MemorySegment.copy(biome, 0, p, ValueLayout.JAVA_BYTE, 16384, 1024);
-            MemorySegment.copy(flow, 0, p, ValueLayout.JAVA_BYTE, 17408, 1024);
-            MemorySegment.copy(carve, 0, p, ValueLayout.JAVA_SHORT, 18432, 1024);
-            MemorySegment.copy(surface, 0, p, ValueLayout.JAVA_BYTE, PROFILE_SURFACE_OFFSET, SURFACE_SLOTS * 1024);
+            MemorySegment p = out.reinterpret(sbw_column_profile.BYTES);
+            MemorySegment.copy(height, 0, p, ValueLayout.JAVA_INT, sbw_column_profile.height, 1024);
+            MemorySegment.copy(water, 0, p, ValueLayout.JAVA_INT, sbw_column_profile.water, 1024);
+            MemorySegment.copy(floor, 0, p, ValueLayout.JAVA_INT, sbw_column_profile.river_floor, 1024);
+            MemorySegment.copy(roof, 0, p, ValueLayout.JAVA_INT, sbw_column_profile.river_roof, 1024);
+            MemorySegment.copy(biome, 0, p, ValueLayout.JAVA_BYTE, sbw_column_profile.biome, 1024);
+            MemorySegment.copy(flow, 0, p, ValueLayout.JAVA_BYTE, sbw_column_profile.river_flow, 1024);
+            MemorySegment.copy(carve, 0, p, ValueLayout.JAVA_SHORT, sbw_column_profile.carve, 1024);
+            MemorySegment.copy(surface, 0, p, ValueLayout.JAVA_BYTE, sbw_column_profile.surface, SURFACE_SLOTS * 1024);
             return 1;
         } catch (Throwable t) {
             return 0;
@@ -644,8 +540,7 @@ public final class NativeCubeGenerator implements AutoCloseable {
 
     public static String lastError() {
         try {
-            MemorySegment s = (MemorySegment) LAST_ERROR.invokeExact();
-            return s.reinterpret(4096).getString(0);
+            return WorldgenAbi.sbw_last_error().reinterpret(4096).getString(0);
         } catch (Throwable t) {
             return String.valueOf(t);
         }
@@ -656,13 +551,11 @@ public final class NativeCubeGenerator implements AutoCloseable {
         enter();
         try (Arena a = Arena.ofConfined()) {
             MemorySegment s = a.allocate(ValueLayout.JAVA_LONG, 1024), t = a.allocate(ValueLayout.JAVA_LONG, 1024);
-            int r = (int) COLUMN_SURFACE.invokeExact(generator, cx, cz, s, t);
+            int r = WorldgenAbi.sbw_column_surface(generator, cx, cz, s, t);
             if (r != 1) return false;
             MemorySegment.copy(s, ValueLayout.JAVA_LONG, 0, sky, 0, 1024);
             MemorySegment.copy(t, ValueLayout.JAVA_LONG, 0, top, 0, 1024);
             return true;
-        } catch (Throwable t) {
-            throw new IllegalStateException(t);
         } finally {
             exit();
         }
@@ -682,17 +575,13 @@ public final class NativeCubeGenerator implements AutoCloseable {
             MemorySegment w = outWater == null ? MemorySegment.NULL : a.allocate(ValueLayout.JAVA_INT, n);
             MemorySegment s = outSurface == null ? MemorySegment.NULL : a.allocate(ValueLayout.JAVA_SHORT, n);
             MemorySegment t = outTrees == null ? MemorySegment.NULL : a.allocate(ValueLayout.JAVA_INT, n);
-            int r = (int) SAMPLE_COLUMNS.invokeExact(generator, x0, z0, count, stride, carved ? SAMPLE_CARVED : 0,
+            int r = WorldgenAbi.sbw_sample_columns(generator, x0, z0, count, stride, carved ? SAMPLE_CARVED : 0,
                 h, w, s, t);
             check(r, "sbw_sample_columns");
             MemorySegment.copy(h, ValueLayout.JAVA_INT, 0, outHeights, 0, n);
             if (outWater != null) MemorySegment.copy(w, ValueLayout.JAVA_INT, 0, outWater, 0, n);
             if (outSurface != null) MemorySegment.copy(s, ValueLayout.JAVA_SHORT, 0, outSurface, 0, n);
             if (outTrees != null) MemorySegment.copy(t, ValueLayout.JAVA_INT, 0, outTrees, 0, n);
-        } catch (RuntimeException e) {
-            throw e;
-        } catch (Throwable t) {
-            throw new IllegalStateException(t);
         } finally {
             exit();
         }
@@ -703,11 +592,7 @@ public final class NativeCubeGenerator implements AutoCloseable {
      * ({@code cv_generator.lod_surface}), or -1 when none is.
      */
     public static int lodDistance() {
-        try {
-            return (int) LOD_DISTANCE.invokeExact();
-        } catch (Throwable t) {
-            throw new IllegalStateException(t);
-        }
+        return WorldgenAbi.sbw_lod_distance();
     }
 
     /**
@@ -717,23 +602,22 @@ public final class NativeCubeGenerator implements AutoCloseable {
     public void lodCoarse(int minCell, NativeCubeGenerator coarse) {
         enter();
         try {
-            check((int) LOD_COARSE.invokeExact(generator, minCell, coarse.generator()), "sbw_lod_coarse");
-        } catch (RuntimeException e) {
-            throw e;
-        } catch (Throwable t) {
-            throw new IllegalStateException(t);
+            check(WorldgenAbi.sbw_lod_coarse(generator, minCell, coarse.generator()), "sbw_lod_coarse");
         } finally {
             exit();
         }
     }
 
     /** Shape fields {@link #previewColumn} reports, in order (native {@code SBW_PREVIEW_*}). */
-    public static final int PREVIEW_ELEVATION = 0, PREVIEW_CONTINENT = 1, PREVIEW_LAND = 2, PREVIEW_RANGES = 3,
-        PREVIEW_HILLINESS = 4, PREVIEW_RUGGEDNESS = 5, PREVIEW_TEMPERATURE = 6, PREVIEW_MOISTURE = 7, PREVIEW_FIELDS = 8;
+    public static final int PREVIEW_ELEVATION = WorldgenAbi.SBW_PREVIEW_ELEVATION, PREVIEW_CONTINENT = WorldgenAbi.SBW_PREVIEW_CONTINENT,
+        PREVIEW_LAND = WorldgenAbi.SBW_PREVIEW_LAND, PREVIEW_RANGES = WorldgenAbi.SBW_PREVIEW_RANGES,
+        PREVIEW_HILLINESS = WorldgenAbi.SBW_PREVIEW_HILLINESS, PREVIEW_RUGGEDNESS = WorldgenAbi.SBW_PREVIEW_RUGGEDNESS,
+        PREVIEW_TEMPERATURE = WorldgenAbi.SBW_PREVIEW_TEMPERATURE, PREVIEW_MOISTURE = WorldgenAbi.SBW_PREVIEW_MOISTURE,
+        PREVIEW_FIELDS = WorldgenAbi.SBW_PREVIEW_FIELDS;
 
     /** True when the library has {@code sbw_preview_column} (the terrain mapper's Standard modes). */
     public static boolean hasPreviewColumn() {
-        return AVAILABLE && PREVIEW_COLUMN != null;
+        return HAS_PREVIEW_COLUMN;
     }
 
     /**
@@ -745,21 +629,17 @@ public final class NativeCubeGenerator implements AutoCloseable {
      * output may be null. Requires {@link #hasPreviewColumn()}.
      */
     public void previewColumn(long x, long z, boolean hydro, int[] outInts, float[] outFields) {
-        if (PREVIEW_COLUMN == null) {
+        if (!HAS_PREVIEW_COLUMN) {
             throw new IllegalStateException("sbw_preview_column is missing: rebuild stonebreak-game/native");
         }
         enter();
         try (Arena a = Arena.ofConfined()) {
             MemorySegment i = outInts == null ? MemorySegment.NULL : a.allocate(ValueLayout.JAVA_INT, 4);
             MemorySegment f = outFields == null ? MemorySegment.NULL : a.allocate(ValueLayout.JAVA_FLOAT, PREVIEW_FIELDS);
-            int r = (int) PREVIEW_COLUMN.invokeExact(generator, x, z, hydro ? 1 : 0, i, f);
+            int r = WorldgenAbi.sbw_preview_column(generator, x, z, hydro ? 1 : 0, i, f);
             check(r, "sbw_preview_column");
             if (outInts != null) MemorySegment.copy(i, ValueLayout.JAVA_INT, 0, outInts, 0, 4);
             if (outFields != null) MemorySegment.copy(f, ValueLayout.JAVA_FLOAT, 0, outFields, 0, PREVIEW_FIELDS);
-        } catch (RuntimeException e) {
-            throw e;
-        } catch (Throwable t) {
-            throw new IllegalStateException(t);
         } finally {
             exit();
         }
@@ -768,17 +648,13 @@ public final class NativeCubeGenerator implements AutoCloseable {
     public ColumnInfo queryColumn(long x, long z) {
         enter();
         try (Arena a = Arena.ofConfined()) {
-            MemorySegment o = a.allocate(COLUMN_INFO_SIZE, 8);
-            int r = (int) QUERY_COLUMN.invokeExact(generator, x, z, o);
+            MemorySegment o = sbw_column_info.allocate(a);
+            int r = WorldgenAbi.sbw_query_column(generator, x, z, o);
             check(r, "sbw_query_column");
-            return new ColumnInfo(o.get(ValueLayout.JAVA_INT, 0), o.get(ValueLayout.JAVA_INT, 4),
-                o.get(ValueLayout.JAVA_INT, 8), o.get(ValueLayout.JAVA_INT, 12), o.get(ValueLayout.JAVA_INT, 16),
-                o.get(ValueLayout.JAVA_INT, 20), o.get(ValueLayout.JAVA_INT, 24), o.get(ValueLayout.JAVA_INT, 28),
-                o.get(ValueLayout.JAVA_FLOAT, 32), o.get(ValueLayout.JAVA_FLOAT, 36));
-        } catch (RuntimeException e) {
-            throw e;
-        } catch (Throwable t) {
-            throw new IllegalStateException(t);
+            return new ColumnInfo(sbw_column_info.get_height(o), sbw_column_info.get_carved_height(o),
+                sbw_column_info.get_water_level(o), sbw_column_info.get_biome(o), sbw_column_info.get_surface_block(o),
+                sbw_column_info.get_pool_depth(o), sbw_column_info.get_tree(o), sbw_column_info.get_top(o),
+                sbw_column_info.get_temperature(o), sbw_column_info.get_moisture(o));
         } finally {
             exit();
         }
@@ -876,9 +752,7 @@ public final class NativeCubeGenerator implements AutoCloseable {
             return;
         }
         try {
-            DESTROY.invokeExact(generator);
-        } catch (Throwable t) {
-            throw new IllegalStateException(t);
+            WorldgenAbi.sbw_cv_generator_destroy(generator);
         } finally {
             arena.close();
         }

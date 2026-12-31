@@ -6,7 +6,6 @@ import com.openmason.engine.rendering.particles.FxSystem;
 import com.openmason.engine.rendering.particles.FxWorld;
 import com.openmason.engine.rendering.particles.ParticleCollider;
 import com.openmason.engine.rendering.particles.ParticleSystem;
-import com.stonebreak.fx.sbfx.SbfxDocument;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -71,11 +70,11 @@ public final class FxRuntime implements AutoCloseable {
         this.world = new FxWorld(particles, MAX_INSTANCES);
         world.setHost(host);
         // Compile every shipped system up front: the first play of each then allocates nothing.
-        for (SbfxDocument doc : library.documents()) {
+        for (FxSystem fx : library.systems()) {
             try {
-                world.register(doc.system());
+                world.register(fx);
             } catch (RuntimeException e) {
-                logger.error("FX {} does not compile and will not play: {}", doc.objectId(), e.getMessage());
+                logger.error("FX {} does not compile and will not play: {}", fx.objectId(), e.getMessage());
             }
         }
     }
@@ -133,7 +132,7 @@ public final class FxRuntime implements AutoCloseable {
         try {
             inst = world.play(system, x, y, z);
         } catch (RuntimeException e) {
-            warnUnknown(system.name() + " (" + e.getMessage() + ")");
+            warnUnknown(system.id() + " (" + e.getMessage() + ")");
             return null;
         }
         if (inst != null) {

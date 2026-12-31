@@ -1,8 +1,6 @@
 package com.stonebreak.rendering.sbo;
 
-import com.openmason.engine.format.oma.OMAReader;
-import com.openmason.engine.format.oma.ParsedAnimClip;
-import com.openmason.engine.format.omo.OMOReader;
+import com.openmason.engine.rig.RigClip;
 import com.stonebreak.format.sbo.SBOParseResult;
 import com.stonebreak.blocks.BlockType;
 import org.slf4j.Logger;
@@ -33,12 +31,11 @@ public class SBOBlockBridge {
     /**
      * Lazily-parsed animation clips (1.6+), keyed "{blockTypeName}/{stateName}".
      * Raw {@code .omanim} bytes live in the parse result; decoding to a
-     * {@link ParsedAnimClip} happens once on first request. A parse failure is
+     * {@link RigClip} happens once on first request. A parse failure is
      * cached as absent so a corrupt clip doesn't re-log every frame.
      */
-    private final Map<String, java.util.Optional<ParsedAnimClip>> clipCache = new ConcurrentHashMap<>();
+    private final Map<String, java.util.Optional<RigClip>> clipCache = new ConcurrentHashMap<>();
 
-    private final OMAReader omaReader = new OMAReader();
 
     /**
      * Initialize the bridge from a populated registry.
@@ -88,48 +85,15 @@ public class SBOBlockBridge {
     }
 
     /**
-     * Returns the OMO model bytes / parsed data for a specific state variant of
-     * a BlockType — e.g. {@code getStateModel(FURNACE, "Lit")} resolves to the
-     * lit furnace mesh embedded inside {@code SB_Furnace.sbo}.
-     *
-     * <p>Falls back to the SBO's {@code defaultStateName()} when {@code stateName}
-     * is {@code null}, blank, or unknown. Returns {@code null} for SBOs that
-     * declare no states at all — callers should then use the standard
-     * {@link #getSBODefinition(BlockType)} path.
-     *
-     * <p>Engine-side note: the chunk mesher must consult {@link com.stonebreak.world.World#getBlockStateAt}
-     * for each SBO block and pass the resulting state name here so the right
-     * variant is bucketed during meshing. Until that wiring lands, this method
-     * is callable but unused — the lit/unlit state is still persisted on the
-     * chunk and survives save/load, but the rendered model won't actually swap.
-     */
-    public OMOReader.ReadResult getStateModel(BlockType blockType, String stateName) {
-        SBOParseResult result = sboByBlockType.get(blockType);
-        if (result == null || !result.hasStates()) return null;
-        Map<String, OMOReader.ReadResult> byName = result.stateOmoData();
-        if (byName == null || byName.isEmpty()) return null;
-
-        OMOReader.ReadResult exact = (stateName != null && !stateName.isBlank())
-                ? byName.get(stateName)
-                : null;
-        if (exact != null) return exact;
-
-        String fallback = result.defaultStateName();
-        return fallback != null ? byName.get(fallback) : null;
-    }
-
-    /**
-     * The parsed animation clip for a BlockType's state, or {@code null} when
-     * the state has no clip or it fails to decode (1.6+). Decoded lazily from
-     * the embedded {@code .omanim} bytes and cached. The clip's tracks key by
-     * partId with part-name hints, ready for {@code AnimSampler}/{@code
-     * AnimLayering} exactly like SBE entity clips.
+     * The animation clip of a BlockType's state, or {@code null} when the state
+     * has none or it fails to decode (1.6+). Decoded from the embedded
+     * {@code .omanim} bytes when it is first asked for, and cached.
      *
      * <p>Note: the clip's own {@code loop()} flag is superseded by the SBO
      * state's animation ref, which carries the authored loop/play-once choice
      * from the export.
      */
-    public ParsedAnimClip getStateClip(BlockType blockType, String stateName) {
+    public RigClip getStateClip(BlockType blockType, String stateName) {
         SBOParseResult result = sboByBlockType.get(blockType);
         if (result == null || stateName == null) return null;
         byte[] bytes = result.clipBytesFor(stateName);
@@ -138,7 +102,7 @@ public class SBOBlockBridge {
         String key = blockType.name() + "/" + stateName;
         return clipCache.computeIfAbsent(key, k -> {
             try {
-                return java.util.Optional.of(omaReader.read(bytes));
+                return java.util.Optional.of(RigClip.read(bytes));
             } catch (IOException e) {
                 logger.error("Failed to decode animation clip for {} state '{}'",
                         blockType.name(), stateName, e);

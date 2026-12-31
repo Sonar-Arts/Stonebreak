@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class PlayerPunchAnimationTest {
     private static final EntityAsset ASSET = GameSbeAssets.load("/sbe/Mobs/SB_Player.sbe");
-    private static final Rig RIG = ASSET.geometryFor(EntityAsset.DEFAULT_VARIANT).rig().rig();
+    private static final Rig RIG = ASSET.geometryFor(EntityAsset.DEFAULT_VARIANT).rig();
     /** The clip's {@code punch_impact} notifies: the right jab, then the left punch. */
     private static final float IMPACT_R = 0.16f;
     private static final float IMPACT_L = 0.66f;

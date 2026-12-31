@@ -1,133 +1,198 @@
 package com.stonebreak.format.sbo;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.MissingNode;
+import com.openmason.engine.format.container.AssetFile;
+import com.openmason.engine.format.fx.FxData;
 import com.openmason.engine.format.mesh.ParsedFaceMapping;
 import com.openmason.engine.format.mesh.ParsedMaterialData;
 import com.openmason.engine.format.mesh.ParsedMeshData;
-import com.openmason.engine.format.omo.OMOFormat;
 import com.openmason.engine.format.omo.OMOReader;
+import com.openmason.engine.format.sound.SoundData;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 /**
- * Complete result of parsing an SBO file.
- * Contains all data needed to render or register a Stonebreak object.
+ * An {@code .sbo} that was read: the engine's file ({@link AssetFile}), with what the game computes on taken out of it - the meshes,
+ * faces and materials of its models, and the game's own data. It never changes; everything else lies in native memory until it is
+ * asked for.
  *
- * <p>For model-bearing SBOs (blocks): {@code omoDocument}, {@code meshData},
- * {@code faceMappings}, {@code materials}, and {@code defaultTexturePng} are
- * populated; {@code embeddedOmtBytes} is null.
- *
- * <p>For texture-only SBOs (sprite items, format 1.2+): {@code embeddedOmtBytes}
- * holds the raw OMT archive bytes; the OMO-derived fields are null.
- *
- * @param manifest          SBO manifest metadata (objectId, objectName, objectType, etc.)
- * @param omoDocument       embedded OMO manifest (geometry dimensions, model type); null for texture-only SBOs
- * @param meshData          parsed mesh geometry (vertices, indices, UVs); null for texture-only SBOs
- * @param faceMappings      per-face UV mappings (may be empty for legacy files); null for texture-only SBOs
- * @param materials         material definitions with texture PNG bytes; null for texture-only SBOs
- * @param defaultTexturePng raw bytes of the default texture.omt flattened to PNG (may be null)
- * @param embeddedOmtBytes  raw OMT archive bytes for texture-only SBOs (1.2+); null for model-bearing SBOs
- * @param soundBytes        embedded sound sample bytes keyed by ZIP entry filename (1.7+);
- *                          empty when no sound def embeds audio (resource-referenced defs
- *                          carry no bytes)
- * @param meshBytes         generated mesh OMO of the default sprite (texture-only SBOs, 1.13+);
- *                          null when the SBO carries none
- * @param stateMeshBytes    generated mesh OMOs keyed by state name (1.13+), the default state's
- *                          included (= {@code meshBytes}); a state without one is absent
+ * <p>One about a model (blocks) has {@link #meshData}, {@link #faceMappings}, {@link #materials} and maybe
+ * {@link #defaultTexturePng}; one about a texture alone (sprite items) has {@link #embeddedOmtBytes} instead.
  */
-public record SBOParseResult(
-        SBOFormat.Document manifest,
-        OMOFormat.Document omoDocument,
-        ParsedMeshData meshData,
-        List<ParsedFaceMapping> faceMappings,
-        List<ParsedMaterialData> materials,
-        byte[] defaultTexturePng,
-        byte[] embeddedOmtBytes,
-        Map<String, byte[]> stateOmoBytes,
-        Map<String, byte[]> stateOmtBytes,
-        Map<String, OMOReader.ReadResult> stateOmoData,
-        Map<String, byte[]> stateClipBytes,
-        Map<String, byte[]> soundBytes,
-        byte[] meshBytes,
-        Map<String, byte[]> stateMeshBytes
-) {
-    /** A result without generated meshes (the pre-1.13 shape). */
-    public SBOParseResult(SBOFormat.Document manifest, OMOFormat.Document omoDocument, ParsedMeshData meshData,
-                          List<ParsedFaceMapping> faceMappings, List<ParsedMaterialData> materials,
-                          byte[] defaultTexturePng, byte[] embeddedOmtBytes, Map<String, byte[]> stateOmoBytes,
-                          Map<String, byte[]> stateOmtBytes, Map<String, OMOReader.ReadResult> stateOmoData,
-                          Map<String, byte[]> stateClipBytes, Map<String, byte[]> soundBytes) {
-        this(manifest, omoDocument, meshData, faceMappings, materials, defaultTexturePng, embeddedOmtBytes,
-                stateOmoBytes, stateOmtBytes, stateOmoData, stateClipBytes, soundBytes, null, null);
+public final class SBOParseResult {
+
+    private static final Logger logger = LoggerFactory.getLogger(SBOParseResult.class);
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    private final AssetFile file;
+    private final OMOReader.ReadResult model;
+    private final Map<String, OMOReader.ReadResult> stateModels;
+    private final SBOFormat.Rendering rendering;
+    private volatile Object gameData;
+
+    private SBOParseResult(AssetFile file) throws IOException {
+        this.file = file;
+        OMOReader reader = new OMOReader();
+        model = file.isModel() ? reader.read(file.content().bytes()) : null;
+        // In the order of the file: the layers of the block texture array are numbered by it.
+        Map<String, OMOReader.ReadResult> states = new LinkedHashMap<>();
+        if (file.isModel()) {
+            for (AssetFile.State s : file.states()) {
+                states.put(s.name(), s.name().equals(file.defaultState()) ? model : reader.read(s.content().bytes()));
+            }
+        }
+        stateModels = Collections.unmodifiableMap(states);
+        rendering = rendering(file);
     }
-
-    public SBOParseResult {
-        stateOmoBytes = inOrder(stateOmoBytes);
-        stateOmtBytes = inOrder(stateOmtBytes);
-        stateOmoData = inOrder(stateOmoData);
-        stateClipBytes = inOrder(stateClipBytes);
-        soundBytes = soundBytes == null ? Collections.emptyMap() : Map.copyOf(soundBytes);
-        stateMeshBytes = inOrder(stateMeshBytes);
-    }
-
-    /** A copy that keeps the SBO's order, which {@link Map#copyOf} shuffles anew in every run. */
-    private static <V> Map<String, V> inOrder(Map<String, V> states) {
-        return states == null ? Collections.emptyMap() : Collections.unmodifiableMap(new LinkedHashMap<>(states));
-    }
-
-    public String getObjectId() { return manifest.objectId(); }
-    public String getObjectName() { return manifest.objectName(); }
-    public String getObjectType() { return manifest.objectType(); }
-
-    /** True when this SBO carries a 3D model (blocks, entities). */
-    public boolean isModelBearing() { return manifest.isModelBearing(); }
-
-    /** True when this SBO carries only a texture (sprite items, 1.2+). */
-    public boolean isTextureOnly() { return manifest.isTextureOnly(); }
-
-    /** True when this SBO declares one or more named states (1.3+). */
-    public boolean hasStates() { return manifest.hasStates(); }
-
-    /** Default state name (1.3+); null when {@link #hasStates()} is false. */
-    public String defaultStateName() { return manifest.defaultStateName(); }
-
-    /** True when any state embeds an animation clip (1.6+). */
-    public boolean hasAnimations() { return !stateClipBytes.isEmpty(); }
-
-    /** Raw {@code .omanim} bytes for a state's clip, or null when the state has none (1.6+). */
-    public byte[] clipBytesFor(String stateName) { return stateClipBytes.get(stateName); }
-
-    /** True when the default sprite or any state carries a generated mesh (1.13+). */
-    public boolean hasMesh() { return meshBytes != null || !stateMeshBytes.isEmpty(); }
 
     /**
-     * The generated mesh OMO drawn for {@code stateName} (1.13+), or null when there is none.
-     * Resolution follows the picture: a null/blank state, a stateless SBO or a state the SBO does
-     * not declare get the default mesh (they show the default texture); a declared state gets
-     * exactly its own mesh - never the default one, which is a different picture.
+     * Reads one.
+     *
+     * @param name what to call it in messages
+     * @throws IOException what is wrong with it. A wrong checksum is only logged.
      */
-    public byte[] meshBytesFor(String stateName) {
-        if (stateName == null || stateName.isBlank() || !hasStates() || !declaresState(stateName)) {
-            return meshBytes;
-        }
-        return stateMeshBytes.get(stateName);
+    public static SBOParseResult read(byte[] sbo, String name) throws IOException {
+        AssetFile file = SBOFormat.format().read(sbo, name, false);
+        if (file.notes() != null) logger.warn("{}: {}", name, file.notes());
+        SBOParseResult result = new SBOParseResult(file);
+        logger.debug("Read {} ({}): {} states", file.name(), file.id(), file.states().size());
+        return result;
     }
 
-    private boolean declaresState(String stateName) {
-        for (SBOFormat.StateEntry e : manifest.states()) {
-            if (e.name().equals(stateName)) return true;
-        }
-        return false;
+    public static SBOParseResult read(Path sbo) throws IOException {
+        return read(Files.readAllBytes(sbo), sbo.toString());
     }
 
-    /** The manifest sound bindings, or null when the SBO declares none (1.7+). */
-    public com.openmason.engine.format.sound.SoundData sounds() { return manifest.sounds(); }
+    /** Files before 1.11 have it among the game's properties. */
+    private static SBOFormat.Rendering rendering(AssetFile file) throws IOException {
+        String said = file.json("/rendering");
+        if (said == null) said = file.json(SBOFormat.GAME_DATA + "/gameProperties");
+        JsonNode r = parse(said);
+        return r.isObject() ? new SBOFormat.Rendering(r.hasNonNull("renderLayer") ? r.get("renderLayer").asText() : null,
+                r.path("transparent").asBoolean()) : SBOFormat.Rendering.DEFAULT;
+    }
 
-    /** The manifest FX bindings, or null when the SBO declares none (1.12+). */
-    public com.openmason.engine.format.fx.FxData fx() { return manifest.fx(); }
+    private static JsonNode parse(String json) throws JsonProcessingException {
+        return json == null ? MissingNode.getInstance() : JSON.readTree(json);
+    }
 
-    /** Bytes of an embedded sound sample by entry filename, or null (1.7+). */
-    public byte[] soundBytesFor(String filename) { return soundBytes.get(filename); }
+    /**
+     * What the game makes of its own data ({@link SBOFormat#GAME_DATA}), made once. What {@code decode} cannot read is logged and
+     * as good as not there.
+     *
+     * @param decode gets the data, never null
+     * @param none   for an object without any
+     */
+    @SuppressWarnings("unchecked")
+    public <T> T gameData(Function<JsonNode, T> decode, T none) {
+        Object made = gameData;
+        if (made == null) {
+            made = none;
+            try {
+                JsonNode data = parse(file.json(SBOFormat.GAME_DATA));
+                if (!data.isMissingNode()) made = decode.apply(data);
+            } catch (JsonProcessingException | RuntimeException e) {
+                logger.warn("Ignoring the unreadable game data of {}: {}", getObjectId(), e.getMessage());
+            }
+            gameData = made;
+        }
+        return (T) made;
+    }
+
+    public String getObjectId() { return file.id(); }
+    public String getObjectName() { return file.name(); }
+    /** "block", "item", ... as the file says it. */
+    public String getObjectType() { return file.type(); }
+
+    public SBOFormat.Rendering rendering() { return rendering; }
+
+    /** Whether it is about a model (blocks, entities) and not about a texture. */
+    public boolean isModelBearing() { return file.isModel(); }
+
+    /** Whether it is about a texture alone (sprite items). */
+    public boolean isTextureOnly() { return !file.isModel(); }
+
+    // ---- the model it is about; null for a texture ----
+
+    public ParsedMeshData meshData() { return model == null ? null : model.meshData(); }
+    public List<ParsedFaceMapping> faceMappings() { return model == null ? null : model.faceMappings(); }
+    public List<ParsedMaterialData> materials() { return model == null ? null : model.materials(); }
+    /** The model's own texture, or null. */
+    public byte[] defaultTexturePng() { return model == null ? null : model.defaultTextureBytes(); }
+
+    // ---- states ----
+
+    /** In the order of the file; empty when it has none. */
+    public List<AssetFile.State> states() { return file.states(); }
+    public boolean hasStates() { return !file.states().isEmpty(); }
+    /** The state that is shown when none is asked for; null when there are none. */
+    public String defaultStateName() { return file.defaultState(); }
+
+    /** The models of a block's states by name, in the order of the file. */
+    public Map<String, OMOReader.ReadResult> stateOmoData() { return stateModels; }
+
+    /** A copy of the {@code .omo} of a state, or null. */
+    public byte[] stateOmoBytes(String state) {
+        return file.isModel() ? bytes(content(state)) : null;
+    }
+
+    /** Whether any state has a clip. */
+    public boolean hasAnimations() { return file.states().stream().anyMatch(s -> s.clip() != null); }
+
+    /** A copy of the {@code .omanim} of a state, or null. */
+    public byte[] clipBytesFor(String state) {
+        AssetFile.State s = file.state(state);
+        return s == null ? null : bytes(s.clip());
+    }
+
+    // ---- pictures, and the models made of them ----
+
+    /** A copy of the {@code .omt} a sprite item is about, or null. */
+    public byte[] embeddedOmtBytes() { return file.isModel() ? null : file.content().bytes(); }
+
+    /** A copy of the {@code .omt} of a state, or null. */
+    public byte[] stateOmtBytes(String state) {
+        return file.isModel() ? null : bytes(content(state));
+    }
+
+    /** Whether the sprite or any state's has a model of its own. */
+    public boolean hasMesh() { return file.mesh() != null || file.states().stream().anyMatch(s -> s.mesh() != null); }
+
+    /**
+     * A copy of the {@code .omo} made of the picture shown in {@code state}, or null. It follows the picture: without a state, or for one
+     * nobody declared, it is the default one's; a declared state has exactly its own and never the default one, which is
+     * another picture.
+     */
+    public byte[] meshBytesFor(String state) {
+        AssetFile.State declared = state == null || state.isBlank() ? null : file.state(state);
+        return bytes(declared == null ? file.mesh() : declared.mesh());
+    }
+
+    // ---- what plays on its events ----
+
+    /** Null when there are none. */
+    public SoundData sounds() { return file.sounds(); }
+    /** Null when there are none. */
+    public FxData fx() { return file.fx(); }
+    /** A copy of an embedded sample by the name of its entry, or null. */
+    public byte[] soundBytesFor(String filename) { return file.sample(filename); }
+
+    private AssetFile.Entry content(String state) {
+        AssetFile.State s = file.state(state);
+        return s == null ? null : s.content();
+    }
+
+    private static byte[] bytes(AssetFile.Entry entry) { return entry == null ? null : entry.bytes(); }
 }

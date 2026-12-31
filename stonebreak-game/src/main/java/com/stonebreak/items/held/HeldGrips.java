@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.registry.BlockRegistry;
-import com.stonebreak.format.sbo.SBOFormat;
+import com.stonebreak.format.sbo.SBOParseResult;
 import com.stonebreak.gameplay.SboGameplay;
 import com.stonebreak.gameplay.SboGameplayCodec;
 import com.stonebreak.items.Item;
@@ -63,16 +63,16 @@ public final class HeldGrips {
 
     /** The SBO {@code held} record of {@code item}, if its manifest carries one. */
     public static Optional<SboGameplay.HeldData> heldData(Item item) {
-        SBOFormat.Document manifest = manifestOf(item);
-        return manifest == null ? Optional.empty() : Optional.ofNullable(SboGameplay.of(manifest).held());
+        SBOParseResult sbo = sboOf(item);
+        return sbo == null ? Optional.empty() : Optional.ofNullable(SboGameplay.of(sbo).held());
     }
 
     /** Whether {@code type}'s SBO declares it a mining tool or a weapon (held like a handle: {@link HeldKind#TOOL}). */
     static boolean isToolOrWeapon(ItemType type) {
         try {
-            SBOFormat.Document manifest = manifestOf(type);
-            if (manifest == null) return false;
-            SboGameplay g = SboGameplay.of(manifest);
+            SBOParseResult sbo = sboOf(type);
+            if (sbo == null) return false;
+            SboGameplay g = SboGameplay.of(sbo);
             return g.hasTool() || g.hasWeapon();
         } catch (RuntimeException ex) {
             logger.warn("Failed to read the tool/weapon data of {}: {}", type, ex.getMessage());
@@ -83,8 +83,8 @@ public final class HeldGrips {
     /** Whether {@code type}'s SBO declares it a mining tool ({@code tool} data): held with both hands. */
     static boolean isMiningTool(ItemType type) {
         try {
-            SBOFormat.Document manifest = manifestOf(type);
-            return manifest != null && SboGameplay.of(manifest).hasTool();
+            SBOParseResult sbo = sboOf(type);
+            return sbo != null && SboGameplay.of(sbo).hasTool();
         } catch (RuntimeException ex) {
             logger.warn("Failed to read the tool data of {}: {}", type, ex.getMessage());
             return false;
@@ -110,16 +110,16 @@ public final class HeldGrips {
         }
     }
 
-    private static SBOFormat.Document manifestOf(Item item) {
+    private static SBOParseResult sboOf(Item item) {
         if (item instanceof ItemType type) {
             String objectId = ItemType.objectIdFor(type);
             if (objectId == null) return null;
             return ItemRegistry.getInstance().get(objectId)
-                    .map(e -> e.sboData() != null ? e.sboData().manifest() : null).orElse(null);
+                    .map(e -> e.sboData()).orElse(null);
         }
         if (item instanceof BlockType block) {
             return BlockRegistry.getInstance().getById(block.getId())
-                    .map(e -> e.sboData() != null ? e.sboData().manifest() : null).orElse(null);
+                    .map(e -> e.sboData()).orElse(null);
         }
         return null;
     }

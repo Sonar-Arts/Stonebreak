@@ -1,0 +1,50 @@
+{
+  "name": "SBO",
+  "model": "model.omo",
+  "texture": "texture.omt",
+  "mesh": "mesh.omo",
+  "sounds": "sounds/",
+  "fields": {
+    "version": "1.13",
+    "objectId": "$id",
+    "objectName": "$name",
+    "objectType": "$type",
+    "objectPack": "$pack",
+    "checksum": "$checksum",
+    "checksumAlgorithm": "SHA-256",
+    "author": "$author",
+    "description": "$description",
+    "createdAt": "$created",
+    "omoFile": "$model",
+    "textureFile": "$texture",
+    "meshFile": "$mesh?",
+    "meshChecksum": "$meshChecksum?",
+    "rendering": {"keep": {"renderLayer": "OPAQUE", "transparent": false}},
+    "states": "$states",
+    "defaultState": "$defaultState",
+    "sounds": "$sounds",
+    "fx": "$fx?"
+  },
+  "states": {
+    "folder": "states/",
+    "model": "model.omo",
+    "texture": "texture.omt",
+    "mesh": "mesh.omo",
+    "clip": "clip.omanim",
+    "chooseLoop": true,
+    "fields": {
+      "name": "$name",
+      "file": "$file",
+      "model": "$isModel",
+      "checksum": "$checksum",
+      "meshFile": "$mesh?",
+      "meshChecksum": "$meshChecksum?",
+      "animation": "$clip"
+    }
+  },
+  "gather": {
+    "into": "/extensions/stonebreak:gameplay",
+    "fields": ["gameProperties", "recipes", "smeltingRecipes", "fuel", "drops", "tool", "weapon", "dictionaries", "fuelTable", "connectTags", "multipart", "held"]
+  },
+  "types": {"block": "Block", "item": "Item", "entity": "Entity", "decoration": "Decoration", "particle": "Particle", "other": "Other"}
+}

@@ -1,6 +1,5 @@
 package com.stonebreak.rendering.models.entities;
 
-import com.openmason.engine.diagnostics.GpuMemoryTracker;
 import com.openmason.engine.entity.model.EntityAsset;
 import com.openmason.engine.entity.model.EntityGeometry;
 import com.openmason.engine.entity.model.EntityPart;
@@ -514,10 +513,9 @@ public final class SbeEntityRenderer {
             for (int axis = 0; axis < 3; axis++) corners[c * 3 + axis] = (c >> axis & 1) - 0.5f;
         }
         int[] indices = {4, 5, 7, 4, 7, 6, 1, 0, 2, 1, 2, 3, 0, 4, 6, 0, 6, 2, 5, 1, 3, 5, 3, 7, 6, 7, 3, 6, 3, 2, 0, 1, 5, 0, 5, 4};
-        ModelDrawPlan.Sorted sorted = ModelDrawPlan.materialSorted(indices, new int[12]);
-        cube = new ModelGpuMesh(false, GpuMemoryTracker.Category.ENTITY_MESH);
-        cube.upload(corners, new float[16], sorted.indices());
-        cubePlan = sorted.plan();
+        cube = new ModelGpuMesh();
+        cube.upload(corners, new float[16], indices);
+        cubePlan = ModelDrawPlan.whole(indices.length);
         white = SolidColorTexture.create(255, 255, 255, 255);
     }
 

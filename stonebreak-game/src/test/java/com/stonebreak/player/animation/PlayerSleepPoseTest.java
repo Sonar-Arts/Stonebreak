@@ -42,7 +42,7 @@ class PlayerSleepPoseTest {
     @Test
     void theGraphHasASleepingInputAndTheAssetItsClip() {
         assertTrue(set.sleeping >= 0, "the graph declares the sleeping parameter");
-        assertTrue(set.asset().clipBytesFor("sleeping") != null, "the player asset ships the sleeping clip");
+        assertTrue(set.asset().clipFor("sleeping") != null, "the player asset ships the sleeping clip");
     }
 
     @Test

@@ -74,7 +74,7 @@ public final class PlayerCharacter {
         } catch (Exception e) {
             throw new IllegalStateException(ASSET_PATH + ": unreadable character definition: " + e.getMessage(), e);
         }
-        var rig = asset.geometryFor(EntityAsset.DEFAULT_VARIANT).rig().rig();
+        var rig = asset.geometryFor(EntityAsset.DEFAULT_VARIANT).rig();
         List<CharacterDefinition.Issue> errors = def.check(rig).stream()
                 .filter(i -> i.severity() == CharacterDefinition.Severity.ERROR).toList();
         if (!errors.isEmpty()) {

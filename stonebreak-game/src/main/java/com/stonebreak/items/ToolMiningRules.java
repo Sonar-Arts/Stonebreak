@@ -183,8 +183,8 @@ public final class ToolMiningRules {
         if (objectId == null) return Optional.empty();
         try {
             return ItemRegistry.getInstance().get(objectId)
-                    .map(e -> e.sboData() != null && e.sboData().manifest() != null
-                            ? SboGameplay.of(e.sboData().manifest()).tool() : null);
+                    .map(e -> e.sboData() != null
+                            ? SboGameplay.of(e.sboData()).tool() : null);
         } catch (RuntimeException ex) {
             logger.warn("Failed to read tool data for {}: {}", tool, ex.getMessage());
             return Optional.empty();

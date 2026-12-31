@@ -1,7 +1,6 @@
 package com.stonebreak.blocks;
 
 import com.stonebreak.gameplay.SboGameplay;
-import com.stonebreak.format.sbo.SBOFormat;
 import com.stonebreak.blocks.registry.BlockRegistry;
 import com.stonebreak.items.Item;
 import com.stonebreak.items.ItemCategory;

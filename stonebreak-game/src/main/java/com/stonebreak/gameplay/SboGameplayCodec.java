@@ -1,10 +1,6 @@
 package com.stonebreak.gameplay;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.openmason.engine.format.ext.FormatExtensionCodec;
 import com.stonebreak.items.ToolMiningRules;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,51 +12,26 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 /**
- * The {@code "stonebreak:gameplay"} SBO extension (#383): reads and writes {@link SboGameplay}.
+ * Reads {@link SboGameplay} from the JSON of an SBO's {@code "stonebreak:gameplay"} extension (#383);
+ * Open Mason writes it, from the plugin's forms and schemas.
  *
- * <p>The extension object has the same members, with the same shapes, as the top-level fields
- * SBO 1.1–1.10 wrote ({@link #legacyFields()}), so an older file decodes through the same reader.
- * Only {@code gameProperties.renderLayer}/{@code transparent} are left out: they are the format's
+ * <p>What SBO 1.1-1.10 had at the top of the manifest has the same shape, and the engine hands it out as
+ * if it were in the extension. Only {@code gameProperties.renderLayer}/{@code transparent} are left out: they are the format's
  * own {@code rendering} now.
  *
  * <p>Lenient like the old parser: a malformed section degrades to "absent" (logged) instead of
  * failing the whole SBO, and invalid recipe/drop lines are skipped.
  */
-public final class SboGameplayCodec implements FormatExtensionCodec<SboGameplay> {
+public final class SboGameplayCodec {
 
     private static final Logger logger = LoggerFactory.getLogger(SboGameplayCodec.class);
-    private static final ObjectMapper JSON = new ObjectMapper();
-
-    /** The extension key. */
-    public static final String KEY = "stonebreak:gameplay";
-
-    /** The one codec instance (decoded values are cached per codec). */
-    public static final SboGameplayCodec INSTANCE = new SboGameplayCodec();
-
-    /** The top-level fields SBO 1.1–1.10 used for this data. */
-    public static final Set<String> LEGACY_FIELDS = Set.of(
-            "gameProperties", "recipes", "smeltingRecipes", "fuel", "drops", "tool", "weapon",
-            "dictionaries", "fuelTable", "connectTags", "multipart", "held");
 
     private SboGameplayCodec() {
     }
 
-    @Override
-    public String key() {
-        return KEY;
-    }
-
-    @Override
-    public Set<String> legacyFields() {
-        return LEGACY_FIELDS;
-    }
-
-    // ── decode ───────────────────────────────────────────────────────────────
-
-    @Override
-    public SboGameplay decode(JsonNode root) {
-        if (root == null || !root.isObject()) {
-            throw new IllegalArgumentException(KEY + " must be an object");
+    public static SboGameplay decode(JsonNode root) {
+        if (!root.isObject()) {
+            throw new IllegalArgumentException("it must be an object");
         }
         return new SboGameplay(readGameProperties(root), readRecipes(root), readSmelting(root), readFuel(root),
                 readDrops(root), readTool(root), readWeapon(root), readDictionaries(root), readFuelTable(root),
@@ -413,164 +384,5 @@ public final class SboGameplayCodec implements FormatExtensionCodec<SboGameplay>
             return 0;
         }
         return tier;
-    }
-
-    // ── encode ───────────────────────────────────────────────────────────────
-
-    @Override
-    public JsonNode encode(SboGameplay g) {
-        ObjectNode out = JSON.createObjectNode();
-        if (g.gameProperties() != null) out.set("gameProperties", encode(g.gameProperties()));
-        if (g.hasRecipes()) out.set("recipes", encode(g.recipes()));
-        if (g.hasSmeltingRecipes()) out.set("smeltingRecipes", encode(g.smeltingRecipes()));
-        if (g.hasFuel()) out.set("fuel", JSON.createObjectNode().put("burnTicks", g.fuel().burnTicks()));
-        // Presence is meaningful (empty = drops nothing), so write whenever set.
-        if (g.hasDrops()) out.set("drops", encode(g.drops()));
-        if (g.hasTool()) out.set("tool", encode(g.tool()));
-        if (g.hasWeapon()) out.set("weapon", encode(g.weapon()));
-        if (g.hasDictionaries()) {
-            ArrayNode ids = out.putArray("dictionaries");
-            g.dictionaries().forEach(ids::add);
-        }
-        if (g.hasFuelTable()) {
-            ArrayNode entries = JSON.createArrayNode();
-            for (SboGameplay.FuelTableEntry e : g.fuelTable().entries()) {
-                entries.addObject().put("ingredient", e.ingredient()).put("burnTicks", e.burnTicks());
-            }
-            out.putObject("fuelTable").set("entries", entries);
-        }
-        if (!g.connectTags().isEmpty()) {
-            ArrayNode tags = out.putArray("connectTags");
-            g.connectTags().forEach(tags::add);
-        }
-        if (g.hasMultipart()) out.set("multipart", encode(g.multipart()));
-        if (g.hasHeld()) out.set("held", encode(g.held()));
-        return out;
-    }
-
-    private static ObjectNode encode(SboGameplay.HeldData held) {
-        ObjectNode n = JSON.createObjectNode().put("socket", held.socket());
-        n.set("position", encode(held.position()));
-        n.set("rotation", encode(held.rotation()));
-        n.put("scale", held.scale());
-        if (!held.points().isEmpty()) {
-            ObjectNode points = n.putObject("points");
-            for (Map.Entry<String, SboGameplay.HeldPoint> e : held.points().entrySet()) {
-                ObjectNode point = points.putObject(e.getKey());
-                point.set("position", encode(e.getValue().position()));
-                point.set("rotation", encode(e.getValue().rotation()));
-            }
-        }
-        return n;
-    }
-
-    private static ArrayNode encode(SboGameplay.Vec3 v) {
-        return JSON.createArrayNode().add(v.x()).add(v.y()).add(v.z());
-    }
-
-    private static ArrayNode encode(MultipartData data) {
-        ArrayNode parts = JSON.createArrayNode();
-        for (MultipartData.Part part : data.parts()) {
-            ObjectNode n = parts.addObject();
-            n.put("state", part.state());
-            if (!part.when().isEmpty()) {
-                ObjectNode when = n.putObject("when");
-                part.when().forEach((side, condition) -> when.put(side.key(), condition.encode()));
-            }
-            if (!part.boxes().isEmpty()) {
-                ArrayNode boxes = n.putArray("boxes");
-                for (MultipartData.Box b : part.boxes()) {
-                    boxes.addArray().add(b.minX()).add(b.minY()).add(b.minZ())
-                            .add(b.maxX()).add(b.maxY()).add(b.maxZ());
-                }
-            }
-        }
-        return parts;
-    }
-
-    /**
-     * Jackson writes a {@code POSITIVE_INFINITY} hardness as the string {@code "Infinity"}; the
-     * reader's {@code asDouble()} reads it back.
-     */
-    static ObjectNode encode(SboGameplay.GameProperties gp) {
-        ObjectNode n = JSON.createObjectNode();
-        n.put("numericId", gp.numericId());
-        n.put("hardness", gp.hardness());
-        n.put("solid", gp.solid());
-        n.put("breakable", gp.breakable());
-        n.put("atlasX", gp.atlasX());
-        n.put("atlasY", gp.atlasY());
-        n.put("flower", gp.flower());
-        n.put("stackable", gp.stackable());
-        n.put("maxStackSize", gp.maxStackSize());
-        if (gp.category() != null) n.put("category", gp.category());
-        n.put("placeable", gp.placeable());
-        if (gp.material() != null) n.put("material", gp.material());
-        if (gp.requiredTier() != 0) n.put("requiredTier", gp.requiredTier());
-        if (gp.facing()) n.put("facing", true); // off is the default: absent
-        return n;
-    }
-
-    private static ObjectNode encode(SboGameplay.RecipeData data) {
-        ObjectNode out = JSON.createObjectNode();
-        ArrayNode assembly = out.putArray("assembly");
-        for (SboGameplay.AssemblyRecipe r : data.assembly()) {
-            ObjectNode n = assembly.addObject();
-            ArrayNode ingredients = n.putArray("ingredients");
-            for (SboGameplay.RecipeIngredient i : r.ingredients()) {
-                ingredients.addObject().put("item", i.item()).put("count", i.count());
-            }
-            n.put("outputCount", r.outputCount());
-            if (r.alwaysSucceeds()) n.put("alwaysSucceeds", true); // off is the default: absent
-        }
-        return out;
-    }
-
-    private static ObjectNode encode(SboGameplay.SmeltingRecipeData data) {
-        ArrayNode recipes = JSON.createArrayNode();
-        for (SboGameplay.SmeltingRecipeEntry e : data.recipes()) {
-            recipes.addObject().put("input", e.inputObjectId()).put("outputCount", e.outputCount());
-        }
-        ObjectNode out = JSON.createObjectNode();
-        out.set("recipes", recipes);
-        return out;
-    }
-
-    private static ObjectNode encode(SboGameplay.DropData data) {
-        ObjectNode out = JSON.createObjectNode();
-        out.set("default", encode(data.drops()));
-        ArrayNode byTool = out.putArray("byTool");
-        for (SboGameplay.ToolDropOverride o : data.toolOverrides()) {
-            ObjectNode n = byTool.addObject();
-            n.put("tool", o.toolObjectId());
-            n.set("drops", encode(o.drops()));
-        }
-        return out;
-    }
-
-    private static ArrayNode encode(List<SboGameplay.DropEntry> entries) {
-        ArrayNode arr = JSON.createArrayNode();
-        for (SboGameplay.DropEntry e : entries) {
-            arr.addObject().put("objectId", e.objectId()).put("min", e.minCount()).put("max", e.maxCount())
-                    .put("chance", e.chance());
-        }
-        return arr;
-    }
-
-    private static ObjectNode encode(SboGameplay.ToolData t) {
-        ObjectNode n = JSON.createObjectNode();
-        n.put("toolClass", t.toolClass());
-        n.put("tier", t.tier());
-        n.put("speedMultiplier", t.speedMultiplier());
-        ArrayNode materials = n.putArray("materials");
-        t.materials().forEach(materials::add);
-        if (t.durability() != null) n.put("durability", t.durability());
-        if (t.attackDamage() != null) n.put("attackDamage", t.attackDamage());
-        return n;
-    }
-
-    private static ObjectNode encode(SboGameplay.WeaponData w) {
-        return JSON.createObjectNode().put("group", w.group()).put("damageType", w.damageType())
-                .put("dice", w.dice().toString()).put("swingSeconds", w.swingSeconds());
     }
 }

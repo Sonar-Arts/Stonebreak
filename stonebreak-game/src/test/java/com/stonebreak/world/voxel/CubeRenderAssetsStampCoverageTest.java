@@ -13,7 +13,7 @@ import com.stonebreak.blocks.slabs.HalfCell;
 import com.stonebreak.blocks.stairs.StairState;
 import com.stonebreak.blocks.stalagmite.Stalagmite;
 import com.stonebreak.blocks.stalagmite.StalagmiteState;
-import com.stonebreak.format.sbo.SBOFormat;
+import com.openmason.engine.format.container.AssetFile;
 import com.stonebreak.format.sbo.SBOParseResult;
 import com.stonebreak.world.operations.WorldConfiguration;
 import org.junit.jupiter.api.Test;
@@ -247,8 +247,8 @@ class CubeRenderAssetsStampCoverageTest {
     private static Set<String> variantKeys(BlockType type, SBOParseResult sbo) {
         Set<String> keys = new LinkedHashSet<>();
         keys.add(null);
-        if (sbo.manifest().states() != null) {
-            for (SBOFormat.StateEntry s : sbo.manifest().states()) {
+        if (sbo.hasStates()) {
+            for (AssetFile.State s : sbo.states()) {
                 keys.add(s.name());
             }
         }

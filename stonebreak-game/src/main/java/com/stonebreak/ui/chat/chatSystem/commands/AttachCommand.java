@@ -10,7 +10,6 @@ import com.stonebreak.mobs.sbe.BodyMounts;
 import com.stonebreak.mobs.sbe.HostSockets;
 import com.openmason.engine.entity.model.EntityAttachmentPoint;
 import com.openmason.engine.entity.model.EntityAsset;
-import com.openmason.engine.entity.model.EntityModelLoader;
 import com.stonebreak.mobs.sbe.SbeEntityRegistry;
 import com.openmason.engine.entity.model.EntityGeometry;
 import com.stonebreak.player.Player;
@@ -110,7 +109,7 @@ public class AttachCommand implements ChatCommand {
     private static EntityAsset loadAccessory(String path) {
         Path file = Path.of(path);
         if (java.nio.file.Files.exists(file)) {
-            return EntityModelLoader.loadAttachable(file);
+            return GameSbeAssets.loadAttachable(file);
         }
         String resource = path.startsWith("/") ? path : "/" + path;
         if (GameSbeAssets.class.getResource(resource) != null) {

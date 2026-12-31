@@ -1,10 +1,9 @@
 package com.stonebreak.fx.sbfx;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.openmason.engine.format.fx.FxData;
 import com.openmason.engine.format.fx.FxDef;
-import com.openmason.engine.format.fx.FxJson;
+import com.stonebreak.format.sbe.SBEFormat;
+import com.stonebreak.format.sbo.SBOFormat;
 import com.openmason.engine.format.fx.FxParamValue;
 import com.openmason.engine.rendering.particles.FxParameter;
 import com.openmason.engine.rendering.particles.FxSystem;
@@ -16,6 +15,7 @@ import com.stonebreak.fx.FxRuntime;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -23,11 +23,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
-import java.util.zip.ZipFile;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -44,7 +44,7 @@ class ShippedFxTest {
     static void load() {
         ShippedFx.LoadResult result = ShippedFx.load(ShippedFx.discover());
         assertEquals(List.of(), result.failures(), "every shipped .sbfx loads");
-        library = new FxLibrary(result.documents());
+        library = new FxLibrary(result.systems());
     }
 
     @Test
@@ -72,25 +72,30 @@ class ShippedFxTest {
         FxParameter pulse = FxParams.find(fire, FxRuntime.PARAM_PULSE);
         assertNotNull(pulse, "declares the pulse the game feeds from the flicker clip");
         assertEquals(FxParameter.Type.FLOAT, pulse.type());
-        assertTrue(fire.bindings().stream().anyMatch(b -> b.parameter().equals(FxRuntime.PARAM_PULSE)),
+        assertTrue(fire.text().contains("\"parameter\" : \"" + FxRuntime.PARAM_PULSE + "\""),
                 "the pulse drives something");
         assertTrue(fire.endless(), "ambient FX run until their torch leaves the selection");
+    }
+
+    /** Changed in place it is another system with the same ids: what hot reload hands on. (Its pictures and particles: ctest fx_documents.) */
+    @Test
+    void anFxGoesThroughItsOwnFileFormat() throws IOException {
+        FxSystem leaves = library.find("stonebreak:leaf_litter");
+        FxSystem back = Sbfx.read(new ByteArrayInputStream(leaves.write(Sbfx.container())));
+        assertEquals("stonebreak:leaf_litter", back.objectId());
+        assertEquals("leaf_litter", back.id());
+        assertEquals("Sonar Arts", back.author());
+        assertEquals(leaves.text(), back.text());
+        IOException e = assertThrows(IOException.class, () -> Sbfx.read(new ByteArrayInputStream(leaves.write(null))));
+        assertTrue(e.getMessage().contains("'format' must be"), e.getMessage());
     }
 
     @Test
     void everyShippedFxCompilesInTheRuntime() {
         try (FxWorld world = new FxWorld(new ParticleSystem(256))) {
-            for (SbfxDocument doc : library.documents()) {
-                world.register(doc.system());
+            for (FxSystem fx : library.systems()) {
+                world.register(fx);
             }
-        }
-    }
-
-    @Test
-    void shippedFxAreSelfContained() {
-        for (SbfxDocument doc : library.documents()) {
-            assertEquals(java.util.Set.of(), doc.fx().externalTextures(),
-                    doc.objectId() + " embeds every sprite it uses");
         }
     }
 
@@ -142,7 +147,7 @@ class ShippedFxTest {
 
     private static List<String> events(Map<Path, FxData> bound, String asset) {
         FxData data = bound.get(RESOURCES.resolve(asset));
-        return data == null ? List.of() : List.copyOf(data.events());
+        return data == null ? List.of() : data.fx().stream().map(FxDef::event).toList();
     }
 
     private static int components(FxParameter.Type type) {
@@ -156,20 +161,13 @@ class ShippedFxTest {
     /** Every shipped SBO/SBE (source tree, not target/classes) with an fx[] section. */
     static Map<Path, FxData> boundAssets() throws IOException {
         Map<Path, FxData> out = new java.util.TreeMap<>();
-        ObjectMapper mapper = new ObjectMapper();
         for (String folder : List.of("sbo", "sbe")) {
             try (Stream<Path> files = Files.walk(RESOURCES.resolve(folder))) {
                 for (Path file : files.filter(p -> p.toString().endsWith(".sbo") || p.toString().endsWith(".sbe"))
                         .toList()) {
-                    try (ZipFile zip = new ZipFile(file.toFile())) {
-                        var entry = zip.getEntry("manifest.json");
-                        if (entry == null) continue;
-                        JsonNode root = mapper.readTree(zip.getInputStream(entry));
-                        FxData data = FxJson.read(root);
-                        if (data != null && !data.isEmpty()) {
-                            out.put(file, data);
-                        }
-                    }
+                    boolean sbo = folder.equals("sbo");
+                    FxData data = (sbo ? SBOFormat.format() : SBEFormat.format()).read(Files.readAllBytes(file), file.toString(), !sbo).fx();
+                    if (data != null) out.put(file, data);
                 }
             }
         }

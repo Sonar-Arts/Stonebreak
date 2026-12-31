@@ -3,7 +3,6 @@ package com.stonebreak.world.chunk;
 import com.openmason.engine.format.mesh.ParsedFaceMapping;
 import com.openmason.engine.format.mesh.ParsedMeshData;
 import com.stonebreak.format.sbo.SBOParseResult;
-import com.stonebreak.format.sbo.SBOParser;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -47,7 +46,7 @@ public class SboFaceUvConsistencyTest {
     }
 
     private static int staleFaces(Path sbo) throws IOException {
-        SBOParseResult parsed = new SBOParser().parse(sbo);
+        SBOParseResult parsed = SBOParseResult.read(sbo);
         ParsedMeshData mesh = parsed.meshData();
         if (mesh == null || !mesh.hasGeometry() || parsed.faceMappings() == null
                 || mesh.triangleToFaceId() == null) {

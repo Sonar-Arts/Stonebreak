@@ -9,11 +9,11 @@ import com.openmason.engine.assets.AssetType;
 import com.openmason.engine.entity.model.EntityAsset;
 import com.openmason.engine.entity.model.EntityModelLoader;
 import com.openmason.engine.ui.runtime.UiDocument;
+import com.stonebreak.format.ModelFiles;
 import com.stonebreak.format.sbo.SBOParseResult;
-import com.stonebreak.format.sbo.SBOParser;
+import com.openmason.engine.rendering.particles.FxSystem;
 import com.stonebreak.fx.FxLibrary;
-import com.stonebreak.fx.sbfx.SbfxCodec;
-import com.stonebreak.fx.sbfx.SbfxDocument;
+import com.stonebreak.fx.sbfx.Sbfx;
 import com.stonebreak.ui.runtime.GameUiDocuments;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -74,7 +74,7 @@ public final class GameAssets {
     /** An entity or attachable model ({@code .sbe}, {@code .sbo}, {@code .omo}), by path. */
     static final AssetType<EntityAsset> MODELS = REGISTRY.type("model", load -> {
         try (InputStream in = open(load)) {
-            return EntityModelLoader.build(EntityModelLoader.importSource(load.id(), in));
+            return EntityModelLoader.build(ModelFiles.read(load.id(), in.readAllBytes()));
         }
     });
     /** Every creature and vehicle by SBE object id. */
@@ -89,21 +89,21 @@ public final class GameAssets {
     /** An SBO block or item, by path. */
     static final AssetType<SBOParseResult> SBOS = REGISTRY.type("sbo", load -> {
         try (InputStream in = open(load)) {
-            return new SBOParser().parse(in, load.id());
+            return SBOParseResult.read(in.readAllBytes(), load.id());
         }
     });
     /** Every SBO of a folder, by file name. */
     static final AssetType<List<SBOParseResult>> SBO_CATALOG =
         REGISTRY.type("sbo catalog", load -> each(load, SBOS, load.id(), ".sbo"));
 
-    /** An FX document, by path. */
-    static final AssetType<SbfxDocument> FX = REGISTRY.type("fx", load -> {
+    /** An FX system, by path. */
+    static final AssetType<FxSystem> FX = REGISTRY.type("fx", load -> {
         try (InputStream in = open(load)) {
-            return SbfxCodec.read(in);
+            return Sbfx.read(in);
         }
     });
     static final AssetType<FxLibrary> FX_CATALOG = REGISTRY.type("fx library",
-        load -> new FxLibrary(each(load, FX, load.id(), SbfxCodec.FILE_EXTENSION)));
+        load -> new FxLibrary(each(load, FX, load.id(), Sbfx.FILE_EXTENSION)));
 
     /** A UI screen imported for the runtime, by screen id; made from its document and everything that uses. */
     static final AssetType<UiDocument> SCREENS = REGISTRY.type("ui screen",

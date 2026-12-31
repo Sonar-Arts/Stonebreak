@@ -3,7 +3,6 @@ package com.stonebreak.items.registry;
 import com.stonebreak.assets.GameAssets;
 import com.stonebreak.assets.HotReload;
 import com.stonebreak.gameplay.SboGameplay;
-import com.stonebreak.format.sbo.SBOFormat;
 import com.stonebreak.format.sbo.SBOParseResult;
 import com.stonebreak.items.ItemCategory;
 import org.slf4j.Logger;
@@ -79,7 +78,7 @@ public final class ItemRegistry {
                 continue;
             }
 
-            SboGameplay.GameProperties gp = SboGameplay.of(result.manifest()).gameProperties();
+            SboGameplay.GameProperties gp = SboGameplay.of(result).gameProperties();
             if (gp == null) {
                 logger.warn("Skipping item SBO missing gameProperties: {}", result.getObjectId());
                 continue;
@@ -173,7 +172,7 @@ public final class ItemRegistry {
     ) {
         public int numericId() { return properties.numericId(); }
 
-        /** Raw OMT bytes for the item's default texture (decode with OMTReader). */
+        /** Raw OMT bytes for the item's default texture. */
         public byte[] omtBytes() { return sboData.embeddedOmtBytes(); }
 
         /** True when this item declares one or more named states (1.3+). */
@@ -184,7 +183,9 @@ public final class ItemRegistry {
 
         /** All declared state names in author-defined order; empty when no states. */
         public java.util.Set<String> stateNames() {
-            return java.util.Collections.unmodifiableSet(sboData.stateOmtBytes().keySet());
+            java.util.Set<String> names = new java.util.LinkedHashSet<>();
+            sboData.states().forEach(s -> names.add(s.name()));
+            return java.util.Collections.unmodifiableSet(names);
         }
 
         /**
@@ -194,7 +195,7 @@ public final class ItemRegistry {
          */
         public byte[] omtBytesFor(String state) {
             if (!hasStates() || state == null || state.isBlank()) return omtBytes();
-            byte[] specific = sboData.stateOmtBytes().get(state);
+            byte[] specific = sboData.stateOmtBytes(state);
             return specific != null ? specific : omtBytes();
         }
 

@@ -1,0 +1,9 @@
+# What Open Mason's Bindgen makes of the headers of the game's native libraries (OpenMason #222).
+package com.stonebreak.world.generation.abi
+include native/include
+
+library WorldgenLibraries.WORLDGEN
+header stonebreak/worldgen.h
+
+library WorldgenLibraries.TERRAIN
+header stonebreak/terrain.h

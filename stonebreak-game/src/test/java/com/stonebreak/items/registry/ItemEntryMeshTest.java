@@ -1,18 +1,10 @@
 package com.stonebreak.items.registry;
 
-import com.stonebreak.format.sbo.SBOFormat;
+import com.stonebreak.assets.SboInCode;
 import com.stonebreak.format.sbo.SBOParseResult;
-import com.stonebreak.format.sbo.SBOParser;
-import com.stonebreak.format.sbo.SBOSerializer;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -26,43 +18,24 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class ItemEntryMeshTest {
 
-    @TempDir
-    Path dir;
-
     static final byte[] OMT = "omt-empty".getBytes(StandardCharsets.UTF_8);
     static final byte[] MESH = "mesh-empty".getBytes(StandardCharsets.UTF_8);
     static final byte[] MESH_WATER = "mesh-water".getBytes(StandardCharsets.UTF_8);
 
-    private SBOFormat.ExportParameters params() {
-        SBOFormat.ExportParameters params = new SBOFormat.ExportParameters();
-        params.setObjectId("test:bucket");
-        params.setObjectName("Bucket");
-        params.setObjectType(SBOFormat.ObjectType.ITEM);
-        params.setObjectPack("test");
-        params.setAuthor("junit");
-        return params;
-    }
-
-    private ItemRegistry.ItemEntry entry(SBOFormat.ExportParameters params) throws IOException {
-        Path out = dir.resolve("item.sbo");
-        assertTrue(new SBOSerializer().exportTextureBytes(params, OMT, out.toString()));
-        SBOParseResult parsed = new SBOParser().parse(out);
+    private static ItemRegistry.ItemEntry entry(String fields, Object... entries) {
+        SBOParseResult parsed = SboInCode.read(fields, entries);
         assertTrue(parsed.isTextureOnly(), "a meshed item is still texture-only, so the registry keeps it");
         return new ItemRegistry.ItemEntry(parsed.getObjectId(), parsed.getObjectName(), null, parsed);
     }
 
     @Test
-    void statesDrawOnlyTheirOwnMesh() throws IOException {
-        SBOFormat.ExportParameters params = params();
-        params.setStatesEnabled(true);
-        params.setDefaultStateName("empty");
-        params.setStates(List.of(
-                new SBOFormat.StateSpec("empty", Files.write(dir.resolve("e.omt"), OMT).toString()),
-                new SBOFormat.StateSpec("water", Files.write(dir.resolve("w.omt"), "omt-water".getBytes()).toString()),
-                new SBOFormat.StateSpec("milk", Files.write(dir.resolve("m.omt"), "omt-milk".getBytes()).toString())));
-        params.setMeshBytes(MESH);
-        params.setStateMeshBytes(Map.of("water", MESH_WATER));
-        ItemRegistry.ItemEntry entry = entry(params);
+    void statesDrawOnlyTheirOwnMesh() {
+        ItemRegistry.ItemEntry entry = entry("""
+                "meshFile": "mesh.omo", "defaultState": "empty", "states": [
+                  {"name": "empty", "file": "states/empty/texture.omt"},
+                  {"name": "water", "file": "states/water/texture.omt", "meshFile": "states/water/mesh.omo"},
+                  {"name": "milk", "file": "states/milk/texture.omt"}]""",
+                "mesh.omo", MESH, "states/water/texture.omt", OMT, "states/water/mesh.omo", MESH_WATER, "states/milk/texture.omt", OMT);
 
         assertTrue(entry.hasMesh());
         assertArrayEquals(MESH, entry.meshBytesFor(null));
@@ -75,15 +48,13 @@ class ItemEntryMeshTest {
     }
 
     @Test
-    void aStatelessItemHasOneMeshOrNone() throws IOException {
-        SBOFormat.ExportParameters meshed = params();
-        meshed.setMeshBytes(MESH);
-        ItemRegistry.ItemEntry entry = entry(meshed);
+    void aStatelessItemHasOneMeshOrNone() {
+        ItemRegistry.ItemEntry entry = entry("\"meshFile\": \"mesh.omo\"", "mesh.omo", MESH);
         assertTrue(entry.hasMesh());
         assertArrayEquals(MESH, entry.meshBytesFor(null));
         assertArrayEquals(MESH, entry.meshBytesFor("anything"));
 
-        ItemRegistry.ItemEntry plain = entry(params());
+        ItemRegistry.ItemEntry plain = entry("");
         assertFalse(plain.hasMesh());
         assertNull(plain.meshBytesFor(null));
     }

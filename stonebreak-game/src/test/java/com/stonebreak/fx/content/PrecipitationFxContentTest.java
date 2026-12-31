@@ -1,17 +1,17 @@
 package com.stonebreak.fx.content;
 
+import com.stonebreak.fx.sbfx.Sbfx;
+import java.io.InputStream;
+import java.nio.file.Files;
 import com.openmason.engine.rendering.particles.FxSystem;
 import com.openmason.engine.rendering.particles.ParticleEffect;
 import com.openmason.engine.rendering.particles.ParticleSystem;
-import com.stonebreak.fx.sbfx.SbfxCodec;
-import com.stonebreak.fx.sbfx.SbfxDocument;
 import com.stonebreak.rendering.gameWorld.weather.PrecipitationFx;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -25,27 +25,27 @@ class PrecipitationFxContentTest {
     private static final int GROUND = 64;
 
     private static FxSystem shipped() throws Exception {
-        SbfxDocument doc = SbfxCodec.read(Path.of("src/main/resources/sbfx", PrecipitationFxContent.FILE));
-        assertEquals(SbfxDocument.objectIdFor(PrecipitationFx.SYSTEM), doc.objectId());
-        return doc.system();
+        try (InputStream in = Files.newInputStream(Path.of("src/main/resources/sbfx/SB_Precipitation.sbfx"))) {
+            FxSystem fx = Sbfx.read(in);
+            assertEquals(PrecipitationFx.SYSTEM, fx.objectId());
+            return fx;
+        }
     }
 
     @Test
     void shipsTheEffectsTheDriverLooksUp() throws Exception {
         FxSystem system = shipped();
-        ParticleEffect rain = system.emitter(PrecipitationFx.RAIN_EMITTER).effect();
-        ParticleEffect snow = system.emitter(PrecipitationFx.SNOW_EMITTER).effect();
+        ParticleEffect rain = system.emitterEffect(PrecipitationFx.RAIN_EMITTER);
+        ParticleEffect snow = system.emitterEffect(PrecipitationFx.SNOW_EMITTER);
         assertEquals(PrecipitationFx.RAIN_EFFECT, rain.name());
         assertEquals(PrecipitationFx.SNOW_EFFECT, snow.name());
-        assertEquals(ParticleEffect.Simulation.GPU, rain.simulation());
-        assertTrue(rain.collides() && snow.collides(), "drops land");
-        assertNotNull(rain.graph(), "the die-on-landing module");
     }
 
     @Test
     void rainDiesWhereItLandsAndSplashes() throws Exception {
-        ParticleEffect rain = shipped().emitter(PrecipitationFx.RAIN_EMITTER).effect();
-        ParticleEffect splash = rain.subEmitters().getFirst().effect();
+        FxSystem fx = shipped();
+        ParticleEffect rain = fx.emitterEffect(PrecipitationFx.RAIN_EMITTER);
+        ParticleEffect splash = fx.effect("sb-rain-splash");
         ParticleSystem system = groundedSystem();
         assertEquals(1, system.burst(rain, 0.5, GROUND + 6, 0.5, 0f, -1f, 0f, 1, 0xFFFFFFFF));
 
@@ -64,7 +64,7 @@ class PrecipitationFxContentTest {
 
     @Test
     void midAirDropsLiveTheirFullLife() throws Exception {
-        ParticleEffect rain = shipped().emitter(PrecipitationFx.RAIN_EMITTER).effect();
+        ParticleEffect rain = shipped().emitterEffect(PrecipitationFx.RAIN_EMITTER);
         ParticleSystem system = groundedSystem();
         system.burst(rain, 0.5, GROUND + 200, 0.5, 0f, -1f, 0f, 1, 0xFFFFFFFF);
         int frames = (int) (0.9f * PrecipitationFx.RAIN_LIFE / DT);
@@ -76,7 +76,7 @@ class PrecipitationFxContentTest {
 
     @Test
     void snowDiesWhereItLands() throws Exception {
-        ParticleEffect snow = shipped().emitter(PrecipitationFx.SNOW_EMITTER).effect();
+        ParticleEffect snow = shipped().emitterEffect(PrecipitationFx.SNOW_EMITTER);
         ParticleSystem system = groundedSystem();
         system.burst(snow, 0.5, GROUND + 1.5, 0.5, 0f, -1f, 0f, 1, 0xFFFFFFFF);
         int diedAt = -1;

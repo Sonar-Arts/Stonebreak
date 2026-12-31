@@ -10,7 +10,8 @@ import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 
-import com.stonebreak.format.sbo.SBOFormat;
+import com.openmason.engine.format.container.AssetFile;
+import com.stonebreak.format.sbo.SBOParseResult;
 import com.stonebreak.blocks.BlockRenderState;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.blueberrybush.BlueberryBushState.Stage;
@@ -91,11 +92,11 @@ class BlueberryBushStateTest {
     /** A stage with no matching SBO state would silently draw the default (Sprout) model. */
     @Test
     void everyStageHasAStateInTheSbo() {
-        SBOFormat.Document manifest = BlockRegistry.getInstance()
+        SBOParseResult sbo = BlockRegistry.getInstance()
             .getById(BlockType.BLUEBERRY_BUSH.getId()).orElseThrow()
-            .sboData().manifest();
-        Set<String> sboStates = manifest.states().stream()
-            .map(SBOFormat.StateEntry::name).collect(Collectors.toSet());
+            .sboData();
+        Set<String> sboStates = sbo.states().stream()
+            .map(AssetFile.State::name).collect(Collectors.toSet());
         for (Stage stage : Stage.values()) {
             assertTrue(sboStates.contains(stage.sboStateName()), "SBO lacks state " + stage.sboStateName());
         }

@@ -5,7 +5,6 @@ import com.stonebreak.blocks.BlockType;
 import com.stonebreak.fx.bindings.AmbientFx;
 import com.stonebreak.fx.bindings.AmbientSources;
 import com.stonebreak.fx.bindings.AssetFx;
-import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 
 import java.lang.management.ManagementFactory;

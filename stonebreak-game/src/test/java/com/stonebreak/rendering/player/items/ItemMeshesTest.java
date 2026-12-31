@@ -4,20 +4,14 @@ import com.openmason.engine.cenda.CendaKernels;
 import com.openmason.engine.entity.model.EntityAsset;
 import com.openmason.engine.entity.model.EntityGeometry;
 import com.openmason.engine.entity.model.EntityModelLoader;
-import com.stonebreak.format.sbo.SBOCodec;
+import com.stonebreak.assets.SboInCode;
+import com.stonebreak.format.ModelFiles;
 import com.stonebreak.format.sbo.SBOFormat;
-import com.stonebreak.format.sbo.SBOSerializer;
 import com.stonebreak.items.ItemType;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -31,22 +25,11 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  */
 class ItemMeshesTest {
 
-    @TempDir
-    Path dir;
-
     static byte[] bedrockOmo() throws IOException {
         try (InputStream in = ItemMeshesTest.class.getResourceAsStream("/sbo/blocks/SB_Bedrock.sbo")) {
             assertNotNull(in, "SB_Bedrock.sbo on the test classpath");
-            try (ZipInputStream zis = new ZipInputStream(in)) {
-                ZipEntry e;
-                while ((e = zis.getNextEntry()) != null) {
-                    if (SBOFormat.EMBEDDED_OMO_FILENAME.equals(e.getName())) {
-                        return zis.readAllBytes();
-                    }
-                }
-            }
+            return SBOFormat.format().read(in.readAllBytes(), "SB_Bedrock.sbo", false).content().bytes();
         }
-        throw new IOException("SB_Bedrock.sbo has no model.omo");
     }
 
     static void assertDrawable(EntityAsset asset) {
@@ -65,19 +48,8 @@ class ItemMeshesTest {
     @Test
     void aMeshedItemSboImportsAsAnAttachableModel() throws IOException {
         assumeTrue(CendaKernels.isAvailable(), "Cenda native kernels unavailable");
-        SBOFormat.ExportParameters params = new SBOFormat.ExportParameters();
-        params.setObjectId("test:item");
-        params.setObjectName("Item");
-        params.setObjectType(SBOFormat.ObjectType.ITEM);
-        params.setObjectPack("test");
-        params.setAuthor("junit");
-        params.setMeshBytes(bedrockOmo());
-        Path sbo = dir.resolve("item.sbo");
-        assertTrue(new SBOSerializer().exportTextureBytes(params, "omt".getBytes(StandardCharsets.UTF_8),
-                sbo.toString()));
-        try (InputStream in = Files.newInputStream(sbo)) {
-            assertDrawable(EntityModelLoader.build(new SBOCodec().importEntity(sbo.toString(), in)));
-        }
+        byte[] sbo = SboInCode.item("\"meshFile\": \"mesh.omo\"", "mesh.omo", bedrockOmo());
+        assertDrawable(EntityModelLoader.build(ModelFiles.read("item.sbo", sbo)));
     }
 
     @Test

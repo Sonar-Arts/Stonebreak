@@ -1,21 +1,15 @@
 package com.stonebreak.blocks.anim;
 
-import com.openmason.engine.format.oma.OMAReader;
-import com.openmason.engine.format.oma.ParsedAnimClip;
-import com.openmason.engine.format.omo.OMOReader;
 import com.stonebreak.format.sbo.SBOParseResult;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.door.DoorState;
 import com.stonebreak.blocks.registry.BlockRegistry;
 import com.openmason.engine.entity.model.EntityModelLoader;
-import com.openmason.engine.entity.model.EntityFace;
 import com.openmason.engine.entity.model.EntityGeometry;
-import com.openmason.engine.entity.model.EntityPart;
 import com.openmason.engine.rendering.model.draw.ClipLayers;
 import com.openmason.engine.rendering.model.draw.ModelPoseSolver;
 import com.openmason.engine.rig.JointPalette;
-import com.openmason.engine.rig.RigModel;
-import com.openmason.engine.rig.Skin;
+import com.openmason.engine.rig.RigClip;
 import com.stonebreak.world.World;
 import org.joml.Matrix4f;
 import org.slf4j.Logger;
@@ -119,7 +113,7 @@ public final class AnimatedBlockShapes {
         BlockRegistry.BlockEntry entry = BlockRegistry.getInstance().getById(type.getId()).orElse(null);
         SBOParseResult sbo = entry != null ? entry.sboData() : null;
         if (sbo == null || !sbo.hasStates()) return false;
-        for (var s : sbo.manifest().states()) {
+        for (var s : sbo.states()) {
             if (state.equals(s.name())) return true;
         }
         return false;
@@ -161,14 +155,14 @@ public final class AnimatedBlockShapes {
 
         // Same geometry the renderer draws: the DEFAULT state's model, with
         // per-state clips posing it (AnimatedBlockRenderer.assetFor mirrors this).
-        OMOReader.ReadResult omo = sbo.stateOmoData().get(sbo.defaultStateName());
+        byte[] omo = sbo.stateOmoBytes(sbo.defaultStateName());
         if (omo == null) {
             return UNIT_CELL;
         }
-        EntityGeometry geometry = EntityModelLoader.buildGeometry(omo);
+        EntityGeometry geometry = EntityModelLoader.geometry(omo);
 
         byte[] clipBytes = sbo.clipBytesFor(stateName);
-        ParsedAnimClip clip = clipBytes != null ? new OMAReader().read(clipBytes) : null;
+        RigClip clip = clipBytes != null ? RigClip.read(clipBytes) : null;
 
         float[] box = settledAabb(geometry, clip);
         logger.info("Settled model bounds for {} '{}': [{}, {}, {}] -> [{}, {}, {}]",
@@ -181,56 +175,12 @@ public final class AnimatedBlockShapes {
      * {@code clip}'s end pose (null clip = rest pose) — the pose a play-once clip holds, whatever the
      * clip's own loop flag. {@link #UNIT_CELL} when the geometry draws nothing.
      */
-    static float[] settledAabb(EntityGeometry geometry, ParsedAnimClip clip) {
-        ParsedAnimClip settled = clip;
-        if (clip != null && clip.loop()) {
-            // A looping clip would wrap its end time back to the start; the settled pose is the end.
-            settled = new ParsedAnimClip(clip.name(), clip.fps(), clip.duration(), false,
-                    clip.tracks(), clip.layer());
-        }
-        JointPalette palette = ModelPoseSolver.pose(geometry,
-                ClipLayers.single(settled, settled != null ? settled.duration() : 0f),
-                new Matrix4f(), 0f, 0f, null, new JointPalette());
-
-        RigModel rig = geometry.rig();
-        float[] vertices = geometry.vertices();
-        float[] posed;
-        if (rig.influences().isEmpty()) {
-            posed = Skin.deform(null, rig.partJointOfVertex(), vertices, palette, null);
-        } else {
-            try (Skin skin = rig.newSkin()) {
-                posed = Skin.deform(skin, rig.partJointOfVertex(), vertices, palette, null);
-            }
-        }
-
-        float minX = Float.POSITIVE_INFINITY;
-        float minY = Float.POSITIVE_INFINITY;
-        float minZ = Float.POSITIVE_INFINITY;
-        float maxX = Float.NEGATIVE_INFINITY;
-        float maxY = Float.NEGATIVE_INFINITY;
-        float maxZ = Float.NEGATIVE_INFINITY;
-        int[] indices = geometry.indices();
-        for (EntityPart part : geometry.parts()) {
-            for (EntityFace face : part.faces()) {
-                for (int i = face.indexStart(); i < face.indexStart() + face.indexCount(); i++) {
-                    int vi = indices[i] * 3;
-                    float x = posed[vi];
-                    float y = posed[vi + 1];
-                    float z = posed[vi + 2];
-                    if (x < minX) minX = x;
-                    if (y < minY) minY = y;
-                    if (z < minZ) minZ = z;
-                    if (x > maxX) maxX = x;
-                    if (y > maxY) maxY = y;
-                    if (z > maxZ) maxZ = z;
-                }
-            }
-        }
-
-        if (minX > maxX) {
-            return UNIT_CELL; // no geometry — shouldn't happen
-        }
-        return new float[]{minX, minY, minZ, maxX, maxY, maxZ};
+    static float[] settledAabb(EntityGeometry geometry, RigClip clip) {
+        // A looping clip would wrap its end time back to the start; the settled pose is the end.
+        ClipLayers end = clip == null ? ClipLayers.REST : ClipLayers.single(clip.looping(false), clip.duration());
+        float[] box = geometry.posedBox(
+                ModelPoseSolver.pose(geometry, end, new Matrix4f(), 0f, 0f, null, new JointPalette()));
+        return box != null ? box : UNIT_CELL; // no geometry — shouldn't happen
     }
 
     private static String defaultStateOf(BlockType type) {

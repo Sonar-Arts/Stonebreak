@@ -63,7 +63,7 @@ public final class RecipeLoader {
                                 SBOParseResult sbo,
                                 ItemDictionary dictionary,
                                 CraftingManager craftingManager) {
-        if (sbo == null || !SboGameplay.of(sbo.manifest()).hasRecipes()) {
+        if (sbo == null || !SboGameplay.of(sbo).hasRecipes()) {
             return 0;
         }
 
@@ -74,7 +74,7 @@ public final class RecipeLoader {
         }
 
         int count = 0;
-        List<SboGameplay.AssemblyRecipe> declared = SboGameplay.of(sbo.manifest()).recipes().assembly();
+        List<SboGameplay.AssemblyRecipe> declared = SboGameplay.of(sbo).recipes().assembly();
         for (int i = 0; i < declared.size(); i++) {
             Recipe recipe = buildRecipe(outputObjectId, outputItem, declared.get(i), i, dictionary);
             if (recipe == null) {

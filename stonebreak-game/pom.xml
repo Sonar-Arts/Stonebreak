@@ -164,6 +164,35 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
             </plugin>
+            <!-- Open Mason's native SDK, for its binding generator (native/pom.xml unpacks its own copy: it runs alone, too). -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <version>3.11.0</version>
+                <executions>
+                    <execution>
+                        <id>openmason-sdk</id>
+                        <phase>initialize</phase>
+                        <goals>
+                            <goal>unpack</goal>
+                        </goals>
+                        <configuration>
+                            <artifactItems>
+                                <artifactItem>
+                                    <groupId>com.openmason</groupId>
+                                    <artifactId>openmason-cenda</artifactId>
+                                    <version>${openmason.version}</version>
+                                    <classifier>sdk</classifier>
+                                    <type>zip</type>
+                                    <outputDirectory>${project.build.directory}/openmason-sdk</outputDirectory>
+                                </artifactItem>
+                            </artifactItems>
+                            <overWriteReleases>true</overWriteReleases>
+                            <overWriteSnapshots>true</overWriteSnapshots>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
@@ -177,7 +206,7 @@
             </plugin>
             <!-- Stonebreak's own native library (#386: the worldgen kernels moved out of the engine's
                  Cenda lib) goes into the jar as natives/<platform>/<lib>, like the engine's, where
-                 WorldgenNatives extracts it for a shipped game. Absent build output = nothing copied;
+                 WorldgenLibraries finds it for a shipped game. Absent build output = nothing copied;
                  the game then generates on the Java path. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -301,6 +330,26 @@
                         <option>-Dorg.lwjgl.util.NoChecks=false</option>
                     </options>
                 </configuration>
+                <executions>
+                    <!-- The bindings to the game's native libraries are made from their C headers, as bindings.txt says
+                         (OpenMason #222): a signature that changes there breaks this build. -->
+                    <execution>
+                        <id>bindings</id>
+                        <phase>generate-sources</phase>
+                        <goals>
+                            <goal>exec</goal>
+                        </goals>
+                        <configuration>
+                            <executable>${java.home}/bin/java</executable>
+                            <arguments>
+                                <argument>${project.build.directory}/openmason-sdk/bindgen/Bindgen.java</argument>
+                                <argument>${project.basedir}/bindings.txt</argument>
+                                <argument>${project.build.directory}/generated-sources/bindings</argument>
+                            </arguments>
+                            <sourceRoot>${project.build.directory}/generated-sources/bindings</sourceRoot>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>

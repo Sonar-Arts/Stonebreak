@@ -23,7 +23,7 @@ class PlayerCharacterTest {
         assertEquals("humanoid", def.profile());
         assertTrue(def.locked(), "the role map is locked");
         assertEquals(54, def.roles().size()); // 24 body + 30 finger roles (#462)
-        var rig = pc.asset().geometryFor(EntityAsset.DEFAULT_VARIANT).rig().rig();
+        var rig = pc.asset().geometryFor(EntityAsset.DEFAULT_VARIANT).rig();
         List<CharacterDefinition.Issue> issues = def.check(rig);
         assertTrue(issues.stream().noneMatch(i -> i.severity() == CharacterDefinition.Severity.ERROR), issues.toString());
         // Roles name the skeleton's BONES (the re-rig made them drive the model).

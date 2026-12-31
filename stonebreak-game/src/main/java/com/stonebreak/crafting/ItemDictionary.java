@@ -71,7 +71,7 @@ public final class ItemDictionary {
 
         void addFromSbo(String objectId, SBOParseResult sbo) {
             if (sbo == null) return;
-            List<String> ids = SboGameplay.of(sbo.manifest()).dictionaries();
+            List<String> ids = SboGameplay.of(sbo).dictionaries();
             if (ids.isEmpty()) return;
             Item item = ItemResolver.resolve(objectId);
             if (item == null) {

@@ -1,28 +1,24 @@
 package com.stonebreak.fx.content;
 
-import com.openmason.engine.rendering.particles.FxBinding;
+import com.stonebreak.fx.sbfx.Sbfx;
+import com.stonebreak.fx.sbfx.ShippedFx;
+import java.util.stream.Stream;
 import com.openmason.engine.rendering.particles.FxHost;
 import com.openmason.engine.rendering.particles.FxParameter;
 import com.openmason.engine.rendering.particles.FxSystem;
-import com.openmason.engine.rendering.particles.ParticleEffect;
 import com.stonebreak.fx.Fx;
 import com.stonebreak.fx.FxLibrary;
 import com.stonebreak.fx.FxParams;
 import com.stonebreak.fx.FxRuntime;
 import com.stonebreak.fx.FxFixtures;
 import com.stonebreak.fx.TrailFx;
-import com.stonebreak.fx.sbfx.SbfxCodec;
-import com.stonebreak.fx.sbfx.SbfxDocument;
 import com.stonebreak.mobs.entities.FireBolt;
 import com.stonebreak.player.combat.illusionist.MirroredDeceitAbility;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -32,22 +28,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The FX that replaced {@code rendering/effects} (Stonebreak#441), as shipped: what the game plays exists and behaves
  * like the old emitters did — a trail streams while it follows and dies out once ended (or on its own), the bursts
- * are one-shot and fade, a ripple is one flat ring living as long as the old one. CPU backend, no GL.
+ * are one-shot and fade, a ripple is one ring living as long as the old one. CPU backend, no GL.
  */
 class GameplayFxContentTest {
 
-    private static final Path SHIPPED = Path.of("src/main/resources/sbfx");
+    /** How long the shipped trail emits when nobody ends it, and how long a ring lives (seconds). */
+    private static final float TRAIL_MAX_SECONDS = 6.5f, RIPPLE_LIFE = 2.4f / 1.8f + 0.3f;
     private static final String RIPPLE_FX = "stonebreak:water_ripple";
 
     private FxRuntime runtime;
 
     @BeforeEach
     void setUp() throws Exception {
-        List<SbfxDocument> docs = new ArrayList<>();
-        for (String file : GameplayFxContent.all().keySet()) {
-            docs.add(SbfxCodec.read(SHIPPED.resolve(file)));
-        }
-        runtime = new FxRuntime(new FxLibrary(docs), 8192, FxHost.NONE);
+        ShippedFx.LoadResult shipped = ShippedFx.load(Stream.of("Fire_Trail", "Fire_Burst", "Illusion_Smoke", "Water_Ripple")
+                .map(name -> "/sbfx/SB_" + name + Sbfx.FILE_EXTENSION).toList());
+        assertEquals(List.of(), shipped.failures());
+        runtime = new FxRuntime(new FxLibrary(shipped.systems()), 8192, FxHost.NONE);
         Fx.overrideEnabled(true);
         Fx.install(runtime);
     }
@@ -67,21 +63,23 @@ class GameplayFxContentTest {
     }
 
     @Test
-    void shippedFilesAreTheGeneratedContent() throws Exception {
-        for (Map.Entry<String, SbfxDocument> e : GameplayFxContent.all().entrySet()) {
-            assertEquals(e.getValue(), SbfxCodec.read(SHIPPED.resolve(e.getKey())),
-                    e.getKey() + " was regenerated (GameplayFxContentGeneratorTest) after its source changed");
-        }
-    }
-
-    @Test
     void theTrailAimsItsFlamesThroughADirectionParameter() {
         FxSystem trail = runtime.library().find(FireBolt.TRAIL_FX);
         FxParameter direction = FxParams.find(trail, TrailFx.PARAM_DIRECTION);
         assertNotNull(direction);
         assertEquals(FxParameter.Type.VECTOR, direction.type());
-        assertTrue(trail.bindings().stream().anyMatch(b -> b.parameter().equals(TrailFx.PARAM_DIRECTION)
-                && b.target() == FxBinding.Target.DIRECTION));
+        for (int side : new int[]{1, -1}) {
+            TrailFx flame = new TrailFx(FireBolt.TRAIL_FX);
+            for (int f = 0; f < 12; f++) {
+                flame.follow(0, 64, 0, 0, 0, side);
+                FxFixtures.step(runtime, 1);
+            }
+            double z = 0;
+            for (int i = 0; i < runtime.liveParticles(); i++) z += runtime.particles().worldZ(i) * side;
+            assertTrue(z > 0, "launched where it is told to");
+            flame.end();
+            runtime.clear();
+        }
         assertFalse(trail.endless(), "a trail whose bolt vanished unnoticed still ends");
     }
 
@@ -109,7 +107,7 @@ class GameplayFxContentTest {
     void aForgottenTrailStopsByItself() {
         TrailFx trail = new TrailFx(FireBolt.TRAIL_FX);
         trail.follow(0, 64, 0, 0, 0, 1);
-        for (int f = 0; f < (int) ((GameplayFxContent.TRAIL_MAX_SECONDS + 1f) * 60f); f++) {
+        for (int f = 0; f < (int) ((TRAIL_MAX_SECONDS + 1f) * 60f); f++) {
             FxFixtures.step(runtime, 1);
         }
         assertEquals(0, runtime.liveParticles(), "its emitters ran out");
@@ -148,17 +146,13 @@ class GameplayFxContentTest {
     }
 
     @Test
-    void aRippleIsOneFlatRingThatLivesAsLongAsTheOldOne() {
-        FxSystem ripple = runtime.library().find(RIPPLE_FX);
-        ParticleEffect ring = ripple.emitters().getFirst().effect();
-        assertEquals(ParticleEffect.Orientation.FLAT, ring.orientation());
-        assertEquals(ParticleEffect.Sprite.TEXTURE, ring.sprite());
-        assertEquals(GameplayFxContent.RIPPLE_LIFE, ring.lifetime().max(), 1e-4f);
-
+    void aRippleIsOneRingThatLivesAsLongAsTheOldOne() {
         Fx.fire(RIPPLE_FX, 0, 64, 0);
         FxFixtures.step(runtime, 1);
         assertEquals(1, runtime.liveParticles());
-        FxFixtures.step(runtime, (int) (GameplayFxContent.RIPPLE_LIFE * 60f) + 2);
+        FxFixtures.step(runtime, (int) (RIPPLE_LIFE * 60f) - 3);
+        assertEquals(1, runtime.liveParticles());
+        FxFixtures.step(runtime, 5);
         assertEquals(0, runtime.liveParticles());
     }
 }

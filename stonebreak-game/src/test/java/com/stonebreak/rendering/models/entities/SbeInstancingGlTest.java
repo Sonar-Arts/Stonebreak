@@ -1,21 +1,15 @@
 package com.stonebreak.rendering.models.entities;
 
+import com.openmason.engine.rig.RigClip;
+import com.openmason.engine.anim.AnimClipDocument;
 import com.openmason.engine.platform.window.DisplayBackend;
 import com.openmason.engine.platform.window.Window;
 import com.openmason.engine.platform.window.WindowSpec;
 import com.openmason.engine.entity.model.EntityAsset;
-import com.openmason.engine.entity.model.EntityFace;
 import com.openmason.engine.entity.model.EntityGeometry;
-import com.openmason.engine.entity.model.EntityPart;
-import com.openmason.engine.entity.model.MaterialImage;
-import com.openmason.engine.format.oma.AnimLayerMeta;
-import com.openmason.engine.format.oma.ParsedAnimClip;
-import com.openmason.engine.format.oma.ParsedAnimTrack;
-import com.openmason.engine.format.oma.ParsedKeyframe;
 import com.openmason.engine.rendering.lighting.MasonLights;
 import com.openmason.engine.rendering.shadow.ShadowCascade;
 import com.openmason.engine.rig.CendaRig;
-import com.openmason.engine.rig.RigModel;
 import com.openmason.engine.voxel.terrain.ShadowPass;
 import com.stonebreak.mobs.sbe.AnimState;
 import org.joml.Matrix4f;
@@ -48,38 +42,28 @@ class SbeInstancingGlTest {
 
     /** A box of two parts, red and green; the clip "open" turns the second part. */
     private static EntityAsset asset() {
-        float[] v = new float[48];
-        int[] idx = new int[72];
-        int[] quads = {0, 1, 3, 2, 4, 6, 7, 5, 0, 4, 5, 1, 2, 3, 7, 6, 0, 2, 6, 4, 1, 5, 7, 3};
+        List<Float> vertices = new ArrayList<>();
+        List<Integer> indices = new ArrayList<>(), faces = new ArrayList<>();
+        int[] quads = {0, 1, 3, 2, 4, 6, 7, 5, 0, 4, 5, 1, 2, 3, 7, 6, 0, 2, 6, 4, 1, 5, 7, 3}, tri = {0, 1, 2, 0, 2, 3};
         for (int part = 0; part < 2; part++) {
             for (int c = 0; c < 8; c++) {
-                v[(part * 8 + c) * 3] = (c & 1) - 0.5f;
-                v[(part * 8 + c) * 3 + 1] = ((c >> 1) & 1) * 0.5f + part * 0.5f - 0.5f;
-                v[(part * 8 + c) * 3 + 2] = ((c >> 2) & 1) - 0.5f;
+                vertices.addAll(List.of((c & 1) - 0.5f, ((c >> 1) & 1) * 0.5f + part * 0.5f - 0.5f, ((c >> 2) & 1) - 0.5f));
             }
-            for (int q = 0; q < 6; q++) {
-                int[] tri = {0, 1, 2, 0, 2, 3};
-                for (int i = 0; i < 6; i++) idx[part * 36 + q * 6 + i] = part * 8 + quads[q * 4 + tri[i]];
-            }
+            for (int i = 0; i < 36; i++) indices.add(part * 8 + quads[i / 6 * 4 + tri[i % 6]]);
+            for (int t = 0; t < 12; t++) faces.add(part);
         }
-        List<EntityPart> parts = List.of(
-                new EntityPart("b", "body", null, new Vector3f(), new Vector3f(), new Vector3f(), new Vector3f(1),
-                        List.of(new EntityFace(0, 1, 0, 36))),
-                new EntityPart("l", "lid", null, new Vector3f(), new Vector3f(), new Vector3f(), new Vector3f(1),
-                        List.of(new EntityFace(1, 2, 36, 36))));
-        RigModel rig = RigModel.ofParts(EntityGeometry.partSpecs(parts),
-                EntityGeometry.partJointOfVertex(parts, idx, v));
-        EntityGeometry g = new EntityGeometry(v, new float[32], idx, parts, Map.of(
-                1, new MaterialImage(1, 1, new byte[] {-56, 60, 60, -1}),
-                2, new MaterialImage(1, 1, new byte[] {60, -56, 60, -1})), -0.5f, List.of(), rig, null, null);
-        ParsedAnimClip open = new ParsedAnimClip("open", 30f, 1f, false, List.of(track()), AnimLayerMeta.base(), List.of());
-        return new EntityAsset("test:instances", Map.of(EntityAsset.DEFAULT_VARIANT, g), Map.of("open", open));
-    }
-
-    private static ParsedAnimTrack track() {
-        return new ParsedAnimTrack("l", "lid", List.of(
-                new ParsedKeyframe(0f, new Vector3f(), new Vector3f(), new Vector3f(1), "LINEAR"),
-                new ParsedKeyframe(1f, new Vector3f(0, 0.3f, 0), new Vector3f(40, 0, 0), new Vector3f(1), "LINEAR")));
+        EntityGeometry g = ModelInCode.load("""
+                "mesh": {"vertices": %s, "indices": %s, "triangleToFaceId": %s},
+                "faceTextures": {"mappings": [{"faceId": 0, "materialId": 1}, {"faceId": 1, "materialId": 2}],
+                    "materials": [{"materialId": 1, "name": "red", "baseColor": [0.78, 0.24, 0.24, 1]},
+                                  {"materialId": 2, "name": "green", "baseColor": [0.24, 0.78, 0.24, 1]}]},
+                "parts": [{"id": "b", "name": "body", "vertexStart": 0, "vertexCount": 8, "faceStart": 0, "faceCount": 1},
+                          {"id": "l", "name": "lid", "vertexStart": 8, "vertexCount": 8, "faceStart": 1, "faceCount": 1}]
+                """.formatted(vertices, indices, faces));
+        AnimClipDocument open = ModelInCode.clip(false);
+        open.setTrack(ModelInCode.track("l", "lid", ModelInCode.key(0f, new Vector3f(), new Vector3f()),
+                ModelInCode.key(1f, new Vector3f(0, 0.3f, 0), new Vector3f(40, 0, 0))));
+        return new EntityAsset("test:instances", Map.of(EntityAsset.DEFAULT_VARIANT, g), Map.of("open", RigClip.of(open)));
     }
 
     private record Block(Matrix4f base, String state, float time, float glow) {

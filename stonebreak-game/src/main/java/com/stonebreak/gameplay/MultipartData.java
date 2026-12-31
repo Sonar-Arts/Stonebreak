@@ -110,16 +110,6 @@ public record MultipartData(List<Part> parts) {
             }
             throw new IllegalArgumentException("unknown neighbour condition '" + text + "'");
         }
-
-        /** The manifest form, the inverse of {@link #parse}. */
-        public String encode() {
-            String body = switch (test) {
-                case FULL_CUBE -> "full_cube";
-                case SAME -> "same";
-                case TAG -> TAG_PREFIX + tag;
-            };
-            return negate ? "!" + body : body;
-        }
     }
 
     /**

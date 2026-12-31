@@ -115,7 +115,7 @@ class AmbientFxTest {
         sources.add(PULSING, key, 1.5f, 64.6f, 1.5f, 0.25f);
         frame();
         assertEquals(2, runtime.instanceCount());
-        com.openmason.engine.rendering.particles.FxInstance pulsing = instance(key, "pulse-glow");
+        com.openmason.engine.rendering.particles.FxInstance pulsing = instance(key, "test:pulse-glow");
         assertEquals(0.25f, pulsing.param(FxRuntime.PARAM_PULSE), 1e-6f);
 
         sources.pulses.set(0, 1f);
@@ -126,7 +126,7 @@ class AmbientFxTest {
         frame();
         assertEquals(1f, pulsing.param(FxRuntime.PARAM_PULSE), 1e-6f, "clamped to [0, 1]");
         // The plain FX has no pulse parameter: it ran the same frames without complaint.
-        assertTrue(instance(key, "glow").isAlive());
+        assertTrue(instance(key, "test:glow").isAlive());
     }
 
     @Test
@@ -134,13 +134,13 @@ class AmbientFxTest {
         long key = AmbientSources.blockKey(1, 64, 1);
         sources.add(PULSING, key, 1.5f, 64.6f, 1.5f);
         frame();
-        assertEquals(0.5f, instance(key, "pulse-glow").param(FxRuntime.PARAM_PULSE), 1e-6f);
+        assertEquals(0.5f, instance(key, "test:pulse-glow").param(FxRuntime.PARAM_PULSE), 1e-6f);
     }
 
     private com.openmason.engine.rendering.particles.FxInstance instance(long key, String system) {
         for (int k = 0; k < AmbientFx.PER_SOURCE; k++) {
             com.openmason.engine.rendering.particles.FxInstance inst = ambient.instanceOf(key, k);
-            if (inst != null && inst.system().name().equals(system)) {
+            if (inst != null && inst.system().id().equals(system)) {
                 return inst;
             }
         }

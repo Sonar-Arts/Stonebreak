@@ -1,7 +1,6 @@
 package com.stonebreak.crafting;
 
 import com.stonebreak.gameplay.SboGameplay;
-import com.stonebreak.format.sbo.SBOFormat;
 import com.stonebreak.format.sbo.SBOParseResult;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.registry.BlockRegistry;
@@ -80,7 +79,7 @@ public final class SmeltingRecipeLoader {
                                        SBOParseResult sbo,
                                        ItemDictionary dictionary,
                                        SmeltingManager smeltingManager) {
-        if (sbo == null || !SboGameplay.of(sbo.manifest()).hasSmeltingRecipes()) {
+        if (sbo == null || !SboGameplay.of(sbo).hasSmeltingRecipes()) {
             return 0;
         }
 
@@ -91,7 +90,7 @@ public final class SmeltingRecipeLoader {
         }
 
         int count = 0;
-        var entries = SboGameplay.of(sbo.manifest()).smeltingRecipes().recipes();
+        var entries = SboGameplay.of(sbo).smeltingRecipes().recipes();
         for (int i = 0; i < entries.size(); i++) {
             SboGameplay.SmeltingRecipeEntry entry = entries.get(i);
             Ingredient input = Ingredient.parse(entry.inputObjectId(), dictionary);
@@ -120,7 +119,7 @@ public final class SmeltingRecipeLoader {
     private static int harvestFuel(String objectId,
                                     SBOParseResult sbo,
                                     SmeltingManager smeltingManager) {
-        if (sbo == null || !SboGameplay.of(sbo.manifest()).hasFuel()) {
+        if (sbo == null || !SboGameplay.of(sbo).hasFuel()) {
             return 0;
         }
         Item item = ItemResolver.resolve(objectId);
@@ -128,7 +127,7 @@ public final class SmeltingRecipeLoader {
             logger.warn("Cannot register fuel for unknown objectId: {}", objectId);
             return 0;
         }
-        smeltingManager.registerFuel(item, SboGameplay.of(sbo.manifest()).fuel().burnTicks());
+        smeltingManager.registerFuel(item, SboGameplay.of(sbo).fuel().burnTicks());
         return 1;
     }
 
@@ -136,11 +135,11 @@ public final class SmeltingRecipeLoader {
                                         SBOParseResult sbo,
                                         ItemDictionary dictionary,
                                         SmeltingManager smeltingManager) {
-        if (sbo == null || !SboGameplay.of(sbo.manifest()).hasFuelTable()) {
+        if (sbo == null || !SboGameplay.of(sbo).hasFuelTable()) {
             return 0;
         }
         int count = 0;
-        for (SboGameplay.FuelTableEntry entry : SboGameplay.of(sbo.manifest()).fuelTable().entries()) {
+        for (SboGameplay.FuelTableEntry entry : SboGameplay.of(sbo).fuelTable().entries()) {
             Ingredient ingredient = Ingredient.parse(entry.ingredient(), dictionary);
             if (ingredient == null) {
                 logger.warn("Fuel table on {} references unknown '{}' — skipping entry",

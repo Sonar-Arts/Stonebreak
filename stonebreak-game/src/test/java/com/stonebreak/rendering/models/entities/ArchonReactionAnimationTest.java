@@ -1,5 +1,6 @@
 package com.stonebreak.rendering.models.entities;
 
+import com.openmason.engine.rig.JointPalette;
 import com.stonebreak.mobs.sbe.GameSbeAssets;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -29,10 +30,16 @@ class ArchonReactionAnimationTest {
     }
 
     private static Map<String, Matrix4f> pose(String state, float time) {
+        JointPalette palette = palette(state, time);
         Map<String, Matrix4f> result = new HashMap<>();
-        SbePoseSolver.forEachPartMatrix(ASSET.geometryFor("Default"), ASSET, AnimState.single(state, time),
-                new Matrix4f(), 0f, 0f, (matrix, part) -> result.put(part.name(), new Matrix4f(matrix)));
+        var parts = ASSET.geometryFor("Default").parts();
+        for (int i = 0; i < parts.size(); i++) result.put(parts.get(i).name(), palette.skinMatrix(i, new Matrix4f()));
         return result;
+    }
+
+    private static JointPalette palette(String state, float time) {
+        return SbePoseSolver.pose(ASSET.geometryFor("Default"), ASSET, AnimState.single(state, time), new Matrix4f(), 0f, 0f, null,
+                new JointPalette());
     }
 
     @Test
@@ -46,13 +53,14 @@ class ArchonReactionAnimationTest {
             assertEquals(spec.get("durationSeconds").floatValue(), clip.duration(), 1e-6f);
             assertEquals(spec.get("loop").asBoolean(), clip.loop());
             assertEquals("BASE", clip.layer().type().name());
-            assertEquals(16, clip.tracks().size());
-            for (var track : clip.tracks()) {
+            var tracks = clip.document().tracks();
+            assertEquals(16, tracks.size());
+            for (var track : tracks) {
                 assertTrue(ids.contains(track.partId()), track.partName());
-                assertEquals(0f, track.keyframes().getFirst().time(), 1e-6f);
-                assertEquals(clip.duration(), track.keyframes().getLast().time(), 1e-6f);
-                for (var key : track.keyframes()) {
-                    assertTrue(key.position().isFinite() && key.rotation().isFinite() && key.scale().isFinite());
+                assertEquals(0f, track.keys().getFirst().time(), 1e-6f);
+                assertEquals(clip.duration(), track.keys().getLast().time(), 1e-6f);
+                for (var key : track.keys()) {
+                    assertTrue(key.position().isFinite() && key.rotationDeg().isFinite() && key.scale().isFinite());
                     assertEquals(new Vector3f(1), key.scale());
                 }
             }
@@ -83,22 +91,11 @@ class ArchonReactionAnimationTest {
 
     @Test
     void collapseStaysAboveFloorAndSwordStaysInHand() {
-        var mesh = ASSET.geometryFor("Default");
-        var point = new Vector3f();
         for (int frame = 0; frame <= 40; frame++) {
-            var matrices = pose("death", ASSET.clipFor("death").duration() * frame / 40f);
+            float time = ASSET.clipFor("death").duration() * frame / 40f;
+            var matrices = pose("death", time);
             assertTrue(matrices.get("frostblade").equals(matrices.get("hand_right"), 1e-5f), "sword slipped");
-            float lowest = Float.POSITIVE_INFINITY;
-            for (var part : mesh.parts()) {
-                var matrix = matrices.get(part.name());
-                for (var face : part.faces()) {
-                    for (int i = face.indexStart(); i < face.indexStart() + face.indexCount(); i++) {
-                        int v = mesh.indices()[i] * 3;
-                        matrix.transformPosition(point.set(mesh.vertices()[v], mesh.vertices()[v + 1], mesh.vertices()[v + 2]));
-                        lowest = Math.min(lowest, point.y);
-                    }
-                }
-            }
+            float lowest = ASSET.geometryFor("Default").posedBox(palette("death", time))[1];
             assertTrue(lowest >= -0.001f, "collapse penetrated the floor: " + lowest);
         }
     }

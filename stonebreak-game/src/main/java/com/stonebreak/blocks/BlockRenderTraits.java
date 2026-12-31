@@ -55,8 +55,8 @@ public record BlockRenderTraits(
     public static BlockRenderTraits from(BlockRegistry.BlockEntry entry) {
         List<ParsedMaterialData> materials = entry.sboData() != null ? entry.sboData().materials() : null;
         boolean animated = entry.sboData() != null && entry.sboData().hasAnimations();
-        SBOFormat.Rendering rendering = entry.sboData() != null && entry.sboData().manifest() != null
-                ? entry.sboData().manifest().rendering() : null;
+        SBOFormat.Rendering rendering = entry.sboData() != null
+                ? entry.sboData().rendering() : null;
         return resolve(rendering, materials, animated);
     }
 

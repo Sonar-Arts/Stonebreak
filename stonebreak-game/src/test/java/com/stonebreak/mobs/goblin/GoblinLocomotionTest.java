@@ -95,7 +95,7 @@ class GoblinLocomotionTest {
             try (Retargeter rt = set.newRetargeter()) {
                 // The player's own clip on the player: the source itself plants.
                 PlayerCharacter pc = PlayerCharacter.get();
-                var playerRig = pc.asset().geometryFor(EntityAsset.DEFAULT_VARIANT).rig().rig();
+                var playerRig = pc.asset().geometryFor(EntityAsset.DEFAULT_VARIANT).rig();
                 float playerNatural = GaitSpeeds.stanceSpeed(playerRig, pc.definition(), clip, null, 6f);
                 GaitSpeeds.Drift player = GaitSpeeds.drift(playerRig, pc.definition(), clip, null, 1f, playerNatural, 6f);
                 // Same rule on the source body. The probe follows the ANKLE (role foot): in the run it rises over the

@@ -57,11 +57,17 @@ class BodyMountsTest {
 
         float[] locals = new float[g.rig().jointCount() * 9];
         JointPalette rest = new JointPalette();
-        RigPoser.local().poseLocals(g.rig().rig(), null, null, rest);
-        RigPoser.local().localPose(g.rig().rig(), null, 0f, List.of(), locals);
-        for (int j = 0; j < g.rig().jointCount(); j++) locals[j * 9 + 4] += 20f;  // a yaw on every joint
+        RigPoser.local().poseLocals(g.rig(), null, null, rest);
+        for (int j = 0; j < g.rig().jointCount(); j++) {
+            var joint = g.rig().joints().get(j);
+            for (int c = 0; c < 3; c++) {
+                locals[j * 9 + c] = joint.pos().get(c);
+                locals[j * 9 + 3 + c] = joint.rotDeg().get(c) + (c == 1 ? 20f : 0f);  // a yaw on every joint
+                locals[j * 9 + 6 + c] = joint.scale().get(c);
+            }
+        }
         JointPalette posed = new JointPalette();
-        RigPoser.local().poseLocals(g.rig().rig(), locals, null, posed);
+        RigPoser.local().poseLocals(g.rig(), locals, null, posed);
         Matrix4f base = new Matrix4f().translate(4f, 70f, -9f).rotateY(0.8f);
 
         BodyMounts mounts = new BodyMounts();

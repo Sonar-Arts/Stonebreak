@@ -1,6 +1,5 @@
 package com.stonebreak.blocks.stalagmite;
 
-import com.openmason.engine.format.omo.OMOReader;
 import com.stonebreak.format.sbo.SBOParseResult;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.registry.BlockRegistry;
@@ -120,14 +119,14 @@ public final class StalagmiteShape {
             return null;
         }
         String stateName = new StalagmiteState(size, false, null).sboStateName();
-        OMOReader.ReadResult omo = sbo.stateOmoData().get(stateName);
+        byte[] omo = sbo.stateOmoBytes(stateName);
         if (omo == null && size == 1) {
-            omo = sbo.stateOmoData().get(sbo.defaultStateName());
+            omo = sbo.stateOmoBytes(sbo.defaultStateName());
         }
         if (omo == null) {
             return null;
         }
-        EntityGeometry geometry = EntityModelLoader.buildGeometry(omo);
+        EntityGeometry geometry = EntityModelLoader.geometry(omo);
         return triangleBounds(geometry.vertices(), geometry.indices());
     }
 

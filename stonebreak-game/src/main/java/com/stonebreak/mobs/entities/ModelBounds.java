@@ -50,22 +50,10 @@ public record ModelBounds(float minX, float maxX, float minY, float maxY, float 
         }).orElse(null);
     }
 
-    /** The bounds of {@code geometry}'s rest pose, or null when it draws nothing. */
+    /** The bounds of {@code geometry}'s rest pose. */
     public static ModelBounds of(EntityGeometry geometry) {
-        float[] v = geometry.vertices();
-        int[] indices = geometry.indices();
-        if (indices.length == 0) {
-            return null;
-        }
-        float minX = Float.POSITIVE_INFINITY, minY = Float.POSITIVE_INFINITY, minZ = Float.POSITIVE_INFINITY;
-        float maxX = Float.NEGATIVE_INFINITY, maxY = Float.NEGATIVE_INFINITY, maxZ = Float.NEGATIVE_INFINITY;
-        for (int index : indices) {
-            float x = v[index * 3], y = v[index * 3 + 1], z = v[index * 3 + 2];
-            minX = Math.min(minX, x); maxX = Math.max(maxX, x);
-            minY = Math.min(minY, y); maxY = Math.max(maxY, y);
-            minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z);
-        }
-        return new ModelBounds(minX, maxX, minY, maxY, minZ, maxZ);
+        float[] box = geometry.restBox();
+        return new ModelBounds(box[0], box[3], box[1], box[4], box[2], box[5]);
     }
 
     /**

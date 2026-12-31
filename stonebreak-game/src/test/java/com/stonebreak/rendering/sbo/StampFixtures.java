@@ -6,7 +6,6 @@ import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.anim.AnimatedBlockRegistry;
 import com.stonebreak.blocks.registry.BlockRegistry;
 import com.stonebreak.format.sbo.SBOParseResult;
-import com.stonebreak.format.sbo.SBOParser;
 
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
@@ -42,7 +41,7 @@ public final class StampFixtures {
     /** The stamps of one block's own models. */
     public static BlockStamps bake(BlockType type, String sbo) throws Exception {
         BlockStamps stamps = new BlockStamps();
-        SBOParseResult parsed = new SBOParser().parse(Path.of("src/main/resources/sbo/blocks/" + sbo));
+        SBOParseResult parsed = SBOParseResult.read(Path.of("src/main/resources/sbo/blocks/" + sbo));
         if (!SboStamps.bake(stamps, type, parsed, SIDE_LAYERS)) throw new IllegalStateException(sbo + " has no mesh");
         return stamps;
     }

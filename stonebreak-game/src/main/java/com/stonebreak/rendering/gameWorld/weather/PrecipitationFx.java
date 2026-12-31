@@ -1,13 +1,11 @@
 package com.stonebreak.rendering.gameWorld.weather;
 
-import com.openmason.engine.rendering.particles.FxEmitter;
 import com.openmason.engine.rendering.particles.FxSystem;
 import com.openmason.engine.rendering.particles.ParticleEffect;
 import com.openmason.engine.rendering.particles.ParticleGpuBackend;
 import com.openmason.engine.rendering.particles.ParticleSystem;
 import com.stonebreak.fx.Fx;
 import com.stonebreak.fx.FxRuntime;
-import com.stonebreak.fx.sbfx.SbfxDocument;
 import com.stonebreak.rendering.gameWorld.particles.ParticlePass;
 import com.stonebreak.world.World;
 import com.stonebreak.world.weather.ClientWeather;
@@ -38,7 +36,7 @@ public final class PrecipitationFx {
     /** {@code -Dstonebreak.rain=lanes|particles}: who draws the near rain (A/B switch). */
     public static final String MODE_PROPERTY = "stonebreak.rain";
 
-    public static final String SYSTEM = "precipitation";
+    public static final String SYSTEM = "stonebreak:precipitation";
     public static final String RAIN_EMITTER = "rain";
     public static final String SNOW_EMITTER = "snow";
     public static final String RAIN_EFFECT = "sb-rain";
@@ -154,15 +152,13 @@ public final class PrecipitationFx {
     private boolean resolve() {
         if (!resolved) {
             resolved = true;
-            FxSystem system = pass.runtime().library().find(SbfxDocument.objectIdFor(SYSTEM));
-            FxEmitter r = system == null ? null : system.emitter(RAIN_EMITTER);
-            FxEmitter s = system == null ? null : system.emitter(SNOW_EMITTER);
-            rain = r == null ? null : r.effect();
-            snow = s == null ? null : s.effect();
+            FxSystem system = pass.runtime().library().find(SYSTEM);
+            rain = system == null ? null : system.emitterEffect(RAIN_EMITTER);
+            snow = system == null ? null : system.emitterEffect(SNOW_EMITTER);
             if (rain == null || snow == null) {
                 org.slf4j.LoggerFactory.getLogger(PrecipitationFx.class).warn(
                         "FX {} (emitters rain/snow) is not shipped; near rain stays lanes",
-                        SbfxDocument.objectIdFor(SYSTEM));
+                        SYSTEM);
             }
         }
         return rain != null && snow != null;

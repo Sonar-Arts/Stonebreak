@@ -1,7 +1,6 @@
 package com.stonebreak.blocks.drops;
 
 import com.stonebreak.gameplay.SboGameplay;
-import com.stonebreak.format.sbo.SBOFormat;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.registry.BlockRegistry;
 import com.stonebreak.items.Item;
@@ -107,8 +106,8 @@ public final class BlockDropTables {
     private static Optional<SboGameplay.DropData> lookup(BlockType block) {
         try {
             return BlockRegistry.getInstance().getById(block.getId())
-                    .map(e -> e.sboData() != null && e.sboData().manifest() != null
-                            ? SboGameplay.of(e.sboData().manifest()).drops() : null);
+                    .map(e -> e.sboData() != null
+                            ? SboGameplay.of(e.sboData()).drops() : null);
         } catch (RuntimeException ex) {
             logger.warn("Failed to read drop table for {}: {}", block, ex.getMessage());
             return Optional.empty();
