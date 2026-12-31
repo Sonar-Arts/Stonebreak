@@ -45,7 +45,7 @@ struct VolSite {
 VolSite volSite(vec3 p) {
     VolSite v;
     v.site = cloudSiteAtHeight(p.xz, p.y);
-    v.cloud = CloudSample(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0);
+    v.cloud = CloudSample(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0);
     return v;
 }
 
@@ -60,7 +60,7 @@ VolSample volSample(inout VolSite v, vec3 p, float footprint, int quality, out b
     v.cloud = cloudBodyAt(v.site, p.y, footprint, detail, covered);
     float ext = extinction(v.cloud);
     float light = ext * cloudAbsorption(v.cloud.wet, v.cloud.storm);
-    return VolSample(ext, light, light);
+    return VolSample(ext * v.cloud.solid, light, light);
 }
 
 float volLightEntry(vec3 p, vec3 dir, int light) {
@@ -75,6 +75,8 @@ uniform vec3 u_sunColor;        // the key light on the highest cloud (its warmt
 uniform sampler2D u_keyLightLut; // the key light from CLOUD_SLAB_BOTTOM to CLOUD_SLAB_TOP
 uniform vec3 u_ambientColor;    // the sky's light on the cloud where the sky is gold...
 uniform vec3 u_ambientClear;    // ...and where it is not
+uniform vec3 u_glowColor;       // the sunset's gold and red, which come from the horizon
+uniform vec3 u_ambientRain;     // times this on rain cloud and storms, which stay a slate grey
 uniform vec3 u_hazeColor;       // distant clouds fade toward this (the sky without the gold)
 uniform float u_fadeStart;      // clouds thin out with horizontal distance...
 uniform float u_fadeEnd;        // ...and are gone here
@@ -96,6 +98,10 @@ const float IN_SCATTER_DEPTH = 2.0;
 const float PHASE_G = 0.20;
 // ...and the light many times scattered has forgotten most of that.
 const float DEEP_PHASE_G = 0.08;
+// With the sun behind it, a cloud glows round its rims well away from the sun: a wider lobe of light scattered once, which
+// no longer comes through where the cloud is thick.
+const float RIM_G = 0.60;
+const float RIM_GLOW = 0.24;
 // The guide's factor for what the dark edges take (p. 116).
 const float EDGE_GAIN = 2.0;
 // The silver lining: a narrow lobe round the sun, past the exposure curve (which tops out at paper
@@ -116,7 +122,7 @@ const int CONE_FINE = 2;
 // ...and of a storm this many: it is so thick that the light volume has the rest right, and each costs more.
 const int CONE_STORM = 3;
 // Behind cloud that lets less than this through, those are the only ones: the light volume says the rest.
-const float CONE_HIDDEN = 0.6;
+const float CONE_HIDDEN = 0.75;
 // Past its near cascade the light volume's texels are so wide that the sunlit face of a tower reads the dark inside of
 // it: the volume is asked this much nearer the sun there. Far samples look at the cloud on the way just once, and only
 // a storm's: smaller cloud has no such inside.
@@ -164,6 +170,9 @@ const vec3 FLASH_COLOR = vec3(0.75, 0.8, 1.0);
 // Golden-hour fall-off of the sunlight with the angle from the sun: a gaussian SUNSET_LOBE wide
 // (radians) over a floor of SUNSET_BACK opposite it, complete at this warmth of the light (1 - blue
 // over the brightest channel; SkyLight's GOLDEN_SUN).
+// The sunset's horizon lights a cloud from below: what its top gets of that, and dark rain cloud.
+const float GLOW_AT_TOP = 0.35;
+const float GLOW_ON_RAIN = 0.4;
 const float SUNSET_LOBE = 1.222;
 const float SUNSET_BACK = 0.25;
 const float SUNSET_WARMTH = 0.48;
@@ -173,7 +182,9 @@ struct VolHostRay {
     float phase;        // of light scattered once
     float deepPhase;    // ...and many times
     float silver;       // of the silver lining, before occlusion
+    float rim;          // ...and of the wider glow of the rims
     float falloff;      // sunsetFalloff
+    vec3 glow;          // the sunset horizon's light on cloud seen this way
     vec3 ambient;       // the sky's light on cloud seen this way
     vec3 haze;          // the sky behind it
     float tFog;         // where rain and ground fog end: the first cloud
@@ -234,7 +245,8 @@ float rakedLight(vec3 p, float footprint) {
         site.site.at = q.xz;
         bool covered;
         float span = i == 0 ? 0.5 * (RAKE_AT.x + RAKE_AT.y) : RAKE_AT.y - RAKE_AT.x;
-        od += span * volSample(site, q, max(footprint, 0.25 * RAKE_AT[i]), VOL_QUALITY_FULL, covered).extinction;
+        volSample(site, q, max(footprint, 0.25 * RAKE_AT[i]), VOL_QUALITY_FULL, covered);
+        od += span * extinction(site.cloud);
     }
     return mix(1.0, exp(-RAKE_ABSORPTION * od) / RAKE_MEAN, RAKE_SHARE * shown);
 }
@@ -279,8 +291,10 @@ float sunDepth(vec3 p, float footprint, int quality, bool storm) {
     return sum + sunDepthFrom(p, end);
 }
 
+// By its brightest channel, the others in step: each on a curve of its own, a sunset's gold and red would wash out to beige.
 vec3 exposed(vec3 lit) {
-    return WHITE * (1.0 - exp(-EXPOSURE / WHITE * lit));
+    float most = max(max(lit.r, lit.g), max(lit.b, 1e-4));
+    return lit * (WHITE * (1.0 - exp(-EXPOSURE / WHITE * most)) / most);
 }
 
 // Lightning light at p: each flash lights the cloud near it, not the whole storm.
@@ -303,7 +317,10 @@ VolHostRay volRayBegin(VolRay ray) {
     h.phase = hg(cosTheta, PHASE_G);
     h.deepPhase = hg(cosTheta, DEEP_PHASE_G);
     h.silver = SILVER * hg(cosTheta, SILVER_G);
+    // Even light has its share already.
+    h.rim = RIM_GLOW * max(hg(cosTheta, RIM_G) - 1.0, 0.0);
     h.falloff = sunsetFalloff(cosTheta);
+    h.glow = u_glowColor * h.falloff;
     h.haze = masonFogHorizonFrom(u_hazeColor, ray.dir);
     h.ambient = mix(u_ambientClear, u_ambientColor, min(masonSunsetWeight(ray.dir), 1.0));
     h.tFog = ray.entry;
@@ -328,8 +345,11 @@ vec3 volShade(VolRay ray, VolHostRay host, VolSite v, VolSample vs, vec3 p, floa
         }
     }
     vec3 key = keyLightAt(p.y);
-    vec3 lit = exposed(key * (host.falloff * sunScatter(host, s, depth.r, raked)) + host.ambient * (sky * raked)
-            + FLASH_COLOR * flashAt(p));
+    // A storm's tower is as pale as fair cloud (STORM_PALE_WET), and its shade is still a storm's.
+    vec3 ambient = host.ambient * mix(vec3(1.0), u_ambientRain, max(s.wet, min(4.0 * s.storm, 0.6)));
+    vec3 lit = exposed(key * (host.falloff * sunScatter(host, s, depth.r, raked)) + ambient * (sky * raked)
+            + host.glow * (raked * mix(1.0, GLOW_AT_TOP, s.height) * mix(1.0, GLOW_ON_RAIN, s.wet))
+            + key * (host.falloff * host.rim * exp(-depth.r)) + FLASH_COLOR * flashAt(p));
     lit += key * min(host.silver * exp(-depth.r), SILVER_MAX);
     if (u_cloudLodDebug && quality > VOL_QUALITY_FULL) {
         lit = mix(lit, quality == VOL_QUALITY_MEDIUM ? vec3(0.1, 0.9, 0.1) : vec3(0.9, 0.1, 0.1), 0.5);

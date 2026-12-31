@@ -30,6 +30,8 @@ const float DETAIL_TILE = 32.0;
 // of 32, 16 and 8 blocks on billows of a hundred and fifty.
 const float PUFF_TILE = 128.0;
 const float CURL_TILE = 384.0;
+// The puffs are read no finer than this, blocks: the noise's creases are sharp as a knife, and showed as bright hairlines.
+const float PUFF_SOFT = 7.0;
 
 // What a sample is for: light samples need the density alone, with the detail noise's mean in its
 // place; so do far ones, where a pixel spans several of its texels, but they are seen; or read it all.
@@ -41,6 +43,14 @@ const int DETAIL_FULL = 2;
 const float DENSITY_SCALE = 7.0;
 // Noise above the coverage's floor that is full density: a surface instead of a fog, but a soft one.
 const float SHAPE_EDGE = 0.12;
+// A cloud's surface is mist one sees into: this share of its density at the very edge, all of it this deep in (0.1 is some
+// ten blocks). For the eye alone: the light meets the whole of it, so no cloud is lit or shades otherwise for it. A size in
+// blocks, so from afar the same edge is sharp.
+const float MIST = 0.12;
+const float MIST_DEPTH = 0.32;
+// ...and of a storm's cloud, which is heavier.
+const float MIST_STORM = 0.30;
+const float MIST_STORM_DEPTH = 0.20;
 // How deep the creases between puffs are cut into the billows, and the detail noise into the edges of
 // what is left (0.1 is some ten blocks).
 const float PUFF_CARVE = 1.10;
@@ -92,6 +102,7 @@ struct CloudSample {
     float storm;
     float inside;   // how deep in the billow it is, 0 = outside its round body, 1 = in the thick of it: the guide's
                     // density at a low level of detail
+    float solid;    // the share of its density the eye meets: less near its surface (MIST)
     float bulge;        // 1 where it bulges out, 0 in a crease: how much of the sky it sees (told of a storm's cloud only)
 };
 
@@ -238,6 +249,11 @@ float noiseLod(sampler3D noise, float tile, float footprint) {
     return log2(max(footprint * float(textureSize(noise, 0).x) / tile, 1.0));
 }
 
+// How solid cloud is to the eye where its carved noise stands d over its surface.
+float solidAt(float d, float storm) {
+    return mix(mix(MIST, MIST_STORM, storm), 1.0, smoothstep(0.0, mix(MIST_DEPTH, MIST_STORM_DEPTH, storm), d));
+}
+
 // The billows at a point of a cloud, 0..1 with 1 the middle of one.
 float cloudBillows(vec2 xz, vec2 curl, float y, float footprint) {
     vec3 q = vec3(xz.x - u_shapeDrift.x, y - u_shapeDrift.y, xz.y)
@@ -279,7 +295,7 @@ float baseFoot(CloudSite s, vec2 curl, float y, float footprint, int detail) {
     float height = s.top - s.bottom, up = y - s.bottom;
     if (detail == DETAIL_LIGHT || up > BASE_RAMP * height + BASE_LUMPS + BASE_LUMPS_FINE) return up / height;
     vec3 q = vec3(s.xz.x, 0.5 * y - u_detailRise, s.xz.y) + vec3(curl.x, 0.0, curl.y) * SHAPE_CURL;
-    float puff = textureLod(u_detailNoise, q / PUFF_TILE + 0.21, noiseLod(u_detailNoise, PUFF_TILE, footprint)).r;
+    float puff = textureLod(u_detailNoise, q / PUFF_TILE + 0.21, noiseLod(u_detailNoise, PUFF_TILE, max(footprint, PUFF_SOFT))).r;
     float fine = detail == DETAIL_FULL
             ? textureLod(u_detailNoise, q / DETAIL_TILE + 0.67, noiseLod(u_detailNoise, DETAIL_TILE, footprint)).r : u_detailMean;
     return max(up - BASE_LUMPS * (1.0 - puffs(puff)) - BASE_LUMPS_FINE * (1.0 - puffs(fine)), 0.0) / height;
@@ -302,7 +318,7 @@ float cloudCarve(float d, float carve, float profile, vec2 xz, vec2 curl, float 
     if (d < 0.6 * carve + DETAIL_EROSION + SHAPE_EDGE) {
         vec3 q = vec3(xz.x, y - u_detailRise, xz.y) + vec3(curl.x, 0.0, curl.y) * SHAPE_CURL;
         d += carve * profile * (puffs(textureLod(u_detailNoise, q / PUFF_TILE + 0.21,
-                noiseLod(u_detailNoise, PUFF_TILE, footprint)).r) - puffs(u_detailMean));
+                noiseLod(u_detailNoise, PUFF_TILE, max(footprint, PUFF_SOFT))).r) - puffs(u_detailMean));
     }
     if (d > 0.0 && d < DETAIL_EROSION + SHAPE_EDGE) d = cloudErode(d, xz, curl, y, h, 0.0, footprint, detail);
     return d;
@@ -361,6 +377,7 @@ void lowBodyAt(CloudSite s, float y, float footprint, int detail, inout CloudSam
     o.density = clip * min(d / SHAPE_EDGE, 1.0) * mix(BASE_DENSITY, 1.0, smoothstep(0.0, 0.4, h));
     o.height = h;
     o.sigma = cloudSigma(s.wet, s.storm);
+    o.solid = solidAt(d, s.storm);
     o.inside = inside;
     o.wet = s.wet;
     o.storm = s.storm;
@@ -369,7 +386,7 @@ void lowBodyAt(CloudSite s, float y, float footprint, int detail, inout CloudSam
 // The cloud at height y over `s`, one pixel `footprint` blocks across there. `covered` is false where
 // there is no cloud near, so the march may stride.
 CloudSample cloudBodyAt(CloudSite s, float y, float footprint, int detail, out bool covered) {
-    CloudSample o = CloudSample(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0);
+    CloudSample o = CloudSample(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0);
     covered = false;
     lowBodyAt(s, y, footprint, detail, o, covered);
     if (o.density > 0.0) return o;

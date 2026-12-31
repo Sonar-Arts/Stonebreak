@@ -16,6 +16,10 @@ constexpr float COVERAGE_MEAN = 0.31f, COVERAGE_SWING = 3.3f;
 constexpr float WETNESS_MEAN = -0.40f, WETNESS_FOLLOW = 0.32f, WETNESS_SWING = 0.50f;
 constexpr float INVERSION_MEAN = 0.35f, INVERSION_SWING = 3.6f;
 constexpr float INSTABILITY_SWING = 1.6f;
+/* What a day of broken cloud goes without, so that the higher layers show through its gaps. */
+constexpr float BROKEN_GAPS = 0.16f;
+/* The middle and the high cloud: patches in most skies, more of them where there is more cloud. */
+constexpr float MID_MEAN = 0.18f, MID_FOLLOW = 0.18f, HIGH_MEAN = 0.17f, HIGH_FOLLOW = 0.12f;
 
 /* The masses of warm and cold air. */
 constexpr double MASS_BLOCKS = 14000.0, MASS_SECONDS = 9000.0;
@@ -94,8 +98,9 @@ Air AirMasses::free(double x, double z, double seconds) const {
     a.wetness = clamp(WETNESS_MEAN + WETNESS_FOLLOW * a.coverage
             + WETNESS_SWING * systems_.noise3D(rz + 41.9f, time(WETNESS_SECONDS), rx + 0.53f), -0.5f, 0.5f);
     a.instability = 0.5f;
-    a.mid = 0.05f + 0.25f * a.coverage;
-    a.high = 0.05f + 0.20f * a.coverage;
+    a.mid = MID_MEAN + MID_FOLLOW * a.coverage;
+    a.high = HIGH_MEAN + HIGH_FOLLOW * a.coverage;
+    a.coverage -= BROKEN_GAPS * band(a.coverage, -0.1f, 0.15f, 0.3f, 0.5f);
 
     const Front f = front(x, z, seconds);
     const float d = f.distance;

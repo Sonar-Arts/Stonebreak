@@ -104,8 +104,18 @@ public final class CloudRenderer {
 
     private final Vector3f sunColor = new Vector3f();
     private static final Vector3f DEFAULT_SUN = new Vector3f(0.7f, 0.1f, 0.5f).normalize();
-    /** What the sky light on the clouds dims toward as the evening goes. */
-    private static final Vector3f DUSK_TINT = new Vector3f(0.16f, 0.17f, 0.24f);
+    /** What the sky light on the clouds dims toward as the evening goes: purple, under the last gold and red. */
+    private static final Vector3f DUSK_TINT = new Vector3f(0.20f, 0.16f, 0.25f);
+    /** By day a cloud's shade is blue with a touch of lavender. The palette's sky is nearly cyan, and would turn it teal. */
+    static final Vector3f DAY_SHADE = new Vector3f(0.87f, 0.97f, 1.17f);
+    /** How much of {@link #DAY_SHADE} rain cloud and storms do without. */
+    private static final float GREY_RAIN = 0.8f;
+    /** The sunset horizon's light on the undersides of the clouds: it comes up as the sun goes down, and then dies. */
+    private static final float HORIZON_GLOW = 0.19f;
+    /** The sun's y where that begins, is full, and is gone. */
+    private static final float GLOW_FROM_Y = 0.14f, GLOW_FULL_Y = -0.02f, GLOW_GONE_Y = -0.12f;
+    /** In the golden hour the sunlight on the clouds is this much deeper in colour (a power of its hue), and brighter. */
+    private static final float GOLDEN_DEPTH = 1.35f, GOLDEN_GAIN = 1.7f;
     /** Night sky light on the cloud as a share of the sky's colour behind it. */
     static final float NIGHT_SHARE = 0.9f;
     /** Moonlight on the deck relative to the key light it casts on the ground. */
@@ -116,6 +126,8 @@ public final class CloudRenderer {
     private static final float PALE_HORIZON = 0.8f;
     private final Vector3f ambientColor = new Vector3f();
     private final Vector3f ambientClear = new Vector3f();
+    private final Vector3f ambientRain = new Vector3f();
+    private final Vector3f glowColor = new Vector3f();
     private final Vector3f hazeColor = new Vector3f();
 
     public CloudRenderer() {
@@ -262,6 +274,7 @@ public final class CloudRenderer {
             Vector3f moon = sunColor.set(sky.keyLight()).mul(MOONLIT_CLOUD);
             for (int i = 0; i < table.length; i++) table[i] = moon.get(i % 3);
         }
+        if (sunIsKey && sky != null) deepen(table, Math.min(sky.sunsetColor().x, 1f));
         maps.sunlight(table);
         CloudUniforms.bindTexture(CloudUniforms.SUNLIGHT_TEXTURE_UNIT, maps.sunlightTexture());
         float fadeStart = reach * (1f - FADE_SHARE);
@@ -284,8 +297,15 @@ public final class CloudRenderer {
                 / (NativeWeather.LAYOUT.slabTop() - NativeWeather.LAYOUT.slabBottom()));
         march.setVec3("u_sunColor", sunColor.set(table[last], table[last + 1], table[last + 2]));
         float ambient = sky != null ? sky.ambient() : 1f;
-        march.setVec3("u_ambientColor", ambientColor(sky, sky != null ? sky.skyColor() : seenSkyColor, ambient, ambientColor));
+        ambientColor(sky, sky != null ? sky.skyColor() : seenSkyColor, ambient, ambientColor);
+        march.setVec3("u_ambientColor", ambientColor);
         march.setVec3("u_ambientClear", ambientColor(sky, sky != null ? sky.clearSkyColor() : seenSkyColor, ambient, ambientClear));
+        march.setVec3("u_glowColor", sky == null ? glowColor.zero() : glowColor.set(sky.sunsetColor())
+                .mul(HORIZON_GLOW * Math.clamp(Math.min((GLOW_FROM_Y - sunTrue.y) / (GLOW_FROM_Y - GLOW_FULL_Y),
+                        (sunTrue.y - GLOW_GONE_Y) / (GLOW_FULL_Y - GLOW_GONE_Y)), 0f, 1f)));
+        float grey = GREY_RAIN * ambient * (sky != null ? sky.daylight() : 1f);
+        march.setVec3("u_ambientRain", ambientRain.set(
+                lerp(1f, 1f / DAY_SHADE.x, grey), lerp(1f, 1f / DAY_SHADE.y, grey), lerp(1f, 1f / DAY_SHADE.z, grey)));
         march.setVec3("u_hazeColor", hazeColor(sky, seenSkyColor, hazeColor));
         march.setFloat("u_fadeStart", fadeStart);
         march.setFloat("u_fadeEnd", reach);
@@ -398,9 +418,9 @@ public final class CloudRenderer {
             t = lerp(t, a, sky.evening());
         }
         dest.set(
-                lerp(fx, 0.85f * (0.6f + 0.4f * skyTint.x), t),
-                lerp(fy, 0.85f * (0.6f + 0.4f * skyTint.y), t),
-                lerp(fz, 0.85f * (0.6f + 0.4f * skyTint.z), t));
+                lerp(fx, 0.85f * DAY_SHADE.x * (0.6f + 0.4f * skyTint.x), t),
+                lerp(fy, 0.85f * DAY_SHADE.y * (0.6f + 0.4f * skyTint.y), t),
+                lerp(fz, 0.85f * DAY_SHADE.z * (0.6f + 0.4f * skyTint.z), t));
         if (sky != null && day <= 0f) {
             // With the sun down, never brighter than the horizon behind the deck.
             float cap = SkyLight.luminance(sky.horizon());
@@ -410,6 +430,17 @@ public final class CloudRenderer {
             }
         }
         return dest;
+    }
+
+    /** The golden hour's sunlight, {@code golden} 0..1 of the way into it: deeper gold and red. */
+    private static void deepen(float[] rgb, float golden) {
+        if (golden <= 0f) return;
+        float power = lerp(1f, GOLDEN_DEPTH, golden), gain = lerp(1f, GOLDEN_GAIN, golden);
+        for (int i = 0; i < rgb.length; i += 3) {
+            float most = Math.max(rgb[i], Math.max(rgb[i + 1], rgb[i + 2]));
+            if (most <= 0f) continue;
+            for (int c = i; c < i + 3; c++) rgb[c] = gain * most * (float) Math.pow(rgb[c] / most, power);
+        }
     }
 
     /**

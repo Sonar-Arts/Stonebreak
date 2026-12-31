@@ -133,13 +133,13 @@ void skiesOfTheModes() {
 
 /* AUTO's mix of skies, seen from the ground: the share of cloudy columns within 1500 blocks. */
 void climatology() {
-    std::atomic<int> clear{0}, overcast{0}, skies{0}, next{0};
+    std::atomic<int> clear{0}, overcast{0}, layered{0}, skies{0}, next{0};
     std::atomic<long> rain{0}, storm{0}, columns{0}, deck{0};
     const auto work = [&] {
         const CloudField f(SEED);
         for (int k; (k = next.fetch_add(1)) < 600;) {
             const double t = AUTO_SAMPLE_SECONDS * k, ox = 7000.0 * (k % 13);
-            double cloudy = 0;
+            double cloudy = 0, middle = 0, high = 0;
             int n = 0;
             for (double x = -1500; x <= 1500; x += 110) {
                 for (double z = -1500; z <= 1500; z += 110) {
@@ -147,6 +147,8 @@ void climatology() {
                     const CloudColumn c = f.column(under(f, Mode::Auto, ox + x, z, t, static_cast<float>(k % 24) / 24.0f), ox + x, z, t);
                     n++;
                     cloudy += static_cast<double>(drawn(c.cover));
+                    middle += static_cast<double>(drawn(c.mid));
+                    high += static_cast<double>(drawn(c.high));
                     rain += c.rain > 0.1f ? 1 : 0;
                     storm += c.storm > 0.5f && c.cover > 0.5f ? 1 : 0;
                     deck += c.deck > 0.5f ? 1 : 0;
@@ -156,6 +158,8 @@ void climatology() {
             const double share = cloudy / n;
             clear += share < 0.08 ? 1 : 0;
             overcast += share > 0.85 ? 1 : 0;
+            /* Low cloud, and higher cloud in a tenth of the sky or more, seen through its gaps. */
+            layered += share > 0.08 && (1 - share) * std::max(middle, high) / n > 0.1 ? 1 : 0;
             skies++;
         }
     };
@@ -165,11 +169,12 @@ void climatology() {
     }
     const double s = skies, c = static_cast<double>(columns);
     const double clearShare = clear / s, overcastShare = overcast / s, rainShare = static_cast<double>(rain) / c, stormShare = static_cast<double>(storm) / c;
-    std::printf("auto: clear %.2f, scattered or broken %.2f, overcast %.2f; rain %.3f, storm %.4f, deck %.2f\n", clearShare,
-                1 - clearShare - overcastShare, overcastShare, rainShare, stormShare, static_cast<double>(deck) / c);
+    std::printf("auto: clear %.2f, scattered or broken %.2f, overcast %.2f, layered %.2f; rain %.3f, storm %.4f, deck %.2f\n", clearShare,
+                1 - clearShare - overcastShare, overcastShare, layered / s, rainShare, stormShare, static_cast<double>(deck) / c);
     check(clearShare > 0.08 && clearShare < 0.24, "some skies are clear");
     check(1 - clearShare - overcastShare > 0.5, "most skies are scattered or broken cloud");
     check(overcastShare > 0.12 && overcastShare < 0.35, "some are overcast");
+    check(layered / s > 0.35, "higher cloud shows through the gaps of the low in many");
     check(rainShare > 0.06 && rainShare < 0.14, "it rains on a point about a tenth of the time");
     check(stormShare > 0.008 && stormShare < 0.035, "it storms there one to three percent of it");
 }
@@ -284,6 +289,7 @@ void sizes() {
             const CloudLocal w = under(f, Mode::Cloudy, x, z, t, 0.36f);
             const CloudColumn c = f.column(w, x, z, t);
             check(c.top <= shared::cloudCeiling(w) + 0.01f, "nothing grows over the ceiling");
+            check(c.rain > 0.0f || c.base >= w.base - shared::CLOUD_BASE_SPREAD - 0.01f, "nor hangs under what the map says");
             if (c.cover < 0.4f || c.deck > 0.1f) continue;
             const auto height = static_cast<double>(c.top - c.base);
             tallest = std::max(tallest, height);

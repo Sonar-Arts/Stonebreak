@@ -59,6 +59,8 @@ CLOUD_CONST CLOUD_HEAP_COVER = 0.68f;
 // Where the air is dry the base is high (CloudLocal.base).
 CLOUD_CONST CLOUD_STRATUS = 28.0f;
 CLOUD_CONST CLOUD_CUMULUS = 170.0f;
+// One group of clouds has its base this much higher or lower than the air says, and the next another.
+CLOUD_CONST CLOUD_BASE_SPREAD = 12.0f;
 // What unstable air adds in the middle of a mass of cloud: there one updraft shelters the next, and
 // heaps grow on into towers. At its edge the dry air around eats them, and they stay small.
 CLOUD_CONST CLOUD_TOWERING = 260.0f;
@@ -127,6 +129,7 @@ CLOUD_FUNCTION float cloudTop(CloudLocal w, float n, float patternType, float ty
 
 // The highest cloudTop there can be anywhere in weather w.
 CLOUD_FUNCTION float cloudCeiling(CloudLocal w) {
+    w.base += CLOUD_BASE_SPREAD;
     float heaps = cloudTop(w, 0.8f, 0.5f, 1.0f, 0.0f, 0.0f);
     float wet = w.wet + 0.8f * CLOUD_WET_CELLS;
     float rain = CLOUD_RAIN_TOP + 30.0f;
@@ -145,6 +148,8 @@ CLOUD_FUNCTION CloudColumn cloudResolve(CloudLocal w, CloudPattern p) {
     float rain = cloudy * smoothstep(CLOUD_WET_RAIN, CLOUD_WET_RAIN_FULL, wet);
     float storm = cloudy * smoothstep(CLOUD_WET_STORM, CLOUD_WET_STORM_FULL, wet);
     float deck = w.deck * (1.0f - rain);
+    // A deck is level.
+    w.base += CLOUD_BASE_SPREAD * clamp(2.0f * p.type, -1.0f, 1.0f) * (1.0f - deck);
     col.wet = rain;
     col.storm = storm;
     col.deck = deck;

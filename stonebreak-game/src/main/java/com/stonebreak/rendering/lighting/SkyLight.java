@@ -36,6 +36,12 @@ public final class SkyLight {
     // Palette (linear, the game's sky colour space).
     private static final float[] DAY_ZENITH = {0.53f, 0.81f, 0.92f};
     private static final float[] DAY_HORIZON = {0.60f, 0.86f, 0.95f};
+    /**
+     * With the sun high the zenith is deeper; the low sun's sky, down through the sunset, keeps the paler one. The
+     * horizon is paler in turn, as fog and far land take the hue halfway between the two.
+     */
+    private static final float[] HIGH_SUN_ZENITH = {0.31f, 0.58f, 0.74f};
+    private static final float[] HIGH_SUN_HORIZON = {0.74f, 0.93f, 0.97f};
     private static final float[] CIVIL_ZENITH = {0.17f, 0.24f, 0.48f};
     private static final float[] CIVIL_HORIZON = {0.30f, 0.30f, 0.42f};
     private static final float[] NAUTICAL_ZENITH = {0.09f, 0.11f, 0.29f};
@@ -61,7 +67,8 @@ public final class SkyLight {
      * top (−4°). Near the horizon the sun sinks 0.069° per real second ({@link TimeOfDay#TWILIGHT_DILATION}), so
      * civil twilight lasts about 85 s, nautical 77 s and astronomical 68 s: night falls four minutes after sunset.
      */
-    private static final float ASTRONOMICAL = -18f, NAUTICAL = -12f, CIVIL = -4f, DAY = 10f;
+    private static final float ASTRONOMICAL = -18f, NAUTICAL = -12f, CIVIL = -4f, DAY = 10f,
+            HIGH_SUN = 22f;
 
     /**
      * Sunlight's hue stops, as the sun's y: orange at 0, gold by about 12° up, white by 30°. Wide, so the sun
@@ -121,8 +128,8 @@ public final class SkyLight {
     private static SkySettings settings() {
         SkySettings s = new SkySettings();
         s.ambient = TimeOfDay.AMBIENT_CURVE;
-        s.zenith = ramp(NEW_MOON_ZENITH, NAUTICAL_ZENITH, CIVIL_ZENITH, DAY_ZENITH);
-        s.horizon = ramp(NEW_MOON_HORIZON, NAUTICAL_HORIZON, CIVIL_HORIZON, DAY_HORIZON);
+        s.zenith = ramp(NEW_MOON_ZENITH, NAUTICAL_ZENITH, CIVIL_ZENITH, DAY_ZENITH, HIGH_SUN_ZENITH);
+        s.horizon = ramp(NEW_MOON_HORIZON, NAUTICAL_HORIZON, CIVIL_HORIZON, DAY_HORIZON, HIGH_SUN_HORIZON);
         s.moonlitZenith = FULL_MOON_ZENITH;
         s.moonlitHorizon = FULL_MOON_HORIZON;
         s.moonRiseLow = MOON_RISE_LOW;
@@ -171,12 +178,14 @@ public final class SkyLight {
         return s;
     }
 
-    private static SkyTrack ramp(float[] night, float[] nautical, float[] civil, float[] day) {
+    private static SkyTrack ramp(float[] night, float[] nautical, float[] civil, float[] day,
+                                 float[] highSun) {
         return SkyTrack.of(
                 SkyTrack.key(ASTRONOMICAL, night[0], night[1], night[2], SkyTrack.Ease.LINEAR),
                 SkyTrack.key(NAUTICAL, nautical[0], nautical[1], nautical[2], SkyTrack.Ease.SMOOTH),
                 SkyTrack.key(CIVIL, civil[0], civil[1], civil[2], SkyTrack.Ease.SMOOTH),
-                SkyTrack.key(DAY, day[0], day[1], day[2], SkyTrack.Ease.SMOOTH));
+                SkyTrack.key(DAY, day[0], day[1], day[2], SkyTrack.Ease.SMOOTH),
+                SkyTrack.key(HIGH_SUN, highSun[0], highSun[1], highSun[2], SkyTrack.Ease.SMOOTH));
     }
 
     /** The engine's sky model on Stonebreak's values. */

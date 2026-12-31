@@ -116,6 +116,10 @@ public record FrozenSkyLight(
     // Palette (linear, the game's sky colour space).
     private static final Vector3f DAY_ZENITH = new Vector3f(0.53f, 0.81f, 0.92f);
     private static final Vector3f DAY_HORIZON = new Vector3f(0.60f, 0.86f, 0.95f);
+    /* Not frozen from the Java original: the deeper sky of a high sun came later (2026-12-31). */
+    private static final Vector3f HIGH_SUN_ZENITH = new Vector3f(0.31f, 0.58f, 0.74f);
+    private static final Vector3f HIGH_SUN_HORIZON = new Vector3f(0.74f, 0.93f, 0.97f);
+    private static final float HIGH_SUN = 22f;
     private static final Vector3f CIVIL_ZENITH = new Vector3f(0.17f, 0.24f, 0.48f);
     private static final Vector3f CIVIL_HORIZON = new Vector3f(0.30f, 0.30f, 0.42f);
     private static final Vector3f NAUTICAL_ZENITH = new Vector3f(0.09f, 0.11f, 0.29f);
@@ -265,8 +269,8 @@ public record FrozenSkyLight(
         Vector3f nightZenith = lerp(NEW_MOON_ZENITH, FULL_MOON_ZENITH, moonLight);
         Vector3f nightHorizon = lerp(NEW_MOON_HORIZON, FULL_MOON_HORIZON, moonLight);
 
-        Vector3f zenith = ramp(sunElevation, nightZenith, NAUTICAL_ZENITH, CIVIL_ZENITH, DAY_ZENITH);
-        Vector3f horizon = ramp(sunElevation, nightHorizon, NAUTICAL_HORIZON, CIVIL_HORIZON, DAY_HORIZON);
+        Vector3f zenith = ramp(sunElevation, nightZenith, NAUTICAL_ZENITH, CIVIL_ZENITH, DAY_ZENITH, HIGH_SUN_ZENITH);
+        Vector3f horizon = ramp(sunElevation, nightHorizon, NAUTICAL_HORIZON, CIVIL_HORIZON, DAY_HORIZON, HIGH_SUN_HORIZON);
 
         // The golden hour: grown in like the pre-moon sunset as the sun nears the
         // horizon, then drawn back toward it once it is down. At dawn, the same backwards.
@@ -416,14 +420,18 @@ public record FrozenSkyLight(
 
 
     /** Night → nautical → civil → day across the sun's elevation in degrees. */
-    private static Vector3f ramp(float elevation, Vector3f night, Vector3f nautical, Vector3f civil, Vector3f day) {
+    private static Vector3f ramp(float elevation, Vector3f night, Vector3f nautical, Vector3f civil, Vector3f day,
+                                 Vector3f highSun) {
         if (elevation <= NAUTICAL) {
             return lerp(night, nautical, smoothstep(ASTRONOMICAL, NAUTICAL, elevation));
         }
         if (elevation <= CIVIL) {
             return lerp(nautical, civil, smoothstep(NAUTICAL, CIVIL, elevation));
         }
-        return lerp(civil, day, smoothstep(CIVIL, DAY, elevation));
+        if (elevation <= DAY) {
+            return lerp(civil, day, smoothstep(CIVIL, DAY, elevation));
+        }
+        return lerp(day, highSun, smoothstep(DAY, HIGH_SUN, elevation));
     }
 
     /** Rec. 601-ish weights, as the weather code measures brightness. */

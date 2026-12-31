@@ -54,6 +54,9 @@ public enum CloudQuality {
         s.skyReach = 24f;
         // How much of the light one step inside a cloud may take: a cloud's face is only a few steps deep.
         s.maxStepDepth = 0.55f;
+        // A cloud's surface is mist (MIST in cloud_shape.glsl): it needs no finer steps than these.
+        s.minStep = 3f;
+        s.stepGrowth = 0.013f;
         // One cloud pixel of each 2x2 is marched a frame, the rest carried over from the last ones.
         s.interleave = 2;
         s.lightLayers[0] = s.lightLayers[1] = this == LOW ? 32 : 48;

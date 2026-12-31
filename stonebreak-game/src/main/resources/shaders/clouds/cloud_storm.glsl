@@ -135,6 +135,7 @@ void stormSolid(vec2 xz, float ny, float away, float rim, float carve, float fil
     o.bulge = max(smoothstep(CREASE.x, CREASE.y, billow), wet);
     o.wet = o.storm = wet;
     o.sigma = cloudSigma(wet, wet);
+    o.solid = solidAt(d, 1.0);
 }
 
 // How far off a tower is: a column with a round head.
@@ -298,6 +299,7 @@ void anvilAt(int at, vec2 q, float y, float footprint, int detail, inout CloudSa
     o.density = min(d / mix(SHAPE_EDGE, 0.35, thin), 1.0);
     o.height = h;
     o.sigma = mix(ANVIL_SIGMA_NEAR, ANVIL_SIGMA_FAR, thin);
+    o.solid = mix(solidAt(d, 1.0), 1.0, thin);
     o.inside = inside;
     o.bulge = mix(smoothstep(CREASE.x, CREASE.y, billow), bulge, pouched);
     o.wet = o.storm = STORM_PALE_WET;

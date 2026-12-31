@@ -29,11 +29,12 @@ class CloudAmbientTest {
     }
 
     @Test
-    void middayDeckIsAsBefore() {
+    void middayShadeIsBlue() {
         SkyState noon = SkyLight.of(new TimeOfDay(TimeOfDay.NOON));
         Vector3f sky = new Vector3f(0.53f, 0.81f, 0.92f);
         Vector3f deck = CloudRenderer.ambientColor(noon, sky, 1f, new Vector3f());
-        assertEquals(0.85f * (0.6f + 0.4f * sky.x), deck.x, 1e-6);
-        assertEquals(0.85f * (0.6f + 0.4f * sky.z), deck.z, 1e-6);
+        assertEquals(0.85f * CloudRenderer.DAY_SHADE.x * (0.6f + 0.4f * sky.x), deck.x, 1e-6);
+        assertEquals(0.85f * CloudRenderer.DAY_SHADE.z * (0.6f + 0.4f * sky.z), deck.z, 1e-6);
+        assertTrue(deck.x < deck.y && deck.y < deck.z, "blue, not teal or grey: " + deck);
     }
 }

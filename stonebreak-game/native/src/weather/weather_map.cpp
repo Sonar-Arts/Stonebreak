@@ -80,7 +80,7 @@ std::pair<float, float> WeatherMap::span() const {
     float low = shared::CLOUD_LOW_TOP, high = shared::CLOUD_SLAB_BOTTOM;
     for (const CloudLocal& w : texels_) {
         /* Rain cloud hangs lower than the air alone says. */
-        low = std::min(low, w.wet + 0.8f * shared::CLOUD_WET_CELLS > shared::CLOUD_WET_RAIN ? shared::CLOUD_SLAB_BOTTOM : w.base);
+        low = std::min(low, w.wet + 0.8f * shared::CLOUD_WET_CELLS > shared::CLOUD_WET_RAIN ? shared::CLOUD_SLAB_BOTTOM : w.base - shared::CLOUD_BASE_SPREAD);
         high = std::max(high, shared::cloudCeiling(w));
     }
     return {low, high};

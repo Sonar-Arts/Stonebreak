@@ -231,7 +231,8 @@ public final class WeatherEffects {
     public void updateFogColor(SkyState sky) {
         // The fog's hue comes from the zenith, the light pouring down on it. That
         // is blue at twilight; the orange sunrise is only a band toward the sun.
-        Vector3f hue = sky.zenith();
+        // By day the sky lower down has its part: a high sun's zenith alone is too deep a blue for haze.
+        Vector3f hue = new Vector3f(sky.zenith()).lerp(sky.clearSkyColor(), sky.daylight());
         float lum = Math.max(luminance(hue), 1e-3f);
         float brightness = FOG_BRIGHTNESS * sky.ambient();
         // The sky's hue at unit brightness, partly greyed: rain is grey, but it
