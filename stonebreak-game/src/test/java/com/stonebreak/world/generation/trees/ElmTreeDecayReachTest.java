@@ -13,24 +13,26 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.world.leaves.LeafDecaySystem;
 
 /**
  * Regression for elm canopies decaying: every leaf of every generated elm must be
- * within {@link LeafDecaySystem#DECAY_RADIUS} orthogonal leaf/log steps of a log —
- * the exact reachability {@code LeafDecaySystem} applies on a chunk-load rescan.
+ * within 6 orthogonal leaf/log steps of a log —
+ * the exact reachability leaf decay applies on a chunk-load rescan.
  * Elms are the widest tree (seven canopy layers above the trunk top, lower radius 4),
  * and before the hidden canopy core their upper canopy and top cap sat 5–7 steps
  * from the nearest log and vanished on load.
  */
 class ElmTreeDecayReachTest {
 
+    /** game/world/leaves.cpp, kReach. */
+    private static final int DECAY_RADIUS = 6;
+
     private static final int[][] ORTHOGONALS = {
         {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}
     };
 
     /** In-memory sink recording what the shape generator wrote. */
-    private static final class GridSink implements TreeBlockSink {
+    private static final class GridSink implements SaplingTree.Sink {
         final Map<Long, BlockType> blocks = new HashMap<>();
 
         @Override
@@ -56,7 +58,7 @@ class ElmTreeDecayReachTest {
             int z = (i * 91) % 103 - 51;
             int y = 60 + (i % 7);
             GridSink sink = new GridSink();
-            ElmTree.place(sink, x, y, z);
+            SaplingTree.ELM.place(sink, x, y, z);
 
             Set<Long> reached = floodFromLogs(sink.blocks);
             for (Map.Entry<Long, BlockType> e : sink.blocks.entrySet()) {
@@ -83,7 +85,7 @@ class ElmTreeDecayReachTest {
         }
         while (!frontier.isEmpty()) {
             long[] node = frontier.poll();
-            if (node[1] >= LeafDecaySystem.DECAY_RADIUS) {
+            if (node[1] >= DECAY_RADIUS) {
                 continue;
             }
             int x = (int) ((node[0] >> 40) & 0xFFFFF) - 512;

@@ -1,5 +1,6 @@
 package com.stonebreak.fx.sbfx;
 
+import com.openmason.engine.rendering.particles.FxSystem;
 import com.stonebreak.assets.GameAssets;
 import com.stonebreak.fx.FxLibrary;
 import org.slf4j.Logger;
@@ -45,13 +46,13 @@ public final class ShippedFx {
         return library;
     }
 
-    /** Documents loaded and per-file failures ("name: reason"). */
-    public record LoadResult(List<SbfxDocument> documents, List<String> failures) {
+    /** Systems loaded and per-file failures ("name: reason"). */
+    public record LoadResult(List<FxSystem> systems, List<String> failures) {
     }
 
     /** Loads the given resource paths ({@code /sbfx/SB_Name.sbfx}); never throws for one bad file. */
     public static LoadResult load(List<String> resourcePaths) {
-        List<SbfxDocument> docs = new ArrayList<>();
+        List<FxSystem> systems = new ArrayList<>();
         List<String> failures = new ArrayList<>();
         for (String path : resourcePaths) {
             try (InputStream in = GameAssets.open(path)) {
@@ -59,18 +60,18 @@ public final class ShippedFx {
                     failures.add(path + ": resource not found");
                     continue;
                 }
-                docs.add(SbfxCodec.read(in));
+                systems.add(Sbfx.read(in));
             } catch (IOException | RuntimeException e) {
                 failures.add(path + ": " + e.getMessage());
             }
         }
-        return new LoadResult(Collections.unmodifiableList(docs), Collections.unmodifiableList(failures));
+        return new LoadResult(Collections.unmodifiableList(systems), Collections.unmodifiableList(failures));
     }
 
     /** Resource paths of every shipped {@code .sbfx}, sorted by file name. */
     public static List<String> discover() {
         try {
-            return GameAssets.list("/" + RESOURCE_FOLDER, SbfxCodec.FILE_EXTENSION);
+            return GameAssets.list("/" + RESOURCE_FOLDER, Sbfx.FILE_EXTENSION);
         } catch (IOException e) {
             logger.error("Error discovering SBFX files", e);
             return List.of();

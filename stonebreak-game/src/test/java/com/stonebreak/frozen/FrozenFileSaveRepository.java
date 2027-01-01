@@ -1,0 +1,220 @@
+package com.stonebreak.frozen;
+
+import com.stonebreak.world.save.model.PlayerData;
+import com.stonebreak.world.save.model.WorldData;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.Optional;
+
+/**
+ * The Java this was until 2026-12-31, before libstonebreak did it (#480): what the parity tests hold the C++ to. Never edit.
+ */
+public class FrozenFileSaveRepository {
+
+    private final Path worldRoot;
+    private final Path metadataFile;
+    /** world.json: written once at creation (seed, generator, format) and never rewritten. */
+    private final Path creationRecordFile;
+    private final Path playerFile;
+    private final FrozenJsonWorldSerializer worldSerializer = new FrozenJsonWorldSerializer();
+    private final FrozenJsonPlayerSerializer playerSerializer = new FrozenJsonPlayerSerializer();
+
+    public FrozenFileSaveRepository(String worldPath) {
+        this.worldRoot = Paths.get(worldPath);
+        this.metadataFile = worldRoot.resolve("metadata.json");
+        this.creationRecordFile = worldRoot.resolve("world.json");
+        this.playerFile = worldRoot.resolve("player.json");
+    }
+
+    public void ensureWorldDirectory() throws IOException {
+        if (!Files.exists(worldRoot)) {
+            Files.createDirectories(worldRoot);
+        }
+    }
+
+    public void saveWorld(WorldData world) throws IOException {
+        ensureWorldDirectory();
+        FrozenAtomicFiles.writeDurable(metadataFile, worldSerializer.serialize(world));
+    }
+
+    /**
+     * Reads {@code metadata.json}. Empty only when the file does not exist; a file that cannot be
+     * read throws {@link IOException}, and one that reads but does not parse throws
+     * {@link FrozenUnreadableSaveFileException} — never empty, which would make the world look new.
+     */
+    public Optional<WorldData> loadWorld() throws IOException {
+        return readWorldFile(metadataFile);
+    }
+
+    /**
+     * Reads {@code world.json}, the record written when the world was created. It carries what
+     * the terrain depends on (seed, generator, format version), so a lost {@code metadata.json}
+     * can be rebuilt from it without changing the world. Same contract as {@link #loadWorld()}.
+     */
+    public Optional<WorldData> loadWorldCreationRecord() throws IOException {
+        return readWorldFile(creationRecordFile);
+    }
+
+    private Optional<WorldData> readWorldFile(Path file) throws IOException {
+        if (!Files.exists(file)) {
+            return Optional.empty();
+        }
+        byte[] payload = Files.readAllBytes(file);
+        try {
+            return Optional.of(worldSerializer.deserialize(payload));
+        } catch (RuntimeException e) {
+            throw new FrozenUnreadableSaveFileException(file, e);
+        }
+    }
+
+    /**
+     * Moves an unreadable {@code metadata.json} aside, exactly like {@link #setPlayerFileAside()}
+     * does for {@code player.json}. Returns where it went.
+     */
+    public Path setWorldFileAside() throws IOException {
+        return setAside(metadataFile);
+    }
+
+    /** The world's directory. */
+    public Path worldRoot() {
+        return worldRoot;
+    }
+
+    /**
+     * Whether this world has anything saved besides its metadata: cube store files, column chunk
+     * files of an old world, a player record, or a metadata file set aside earlier. A missing
+     * {@code metadata.json} only means "new world" when this is false — otherwise booting it as
+     * new would overwrite the real world.
+     */
+    public boolean hasSavedWorldContent() throws IOException {
+        if (Files.exists(playerFile) || Files.isDirectory(playersDir())) {
+            return true;
+        }
+        try (var entries = Files.list(worldRoot)) {
+            if (entries.anyMatch(p -> p.getFileName().toString().startsWith("metadata.json.corrupt"))) {
+                return true;
+            }
+        }
+        if (FrozenWorldFormat.hasCubeStoreFiles(worldRoot)) {
+            return true;
+        }
+        Path chunks = worldRoot.resolve(FrozenWorldFormat.LEGACY_CHUNKS_DIR);
+        if (!Files.isDirectory(chunks)) {
+            return false;
+        }
+        try (var files = Files.walk(chunks, 2)) {
+            return files.anyMatch(Files::isRegularFile);
+        }
+    }
+
+    public void savePlayer(PlayerData player) throws IOException {
+        ensureWorldDirectory();
+        FrozenAtomicFiles.writeDurable(playerFile, playerSerializer.serialize(player));
+    }
+
+    public Optional<PlayerData> loadPlayer() throws IOException {
+        if (!Files.exists(playerFile)) {
+            return Optional.empty();
+        }
+        byte[] payload = Files.readAllBytes(playerFile);
+        return Optional.of(playerSerializer.deserialize(payload));
+    }
+
+    /**
+     * Moves an unreadable {@code player.json} to {@code player.json.corrupt} (or
+     * {@code player.json.corrupt.N} when earlier copies exist) so the next save writes a fresh
+     * file instead of overwriting the player's data (issue #358). Returns where it went.
+     */
+    public Path setPlayerFileAside() throws IOException {
+        return setAside(playerFile);
+    }
+
+    /** Moves {@code file} to {@code <name>.corrupt}, or {@code <name>.corrupt.N} past earlier copies. */
+    private static Path setAside(Path file) throws IOException {
+        Path aside = file.resolveSibling(file.getFileName() + ".corrupt");
+        for (int n = 1; Files.exists(aside); n++) {
+            aside = file.resolveSibling(file.getFileName() + ".corrupt." + n);
+        }
+        Files.move(file, aside);
+        return aside;
+    }
+
+    // ── Per-username player blobs (remote multiplayer players) ──────────────────
+    // The host persists every connected player's serialized PlayerData under
+    // players/<stem>.json, the stem a reversible, case-safe encoding of the name
+    // (FrozenPlayerSaveNames, issue #335). Saves made before it used a lossy sanitized name; the first
+    // load of such a player renames its file to the new name. The in-process local player keeps
+    // using player.json.
+
+    public void saveNamedPlayerBytes(String username, byte[] json) throws IOException {
+        ensureWorldDirectory();
+        FrozenAtomicFiles.writeDurable(namedPlayerFile(username), json);
+    }
+
+    public Optional<byte[]> loadNamedPlayerBytes(String username) throws IOException {
+        Optional<Path> found = existingNamedPlayerFile(username);
+        if (found.isEmpty()) {
+            return Optional.empty();
+        }
+        Path file = found.get();
+        Path current = namedPlayerFile(username);
+        if (!file.equals(current)) {
+            // Migrate, so no old-name copy is left to come back after a later set-aside.
+            Files.move(file, current);
+            file = current;
+        }
+        return Optional.of(Files.readAllBytes(file));
+    }
+
+    /**
+     * Moves an unreadable {@code players/<username>.json} aside, exactly like
+     * {@link #setPlayerFileAside()} does for {@code player.json} (issue #358, applied to
+     * remote players by #334). Returns where it went.
+     */
+    public Path setNamedPlayerFileAside(String username) throws IOException {
+        return setAside(existingNamedPlayerFile(username).orElse(namedPlayerFile(username)));
+    }
+
+    private Path playersDir() {
+        return worldRoot.resolve("players");
+    }
+
+    /** Where {@code username}'s save is written. */
+    private Path namedPlayerFile(String username) {
+        return playersDir().resolve(FrozenPlayerSaveNames.stem(username) + ".json");
+    }
+
+    /**
+     * The file {@code username}'s save is read from: the current one, else one written before
+     * #335 under the old sanitized name. The old name is matched against the directory listing
+     * with its exact case, so on a case-insensitive file system {@code bob} never reads
+     * {@code Bob.json}.
+     */
+    private Optional<Path> existingNamedPlayerFile(String username) throws IOException {
+        Path current = namedPlayerFile(username);
+        if (Files.exists(current)) {
+            return Optional.of(current);
+        }
+        Path dir = playersDir();
+        if (!Files.isDirectory(dir)) {
+            return Optional.empty();
+        }
+        String legacy = FrozenPlayerSaveNames.legacyStem(username) + ".json";
+        try (var entries = Files.list(dir)) {
+            return entries.filter(p -> p.getFileName().toString().equals(legacy))
+                    .filter(Files::isRegularFile)
+                    .findFirst();
+        }
+    }
+
+    public boolean worldExists() {
+        return Files.exists(metadataFile) && Files.isReadable(metadataFile);
+    }
+
+    public void close() {
+        // no-op: kept for API parity with legacy implementation
+    }
+}

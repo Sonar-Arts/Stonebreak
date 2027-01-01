@@ -7,7 +7,11 @@ import com.openmason.engine.physics.PhysicsWorld;
 import com.openmason.engine.physics.RayHit;
 import com.stonebreak.util.BlockPos;
 import com.stonebreak.blocks.BlockFacing;
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.WorldAbi;
+import com.stonebreak.assets.GameContent;
 import com.stonebreak.blocks.BlockType;
+import com.stonebreak.blocks.WorldCells;
 import com.stonebreak.blocks.anim.AnimatedBlockRegistry;
 import com.stonebreak.blocks.anim.AnimatedBlockShapes;
 import com.stonebreak.blocks.multipart.MultipartRegistry;
@@ -28,6 +32,9 @@ import org.joml.Vector3f;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -54,7 +61,7 @@ import java.util.Objects;
  * carry {@link #LEAVES} / {@link #LOG}, for the leaf-decay flood (no collision mask includes them).
  *
  * <p><b>Fluids.</b> Water cells carry their surface height ({@link WaterHeightUtil}) and the force
- * of their current ({@link WaterFlowPhysics#cellForce}).
+ * of their current ({@code current} in the native {@code bodies.cpp}).
  *
  * <p><b>Cache.</b> The engine pulls cells through {@link #fill} one 16³ brick (an eighth of a cube) at a
  * time and keeps them; {@link #fill} reads the bricks from the native voxel world in one
@@ -71,15 +78,14 @@ import java.util.Objects;
  */
 public final class WorldPhysics implements AutoCloseable {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(WorldPhysics.class);
 
     // ---- categories (cell shapes and dynamic boxes) -----------------------------------------
     /** Collides with every body. */
-    public static final int SOLID = 1;
+    public static final int SOLID = WorldAbi.SBG_BODY_SOLID;
     /** Something to aim at: picking rays and line of sight stop here. */
-    public static final int PICK = 2;
+    public static final int PICK = WorldAbi.SBG_BODY_PICK;
     /** An animated block's cell: mobs and drops treat it as a block, the player and rays use its model. */
-    public static final int DOOR_CELL = 4;
+    public static final int DOOR_CELL = WorldAbi.SBG_BODY_DOOR_CELL;
     /** A door's posed model box: the player walks into it, rays stop at it. */
     public static final int PANEL = 8;
     /** A torch's model box: aimed at, never walked into. */
@@ -87,17 +93,17 @@ public final class WorldPhysics implements AutoCloseable {
     /** A static scene collider (the battle-test arena): walls and sight blockers, not blocks to target. */
     public static final int SCENE = 32;
     /** Foliage that decays when cut off from a log (leaf decay floods through LEAVES | LOG cells). */
-    public static final int LEAVES = 64;
+    public static final int LEAVES = WorldAbi.SBG_BODY_LEAVES;
     /** A trunk: what holds a canopy up. */
-    public static final int LOG = 128;
+    public static final int LOG = WorldAbi.SBG_BODY_LOG;
     /**
      * A cell without collision that still stops a projectile (a bed, a campfire); every collidable
      * cell already does as {@link #SOLID}. Plants a shot cuts through carry neither.
      */
-    public static final int SHOT = 256;
+    public static final int SHOT = WorldAbi.SBG_BODY_SHOT;
 
     /** Fluid category of water. */
-    public static final int WATER = 1;
+    public static final int WATER = WorldAbi.SBG_FLUID_WATER;
 
     // ---- masks ---------------------------------------------------------------------------
     public static final int PLAYER_MASK = SOLID | PANEL;
@@ -120,28 +126,16 @@ public final class WorldPhysics implements AutoCloseable {
     public static final float PLAYER_PARTIAL_STEP = 1.0f;
 
     private static final int BRICK_SHIFT = 4;
-    private static final int BRICK = 1 << BRICK_SHIFT;
-    /** {@code cv_read_box} id for unknown cells (no block uses it). */
-    private static final int MISSING_ID = 0xFFFF;
     /** 2048 bricks = 2048 chunk sections per world, a few MiB with uniform bricks folded. */
     private static final int CACHE_BRICKS = 2048;
     /** A safety resync of the model boxes every this many syncs, whatever the version says. */
     private static final int FULL_SYNC_EVERY = 32;
 
     private final World world;
-    private final boolean throughAccessors;
     private final PhysicsWorld engine;
-    private final Stalagmite.Cells stalagmiteCells;
 
-    // Shape table (owner thread).
-    private final Map<ShapeKey, Integer> shapeIds = new HashMap<>();
-    private final Map<BlockType, Integer> simpleShape = new java.util.IdentityHashMap<>();
-    private final Map<FluidKey, Integer> fluidIds = new HashMap<>();
-    private int nextShape = 1;
-    /** Set by {@link #blockShapesReloaded}: {@link #simpleShape} is out of date (it belongs to the filling thread). */
-    private volatile boolean blocksReloaded;
-    private int nextFluid = 1;
-    private final Vector3f force = new Vector3f();
+    /** What the blocks are to the physics ({@code sbg_bodies}): it fills {@link #engine}'s cache. */
+    private final MemorySegment bodies;
 
     // Model boxes of animated blocks (owner thread).
     private final Map<BlockPos, ModelBox> modelBoxes = new HashMap<>();
@@ -150,22 +144,6 @@ public final class WorldPhysics implements AutoCloseable {
 
     // Scratch.
     private final FluidSample sample = new FluidSample();
-    private short[] ids = new short[BRICK * BRICK * BRICK];
-
-    private record ShapeKey(float[] boxes, int category, int flags) {
-        @Override
-        public boolean equals(Object o) {
-            return o instanceof ShapeKey k && k.category == category && k.flags == flags && Arrays.equals(k.boxes, boxes);
-        }
-
-        @Override
-        public int hashCode() {
-            return Objects.hash(Arrays.hashCode(boxes), category, flags);
-        }
-    }
-
-    private record FluidKey(float surface, float fx, float fy, float fz) {
-    }
 
     private static final class ModelBox {
         int id;
@@ -175,9 +153,13 @@ public final class WorldPhysics implements AutoCloseable {
 
     private WorldPhysics(World world, boolean throughAccessors) {
         this.world = world;
-        this.throughAccessors = throughAccessors;
-        this.stalagmiteCells = Stalagmite.of(world);
-        this.engine = PhysicsWorld.create(this::fill, BRICK_SHIFT, CACHE_BRICKS, 0);
+        MemorySegment own = throughAccessors || world.handle() == null ? MemorySegment.NULL : world.handle();
+        MemorySegment made = WorldAbi.sbg_bodies_create(GameContent.handle(), own);
+        if (made.address() == 0) throw new IllegalStateException(GameLibrary.error());
+        this.bodies = made.reinterpret(Arena.ofAuto(), WorldAbi::sbg_bodies_destroy);
+        this.engine = own.address() == 0 ? PhysicsWorld.create(this::fill, BRICK_SHIFT, CACHE_BRICKS, 0)
+            : PhysicsWorld.create(WorldAbi.sbg_bodies_filler(), bodies, BRICK_SHIFT, CACHE_BRICKS, 0);
+        WorldAbi.sbg_bodies_bind(bodies, engine.nativeHandle());
         // Static scene colliders (the battle-test arena): never change, registered once.
         for (float[] b : world.getStaticCollisionBoxes(new Vector3f(), Float.MAX_VALUE)) {
             engine.addBox(b[0], b[1], b[2], b[3], b[4], b[5], SOLID | SCENE, 0, 0L);
@@ -226,205 +208,19 @@ public final class WorldPhysics implements AutoCloseable {
         engine.close();
     }
 
-    // ---- the source -----------------------------------------------------------------------
-
+    /**
+     * The cells of a world that has none of its own (a unit-test stub), through what it answers; every one of them counts as loaded. A world's own
+     * are read in C++.
+     */
     private boolean fill(long x0, long y0, long z0, int sx, int sy, int sz, short[] shapes, short[] fluids) {
-        if (throughAccessors) {
-            fillThroughAccessors(x0, y0, z0, sx, sy, sz, shapes, fluids);
+        try (Arena arena = Arena.ofConfined()) {
+            int cells = sx * sy * sz;
+            MemorySegment s = arena.allocate(ValueLayout.JAVA_SHORT, cells), f = arena.allocate(ValueLayout.JAVA_SHORT, cells);
+            WorldCells.of(world).lend(lent -> GameLibrary.check(WorldAbi.sbg_bodies_fill(bodies, lent, x0, y0, z0, sx, sy, sz, s, f)));
+            MemorySegment.copy(s, ValueLayout.JAVA_SHORT, 0, shapes, 0, cells);
+            MemorySegment.copy(f, ValueLayout.JAVA_SHORT, 0, fluids, 0, cells);
             return true;
         }
-        int cells = sx * sy * sz;
-        if (ids.length < cells) {
-            ids = new short[cells];
-        }
-        CubeWorld voxels = world.voxels();
-        long unknown = voxels.readBox(x0, y0, z0, sx, sy, sz, ids, MISSING_ID);
-        if (unknown > 0) {
-            return false;
-        }
-        int air = BlockType.AIR.getId();
-        int water = BlockType.WATER.getId();
-        int seaweed = BlockType.SEAWEED.getId();
-        int kelp = BlockType.KELP.getId();
-        for (int dy = 0; dy < sy; dy++) {
-            for (int dz = 0; dz < sz; dz++) {
-                int base = (dy * sz + dz) * sx;
-                for (int dx = 0; dx < sx; dx++) {
-                    int id = Short.toUnsignedInt(ids[base + dx]);
-                    if (id == air) {
-                        continue;
-                    }
-                    long x = x0 + dx, y = y0 + dy, z = z0 + dz;
-                    if (id == water) {
-                        int raw = voxels.getLayer(VoxelLayers.WATER, x, y, z);
-                        int level = ChunkWaterLayer.level(VoxelLayers.waterToGame(Math.max(raw, 0)));
-                        fluids[base + dx] = (short) waterFluid(level, x, y, z);
-                        continue;
-                    }
-                    if (id == seaweed || id == kelp) {
-                        fluids[base + dx] = (short) waterFluid(ChunkWaterLayer.SOURCE, x, y, z); // and the plant's shape below
-                    }
-                    BlockType block = BlockIds.of(id);
-                    if (block == BlockType.AIR) {
-                        continue;
-                    }
-                    String state = block.collidesByModel() ? world.getRawBlockStateAt(x, y, z) : null; // facing, second slab or wall
-                    shapes[base + dx] = (short) shapeOf(block, state, x, y, z);
-                }
-            }
-        }
-        return true;
-    }
-
-    private void fillThroughAccessors(long x0, long y0, long z0, int sx, int sy, int sz, short[] shapes, short[] fluids) {
-        for (int dy = 0; dy < sy; dy++) {
-            for (int dz = 0; dz < sz; dz++) {
-                int base = (dy * sz + dz) * sx;
-                for (int dx = 0; dx < sx; dx++) {
-                    long x = x0 + dx, y = y0 + dy, z = z0 + dz;
-                    BlockType block = world.getBlockAt(x, y, z);
-                    if (block == null || block == BlockType.AIR) {
-                        continue;
-                    }
-                    if (block == BlockType.WATER) {
-                        int level = world.getWaterLevelAt(x, y, z);
-                        fluids[base + dx] = (short) waterFluid(Math.max(level, 0), x, y, z);
-                        continue;
-                    }
-                    if (block.growsInWater()) {
-                        fluids[base + dx] = (short) waterFluid(ChunkWaterLayer.SOURCE, x, y, z);
-                    }
-                    String state = block.collidesByModel() ? world.getRawBlockStateAt(x, y, z) : null; // facing, second slab or wall
-                    shapes[base + dx] = (short) shapeOf(block, state, x, y, z);
-                }
-            }
-        }
-    }
-
-    private int shapeOf(BlockType block, String state, long x, long y, long z) {
-        if (AnimatedBlockRegistry.isAnimatedType(block)) {
-            float h = block.getCollisionHeight();
-            return h > 0f ? shapeId(new float[]{0, 0, 0, 1, h, 1}, DOOR_CELL, 0) : 0;
-        }
-        if (block == BlockType.SNOW) {
-            float h = world.getSnowHeight(x, y, z);
-            // Partial only below a full block: a full 8-layer drift is a wall, as any full block.
-            return h > 0f ? shapeId(new float[]{0, 0, 0, 1, Math.min(h, 1f), 1}, SOLID | PICK,
-                    h < 1f ? PhysicsWorld.SHAPE_PARTIAL : 0)
-                : shapeId(unitCell(), PICK | SHOT, 0);
-        }
-        if (block.fillsHalf()) {
-            return shapeId(com.stonebreak.blocks.slabs.HalfCell.of(block, state).box(), SOLID | PICK, 0);
-        }
-        if (block.collidesByModel()) {
-            // Not partial: each tread is within the ordinary half-block step from the one before it,
-            // and the full-height back of a stair is a wall (the old resolver's rule: a footprint
-            // reaching the full tread was a full block). A slab, above, is a half-block step in the same way:
-            // partial would let the player walk up from one slab onto a slab a whole block higher.
-            List<float[]> boxes = StairShape.of(block).cellBoxes(com.stonebreak.blocks.BlockMeta.facing(state));
-            return shapeId(flatten(boxes), SOLID | PICK, 0);
-        }
-        if (block == BlockType.LIMESTONE_STALAGMITE) {
-            return stalagmiteShape(Math.toIntExact(x), Math.toIntExact(y), Math.toIntExact(z));
-        }
-        // A block its neighbours shape (a vulture nest: low floor, rim on its outer sides) collides as
-        // BlockShape says it stands. The spiked wall, which also turns, stays the full cell it has been.
-        MultipartShape multipart = BlockFacing.isOrientable(block) ? null : MultipartRegistry.of(block);
-        if (multipart != null && multipart.hasBoxes()) {
-            float[] boxes = multipart.boxes(multipart.evaluate(world::getBlockAt, x, y, z));
-            return boxes.length > 0 ? shapeId(boxes, SOLID | PICK, 0) : shapeId(unitCell(), PICK | SHOT, 0);
-        }
-        if (blocksReloaded) {
-            blocksReloaded = false;
-            simpleShape.clear();
-        }
-        Integer cached = simpleShape.get(block);
-        if (cached != null) {
-            return cached;
-        }
-        float h = block.getCollisionHeight();
-        // Leaves and logs also carry their own category, which no collision mask includes: it only
-        // lets the leaf-decay flood tell foliage from stone in the same cache.
-        int tree = block.isLeaves() ? LEAVES : block.isLog() ? LOG : 0;
-        int shot = block.passesProjectiles() ? 0 : SHOT;
-        int id;
-        if (h > 0f) {
-            // Tilled dirt is a little low but a wall all the same: partial would let a body walk up it.
-            id = shapeId(new float[]{0, 0, 0, 1, Math.min(h, 1f), 1}, SOLID | PICK | tree,
-                h < 1f && block != BlockType.TILLED_DIRT ? PhysicsWorld.SHAPE_PARTIAL : 0);
-        } else {
-            id = shapeId(unitCell(), PICK | shot | tree, 0);
-        }
-        simpleShape.put(block, id);
-        return id;
-    }
-
-    /** The stalagmite's model tiers clipped to this cell, so a body walks around the spire it sees. */
-    private int stalagmiteShape(int x, int y, int z) {
-        List<float[]> world = StalagmiteShape.worldBoxes(stalagmiteCells, x, y, z);
-        List<float[]> local = new ArrayList<>(world.size());
-        for (float[] b : world) {
-            float minX = Math.max(b[0] - x, 0f), maxX = Math.min(b[3] - x, 1f);
-            float minY = Math.max(b[1] - y, 0f), maxY = Math.min(b[4] - y, 1f);
-            float minZ = Math.max(b[2] - z, 0f), maxZ = Math.min(b[5] - z, 1f);
-            if (maxX > minX && maxY > minY && maxZ > minZ) {
-                local.add(new float[]{minX, minY, minZ, maxX, maxY, maxZ});
-            }
-        }
-        if (local.isEmpty()) {
-            // An orphaned part (no anchor) still has a surface to aim at; it collides as nothing.
-            return shapeId(unitCell(), PICK | SHOT, 0);
-        }
-        if (local.size() > PhysicsWorld.SHAPE_MAX_BOXES) {
-            local = local.subList(0, PhysicsWorld.SHAPE_MAX_BOXES);
-        }
-        return shapeId(flatten(local), SOLID | PICK, 0);
-    }
-
-    private int waterFluid(int level, long x, long y, long z) {
-        float surface = WaterHeightUtil.surfaceFraction(level);
-        WaterFlowPhysics.cellForce(world, Math.toIntExact(x), Math.toIntExact(y), Math.toIntExact(z), force);
-        FluidKey key = new FluidKey(surface, force.x, force.y, force.z);
-        Integer id = fluidIds.get(key);
-        if (id != null) {
-            return id;
-        }
-        if (nextFluid >= PhysicsWorld.MAX_FLUIDS) {
-            LOGGER.warn("Physics fluid table full; reusing fluid 1");
-            return 1;
-        }
-        int fresh = nextFluid++;
-        engine.defineFluid(fresh, surface, force.x, force.y, force.z, WATER);
-        fluidIds.put(key, fresh);
-        return fresh;
-    }
-
-    private int shapeId(float[] boxes, int category, int flags) {
-        ShapeKey key = new ShapeKey(boxes, category, flags);
-        Integer id = shapeIds.get(key);
-        if (id != null) {
-            return id;
-        }
-        if (nextShape >= PhysicsWorld.MAX_SHAPES) {
-            LOGGER.warn("Physics shape table full; treating a new shape as empty");
-            return 0;
-        }
-        int fresh = nextShape++;
-        engine.defineShape(fresh, boxes, category, flags);
-        shapeIds.put(key, fresh);
-        return fresh;
-    }
-
-    private static float[] unitCell() {
-        return new float[]{0, 0, 0, 1, 1, 1};
-    }
-
-    private static float[] flatten(List<float[]> boxes) {
-        float[] out = new float[boxes.size() * 6];
-        for (int i = 0; i < boxes.size(); i++) {
-            System.arraycopy(boxes.get(i), 0, out, i * 6, 6);
-        }
-        return out;
     }
 
     // ---- invalidation (any thread) ----------------------------------------------------------
@@ -434,30 +230,27 @@ public final class WorldPhysics implements AutoCloseable {
      * column a stalagmite of up to {@link Stalagmite#MAX_SIZE} cells can share with it.
      */
     public void invalidateBlock(long x, long y, long z) {
-        int reach = Stalagmite.MAX_SIZE;
-        engine.invalidateBox(x - 1, y - reach, z - 1, x + 2, y + reach + 1, z + 2);
+        WorldAbi.sbg_physics_touched(engine.nativeHandle(), WorldAbi.SBG_TOUCHED_BLOCK, x, y, z);
     }
 
     /** A water level changed: the cell and the horizontal neighbours whose flow reads it. */
     public void invalidateWater(long x, long y, long z) {
-        engine.invalidateBox(x - 1, y, z - 1, x + 2, y + 1, z + 2);
+        WorldAbi.sbg_physics_touched(engine.nativeHandle(), WorldAbi.SBG_TOUCHED_WATER, x, y, z);
     }
 
     /** Hot reload: any block's shape may be another one now. */
     public void blockShapesReloaded() {
-        blocksReloaded = true;
         engine.invalidateAll();
     }
 
     /** A cell's own shape changed (a snow layer). */
     public void invalidateCell(long x, long y, long z) {
-        engine.invalidateCell(x, y, z);
+        WorldAbi.sbg_physics_touched(engine.nativeHandle(), WorldAbi.SBG_TOUCHED_CELL, x, y, z);
     }
 
     /** A whole cube arrived, left, was replaced or re-meshed (one cell of margin: water flow reads across). */
     public void invalidateCube(long cx, long cy, long cz) {
-        long x = cx << 5, y = cy << 5, z = cz << 5;
-        engine.invalidateBox(x - 1, y - 1, z - 1, x + 33, y + 33, z + 33);
+        WorldAbi.sbg_physics_touched(engine.nativeHandle(), WorldAbi.SBG_TOUCHED_CUBE, cx, cy, cz);
     }
 
     // ---- model boxes of animated blocks ------------------------------------------------------

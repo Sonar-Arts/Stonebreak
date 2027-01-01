@@ -1,5 +1,6 @@
 package com.stonebreak.world.leaves;
 
+import com.stonebreak.abi.WorldAbi;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.world.TestWorld;
 import com.stonebreak.world.operations.WorldConfiguration;
@@ -12,8 +13,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 /**
  * Leaf decay in a real world: the reachability flood runs over the world's physics cache (OpenMason
  * #116's {@code cn_flood}), where {@code WorldPhysics} gives leaves and logs their own categories, and
- * a chop reaches the cache through {@code World.setBlockAt}. The rules themselves are pinned over a
- * fake world in {@link LeafDecaySystemTest}; this pins the production wiring.
+ * a chop reaches the cache through {@code World.setBlockAt}. The rules themselves are pinned in
+ * {@link LeafDecaySystemTest}; this pins whole trees.
  */
 class WorldLeafDecayTest {
 
@@ -21,9 +22,8 @@ class WorldLeafDecayTest {
 
     @BeforeEach
     void setUp() {
-        // A detached world: writes create the cubes. Decay never acts beside an unknown cell (a log
-        // across the seam would look absent), and a detached world has no surface callback, so a
-        // never-written neighbour cube is UNKNOWN, not known air: create the neighbours (all air).
+        // A detached world: writes create the cubes, and what was never written is known to be air. The
+        // neighbours are made here, so that the trees stand among loaded cubes as they do in play.
         world = new TestWorld(new WorldConfiguration(8, 4), 1L, true);
         for (int cx = -1; cx <= 1; cx++) {
             for (int cz = -1; cz <= 1; cz++) {
@@ -67,14 +67,13 @@ class WorldLeafDecayTest {
 
     @Test
     void choppingATrunkDecaysItsCanopyAndOnlyIts() {
-        LeafDecaySystem decay = world.getLeafDecay();
-        decay.advanceTicks(5); // the physics cache now holds both trees
+        world.advance(WorldAbi.SBG_SYSTEM_LEAVES, 5); // the physics cache now holds both trees
         assertEquals(9, leavesAround(4, 4));
 
         for (int y = 11; y <= 14; y++) {
             world.setBlockAt(4, y, 4, BlockType.AIR); // through the funnel: physics and the sim hear it
         }
-        decay.advanceTicks(200);
+        world.advance(WorldAbi.SBG_SYSTEM_LEAVES, 200);
 
         assertEquals(0, leavesAround(4, 4), "the chopped tree's canopy decays");
         assertEquals(9, leavesAround(11, 11), "the standing tree keeps its leaves");
@@ -82,11 +81,10 @@ class WorldLeafDecayTest {
 
     @Test
     void aLogPlacedBackRescuesTheCanopy() {
-        LeafDecaySystem decay = world.getLeafDecay();
-        decay.advanceTicks(5);
+        world.advance(WorldAbi.SBG_SYSTEM_LEAVES, 5);
         world.setBlockAt(4, 14, 4, BlockType.AIR);
         world.setBlockAt(4, 14, 4, BlockType.WOOD); // within the same tick: nothing may decay
-        decay.advanceTicks(200);
+        world.advance(WorldAbi.SBG_SYSTEM_LEAVES, 200);
         assertEquals(9, leavesAround(4, 4));
     }
 }

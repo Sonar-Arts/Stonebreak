@@ -110,7 +110,6 @@ public class ActionHandler {
 
         stateManager.startUiScaleConfirmation(current);
         settings.setUiScale(pending);
-        stateManager.resizeWidgets();
     }
 
     /** "Keep" button: accept the applied scale and persist it. */
@@ -125,7 +124,6 @@ public class ActionHandler {
         float previous = stateManager.getUiScalePreviousScale();
         settings.setUiScale(previous);
         stateManager.getUiScaleSlider().setValue(previous);
-        stateManager.resizeWidgets();
         stateManager.endUiScaleConfirmation();
         // Disk already holds the previous scale (saved in applySettings), so no save needed.
         System.out.println("UI scale reverted to " + previous + "x");

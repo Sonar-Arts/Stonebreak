@@ -10,7 +10,8 @@ import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 
-import com.stonebreak.format.sbo.SBOFormat;
+import com.openmason.engine.format.container.AssetFile;
+import com.stonebreak.format.sbo.SBOParseResult;
 import com.stonebreak.blocks.BlockRenderState;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.blueberrybush.BlueberryBushState.Stage;
@@ -81,23 +82,27 @@ class BlueberryBushStateTest {
         for (Stage stage : Stage.values()) {
             String raw = new BlueberryBushState(stage, 50).toStateString();
             assertEquals(stage == Stage.BERRIES_RIPE,
-                com.stonebreak.util.DropUtil.dropsInState(BlockType.BLUEBERRY_BUSH, raw), stage.name());
+                drops(BlockType.BLUEBERRY_BUSH, raw), stage.name());
         }
-        assertFalse(com.stonebreak.util.DropUtil.dropsInState(BlockType.BLUEBERRY_BUSH, null),
+        assertFalse(drops(BlockType.BLUEBERRY_BUSH, null),
             "a bush with no state is a fresh sprout");
-        assertTrue(com.stonebreak.util.DropUtil.dropsInState(BlockType.DIRT, null), "other blocks are not gated");
+        assertTrue(drops(BlockType.DIRT, null), "other blocks are not gated");
     }
 
     /** A stage with no matching SBO state would silently draw the default (Sprout) model. */
     @Test
     void everyStageHasAStateInTheSbo() {
-        SBOFormat.Document manifest = BlockRegistry.getInstance()
+        SBOParseResult sbo = BlockRegistry.getInstance()
             .getById(BlockType.BLUEBERRY_BUSH.getId()).orElseThrow()
-            .sboData().manifest();
-        Set<String> sboStates = manifest.states().stream()
-            .map(SBOFormat.StateEntry::name).collect(Collectors.toSet());
+            .sboData();
+        Set<String> sboStates = sbo.states().stream()
+            .map(AssetFile.State::name).collect(Collectors.toSet());
         for (Stage stage : Stage.values()) {
             assertTrue(sboStates.contains(stage.sboStateName()), "SBO lacks state " + stage.sboStateName());
         }
+    }
+
+    private static boolean drops(BlockType block, String state) {
+        return !com.stonebreak.blocks.drops.BlockDropTables.broken(block, state, null, 0, new java.util.Random(1)).isEmpty();
     }
 }

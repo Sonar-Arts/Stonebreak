@@ -76,8 +76,7 @@ class StandardInlandLakeTest {
      */
     @Test
     void farZoomShowsTheWorldsLakesAndSea() {
-        assumeTrue(NativeTerrain.isAvailable() && NativeCubeGenerator.hasPreviewColumn(),
-            "libstonebreak_worldgen not built (or older than sbw_preview_column)");
+        assumeTrue(NativeTerrain.isAvailable(), "libstonebreak_worldgen not built");
         try (NativeTerrain terrain = NativeTerrain.create(SEED, TerrainGeneratorType.STANDARD,
                 TerrainScalePreset.ONE_TO_FOUR, null)) {
             assumeTrue(terrain.standardShape() == StandardShapeVersion.V3, "shape 3 only");

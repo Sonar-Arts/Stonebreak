@@ -1,36 +1,31 @@
 package com.stonebreak.blocks.farming;
 
+import com.stonebreak.abi.BlocksAbi;
+import com.stonebreak.abi.Scratch;
+
 /**
  * Growth stages of planted wheat, in order. A stage's block state is {@code wheat_crop:state=<SBO state>}, which picks
  * its model; each name must match a state in {@code SB_Wheat_Crop.sbo}.
  */
 public enum WheatStage {
-    SPROUT("Sprout"),
-    YOUNG("Young"),
-    STALKS("Stalks"),
-    TALL("Tall"),
-    HEADING("Heading"),
-    RIPE("Ripe");
-
-    private static final String PREFIX = "wheat_crop:state=";
-
-    private final String sboStateName;
-
-    WheatStage(String sboStateName) {
-        this.sboStateName = sboStateName;
-    }
+    SPROUT,
+    YOUNG,
+    STALKS,
+    TALL,
+    HEADING,
+    RIPE;
 
     public String toStateString() {
-        return PREFIX + sboStateName;
+        try (Scratch s = Scratch.open()) {
+            return s.text((out, cap) -> BlocksAbi.sbg_wheat_state(ordinal(), out, cap));
+        }
     }
 
     /** The stage a block-state string names, or null when it names none. */
     public static WheatStage parse(String state) {
-        for (WheatStage stage : values()) {
-            if (stage.toStateString().equals(state)) {
-                return stage;
-            }
+        try (Scratch s = Scratch.open()) {
+            int stage = BlocksAbi.sbg_wheat_stage(s.of(state));
+            return stage < 0 ? null : values()[stage];
         }
-        return null;
     }
 }

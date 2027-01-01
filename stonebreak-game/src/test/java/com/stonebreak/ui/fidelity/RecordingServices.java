@@ -1,6 +1,6 @@
 package com.stonebreak.ui.fidelity;
 
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.stonebreak.ui.runtime.GameUiHost;
 import com.stonebreak.ui.runtime.contracts.SettingsContract;
 import com.stonebreak.ui.runtime.contracts.StatsRecord;

@@ -1,14 +1,15 @@
 package com.stonebreak.items.weapon;
 
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.ItemsAbi;
+import com.stonebreak.abi.ItemsAbi.sbg_weapon_stats;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.assets.GameContent;
 import com.stonebreak.gameplay.SboGameplay;
 import com.stonebreak.items.ItemType;
-import com.stonebreak.items.registry.ItemRegistry;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
-import java.util.Locale;
+import java.lang.foreign.MemorySegment;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -22,10 +23,8 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class WeaponRules {
 
-    private static final Logger logger = LoggerFactory.getLogger(WeaponRules.class);
-
-    /** Per-item cache; {@code Optional.empty()} = item is not a weapon. */
-    private static final Map<ItemType, Optional<WeaponStats>> CACHE = new ConcurrentHashMap<>();
+    /** Per-item cache; {@link WeaponStats#UNARMED} = item is not a weapon. */
+    private static final Map<ItemType, WeaponStats> CACHE = new ConcurrentHashMap<>();
 
     static {
         com.stonebreak.assets.AssetCaches.onReload(com.stonebreak.assets.AssetCaches.From.SBO, CACHE::clear);
@@ -37,34 +36,14 @@ public final class WeaponRules {
     /** Stats for striking with {@code item}; {@link WeaponStats#UNARMED} for {@code null} or non-weapons. */
     public static WeaponStats statsFor(ItemType item) {
         if (item == null) return WeaponStats.UNARMED;
-        return CACHE.computeIfAbsent(item, WeaponRules::lookup).orElse(WeaponStats.UNARMED);
+        return CACHE.computeIfAbsent(item, WeaponRules::lookup);
     }
 
-    private static Optional<WeaponStats> lookup(ItemType item) {
-        String objectId = ItemType.objectIdFor(item);
-        if (objectId == null) return Optional.empty();
-        try {
-            return ItemRegistry.getInstance().get(objectId)
-                    .map(e -> e.sboData() != null && e.sboData().manifest() != null
-                            ? SboGameplay.of(e.sboData().manifest()).weapon() : null)
-                    .flatMap(w -> toStats(objectId, w));
-        } catch (RuntimeException ex) {
-            logger.warn("Failed to read weapon data for {}: {}", item, ex.getMessage());
-            return Optional.empty();
-        }
-    }
-
-    private static Optional<WeaponStats> toStats(String objectId, SboGameplay.WeaponData w) {
-        try {
-            return Optional.of(new WeaponStats(
-                    WeaponGroup.valueOf(w.group().toUpperCase(Locale.ROOT)),
-                    DamageType.valueOf(w.damageType().toUpperCase(Locale.ROOT)),
-                    w.dice(),
-                    w.swingSeconds()));
-        } catch (IllegalArgumentException ex) {
-            logger.warn("Ignoring weapon data for {} (group '{}', damage type '{}'): {}",
-                    objectId, w.group(), w.damageType(), ex.getMessage());
-            return Optional.empty();
+    private static WeaponStats lookup(ItemType item) {
+        try (Scratch s = Scratch.open()) {
+            MemorySegment stats = s.bytes(sbg_weapon_stats.BYTES);
+            if (GameLibrary.check(ItemsAbi.sbg_item_weapon(GameContent.handle(), item.getId(), stats)) == 0) return WeaponStats.UNARMED;
+            return WeaponStats.of(stats);
         }
     }
 }

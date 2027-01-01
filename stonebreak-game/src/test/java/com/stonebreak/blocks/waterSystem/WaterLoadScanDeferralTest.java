@@ -1,6 +1,11 @@
 package com.stonebreak.blocks.waterSystem;
 
+import com.stonebreak.abi.WorldAbi;
 import com.stonebreak.blocks.BlockType;
+import com.stonebreak.util.SimClock;
+import com.stonebreak.world.DetachedRegion;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -16,59 +21,79 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @Tag("regression")
 class WaterLoadScanDeferralTest {
 
+    private DetachedRegion world;
+
+    @BeforeEach
+    void setUp() {
+        SimClock.use(() -> 1L); // no scan is put off for want of time
+    }
+
+    @AfterEach
+    void tearDown() {
+        world.cleanup();
+        SimClock.use(null);
+    }
+
+    private int waiting() {
+        return world.waiting(WorldAbi.SBG_SYSTEM_WATER);
+    }
+
+    private void tick() {
+        world.advance(WorldAbi.SBG_SYSTEM_WATER, 1);
+    }
+
     /** One 32^3 cube (0, 0, 0) plus a cube of headroom above, everything else unloaded. */
-    private static FakeFlowWorld worldWithExposedWater() {
-        FakeFlowWorld world = new FakeFlowWorld(32, 64, 32);
-        world.setBlock(5, 20, 5, BlockType.STONE);
-        world.setBlock(5, 21, 5, BlockType.WATER); // air beside it: exposed
+    private static DetachedRegion worldWithExposedWater() {
+        DetachedRegion world = new DetachedRegion(32, 64, 32);
+        putExposedWater(world);
         return world;
+    }
+
+    private static void putExposedWater(DetachedRegion world) {
+        world.put(5, 20, 5, BlockType.STONE);
+        world.put(5, 21, 5, BlockType.WATER); // air beside it: exposed
     }
 
     @Test
     void scanRunsOnTheNextTick() {
-        FakeFlowWorld world = worldWithExposedWater();
-        WaterSim sim = new WaterSim(world);
-        sim.onCubeInstalled(0, 0, 0);
-        assertEquals(0, sim.getQueuedUpdateCount(), "the install itself schedules nothing");
+        world = worldWithExposedWater();
+        world.reloadCube(0, 0, 0);
+        assertEquals(0, waiting(), "the install itself schedules nothing");
 
-        sim.advanceTicks(1);
-        assertTrue(sim.getQueuedUpdateCount() > 0, "the deferred scan registers the exposed water");
+        tick();
+        assertTrue(waiting() > 0, "the deferred scan registers the exposed water");
     }
 
     @Test
     void cubeUnloadedBeforeItsScanIsSkipped() {
-        WaterSim sim = new WaterSim(worldWithExposedWater());
-        sim.onCubeInstalled(0, 0, 0);
-        sim.onCubeUnloaded(0, 0, 0);
+        world = worldWithExposedWater();
+        world.reloadCube(0, 0, 0);
+        world.leave(0, 0, 0);
+        putExposedWater(world); // a scan that was still to come would find it
 
-        sim.advanceTicks(1);
-        assertEquals(0, sim.getQueuedUpdateCount());
+        tick();
+        assertEquals(0, waiting());
     }
 
     @Test
     void waterBodyOverAirExposesOnlyItsBottomLayer() {
         // y 16..31 of the cube is water over air: only its bottom layer can flow.
-        FakeFlowWorld world = new FakeFlowWorld(32, 32, 32);
-        for (int y = 16; y < 32; y++)
-            for (int z = 0; z < 32; z++)
-                for (int x = 0; x < 32; x++)
-                    world.setBlock(x, y, z, BlockType.WATER);
-        WaterSim sim = new WaterSim(world);
-        sim.onCubeInstalled(0, 0, 0);
-        sim.advanceTicks(1);
-        assertEquals(32 * 32, sim.getQueuedUpdateCount());
+        world = new DetachedRegion(32, 32, 32);
+        for (int y = 16; y < 32; y++) world.fillLayer(y, BlockType.WATER);
+        world.reloadCube(0, 0, 0);
+        tick();
+        assertEquals(32 * 32, waiting());
     }
 
     @Test
     void flowingValuesAreScheduledEvenWhenEnclosed() {
-        FakeFlowWorld world = new FakeFlowWorld(32, 32, 32);
+        world = new DetachedRegion(32, 32, 32);
         world.fillLayer(0, BlockType.STONE);
         world.fillLayer(1, BlockType.WATER);
         world.fillLayer(2, BlockType.STONE);
-        world.setWater(7, 1, 7, 3); // flowing, enclosed by water and stone: not exposed, but has a value
-        WaterSim sim = new WaterSim(world);
-        sim.onCubeInstalled(0, 0, 0);
-        sim.advanceTicks(1);
-        assertEquals(1, sim.getQueuedUpdateCount());
+        world.setWaterValueAt(7, 1, 7, 3); // flowing, enclosed by water and stone: not exposed, but has a value
+        world.reloadCube(0, 0, 0);
+        tick();
+        assertEquals(1, waiting());
     }
 }

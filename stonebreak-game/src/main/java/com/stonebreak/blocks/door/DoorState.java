@@ -1,7 +1,12 @@
 package com.stonebreak.blocks.door;
 
+import com.stonebreak.abi.BlocksAbi;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.abi.BlocksAbi.sbg_door;
 import com.stonebreak.blocks.BlockMeta;
 import com.openmason.engine.model.Facing;
+
+import java.lang.foreign.MemorySegment;
 
 /**
  * Immutable parsed form of a door block's per-position state string.
@@ -25,9 +30,6 @@ public record DoorState(String renderState, Facing facing) {
     public static final String OPEN = "Open";
     public static final String CLOSED = "Closed";
 
-    /** The pivot a door turns about: the cell's vertical centre axis, in the corner-origin model's space. */
-    private static final float CELL_CENTRE = 0.5f;
-
     public DoorState {
         renderState = OPEN.equalsIgnoreCase(renderState) ? OPEN : CLOSED;
         facing = facing == null ? BlockMeta.AUTHORED_FRONT : facing;
@@ -43,26 +45,27 @@ public record DoorState(String renderState, Facing facing) {
      * unknown keys — anything unreadable falls back to Closed / the authored front.
      */
     public static DoorState parse(String raw) {
-        String state = CLOSED;
-        Facing facing = BlockMeta.AUTHORED_FRONT;
-        if (isDoorState(raw)) {
-            for (String pair : raw.substring(STATE_PREFIX.length()).split(";")) {
-                int eq = pair.indexOf('=');
-                if (eq <= 0) continue;
-                String key = pair.substring(0, eq).trim();
-                String value = pair.substring(eq + 1).trim();
-                switch (key) {
-                    case "state" -> state = value;
-                    case "facing" -> facing = Facing.parse(value, BlockMeta.AUTHORED_FRONT);
-                    default -> { /* forward-compat: ignore unknown keys */ }
-                }
-            }
+        try (Scratch s = Scratch.open()) {
+            MemorySegment door = s.bytes(sbg_door.BYTES);
+            BlocksAbi.sbg_door_parse(s.of(raw), door);
+            return of(door);
         }
-        return new DoorState(state, facing);
+    }
+
+    private static DoorState of(MemorySegment door) {
+        return new DoorState(sbg_door.get_open(door) != 0 ? OPEN : CLOSED, Facing.ofQuarterTurns(sbg_door.get_facing(door)));
+    }
+
+    /** A {@code sbg_door}. */
+    private MemorySegment in(Scratch s) {
+        return s.ints(isOpen() ? 1 : 0, facing.quarterTurns());
     }
 
     public String toStateString() {
-        return STATE_PREFIX + "state=" + renderState + ";facing=" + facing.name();
+        try (Scratch s = Scratch.open()) {
+            MemorySegment door = in(s);
+            return s.text((out, cap) -> BlocksAbi.sbg_door_state(door, out, cap));
+        }
     }
 
     public boolean isOpen() {
@@ -76,7 +79,11 @@ public record DoorState(String renderState, Facing facing) {
 
     /** Initial state written at placement: closed, front (and panel) toward the placer's edge. */
     public static DoorState placed(double placerX, double placerZ, int cellX, int cellZ) {
-        return new DoorState(CLOSED, Facing.fromLook((float) (placerX - (cellX + 0.5)), (float) (placerZ - (cellZ + 0.5))));
+        try (Scratch s = Scratch.open()) {
+            MemorySegment door = s.bytes(sbg_door.BYTES);
+            BlocksAbi.sbg_door_placed(placerX, placerZ, cellX, cellZ, door);
+            return of(door);
+        }
     }
 
     /** The model yaw: the facing's quarter turns, in degrees. */
@@ -89,12 +96,12 @@ public record DoorState(String renderState, Facing facing) {
      * {@link #yawDegrees()} turns it about the cell centre: {@code C - R(yaw) C}, {@code C = (0.5, 0.5)}.
      */
     public float anchorOffsetX() {
-        return CELL_CENTRE - turn(CELL_CENTRE, CELL_CENTRE)[0];
+        return anchor()[0];
     }
 
     /** See {@link #anchorOffsetX()}. */
     public float anchorOffsetZ() {
-        return CELL_CENTRE - turn(CELL_CENTRE, CELL_CENTRE)[1];
+        return anchor()[1];
     }
 
     // ---------- model-tied collision ----------
@@ -110,23 +117,18 @@ public record DoorState(String renderState, Facing facing) {
      * @return world-space {@code {minX,minY,minZ,maxX,maxY,maxZ}}
      */
     public float[] modelBoxToWorld(float[] modelBox, int blockX, int blockY, int blockZ) {
-        float[] a = turn(modelBox[0], modelBox[2]);
-        float[] b = turn(modelBox[3], modelBox[5]);
-        float baseX = blockX + anchorOffsetX();
-        float baseZ = blockZ + anchorOffsetZ();
-        return new float[]{
-                baseX + Math.min(a[0], b[0]), blockY + modelBox[1], baseZ + Math.min(a[1], b[1]),
-                baseX + Math.max(a[0], b[0]), blockY + modelBox[4], baseZ + Math.max(a[1], b[1])
-        };
+        try (Scratch s = Scratch.open()) {
+            MemorySegment out = s.bytes(24);
+            BlocksAbi.sbg_door_box(in(s), s.floats(modelBox), blockX, blockY, blockZ, out);
+            return Scratch.floats(out, 6);
+        }
     }
 
-    /** A model-space (x, z) turned by the facing's quarter turns (JOML rotateY: one turn takes (x, z) to (z, -x)). */
-    private float[] turn(float x, float z) {
-        return switch (facing.quarterTurns()) {
-            case 1 -> new float[]{z, -x};
-            case 2 -> new float[]{-x, -z};
-            case 3 -> new float[]{-z, x};
-            default -> new float[]{x, z};
-        };
+    private float[] anchor() {
+        try (Scratch s = Scratch.open()) {
+            MemorySegment out = s.bytes(8);
+            BlocksAbi.sbg_door_anchor(in(s), out);
+            return Scratch.floats(out, 2);
+        }
     }
 }

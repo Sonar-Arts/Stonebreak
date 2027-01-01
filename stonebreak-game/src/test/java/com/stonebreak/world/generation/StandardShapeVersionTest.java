@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 /**
  * Standard shape versions (agent SD, 2026-11-19): shape 2 is the Standard generator distilled from DaedalusTGM-Exp-2.
  * Saved Standard worlds keep shape 1 (missing = {@link StandardShapeVersion#LEGACY}), new ones get shape 2; the LOD
- * cache tag tells them apart; Java's {@link DistilledShape} (terrain mapper previews) builds the same heights as the
+ * cache tag tells them apart (what the generator gets for each: {@link TerrainParityTest}); Java's {@link DistilledShape} (terrain mapper previews) builds the same heights as the
  * native generator for shapes 1 and 2. Shape 3 (2026-12-01, the EXP-2 ocean layer) is native only: the Java height
  * path is deprecated (user, 2026-12-01), so Java refuses it.
  */
@@ -21,49 +21,15 @@ class StandardShapeVersionTest {
         assertEquals(StandardShapeVersion.V1, StandardShapeVersion.LEGACY);
         assertEquals(StandardShapeVersion.V3, StandardShapeVersion.CURRENT);
         assertEquals(StandardShapeVersion.V3, StandardShapeVersion.of(3, StandardShapeVersion.LEGACY));
-        assertTrue(StandardShapeVersion.V3.surfaceFeatures());
-        assertEquals(HeightCurveVersion.V2, StandardShapeVersion.V3.heightCurve());
-        assertEquals(StandardShapeVersion.V2.rockBank(), StandardShapeVersion.V3.rockBank());
         assertEquals(StandardShapeVersion.V1, StandardShapeVersion.of(-1, StandardShapeVersion.LEGACY));
         assertEquals(StandardShapeVersion.V1, StandardShapeVersion.of(99, StandardShapeVersion.LEGACY));
         assertEquals(StandardShapeVersion.V2, StandardShapeVersion.of(2, StandardShapeVersion.LEGACY));
         assertEquals(StandardShapeVersion.CURRENT, StandardShapeVersion.orCurrent(null));
-        assertFalse(StandardShapeVersion.V1.surfaceFeatures());
-        assertTrue(StandardShapeVersion.V2.surfaceFeatures());
-        assertEquals(HeightCurveVersion.V1, StandardShapeVersion.V1.heightCurve());
-        assertEquals(HeightCurveVersion.V2, StandardShapeVersion.V2.heightCurve());
-    }
-
-    @Test
-    void shapeOneConfigIsTheOldStandardConfig() {
-        NativeCubeGenerator.Config plain = NativeTerrain.config(7L, NativeCubeGenerator.TerrainScalePreset.ONE_TO_FOUR,
-            null);
-        NativeCubeGenerator.Config v1 = NativeTerrain.config(7L, NativeCubeGenerator.TerrainScalePreset.ONE_TO_FOUR,
-            null);
-        NativeTerrain.applyStandardShape(v1, NativeCubeGenerator.TerrainScalePreset.ONE_TO_FOUR, StandardShapeVersion.V1);
-        assertEquals(plain.flags, v1.flags, "shape 1 adds no flags");
-        assertEquals(1, v1.standardShape);
-        assertNull(v1.curveRates, "shape 1 keeps the scale's v1 curve");
-        NativeCubeGenerator.Config v2 = NativeTerrain.config(7L, NativeCubeGenerator.TerrainScalePreset.ONE_TO_FOUR,
-            null);
-        NativeTerrain.applyStandardShape(v2, NativeCubeGenerator.TerrainScalePreset.ONE_TO_FOUR, StandardShapeVersion.V2);
-        assertEquals(2, v2.standardShape);
-        assertEquals(32.0, v2.curveRates[0], "v2 deep-ocean rate");
-        assertEquals(10.0, v2.curveKnots[2], "v2 narrow shore blend");
-        assertNotEquals(0, v2.flags & NativeCubeGenerator.FLAG_SEA_FLOOR);
-        NativeCubeGenerator.Config v3 = NativeTerrain.config(7L, NativeCubeGenerator.TerrainScalePreset.ONE_TO_FOUR,
-            null);
-        NativeTerrain.applyStandardShape(v3, NativeCubeGenerator.TerrainScalePreset.ONE_TO_FOUR, StandardShapeVersion.V3);
-        assertEquals(3, v3.standardShape);
-        assertArrayEquals(v2.curveRates, v3.curveRates, "shape 3 keeps shape 2's curve");
-        assertArrayEquals(v2.curveKnots, v3.curveKnots);
-        assertEquals(v2.flags, v3.flags, "shape 3 keeps shape 2's surface features");
     }
 
     @Test
     void lodTagsKeepShapeOneAndNameShapeTwo() {
         assumeTrue(NativeTerrain.isAvailable(), NativeCubeGenerator.unavailableReason());
-        assumeTrue(NativeCubeGenerator.standardShapeMax() >= 2, "worldgen lib predates Standard shape 2");
         try (NativeTerrain v1 = NativeTerrain.create(11L, TerrainGeneratorType.STANDARD,
                 NativeCubeGenerator.TerrainScalePreset.ONE_TO_FOUR, null, null, null, StandardShapeVersion.V1, null);
              NativeTerrain v2 = NativeTerrain.create(11L, TerrainGeneratorType.STANDARD,
@@ -72,7 +38,6 @@ class StandardShapeVersionTest {
             assertEquals("native-standard-one_to_four-s2", v2.lodCacheTag());
             assertEquals(StandardShapeVersion.V2, v2.standardShape());
         }
-        assumeTrue(NativeCubeGenerator.standardShapeMax() >= 3, "worldgen lib predates Standard shape 3");
         try (NativeTerrain v3 = NativeTerrain.create(11L, TerrainGeneratorType.STANDARD,
                 NativeCubeGenerator.TerrainScalePreset.ONE_TO_FOUR, null, null, null, StandardShapeVersion.V3, null)) {
             assertEquals("native-standard-one_to_four-s3", v3.lodCacheTag());
@@ -90,7 +55,6 @@ class StandardShapeVersionTest {
     @Test
     void javaShapeMatchesNative() {
         assumeTrue(NativeTerrain.isAvailable(), NativeCubeGenerator.unavailableReason());
-        assumeTrue(NativeCubeGenerator.standardShapeMax() >= 2, "worldgen lib predates Standard shape 2");
         for (StandardShapeVersion v : new StandardShapeVersion[] {StandardShapeVersion.V1, StandardShapeVersion.V2}) {
             int compared = 0, equal = 0, maxDiff = 0;
             for (long seed : new long[] {20261119L, -77L}) {
@@ -140,7 +104,6 @@ class StandardShapeVersionTest {
     @Tag("data")
     void shapeThreeDrownsTheFarField() {
         assumeTrue(NativeTerrain.isAvailable(), NativeCubeGenerator.unavailableReason());
-        assumeTrue(NativeCubeGenerator.standardShapeMax() >= 3, "worldgen lib predates Standard shape 3");
         int compared = 0, sea3 = 0, sea2 = 0, deep = 0;
         for (long seed : new long[] {7L, 20261119L}) {
             try (NativeTerrain t = NativeTerrain.create(seed, TerrainGeneratorType.STANDARD,

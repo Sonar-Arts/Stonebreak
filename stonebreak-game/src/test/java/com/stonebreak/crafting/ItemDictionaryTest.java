@@ -97,11 +97,11 @@ class ItemDictionaryTest {
     }
 
     @Test
-    void fuelIfAbsentNeverOverrides() {
+    void aFuelTableNeverOverrides() {
         SmeltingManager s = new SmeltingManager();
         s.registerFuel(BlockType.WOOD, 50);
-        assertFalse(s.registerFuelIfAbsent(BlockType.WOOD, 300));
-        assertEquals(50, s.getBurnTimePerUnit(BlockType.WOOD));
-        assertTrue(s.registerFuelIfAbsent(BlockType.WOOD_PLANKS, 300));
+        SmeltingRecipeLoader.loadFromSBOs(s);
+        assertEquals(50, s.getBurnTimePerUnit(BlockType.WOOD), "not the 300 of the table's logs");
+        assertEquals(300, s.getBurnTimePerUnit(BlockType.WOOD_PLANKS));
     }
 }

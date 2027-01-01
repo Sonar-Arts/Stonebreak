@@ -1,0 +1,12 @@
+<Project>
+  <PropertyGroup>
+    <!-- Everything goes under proofs/build, obj included. Each content version has its own. -->
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)../build/dotnet-obj/$(MSBuildProjectName)$(ContentVersion)/</BaseIntermediateOutputPath>
+    <TargetFramework>net11.0</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>enable</Nullable>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+</Project>

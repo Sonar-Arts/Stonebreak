@@ -22,7 +22,7 @@ class RuneSpellFxTest {
     private static FxLibrary loadShipped() {
         ShippedFx.LoadResult result = ShippedFx.load(ShippedFx.discover());
         assertEquals(List.of(), result.failures(), "every shipped .sbfx loads");
-        return new FxLibrary(result.documents());
+        return new FxLibrary(result.systems());
     }
 
     @Test

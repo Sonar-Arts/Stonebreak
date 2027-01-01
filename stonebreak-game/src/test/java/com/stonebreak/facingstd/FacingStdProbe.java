@@ -1,16 +1,13 @@
 package com.stonebreak.facingstd;
 
+import com.openmason.engine.rig.RigClip;
 import com.openmason.engine.voxel.stamp.BlockStamps;
 import com.stonebreak.rendering.sbo.SboStamps;
 import com.openmason.engine.entity.model.EntityAsset;
 import com.openmason.engine.entity.model.EntityGeometry;
-import com.openmason.engine.format.oma.OMAReader;
-import com.openmason.engine.format.oma.ParsedAnimClip;
 import com.openmason.engine.rendering.model.draw.ClipLayers;
 import com.openmason.engine.rendering.model.draw.ModelPoseSolver;
 import com.openmason.engine.rig.JointPalette;
-import com.openmason.engine.rig.RigModel;
-import com.openmason.engine.rig.Skin;
 import com.openmason.engine.entity.model.EntityModelLoader;
 import com.openmason.engine.format.omo.OMOReader;
 import com.stonebreak.blocks.BlockFacing;
@@ -25,10 +22,10 @@ import com.stonebreak.blocks.stalagmite.Stalagmite;
 import com.stonebreak.blocks.stalagmite.StalagmiteState;
 import com.stonebreak.blocks.torch.TorchState;
 import com.stonebreak.format.sbo.SBOParseResult;
+import com.stonebreak.frozen.FrozenMultipartShape;
 import com.stonebreak.mobs.entities.EntityType;
 import com.stonebreak.mobs.sbe.SbeEntityRegistry;
 import com.stonebreak.rendering.sbo.SBOBlockBridge;
-import com.stonebreak.rendering.sbo.SBOBlockRegistry;
 import com.stonebreak.rendering.sbo.StampVariants;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -90,8 +87,8 @@ final class FacingStdProbe {
         if (asset == null) throw new IllegalStateException("no SBE for " + type);
         EntityGeometry geometry = asset.geometryFor(EntityAsset.DEFAULT_VARIANT);
         Map<String, Object> out = new TreeMap<>();
-        for (Map.Entry<String, ParsedAnimClip> e : asset.clips().entrySet()) {
-            ParsedAnimClip clip = e.getValue();
+        for (Map.Entry<String, RigClip> e : asset.clips().entrySet()) {
+            RigClip clip = e.getValue();
             for (int k = 0; k < 3; k++) {
                 float t = clip.duration() * k / 3f;
                 float[] posed = pose(geometry, clip, t);
@@ -113,16 +110,10 @@ final class FacingStdProbe {
     }
 
     /** Model-space vertices posed by {@code clip} at {@code t} (the renderer's skinning path). */
-    static float[] pose(EntityGeometry geometry, ParsedAnimClip clip, float t) {
+    static float[] pose(EntityGeometry geometry, RigClip clip, float t) {
         JointPalette palette = ModelPoseSolver.pose(geometry, ClipLayers.single(clip, t),
                 new Matrix4f(), 0f, 0f, null, new JointPalette());
-        RigModel rig = geometry.rig();
-        if (rig.influences().isEmpty()) {
-            return Skin.deform(null, rig.partJointOfVertex(), geometry.vertices(), palette, null);
-        }
-        try (Skin skin = rig.newSkin()) {
-            return Skin.deform(skin, rig.partJointOfVertex(), geometry.vertices(), palette, null);
-        }
+        return geometry.posedVertices(palette);
     }
 
     // ---- stamped blocks ------------------------------------------------------------------------------------
@@ -173,11 +164,8 @@ final class FacingStdProbe {
     }
 
     private static BlockStamps stampsFor(BlockType... types) {
-        SBOBlockRegistry registry = new SBOBlockRegistry();
-        registry.scanAndLoad();
-        BlockRegistry.getInstance().loadFrom(registry);
         SBOBlockBridge bridge = new SBOBlockBridge();
-        bridge.initialize(registry);
+        bridge.initialize();
         Map<BlockType, SBOParseResult> stamped = new LinkedHashMap<>();
         for (BlockType t : types) stamped.put(t, bridge.getSBODefinition(t));
         BlockStamps stamps = rawStamps(stamped);
@@ -196,15 +184,9 @@ final class FacingStdProbe {
 
     /** An SBO from a test resource (the frozen pre-standard copies under facing-std/old/). */
     static SBOParseResult oldSbo(String name) throws Exception {
-        java.nio.file.Path tmp = java.nio.file.Files.createTempFile("facing-std-", ".sbo");
         try (java.io.InputStream in = FacingStdProbe.class.getResourceAsStream("/facing-std/old/" + name + ".sbo")) {
             if (in == null) throw new IllegalStateException("missing frozen " + name);
-            java.nio.file.Files.copy(in, tmp, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        }
-        try {
-            return new com.stonebreak.format.sbo.SBOParser().parse(tmp);
-        } finally {
-            java.nio.file.Files.deleteIfExists(tmp);
+            return SBOParseResult.read(in.readAllBytes(), name);
         }
     }
 
@@ -237,16 +219,22 @@ final class FacingStdProbe {
     record Wall(List<String> triangles, List<String> boxes) {
     }
 
-    static Wall wall(MultipartShape shape, BlockStamps stamps, int turns, int layout) {
-        int mask = shape.evaluate(layout(layout), 0, 0, 0, turns);
+    /** A shape as the old game's Java or the game's own computes it. */
+    record Shape(List<com.stonebreak.gameplay.MultipartData.Part> parts, java.util.function.IntUnaryOperator care, java.util.function.IntUnaryOperator want,
+                 java.util.function.ToIntBiFunction<MultipartShape.Neighbours, Integer> mask,
+                 java.util.function.BiFunction<Integer, Integer, float[]> boxes) {
+    }
+
+    static Wall wall(Shape shape, BlockStamps stamps, int turns, int layout) {
+        int mask = shape.mask.applyAsInt(layout(layout), turns);
         List<String> tris = new ArrayList<>();
-        for (int p = 0; p < shape.parts().size(); p++) {
-            if ((mask & shape.partCare(p)) != shape.partWant(p)) continue;
-            int stamp = stamps.find(BlockType.PALISADE.getId(), shape.parts().get(p).state());
+        for (int p = 0; p < shape.parts.size(); p++) {
+            if ((mask & shape.care.applyAsInt(p)) != shape.want.applyAsInt(p)) continue;
+            int stamp = stamps.find(BlockType.PALISADE.getId(), shape.parts.get(p).state());
             if (stamp != BlockStamps.NONE) tris.addAll(triangles(stamps, stamps.turned(stamp, turns)));
         }
         tris.sort(null);
-        float[] boxes = shape.boxes(mask, turns);
+        float[] boxes = shape.boxes.apply(mask, turns);
         List<String> bs = new ArrayList<>();
         for (int b = 0; b + 5 < boxes.length; b += 6) {
             bs.add(n(boxes[b]) + " " + n(boxes[b + 1]) + " " + n(boxes[b + 2]) + " "
@@ -259,8 +247,9 @@ final class FacingStdProbe {
     /** The spiked wall as the OLD game drew it: frozen old SBO, old turn numbering. */
     static Map<String, Wall> oldPalisade() throws Exception {
         SBOParseResult sbo = oldSbo("SB_Palisade");
-        MultipartShape shape = new MultipartShape(BlockType.PALISADE,
-                com.stonebreak.gameplay.SboGameplay.of(sbo.manifest()).multipart(), t -> false, t -> List.of());
+        FrozenMultipartShape old = new FrozenMultipartShape(BlockType.PALISADE,
+                com.stonebreak.gameplay.SboGameplay.of(sbo).multipart(), t -> false, t -> List.of());
+        Shape shape = new Shape(old.parts(), old::partCare, old::partWant, (layout, turns) -> old.evaluate(layout::at, 0, 0, 0, turns), old::boxes);
         BlockStamps stamps = rawStamps(Map.of(BlockType.PALISADE, sbo));
         Map<String, Wall> out = new TreeMap<>();
         for (Facing f : Facing.values()) {
@@ -272,7 +261,8 @@ final class FacingStdProbe {
     /** The spiked wall as the game draws it now: shipped SBO, the game's own turn ({@code BlockFacing}). */
     static Map<String, Wall> newPalisade() {
         BlockStamps stamps = stampsFor(BlockType.PALISADE);
-        MultipartShape shape = MultipartRegistry.of(BlockType.PALISADE);
+        MultipartShape now = MultipartRegistry.of(BlockType.PALISADE);
+        Shape shape = new Shape(now.parts(), now::partCare, now::partWant, (layout, turns) -> now.evaluate(layout, 0, 0, 0, turns), now::boxes);
         Map<String, Wall> out = new TreeMap<>();
         for (Facing f : Facing.values()) {
             int turns = BlockFacing.quarterTurns(BlockType.PALISADE, PalisadeState.stateStringFor(f));
@@ -335,9 +325,6 @@ final class FacingStdProbe {
 
     /** The shipped furnace's SBO. */
     static SBOParseResult newSbo(BlockType type) {
-        SBOBlockRegistry registry = new SBOBlockRegistry();
-        registry.scanAndLoad();
-        BlockRegistry.getInstance().loadFrom(registry);
         return BlockRegistry.getInstance().getById(type.getId()).orElseThrow().sboData();
     }
 
@@ -357,7 +344,7 @@ final class FacingStdProbe {
 
     /** The state names an SBO declares, in order (none: empty). */
     static List<String> stateNames(SBOParseResult sbo) {
-        var states = sbo.manifest().states();
+        var states = sbo.states();
         return states == null ? List.of() : states.stream().map(st -> st.name()).toList();
     }
 
@@ -406,19 +393,15 @@ final class FacingStdProbe {
     /** Torches on the ground and on each wall: posed world geometry, the targeting box and the ember point. */
     static Map<String, Object> torch() throws Exception {
         BlockType type = com.stonebreak.blocks.torch.TorchBlock.block();
-        SBOBlockRegistry registry = new SBOBlockRegistry();
-        registry.scanAndLoad();
-        BlockRegistry.getInstance().loadFrom(registry);
         SBOParseResult sbo = BlockRegistry.getInstance().getById(type.getId()).orElseThrow().sboData();
-        OMOReader.ReadResult omo = sbo.stateOmoData().get(sbo.defaultStateName());
-        EntityGeometry geometry = EntityModelLoader.buildGeometry(omo);
+        EntityGeometry geometry = EntityModelLoader.geometry(sbo.stateOmoBytes(sbo.defaultStateName()));
         Map<String, Object> out = new TreeMap<>();
         List<TorchState> states = new ArrayList<>();
         states.add(TorchState.ground());
         for (com.openmason.engine.model.Facing f : com.openmason.engine.model.Facing.values()) states.add(TorchState.side(f));
         for (TorchState st : states) {
             byte[] bytes = sbo.clipBytesFor(st.renderState());
-            ParsedAnimClip clip = bytes != null ? new OMAReader().read(bytes) : null;
+            RigClip clip = bytes != null ? RigClip.read(bytes) : null;
             float[] posed = pose(geometry, clip, 0f);
             Matrix4f m = new Matrix4f().translate(0.5f, 0f, 0.5f).rotateY((float) Math.toRadians(st.yawDegrees()));
             StringBuilder sb = new StringBuilder();

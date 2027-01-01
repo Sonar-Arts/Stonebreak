@@ -127,6 +127,6 @@ final class GarmentRenderer {
 
     private static Rig rigOf(EntityAsset asset, String variant) {
         EntityGeometry geometry = asset == null ? null : asset.geometryFor(variant);
-        return geometry == null || geometry.rig() == null ? null : geometry.rig().rig();
+        return geometry == null ? null : geometry.rig();
     }
 }

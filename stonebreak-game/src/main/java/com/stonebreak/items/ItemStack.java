@@ -1,7 +1,20 @@
 package com.stonebreak.items;
 
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.ItemsAbi;
+import com.stonebreak.abi.ItemsAbi.sbg_stack;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.assets.GameContent;
 import com.stonebreak.blocks.BlockType;
 
+import java.lang.foreign.MemorySegment;
+
+/**
+ * So many of an item, in one of its states. What stacks with what, and how much of it, is libstonebreak's to say ({@code stonebreak/items.h}).
+ *
+ * <p>One in a slot of {@link StackSlots} is a view of that slot, whose contents are native: it changes with the slot and changes it, until another
+ * stack takes the slot. From then on, like any other stack, it has values of its own.
+ */
 public class ItemStack {
     private Item item;
     private int count;
@@ -12,6 +25,10 @@ public class ItemStack {
      * legal value for items that don't declare any states.
      */
     private String state;
+
+    /** The slot whose contents these are; null: its own. */
+    private StackSlots home;
+    private int slot;
 
     /**
      * Creates an ItemStack with the given item and count.
@@ -33,52 +50,96 @@ public class ItemStack {
             this.item = item;
             this.count = count;
         }
-        this.state = (state != null && !state.isBlank()) ? state : null;
+        this.state = orNone(state);
     }
 
     /**
-     * Creates an ItemStack from a block type ID (backwards compatibility).
-     * @param blockTypeId The block type ID
-     * @param count The quantity
+     * Creates an ItemStack from the number of a block or an item; of a block when both have it.
      *
-     * <p><strong>Renderer-path warning:</strong> a numeric id silently accepts either a
-     * block or an item id — this constructor resolves {@link BlockType#getById} first, so a
-     * block id yields a BlockType-backed stack whose {@code asItemType()} is null. That is
-     * fine for pickup/persistence, but ItemStack-backed {@code ItemDrop}s of block ids
-     * render via the block-drop path only ({@code DropRenderer.renderItemDrop} falls back
-     * to it). Prefer a BlockDrop for block drops — see {@code DeathHandler} and
-     * {@code ServerPlayerHandler.handleDropItem}, which resolve {@code BlockType.getById}
-     * before spawning a drop entity.
+     * <p><strong>Renderer-path warning:</strong> a block number yields a BlockType-backed stack whose {@code asItemType()} is null. That is
+     * fine for pickup/persistence, but ItemStack-backed {@code ItemDrop}s of blocks render via the block-drop path only
+     * ({@code DropRenderer.renderItemDrop} falls back to it). Prefer a BlockDrop for block drops — see {@code DeathHandler} and
+     * {@code ServerPlayerHandler.handleDropItem}, which resolve {@code BlockType.getById} before spawning a drop entity.
      */
     public ItemStack(int blockTypeId, int count) {
-        // First try to find it as a BlockType
-        BlockType blockType = BlockType.getById(blockTypeId);
-        if (blockType != null) {
-            this.item = blockType;
-        } else {
-            // Try to find it as an ItemType
-            ItemType itemType = ItemType.getById(blockTypeId);
-            if (itemType != null) {
-                this.item = itemType;
-            } else {
-                // Default to AIR if not found
-                this.item = BlockType.AIR;
-            }
-        }
+        this.item = byId(blockTypeId);
+        this.count = this.item == BlockType.AIR ? 0 : Math.max(0, count);
+    }
 
-        if (this.item == BlockType.AIR && count > 0) {
-            this.count = 0;
+    private static String orNone(String state) {
+        return state != null && !state.isBlank() ? state : null;
+    }
+
+    /** The block or item with a number; air for none. */
+    static Item byId(int id) {
+        BlockType block = BlockType.getById(id);
+        if (block != null) return block;
+        ItemType item = ItemType.getById(id);
+        return item != null ? item : BlockType.AIR;
+    }
+
+    // ---- in a slot --------------------------------------------------------------------------------
+
+    static ItemStack in(StackSlots home, int slot) {
+        ItemStack s = new ItemStack(BlockType.AIR, 0);
+        s.moveTo(home, slot);
+        return s;
+    }
+
+    /** From now on a view of the slot. */
+    void moveTo(StackSlots home, int slot) {
+        this.home = home;
+        this.slot = slot;
+    }
+
+    /** Keeps what the slot has now, and no longer follows it. */
+    void leave() {
+        if (home == null) return;
+        item = home.itemIn(slot);
+        count = home.countIn(slot);
+        state = home.stateIn(slot);
+        home.forget(slot);
+        home = null;
+    }
+
+    /** Its slot was emptied and has the next stack already: this one is the empty one. */
+    void leaveEmpty() {
+        home = null;
+        item = BlockType.AIR;
+        count = 0;
+        state = null;
+    }
+
+    private void write(Item item, int count, String state) {
+        if (home != null) {
+            home.write(slot, item, count, state);
         } else {
-            this.count = Math.max(0, count);
+            this.item = item;
+            this.count = count;
+            this.state = state;
         }
     }
+
+    /** A {@code sbg_stack}. */
+    MemorySegment in(Scratch s) {
+        return write(s, s.bytes(sbg_stack.BYTES), 0);
+    }
+
+    MemorySegment write(Scratch s, MemorySegment to, long at) {
+        sbg_stack.set_item(to, at, getItem().getId());
+        sbg_stack.set_count(to, at, getCount());
+        sbg_stack.set_state(to, at, s.of(getState()));
+        return to;
+    }
+
+    // ---- values -------------------------------------------------------------------------------------
 
     /**
      * Gets the item in this stack.
      * @return The item (BlockType or ItemType)
      */
     public Item getItem() {
-        return item;
+        return home != null ? home.itemIn(slot) : item;
     }
 
     /**
@@ -86,7 +147,7 @@ public class ItemStack {
      * @return The item's ID
      */
     public int getBlockTypeId() {
-        return item.getId();
+        return getItem().getId();
     }
 
     /**
@@ -94,7 +155,7 @@ public class ItemStack {
      * @return The item count
      */
     public int getCount() {
-        return count;
+        return home != null ? home.countIn(slot) : count;
     }
 
     /**
@@ -102,11 +163,7 @@ public class ItemStack {
      * @param count The new count
      */
     public void setCount(int count) {
-        if (this.item == BlockType.AIR && count > 0) {
-            this.count = 0;
-        } else {
-            this.count = Math.max(0, count);
-        }
+        write(getItem(), getItem() == BlockType.AIR ? 0 : Math.max(0, count), getState());
     }
 
     /**
@@ -114,21 +171,18 @@ public class ItemStack {
      * @param amount The amount to increment
      */
     public void incrementCount(int amount) {
-        if (this.item != BlockType.AIR) {
-            this.count += amount;
+        if (getItem() != BlockType.AIR) {
+            write(getItem(), getCount() + amount, getState());
         }
     }
 
     /**
-     * Decrements the count by the specified amount.
+     * Decrements the count by the specified amount, down to 0.
      * @param amount The amount to decrement
      */
     public void decrementCount(int amount) {
-        if (this.item != BlockType.AIR) {
-            this.count -= amount;
-            if (this.count < 0) {
-                this.count = 0;
-            }
+        if (getItem() != BlockType.AIR) {
+            write(getItem(), Math.max(0, getCount() - amount), getState());
         }
     }
 
@@ -137,7 +191,7 @@ public class ItemStack {
      * @return True if empty or air
      */
     public boolean isEmpty() {
-        return count <= 0 || item == BlockType.AIR;
+        return getCount() <= 0 || getItem() == BlockType.AIR;
     }
 
     /**
@@ -145,7 +199,7 @@ public class ItemStack {
      * @return The maximum stack size
      */
     public int getMaxStackSize() {
-        return item.getMaxStackSize();
+        return getItem().getMaxStackSize();
     }
 
     /**
@@ -159,9 +213,9 @@ public class ItemStack {
         if (other == null || other.isEmpty() || this.isEmpty()) {
             return false;
         }
-        return this.item.isSameType(other.item)
-                && statesMatch(this.item, this.state, other.state)
-                && this.count < getMaxStackSize();
+        return getItem().isSameType(other.getItem())
+                && statesMatch(getItem(), getState(), other.getState())
+                && getCount() < getMaxStackSize();
     }
 
     /**
@@ -174,15 +228,9 @@ public class ItemStack {
         if (java.util.Objects.equals(a, b)) {
             return true;
         }
-        return java.util.Objects.equals(effectiveState(item, a), effectiveState(item, b));
-    }
-
-    /** {@code state}, or the item's default state when {@code state} is null. */
-    static String effectiveState(Item item, String state) {
-        if (state != null || !(item instanceof ItemType itemType)) {
-            return state;
+        try (Scratch s = Scratch.open()) {
+            return GameLibrary.check(ItemsAbi.sbg_stack_states_match(GameContent.handle(), item.getId(), s.of(a), s.of(b))) != 0;
         }
-        return itemType.getDefaultState();
     }
 
     /**
@@ -190,7 +238,9 @@ public class ItemStack {
      * the value stacking compares.
      */
     public String getEffectiveState() {
-        return effectiveState(item, state);
+        try (Scratch s = Scratch.open()) {
+            return s.text((out, cap) -> ItemsAbi.sbg_stack_state(GameContent.handle(), getItem().getId(), s.of(getState()), out, cap));
+        }
     }
 
     /**
@@ -201,16 +251,14 @@ public class ItemStack {
         if (isEmpty()) {
             return null;
         }
-        return new ItemStack(this.item, this.count, this.state);
+        return new ItemStack(getItem(), getCount(), getState());
     }
 
     /**
      * Clears the item stack, making it empty.
      */
     public void clear() {
-        this.item = BlockType.AIR;
-        this.count = 0;
-        this.state = null;
+        write(BlockType.AIR, 0, null);
     }
 
     /**
@@ -218,12 +266,12 @@ public class ItemStack {
      * default state (or the item has no states).
      */
     public String getState() {
-        return state;
+        return home != null ? home.stateIn(slot) : state;
     }
 
     /** Sets the SBO state name. Pass null/blank to clear (use default). */
     public void setState(String state) {
-        this.state = (state != null && !state.isBlank()) ? state : null;
+        write(getItem(), getCount(), orNone(state));
     }
 
     /**
@@ -231,7 +279,7 @@ public class ItemStack {
      * @return True if it's a BlockType and placeable
      */
     public boolean isPlaceable() {
-        return item instanceof BlockType && ((BlockType) item).isPlaceable();
+        return getItem() instanceof BlockType block && block.isPlaceable();
     }
 
     /**
@@ -239,7 +287,7 @@ public class ItemStack {
      * @return BlockType if placeable, null otherwise
      */
     public BlockType asBlockType() {
-        return item instanceof BlockType ? (BlockType) item : null;
+        return getItem() instanceof BlockType block ? block : null;
     }
 
     /**
@@ -247,7 +295,7 @@ public class ItemStack {
      * @return ItemType if it's an ItemType, null otherwise
      */
     public ItemType asItemType() {
-        return item instanceof ItemType ? (ItemType) item : null;
+        return getItem() instanceof ItemType type ? type : null;
     }
 
     /**
@@ -255,7 +303,7 @@ public class ItemStack {
      * @return True if it's an ItemType tool
      */
     public boolean isTool() {
-        return item instanceof ItemType && ((ItemType) item).isTool();
+        return getItem() instanceof ItemType type && type.isTool();
     }
 
     /**
@@ -263,7 +311,7 @@ public class ItemStack {
      * @return True if it's an ItemType food
      */
     public boolean isFood() {
-        return item instanceof ItemType && ((ItemType) item).isFood();
+        return getItem() instanceof ItemType type && type.isFood();
     }
 
     /**
@@ -271,7 +319,7 @@ public class ItemStack {
      * @return The item category
      */
     public ItemCategory getCategory() {
-        return item.getCategory();
+        return getItem().getCategory();
     }
 
     /**
@@ -279,29 +327,30 @@ public class ItemStack {
      * @return The item's name
      */
     public String getName() {
-        return item.getName();
+        return getItem().getName();
     }
 
     @Override
     public boolean equals(Object obj) {
         if (this == obj) return true;
         if (obj == null || getClass() != obj.getClass()) return false;
-        ItemStack itemStack = (ItemStack) obj;
-        return count == itemStack.count
-                && item.equals(itemStack.item)
-                && java.util.Objects.equals(state, itemStack.state);
+        ItemStack other = (ItemStack) obj;
+        return getCount() == other.getCount()
+                && getItem().equals(other.getItem())
+                && java.util.Objects.equals(getState(), other.getState());
     }
 
     @Override
     public int hashCode() {
-        return java.util.Objects.hash(item, count, state);
+        return java.util.Objects.hash(getItem(), getCount(), getState());
     }
 
     @Override
     public String toString() {
+        String state = getState();
         return "ItemStack{" +
-                "item=" + item.getName() +
-                ", count=" + count +
+                "item=" + getItem().getName() +
+                ", count=" + getCount() +
                 (state != null ? ", state=" + state : "") +
                 '}';
     }

@@ -1,13 +1,13 @@
 package com.stonebreak.rendering.models.entities;
 
-import com.openmason.engine.format.oma.ParsedAnimClip;
-import com.openmason.engine.format.oma.ParsedAnimTrack;
-import com.openmason.engine.format.oma.ParsedKeyframe;
+import com.stonebreak.rendering.models.entities.ModelInCode.Socket;
+import com.stonebreak.rendering.models.entities.ModelInCode.Part;
+import com.openmason.engine.rig.RigClip;
+import com.openmason.engine.rig.JointPalette;
+import com.openmason.engine.anim.AnimClipDocument;
 import com.stonebreak.mobs.sbe.AnimState;
-import com.openmason.engine.entity.model.EntityAttachmentPoint;
 import com.openmason.engine.entity.model.EntityAsset;
 import com.openmason.engine.entity.model.EntityGeometry;
-import com.openmason.engine.entity.model.EntityPart;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
@@ -29,32 +29,31 @@ class SbePoseSolverTest {
 
     private static final float EPS = 1e-5f;
 
-    private static EntityPart part(String id, String name, Vector3f origin) {
-        return new EntityPart(id, name, null, origin,
-                new Vector3f(), new Vector3f(), new Vector3f(1, 1, 1), List.of());
+    private static Part part(String id, String name, Vector3f origin) {
+        return new Part(id, name, null, origin);
     }
 
-    private static EntityGeometry geometry(List<EntityPart> parts,
-                                             List<EntityAttachmentPoint> sockets) {
-        return new EntityGeometry(new float[0], new float[0], new int[0],
-                parts, Map.of(), 0f, sockets);
+    private static EntityAsset asset(EntityGeometry geometry, Map<String, RigClip> clips) {
+        return new EntityAsset("test:asset", Map.of(EntityAsset.DEFAULT_VARIANT, geometry), clips);
     }
 
-    private static EntityAsset asset(EntityGeometry geometry,
-                                        Map<String, ParsedAnimClip> clips) {
-        return new EntityAsset("test:asset",
-                Map.of(EntityAsset.DEFAULT_VARIANT, geometry), clips);
+    /** A clip that holds each part of its tracks in one pose. */
+    private static RigClip constantClip(AnimClipDocument.Track... tracks) {
+        AnimClipDocument doc = ModelInCode.clip(true);
+        for (AnimClipDocument.Track t : tracks) doc.setTrack(t);
+        return RigClip.of(doc);
     }
 
-    /** Constant-pose clip: every sample returns the given local transform. */
-    private static ParsedAnimClip constantClip(String partId, String partName,
-                                               Vector3f pos, Vector3f rotDeg) {
-        ParsedKeyframe k0 = new ParsedKeyframe(0f, new Vector3f(pos), new Vector3f(rotDeg),
-                new Vector3f(1, 1, 1), "LINEAR");
-        ParsedKeyframe k1 = new ParsedKeyframe(1f, new Vector3f(pos), new Vector3f(rotDeg),
-                new Vector3f(1, 1, 1), "LINEAR");
-        return new ParsedAnimClip("TestClip", 24f, 1f, true,
-                List.of(new ParsedAnimTrack(partId, partName, List.of(k0, k1))));
+    private static AnimClipDocument.Track held(String partId, String partName, Vector3f pos, Vector3f rotDeg) {
+        return ModelInCode.track(partId, partName, ModelInCode.key(0f, pos, rotDeg), ModelInCode.key(1f, pos, rotDeg));
+    }
+
+    /** Each part's matrix by its id. */
+    private static Map<String, Matrix4f> solve(EntityGeometry g, EntityAsset a, AnimState anim, Matrix4f base, float yaw, float pitch) {
+        JointPalette pose = SbePoseSolver.pose(g, a, anim, base, yaw, pitch, null, new JointPalette());
+        Map<String, Matrix4f> out = new HashMap<>();
+        for (int i = 0; i < g.parts().size(); i++) out.put(g.parts().get(i).id(), pose.skinMatrix(i, new Matrix4f()));
+        return out;
     }
 
     /** {@code T(pos) · T(origin) · R_xyz(rotDeg) · T(-origin)} onto {@code dest} (unit scale). */
@@ -81,21 +80,20 @@ class SbePoseSolverTest {
 
     @Test
     void unanimatedPartMatrixEqualsBase() {
-        EntityGeometry g = geometry(List.of(part("p1", "body", new Vector3f())), List.of());
+        EntityGeometry g = ModelInCode.of(List.of(part("p1", "body", new Vector3f())), List.of());
         EntityAsset a = asset(g, Map.of());
         Matrix4f base = SbePoseSolver.baseMatrix(new Vector3f(3, 4, 5), 90f, new Vector3f(2, 2, 2));
 
-        SbePoseSolver.forEachPartMatrix(g, a, null, base, 0f, 0f,
-                (m, p) -> assertMatrixEquals(base, m));
+        solve(g, a, null, base, 0f, 0f).values().forEach(m -> assertMatrixEquals(base, m));
     }
 
     @Test
     void socketOnUnanimatedPartIsBaseTimesLocalOffset() {
         Vector3f localPos = new Vector3f(0f, 1.5f, 0.25f);
         Vector3f localRot = new Vector3f(0f, 180f, 0f);
-        EntityGeometry g = geometry(
+        EntityGeometry g = ModelInCode.of(
                 List.of(part("p1", "body", new Vector3f())),
-                List.of(new EntityAttachmentPoint("a1", "face", "p1", "body", localPos, localRot)));
+                List.of(new Socket("face", "p1", "body", localPos, localRot)));
         EntityAsset a = asset(g, Map.of());
         Matrix4f base = SbePoseSolver.baseMatrix(new Vector3f(10, 64, -3), 45f, new Vector3f(1, 1, 1));
 
@@ -108,9 +106,9 @@ class SbePoseSolverTest {
 
     @Test
     void socketNameLookupIsCaseInsensitive() {
-        EntityGeometry g = geometry(
+        EntityGeometry g = ModelInCode.of(
                 List.of(part("p1", "body", new Vector3f())),
-                List.of(new EntityAttachmentPoint("a1", "Face", "p1", "body",
+                List.of(new Socket("Face", "p1", "body",
                         new Vector3f(), new Vector3f())));
         EntityAsset a = asset(g, Map.of());
 
@@ -128,10 +126,10 @@ class SbePoseSolverTest {
 
         // Identity rest pose (restPos 0, restRot 0, restScale 1) => M_rest = I,
         // so partMatrix = base · M_anim.
-        EntityGeometry g = geometry(
+        EntityGeometry g = ModelInCode.of(
                 List.of(part("p1", "body", origin)),
-                List.of(new EntityAttachmentPoint("a1", "saddle", "p1", "body", localPos, localRot)));
-        EntityAsset a = asset(g, Map.of("Walk", constantClip("p1", "body", animPos, animRot)));
+                List.of(new Socket("saddle", "p1", "body", localPos, localRot)));
+        EntityAsset a = asset(g, Map.of("Walk", constantClip(held("p1", "body", animPos, animRot))));
         Matrix4f base = SbePoseSolver.baseMatrix(new Vector3f(2, 0, -7), 30f, new Vector3f(1, 1, 1));
 
         Matrix4f actual = SbePoseSolver.socketWorldMatrix(a, null,
@@ -148,9 +146,9 @@ class SbePoseSolverTest {
         Vector3f localPos = new Vector3f(0f, 1f, 0f);
         Vector3f localRot = new Vector3f(0f, 90f, 0f);
         Vector3f localScale = new Vector3f(0.5f, 2f, 0.5f);
-        EntityGeometry g = geometry(
+        EntityGeometry g = ModelInCode.of(
                 List.of(part("p1", "head", new Vector3f())),
-                List.of(new EntityAttachmentPoint("a1", "hat", "p1", "head",
+                List.of(new Socket("hat", "p1", "head",
                         localPos, localRot, localScale)));
         EntityAsset a = asset(g, Map.of());
         Matrix4f base = SbePoseSolver.baseMatrix(new Vector3f(4, 5, 6), 30f, new Vector3f(1, 1, 1));
@@ -164,17 +162,10 @@ class SbePoseSolverTest {
     }
 
     @Test
-    void conveniencePointConstructorDefaultsToUnitScale() {
-        EntityAttachmentPoint p = new EntityAttachmentPoint("a1", "s", null, null,
-                new Vector3f(), new Vector3f());
-        assertTrue(new Vector3f(1, 1, 1).equals(p.localScale(), EPS));
-    }
-
-    @Test
     void hostPartResolvesByNameWhenIdMisses() {
-        EntityGeometry g = geometry(
+        EntityGeometry g = ModelInCode.of(
                 List.of(part("fresh-uuid", "head", new Vector3f())),
-                List.of(new EntityAttachmentPoint("a1", "hat", "stale-uuid", "head",
+                List.of(new Socket("hat", "stale-uuid", "head",
                         new Vector3f(0, 1, 0), new Vector3f())));
         EntityAsset a = asset(g, Map.of());
         Matrix4f base = new Matrix4f();
@@ -187,7 +178,7 @@ class SbePoseSolverTest {
 
     @Test
     void unknownSocketReturnsNull() {
-        EntityGeometry g = geometry(List.of(part("p1", "body", new Vector3f())), List.of());
+        EntityGeometry g = ModelInCode.of(List.of(part("p1", "body", new Vector3f())), List.of());
         EntityAsset a = asset(g, Map.of());
         assertNull(SbePoseSolver.socketWorldMatrix(a, null, null, new Matrix4f(),
                 0f, 0f, "nope", new Matrix4f()));
@@ -195,9 +186,9 @@ class SbePoseSolverTest {
 
     @Test
     void missingSpecifiedParentReturnsNullInsteadOfRootFallback() {
-        EntityGeometry g = geometry(
+        EntityGeometry g = ModelInCode.of(
                 List.of(part("p1", "body", new Vector3f())),
-                List.of(new EntityAttachmentPoint("a1", "orphan", "gone-id", "gone-name",
+                List.of(new Socket("orphan", "gone-id", "gone-name",
                         new Vector3f(), new Vector3f())));
         EntityAsset a = asset(g, Map.of());
         assertNull(SbePoseSolver.socketWorldMatrix(a, null, null, new Matrix4f(),
@@ -207,9 +198,9 @@ class SbePoseSolverTest {
     @Test
     void modelRootSocketUsesBaseFrame() {
         Vector3f localPos = new Vector3f(1f, 2f, 3f);
-        EntityGeometry g = geometry(
+        EntityGeometry g = ModelInCode.of(
                 List.of(part("p1", "body", new Vector3f())),
-                List.of(new EntityAttachmentPoint("a1", "flag", null, null,
+                List.of(new Socket("flag", null, null,
                         localPos, new Vector3f(0, 90, 0))));
         EntityAsset a = asset(g, Map.of());
         Matrix4f base = SbePoseSolver.baseMatrix(new Vector3f(5, 6, 7), 120f, new Vector3f(2, 2, 2));
@@ -226,12 +217,12 @@ class SbePoseSolverTest {
         // Head part with a rest pos + origin so the neck pivot is off-origin.
         Vector3f restPos = new Vector3f(0f, 1f, 0f);
         Vector3f restOrigin = new Vector3f(0f, 0.25f, 0f);
-        EntityPart head = new EntityPart("h1", "head", null, restOrigin,
-                restPos, new Vector3f(), new Vector3f(1, 1, 1), List.of());
+        Part head = new Part("h1", "head", null, restOrigin,
+                restPos, new Vector3f());
         Vector3f localPos = new Vector3f(0f, 1.4f, 0.3f);
-        EntityGeometry g = geometry(
+        EntityGeometry g = ModelInCode.of(
                 List.of(head),
-                List.of(new EntityAttachmentPoint("a1", "face", "h1", "head",
+                List.of(new Socket("face", "h1", "head",
                         localPos, new Vector3f())));
         EntityAsset a = asset(g, Map.of());
         Matrix4f base = SbePoseSolver.baseMatrix(new Vector3f(1, 2, 3), 10f, new Vector3f(1, 1, 1));
@@ -257,20 +248,18 @@ class SbePoseSolverTest {
     @Test
     void headTurnMovesFacialChildrenAndGrandchildrenButNotBody() {
         Vector3f neck = new Vector3f(0, 1.5f, 0);
-        EntityPart body = part("body", "torso", new Vector3f());
-        EntityPart head = new EntityPart("head", "head", "body", new Vector3f(),
-                neck, new Vector3f(), new Vector3f(1), List.of());
-        EntityPart eye = new EntityPart("eye", "eye", "head", new Vector3f(),
-                new Vector3f(0.1f, 0.2f, 0.2f), new Vector3f(), new Vector3f(1), List.of());
-        EntityPart pupil = new EntityPart("pupil", "pupil", "eye", new Vector3f(),
-                new Vector3f(0, 0, 0.01f), new Vector3f(), new Vector3f(1), List.of());
+        Part body = part("body", "torso", new Vector3f());
+        Part head = new Part("head", "head", "body", new Vector3f(),
+                neck, new Vector3f());
+        Part eye = new Part("eye", "eye", "head", new Vector3f(),
+                new Vector3f(0.1f, 0.2f, 0.2f), new Vector3f());
+        Part pupil = new Part("pupil", "pupil", "eye", new Vector3f(),
+                new Vector3f(0, 0, 0.01f), new Vector3f());
         // Children first: inheritance must not depend on serialized part order.
-        EntityGeometry g = geometry(List.of(pupil, eye, head, body), List.of());
+        EntityGeometry g = ModelInCode.of(List.of(pupil, eye, head, body), List.of());
         EntityAsset a = asset(g, Map.of());
         Matrix4f base = SbePoseSolver.baseMatrix(new Vector3f(3, 2, 1), 25, new Vector3f(2));
-        Map<String, Matrix4f> matrices = new HashMap<>();
-        SbePoseSolver.forEachPartMatrix(g, a, null, base, 45, -20,
-                (m, p) -> matrices.put(p.id(), new Matrix4f(m)));
+        Map<String, Matrix4f> matrices = solve(g, a, null, base, 45, -20);
 
         Matrix4f expected = new Matrix4f(base).translate(neck)
                 .rotateY((float) Math.toRadians(45)).rotateX((float) Math.toRadians(-20))
@@ -283,30 +272,26 @@ class SbePoseSolverTest {
 
     @Test
     void headTurnFollowsAnimatedNeckAndPreservesChildAnimationAndSockets() {
-        EntityPart body = new EntityPart("body", "torso", null, new Vector3f(),
-                new Vector3f(1, 0, 0), new Vector3f(0, 15, 0), new Vector3f(1), List.of());
-        EntityPart head = new EntityPart("head", "head", "body", new Vector3f(0, 0.1f, 0),
-                new Vector3f(0, 1.5f, 0), new Vector3f(5, 0, 0), new Vector3f(1), List.of());
-        EntityPart jaw = new EntityPart("jaw", "jaw", "head", new Vector3f(),
-                new Vector3f(0, 0.1f, 0.2f), new Vector3f(), new Vector3f(1), List.of());
+        Part body = new Part("body", "torso", null, new Vector3f(),
+                new Vector3f(1, 0, 0), new Vector3f(0, 15, 0));
+        Part head = new Part("head", "head", "body", new Vector3f(0, 0.1f, 0),
+                new Vector3f(0, 1.5f, 0), new Vector3f(5, 0, 0));
+        Part jaw = new Part("jaw", "jaw", "head", new Vector3f(),
+                new Vector3f(0, 0.1f, 0.2f), new Vector3f());
         Vector3f socketPos = new Vector3f(1, 1.7f, 0.3f);
-        EntityGeometry g = geometry(List.of(jaw, head, body), List.of(
-                new EntityAttachmentPoint("socket", "mouth", "jaw", "jaw", socketPos, new Vector3f())));
+        EntityGeometry g = ModelInCode.of(List.of(jaw, head, body), List.of(
+                new Socket("mouth", "jaw", "jaw", socketPos, new Vector3f())));
         Vector3f bodyPos = new Vector3f(1.2f, 0.4f, -0.1f);
         Vector3f bodyRot = new Vector3f(0, 35, 20);
         Vector3f headPos = new Vector3f(0.1f, 1.6f, 0);
         Vector3f headRot = new Vector3f(10, 5, -5);
         Vector3f jawRot = new Vector3f(20, 0, 0);
-        ParsedAnimClip clip = new ParsedAnimClip("Walk", 24, 1, true, List.of(
-                constantClip("body", "torso", bodyPos, bodyRot).tracks().getFirst(),
-                constantClip("head", "head", headPos, headRot).tracks().getFirst(),
-                constantClip("jaw", "jaw", jaw.restPos(), jawRot).tracks().getFirst()));
+        RigClip clip = constantClip(held("body", "torso", bodyPos, bodyRot), held("head", "head", headPos, headRot),
+                held("jaw", "jaw", jaw.restPos(), jawRot));
         EntityAsset a = asset(g, Map.of("Walk", clip));
         AnimState anim = AnimState.single("Walk", 0.5f);
         Matrix4f base = SbePoseSolver.baseMatrix(new Vector3f(3, 2, 1), 25, new Vector3f(1));
-        Map<String, Matrix4f> matrices = new HashMap<>();
-        SbePoseSolver.forEachPartMatrix(g, a, anim, base, 40, -15,
-                (m, p) -> matrices.put(p.id(), new Matrix4f(m)));
+        Map<String, Matrix4f> matrices = solve(g, a, anim, base, 40, -15);
 
         // Compare transformed rest-space geometry with a directly posed hierarchy.
         Matrix4f restBody = applyPartTransform(new Matrix4f(), body.restPos(), body.restRot(), body.restOrigin());

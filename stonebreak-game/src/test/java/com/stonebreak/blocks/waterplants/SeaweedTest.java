@@ -5,9 +5,8 @@ import com.openmason.engine.net.Packet;
 import com.openmason.engine.net.ServerConnection;
 import com.openmason.engine.physics.FluidSample;
 import com.openmason.engine.voxel.world.CubePos;
+import com.stonebreak.abi.WorldAbi;
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.blocks.waterSystem.WaterSim;
-import com.stonebreak.blocks.waterSystem.WorldFlowWorld;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.mobs.entities.EntityManager;
@@ -142,9 +141,8 @@ class SeaweedTest {
         assertTrue(physics.isOpen(X, FLOOR + 1, Z, WorldPhysics.PLAYER_MASK), "swum through");
         assertFalse(physics.isOpen(X, FLOOR + 1, Z, WorldPhysics.PICK), "but it can be aimed at");
 
-        WaterSim sim = new WaterSim(new WorldFlowWorld(world));
-        sim.onCubeInstalled(0, 0, 0);
-        sim.advanceTicks(200);
+        world.reloadCube(0, 0, 0);
+        world.advance(WorldAbi.SBG_SYSTEM_WATER, 200);
         assertEquals(BlockType.SEAWEED, at(FLOOR + 1));
         assertEquals(BlockType.SEAWEED, at(FLOOR + 2));
         assertEquals(List.of(), drops, "still water washes nothing away");

@@ -1,6 +1,6 @@
 package com.stonebreak.ui.worldHud;
 
-import com.openmason.engine.format.sbui.SbuiArchive;
+import com.openmason.engine.ui.runtime.UiDocument;
 import com.stonebreak.ui.fidelity.FidelityCase;
 import com.stonebreak.ui.fidelity.MigrationGate;
 import com.openmason.engine.ui.runtime.UiElement;
@@ -19,9 +19,9 @@ import java.util.Map;
  */
 public final class DocumentWorldHudCapture implements MigrationGate.Renderer {
 
-    private final SbuiArchive shipped;
+    private final UiDocument shipped;
 
-    public DocumentWorldHudCapture(SbuiArchive shipped) {
+    public DocumentWorldHudCapture(UiDocument shipped) {
         this.shipped = shipped;
     }
 

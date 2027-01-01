@@ -1,6 +1,6 @@
 package com.stonebreak.ui.debug;
 
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.stonebreak.ui.DebugOverlay;
 import com.stonebreak.ui.runtime.contracts.DebugContracts;
 import org.junit.jupiter.api.Test;

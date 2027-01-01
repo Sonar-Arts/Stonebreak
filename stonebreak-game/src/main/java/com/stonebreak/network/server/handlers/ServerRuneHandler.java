@@ -1,5 +1,6 @@
 package com.stonebreak.network.server.handlers;
 
+import com.stonebreak.util.SimClock;
 import static com.stonebreak.player.PlayerConstants.ARCANIST_SAME_SCHOOL_MIN_DAMAGE_MULTIPLIER;
 
 import com.stonebreak.mobs.entities.EntityManager;
@@ -41,7 +42,7 @@ public final class ServerRuneHandler {
                 || SpellPattern.validate(pkt.runes()) != null) {
             return;
         }
-        long now = System.nanoTime();
+        long now = SimClock.nanoTime();
         RuneHold hold = sp.runeHold();
         // The next volley or sweep of the spell being held, or a cast of its own.
         RuneCast cast = hold.holding(pkt.castId(), now) && repeats(hold.cast()) ? hold.cast() : null;
@@ -67,7 +68,7 @@ public final class ServerRuneHandler {
     }
 
     public void handleHold(ServerPlayer sp, RuneHoldC2S pkt, ServerWorldContext ctx) {
-        RuneCast letGo = sp.runeHold().report(pkt.castId(), pkt.holding(), System.nanoTime());
+        RuneCast letGo = sp.runeHold().report(pkt.castId(), pkt.holding(), SimClock.nanoTime());
         if (letGo != null && letGo.plan().first().form() == SpellStep.Form.STREAM && ctx.entityManager() != null
                 && sp.isLiveInWorld()) {
             RuneSpellRunner.afterStream(ctx.world(), ctx.entityManager(), letGo, caster(sp, ctx));

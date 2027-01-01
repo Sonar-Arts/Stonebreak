@@ -39,7 +39,7 @@ class StandardNativeDumpTest {
         StandardShapeVersion shape = StandardShapeVersion.of(Integer.parseInt(a[2]));
         Files.createDirectories(out);
         Files.writeString(out.resolve("curve.json"),
-            "{\"scale\": \"1:4\", \"version\": " + shape.heightCurve().number() + "}\n");
+            "{\"scale\": \"1:4\", \"version\": " + (shape == StandardShapeVersion.V1 ? 1 : 2) + "}\n");
         Files.writeString(out.resolve("biomes.txt"), "0 PLAINS\n");
         Map<Long, NativeTerrain> terrains = new HashMap<>();
         List<String> lines = Files.readAllLines(Path.of(a[0]));

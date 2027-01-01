@@ -128,7 +128,7 @@ public class CullingShotAbility {
         // makes the crit certain.
         DamageDice dice = stacks >= 2 ? RANGER_CULLING_DICE.plus(RANGER_CULLING_WEAKPOINT_BONUS) : RANGER_CULLING_DICE;
         float bonusCrit = stacks >= RANGER_STUDY_MAX_STACKS ? 1f : 0f;
-        hit.damage(CombatRolls.attack(dice, bonusCrit), LivingEntity.DamageSource.PLAYER);
+        hit.damage(CombatRolls.attack(hit.random(), dice, bonusCrit), LivingEntity.DamageSource.PLAYER);
 
         hit.applyStatusEffect(StatusEffectType.BLEED, RANGER_BLEED_DURATION, RANGER_BLEED_DPS);
         if (stacks >= RANGER_STUDY_MAX_STACKS) {

@@ -39,7 +39,7 @@ class FirstPersonViewTest {
         assertEquals(1, set.graph().firstPersonLayerCount(), "the player graph's root carries the first-person layer");
         for (String slot : List.of("fp_idle", "fp_swing", "fp_use", "fp_place", "fp_eat", "fp_bow_draw")) {
             assertTrue(set.graph().slots().contains(slot), slot);
-            assertNotNull(set.asset().clipBytesFor(slot), "SB_Player carries " + slot);
+            assertNotNull(set.asset().clipFor(slot), "SB_Player carries " + slot);
         }
         assertTrue(FirstPersonView.ready(set), "first person can be drawn from the body (#462)");
         assertTrue(set.asset().clipFor("fp_idle").loop());

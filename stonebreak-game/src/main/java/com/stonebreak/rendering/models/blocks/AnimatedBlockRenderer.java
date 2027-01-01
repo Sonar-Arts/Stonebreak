@@ -1,8 +1,6 @@
 package com.stonebreak.rendering.models.blocks;
 
-import com.openmason.engine.format.oma.ParsedAnimClip;
-import com.openmason.engine.format.omo.OMOReader;
-import com.stonebreak.format.sbo.SBOFormat;
+import com.openmason.engine.rig.RigClip;
 import com.stonebreak.format.sbo.SBOParseResult;
 import com.stonebreak.util.BlockPos;
 import com.openmason.engine.voxel.terrain.ShadowPass;
@@ -12,6 +10,7 @@ import com.stonebreak.blocks.door.DoorState;
 import com.stonebreak.mobs.sbe.AnimState;
 import com.openmason.engine.entity.model.EntityAsset;
 import com.openmason.engine.entity.model.EntityModelLoader;
+import com.openmason.engine.format.container.AssetFile;
 import com.openmason.engine.entity.model.EntityGeometry;
 import com.stonebreak.rendering.models.entities.SbeEntityRenderer;
 import com.stonebreak.rendering.models.entities.SbePoseSolver;
@@ -287,7 +286,7 @@ public final class AnimatedBlockRenderer {
                 ? com.stonebreak.blocks.container.ChestRegistry.LID_OPEN : block.state;
         Playback playback = block.playback;
         if (state.equals(playback.renderState)) return;
-        ParsedAnimClip clip = block.asset.clipFor(state);
+        RigClip clip = block.asset.clipFor(state);
         boolean looping = clip != null && clip.loop();
         playback.startTime = looping
                 // Looping clips run on the shared world clock with a
@@ -311,7 +310,7 @@ public final class AnimatedBlockRenderer {
 
         Playback playback = block.playback;
         String state = playback.renderState;
-        ParsedAnimClip clip = block.asset.clipFor(state);
+        RigClip clip = block.asset.clipFor(state);
         boolean looping = clip != null && clip.loop();
         float elapsed = totalTime - playback.startTime;
         boolean still = !looping && elapsed > clipDuration(block.asset, state);
@@ -352,7 +351,7 @@ public final class AnimatedBlockRenderer {
     }
 
     private static float clipDuration(EntityAsset asset, String stateName) {
-        ParsedAnimClip clip = asset.clipFor(stateName);
+        RigClip clip = asset.clipFor(stateName);
         return clip != null ? clip.duration() : 0f;
     }
 
@@ -371,23 +370,18 @@ public final class AnimatedBlockRenderer {
             if (sbo == null || !sbo.hasStates()) {
                 throw new IOException("no SBO states for animated block " + type.name());
             }
-            OMOReader.ReadResult omo = bridge.getStateModel(type, sbo.defaultStateName());
+            byte[] omo = sbo.stateOmoBytes(sbo.defaultStateName());
             if (omo == null) {
                 throw new IOException("no state model for animated block " + type.name());
             }
-            EntityGeometry geometry = EntityModelLoader.buildGeometry(omo);
+            EntityGeometry geometry = EntityModelLoader.geometry(omo);
 
-            Map<String, ParsedAnimClip> clips = new LinkedHashMap<>();
-            for (SBOFormat.StateEntry state : sbo.manifest().states()) {
-                ParsedAnimClip clip = bridge.getStateClip(type, state.name());
+            Map<String, RigClip> clips = new LinkedHashMap<>();
+            for (AssetFile.State state : sbo.states()) {
+                RigClip clip = bridge.getStateClip(type, state.name());
                 if (clip == null) continue;
-                SBOFormat.AnimationRef ref = state.animation();
-                if (ref != null && ref.loop() != clip.loop()) {
-                    // The export-time loop selection wins over the clip's own flag.
-                    clip = new ParsedAnimClip(clip.name(), clip.fps(), clip.duration(),
-                            ref.loop(), clip.tracks(), clip.layer());
-                }
-                clips.put(state.name(), clip);
+                // The export-time loop selection wins over the clip's own flag.
+                clips.put(state.name(), clip.looping(state.clipLoops()));
             }
 
             EntityAsset asset = new EntityAsset(sbo.getObjectId(),

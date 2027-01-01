@@ -2,10 +2,11 @@ package com.stonebreak.rendering.UI.masonryUI.textures;
 
 import com.openmason.engine.ui.masonry.textures.MTexture;
 import com.openmason.engine.ui.masonry.textures.MTextureCache;
+import com.stonebreak.format.sbt.SBTFormat;
 
 /**
- * Stonebreak's view of the shared Masonry texture cache: game classpath SBTs and SBO item
- * icons. The engine {@link MTextureCache} owns every texture (one decode per key, failures
+ * The textures the game draws itself: classpath SBTs and SBO item icons (documents' pictures are the
+ * UI runtime's). The engine {@link MTextureCache} owns every texture (one decode per key, failures
  * remembered); this class only knows where game bytes come from, since the engine cannot read
  * this module's resources.
  *
@@ -17,11 +18,6 @@ public final class MTextureRegistry {
     private static final MTextureCache CACHE = new MTextureCache();
 
     private MTextureRegistry() {}
-
-    /** The game's single texture owner, shared with document-driven UI (#287) so bytes decode once. */
-    public static MTextureCache cache() {
-        return CACHE;
-    }
 
     /**
      * State-aware variant — returns the texture for a specific SBO state
@@ -51,14 +47,14 @@ public final class MTextureRegistry {
      */
     public static MTexture get(String classpathResource) {
         return CACHE.get(classpathResource,
-                path -> MTexture.loadFromResource(path, MTextureRegistry.class::getResourceAsStream));
+                path -> MTexture.loadFromResource(path, MTextureRegistry.class::getResourceAsStream, SBTFormat.format()));
     }
 
     /** Hot reload: item textures are decoded again when they are next drawn. */
     public static void itemsReloaded() {
         for (var item : com.stonebreak.items.registry.ItemRegistry.getInstance().all()) {
             CACHE.release("sbo:" + item.objectId());
-            for (var state : item.sboData().manifest().states()) {
+            for (var state : item.sboData().states()) {
                 CACHE.release("sbo:" + item.objectId() + "#" + state.name());
             }
         }

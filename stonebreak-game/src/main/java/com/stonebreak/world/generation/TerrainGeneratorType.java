@@ -1,5 +1,7 @@
 package com.stonebreak.world.generation;
 
+import com.stonebreak.abi.GenerationAbi;
+import com.stonebreak.abi.Scratch;
 
 /**
  * Which terrain generator a world uses. Chosen once, in the terrain mapper, and persisted
@@ -27,13 +29,8 @@ public enum TerrainGeneratorType {
         return displayName;
     }
 
-    /** The native terrain of a world of this kind at the default 1:4 scale. */
-    public NativeTerrain create(long seed) {
-        return NativeTerrain.create(seed, this, NativeCubeGenerator.TerrainScalePreset.ONE_TO_FOUR, null);
-    }
-
     /**
-     * True when {@link #create} starts (and blocks on) an external model service — TGMPipe for
+     * True when making such a world's terrain starts (and blocks on) the terrain model — TGMPipe for
      * DaedalusTGM-Exp. Anything that should stay cheap, like the main menu's backdrop, must not
      * build such a generator until the player asks for the world.
      */
@@ -43,13 +40,9 @@ public enum TerrainGeneratorType {
 
     /** Parses a persisted or networked name; anything unrecognised falls back to {@code fallback}. */
     public static TerrainGeneratorType parse(String name, TerrainGeneratorType fallback) {
-        if (name != null) {
-            for (TerrainGeneratorType type : values()) {
-                if (type.name().equalsIgnoreCase(name.trim())) {
-                    return type;
-                }
-            }
+        try (Scratch s = Scratch.open()) {
+            int type = GenerationAbi.sbg_terrain_type_parse(s.of(name));
+            return type < 0 ? fallback : values()[type];
         }
-        return fallback;
     }
 }

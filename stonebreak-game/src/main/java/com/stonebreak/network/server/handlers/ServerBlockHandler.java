@@ -1,5 +1,6 @@
 package com.stonebreak.network.server.handlers;
 
+import com.stonebreak.util.SimClock;
 import com.openmason.engine.format.sound.SoundData;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.slabs.HalfCell;
@@ -133,7 +134,7 @@ public final class ServerBlockHandler {
     // ─── Inbound (client edit) ───────────────────────────────────────────────────
 
     public void handleBlockChange(ServerPlayer sp, BlockChangeC2S c, ServerWorldContext ctx) {
-        handleBlockChange(sp, c, ctx, System.nanoTime());
+        handleBlockChange(sp, c, ctx, SimClock.nanoTime());
     }
 
     /** As {@link #handleBlockChange(ServerPlayer, BlockChangeC2S, ServerWorldContext)}, with
@@ -1348,7 +1349,7 @@ public final class ServerBlockHandler {
     // ─── Per-tick flush ──────────────────────────────────────────────────────────
 
     public void tick(ServerWorldContext ctx) {
-        tick(ctx, System.nanoTime());
+        tick(ctx, SimClock.nanoTime());
     }
 
     /** {@link #tick(ServerWorldContext)} on an explicit clock (deferred breaks fall due by it). */

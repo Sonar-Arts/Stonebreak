@@ -42,11 +42,10 @@ public final class NativeStandardColumns implements AutoCloseable {
     }
 
     /**
-     * The native Standard generator for {@code seed} at {@code scale}, or null when the library is missing or predates
-     * {@code sbw_preview_column}.
+     * The native Standard generator for {@code seed} at {@code scale}, or null when the library is missing.
      */
     public static NativeStandardColumns open(long seed, TerrainScalePreset scale) {
-        if (!NativeTerrain.isAvailable() || !NativeCubeGenerator.hasPreviewColumn()) {
+        if (!NativeTerrain.isAvailable()) {
             return null;
         }
         try {

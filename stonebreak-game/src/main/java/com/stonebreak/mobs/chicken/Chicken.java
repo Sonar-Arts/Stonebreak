@@ -78,8 +78,8 @@ public class Chicken extends LivingEntity {
     @Override
     public ItemStack[] getDrops() {
         ItemStack meat = new ItemStack(ItemType.RAW_CHICKEN, 1);
-        if (Math.random() < 0.60) {
-            int count = 1 + (int)(Math.random() * 2);
+        if (random().nextDouble() < 0.60) {
+            int count = 1 + (int)(random().nextDouble() * 2);
             return new ItemStack[] { meat, new ItemStack(ItemType.FEATHER, count) };
         }
         return new ItemStack[] { meat };

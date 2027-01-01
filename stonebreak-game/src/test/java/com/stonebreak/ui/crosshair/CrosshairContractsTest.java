@@ -1,13 +1,14 @@
 package com.stonebreak.ui.crosshair;
 
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.openmason.engine.ui.data.DataCell;
 import com.openmason.engine.ui.data.UiHost;
+import com.stonebreak.ui.runtime.HostProbe;
 import com.stonebreak.ui.runtime.contracts.CrosshairContracts;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** {@code stonebreak:crosshair} 1 (#301): the applied configuration, as drawn, republished only on change. */
 class CrosshairContractsTest {
@@ -37,10 +38,15 @@ class CrosshairContractsTest {
         assertEquals(UiValue.of("#E6335999"), c.get("color"));
         assertEquals(UiValue.of("#00000099"), c.get("edge"), "the edge shares the opacity");
 
-        contracts.poll();
-        assertSame(c, read(host), "unchanged: nothing republished");
-        applied.setOutline(false);
-        contracts.poll();
+        try (HostProbe probe = HostProbe.on(host, "stonebreak:ui/test")) {
+            int[] published = {0};
+            assertTrue(probe.watch("crosshair", (state, changes) -> published[0]++));
+            contracts.poll();
+            assertEquals(0, published[0], "unchanged: nothing republished");
+            applied.setOutline(false);
+            contracts.poll();
+            assertEquals(1, published[0]);
+        }
         assertEquals(UiValue.FALSE, read(host).get("outline"));
     }
 }

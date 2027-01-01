@@ -1,6 +1,6 @@
 package com.stonebreak.mobs.goblin;
 
-import com.openmason.engine.format.oma.ParsedAnimClip;
+import com.openmason.engine.rig.RigClip;
 import com.stonebreak.mobs.entities.EntityType;
 import com.stonebreak.mobs.entities.ai.MobBehaviorState;
 import com.stonebreak.mobs.entities.combat.MobWeapon;
@@ -32,9 +32,9 @@ class GoblinAssetContractTest {
 
     private final EntityAsset goblin = GameSbeAssets.load("/sbe/Mobs/SB_Goblin.sbe");
 
-    private ParsedAnimClip clipFor(MobBehaviorState state) {
+    private RigClip clipFor(MobBehaviorState state) {
         String name = MobStateMapping.sbeState(EntityType.GOBLIN, state);
-        ParsedAnimClip clip = goblin.clipFor(name);
+        RigClip clip = goblin.clipFor(name);
         assertNotNull(clip, "SB_Goblin.sbe has no '" + name + "' clip for " + state);
         return clip;
     }

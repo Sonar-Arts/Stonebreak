@@ -102,6 +102,18 @@ public final class ClientWeather implements AutoCloseable {
         return columnAt(worldX, worldZ).precipitation();
     }
 
+    /**
+     * What falls at {@code size * size} places, x fastest, {@code step} blocks apart from ({@code x}, {@code z}) on, and
+     * the base of the cloud it falls from.
+     */
+    public void precipitation(int x, int z, int step, int size, float[] rain, float[] baseY) {
+        for (int k = 0; k < size * size; k++) {
+            CloudColumn column = columnAt(x + k % size * step, z + k / size * step);
+            rain[k] = column.precipitation();
+            baseY[k] = column.baseY();
+        }
+    }
+
     /** Lightning with {@code from <= seconds < to} within {@code range} blocks. */
     public List<LightningStrike> strikesBetween(double from, double to, double x, double z, double range) {
         return clouds.strikesBetween(from, to, x, z, range);

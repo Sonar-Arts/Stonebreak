@@ -86,7 +86,7 @@ class SettingsDocumentGateTest {
             stage.settle();
             stage.click("row0-select");
             assertEquals("Custom (1437x812)",
-                com.openmason.engine.ui.runtime.UiTexts.label(stage.q("#row0-item7-text")));
+                Elements.label(stage.q("#row0-item7-text")));
             assertTrue(stage.q("#row0-item7").classes().contains("current"));
 
             assertEquals(List.of("stonebreak:screen.settings.press item7"), stage.click("row0-item7"));
@@ -123,7 +123,7 @@ class SettingsDocumentGateTest {
             stage.view.pointerUp(r.x() + r.width() * 0.75f, y + 200);
             stage.settle();
             assertFalse(stage.services.settingsMenu.dragging());
-            String shown = com.openmason.engine.ui.runtime.UiTexts.label(stage.q("#row0-value"));
+            String shown = Elements.label(stage.q("#row0-value"));
             assertTrue(shown.contains("75%"), "the value follows: " + shown);
         }
     }

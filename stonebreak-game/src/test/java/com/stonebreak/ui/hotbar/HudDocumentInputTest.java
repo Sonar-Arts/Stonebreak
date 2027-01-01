@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import com.openmason.engine.ui.paint.MasonPaint;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
+import com.stonebreak.ui.fidelity.Elements;
 import com.stonebreak.ui.runtime.GameUiDocuments;
 import com.stonebreak.ui.runtime.screens.DocumentScreen;
 import com.stonebreak.ui.runtime.screens.UiLayer;
@@ -36,7 +37,7 @@ class HudDocumentInputTest {
             var router = hud.view.input();
             for (String target : new String[]{"#hotbar", ".hud-slot", ".heart", "#stamina", "#dodge", "#gauge", "#tip-box"}) {
                 UiElement el = hud.q(target);
-                assertTrue(el != null && !el.computedStyle().collapsed(), target + " shows");
+                assertTrue(el != null && !Elements.collapsed(el), target + " shows");
                 UiRect r = el.rect();
                 float x = r.x() + r.width() / 2f;
                 float y = r.y() + Math.min(r.height() / 2f, 4f);

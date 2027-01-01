@@ -2,37 +2,35 @@ package com.stonebreak.world.save.diagnostics;
 
 import com.openmason.engine.voxel.world.CubeStore;
 import com.openmason.engine.voxel.world.CubeWorld;
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.SavesAbi;
+import com.stonebreak.abi.SavesAbi.sbg_saved_text;
+import com.stonebreak.abi.SavesAbi.sbg_store_report;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.assets.GameContent;
 import com.stonebreak.world.operations.WorldConfiguration;
 import com.stonebreak.world.save.WorldFormat;
 import com.stonebreak.world.save.io.CubeRegionFiles;
-import com.stonebreak.world.save.serialization.EntitySectionCodec;
+import com.stonebreak.world.save.serialization.SavedMemory;
 import com.stonebreak.world.voxel.VoxelLayers;
 
-import java.io.ByteArrayInputStream;
-import java.io.DataInputStream;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
+import java.lang.foreign.MemorySegment;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Checks a world's cube store ({@code <world>/cubes}) - the replacement of the column format's corruption
- * cleanup tool. Never deletes or rewrites anything: the native store already keeps the previous committed
+ * Checks a world's cube store ({@code <world>/cubes}). Never deletes or rewrites anything: the native store already keeps the previous committed
  * record on a torn write and sets a garbage region file aside on its next write; this only REPORTS.
  * <ul>
- *   <li>headers: every region file's committed header slot (CRC, version, kind, edge) - {@link CubeRegionFiles};</li>
- *   <li>records (optional, {@code readRecords}): every cube record read back through {@link CubeStore} (record
- *       CRC + zstd), decoded into a scratch world, and its game blob (SBC1 sections, the entity section)
- *       parsed;</li>
- *   <li>the block-state table ({@code block_states.txt}) is present when any record exists.</li>
+ *   <li>headers and the block-state table: {@code sbg_store_check};</li>
+ *   <li>records (optional, {@code readRecords}): every cube record read back through {@link CubeStore} (record CRC + zstd), decoded into a scratch
+ *       world, and its game blob checked ({@code sbg_cube_bytes_check}).</li>
  * </ul>
  * Usable on a live world (pass its open {@link CubeStore}: thread-safe) or offline ({@link #main}).
  */
 public final class CubeStoreCheck {
-
-    private static final int BLOB_MAGIC = 0x53424331; // "SBC1" (world/chunk/Cube)
 
     private CubeStoreCheck() {
     }
@@ -58,96 +56,67 @@ public final class CubeStoreCheck {
      * nothing but headers (unless {@code readRecords}, which then opens the store itself - offline only).
      */
     public static Report check(Path worldDir, CubeStore store, boolean readRecords) {
-        Path cubesDir = worldDir.resolve(WorldFormat.CUBES_DIR);
-        List<String> problems = new ArrayList<>();
-        List<CubeRegionFiles.Header> headers = new ArrayList<>();
-        int regionFiles = 0;
-        try {
-            for (Path f : CubeRegionFiles.regionFiles(cubesDir)) {
-                regionFiles++;
-                try {
-                    CubeRegionFiles.Header h = CubeRegionFiles.read(f);
-                    if (h.cubeEdge() != WorldConfiguration.CUBE_EDGE) {
-                        problems.add(f.getFileName() + ": cube edge " + h.cubeEdge() + " (expected "
-                            + WorldConfiguration.CUBE_EDGE + ")");
-                    }
-                    headers.add(h);
-                } catch (IOException e) {
-                    problems.add("unreadable region " + e.getMessage());
-                }
-            }
-        } catch (IOException e) {
-            problems.add("cannot list " + cubesDir + ": " + e.getMessage());
+        Report headers;
+        try (Scratch s = Scratch.open()) {
+            MemorySegment path = s.of(worldDir.toString());
+            headers = SavedMemory.read(() -> SavesAbi.sbg_store_check(path), sbg_store_report.BYTES, CubeStoreCheck::of, SavesAbi::sbg_store_report_drop);
         }
+        if (headers == null) throw new IllegalStateException(GameLibrary.error());
+        if (!readRecords && store == null) return headers;
+        List<String> problems = new ArrayList<>(headers.problems());
+        long read = readRecords(worldDir.resolve(WorldFormat.CUBES_DIR), store, problems);
+        return new Report(headers.regionFiles, headers.cubeRegions, headers.columnRegions, headers.cubeRecords, headers.columnRecords,
+            headers.storedBytes, headers.rawBytes, read, headers.blockStates, List.copyOf(problems));
+    }
 
-        int cubeRegions = 0;
-        int columnRegions = 0;
-        long cubes = 0;
-        long columns = 0;
-        long stored = 0;
-        long raw = 0;
-        for (CubeRegionFiles.Header h : headers) {
-            if (h.kind() == CubeRegionFiles.KIND_CUBE) {
-                cubeRegions++;
-                cubes += h.recordCount();
-            } else {
-                columnRegions++;
-                columns += h.recordCount();
-            }
-            stored += h.storedBytes();
-            raw += h.rawBytes();
-        }
+    private static Report of(MemorySegment r) {
+        int count = sbg_store_report.get_problem_count(r);
+        MemorySegment row = SavedMemory.row(sbg_store_report.get_problems(r), count, sbg_saved_text.BYTES);
+        List<String> problems = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) problems.add(SavedMemory.text(row.asSlice(i * sbg_saved_text.BYTES, sbg_saved_text.BYTES)));
+        return new Report(sbg_store_report.get_files(r), sbg_store_report.get_cube_files(r), sbg_store_report.get_column_files(r),
+            sbg_store_report.get_cubes(r), sbg_store_report.get_columns(r), sbg_store_report.get_stored(r), sbg_store_report.get_raw(r), 0,
+            sbg_store_report.get_block_states(r), List.copyOf(problems));
+    }
 
-        int blockStates = 0;
-        Path table = cubesDir.resolve(com.stonebreak.world.World.BLOCK_STATES_FILE);
-        if (Files.isRegularFile(table)) {
-            try {
-                blockStates = (int) Files.readAllLines(table, StandardCharsets.UTF_8).stream()
-                    .filter(l -> !l.isEmpty()).count();
-            } catch (IOException e) {
-                problems.add("block-state table unreadable: " + e.getMessage());
-            }
-        } else if (cubes > 0) {
-            problems.add("block-state table missing (" + table.getFileName() + ")");
-        }
-
+    /** Returns how many records it read. */
+    private static long readRecords(Path cubesDir, CubeStore store, List<String> problems) {
         long read = 0;
-        if (readRecords || store != null) {
-            boolean own = store == null;
-            CubeStore s = store;
-            CubeWorld scratch = null;
-            try {
-                if (own) {
-                    s = CubeStore.open(cubesDir);
+        boolean own = store == null;
+        CubeStore s = store;
+        CubeWorld scratch = null;
+        try {
+            if (own) {
+                s = CubeStore.open(cubesDir);
+            }
+            scratch = CubeWorld.create(WorldConfiguration.MIN_Y, WorldConfiguration.MAX_Y, 0, null);
+            VoxelLayers.define(scratch);
+            for (Path file : CubeRegionFiles.regionFiles(cubesDir)) {
+                long[] keys;
+                try {
+                    keys = CubeRegionFiles.read(file).cubeKeys();
+                } catch (IOException unreadable) {
+                    continue; // among the problems already
                 }
-                scratch = CubeWorld.create(WorldConfiguration.MIN_Y, WorldConfiguration.MAX_Y, 0, null);
-                VoxelLayers.define(scratch);
-                for (CubeRegionFiles.Header h : headers) {
-                    if (h.kind() != CubeRegionFiles.KIND_CUBE) {
-                        continue;
+                for (int i = 0; i < keys.length; i += 3) {
+                    String problem = checkRecord(s, scratch, keys[i], keys[i + 1], keys[i + 2]);
+                    read++;
+                    if (problem != null) {
+                        problems.add(problem);
                     }
-                    long[] keys = h.cubeKeys();
-                    for (int i = 0; i < keys.length; i += 3) {
-                        String problem = checkRecord(s, scratch, keys[i], keys[i + 1], keys[i + 2]);
-                        read++;
-                        if (problem != null) {
-                            problems.add(problem);
-                        }
-                    }
-                }
-            } catch (RuntimeException e) {
-                problems.add("record check aborted: " + e);
-            } finally {
-                if (scratch != null) {
-                    scratch.close();
-                }
-                if (own && s != null) {
-                    s.close();
                 }
             }
+        } catch (IOException | RuntimeException e) {
+            problems.add("record check aborted: " + e);
+        } finally {
+            if (scratch != null) {
+                scratch.close();
+            }
+            if (own && s != null) {
+                s.close();
+            }
         }
-        return new Report(regionFiles, cubeRegions, columnRegions, cubes, columns, stored, raw, read, blockStates,
-            List.copyOf(problems));
+        return read;
     }
 
     private static String checkRecord(CubeStore store, CubeWorld scratch, long cx, long cy, long cz) {
@@ -177,34 +146,9 @@ public final class CubeStoreCheck {
         if (blob == null || blob.length == 0) {
             return null;
         }
-        try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(blob))) {
-            if (in.readInt() != BLOB_MAGIC) {
-                return "game blob has no SBC1 magic";
-            }
-            int n = in.readUnsignedShort();
-            for (int i = 0; i < n; i++) {
-                byte[] name = new byte[in.readUnsignedShort()];
-                in.readFully(name);
-                int len = in.readInt();
-                if (len < 0 || len > blob.length) {
-                    return "game blob section " + i + " has a bad length " + len;
-                }
-                byte[] data = new byte[len];
-                in.readFully(data);
-                if (EntitySectionCodec.SECTION.equals(new String(name, StandardCharsets.UTF_8))) {
-                    try {
-                        EntitySectionCodec.decode(data);
-                    } catch (IOException e) {
-                        return "entity section unreadable (" + e.getMessage() + ")";
-                    }
-                }
-            }
-            if (in.available() > 0) {
-                return "game blob has " + in.available() + " trailing bytes";
-            }
-            return null;
-        } catch (IOException e) {
-            return "game blob truncated (" + e.getMessage() + ")";
+        try (Scratch s = Scratch.open()) {
+            MemorySegment bytes = SavedMemory.bytes(s, blob);
+            return s.text((out, cap) -> SavesAbi.sbg_cube_bytes_check(GameContent.handle(), bytes, blob.length, out, cap));
         }
     }
 

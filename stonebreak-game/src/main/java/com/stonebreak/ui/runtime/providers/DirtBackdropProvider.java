@@ -1,9 +1,9 @@
 package com.stonebreak.ui.runtime.providers;
 
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
-import com.openmason.engine.ui.runtime.paint.UiPaintHost;
+import com.openmason.engine.ui.runtime.UiDrawProvider;
 import com.openmason.engine.ui.paint.Canvas;
 import com.openmason.engine.ui.paint.FilterTileMode;
 import com.openmason.engine.ui.paint.Image;
@@ -22,7 +22,7 @@ import java.io.InputStream;
  * an ordinary document box. Params: {@code tileScale} (default 4). Pure Skia: no GL, also in the
  * editor preview.
  */
-public final class DirtBackdropProvider implements UiPaintHost.UiDrawProvider {
+public final class DirtBackdropProvider implements UiDrawProvider {
 
     public static final String ID = "stonebreak:dirt-backdrop";
     public static final int VERSION = 1;
@@ -61,7 +61,7 @@ public final class DirtBackdropProvider implements UiPaintHost.UiDrawProvider {
         if (shader == null) {
             Image img = image();
             if (img != null) {
-                shader = img.makeShader(FilterTileMode.REPEAT, FilterTileMode.REPEAT, SamplingMode.DEFAULT, null);
+                shader = img.makeShader(FilterTileMode.REPEAT, FilterTileMode.REPEAT, SamplingMode.DEFAULT);
             }
         }
         return shader;

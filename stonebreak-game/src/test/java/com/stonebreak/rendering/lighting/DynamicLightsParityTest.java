@@ -354,7 +354,7 @@ class DynamicLightsParityTest {
             Map<BlockPos, BlockType> residentBlocks = new HashMap<>();
             Map<BlockPos, String> residentStates = new HashMap<>();
             when(resident.getAnimatedBlockRegistry()).thenReturn(registry);
-            when(resident.getFurnaceRegistry()).thenReturn(new FurnaceStateRegistry(null));
+            when(resident.getFurnaceRegistry()).thenReturn(new com.stonebreak.blocks.container.Containers(null, null).furnaces());
             when(resident.getBlockAt(anyLong(), anyLong(), anyLong())).thenAnswer(inv -> residentBlocks.getOrDefault(
                     pos(inv.getArgument(0), inv.getArgument(1), inv.getArgument(2)), BlockType.AIR));
             when(resident.getBlockStateAt(anyLong(), anyLong(), anyLong())).thenAnswer(inv -> residentStates.get(

@@ -1,8 +1,13 @@
 package com.stonebreak.items;
 
-import com.stonebreak.blocks.BlockType;
+import com.stonebreak.abi.BlocksAbi.sbg_rolled;
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.ItemsAbi;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.assets.GameContent;
 import com.stonebreak.rpg.backgrounds.BackgroundRegistry;
 
+import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -17,15 +22,19 @@ public final class StartingItems {
     /** One entry per starting stack: block/item id + count. */
     public record Entry(int itemId, int count) {}
 
-    public static final Entry[] ENTRIES = {
-        new Entry(BlockType.GRASS.getId(), 10),
-        new Entry(BlockType.DIRT.getId(), 10),
-        new Entry(BlockType.STONE.getId(), 10),
-        new Entry(BlockType.WOOD.getId(), 10),
-        new Entry(BlockType.WATER.getId(), 5),
-        new Entry(ItemType.STICK.getId(), 5),
-        new Entry(ItemType.WOODEN_PICKAXE.getId(), 1),
-    };
+    public static final Entry[] ENTRIES = entries();
+
+    private static Entry[] entries() {
+        try (Scratch s = Scratch.open()) {
+            int most = ItemsAbi.SBG_SLOTS;
+            MemorySegment out = s.bytes(sbg_rolled.BYTES * most);
+            Entry[] entries = new Entry[GameLibrary.check(ItemsAbi.sbg_starting_items(GameContent.handle(), out, most))];
+            for (int i = 0; i < entries.length; i++) {
+                entries[i] = new Entry(sbg_rolled.get_item(out, sbg_rolled.BYTES * i), sbg_rolled.get_count(out, sbg_rolled.BYTES * i));
+            }
+            return entries;
+        }
+    }
 
     private StartingItems() {
         throw new UnsupportedOperationException("Utility class");

@@ -3,7 +3,6 @@ package com.stonebreak.mobs.sbe;
 import com.openmason.engine.character.CharacterDefinition;
 import com.openmason.engine.entity.model.EntityAsset;
 import com.openmason.engine.entity.model.EntityGeometry;
-import com.openmason.engine.entity.model.EntitySockets;
 import com.openmason.engine.rig.SocketSet;
 
 import java.util.Collections;
@@ -28,10 +27,10 @@ public final class HostSockets {
         if (asset == null) return null;
         EntityGeometry geometry = asset.geometryFor(variant != null ? variant : EntityAsset.DEFAULT_VARIANT);
         if (geometry == null) return null;
-        if (!asset.hasCharacter()) return EntitySockets.of(geometry);
+        if (!asset.hasCharacter()) return geometry.sockets();
         return WITH_CHARACTER.computeIfAbsent(geometry, g -> {
             try (CharacterDefinition character = CharacterDefinition.read(asset.character())) {
-                return EntitySockets.build(g, character);
+                return g.sockets(character);
             } catch (Exception e) {
                 throw new IllegalStateException(asset.objectId() + ": unreadable character definition", e);
             }

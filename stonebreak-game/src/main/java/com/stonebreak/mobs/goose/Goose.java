@@ -89,8 +89,8 @@ public class Goose extends LivingEntity {
     @Override
     public ItemStack[] getDrops() {
         ItemStack meat = new ItemStack(ItemType.RAW_GOOSE, 1);
-        if (Math.random() < 0.55) {
-            int count = 1 + (int) (Math.random() * 3); // 1–3 feathers
+        if (random().nextDouble() < 0.55) {
+            int count = 1 + (int) (random().nextDouble() * 3); // 1–3 feathers
             return new ItemStack[] { meat, new ItemStack(ItemType.FEATHER, count) };
         }
         return new ItemStack[] { meat };

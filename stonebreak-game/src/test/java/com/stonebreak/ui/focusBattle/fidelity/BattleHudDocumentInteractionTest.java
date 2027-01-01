@@ -1,6 +1,6 @@
 package com.stonebreak.ui.focusBattle.fidelity;
 
-import com.openmason.engine.format.sbui.SbuiArchive;
+import com.openmason.engine.ui.runtime.UiDocument;
 import com.stonebreak.battle.api.BattleCommand;
 import com.stonebreak.battle.api.BattleOutcome;
 import com.stonebreak.battle.api.BattlePhase;
@@ -37,7 +37,7 @@ import static com.openmason.engine.input.InputCodes.KEY_SPACE;
 @Tag("regression")
 class BattleHudDocumentInteractionTest {
 
-    private static SbuiArchive shipped;
+    private static UiDocument shipped;
 
     @BeforeAll
     static void load() throws Exception {

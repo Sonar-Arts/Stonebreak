@@ -1,5 +1,6 @@
 package com.stonebreak.mobs.entities;
 
+import com.stonebreak.util.SimClock;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.joml.Vector3f;
@@ -344,7 +345,7 @@ public abstract class LivingEntity extends Entity {
      */
     public void applyStatusEffect(StatusEffectType type, float duration, float magnitude, int creditPlayerId) {
         if (isNetworkShadow()) {
-            if (alive && statusEffects.shouldForward(type, duration, magnitude, System.nanoTime())) {
+            if (alive && statusEffects.shouldForward(type, duration, magnitude, SimClock.nanoTime())) {
                 com.stonebreak.network.MultiplayerSession.onLocalEntityStatusEffect(this, type, duration, magnitude);
             }
             return;
@@ -605,7 +606,7 @@ public abstract class LivingEntity extends Entity {
         rotPuffTimer -= deltaTime;
         if (rotPuffTimer > 0f) return;
         rotPuffTimer = ROT_PUFF_INTERVAL;
-        java.util.concurrent.ThreadLocalRandom rng = java.util.concurrent.ThreadLocalRandom.current();
+        java.util.Random rng = random();
         double spread = Math.max(0.05, width * 0.4); // nextDouble needs a non-empty range
         com.stonebreak.mobs.entities.runes.RuneSpellFx.rot(
                 position.x + rng.nextDouble(-spread, spread),

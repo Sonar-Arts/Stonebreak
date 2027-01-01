@@ -1,57 +1,53 @@
 package com.stonebreak.rendering.models.entities;
 
-import com.openmason.engine.entity.model.EntityPart;
 import com.openmason.engine.entity.model.EntityFace;
-import com.stonebreak.mobs.sbe.GameSbeAssets;
+import com.openmason.engine.entity.model.EntityGeometry;
 import com.openmason.engine.rendering.model.draw.ModelDrawPlan;
-import com.stonebreak.mobs.sbe.*;
+import com.openmason.engine.rig.CendaRig;
+import com.stonebreak.mobs.sbe.GameSbeAssets;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.IntStream;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-/** The engine's draw plans over the player and hair as they ship: few draws, and not a triangle or material lost. */
+/**
+ * The player and hair as they ship take few draws, and not a triangle is lost or out of its order. That holds for the draws of each
+ * material too: the engine's ctest {@code model_draw}, over its copies of them.
+ */
 class SbeDrawPlanTest {
+
+    @BeforeAll
+    static void needsNative() {
+        assumeTrue(CendaRig.isAvailable(), () -> "native models: " + CendaRig.unavailableReason());
+    }
+
     @Test
-    void shippedPlayerAndHairRetainEveryIndexAndMaterialWithOver99PercentFewerDraws() {
-        for (String name : List.of("Mobs/SB_Player", "PlayerCustomize/SB_MHair1", "PlayerCustomize/SB_MHair2")) {
-            var asset = GameSbeAssets.loadAttachableResource("/sbe/" + name + ".sbe");
-            var geometry = asset.geometryFor(null);
-            var plan = ModelDrawPlan.of(geometry);
-            int faces = 0, batches = 0;
-            var usedMaterials = new HashSet<Integer>();
-            for (int p = 0; p < geometry.parts().size(); p++) {
-                EntityPart part = geometry.parts().get(p);
-                var original = part.faces();
-                faces += original.size();
-                batches += plan.forPart(p).textured().size();
-                // Compare the complete ordered stream of EBO positions, not
-                // just triangle totals (which could hide missing/duplicate faces).
-                int[] before = original.stream().flatMapToInt(f -> IntStream.range(f.indexStart(),
-                        f.indexStart() + f.indexCount())).toArray();
-                int[] after = plan.forPart(p).untextured().stream().flatMapToInt(b ->
-                        IntStream.range(b.indexStart(), b.indexStart() + b.indexCount())).toArray();
-                assertArrayEquals(before, after, name + " / " + part.name());
-                int[] texturedBefore = original.stream().filter(f -> geometry.materials().containsKey(f.materialId()))
-                        .flatMapToInt(f -> IntStream.range(f.indexStart(), f.indexStart() + f.indexCount())).toArray();
-                int[] texturedAfter = plan.forPart(p).textured().stream().flatMapToInt(b ->
-                        IntStream.range(b.indexStart(), b.indexStart() + b.indexCount())).toArray();
-                assertArrayEquals(texturedBefore, texturedAfter, name + " / " + part.name());
-                int[] materialsBefore = original.stream().filter(f -> geometry.materials().containsKey(f.materialId()))
-                        .flatMapToInt(f -> IntStream.range(0, f.indexCount()).map(i -> f.materialId())).toArray();
-                int[] materialsAfter = plan.forPart(p).textured().stream().flatMapToInt(b ->
-                        IntStream.range(0, b.indexCount()).map(i -> b.materialId())).toArray();
-                assertArrayEquals(materialsBefore, materialsAfter, name + " / " + part.name());
-                for (EntityFace face : original) usedMaterials.add(face.materialId());
-            }
-            assertTrue(batches < faces / 100, name + ": " + faces + " -> " + batches);
-            assertTrue(usedMaterials.containsAll(geometry.materials().keySet()), "Unused textures decoded");
-            assertEquals(geometry.materials().keySet(), plan.materialIds());
-            System.out.printf("SBE batches %s: %,d -> %,d draws; %d uploaded textures%n",
-                    name, faces, batches, plan.materialIds().size());
-        }
+    void theShippedPlayerAndHairKeepEveryIndexInFarFewerDraws() {
+        for (String name : List.of("Mobs/SB_Player", "PlayerCustomize/SB_MHair1", "PlayerCustomize/SB_MHair2")) check(name);
+    }
+
+    private static void check(String name) {
+        EntityGeometry model = GameSbeAssets.loadAttachableResource("/sbe/" + name + ".sbe").geometryFor(null);
+        List<EntityFace> faces = new ArrayList<>();
+        for (int part = 0; part < model.parts().size(); part++) faces.addAll(model.faces(part));
+        int[] ranges = ModelDrawPlan.of(model).depthRanges(null);
+        assertArrayEquals(
+            faces.stream().flatMapToInt(f -> IntStream.range(f.indexStart(), f.indexStart() + f.indexCount())).toArray(),
+            IntStream.range(0, ranges.length / 2)
+                .flatMap(r -> IntStream.range(ranges[r * 2], ranges[r * 2] + ranges[r * 2 + 1])).toArray(), name);
+        assertTrue(ranges.length / 2 < faces.size() / 100, name + ": " + faces.size() + " faces, " + ranges.length / 2 + " draws");
+        Set<Integer> worn = new HashSet<>();
+        for (EntityFace f : faces) worn.add(f.materialId());
+        worn.retainAll(model.materials().keySet());
+        assertEquals(model.materials().keySet(), worn, name + ": no picture is read for nothing");
     }
 }

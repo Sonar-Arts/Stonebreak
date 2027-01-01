@@ -3,10 +3,8 @@ package com.stonebreak.rendering.textures;
 import com.openmason.engine.format.mesh.ParsedFaceMapping;
 import com.openmason.engine.voxel.tiles.BlockTiles;
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.blocks.registry.BlockRegistry;
 import com.stonebreak.format.sbo.SBOParseResult;
 import com.stonebreak.rendering.sbo.SBOBlockBridge;
-import com.stonebreak.rendering.sbo.SBOBlockRegistry;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -33,11 +31,8 @@ class BlockTextureArrayParityTest {
     @BeforeAll
     static void build() {
         assumeTrue(BlockTiles.isAvailable());
-        SBOBlockRegistry registry = new SBOBlockRegistry();
-        registry.scanAndLoad();
-        BlockRegistry.getInstance().loadFrom(registry);
         bridge = new SBOBlockBridge();
-        bridge.initialize(registry);
+        bridge.initialize();
         before = new FrozenBlockTextureArray(bridge);
         now = new BlockTextureArray(bridge, false);
     }
@@ -97,7 +92,7 @@ class BlockTextureArrayParityTest {
         for (BlockType block : BlockType.values()) {
             SBOParseResult sbo = bridge.getSBODefinition(block);
             if (sbo == null || !sbo.hasStates()) continue;
-            List<String> authored = sbo.manifest().states().stream().filter(s -> s.model()).map(s -> s.name()).toList();
+            List<String> authored = sbo.states().stream().filter(s -> sbo.isModelBearing()).map(s -> s.name()).toList();
             assertEquals(authored, List.copyOf(sbo.stateOmoData().keySet()), block.name());
             if (authored.size() > 1) several++;
         }

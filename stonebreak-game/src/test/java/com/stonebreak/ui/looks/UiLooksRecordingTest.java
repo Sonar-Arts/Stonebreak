@@ -1,27 +1,21 @@
 package com.stonebreak.ui.looks;
 
-import com.openmason.engine.format.omui.OmuiArchive;
-import com.openmason.engine.format.omui.UiDocument;
-import com.openmason.engine.format.omui.UiManifest;
-import com.openmason.engine.format.omui.UiNode;
-import com.openmason.engine.format.omui.UiValue;
-import com.openmason.engine.format.omui.io.CanonicalJson;
+import com.openmason.engine.ui.data.UiValue;
 import com.openmason.engine.ui.masonry.MPainter;
 import com.openmason.engine.ui.masonry.MStyle;
 import com.openmason.engine.ui.masonry.MasonryUI;
 import com.openmason.engine.ui.paint.Canvas;
-import com.openmason.engine.ui.rendering.RasterMasonryBackend;
 import com.openmason.engine.ui.runtime.UiDocumentInstance;
+import com.openmason.engine.ui.runtime.UiDrawProvider;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
-import com.openmason.engine.ui.runtime.UiRuntimeContext;
-import com.openmason.engine.ui.runtime.paint.UiPaintHost;
 import com.openmason.engine.ui.theme.UiTheme;
 import com.openmason.engine.ui.theme.UiThemeWidget;
 import com.openmason.engine.ui.theme.UiThemes;
 import com.stonebreak.ui.UiWallClock;
+import com.stonebreak.ui.fidelity.DocumentParts;
+import com.stonebreak.ui.fidelity.RasterMasonryBackend;
 import com.stonebreak.ui.runtime.GameUiProviders;
-import com.stonebreak.ui.runtime.GameUiResources;
 import com.stonebreak.ui.theme.StonebreakUiTheme;
 import org.junit.jupiter.api.Test;
 
@@ -31,7 +25,6 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -61,8 +54,8 @@ class UiLooksRecordingTest {
     private static final int BACKDROP = 0xFF203040;
     private static final double SECONDS = 12.34;
 
-    private final UiTheme theme = UiThemes.compose(UiThemes.neutral(), List.of(new StonebreakUiTheme()));
-    private final Map<String, UiPaintHost.UiDrawProvider> providers = GameUiProviders.skiaOnly();
+    private final UiTheme theme = UiThemes.compose(List.of(new StonebreakUiTheme()));
+    private final Map<String, UiDrawProvider> providers = GameUiProviders.skiaOnly();
 
     /** One thing painted in its place on a sheet. */
     private record Case(String kind, String name, float x, float y, float w, float h, float scale, int color, boolean shadow,
@@ -132,7 +125,7 @@ class UiLooksRecordingTest {
         all.put("seconds", UiValue.of(SECONDS));
         all.put("millis", UiValue.of(UiWallClock.PINNED_EPOCH_MILLIS + (long) (SECONDS * 1000)));
         all.put("sheets", new UiValue.Obj(sheets));
-        String text = new String(CanonicalJson.write(new UiValue.Obj(all)), StandardCharsets.UTF_8).strip() + "\n";
+        String text = DocumentParts.json(new UiValue.Obj(all)) + "\n";
         Path file = FOLDER.resolve("looks.json");
         if (write()) Files.writeString(file, text);
         assertEquals(text, Files.readString(file).replace("\r\n", "\n"));
@@ -258,18 +251,16 @@ class UiLooksRecordingTest {
 
     private void record(String name, Sheet sheet, Map<String, UiValue> into) throws IOException {
         int height = sheet.height();
-        List<UiNode> nodes = new ArrayList<>();
+        List<UiValue.Obj> nodes = new ArrayList<>();
         List<UiValue> cases = new ArrayList<>();
         for (int i = 0; i < sheet.cases.size(); i++) {
             Case c = sheet.cases.get(i);
             cases.add(c.wire());
-            nodes.add(new UiNode("c" + i, null, c.kind.equals("widget") ? c.name : "DrawProvider", 1, c.classes, c.props, c.style, null,
-                List.of(), null, List.of(), Map.of()));
+            nodes.add(DocumentParts.with(DocumentParts.node("c" + i, c.kind.equals("widget") ? c.name : "DrawProvider", c.props, c.style, List.of()),
+                "classes", DocumentParts.texts(c.classes.toArray(String[]::new))));
         }
-        OmuiArchive document = OmuiArchive.of(UiManifest.create("test:looks", UiManifest.DocumentKind.SCREEN, "Looks"),
-            new UiDocument(UiNode.of("root", "Box", nodes), List.of(), null, null, Map.of()));
-        UiDocumentInstance ui = UiDocumentInstance.instantiate(document, UiRuntimeContext.basic());
-        RasterMasonryBackend backend = new RasterMasonryBackend(WIDTH, height, GameUiResources.loadTypeface(), true);
+        UiDocumentInstance ui = DocumentParts.instance(DocumentParts.document("test:looks", DocumentParts.node("root", "Box", Map.of(), Map.of(), nodes)));
+        RasterMasonryBackend backend = new RasterMasonryBackend(WIDTH, height, font(), true);
         MasonryUI masonry = new MasonryUI(backend);
         int[] argb;
         try {
@@ -309,7 +300,7 @@ class UiLooksRecordingTest {
             case "widget" -> theme.widget(c.name).painter().paint(new UiThemeWidget.Paint(masonry, canvas, e, r, c.scale,
                 () -> MPainter.fillRect(canvas, c.x + 8, c.y + 8, 10, 10, 0xFF3366FF)));
             default -> {
-                UiPaintHost.UiDrawProvider p = providers.get(c.name);
+                UiDrawProvider p = providers.get(c.name);
                 assertNotNull(p, c.name);
                 p.draw(canvas, e, r, c.scale);
             }
@@ -340,6 +331,12 @@ class UiLooksRecordingTest {
             BufferedImage image = ImageIO.read(in);
             assertEquals(height, image.getHeight(), name);
             assertArrayEquals(argb, image.getRGB(0, 0, WIDTH, height, null, 0, WIDTH), name + ".png");
+        }
+    }
+
+    private static com.openmason.engine.ui.paint.Typeface font() throws java.io.IOException {
+        try (java.io.InputStream in = UiLooksRecordingTest.class.getResourceAsStream("/fonts/Minecraft.ttf")) {
+            return com.openmason.engine.ui.paint.Typeface.makeFromData(in.readAllBytes());
         }
     }
 }

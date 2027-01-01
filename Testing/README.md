@@ -8,6 +8,8 @@ Testing/run-tests.sh --data [...]     # data-intensive tests too: only when you 
 Testing/run-tests.sh all              # the whole suite: rarely needed
 ```
 
+This runs the Java, the C++ (CTest) and the C# (`dotnet test`) tests; there is one table, one baseline and one exit code.
+
 ## The rules
 
 1. **Run what the change affects, not everything.** A minor change does not call for `all`. A test that uses nothing you
@@ -23,9 +25,12 @@ Testing/run-tests.sh all              # the whole suite: rarely needed
    which is left out in the same way (`--slow`). Give the behaviour a small test as well, so the ordinary run covers it.
 5. **A test that asserts a wall-clock time is tagged `@Tag("timing")`, on the class.** It then runs with nothing beside it.
    Prefer counting work (calls, layouts, allocations) to measuring time.
-6. **Native tests follow the same rule**: label them `data` in CMake. The ordinary `ctest` presets leave them out.
+6. **C++ and C# tests follow the same rules**: label them `data` or `slow` in CMake (the ordinary `ctest` presets leave
+   `data` out too), or give them the category `data` or `slow` in C# (`[Trait("Category", "data")]` in xUnit).
 
 ## How "affected" is worked out
+
+### Java
 
 Each test class runs in a JVM of its own, with a recorder (`impact/`) that notes the functions it enters, the files,
 folders and jar entries it reads and the native symbols it binds. When the class passes, the record is stored with a
@@ -42,8 +47,32 @@ plus those without a record (new, or red last time).
 It cannot see: code that only looks for *new* methods by reflection, a file that was missing and is now there (unless the
 test lists its folder), and environment variables or system properties you set by hand. Name the system for those.
 
+### C++ and C#
+
+`native_tests.py`; which CMake build and what its systems are called is in `harness.py` (`CPP_BUILD`).
+
+- **C++**: the build is brought up to date first. A test counts as affected when an object file its program reaches from
+  `main()` differs, also inside the libraries it is linked to, or its link options, command line or CTest properties.
+  Comments change no object file, except in a file that uses `__LINE__` (most test sources do). An object file is the
+  smallest unit: when every test calls the world generator, a change in the generator selects them all.
+- **C#**: every project in the checkout that refers to `Microsoft.NET.Test.Sdk` runs or does not run as a whole, by the
+  files of its project and of those it refers to; comments count.
+- **Data files**: on Linux, `impact/files.c` is loaded into the tests and notes the files and folders they read or look
+  for in this checkout and those next to it. Elsewhere the paths in the command line, environment and compile definitions
+  count, with all that is in those folders.
+- Skipped with one line, not failed: no cmake or no configured build, no dotnet, a project whose packages were never
+  restored. A build that exists and does not compile is an error (exit 2). On CI the C++ tests have a step of their own.
+- Without any records, Open Mason's tests that use nothing you have not pushed count as passed, because CI ran them
+  (`pushed_is_tested`); the line `FIRST RUN` says so. It does not look whether CI was green.
+
+It cannot see: system libraries and drivers, environment variables you set by hand, files outside the checkouts or read
+other than by opening them (`glob`, `ftw`), and files a test reads only on another machine or path than last time.
+`python3 Testing/native_tests_check.py` checks these rules after a change to them.
+
+### Both
+
 Records and baseline live per machine in `~/.local/state/<repo>-tests/`; deleting `impact/` there makes the next run
 record everything again. After adding, renaming or removing tests, repeat the command with `--update-baseline` once it
-is green: it updates the classes that ran.
+is green: it updates the tests that ran.
 
 Every `*Test.java` belongs to exactly one system in `systems.map`; the runner stops on a class that has none.

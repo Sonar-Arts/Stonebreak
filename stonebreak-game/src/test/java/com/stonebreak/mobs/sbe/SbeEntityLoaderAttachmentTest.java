@@ -1,14 +1,10 @@
 package com.stonebreak.mobs.sbe;
 
+import com.stonebreak.rendering.models.entities.ModelInCode;
 import com.openmason.engine.entity.model.EntityAsset;
 import com.openmason.engine.entity.model.EntityGeometry;
 import com.openmason.engine.entity.model.EntityAttachmentPoint;
 import com.openmason.engine.entity.model.EntityModelLoader;
-import com.openmason.engine.format.mesh.ParsedMeshData;
-import com.openmason.engine.format.mesh.ParsedFaceMapping;
-import com.openmason.engine.format.mesh.ParsedMaterialData;
-import com.openmason.engine.format.omo.OMOFormat;
-import com.openmason.engine.format.omo.OMOReader;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -17,7 +13,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -29,9 +24,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * {@link EntityModelLoader#buildGeometry(OMOReader.ReadResult)} threads OMO
- * attachment points through to {@link EntityGeometry}, and
- * {@link EntityModelLoader#loadAttachable} decodes accessory assets across
+ * {@link EntityModelLoader#geometry} threads OMO attachment points through to {@link EntityGeometry}, and
+ * {@link GameSbeAssets#loadAttachable} decodes accessory assets across
  * formats (bare .omo, .sbo with embedded model).
  */
 class SbeEntityLoaderAttachmentTest {
@@ -72,22 +66,24 @@ class SbeEntityLoaderAttachmentTest {
         Path omo = dir.resolve("acc.omo");
         Files.write(omo, buildOmoBytes());
 
-        EntityAsset asset = EntityModelLoader.loadAttachable(omo);
+        EntityAsset asset = GameSbeAssets.loadAttachable(omo);
         assertNotNull(asset.geometryFor(EntityAsset.DEFAULT_VARIANT));
         assertEquals(1, asset.geometryFor(EntityAsset.DEFAULT_VARIANT).parts().size());
         assertTrue(asset.clips().isEmpty());
     }
 
+    private static final String MANIFEST = """
+            {"objectId": "test:acc", "objectName": "Accessory", "objectType": "other", "objectPack": "test", "checksum": "", "author": "junit",
+            """;
+
     @Test
     void loadAttachableExtractsEmbeddedModelFromSbo() throws IOException {
-        // A model-bearing SBO wraps the OMO as its "model.omo" entry (the
-        // loader reads only that entry; the manifest is not consulted).
-        String sboManifest = "{\"objectId\":\"test:acc\"}";
+        String sboManifest = MANIFEST + "\"omoFile\": \"model.omo\"}";
         Path sbo = dir.resolve("acc.sbo");
         Files.write(sbo, zip("manifest.json", sboManifest.getBytes(StandardCharsets.UTF_8),
                 "model.omo", buildOmoBytes()));
 
-        EntityAsset asset = EntityModelLoader.loadAttachable(sbo);
+        EntityAsset asset = GameSbeAssets.loadAttachable(sbo);
         EntityGeometry geometry = asset.geometryFor(EntityAsset.DEFAULT_VARIANT);
         assertNotNull(geometry);
         assertFalse(geometry.parts().isEmpty());
@@ -96,38 +92,25 @@ class SbeEntityLoaderAttachmentTest {
     @Test
     void loadAttachableRejectsTextureOnlySbo() throws IOException {
         Path sbo = dir.resolve("sprite.sbo");
-        Files.write(sbo, zip("manifest.json", "{}".getBytes(StandardCharsets.UTF_8),
+        Files.write(sbo, zip("manifest.json", (MANIFEST + "\"textureFile\": \"texture.omt\"}").getBytes(StandardCharsets.UTF_8),
                 "texture.omt", new byte[]{1, 2, 3}));
 
         IllegalStateException e = assertThrows(IllegalStateException.class,
-                () -> EntityModelLoader.loadAttachable(sbo));
-        assertTrue(e.getCause().getMessage().contains("no embedded model"));
+                () -> GameSbeAssets.loadAttachable(sbo));
+        assertTrue(e.getCause().getMessage().contains("no model"));
     }
 
-    private static OMOReader.ReadResult readResult(List<OMOFormat.AttachmentPointEntry> sockets) {
-        OMOFormat.Document document = new OMOFormat.Document(
-                "1.7", "TestModel", "cube",
-                new OMOFormat.GeometryData(1, 1, 1, new OMOFormat.Position(0, 0, 0)),
-                "texture.omt");
-        // One triangle so buildGeometry's mesh guard passes.
-        ParsedMeshData mesh = new ParsedMeshData(
-                new float[]{0, 0, 0, 1, 0, 0, 0, 1, 0},
-                new float[]{0, 0, 1, 0, 0, 1},
-                new int[]{0, 1, 2},
-                new int[]{0},
-                "FLAT");
-        return new OMOReader.ReadResult(document, mesh, List.of(), List.of(), null,
-                List.of(), sockets);
-    }
+    private static final String TRIANGLE =
+            "\"mesh\": {\"vertices\": [0,0,0, 1,0,0, 0,1,0], \"indices\": [0,1,2], \"triangleToFaceId\": [0]}";
 
     @Test
-    void attachmentPointsAreThreadedIntoGeometry() throws IOException {
-        EntityGeometry geometry = EntityModelLoader.buildGeometry(readResult(List.of(
-                new OMOFormat.AttachmentPointEntry("a1", "face", "p-head", "head",
-                        0f, 1.5f, 0.25f, 0f, 180f, 0f, 0.5f, 0.5f, 0.5f),
-                new OMOFormat.AttachmentPointEntry("a2", "root_socket", null, null,
-                        1f, 2f, 3f, 0f, 0f, 0f))));
-
+    void attachmentPointsAreThreadedIntoGeometry() {
+        EntityGeometry geometry = ModelInCode.load(TRIANGLE + """
+                , "attachmentPoints": [
+                    {"id": "a1", "name": "face", "parentPartId": "p-head", "parentPartName": "head", "posY": 1.5, "posZ": 0.25,
+                     "rotY": 180, "scaleX": 0.5, "scaleY": 0.5, "scaleZ": 0.5},
+                    {"id": "a2", "name": "root_socket", "parentPartId": null, "parentPartName": null, "posX": 1, "posY": 2, "posZ": 3}]
+                """);
         assertEquals(2, geometry.attachmentPoints().size());
 
         EntityAttachmentPoint face = geometry.attachmentPoints().get(0);
@@ -143,29 +126,22 @@ class SbeEntityLoaderAttachmentTest {
         assertNull(root.parentPartId());
         assertTrue(root.isModelRoot());
         assertEquals(3f, root.localPos().z);
-        assertEquals(1f, root.localScale().y); // pre-scale constructor defaults to unit scale
-    }
-
-    @Test
-    void noAttachmentPointsYieldsEmptyList() throws IOException {
-        EntityGeometry geometry = EntityModelLoader.buildGeometry(readResult(List.of()));
-        assertTrue(geometry.attachmentPoints().isEmpty());
+        assertEquals(1f, root.localScale().y);
+        assertTrue(ModelInCode.load(TRIANGLE).attachmentPoints().isEmpty());
     }
 
     @Test
     void orphanedMaterialImagesAreNotDecodedButReferencedImagesStillAre() throws IOException {
-        OMOReader.ReadResult base = readResult(List.of());
         // A retired editor material must not be decoded at all, even if its
         // bytes are no longer a valid image. The same bytes on a drawn face
         // must still report an asset error rather than silently disappearing.
-        var retired = new ParsedMaterialData(7, "retired", "material_7.png",
-                new byte[]{1, 2, 3}, "OPAQUE", false, -1);
-        var unused = new OMOReader.ReadResult(base.document(), base.meshData(), List.of(),
-                List.of(retired), null, List.of(), List.of());
-        assertTrue(EntityModelLoader.buildGeometry(unused).materials().isEmpty());
-        var referenced = new OMOReader.ReadResult(base.document(), base.meshData(),
-                List.of(new ParsedFaceMapping(0, 7, 0, 0, 1, 1, 0)),
-                List.of(retired), null, List.of(), List.of());
-        assertThrows(IOException.class, () -> EntityModelLoader.buildGeometry(referenced));
+        String looks = """
+                , "faceTextures": {"mappings": [%s], "materials": [{"materialId": 7, "name": "retired", "textureFile": "material_7.png"}]}
+                """;
+        byte[] unused = ModelInCode.omo(TRIANGLE + looks.formatted(""), "material_7.png", new byte[]{1, 2, 3});
+        assertTrue(EntityModelLoader.geometry(unused).materials().isEmpty());
+        byte[] referenced = ModelInCode.omo(TRIANGLE + looks.formatted("{\"faceId\": 0, \"materialId\": 7}"),
+                "material_7.png", new byte[]{1, 2, 3});
+        assertThrows(IOException.class, () -> EntityModelLoader.geometry(referenced));
     }
 }

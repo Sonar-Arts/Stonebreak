@@ -11,7 +11,7 @@ import java.util.Map;
 /**
  * Registry of SBE-driven entity assets, indexed by SBE {@code objectId}.
  *
- * <p>Mirrors {@code SBOBlockRegistry}: drop a {@code .sbe} file into the
+ * <p>Drop a {@code .sbe} file into the
  * {@code sbe/Mobs/} resource folder and {@link #scanAndLoad()} discovers,
  * decodes (via {@link GameAssets}) and registers it under the object id
  * declared in its manifest — no per-entity loader class required.

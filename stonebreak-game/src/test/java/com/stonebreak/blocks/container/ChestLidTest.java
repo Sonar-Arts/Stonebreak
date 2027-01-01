@@ -35,7 +35,7 @@ class ChestLidTest {
 
     @Test
     void localPredictionFlagsOnlyItsChest() {
-        ChestRegistry chests = new ChestRegistry();
+        ChestRegistry chests = new Containers(null, null).chests();
         BlockPos pos = new BlockPos(3, 64, -7);
         chests.setLidOpen(pos, true);
         assertTrue(chests.isLidOpen(pos));

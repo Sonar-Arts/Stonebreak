@@ -97,9 +97,8 @@ public final class StampVariants {
     /** The state names an SBO declares (empty for none / no registry entry). */
     private static List<String> sboStateNames(BlockType type) {
         return BlockRegistry.getInstance().getById(type.getId())
-                .map(e -> e.sboData() != null && e.sboData().manifest() != null
-                        && e.sboData().manifest().states() != null
-                        ? e.sboData().manifest().states().stream().map(s -> s.name()).toList()
+                .map(e -> e.sboData() != null
+                        ? e.sboData().states().stream().map(s -> s.name()).toList()
                         : List.<String>of())
                 .orElse(List.of());
     }

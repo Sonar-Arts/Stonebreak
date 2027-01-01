@@ -4,20 +4,14 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.registry.BlockRegistry;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.stonebreak.format.Descriptions;
 import com.stonebreak.format.sbe.SBEFormat;
-import com.stonebreak.format.sbe.SBEParser;
-import com.stonebreak.format.sbe.SBESerializer;
 import com.stonebreak.format.sbo.SBOFormat;
-import com.stonebreak.format.sbo.SBOParser;
-import com.stonebreak.format.sbo.SBOSerializer;
-import com.stonebreak.format.sbt.SBTCodec;
 import com.stonebreak.format.sbt.SBTFormat;
-import com.stonebreak.format.sbt.SBTSerializer;
 import com.stonebreak.gameplay.SboGameplay;
 import com.stonebreak.gameplay.SboGameplayCodec;
-import com.stonebreak.mobs.sbe.SbeEntityKind;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -43,16 +37,13 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * What {@code META-INF/openmason/plugin.json} says about SBO, SBE and SBT files (OpenMason #211) against the game: the serializers and
- * codecs that read and write these files, its constants, and the files it ships.
+ * What {@code META-INF/openmason/plugin.json} says about SBO, SBE and SBT files (OpenMason #211) against the game: the
+ * descriptions it reads these files by, its constants, and the files it ships.
  */
 class StonebreakAssetManifestTest {
 
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final String GAMEPLAY = "/extensions/" + SboGameplayCodec.KEY;
-
-    @TempDir
-    Path tmp;
+    private static final String GAMEPLAY = SBOFormat.GAME_DATA;
 
     private static String text(String name) throws IOException {
         try (InputStream in = StonebreakAssetManifestTest.class.getResourceAsStream("/META-INF/openmason/" + name)) {
@@ -90,25 +81,24 @@ class StonebreakAssetManifestTest {
 
     // ── containers ───────────────────────────────────────────────────────────
 
-    /**
-     * {@code written} has the described fields in their order: all but those that may be left out, nothing else, and in each that always says
-     * the same just that. {@code seen}: the names of the fields that were there.
-     */
-    private static void assertFields(JsonNode fields, JsonNode written, Set<String> seen, String what) {
-        List<String> wanted = new ArrayList<>();
-        for (var f : fields.properties()) {
-            boolean optional = f.getValue().asText().startsWith("$") && f.getValue().asText().endsWith("?");
-            if (!optional || written.has(f.getKey())) wanted.add(f.getKey());
+    /** The game reads its files by the same descriptions; what it leaves out is the editor's: windows, menus and folders. */
+    @Test
+    void theContainersAreTheGames() throws IOException {
+        Set<String> editors = Set.of("fileType", "noun", "needModel", "textureType", "folderBy", "openIn", "fileName", "example", "idList", "tabs",
+                "menu", "textureMenu");
+        Map<String, Class<?>> games = Map.of("sbo", SBOFormat.class, "sbe", SBEFormat.class, "sbt", SBTFormat.class);
+        assertEquals(games.size(), contributes("assetContainers").size());
+        for (var game : games.entrySet()) {
+            var described = (ObjectNode) container(game.getKey());
+            described.remove(editors);
+            JsonNode read = JSON.readTree(Descriptions.text(game.getValue(), game.getKey() + ".json"));
+            // As text: the order of the fields counts.
+            for (var field : described.properties()) assertEquals(field.getValue().toString(), read.path(field.getKey()).toString(), game.getKey() + " " + field.getKey());
+            assertEquals(names(described), names(read));
         }
-        List<String> names = new ArrayList<>();
-        written.fieldNames().forEachRemaining(names::add);
-        names.remove("extensions");
-        assertEquals(wanted, names, what);
-        for (var f : fields.properties()) {
-            JsonNode said = f.getValue();
-            if (said.isTextual() && !said.asText().startsWith("$")) assertEquals(said, written.get(f.getKey()), what + " " + f.getKey());
-            if (written.hasNonNull(f.getKey())) seen.add(f.getKey());
-        }
+        JsonNode keep = container("sbo").at("/fields/rendering/keep");
+        assertEquals("OPAQUE false", keep.path("renderLayer").asText() + " " + keep.path("transparent").asBoolean(), "what a file that says nothing is to the game");
+        assertEquals("other", container("sbe").at("/fields/entityType/keep").asText());
     }
 
     private static Set<String> names(JsonNode fields) {
@@ -117,101 +107,27 @@ class StonebreakAssetManifestTest {
         return out;
     }
 
-    @Test
-    void anSboHasTheFieldsTheSerializerWrites() throws IOException {
-        JsonNode sbo = container("sbo");
-        Set<String> seen = new TreeSet<>(), seenOfState = new TreeSet<>();
-        // A sprite with states, a door whose states have clips, sand with sounds and FX.
-        for (String file : List.of("sbo/items/SB_Wooden_Bucket.sbo", "sbo/blocks/SB_Oak_Door.sbo", "sbo/blocks/SB_Sand.sbo")) {
-            SBOParser.RawParse raw = new SBOParser().parseRaw(shipped(file));
-            Path out = tmp.resolve("x.sbo");
-            // With the game data where the tools put it: some files still have it in fields of their own.
-            assertTrue(new SBOSerializer().exportFromDocument(SboGameplay.of(raw.manifest()).applyTo(raw.manifest()), raw.defaultBytes(),
-                    raw.stateBytes(), raw.stateClipBytes(), raw.soundBytes(), raw.meshBytes(), raw.stateMeshBytes(), out.toString()), file);
-            JsonNode written = manifest(out);
-            assertFields(sbo.path("fields"), written, seen, file);
-            for (JsonNode state : written.path("states")) {
-                assertFields(sbo.at("/states/fields"), state, seenOfState, file + " state");
-                String folder = sbo.at("/states/folder").asText() + state.path("name").asText() + "/";
-                assertEquals(folder + sbo.at(state.path("model").asBoolean() ? "/states/model" : "/states/texture").asText(), state.path("file").asText());
-                if (state.hasNonNull("animation")) assertEquals(folder + sbo.at("/states/clip").asText(), state.at("/animation/file").asText());
-            }
-            if (written.hasNonNull("omoFile")) assertEquals(sbo.path("model"), written.path("omoFile"));
-            if (written.hasNonNull("textureFile")) assertEquals(sbo.path("texture"), written.path("textureFile"));
-            if (written.hasNonNull("meshFile")) assertEquals(sbo.path("mesh"), written.path("meshFile"));
-        }
-        assertEquals(names(sbo.path("fields")), seen, "every field was in one of the files");
-        assertEquals(names(sbo.at("/states/fields")), seenOfState);
-        assertEquals(SBOFormat.FORMAT_VERSION, sbo.at("/fields/version").asText());
-        assertEquals(JSON.readTree("{\"renderLayer\":\"" + SBOFormat.Rendering.DEFAULT.renderLayer() + "\",\"transparent\":"
-                + SBOFormat.Rendering.DEFAULT.transparent() + "}"), sbo.at("/fields/rendering/keep"));
-    }
-
-    @Test
-    void anSbeHasTheFieldsTheSerializerWrites() throws IOException {
-        JsonNode sbe = container("sbe");
-        Set<String> seen = new TreeSet<>(), ofState = new TreeSet<>(), ofVariant = new TreeSet<>();
-        for (String file : List.of("sbe/Mobs/SB_Dire_Vulture_Chick.sbe", "sbe/Mobs/SB_Goblin.sbe", "sbe/Mobs/SB_Sheep.sbe")) {
-            SBEParser.RawParse raw = new SBEParser().parseRaw(shipped(file));
-            Path out = tmp.resolve("x.sbe");
-            assertTrue(new SBESerializer().exportFromDocument(raw.manifest(), raw.omoBytes(), raw.stateAssetBytes(), out.toString()), file);
-            JsonNode written = manifest(out);
-            assertFields(sbe.path("fields"), written, seen, file);
-            for (JsonNode state : written.path("states")) assertFields(sbe.at("/states/fields"), state, ofState, file + " state");
-            for (JsonNode variant : written.path("variants")) assertFields(sbe.at("/variants/fields"), variant, ofVariant, file + " variant");
-            if (written.hasNonNull("character")) assertEquals(sbe.path("character").asText(), written.at("/character/file").asText());
-        }
-        seen.add("fx"); // only the player, which is large, has some: SBESerializer writes it where the SBO's does
-        assertEquals(names(sbe.path("fields")), seen, "every field was in one of the files");
-        assertEquals(names(sbe.at("/states/fields")), ofState);
-        assertEquals(names(sbe.at("/variants/fields")), ofVariant);
-        assertEquals(SBEFormat.FORMAT_VERSION, sbe.at("/fields/version").asText());
-        assertEquals(SbeEntityKind.OTHER.id(), sbe.at("/fields/entityType/keep").asText());
-    }
-
-    @Test
-    void anSbtHasTheFieldsTheSerializerWrites() throws IOException {
-        JsonNode sbt = container("sbt");
-        Path omt = tmp.resolve("x.omt"), out = tmp.resolve("x.sbt");
-        Files.write(omt, new SBTCodec().unwrapOmt(Files.readAllBytes(shipped("ui/recipeScreen/Elm_UI.sbt"))));
-        SBTFormat.ExportParameters params = new SBTFormat.ExportParameters();
-        params.setTextureId("a:b");
-        params.setTextureName("B");
-        params.setTexturePack("default");
-        params.setAuthor("somebody");
-        params.setDescription("what it is");
-        params.setTextureType(SBTFormat.TextureType.BLOCK);
-        assertTrue(new SBTSerializer().export(params, omt, out.toString()));
-        Set<String> seen = new TreeSet<>();
-        assertFields(sbt.path("fields"), manifest(out), seen, "sbt");
-        assertEquals(names(sbt.path("fields")), seen);
-        assertEquals(sbt.path("texture").asText(), manifest(out).path("omtFile").asText());
-        assertEquals(SBTFormat.FORMAT_VERSION, sbt.at("/fields/version").asText());
+    /** What an SBE can say it is, and how the editor calls it. The game reads it for nothing. */
+    private static final java.util.SequencedMap<String, String> ENTITY_TYPES = new java.util.LinkedHashMap<>();
+    static {
+        ENTITY_TYPES.put("mob", "Mob");
+        ENTITY_TYPES.put("npc", "NPC");
+        ENTITY_TYPES.put("projectile", "Projectile");
+        ENTITY_TYPES.put("vehicle", "Vehicle");
+        ENTITY_TYPES.put("other", "Other");
     }
 
     @Test
     void theTypesAreTheGames() throws IOException {
-        JsonNode sbo = container("sbo");
-        assertEquals(Arrays.stream(SBOFormat.ObjectType.values()).map(SBOFormat.ObjectType::getId).toList(), List.copyOf(names(sbo.path("types"), true)));
-        assertEquals(List.of(SBOFormat.ObjectType.BLOCK.getId(), SBOFormat.ObjectType.ENTITY.getId()), strings(sbo.path("needModel")));
-        // Sprite items are SBOs by now: there is no .sbt of that type any more.
-        assertEquals(Arrays.stream(SBTFormat.TextureType.values()).filter(t -> t != SBTFormat.TextureType.ITEM).map(SBTFormat.TextureType::getId).toList(),
-                List.copyOf(names(container("sbt").path("types"), true)));
-
+        assertTrue(names(container("sbo").path("types")).contains(SBOFormat.ITEM));
         for (JsonNode s : contributes("assetSections")) {
             if (!s.path("id").asText().equals("stonebreak.sbe.entity-type")) continue;
-            assertEquals(Arrays.stream(SbeEntityKind.values()).map(SbeEntityKind::id).toList(), strings(s.at("/schema/enum")));
+            assertEquals(List.copyOf(ENTITY_TYPES.keySet()), strings(s.at("/schema/enum")));
         }
         Matcher m = Pattern.compile("local ENTITIES = (.*)").matcher(text("forms/properties.lua"));
         assertTrue(m.find());
-        assertEquals(Arrays.stream(SbeEntityKind.values()).map(k -> "{ \"" + k.id() + "\", \"" + k.label() + "\" }").toList().toString()
+        assertEquals(ENTITY_TYPES.entrySet().stream().map(k -> "{ \"" + k.getKey() + "\", \"" + k.getValue() + "\" }").toList().toString()
                 .replace("[", "{ ").replace("]", " }"), m.group(1));
-    }
-
-    private static List<String> names(JsonNode fields, boolean inOrder) {
-        List<String> out = new ArrayList<>();
-        fields.fieldNames().forEachRemaining(out::add);
-        return out;
     }
 
     /** Where the dialogs begin, and what is gathered in the extension. */
@@ -226,12 +142,18 @@ class StonebreakAssetManifestTest {
             if (type.path("id").asText().equals("sbe")) assertEquals(type.at("/save/name").asText(), sbe.path("fileName").asText());
         }
         assertEquals(GAMEPLAY, sbo.at("/gather/into").asText());
-        List<String> gathered = strings(sbo.at("/gather/fields"));
-        assertEquals(new TreeSet<>(SboGameplayCodec.LEGACY_FIELDS), new TreeSet<>(gathered));
-        assertEquals(names(SboGameplayCodec.INSTANCE.encode(SboGameplayCodec.INSTANCE.decode(JSON.readTree(EVERYTHING))), true), gathered, "in the order they are written");
+        assertEquals(new TreeSet<>(strings(sbo.at("/gather/fields"))), names(JSON.readTree(EVERYTHING)));
+        SboGameplay read = SboGameplayCodec.decode(EVERYTHING);
+        for (var section : SboGameplay.class.getRecordComponents()) {
+            try {
+                assertNotNull(section.getAccessor().invoke(read), section.getName());
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+        }
     }
 
-    /** One of each section, with every field the codec writes. */
+    /** One of each section, with every field the codec reads. */
     private static final String EVERYTHING = """
             {"gameProperties": {"numericId": 1, "category": "BLOCKS", "material": "stone", "requiredTier": 1, "facing": true},
              "recipes": {"assembly": [{"ingredients": [{"item": "a"}], "alwaysSucceeds": true}]},
@@ -246,7 +168,7 @@ class StonebreakAssetManifestTest {
 
     // ── sections ─────────────────────────────────────────────────────────────
 
-    /** Whatever the codec writes has a section that shows it; the form of the properties has those that are not among them, too. */
+    /** Whatever the codec reads has a section that shows it; the form of the properties has those that are not among them, too. */
     @Test
     void everyFieldOfTheGameDataHasASection() throws IOException {
         Set<String> shown = new TreeSet<>(Set.of("fuel", "dictionaries", "connectTags"));
@@ -258,7 +180,7 @@ class StonebreakAssetManifestTest {
                 if (p.startsWith(GAMEPLAY + "/")) shown.add(p.substring(GAMEPLAY.length() + 1));
             }
         }
-        assertEquals(new TreeSet<>(SboGameplayCodec.LEGACY_FIELDS), shown);
+        assertEquals(new TreeSet<>(strings(container("sbo").at("/gather/fields"))), shown);
     }
 
     @Test
@@ -285,7 +207,6 @@ class StonebreakAssetManifestTest {
         JsonNode folders = contributes("gameTargets").get(0).path("folders");
         // Blocks without an SBO (air, water) are in the code alone; without them the editor would give away their numbers.
         BlockRegistry registry = BlockRegistry.getInstance();
-        registry.ensureLoaded();
         List<String> builtIn = Arrays.stream(BlockType.values()).filter(b -> registry.getById(b.getId()).isEmpty())
                 .sorted(Comparator.comparingInt(BlockType::getId))
                 .map(b -> b.getId() + " builtin:" + b.name().toLowerCase(Locale.ROOT) + " " + b.getName() + " (engine sentinel)").toList();
@@ -371,10 +292,9 @@ class StonebreakAssetManifestTest {
     }
 
     @Test
-    void theSchemasDescribeWhatTheCodecWrites() throws IOException {
-        JsonNode written = SboGameplayCodec.INSTANCE.encode(SboGameplayCodec.INSTANCE.decode(JSON.readTree(EVERYTHING)));
+    void theSchemasDescribeWhatTheCodecReads() throws IOException {
         var manifest = JSON.createObjectNode();
-        manifest.putObject("extensions").set(SboGameplayCodec.KEY, JSON.readTree(JSON.writeValueAsString(written)));
+        manifest.putObject("extensions").set("stonebreak:gameplay", JSON.readTree(EVERYTHING));
         assertEquals(List.of(), problems(Map.of("everything.sbo", manifest)));
         assertFalse(problems(Map.of("wrong.sbo", JSON.readTree("{\"tool\": {\"toolClass\": 3, \"speed\": 1}}"))).isEmpty());
     }

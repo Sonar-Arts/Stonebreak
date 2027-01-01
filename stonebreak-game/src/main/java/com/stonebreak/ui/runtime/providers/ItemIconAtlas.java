@@ -16,7 +16,7 @@ import java.util.Map;
 /**
  * 3D item icons — blocks, and items drawn as a model ({@link ItemModels}, the dinghy) — rendered
  * once per (item, device-pixel size) into offscreen pages, so documents
- * can show them through {@link com.openmason.engine.ui.rendering.GlTextureImages} inside their
+ * can show them through {@link com.openmason.engine.ui.paint.Canvas#drawTexture} inside their
  * own paint order (Hard visual #2 of the migration ledger). A page is the engine's
  * {@link ThumbnailTarget}; block icons are drawn by {@link BlockIconPainter#GAME}.
  *

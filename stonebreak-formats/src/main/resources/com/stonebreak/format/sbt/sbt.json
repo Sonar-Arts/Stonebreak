@@ -1,0 +1,18 @@
+{
+  "name": "SBT",
+  "texture": "texture.omt",
+  "fields": {
+    "version": "1.0",
+    "textureId": "$id",
+    "textureName": "$name",
+    "textureType": "$type",
+    "texturePack": "$pack",
+    "checksum": "$checksum",
+    "checksumAlgorithm": "SHA-256",
+    "author": "$author",
+    "description": "$description",
+    "createdAt": "$created",
+    "omtFile": "$texture"
+  },
+  "types": {"block": "Block", "entity": "Entity", "ui": "UI", "other": "Other"}
+}

@@ -1,9 +1,10 @@
 package com.stonebreak.items.weapon;
 
+import com.stonebreak.abi.ItemsAbi;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.assets.GameContent;
 import com.stonebreak.items.Item;
-import com.stonebreak.items.ItemType;
 
-import java.util.Locale;
 
 /**
  * Tooltip text for an item: its name, plus the weapon group, damage type and damage dice
@@ -15,15 +16,8 @@ public final class WeaponTooltip {
     }
 
     public static String text(Item item) {
-        String name = item.getName();
-        if (!(item instanceof ItemType type)) {
-            return name;
+        try (Scratch s = Scratch.open()) {
+            return s.text((out, cap) -> ItemsAbi.sbg_item_tooltip(GameContent.handle(), item.getId(), out, cap));
         }
-        WeaponStats w = WeaponRules.statsFor(type);
-        if (w == WeaponStats.UNARMED) {
-            return name;
-        }
-        return String.format(Locale.ROOT, "%s (%s, %s, %s)", name, w.group().getDisplayName(),
-                w.damageType().getDisplayName(), w.dice());
     }
 }

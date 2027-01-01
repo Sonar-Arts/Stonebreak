@@ -1,5 +1,6 @@
 package com.stonebreak.network.server;
 
+import com.stonebreak.util.SimClock;
 import com.openmason.engine.net.NetAddress;
 import com.openmason.engine.net.NetworkServer;
 import com.openmason.engine.net.Packet;
@@ -208,8 +209,8 @@ public final class IntegratedServer {
         // And for water flow-level mutations → BlockMetaS2C (KIND_WATER_LEVEL), so clients
         // render live flow heights instead of full-height columns.
         level.world().serverSinks().setWaterSink(blockHandler::onServerWaterChange);
-        // State strings the simulation writes with a block it builds (a camp's spiked wall leans)
-        // → BlockStateS2C, queued behind the block batches like a placement echo.
+        // State strings the simulation writes: with a block it builds (a camp's spiked wall leans), when a bush or wheat reaches its next
+        // stage, when tilled dirt gets wet or dries → BlockStateS2C, queued behind the block batches like a placement echo.
         level.world().serverSinks().setStateSink(blockHandler::queueStateEcho);
         // Sounds the simulation makes (a mob's hurt/death voice) → SoundEventS2C to the players
         // near it (issue #344); the tick thread never plays into the host client's mixer (#340).
@@ -227,23 +228,6 @@ public final class IntegratedServer {
         if (level.world().getFurnaceRegistry() != null) {
             level.world().getFurnaceRegistry().setStateChangeListener((pos, state) ->
                 blockHandler.queueStateEcho(pos.x(), pos.y(), pos.z()));
-        }
-        // Blueberry bush stage changes (growth, ripening, picking) → BlockStateS2C, queued behind
-        // the block batches for the same reason as the furnace: a placed bush writes its first
-        // stage in the tick its block change goes out. Timer-only rewrites never fire this.
-        if (level.world().getBlueberryBushGrowth() != null) {
-            level.world().getBlueberryBushGrowth().setStageListener((x, y, z) ->
-                blockHandler.queueStateEcho(Math.toIntExact(x), Math.toIntExact(y), Math.toIntExact(z)));
-        }
-        // Wheat growing a stage, the same way.
-        if (level.world().getWheatGrowth() != null) {
-            level.world().getWheatGrowth().setStageListener((x, y, z) ->
-                blockHandler.queueStateEcho(Math.toIntExact(x), Math.toIntExact(y), Math.toIntExact(z)));
-        }
-        // Tilled dirt getting wet or drying out, too.
-        if (level.world().getSoilHydration() != null) {
-            level.world().getSoilHydration().setStateListener((x, y, z) ->
-                blockHandler.queueStateEcho(Math.toIntExact(x), Math.toIntExact(y), Math.toIntExact(z)));
         }
         // Campfire contents and camp data → BlockStateS2C, same dedup-at-source rule.
         level.world().getCampfireRegistry().setStateChangeListener((pos, state) ->
@@ -263,7 +247,7 @@ public final class IntegratedServer {
         chunkHandler.bind(level.world()); // cube streaming follows the world's stream events
         playerHandler.onSessionStart();
         entityHandler.onSessionStart(ctx);
-        step.reset(System.nanoTime());
+        step.reset(SimClock.nanoTime());
     }
 
     public ServerWorldContext worldContext() {
@@ -397,13 +381,13 @@ public final class IntegratedServer {
             for (ServerPlayer sp : ctx.players()) {
                 sp.flushInventoryResync();
             }
-            step.reset(System.nanoTime()); // resume without a catch-up burst
+            step.reset(SimClock.nanoTime()); // resume without a catch-up burst
             return;
         }
         wasPausedByHost = false;
         // The command-only local arena suspends the saved singleplayer world, including replication.
         if (com.stonebreak.battletest.BattleTestSession.isActive()) {
-            step.reset(System.nanoTime());
+            step.reset(SimClock.nanoTime());
             return;
         }
         networkServer.drain(this::dispatch, MAX_INBOUND_PER_DRAIN);
@@ -413,7 +397,7 @@ public final class IntegratedServer {
             sp.flushInventoryResync();
         }
 
-        long now = System.nanoTime();
+        long now = SimClock.nanoTime();
         long skipped = step.advance(now);
         if (skipped > 0 && now - lastOverloadWarnNs > OVERLOAD_WARN_INTERVAL_NS) {
             lastOverloadWarnNs = now;
@@ -456,7 +440,7 @@ public final class IntegratedServer {
         runTickStep("decoys", () -> illusionHandler.tick(ctx, TICK_PERIOD_NS / 1_000_000_000f));
         runTickStep("chunks", () -> chunkHandler.tick(ctx));
         runTickStep("held items", () -> playerHandler.broadcastHeldItemChanges(ctx));
-        runTickStep("health", () -> healthHandler.tick(ctx, TICK_PERIOD_NS / 1_000_000_000f, System.nanoTime()));
+        runTickStep("health", () -> healthHandler.tick(ctx, TICK_PERIOD_NS / 1_000_000_000f, SimClock.nanoTime()));
         runTickStep("sleep", this::tickSleep);
         if (++goblinWatchCounter >= GOBLIN_WATCH_TICKS) {
             goblinWatchCounter = 0;
@@ -468,7 +452,7 @@ public final class IntegratedServer {
         // (debugger, world-gen hitch on the game thread) must not tear down SP/host.
         if (++keepaliveCounter >= keepaliveIntervalTicks) {
             keepaliveCounter = 0;
-            long now = System.nanoTime();
+            long now = SimClock.nanoTime();
             TimeSyncS2C timeSync = currentTimeSync();
             com.stonebreak.network.packet.world.WeatherSyncS2C weatherSync = currentWeatherSync();
             for (ServerPlayer sp : ctx.players()) {
@@ -531,7 +515,7 @@ public final class IntegratedServer {
             if (level != null) {
                 level.promoteFromPreview(weatherSeconds);
             }
-            step.reset(System.nanoTime()); // no catch-up burst for the time spent in the menu
+            step.reset(SimClock.nanoTime()); // no catch-up burst for the time spent in the menu
         });
     }
 
@@ -772,7 +756,7 @@ public final class IntegratedServer {
     private void dispatch(NetworkServer.Event e) {
         switch (e.kind()) {
             case CONNECT -> handleConnect(e.connection());
-            case PACKET -> handlePacket(e.connection(), e.packet(), e.receivedNanos());
+            case PACKET -> handlePacket(e.connection(), e.packet(), SimClock.at(e.receivedNanos()));
             case DISCONNECT -> handleDisconnect(e.connection());
         }
     }
@@ -876,7 +860,7 @@ public final class IntegratedServer {
                 sp.setViewDistanceChunks(vd.chunks());
                 sp.setVerticalViewBlocks(vd.verticalBlocks());
             }
-            case KeepAliveC2S ka -> sp.answerKeepalive(ka.nonce(), System.nanoTime());
+            case KeepAliveC2S ka -> sp.answerKeepalive(ka.nonce(), SimClock.nanoTime());
             case DropItemC2S di -> playerHandler.handleDropItem(sp, di, ctx);
             case com.stonebreak.network.packet.player.PlayerLifeC2S pl ->
                 healthHandler.handleLife(sp, pl, ctx, receivedNs);

@@ -71,10 +71,10 @@ class SnowLayerManagerTest {
     }
 
     @Test
-    void listenerFiresOnRealChangesOnly() {
+    void theServerHearsOfRealChangesOnly() {
         snowAt(1, 70, 1);
         List<Integer> fired = new ArrayList<>();
-        snow.setMutationListener((x, y, z, layers) -> fired.add(layers));
+        world.serverSinks().setSnowSink((x, y, z, layers) -> fired.add(layers));
         snow.setSnowLayers(1, 70, 1, 3);
         snow.setSnowLayers(1, 70, 1, 3);
         snow.putRaw(1, 70, 1, 5);

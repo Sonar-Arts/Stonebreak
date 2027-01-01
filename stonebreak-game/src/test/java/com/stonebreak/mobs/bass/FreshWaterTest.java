@@ -1,9 +1,12 @@
 package com.stonebreak.mobs.bass;
 
+import com.stonebreak.abi.GenerationAbi;
 import com.stonebreak.world.World;
 import com.stonebreak.world.generation.NativeTerrain;
 import com.stonebreak.world.generation.biomes.BiomeType;
 import com.stonebreak.world.operations.WorldConfiguration;
+import com.stonebreak.world.spawn.SpawnLocator;
+import org.joml.Vector3d;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -20,6 +23,10 @@ class FreshWaterTest {
 
     private static final int BED = 60;
 
+    private Vector3d spotIn(long x, long z) {
+        return SpawnLocator.spot(world, (land, out) -> GenerationAbi.sbg_fresh_water_spot(land, x, z, out));
+    }
+
     private final World world = mock(World.class);
     private final NativeTerrain terrain = mock(NativeTerrain.class);
     /** The water is a channel along x: this wide, this deep. */
@@ -32,7 +39,7 @@ class FreshWaterTest {
     @BeforeEach
     void aRiver() {
         when(world.terrain()).thenReturn(terrain);
-        when(world.isColumnReadyAt(anyLong(), anyLong())).thenReturn(true);
+        when(world.isColumnReady(anyLong(), anyLong())).thenReturn(true);
         when(world.surfaceY(anyLong(), anyLong())).thenReturn((long) BED);
         when(world.getGeneratedWaterLevelAt(anyLong(), anyLong())).thenAnswer(call -> generated);
         when(world.isWaterSourceAt(anyLong(), anyLong(), anyLong())).thenAnswer(call -> {
@@ -46,38 +53,38 @@ class FreshWaterTest {
 
     @Test
     void aRiverHasThem() {
-        assertNotNull(FreshWater.spotIn(world, 0, 0));
-        assertEquals(BED + 1.5, FreshWater.spotIn(world, 0, 0).y);
-        assertNull(FreshWater.spotIn(world, 0, 3), "its bank does not");
+        assertNotNull(spotIn(0, 0));
+        assertEquals(BED + 1.5, spotIn(0, 0).y);
+        assertNull(spotIn(0, 3), "its bank does not");
     }
 
     @Test
     void theSeaDoesNot() {
         biome = BiomeType.OCEAN;
-        assertNull(FreshWater.spotIn(world, 0, 0));
+        assertNull(spotIn(0, 0));
         biome = BiomeType.ICE_FIELDS;
-        assertNull(FreshWater.spotIn(world, 0, 0));
+        assertNull(spotIn(0, 0));
     }
 
     @Test
     void aRiverMouthDoesNot() {
         seaFrom = 10;
-        assertNull(FreshWater.spotIn(world, 0, 0));
-        assertNotNull(FreshWater.spotIn(world, -10, 0));
+        assertNull(spotIn(0, 0));
+        assertNotNull(spotIn(-10, 0));
     }
 
     @Test
     void waterAPlayerPouredDoesNot() {
         generated = WorldConfiguration.NO_WATER;
-        assertNull(FreshWater.spotIn(world, 0, 0));
+        assertNull(spotIn(0, 0));
     }
 
     @Test
     void shallowsAndDitchesDoNot() {
         depth = 1;
-        assertNull(FreshWater.spotIn(world, 0, 0));
+        assertNull(spotIn(0, 0));
         depth = 3;
         width = 1;
-        assertNull(FreshWater.spotIn(world, 0, 0));
+        assertNull(spotIn(0, 0));
     }
 }

@@ -1,26 +1,18 @@
 package com.stonebreak.ui.focusBattle;
 
-import com.openmason.engine.format.omui.OmuiArchive;
-import com.openmason.engine.format.omui.UiAnimationClip;
-import com.openmason.engine.format.omui.UiAnimationClip.AnimKey;
-import com.openmason.engine.format.omui.UiAnimationClip.AnimTrack;
-import com.openmason.engine.format.omui.UiAnimationClip.LoopMode;
-import com.openmason.engine.format.omui.UiDocument;
-import com.openmason.engine.format.omui.UiEasing;
-import com.openmason.engine.format.omui.UiManifest;
-import com.openmason.engine.format.omui.UiNode;
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.openmason.engine.ui.runtime.UiDocumentInstance;
-import com.openmason.engine.ui.runtime.UiRuntimeContext;
-import com.openmason.engine.ui.runtime.anim.UiAnimator;
 import com.stonebreak.util.easing.EasingFunctions;
 import com.stonebreak.util.easing.EasingType;
 import com.stonebreak.battle.api.BattleEvent;
 import com.stonebreak.battle.api.BattlePhase;
 import com.stonebreak.battle.api.CombatantId;
 import com.stonebreak.battle.api.FakeBattleView;
+import com.stonebreak.ui.fidelity.DocumentParts;
+import com.stonebreak.ui.fidelity.Elements;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -54,53 +46,60 @@ class HudShakeCompositeFixtureTest {
         return (1 - t) * (1 - t);
     }
 
-    private static List<AnimKey> table(double duration, DoubleUnaryOperator f) {
-        List<AnimKey> keys = new ArrayList<>();
+    /** A track of the party window: {@code f} as a dense table of linear keys. */
+    private static UiValue track(String property, double duration, DoubleUnaryOperator f) {
+        List<UiValue> keys = new ArrayList<>();
         int n = (int) Math.round(duration / KEY_STEP);
         for (int i = 0; i <= n; i++) {
             double t = i * KEY_STEP;
-            keys.add(new AnimKey(t, UiValue.of(f.applyAsDouble(t)), UiEasing.LINEAR, null, Map.of()));
+            keys.add(DocumentParts.object("time", UiValue.of(t), "value", UiValue.of(f.applyAsDouble(t)),
+                "easing", UiValue.of("linear")));
         }
-        return keys;
+        return DocumentParts.object("target", UiValue.of("party"), "property", UiValue.of("style:" + property),
+            "keys", new UiValue.Arr(keys));
     }
 
-    private static OmuiArchive hud() {
-        UiNode party = new UiNode("party", "party", "Box", 1, List.of(), Map.of(),
-            Map.of("width", UiValue.of(200), "height", UiValue.of(80)), null, List.of(), null, List.of(), Map.of());
-        UiNode root = UiNode.of("root", "Box", List.of(party));
-        double shake = HudAnimator.SHAKE_SECONDS;
-        UiAnimationClip slide = new UiAnimationClip("slide-out", HudAnimator.CINEMATIC_SLIDE_SECONDS, LoopMode.ONCE,
-            List.of(new AnimTrack("party", "style:translate-y", table(HudAnimator.CINEMATIC_SLIDE_SECONDS,
-                t -> SLIDE_PX * EasingFunctions.apply((float) Math.min(1, t / HudAnimator.CINEMATIC_SLIDE_SECONDS),
-                    EasingType.EaseInOutCubic)), Map.of())), List.of(), Map.of());
-        UiAnimationClip hit = new UiAnimationClip("party-shake", shake, LoopMode.ONCE, List.of(
-            new AnimTrack("party", "style:translate-x",
-                table(shake, t -> t >= shake ? 0 : AMPLITUDE * decay(t) * Math.sin(t * 88.0)), Map.of()),
-            new AnimTrack("party", "style:translate-y",
-                table(shake, t -> t >= shake ? 0 : AMPLITUDE * 0.6 * decay(t) * Math.cos(t * 67.0)), Map.of())),
-            List.of(), Map.of());
-        return OmuiArchive.of(UiManifest.create("t:ui/battle-hud", UiManifest.DocumentKind.SCREEN, "battle-hud"),
-                new UiDocument(root, List.of(), null, null, Map.of()))
-            .withAnimation(slide).withAnimation(hit);
+    private static UiValue clip(String id, double duration, UiValue... tracks) {
+        return DocumentParts.object("id", UiValue.of(id), "duration", UiValue.of(duration), "loop", UiValue.of("once"),
+            "tracks", new UiValue.Arr(List.of(tracks)));
     }
 
-    private static double num(UiDocumentInstance ui, String property) {
-        return ui.find("party").computedStyle().get(property) instanceof UiValue.Num n ? n.value() : 0;
+    private static final UiValue SLIDE_OUT = clip("slide-out", HudAnimator.CINEMATIC_SLIDE_SECONDS,
+        track("translate-y", HudAnimator.CINEMATIC_SLIDE_SECONDS,
+            t -> SLIDE_PX * EasingFunctions.apply((float) Math.min(1, t / HudAnimator.CINEMATIC_SLIDE_SECONDS),
+                EasingType.EaseInOutCubic)));
+
+    private static final UiValue PARTY_SHAKE = clip("party-shake", HudAnimator.SHAKE_SECONDS,
+        track("translate-x", HudAnimator.SHAKE_SECONDS,
+            t -> t >= HudAnimator.SHAKE_SECONDS ? 0 : AMPLITUDE * decay(t) * Math.sin(t * 88.0)),
+        track("translate-y", HudAnimator.SHAKE_SECONDS,
+            t -> t >= HudAnimator.SHAKE_SECONDS ? 0 : AMPLITUDE * 0.6 * decay(t) * Math.cos(t * 67.0)));
+
+    private static UiDocumentInstance hud() throws IOException {
+        UiValue.Obj party = DocumentParts.node("party", "Box", Map.of(),
+            Map.of("width", UiValue.of(200), "height", UiValue.of(80)), List.of());
+        return DocumentParts.instance(DocumentParts.document("t:ui/battle-hud",
+            DocumentParts.node("root", "Box", Map.of(), Map.of(), List.of(party))));
     }
 
-    /** Runs the scenario; {@code composite} is how the shake is played. Returns the worst mismatch in px. */
-    private static double run(UiAnimator.Composite composite) {
+    /** On the battle clock, holding its last value; {@code add}: its values are laid over what is shown. */
+    private static void play(UiDocumentInstance ui, UiValue clip, boolean add) {
+        ui.call("play", UiValue.of(0), clip, UiValue.of(""), DocumentParts.object("clock", UiValue.of(BATTLE), "speed", UiValue.of(1),
+            "fill", UiValue.of("hold"), "restart", UiValue.of(true), "add", UiValue.of(add)), UiValue.of(0));
+    }
+
+    /** Runs the scenario; {@code add} is how the shake is played. Returns the worst mismatch in px. */
+    private static double run(boolean add) throws IOException {
         FakeBattleView view = new FakeBattleView();
         BattleMenuState menu = new BattleMenuState();
         BattleHudAnimState anim = new BattleHudAnimState();
         HudAnimator animator = new HudAnimator(anim);
         animator.reset(view, menu);
 
-        UiDocumentInstance ui = UiDocumentInstance.instantiate(hud(), UiRuntimeContext.basic());
+        UiDocumentInstance ui = hud();
         ui.clocks().set(BATTLE, 0);
-        ui.resolveStyles();
+        ui.call("resolve_styles");
 
-        UiAnimator.PlayOptions onBattle = new UiAnimator.PlayOptions(BATTLE, 1, null, 0, UiAnimator.Fill.HOLD, 0, true);
         double battleTime = 0;
         double worst = 0;
         for (int frame = 0; frame < 40; frame++) {
@@ -108,34 +107,34 @@ class HudShakeCompositeFixtureTest {
             if (frame == 3) {
                 // The intro starts during this step: the slide runs from the previous reading.
                 view.phase = BattlePhase.INTRO;
-                ui.animator().play(null, ui.document().animations().get("slide-out"), onBattle, null);
+                play(ui, SLIDE_OUT, false);
             }
             battleTime += DT;
             ui.clocks().set(BATTLE, battleTime); // C1, set by the host; the UI clock below is irrelevant
             if (frame == 5) {
                 events = List.of(new BattleEvent.DamageDealt(CombatantId.MONK, 30f, BattleEvent.DamageFlavor.NORMAL));
-                ui.animator().play(null, ui.document().animations().get("party-shake"),
-                    onBattle.withComposite(composite), null);
+                play(ui, PARTY_SHAKE, add);
             }
             animator.update(DT, view, menu, events);
-            ui.advanceClock(0.5); // a wildly different frame step must not matter
-            ui.resolveStyles();
+            ui.call("advance", UiValue.of(0.5)); // a wildly different frame step must not matter
+            ui.call("resolve_styles");
 
             double wantX = anim.partyShakeX;
             double wantY = anim.partyShakeY + anim.bottomHudSlideOut * SLIDE_PX;
-            worst = Math.max(worst, Math.abs(num(ui, "translate-x") - wantX));
-            worst = Math.max(worst, Math.abs(num(ui, "translate-y") - wantY));
+            worst = Math.max(worst, Math.abs(Elements.number(ui.find("party"), "translate-x", 0) - wantX));
+            worst = Math.max(worst, Math.abs(Elements.number(ui.find("party"), "translate-y", 0) - wantY));
         }
+        ui.close();
         return worst;
     }
 
     @Test
-    void anAdditiveShakeOverASlideMatchesHudAnimatorFrameForFrame() {
-        assertEquals(0, run(UiAnimator.Composite.ADD), 2e-3, "document = HudAnimator within float noise");
+    void anAdditiveShakeOverASlideMatchesHudAnimatorFrameForFrame() throws IOException {
+        assertEquals(0, run(true), 2e-3, "document = HudAnimator within float noise");
     }
 
     @Test
-    void lastWriterWinsWouldDropTheSlideUnderTheShake() {
-        assertTrue(run(UiAnimator.Composite.REPLACE) > 50, "a replacing shake takes translate-y off the slide");
+    void lastWriterWinsWouldDropTheSlideUnderTheShake() throws IOException {
+        assertTrue(run(false) > 50, "a replacing shake takes translate-y off the slide");
     }
 }

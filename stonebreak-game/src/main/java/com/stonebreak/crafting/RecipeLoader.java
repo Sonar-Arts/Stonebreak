@@ -33,9 +33,7 @@ public final class RecipeLoader {
     /**
      * Iterate the block and item registries, harvest recipes, and register them.
      *
-     * <p>Both registries are expected to be populated before this is called
-     * (they are: {@code BlockType} and {@code ItemType} static initializers
-     * trigger their own {@code scanAndLoad}).
+     * <p>Both registries fill themselves with their first use.
      *
      * @return number of recipes registered
      */
@@ -63,7 +61,7 @@ public final class RecipeLoader {
                                 SBOParseResult sbo,
                                 ItemDictionary dictionary,
                                 CraftingManager craftingManager) {
-        if (sbo == null || !SboGameplay.of(sbo.manifest()).hasRecipes()) {
+        if (sbo == null || !SboGameplay.of(sbo).hasRecipes()) {
             return 0;
         }
 
@@ -74,7 +72,7 @@ public final class RecipeLoader {
         }
 
         int count = 0;
-        List<SboGameplay.AssemblyRecipe> declared = SboGameplay.of(sbo.manifest()).recipes().assembly();
+        List<SboGameplay.AssemblyRecipe> declared = SboGameplay.of(sbo).recipes().assembly();
         for (int i = 0; i < declared.size(); i++) {
             Recipe recipe = buildRecipe(outputObjectId, outputItem, declared.get(i), i, dictionary);
             if (recipe == null) {

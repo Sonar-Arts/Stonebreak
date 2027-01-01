@@ -1,5 +1,6 @@
 package com.stonebreak.blocks.workbench;
 
+import com.stonebreak.abi.ContainersAbi;
 import com.stonebreak.util.BlockPos;
 import com.stonebreak.blocks.BlockMeta;
 import com.stonebreak.blocks.container.SlotGridState;
@@ -16,7 +17,6 @@ import java.util.List;
 public final class LegacyWorkbenchGrid {
 
     private static final String STATE_PREFIX = "workbench:";
-    private static final int SLOT_COUNT = 9;
 
     private LegacyWorkbenchGrid() {
     }
@@ -30,7 +30,7 @@ public final class LegacyWorkbenchGrid {
     public static List<ItemStack> itemsIn(String rawState) {
         String payload = BlockMeta.payload(rawState);
         if (!isGrid(payload)) return List.of();
-        SlotGridState grid = new SlotGridState(STATE_PREFIX, SLOT_COUNT, new BlockPos(0, 0, 0));
+        SlotGridState grid = new SlotGridState(ContainersAbi.SBG_OLD_WORKBENCH, new BlockPos(0, 0, 0));
         grid.loadStateString(payload);
         List<ItemStack> items = new ArrayList<>();
         for (ItemStack s : grid.getSlots()) {

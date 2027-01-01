@@ -497,11 +497,11 @@ final class VultureHuntBehavior implements Behavior {
         }
         Vector3d from = vulture.getPosition();
         if (prey.saves(VultureTuning.GRAB_SAVE_DC)) {
-            prey.strike(CombatRolls.attack(VultureTuning.GRAZE).amount(), from);
+            prey.strike(CombatRolls.attack(vulture.random(), VultureTuning.GRAZE).amount(), from);
             mind.breakOff();
             return;
         }
-        prey.strike(CombatRolls.attack(VultureTuning.GRIP).amount(), from);
+        prey.strike(CombatRolls.attack(vulture.random(), VultureTuning.GRIP).amount(), from);
         if (!prey.seizable() || !prey.seize(vulture)) {
             mind.breakOff(); // the blow killed it, or something else got it first
             return;

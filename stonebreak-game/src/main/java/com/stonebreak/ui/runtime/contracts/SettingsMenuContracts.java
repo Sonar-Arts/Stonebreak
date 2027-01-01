@@ -1,16 +1,16 @@
 package com.stonebreak.ui.runtime.contracts;
 
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.openmason.engine.ui.data.ActionSpec;
 import com.openmason.engine.ui.data.DataCell;
 import com.openmason.engine.ui.data.DataType;
 import com.openmason.engine.ui.data.HostContract;
 import com.openmason.engine.ui.data.UiHost;
-import com.openmason.engine.ui.masonry.MButton;
-import com.openmason.engine.ui.masonry.MCategoryButton;
-import com.openmason.engine.ui.masonry.MDropdown;
-import com.openmason.engine.ui.masonry.MSlider;
-import com.openmason.engine.ui.masonry.MWidget;
+import com.stonebreak.ui.controls.Button;
+import com.stonebreak.ui.controls.TaggedButton;
+import com.stonebreak.ui.controls.Choice;
+import com.stonebreak.ui.controls.Slider;
+import com.stonebreak.ui.controls.Control;
 import com.stonebreak.ui.settingsMenu.SettingsMenu;
 import com.stonebreak.ui.settingsMenu.SettingsOverlay;
 import com.stonebreak.ui.settingsMenu.config.CategoryState;
@@ -167,7 +167,7 @@ public final class SettingsMenuContracts {
         List<UiValue> rows = new ArrayList<>();
         String focus = "";
         if (st != null) {
-            for (MCategoryButton<CategoryState> b : st.getCategoryButtons()) {
+            for (TaggedButton<CategoryState> b : st.getCategoryButtons()) {
                 categories.add(obj("id", UiValue.of(b.tag().name()), "index", UiValue.of(b.tag().getIndex()),
                     "name", UiValue.of(b.text()), "selected", UiValue.of(b.tag() == st.getSelectedCategory())));
             }
@@ -189,17 +189,17 @@ public final class SettingsMenuContracts {
         return new UiValue.Obj(m);
     }
 
-    private static UiValue row(CategoryState.SettingType type, int index, String group, MWidget w,
+    private static UiValue row(CategoryState.SettingType type, int index, String group, Control w,
                                boolean focused) {
         // every widget's text is "<name>: <value>" (a dropdown's header shows its selected item)
-        String label = w instanceof MSlider s ? s.displayLabel() : w instanceof MButton b ? b.text() : "";
+        String label = w instanceof Slider s ? s.displayLabel() : w instanceof Button b ? b.text() : "";
         int colon = label.indexOf(": ");
         String name = colon < 0 ? label : label.substring(0, colon);
         String value = colon < 0 ? "" : label.substring(colon + 2);
-        String kind = w instanceof MSlider ? "slider" : w instanceof MDropdown ? "choice" : "toggle";
+        String kind = w instanceof Slider ? "slider" : w instanceof Choice ? "choice" : "toggle";
         List<UiValue> items = new ArrayList<>();
         boolean open = false;
-        if (w instanceof MDropdown d) {
+        if (w instanceof Choice d) {
             open = d.isOpen();
             String[] texts = d.items();
             for (int k = 0; k < texts.length; k++) {
@@ -214,7 +214,7 @@ public final class SettingsMenuContracts {
         return obj("id", UiValue.of(type.name()), "index", UiValue.of(index), "kind", UiValue.of(kind),
             "group", UiValue.of(group), "name", UiValue.of(name), "value", UiValue.of(value),
             "on", UiValue.of(kind.equals("toggle") && value.equals("ON")),
-            "fraction", UiValue.of(w instanceof MSlider s ? s.normalized() : 0f),
+            "fraction", UiValue.of(w instanceof Slider s ? s.normalized() : 0f),
             "open", UiValue.of(open), "focused", UiValue.of(focused), "items", new UiValue.Arr(items));
     }
 

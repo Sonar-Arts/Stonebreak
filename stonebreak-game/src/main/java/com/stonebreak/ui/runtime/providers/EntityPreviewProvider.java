@@ -1,6 +1,6 @@
 package com.stonebreak.ui.runtime.providers;
 
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.openmason.engine.rendering.RenderOrigin;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.stonebreak.core.Game;
@@ -146,18 +146,10 @@ public final class EntityPreviewProvider extends GlPreviewProvider {
         }
         EntityAsset asset = SbeEntityRegistry.get(type.getSbeObjectId());
         EntityGeometry geo = asset == null ? null : asset.geometryFor(variant);
-        float[] v = geo == null ? null : geo.vertices();
-        if (v == null || v.length < 3) {
+        if (geo == null) {
             return null;
         }
-        float[] out = {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE,
-            -Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
-        for (int i = 0; i + 2 < v.length; i += 3) {
-            for (int a = 0; a < 3; a++) {
-                out[a] = Math.min(out[a], v[i + a]);
-                out[a + 3] = Math.max(out[a + 3], v[i + a]);
-            }
-        }
+        float[] out = geo.restBox();
         boundsCache.put(key, out);
         return out;
     }

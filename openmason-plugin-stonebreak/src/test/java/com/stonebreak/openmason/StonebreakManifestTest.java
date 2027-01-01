@@ -2,43 +2,34 @@ package com.stonebreak.openmason;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.openmason.engine.rendering.particles.FxPresets;
-import com.openmason.engine.rendering.particles.omfx.OmfxCodec;
-import com.openmason.engine.rendering.particles.omfx.OmfxDocument;
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.format.sbt.SBTCodec;
 import com.stonebreak.format.sbt.SBTFormat;
-import com.stonebreak.fx.sbfx.SbfxDocument;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.items.held.HeldGrip;
 import com.stonebreak.items.held.HeldGrips;
 import com.stonebreak.ui.runtime.GameUiAssets;
 import com.stonebreak.ui.runtime.GameUiHost;
-import com.stonebreak.fx.sbfx.SbfxCodec;
+import com.stonebreak.fx.sbfx.Sbfx;
 import com.stonebreak.rendering.models.entities.HeldItemFrames;
 import com.stonebreak.format.sbo.SBOFormat;
 import com.stonebreak.format.sbe.SBEFormat;
-import com.stonebreak.ui.runtime.GameUiResources;
+import com.stonebreak.rendering.UI.backend.skija.SkijaUIBackend;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.junit.jupiter.api.Test;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Stream;
-import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
-import java.util.zip.ZipInputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -213,32 +204,18 @@ class StonebreakManifestTest {
         JsonNode manifest = json("plugin.json");
         assertEquals(1, manifest.at("/contributes/fxContainers").size());
         JsonNode container = manifest.at("/contributes/fxContainers/0");
-        assertEquals(SbfxCodec.FILE_EXTENSION, container.path("extension").asText());
+        assertEquals(Sbfx.FILE_EXTENSION, container.path("extension").asText());
         assertEquals("stonebreak", container.path("target").asText());
         String folder = manifest.at("/contributes/gameTargets/0/folders").path(container.path("folder").asText()).asText();
         try (Stream<Path> shipped = Files.list(StonebreakTestTree.resources().resolve(folder))) {
-            assertTrue(shipped.anyMatch(f -> f.toString().endsWith(SbfxCodec.FILE_EXTENSION)), folder);
+            assertTrue(shipped.anyMatch(f -> f.toString().endsWith(Sbfx.FILE_EXTENSION)), folder);
         }
 
-        // It has the fields of a file the game's own writer makes, in their order, and says the same in each that is always the same.
-        OmfxDocument fx = OmfxDocument.of(FxPresets.CAMPFIRE).withAuthor("somebody");
-        JsonNode written = null;
-        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(SbfxCodec.write(SbfxDocument.of(fx))))) {
-            for (ZipEntry e; written == null && (e = zip.getNextEntry()) != null; ) {
-                if (e.getName().equals("manifest.json")) written = JSON.readTree(zip.readAllBytes());
-            }
-        }
-        assertNotNull(written);
-        Map<String, String> words = Map.of("$objectId", SbfxDocument.objectIdFor(fx.id()), "$id", fx.id(), "$author", fx.author(),
-                "$format", OmfxCodec.FORMAT, "$formatVersion", String.valueOf(OmfxCodec.VERSION),
-                "$checksum", written.path("checksum").asText());
-        List<String> wanted = new ArrayList<>(), described = new ArrayList<>();
-        written.properties().forEach(f -> wanted.add(f.getKey() + " " + f.getValue().asText()));
-        container.path("manifest").properties().forEach(f -> {
-            String value = f.getValue().asText();
-            described.add(f.getKey() + " " + words.getOrDefault(value, value));
-        });
-        assertEquals(wanted, described);
+        // The game reads its files by the same description.
+        JsonNode game = JSON.readTree(Sbfx.container());
+        assertEquals(game.path("extension"), container.path("extension"));
+        assertEquals(game.path("namespace"), manifest.at("/contributes/gameTargets/0/namespace"));
+        assertEquals(game.path("manifest").toString(), container.path("manifest").toString(), "the fields in their order");
 
         assertTrue(container.path("selfContained").asBoolean(), "the game looks for pictures nowhere else");
     }
@@ -251,7 +228,7 @@ class StonebreakManifestTest {
         JsonNode host = manifest.at("/contributes/uiHosts/0");
         assertEquals("stonebreak", host.path("target").asText());
         assertEquals(GameUiHost.FIXTURE_RESOURCE, host.path("fixture").asText());
-        assertEquals(GameUiResources.TYPEFACE_RESOURCE, "/" + host.path("font").asText());
+        assertEquals(SkijaUIBackend.FONT, "/" + host.path("font").asText());
         for (String file : List.of("host", "widgets", "looks")) {
             try (InputStream in = StonebreakManifestTest.class.getResourceAsStream("/META-INF/openmason/" + host.path(file).asText())) {
                 assertNotNull(in, file);
@@ -271,26 +248,15 @@ class StonebreakManifestTest {
         assertEquals(SBTFormat.MANIFEST_FILENAME, container.path("manifest").asText());
         assertEquals(SBTFormat.EMBEDDED_OMT_FILENAME, container.path("texture").asText());
 
-        // Of what a shipped one says about itself, a new .omt changes these two fields and no other.
-        byte[] sbt = Files.readAllBytes(StonebreakTestTree.resources().resolve("ui/recipeScreen/Elm_UI.sbt"));
-        SBTCodec codec = new SBTCodec();
-        byte[] omt = Arrays.copyOf(codec.unwrapOmt(sbt), 1000);
-        JsonNode before = sbtManifest(sbt), after = sbtManifest(codec.rewrap(sbt, omt));
-        List<String> changed = new ArrayList<>();
-        after.properties().forEach(f -> {
-            if (!f.getValue().equals(before.path(f.getKey()))) changed.add("/" + f.getKey());
-        });
-        assertEquals(List.of(container.path("checksum").asText(), container.path("written").asText()), changed);
-        assertEquals(before.size(), after.size());
+        for (String field : List.of("checksum", "written")) {
+            assertFalse(sbtManifest().at(container.path(field).asText()).isMissingNode(), field);
+        }
     }
 
-    private static JsonNode sbtManifest(byte[] sbt) throws IOException {
-        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(sbt))) {
-            for (ZipEntry e; (e = zip.getNextEntry()) != null; ) {
-                if (e.getName().equals(SBTFormat.MANIFEST_FILENAME)) return JSON.readTree(zip.readAllBytes());
-            }
-        }
-        throw new IOException("no manifest");
+    /** What a shipped one says about itself. */
+    private static JsonNode sbtManifest() throws IOException {
+        Path sbt = StonebreakTestTree.resources().resolve("ui/recipeScreen/Elm_UI.sbt");
+        return JSON.readTree(SBTFormat.format().read(Files.readAllBytes(sbt), "Elm_UI.sbt", false).json(""));
     }
 
     /** The game's folder is a setting of the page the target names. */

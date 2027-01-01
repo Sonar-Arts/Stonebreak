@@ -1,6 +1,6 @@
 package com.stonebreak.ui.fidelity;
 
-import com.openmason.engine.format.sbui.SbuiArchive;
+import com.openmason.engine.ui.runtime.UiDocument;
 import com.stonebreak.ui.fidelity.FidelityCase;
 import com.stonebreak.ui.fidelity.MigrationGate;
 import com.stonebreak.mobs.entities.EntityType;
@@ -37,9 +37,9 @@ public final class DocumentStatisticsCapture implements MigrationGate.Renderer {
         return variant.startsWith("played") ? sample() : null;
     }
 
-    private final SbuiArchive shipped;
+    private final UiDocument shipped;
 
-    public DocumentStatisticsCapture(SbuiArchive shipped) {
+    public DocumentStatisticsCapture(UiDocument shipped) {
         this.shipped = shipped;
     }
 
@@ -47,10 +47,10 @@ public final class DocumentStatisticsCapture implements MigrationGate.Renderer {
         return new DocumentStatisticsCapture(GameUiDocuments.readScreen(StatisticsScreen.DOCUMENT_ID));
     }
 
-    static DocumentStage stage(SbuiArchive sbui, FidelityCase.Viewport vp, String variant) throws Exception {
+    static DocumentStage stage(UiDocument document, FidelityCase.Viewport vp, String variant) throws Exception {
         RecordingServices services = new RecordingServices();
         services.stats = StatsRecord.of(stats(variant));
-        return new DocumentStage(sbui, vp.width(), vp.height(), vp.uiScale(), services,
+        return new DocumentStage(document, vp.width(), vp.height(), vp.uiScale(), services,
             MultiplayerSession.Mode.SINGLEPLAYER);
     }
 

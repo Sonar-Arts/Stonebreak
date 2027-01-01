@@ -505,7 +505,7 @@ class BlockEditInventoryTest {
 
     @Test
     void aFacingBlockTakesThePlacersProposedFacing() {
-        when(world().getChestRegistry()).thenReturn(new com.stonebreak.blocks.container.ChestRegistry());
+        when(world().getChestRegistry()).thenReturn(new com.stonebreak.blocks.container.Containers(null, null).chests());
         inv().setSlot(0, new ItemStack(BlockType.CHEST, 1));
 
         place(0, 64, 2, BlockType.CHEST, "^facing=WEST");
@@ -515,7 +515,7 @@ class BlockEditInventoryTest {
 
     @Test
     void aFacingBlockWithoutAProposalFacesThePlacerAlongTheirYaw() {
-        when(world().getChestRegistry()).thenReturn(new com.stonebreak.blocks.container.ChestRegistry());
+        when(world().getChestRegistry()).thenReturn(new com.stonebreak.blocks.container.Containers(null, null).chests());
         inv().setSlot(0, new ItemStack(BlockType.CHEST, 1));
         player.updateState(0.5f, 64f, 0.5f, 90f, 0f); // yaw 90: looking south (+Z)
 

@@ -1,6 +1,6 @@
 package com.stonebreak.ui.fidelity;
 
-import com.openmason.engine.format.sbui.SbuiArchive;
+import com.openmason.engine.ui.runtime.UiDocument;
 import com.stonebreak.ui.fidelity.FidelityCase;
 import com.stonebreak.ui.fidelity.MigrationGate;
 import com.stonebreak.network.MultiplayerSession;
@@ -77,14 +77,14 @@ public final class DocumentLoadingCapture implements MigrationGate.Renderer {
             "bar", new float[]{cx - 200f, cy + 55f, 400f, 30f});
     }
 
-    private final SbuiArchive shipped;
+    private final UiDocument shipped;
     private final boolean oracleRects;
 
-    public DocumentLoadingCapture(SbuiArchive shipped) {
+    public DocumentLoadingCapture(UiDocument shipped) {
         this(shipped, false);
     }
 
-    private DocumentLoadingCapture(SbuiArchive shipped, boolean oracleRects) {
+    private DocumentLoadingCapture(UiDocument shipped, boolean oracleRects) {
         this.shipped = shipped;
         this.oracleRects = oracleRects;
     }
@@ -98,10 +98,10 @@ public final class DocumentLoadingCapture implements MigrationGate.Renderer {
         return new DocumentLoadingCapture(GameUiDocuments.readScreen(LoadingScreen.DOCUMENT_ID));
     }
 
-    static DocumentStage stage(SbuiArchive sbui, FidelityCase.Viewport vp, String variant) throws Exception {
+    static DocumentStage stage(UiDocument document, FidelityCase.Viewport vp, String variant) throws Exception {
         RecordingServices services = new RecordingServices();
         services.loading = LoadingRecord.of(screen(variant));
-        return new DocumentStage(sbui, vp.width(), vp.height(), vp.uiScale(), services,
+        return new DocumentStage(document, vp.width(), vp.height(), vp.uiScale(), services,
             MultiplayerSession.Mode.MENU);
     }
 

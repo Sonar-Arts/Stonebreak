@@ -1,5 +1,6 @@
 package com.stonebreak.world.generation.diffusion;
 
+import com.stonebreak.abi.TerrainModelAbi;
 import com.stonebreak.world.generation.ClimateLayout;
 import com.stonebreak.world.generation.HeightCurveVersion;
 import com.stonebreak.world.generation.NativeCubeGenerator.HeightCurveSpec;
@@ -47,7 +48,7 @@ class TerrainScaleTest {
             for (ClimateLayout layout : ClimateLayout.values()) {
                 for (TerrainScalePreset preset : TerrainScalePreset.values()) {
                     Set<String> sent = new LinkedHashSet<>();
-                    Matcher k = KEY.matcher(TerrainScale.worldConfigJson(preset, layout, curve));
+                    Matcher k = KEY.matcher(NativeTiles.config(preset, layout, curve));
                     while (k.find()) sent.add(k.group(1));
                     assertEquals(fields, sent, curve + " " + layout + " " + preset.name());
                 }
@@ -57,19 +58,14 @@ class TerrainScaleTest {
 
     @Test
     void handshakeListsOneWorldPerCurveLayoutAndScaleAtItsIndex() {
-        String json = TerrainScale.handshakeJson();
-        StringBuilder expected = new StringBuilder("{\"worlds\":[");
         int index = 0;
         for (HeightCurveVersion c : HeightCurveVersion.values()) {
             for (ClimateLayout l : ClimateLayout.values()) {
                 for (TerrainScalePreset p : TerrainScalePreset.values()) {
-                    assertEquals(index++, TerrainScale.worldIndex(l, p, c), c + " " + l + " " + p);
-                    expected.append(TerrainScale.worldConfigJson(p, l, c)).append(',');
+                    assertEquals(index++, NativeTiles.world(l, p, c), c + " " + l + " " + p);
                 }
             }
         }
-        expected.setLength(expected.length() - 1);
-        assertEquals(expected.append("]}").toString(), json);
     }
 
     @Test
@@ -78,25 +74,25 @@ class TerrainScaleTest {
         for (ClimateLayout l : ClimateLayout.values()) {
             for (TerrainScalePreset p : TerrainScalePreset.values()) {
                 // The index a v1 (saved) world had before curve versions existed.
-                assertEquals(l.ordinal() * presets + p.ordinal(), TerrainScale.worldIndex(l, p, HeightCurveVersion.V1));
+                assertEquals(l.ordinal() * presets + p.ordinal(), NativeTiles.world(l, p, HeightCurveVersion.V1));
             }
         }
         for (TerrainScalePreset p : TerrainScalePreset.values()) {
-            assertEquals(p.ordinal(), TerrainScale.worldIndex(ClimateLayout.BELTS, p, HeightCurveVersion.V1));
+            assertEquals(p.ordinal(), NativeTiles.world(ClimateLayout.BELTS, p, HeightCurveVersion.V1));
             // No curve named = the current curve (new worlds, previews).
-            assertEquals(TerrainScale.worldIndex(null, p, HeightCurveVersion.CURRENT), TerrainScale.worldIndex(null, p));
-            assertEquals(TerrainScale.worldConfigJson(p), TerrainScale.worldConfigJson(p, ClimateLayout.BELTS));
-            assertEquals(TerrainScale.worldConfigJson(p),
-                    TerrainScale.worldConfigJson(p, ClimateLayout.BELTS, HeightCurveVersion.CURRENT));
+            assertEquals(NativeTiles.world(null, p, HeightCurveVersion.CURRENT), NativeTiles.world(null, p));
+            assertEquals(NativeTiles.config(p), NativeTiles.config(p, ClimateLayout.BELTS));
+            assertEquals(NativeTiles.config(p),
+                    NativeTiles.config(p, ClimateLayout.BELTS, HeightCurveVersion.CURRENT));
         }
     }
 
     @Test
     void eachWorldCarriesItsHeightCurve() {
         for (TerrainScalePreset p : TerrainScalePreset.values()) {
-            String v1 = TerrainScale.worldConfigJson(p, ClimateLayout.BELTS, HeightCurveVersion.V1);
+            String v1 = NativeTiles.config(p, ClimateLayout.BELTS, HeightCurveVersion.V1);
             assertTrue(v1.contains("\"curve_version\":1,") && v1.contains("\"shelf_m_per_block\":0.0,"), v1);
-            String v2 = TerrainScale.worldConfigJson(p, ClimateLayout.BELTS, HeightCurveVersion.V2);
+            String v2 = NativeTiles.config(p, ClimateLayout.BELTS, HeightCurveVersion.V2);
             assertTrue(v2.contains("\"curve_version\":2,"), v2);
             assertFalse(v2.contains("\"shelf_m_per_block\":0.0,"), v2);
             // v1 is the Standard generator's curve; v2 adds the shelf band and keeps the land rates and the knots.
@@ -106,7 +102,7 @@ class TerrainScaleTest {
                     java.util.Arrays.copyOfRange(b.rates(), 1, 4));
             assertTrue(b.rates()[0] > b.shelfMetresPerBlock(), "the shelf is finer than the deep ocean");
             double[] kb = b.knots();
-            assertEquals(p.seaV2().shoreBlendM(), kb[2]);                 // v2 narrows the shore blend only
+            assertEquals(10.0, kb[2]);                 // v2 narrows the shore blend only
             kb[2] = p.curveKnots()[2];
             assertArrayEquals(p.curveKnots(), kb);
             assertTrue(b.shallowMetresPerBlock() > 0.0 && b.shallowMetresPerBlock() < b.shelfMetresPerBlock());
@@ -125,9 +121,6 @@ class TerrainScaleTest {
 
     @Test
     void standardCurveIsUnchanged() {
-        // TerrainScale.curveRates() feeds the distilled Standard generator: worlds of every curve version keep it.
-        assertArrayEquals(new double[]{48.0, 16.0, 24.0, 38.0}, TerrainScale.curveRates());
-        assertArrayEquals(new double[]{600.0, 2000.0, 60.0, 150.0, 300.0}, TerrainScale.curveKnots());
         assertArrayEquals(new double[]{48.0, 16.0, 24.0, 38.0}, TerrainScalePreset.ONE_TO_FOUR.curveRates());
         assertArrayEquals(new double[]{24.0, 8.0, 12.0, 19.0}, TerrainScalePreset.ONE_TO_TWO.curveRates());
     }
@@ -135,22 +128,20 @@ class TerrainScaleTest {
     @Test
     void eachWorldCarriesItsClimateLayout() {
         for (ClimateLayout l : ClimateLayout.values()) {
-            assertTrue(TerrainScale.worldConfigJson(TerrainScalePreset.ONE_TO_TWO, l)
+            assertTrue(NativeTiles.config(TerrainScalePreset.ONE_TO_TWO, l)
                     .contains(",\"climate_layout\":\"" + l.value() + "\","), l.name());
         }
     }
 
     @Test
     void eachWorldCarriesItsScale() {
-        String quarter = TerrainScale.worldConfigJson(TerrainScalePreset.ONE_TO_FOUR);
+        String quarter = NativeTiles.config(TerrainScalePreset.ONE_TO_FOUR);
         assertTrue(quarter.startsWith("{\"world_height\":"));
         assertTrue(quarter.contains("\"horizontal_m\":60.0,") && quarter.contains("\"downscale\":2,"));
         assertTrue(quarter.contains("\"lowland_m_per_block\":16.0,"));
-        assertTrue(quarter.contains("\"tile_size\":" + TerrainScale.TILE_SIZE_BLOCKS + ","));
-        String half = TerrainScale.worldConfigJson(TerrainScalePreset.ONE_TO_TWO);
+        assertTrue(quarter.contains("\"tile_size\":" + TerrainModelAbi.SBG_TILE_SIZE + ","));
+        String half = NativeTiles.config(TerrainScalePreset.ONE_TO_TWO);
         assertTrue(half.contains("\"horizontal_m\":30.0,") && half.contains("\"downscale\":1,"));
         assertTrue(half.contains("\"lowland_m_per_block\":8.0,") && half.contains("\"highland_m_per_block\":19.0,"));
-        assertEquals(2, TerrainScale.downscale(TerrainScalePreset.ONE_TO_FOUR));
-        assertEquals(1, TerrainScale.downscale(TerrainScalePreset.ONE_TO_TWO));
     }
 }

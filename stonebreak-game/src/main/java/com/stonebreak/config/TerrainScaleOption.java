@@ -1,8 +1,8 @@
 package com.stonebreak.config;
 
+import com.stonebreak.abi.OptionsAbi;
+import com.stonebreak.abi.Scratch;
 import com.stonebreak.world.generation.NativeCubeGenerator.TerrainScalePreset;
-
-import java.util.Locale;
 
 /**
  * How the game names a world's terrain scale ({@link TerrainScalePreset}, chosen at world creation, saved in the
@@ -15,23 +15,22 @@ public final class TerrainScaleOption {
     }
 
     /** The preset new worlds get unless the player picks another (1:4 until 1:2 has been looked at). */
-    public static final TerrainScalePreset DEFAULT = TerrainScalePreset.ONE_TO_FOUR;
+    public static final TerrainScalePreset DEFAULT = TerrainScalePreset.values()[OptionsAbi.SBG_DEFAULT_TERRAIN_SCALE];
 
     /** {@code "1:4"} / {@code "1:2"} / {@code "1:1"}. */
     public static String label(TerrainScalePreset scale) {
-        TerrainScalePreset s = scale == null ? DEFAULT : scale;
-        return switch (s) {
-            case ONE_TO_FOUR -> "1:4";
-            case ONE_TO_TWO -> "1:2";
-            case ONE_TO_ONE -> "1:1";
-        };
+        return name(scale, 0);
     }
 
     /** A longer description for menus and logs. */
     public static String describe(TerrainScalePreset scale) {
-        TerrainScalePreset s = scale == null ? DEFAULT : scale;
-        return label(s) + " (" + Math.round(s.horizontalMetresPerBlock()) + " m blocks"
-            + (s == TerrainScalePreset.ONE_TO_ONE ? ", experimental" : "") + ")";
+        return name(scale, 1);
+    }
+
+    private static String name(TerrainScalePreset scale, int described) {
+        try (Scratch s = Scratch.open()) {
+            return s.text((out, cap) -> OptionsAbi.sbg_terrain_scale_name((scale == null ? DEFAULT : scale).ordinal(), described, out, cap));
+        }
     }
 
     /**
@@ -43,22 +42,14 @@ public final class TerrainScaleOption {
         if (text == null) {
             return null;
         }
-        String t = text.trim().toUpperCase(Locale.ROOT);
-        if (t.isEmpty()) {
-            return null;
+        try (Scratch s = Scratch.open()) {
+            int scale = OptionsAbi.sbg_terrain_scale_parse(s.of(text));
+            return scale < 0 ? null : TerrainScalePreset.values()[scale];
         }
-        for (TerrainScalePreset p : TerrainScalePreset.values()) {
-            if (p.name().equals(t) || label(p).equals(t) || label(p).substring(2).equals(t)) {
-                return p;
-            }
-        }
-        return null;
     }
 
     /** The preset after {@code scale}, wrapping (for a single cycling control). */
     public static TerrainScalePreset next(TerrainScalePreset scale) {
-        TerrainScalePreset[] all = TerrainScalePreset.values();
-        TerrainScalePreset s = scale == null ? DEFAULT : scale;
-        return all[(s.ordinal() + 1) % all.length];
+        return TerrainScalePreset.values()[OptionsAbi.sbg_terrain_scale_next((scale == null ? DEFAULT : scale).ordinal())];
     }
 }

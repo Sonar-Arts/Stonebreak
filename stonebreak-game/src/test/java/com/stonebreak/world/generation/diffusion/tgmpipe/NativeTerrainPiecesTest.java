@@ -1,7 +1,10 @@
 package com.stonebreak.world.generation.diffusion.tgmpipe;
 
-import com.stonebreak.world.generation.diffusion.SurfaceChannel;
-import com.stonebreak.world.generation.diffusion.SurfaceChannels;
+import com.stonebreak.abi.GameAbi;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.abi.TerrainModelAbi;
+import com.stonebreak.frozen.FrozenTileDiskCache;
+import com.stonebreak.world.generation.diffusion.NativeTileStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -12,12 +15,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import static com.stonebreak.world.generation.diffusion.tgmpipe.NativeModel.GAME;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -26,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class NativeTerrainPiecesTest {
 
-    private static TileDiskCache.Entry entry(int rows, int cols) {
+    private static FrozenTileDiskCache.Entry entry(int rows, int cols) {
         short[][] planes = new short[7][rows * cols];
         for (int p = 0; p < 7; p++) {
             for (int k = 0; k < rows * cols; k++) {
@@ -40,14 +43,29 @@ class NativeTerrainPiecesTest {
         }
         surface.put("canopy_cover", canopy);
         surface.put("not_a_channel_yet", new byte[rows * cols]);
-        return new TileDiskCache.Entry(rows, cols, planes, surface);
+        return new FrozenTileDiskCache.Entry(rows, cols, planes, surface);
+    }
+
+    private static String namespace(String world, String model, String export) {
+        try (Scratch s = Scratch.open()) {
+            return s.text((out, cap) -> TerrainModelAbi.sbg_tile_namespace(s.of(world), s.of(model), s.of(export), out, cap));
+        }
+    }
+
+    private static long parseBytes(String size) {
+        System.setProperty("stonebreak.tgmpipe.diskCache", size);
+        try {
+            return TerrainModelAbi.sbg_model_setting(GAME.model, TerrainModelAbi.SBG_DISK_CACHE_BYTES);
+        } finally {
+            System.clearProperty("stonebreak.tgmpipe.diskCache");
+        }
     }
 
     @Test
     void cacheFileRoundTripsInTheServiceFormat(@TempDir Path dir) throws IOException {
-        TileDiskCache cache = new TileDiskCache(dir, List.of("nsA", "nsB"), 1L << 30);
-        TileDiskCache.Entry e = entry(5, 3);
-        cache.put(1, -42L, 7, -3, 2, e, Map.of("canopy_cover", new float[]{1f / 254f, 0f}));
+        NativeTileStore cache = new NativeTileStore(dir, List.of("nsA", "nsB"), 1L << 30);
+        FrozenTileDiskCache.Entry e = entry(5, 3);
+        cache.put(1, -42L, 7, -3, 2, e);
         Path file = dir.resolve("nsB").resolve("s-42_x7_z-3_l2.tile");
         assertTrue(Files.isRegularFile(file), "file named like tile_cache.py's _path");
         byte[] raw = Files.readAllBytes(file);
@@ -55,7 +73,7 @@ class NativeTerrainPiecesTest {
         assertEquals(5, raw[0]);
         assertEquals(3, raw[4]);
         assertEquals(2, raw[8 + 2 * 7 * 15]);
-        TileDiskCache.Entry back = cache.get(1, -42L, 7, -3, 2, 7);
+        FrozenTileDiskCache.Entry back = cache.get(1, -42L, 7, -3, 2, 7);
         assertNotNull(back);
         assertEquals(5, back.rows());
         assertEquals(3, back.cols());
@@ -69,7 +87,7 @@ class NativeTerrainPiecesTest {
 
     @Test
     void tornFilesAreDroppedNotTrusted(@TempDir Path dir) throws IOException {
-        TileDiskCache cache = new TileDiskCache(dir, List.of("ns"), 1L << 30);
+        NativeTileStore cache = new NativeTileStore(dir, List.of("ns"), 1L << 30);
         Path file = dir.resolve("ns").resolve("s1_x0_z0_l1.tile");
         Files.write(file, new byte[]{4, 0, 0, 0, 4, 0, 0, 0, 1, 2, 3});
         assertNull(cache.get(0, 1L, 0, 0, 1, 7));
@@ -78,11 +96,11 @@ class NativeTerrainPiecesTest {
 
     @Test
     void evictionKeepsTheRootUnderBudget(@TempDir Path dir) throws IOException {
-        TileDiskCache.Entry e = entry(16, 16);
-        long one = TileDiskCache.encode(e, Map.of()).length;
-        TileDiskCache cache = new TileDiskCache(dir, List.of("ns"), one * 3);
+        FrozenTileDiskCache.Entry e = entry(16, 16);
+        long one = FrozenTileDiskCache.encode(e, Map.of()).length;
+        NativeTileStore cache = new NativeTileStore(dir, List.of("ns"), one * 3);
         for (int i = 0; i < 6; i++) {
-            cache.put(0, 1L, i, 0, 1, e, Map.of());
+            cache.put(0, 1L, i, 0, 1, e);
         }
         long total;
         try (var s = Files.list(dir.resolve("ns"))) {
@@ -94,33 +112,29 @@ class NativeTerrainPiecesTest {
 
     @Test
     void namespacesSeparateWorldsModelsAndExports() {
-        String a = NativeTerrainService.namespace("{\"tile_size\":256}", "m:nt1", "k1");
+        String a = namespace("{\"tile_size\":256}", "m:nt1", "k1");
         assertEquals(16, a.length());
-        assertEquals(a, NativeTerrainService.namespace("{\"tile_size\":256}", "m:nt1", "k1"));
-        assertNotEquals(a, NativeTerrainService.namespace("{\"tile_size\":128}", "m:nt1", "k1"));
-        assertNotEquals(a, NativeTerrainService.namespace("{\"tile_size\":256}", "m2:nt1", "k1"));
-        assertNotEquals(a, NativeTerrainService.namespace("{\"tile_size\":256}", "m:nt1", "k2"));
+        assertEquals(a, namespace("{\"tile_size\":256}", "m:nt1", "k1"));
+        assertNotEquals(a, namespace("{\"tile_size\":128}", "m:nt1", "k1"));
+        assertNotEquals(a, namespace("{\"tile_size\":256}", "m2:nt1", "k1"));
+        assertNotEquals(a, namespace("{\"tile_size\":256}", "m:nt1", "k2"));
     }
 
     @Test
-    void surfaceChannelsMapByNameAndDropNoData() {
-        assertSame(SurfaceChannels.NONE, NativeTerrainService.surfaceOf(Map.of()));
-        byte[] none = new byte[4];
-        java.util.Arrays.fill(none, (byte) SurfaceChannel.NO_DATA);
-        Map<String, byte[]> m = new LinkedHashMap<>();
-        m.put("canopy_cover", new byte[]{1, 2, 3, 4});
-        m.put("scree", none);
-        m.put("mystery", new byte[]{9, 9, 9, 9});
-        SurfaceChannels s = NativeTerrainService.surfaceOf(m);
-        assertNotNull(s);
+    void surfaceChannelsMapByName() {
+        try (Scratch s = Scratch.open()) {
+            assertEquals(0, TerrainModelAbi.sbg_surface_slot(s.of("canopy_cover")));
+            assertEquals(9, TerrainModelAbi.sbg_surface_slot(s.of("scree")));
+            assertEquals(GameAbi.SBG_NONE, TerrainModelAbi.sbg_surface_slot(s.of("mystery")));
+        }
     }
 
     @Test
     void sizesParseLikeTheService() {
-        assertEquals(8L << 30, NativeTerrainLauncher.parseBytes("8G"));
-        assertEquals(512L << 20, NativeTerrainLauncher.parseBytes("512m"));
-        assertEquals(1536L, NativeTerrainLauncher.parseBytes("1.5K"));
-        assertEquals(1234L, NativeTerrainLauncher.parseBytes("1234"));
+        assertEquals(8L << 30, parseBytes("8G"));
+        assertEquals(512L << 20, parseBytes("512m"));
+        assertEquals(1536L, parseBytes("1.5K"));
+        assertEquals(1234L, parseBytes("1234"));
     }
 
     @Test
@@ -128,13 +142,13 @@ class NativeTerrainPiecesTest {
         String old = System.clearProperty("stonebreak.terrain.lanes");
         try {
             System.setProperty("stonebreak.terrain.lanes", "1");
-            assertEquals(1, NativeTerrainService.configuredLanes());     // the sequential pipeline (A/B, fallback)
+            assertEquals(1, TerrainModelAbi.sbg_model_setting(GAME.model, TerrainModelAbi.SBG_LANES));     // the sequential pipeline (A/B, fallback)
             System.setProperty("stonebreak.terrain.lanes", "3");
-            assertEquals(3, NativeTerrainService.configuredLanes());
+            assertEquals(3, TerrainModelAbi.sbg_model_setting(GAME.model, TerrainModelAbi.SBG_LANES));
             System.setProperty("stonebreak.terrain.lanes", "0");
-            assertEquals(1, NativeTerrainService.configuredLanes());
+            assertEquals(1, TerrainModelAbi.sbg_model_setting(GAME.model, TerrainModelAbi.SBG_LANES));
             System.setProperty("stonebreak.terrain.lanes", "99");
-            assertEquals(8, NativeTerrainService.configuredLanes());
+            assertEquals(8, TerrainModelAbi.sbg_model_setting(GAME.model, TerrainModelAbi.SBG_LANES));
         } finally {
             if (old != null) {
                 System.setProperty("stonebreak.terrain.lanes", old);
@@ -147,28 +161,28 @@ class NativeTerrainPiecesTest {
     @Test
     void autoLanesFollowTheGpuAndTheSystemMemory() {
         long bigRam = 128 * 1024;
-        assertEquals(1, NativeTerrainService.lanesFor(-1, bigRam));          // no nvidia-smi
-        assertEquals(1, NativeTerrainService.lanesFor(8192, bigRam));
-        assertEquals(1, NativeTerrainService.lanesFor(NativeTerrainService.AUTO_LANES_MIN_VRAM_MIB - 1, bigRam));
-        assertEquals(NativeTerrainService.DEFAULT_LANES,
-                NativeTerrainService.lanesFor(NativeTerrainService.AUTO_LANES_MIN_VRAM_MIB, bigRam));
-        assertEquals(NativeTerrainService.DEFAULT_LANES, NativeTerrainService.lanesFor(98304, bigRam));
+        assertEquals(1, TerrainModelAbi.sbg_lanes_for(-1, bigRam));          // no nvidia-smi
+        assertEquals(1, TerrainModelAbi.sbg_lanes_for(8192, bigRam));
+        assertEquals(1, TerrainModelAbi.sbg_lanes_for(16384 - 1, bigRam));
+        assertEquals(2,
+                TerrainModelAbi.sbg_lanes_for(16384, bigRam));
+        assertEquals(2, TerrainModelAbi.sbg_lanes_for(98304, bigRam));
         // A 5090 in a 32 GB machine (the 2026-11-20 report): one lane. A 48 GB machine reports ~47 GiB: two.
-        assertEquals(1, NativeTerrainService.lanesFor(32607, 31 * 1024));
-        assertEquals(1, NativeTerrainService.lanesFor(32607, -1));          // unknown RAM
-        assertEquals(NativeTerrainService.DEFAULT_LANES, NativeTerrainService.lanesFor(32607, 47 * 1024 + 512));
+        assertEquals(1, TerrainModelAbi.sbg_lanes_for(32607, 31 * 1024));
+        assertEquals(1, TerrainModelAbi.sbg_lanes_for(32607, -1));          // unknown RAM
+        assertEquals(2, TerrainModelAbi.sbg_lanes_for(32607, 47 * 1024 + 512));
     }
 
     @Test
     void theHostCacheBudgetFollowsTheRam() {
-        assertEquals(512L << 20, NativeTerrainLauncher.defaultHostCacheBytes(-1));
-        assertEquals(512L << 20, NativeTerrainLauncher.defaultHostCacheBytes(16 * 1024));
-        assertEquals(1024L << 20, NativeTerrainLauncher.defaultHostCacheBytes(32 * 1024));
-        assertEquals(2048L << 20, NativeTerrainLauncher.defaultHostCacheBytes(64 * 1024));
-        assertEquals(2048L << 20, NativeTerrainLauncher.defaultHostCacheBytes(256 * 1024));
+        assertEquals(512L << 20, TerrainModelAbi.sbg_host_cache_for(-1));
+        assertEquals(512L << 20, TerrainModelAbi.sbg_host_cache_for(16 * 1024));
+        assertEquals(1024L << 20, TerrainModelAbi.sbg_host_cache_for(32 * 1024));
+        assertEquals(2048L << 20, TerrainModelAbi.sbg_host_cache_for(64 * 1024));
+        assertEquals(2048L << 20, TerrainModelAbi.sbg_host_cache_for(256 * 1024));
         String old = System.setProperty("stonebreak.terrain.hostCacheMb", "300");
         try {
-            assertEquals(300L << 20, NativeTerrainLauncher.hostCacheBytes());
+            assertEquals(300L << 20, TerrainModelAbi.sbg_model_setting(GAME.model, TerrainModelAbi.SBG_HOST_CACHE_BYTES));
         } finally {
             if (old == null) System.clearProperty("stonebreak.terrain.hostCacheMb");
             else System.setProperty("stonebreak.terrain.hostCacheMb", old);

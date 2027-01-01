@@ -29,7 +29,7 @@ class StackFoodStoreTest {
         StackFoodStore store = new StackFoodStore(1);
         assertNull(store.add(new ItemStack(ItemType.RAW_MUTTON, 60)));
         ItemStack left = store.add(new ItemStack(ItemType.RAW_MUTTON, 10));
-        assertEquals(64, store.slots()[0].getCount());
+        assertEquals(64, store.slots().get(0).getCount());
         assertEquals(6, left.getCount());
         assertFalse(store.hasRoomFor(new ItemStack(ItemType.RAW_MUTTON, 1)));
         assertFalse(store.hasFreeSlot());
@@ -61,7 +61,7 @@ class StackFoodStoreTest {
         ItemStack[] chest = {
                 com.stonebreak.items.ItemStackStateCodec.empty(),
                 com.stonebreak.items.ItemStackStateCodec.empty()};
-        StackFoodStore store = new StackFoodStore(chest);
+        StackFoodStore store = new StackFoodStore(com.stonebreak.items.StackRow.of(chest));
         store.add(new ItemStack(ItemType.COOKED_BEEF, 1));
         store.add(new ItemStack(ItemType.BANANA, 1));
         assertEquals(3, store.eatOne());
@@ -120,6 +120,6 @@ class StackFoodStoreTest {
         assertEquals(3, store.cookAllRaw());
         assertEquals(0, store.rawCount());
         assertEquals(5, store.food(), "two goose legs and a beef, all cooked");
-        assertEquals(ItemType.COOKED_GOOSE, store.slots()[0].getItem());
+        assertEquals(ItemType.COOKED_GOOSE, store.slots().get(0).getItem());
     }
 }

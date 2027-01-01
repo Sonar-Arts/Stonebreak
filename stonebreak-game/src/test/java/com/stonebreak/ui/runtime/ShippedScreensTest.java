@@ -1,13 +1,8 @@
 package com.stonebreak.ui.runtime;
 
-import com.openmason.engine.format.omui.UiDiagnostic;
-import com.openmason.engine.format.sbui.SbuiArchive;
-import com.openmason.engine.ui.assets.AssetResolver;
-import com.openmason.engine.ui.assets.AssetSource;
-import com.openmason.engine.ui.assets.HostCompatibility;
 import com.openmason.engine.ui.data.UiHost;
-import com.openmason.engine.ui.runtime.binding.UiActivation;
-import com.openmason.engine.ui.runtime.paint.ResolvedUiAssets;
+import com.openmason.engine.ui.runtime.UiDocument;
+import com.openmason.engine.ui.runtime.UiFinding;
 import com.stonebreak.ui.runtime.screens.ShippedDocuments;
 import org.junit.jupiter.api.Test;
 
@@ -15,7 +10,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -55,23 +49,18 @@ class ShippedScreensTest {
     @Test
     void everyScreenImportsAndPassesTheGamesGates() throws Exception {
         UiHost declared = GameUiHost.declaration().host();
-        List<AssetSource> sources = GameUiAssets.sources(Map.of());
         List<String> problems = new ArrayList<>();
         for (String id : screenIds()) {
-            SbuiArchive sbui;
+            UiDocument document;
             try {
-                sbui = GameUiDocuments.readScreen(id); // also checks the declared id against the file name
+                document = GameUiDocuments.readScreen(id); // also checks the declared id against the file name
             } catch (Exception e) {
                 problems.add(id + ": does not import: " + e.getMessage());
                 continue;
             }
-            assertEquals(ShippedDocuments.documentId(id), sbui.source().manifest().documentId());
-            List<UiDiagnostic> found = new ArrayList<>(UiActivation.check(sbui,
-                new ResolvedUiAssets(AssetResolver.forExport(sbui, sources), sources, null), declared));
-            HostCompatibility compat = HostCompatibility.check(sbui, declared.profile(), sources);
-            found.addAll(compat.host());
-            found.addAll(compat.assets());
-            found.stream().filter(UiDiagnostic::isError).forEach(d -> problems.add(id + ": " + d.message()));
+            assertEquals(ShippedDocuments.documentId(id), document.id());
+            List<UiFinding> found = new ArrayList<>(document.check(declared));
+            found.stream().filter(UiFinding::isError).forEach(d -> problems.add(id + ": " + d.message()));
         }
         assertTrue(problems.isEmpty(), "screens the game would refuse:\n  " + String.join("\n  ", problems));
     }

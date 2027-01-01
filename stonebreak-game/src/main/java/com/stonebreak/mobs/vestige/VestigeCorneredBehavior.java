@@ -95,7 +95,7 @@ final class VestigeCorneredBehavior extends VestigeBehavior {
                 if (!landed && phaseElapsed >= VestigeVanishBehavior.SCRATCH_IMPACT) {
                     landed = true;
                     if (senses.distance() <= tuning().scratchReach() * VestigeVanishBehavior.REACH_GRACE) {
-                        context.hurtTarget(CombatRolls.attack(tuning().scratchDice()).amount(),
+                        context.hurtTarget(CombatRolls.attack(context.random(), tuning().scratchDice()).amount(),
                                 VestigeVanishBehavior.SCRATCH_KNOCKBACK);
                     }
                 }

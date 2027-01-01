@@ -1,8 +1,11 @@
 package com.stonebreak.items;
 
-import com.stonebreak.blocks.BlockType;
-
-import java.util.regex.Pattern;
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.ItemsAbi;
+import com.stonebreak.abi.ItemsAbi.sbg_stack;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.assets.GameContent;
+import java.lang.foreign.MemorySegment;
 
 /**
  * Encodes one {@link ItemStack} as the compact token stored inside per-block state
@@ -20,14 +23,6 @@ public final class ItemStackStateCodec {
     /** The token for an empty slot. */
     public static final String EMPTY_TOKEN = "B:0:0";
 
-    /**
-     * 32 chars keeps a full 9-slot crafting grid under {@code BlockStateS2C}'s 512-char bound.
-     * Single interior spaces are allowed — SBO state names may be words ("Reeled in") — and
-     * collide with none of the separators.
-     */
-    private static final Pattern SAFE_STATE =
-            Pattern.compile("(?=.{1,32}$)[A-Za-z0-9_.-]+(?: [A-Za-z0-9_.-]+)*");
-
     private ItemStackStateCodec() {
         throw new UnsupportedOperationException("Utility class");
     }
@@ -39,25 +34,21 @@ public final class ItemStackStateCodec {
 
     public static String encode(ItemStack s) {
         if (s == null || s.isEmpty()) return EMPTY_TOKEN;
-        Item item = s.getItem();
-        char kind = (item instanceof ItemType) ? 'I' : 'B';
-        String token = kind + ":" + item.getId() + ":" + s.getCount();
-        String state = s.getState();
-        return (state != null && SAFE_STATE.matcher(state).matches()) ? token + ":" + state : token;
+        try (Scratch scratch = Scratch.open()) {
+            MemorySegment stack = s.in(scratch);
+            return scratch.text((out, cap) -> ItemsAbi.sbg_stack_encode(GameContent.handle(), stack, out, cap));
+        }
     }
 
     /** Parses a token from {@link #encode}; anything malformed or unknown decodes to empty. */
     public static ItemStack decode(String v) {
         if (v == null || v.isEmpty()) return empty();
-        String[] parts = v.split(":");
-        if (parts.length != 3 && parts.length != 4) return empty();
-        char kind = parts[0].isEmpty() ? 'B' : parts[0].charAt(0);
-        int id    = parseInt(parts[1]);
-        int count = parseInt(parts[2]);
-        if (count <= 0 || id <= 0) return empty();
-        String state = parts.length == 4 ? parts[3] : null;
-        Item item = (kind == 'I') ? ItemType.getById(id) : BlockType.getById(id);
-        return item != null ? new ItemStack(item, count, state) : empty();
+        try (Scratch s = Scratch.open()) {
+            int room = 3 * v.length() + 1; // no state is longer than all of it
+            MemorySegment stack = s.bytes(sbg_stack.BYTES);
+            GameLibrary.check(ItemsAbi.sbg_stack_decode(GameContent.handle(), s.of(v), stack, s.bytes(room), room));
+            return NativeStacks.read(stack, 0);
+        }
     }
 
     /** Clamps an untrusted (client-sent) stack to its max stack size; null/empty → empty. */
@@ -67,10 +58,5 @@ public final class ItemStackStateCodec {
             s.setCount(s.getMaxStackSize());
         }
         return s;
-    }
-
-    private static int parseInt(String s) {
-        // Save data may be missing or corrupted; 0 decodes to an empty slot.
-        try { return Integer.parseInt(s.trim()); } catch (Exception e) { return 0; }
     }
 }

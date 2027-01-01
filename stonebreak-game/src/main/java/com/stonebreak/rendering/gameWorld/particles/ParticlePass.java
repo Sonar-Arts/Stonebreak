@@ -4,7 +4,6 @@ import com.openmason.engine.rendering.RenderOrigin;
 import com.openmason.engine.rendering.frame.FrameGraph;
 import com.openmason.engine.rendering.particles.ParticleFrame;
 import com.openmason.engine.rendering.particles.ParticleRenderer;
-import com.openmason.engine.rendering.particles.ParticleSpriteLayout;
 import com.openmason.engine.rendering.particles.ParticleTextureArray;
 import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.stonebreak.config.Settings;
@@ -103,10 +102,7 @@ public final class ParticlePass implements AutoCloseable {
         if (library.size() == 0) {
             library = ShippedFx.scanAndLoad();
         }
-        // The host resolves sounds against the runtime's OWN library: ShippedFx may install a newer one later (the
-        // bootstrap loads it again), and the systems this runtime plays are only found in the copy it was built from.
-        FxLibrary runtimeLibrary = library;
-        this.runtime = new FxRuntime(library, FxRuntime.DEFAULT_BUDGET, new GameFxHost(() -> runtimeLibrary));
+        this.runtime = new FxRuntime(library, FxRuntime.DEFAULT_BUDGET, new GameFxHost());
         runtime.setCollider(collider);
         if ("off".equalsIgnoreCase(System.getProperty("stonebreak.fx.gpu", "auto").trim())) {
             runtime.particles().disableGpu(); // dev/A-B: GPU effects simulate on the CPU
@@ -115,7 +111,7 @@ public final class ParticlePass implements AutoCloseable {
         frame.maxDistance = MAX_DISTANCE;
         frame.uniforms = uniforms;
         Fx.install(runtime);
-        this.firstPersonRuntime = new FxRuntime(library, FIRST_PERSON_BUDGET, new GameFxHost(() -> runtimeLibrary));
+        this.firstPersonRuntime = new FxRuntime(library, FIRST_PERSON_BUDGET, new GameFxHost());
         firstPersonRuntime.particles().disableGpu(); // a handful of particles: no compute pass for them
         firstPersonFrame.maxDistance = FIRST_PERSON_MAX_DISTANCE;
         firstPersonFrame.uniforms = uniforms;
@@ -296,16 +292,10 @@ public final class ParticlePass implements AutoCloseable {
             return;
         }
         spritesBuilt = true;
-        var effects = runtime.library().effects();
-        if (ParticleSpriteLayout.referencedTextures(effects).isEmpty()) {
-            return;
-        }
         try {
-            sprites = ParticleTextureArray.build(effects, runtime.library().spriteLoader(),
-                    ParticleSpriteLayout.DEFAULT_CELL_SIZE);
-            if (!sprites.layout().missing().isEmpty()) {
-                logger.warn("FX sprites with no embedded image (drawn as the missing checker): {}",
-                        sprites.layout().missing());
+            sprites = ParticleTextureArray.build(runtime.library().systems(), ParticleTextureArray.DEFAULT_CELL_SIZE);
+            if (!sprites.problems().isEmpty()) {
+                logger.warn("FX sprites (missing ones are drawn as a checker):\n{}", sprites.problems());
             }
         } catch (RuntimeException e) {
             logger.error("FX sprite array could not be built; textured FX show the missing checker", e);

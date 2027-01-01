@@ -98,7 +98,7 @@ final class ChickPeckBehavior implements Behavior {
             landed = true;
             victim = findVictim(context); // whoever is still there when the beak comes down
             if (victim != null) {
-                victim.peck(CombatRolls.attack(VultureTuning.PECK).amount(), chick.getPosition());
+                victim.peck(CombatRolls.attack(chick.random(), VultureTuning.PECK).amount(), chick.getPosition());
             }
             chick.emit(VultureChick.EVENT_PECK);
         }

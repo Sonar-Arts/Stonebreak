@@ -10,7 +10,7 @@ import com.stonebreak.battle.api.BattleScreenHost;
 import com.stonebreak.battle.api.CombatantId;
 import com.stonebreak.battle.api.ComboDirection;
 import com.stonebreak.battle.api.FakeBattleView;
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.stonebreak.ui.masonry.MGauge;
 import com.stonebreak.ui.masonry.MPipRow;
 import com.openmason.engine.ui.masonry.MStyle;
@@ -35,6 +35,9 @@ import static com.openmason.engine.input.InputCodes.PRESS;
  * Drawn at the user's UI scale of 1 on a CPU canvas.
  */
 class FlowHudRenderTest {
+
+    /** The edge of a HUD frame, as the engine draws it. */
+    private static final int HUD_BORDER = 0xFF141414;
 
     private static final int W = 1280;
     private static final int H = 720;
@@ -126,7 +129,7 @@ class FlowHudRenderTest {
                 (int) (hand[1] + hand[3])) > 250, "in the house text colour");
         assertTrue(aiming.countPainted(at.tagRect()) > 800, "and the name tag");
         float[] tag = at.tagRect();
-        assertTrue(aiming.countExactly(MStyle.HUD_BORDER, (int) tag[0], (int) tag[1], (int) (tag[0] + tag[2]),
+        assertTrue(aiming.countExactly(HUD_BORDER, (int) tag[0], (int) tag[1], (int) (tag[0] + tag[2]),
                 (int) (tag[1] + tag[3]) + 1) > 100, "a small HUD frame");
 
         view.archon.displayName = "Frost Warden";
@@ -306,14 +309,14 @@ class FlowHudRenderTest {
         float[] cmd = FocusBattleLayout.commandWindowRect(W, H, UI);
         assertTrue(hud(null).countPainted(cmd) > 30_000, "resting during the fight");
         // The defeat wash tints the whole screen, so probe for the window's own border colour.
-        assertTrue(hud(null).countExactly(MStyle.HUD_BORDER, (int) cmd[0], (int) cmd[1],
+        assertTrue(hud(null).countExactly(HUD_BORDER, (int) cmd[0], (int) cmd[1],
                 (int) (cmd[0] + cmd[2]), (int) (cmd[1] + cmd[3])) > 100, "its border is there");
 
         view.phase = BattlePhase.RESULT;
         view.outcome = com.stonebreak.battle.api.BattleOutcome.DEFEAT;
         frame(new BattleEvent.Ended(com.stonebreak.battle.api.BattleOutcome.DEFEAT));
         run(0.5f); // before the result panel rises; a defeat never slides the HUD out
-        assertEquals(0, hud(null).countExactly(MStyle.HUD_BORDER, (int) cmd[0], (int) cmd[1],
+        assertEquals(0, hud(null).countExactly(HUD_BORDER, (int) cmd[0], (int) cmd[1],
                         (int) (cmd[0] + cmd[2]), (int) (cmd[1] + cmd[3])),
                 "nothing left to choose: no veiled menu under the defeat fade or the result panel");
     }

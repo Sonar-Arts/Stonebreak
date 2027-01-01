@@ -1,5 +1,6 @@
 package com.stonebreak.crafting;
 
+import java.util.random.RandomGenerator;
 import com.stonebreak.items.weapon.CombatRolls;
 
 /**
@@ -76,7 +77,7 @@ public final class CraftingRules {
     }
 
     /** Rolls one craft. */
-    public static boolean roll(Odds odds) {
-        return odds.certain() || odds.possible() && CombatRolls.save(21 - odds.faces(), 0);
+    public static boolean roll(RandomGenerator random, Odds odds) {
+        return odds.certain() || odds.possible() && CombatRolls.save(random, 21 - odds.faces(), 0);
     }
 }

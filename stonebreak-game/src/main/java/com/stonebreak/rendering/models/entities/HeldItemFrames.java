@@ -200,9 +200,10 @@ public final class HeldItemFrames {
         MaterialImage sprite = ItemMeshes.sprite(type);
         if (sprite == null) return Optional.empty();
         Vector3f best = null;
+        byte[] rgba = sprite.rgba();
         for (int y = 0; y < sprite.height(); y++) {
             for (int x = 0; x < sprite.width(); x++) {
-                if ((sprite.rgba()[(y * sprite.width() + x) * 4 + 3] & 255) < SpriteMesher.ALPHA_THRESHOLD) continue;
+                if ((rgba[(y * sprite.width() + x) * 4 + 3] & 255) < SpriteMesher.ALPHA_THRESHOLD) continue;
                 Vector3f p = SPRITE.transformPosition(spritePixel(x, y, sprite.width(), sprite.height()));
                 if (best == null || p.y > best.y) best = p;
             }

@@ -1,14 +1,11 @@
 package com.stonebreak.ui.pauseMenu;
 
-import com.openmason.engine.format.omui.OmuiArchive;
-import com.openmason.engine.format.omui.UiDocument;
-import com.openmason.engine.format.omui.UiManifest;
-import com.openmason.engine.format.omui.UiNode;
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
+import com.openmason.engine.ui.runtime.UiDocuments;
 import com.openmason.engine.ui.runtime.UiMetrics;
-import com.openmason.engine.ui.runtime.paint.UiDocumentView;
+import com.openmason.engine.ui.runtime.UiDocumentView;
 import com.openmason.engine.ui.script.UiScriptServices;
-import com.stonebreak.ui.runtime.GameUiDocuments;
+import com.stonebreak.ui.fidelity.DocumentParts;
 import com.stonebreak.ui.runtime.GameUiInput;
 import com.stonebreak.ui.DeathMenu;
 import com.stonebreak.ui.runtime.screens.DocumentScreen;
@@ -45,12 +42,10 @@ class PauseDocumentTest {
     }
 
     private UiDocumentView open(String id, UiScriptServices s, UiLayer layer) throws Exception {
-        UiNode root = new UiNode("root", null, "Box", 1, List.of(), Map.of(),
-            Map.of("width", UiValue.of("100%"), "height", UiValue.of("100%")), null, List.of(), null, List.of(),
-            Map.of());
-        OmuiArchive doc = OmuiArchive.of(UiManifest.create("t:ui/" + id, UiManifest.DocumentKind.SCREEN, id),
-            new UiDocument(root, List.of(), null, null, Map.of()));
-        UiDocumentView v = GameUiDocuments.open(doc, () -> null, Map.of());
+        UiValue.Obj root = DocumentParts.node("root", "Box", Map.of(),
+            Map.of("width", UiValue.of("100%"), "height", UiValue.of("100%")), List.of());
+        UiDocumentView v = UiDocuments.open(DocumentParts.document("t:ui/" + id, root),
+            UiDocuments.Options.of(() -> null, Map.of()));
         v.instance().setMetrics(UiMetrics.of(400, 300, 1));
         v.instance().update();
         GameUiInput.get().open(v, layer);

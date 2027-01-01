@@ -1,10 +1,10 @@
 package com.stonebreak.ui.settingsMenu;
 
+import com.stonebreak.ui.controls.Button;
+import com.stonebreak.ui.controls.Choice;
+import com.stonebreak.ui.controls.Control;
+import com.stonebreak.ui.controls.Slider;
 import com.stonebreak.config.Settings;
-import com.openmason.engine.ui.masonry.MButton;
-import com.openmason.engine.ui.masonry.MDropdown;
-import com.openmason.engine.ui.masonry.MSlider;
-import com.openmason.engine.ui.masonry.MWidget;
 import com.stonebreak.ui.settingsMenu.config.CategoryState;
 import com.stonebreak.ui.settingsMenu.handlers.ActionHandler;
 import com.stonebreak.ui.settingsMenu.handlers.InputHandler;
@@ -12,7 +12,7 @@ import com.stonebreak.ui.settingsMenu.managers.SettingsManager;
 import com.stonebreak.ui.settingsMenu.managers.StateManager;
 
 /**
- * Facade coordinating the settings sheet: the MasonryUI widgets' state, values and rules. The
+ * Facade coordinating the settings sheet: its controls' state, values and rules. The
  * shipped document {@code screens/settings.omui} presents it as an overlay ({@link SettingsOverlay});
  * the document lays itself out and scrolls, so nothing here knows a position.
  */
@@ -87,7 +87,7 @@ public final class SettingsMenu {
 
     // ─────────────────────────────────────────────── Document API (#299)
     // The shipped document (screens/settings.omui) reaches the menu through these, by the
-    // menu's own rules; the menu stays the controller of every widget and value.
+    // menu's own rules; the menu stays the controller of every control and value.
 
     /** Per frame while the document shows: the UI-scale confirmation's timeout, then the labels. */
     public void tick() {
@@ -112,13 +112,12 @@ public final class SettingsMenu {
             return false;
         }
         CategoryState.SettingType[] settings = stateManager.getSelectedCategory().getSettings();
-        MDropdown open = stateManager.openDropdown();
+        Choice open = stateManager.openDropdown();
         if (open != null) {
             if (target.startsWith("item")) {
                 open.selectItem(Integer.parseInt(target.substring(4)));
             } else if (target.startsWith("row") && stateManager.widget(settings[row(target)]) == open) {
                 open.toggle();
-                open.click();
             } else {
                 open.close();
             }
@@ -131,13 +130,12 @@ public final class SettingsMenu {
         if (target.startsWith("row")) {
             int i = row(target);
             if (i < 0 || i >= settings.length) return false;
-            MWidget w = stateManager.widget(settings[i]);
-            if (w instanceof MSlider slider) {
+            Control w = stateManager.widget(settings[i]);
+            if (w instanceof Slider slider) {
                 slider.beginDragAt(fraction);
-            } else if (w instanceof MDropdown d) {
+            } else if (w instanceof Choice d) {
                 d.toggle();
-                d.click();
-            } else if (w instanceof MButton b) {
+            } else if (w instanceof Button b) {
                 b.click();
             } else {
                 return false;
@@ -164,14 +162,14 @@ public final class SettingsMenu {
 
     /** The pointer moved with the button held: a dragged slider follows ({@code fraction} of its track). */
     public void drag(float fraction) {
-        for (MSlider slider : stateManager.sliders()) {
+        for (Slider slider : stateManager.sliders()) {
             slider.dragTo(fraction);
         }
     }
 
     /** True while a slider is being dragged. */
     public boolean dragging() {
-        for (MSlider slider : stateManager.sliders()) {
+        for (Slider slider : stateManager.sliders()) {
             if (slider.isDragging()) return true;
         }
         return false;
@@ -179,7 +177,7 @@ public final class SettingsMenu {
 
     /** The button went up: drags end. */
     public void release() {
-        for (MSlider slider : stateManager.sliders()) {
+        for (Slider slider : stateManager.sliders()) {
             slider.stopDragging();
         }
     }

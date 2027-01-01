@@ -2,7 +2,7 @@ package com.stonebreak.ui.runtime.screens;
 
 import com.openmason.engine.ui.masonry.MasonryUI;
 import com.openmason.engine.ui.runtime.input.UiAutoClick;
-import com.openmason.engine.ui.runtime.paint.UiDocumentView;
+import com.openmason.engine.ui.runtime.UiDocumentView;
 
 /**
  * One UI document open in the game window, owned by {@link DocumentScreenHost}: its view (with

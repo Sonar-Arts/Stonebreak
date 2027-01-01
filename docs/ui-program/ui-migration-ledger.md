@@ -2108,6 +2108,10 @@ These are never to be dropped. Each needs a host-code draw provider, a native sl
   - Widgets import the `ui.startupIntro.tween` easing functions.
 - **Battle-only widgets:** MScreenFx, MWorldMarker, MFloatingText, MCastBar, MResultCard, MPromptStrip, MBanner, MKeyHint, MPipRow, MChipRow, MMenuList, MGauge.
 - **Fixtures:** 24 `M*Test` classes in `test/.../rendering/UI/masonryUI/` (render, raster and interaction).
+- **What is left (OpenMason #220):** the engine has no widget classes any more; its looks (stone, HUD frame, symbols, texts, badge, button, stat row, vignettes) are native (`mason/paint.h`, Java `ui.paint.Looks`).
+  - Settings, character creation and terrain mapper only kept state in `MButton`, `MSlider`, `MDropdown`, `MCategoryButton`, their documents draw everything: now `com.stonebreak.ui.controls` (`Button`, `Slider`, `Choice`, `TaggedButton`).
+  - The battle HUD draws `MBadge` (status chips, mode tag) and `MButton` (result card) through those looks; they and `MWidget` live in `com.stonebreak.ui.masonry` beside the HUD's own widgets. The result card's stat rows are one call each.
+  - `MToggle` and `MStatRow` had no other user and are gone.
 - **Decision:** (#301) retained-bridge. The Masonry kit moved to the engine (`ui/masonry`, #286) and is the widget implementation documents paint with (`UiPainter`, `MasonryContentMeasurer`); the game-side `rendering.UI.masonryUI` remnants are facades. Legacy-only widgets retire with the last screen that uses them.
 
 ### mtexture-registry

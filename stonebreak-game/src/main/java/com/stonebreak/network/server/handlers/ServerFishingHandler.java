@@ -1,5 +1,6 @@
 package com.stonebreak.network.server.handlers;
 
+import com.stonebreak.util.SimClock;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.mobs.entities.EntityManager;
@@ -50,7 +51,7 @@ public final class ServerFishingHandler {
     private final LongSupplier clock;
 
     public ServerFishingHandler() {
-        this(new FishingManager(), System::nanoTime);
+        this(new FishingManager(), SimClock::nanoTime);
     }
 
     /** With a given catch resolver (seeded loot rolls in tests) and monotonic nano clock. */

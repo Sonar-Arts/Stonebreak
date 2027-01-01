@@ -31,19 +31,19 @@ package com.stonebreak.world.chunk;
 public final class ChunkWaterLayer {
 
     /** Layer value for a falling water cell. Values 1..7 are flowing levels. */
-    public static final int FALLING = 8;
+    public static final int FALLING = com.stonebreak.abi.WorldAbi.SBG_WATER_FALLING;
 
     /** Layer value meaning "no entry": source if the block is WATER. */
-    public static final int SOURCE = 0;
+    public static final int SOURCE = com.stonebreak.abi.WorldAbi.SBG_WATER_SOURCE;
 
-    public static final int MAX_FLOW_LEVEL = 7;
+    public static final int MAX_FLOW_LEVEL = com.stonebreak.abi.WorldAbi.SBG_WATER_LAST;
 
     /**
      * Base of the river-surface values: {@code RIVER + octant}, the octant
      * being 0..7 of {@code (dx, dz)} with 0 = +X, counter-clockwise in eighths
      * of a turn — the kernel's {@code out_river_flow} encoding, unchanged.
      */
-    public static final int RIVER = 9;
+    public static final int RIVER = com.stonebreak.abi.WorldAbi.SBG_WATER_RIVER;
 
     /** Largest value this layer stores. */
     public static final int MAX_VALUE = RIVER + 7;

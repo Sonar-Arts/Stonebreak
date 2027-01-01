@@ -65,7 +65,7 @@ public final class FirstPersonView implements AutoCloseable {
         for (String slot : set.graph().slots()) {
             if (!slot.startsWith("fp_")) continue;
             any = true;
-            if (set.asset().clipBytesFor(slot) == null) return false;
+            if (set.asset().clipFor(slot) == null) return false;
         }
         return any;
     }

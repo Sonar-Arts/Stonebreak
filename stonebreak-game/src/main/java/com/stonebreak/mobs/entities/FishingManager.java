@@ -32,10 +32,11 @@ public final class FishingManager {
     /** Below this squared distance the bobber/angler are treated as coincident. */
     private static final float COINCIDENT_EPSILON_SQ = 1.0e-6f;
 
+    /** Null = each catch is rolled with its bobber's own chance. */
     private final Random rng;
 
     public FishingManager() {
-        this(new Random());
+        this(null);
     }
 
     /** Seeded loot rolls (tests). */
@@ -55,7 +56,7 @@ public final class FishingManager {
             return null;
         }
 
-        ItemType caught = rollLoot();
+        ItemType caught = rollLoot(rng != null ? rng : bobber.random());
         Vector3d bobberPos = bobber.getPosition();
         Vector3f catchVelocity = computeCatchVelocity(bobberPos, anglerPos);
 
@@ -65,8 +66,8 @@ public final class FishingManager {
         return drop;
     }
 
-    private ItemType rollLoot() {
-        return rng.nextFloat() < FISH_CATCH_CHANCE ? ItemType.BASS : ItemType.STICK;
+    private static ItemType rollLoot(Random random) {
+        return random.nextFloat() < FISH_CATCH_CHANCE ? ItemType.BASS : ItemType.STICK;
     }
 
     /**

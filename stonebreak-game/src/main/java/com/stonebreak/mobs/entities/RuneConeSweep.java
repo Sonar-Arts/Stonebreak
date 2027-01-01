@@ -47,7 +47,7 @@ public final class RuneConeSweep {
         double tan = Math.tan(Math.toRadians(cone.halfAngle()));
         int struck = 0;
         RuneStrike.Blow blow = RuneStrike.Blow.sweep(elements, damage, intModifier);
-        DamageRoll roll = blow.roll();
+        DamageRoll roll = blow.roll(com.stonebreak.world.WorldRandom.of(world).stream("spells"));
         Vector3d centre = new Vector3d();
         for (LivingEntity le : em.getLivingEntities()) {
             if (!le.isAlive()) continue;

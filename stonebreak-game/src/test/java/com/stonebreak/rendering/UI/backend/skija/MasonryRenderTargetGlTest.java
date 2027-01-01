@@ -3,26 +3,25 @@ package com.stonebreak.rendering.UI.backend.skija;
 import com.openmason.engine.platform.window.DisplayBackend;
 import com.openmason.engine.platform.window.Window;
 import com.openmason.engine.platform.window.WindowSpec;
-import com.openmason.engine.ui.masonry.MButton;
-import com.openmason.engine.ui.masonry.MDropdown;
 import com.openmason.engine.ui.masonry.MPainter;
-import com.openmason.engine.ui.masonry.MSlider;
-import com.openmason.engine.ui.masonry.MToggle;
+import com.openmason.engine.ui.masonry.MSymbol;
 import com.openmason.engine.ui.masonry.MasonryUI;
 import com.openmason.engine.ui.masonry.textures.MTexture;
 import com.openmason.engine.ui.rendering.GlStateSnapshot;
-import com.openmason.engine.ui.rendering.GlTextureImages;
 import com.openmason.engine.ui.rendering.GpuMasonryBackend;
 import com.openmason.engine.ui.rendering.MasonryBackend;
 import com.stonebreak.rendering.UI.backend.skija.OffscreenFramebuffer;
-import com.openmason.engine.ui.rendering.RasterMasonryBackend;
-import com.stonebreak.rendering.UI.backend.skija.RasterTextureUpload;
 import com.openmason.engine.ui.rendering.UiRenderTarget;
 import com.stonebreak.rendering.UI.masonryUI.textures.MTextureRegistry;
 import com.openmason.engine.ui.paint.Canvas;
 import com.openmason.engine.ui.paint.Paint;
 import com.openmason.engine.ui.paint.Typeface;
 import com.openmason.engine.ui.paint.Rect;
+import com.openmason.engine.ui.paint.SamplingMode;
+import com.stonebreak.ui.fidelity.RasterMasonryBackend;
+import com.stonebreak.ui.masonry.MBadge;
+import com.stonebreak.ui.masonry.MButton;
+import com.stonebreak.ui.masonry.MKeyHint;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
@@ -42,7 +41,7 @@ import static org.lwjgl.opengl.GL33C.*;
 /**
  * #286 real-GL checks of the shared Masonry renderer: one scene drawn by the same widget code
  * into the game window, an offscreen preview framebuffer and the CPU raster reference path;
- * framebuffer orientation, premultiplied alpha, clip and overlay order; GL state around a
+ * framebuffer orientation, premultiplied alpha and clip; GL state around a
  * paint for both state policies; preview resize/close without leaks; GL context recreation.
  * Supersedes the #283 {@code RenderTargetSpikeTest}.
  *
@@ -109,33 +108,7 @@ class MasonryRenderTargetGlTest {
         }
     }
 
-    @Test
-    void theRasterUploadPathPresentsExactlyTheRasterPixels() {
-        RasterMasonryBackend raster = new RasterMasonryBackend(W, H, typeface, false);
-        RasterTextureUpload upload = new RasterTextureUpload();
-        int callerTexture = glGenTextures();
-        int fbo = glGenFramebuffers();
-        try {
-            paintFrame(raster, W, H);
-            glBindTexture(GL_TEXTURE_2D, callerTexture);
-            upload.upload(raster);
-            assertEquals(callerTexture, glGetInteger(GL_TEXTURE_BINDING_2D), "the caller's binding survives");
-            glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, upload.textureId(), 0);
-            int[] shown = readFramebuffer(fbo, 0, 0, W, H);
-            assertArrayEquals(raster.premultipliedRgba(), shown, "rows top-down, byte order honoured");
-            assertEquals(1f, upload.uvMaxX(), "W is a whole number of allocation steps");
-        } finally {
-            glBindFramebuffer(GL_FRAMEBUFFER, 0);
-            glBindTexture(GL_TEXTURE_2D, 0);
-            glDeleteFramebuffers(fbo);
-            glDeleteTextures(callerTexture);
-            upload.close();
-            raster.dispose();
-        }
-    }
-
-    // ─────────────────────── orientation, alpha, clip, overlays ───────────────────────
+    // ─────────────────────── orientation, alpha, clip ───────────────────────
 
     @Test
     void previewRowsAreTopDownAndPremultiplied() {
@@ -158,21 +131,18 @@ class MasonryRenderTargetGlTest {
     }
 
     @Test
-    void clipsHoldAndOverlaysPaintLast() {
+    void clipsHold() {
         int[] px = paintPreview(64, 64, (ui, c) -> {
             c.clear(0x00000000);
             c.save();
             c.clipRect(Rect.makeXYWH(0, 0, 32, 32));
             fill(c, 0, 0, 64, 64, 0xFF00FF00);
             c.restore();
-            ui.pushOverlay(() -> fill(c, 40, 40, 16, 16, 0xFF0000FF));
             fill(c, 36, 36, 24, 24, 0xFFFF0000);
-            ui.renderOverlays();
         });
         assertEquals(0x00FF00FF, px[10 * 64 + 10], "inside the clip");
         assertEquals(0x00000000, px[10 * 64 + 50] & 0xFF, "outside the clip nothing painted");
-        assertEquals(0x0000FFFF, px[48 * 64 + 48], "the overlay lands on top of a later widget");
-        assertEquals(0xFF0000FF, px[37 * 64 + 37], "and the widget remains outside the overlay");
+        assertEquals(0xFF0000FF, px[37 * 64 + 37], "the clip ended with its save");
     }
 
     // ───────────────────────────── GL state ─────────────────────────────
@@ -198,13 +168,12 @@ class MasonryRenderTargetGlTest {
             glDisable(GL_BLEND);
             glBlendFuncSeparate(GL_ONE, GL_ZERO, GL_ONE, GL_ZERO);
             glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-            GlStateSnapshot before = GlStateSnapshot.capture();
+            String before = CallerGlState.read();
 
             renderPreview(W, H);
 
-            GlStateSnapshot after = GlStateSnapshot.capture();
-            assertTrue(before.sameAs(after), "state changed: " + before.firstDifference(after));
-            assertEquals(callerTarget.framebufferId(), after.drawFramebuffer(), "never framebuffer 0");
+            assertEquals(before, CallerGlState.read());
+            assertEquals(callerTarget.framebufferId(), glGetInteger(GL_DRAW_FRAMEBUFFER_BINDING), "never framebuffer 0");
         } finally {
             resetCallerState();
             glDeleteProgram(program);
@@ -248,20 +217,19 @@ class MasonryRenderTargetGlTest {
             glPixelStorei(GL_UNPACK_SKIP_ROWS, 2);
             glStencilFuncSeparate(GL_BACK, GL_LESS, 3, 0x0F);
             glDisable(GL_DITHER);
-            GlStateSnapshot before = GlStateSnapshot.capture();
+            String before = CallerGlState.read();
+            GlStateSnapshot kept = GlStateSnapshot.capture();
 
             renderPreview(W, H);
-            GlStateSnapshot afterPaint = GlStateSnapshot.capture();
-            assertTrue(before.sameAs(afterPaint), "paint changed state: " + before.firstDifference(afterPaint));
+            assertEquals(before, CallerGlState.read(), "the paint changed no state");
             // An element bind while the caller's VAO is still current (before Skia switches to its
             // own) lands in that VAO; restore must put the caller's buffer back into it.
             glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo[1]);
-            before.restore();
+            kept.restore();
 
             assertEquals(vao, glGetInteger(GL_VERTEX_ARRAY_BINDING));
             assertEquals(ebo[0], glGetInteger(GL_ELEMENT_ARRAY_BUFFER_BINDING), "the VAO's element buffer is back");
-            GlStateSnapshot after = GlStateSnapshot.capture();
-            assertTrue(before.sameAs(after), "state changed: " + before.firstDifference(after));
+            assertEquals(before, CallerGlState.read());
             assertEquals(GL_NO_ERROR, glGetError());
         } finally {
             glBindVertexArray(0);
@@ -282,26 +250,16 @@ class MasonryRenderTargetGlTest {
     @Test
     void aBoundUnpackBufferNeverReachesUiTextureAllocation() {
         int pbo = glGenBuffers();
-        RasterMasonryBackend raster = new RasterMasonryBackend(W, H, typeface, false);
-        RasterTextureUpload upload = new RasterTextureUpload();
         try {
             glBindBuffer(GL_PIXEL_UNPACK_BUFFER, pbo);
             glBufferData(GL_PIXEL_UNPACK_BUFFER, 16, GL_STREAM_DRAW); // far too small for any texture
             int[] gpu = renderPreview(W, H);
             assertEquals(GL_NO_ERROR, glGetError(), "offscreen allocation with a caller PBO bound");
             assertEquals(BG >>> 24 & 0xFF, gpu[0] & 0xFF, "and the frame is real (opaque background)");
-
-            raster.beginFrame(W, H, 1f);
-            raster.getCanvas().clear(BG);
-            raster.endFrame();
-            upload.upload(raster);
-            assertEquals(GL_NO_ERROR, glGetError(), "raster upload allocation with a caller PBO bound");
             assertEquals(pbo, glGetInteger(GL_PIXEL_UNPACK_BUFFER_BINDING), "the caller's PBO is back");
         } finally {
             glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
             glDeleteBuffers(pbo);
-            upload.close();
-            raster.dispose();
             resetCallerState();
         }
     }
@@ -311,13 +269,12 @@ class MasonryRenderTargetGlTest {
         GpuMasonryBackend backend = previewBackend();
         OffscreenFramebuffer fbo = new OffscreenFramebuffer();
         try {
-            GlStateSnapshot before = GlStateSnapshot.capture();
+            String before = CallerGlState.read();
             int[] first = paintScene(backend, fbo, W, H);
             for (int frame = 0; frame < 5; frame++) {
                 int[] again = paintScene(backend, fbo, W, H);
                 assertEquals(0, countDiff(first, again, 0), "frame " + frame + ": " + describeDiff(first, again));
-                GlStateSnapshot after = GlStateSnapshot.capture();
-                assertTrue(before.sameAs(after), "frame " + frame + ": " + before.firstDifference(after));
+                assertEquals(before, CallerGlState.read(), "frame " + frame);
             }
             assertEquals(GL_NO_ERROR, glGetError());
         } finally {
@@ -336,14 +293,10 @@ class MasonryRenderTargetGlTest {
         try {
             int[] px = paintPreview(64, 64, (ui, canvas) -> {
                 canvas.clear(0xFF000000);
-                assertTrue(GlTextureImages.inGpuFrame());
-                com.openmason.engine.ui.paint.Image topDown = GlTextureImages.borrow(canvas, tex, 8, 8, false);
-                assertSame(topDown, GlTextureImages.borrow(canvas, tex, 8, 8, false), "one wrap per frame");
-                com.openmason.engine.ui.paint.Image flipped = GlTextureImages.borrow(canvas, tex, 8, 8, true);
-                canvas.drawImageRect(topDown, Rect.makeXYWH(8, 8, 8, 8));
-                canvas.drawImageRect(flipped, Rect.makeXYWH(32, 8, 8, 8));
+                Rect all = Rect.makeWH(8, 8);
+                canvas.drawTexture(tex, 8, 8, false, all, Rect.makeXYWH(8, 8, 8, 8), SamplingMode.DEFAULT);
+                canvas.drawTexture(tex, 8, 8, true, all, Rect.makeXYWH(32, 8, 8, 8), SamplingMode.DEFAULT);
             });
-            assertFalse(GlTextureImages.inGpuFrame(), "the frame ended");
             assertEquals(0xFF0000FF, px[9 * 64 + 9], "texture row 0 at the top");
             assertEquals(0x00FF00FF, px[15 * 64 + 9]);
             assertEquals(0x00FF00FF, px[9 * 64 + 33], "bottom-left origin flips it");
@@ -351,28 +304,6 @@ class MasonryRenderTargetGlTest {
             assertTrue(glIsTexture(tex), "the texture stays the caller's");
             assertEquals(GL_NO_ERROR, glGetError());
         } finally {
-            glDeleteTextures(tex);
-            resetCallerState();
-        }
-    }
-
-    @Test
-    void aHostGlTextureReadsBackOntoTheRasterPath() {
-        int tex = stripedTexture();
-        RasterMasonryBackend raster = new RasterMasonryBackend(64, 64, typeface, false);
-        try {
-            raster.beginFrame(64, 64, 1f);
-            Canvas canvas = raster.getCanvas();
-            canvas.clear(0xFF000000);
-            com.openmason.engine.ui.paint.Image img = GlTextureImages.borrow(canvas, tex, 8, 8, false);
-            assertNotNull(img, "read back without a GPU frame");
-            canvas.drawImageRect(img, Rect.makeXYWH(8, 8, 8, 8));
-            raster.endFrame();
-            assertEquals(0xFFFF0000, raster.colorAt(9, 9));
-            assertEquals(0xFF00FF00, raster.colorAt(9, 15));
-            assertTrue(img.isClosed(), "closed when the raster frame ended");
-        } finally {
-            raster.dispose();
             glDeleteTextures(tex);
             resetCallerState();
         }
@@ -492,22 +423,18 @@ class MasonryRenderTargetGlTest {
 
     // ───────────────────────────── scene ─────────────────────────────
 
-    /** The authored fixture: widgets, an SBT texture at integer scale, a clip, an overlay. */
+    /** The authored fixture: stone, texts, a symbol, an SBT texture at integer scale, a clip. */
     private static void paintScene(MasonryUI ui, Canvas c) {
         c.clear(BG);
         new MButton("Resume Game").bounds(10, 10, 170, 40).render(ui);
-        new MToggle("Wireframes", true).bounds(10, 58, 160, 24).render(ui);
-        new MSlider("HP", 0f, 100f, 70f).bounds(10, 90, 160, 20).render(ui);
-        MDropdown dropdown = new MDropdown("Quality", new String[] {"Low", "High"}).itemHeight(20)
-                .bounds(186, 10, 64, 24);
-        dropdown.open();
-        dropdown.render(ui);
+        new MBadge("12").trailing("Wireframes").dot(0xFF5EC46A).bounds(10, 58, 160, 24).render(ui);
+        new MKeyHint("E", "Quality").bounds(10, 84, 160, 30).render(ui);
+        MSymbol.GEAR.draw(c, 190, 14, 40, 40, 0xFFFFCC55);
         MTexture heart = MTextureRegistry.get("/ui/content/UI/stonebreak/ui/hud/heart_full.sbt");
         c.save();
         c.clipRect(Rect.makeXYWH(186, 90, 40, 40));
         MPainter.drawImage(c, heart.image(), 186, 90, heart.width() * 2f, heart.height() * 2f);
         c.restore();
-        ui.renderOverlays();
     }
 
     private static void paintFrame(MasonryBackend backend, int w, int h) {

@@ -1,7 +1,7 @@
-# Builds Stonebreak's own worldgen library (stonebreak-game/native, #386) on every supported platform
+# Builds Stonebreak's own native libraries (stonebreak-game/native: the game in C++, #477, and worldgen, #386) on every supported platform
 # against the Open Mason Cenda SDK of the engine version Stonebreak pins (#388: the shared FastNoise2
-# pin + noise_nodes.hpp), runs its native tests, then proves the Java side loads it through the
-# SBW_ABI_VERSION handshake and still generates bit-identical chunks next to the published engine-core
+# pin + noise_nodes.hpp), runs their native tests, then proves the Java side loads them through their
+# version handshakes and still generates bit-identical chunks next to the published engine-core
 # jar's libcenda_kernels. requireNative turns a library that cannot load into a failure, never a skip.
 #
 # The engine's own native CI (Cenda kernels, the Lua and Yoga hosts) lives in Sonar-Arts/OpenMason.
@@ -15,12 +15,18 @@ on:
     paths:
       - "stonebreak-game/native/**"
       - "stonebreak-game/src/main/java/com/stonebreak/world/generation/**"
+      - "stonebreak-game/src/main/java/com/stonebreak/abi/**"
+      - "stonebreak-game/bindings*.txt"
+      - "stonebreak-formats/src/main/resources/**"
       - "pom.xml"
       - ".github/workflows/worldgen-native.yml"
   pull_request:
     paths:
       - "stonebreak-game/native/**"
       - "stonebreak-game/src/main/java/com/stonebreak/world/generation/**"
+      - "stonebreak-game/src/main/java/com/stonebreak/abi/**"
+      - "stonebreak-game/bindings*.txt"
+      - "stonebreak-formats/src/main/resources/**"
       - "pom.xml"
       - ".github/workflows/worldgen-native.yml"
   # Stonebreak follows the OpenMason main snapshot for now, so an engine-side change (FastNoise2 pin,
@@ -70,7 +76,7 @@ jobs:
         working-directory: stonebreak-game/native
         run: cmake --build --preset release --parallel
 
-      - name: Native tests (worldgen)
+      - name: Native tests
         working-directory: stonebreak-game/native
         # The tests are independent processes: run them side by side (the runners have 3 to 4 cores). The preset
         # leaves out the data-intensive ones (label "data", Testing/README.md): those never run on CI.
@@ -82,10 +88,10 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends libegl1 libgl1 libfontconfig1
 
-      - name: Java worldgen handshake + parity suites
+      - name: Java handshakes + parity suites
         run: >
           mvn -B -q -ntp -U -s .mvn/settings.xml -pl stonebreak-game -am test
-          -Dtest='WorldgenNativesTest,WormCarverParityTest,FusedChunkGenParityTest,NativeCarverIntegrationTest'
+          -Dtest='WorldgenNativesTest,WormCarverParityTest,FusedChunkGenParityTest,NativeCarverIntegrationTest,OptionsParityTest,BlockStateParityTest'
           -Dsurefire.failIfNoSpecifiedTests=false -DexcludedGroups=slow,data
           -Dstonebreak.worldgen.requireNative=true
 

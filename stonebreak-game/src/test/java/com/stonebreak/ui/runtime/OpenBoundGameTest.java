@@ -1,30 +1,17 @@
 package com.stonebreak.ui.runtime;
 
-import com.openmason.engine.ui.paint.MasonPaint;
-import com.openmason.engine.format.omui.OmuiArchive;
-import com.openmason.engine.format.omui.OmuiArchive.UiDependencies;
-import com.openmason.engine.format.omui.OmuiReader;
-import com.openmason.engine.format.omui.UiDependency;
-import com.openmason.engine.format.omui.UiDocument;
-import com.openmason.engine.format.omui.UiManifest;
-import com.openmason.engine.format.omui.UiNode;
-import com.openmason.engine.format.omui.UiValue;
-import com.openmason.engine.format.sbui.SbuiArchive;
-import com.openmason.engine.format.sbui.SbuiExporter;
-import com.openmason.engine.format.sbui.SbuiReader;
-import com.openmason.engine.format.sbui.SbuiWriter;
-import com.openmason.engine.ui.assets.export.ExportMode;
-import com.openmason.engine.ui.assets.export.ExportPlanner;
-import com.openmason.engine.ui.assets.export.UiExportService;
 import com.openmason.engine.ui.data.UiHost;
+import com.openmason.engine.ui.data.UiValue;
 import com.openmason.engine.ui.masonry.MKeys;
+import com.openmason.engine.ui.paint.MasonPaint;
+import com.openmason.engine.ui.runtime.UiActivationException;
+import com.openmason.engine.ui.runtime.UiDocument;
+import com.openmason.engine.ui.runtime.UiDocumentView;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiMetrics;
 import com.openmason.engine.ui.runtime.UiRect;
-import com.openmason.engine.ui.runtime.binding.UiActivationException;
-import com.openmason.engine.ui.runtime.paint.UiDocumentView;
-import com.openmason.engine.ui.script.UiScripts;
 import com.stonebreak.network.MultiplayerSession;
+import com.stonebreak.ui.fidelity.DocumentParts;
 import com.stonebreak.ui.runtime.screens.UiLayer;
 import org.junit.jupiter.api.Test;
 
@@ -78,12 +65,9 @@ class OpenBoundGameTest {
     }
 
     /** What the UI editor ships: a collect-all export, written and read back as bytes. */
-    private static SbuiArchive shipped(Path omui) throws Exception {
+    private static UiDocument shipped(Path omui) throws Exception {
         assumeTrue(Files.exists(omui), "engine sample missing: " + omui.toAbsolutePath());
-        OmuiArchive doc = OmuiReader.read(omui).archive();
-        SbuiArchive sbui = UiExportService.export(doc, GameUiAssets.sources(Map.of()),
-            ExportPlanner.Request.of(ExportMode.COLLECT_ALL), null).sbui();
-        return SbuiReader.read(SbuiWriter.write(sbui), SbuiReader.Options.RUNTIME).archive();
+        return UiDocument.of(GameUiAssets.CONTENT, Files.readAllBytes(omui), true);
     }
 
     private static void frame(UiDocumentView view, double dt) {
@@ -105,16 +89,16 @@ class OpenBoundGameTest {
 
     private static void runsThroughTheGameHost(Path sample) throws Exception {
         requireLua();
-        SbuiArchive sbui = shipped(sample);
+        UiDocument document = shipped(sample);
         FakeServices services = new FakeServices();
         GameUiHost game = new GameUiHost(services, MultiplayerSession.Mode.HOST);
         boolean[] closeRequested = {false};
-        UiDocumentView view = GameUiDocuments.openBound(sbui, Map.of(), () -> null, Map.of(), game.host(), null,
+        UiDocumentView view = GameUiDocuments.openBound(document, () -> null, Map.of(), game.host(),
             new GameUiScriptServices(() -> closeRequested[0] = true), UiLayer.SCREEN);
         try {
             assertTrue(GameUiInput.get().isOpen(view), "openBound joins the game window's input stack");
             assertEquals(UiLayer.SCREEN, GameUiInput.get().layerOf(view));
-            assertNotNull(UiScripts.of(view), "code-behind / graph Lua runs");
+            assertNotNull(view.scripts(), "code-behind / graph Lua runs");
             view.instance().setMetrics(UiMetrics.of(800, 600, 1));
             frame(view, 0.5);
             frame(view, 0.016);
@@ -141,45 +125,43 @@ class OpenBoundGameTest {
 
     @Test
     void aScreenNeedingContractsTheHostLacksIsRefused() throws Exception {
-        SbuiArchive sbui = shipped(SCRIPTED_PAUSE);
+        UiDocument document = shipped(SCRIPTED_PAUSE);
         int before = GameUiInput.get().views().size();
-        assertThrows(UiActivationException.class, () -> GameUiDocuments.openBound(sbui, Map.of(), () -> null,
-            Map.of(), new UiHost(), null, new GameUiScriptServices(null)));
+        assertThrows(UiActivationException.class, () -> GameUiDocuments.openBound(document, () -> null,
+            Map.of(), new UiHost(), new GameUiScriptServices(null), UiLayer.SCREEN));
         assertEquals(before, GameUiInput.get().views().size(), "nothing was opened");
     }
 
-    private static OmuiArchive plain(String id, List<UiNode> kids) {
-        UiNode root = new UiNode("root", null, "Box", 1, List.of(), Map.of(), Map.of(), null, List.of(), null, kids,
-            Map.of());
-        return OmuiArchive.of(UiManifest.create(id, UiManifest.DocumentKind.SCREEN, id),
-            new UiDocument(root, List.of(), null, null, Map.of()));
+    private static UiValue.Obj plain(String id, List<UiValue.Obj> kids) {
+        return DocumentParts.node("root", "Box", Map.of(), Map.of(), kids);
     }
 
     @Test
     void aMissingRequiredTextureRefusesTheScreenInsteadOfDrawingNothing() throws Exception {
-        UiDependency missing = UiDependency.shared("t:ui/textures/nowhere", UiDependency.Kind.IMAGE,
-            "0".repeat(64), 10, null);
-        OmuiArchive doc = plain("t:ui/missing", List.of())
-            .withDependencies(new UiDependencies(List.of(missing), Map.of()));
-        SbuiArchive sbui = SbuiExporter.export(doc, SbuiExporter.Options.shared()).archive();
-        UiActivationException e = assertThrows(UiActivationException.class, () -> GameUiDocuments.openBound(sbui,
-            Map.of(), () -> null, Map.of(), new UiHost(), null, new GameUiScriptServices(null)));
-        assertTrue(e.getMessage().contains("nowhere") || e.diagnostics().toString().contains("nowhere"),
-            e.diagnostics().toString());
+        UiValue.Obj row = DocumentParts.object("id", UiValue.of("t:ui/textures/nowhere"),
+            "kind", UiValue.of("image"), "sha256", UiValue.of("0".repeat(64)), "size", UiValue.of(10),
+            "mode", UiValue.of("shared"));
+        UiValue.Obj root = plain("t:ui/missing", List.of());
+        UiDocument document = DocumentParts.document(
+            DocumentParts.object("documentId", UiValue.of("t:ui/missing")),
+            DocumentParts.object("root", root),
+            Map.of("dependencies", DocumentParts.object("dependencies", new UiValue.Arr(List.of(row)))));
+        UiActivationException e = assertThrows(UiActivationException.class, () -> GameUiDocuments.openBound(document,
+            () -> null, Map.of(), new UiHost(), new GameUiScriptServices(null), UiLayer.SCREEN));
+        assertTrue(e.getMessage().contains("nowhere") || e.findings().toString().contains("nowhere"),
+            e.findings().toString());
     }
 
     @Test
     void aScreenWhoseInputTheWindowCannotServeIsRefused() throws Exception {
-        UiNode field = new UiNode("field", null, "TextField", 1, List.of(), Map.of(), Map.of(), null, List.of(), null,
-            List.of(), Map.of());
-        SbuiArchive sbui = SbuiExporter.export(plain("t:ui/name", List.of(field)), SbuiExporter.Options.shared())
-            .archive();
+        UiValue.Obj field = DocumentParts.node("field", "TextField", Map.of(), Map.of(), List.of());
+        UiDocument document = DocumentParts.document("t:ui/name", plain("t:ui/name", List.of(field)));
         Locale saved = Locale.getDefault();
         int before = GameUiInput.get().views().size();
         try {
             Locale.setDefault(Locale.JAPANESE); // no IME source in GLFW
-            assertThrows(IllegalStateException.class, () -> GameUiDocuments.openBound(sbui, Map.of(), () -> null,
-                Map.of(), new UiHost(), null, new GameUiScriptServices(null)));
+            assertThrows(IllegalStateException.class, () -> GameUiDocuments.openBound(document, () -> null,
+                Map.of(), new UiHost(), new GameUiScriptServices(null), UiLayer.SCREEN));
         } finally {
             Locale.setDefault(saved);
         }

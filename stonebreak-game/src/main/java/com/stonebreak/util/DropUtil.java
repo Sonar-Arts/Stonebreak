@@ -1,5 +1,7 @@
 package com.stonebreak.util;
 
+import java.util.Random;
+import com.stonebreak.world.WorldRandom;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.drops.BlockDropTables;
 import com.stonebreak.core.Game;
@@ -20,6 +22,8 @@ import org.joml.Vector3f;
  * Handles the creation of drop entities when blocks are broken or items are dropped.
  */
 public class DropUtil {
+    /** The stream of {@link WorldRandom} that drops roll on. */
+    private static final String STREAM = "drops";
     
     // Constants for drop physics
     private static final float DROP_SPREAD_RADIUS = 0.5f;
@@ -86,6 +90,7 @@ public class DropUtil {
      * existing ground check for landing.
      */
     private static SpawnAndVelocity chooseSpawn(World world, Vector3dc position, Vector3dc preferencePoint) {
+        Random random = WorldRandom.of(world).stream(STREAM);
         if (preferencePoint != null) {
             long cellX = (long) Math.floor(position.x());
             long cellY = (long) Math.floor(position.y());
@@ -97,25 +102,25 @@ public class DropUtil {
             // pass then surfaced them trunk-by-trunk.
             Vector3d resolved = DropSpawnResolver.resolveSpawn(world, cellX, cellY, cellZ, preferencePoint);
             if (resolved != null) {
-                return new SpawnAndVelocity(resolved, spitOutVelocity(resolved, preferencePoint));
+                return new SpawnAndVelocity(resolved, spitOutVelocity(random, resolved, preferencePoint));
             }
         }
-        return new SpawnAndVelocity(scatterPosition(position), randomVelocity());
+        return new SpawnAndVelocity(scatterPosition(random, position), randomVelocity(random));
     }
 
-    private static Vector3d scatterPosition(Vector3dc position) {
+    private static Vector3d scatterPosition(Random random, Vector3dc position) {
         return new Vector3d(
-            position.x() + (Math.random() - 0.5) * DROP_SPREAD_RADIUS,
+            position.x() + (random.nextDouble() - 0.5) * DROP_SPREAD_RADIUS,
             position.y() + DROP_HEIGHT_OFFSET,
-            position.z() + (Math.random() - 0.5) * DROP_SPREAD_RADIUS
+            position.z() + (random.nextDouble() - 0.5) * DROP_SPREAD_RADIUS
         );
     }
 
-    private static Vector3f randomVelocity() {
+    private static Vector3f randomVelocity(Random random) {
         return new Vector3f(
-            (float)(Math.random() - 0.5) * DROP_VELOCITY_MAX,
-            DROP_VELOCITY_MIN + (float)Math.random() * (DROP_VELOCITY_MAX - DROP_VELOCITY_MIN),
-            (float)(Math.random() - 0.5) * DROP_VELOCITY_MAX
+            (float)(random.nextDouble() - 0.5) * DROP_VELOCITY_MAX,
+            DROP_VELOCITY_MIN + (float)random.nextDouble() * (DROP_VELOCITY_MAX - DROP_VELOCITY_MIN),
+            (float)(random.nextDouble() - 0.5) * DROP_VELOCITY_MAX
         );
     }
 
@@ -124,20 +129,20 @@ public class DropUtil {
      * already guarantees a passable resting cell, so no big launch is needed — a large
      * upward pop is what used to carry drops into the trunk above a broken log.
      */
-    private static Vector3f spitOutVelocity(Vector3dc dropPosition, Vector3dc preferencePoint) {
+    private static Vector3f spitOutVelocity(Random random, Vector3dc dropPosition, Vector3dc preferencePoint) {
         Vector3f horizontal;
         if (preferencePoint != null) {
             horizontal = new Vector3f(
                 (float) (preferencePoint.x() - dropPosition.x()), 0f, (float) (preferencePoint.z() - dropPosition.z()));
         } else {
-            horizontal = new Vector3f((float)(Math.random() - 0.5), 0f, (float)(Math.random() - 0.5));
+            horizontal = new Vector3f((float)(random.nextDouble() - 0.5), 0f, (float)(random.nextDouble() - 0.5));
         }
         if (horizontal.lengthSquared() < 1e-6f) {
-            horizontal.set((float)(Math.random() - 0.5), 0f, (float)(Math.random() - 0.5));
+            horizontal.set((float)(random.nextDouble() - 0.5), 0f, (float)(random.nextDouble() - 0.5));
         }
-        float speed = DROP_SPIT_SPEED_MIN + (float) Math.random() * (DROP_SPIT_SPEED_MAX - DROP_SPIT_SPEED_MIN);
+        float speed = DROP_SPIT_SPEED_MIN + (float) random.nextDouble() * (DROP_SPIT_SPEED_MAX - DROP_SPIT_SPEED_MIN);
         horizontal.normalize().mul(speed);
-        float upwardPop = DROP_SPIT_UP_MIN + (float) Math.random() * (DROP_SPIT_UP_MAX - DROP_SPIT_UP_MIN);
+        float upwardPop = DROP_SPIT_UP_MIN + (float) random.nextDouble() * (DROP_SPIT_UP_MAX - DROP_SPIT_UP_MIN);
         return horizontal.add(0f, upwardPop, 0f);
     }
 
@@ -292,45 +297,6 @@ public class DropUtil {
     }
 
     /**
-     * Built-in fallback drop for a block whose SBO carries no {@code drops} table.
-     * Some blocks drop something other than themselves (e.g., stone drops cobblestone).
-     * Prefer authoring a drop table in Open Mason over extending this method.
-     */
-    public static BlockType getBlockDrop(BlockType brokenBlock) {
-        if (brokenBlock == null) {
-            return null;
-        }
-        
-        // Fluids never drop: a water→air edit reaches the server's break path
-        // when a bucket scoops a source (the scoop routes through the block
-        // edit funnel), and dropping a WATER block for it is nonsense.
-        if (brokenBlock == BlockType.WATER) return null;
-        // Mining substitutions: a few blocks drop something other than
-        // themselves. Most fall through to the brokenBlock itself.
-        if (brokenBlock == BlockType.STONE) return BlockType.COBBLESTONE;
-        if (brokenBlock == BlockType.RED_SANDSTONE) return BlockType.COBBLED_RED_SANDSTONE;
-        if (brokenBlock == BlockType.SANDSTONE) return BlockType.COBBLED_SANDSTONE;
-        if (brokenBlock == BlockType.GRASS) return BlockType.DIRT;
-        // Future: IRON_ORE / COAL_ORE should drop ingot/coal items here once
-        // those items exist. Currently they drop themselves via the fallthrough.
-        return brokenBlock;
-    }
-    
-    /**
-     * Whether a block in {@code state} drops anything when broken. Only the blueberry bush is
-     * gated: before its berries are ripe it drops nothing, so a bush can't be farmed for
-     * berries by breaking it early.
-     */
-    public static boolean dropsInState(BlockType block, String state) {
-        if (block == BlockType.BLUEBERRY_BUSH) {
-            com.stonebreak.blocks.blueberrybush.BlueberryBushState s =
-                    com.stonebreak.blocks.blueberrybush.BlueberryBushState.parse(state);
-            return s != null && s.isRipe();
-        }
-        return true;
-    }
-
-    /**
      * Handles block breaking and creates appropriate drops.
      */
     public static void handleBlockBroken(World world, Vector3dc position, BlockType brokenBlock) {
@@ -360,21 +326,12 @@ public class DropUtil {
 
     /**
      * State-aware overload: {@code brokenState} is the block's state string from just before
-     * the break ({@code null} when it had none). Blocks whose drops depend on their state read
-     * it here; a blueberry bush drops only when it is ripe.
+     * the break ({@code null} when it had none). What drops is {@link BlockDropTables#broken}'s to say:
+     * a blueberry bush gives nothing before it is ripe, for one.
      */
     public static void handleBlockBroken(World world, Vector3dc position, BlockType brokenBlock, String brokenState,
                                          ItemType toolItem, int snowLayers, Vector3dc preferencePoint) {
         if (world == null || brokenBlock == null || brokenBlock == BlockType.AIR) {
-            return;
-        }
-        if (!dropsInState(brokenBlock, brokenState)) {
-            return;
-        }
-        // Wheat broken before it is ripe gives its seed back; ripe wheat rolls its drop table below.
-        if (brokenBlock == BlockType.WHEAT_CROP && com.stonebreak.blocks.farming.WheatStage.parse(brokenState)
-                != com.stonebreak.blocks.farming.WheatStage.RIPE) {
-            createItemDrop(world, position, ItemType.WHEAT_SEEDS, 1, preferencePoint);
             return;
         }
         com.stonebreak.blocks.slabs.HalfCell halves = com.stonebreak.blocks.slabs.HalfCell.of(brokenBlock, brokenState);
@@ -384,36 +341,11 @@ public class DropUtil {
             return;
         }
 
-        // Data-driven path first: a block whose SBO carries a `drops` table
-        // (authored in Open Mason) is governed entirely by that table — the
-        // tool selects a per-tool override, otherwise the default list rolls.
-        // An empty table means "drops nothing". Blocks without a table fall
-        // through to the built-in rules below.
-        java.util.List<BlockDropTables.RolledDrop> rolled =
-                BlockDropTables.roll(brokenBlock, toolItem, java.util.concurrent.ThreadLocalRandom.current());
-        if (rolled != null) {
-            spawnRolledDrops(world, position, rolled, preferencePoint);
-            return;
-        }
-
-        // Special handling for snow blocks
-        if (brokenBlock == BlockType.SNOW) {
-            int layers = snowLayers > 0 ? snowLayers : world.getSnowLayers(
+        if (brokenBlock == BlockType.SNOW && snowLayers <= 0) {
+            snowLayers = world.getSnowLayers(
                     (long) Math.floor(position.x()), (long) Math.floor(position.y()), (long) Math.floor(position.z()));
-            if (toolItem == ItemType.STONE_SHOVEL || toolItem == ItemType.WOODEN_SHOVEL) {
-                createItemDrop(world, position, ItemType.SNOWBALL, layers, preferencePoint);
-            } else {
-                if (layers > 0) {
-                    createBlockDrops(world, position, BlockType.SNOW, layers, preferencePoint);
-                }
-            }
-            return;
         }
-
-        // Get the appropriate drop for this block
-        BlockType dropType = getBlockDrop(brokenBlock);
-        if (dropType != null) {
-            createBlockDrop(world, position, dropType, preferencePoint);
-        }
+        spawnRolledDrops(world, position, BlockDropTables.broken(brokenBlock, brokenState, toolItem, snowLayers, WorldRandom.of(world).stream(STREAM)),
+                preferencePoint);
     }
 }

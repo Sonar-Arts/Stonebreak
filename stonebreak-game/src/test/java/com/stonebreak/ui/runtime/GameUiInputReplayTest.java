@@ -1,17 +1,15 @@
 package com.stonebreak.ui.runtime;
 
-import com.openmason.engine.format.omui.OmuiArchive;
-import com.openmason.engine.format.omui.UiDocument;
-import com.openmason.engine.format.omui.UiManifest;
-import com.openmason.engine.format.omui.UiNode;
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.openmason.engine.ui.masonry.MKeys;
+import com.openmason.engine.ui.runtime.UiDocument;
+import com.openmason.engine.ui.runtime.UiDocuments;
+import com.openmason.engine.ui.runtime.UiDocumentView;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiMetrics;
-import com.openmason.engine.ui.runtime.input.EventCallbacks;
-import com.openmason.engine.ui.runtime.input.UiEventType;
 import com.openmason.engine.ui.runtime.input.UiInputRouter;
-import com.openmason.engine.ui.runtime.paint.UiDocumentView;
+import com.stonebreak.ui.fidelity.DocumentEvents;
+import com.stonebreak.ui.fidelity.DocumentParts;
 import com.stonebreak.ui.runtime.screens.UiLayer;
 import org.junit.jupiter.api.Test;
 
@@ -49,8 +47,8 @@ class GameUiInputReplayTest {
         up 390 290
         """;
 
-    private static UiNode node(String id, String type, Map<String, UiValue> props, Map<String, UiValue> style) {
-        return new UiNode(id, null, type, 1, List.of(), props, style, null, List.of(), null, List.of(), Map.of());
+    private static UiValue.Obj node(String id, String type, Map<String, UiValue> props, Map<String, UiValue> style) {
+        return DocumentParts.node(id, type, props, style, List.of());
     }
 
     private static Map<String, UiValue> rect(float x, float y, float w, float h) {
@@ -59,16 +57,16 @@ class GameUiInputReplayTest {
     }
 
     private static UiDocumentView menu(String id, boolean pickable) throws Exception {
-        UiNode root = new UiNode("root", null, "Box", 1, List.of(), Map.of(),
+        List<UiValue.Obj> children = pickable ? List.of(
+            node("play", "Button", Map.of(), rect(10, 10, 100, 40)),
+            node("options", "Button", Map.of(), rect(10, 60, 100, 40)),
+            node("name", "TextField", Map.of(), rect(10, 100, 200, 24))) : List.of(
+            node("hud", "Button", Map.of(), rect(0, 0, 400, 300)));
+        UiValue.Obj root = DocumentParts.node("root", "Box", Map.of(),
             Map.of("width", UiValue.of("100%"), "height", UiValue.of("100%"), "picking-mode", UiValue.of("ignore")),
-            null, List.of(), null, pickable ? List.of(
-                node("play", "Button", Map.of(), rect(10, 10, 100, 40)),
-                node("options", "Button", Map.of(), rect(10, 60, 100, 40)),
-                node("name", "TextField", Map.of(), rect(10, 100, 200, 24))) : List.of(
-                node("hud", "Button", Map.of(), rect(0, 0, 400, 300))), Map.of());
-        OmuiArchive doc = OmuiArchive.of(UiManifest.create(id, UiManifest.DocumentKind.SCREEN, id),
-            new UiDocument(root, List.of(), null, null, Map.of()));
-        UiDocumentView v = GameUiDocuments.open(doc, () -> null, Map.of());
+            children);
+        UiDocument doc = DocumentParts.document(id, root);
+        UiDocumentView v = UiDocuments.open(doc, UiDocuments.Options.of(() -> null, Map.of()));
         v.instance().setMetrics(UiMetrics.of(400, 300, 1));
         v.instance().update();
         v.input().sync();
@@ -79,10 +77,9 @@ class GameUiInputReplayTest {
         UiDocumentView hud = menu("t:ui/replay-hud", false);
         UiDocumentView view = menu("t:ui/replay", true);
         List<String> events = new ArrayList<>();
-        for (UiEventType t : List.of(UiEventType.CLICK, UiEventType.FOCUS_IN, UiEventType.CHANGE, UiEventType.COMMIT,
-            UiEventType.SUBMIT, UiEventType.CANCEL)) {
-            view.instance().root().on(t, e -> events.add(t + ":" + (e.target() == null ? "-" : e.target().key())),
-                EventCallbacks.Phase.TRICKLE_DOWN);
+        for (String t : List.of("CLICK", "FOCUS_IN", "CHANGE", "COMMIT", "SUBMIT", "CANCEL")) {
+            DocumentEvents.onTrickleDown(view.instance().root(), t,
+                e -> events.add(t + ":" + (e.target() == null ? "-" : e.target().key())));
         }
         GameUiInput in = GameUiInput.get();
         if (throughHost) {

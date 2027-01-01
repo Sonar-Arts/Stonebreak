@@ -18,7 +18,7 @@ import org.joml.Vector3dc;
  *       {@code BlockMetaS2C}</li>
  *   <li><b>water</b> — flow levels (1..7 flowing, 8 falling, 0 = entry removed / became source),
  *       replicated as {@code BlockMetaS2C} KIND_WATER_LEVEL; fired from
- *       {@code WorldFlowWorld.markWaterChanged} on the server tick thread</li>
+ *       {@code World.onHappened} on the server tick thread</li>
  *   <li><b>sounds</b> — a sound the simulation makes (a mob's hurt/death voice), replicated as
  *       {@code SoundEventS2C} to the players near it (issue #344). The server tick thread must
  *       never play into the client's mixer itself (#340)</li>

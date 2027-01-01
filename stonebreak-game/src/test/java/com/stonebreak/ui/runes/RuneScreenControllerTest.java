@@ -26,7 +26,7 @@ class RuneScreenControllerTest {
     private final AtomicLong today = new AtomicLong(3);
     private final AtomicBoolean nearCraft = new AtomicBoolean(true);
     private final RuneScreenController c = new RuneScreenController(new RuneScreenController.Context(
-            pouch, mana, () -> new RestParams(4, 2, 10), today::get, nearCraft::get));
+            pouch, mana, () -> new RestParams(4, 2, 10), today::get, nearCraft::get, () -> new java.util.Random(1)));
 
     private void stock(RuneCounts fresh, RuneCounts stable) {
         pouch.restore(RunePouchSnapshot.EMPTY.withFresh(fresh).withStable(stable).withLastRestDay(2));

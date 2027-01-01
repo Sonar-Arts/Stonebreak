@@ -103,7 +103,7 @@ class PlayerGraphParityTest {
                 com.stonebreak.player.PlayerCharacter.get().definition().animGraph());
         // Every slot, the first-person view layer's fp_* included (#462: first person is drawn from the body).
         for (String slot : set.graph().slots()) {
-            assertTrue(set.asset().clipBytesFor(slot) != null, set.asset().objectId() + " has no clip for " + slot);
+            assertTrue(set.asset().clipFor(slot) != null, set.asset().objectId() + " has no clip for " + slot);
         }
     }
 

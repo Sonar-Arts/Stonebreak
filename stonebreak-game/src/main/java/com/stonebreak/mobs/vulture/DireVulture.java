@@ -1,7 +1,7 @@
 package com.stonebreak.mobs.vulture;
 
 import com.openmason.engine.entity.model.EntityAsset;
-import com.openmason.engine.format.oma.ParsedAnimClip;
+import com.openmason.engine.rig.RigClip;
 import com.stonebreak.audio.EntitySounds;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;
@@ -177,7 +177,7 @@ public class DireVulture extends LivingEntity implements Rideable {
             return 0f;
         }
         EntityAsset asset = SbeEntityRegistry.get(getType().getSbeObjectId());
-        ParsedAnimClip clip = asset != null ? asset.clipFor(MobStateMapping.sbeState(getType(), state)) : null;
+        RigClip clip = asset != null ? asset.clipFor(MobStateMapping.sbeState(getType(), state)) : null;
         return clip != null ? clip.duration() : 0f;
     }
 
@@ -337,8 +337,8 @@ public class DireVulture extends LivingEntity implements Rideable {
     @Override
     public ItemStack[] getDrops() {
         return new ItemStack[] {
-                new ItemStack(ItemType.RAW_VULTURE, 1 + (int) (Math.random() * 2)),
-                new ItemStack(ItemType.VULTURE_FEATHER, 2 + (int) (Math.random() * 3))};
+                new ItemStack(ItemType.RAW_VULTURE, 1 + (int) (random().nextDouble() * 2)),
+                new ItemStack(ItemType.VULTURE_FEATHER, 2 + (int) (random().nextDouble() * 3))};
     }
 
     @Override

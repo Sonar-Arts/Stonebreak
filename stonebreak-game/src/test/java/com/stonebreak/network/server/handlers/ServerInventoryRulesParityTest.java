@@ -63,13 +63,8 @@ class ServerInventoryRulesParityTest {
         sp.updateState(FURNACE_POS.x() + 0.5f, FURNACE_POS.y() + 1f, FURNACE_POS.z() + 0.5f, 0f, 0f);
 
         World world = mock(World.class);
-        furnace = new FurnaceState(FURNACE_POS);
-        FurnaceStateRegistry furnaces = new FurnaceStateRegistry(null) {
-            @Override
-            public FurnaceState getOrCreate(BlockPos pos) {
-                return furnace;
-            }
-        };
+        FurnaceStateRegistry furnaces = new com.stonebreak.blocks.container.Containers(null, null).furnaces();
+        furnace = furnaces.getOrCreate(FURNACE_POS);
         when(world.getFurnaceRegistry()).thenReturn(furnaces);
         when(world.getBlockAt(FURNACE_POS.x(), FURNACE_POS.y(), FURNACE_POS.z())).thenReturn(BlockType.FURNACE);
         em = Mockito.spy(new EntityManager(world));

@@ -1118,7 +1118,7 @@ public class CharacterStats {
         if (player != null) player.updateDerivedStats();
     }
 
-    // ── Lightweight JSON helpers (mirrors JsonParsingUtil patterns) ──
+    // ── Lightweight JSON helpers ──
 
     static String escapeJson(String s) {
         if (s == null) return "";

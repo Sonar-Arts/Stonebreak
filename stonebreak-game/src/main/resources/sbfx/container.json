@@ -1,0 +1,15 @@
+{
+  "extension": ".sbfx",
+  "namespace": "stonebreak",
+  "manifest": {
+    "format": "stonebreak.fx",
+    "version": 1,
+    "objectId": "$objectId",
+    "fxId": "$id",
+    "author": "$author",
+    "engineFormat": "$format",
+    "engineVersion": "$formatVersion",
+    "checksum": "$checksum",
+    "checksumAlgorithm": "SHA-256"
+  }
+}

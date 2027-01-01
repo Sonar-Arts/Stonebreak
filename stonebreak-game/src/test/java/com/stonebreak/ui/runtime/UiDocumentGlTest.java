@@ -3,24 +3,23 @@ package com.stonebreak.ui.runtime;
 import com.openmason.engine.platform.window.DisplayBackend;
 import com.openmason.engine.platform.window.Window;
 import com.openmason.engine.platform.window.WindowSpec;
-import com.openmason.engine.format.omui.OmuiArchive;
-import com.openmason.engine.format.omui.UiDocument;
-import com.openmason.engine.format.omui.UiManifest;
-import com.openmason.engine.format.omui.UiNode;
-import com.openmason.engine.format.omui.UiStyleSheet;
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.openmason.engine.ui.masonry.MasonryUI;
+import com.openmason.engine.ui.paint.Typeface;
 import com.openmason.engine.ui.rendering.GpuMasonryBackend;
 import com.openmason.engine.ui.rendering.MasonryBackend;
-import com.stonebreak.rendering.UI.backend.skija.OffscreenFramebuffer;
 import com.openmason.engine.ui.rendering.UiRenderTarget;
+import com.openmason.engine.ui.runtime.UiDocument;
+import com.openmason.engine.ui.runtime.UiDocuments;
+import com.openmason.engine.ui.runtime.UiDocumentView;
 import com.openmason.engine.ui.runtime.UiElement;
-import com.openmason.engine.ui.runtime.paint.UiDocumentView;
+import com.stonebreak.rendering.UI.backend.skija.OffscreenFramebuffer;
 import com.stonebreak.rendering.UI.backend.skija.SkijaUIBackend;
 import com.stonebreak.rendering.UI.masonryUI.textures.MTextureRegistry;
-import com.openmason.engine.ui.paint.Typeface;
+import com.stonebreak.ui.fidelity.DocumentParts;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL;
@@ -46,6 +45,7 @@ import static org.lwjgl.opengl.GL33C.*;
  *
  * <p>Needs a display: {@code -Dstonebreak.ui.gl=true}.
  */
+@Tag("data")
 class UiDocumentGlTest {
 
     private static final int W = 300;
@@ -78,29 +78,32 @@ class UiDocumentGlTest {
         }
     }
 
-    private static UiNode node(String id, String type, Map<String, UiValue> props, Map<String, UiValue> style,
-                               List<UiNode> children) {
-        return new UiNode(id, id, type, 1, List.of(), props, style, null, List.of(), null, children, Map.of());
+    private static UiValue.Obj node(String id, String type, Map<String, UiValue> props, Map<String, UiValue> style,
+                                    List<UiValue.Obj> children) {
+        return DocumentParts.with(DocumentParts.node(id, type, props, style, children), "name", UiValue.of(id));
     }
 
-    private static OmuiArchive document() {
-        UiNode label = node("go_text", "Label", Map.of("text", UiValue.of("Resume Game")),
+    private static UiDocument document() throws Exception {
+        UiValue.Obj label = node("go_text", "Label", Map.of("text", UiValue.of("Resume Game")),
             Map.of("flex-grow", UiValue.of(1), "text-align", UiValue.of("center")), List.of());
-        UiNode go = node("go", "Button", Map.of(), Map.of("width", UiValue.of(200), "height", UiValue.of(44)),
+        UiValue.Obj go = node("go", "Button", Map.of(), Map.of("width", UiValue.of(200), "height", UiValue.of(44)),
             List.of(label));
-        UiNode stop = node("stop", "Button", Map.of(), Map.of("width", UiValue.of(200), "height", UiValue.of(44)),
+        UiValue.Obj stop = node("stop", "Button", Map.of(), Map.of("width", UiValue.of(200), "height", UiValue.of(44)),
             List.of());
-        UiNode root = node("root", "Box", Map.of(), Map.of("width", UiValue.of("100%"), "height", UiValue.of("100%"),
+        UiValue.Obj root = node("root", "Box", Map.of(), Map.of("width", UiValue.of("100%"), "height", UiValue.of("100%"),
             "align-items", UiValue.of("center"), "justify-content", UiValue.of("center"), "row-gap", UiValue.of(12)),
             List.of(go, stop));
-        UiStyleSheet sheet = new UiStyleSheet("s", Map.of(), List.of(), List.of(
-            new UiStyleSheet.StyleRule("Button:focus", Map.of("border-color", UiValue.of("#FFCC55"),
-                "border-left-width", UiValue.of(3), "border-top-width", UiValue.of(3),
-                "border-right-width", UiValue.of(3), "border-bottom-width", UiValue.of(3)), List.of(), Map.of()),
-            new UiStyleSheet.StyleRule("Label:disabled", Map.of("color", UiValue.of("#787878")), List.of(), Map.of())),
-            Map.of());
-        return OmuiArchive.of(UiManifest.create("t:ui/gl_states", UiManifest.DocumentKind.SCREEN, "gl"),
-            new UiDocument(root, List.of("s"), null, null, Map.of())).withStyle(sheet);
+        List<UiValue> rules = List.of(
+            DocumentParts.object("selector", UiValue.of("Button:focus"), "style", new UiValue.Obj(Map.of(
+                "border-color", UiValue.of("#FFCC55"), "border-left-width", UiValue.of(3), "border-top-width", UiValue.of(3),
+                "border-right-width", UiValue.of(3), "border-bottom-width", UiValue.of(3)))),
+            DocumentParts.object("selector", UiValue.of("Label:disabled"),
+                "style", new UiValue.Obj(Map.of("color", UiValue.of("#787878")))));
+        UiValue.Obj sheet = DocumentParts.object("id", UiValue.of("s"), "rules", new UiValue.Arr(rules));
+        return DocumentParts.document(
+            DocumentParts.object("documentId", UiValue.of("t:ui/gl_states")),
+            DocumentParts.object("root", root, "styleSheets", DocumentParts.texts("s")),
+            Map.of("styles", DocumentParts.object("s", sheet)));
     }
 
     /** Hover the first button, focus the second, then disable the first. */
@@ -132,8 +135,8 @@ class UiDocumentGlTest {
         OffscreenFramebuffer fbo = new OffscreenFramebuffer();
         fbo.ensureSize(W, H);
         preview.setTarget(fbo.target(1f));
-        UiDocumentView gameView = GameUiDocuments.open(document(), () -> typeface, Map.of());
-        UiDocumentView previewView = GameUiDocuments.open(document(), () -> typeface, Map.of());
+        UiDocumentView gameView = UiDocuments.open(document(), UiDocuments.Options.of(() -> typeface, Map.of()));
+        UiDocumentView previewView = UiDocuments.open(document(), UiDocuments.Options.of(() -> typeface, Map.of()));
         MasonryUI gameUi = new MasonryUI(game);
         MasonryUI previewUi = new MasonryUI(preview);
         try {

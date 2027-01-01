@@ -418,7 +418,7 @@ public class EntityManager {
         return switch (type) {
             case COW -> {
                 String[] variants = type.getTextureVariants();
-                String textureVariant = variants[(int)(Math.random() * variants.length)];
+                String textureVariant = variants[com.stonebreak.world.WorldRandom.of(world).stream("variants").nextInt(variants.length)];
                 yield new com.stonebreak.mobs.cow.Cow(world, position, textureVariant);
             }
             case CHICKEN -> new com.stonebreak.mobs.chicken.Chicken(world, position);

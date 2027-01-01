@@ -1,12 +1,13 @@
 package com.stonebreak.openmason.item;
 
-import com.openmason.engine.format.omt.OMTArchive;
-import com.openmason.engine.format.omt.OMTReader;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.openmason.engine.rendering.sprite.SpriteMesh;
 import com.openmason.engine.rendering.sprite.SpriteMeshOmo;
 import com.openmason.engine.rendering.sprite.SpriteMesher;
+import com.openmason.engine.format.container.AssetFile;
 import com.stonebreak.format.sbo.SBOFormat;
-import com.stonebreak.format.sbo.SBOParser;
+import com.stonebreak.format.sbo.SBOParseResult;
 
 import javax.imageio.ImageIO;
 import java.awt.AlphaComposite;
@@ -40,25 +41,21 @@ public final class ItemMeshConverter {
     }
 
     /** One SBO's meshes, beside those it has. */
-    public record Plan(Path sbo, String objectId, SBOParser.RawParse raw, byte[] meshBytes,
+    public record Plan(Path sbo, String objectId, SBOParseResult item, byte[] meshBytes,
                        Map<String, byte[]> stateMeshBytes, List<SpriteResult> sprites) {
 
         /** True when the SBO already carries these meshes (nothing to write). */
         public boolean unchanged() {
-            if (!sameMesh(raw.meshBytes(), meshBytes)) return false;
-            // The parser lists the default state's mesh (= mesh.omo) among the states too; the plan does not.
-            Map<String, byte[]> existing = new LinkedHashMap<>(raw.stateMeshBytes());
-            existing.remove(raw.manifest().defaultStateName());
-            if (existing.size() != stateMeshBytes.size()) return false;
-            for (Map.Entry<String, byte[]> e : stateMeshBytes.entrySet()) {
-                if (!sameMesh(raw.stateMeshBytes().get(e.getKey()), e.getValue())) return false;
+            if (!sameMesh(item.meshBytesFor(null), meshBytes)) return false;
+            for (AssetFile.State state : item.states()) {
+                boolean usual = state.name().equals(item.defaultStateName()); // its mesh is the item's
+                if (!sameMesh(item.meshBytesFor(state.name()), usual ? meshBytes : stateMeshBytes.get(state.name()))) return false;
             }
             return true;
         }
     }
 
     private final SpriteMesher.Params params;
-    private final SBOParser parser = new SBOParser();
 
     public ItemMeshConverter(SpriteMesher.Params params) {
         this.params = params == null ? SpriteMesher.Params.voxelCompatible() : params;
@@ -71,29 +68,28 @@ public final class ItemMeshConverter {
      * @throws IllegalArgumentException the SBO is not a texture-only item
      */
     public Plan plan(Path sbo) throws IOException {
-        SBOParser.RawParse raw = parser.parseRaw(sbo);
-        SBOFormat.Document doc = raw.manifest();
-        if (!"item".equalsIgnoreCase(doc.objectType())) {
-            throw new IllegalArgumentException(doc.objectId() + " is a " + doc.objectType() + ", not an item");
+        SBOParseResult item = SBOParseResult.read(sbo);
+        if (!SBOFormat.ITEM.equalsIgnoreCase(item.getObjectType())) {
+            throw new IllegalArgumentException(item.getObjectId() + " is a " + item.getObjectType() + ", not an item");
         }
-        if (!doc.isTextureOnly()) {
-            throw new IllegalArgumentException(doc.objectId() + " is model-bearing; only sprite items get a mesh");
+        if (!item.isTextureOnly()) {
+            throw new IllegalArgumentException(item.getObjectId() + " is model-bearing; only sprite items get a mesh");
         }
         List<SpriteResult> sprites = new ArrayList<>();
-        byte[] mesh = meshOf(raw.defaultBytes(), doc.objectName(), doc.defaultStateName(), sprites);
+        byte[] mesh = meshOf(item.embeddedOmtBytes(), item.getObjectName(), item.defaultStateName(), sprites);
         Map<String, byte[]> stateMeshes = new LinkedHashMap<>();
-        for (Map.Entry<String, byte[]> e : raw.stateBytes().entrySet()) {
-            if (e.getKey().equals(doc.defaultStateName())) continue; // mesh.omo is the default state's mesh
-            byte[] m = meshOf(e.getValue(), doc.objectName() + " (" + e.getKey() + ")", e.getKey(), sprites);
-            if (m != null) stateMeshes.put(e.getKey(), m);
+        for (AssetFile.State state : item.states()) {
+            if (state.name().equals(item.defaultStateName())) continue; // mesh.omo is the default state's mesh
+            byte[] m = meshOf(state.content().bytes(), item.getObjectName() + " (" + state.name() + ")", state.name(), sprites);
+            if (m != null) stateMeshes.put(state.name(), m);
         }
-        return new Plan(sbo, doc.objectId(), raw, mesh, stateMeshes, List.copyOf(sprites));
+        return new Plan(sbo, item.getObjectId(), item, mesh, stateMeshes, List.copyOf(sprites));
     }
 
     /** The OMO of one OMT sprite, or null when the sprite has no visible pixel. */
     private byte[] meshOf(byte[] omt, String name, String state, List<SpriteResult> out) throws IOException {
         if (omt == null || omt.length == 0) return null;
-        BufferedImage sprite = composite(new OMTReader().read(omt));
+        BufferedImage sprite = composite(omt);
         int w = sprite.getWidth();
         int h = sprite.getHeight();
         int[] argb = sprite.getRGB(0, 0, w, h, null, 0, w);
@@ -146,18 +142,23 @@ public final class ItemMeshConverter {
         return Arrays.equals(a.getRGB(0, 0, w, h, null, 0, w), b.getRGB(0, 0, w, h, null, 0, w));
     }
 
-    /** The layers of an item's sprite, flattened. */
-    static BufferedImage composite(OMTArchive archive) throws IOException {
-        int w = archive.canvasSize().width();
-        int h = archive.canvasSize().height();
-        BufferedImage result = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+    /** The layers of an item's sprite ({@code .omt}: a manifest and a PNG a layer), flattened. */
+    static BufferedImage composite(byte[] omt) throws IOException {
+        Map<String, byte[]> entries = new HashMap<>();
+        try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(omt))) {
+            for (ZipEntry e; (e = in.getNextEntry()) != null; ) entries.put(e.getName(), in.readAllBytes());
+        }
+        JsonNode manifest = new ObjectMapper().readTree(entries.get("manifest.json"));
+        JsonNode size = manifest.get("canvasSize");
+        BufferedImage result = new BufferedImage(size.get("width").asInt(), size.get("height").asInt(), BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = result.createGraphics();
         try {
-            for (OMTArchive.Layer layer : archive.layers()) {
-                if (!layer.visible() || layer.opacity() <= 0f) continue;
-                BufferedImage img = ImageIO.read(new ByteArrayInputStream(layer.pngBytes()));
+            for (JsonNode layer : manifest.get("layers")) {
+                float opacity = (float) layer.path("opacity").asDouble(1);
+                if (!layer.path("visible").asBoolean(true) || opacity <= 0f) continue;
+                BufferedImage img = ImageIO.read(new ByteArrayInputStream(entries.get(layer.get("dataFile").asText())));
                 if (img == null) continue;
-                g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, layer.opacity()));
+                g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, opacity));
                 g.drawImage(img, 0, 0, null);
             }
         } finally {

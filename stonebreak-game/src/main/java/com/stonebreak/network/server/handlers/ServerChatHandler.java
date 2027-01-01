@@ -1,5 +1,6 @@
 package com.stonebreak.network.server.handlers;
 
+import com.stonebreak.util.SimClock;
 import com.stonebreak.network.packet.chat.ChatMessageC2S;
 import com.stonebreak.network.packet.chat.ChatMessageS2C;
 import com.stonebreak.network.server.ServerPlayer;
@@ -26,7 +27,7 @@ public final class ServerChatHandler {
         }
         // Every line is rebroadcast to every player (or runs a command): rate-limited per
         // sender (issue #336). Over the limit the line is dropped and only the sender is told.
-        if (!sp.allowChat(System.nanoTime())) {
+        if (!sp.allowChat(SimClock.nanoTime())) {
             sp.send(new ChatMessageS2C(sp.playerId(), "Server", TOO_FAST), false);
             return;
         }

@@ -49,13 +49,35 @@ class ScreenFxLayerTest {
         return best;
     }
 
+    /** Elliptical distance from the screen centre: 0 centre, 1 mid-edge, sqrt 2 corner. */
+    private static float normalisedRadius(float x, float y, float w, float h) {
+        float dx = (x - w / 2f) / (w / 2f), dy = (y - h / 2f) / (h / 2f);
+        return (float) Math.sqrt(dx * dx + dy * dy);
+    }
+
+    /** What layers of these opacities amount to over one another. */
+    private static float compositeAlpha(float... alphas) {
+        float through = 1f;
+        for (float a : alphas) through *= 1f - MColor.clamp01(a);
+        return 1f - through;
+    }
+
+    private static float[] letterboxTopRect(float w, float h, float amount, float barFraction) {
+        return new float[]{0f, 0f, w, MScreenFx.letterboxHeight(h, amount, barFraction)};
+    }
+
+    private static float[] letterboxBottomRect(float w, float h, float amount, float barFraction) {
+        float bar = MScreenFx.letterboxHeight(h, amount, barFraction);
+        return new float[]{0f, h - bar, w, bar};
+    }
+
     private static void assertCentreUntouched(BattleRasterFixture fx, String what) {
         // The centre 50%: |dx| <= w/4 and |dy| <= h/4 lies inside normalised radius ~0.707; the
         // guaranteed-clear zone is the ellipse r <= 0.5. Check that whole ellipse's bounding core.
         int clear = 0, total = 0;
         for (int y = 0; y < H; y += 3) {
             for (int x = 0; x < W; x += 3) {
-                if (MScreenFx.normalisedRadius(x, y, W, H) <= ScreenFxLayer.CLEAR_RADIUS - 0.01f) {
+                if (normalisedRadius(x, y, W, H) <= ScreenFxLayer.CLEAR_RADIUS - 0.01f) {
                     total++;
                     if (fx.surface.colorAt(x, y) == BG) clear++;
                 }
@@ -158,7 +180,7 @@ class ScreenFxLayerTest {
         for (int i = 0; i < 30; i++) {
             TimedScenes.frame(layers, view, 0.03f);
             float[] p = ScreenFxLayer.vignettePeaks(view, layers.state());
-            float stacked = MScreenFx.compositeAlpha(p);
+            float stacked = compositeAlpha(p);
             assertTrue(stacked <= MScreenFx.VIGNETTE_MAX_ALPHA + 1.0e-3f, "stacked peak " + stacked);
             assertTrue(p[0] > 0f && p[1] > 0f && p[2] > 0f, "all three still present");
         }
@@ -173,14 +195,14 @@ class ScreenFxLayerTest {
         TimedScenes.frame(layers, view, TimedInputState.LETTERBOX_SECONDS / 2f);
         BattleRasterFixture half = fxOnly(layers, view);
         float amount = ScreenFxLayer.letterboxAmount(layers.state());
-        float[] topHalf = MScreenFx.letterboxTopRect(W, H, amount, MScreenFx.LETTERBOX_FRACTION);
-        assertTrue(topHalf[3] > 0f && topHalf[3] < MScreenFx.letterboxTopRect(W, H, 1f, MScreenFx.LETTERBOX_FRACTION)[3], "easing in");
+        float[] topHalf = letterboxTopRect(W, H, amount, MScreenFx.LETTERBOX_FRACTION);
+        assertTrue(topHalf[3] > 0f && topHalf[3] < letterboxTopRect(W, H, 1f, MScreenFx.LETTERBOX_FRACTION)[3], "easing in");
         assertEquals((int) (topHalf[3] * W), half.countExactly(BAR, 0, 0, W, H / 2));
 
         TimedScenes.frame(layers, view, TimedInputState.LETTERBOX_SECONDS);
         BattleRasterFixture full = fxOnly(layers, view);
-        float[] top = MScreenFx.letterboxTopRect(W, H, 1f, MScreenFx.LETTERBOX_FRACTION),
-                bottom = MScreenFx.letterboxBottomRect(W, H, 1f, MScreenFx.LETTERBOX_FRACTION);
+        float[] top = letterboxTopRect(W, H, 1f, MScreenFx.LETTERBOX_FRACTION),
+                bottom = letterboxBottomRect(W, H, 1f, MScreenFx.LETTERBOX_FRACTION);
         assertEquals((int) (top[2] * top[3]), full.countExactly(BAR, 0, 0, W, (int) top[3]));
         assertEquals((int) (bottom[2] * bottom[3]), full.countExactly(BAR, 0, (int) bottom[1], W, H));
         assertEquals(0, full.countPainted(0, (int) top[3], W, (int) bottom[1]), "only the bars");

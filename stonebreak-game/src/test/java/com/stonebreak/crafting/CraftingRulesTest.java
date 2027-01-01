@@ -71,7 +71,7 @@ class CraftingRulesTest {
         CraftingRules.Odds byHand = odds(iron, crafter(20, 10, true, false));
         assertEquals(NEEDS_WORKBENCH, byHand.basis());
         assertFalse(byHand.possible());
-        assertFalse(CraftingRules.roll(byHand));
+        assertFalse(CraftingRules.roll(new java.util.Random(1), byHand));
         assertEquals(WORKBENCH, odds(iron, crafter(-5, 0, false, true)).basis());
         assertTrue(odds(iron, crafter(-5, 0, false, true)).certain());
     }
@@ -115,7 +115,7 @@ class CraftingRulesTest {
             int wins = 0;
             for (int face = 1; face <= 20; face++) {
                 FixedRolls.install(face, false);
-                if (CraftingRules.roll(odds)) wins++;
+                if (CraftingRules.roll(new java.util.Random(1), odds)) wins++;
             }
             assertEquals(odds.percent(), wins * 5, "INT " + intelligence);
         }

@@ -1,5 +1,6 @@
 package com.stonebreak.network.server.handlers;
 
+import com.stonebreak.util.SimClock;
 import com.openmason.engine.voxel.world.CubePos;
 import com.openmason.engine.voxel.world.CubeWorld;
 import com.stonebreak.network.packet.world.BlockStateNamesS2C;
@@ -259,7 +260,7 @@ public final class ServerChunkHandler {
     /** C2S CubeRequestC2S. */
     public void handleCubeRequests(ServerPlayer sp, long[] xyz) {
         PlayerCubeView v = sp.cubeView();
-        long now = System.nanoTime();
+        long now = SimClock.nanoTime();
         for (int i = 0; i + 2 < xyz.length; i += 3) {
             CubePos pos = new CubePos(xyz[i], xyz[i + 1], xyz[i + 2]);
             if (!cubeInBounds(pos.y()) || !inRange(sp, pos)) {
@@ -398,7 +399,7 @@ public final class ServerChunkHandler {
         }
         refreshDirtyColumns(ctx, w);
         checkChanged(ctx, w);
-        long deadline = System.nanoTime() + STREAM_BUDGET_NANOS;
+        long deadline = SimClock.nanoTime() + STREAM_BUDGET_NANOS;
         for (ServerPlayer sp : ctx.players()) {
             PlayerCubeView v = sp.cubeView();
             refillQuota(sp, v);
@@ -557,7 +558,7 @@ public final class ServerChunkHandler {
             }
             // 2. Revision sweep, then re-sends.
             sweep(v, w);
-            while (!v.resend.isEmpty() && canSend(sp, v) && System.nanoTime() < deadline) {
+            while (!v.resend.isEmpty() && canSend(sp, v) && SimClock.nanoTime() < deadline) {
                 CubePos pos = v.pollResend();
                 Cube cube = v.holds(pos) ? w.getCube(pos.x(), pos.y(), pos.z()) : null;
                 if (cube != null) {
@@ -567,7 +568,7 @@ public final class ServerChunkHandler {
             // 3. Requests, oldest (= nearest at request time) first.
             int scanned = 0;
             for (Iterator<Map.Entry<CubePos, Integer>> it = v.requested.entrySet().iterator();
-                 it.hasNext() && scanned < MAX_REQUEST_SCAN && canSend(sp, v) && System.nanoTime() < deadline; ) {
+                 it.hasNext() && scanned < MAX_REQUEST_SCAN && canSend(sp, v) && SimClock.nanoTime() < deadline; ) {
                 scanned++;
                 Map.Entry<CubePos, Integer> e = it.next();
                 CubePos pos = e.getKey();

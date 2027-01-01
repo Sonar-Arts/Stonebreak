@@ -1,102 +1,77 @@
 package com.stonebreak.ui.runtime;
 
-import com.openmason.engine.format.omui.OmuiArchive;
-import com.openmason.engine.format.omui.OmuiArchive.UiDependencies;
-import com.openmason.engine.format.omui.UiBytes;
-import com.openmason.engine.format.omui.UiDependency;
-import com.openmason.engine.format.omui.UiDocument;
-import com.openmason.engine.format.omui.UiHostProfile;
-import com.openmason.engine.format.omui.UiManifest;
-import com.openmason.engine.format.omui.UiManifest.HostRequirement;
-import com.openmason.engine.format.omui.UiNode;
-import com.openmason.engine.format.omui.UiValue;
-import com.openmason.engine.format.sbui.SbuiArchive;
-import com.openmason.engine.format.sbui.SbuiExporter;
-import com.openmason.engine.format.sbui.SbuiReader;
-import com.openmason.engine.format.sbui.SbuiWriter;
-import com.openmason.engine.ui.assets.AssetOrigin;
-import com.openmason.engine.ui.assets.HostCompatibility;
-import com.openmason.engine.ui.assets.Resolution;
+import com.openmason.engine.ui.data.HostContract;
+import com.openmason.engine.ui.data.UiHost;
+import com.openmason.engine.ui.data.UiValue;
+import com.openmason.engine.ui.runtime.UiDocument;
+import com.openmason.engine.ui.runtime.UiFinding;
+import com.stonebreak.ui.fidelity.DocumentParts;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 import java.io.InputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** A deployed game resolves SBUI shared dependencies with no Open Mason workspace (#285). */
 class GameUiAssetsTest {
 
     private static final String PACKAGED_TEX = "stonebreak:ui-test/textures/panel";
-    private static final String PACK_SCRIPT = "stonebreak:ui-test/scripts/menu";
-    private static final String PACK = "stonebreak:ui-test-pack";
-    private static final UiBytes SCRIPT = UiBytes.utf8("return {}\n");
-
-    @TempDir
-    Path tmp;
 
     @Test
-    void sharedRowsResolveFromThePackagedRootAndDeclaredPacks() throws Exception {
-        SbuiArchive sbui = reread(export());
-        Path pack = tmp.resolve("pack");
-        Files.createDirectories(pack.resolve("stonebreak/ui-test/scripts"));
-        Files.write(pack.resolve("stonebreak/ui-test/scripts/menu.lua"), SCRIPT.toArray());
+    void sharedRowsResolveFromThePackagedRoot() throws Exception {
+        byte[] bytes = packagedBytes();
+        UiDocument document = document(bytes, hash(bytes));
+        assertTrue(document.findings().isEmpty(), document.findings()::toString);
 
-        Resolution r = GameUiAssets.resolver(sbui, Map.of(PACK, pack)).resolveAll();
+        UiHost host = new UiHost();
+        host.offer(HostContract.of("stonebreak:screen.pause", 1));
+        List<UiFinding> checked = document.check(host);
+        assertTrue(checked.isEmpty(), checked::toString);
 
-        assertTrue(r.complete(), r.diagnostics()::toString);
-        assertEquals(AssetOrigin.PACKAGED, r.get(PACKAGED_TEX).origin());
-        assertEquals(packagedBytes(), r.get(PACKAGED_TEX).bytes());
-        assertEquals(AssetOrigin.PACK, r.get(PACK_SCRIPT).origin());
+        UiDocument mismatch = document(bytes, "0".repeat(64));
+        assertEquals(1, mismatch.findings().size());
+        assertEquals("HASH_MISMATCH", mismatch.findings().getFirst().code());
     }
 
     @Test
-    void missingPackOrHostContractMakesTheScreenIncompatible() throws Exception {
-        SbuiArchive sbui = export();
-        UiHostProfile game = new UiHostProfile(1, Set.of("flex-1"), Map.of("stonebreak:screen.pause", 1), Map.of());
-        UiHostProfile older = new UiHostProfile(1, Set.of("flex-1"), Map.of(), Map.of());
-
-        HostCompatibility noPack = GameUiAssets.check(sbui, game, Map.of());
-        assertFalse(noPack.runnable());
-        assertTrue(noPack.assets().stream().anyMatch(d -> d.isError() && d.message().contains("not mounted")));
-
-        Path pack = tmp.resolve("pack");
-        Files.createDirectories(pack.resolve("stonebreak/ui-test/scripts"));
-        Files.write(pack.resolve("stonebreak/ui-test/scripts/menu.lua"), SCRIPT.toArray());
-        assertTrue(GameUiAssets.check(sbui, game, Map.of(PACK, pack)).runnable());
-        assertFalse(GameUiAssets.check(sbui, older, Map.of(PACK, pack)).runnable(), "host lacks screen.pause");
+    void aMissingHostContractMakesTheScreenIncompatible() throws Exception {
+        byte[] bytes = packagedBytes();
+        UiDocument document = document(bytes, hash(bytes));
+        List<UiFinding> findings = document.check(new UiHost());
+        assertTrue(findings.stream().anyMatch(f -> f.isError()
+            && f.message().contains("stonebreak:screen.pause")), findings::toString);
     }
 
-    private SbuiArchive export() throws Exception {
-        UiBytes tex = packagedBytes();
-        UiNode root = new UiNode("root", null, "Box", 1, List.of(), Map.of(),
-                Map.of("background-image", UiValue.of(PACKAGED_TEX)), null, List.of(), null, List.of(), Map.of());
-        UiManifest manifest = new UiManifest(com.openmason.engine.format.omui.OmuiFormat.SCHEMA_VERSION,
-                "stonebreak:ui-test/menu", UiManifest.DocumentKind.SCREEN, "", 1, "flex-1", List.of(),
-                List.of(new HostRequirement("stonebreak:screen.pause", 1)), List.of(), Map.of());
-        OmuiArchive doc = OmuiArchive.of(manifest, new UiDocument(root, List.of(), PACK_SCRIPT, null, Map.of()))
-                .withDependencies(new UiDependencies(List.of(
-                        UiDependency.shared(PACKAGED_TEX, UiDependency.Kind.TEXTURE, tex.sha256(), tex.size(), "t.sbt"),
-                        UiDependency.shared(PACK_SCRIPT, UiDependency.Kind.SCRIPT, SCRIPT.sha256(), SCRIPT.size(),
-                                "menu.lua")), Map.of()));
-        return SbuiExporter.export(doc, new SbuiExporter.Options(null, Map.of(), false, Map.of(PACK_SCRIPT, PACK),
-                List.of())).archive();
+    private static UiDocument document(byte[] bytes, String hash) throws Exception {
+        UiValue.Obj root = DocumentParts.node("root", "Box", Map.of(),
+            Map.of("background-image", UiValue.of(PACKAGED_TEX)), List.of());
+        UiValue.Obj manifest = DocumentParts.object("documentId", UiValue.of("stonebreak:ui-test/menu"),
+            "hostApis", new UiValue.Arr(List.<UiValue>of(DocumentParts.object(
+                "id", UiValue.of("stonebreak:screen.pause"), "version", UiValue.of(1)))));
+        UiValue.Obj document = DocumentParts.object("root", root);
+        UiValue.Obj dependency = DocumentParts.object("id", UiValue.of(PACKAGED_TEX),
+            "kind", UiValue.of("texture"), "sha256", UiValue.of(hash), "size", UiValue.of(bytes.length),
+            "mode", UiValue.of("shared"));
+        Map<String, UiValue> parts = Map.of("dependencies",
+            DocumentParts.object("dependencies", new UiValue.Arr(List.<UiValue>of(dependency))));
+        return DocumentParts.document(GameUiAssets.CONTENT, manifest, document, parts, true);
     }
 
-    private static SbuiArchive reread(SbuiArchive sbui) throws Exception {
-        return SbuiReader.read(SbuiWriter.write(sbui), SbuiReader.Options.RUNTIME).archive();
-    }
-
-    private static UiBytes packagedBytes() throws Exception {
+    private static byte[] packagedBytes() throws Exception {
         try (InputStream in = GameUiAssets.class.getResourceAsStream(
                 "/" + GameUiAssets.RESOURCE_ROOT + "stonebreak/ui-test/textures/panel.sbt")) {
             assertNotNull(in, "test resource on the game classpath");
-            return UiBytes.copyOf(in.readAllBytes());
+            return in.readAllBytes();
         }
+    }
+
+    private static String hash(byte[] bytes) throws Exception {
+        return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
     }
 }

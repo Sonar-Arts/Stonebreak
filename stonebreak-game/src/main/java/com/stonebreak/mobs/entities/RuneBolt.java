@@ -189,7 +189,7 @@ public class RuneBolt extends Entity {
     /** The bolt itself hits {@code target}, with a roll of its own. */
     private void strike(LivingEntity target) {
         RuneStrike.Blow blow = RuneStrike.Blow.direct(effect);
-        RuneStrike.hit(this, target, blow, blow.roll(), reach(), behind());
+        RuneStrike.hit(this, target, blow, blow.roll(random()), reach(), behind());
     }
 
     /** Kinetic: what the bolt punches through is knocked along its path, harder the more it can pierce. */

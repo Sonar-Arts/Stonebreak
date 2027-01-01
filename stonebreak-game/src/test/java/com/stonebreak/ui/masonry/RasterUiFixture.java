@@ -2,10 +2,10 @@ package com.stonebreak.ui.masonry;
 
 import com.openmason.engine.ui.masonry.MasonryUI;
 
-import com.openmason.engine.ui.rendering.RasterMasonryBackend;
 import com.openmason.engine.ui.paint.Canvas;
 import com.openmason.engine.ui.paint.Typeface;
 
+import com.stonebreak.ui.fidelity.RasterMasonryBackend;
 import java.io.InputStream;
 
 /**

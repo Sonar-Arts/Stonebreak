@@ -37,7 +37,7 @@ public interface ContainerSlotInput {
     void handleCloseWithDraggedItems();
 
     /** The open storage block's slots (a chest's), read in place, or null when the screen has none. */
-    default com.stonebreak.items.ItemStack[] containerSlots() {
+    default com.stonebreak.items.StackRow containerSlots() {
         return null;
     }
 

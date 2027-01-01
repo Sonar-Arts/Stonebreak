@@ -1,6 +1,6 @@
 package com.stonebreak.ui.saveChanges;
 
-import com.openmason.engine.format.sbui.SbuiArchive;
+import com.openmason.engine.ui.runtime.UiDocument;
 import com.stonebreak.ui.fidelity.FidelityCase;
 import com.stonebreak.ui.fidelity.MigrationGate;
 import com.stonebreak.ui.fidelity.DocumentStage;
@@ -16,9 +16,9 @@ import java.util.List;
  */
 public final class DocumentSaveChangesCapture implements MigrationGate.Renderer {
 
-    private final SbuiArchive shipped;
+    private final UiDocument shipped;
 
-    public DocumentSaveChangesCapture(SbuiArchive shipped) {
+    public DocumentSaveChangesCapture(UiDocument shipped) {
         this.shipped = shipped;
     }
 

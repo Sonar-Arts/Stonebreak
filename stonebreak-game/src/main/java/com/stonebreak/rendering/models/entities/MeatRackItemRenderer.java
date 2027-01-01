@@ -5,6 +5,7 @@ import com.stonebreak.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.meatrack.MeatRackState;
 import com.stonebreak.items.ItemStack;
+import com.stonebreak.items.StackRow;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.world.World;
 import org.joml.Matrix4f;
@@ -69,9 +70,9 @@ final class MeatRackItemRenderer {
                     || world.getBlockAt(p.x(), p.y(), p.z()) != BlockType.MEAT_RACK) {
                 continue;
             }
-            ItemStack[] hooks = rack.getSlots();
-            for (int i = 0; i < hooks.length && i < HOOK_X.length; i++) {
-                ItemStack food = hooks[i];
+            StackRow hooks = rack.getSlots();
+            for (int i = 0; i < hooks.size() && i < HOOK_X.length; i++) {
+                ItemStack food = hooks.get(i);
                 if (food == null || food.isEmpty() || !(food.getItem() instanceof ItemType type)) {
                     continue;
                 }

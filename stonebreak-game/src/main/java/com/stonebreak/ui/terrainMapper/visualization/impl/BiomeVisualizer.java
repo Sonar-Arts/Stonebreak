@@ -1,7 +1,6 @@
 package com.stonebreak.ui.terrainMapper.visualization.impl;
 
 import com.stonebreak.ui.terrainMapper.visualization.NoiseVisualizer;
-import com.stonebreak.world.generation.biomes.BiomeManager;
 import com.stonebreak.world.generation.biomes.BiomeType;
 
 import java.util.EnumMap;
@@ -18,17 +17,11 @@ public final class BiomeVisualizer implements NoiseVisualizer {
     private static final BiomeType[] BIOMES_BY_ORDINAL = BiomeType.values();
     private static final Map<BiomeType, Integer> COLORS = buildColorTable();
 
-    private final BiomeManager biomes;
-
-    public BiomeVisualizer(BiomeManager biomes) {
-        this.biomes = biomes;
-    }
-
     @Override public String displayName() { return "Biome"; }
 
     @Override
     public float sample(int worldX, int worldZ) {
-        return biomes.getBiome(worldX, worldZ).ordinal();
+        throw new UnsupportedOperationException("the generator's columns say which biome it is");
     }
 
     @Override

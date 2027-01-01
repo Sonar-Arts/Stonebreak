@@ -1,0 +1,31 @@
+{
+  "name": "SBE",
+  "model": "model.omo",
+  "character": "character.omchar",
+  "sounds": "sounds/",
+  "fields": {
+    "version": "1.7",
+    "objectId": "$id",
+    "objectName": "$name",
+    "entityType": {"keep": "other"},
+    "objectPack": "$pack",
+    "checksum": "$checksum",
+    "checksumAlgorithm": "SHA-256",
+    "author": "$author",
+    "description": "$description",
+    "createdAt": "$created",
+    "omoFile": "$model",
+    "states": "$states",
+    "variants": "$variants",
+    "sounds": "$sounds",
+    "fx": "$fx?",
+    "character": "$character?"
+  },
+  "states": {
+    "folder": "states/",
+    "model": "model.omo",
+    "clip": "clip.omanim",
+    "fields": {"name": "$name", "model": "$model", "animation": "$clip"}
+  },
+  "variants": {"folder": "variants/", "model": "model.omo", "fields": {"name": "$name", "model": "$model"}}
+}

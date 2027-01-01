@@ -4,7 +4,7 @@ import com.stonebreak.battle.api.BattleOutcome;
 import com.stonebreak.battle.api.BattleScreenHost;
 import com.stonebreak.battle.api.BattleStats;
 import com.stonebreak.battle.api.BattleView;
-import com.openmason.engine.ui.masonry.MButton;
+import com.stonebreak.ui.masonry.MButton;
 import com.openmason.engine.ui.masonry.MColor;
 import com.stonebreak.ui.masonry.MResultCard;
 import com.openmason.engine.ui.masonry.MStyle;

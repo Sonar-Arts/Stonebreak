@@ -3,7 +3,7 @@ package com.stonebreak.ui.runtime.providers;
 import com.openmason.engine.ui.masonry.textures.MTexture;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
-import com.openmason.engine.ui.runtime.paint.UiPaintHost;
+import com.openmason.engine.ui.runtime.UiDrawProvider;
 import com.stonebreak.core.Game;
 import com.stonebreak.ui.startupIntro.IntroVideo;
 import com.stonebreak.ui.startupIntro.SonarArtsIntroScreen;
@@ -21,7 +21,7 @@ import java.util.function.Supplier;
  * (natively) only when the intro's time reaches a new one, and turned into a Skia image only then. No
  * params: the film is game state. Without a game (the editor preview) or before the first frame: black.
  */
-public final class IntroVideoProvider implements UiPaintHost.UiDrawProvider {
+public final class IntroVideoProvider implements UiDrawProvider {
 
     public static final String ID = "stonebreak:intro-video";
     public static final int VERSION = 1;

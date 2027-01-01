@@ -3,24 +3,8 @@ package com.stonebreak.ui.runtime;
 import com.openmason.engine.platform.window.DisplayBackend;
 import com.openmason.engine.platform.window.Window;
 import com.openmason.engine.platform.window.WindowSpec;
-import com.openmason.engine.format.omui.OmuiArchive;
-import com.openmason.engine.format.omui.UiAnimationClip.LoopMode;
-import com.openmason.engine.format.omui.UiBytes;
-import com.openmason.engine.format.omui.UiDependency;
-import com.openmason.engine.format.omui.UiDocument;
-import com.openmason.engine.format.omui.UiFeatures;
-import com.openmason.engine.format.omui.UiManifest;
-import com.openmason.engine.format.omui.UiNode;
-import com.openmason.engine.format.omui.UiSpriteSheet;
-import com.openmason.engine.format.omui.UiSpriteSheet.Fill;
-import com.openmason.engine.format.omui.UiSpriteSheet.Frame;
-import com.openmason.engine.format.omui.UiSpriteSheet.Sampling;
-import com.openmason.engine.format.omui.UiSpriteSheet.ScaleMode;
-import com.openmason.engine.format.omui.UiSpriteSheet.Skin;
-import com.openmason.engine.format.omui.UiSpriteSheet.Slice;
-import com.openmason.engine.format.omui.UiSpriteSheet.Sprite;
-import com.openmason.engine.format.omui.UiValue;
-import com.openmason.engine.format.omui.io.SpriteSheetCodec;
+import com.openmason.engine.ui.data.UiValue;
+import com.stonebreak.ui.fidelity.DocumentParts;
 import com.stonebreak.ui.fidelity.FidelityImage;
 import com.stonebreak.ui.fidelity.PixelComparator;
 import com.stonebreak.ui.fidelity.PixelReport;
@@ -29,13 +13,16 @@ import com.openmason.engine.ui.masonry.MasonryUI;
 import com.openmason.engine.ui.rendering.GpuMasonryBackend;
 import com.openmason.engine.ui.rendering.MasonryBackend;
 import com.stonebreak.rendering.UI.backend.skija.OffscreenFramebuffer;
-import com.openmason.engine.ui.rendering.RasterMasonryBackend;
 import com.openmason.engine.ui.rendering.UiRenderTarget;
 import com.openmason.engine.ui.runtime.UiRect;
-import com.openmason.engine.ui.runtime.paint.UiDocumentView;
+import com.openmason.engine.ui.runtime.UiContent;
+import com.openmason.engine.ui.runtime.UiDocument;
+import com.openmason.engine.ui.runtime.UiDocumentView;
+import com.openmason.engine.ui.runtime.UiDocuments;
 import com.stonebreak.rendering.UI.backend.skija.SkijaUIBackend;
 import com.stonebreak.rendering.UI.masonryUI.textures.MTextureRegistry;
 import com.openmason.engine.ui.paint.Typeface;
+import com.stonebreak.ui.fidelity.RasterMasonryBackend;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
@@ -52,7 +39,10 @@ import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -73,8 +63,8 @@ import static org.lwjgl.opengl.GL33C.*;
  *
  * <p>One sprite showcase (whole texture, regions, stretched and tiled nine-slices with a hollow
  * centre, integer pixel art, linear filtering, tint + opacity, an animated frame, and a
- * {@code stone.sprites.json}-style skinned button in its normal and hover states), hosted by
- * {@link GameUiDocuments} exactly as the game hosts documents, is painted at 0.75x, 1x, 1.25x
+ * {@code stone.sprites.json}-style skinned button in its normal and hover states), opened
+ * as the game opens documents, is painted at 0.75x, 1x, 1.25x
  * and 2x into the game window (framebuffer 0), the editor's offscreen preview framebuffer, and
  * the CPU raster reference. The window and the framebuffer must agree exactly; the GPU and the
  * raster within {@link PixelTolerance#RASTER_DRIFT}. On a failure the three captures and the
@@ -170,10 +160,11 @@ class SpriteGpuParityGlTest {
         preview.setTarget(fbo.target(1f));
         RasterMasonryBackend raster = new RasterMasonryBackend(w, h, typeface, false);
 
-        OmuiArchive doc = showcase();
-        UiDocumentView gameView = GameUiDocuments.open(doc, () -> typeface, Map.of());
-        UiDocumentView previewView = GameUiDocuments.open(doc, () -> typeface, Map.of());
-        UiDocumentView rasterView = GameUiDocuments.open(doc, () -> typeface, Map.of());
+        UiDocument doc = showcase();
+        UiDocuments.Options options = UiDocuments.Options.of(() -> typeface, Map.of());
+        UiDocumentView gameView = UiDocuments.open(doc, options);
+        UiDocumentView previewView = UiDocuments.open(doc, options);
+        UiDocumentView rasterView = UiDocuments.open(doc, options);
         List<UiDocumentView> views = List.of(gameView, previewView, rasterView);
         MasonryUI gameUi = new MasonryUI(game);
         MasonryUI previewUi = new MasonryUI(preview);
@@ -271,27 +262,34 @@ class SpriteGpuParityGlTest {
         return left || right || top || bottom ? EDGE : CENTER;
     }
 
-    private static UiSpriteSheet sheet() {
-        Sprite panel = Sprite.of("panel", 0, 0, 12, 12).withSlice(new Slice(3, 3, 3, 3), Fill.STRETCH, Fill.STRETCH);
-        Sprite hollow = Sprite.of("hollow", 0, 0, 12, 12).withSlice(new Slice(3, 3, 3, 3), Fill.TILE, Fill.HIDDEN);
-        Sprite pixel = Sprite.of("pixel", 0, 0, 6, 6).withLook(ScaleMode.INTEGER, null, null, 1);
-        Sprite smooth = Sprite.of("smooth", 0, 0, 12, 12).withLook(null, Sampling.LINEAR, null, 1);
-        Sprite tinted = Sprite.of("tinted", 3, 3, 6, 6).withLook(null, null, "#80C0FF", 0.6);
-        Sprite blink = Sprite.of("blink", 0, 0, 3, 3).withLogicalSize(12, 12)
-            .withFrames(List.of(new Frame(0, 0, 0.1), new Frame(9, 0, 0.1), new Frame(9, 9, 0.1)), LoopMode.PING_PONG);
-        // stone.sprites.json's button: tiled edges, hidden centre, linear, tint + opacity, 2x logical size
-        Sprite button = Sprite.of("button", 12, 0, 16, 8).withLogicalSize(32, 16).withPivot(0, 1)
-            .withSlice(new Slice(3, 2, 3, 2), Fill.TILE, Fill.HIDDEN)
-            .withLook(ScaleMode.NINE_SLICE, Sampling.LINEAR, "#FF8000C0", 0.5);
-        Sprite buttonHover = Sprite.of("button_hover", 12, 8, 16, 8);
-        Sprite bar = Sprite.of("bar", 12, 0, 16, 8).withSlice(new Slice(3, 2, 3, 2), Fill.TILE, Fill.TILE);
-        Skin stone = new Skin("stone", "button", "button_hover", null, null, null, Map.of());
-        return new UiSpriteSheet(TEXTURE_ID, 28, 16,
-            List.of(panel, hollow, pixel, smooth, tinted, blink, button, buttonHover, bar), List.of(stone), Map.of());
-    }
+    /** Its {@code button} is stone.sprites.json's: tiled edges, hidden centre, linear, tint + opacity, 2x logical size. */
+    private static final String SHEET = """
+        {
+          "format": "omui-sprites", "version": 1, "texture": "t:ui/textures/sprite_parity", "width": 28, "height": 16,
+          "sprites": [
+            {"name": "bar", "x": 12, "y": 0, "w": 16, "h": 8, "slice": {"left": 3, "top": 2, "right": 3, "bottom": 2},
+             "edges": "tile", "center": "tile"},
+            {"name": "blink", "x": 0, "y": 0, "w": 3, "h": 3, "logicalWidth": 12, "logicalHeight": 12,
+             "frames": [{"x": 0, "y": 0, "duration": 0.1}, {"x": 9, "y": 0, "duration": 0.1}, {"x": 9, "y": 9, "duration": 0.1}],
+             "loop": "ping-pong"},
+            {"name": "button", "x": 12, "y": 0, "w": 16, "h": 8, "logicalWidth": 32, "logicalHeight": 16, "pivotX": 0, "pivotY": 1,
+             "slice": {"left": 3, "top": 2, "right": 3, "bottom": 2}, "edges": "tile", "center": "hidden",
+             "scale": "nine-slice", "sampling": "linear", "tint": "#FF8000C0", "opacity": 0.5},
+            {"name": "button_hover", "x": 12, "y": 8, "w": 16, "h": 8},
+            {"name": "hollow", "x": 0, "y": 0, "w": 12, "h": 12, "slice": {"left": 3, "top": 3, "right": 3, "bottom": 3},
+             "edges": "tile", "center": "hidden"},
+            {"name": "panel", "x": 0, "y": 0, "w": 12, "h": 12, "slice": {"left": 3, "top": 3, "right": 3, "bottom": 3}},
+            {"name": "pixel", "x": 0, "y": 0, "w": 6, "h": 6, "scale": "integer"},
+            {"name": "smooth", "x": 0, "y": 0, "w": 12, "h": 12, "sampling": "linear"},
+            {"name": "tinted", "x": 3, "y": 3, "w": 6, "h": 6, "tint": "#80C0FF", "opacity": 0.6}
+          ],
+          "skins": [{"name": "stone", "normal": "button", "hover": "button_hover"}]
+        }
+        """;
 
-    private static OmuiArchive showcase() {
-        List<UiNode> row = new ArrayList<>();
+    /** The showcase as an {@code .omui} with its texture and sprite sheet inside. */
+    private static UiDocument showcase() throws IOException {
+        List<UiValue.Obj> row = new ArrayList<>();
         int i = 0;
         for (int[] size : new int[][]{{12, 12}, {40, 24}, {90, 36}}) {
             row.add(box("panel" + i, size[0], size[1], "background-image", SHEET_ID + "#panel"));
@@ -304,45 +302,53 @@ class SpriteGpuParityGlTest {
         row.add(image("whole", TEXTURE_ID, 36, 36));
         row.add(box("stone", 64, 24, "background-image", SHEET_ID + "#stone"));
         row.add(box("bar", 101, 15, "background-image", SHEET_ID + "#bar"));
-        UiNode wrap = node("row", "Box", Map.of(), style("flex-direction", "row", "flex-wrap", "wrap",
+        UiValue.Obj wrap = DocumentParts.node("row", "Box", Map.of(), style("flex-direction", "row", "flex-wrap", "wrap",
             "column-gap", 6, "row-gap", 6, "padding-left", 6, "padding-top", 6, "align-items", "flex-start"), row);
-        UiNode root = node("root", "Box", Map.of(), style("width", "100%", "height", "100%",
+        UiValue.Obj root = DocumentParts.node("root", "Box", Map.of(), style("width", "100%", "height", "100%",
             "background-color", "#182028"), List.of(wrap));
 
-        UiBytes tex = UiBytes.copyOf(texture());
-        UiBytes sheet = UiBytes.copyOf(SpriteSheetCodec.write(sheet()));
-        UiDependency texRow = UiDependency.embedded(TEXTURE_ID, UiDependency.Kind.TEXTURE, tex, TEXTURE_ENTRY, null);
-        UiDependency s = UiDependency.embedded(SHEET_ID, UiDependency.Kind.SPRITES, sheet, SHEET_ENTRY, null);
-        UiDependency sheetRow = new UiDependency(s.id(), s.kind(), s.version(), s.sha256(), s.size(), s.mode(),
-            s.entry(), s.sourceHint(), List.of(TEXTURE_ID), false, null, null, Map.of());
-
-        UiManifest m = UiManifest.create("t:ui/sprite_gpu_parity", UiManifest.DocumentKind.SCREEN, "sprite parity");
-        List<String> requires = new ArrayList<>(m.requires());
-        requires.add(UiFeatures.SPRITES);
-        m = new UiManifest(m.schemaVersion(), m.documentId(), m.kind(), m.displayName(), m.uiApi(),
-            m.layoutSemantics(), requires, m.hostApis(), m.providers(), m.unknown());
-        return OmuiArchive.of(m, new UiDocument(root, List.of(), null, null, Map.of()))
-            .withDependencies(new OmuiArchive.UiDependencies(List.of(sheetRow, texRow), Map.of()))
-            .withAsset(TEXTURE_ENTRY, tex)
-            .withAsset(SHEET_ENTRY, sheet);
+        byte[] texture = texture();
+        byte[] sheet = SHEET.getBytes(StandardCharsets.UTF_8);
+        UiValue dependencies = DocumentParts.object("dependencies", new UiValue.Arr(List.of(
+            embedded(SHEET_ID, "sprites", sheet, SHEET_ENTRY, DocumentParts.texts(TEXTURE_ID)),
+            embedded(TEXTURE_ID, "texture", texture, TEXTURE_ENTRY, null))));
+        UiValue manifest = DocumentParts.object("format", UiValue.of("omui"), "schemaVersion", UiValue.of("1.0"),
+            "documentId", UiValue.of("t:ui/sprite_gpu_parity"), "kind", UiValue.of("screen"), "uiApi", UiValue.of(1),
+            "layoutSemantics", UiValue.of("flex-1"), "requires", DocumentParts.texts("ui-sprites"));
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        entries.put("manifest.json", utf8(manifest));
+        entries.put("document.json", utf8(DocumentParts.object("root", root)));
+        entries.put("dependencies.json", utf8(dependencies));
+        entries.put(TEXTURE_ENTRY, texture);
+        entries.put(SHEET_ENTRY, sheet);
+        return UiDocument.of(UiContent.EMPTY, zip(entries), false);
     }
 
-    private static UiNode box(String id, int w, int h, Object... kv) {
+    private static UiValue embedded(String id, String kind, byte[] bytes, String entry, UiValue requires) {
+        try {
+            String sha256 = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+            return DocumentParts.object("id", UiValue.of(id), "kind", UiValue.of(kind), "sha256", UiValue.of(sha256),
+                "size", UiValue.of(bytes.length), "mode", UiValue.of("embedded"), "entry", UiValue.of(entry), "requires", requires);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static byte[] utf8(UiValue json) {
+        return DocumentParts.json(json).getBytes(StandardCharsets.UTF_8);
+    }
+
+    private static UiValue.Obj box(String id, int w, int h, Object... kv) {
         Map<String, UiValue> st = style(kv);
         st.put("width", UiValue.of(w));
         st.put("height", UiValue.of(h));
-        return node(id, "Box", Map.of(), st, List.of());
+        return DocumentParts.node(id, "Box", Map.of(), st, List.of());
     }
 
     /** An {@code Image}; {@code w == 0} keeps the sprite's natural (logical) size. */
-    private static UiNode image(String id, String source, int w, int h) {
+    private static UiValue.Obj image(String id, String source, int w, int h) {
         Map<String, UiValue> st = w == 0 ? Map.of() : style("width", w, "height", h);
-        return node(id, "Image", Map.of("source", UiValue.of(source)), st, List.of());
-    }
-
-    private static UiNode node(String id, String type, Map<String, UiValue> props, Map<String, UiValue> style,
-                               List<UiNode> children) {
-        return new UiNode(id, id, type, 1, List.of(), props, style, null, List.of(), null, children, Map.of());
+        return DocumentParts.node(id, "Image", Map.of("source", UiValue.of(source)), st, List.of());
     }
 
     private static Map<String, UiValue> style(Object... kv) {
@@ -383,20 +389,26 @@ class SpriteGpuParityGlTest {
                 .append(",\"dataFile\":\"layer_").append(i).append(".png\"}");
         }
         manifest.append("],\"activeLayerIndex\":0}");
-        try (ByteArrayOutputStream out = new ByteArrayOutputStream(); ZipOutputStream zip = new ZipOutputStream(out)) {
-            zip.putNextEntry(new ZipEntry("manifest.json"));
-            zip.write(manifest.toString().getBytes(StandardCharsets.UTF_8));
-            zip.closeEntry();
-            for (int i = 0; i < layers.length; i++) {
-                zip.putNextEntry(new ZipEntry("layer_" + i + ".png"));
-                zip.write(layers[i].png());
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        entries.put("manifest.json", manifest.toString().getBytes(StandardCharsets.UTF_8));
+        for (int i = 0; i < layers.length; i++) {
+            entries.put("layer_" + i + ".png", layers[i].png());
+        }
+        return zip(entries);
+    }
+
+    private static byte[] zip(Map<String, byte[]> entries) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(out)) {
+            for (Map.Entry<String, byte[]> e : entries.entrySet()) {
+                zip.putNextEntry(new ZipEntry(e.getKey()));
+                zip.write(e.getValue());
                 zip.closeEntry();
             }
-            zip.finish();
-            return out.toByteArray();
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
+        return out.toByteArray();
     }
 
     // ───────────────────────────── checks ─────────────────────────────

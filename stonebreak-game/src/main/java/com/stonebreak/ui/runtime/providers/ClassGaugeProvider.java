@@ -1,8 +1,8 @@
 package com.stonebreak.ui.runtime.providers;
 
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.openmason.engine.ui.masonry.MStyle;
-import com.openmason.engine.ui.runtime.paint.UiPaintHost;
+import com.openmason.engine.ui.runtime.UiDrawProvider;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
 import com.stonebreak.player.Player;
@@ -33,7 +33,7 @@ import java.util.function.Supplier;
  * {@code classId} (bind it to {@code hud.classId}): only that class's gauge draws. The player is the
  * game's; without one (the editor preview) nothing draws. Pure Skia: nothing to prepare.
  */
-public final class ClassGaugeProvider implements UiPaintHost.UiDrawProvider, AutoCloseable {
+public final class ClassGaugeProvider implements UiDrawProvider, AutoCloseable {
 
     public static final String ID = "stonebreak:class-gauge";
     public static final int VERSION = 1;

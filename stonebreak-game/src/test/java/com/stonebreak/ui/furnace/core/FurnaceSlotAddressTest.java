@@ -1,9 +1,7 @@
 package com.stonebreak.ui.furnace.core;
 
-import com.openmason.engine.format.omui.UiValue;
-import com.openmason.engine.ui.data.CallSite;
-import com.openmason.engine.ui.data.DataPath;
-import com.openmason.engine.ui.data.UiScope;
+import com.openmason.engine.ui.data.UiValue;
+import com.stonebreak.ui.runtime.HostProbe;
 import com.stonebreak.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.furnace.FurnaceState;
@@ -59,8 +57,8 @@ class FurnaceSlotAddressTest {
             @Override public Inventory inventory() { return inv; }
         }, MultiplayerSession.Mode.SINGLEPLAYER);
         game.furnaceOpened(furnace);
-        UiScope scope = game.host().openScope("stonebreak:ui/furnace", null, p -> { });
-        CallSite site = scope.site("slot", CallSite.Origin.SCRIPT);
+        HostProbe scope = HostProbe.on(game.host(), "stonebreak:ui/furnace");
+        String site = "slot";
 
         inv.setMainInventorySlot(0, new ItemStack(BlockType.IRON_ORE, 4));
         scope.invoke("stonebreak:inventory.slot-click", new UiValue.Obj(Map.of("slot", UiValue.of("main:0"))), site);
@@ -73,7 +71,7 @@ class FurnaceSlotAddressTest {
 
         game.drain();
         UiValue v = game.host().data().root("furnace").source().state().valueOrNull();
-        assertEquals(UiValue.of(4), DataPath.parse("furnace.ingredientSlot.count").evaluate(v));
+        assertEquals(UiValue.of(4), HostProbe.at(v, "furnace.ingredientSlot.count"));
 
         // the output slot refuses drops, as in the legacy screen
         inv.setMainInventorySlot(1, new ItemStack(BlockType.DIRT, 2));

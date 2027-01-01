@@ -1,10 +1,13 @@
 package com.stonebreak.blocks.slabs;
 
-import com.openmason.engine.model.Facing;
-import com.stonebreak.blocks.BlockMeta;
+import com.stonebreak.abi.BlocksAbi;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.abi.BlocksAbi.sbg_half;
+import com.stonebreak.assets.GameContent;
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.blocks.registry.BlockRegistry;
 import com.stonebreak.world.World;
+
+import java.lang.foreign.MemorySegment;
 
 /**
  * What the two halves of a cell hold: slabs, which share it one above the other, or walls, which share it side by
@@ -25,8 +28,6 @@ public record HalfCell(Axis axis, BlockType low, BlockType high) {
 
     /** The state of a cell whose only slab lies in its upper half. */
     public static final String UPPER_ONLY = "half=top";
-    private static final String TOP_KEY = "top=";
-    private static final String OTHER_KEY = "other=";
     /** Where the halves meet. */
     public static final float MIDDLE = 0.5f;
 
@@ -40,29 +41,24 @@ public record HalfCell(Axis axis, BlockType low, BlockType high) {
         if (block == null || !block.fillsHalf()) {
             return null;
         }
-        String payload = BlockMeta.payload(state);
-        if (block.isSlab()) {
-            return UPPER_ONLY.equals(payload) ? slabs(null, block) : slabs(block, named(payload, TOP_KEY, block));
+        try (Scratch s = Scratch.open()) {
+            MemorySegment out = s.bytes(sbg_half.BYTES);
+            return BlocksAbi.sbg_half_of(GameContent.handle(), block.getId(), s.of(state), out) == 0 ? null : of(out);
         }
-        Facing facing = BlockMeta.facing(state);
-        if (facing == null) {
-            facing = BlockMeta.AUTHORED_FRONT;
-        }
-        // A wall stands in the half its front faces away from.
-        Axis axis = facing.dx() != 0 ? Axis.X : Axis.Z;
-        BlockType other = named(payload, OTHER_KEY, block); // the cell's block is the low one whenever there are two
-        return other != null || facing.dx() + facing.dz() > 0
-                ? new HalfCell(axis, block, other) : new HalfCell(axis, null, block);
     }
 
-    private static BlockType named(String payload, String key, BlockType beside) {
-        BlockType block = payload != null && payload.startsWith(key)
-                ? BlockType.getByObjectId(payload.substring(key.length())) : null;
-        return block != null && sharesWith(beside, block) ? block : null;
+    /** What a {@code sbg_half} says. */
+    static HalfCell of(MemorySegment half) {
+        return new HalfCell(Axis.values()[sbg_half.get_axis(half)], block(sbg_half.get_low(half)), block(sbg_half.get_high(half)));
     }
 
-    private static boolean sharesWith(BlockType a, BlockType b) {
-        return a.fillsHalf() && b.fillsHalf() && a.isSlab() == b.isSlab();
+    private static BlockType block(int id) {
+        return id == 0 ? null : BlockType.getById(id);
+    }
+
+    /** A {@code sbg_half}. */
+    MemorySegment in(Scratch s) {
+        return s.ints(axis.ordinal(), low == null ? 0 : low.getId(), high == null ? 0 : high.getId());
     }
 
     /** The halves of a world cell; null when it holds no slab or wall. */
@@ -102,10 +98,10 @@ public record HalfCell(Axis axis, BlockType low, BlockType high) {
 
     /** This cell with {@code block} in its empty half; null when it has none or {@code block} does not go with it. */
     public HalfCell filledBy(BlockType block) {
-        if (isFull() || isEmpty() || !sharesWith(nearest(false), block)) {
-            return null;
+        try (Scratch s = Scratch.open()) {
+            MemorySegment out = s.bytes(sbg_half.BYTES);
+            return BlocksAbi.sbg_half_filled(GameContent.handle(), in(s), block.getId(), out) == 0 ? null : of(out);
         }
-        return low == null ? new HalfCell(axis, block, high) : new HalfCell(axis, low, block);
     }
 
     /**
@@ -113,10 +109,11 @@ public record HalfCell(Axis axis, BlockType low, BlockType high) {
      * one aimed at. A lone one breaks whichever half is asked for.
      */
     public HalfCell broken(boolean highHalf) {
-        if (breaksWhole()) {
-            return new HalfCell(axis, null, null);
+        try (Scratch s = Scratch.open()) {
+            MemorySegment out = s.bytes(sbg_half.BYTES);
+            BlocksAbi.sbg_half_broken(in(s), highHalf ? 1 : 0, out);
+            return of(out);
         }
-        return new HalfCell(axis, highHalf ? low : null, highHalf ? null : high);
     }
 
     /** True when any break empties the whole cell. */
@@ -126,19 +123,20 @@ public record HalfCell(Axis axis, BlockType low, BlockType high) {
 
     /** The box a break aimed at one half takes away, in cell space (min x/y/z, max x/y/z). */
     public float[] breakBox(boolean highHalf) {
-        return breaksWhole() ? box() : new HalfCell(axis, highHalf ? null : low, highHalf ? high : null).box();
+        try (Scratch s = Scratch.open()) {
+            MemorySegment out = s.bytes(24);
+            BlocksAbi.sbg_half_break_box(in(s), highHalf ? 1 : 0, out);
+            return Scratch.floats(out, 6);
+        }
     }
 
     /** The space the filled halves take, in cell space (min x/y/z, max x/y/z). */
     public float[] box() {
-        float[] box = {0f, 0f, 0f, 1f, 1f, 1f};
-        if (low == null) {
-            box[axis.ordinal()] = MIDDLE;
+        try (Scratch s = Scratch.open()) {
+            MemorySegment out = s.bytes(24);
+            BlocksAbi.sbg_half_box(in(s), out);
+            return Scratch.floats(out, 6);
         }
-        if (high == null) {
-            box[axis.ordinal() + 3] = MIDDLE;
-        }
-        return box;
     }
 
     /** The block the cell stores. */
@@ -148,19 +146,10 @@ public record HalfCell(Axis axis, BlockType low, BlockType high) {
 
     /** The raw state the cell stores with {@link #block()}; null for none. */
     public String state() {
-        if (isEmpty()) {
-            return null;
+        try (Scratch s = Scratch.open()) {
+            MemorySegment half = in(s);
+            return s.text((out, cap) -> BlocksAbi.sbg_half_state(GameContent.handle(), half, out, cap));
         }
-        if (axis == Axis.Y) {
-            return low == null ? UPPER_ONLY : high == null ? null : TOP_KEY + objectId(high);
-        }
-        Facing facing = axis == Axis.X ? (low == null ? Facing.WEST : Facing.EAST)
-                : (low == null ? Facing.NORTH : Facing.SOUTH);
-        return BlockMeta.withFacing(isFull() ? OTHER_KEY + objectId(high) : null, facing);
-    }
-
-    private static String objectId(BlockType block) {
-        return BlockRegistry.getInstance().getById(block.getId()).orElseThrow().objectId();
     }
 
     /** Writes the cell into {@code world}, without sending it as a player's edit. False when it is not loaded. */

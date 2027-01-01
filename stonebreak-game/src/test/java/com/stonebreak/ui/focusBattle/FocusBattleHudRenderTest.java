@@ -9,7 +9,7 @@ import com.stonebreak.battle.api.EnemyAction;
 import com.stonebreak.battle.api.FakeBattleView;
 import com.stonebreak.battle.api.StatusView;
 import com.stonebreak.battle.api.TelegraphView;
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.openmason.engine.ui.masonry.MStyle;
 import com.openmason.engine.ui.paint.Image;
 import com.openmason.engine.ui.masonry.MPainter;
@@ -35,6 +35,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * the Wave-2 layer hooks, and the help strip line the document is given.
  */
 class FocusBattleHudRenderTest {
+
+    /** The edge of a HUD frame, as the engine draws it. */
+    private static final int HUD_BORDER = 0xFF141414;
 
     private static final int W = 1280;
     private static final int H = 720;
@@ -289,7 +292,7 @@ class FocusBattleHudRenderTest {
         view.commandWindowOpen = true;
         BattleRasterFixture fx = hud(view);
         float[] party = FocusBattleLayout.partyWindowRect(W, H, UI_SCALE);
-        assertTrue(fx.countExactly(MStyle.HUD_BORDER, (int) party[0], (int) party[1], (int) (party[0] + party[2]),
+        assertTrue(fx.countExactly(HUD_BORDER, (int) party[0], (int) party[1], (int) (party[0] + party[2]),
                 (int) (party[1] + party[3])) > 800, "the stone frame's near-black border");
         float[] cmd = FocusBattleLayout.commandWindowRect(W, H, UI_SCALE);
         assertTrue(fx.countExactly(MStyle.ROW_CURRENT, (int) cmd[0], (int) cmd[1], (int) (cmd[0] + cmd[2]),

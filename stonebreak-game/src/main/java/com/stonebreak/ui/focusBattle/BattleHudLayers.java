@@ -3,7 +3,7 @@ package com.stonebreak.ui.focusBattle;
 import com.stonebreak.battle.api.BattleEvent;
 import com.stonebreak.battle.api.BattleView;
 import com.stonebreak.rendering.UI.backend.skija.SkijaUIBackend;
-import com.openmason.engine.ui.masonry.MBadge;
+import com.stonebreak.ui.masonry.MBadge;
 import com.openmason.engine.ui.masonry.MStyle;
 import com.openmason.engine.ui.masonry.MasonryUI;
 import com.stonebreak.ui.focusBattle.elements.CommandWindow;

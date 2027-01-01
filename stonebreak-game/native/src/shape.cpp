@@ -266,7 +266,7 @@ float temperatureV2(float raw, int32_t height) {
 
 float moistureV2(float raw) { return std::max(0.0f, std::min(1.0f, raw * M2_SCALE + M2_OFFSET)); }
 
-/* The Shade's regions (Project-Heracles' accursed forest): a bit-exact port of Java ShadeRegions.isShadeRegion (this
+/* The Shade's regions (Project-Heracles' accursed forest): bit for bit what game/generation/shade.cpp has (this
  * library builds with -ffp-contract=off, so the double maths agree). Large chance-rolled regions under a smooth domain
  * warp; inside one every temperate grassland / woodland column is Shade, so the Shade stands as one mass. */
 } // namespace

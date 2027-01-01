@@ -165,7 +165,7 @@ public final class EncounterSwirl implements AutoCloseable {
             if (effect.getUniformSize() != uniforms.capacity()) {
                 throw new IllegalStateException("unexpected uniform block size " + effect.getUniformSize());
             }
-            try (Shader source = still.makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR, null);
+            try (Shader source = still.makeShader(FilterTileMode.CLAMP, FilterTileMode.CLAMP, SamplingMode.LINEAR);
                  Shader shader = effect.makeShader(uniforms.array(), source);
                  Paint paint = new Paint().setShader(shader)) {
                 canvas.save();

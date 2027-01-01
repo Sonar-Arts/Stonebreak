@@ -1,13 +1,13 @@
 package com.stonebreak.ui.furnace.core;
 
-import com.openmason.engine.format.omui.UiValue;
-import com.openmason.engine.format.sbui.SbuiArchive;
+import com.openmason.engine.ui.data.UiValue;
+import com.openmason.engine.ui.runtime.UiDocument;
 import com.stonebreak.ui.fidelity.FidelityCase;
 import com.stonebreak.ui.fidelity.MigrationGate;
 import com.openmason.engine.ui.masonry.MasonryUI;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
-import com.openmason.engine.ui.runtime.paint.UiDocumentView;
+import com.openmason.engine.ui.runtime.UiDocumentView;
 import com.stonebreak.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.furnace.FurnaceState;
@@ -43,9 +43,9 @@ import java.util.Map;
  */
 public final class DocumentFurnaceCapture implements MigrationGate.Renderer {
 
-    private final SbuiArchive shipped;
+    private final UiDocument shipped;
 
-    public DocumentFurnaceCapture(SbuiArchive shipped) {
+    public DocumentFurnaceCapture(UiDocument shipped) {
         this.shipped = shipped;
     }
 
@@ -78,7 +78,7 @@ public final class DocumentFurnaceCapture implements MigrationGate.Renderer {
         final MasonryUI masonry;
         final float scale;
 
-        Stage(SbuiArchive sbui, int w, int h, float scale, FurnaceState furnace, Inventory inventory) throws Exception {
+        Stage(UiDocument document, int w, int h, float scale, FurnaceState furnace, Inventory inventory) throws Exception {
             raster = new UiRaster(w, h, scale);
             this.scale = scale;
             this.inventory = inventory;
@@ -91,8 +91,8 @@ public final class DocumentFurnaceCapture implements MigrationGate.Renderer {
             host = new GameUiHost(services(input, inventory, w, h), MultiplayerSession.Mode.SINGLEPLAYER);
             host.furnaceOpened(furnace);
             providers = new GameDrawProviders(null, raster.backend()::getMinecraftTypeface);
-            view = GameUiDocuments.openBound(sbui, Map.of(), raster.backend()::getMinecraftTypeface,
-                providers.providers(), host.host(), null, new GameUiScriptServices(null), UiLayer.SCREEN);
+            view = GameUiDocuments.openBound(document, raster.backend()::getMinecraftTypeface,
+                providers.providers(), host.host(), new GameUiScriptServices(null), UiLayer.SCREEN);
             view.input().setSettings(FurnaceDocument.SETTINGS);
             masonry = new MasonryUI(raster.backend());
             settle();

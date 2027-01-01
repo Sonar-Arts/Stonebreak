@@ -254,10 +254,11 @@ public final class ServerCommandHandler {
                 sp.z() + Math.sin(yaw) * Math.cos(pitch) * SPAWN_DISTANCE);
         int spawned = 0;
         List<Entity> group = new ArrayList<>(count);
+        java.util.Random jitter = com.stonebreak.world.WorldRandom.of(ctx.world()).stream("commands");
         for (int i = 0; i < count; i++) {
             // Jitter x/z slightly so multiple spawns don't stack on a single point.
-            float jitterX = count > 1 ? (float) (Math.random() - 0.5) * 2.0f : 0f;
-            float jitterZ = count > 1 ? (float) (Math.random() - 0.5) * 2.0f : 0f;
+            float jitterX = count > 1 ? (float) (jitter.nextDouble() - 0.5) * 2.0f : 0f;
+            float jitterZ = count > 1 ? (float) (jitter.nextDouble() - 0.5) * 2.0f : 0f;
             Entity entity = em.spawnEntity(type, new org.joml.Vector3d(base).add(jitterX, 0.0, jitterZ));
             if (entity != null) {
                 entity.setCommandSpawned(true);
@@ -356,7 +357,7 @@ public final class ServerCommandHandler {
             return;
         }
         int added = 0;
-        java.util.Random random = new java.util.Random();
+        java.util.Random random = com.stonebreak.world.WorldRandom.of(ctx.world()).stream("commands");
         while (added < n && nearest.population() < com.stonebreak.mobs.goblin.camp.CampGrowth.MAX_POPULATION) {
             nearest.addWaiting(com.stonebreak.mobs.goblin.GoblinLoadout.roll(random));
             added++;

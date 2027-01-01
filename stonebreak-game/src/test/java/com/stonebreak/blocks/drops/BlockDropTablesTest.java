@@ -1,7 +1,5 @@
 package com.stonebreak.blocks.drops;
 
-import com.stonebreak.gameplay.SboGameplay;
-import com.stonebreak.format.sbo.SBOFormat;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.items.ItemType;
 import org.junit.jupiter.api.Test;
@@ -23,10 +21,9 @@ class BlockDropTablesTest {
 
     @Test
     void toolOverrideReplacesDefaultsAndUnknownToolUsesDefaults() {
-        SboGameplay.DropData table = new SboGameplay.DropData(
-                List.of(SboGameplay.DropEntry.of(COBBLE, 1)),
-                List.of(new SboGameplay.ToolDropOverride("stonebreak:wooden_shovel",
-                        List.of(SboGameplay.DropEntry.of(CHUNK, 2)))));
+        String table = """
+                {"drops": {"default": [{"objectId": "stonebreak:cobblestone"}],
+                           "byTool": [{"tool": "stonebreak:wooden_shovel", "drops": [{"objectId": "stonebreak:clay_chunk", "min": 2}]}]}}""";
         Random r = new Random(7);
 
         List<BlockDropTables.RolledDrop> byHand = BlockDropTables.roll(table, null, r);
@@ -41,16 +38,14 @@ class BlockDropTablesTest {
 
     @Test
     void emptyOverrideMeansThatToolYieldsNothing() {
-        SboGameplay.DropData table = new SboGameplay.DropData(
-                List.of(SboGameplay.DropEntry.of(COBBLE, 1)),
-                List.of(new SboGameplay.ToolDropOverride("stonebreak:wooden_axe", List.of())));
+        String table = """
+                {"drops": {"default": [{"objectId": "stonebreak:cobblestone"}], "byTool": [{"tool": "stonebreak:wooden_axe"}]}}""";
         assertTrue(BlockDropTables.roll(table, "stonebreak:wooden_axe", new Random(1)).isEmpty());
     }
 
     @Test
     void chanceAndCountRangeAreHonoured() {
-        SboGameplay.DropData table = new SboGameplay.DropData(
-                List.of(new SboGameplay.DropEntry(CHUNK, 2, 5, 0.5f)), List.of());
+        String table = "{\"drops\": {\"default\": [{\"objectId\": \"stonebreak:clay_chunk\", \"min\": 2, \"max\": 5, \"chance\": 0.5}]}}";
         Random r = new Random(42);
         int fired = 0;
         for (int i = 0; i < 4000; i++) {
@@ -66,11 +61,9 @@ class BlockDropTablesTest {
 
     @Test
     void zeroCountRollsAndUnknownObjectIdsAreSkipped() {
-        SboGameplay.DropData table = new SboGameplay.DropData(
-                List.of(new SboGameplay.DropEntry(CHUNK, 0, 0, 1f),
-                        SboGameplay.DropEntry.of("stonebreak:does_not_exist", 3),
-                        SboGameplay.DropEntry.of(COBBLE, 1)),
-                List.of());
+        String table = """
+                {"drops": {"default": [{"objectId": "stonebreak:clay_chunk", "min": 0, "max": 0}, {"objectId": "stonebreak:does_not_exist", "min": 3},
+                                       {"objectId": "stonebreak:cobblestone"}]}}""";
         List<BlockDropTables.RolledDrop> out = BlockDropTables.roll(table, null, new Random(3));
         assertEquals(List.of(new BlockDropTables.RolledDrop(BlockType.COBBLESTONE, 1)), out);
     }

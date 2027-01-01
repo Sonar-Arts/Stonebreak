@@ -1,5 +1,7 @@
 package com.stonebreak.items.weapon;
 
+import com.stonebreak.abi.ItemsAbi;
+
 /**
  * What one attack rolled: travels with the hit so its result can show a critical for what it is.
  *
@@ -26,6 +28,6 @@ public record DamageRoll(float amount, boolean crit, boolean saved) {
 
     /** What is left of it after a passed saving throw: half, rounded down, and at least 1. */
     public DamageRoll halved() {
-        return new DamageRoll(Math.max(1f, (float) Math.floor(amount / 2f)), crit, true);
+        return new DamageRoll(ItemsAbi.sbg_hit_halved(amount), crit, true);
     }
 }

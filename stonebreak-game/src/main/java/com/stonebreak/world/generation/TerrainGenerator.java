@@ -18,10 +18,9 @@ public interface TerrainGenerator {
      * The LOD ring around the player that samples this terrain (called whenever the ring changes): Chebyshev
      * radii in blocks of the render disc ({@code innerBlocks}) and the ring's outer edge, and the quality's blocks per
      * cell size (level k, cells of 2^k blocks, starts at 2^k x {@code blocksPerCell} blocks). Terrains that cache tiles
-     * size their caches to it; the default ignores it.
+     * size their caches to it.
      */
-    default void lodRing(int innerBlocks, int outerBlocks, int blocksPerCell) {
-    }
+    void lodRing(int innerBlocks, int outerBlocks, int blocksPerCell);
 
     /**
      * Identifies the terrain this generator produces, for caches that persist what it sampled
@@ -29,9 +28,7 @@ public interface TerrainGenerator {
      * changes on the Java side are versioned by the caches themselves; this covers what they
      * cannot see, such as an external model being retrained.
      */
-    default String lodCacheTag() {
-        return "standard";
-    }
+    String lodCacheTag();
 
     BiomeType getBiomeAt(int x, int z);
 
@@ -77,13 +74,7 @@ public interface TerrainGenerator {
      * terrain service, so call it from a worker thread only. Implementations may sample a far
      * cheaper, coarser source than chunk generation, since nothing is built from it.
      */
-    default void sampleReliefHeights(int worldX0, int worldZ0, int count, int stride, int[] outHeights) {
-        int[] water = new int[count * count];
-        sampleRawColumns(worldX0, worldZ0, count, stride, outHeights, water, null);
-        for (int i = 0; i < outHeights.length && i < water.length; i++) {
-            outHeights[i] = Math.max(outHeights[i], water[i]);
-        }
-    }
+    void sampleReliefHeights(int worldX0, int worldZ0, int count, int stride, int[] outHeights);
 
     /**
      * The biomes under the weather, on a {@code count x count} grid indexed {@code [ix*count + iz]}. As with

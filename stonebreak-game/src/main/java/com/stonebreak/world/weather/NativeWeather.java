@@ -1,44 +1,29 @@
 package com.stonebreak.world.weather;
 
 import com.stonebreak.world.generation.NativeCubeGenerator;
+import com.stonebreak.world.generation.abi.CloudsAbi;
+import com.stonebreak.world.generation.abi.CloudsAbi.sbw_cloud_column;
+import com.stonebreak.world.generation.abi.CloudsAbi.sbw_lightning_strike;
+import com.stonebreak.world.generation.abi.CloudsAbi.sbw_weather_layout;
+import com.stonebreak.world.generation.abi.CloudsAbi.sbw_weather_state;
+import com.stonebreak.world.generation.abi.CloudsAbi.sbw_weather_summon;
+import com.stonebreak.world.generation.abi.CloudsAbi.sbw_weather_zone;
 
 import java.lang.foreign.Arena;
-import java.lang.foreign.FunctionDescriptor;
-import java.lang.foreign.Linker;
 import java.lang.foreign.MemorySegment;
-import java.lang.foreign.SymbolLookup;
 import java.lang.foreign.ValueLayout;
-import java.lang.invoke.MethodHandle;
 import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * One world's clouds and weather, worked out by the native library ({@code stonebreak/weather.h}, where every call is
+ * One world's clouds and weather, worked out by the native library ({@code stonebreak/clouds.h}, where every call is
  * documented; {@code native/src/weather/}). Marshalling only. Used by one thread at a time.
  */
 public final class NativeWeather implements AutoCloseable {
 
-    private static final ValueLayout.OfInt I = ValueLayout.JAVA_INT;
-    private static final ValueLayout.OfLong J = ValueLayout.JAVA_LONG;
     private static final ValueLayout.OfFloat F = ValueLayout.JAVA_FLOAT;
-    private static final ValueLayout.OfDouble D = ValueLayout.JAVA_DOUBLE;
-    private static final ValueLayout A = ValueLayout.ADDRESS;
-
-    private static final MethodHandle CREATE = down("create", FunctionDescriptor.of(A, J));
-    private static final MethodHandle DESTROY = down("destroy", FunctionDescriptor.ofVoid(A));
-    private static final MethodHandle FORCE_INVERSION = down("force_inversion", FunctionDescriptor.ofVoid(A, F));
-    private static final MethodHandle UPDATE = down("update", FunctionDescriptor.of(I, A, A, D, D, F, I));
-    private static final MethodHandle SET_LAND = down("set_land", FunctionDescriptor.ofVoid(A, I, I, F, F, F));
-    private static final MethodHandle TEXELS = down("texels", FunctionDescriptor.ofVoid(A, A, A, A));
-    private static final MethodHandle COLUMN = down("column", FunctionDescriptor.ofVoid(A, A, D, D, D, F, A));
-    private static final MethodHandle STRIKES = down("strikes", FunctionDescriptor.of(I, A, D, D, D, D, D, A, I));
-    private static final MethodHandle GLOOM = down("gloom", FunctionDescriptor.of(F, A, D, D));
-    private static final MethodHandle STORMS = down("storms", FunctionDescriptor.of(I, A, A, D, D, D, A, I));
-    private static final MethodHandle PREPARE_PATTERN = down("prepare_pattern", FunctionDescriptor.ofVoid(A, J, J, J, I));
-    private static final MethodHandle FILL_PATTERN = down("fill_pattern", FunctionDescriptor.ofVoid(A, J, J, J, I, I, A));
-    private static final MethodHandle SUNLIGHT = down("sunlight", FunctionDescriptor.of(I, F, F, F, I, A));
 
     /** What the game must know of the clouds' layout. */
     public static final Layout LAYOUT = layout();
@@ -62,57 +47,43 @@ public final class NativeWeather implements AutoCloseable {
             Float.parseFloat(System.getProperty("stonebreak.weather.inversion", "NaN"));
 
     /** {@code SBW_STORM_FLOATS}. */
-    public static final int STORM_FLOATS = 60;
+    public static final int STORM_FLOATS = CloudsAbi.SBW_STORM_FLOATS;
     private static final int MAX_STRIKES = 16;
-    private static final long STRIKE_BYTES = 32, ZONE_BYTES = 24, SUMMON_BYTES = 32;
-    private static final long ZONES_AT = 64, SUMMONS_AT = ZONES_AT + WeatherState.MAX_ZONES * ZONE_BYTES,
-            COLUMN_AT = SUMMONS_AT + WeatherState.MAX_SUPERCELLS * SUMMON_BYTES;
 
     private final Arena arena = Arena.ofShared();
-    /** The state (its zones at {@link #ZONES_AT}), then a column. */
-    private final MemorySegment scratch = arena.allocate(COLUMN_AT + 32, 8);
-    private final MemorySegment strikes = arena.allocate(MAX_STRIKES * STRIKE_BYTES, 8);
+    private final MemorySegment state = sbw_weather_state.allocate(arena);
+    private final MemorySegment zones = arena.allocate(sbw_weather_zone.BYTES * WeatherState.MAX_ZONES, 8);
+    private final MemorySegment summons = arena.allocate(sbw_weather_summon.BYTES * WeatherState.MAX_SUPERCELLS, 8);
+    private final MemorySegment column = sbw_cloud_column.allocate(arena);
+    private final MemorySegment span = arena.allocate(F, 2);
+    private final MemorySegment strikes = arena.allocate(sbw_lightning_strike.BYTES * MAX_STRIKES, 8);
     private MemorySegment handle;
 
     public NativeWeather(long seed) {
-        try {
-            handle = (MemorySegment) CREATE.invokeExact(seed);
-            if (!Float.isNaN(FORCED_INVERSION)) FORCE_INVERSION.invokeExact(handle, FORCED_INVERSION);
-        } catch (Throwable t) {
-            throw rethrow(t);
+        if (!NativeCubeGenerator.isAvailable()) {
+            throw new IllegalStateException("libstonebreak_worldgen unavailable: " + NativeCubeGenerator.unavailableReason());
         }
+        handle = CloudsAbi.sbw_weather_create(seed);
+        if (!Float.isNaN(FORCED_INVERSION)) CloudsAbi.sbw_weather_force_inversion(handle, FORCED_INVERSION);
     }
 
     /** Advances the weather around the camera; {@code snap} brings all of it up to date at once. */
-    public int update(WeatherState state, double x, double z, float deltaSeconds, boolean snap) {
-        try {
-            return (int) UPDATE.invokeExact(live(), write(state), x, z, deltaSeconds, snap ? 1 : 0);
-        } catch (Throwable t) {
-            throw rethrow(t);
-        }
+    public int update(WeatherState weather, double x, double z, float deltaSeconds, boolean snap) {
+        return CloudsAbi.sbw_weather_update(live(), write(weather), x, z, deltaSeconds, snap ? 1 : 0);
     }
 
     /** What the ground gives the air over one cell of land ({@code landCell} blocks a side). */
     public void setLand(int cellX, int cellZ, LandClimate land) {
-        try {
-            SET_LAND.invokeExact(live(), cellX, cellZ, land.heat(), land.moisture(), land.swing());
-        } catch (Throwable t) {
-            throw rethrow(t);
-        }
+        CloudsAbi.sbw_weather_set_land(live(), cellX, cellZ, land.heat(), land.moisture(), land.swing());
     }
 
     /**
      * Copies the weather around the camera into two direct buffers of {@code weatherSize}² texels of 4 floats, and the
-     * heights between which all its low cloud lies into {@code span}.
+     * heights between which all its low cloud lies into {@code heights}.
      */
-    public void texels(FloatBuffer first, FloatBuffer second, float[] span) {
-        MemorySegment heights = scratch.asSlice(COLUMN_AT);
-        try {
-            TEXELS.invokeExact(live(), MemorySegment.ofBuffer(first), MemorySegment.ofBuffer(second), heights);
-        } catch (Throwable t) {
-            throw rethrow(t);
-        }
-        MemorySegment.copy(heights, F, 0, span, 0, 2);
+    public void texels(FloatBuffer first, FloatBuffer second, float[] heights) {
+        CloudsAbi.sbw_weather_texels(live(), MemorySegment.ofBuffer(first), MemorySegment.ofBuffer(second), span);
+        MemorySegment.copy(span, F, 0, heights, 0, 2);
     }
 
     /** The cloud over a world column near the camera, with the ground at {@code ground}. */
@@ -120,38 +91,30 @@ public final class NativeWeather implements AutoCloseable {
         return column(MemorySegment.NULL, x, z, seconds, ground);
     }
 
-    /** The cloud over a world column under {@code state}, anywhere. */
-    public CloudColumn column(WeatherState state, double x, double z) {
-        return column(write(state), x, z, state.seconds(), Float.NEGATIVE_INFINITY);
+    /** The cloud over a world column under {@code weather}, anywhere. */
+    public CloudColumn column(WeatherState weather, double x, double z) {
+        return column(write(weather), x, z, weather.seconds(), Float.NEGATIVE_INFINITY);
     }
 
-    private CloudColumn column(MemorySegment state, double x, double z, double seconds, float ground) {
-        MemorySegment out = scratch.asSlice(COLUMN_AT);
-        try {
-            COLUMN.invokeExact(live(), state, x, z, seconds, ground, out);
-        } catch (Throwable t) {
-            throw rethrow(t);
-        }
-        float cover = out.get(F, 0);
+    private CloudColumn column(MemorySegment weather, double x, double z, double seconds, float ground) {
+        CloudsAbi.sbw_weather_column(live(), weather, x, z, seconds, ground, column);
+        float cover = sbw_cloud_column.get_cover(column);
         return cover <= 0f ? CloudColumn.CLEAR
-                : new CloudColumn(cover, out.get(F, 4), out.get(F, 8), out.get(F, 12), out.get(F, 16));
+                : new CloudColumn(cover, sbw_cloud_column.get_base(column), sbw_cloud_column.get_top(column),
+                        sbw_cloud_column.get_rain(column), sbw_cloud_column.get_storm(column));
     }
 
     /** Lightning with {@code from <= seconds < to} within {@code range} blocks of a world column. */
     public List<LightningStrike> strikesBetween(double from, double to, double x, double z, double range) {
-        try {
-            int n = (int) STRIKES.invokeExact(live(), from, to, x, z, range, strikes, MAX_STRIKES);
-            if (n == 0) return List.of();
-            List<LightningStrike> out = new ArrayList<>(n);
-            for (int i = 0; i < n; i++) {
-                long at = i * STRIKE_BYTES;
-                out.add(new LightningStrike(strikes.get(D, at), strikes.get(D, at + 8), strikes.get(D, at + 16),
-                        strikes.get(J, at + 24)));
-            }
-            return out;
-        } catch (Throwable t) {
-            throw rethrow(t);
+        int n = CloudsAbi.sbw_weather_strikes(live(), from, to, x, z, range, strikes, MAX_STRIKES);
+        if (n == 0) return List.of();
+        List<LightningStrike> out = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) {
+            long at = i * sbw_lightning_strike.BYTES;
+            out.add(new LightningStrike(sbw_lightning_strike.get_seconds(strikes, at), sbw_lightning_strike.get_x(strikes, at),
+                    sbw_lightning_strike.get_z(strikes, at), sbw_lightning_strike.get_seed(strikes, at)));
         }
+        return out;
     }
 
     /**
@@ -159,40 +122,24 @@ public final class NativeWeather implements AutoCloseable {
      * direct buffer) at {@link #STORM_FLOATS} each, as {@code cloud_storm.glsl} takes them; their places are relative to
      * the column.
      */
-    public int storms(WeatherState state, double x, double z, double range, FloatBuffer out) {
-        try {
-            return (int) STORMS.invokeExact(live(), write(state), x, z, range, MemorySegment.ofBuffer(out),
-                    out.remaining() / STORM_FLOATS);
-        } catch (Throwable t) {
-            throw rethrow(t);
-        }
+    public int storms(WeatherState weather, double x, double z, double range, FloatBuffer out) {
+        return CloudsAbi.sbw_weather_storms(live(), write(weather), x, z, range, MemorySegment.ofBuffer(out),
+                out.remaining() / STORM_FLOATS);
     }
 
     /** How dark a supercell's dry base makes the air below it over a world column near the camera, 0..1. */
     public float gloom(double x, double z) {
-        try {
-            return (float) GLOOM.invokeExact(live(), x, z);
-        } catch (Throwable t) {
-            throw rethrow(t);
-        }
+        return CloudsAbi.sbw_weather_gloom(live(), x, z);
     }
 
     /** Works out {@code size}² cells of an epoch's pattern on a thread, for {@link #fillPattern} to copy later. */
     public void preparePattern(long epoch, long cellX, long cellZ, int size) {
-        try {
-            PREPARE_PATTERN.invokeExact(live(), epoch, cellX, cellZ, size);
-        } catch (Throwable t) {
-            throw rethrow(t);
-        }
+        CloudsAbi.sbw_weather_prepare_pattern(live(), epoch, cellX, cellZ, size);
     }
 
     /** Writes cells of an epoch's pattern (RGBA8, x fastest) into a direct buffer. */
     public void fillPattern(long epoch, long cellX, long cellZ, int width, int height, IntBuffer out) {
-        try {
-            FILL_PATTERN.invokeExact(live(), epoch, cellX, cellZ, width, height, MemorySegment.ofBuffer(out));
-        } catch (Throwable t) {
-            throw rethrow(t);
-        }
+        CloudsAbi.sbw_weather_fill_pattern(live(), epoch, cellX, cellZ, width, height, MemorySegment.ofBuffer(out));
     }
 
     /**
@@ -204,45 +151,43 @@ public final class NativeWeather implements AutoCloseable {
      */
     public static boolean sunlight(float sunY, float aerosol, float strength, float[] rgb) {
         try (Arena local = Arena.ofConfined()) {
-            MemorySegment out = local.allocate(4L * rgb.length, 4);
-            int lit = (int) SUNLIGHT.invokeExact(sunY, aerosol, strength, rgb.length / 3, out);
+            MemorySegment out = local.allocate(F, rgb.length);
+            int lit = CloudsAbi.sbw_weather_sunlight(sunY, aerosol, strength, rgb.length / 3, out);
             MemorySegment.copy(out, F, 0, rgb, 0, rgb.length);
             return lit != 0;
-        } catch (Throwable t) {
-            throw rethrow(t);
         }
     }
 
     /** Writes {@code sbw_weather_state}. */
-    private MemorySegment write(WeatherState state) {
-        List<WeatherZone> zones = state.zones();
-        int count = Math.min(zones.size(), WeatherState.MAX_ZONES);
+    private MemorySegment write(WeatherState weather) {
+        List<WeatherZone> held = weather.zones();
+        int count = Math.min(held.size(), WeatherState.MAX_ZONES);
         for (int i = 0; i < count; i++) {
-            WeatherZone zone = zones.get(i);
-            long at = ZONES_AT + i * ZONE_BYTES;
-            scratch.set(D, at, zone.x());
-            scratch.set(D, at + 8, zone.z());
-            scratch.set(F, at + 16, zone.radius());
-            scratch.set(I, at + 20, zone.mode().ordinal());
+            WeatherZone zone = held.get(i);
+            long at = i * sbw_weather_zone.BYTES;
+            sbw_weather_zone.set_x(zones, at, zone.x());
+            sbw_weather_zone.set_z(zones, at, zone.z());
+            sbw_weather_zone.set_radius(zones, at, zone.radius());
+            sbw_weather_zone.set_mode(zones, at, zone.mode().ordinal());
         }
-        scratch.set(D, 0, state.seconds());
-        scratch.set(ValueLayout.ADDRESS, 8, scratch.asSlice(ZONES_AT));
-        scratch.set(I, 16, count);
-        scratch.set(I, 20, state.mode().ordinal());
-        scratch.set(F, 24, state.day());
-        List<Supercell> supercells = state.supercells();
-        int summons = Math.min(supercells.size(), WeatherState.MAX_SUPERCELLS);
-        for (int i = 0; i < summons; i++) {
+        List<Supercell> supercells = weather.supercells();
+        int called = Math.min(supercells.size(), WeatherState.MAX_SUPERCELLS);
+        for (int i = 0; i < called; i++) {
             Supercell s = supercells.get(i);
-            long at = SUMMONS_AT + i * SUMMON_BYTES;
-            scratch.set(D, at, s.born());
-            scratch.set(D, at + 8, s.x());
-            scratch.set(D, at + 16, s.z());
-            scratch.set(J, at + 24, s.seed());
+            long at = i * sbw_weather_summon.BYTES;
+            sbw_weather_summon.set_born(summons, at, s.born());
+            sbw_weather_summon.set_x(summons, at, s.x());
+            sbw_weather_summon.set_z(summons, at, s.z());
+            sbw_weather_summon.set_seed(summons, at, s.seed());
         }
-        scratch.set(I, 28, summons);
-        scratch.set(ValueLayout.ADDRESS, 32, scratch.asSlice(SUMMONS_AT));
-        return scratch;
+        sbw_weather_state.set_seconds(state, weather.seconds());
+        sbw_weather_state.set_zones(state, zones);
+        sbw_weather_state.set_zone_count(state, count);
+        sbw_weather_state.set_mode(state, weather.mode().ordinal());
+        sbw_weather_state.set_day(state, weather.day());
+        sbw_weather_state.set_summon_count(state, called);
+        sbw_weather_state.set_summons(state, summons);
+        return state;
     }
 
     private MemorySegment live() {
@@ -253,37 +198,20 @@ public final class NativeWeather implements AutoCloseable {
     @Override
     public void close() {
         if (handle == null) return;
-        MemorySegment h = handle;
+        CloudsAbi.sbw_weather_destroy(handle);
         handle = null;
-        try {
-            DESTROY.invokeExact(h);
-        } catch (Throwable t) {
-            throw rethrow(t);
-        }
         arena.close();
     }
 
     private static Layout layout() {
         try (Arena local = Arena.ofConfined()) {
-            MemorySegment out = local.allocate(72, 8);
-            down("get_layout", FunctionDescriptor.ofVoid(A)).invokeExact(out);
-            return new Layout(out.get(D, 0), out.get(D, 8), out.get(D, 16), out.get(F, 24), out.get(F, 28), out.get(F, 32),
-                    out.get(F, 36), out.get(F, 40), out.get(F, 44), out.get(F, 48), out.get(I, 52), out.get(I, 56),
-                    out.get(I, 60), out.get(F, 64));
-        } catch (Throwable t) {
-            throw rethrow(t);
+            MemorySegment out = sbw_weather_layout.allocate(local);
+            CloudsAbi.sbw_weather_get_layout(out);
+            return new Layout(sbw_weather_layout.get_wind_x(out), sbw_weather_layout.get_wind_z(out), sbw_weather_layout.get_epoch_seconds(out),
+                    sbw_weather_layout.get_slab_bottom(out), sbw_weather_layout.get_slab_top(out), sbw_weather_layout.get_low_top(out),
+                    sbw_weather_layout.get_rain_base(out), sbw_weather_layout.get_lean_x(out), sbw_weather_layout.get_lean_z(out),
+                    sbw_weather_layout.get_cell(out), sbw_weather_layout.get_map_cells(out), sbw_weather_layout.get_weather_size(out),
+                    sbw_weather_layout.get_land_cell(out), sbw_weather_layout.get_calm_top(out));
         }
-    }
-
-    private static MethodHandle down(String name, FunctionDescriptor type) {
-        SymbolLookup symbols = NativeCubeGenerator.symbols();
-        return Linker.nativeLinker().downcallHandle(symbols.find("sbw_weather_" + name)
-                .orElseThrow(() -> new IllegalStateException("missing native symbol sbw_weather_" + name)), type);
-    }
-
-    private static RuntimeException rethrow(Throwable t) {
-        if (t instanceof RuntimeException e) return e;
-        if (t instanceof Error e) throw e;
-        return new IllegalStateException(t);
     }
 }

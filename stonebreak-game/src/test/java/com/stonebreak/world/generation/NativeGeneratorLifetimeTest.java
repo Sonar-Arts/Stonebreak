@@ -52,13 +52,7 @@ class NativeGeneratorLifetimeTest {
     }
 
     private static NativeCubeGenerator profileGenerator(NativeCubeGenerator.ColumnProfiles profiles) {
-        NativeCubeGenerator.Config c = new NativeCubeGenerator.Config();
-        c.seed = 777L;
-        c.kind = NativeCubeGenerator.Kind.PROFILE;
-        c.profiles = profiles;
-        c.cacheColumns = 64;   // small: the workers keep building (and upcalling)
-        c.blockIds = NativeCubeGenerator.blockIds(n -> NativeCubeGenerator.Block.valueOf(n).ordinal());
-        return NativeCubeGenerator.create(c);
+        return TestGenerators.of(777L, 64, profiles);   // a small cache: the workers keep building (and upcalling)
     }
 
     /** Hammers {@code query} on {@code threads} threads until {@code stop}; counts outcomes. */

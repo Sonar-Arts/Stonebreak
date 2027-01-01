@@ -67,8 +67,8 @@ class CrosshairDocumentGateTest {
     @Test
     void armsTheGapSwallowedAreNotDrawn() throws Exception {
         requireLua();
-        var sbui = com.stonebreak.ui.runtime.GameUiDocuments.readScreen(Crosshair.DOCUMENT_ID);
-        try (var stage = new com.stonebreak.ui.fidelity.DocumentStage(sbui, 1920, 1080, 1f,
+        var document = com.stonebreak.ui.runtime.GameUiDocuments.readScreen(Crosshair.DOCUMENT_ID);
+        try (var stage = new com.stonebreak.ui.fidelity.DocumentStage(document, 1920, 1080, 1f,
                 DocumentCrosshairCapture.services(CrosshairFixtures.crosshair("wide-gap")),
                 com.stonebreak.network.MultiplayerSession.Mode.SINGLEPLAYER)) {
             stage.paint();
@@ -77,7 +77,7 @@ class CrosshairDocumentGateTest {
                 assertEquals(true, stage.q("#rim" + i).isCollapsed(), "rim " + i);
             }
         }
-        try (var stage = new com.stonebreak.ui.fidelity.DocumentStage(sbui, 1920, 1080, 1f,
+        try (var stage = new com.stonebreak.ui.fidelity.DocumentStage(document, 1920, 1080, 1f,
                 DocumentCrosshairCapture.services(CrosshairFixtures.crosshair("t-wide")),
                 com.stonebreak.network.MultiplayerSession.Mode.SINGLEPLAYER)) {
             stage.paint();

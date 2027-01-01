@@ -1,8 +1,8 @@
 package com.stonebreak.ui.fidelity;
 
-import com.openmason.engine.format.omui.UiValue;
-import com.openmason.engine.ui.masonry.MDropdown;
+import com.openmason.engine.ui.data.UiValue;
 import com.stonebreak.config.Settings;
+import com.stonebreak.ui.controls.Choice;
 import com.stonebreak.ui.runtime.contracts.SettingsContract;
 import com.stonebreak.ui.settingsMenu.SettingsMenu;
 import com.stonebreak.ui.settingsMenu.config.CategoryState;
@@ -91,8 +91,10 @@ public final class SettingsFixtures {
         }
         StateManager st = m.getStateManager();
         for (CategoryState.SettingType t : st.getSelectedCategory().getSettings()) {
-            if (st.widget(t) instanceof MDropdown d) {
-                d.open();
+            if (st.widget(t) instanceof Choice d) {
+                if (!d.isOpen()) {
+                    d.toggle();
+                }
                 return;
             }
         }

@@ -1,5 +1,6 @@
 package com.stonebreak.network.server;
 
+import com.stonebreak.util.SimClock;
 import com.stonebreak.blocks.waterSystem.WaterSubmersion;
 import com.stonebreak.items.weapon.CombatRolls;
 import com.stonebreak.items.weapon.DamageRoll;
@@ -163,7 +164,7 @@ public final class ServerPlayerLocator implements PlayerLocator {
                 || distanceSq(target, from) > MAX_MELEE_DISTANCE * MAX_MELEE_DISTANCE) {
             return false;
         }
-        if (health.hurt(target, amount, PlayerHealthS2C.CAUSE_MOB, System.nanoTime(), ctx) > 0f) {
+        if (health.hurt(target, amount, PlayerHealthS2C.CAUSE_MOB, SimClock.nanoTime(), ctx) > 0f) {
             health.knockback(target, from, knockback);
         }
         return true;
@@ -182,7 +183,7 @@ public final class ServerPlayerLocator implements PlayerLocator {
             if (ownerPlayerId >= 0) {
                 return health.hitByPlayerProjectile(ctx.player(ownerPlayerId), player, roll, ctx);
             }
-            health.hurt(player, roll.amount(), PlayerHealthS2C.CAUSE_MOB, System.nanoTime(), ctx);
+            health.hurt(player, roll.amount(), PlayerHealthS2C.CAUSE_MOB, SimClock.nanoTime(), ctx);
             return true;
         }
         return false;
@@ -228,7 +229,7 @@ public final class ServerPlayerLocator implements PlayerLocator {
     @Override
     public boolean canSeizePlayer(int id) {
         ServerPlayer player = live(id);
-        long now = System.nanoTime();
+        long now = SimClock.nanoTime();
         return player != null && player.isMobTargetable()
                 && !PlayerStateFlags.has(player.movementFlags(), PlayerStateFlags.FLYING)
                 && !player.spectator() && player.gameMode() != CREATIVE
@@ -239,7 +240,7 @@ public final class ServerPlayerLocator implements PlayerLocator {
     @Override
     public boolean playerSaves(int id, int dc) {
         ServerPlayer player = live(id);
-        return player == null || CombatRolls.save(dc,
+        return player == null || CombatRolls.save(com.stonebreak.world.WorldRandom.of(ctx.world()).stream("players"), dc,
                 EntityAttributes.getModifier(player.serverStats().getDexterity()));
     }
 
@@ -251,7 +252,7 @@ public final class ServerPlayerLocator implements PlayerLocator {
         }
         ServerPlayer player = live(id);
         player.setCaptor(captor);
-        long now = System.nanoTime();
+        long now = SimClock.nanoTime();
         RuneCast held = player.runeHold().cast();
         if (held != null) {
             player.runeHold().report(held.id(), false, now); // its further steps are lost with it

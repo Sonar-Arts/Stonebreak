@@ -1,7 +1,7 @@
 package com.stonebreak.ui.runtime;
 
 import com.openmason.engine.audio.SoundSystem;
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.openmason.engine.ui.script.UiScriptServices;
 import com.stonebreak.core.Game;
 import org.slf4j.Logger;

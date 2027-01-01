@@ -2,10 +2,10 @@ package com.stonebreak.assets;
 
 import com.openmason.engine.entity.model.EntityAsset;
 import com.stonebreak.audio.GameSoundLoader;
+import com.stonebreak.blocks.registry.BlockRegistry;
 import com.stonebreak.core.Game;
-import com.stonebreak.format.sbo.SBOParseResult;
 import com.stonebreak.fx.sbfx.ShippedFx;
-import com.stonebreak.gameplay.SboGameplay;
+import com.stonebreak.items.registry.ItemRegistry;
 import com.stonebreak.mobs.entities.Entity;
 import com.stonebreak.mobs.entities.EntityManager;
 import com.stonebreak.mobs.entities.LivingEntity;
@@ -24,13 +24,10 @@ import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -60,7 +57,7 @@ public final class HotReload {
     private static final long BUDGET_NANOS = 2_000_000;
 
     // What the last reload replaced; filled by the listeners, emptied by apply(). Main thread.
-    private static boolean sbos, entities, fx;
+    private static boolean entities, fx;
     private static final Map<EntityAsset, EntityAsset> models = new IdentityHashMap<>();
     private static final Set<String> files = new LinkedHashSet<>();
     private static final Set<String> screens = new LinkedHashSet<>();
@@ -82,7 +79,6 @@ public final class HotReload {
 
     static void start(Path resources) {
         GameAssets.startHotReload(resources, INTERVAL_MILLIS);
-        GameAssets.REGISTRY.onReload(GameAssets.SBO_CATALOG, (id, old, now) -> sbos = true);
         GameAssets.REGISTRY.onReload(GameAssets.MODELS, (id, old, now) -> {
             if (old != null) models.put(old, now);
         });
@@ -111,17 +107,18 @@ public final class HotReload {
     /** Main thread, once a frame: the registry's work, then whatever a reload asks of the game. */
     public static void frame() {
         GameAssets.REGISTRY.update(BUDGET_NANOS);
-        if (sbos || entities || fx || !models.isEmpty() || !files.isEmpty() || !screens.isEmpty()) apply();
+        boolean sbos = GameContent.started() && GameContent.get().changed();
+        if (sbos || entities || fx || !models.isEmpty() || !files.isEmpty() || !screens.isEmpty()) apply(sbos);
     }
 
-    private static void apply() {
+    private static void apply(boolean sbos) {
         long start = System.nanoTime();
         List<String> done = new ArrayList<>();
         // Taken out first: a step that fails must not run again every frame.
-        boolean sbos = HotReload.sbos, entities = HotReload.entities, fx = HotReload.fx;
+        boolean entities = HotReload.entities, fx = HotReload.fx;
         Map<EntityAsset, EntityAsset> models = new IdentityHashMap<>(HotReload.models);
         List<String> files = List.copyOf(HotReload.files), screens = List.copyOf(HotReload.screens);
-        HotReload.sbos = HotReload.entities = HotReload.fx = false;
+        HotReload.entities = HotReload.fx = false;
         HotReload.models.clear();
         HotReload.files.clear();
         HotReload.screens.clear();
@@ -144,6 +141,10 @@ public final class HotReload {
     }
 
     private static void applyBlocksAndItems() {
+        GameContent.get().take();
+        BlockRegistry.getInstance().reload();
+        ItemRegistry.getInstance().reload();
+        AssetCaches.drop(AssetCaches.From.SBO);
         Renderer renderer = Game.getRenderer();
         if (renderer == null) return;
         boolean layersMoved = renderer.reloadBlocksAndItems();
@@ -192,38 +193,5 @@ public final class HotReload {
         var level = context == null ? null : context.serverLevel();
         if (level != null && level.world() != null && !out.contains(level.world())) out.add(level.world());
         return out;
-    }
-
-    /**
-     * What a running game can take of the re-read SBOs {@code now}, given the ones it runs with: the same object ids
-     * under the same numeric ids. One that is gone or was renumbered stays as it was, a new one waits for the next
-     * start (block and item types are created once), each with a warning.
-     */
-    public static List<SBOParseResult> replaceable(Collection<SBOParseResult> before, Collection<SBOParseResult> now) {
-        Map<String, SBOParseResult> fresh = new LinkedHashMap<>();
-        for (SBOParseResult r : now) fresh.put(r.getObjectId(), r);
-        List<SBOParseResult> out = new ArrayList<>(before.size());
-        for (SBOParseResult old : before) {
-            SBOParseResult next = fresh.remove(old.getObjectId());
-            SboGameplay.GameProperties was = properties(old), is = next == null ? null : properties(next);
-            if (next == null || (is == null ? was != null : was == null || is.numericId() != was.numericId())) {
-                LOGGER.warn("Hot reload: {} was {}; it changes with the next start", old.getObjectId(),
-                    next == null ? "removed" : "renumbered");
-                out.add(old);
-                continue;
-            }
-            if (!Objects.equals(was, is) || !Objects.equals(old.getObjectName(), next.getObjectName())
-                || !Objects.equals(old.manifest().rendering(), next.manifest().rendering())) {
-                LOGGER.warn("Hot reload: the game properties of {} changed; name, solidity, hardness, stack size and "
-                    + "transparency apply from the next start", old.getObjectId());
-            }
-            out.add(next);
-        }
-        fresh.keySet().forEach(id -> LOGGER.warn("Hot reload: {} is new; it appears with the next start", id));
-        return out;
-    }
-
-    private static SboGameplay.GameProperties properties(SBOParseResult sbo) {
-        return sbo.manifest() == null ? null : SboGameplay.of(sbo.manifest()).gameProperties();
     }
 }

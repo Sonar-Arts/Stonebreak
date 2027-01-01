@@ -1,5 +1,6 @@
 package com.stonebreak.network.server.handlers;
 
+import com.stonebreak.util.SimClock;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.items.Item;
 import com.stonebreak.items.ItemStack;
@@ -67,7 +68,7 @@ public final class ServerPlayerHandler {
     // ─── Inbound ───────────────────────────────────────────────────────────────
 
     public boolean handlePlayerState(ServerPlayer sp, PlayerStateC2S ps, ServerWorldContext ctx) {
-        return handlePlayerState(sp, ps, ctx, System.nanoTime());
+        return handlePlayerState(sp, ps, ctx, SimClock.nanoTime());
     }
 
     /**

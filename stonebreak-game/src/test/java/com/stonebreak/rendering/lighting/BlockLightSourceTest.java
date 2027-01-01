@@ -20,12 +20,14 @@ class BlockLightSourceTest {
     private static final BlockPos FURNACE = new BlockPos(10, 64, -3);
 
     private World world;
+    private com.stonebreak.blocks.container.Containers containers;
     private FurnaceStateRegistry furnaces;
 
     @BeforeEach
     void setUp() {
         world = mock(World.class);
-        furnaces = new FurnaceStateRegistry(null);
+        containers = new com.stonebreak.blocks.container.Containers(null, new SmeltingManager());
+        furnaces = containers.furnaces();
         when(world.getFurnaceRegistry()).thenReturn(furnaces);
         when(world.getAnimatedBlockRegistry()).thenReturn(new AnimatedBlockRegistry());
         when(world.getBlockAt(anyInt(), anyInt(), anyInt())).thenReturn(BlockType.AIR);
@@ -34,7 +36,7 @@ class BlockLightSourceTest {
 
     private FurnaceState furnaceBurning(int ticks) {
         FurnaceState state = furnaces.getOrCreate(FURNACE);
-        state.applyStateString("furnace:state=Lit;burn=" + ticks + ";burnTotal=200");
+        state.applyStateString("furnace:state=Lit;burn=" + ticks + ";burnTotal=200", 0);
         return state;
     }
 
@@ -59,7 +61,8 @@ class BlockLightSourceTest {
     void lightGoesOutWhenTheFuelRunsOut() {
         FurnaceState state = furnaceBurning(1);
         assertTrue(BlockLightSource.FURNACE.isEmitting(world, FURNACE));
-        assertTrue(state.tick(mock(SmeltingManager.class), 0.05f), "last burn tick flips the lit state");
+        containers.tick(0.05f);
+        assertFalse(state.isLit(), "that was the last tick of its fuel");
         assertFalse(BlockLightSource.FURNACE.isEmitting(world, FURNACE));
     }
 

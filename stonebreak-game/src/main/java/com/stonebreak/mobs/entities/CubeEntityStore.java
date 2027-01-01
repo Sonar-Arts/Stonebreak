@@ -3,7 +3,6 @@ package com.stonebreak.mobs.entities;
 import com.openmason.engine.voxel.world.CubePos;
 import com.stonebreak.world.World;
 import com.stonebreak.world.chunk.Cube;
-import com.stonebreak.world.generation.terrain.animals.AnimalGenerator;
 import com.stonebreak.world.operations.WorldConfiguration;
 import com.stonebreak.world.save.model.EntityData;
 import com.stonebreak.world.save.serialization.EntitySectionCodec;
@@ -15,7 +14,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Random;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -31,14 +29,14 @@ import java.util.logging.Logger;
  * column is an orphan: it stays (frozen, see {@link EntityManager#canSimulate}) and is not saved.
  *
  * <p><b>Blob sections.</b> {@link EntitySectionCodec#SECTION} ({@code "entities"}) holds the cube's
- * persistent entities in 3B-S's format ({@code u32 count | count x (u32 len, JsonEntitySerializer JSON)},
+ * persistent entities in 3B-S's format ({@code u32 count | count x (u32 len, a record of stonebreak/saves.h)},
  * positions as doubles); it is rewritten from the live world at every save point (World save hooks) and
  * at unload, and removed when the cube holds none. {@link #SECTION_GENERATED} ({@code "entities.gen"},
  * one byte = {@link #GENERATED_VERSION}) marks cubes whose column already got its initial animals.
  *
  * <p><b>Initial animals.</b> When a cube column becomes READY (band cubes generated, populated and
  * meshed) and the cube holding its surface at the column centre carries no generated mark, the column
- * gets {@link AnimalGenerator#spawnAnimals} once (seeded from the world seed and the column) and every
+ * gets them ({@link EntitySpawner#spawnFirstAnimals}) once (seeded from the world seed and the column) and every
  * loaded cube of the column is marked, so a reload never spawns a second herd.
  *
  * <p>Everything here runs on the world's owner thread (stream events and save hooks are dispatched there).
@@ -51,7 +49,6 @@ final class CubeEntityStore implements CubeEvents.InstallListener, CubeEvents.Sa
     /** Blob section marking a cube whose column got its initial animals. */
     static final String SECTION_GENERATED = "entities.gen";
     static final byte GENERATED_VERSION = 1;
-    private static final long ANIMAL_SEED_MIX = 0x6A09E667F3BCC909L;
 
     private final EntityManager manager;
     private final World world;
@@ -176,9 +173,8 @@ final class CubeEntityStore implements CubeEvents.InstallListener, CubeEvents.Sa
         if (surfaceCube == null || surfaceCube.areEntitiesGenerated()) {
             return;
         }
-        Random random = new Random(w.getSeed() ^ ANIMAL_SEED_MIX ^ (cx * 0x9E3779B97F4A7C15L) ^ (cz * 0xC2B2AE3D27D4EB4FL));
         try {
-            AnimalGenerator.spawnAnimals(w, surfaceCube, random, random);
+            EntitySpawner.spawnFirstAnimals(w, manager, cx, cz);
         } catch (RuntimeException e) {
             LOGGER.log(Level.WARNING, "Initial animals failed for column (" + cx + ", " + cz + ")", e);
         }

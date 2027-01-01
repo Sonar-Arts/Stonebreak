@@ -1,6 +1,6 @@
 package com.stonebreak.config;
 
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.openmason.engine.ui.data.DataType;
 import com.stonebreak.ui.settingsMenu.config.SettingsConfig;
 import com.stonebreak.world.operations.WorldConfiguration;

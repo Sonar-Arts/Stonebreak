@@ -148,7 +148,7 @@ final class LivingEntityStatusEffects {
                 source = DamageSource.UNKNOWN;
             }
             float healthBefore = owner.getHealth();
-            owner.damageOverTime(CombatRolls.tick(totalTickDamage, 0).amount(), source);
+            owner.damageOverTime(CombatRolls.tick(owner.random(), totalTickDamage, 0).amount(), source);
             float dealt = healthBefore - Math.max(0f, owner.getHealth());
             if (dealt > 0f && creditPlayerId != StatusEffect.NO_CREDIT) {
                 // On the server the caster sees the tick's number and is credited with the kill

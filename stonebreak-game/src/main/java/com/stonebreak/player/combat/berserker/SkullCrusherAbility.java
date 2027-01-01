@@ -113,7 +113,7 @@ public class SkullCrusherAbility {
     private void impact(Player player) {
         if (targetEntity != null && targetEntity.isAlive()) {
             impactPoint.set(targetEntity.getPosition());
-            targetEntity.damage(CombatRolls.attack(SKULLCRUSHER_DICE), LivingEntity.DamageSource.PLAYER);
+            targetEntity.damage(CombatRolls.attack(targetEntity.random(), SKULLCRUSHER_DICE), LivingEntity.DamageSource.PLAYER);
         }
 
         if (tier == RageTier.NONE) {
@@ -127,7 +127,7 @@ public class SkullCrusherAbility {
             if (!entity.isAlive()) continue;
             if (entity.getPosition().distance(impactPoint) > SKULLCRUSHER_SHOCKWAVE_RADIUS) continue;
 
-            entity.damage(CombatRolls.attack(SKULLCRUSHER_SHOCKWAVE_DICE), LivingEntity.DamageSource.PLAYER);
+            entity.damage(CombatRolls.attack(entity.random(), SKULLCRUSHER_SHOCKWAVE_DICE), LivingEntity.DamageSource.PLAYER);
 
             if (tier.atLeast(RageTier.T2)) {
                 entity.applyStatusEffect(StatusEffectType.STUNNED, SKULLCRUSHER_STUN_DURATION, 0f);

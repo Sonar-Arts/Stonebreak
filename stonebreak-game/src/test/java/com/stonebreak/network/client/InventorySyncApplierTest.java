@@ -1,5 +1,20 @@
 package com.stonebreak.network.client;
 
+import com.stonebreak.items.Inventory;
+import com.stonebreak.items.StartingItems;
+import com.stonebreak.network.server.ServerInventory;
+import com.stonebreak.player.Camera;
+import com.stonebreak.player.CharacterStats;
+import com.stonebreak.player.combat.AttackController;
+import com.stonebreak.player.combat.HealthController;
+import com.stonebreak.player.interaction.BlockBreaker;
+import com.stonebreak.player.lifecycle.PlayerSpawnService;
+import com.stonebreak.player.locomotion.FlightController;
+import com.stonebreak.player.locomotion.JumpHandler;
+import com.stonebreak.player.locomotion.SwimmingController;
+import com.stonebreak.player.state.PhysicsState;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.locks.LockSupport;
 import com.stonebreak.core.Game;
 import com.stonebreak.items.ItemStackStateCodec;
 import com.stonebreak.items.Inventory.EquipmentSlot;
@@ -139,5 +154,34 @@ class InventorySyncApplierTest {
             InventorySyncApplier.applyServerSync(player, payloadWithSlot0(1, "4"), 0);
             assertEquals(6, player.getInventory().getSelectedHotbarSlotIndex(), "a pickup sync never reverts it");
         }
+    }
+
+    /** A new character's own starting items come from the thread that builds the world, the server's from the main thread. */
+    @Test
+    void startingItemsAndTheServersAreNeverAddedUp() throws Exception {
+        CountDownLatch cleared = new CountDownLatch(1);
+        Inventory inventory = new Inventory() {
+            @Override
+            public void initializeStartingItems() { // the slots are empty now
+                cleared.countDown();
+                LockSupport.parkNanos(100_000_000L); // time enough for a sync to come in between
+                super.initializeStartingItems();
+            }
+        };
+        PlayerSpawnService spawn = new PlayerSpawnService(new PhysicsState(), mock(Camera.class), inventory, mock(HealthController.class),
+                mock(AttackController.class), mock(BlockBreaker.class), mock(FlightController.class), mock(JumpHandler.class),
+                mock(SwimmingController.class), mock(CharacterStats.class));
+        ServerInventory server = new ServerInventory();
+        for (StartingItems.Entry e : StartingItems.ENTRIES) server.add(e.itemId(), e.count());
+        Player player = mock(Player.class);
+        when(player.getInventory()).thenReturn(inventory);
+        try (MockedStatic<Game> globals = mockStatic(Game.class)) {
+            globals.when(Game::getInstance).thenReturn(null);
+            Thread builder = Thread.ofPlatform().start(spawn::giveStartingItems);
+            cleared.await();
+            InventorySyncApplier.apply(player, server.encode());
+            builder.join();
+        }
+        for (StartingItems.Entry e : StartingItems.ENTRIES) assertEquals(e.count(), inventory.getItemCount(e.itemId()));
     }
 }

@@ -6,6 +6,7 @@ import com.stonebreak.blocks.container.ChestRegistry;
 import com.stonebreak.blocks.container.ChestState;
 import com.stonebreak.core.Game;
 import com.stonebreak.items.ItemStack;
+import com.stonebreak.items.StackRow;
 import com.stonebreak.network.packet.player.ContainerActionC2S;
 import com.stonebreak.ui.inventoryScreen.handlers.SlotActionSink;
 
@@ -99,19 +100,24 @@ public class ChestController {
     }
 
     /** The open chest's live slots, or null while none is open. */
-    public ItemStack[] slots() {
+    public StackRow slots() {
         return state != null ? state.getSlots() : null;
     }
 
+    /** Puts as much of {@code stack} as fits into the open chest; it keeps the rest. Whether anything moved. */
+    public boolean fill(ItemStack stack) {
+        return state != null && state.fill(stack);
+    }
+
     public ItemStack getSlot(int i) {
-        ItemStack[] s = slots();
-        return s != null && i >= 0 && i < s.length ? s[i] : new ItemStack(0, 0);
+        StackRow s = slots();
+        return s != null && i >= 0 && i < s.size() ? s.get(i) : new ItemStack(0, 0);
     }
 
     public void setSlot(int i, ItemStack stack) {
-        ItemStack[] s = slots();
-        if (s != null && i >= 0 && i < s.length) {
-            s[i] = stack == null ? new ItemStack(0, 0) : stack;
+        StackRow s = slots();
+        if (s != null && i >= 0 && i < s.size()) {
+            s.set(i, stack);
         }
     }
 

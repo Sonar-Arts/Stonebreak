@@ -1,12 +1,13 @@
 package com.stonebreak.ui.runtime;
 
-import com.openmason.engine.format.omui.UiDiagnostic;
 import com.openmason.engine.ui.data.UiHost;
 import com.openmason.engine.ui.rendering.MasonryBackend;
 import com.openmason.engine.ui.runtime.UiRuntimeDiagnostic;
 import com.openmason.engine.ui.runtime.input.UiAutoClick;
 import com.openmason.engine.ui.runtime.input.UiInputGate;
-import com.openmason.engine.ui.runtime.paint.UiDocumentView;
+import com.openmason.engine.ui.runtime.UiDocumentView;
+import com.openmason.engine.ui.runtime.UiDocument;
+import com.openmason.engine.ui.runtime.UiFinding;
 import com.openmason.engine.ui.script.UiScriptDiagnostic;
 import com.openmason.engine.ui.script.UiScriptRuntime;
 import com.stonebreak.ui.runtime.screens.DocumentScreen;
@@ -14,6 +15,7 @@ import com.stonebreak.ui.runtime.screens.DocumentScreenHost;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
 
@@ -60,14 +62,15 @@ public final class DevDocumentOverlay {
         }
         UiDocumentView view = null;
         try {
-            view = GameUiDocuments.open(Path.of(file), backend::typeface);
+            UiDocument document = UiDocument.of(GameUiAssets.CONTENT, Files.readAllBytes(Path.of(file)), false);
+            view = GameUiDocuments.open(document, backend::typeface);
             UiHost uiHost = GameUiHost.get().host();
-            for (UiDiagnostic d : GameUiDocuments.activationGate(view, uiHost)) {
+            for (UiFinding d : document.check(uiHost)) {
                 LOGGER.warn("[uidoc] activation: {}", d); // dev overlay: shown anyway, but loudly
             }
             DocumentScreen s = host.reserve("dev:" + file, DocumentScreen.Options.overlay());
             // Lua code-behind (#292): bindings use its converters; ui.close()/ui.navigate() queue on the host.
-            UiScriptRuntime scripts = GameUiDocuments.scripts(view, uiHost, null, host.services(s));
+            UiScriptRuntime scripts = GameUiDocuments.scripts(view, uiHost, host.services(s));
             for (UiScriptDiagnostic d : scripts.diagnostics()) {
                 LOGGER.warn("[uidoc] script: {}", d);
             }

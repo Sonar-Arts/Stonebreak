@@ -66,11 +66,11 @@ class StandardShadeGenerationTest {
                 if (with[i] != BlockType.WATER && with[i] != BlockType.SAND) land++;
             }
             assertEquals(0, differ, "only Shade columns change");
-            // Native shade_regions = Java ShadeRegions bit for bit: every native Shade column is in a Java Shade region.
+            // Native shade_regions = sbg_shade_region bit for bit: every native Shade column is in a Shade region of the game.
             for (int i = 0; i < with.length; i++) {
                 if (with[i] != BlockType.DRY_GRASS) continue;
                 long px = ORIGIN + (long) (i / COUNT) * STRIDE, pz = ORIGIN + (long) (i % COUNT) * STRIDE;
-                assertTrue(com.stonebreak.world.generation.biomes.ShadeRegions.isShadeRegion(SEED, px, pz),
+                assertTrue(com.stonebreak.abi.GenerationAbi.sbg_shade_region(SEED, px, pz) != 0,
                         "native Shade at " + px + "," + pz + " outside the Java region");
             }
             assertTrue(shade > 0, "seed " + SEED + " has Shade land");

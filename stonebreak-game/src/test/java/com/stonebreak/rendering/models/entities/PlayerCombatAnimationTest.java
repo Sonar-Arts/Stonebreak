@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class PlayerCombatAnimationTest {
     private static final EntityAsset ASSET = GameSbeAssets.load("/sbe/Mobs/SB_Player.sbe");
-    private static final Rig RIG = ASSET.geometryFor(EntityAsset.DEFAULT_VARIANT).rig().rig();
+    private static final Rig RIG = ASSET.geometryFor(EntityAsset.DEFAULT_VARIANT).rig();
 
     /** The body joints every retargeted clip keys (fingers vary with what the old clip moved). */
     private static final java.util.Set<String> BODY = java.util.Set.of("hips", "spine", "chest", "head",
@@ -71,16 +71,17 @@ class PlayerCombatAnimationTest {
             assertEquals(spec.get("durationSeconds").floatValue(), clip.duration(), 1e-5f, state);
             assertEquals(spec.get("loop").asBoolean(), clip.loop(), state);
             assertEquals("BASE", clip.layer().type().name(), state);
-            var keyed = clip.tracks().stream().map(t -> RIG.joints().get(RIG.find(t.partId())).name())
+            var tracks = clip.document().tracks();
+            var keyed = tracks.stream().map(t -> RIG.joints().get(RIG.find(t.partId())).name())
                     .collect(Collectors.toSet());
             assertTrue(keyed.containsAll(BODY), state + " keys the whole body: " + keyed);
-            for (var track : clip.tracks()) {
+            for (var track : tracks) {
                 assertTrue(bones.contains(track.partId()), state + ": " + track.partName());
-                assertFalse(track.keyframes().isEmpty());
-                assertEquals(0f, track.keyframes().getFirst().time(), 1e-6f);
-                assertEquals(clip.duration(), track.keyframes().getLast().time(), 1e-5f);
-                for (var key : track.keyframes()) {
-                    assertTrue(key.position().isFinite() && key.rotation().isFinite() && key.scale().isFinite());
+                assertFalse(track.keys().isEmpty());
+                assertEquals(0f, track.keys().getFirst().time(), 1e-6f);
+                assertEquals(clip.duration(), track.keys().getLast().time(), 1e-5f);
+                for (var key : track.keys()) {
+                    assertTrue(key.position().isFinite() && key.rotationDeg().isFinite() && key.scale().isFinite());
                     assertEquals(new Vector3f(1), key.scale(), "combat poses must not shrink the hands");
                 }
             }

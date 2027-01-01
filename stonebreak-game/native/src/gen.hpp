@@ -418,7 +418,7 @@ private:
 };
 
 /* ------------------------------------------------------------------------------- features */
-/* The Shade's regions (shape.cpp; Java ShadeRegions.isShadeRegion bit for bit) */
+/* The Shade's regions (shape.cpp; game/generation/shade.cpp, bit for bit) */
 namespace shade_regions {
 bool isShadeRegion(int64_t seed, int64_t x, int64_t z);
 /* The Shade over a selected Standard biome: deep land (land == 1), temperate to warm, not sea / shore / mountain / ice /

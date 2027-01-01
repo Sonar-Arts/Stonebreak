@@ -1,0 +1,513 @@
+package com.stonebreak.frozen;
+
+import com.stonebreak.blocks.RenderLayer;
+import com.stonebreak.items.ItemCategory;
+
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * The Java this was until 2026-12-31, before libstonebreak did it (#479): what the parity tests hold the C++ to. Never edit.
+ */
+public final class FrozenBlockType {
+
+    // ----- Registry storage. Initialized FIRST so the static initializer
+    //       blocks below can populate them. ---------------------------------
+
+    private static final Map<String, FrozenBlockType> BY_NAME = new LinkedHashMap<>();
+    private static final Map<Integer, FrozenBlockType> BY_ID = new LinkedHashMap<>();
+    /**
+     * Stable lookup from SBO {@code objectId} (e.g. {@code "stonebreak:dirt"})
+     * to the corresponding {@link FrozenBlockType}. Populated whenever a block is
+     * registered from an SBO source. Used by recipe loading and any other
+     * caller that holds an objectId rather than a numericId.
+     */
+    private static final Map<String, FrozenBlockType> BY_OBJECT_ID = new LinkedHashMap<>();
+
+    // Eagerly load the SBO registry before any static-final assignments
+    // below. Idempotent — if BlockRegistry was already loaded by another
+    // path, this is a no-op.
+    static {
+        
+    }
+
+    // ----- Hardcoded sentinels (no SBO exists for these). -----------------
+
+    public static final FrozenBlockType AIR = createSentinel("AIR", 0, "Air", false, false, -1, -1, 0.0f, null,
+            new FrozenRenderTraits(RenderLayer.OPAQUE, true, false));
+    public static final FrozenBlockType WATER = createSentinel("WATER", 8, "Water", false, false, 9, 0, 0.0f, "stonebreak:water",
+            new FrozenRenderTraits(RenderLayer.TRANSLUCENT, true, false));
+
+    // ----- SBO-backed blocks. Data comes from the gameProperties block of
+    //       each SBO under sbo/blocks/. The objectId arg below is what's
+    //       embedded in the SBO manifest; the second arg is the constant's
+    //       SCREAMING_CASE name used by valueOf/name(). ---------------------
+
+    public static final FrozenBlockType GRASS = fromRegistry("stonebreak:grass", "GRASS");
+    public static final FrozenBlockType DIRT = fromRegistry("stonebreak:dirt", "DIRT");
+    public static final FrozenBlockType STONE = fromRegistry("stonebreak:stone", "STONE");
+    public static final FrozenBlockType BEDROCK = fromRegistry("stonebreak:bedrock", "BEDROCK");
+    public static final FrozenBlockType WOOD = fromRegistry("stonebreak:wood", "WOOD");
+    public static final FrozenBlockType LEAVES = fromRegistry("stonebreak:leaves", "LEAVES");
+    public static final FrozenBlockType SAND = fromRegistry("stonebreak:sand", "SAND");
+    public static final FrozenBlockType COAL_ORE = fromRegistry("stonebreak:coal_ore", "COAL_ORE");
+    public static final FrozenBlockType IRON_ORE = fromRegistry("stonebreak:iron_ore", "IRON_ORE");
+    // Metal ores placed as veins by world/generation/features/OreGenerator: copper anywhere,
+    // tin near the surface, silver and gold deep down.
+    public static final FrozenBlockType COPPER_ORE = fromRegistry("stonebreak:copper_ore", "COPPER_ORE");
+    public static final FrozenBlockType TIN_ORE = fromRegistry("stonebreak:tin_ore", "TIN_ORE");
+    public static final FrozenBlockType SILVER_ORE = fromRegistry("stonebreak:silver_ore", "SILVER_ORE");
+    public static final FrozenBlockType GOLD_ORE = fromRegistry("stonebreak:gold_ore", "GOLD_ORE");
+    public static final FrozenBlockType RED_SAND = fromRegistry("stonebreak:red_sand", "RED_SAND");
+    public static final FrozenBlockType MAGMA = fromRegistry("stonebreak:magma", "MAGMA");
+    public static final FrozenBlockType CRYSTAL = fromRegistry("stonebreak:crystal", "CRYSTAL");
+    // SBO objectId historically uses "sand_stone" / "red_sand_stone" but the
+    // game-side constant name is SANDSTONE / RED_SANDSTONE — explicit mapping.
+    public static final FrozenBlockType SANDSTONE = fromRegistry("stonebreak:sand_stone", "SANDSTONE");
+    public static final FrozenBlockType RED_SANDSTONE = fromRegistry("stonebreak:red_sand_stone", "RED_SANDSTONE");
+    public static final FrozenBlockType ROSE = fromRegistry("stonebreak:rose", "ROSE");
+    public static final FrozenBlockType DANDELION = fromRegistry("stonebreak:dandelion", "DANDELION");
+    public static final FrozenBlockType SNOWY_DIRT = fromRegistry("stonebreak:snowy_dirt", "SNOWY_DIRT");
+    public static final FrozenBlockType PINE_LEAVES = fromRegistry("stonebreak:pine_leaves", "PINE_LEAVES");
+    // SBO objectId is "pine_wood_log" but the constant is PINE.
+    public static final FrozenBlockType PINE = fromRegistry("stonebreak:pine_wood_log", "PINE");
+    public static final FrozenBlockType ICE = fromRegistry("stonebreak:ice", "ICE");
+    public static final FrozenBlockType SNOW = fromRegistry("stonebreak:snow", "SNOW");
+    public static final FrozenBlockType WOOL = fromRegistry("stonebreak:wool", "WOOL");
+    public static final FrozenBlockType WORKBENCH = fromRegistry("stonebreak:workbench", "WORKBENCH");
+    public static final FrozenBlockType FURNACE = fromRegistry("stonebreak:furnace", "FURNACE");
+    public static final FrozenBlockType WOOD_PLANKS = fromRegistry("stonebreak:wood_planks", "WOOD_PLANKS");
+    public static final FrozenBlockType PINE_WOOD_PLANKS = fromRegistry("stonebreak:pine_wood_planks", "PINE_WOOD_PLANKS");
+    public static final FrozenBlockType ELM_WOOD_LOG = fromRegistry("stonebreak:elm_wood_log", "ELM_WOOD_LOG");
+    public static final FrozenBlockType ELM_WOOD_PLANKS = fromRegistry("stonebreak:elm_wood_planks", "ELM_WOOD_PLANKS");
+    public static final FrozenBlockType ELM_LEAVES = fromRegistry("stonebreak:elm_leaves", "ELM_LEAVES");
+    // Swamp biome blocks: cypress trees (world/generation/trees/CypressTree) grow only in
+    // SWAMP on SWAMPY_GRASS; saplings grow via world/growth/SaplingGrowthSystem.
+    public static final FrozenBlockType CYPRESS_LOG = fromRegistry("stonebreak:cypress_log", "CYPRESS_LOG");
+    public static final FrozenBlockType CYPRESS_LEAVES = fromRegistry("stonebreak:cypress_leaves", "CYPRESS_LEAVES");
+    public static final FrozenBlockType CYPRESS_SAPLING = fromRegistry("stonebreak:cypress_sapling", "CYPRESS_SAPLING");
+    // Oak, elm and pine saplings grow the worldgen trees' shapes (RegularTree, ElmTree, PineTree).
+    public static final FrozenBlockType OAK_SAPLING = fromRegistry("stonebreak:oak_sapling", "OAK_SAPLING");
+    public static final FrozenBlockType ELM_SAPLING = fromRegistry("stonebreak:elm_sapling", "ELM_SAPLING");
+    public static final FrozenBlockType PINE_SAPLING = fromRegistry("stonebreak:pine_sapling", "PINE_SAPLING");
+    public static final FrozenBlockType SWAMPY_GRASS = fromRegistry("stonebreak:swampy_grass", "SWAMPY_GRASS");
+    // Dry oak set ("The Shade"): gnarled, nearly bare DryOakTree shapes, grown by the native generator
+    // (features.cpp dryOakTree) and from saplings via world/growth/SaplingGrowthSystem.
+    public static final FrozenBlockType DRY_GRASS = fromRegistry("stonebreak:dry_grass", "DRY_GRASS");
+    public static final FrozenBlockType DRY_OAK_LOG = fromRegistry("stonebreak:dry_oak_log", "DRY_OAK_LOG");
+    public static final FrozenBlockType DRY_OAK_LEAVES = fromRegistry("stonebreak:dry_oak_leaves", "DRY_OAK_LEAVES");
+    public static final FrozenBlockType DRY_OAK_PLANKS = fromRegistry("stonebreak:dry_oak_planks", "DRY_OAK_PLANKS");
+    public static final FrozenBlockType DRY_OAK_SAPLING = fromRegistry("stonebreak:dry_oak_sapling", "DRY_OAK_SAPLING");
+    public static final FrozenBlockType COBBLESTONE = fromRegistry("stonebreak:cobblestone", "COBBLESTONE");
+    public static final FrozenBlockType GRAVEL = fromRegistry("stonebreak:gravel", "GRAVEL");
+    public static final FrozenBlockType CLAY = fromRegistry("stonebreak:clay", "CLAY");
+    public static final FrozenBlockType COBBLED_RED_SANDSTONE = fromRegistry("stonebreak:cobbled_red_sandstone", "COBBLED_RED_SANDSTONE");
+    public static final FrozenBlockType COBBLED_SANDSTONE = fromRegistry("stonebreak:cobbled_sandstone", "COBBLED_SANDSTONE");
+    // Brick / stone-brick building blocks (SBO: bricks_block / stone_bricks) —
+    // solid stone-family blocks (SBO material "stone", so pickaxes speed them up).
+    public static final FrozenBlockType BRICKS_BLOCK = fromRegistry("stonebreak:bricks_block", "BRICKS_BLOCK");
+    public static final FrozenBlockType STONE_BRICKS = fromRegistry("stonebreak:stone_bricks", "STONE_BRICKS");
+    // Limestone: natural stone generated in cavern formations, cave coatings, pockets and
+    // beds by world/generation/features/LimestoneGenerator.
+    public static final FrozenBlockType LIMESTONE = fromRegistry("stonebreak:limestone", "LIMESTONE");
+    // Limestone stalagmite: 1-3 blocks tall, size in the anchor cell's state, cells above hold
+    // an empty "upper" state. Rules in blocks/stalagmite/Stalagmite.
+    public static final FrozenBlockType LIMESTONE_STALAGMITE = fromRegistry("stonebreak:limestone_stalagmite", "LIMESTONE_STALAGMITE");
+    public static final FrozenBlockType WILDGRASS = fromRegistry("stonebreak:wildgrass", "WILDGRASS");
+    // Animated door (SBO 1.6 per-state clips); interaction special-cased in
+    // InputHandler, rendered dynamically by AnimatedBlockRenderer.
+    public static final FrozenBlockType OAK_DOOR = fromRegistry("stonebreak:oak_door", "OAK_DOOR");
+    // Stairs: non-cube SBO models, oriented at placement (see
+    // com.stonebreak.blocks.stairs.StairState) and baked into the chunk mesh
+    // from a pre-rotated stamp per facing.
+    public static final FrozenBlockType OAK_STAIRS = fromRegistry("stonebreak:oak_stairs", "OAK_STAIRS");
+    public static final FrozenBlockType ELM_STAIRS = fromRegistry("stonebreak:elm_stairs", "ELM_STAIRS");
+    public static final FrozenBlockType PINE_STAIRS = fromRegistry("stonebreak:pine_stairs", "PINE_STAIRS");
+    public static final FrozenBlockType DRY_OAK_STAIRS = fromRegistry("stonebreak:dry_oak_stairs", "DRY_OAK_STAIRS");
+    // Torch: placed by the stonebreak:torch ITEM (see blocks/torch/TorchBlock),
+    // Ground/Side states with looping flicker clips drawn by
+    // AnimatedBlockRenderer; emits a pulsing point light (rendering/lighting).
+    public static final FrozenBlockType TORCH_PLACED = fromRegistry("stonebreak:torch_placed", "TORCH_PLACED");
+    // Cactus: sparse desert feature (world/generation/features/CactusGenerator) that
+    // stacks per-cell; the lower cell's top face is culled when a cactus sits above
+    // (Renderer instance cull policy) and contact rules live in blocks/cactus/.
+    public static final FrozenBlockType CACTUS = fromRegistry("stonebreak:cactus", "CACTUS");
+    // Blueberry bush: cross-pane plant whose SBO carries one state per growth stage (see
+    // blocks/blueberrybush/BlueberryBushState). Grows via world/growth/BlueberryBushGrowthSystem;
+    // a ripe bush is picked with right-click and goes back to Mature instead of breaking.
+    public static final FrozenBlockType BLUEBERRY_BUSH = fromRegistry("stonebreak:blueberry_bush", "BLUEBERRY_BUSH");
+    // Dead bush: cross-pane plant, scattered sparsely on desert / red sand desert sand by the native
+    // worldgen (native/src/features.cpp, SBW_DEAD_BUSH).
+    public static final FrozenBlockType DEAD_BUSH = fromRegistry("stonebreak:dead_bush", "DEAD_BUSH");
+    // Seaweed: cross-pane plant growing under water, 1-3 tall from worldgen (native/src/features.cpp,
+    // SBW_SEAWEED). Its cell stays full of water (holdsWater); rules in blocks/waterplants/WaterPlants.
+    public static final FrozenBlockType SEAWEED = fromRegistry("stonebreak:seaweed", "SEAWEED");
+    // Kelp: as seaweed, but it grows until just below the surface (world/growth/KelpGrowthSystem); worldgen plants
+    // forests of it full-grown (native/src/features.cpp, SBW_KELP).
+    public static final FrozenBlockType KELP = fromRegistry("stonebreak:kelp", "KELP");
+    // Tilled dirt: what a hoe makes of soil, 15/16 tall; the only ground wheat grows on (blocks/farming/Farmland).
+    public static final FrozenBlockType TILLED_DIRT = fromRegistry("stonebreak:tilled_dirt", "TILLED_DIRT");
+    // Planted wheat: one SBO state per growth stage (blocks/farming/WheatStage), grown by
+    // world/growth/WheatGrowthSystem; planted with the wheat seeds ITEM and sways in the wind (world.vert).
+    public static final FrozenBlockType WHEAT_CROP = fromRegistry("stonebreak:wheat_crop", "WHEAT_CROP");
+    /** Cooks raw meat put on it; a goblin camp gathers round one (blocks.campfire). */
+    public static final FrozenBlockType CAMPFIRE = fromRegistry("stonebreak:campfire", "CAMPFIRE");
+    /** Twenty-seven slots of storage (blocks.container.ChestState). */
+    public static final FrozenBlockType CHEST = fromRegistry("stonebreak:chest", "CHEST");
+    /** Goblin camp structures (mobs.goblin.camp.CampBuilder). */
+    public static final FrozenBlockType BEDROLL = fromRegistry("stonebreak:bedroll", "BEDROLL");
+    /** A single bed: slept in at night to skip to morning (network.server.SleepCoordinator). */
+    public static final FrozenBlockType BED = fromRegistry("stonebreak:bed", "BED");
+    public static final FrozenBlockType MEAT_RACK = fromRegistry("stonebreak:meat_rack", "MEAT_RACK");
+    public static final FrozenBlockType PALISADE = fromRegistry("stonebreak:palisade", "PALISADE");
+    /** A Dire Vulture nest, laid three by three; breaking the middle one ends the nest (mobs.vulture.nest). */
+    public static final FrozenBlockType VULTURE_NEST = fromRegistry("stonebreak:vulture_nest", "VULTURE_NEST");
+
+    // ----- Promote any SBO entries that didn't match a static-final field
+    //       above. New SBOs dropped into sbo/blocks/ become FrozenBlockType
+    //       instances here, so getById/values()/getByName see them. --------
+
+    static {
+        for (FrozenFiles.Entry entry : FrozenFiles.BLOCKS.all()) {
+            String enumName = FrozenFiles.sboNameToEnumName(entry.objectId());
+            if (BY_NAME.containsKey(enumName) || BY_ID.containsKey(entry.numericId())) {
+                continue; // already represented by a sentinel or a static-final field
+            }
+            FrozenGameplay.GameProperties gp = entry.properties();
+            FrozenBlockType bt = new FrozenBlockType(
+                    enumName, gp.numericId(), entry.displayName(),
+                    gp.solid(), gp.breakable(), gp.atlasX(), gp.atlasY(), gp.hardness(),
+                    FrozenRenderTraits.from(entry.sboData()));
+            registerInternal(bt);
+            BY_OBJECT_ID.put(entry.objectId(), bt);
+        }
+    }
+
+    /**
+     * Face identifier for per-face texture lookups. Stays an enum because it
+     * is small, closed, and used in switch expressions throughout the
+     * rendering pipeline.
+     */
+    public enum Face {
+        TOP(0), BOTTOM(1), SIDE_NORTH(2), SIDE_SOUTH(3), SIDE_EAST(4), SIDE_WEST(5);
+        private final int index;
+        Face(int index) { this.index = index; }
+        public int getIndex() { return index; }
+    }
+
+    // ----- Instance fields (immutable) -----
+
+    private final String enumName;
+    private final int id;
+    private final String name;
+    private final boolean solid;
+    private final boolean breakable;
+    private final int atlasX;
+    private final int atlasY;
+    private final float hardness;
+    /** Render pass + occlusion behaviour, resolved from the SBO (see {@link FrozenRenderTraits}). */
+    private final FrozenRenderTraits renderTraits;
+    private final boolean slab;
+    private final boolean wall;
+    private final boolean cornerWall;
+
+    private FrozenBlockType(String enumName, int id, String name, boolean solid, boolean breakable,
+                      int atlasX, int atlasY, float hardness, FrozenRenderTraits renderTraits) {
+        this.enumName = enumName;
+        this.id = id;
+        this.name = name;
+        this.solid = solid;
+        this.breakable = breakable;
+        this.atlasX = atlasX;
+        this.atlasY = atlasY;
+        this.hardness = hardness;
+        this.renderTraits = renderTraits == null ? FrozenRenderTraits.OPAQUE_CUBE : renderTraits;
+        this.slab = enumName.endsWith("_SLAB");
+        this.wall = enumName.endsWith("_WALL");
+        this.cornerWall = enumName.endsWith("_CORNER_WALL");
+    }
+
+    /**
+     * Build a sentinel FrozenBlockType (no backing SBO). Used for AIR and WATER —
+     * blocks whose data is engine-defined rather than asset-defined.
+     */
+    private static FrozenBlockType createSentinel(String enumName, int id, String name, boolean solid, boolean breakable,
+                                            int atlasX, int atlasY, float hardness, String objectId,
+                                            FrozenRenderTraits renderTraits) {
+        FrozenBlockType bt = new FrozenBlockType(enumName, id, name, solid, breakable, atlasX, atlasY, hardness, renderTraits);
+        registerInternal(bt);
+        if (objectId != null) {
+            BY_OBJECT_ID.put(objectId, bt);
+        }
+        return bt;
+    }
+
+    /**
+     * Build a FrozenBlockType by reading data from a registered SBO. Throws if the
+     * SBO is missing — startup fails loudly rather than silently using stale
+     * defaults.
+     */
+    private static FrozenBlockType fromRegistry(String objectId, String enumName) {
+        FrozenFiles.Entry entry = FrozenFiles.BLOCKS.get(objectId)
+                .orElseThrow(() -> new IllegalStateException(
+                        "FrozenBlockType." + enumName + " requires SBO '" + objectId
+                                + "' but none is registered. Check sbo/blocks/."));
+        FrozenGameplay.GameProperties gp = entry.properties();
+        FrozenBlockType bt = new FrozenBlockType(
+                enumName, gp.numericId(), entry.displayName(),
+                gp.solid(), gp.breakable(), gp.atlasX(), gp.atlasY(), gp.hardness(),
+                FrozenRenderTraits.from(entry.sboData()));
+        registerInternal(bt);
+        BY_OBJECT_ID.put(objectId, bt);
+        return bt;
+    }
+
+    private static void registerInternal(FrozenBlockType bt) {
+        BY_NAME.put(bt.enumName, bt);
+        BY_ID.put(bt.id, bt);
+    }
+
+    // ----- Enum-compat static API -----
+
+    public static FrozenBlockType[] values() {
+        return BY_NAME.values().toArray(new FrozenBlockType[0]);
+    }
+
+    public static FrozenBlockType valueOf(String name) {
+        FrozenBlockType bt = BY_NAME.get(name);
+        if (bt == null) {
+            throw new IllegalArgumentException("No FrozenBlockType named " + name);
+        }
+        return bt;
+    }
+
+    /**
+     * Look up a FrozenBlockType by its SBO {@code objectId} (e.g. {@code "stonebreak:dirt"}).
+     * Returns {@code null} if no SBO-backed block has that id.
+     */
+    public static FrozenBlockType getByObjectId(String objectId) {
+        return objectId == null ? null : BY_OBJECT_ID.get(objectId);
+    }
+
+    public static FrozenBlockType getById(int id) {
+        return BY_ID.get(id);
+    }
+
+    public static FrozenBlockType getByName(String name) {
+        if (name == null) return null;
+        for (FrozenBlockType type : BY_NAME.values()) {
+            if (type.name.equalsIgnoreCase(name)) {
+                return type;
+            }
+        }
+        return null;
+    }
+
+    // ----- Instance accessors -----
+
+    public String name() {
+        return enumName;
+    }
+
+    public int getId() {
+        return id;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public boolean isSolid() {
+        return solid;
+    }
+
+    public boolean isBreakable() {
+        return breakable;
+    }
+
+    public boolean isAir() {
+        return this == AIR;
+    }
+
+    /**
+     * {@link com.stonebreak.blocks.BlockType#isTransparent()} as authored in the asset, ignoring the leaf
+     * transparency user setting. For rules that must not flip with a visual
+     * preference (e.g. sky-light occlusion).
+     */
+    public boolean isAuthoredTransparent() {
+        return renderTraits.transparent();
+    }
+
+    /** True when the SBO embeds per-state animation clips (drawn per frame, not baked). */
+    public boolean isAnimated() {
+        return renderTraits.animated();
+    }
+
+    /** The raw SBO-resolved render traits (no user-setting overrides applied). */
+    public FrozenRenderTraits getRenderTraits() {
+        return renderTraits;
+    }
+
+    public int getAtlasX() {
+        return atlasX;
+    }
+
+    public int getAtlasY() {
+        return atlasY;
+    }
+
+    public float getHardness() {
+        return hardness;
+    }
+
+    public int getMaxStackSize() {
+        return 64;
+    }
+
+    public ItemCategory getCategory() {
+        return ItemCategory.BLOCKS;
+    }
+
+    public float getVisualHeight(int layerCount) {
+        if (this == SNOW) {
+            return Math.min(1.0f, Math.max(0.125f, layerCount * 0.125f));
+        }
+        return 1.0f;
+    }
+
+    public float getVisualHeight() {
+        return getVisualHeight(1);
+    }
+
+    public float getCollisionHeight(int layerCount) {
+        if (this == SNOW) {
+            return Math.min(1.0f, Math.max(0.125f, layerCount * 0.125f));
+        }
+        if (this == TILLED_DIRT) {
+            return 15f / 16f;
+        }
+        return solid ? 1.0f : 0.0f;
+    }
+
+    public float getCollisionHeight() {
+        return getCollisionHeight(1);
+    }
+
+    public boolean isPlaceable() {
+        return true;
+    }
+
+    public boolean isFlower() {
+        return this == ROSE || this == DANDELION || this == WILDGRASS || this == DEAD_BUSH;
+    }
+
+    /**
+     * True for the blocks whose cell is full of water: water itself, and seaweed and kelp, which stand in a full
+     * (source) cell of it. Whatever asks "is this water?" about a place - swimming, currents, fish, the view under water - asks this;
+     * comparing with {@link #WATER} asks whether there is nothing but water.
+     */
+    public boolean holdsWater() {
+        return this == WATER || growsInWater();
+    }
+
+    /** True for the plants that stand in water ({@code blocks.waterplants.WaterPlants}). */
+    public boolean growsInWater() {
+        return this == SEAWEED || this == KELP;
+    }
+
+    /**
+     * True for the plants arrows, bolts and spells fly through rather than stop at: tall grass,
+     * flowers, dead and blueberry bushes, saplings, wheat, seaweed, kelp — cross-pane plants with no collision.
+     */
+    public boolean passesProjectiles() {
+        return isFlower() || this == BLUEBERRY_BUSH || this == WHEAT_CROP || this == OAK_SAPLING || this == ELM_SAPLING
+            || this == PINE_SAPLING || this == CYPRESS_SAPLING || this == DRY_OAK_SAPLING || growsInWater();
+    }
+
+    /**
+     * True for stair blocks: shaped (non-cube) SBO models that carry a facing
+     * in their per-block state string and collide as a stepped profile rather
+     * than a full cell.
+     */
+    public boolean isStairs() {
+        return this == OAK_STAIRS || this == ELM_STAIRS || this == PINE_STAIRS || this == DRY_OAK_STAIRS;
+    }
+
+    /** True for slabs ({@code *_slab}): the lower half of the cell. A new slab SBO only has to follow the naming. */
+    public boolean isSlab() {
+        return slab;
+    }
+
+    /**
+     * True for walls ({@code *_wall}): the half of the cell away from the placer, full height, turned by the
+     * generic facing ({@link FrozenSboFacing}). Corner walls are walls too. A new wall SBO only has to follow the naming.
+     */
+    public boolean isWall() {
+        return wall;
+    }
+
+    /**
+     * True for corner walls ({@code *_corner_wall}): two walls meeting in an L, whose open quarter turns
+     * toward the placer ({@link FrozenSboFacing}).
+     */
+    public boolean isCornerWall() {
+        return cornerWall;
+    }
+
+    /** True for the blocks whose boxes fill only part of the cell: slabs, walls and corner walls. */
+    public boolean isPartialBlock() {
+        return slab || wall;
+    }
+
+    /**
+     * True for the blocks that take exactly half of their cell, so that another can take the other half
+     * ({@link com.stonebreak.blocks.slabs.HalfCell}): slabs and straight walls. A corner wall leaves a quarter.
+     */
+    public boolean fillsHalf() {
+        return slab || (wall && !cornerWall);
+    }
+
+    /**
+     * True for the blocks that collide, are aimed at and are stood on by the upward faces of their
+     * model, turned to their facing ({@link com.stonebreak.blocks.stairs.StairShape}): stairs, slabs and walls.
+     */
+    public boolean collidesByModel() {
+        return isStairs() || isPartialBlock();
+    }
+
+    /**
+     * True for log/trunk blocks — the blocks that anchor leaf canopies. A leaf is
+     * "supported" (won't decay) while it remains connected to one of these.
+     */
+    public boolean isLog() {
+        return this == WOOD || this == PINE || this == ELM_WOOD_LOG || this == CYPRESS_LOG || this == DRY_OAK_LOG;
+    }
+
+    /**
+     * True for foliage blocks subject to decay when detached from a log.
+     */
+    public boolean isLeaves() {
+        return this == LEAVES || this == PINE_LEAVES || this == ELM_LEAVES || this == CYPRESS_LEAVES
+            || this == DRY_OAK_LEAVES;
+    }
+
+    /**
+     * True when this block can hold up a placed torch (issue #247). Full-cube
+     * solids only: foliage decays away (leaves never support a torch) and the
+     * door's panel swings on its state change (the type never changes, so a
+     * torch mounted on it would hang off the moved panel), and a torch over or
+     * beside a slab or wall would hang in the half cell it leaves open. The raw
+     * {@link #isSolid()} flag still governs the pop sweep's "cell still holds
+     * things up" early-return and the apply gate — only the placement-time
+     * support tests use this predicate.
+     */
+    public boolean canHoldTorch() {
+        return solid && !isLeaves() && !isPartialBlock() && this != OAK_DOOR && this != TILLED_DIRT;
+    }
+
+    @Override
+    public String toString() {
+        return enumName;
+    }
+}

@@ -1,10 +1,10 @@
 package com.stonebreak.ui.runtime.providers;
 
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.openmason.engine.ui.masonry.MPainter;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
-import com.openmason.engine.ui.runtime.paint.UiPaintHost;
+import com.openmason.engine.ui.runtime.UiDrawProvider;
 import com.stonebreak.ui.chat.emoji.EmojiImageCache;
 import com.stonebreak.ui.chat.emoji.EmojiType;
 import com.stonebreak.ui.chat.emoji.GifAnimationCache;
@@ -19,7 +19,7 @@ import com.openmason.engine.ui.paint.Image;
  * from {@code EmojiImageCache}, or the animated GIF's current frame from {@code GifAnimationCache} on the
  * legacy wall clock. Pure Skia, so the editor preview draws it too.
  */
-public final class ChatEmojiProvider implements UiPaintHost.UiDrawProvider {
+public final class ChatEmojiProvider implements UiDrawProvider {
 
     public static final String ID = "stonebreak:chat-emoji";
     public static final int VERSION = 1;

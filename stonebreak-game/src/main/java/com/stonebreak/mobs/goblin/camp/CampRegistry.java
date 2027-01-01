@@ -92,13 +92,14 @@ public final class CampRegistry implements CampAnchor {
     private final Map<BlockPos, Float> heldFor = new HashMap<>();
     /** Seconds each thawing camp has waited for the cubes its goblins stood in. */
     private final Map<BlockPos, Float> spotWait = new HashMap<>();
-    private final java.util.Random random = new java.util.Random();
+    private final java.util.Random random;
     private float saveTimer;
     private float buildTimer = BUILD_INTERVAL;
     private float raidTimer = RAID_PLAN_INTERVAL;
 
     public CampRegistry(World world) {
         this.world = world;
+        this.random = com.stonebreak.world.WorldRandom.of(world).stream("camps");
         CampfireRegistry fires = world.getCampfireRegistry();
         if (fires != null) {
             fires.setAnchor(this);
@@ -421,9 +422,8 @@ public final class CampRegistry implements CampAnchor {
 
     /** Moves meat from {@code store} into the band's pockets, cooked first, as far as they have room. */
     private static void takeAlong(com.stonebreak.mobs.goblin.food.StackFoodStore store, GoblinPack band) {
-        ItemStack[] slots = store.slots();
         for (boolean cookedPass : new boolean[] {true, false}) {
-            for (ItemStack s : slots) {
+            for (ItemStack s : store.slots()) {
                 if (s == null || s.isEmpty() || !com.stonebreak.items.FoodRules.isMeat(s.getItem())
                         || com.stonebreak.items.FoodRules.goblinEdible(s.getItem()) != cookedPass) {
                     continue;
@@ -636,7 +636,7 @@ public final class CampRegistry implements CampAnchor {
             com.stonebreak.blocks.meatrack.MeatRackState hooks = racks.get(rack);
             boolean standing = loaded(rack)
                     && world.getBlockAt(rack.x(), rack.y(), rack.z()) == BlockType.MEAT_RACK;
-            // A reloaded chunk brings a fresh grid: the old hooks array no longer reaches the rack.
+            // A reloaded chunk brings a fresh grid: the old hooks no longer reach the rack.
             if (standing && hooks != null && hooks.getSlots() == camp.rackStash().slots()) {
                 return;
             }

@@ -1,5 +1,6 @@
 package com.stonebreak.battletest;
 
+import com.openmason.engine.entity.model.EntityModelLoader;
 import com.openmason.engine.format.mesh.ParsedMaterialData;
 import com.openmason.engine.format.omo.OMOReader;
 import java.io.ByteArrayInputStream;
@@ -20,11 +21,12 @@ public record BattleTestMesh(float[] vertices, int authoredTriangles) {
         try (var in = BattleTestMesh.class.getResourceAsStream(arena.model())) {
             if (in == null)
                 throw new IOException("Missing arena model: " + arena.model());
-            var model = new OMOReader().read(in);
+            byte[] omo = in.readAllBytes();
+            var model = new OMOReader().read(omo);
             // The editor overview is already baked to scene space. Reject an accidental unbaked replacement.
-            for (var p : model.parts()) {
-                if (p.posX() != 0 || p.posY() != 0 || p.posZ() != 0 || p.rotX() != 0 || p.rotY() != 0
-                    || p.rotZ() != 0 || p.scaleX() != 1 || p.scaleY() != 1 || p.scaleZ() != 1 || !p.visible())
+            for (var p : EntityModelLoader.geometry(omo).parts()) {
+                if (p.restPos().lengthSquared() != 0 || p.restRot().lengthSquared() != 0
+                    || !p.restScale().equals(1, 1, 1) || !p.visible())
                     throw new IOException("Arena overview must have baked visible parts: " + p.name());
             }
             Map<Integer, float[]> palette = new HashMap<>();

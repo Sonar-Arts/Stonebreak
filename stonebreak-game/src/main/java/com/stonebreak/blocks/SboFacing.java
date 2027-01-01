@@ -1,10 +1,8 @@
 package com.stonebreak.blocks;
 
-import com.stonebreak.blocks.registry.BlockRegistry;
+import com.stonebreak.abi.BlocksAbi;
+import com.stonebreak.assets.GameContent;
 import com.openmason.engine.model.Facing;
-
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Generic block facing, switched on per block by its SBO ({@code gameProperties.facing}): the
@@ -20,21 +18,12 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class SboFacing {
 
-    private static final Map<BlockType, Boolean> ENABLED = new ConcurrentHashMap<>();
-
-    static {
-        com.stonebreak.assets.AssetCaches.onReload(com.stonebreak.assets.AssetCaches.From.SBO, ENABLED::clear);
-    }
-
     private SboFacing() {
     }
 
     /** True when {@code type}'s SBO asks for the generic facing. */
     public static boolean enabled(BlockType type) {
-        if (type == null || type == BlockType.AIR) return false;
-        return ENABLED.computeIfAbsent(type, t -> BlockRegistry.getInstance().getById(t.getId())
-                .map(e -> e.properties() != null && e.properties().facing())
-                .orElse(false));
+        return type != null && type.facesPlacer();
     }
 
     /** The facing a block placed by someone looking along {@code (lookX, lookZ)} takes: its front toward them. */
@@ -48,7 +37,7 @@ public final class SboFacing {
      * placer turned by that eighth: the open quarter ends up toward them, whichever diagonal they look along.
      */
     public static Facing placedFacing(BlockType type, float lookX, float lookZ) {
-        return type.isCornerWall() ? Facing.fromLook(lookZ - lookX, -lookX - lookZ) : placedFacing(lookX, lookZ);
+        return Facing.ofQuarterTurns(BlocksAbi.sbg_block_placed_facing(GameContent.handle(), type.getId(), lookX, lookZ));
     }
 
     /** Same, from a camera yaw (the server's fallback when a placement carries no proposal). */

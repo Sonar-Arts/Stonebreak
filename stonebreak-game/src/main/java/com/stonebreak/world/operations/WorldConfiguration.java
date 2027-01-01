@@ -1,5 +1,8 @@
 package com.stonebreak.world.operations;
 
+import com.stonebreak.abi.GenerationAbi;
+import com.stonebreak.abi.OptionsAbi;
+
 /**
  * Central configuration class for world generation, rendering, and performance settings.
  * Provides constants and configurable parameters for the chunk-based world system.
@@ -10,12 +13,12 @@ public class WorldConfiguration {
     // column height any more: code that used WORLD_HEIGHT asks MIN_Y / MAX_Y (or the world's own
     // CubeWorld bounds) instead.
     /** Lowest block y (inclusive): the bedrock floor. */
-    public static final int MIN_Y = -384;
+    public static final int MIN_Y = GenerationAbi.SBG_MIN_Y;
     /** One past the highest block y. */
-    public static final int MAX_Y = 640;
+    public static final int MAX_Y = GenerationAbi.SBG_MAX_Y;
     /** Total world height in blocks ({@code MAX_Y - MIN_Y}). */
     public static final int HEIGHT = MAX_Y - MIN_Y;
-    public static final int SEA_LEVEL = 64;
+    public static final int SEA_LEVEL = GenerationAbi.SBG_SEA_LEVEL;
     /** Cube edge in blocks ({@code CubeWorld.CUBE_EDGE}); cube coordinate = block coordinate {@code >> CUBE_SHIFT}. */
     public static final int CUBE_EDGE = 32;
     public static final int CUBE_SHIFT = 5;
@@ -41,28 +44,28 @@ public class WorldConfiguration {
      * a height (the world reaches y = -384, so the old -1 was a real water level), equal to the native
      * generator's own sentinel. The DaedalusTGM tile planes keep their -1 ({@code TerrainTile.NO_WATER}, tile domain only).
      */
-    public static final int NO_WATER = Integer.MIN_VALUE;
+    public static final int NO_WATER = GenerationAbi.SBG_NO_WATER;
 
     // Rendering settings
-    public static final int DEFAULT_RENDER_DISTANCE = 8;
+    public static final int DEFAULT_RENDER_DISTANCE = OptionsAbi.SBG_DEFAULT_RENDER_DISTANCE;
 
     // LOD (distant terrain) settings
-    public static final int DEFAULT_LOD_RANGE = 24;
-    public static final int MIN_LOD_RANGE = 0;
+    public static final int DEFAULT_LOD_RANGE = OptionsAbi.SBG_DEFAULT_LOD_RANGE;
+    public static final int MIN_LOD_RANGE = OptionsAbi.SBG_MIN_LOD_RANGE;
     /** Slider ceiling (chunks). Dev: {@code -Dstonebreak.lod.maxRange} lifts it for measurements (never saved past 64 by the UI). */
-    public static final int MAX_LOD_RANGE = Integer.getInteger("stonebreak.lod.maxRange", 64);
+    public static final int MAX_LOD_RANGE = Integer.getInteger("stonebreak.lod.maxRange", OptionsAbi.SBG_MAX_LOD_RANGE);
     public static final boolean DEFAULT_LOD_ENABLED = true;
 
     // Render-distance bounds for settings UI / runtime tuning.
-    public static final int MIN_RENDER_DISTANCE = 4;
-    public static final int MAX_RENDER_DISTANCE = 24;
+    public static final int MIN_RENDER_DISTANCE = OptionsAbi.SBG_MIN_RENDER_DISTANCE;
+    public static final int MAX_RENDER_DISTANCE = OptionsAbi.SBG_MAX_RENDER_DISTANCE;
 
 
     // Threading
     public static final int CHUNK_BUILD_EXECUTOR_TIMEOUT_SECONDS = 2;
     
     /** Default vertical half-height of the streaming ellipsoid ("Vertical Render Distance"), blocks. */
-    public static final int DEFAULT_VERTICAL_RENDER_DISTANCE = 128;
+    public static final int DEFAULT_VERTICAL_RENDER_DISTANCE = OptionsAbi.SBG_DEFAULT_VERTICAL_RENDER_DISTANCE;
 
     // Render/LOD distances are settings-driven and mutable at runtime; worker count is fixed.
     private volatile int renderDistance;

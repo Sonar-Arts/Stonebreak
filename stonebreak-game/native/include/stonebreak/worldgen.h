@@ -100,7 +100,7 @@ extern "C" {
                               6 (2026-11-21, Project-Heracles): SBW_BLUEBERRY_BUSH + sbw_gen_config.blueberry_states;
                               7 (2026-11-21, Project-Heracles): The Shade - SBW_SHADE biome, SBW_FLAG_SHADE, dry grass /
                                 dry oak roles, SBW_TREE_DRY_OAK;
-                              8 (2026-12-30): the weather (stonebreak/weather.h, sbw_weather_*) */
+                              8 (2026-12-30): the weather (stonebreak/clouds.h, sbw_weather_*) */
 
 /* Standard shape versions (sbw_gen_config.standard_shape), fixed per world like the seed (a saved world keeps its own):
  *  1 = the 2026-11-01 DaedalusTGM-Exp v4 distillation (height curve v1, no surface features);

@@ -1,5 +1,6 @@
 package com.stonebreak.player.combat;
 
+import com.stonebreak.util.SimClock;
 import com.stonebreak.audio.EntitySounds;
 import com.stonebreak.core.Game;
 import com.stonebreak.core.GameState;
@@ -37,7 +38,7 @@ public final class ConstrainedGuard {
         if (!isConstrained(player)) {
             return false;
         }
-        if (noteRefusal(System.nanoTime())) {
+        if (noteRefusal(SimClock.nanoTime())) {
             Vector3d at = player.getPosition();
             EntitySounds.playAt(EntityType.DIRE_VULTURE, EVENT_STRUGGLE, at.x, at.y + 1.0, at.z);
         }

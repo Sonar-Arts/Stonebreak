@@ -23,6 +23,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** E7: the banner's drop / hold / fade timing, its side tint, and that it paints into its rect. */
 class ActionBannerTest {
 
+    /** The edge of a HUD frame, as the engine draws it. */
+    private static final int HUD_BORDER = 0xFF141414;
+
     private static final int W = 1280;
     private static final int H = 720;
     private static final float UI = 1f;
@@ -150,7 +153,7 @@ class ActionBannerTest {
         assertTrue(archon.countExactly(BattlePalette.ACCENT_ARCHON, (int) rect[0], (int) rect[1],
                 (int) (rect[0] + rect[2]), (int) rect[1] + 8) > rect[2] / 2f, "its hairline is the Archon's accent");
         assertEquals(0, monk.countExactly(BattlePalette.ACCENT_ARCHON, 0, 0, W, H), "which the monk's plate lacks");
-        assertTrue(monk.countExactly(MStyle.HUD_BORDER, (int) rect[0], (int) rect[1], (int) (rect[0] + rect[2]),
+        assertTrue(monk.countExactly(HUD_BORDER, (int) rect[0], (int) rect[1], (int) (rect[0] + rect[2]),
                 (int) (rect[1] + rect[3])) > 100, "both are the house HUD frame");
 
         start(CombatantId.MONK, "Strike", BattleCommand.STRIKE, null, 1f);

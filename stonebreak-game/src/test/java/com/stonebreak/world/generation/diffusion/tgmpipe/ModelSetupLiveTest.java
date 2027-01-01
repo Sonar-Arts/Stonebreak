@@ -1,14 +1,16 @@
 package com.stonebreak.world.generation.diffusion.tgmpipe;
 
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.TerrainModelAbi;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.io.PrintWriter;
-import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -23,20 +25,25 @@ class ModelSetupLiveTest {
         return Boolean.getBoolean("stonebreak.modelSetup.live");
     }
 
+    /** In a folder without a model: the setup gets the compiler and ends at the step after it. */
     @Test
-    void downloadsThePinnedNvrtc(@TempDir Path tools) {
+    void downloadsThePinnedNvrtc(@TempDir Path root) {
         assumeTrue(live(), "opt-in: -Dstonebreak.modelSetup.live=true");
-        assumeTrue(NvrtcTool.override() == null, "an NVRTC override would be returned instead of downloading");
-        assumeTrue(NvrtcTool.wheel() != null, "no NVRTC build for this platform");
-        StringWriter out = new StringWriter();
-        Path lib = NvrtcTool.locate(tools, new PrintWriter(out, true), (t, f) -> { });
-        assertEquals(NvrtcTool.installDir(tools).resolve(NvrtcTool.wheel().library()), lib, out.toString());
-        assertTrue(Files.isRegularFile(lib), out.toString());
-        assertEquals(lib, NvrtcTool.installed(tools), "found again without downloading");
+        assumeTrue(System.getProperty("stonebreak.terrain.nvrtc") == null, "an NVRTC override would be taken instead of downloading");
+        String old = System.setProperty("user.dir", root.toString());
+        try (NativeModel model = NativeModel.ofThisMachine()) {
+            GameLibrary.check(TerrainModelAbi.sbg_setup_start(model.model));
+            String said = model.waitForSetup(f -> true);
+            assertNotNull(said);
+            assertTrue(model.setup().contains("1 2 -1.0 NVRTC 12.9.86"), model.setup().toString());
+            assertTrue(Files.isDirectory(root.resolve("Models/tools/nvrtc/12.9.86")), said);
+        } finally {
+            System.setProperty("user.dir", old);
+        }
     }
 
     @Test
-    void setsUpTheModelFromWhateverIsThere() {
+    void setsUpTheModelFromWhateverIsThere() throws InterruptedException {
         assumeTrue(live(), "opt-in: -Dstonebreak.modelSetup.live=true");
         ModelSetup setup = ModelSetup.getInstance();
         long t0 = System.nanoTime();
@@ -51,19 +58,14 @@ class ModelSetupLiveTest {
                 System.out.printf("%6.1f s  %s%n", (System.nanoTime() - t0) / 1e9, line);
                 last = line;
             }
-            try {
-                Thread.sleep(200);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return;
-            }
+            Thread.sleep(200);
         }
         ModelSetup.Snapshot s = setup.snapshot();
         s.steps().forEach(st -> System.out.println("  " + st.status() + "  " + st.id().title + "  " + st.detail()));
         System.out.println("outcome " + s.outcome() + " after " + s.elapsedMs() + " ms, work needed " + s.workNeeded()
                 + (s.message() != null ? ", " + s.message() : ""));
         assertEquals(ModelSetup.Outcome.READY, s.outcome(), s.message());
-        assertTrue(Files.isRegularFile(TGMPipe.kernelCacheDir().resolve(ModelSetup.STAMP)), "stamp written");
-        setup.awaitUsable(f -> { });
+        assertTrue(Files.isRegularFile(Path.of(NativeModel.GAME.place(TerrainModelAbi.SBG_MODEL_KERNELS), ".stonebreak-setup")), "stamp written");
+        assertNull(NativeModel.GAME.waitForSetup(f -> true));
     }
 }

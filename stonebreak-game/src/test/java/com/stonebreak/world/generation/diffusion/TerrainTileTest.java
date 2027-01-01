@@ -1,5 +1,7 @@
 package com.stonebreak.world.generation.diffusion;
 
+import com.stonebreak.world.generation.diffusion.heightmap.HeightMapGenerator;
+
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -17,16 +19,16 @@ class TerrainTileTest {
         short[] water = {320, -1, 400, -1, -1, 320};
         TerrainTile tile = new TerrainTile(0, 0, 10, 20, 12, 23, 3, 2, heights, biomes, water);
 
-        assertEquals(1, tile.heightAt(10, 20));
-        assertEquals(3, tile.heightAt(10, 22));
-        assertEquals(4, tile.heightAt(11, 20));
-        assertEquals(6, tile.heightAt(11, 22));
+        assertEquals(1, new HeightMapGenerator((x, z) -> tile).generateHeight(10, 20));
+        assertEquals(3, new HeightMapGenerator((x, z) -> tile).generateHeight(10, 22));
+        assertEquals(4, new HeightMapGenerator((x, z) -> tile).generateHeight(11, 20));
+        assertEquals(6, new HeightMapGenerator((x, z) -> tile).generateHeight(11, 22));
         assertEquals(9, tile.biomeIdAt(11, 21));
         // The water plane indexes exactly as the other two do, and the -1 sentinel
         // survives as a negative rather than as an unsigned 65535.
-        assertEquals(320, tile.waterLevelAt(10, 20));
-        assertEquals(400, tile.waterLevelAt(10, 22));
-        assertEquals(TerrainTile.NO_WATER, tile.waterLevelAt(11, 20));
+        assertEquals(320, new HeightMapGenerator((x, z) -> tile).waterLevel(10, 20));
+        assertEquals(400, new HeightMapGenerator((x, z) -> tile).waterLevel(10, 22));
+        assertEquals(TerrainTile.NO_WATER, new HeightMapGenerator((x, z) -> tile).waterLevel(11, 20));
     }
 
     /**
@@ -42,10 +44,10 @@ class TerrainTileTest {
         short[] water = {5, 6, 7, 8};
         TerrainTile tile = new TerrainTile(0, 0, 0, 0, 2, 2, 2, 2, heights, biomes, water);
 
-        assertEquals(2, tile.heightAt(0, 1));
-        assertEquals(3, tile.heightAt(1, 0));
-        assertEquals(6, tile.waterLevelAt(0, 1));
-        assertEquals(7, tile.waterLevelAt(1, 0));
+        assertEquals(2, new HeightMapGenerator((x, z) -> tile).generateHeight(0, 1));
+        assertEquals(3, new HeightMapGenerator((x, z) -> tile).generateHeight(1, 0));
+        assertEquals(6, new HeightMapGenerator((x, z) -> tile).waterLevel(0, 1));
+        assertEquals(7, new HeightMapGenerator((x, z) -> tile).waterLevel(1, 0));
     }
 
     @Test
@@ -60,15 +62,15 @@ class TerrainTileTest {
         TerrainTile tile = new TerrainTile(0, 0, 10, 20, 12, 23, 3, 2,
                 heights, biomes, water, floors, roofs, null);
 
-        assertEquals(357, tile.riverFloorAt(10, 21));
-        assertEquals(365, tile.riverRoofAt(10, 21));
+        assertEquals(357, new HeightMapGenerator((x, z) -> tile).riverFloor(10, 21));
+        assertEquals(365, new HeightMapGenerator((x, z) -> tile).riverRoof(10, 21));
         // The tunnelled column keeps its ground: the height is the hill, not the water.
-        assertEquals(404, tile.heightAt(10, 21));
-        assertEquals(360, tile.waterLevelAt(10, 21));
+        assertEquals(404, new HeightMapGenerator((x, z) -> tile).generateHeight(10, 21));
+        assertEquals(360, new HeightMapGenerator((x, z) -> tile).waterLevel(10, 21));
         // Its neighbours carry no tunnel, and the sentinel survives as a negative
         // rather than as an unsigned 65535 — the same trap the water plane has.
-        assertEquals(TerrainTile.NO_TUNNEL, tile.riverFloorAt(10, 20));
-        assertEquals(TerrainTile.NO_TUNNEL, tile.riverRoofAt(11, 22));
+        assertEquals(TerrainTile.NO_TUNNEL, new HeightMapGenerator((x, z) -> tile).riverFloor(10, 20));
+        assertEquals(TerrainTile.NO_TUNNEL, new HeightMapGenerator((x, z) -> tile).riverRoof(11, 22));
     }
 
     /**
@@ -82,19 +84,19 @@ class TerrainTileTest {
         TerrainTile tile = new TerrainTile(0, 0, 0, 0, 2, 2, 2, 2,
                 new short[]{1, 2, 3, 4}, new short[]{0, 0, 0, 0}, new short[]{5, 6, 7, 8});
 
-        assertEquals(TerrainTile.NO_TUNNEL, tile.riverFloorAt(0, 0));
-        assertEquals(TerrainTile.NO_TUNNEL, tile.riverRoofAt(1, 1));
+        assertEquals(TerrainTile.NO_TUNNEL, new HeightMapGenerator((x, z) -> tile).riverFloor(0, 0));
+        assertEquals(TerrainTile.NO_TUNNEL, new HeightMapGenerator((x, z) -> tile).riverRoof(1, 1));
         // and it is still a working tile in every other respect
-        assertEquals(2, tile.heightAt(0, 1));
-        assertEquals(7, tile.waterLevelAt(1, 0));
+        assertEquals(2, new HeightMapGenerator((x, z) -> tile).generateHeight(0, 1));
+        assertEquals(7, new HeightMapGenerator((x, z) -> tile).waterLevel(1, 0));
     }
 
     @Test
     void throwsOnOutOfBoundsCoordinate() {
         TerrainTile tile = new TerrainTile(0, 0, 0, 0, 1, 1, 1, 1,
                 new short[]{1}, new short[]{0}, new short[]{-1});
-        assertThrows(IllegalStateException.class, () -> tile.heightAt(5, 5));
-        assertThrows(IllegalStateException.class, () -> tile.heightAt(-1, 0));
-        assertThrows(IllegalStateException.class, () -> tile.waterLevelAt(5, 5));
+        assertThrows(IllegalStateException.class, () -> new HeightMapGenerator((x, z) -> tile).generateHeight(5, 5));
+        assertThrows(IllegalStateException.class, () -> new HeightMapGenerator((x, z) -> tile).generateHeight(-1, 0));
+        assertThrows(IllegalStateException.class, () -> new HeightMapGenerator((x, z) -> tile).waterLevel(5, 5));
     }
 }

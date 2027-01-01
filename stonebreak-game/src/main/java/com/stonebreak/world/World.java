@@ -6,12 +6,11 @@ import com.openmason.engine.voxel.world.CubeStream;
 import com.openmason.engine.voxel.world.CubeWorld;
 import com.openmason.engine.voxel.world.StreamBudget;
 import com.openmason.engine.voxel.world.StreamCenter;
-import com.openmason.engine.voxel.world.StreamEvents;
 import com.openmason.engine.voxel.world.StreamMesh;
 import com.openmason.engine.voxel.world.StreamStats;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.abi.WorldAbi;
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.blocks.waterSystem.WaterSim;
-import com.stonebreak.blocks.waterSystem.WorldFlowWorld;
 import com.stonebreak.core.Game;
 import com.stonebreak.world.chunk.ChunkWaterLayer;
 import com.stonebreak.world.chunk.Cube;
@@ -22,8 +21,6 @@ import com.stonebreak.world.generation.NativeCubeGenerator.TerrainScalePreset;
 import com.stonebreak.world.generation.NativeTerrain;
 import com.stonebreak.world.generation.TerrainGenerator;
 import com.stonebreak.world.generation.TerrainGeneratorType;
-import com.stonebreak.world.leaves.LeafDecaySystem;
-import com.stonebreak.world.leaves.WorldLeafWorld;
 import com.stonebreak.world.operations.WorldConfiguration;
 import com.stonebreak.world.voxel.BlockIds;
 import com.stonebreak.world.voxel.BlockStateRegistry;
@@ -35,7 +32,9 @@ import org.joml.Vector3f;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.IOException;
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -119,6 +118,8 @@ public class World {
     /** The Standard shape of a STANDARD world (saved in world.json; DIFFUSION worlds ignore it). */
     private final com.stonebreak.world.generation.StandardShapeVersion standardShape;
     private final BlockStateRegistry blockStates = new BlockStateRegistry();
+    private final WorldRandom random = WorldRandom.fresh();
+    private volatile boolean streamHeld;
     private final CubeWorld voxels;
     private final CubeStream stream;
     private final CubeStore store;
@@ -135,35 +136,32 @@ public class World {
     private boolean terrainBorrowed;
     private volatile StreamBudget budget = DEFAULT_BUDGET;
 
+    /** libstonebreak's {@code sbg_world}: the cubes, every way a cell changes, and what changes by itself. */
+    private final MemorySegment world;
+    /** The cubes somebody asked for, so that a loaded one is always the same object. */
     private final Map<CubePos, Cube> cubes = new ConcurrentHashMap<>();
+    /**
+     * Held by whoever ticks, saves or closes this world. Its owner thread does all three, so nobody waits; but when the server thread hangs, the game
+     * saves and closes from another thread, and the native world may not be walked or freed under a tick.
+     */
+    private final java.util.concurrent.locks.ReentrantLock owner = new java.util.concurrent.locks.ReentrantLock();
+    private static final long PATIENCE_SECONDS = 20;
+    /** The stream is ticking: an event that fails is logged, and the others go on. */
+    private boolean streaming;
     private final Set<CubePos> readyColumns = ConcurrentHashMap.newKeySet();
 
     private final SnowLayerManager snowLayerManager;
-    private final com.stonebreak.blocks.furnace.FurnaceStateRegistry furnaceRegistry;
-    /** Cooking and goblin camps at campfires; authoritative worlds only (see getCampfireRegistry). */
-    private final com.stonebreak.blocks.campfire.CampfireRegistry campfireRegistry;
+    /** What this world's furnaces, campfires, chests and meat racks hold. A server's world and a client's have their own. */
+    private final com.stonebreak.blocks.container.Containers containers;
     /** Goblin camps in this world; only ever populated on authoritative worlds. */
     private final com.stonebreak.mobs.goblin.camp.CampRegistry goblinCamps;
     /** Dire Vulture nests in this world; only ever populated on authoritative worlds. */
     private final com.stonebreak.mobs.vulture.nest.VultureNestRegistry vultureNests;
-    // Per-world chests, the same two-world split as the furnaces.
-    private final com.stonebreak.blocks.container.ChestRegistry chestRegistry =
-            new com.stonebreak.blocks.container.ChestRegistry();
-    // Per-world meat racks: the hooks' food, the same two-world split as the chests.
-    private final com.stonebreak.blocks.meatrack.MeatRackRegistry meatRackRegistry =
-            new com.stonebreak.blocks.meatrack.MeatRackRegistry();
     private final com.stonebreak.blocks.anim.AnimatedBlockRegistry animatedBlockRegistry =
             new com.stonebreak.blocks.anim.AnimatedBlockRegistry();
     private final com.stonebreak.rendering.lighting.RememberedLights rememberedLights =
             new com.stonebreak.rendering.lighting.RememberedLights();
 
-    private final WaterSim waterSim;
-    private final LeafDecaySystem leafDecay;
-    private final com.stonebreak.world.growth.SaplingGrowthSystem saplingGrowth;
-    private final com.stonebreak.world.growth.BlueberryBushGrowthSystem blueberryBushGrowth;
-    private final com.stonebreak.world.growth.KelpGrowthSystem kelpGrowth;
-    private final com.stonebreak.world.growth.WheatGrowthSystem wheatGrowth;
-    private final com.stonebreak.world.growth.SoilHydration soilHydration;
     private final com.stonebreak.blocks.cactus.CactusContactSystem cactusContact;
     private final com.stonebreak.blocks.palisade.SpikeContactSystem spikeContact;
 
@@ -191,8 +189,6 @@ public class World {
     private final List<CubeEvents.SaveHook> saveHooks = new CopyOnWriteArrayList<>();
     /** Serializes {@link #commitCubes()} (block-state file + store commit) between save threads. */
     private final Object commitLock = new Object();
-    /** Block-state table size last written (the table only grows), -1 = never written. */
-    private int savedStateCount = -1;
     private final List<CubeEvents.UnloadListener> unloadListeners = new CopyOnWriteArrayList<>();
     private final List<CubeEvents.MeshConsumer> meshConsumers = new CopyOnWriteArrayList<>();
     private final List<CubeEvents.ChangeListener> changeListeners = new CopyOnWriteArrayList<>();
@@ -208,9 +204,6 @@ public class World {
 
     // World spawn position
     private Vector3f spawnPosition = new Vector3f(0, 100, 0);
-
-    // Torch support sweep re-entry guard (issue #247).
-    private volatile boolean sweepingTorches = false;
 
     private volatile com.stonebreak.mobs.entities.EntitySpawner entitySpawner;
     private volatile com.stonebreak.mobs.entities.EntityManager entityManager;
@@ -380,7 +373,7 @@ public class World {
         if (storeDir != null) {
             try {
                 blockStates.load(storeDir.resolve(BLOCK_STATES_FILE));
-            } catch (IOException | RuntimeException e) {
+            } catch (RuntimeException e) {
                 LOGGER.error("Block-state table of {} unreadable; starting fresh", storeDir, e);
             }
         }
@@ -427,6 +420,12 @@ public class World {
         this.stream = s;
         this.store = st;
         this.terrain = t;
+        this.world = WorldHost.open(this, v.pointer(), blockStates.handle(), switch (mode) {
+            case SERVER -> WorldAbi.SBG_WORLD_SERVER;
+            case CLIENT -> WorldAbi.SBG_WORLD_CLIENT;
+            case DETACHED -> WorldAbi.SBG_WORLD_DETACHED;
+        }, minY, maxY, random.seed());
+        random.alsoRestart(() -> WorldAbi.sbg_world_chance_restart(world));
 
         this.snowLayerManager = new SnowLayerManager(this);
         com.stonebreak.crafting.SmeltingManager smelting = null;
@@ -438,36 +437,12 @@ public class World {
         } catch (Exception ignored) {
             // very early bootstrap / tests
         }
-        this.furnaceRegistry = new com.stonebreak.blocks.furnace.FurnaceStateRegistry(smelting);
-        this.campfireRegistry = new com.stonebreak.blocks.campfire.CampfireRegistry(smelting);
+        this.containers = new com.stonebreak.blocks.container.Containers(this, smelting);
+        this.containers.attach();
         // Eager: it must be the fires' anchor before the first cube carrying a camp installs.
         this.goblinCamps = new com.stonebreak.mobs.goblin.camp.CampRegistry(this);
         // Eager too: it listens for the cubes that carry its nests.
         this.vultureNests = new com.stonebreak.mobs.vulture.nest.VultureNestRegistry(this);
-        this.snowLayerManager.setMutationListener((x, y, z, layers) -> {
-            invalidatePhysicsCell(x, y, z);
-            Cube cube = getCubeAt(x, y, z);
-            if (cube != null) {
-                cube.markPayloadDirty();
-            }
-            ServerMutationSinks.SnowSink sink = serverSinks.snow();
-            if (sink != null && fitsInt(x, y, z)) {
-                sink.onServerSnowChange(i(x), i(y), i(z), layers);
-            }
-        });
-
-        this.waterSim = new WaterSim(new WorldFlowWorld(this));
-        this.leafDecay = new LeafDecaySystem(new WorldLeafWorld(this));
-        this.saplingGrowth = new com.stonebreak.world.growth.SaplingGrowthSystem(
-            new com.stonebreak.world.growth.WorldSaplingWorld(this), new java.util.Random());
-        this.blueberryBushGrowth = new com.stonebreak.world.growth.BlueberryBushGrowthSystem(
-            new com.stonebreak.world.growth.WorldSaplingWorld(this), new java.util.Random());
-        this.kelpGrowth = new com.stonebreak.world.growth.KelpGrowthSystem(
-            new com.stonebreak.world.growth.WorldSaplingWorld(this), new java.util.Random());
-        this.wheatGrowth = new com.stonebreak.world.growth.WheatGrowthSystem(
-            new com.stonebreak.world.growth.WorldSaplingWorld(this), new java.util.Random());
-        this.soilHydration = new com.stonebreak.world.growth.SoilHydration(
-            new com.stonebreak.world.growth.WorldSaplingWorld(this));
         this.cactusContact = new com.stonebreak.blocks.cactus.CactusContactSystem(this);
         this.spikeContact = new com.stonebreak.blocks.palisade.SpikeContactSystem(this);
         LOGGER.info("World created: mode={} seed={} generator={} scale={} climate={} store={}", mode, seed,
@@ -502,8 +477,18 @@ public class World {
 
     // ===== accessors =============================================================================================
 
+    /** Everything that is left to chance in this world. Ask through {@link WorldRandom#of}, which also takes stubs. */
+    public WorldRandom random() {
+        return random;
+    }
+
     public Mode mode() {
         return mode;
+    }
+
+    /** The {@code sbg_world*}; it lives as long as this. Once {@link #cleanup} ran it reads as an empty world that takes no writes. */
+    public MemorySegment handle() {
+        return world;
     }
 
     /** The native voxel world (blocks, layers, blobs, surface tracker, encode/decode). */
@@ -610,10 +595,21 @@ public class World {
      * world sets its own from the local player in {@link #updateMainThread()}.
      */
     public void setStreamCenters(List<StreamCenter> centers) {
-        if (stream != null && !cleanedUp) {
+        if (stream != null && !cleanedUp && !streamHeld) {
             streamCenters = List.copyOf(centers);
             stream.setCenters(centers);
         }
+    }
+
+    /**
+     * OWNER THREAD. Keeps the land as it is loaded now, for good: nothing comes, nothing goes, wherever the viewers move.
+     * Every system meets the loaded cubes once more, in the order of their positions. For recordings, whose world must not
+     * depend on how fast, or in which order, land loads.
+     */
+    public void holdStream() {
+        streamHeld = true;
+        random.restart();
+        WorldHost.check(WorldAbi.sbg_world_settle(world));
     }
 
     /** The stream's current viewers (as last set; empty before the first {@link #setStreamCenters}). */
@@ -632,62 +628,131 @@ public class World {
      * hands out meshes, and dispatches every event (see {@link CubeEvents}). No-op for a detached world.
      */
     public void tickStream() {
-        CubeStream s = stream;
-        if (s == null || cleanedUp) {
+        owner.lock();
+        try {
+            CubeStream s = stream;
+            if (s == null || cleanedUp || streamHeld) {
+                return;
+            }
+            StreamBudget b = budget;
+            streaming = true;
+            try {
+                WorldHost.check(WorldAbi.sbg_world_stream(world, s.pointer(), b.maxInstalls(), b.maxMeshes(), b.maxMeshBytes(), b.maxUnloads()));
+            } finally {
+                streaming = false;
+            }
+        } finally {
+            owner.unlock();
+        }
+    }
+
+    /** From the native world: something happened to a cube ({@code SBG_CUBE_*}). */
+    void onCube(int what, CubePos pos) {
+        if (!streaming) {
+            cubeEvent(what, pos);
             return;
         }
-        StreamEvents events = s.tick(budget);
-        int n = events.count();
-        for (int k = 0; k < n; k++) {
-            int type = events.type(k);
-            long cx = events.cx(k), cy = events.cy(k), cz = events.cz(k);
-            try {
-                switch (type) {
-                    case CubeStream.EV_INSTALLED -> onInstalled(new CubePos(cx, cy, cz));
-                    case CubeStream.EV_UNLOAD_PENDING -> onUnloadPending(new CubePos(cx, cy, cz));
-                    case CubeStream.EV_UNLOAD_CANCELLED -> onUnloadCancelled(new CubePos(cx, cy, cz));
-                    case CubeStream.EV_UNLOADED -> onUnloaded(new CubePos(cx, cy, cz));
-                    case CubeStream.EV_REMESHED -> onRemeshed(s, events.mesh(k));
-                    case CubeStream.EV_CHANGED -> onChanged(new CubePos(cx, cy, cz));
-                    case CubeStream.EV_COLUMN_READY -> {
-                        readyColumns.add(new CubePos(cx, 0, cz));
-                        for (CubeEvents.ColumnReadinessListener l : readinessListeners) l.onColumnReady(this, cx, cz);
-                    }
-                    case CubeStream.EV_COLUMN_UNREADY -> {
-                        readyColumns.remove(new CubePos(cx, 0, cz));
-                        for (CubeEvents.ColumnReadinessListener l : readinessListeners) l.onColumnUnready(this, cx, cz);
-                    }
-                    default -> { }
-                }
-            } catch (RuntimeException e) {
-                LOGGER.error("Stream event {} at ({}, {}, {}) failed", type, cx, cy, cz, e);
+        try {
+            cubeEvent(what, pos);
+        } catch (RuntimeException e) {
+            LOGGER.error("Stream event {} at ({}, {}, {}) failed", what, pos.x(), pos.y(), pos.z(), e);
+        }
+    }
+
+    private void cubeEvent(int what, CubePos pos) {
+        switch (what) {
+            case WorldAbi.SBG_COLUMN_READY -> {
+                readyColumns.add(pos);
+                for (CubeEvents.ColumnReadinessListener l : readinessListeners) l.onColumnReady(this, pos.x(), pos.z());
+                return;
+            }
+            case WorldAbi.SBG_COLUMN_UNREADY -> {
+                readyColumns.remove(pos);
+                for (CubeEvents.ColumnReadinessListener l : readinessListeners) l.onColumnUnready(this, pos.x(), pos.z());
+                return;
+            }
+            case WorldAbi.SBG_CUBE_PREDICTED -> {
+                java.util.function.Consumer<CubePos> listener = localCubeListener;
+                if (listener != null) listener.accept(pos);
+                return;
+            }
+            default -> { }
+        }
+        if (what == WorldAbi.SBG_CUBE_GONE) {
+            Cube cube = cubes.remove(pos);
+            onUnloaded(cube != null ? cube : new Cube(this, pos));
+            return;
+        }
+        if (what == WorldAbi.SBG_CUBE_INSTALLED) {
+            cubes.remove(pos); // another thread may have asked for the one that left while it was leaving
+        }
+        Cube cube = getCube(pos.x(), pos.y(), pos.z());
+        if (cube == null) {
+            return;
+        }
+        switch (what) {
+            case WorldAbi.SBG_CUBE_INSTALLED -> onInstalled(cube);
+            case WorldAbi.SBG_CUBE_LEAVING -> onLeaving(cube);
+            case WorldAbi.SBG_CUBE_PENDING -> {
+                runSaveHooks(cube);
+                for (CubeEvents.UnloadPendingHook h : unloadPendingHooks) h.onCubeUnloadPending(this, cube);
+            }
+            case WorldAbi.SBG_CUBE_STAYS -> onUnloadCancelled(cube);
+            case WorldAbi.SBG_CUBE_CHANGED -> {
+                for (CubeEvents.ChangeListener l : changeListeners) l.onCubeChanged(this, cube);
+            }
+            case WorldAbi.SBG_CUBE_SAVING -> runSaveHooks(cube);
+            default -> { }
+        }
+    }
+
+    /** From the native world: a mesh is handed out. Display only; what changed comes as SBG_CUBE_CHANGED. */
+    void onMesh(int slot) {
+        if (meshConsumers.isEmpty()) {
+            return;
+        }
+        try {
+            StreamMesh mesh = stream.mesh(slot);
+            for (CubeEvents.MeshConsumer c : meshConsumers) {
+                c.onCubeMesh(this, mesh);
+            }
+        } catch (RuntimeException e) {
+            LOGGER.error("A mesh of the stream could not be taken", e); // like any other event that fails
+        }
+    }
+
+    /** From the native world: it did something by itself, or a facing or animation state was set ({@code SBG_HAPPENED_*}). */
+    void onHappened(int what, long x, long y, long z, int value) {
+        switch (what) {
+            case WorldAbi.SBG_HAPPENED_BLOCK -> {
+                ServerMutationSinks.BlockSink sink = serverSinks.blocks();
+                if (sink != null) sink.onServerBlockChange(i(x), i(y), i(z), BlockIds.of(value));
+            }
+            case WorldAbi.SBG_HAPPENED_WATER -> {
+                ServerMutationSinks.WaterSink sink = serverSinks.water();
+                if (sink != null) sink.onServerWaterChange(i(x), i(y), i(z), value);
+            }
+            case WorldAbi.SBG_HAPPENED_SNOW -> {
+                ServerMutationSinks.SnowSink sink = serverSinks.snow();
+                if (sink != null) sink.onServerSnowChange(i(x), i(y), i(z), value);
+            }
+            case WorldAbi.SBG_HAPPENED_META -> {
+                BlockMetaListener l = blockMetaListener;
+                if (l != null) l.onBlockMetaChanged(x, y, z);
+            }
+            default -> { // the state of a bush, of wheat, of soil
+                ServerMutationSinks.StateSink sink = serverSinks.states();
+                if (sink != null) sink.onServerStateChange(i(x), i(y), i(z));
             }
         }
     }
 
-    private void onInstalled(CubePos pos) {
-        Cube cube = cubes.computeIfAbsent(pos, p -> new Cube(this, p));
-        byte[] blob = voxels.getBlob(pos.x(), pos.y(), pos.z());
-        cube.decodeBlob(blob);
-        invalidatePhysicsCube(pos.x(), pos.y(), pos.z());
-        fireInstalled(cube);
+    /** From the native world: a block came loose by itself. */
+    void onBroken(double x, double y, double z, BlockType block, String state) {
+        com.stonebreak.util.DropUtil.handleBlockBroken(this, new org.joml.Vector3d(x, y, z), block, state, null, 0, null);
     }
 
-    /** Runs the built-in and registered install listeners for a cube (detached worlds: call after writing). */
-    public void fireInstalled(Cube cube) {
-        if (isAuthoritative()) {
-            waterSim.onCubeInstalled(cube);
-            leafDecay.onCubeInstalled(cube);
-            saplingGrowth.onCubeInstalled(cube);
-            blueberryBushGrowth.onCubeInstalled(cube);
-            kelpGrowth.onCubeInstalled(cube);
-            wheatGrowth.onCubeInstalled(cube);
-            soilHydration.onCubeInstalled(cube);
-            campfireRegistry.onCubeInstalled(cube);
-        }
-        furnaceRegistry.onCubeInstalled(cube);
-        chestRegistry.onCubeInstalled(cube);
-        meatRackRegistry.onCubeInstalled(cube);
+    private void onInstalled(Cube cube) {
         rememberedLights.onCubeInstalled(cube);
         animatedBlockRegistry.onCubeInstalled(cube);
         for (CubeEvents.InstallListener l : installListeners) {
@@ -695,113 +760,26 @@ public class World {
         }
     }
 
-    private void onUnloadPending(CubePos pos) {
-        Cube cube = cubes.get(pos);
-        if (cube == null) {
-            return;
-        }
-        // Before the registries below forget the cube's torches: they keep lighting the LOD terrain
-        // that takes the cube's place.
+    private void onLeaving(Cube cube) {
+        // While the cube's torches are known: they keep lighting the far terrain that takes its place.
         rememberedLights.onCubeUnloadPending(this, cube);
-        // Before the blob is written: a camp freezes into its fire, and the fire's state is written
-        // while the cube is still resident, so the save carries it. Authoritative worlds only.
-        if (isAuthoritative()) {
-            campfireRegistry.freezeCamps(this, cube);
-        }
-        furnaceRegistry.onCubeUnloadPending(cube);
-        chestRegistry.onCubeUnloadPending(cube);
-        meatRackRegistry.onCubeUnloadPending(cube);
-        runSaveHooks(cube);
-        for (CubeEvents.UnloadPendingHook h : unloadPendingHooks) {
-            h.onCubeUnloadPending(this, cube);
-        }
-        writeBlob(cube);
     }
 
     /**
-     * CV_EV_UNLOAD_CANCELLED: the cube got UNLOAD_PENDING but was wanted again before it went, and stays (no
-     * UNLOADED follows). Undoes what {@link #onUnloadPending} gave up: remembered lights go back to the live
-     * blocks, frozen camps wake from the fire state written at pending, and the unload-pending hooks restore
-     * what they removed (entities come back from the section the save hook just wrote - the same records an
-     * unload + reload would restore). Registries that only flushed at pending need nothing.
+     * The cube was to go but was wanted again before it went. Undoes what was given up: remembered lights go back to the live blocks, frozen camps
+     * wake from the fire state just written, and the hooks restore what they removed (entities come back from the section just written).
      */
-    private void onUnloadCancelled(CubePos pos) {
-        Cube cube = cubes.get(pos);
-        if (cube == null) {
-            return;
-        }
+    private void onUnloadCancelled(Cube cube) {
         rememberedLights.onCubeInstalled(cube);
-        if (isAuthoritative()) {
-            campfireRegistry.onCubeInstalled(cube);
-        }
         for (CubeEvents.UnloadPendingHook h : unloadPendingHooks) {
             h.onCubeUnloadCancelled(this, cube);
         }
     }
 
-    private void writeBlob(Cube cube) {
-        if (!isAuthoritative() || !cube.isPayloadDirty()) {
-            return;
-        }
-        voxels.setBlob(cube.cx(), cube.cy(), cube.cz(), cube.encodeBlob());
-    }
-
-    private void onUnloaded(CubePos pos) {
-        Cube cube = cubes.remove(pos);
-        invalidatePhysicsCube(pos.x(), pos.y(), pos.z());
-        if (cube == null) {
-            return;
-        }
-        if (isAuthoritative()) {
-            waterSim.onCubeUnloaded(cube);
-            leafDecay.onCubeUnloaded(cube);
-            saplingGrowth.onCubeUnloaded(cube);
-            blueberryBushGrowth.onCubeUnloaded(cube);
-            kelpGrowth.onCubeUnloaded(cube);
-            wheatGrowth.onCubeUnloaded(cube);
-            soilHydration.onCubeUnloaded(cube);
-            campfireRegistry.onCubeUnloaded(cube);
-        }
-        furnaceRegistry.onCubeUnloaded(cube);
-        chestRegistry.onCubeUnloaded(cube);
-        meatRackRegistry.onCubeUnloaded(cube);
+    private void onUnloaded(Cube cube) {
         animatedBlockRegistry.onCubeUnloaded(cube);
         for (CubeEvents.UnloadListener l : unloadListeners) {
             l.onCubeUnloaded(this, cube);
-        }
-    }
-
-    /**
-     * CV_EV_CHANGED: the cube's content moved after its INSTALLED event (a population finished writing into it,
-     * edits, a network decode over it) - in meshing and NO_MESH streams alike, at most once per cube per tick.
-     * The physics cache may hold the old cells; then the registered {@link CubeEvents.ChangeListener}s run.
-     */
-    private void onChanged(CubePos pos) {
-        invalidatePhysicsCube(pos.x(), pos.y(), pos.z());
-        Cube cube = cubes.get(pos);
-        if (cube == null) {
-            return;
-        }
-        if (isAuthoritative()) {
-            // Population writes wild blueberry bushes after their cube's INSTALLED event.
-            blueberryBushGrowth.onCubeChanged(cube);
-        }
-        if (changeListeners.isEmpty()) {
-            return;
-        }
-        for (CubeEvents.ChangeListener l : changeListeners) {
-            l.onCubeChanged(this, cube);
-        }
-    }
-
-    private void onRemeshed(CubeStream s, int slot) {
-        // Display only: content changes (physics invalidation, network re-sends) ride CV_EV_CHANGED.
-        if (meshConsumers.isEmpty() || slot < 0) {
-            return;
-        }
-        StreamMesh mesh = s.mesh(slot);
-        for (CubeEvents.MeshConsumer c : meshConsumers) {
-            c.onCubeMesh(this, mesh);
         }
     }
 
@@ -826,15 +804,31 @@ public class World {
         if (stream == null || store == null || cleanedUp) {
             return;
         }
-        for (Cube cube : cubes.values()) {
-            furnaceRegistry.flushToWorld(cube);
-            chestRegistry.flushToWorld(cube);
-            meatRackRegistry.flushToWorld(cube);
-            if (isAuthoritative()) {
-                campfireRegistry.flushToWorld(this, cube);
+        if (!becomeOwner()) {
+            LOGGER.error("The world is still ticking: what the game keeps with its cubes is not saved this time");
+            return;
+        }
+        try {
+            WorldHost.check(WorldAbi.sbg_world_flush(world, 0));
+        } finally {
+            owner.unlock();
+        }
+    }
+
+    /** Waits for the thread that ticks, but not for ever. */
+    private boolean becomeOwner() {
+        boolean interrupted = false;
+        long until = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(PATIENCE_SECONDS);
+        try {
+            while (true) {
+                try {
+                    return owner.tryLock(Math.max(0, until - System.nanoTime()), java.util.concurrent.TimeUnit.NANOSECONDS);
+                } catch (InterruptedException e) {
+                    interrupted = true;
+                }
             }
-            runSaveHooks(cube);
-            writeBlob(cube);
+        } finally {
+            if (interrupted) Thread.currentThread().interrupt();
         }
     }
 
@@ -877,22 +871,10 @@ public class World {
         if (storeDir == null) {
             return;
         }
-        synchronized (commitLock) {
-            int n = blockStates.size();
-            if (n == savedStateCount) {
-                return;
-            }
-            try {
-                StringBuilder text = new StringBuilder();
-                for (String name : blockStates.names()) {
-                    text.append(name).append('\n');
-                }
-                com.stonebreak.world.save.io.AtomicFiles.writeDurable(storeDir.resolve(BLOCK_STATES_FILE),
-                    text.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                savedStateCount = n;
-            } catch (IOException e) {
-                LOGGER.error("Could not save the block-state table to {}", storeDir, e);
-            }
+        try {
+            blockStates.save(storeDir.resolve(BLOCK_STATES_FILE));
+        } catch (RuntimeException e) {
+            LOGGER.error("Could not save the block-state table to {}", storeDir, e);
         }
     }
 
@@ -929,20 +911,18 @@ public class World {
      * leaf decay, saplings, cactus contact and furnaces.
      */
     public void updateSimulation(float deltaTime) {
-        tickStream();
-        waterSim.tick(deltaTime);
-        leafDecay.tick(deltaTime);
-        saplingGrowth.tick(deltaTime);
-        blueberryBushGrowth.tick(deltaTime);
-        kelpGrowth.tick(deltaTime);
-        soilHydration.tick(deltaTime);
-        wheatGrowth.tick(deltaTime);
-        cactusContact.tick(deltaTime);
-        spikeContact.tick(deltaTime);
-        furnaceRegistry.tick(this, deltaTime);
-        campfireRegistry.tick(this, deltaTime);
-        goblinCamps.tick(deltaTime);
-        vultureNests.tick(deltaTime);
+        owner.lock();
+        try {
+            tickStream();
+            WorldHost.check(WorldAbi.sbg_world_tick(world, deltaTime));
+            cactusContact.tick(deltaTime);
+            spikeContact.tick(deltaTime);
+            containers.tick(deltaTime);
+            goblinCamps.tick(deltaTime);
+            vultureNests.tick(deltaTime);
+        } finally {
+            owner.unlock();
+        }
     }
 
     /**
@@ -951,11 +931,14 @@ public class World {
      * so the closing save carries each camp once (as camp data, not also as loose goblins). Authoritative only.
      */
     public void freezeCampsForClose() {
-        if (!isAuthoritative()) {
-            return;
-        }
-        for (Cube cube : new ArrayList<>(cubes.values())) {
-            campfireRegistry.freezeCamps(this, cube);
+        owner.lock();
+        try {
+            if (!isAuthoritative()) {
+                return;
+            }
+            containers.freezeCamps();
+        } finally {
+            owner.unlock();
         }
     }
 
@@ -996,11 +979,18 @@ public class World {
 
     /** The loaded cube (cx, cy, cz), or null. */
     public Cube getCube(long cx, long cy, long cz) {
-        Cube cube = cubes.get(new CubePos(cx, cy, cz));
-        if (cube == null && mode == Mode.DETACHED && !cleanedUp && voxels.hasCube(cx, cy, cz)) {
-            cube = cubes.computeIfAbsent(new CubePos(cx, cy, cz), p -> new Cube(this, p));
+        CubePos pos = new CubePos(cx, cy, cz);
+        Cube known = cubes.get(pos);
+        if (known != null || cleanedUp) {
+            return known;
         }
-        return cube;
+        MemorySegment cube = WorldAbi.sbg_world_cube(world, cx, cy, cz);
+        if (cube.address() == 0) {
+            return null;
+        }
+        Cube made = new Cube(this, pos, cube);
+        Cube other = cubes.putIfAbsent(pos, made);
+        return other != null ? other : made;
     }
 
     /** The loaded cube holding block (x, y, z), or null. */
@@ -1013,9 +1003,23 @@ public class World {
         return !cleanedUp && voxels.hasCube(cx, cy, cz);
     }
 
-    /** Every loaded cube object (a snapshot view; owner thread for consistency). */
+    /** Every loaded cube as of now: bottom up, then along z, then along x. */
     public Collection<Cube> getLoadedCubes() {
-        return Collections.unmodifiableCollection(cubes.values());
+        if (cleanedUp) {
+            return List.of();
+        }
+        List<Cube> out = new ArrayList<>();
+        try (Arena arena = Arena.ofConfined()) {
+            long room = WorldAbi.sbg_world_cubes(world, MemorySegment.NULL, 0) + 64;
+            MemorySegment all = arena.allocate(ValueLayout.JAVA_LONG, room * 3);
+            long n = Math.min(room, WorldAbi.sbg_world_cubes(world, all, room));
+            for (long k = 0; k < n; k++) {
+                Cube cube = getCube(all.getAtIndex(ValueLayout.JAVA_LONG, k * 3), all.getAtIndex(ValueLayout.JAVA_LONG, k * 3 + 1),
+                    all.getAtIndex(ValueLayout.JAVA_LONG, k * 3 + 2));
+                if (cube != null) out.add(cube);
+            }
+        }
+        return Collections.unmodifiableList(out);
     }
 
     public int getLoadedCubeCount() {
@@ -1040,20 +1044,7 @@ public class World {
         if (cleanedUp) {
             return null;
         }
-        if (!voxels.hasCube(cx, cy, cz)
-                && (cy << 5) + 32 > WorldConfiguration.MIN_Y && (cy << 5) < WorldConfiguration.MAX_Y
-                && (mode == Mode.DETACHED || isCubeKnownAir(cx, cy, cz))) {
-            if (voxels.createCube(cx, cy, cz, BlockType.AIR.getId())) {
-                CubePos pos = new CubePos(cx, cy, cz);
-                Cube cube = cubes.computeIfAbsent(pos, p -> new Cube(this, p));
-                invalidatePhysicsCube(cx, cy, cz);
-                java.util.function.Consumer<CubePos> listener = localCubeListener;
-                if (mode == Mode.CLIENT && listener != null) {
-                    listener.accept(pos);
-                }
-                return cube;
-            }
-        }
+        WorldHost.check(WorldAbi.sbg_world_need_cube(world, cx, cy, cz));
         return getCube(cx, cy, cz);
     }
 
@@ -1151,6 +1142,7 @@ public class World {
                         return null;
                     }
                     p = com.stonebreak.world.physics.WorldPhysics.create(this);
+                    WorldAbi.sbg_world_set_physics(world, p.engine().nativeHandle());
                     physics = p;
                 }
             }
@@ -1160,26 +1152,22 @@ public class World {
 
     /** A block or block state changed (no-op before physics exists). */
     public void invalidatePhysicsBlock(long x, long y, long z) {
-        com.stonebreak.world.physics.WorldPhysics p = physics;
-        if (p != null) p.invalidateBlock(x, y, z);
+        WorldAbi.sbg_world_touched(world, WorldAbi.SBG_TOUCHED_BLOCK, x, y, z);
     }
 
     /** A water level changed. */
     public void invalidatePhysicsWater(long x, long y, long z) {
-        com.stonebreak.world.physics.WorldPhysics p = physics;
-        if (p != null) p.invalidateWater(x, y, z);
+        WorldAbi.sbg_world_touched(world, WorldAbi.SBG_TOUCHED_WATER, x, y, z);
     }
 
     /** A cell's own shape changed (a snow layer). */
     public void invalidatePhysicsCell(long x, long y, long z) {
-        com.stonebreak.world.physics.WorldPhysics p = physics;
-        if (p != null) p.invalidateCell(x, y, z);
+        WorldAbi.sbg_world_touched(world, WorldAbi.SBG_TOUCHED_CELL, x, y, z);
     }
 
     /** A cube arrived (INSTALLED), changed (CV_EV_CHANGED: population, decodes), was created or left. */
     public void invalidatePhysicsCube(long cx, long cy, long cz) {
-        com.stonebreak.world.physics.WorldPhysics p = physics;
-        if (p != null) p.invalidateCube(cx, cy, cz);
+        WorldAbi.sbg_world_touched(world, WorldAbi.SBG_TOUCHED_CUBE, cx, cy, cz);
     }
 
     /** Additional static model colliders queried by player physics. Ordinary voxel worlds have none. */
@@ -1221,87 +1209,17 @@ public class World {
      */
     public boolean setBlockAt(long x, long y, long z, BlockType blockType, boolean isPlayerModification,
                               String placementState) {
-        if (blockType == null || cleanedUp || !WorldConfiguration.inBounds(y)) {
+        if (blockType == null || cleanedUp) {
             return false;
         }
-        // Writes into known air make the cube (server: any authoritative write; client: the local player's
-        // predicted edit). Air into known air changes nothing, so it never creates one.
-        if (mode == Mode.DETACHED
-                || (blockType != BlockType.AIR && (mode == Mode.SERVER || isPlayerModification))) {
-            ensureCube(x >> 5, y >> 5, z >> 5);
-        }
-        // A water plant stands in water: taking it out leaves the water. The edit still goes out as the break it is.
-        BlockType requested = blockType;
-        if (blockType == BlockType.AIR && getBlockAt(x, y, z).growsInWater()) {
-            blockType = BlockType.WATER;
-        }
-        int prevId = voxels.set(x, y, z, blockType.getId());
-        if (prevId == CubeWorld.MISSING) {
-            return false;
-        }
-        BlockType previous = BlockIds.of(prevId);
-        if (previous == blockType) {
-            if (placementState != null && !placementState.isEmpty()) {
-                setBlockStateAt(x, y, z, placementState);
+        try (Scratch s = Scratch.open()) {
+            MemorySegment before = s.ints(0);
+            int set = WorldHost.check(WorldAbi.sbg_world_set(world, x, y, z, blockType.getId(), isPlayerModification ? 1 : 0, s.of(placementState), before));
+            if (set == WorldAbi.SBG_SET_CHANGED && isPlayerModification && fitsInt(x, y, z)) {
+                com.stonebreak.network.MultiplayerSession.onLocalBlockChange(
+                        i(x), i(y), i(z), blockType, BlockIds.of(before.get(ValueLayout.JAVA_INT, 0)), placementState);
             }
-            return true;
-        }
-        clearCellLayers(x, y, z, blockType);
-        invalidatePhysicsBlock(x, y, z);
-
-        if (isAuthoritative()) {
-            waterSim.onBlockChanged(x, y, z, previous, blockType);
-            leafDecay.onBlockChanged(x, y, z, previous, blockType);
-            saplingGrowth.onBlockChanged(x, y, z, previous, blockType);
-            blueberryBushGrowth.onBlockChanged(x, y, z, previous, blockType);
-            kelpGrowth.onBlockChanged(x, y, z, previous, blockType);
-            wheatGrowth.onBlockChanged(x, y, z, previous, blockType);
-            soilHydration.onBlockChanged(x, y, z, previous, blockType);
-        }
-        if (placementState != null && !placementState.isEmpty()) {
-            setBlockStateAt(x, y, z, placementState);
-        }
-
-        boolean small = fitsInt(x, y, z);
-        if (small) {
-            animatedBlockRegistry.onBlockChanged(i(x), i(y), i(z), previous, blockType);
-        }
-
-        // Torch support sweep (issue #247), authoritative worlds only.
-        if (small && isAuthoritative() && !sweepingTorches) {
-            sweepingTorches = true;
-            try {
-                com.stonebreak.blocks.torch.TorchBlock.popUnsupported(this, i(x), i(y), i(z));
-            } finally {
-                sweepingTorches = false;
-            }
-        }
-        if (isAuthoritative()) {
-            com.stonebreak.blocks.waterplants.WaterPlants.popLoose(this, x, y, z);
-            com.stonebreak.blocks.farming.Farmland.onBlockChanged(this, x, y, z);
-        }
-
-        if (isPlayerModification && small) {
-            com.stonebreak.network.MultiplayerSession.onLocalBlockChange(
-                    i(x), i(y), i(z), requested, previous, placementState);
-        }
-        return true;
-    }
-
-    /** Drops the per-cell layers a block type change invalidates (and the payload state). */
-    private void clearCellLayers(long x, long y, long z, BlockType now) {
-        if (voxels.getLayer(VoxelLayers.STATE, x, y, z) > 0) {
-            voxels.setLayer(VoxelLayers.STATE, x, y, z, 0);
-        }
-        Cube cube = cubes.get(CubePos.ofBlock(x, y, z));
-        if (cube != null && cube.payloadState(Cube.cellOf(x, y, z)) != null) {
-            cube.setPayloadState(Cube.cellOf(x, y, z), null);
-        }
-        if (now != BlockType.WATER && voxels.getLayer(VoxelLayers.WATER, x, y, z) > 0) {
-            voxels.setLayer(VoxelLayers.WATER, x, y, z, 0);
-        }
-        if (now != BlockType.SNOW && voxels.getLayer(VoxelLayers.SNOW, x, y, z) > 0) {
-            voxels.setLayer(VoxelLayers.SNOW, x, y, z, 0);
+            return set != WorldAbi.SBG_SET_FAILED;
         }
     }
 
@@ -1311,21 +1229,7 @@ public class World {
      * still invalidated. False when the cube is not loaded.
      */
     public boolean setBlockRaw(long x, long y, long z, BlockType blockType) {
-        if (cleanedUp || !WorldConfiguration.inBounds(y)) {
-            return false;
-        }
-        if (mode == Mode.DETACHED || (mode == Mode.SERVER && blockType != BlockType.AIR)) {
-            ensureCube(x >> 5, y >> 5, z >> 5); // tree growth / stamps above the terrain
-        }
-        int prev = voxels.set(x, y, z, blockType.getId());
-        if (prev == CubeWorld.MISSING) {
-            return false;
-        }
-        if (prev != blockType.getId()) {
-            clearCellLayers(x, y, z, blockType);
-            invalidatePhysicsBlock(x, y, z);
-        }
-        return true;
+        return !cleanedUp && WorldHost.check(WorldAbi.sbg_world_set_raw(world, x, y, z, blockType.getId())) != 0;
     }
 
     /** True when the cell at the position is full of water ({@link BlockType#holdsWater()}). */
@@ -1349,18 +1253,16 @@ public class World {
      * state echoes, cube streams and saves carry. Block systems read {@link #getBlockStateAt}.
      */
     public String getRawBlockStateAt(long x, long y, long z) {
-        if (cleanedUp || !WorldConfiguration.inBounds(y)) {
+        if (cleanedUp) {
             return null;
         }
-        Cube cube = cubes.get(CubePos.ofBlock(x, y, z));
-        if (cube != null) {
-            String payload = cube.payloadState(Cube.cellOf(x, y, z));
-            if (payload != null) {
-                return payload;
-            }
+        int id = WorldAbi.sbg_world_state_number(world, x, y, z);
+        if (id != WorldAbi.SBG_STATE_TEXT) {
+            return blockStates.nameOf(id);
         }
-        int id = voxels.getLayer(VoxelLayers.STATE, x, y, z);
-        return id > 0 ? blockStates.nameOf(id) : null;
+        try (Scratch s = Scratch.open()) {
+            return s.text((out, cap) -> WorldAbi.sbg_world_state(world, x, y, z, out, cap));
+        }
     }
 
     /**
@@ -1369,56 +1271,22 @@ public class World {
      * cube is not loaded.
      */
     public void setBlockStateAt(long x, long y, long z, String state) {
-        if (cleanedUp || !WorldConfiguration.inBounds(y)) {
+        if (cleanedUp) {
             return;
         }
-        // A block system's write replaces its payload and keeps the cell's block meta; a string that carries
-        // its own meta is a whole raw state (a placement proposal, a state echo) and replaces both.
-        if (!com.stonebreak.blocks.BlockMeta.hasMeta(state)) {
-            String meta = com.stonebreak.blocks.BlockMeta.meta(getRawBlockStateAt(x, y, z));
-            if (meta != null) {
-                state = com.stonebreak.blocks.BlockMeta.compose(
-                        state == null || state.isBlank() ? null : state, meta);
-            }
+        // A block's own state keeps the cell's facing and animation state; one that carries its own meta is all of it and replaces both.
+        try (Scratch s = Scratch.open()) {
+            WorldHost.check(WorldAbi.sbg_world_state_set(world, x, y, z, s.of(state)));
         }
-        setRawBlockStateAt(x, y, z, state);
     }
 
     /** Writes the whole state string, block meta included, exactly as given (null/blank clears). */
     public void setRawBlockStateAt(long x, long y, long z, String state) {
-        if (cleanedUp || !WorldConfiguration.inBounds(y)) {
+        if (cleanedUp) {
             return;
         }
-        if (mode == Mode.DETACHED) {
-            ensureCube(x >> 5, y >> 5, z >> 5);
-        }
-        if (!voxels.hasCube(x >> 5, y >> 5, z >> 5)) {
-            return;
-        }
-        String raw = state == null || state.isBlank() ? null : state;
-        if (raw != null) {
-            // Canonical form: "x^" (an echo that cleared the meta) is "x", and "^" is no state at all.
-            raw = com.stonebreak.blocks.BlockMeta.compose(
-                    com.stonebreak.blocks.BlockMeta.payload(raw), com.stonebreak.blocks.BlockMeta.meta(raw));
-        }
-        String variant = com.stonebreak.blocks.BlockRenderState.meshVariantKey(raw);
-        int id = blockStates.idOf(variant);
-        // A payload-only string (crafting grid) has no variant: keep a marker id so the cell is still
-        // found by layer scans; its text lives in the payload.
-        if (id == BlockStateRegistry.NONE && raw != null) {
-            id = blockStates.idOf(PAYLOAD_ONLY);
-        }
-        int previousId = voxels.setLayer(VoxelLayers.STATE, x, y, z, id);
-        Cube cube = getCubeAt(x, y, z);
-        if (cube != null) {
-            cube.setPayloadState(Cube.cellOf(x, y, z), raw != null && !raw.equals(variant) ? raw : null);
-            if (previousId != id) {
-                cube.markPayloadDirty();
-            }
-        }
-        invalidatePhysicsBlock(x, y, z);
-        if (fitsInt(x, y, z)) {
-            animatedBlockRegistry.onStateChanged(i(x), i(y), i(z));
+        try (Scratch s = Scratch.open()) {
+            WorldHost.check(WorldAbi.sbg_world_state_set_raw(world, x, y, z, s.of(state)));
         }
     }
 
@@ -1444,9 +1312,7 @@ public class World {
 
     /** Sets the cell's generic facing (null = the authored SOUTH) and reports it to the block-meta listener. */
     public void setBlockFacing(long x, long y, long z, com.openmason.engine.model.Facing facing) {
-        String raw = getRawBlockStateAt(x, y, z);
-        String next = com.stonebreak.blocks.BlockMeta.withFacing(raw, facing);
-        writeBlockMeta(x, y, z, raw, next);
+        WorldHost.check(WorldAbi.sbg_world_facing_set(world, x, y, z, facing == null ? com.stonebreak.abi.GameAbi.SBG_NONE : facing.quarterTurns()));
     }
 
     /** The animation state the server set at this cell (an SBO state name), or null. */
@@ -1462,25 +1328,13 @@ public class World {
      * @throws IllegalArgumentException for a name {@link com.stonebreak.blocks.BlockMeta#isValidAnim} refuses
      */
     public void setBlockAnimState(long x, long y, long z, String anim) {
-        String raw = getRawBlockStateAt(x, y, z);
-        String next = com.stonebreak.blocks.BlockMeta.withAnim(raw, anim);
-        writeBlockMeta(x, y, z, raw, next);
-    }
-
-    private void writeBlockMeta(long x, long y, long z, String raw, String next) {
-        if (java.util.Objects.equals(raw, next) || !voxels.hasCube(x >> 5, y >> 5, z >> 5)) {
-            return;
+        if (anim != null && !com.stonebreak.blocks.BlockMeta.isValidAnim(anim)) {
+            throw new IllegalArgumentException("not an animation state: " + anim);
         }
-        // A meta that emptied still has to replace the old one wherever this string is applied.
-        setRawBlockStateAt(x, y, z, next);
-        BlockMetaListener l = blockMetaListener;
-        if (l != null) {
-            l.onBlockMetaChanged(x, y, z);
+        try (Scratch s = Scratch.open()) {
+            WorldHost.check(WorldAbi.sbg_world_anim_set(world, x, y, z, s.of(anim)));
         }
     }
-
-    /** STATE layer marker for a state that is all payload (no mesh variant). */
-    public static final String PAYLOAD_ONLY = "#payload";
 
     // ===== water (WATER layer) ==================================================================================
 
@@ -1489,15 +1343,7 @@ public class World {
      * 8 falling, RIVER + octant), or -1 when the cell is not loaded water. A water plant's cell is a source.
      */
     public int getWaterValueAt(long x, long y, long z) {
-        int id = getBlockIdAt(x, y, z);
-        if (id == BlockType.SEAWEED.getId() || id == BlockType.KELP.getId()) {
-            return ChunkWaterLayer.SOURCE;
-        }
-        if (id != BlockType.WATER.getId()) {
-            return -1;
-        }
-        int raw = voxels.getLayer(VoxelLayers.WATER, x, y, z);
-        return raw < 0 ? -1 : VoxelLayers.waterToGame(raw);
+        return cleanedUp ? -1 : WorldAbi.sbg_world_water(world, x, y, z);
     }
 
     /**
@@ -1505,15 +1351,7 @@ public class World {
      * physics (flow forces read the neighbours). The block itself is not changed.
      */
     public boolean setWaterValueAt(long x, long y, long z, int value) {
-        if (cleanedUp || !WorldConfiguration.inBounds(y)) {
-            return false;
-        }
-        int prev = voxels.setLayer(VoxelLayers.WATER, x, y, z, VoxelLayers.waterToRaw(value));
-        if (prev == CubeWorld.MISSING) {
-            return false;
-        }
-        invalidatePhysicsWater(x, y, z);
-        return true;
+        return !cleanedUp && WorldHost.check(WorldAbi.sbg_world_water_set(world, x, y, z, value)) != 0;
     }
 
     /** Water level 0..8 (river = source) or -1 when not loaded water. */
@@ -1631,13 +1469,55 @@ public class World {
 
     // ===== systems ==============================================================================================
 
-    public WaterSim getWaterSim() {
-        return waterSim;
+    /** What waits for its turn or grows in one of the native systems ({@code SBG_SYSTEM_*}): cells of water, leaves about to fall, plants. */
+    public int waiting(int system) {
+        return WorldHost.check(WorldAbi.sbg_world_waiting(world, system));
     }
 
-    public LeafDecaySystem getLeafDecay() {
-        return leafDecay;
+    /** The ticks a plant at a cell still needs ({@code SBG_SYSTEM_*}), or -1 when none grows there. */
+    public int remainingTicks(int system, long x, long y, long z) {
+        return WorldAbi.sbg_world_remaining(world, system, x, y, z); // -1 is no error here
     }
+
+    /** Runs whole ticks of one native system ({@code SBG_SYSTEM_*}) alone: for tests. */
+    public void advance(int system, int ticks) {
+        WorldHost.check(WorldAbi.sbg_world_advance(world, system, ticks));
+    }
+
+    /** A cube goes and comes back with what was written down of it, as if the stream had said so: for tests and tools. */
+    public void reloadCube(long cx, long cy, long cz) {
+        WorldHost.check(WorldAbi.sbg_world_reload(world, cx, cy, cz));
+    }
+
+    /** Picks a ripe blueberry bush, which goes back to Mature and bears again; false when there is none. The berries are the caller's to make. */
+    public boolean pickBush(long x, long y, long z) {
+        return !cleanedUp && WorldHost.check(WorldAbi.sbg_world_pick_bush(world, x, y, z)) != 0;
+    }
+
+    /** Tills a cell of soil under open air; false when a hoe cannot. */
+    public boolean till(long x, long y, long z) {
+        return !cleanedUp && WorldHost.check(WorldAbi.sbg_world_till(world, x, y, z)) != 0;
+    }
+
+    /**
+     * Torches about a cell that no longer holds them fall off. {@code gone}: it holds nothing although its block is solid (a door that swung open).
+     *
+     * @return where they were
+     */
+    public List<org.joml.Vector3i> dropTorches(long x, long y, long z, boolean gone) {
+        try (Scratch s = Scratch.open()) {
+            MemorySegment out = s.bytes(15 * 8);
+            int n = WorldHost.check(WorldAbi.sbg_world_drop_torches(world, x, y, z, gone ? 1 : 0, out));
+            List<org.joml.Vector3i> fell = new ArrayList<>(n);
+            for (int k = 0; k < n; k++) {
+                fell.add(new org.joml.Vector3i(i(out.getAtIndex(ValueLayout.JAVA_LONG, k * 3L)), i(out.getAtIndex(ValueLayout.JAVA_LONG, k * 3L + 1)),
+                    i(out.getAtIndex(ValueLayout.JAVA_LONG, k * 3L + 2))));
+            }
+            return fell;
+        }
+    }
+
+    
 
     public void setEntitySpawner(com.stonebreak.mobs.entities.EntitySpawner entitySpawner) {
         this.entitySpawner = entitySpawner;
@@ -1768,31 +1648,11 @@ public class World {
     }
 
     public com.stonebreak.blocks.furnace.FurnaceStateRegistry getFurnaceRegistry() {
-        return furnaceRegistry;
+        return containers.furnaces();
     }
 
     public com.stonebreak.blocks.anim.AnimatedBlockRegistry getAnimatedBlockRegistry() {
         return animatedBlockRegistry;
-    }
-
-    /** Blueberry bush stages and harvesting (authoritative worlds drive it). */
-    public com.stonebreak.world.growth.BlueberryBushGrowthSystem getBlueberryBushGrowth() {
-        return blueberryBushGrowth;
-    }
-
-    /** Kelp growing towards the surface (authoritative worlds drive it). */
-    public com.stonebreak.world.growth.KelpGrowthSystem getKelpGrowth() {
-        return kelpGrowth;
-    }
-
-    /** Wheat growing to ripe (authoritative worlds drive it). */
-    public com.stonebreak.world.growth.WheatGrowthSystem getWheatGrowth() {
-        return wheatGrowth;
-    }
-
-    /** Which tilled dirt is watered (authoritative worlds drive it). */
-    public com.stonebreak.world.growth.SoilHydration getSoilHydration() {
-        return soilHydration;
     }
 
     /** The recent one-off sounds this world's mobs can hear (#321); never null. */
@@ -1841,7 +1701,7 @@ public class World {
      * on authoritative worlds — a client draws a fire from its block and state string alone.
      */
     public com.stonebreak.blocks.campfire.CampfireRegistry getCampfireRegistry() {
-        return campfireRegistry;
+        return containers.fires();
     }
 
     /** This world's goblin camps (server-side); never null. */
@@ -1851,12 +1711,12 @@ public class World {
 
     /** This world's chests, PER-WORLD like {@link #getFurnaceRegistry()}. */
     public com.stonebreak.blocks.container.ChestRegistry getChestRegistry() {
-        return chestRegistry;
+        return containers.chests();
     }
 
     /** This world's meat racks, PER-WORLD like {@link #getChestRegistry()}. */
     public com.stonebreak.blocks.meatrack.MeatRackRegistry getMeatRackRegistry() {
-        return meatRackRegistry;
+        return containers.racks();
     }
 
     /** Light sources in this world's unloaded cubes, still lighting their LOD terrain. */
@@ -1920,6 +1780,20 @@ public class World {
         if (cleanedUp) {
             return;
         }
+        if (!becomeOwner()) {
+            // Freeing it under a running tick would take the game down with it. What is lost is this world's memory.
+            LOGGER.error("The world is still ticking after {} s: it is left as it is", PATIENCE_SECONDS);
+            cleanedUp = true;
+            return;
+        }
+        try {
+            close();
+        } finally {
+            owner.unlock();
+        }
+    }
+
+    private void close() {
         cleanedUp = true;
         synchronized (pathfindingLock) {
             if (pathfinding != null) {
@@ -1928,6 +1802,7 @@ public class World {
             }
         }
         synchronized (this) {
+            WorldAbi.sbg_world_set_physics(world, MemorySegment.NULL);
             if (physics != null) {
                 physics.close();
                 physics = null;
@@ -1937,13 +1812,12 @@ public class World {
         try {
             if (stream != null) {
                 if (store != null) {
-                    // No save hooks here: their owners (entity manager) may already be torn down, and an
-                    // empty snapshot would overwrite the saved entities. SaveService.close() runs them first.
-                    for (Cube cube : new ArrayList<>(cubes.values())) {
-                        furnaceRegistry.flushToWorld(cube);
-                        chestRegistry.flushToWorld(cube);
-                        meatRackRegistry.flushToWorld(cube);
-                        writeBlob(cube);
+                    // Only what was given to the cubes already: the owners of the rest (the entity manager) may be torn down, and an empty
+                    // snapshot would overwrite the saved entities. SaveService.close() asks them first.
+                    try {
+                        WorldHost.check(WorldAbi.sbg_world_flush(world, 1));
+                    } catch (RuntimeException e) {
+                        LOGGER.error("The last changes of the cubes could not be written down", e); // the stream and the store still close
                     }
                 }
                 // Table before the records that reference it; stream close = save everything + store flush.
@@ -1966,6 +1840,8 @@ public class World {
         }
         cubes.clear();
         readyColumns.clear();
+        containers.close();
+        WorldAbi.sbg_world_close(world);
         voxels.close();
         // Last: the native generator. Its own gate refuses new queries and waits for the ones in flight (the
         // weather relief thread, debug and spawn queries) before freeing it, so no thread can run on a destroyed generator. Taken under the build lock so a

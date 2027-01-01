@@ -2,12 +2,11 @@ package com.stonebreak.rendering.models.entities;
 
 import com.openmason.engine.entity.model.EntityAsset;
 import com.openmason.engine.entity.model.EntityGeometry;
-import com.openmason.engine.entity.model.EntityPart;
-import com.openmason.engine.format.oma.ParsedAnimClip;
 import com.openmason.engine.rendering.RenderOrigin;
 import com.openmason.engine.rendering.model.draw.ClipLayers;
 import com.openmason.engine.rendering.model.draw.ModelPoseSolver;
 import com.openmason.engine.rig.JointPalette;
+import com.openmason.engine.rig.RigClip;
 import com.stonebreak.mobs.sbe.AnimState;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -30,16 +29,10 @@ import java.util.List;
  *   partMatrix  = base · W_pose(part) · W_rest(part)⁻¹
  *   socketWorld = partMatrix(host joint) · T(localPos) · R_xyz(localRotDeg) · S(localScale)
  * </pre>
- * Renderers pose once with {@link #pose} and skin on the GPU from the {@link JointPalette}; the
- * per-part callbacks ({@link #forEachPartMatrix}) and sockets read the same palette.
+ * Renderers pose once with {@link #pose} and skin on the GPU from the {@link JointPalette}; sockets read the
+ * same palette.
  */
 public final class SbePoseSolver {
-
-    /** Receives the computed world matrix for one part (the matrix is reused after the call). */
-    @FunctionalInterface
-    public interface PartConsumer {
-        void accept(Matrix4f partMatrix, EntityPart part);
-    }
 
     /**
      * Code-driven rotation for named parts (or bones), layered on top of whatever the clip (or rest
@@ -51,9 +44,6 @@ public final class SbePoseSolver {
         /** Euler degrees added to {@code partName}'s rotation, or null to leave it alone. */
         Vector3f extraRotationDeg(String partName);
     }
-
-    /** Per-thread scratch palette, borrowed and returned so nested calls never share one. */
-    private static final ThreadLocal<JointPalette> SCRATCH = new ThreadLocal<>();
 
     private SbePoseSolver() {
         throw new UnsupportedOperationException("Utility class");
@@ -71,7 +61,7 @@ public final class SbePoseSolver {
      * lighting noise from a few thousand blocks out. Rebasing here is what
      * bounds that error.
      *
-     * <p>Every matrix downstream of this one ({@link #forEachPartMatrix},
+     * <p>Every matrix downstream of this one ({@link #pose},
      * {@link #socketWorldMatrix}) is therefore in render space too; anything
      * that needs the world position back wants {@link RenderOrigin#toWorld}.
      */
@@ -96,12 +86,12 @@ public final class SbePoseSolver {
      */
     public static ClipLayers clipLayers(EntityAsset asset, AnimState anim) {
         if (asset == null || anim == null) return ClipLayers.REST;
-        ParsedAnimClip baseClip = asset.clipFor(anim.baseState());
+        RigClip baseClip = asset.clipFor(anim.baseState());
         List<ClipLayers.Overlay> overlays = List.of();
         if (anim.hasOverlays()) {
             overlays = new ArrayList<>(anim.overlays().size());
             for (AnimState.Overlay overlay : anim.overlays()) {
-                ParsedAnimClip clip = asset.clipFor(overlay.stateName());
+                RigClip clip = asset.clipFor(overlay.stateName());
                 if (clip == null || overlay.weight() <= 0f) continue;
                 overlays.add(new ClipLayers.Overlay(clip, overlay.time(), overlay.weight()));
             }
@@ -120,42 +110,6 @@ public final class SbePoseSolver {
                                     JointPalette out) {
         return ModelPoseSolver.pose(geometry, clipLayers(asset, anim), base, headYawDeg, headPitchDeg,
                 engineOverrides(overrides), out);
-    }
-
-    /**
-     * Walks the geometry's parts in order, handing each part's world (skin) matrix to
-     * {@code consumer}. {@code headYawDeg}/{@code headPitchDeg} rotate the head and its descendants
-     * about its neck pivot.
-     */
-    public static void forEachPartMatrix(EntityGeometry geometry, EntityAsset asset,
-                                         AnimState anim, Matrix4f base,
-                                         float headYawDeg, float headPitchDeg,
-                                         PartConsumer consumer) {
-        forEachPartMatrix(geometry, asset, anim, base, headYawDeg, headPitchDeg, null, consumer);
-    }
-
-    /** {@link #forEachPartMatrix} with code-driven part rotations (null for none). */
-    public static void forEachPartMatrix(EntityGeometry geometry, EntityAsset asset,
-                                         AnimState anim, Matrix4f base,
-                                         float headYawDeg, float headPitchDeg,
-                                         PartOverrides overrides, PartConsumer consumer) {
-        JointPalette palette = borrow();
-        try {
-            pose(geometry, asset, anim, base, headYawDeg, headPitchDeg, overrides, palette);
-            forEachPartMatrix(geometry, palette, consumer);
-        } finally {
-            giveBack(palette);
-        }
-    }
-
-    /** Hands each part its skin matrix from an already-posed {@code palette}. */
-    public static void forEachPartMatrix(EntityGeometry geometry, JointPalette palette, PartConsumer consumer) {
-        Matrix4f partMatrix = new Matrix4f();
-        List<EntityPart> parts = geometry.parts();
-        int n = Math.min(parts.size(), palette.count());
-        for (int i = 0; i < n; i++) {
-            consumer.accept(palette.skinMatrix(i, partMatrix), parts.get(i));
-        }
     }
 
     /**
@@ -178,16 +132,5 @@ public final class SbePoseSolver {
 
     private static ModelPoseSolver.PartOverrides engineOverrides(PartOverrides overrides) {
         return overrides == null ? null : overrides::extraRotationDeg;
-    }
-
-    private static JointPalette borrow() {
-        JointPalette palette = SCRATCH.get();
-        if (palette == null) return new JointPalette();
-        SCRATCH.set(null);
-        return palette;
-    }
-
-    private static void giveBack(JointPalette palette) {
-        SCRATCH.set(palette);
     }
 }

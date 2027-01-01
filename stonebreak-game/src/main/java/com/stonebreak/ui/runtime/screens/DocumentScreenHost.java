@@ -1,15 +1,16 @@
 package com.stonebreak.ui.runtime.screens;
 
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.openmason.engine.ui.masonry.MasonryUI;
 import com.openmason.engine.ui.rendering.MasonryBackend;
 import com.openmason.engine.ui.runtime.input.UiInputGate;
-import com.openmason.engine.ui.runtime.paint.UiDocumentView;
+import com.openmason.engine.ui.runtime.UiDocumentView;
 import com.openmason.engine.ui.script.UiScriptServices;
 import com.stonebreak.core.Game;
 import com.stonebreak.input.MouseCaptureManager;
 import com.stonebreak.network.MultiplayerSession;
 import com.stonebreak.ui.chat.ChatSystem;
+import com.stonebreak.ui.runtime.GameUiDiagnostics;
 import com.stonebreak.ui.runtime.GameUiDocuments;
 import com.stonebreak.ui.runtime.GameUiInput;
 import com.stonebreak.ui.runtime.GameUiScriptServices;
@@ -348,6 +349,7 @@ public final class DocumentScreenHost {
                 requestClose(s);
             }
         }
+        GameUiDiagnostics.poll();
     }
 
     /** Draws the open screens bottom to top, in the same order input is routed (reversed). */

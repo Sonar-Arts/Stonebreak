@@ -3,33 +3,29 @@ package com.stonebreak.ui.runtime.providers;
 import com.openmason.engine.platform.window.DisplayBackend;
 import com.openmason.engine.platform.window.Window;
 import com.openmason.engine.platform.window.WindowSpec;
-import com.openmason.engine.format.omui.OmuiArchive;
-import com.openmason.engine.format.omui.UiDocument;
-import com.openmason.engine.format.omui.UiManifest;
-import com.openmason.engine.format.omui.UiNode;
-import com.openmason.engine.format.omui.UiValue;
-import com.openmason.engine.ui.rendering.GlStateSnapshot;
-import com.openmason.engine.ui.rendering.RasterMasonryBackend;
-import com.openmason.engine.ui.runtime.UiDocumentInstance;
+import com.openmason.engine.ui.data.UiValue;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
-import com.openmason.engine.ui.runtime.UiRuntimeContext;
 import com.openmason.engine.ui.paint.Canvas;
 import com.openmason.engine.ui.paint.Typeface;
+import com.stonebreak.rendering.UI.backend.skija.CallerGlState;
+import com.stonebreak.rendering.UI.backend.skija.PreviewFrame;
+import com.stonebreak.ui.fidelity.DocumentParts;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.lwjgl.opengl.GL;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.lwjgl.opengl.GL33C.*;
 
@@ -74,13 +70,10 @@ class ItemProvidersGlTest {
         }
     }
 
-    private static UiElement element(String type, Map<String, UiValue> props) {
-        UiNode node = new UiNode("el", null, type, 1, List.of(), props, Map.of(), null, List.of(), null,
-            List.of(), Map.of());
-        UiManifest m = UiManifest.create("stonebreak:ui/test_gl_icons", UiManifest.DocumentKind.SCREEN, "Icons");
-        OmuiArchive doc = OmuiArchive.of(m, new UiDocument(UiNode.of("root", "Box", List.of(node)), List.of(),
-            null, null, Map.of()));
-        return UiDocumentInstance.instantiate(doc, UiRuntimeContext.basic()).find("el");
+    private static UiElement element(String type, Map<String, UiValue> props) throws IOException {
+        UiValue.Obj el = DocumentParts.node("el", type, props, Map.of(), List.of());
+        return DocumentParts.instance(DocumentParts.document("stonebreak:ui/test_gl_icons",
+            DocumentParts.node("root", "Box", Map.of(), Map.of(), List.of(el)))).find("el");
     }
 
     /** Odd caller state the providers must give back untouched. */
@@ -102,30 +95,24 @@ class ItemProvidersGlTest {
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
     }
 
-    private static float[] clearColor() {
-        float[] c = new float[4];
-        glGetFloatv(GL_COLOR_CLEAR_VALUE, c);
-        return c;
+    /** Paints with {@code draw} into a 64 x 64 frame on the graphics card; the picture as {@code 0xAARRGGBB}. */
+    private static int[] paint(Consumer<Canvas> draw) {
+        int[] rgba = PreviewFrame.paint(64, 64, typeface, (ui, canvas) -> {
+            canvas.clear(BG);
+            draw.accept(canvas);
+        });
+        for (int i = 0; i < rgba.length; i++) {
+            rgba[i] = rgba[i] >>> 8 | rgba[i] << 24;
+        }
+        return rgba;
     }
 
-    /** Paints {@code el} through {@code provider.draw} on a CPU raster frame (GL readback path). */
-    private static RasterMasonryBackend paint(UiPaintDraw draw) {
-        RasterMasonryBackend raster = new RasterMasonryBackend(64, 64, typeface, false);
-        raster.beginFrame(64, 64, 1f);
-        Canvas canvas = raster.getCanvas();
-        canvas.clear(BG);
-        draw.paint(canvas);
-        raster.endFrame();
-        return raster;
-    }
-
-    @FunctionalInterface
-    private interface UiPaintDraw {
-        void paint(Canvas canvas);
+    private static int at(int[] picture, int x, int y) {
+        return picture[y * 64 + x];
     }
 
     @Test
-    void blockIconsRenderOncePerSizeAndPaintUprightInTheElement() {
+    void blockIconsRenderOncePerSizeAndPaintUprightInTheElement() throws IOException {
         List<String> painted = new ArrayList<>();
         // fills the bottom half of the viewport red, the top half green: catches a y flip
         ItemIconAtlas atlas = new ItemIconAtlas((type, size) -> {
@@ -147,24 +134,18 @@ class ItemProvidersGlTest {
         UiRect rect = new UiRect(8, 8, 32, 32);
         try {
             dirtyCallerState();
-            GlStateSnapshot before = GlStateSnapshot.capture();
-            float[] clearBefore = clearColor();
+            String before = CallerGlState.read();
             provider.prepare(icon, rect, 1f);
             provider.prepare(icon, rect, 1f);
             assertEquals(List.of("DIRT@32"), painted, "rendered once, then cached");
-            assertTrue(before.sameAs(GlStateSnapshot.capture()), before.firstDifference(GlStateSnapshot.capture()));
-            assertEquals(java.util.Arrays.toString(clearBefore), java.util.Arrays.toString(clearColor()));
+            assertEquals(before, CallerGlState.read());
             assertEquals(GL_NO_ERROR, glGetError());
 
-            RasterMasonryBackend raster = paint(canvas -> provider.draw(canvas, icon, rect, 1f));
-            try {
-                assertEquals(GREEN, raster.colorAt(20, 10), "viewport top is the image top");
-                assertEquals(RED, raster.colorAt(20, 37));
-                assertEquals(BG, raster.colorAt(4, 4), "nothing outside the element");
-                assertEquals(BG, raster.colorAt(44, 20));
-            } finally {
-                raster.dispose();
-            }
+            int[] picture = paint(canvas -> provider.draw(canvas, icon, rect, 1f));
+            assertEquals(GREEN, at(picture, 20, 10), "viewport top is the image top");
+            assertEquals(RED, at(picture, 20, 37));
+            assertEquals(BG, at(picture, 4, 4), "nothing outside the element");
+            assertEquals(BG, at(picture, 44, 20));
 
             provider.prepare(icon, new UiRect(0, 0, 48, 48), 1f);
             assertEquals(List.of("DIRT@32", "DIRT@48"), painted, "a new size renders, never resamples");
@@ -176,7 +157,7 @@ class ItemProvidersGlTest {
     }
 
     @Test
-    void emptyAndUnknownSlotsNeverTouchGl() {
+    void emptyAndUnknownSlotsNeverTouchGl() throws IOException {
         ItemIconAtlas atlas = new ItemIconAtlas((type, size) -> {
             throw new AssertionError("nothing to render");
         });
@@ -189,7 +170,7 @@ class ItemProvidersGlTest {
     }
 
     @Test
-    void previewsRenderEveryFrameAndAreEvictedWhenNoLongerPrepared() {
+    void previewsRenderEveryFrameAndAreEvictedWhenNoLongerPrepared() throws IOException {
         AtomicLong now = new AtomicLong(1_000L);
         int[] frames = {0};
         GlPreviewProvider preview = new GlPreviewProvider(now::get) {
@@ -205,21 +186,17 @@ class ItemProvidersGlTest {
         UiRect rect = new UiRect(16, 16, 24, 24);
         try {
             dirtyCallerState();
-            GlStateSnapshot before = GlStateSnapshot.capture();
+            String before = CallerGlState.read();
             preview.prepare(a, rect, 1f);
             preview.prepare(a, rect, 1f);
             assertEquals(2, frames[0], "live content renders every frame");
-            assertTrue(before.sameAs(GlStateSnapshot.capture()), before.firstDifference(GlStateSnapshot.capture()));
+            assertEquals(before, CallerGlState.read());
             assertEquals(GL_NO_ERROR, glGetError());
 
-            RasterMasonryBackend raster = paint(canvas -> preview.draw(canvas, a, rect, 1f));
-            try {
-                assertEquals(GREEN, raster.colorAt(20, 20));
-                assertEquals(GREEN, raster.colorAt(39, 39));
-                assertEquals(BG, raster.colorAt(41, 20));
-            } finally {
-                raster.dispose();
-            }
+            int[] picture = paint(canvas -> preview.draw(canvas, a, rect, 1f));
+            assertEquals(GREEN, at(picture, 20, 20));
+            assertEquals(GREEN, at(picture, 39, 39));
+            assertEquals(BG, at(picture, 41, 20));
 
             assertEquals(1, preview.liveTargets());
             now.addAndGet(GlPreviewProvider.EVICT_AFTER_NANOS + 1);

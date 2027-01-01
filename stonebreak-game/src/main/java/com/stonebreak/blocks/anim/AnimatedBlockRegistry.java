@@ -2,13 +2,8 @@ package com.stonebreak.blocks.anim;
 
 import com.stonebreak.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.blocks.registry.BlockRegistry;
 import com.stonebreak.world.chunk.Cube;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
-import java.util.Collections;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
@@ -30,44 +25,13 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class AnimatedBlockRegistry {
 
-    private static final Logger logger = LoggerFactory.getLogger(AnimatedBlockRegistry.class);
-
-    /** BlockTypes whose SBO embeds at least one animation clip. Computed once
-     *  from the SBO manifests in {@link BlockRegistry} — no renderer needed. */
-    private static volatile Set<BlockType> animatedTypes;
-
-    static {
-        com.stonebreak.assets.AssetCaches.onReload(com.stonebreak.assets.AssetCaches.From.SBO, () -> animatedTypes = null);
-    }
-
     private final Set<BlockPos> positions = ConcurrentHashMap.newKeySet();
     /** Bumped on every change that can move a model box (physics resyncs on it). */
     private volatile int version;
 
     /** True when this block type's SBO declares per-state animation clips. */
     public static boolean isAnimatedType(BlockType type) {
-        if (type == null) return false;
-        Set<BlockType> types = animatedTypes;
-        if (types == null) {
-            types = computeAnimatedTypes();
-            animatedTypes = types;
-        }
-        return types.contains(type);
-    }
-
-    private static synchronized Set<BlockType> computeAnimatedTypes() {
-        if (animatedTypes != null) return animatedTypes;
-        Set<BlockType> types = new HashSet<>();
-        for (BlockRegistry.BlockEntry entry : BlockRegistry.getInstance().all()) {
-            if (entry.sboData() != null && entry.sboData().hasAnimations()) {
-                BlockType type = BlockType.getByObjectId(entry.objectId());
-                if (type != null) {
-                    types.add(type);
-                }
-            }
-        }
-        logger.info("Animated block types: {}", types);
-        return Collections.unmodifiableSet(types);
+        return type != null && type.hasClips();
     }
 
     /** Changes whenever a tracked block appears, leaves or changes state. */

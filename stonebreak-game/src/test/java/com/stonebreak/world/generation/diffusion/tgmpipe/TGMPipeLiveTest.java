@@ -1,12 +1,14 @@
 package com.stonebreak.world.generation.diffusion.tgmpipe;
 
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import com.stonebreak.abi.TerrainModelAbi;
+import com.stonebreak.world.generation.ClimateLayout;
+import com.stonebreak.world.generation.HeightCurveVersion;
 import com.stonebreak.world.generation.NativeCubeGenerator.TerrainScalePreset;
 import com.stonebreak.world.generation.diffusion.DiffusionTileCache;
 import com.stonebreak.world.generation.diffusion.TGMPipeException;
-import com.stonebreak.world.generation.diffusion.TerrainScale;
-import com.stonebreak.world.generation.diffusion.TerrainTile;
 import com.stonebreak.world.generation.diffusion.TileRequestCancelledException;
+import com.stonebreak.world.generation.diffusion.heightmap.HeightMapGenerator;
 import com.stonebreak.world.operations.WorldConfiguration;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -57,6 +59,24 @@ class TGMPipeLiveTest {
         if (service != null) service.shutdown();
     }
 
+    private static DiffusionTileCache tiles(long seed, int lod, TerrainScalePreset scale) {
+        return new DiffusionTileCache(seed, lod, TGMPipe.PRIORITY_PREVIEW, scale, ClimateLayout.DEFAULT);
+    }
+
+    private static String namespace(TerrainScalePreset scale) {
+        return service.cacheNamespace(scale, ClimateLayout.DEFAULT, HeightCurveVersion.CURRENT);
+    }
+
+    /** The land's heights of the tile at the origin, row after row along x. */
+    private static int[] heights(DiffusionTileCache tiles) throws Exception {
+        CompletableFuture.supplyAsync(() -> tiles.getTile(0, 0)).get(4, TimeUnit.MINUTES);
+        int n = TerrainModelAbi.SBG_TILE_SIZE;
+        HeightMapGenerator heights = new HeightMapGenerator(tiles);
+        int[] out = new int[n * n];
+        for (int i = 0; i < out.length; i++) out[i] = heights.generateHeight(i / n, i % n);
+        return out;
+    }
+
     private static long freshSeed() {
         return ThreadLocalRandom.current().nextLong(); // never in the disk cache
     }
@@ -66,22 +86,16 @@ class TGMPipeLiveTest {
     void oneServiceServesAnySeed() throws Exception {
         long a = freshSeed();
         long b = freshSeed();
-        try (var first = new DiffusionTileCache(a, OVERVIEW_LOD, TGMPipe.PRIORITY_PREVIEW);
-             var second = new DiffusionTileCache(b, OVERVIEW_LOD, TGMPipe.PRIORITY_PREVIEW)) {
-            TerrainTile ta = first.getTileAsync(0, 0).get(3, TimeUnit.MINUTES);
-            TerrainTile tb = second.getTileAsync(0, 0).get(3, TimeUnit.MINUTES);
-            int n = TerrainScale.TILE_SIZE_BLOCKS;
-            assertEquals(n, ta.width());
-            assertEquals(n, ta.height());
-            for (short h : ta.blockHeights()) {
-                assertTrue(h >= WorldConfiguration.MIN_Y && h < WorldConfiguration.MAX_Y, "height " + h);   // cubic world: below 0 is real (sea floor)
-            }
-            assertFalse(Arrays.equals(ta.blockHeights(), tb.blockHeights()), "two seeds, two worlds");
+        try (var first = tiles(a, OVERVIEW_LOD, TerrainScalePreset.ONE_TO_FOUR);
+             var second = tiles(b, OVERVIEW_LOD, TerrainScalePreset.ONE_TO_FOUR)) {
+            int[] ta = heights(first), tb = heights(second);
+            for (int h : ta) assertTrue(h > 0 && h < WorldConfiguration.MAX_Y, "height " + h);
+            assertFalse(Arrays.equals(ta, tb), "two seeds, two worlds");
         }
-        String status = service.status().get(10, TimeUnit.SECONDS);
-        assertTrue(status.contains(TGMPipe.MODEL_NAME), status);
+        String status = NativeModel.GAME.status();
+        assertTrue(status.contains("\"backend\":\"native\""), status);
         // The far terrain's kept grids are keyed on it: without it every world's LOD cache is thrown away.
-        String namespace = TGMPipe.getInstance().cacheNamespace();
+        String namespace = namespace(TerrainScalePreset.ONE_TO_FOUR);
         assertTrue(namespace != null && namespace.matches("[0-9a-f]{16}"), "cache namespace: " + namespace);
     }
 
@@ -89,23 +103,14 @@ class TGMPipeLiveTest {
     @Order(1)
     void oneServiceBuildsBothScalesIntoSeparateCaches() throws Exception {
         long seed = freshSeed();
-        try (var quarter = new DiffusionTileCache(seed, 1, TGMPipe.PRIORITY_WORLD, TerrainScalePreset.ONE_TO_FOUR);
-             var half = new DiffusionTileCache(seed, 1, TGMPipe.PRIORITY_WORLD, TerrainScalePreset.ONE_TO_TWO)) {
-            TerrainTile q = quarter.getTileAsync(0, 0).get(4, TimeUnit.MINUTES);
-            TerrainTile h = half.getTileAsync(0, 0).get(4, TimeUnit.MINUTES);
-            assertEquals(TerrainScale.TILE_SIZE_BLOCKS, q.width());
-            assertEquals(TerrainScale.TILE_SIZE_BLOCKS, h.width());
-            assertNotEquals(null, service.cacheNamespace(TerrainScalePreset.ONE_TO_TWO));
-            assertNotEquals(service.cacheNamespace(TerrainScalePreset.ONE_TO_FOUR),
-                    service.cacheNamespace(TerrainScalePreset.ONE_TO_TWO), "each scale caches apart");
+        try (var quarter = tiles(seed, 1, TerrainScalePreset.ONE_TO_FOUR);
+             var half = tiles(seed, 1, TerrainScalePreset.ONE_TO_TWO)) {
+            int[] q = heights(quarter), h = heights(half);
+            assertNotEquals(null, namespace(TerrainScalePreset.ONE_TO_TWO));
+            assertNotEquals(namespace(TerrainScalePreset.ONE_TO_FOUR),
+                    namespace(TerrainScalePreset.ONE_TO_TWO), "each scale caches apart");
             // The 1:2 tile is the 1:4 tile's top-left quarter at twice the resolution: different blocks.
-            boolean differs = false;
-            for (int x = 0; x < 64 && !differs; x++) {
-                for (int z = 0; z < 64 && !differs; z++) {
-                    differs = q.heightAt(x, z) != h.heightAt(x, z);
-                }
-            }
-            assertTrue(differs, "a 1:2 tile must not be the 1:4 tile");
+            assertFalse(Arrays.equals(q, h), "a 1:2 tile must not be the 1:4 tile");
         }
     }
 
@@ -115,28 +120,22 @@ class TGMPipeLiveTest {
         // 1:1 (15 m blocks): the handshake's fractional downscale (0.5) reaches the service, which draws two blocks
         // per model pixel (SR-15 when the model folder has sr15.pt, else its bilinear stand-in).
         long seed = freshSeed();
-        try (var one = new DiffusionTileCache(seed, 1, TGMPipe.PRIORITY_WORLD, TerrainScalePreset.ONE_TO_ONE)) {
-            TerrainTile t = one.getTileAsync(0, 0).get(4, TimeUnit.MINUTES);
-            assertEquals(TerrainScale.TILE_SIZE_BLOCKS, t.width());
-            assertNotEquals(null, service.cacheNamespace(TerrainScalePreset.ONE_TO_ONE));
-            assertNotEquals(service.cacheNamespace(TerrainScalePreset.ONE_TO_TWO),
-                    service.cacheNamespace(TerrainScalePreset.ONE_TO_ONE), "each scale caches apart");
-            int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
-            for (int x = 0; x < t.width(); x++) {
-                for (int z = 0; z < t.width(); z++) {
-                    lo = Math.min(lo, t.heightAt(x, z));
-                    hi = Math.max(hi, t.heightAt(x, z));
-                }
-            }
-            assertTrue(lo >= WorldConfiguration.MIN_Y && hi < WorldConfiguration.MAX_Y && hi > lo, lo + ".." + hi);
+        try (var one = tiles(seed, 1, TerrainScalePreset.ONE_TO_ONE)) {
+            int[] t = heights(one);
+            assertNotEquals(null, namespace(TerrainScalePreset.ONE_TO_ONE));
+            assertNotEquals(namespace(TerrainScalePreset.ONE_TO_TWO),
+                    namespace(TerrainScalePreset.ONE_TO_ONE), "each scale caches apart");
+            int lo = Arrays.stream(t).min().orElseThrow(), hi = Arrays.stream(t).max().orElseThrow();
+            assertTrue(lo > 0 && hi < WorldConfiguration.MAX_Y && hi > lo, lo + ".." + hi);
         }
     }
 
     @Test
     @Order(2)
-    void aClosedCacheWithdrawsItsTiles() {
-        var cache = new DiffusionTileCache(freshSeed(), 1, TGMPipe.PRIORITY_PREVIEW);
-        CompletableFuture<TerrainTile> pending = cache.getTileAsync(0, 0);
+    void aClosedCacheWithdrawsItsTiles() throws Exception {
+        var cache = tiles(freshSeed(), 1, TerrainScalePreset.ONE_TO_FOUR);
+        CompletableFuture<?> pending = CompletableFuture.supplyAsync(() -> cache.getTile(0, 0));
+        Thread.sleep(200);   // it waits by now
         cache.close();
         ExecutionException e = assertThrows(ExecutionException.class, () -> pending.get(10, TimeUnit.SECONDS));
         assertInstanceOf(TileRequestCancelledException.class, e.getCause());
@@ -146,7 +145,7 @@ class TGMPipeLiveTest {
     @Order(4)
     void aStoppedPipelineFailsFast() throws Exception {
         service.shutdown();
-        var cache = new DiffusionTileCache(freshSeed(), OVERVIEW_LOD, TGMPipe.PRIORITY_WORLD);
+        var cache = tiles(freshSeed(), OVERVIEW_LOD, TerrainScalePreset.ONE_TO_FOUR);
         assertThrows(TGMPipeException.class, () -> cache.getTile(0, 0));
     }
 }

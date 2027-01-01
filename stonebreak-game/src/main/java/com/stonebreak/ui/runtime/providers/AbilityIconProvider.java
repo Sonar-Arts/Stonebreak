@@ -1,10 +1,10 @@
 package com.stonebreak.ui.runtime.providers;
 
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.openmason.engine.ui.masonry.MPainter;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
-import com.openmason.engine.ui.runtime.paint.UiPaintHost;
+import com.openmason.engine.ui.runtime.UiDrawProvider;
 import com.stonebreak.rpg.classes.AbilityIconCache;
 import com.openmason.engine.ui.paint.Canvas;
 import com.openmason.engine.ui.paint.Image;
@@ -14,7 +14,7 @@ import com.openmason.engine.ui.paint.Image;
  * loader; the cache is the retained bridge recorded in the ledger). Params: {@code path}, the icon's classpath
  * resource; nothing is drawn without one or when it does not load. Pure Skia (#301).
  */
-public final class AbilityIconProvider implements UiPaintHost.UiDrawProvider {
+public final class AbilityIconProvider implements UiDrawProvider {
 
     public static final String ID = "stonebreak:ability-icon";
     public static final int VERSION = 1;

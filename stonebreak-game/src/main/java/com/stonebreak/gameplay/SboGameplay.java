@@ -1,20 +1,18 @@
 package com.stonebreak.gameplay;
 
-import com.stonebreak.format.sbo.SBOFormat;
+import com.stonebreak.abi.ContentAbi;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.format.sbo.SBOParseResult;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 /**
- * Stonebreak's game data in an SBO (#383): the {@code "stonebreak:gameplay"} manifest extension
- * ({@link SboGameplayCodec}). Before SBO 1.11 these sections were top-level manifest fields
- * ({@code gameProperties}, {@code recipes}, {@code smeltingRecipes}, {@code fuel}, {@code drops},
- * {@code tool}, {@code weapon}); such files still read through the codec's legacy fields, keep their
- * layout on disk, and move to the extension the next time a Stonebreak tool saves them.
+ * Stonebreak's game data in an SBO (#383): the {@code "stonebreak:gameplay"} manifest extension, which files before SBO 1.11 have at the top of
+ * the manifest. libstonebreak reads it and decides what is valid ({@code gameplay.cpp}); these records are the copy Java works with
+ * ({@link SboGameplayCodec}), and check nothing themselves.
  *
  * <p>Every section is optional (null = absent). The rules that interpret the data live in the game:
  * {@code ToolMiningRules} (mining), {@code BlockDropTables} (drops), {@code WeaponRules},
@@ -49,39 +47,10 @@ public record SboGameplay(
         HeldData held
 ) {
 
-    /** Normalises {@code dictionaries}: never null, no blanks, no duplicates, order kept. */
-    public SboGameplay {
-        dictionaries = normaliseDictionaries(dictionaries);
-        connectTags = normaliseTags(connectTags);
-    }
-
     /** The legacy seven-part constructor: no dictionaries, no fuel table, no shape data. */
     public SboGameplay(GameProperties gameProperties, RecipeData recipes, SmeltingRecipeData smeltingRecipes,
                        FuelData fuel, DropData drops, ToolData tool, WeaponData weapon) {
         this(gameProperties, recipes, smeltingRecipes, fuel, drops, tool, weapon, List.of(), null, List.of(), null, null);
-    }
-
-    private static List<String> normaliseTags(List<String> tags) {
-        if (tags == null || tags.isEmpty()) return List.of();
-        var out = new java.util.LinkedHashSet<String>();
-        for (String tag : tags) {
-            if (tag == null) continue;
-            String t = tag.strip();
-            if (!t.isEmpty()) out.add(t);
-        }
-        return List.copyOf(out);
-    }
-
-    private static List<String> normaliseDictionaries(List<String> ids) {
-        if (ids == null || ids.isEmpty()) return List.of();
-        var out = new java.util.LinkedHashSet<String>();
-        for (String id : ids) {
-            if (id == null) continue;
-            String t = id.strip();
-            if (t.startsWith(DICTIONARY_PREFIX)) t = t.substring(DICTIONARY_PREFIX.length()).strip();
-            if (!t.isEmpty()) out.add(t);
-        }
-        return List.copyOf(out);
     }
 
     /**
@@ -92,119 +61,22 @@ public record SboGameplay(
 
     /** A dictionary id for people: {@code stonebreak:wooden_planks} (or {@code #...}) → {@code "Wooden Planks"}. */
     public static String dictionaryDisplayName(String dictionaryId) {
-        String id = dictionaryId == null ? "" : dictionaryId.strip();
-        if (id.startsWith(DICTIONARY_PREFIX)) id = id.substring(DICTIONARY_PREFIX.length());
-        String path = id.substring(id.indexOf(':') + 1);
-        StringBuilder sb = new StringBuilder();
-        for (String word : path.split("[_\\s]+")) {
-            if (word.isEmpty()) continue;
-            if (!sb.isEmpty()) sb.append(' ');
-            sb.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
+        try (Scratch s = Scratch.open()) {
+            return s.text((out, cap) -> ContentAbi.sbg_dictionary_name(s.of(dictionaryId), out, cap));
         }
-        return sb.toString();
     }
 
     /** No game data. */
     public static final SboGameplay NONE = new SboGameplay(null, null, null, null, null, null, null);
 
-    /** The game data of {@code manifest} (extension, else legacy fields); {@link #NONE} when it has none. */
-    public static SboGameplay of(SBOFormat.Document manifest) {
-        return manifest == null ? NONE : manifest.extension(SboGameplayCodec.INSTANCE).orElse(NONE);
-    }
-
-    /** {@code manifest} carrying this data in the extension (none at all = no extension). */
-    public SBOFormat.Document applyTo(SBOFormat.Document manifest) {
-        return manifest.withExtension(SboGameplayCodec.INSTANCE, isEmpty() ? null : this);
-    }
-
-    /** Sets this data on the parameters of a new SBO. */
-    public void applyTo(SBOFormat.ExportParameters params) {
-        params.setExtension(SboGameplayCodec.INSTANCE, isEmpty() ? null : this);
-    }
-
-    /** The game data an export is being given so far ({@link #NONE} when none). */
-    public static SboGameplay of(SBOFormat.ExportParameters params) {
-        return params.getExtension(SboGameplayCodec.INSTANCE).orElse(NONE);
-    }
-
-    public boolean isEmpty() {
-        return gameProperties == null && recipes == null && smeltingRecipes == null && fuel == null
-                && drops == null && tool == null && weapon == null && dictionaries.isEmpty() && fuelTable == null
-                && connectTags.isEmpty() && multipart == null && held == null;
-    }
-
-    public SboGameplay withGameProperties(GameProperties v) {
-        return new SboGameplay(v, recipes, smeltingRecipes, fuel, drops, tool, weapon, dictionaries,
-                fuelTable, connectTags, multipart, held);
-    }
-
-    public SboGameplay withRecipes(RecipeData v) {
-        return new SboGameplay(gameProperties, v, smeltingRecipes, fuel, drops, tool, weapon, dictionaries,
-                fuelTable, connectTags, multipart, held);
-    }
-
-    public SboGameplay withSmeltingRecipes(SmeltingRecipeData v) {
-        return new SboGameplay(gameProperties, recipes, v, fuel, drops, tool, weapon, dictionaries,
-                fuelTable, connectTags, multipart, held);
-    }
-
-    public SboGameplay withFuel(FuelData v) {
-        return new SboGameplay(gameProperties, recipes, smeltingRecipes, v, drops, tool, weapon, dictionaries,
-                fuelTable, connectTags, multipart, held);
-    }
-
-    public SboGameplay withDrops(DropData v) {
-        return new SboGameplay(gameProperties, recipes, smeltingRecipes, fuel, v, tool, weapon, dictionaries,
-                fuelTable, connectTags, multipart, held);
-    }
-
-    public SboGameplay withTool(ToolData v) {
-        return new SboGameplay(gameProperties, recipes, smeltingRecipes, fuel, drops, v, weapon, dictionaries,
-                fuelTable, connectTags, multipart, held);
-    }
-
-    public SboGameplay withWeapon(WeaponData v) {
-        return new SboGameplay(gameProperties, recipes, smeltingRecipes, fuel, drops, tool, v, dictionaries,
-                fuelTable, connectTags, multipart, held);
-    }
-
-    /** Replaces the dictionaries this object belongs to (null/empty = none). */
-    public SboGameplay withDictionaries(List<String> v) {
-        return new SboGameplay(gameProperties, recipes, smeltingRecipes, fuel, drops, tool, weapon, v,
-                fuelTable, connectTags, multipart, held);
-    }
-
-    public SboGameplay withFuelTable(FuelTableData v) {
-        return new SboGameplay(gameProperties, recipes, smeltingRecipes, fuel, drops, tool, weapon, dictionaries,
-                v, connectTags, multipart, held);
-    }
-
-    /** Replaces the tags neighbours' multipart conditions can test this block for. */
-    public SboGameplay withConnectTags(List<String> v) {
-        return new SboGameplay(gameProperties, recipes, smeltingRecipes, fuel, drops, tool, weapon, dictionaries,
-                fuelTable, v, multipart, held);
-    }
-
-    /** Replaces the neighbour-driven shape (null/empty = none). */
-    public SboGameplay withMultipart(MultipartData v) {
-        return new SboGameplay(gameProperties, recipes, smeltingRecipes, fuel, drops, tool, weapon, dictionaries,
-                fuelTable, connectTags, v == null || v.parts().isEmpty() ? null : v, held);
-    }
-
-    /** Replaces how the object sits in a hand (null = the held kind's default grip). */
-    public SboGameplay withHeld(HeldData v) {
-        return new SboGameplay(gameProperties, recipes, smeltingRecipes, fuel, drops, tool, weapon, dictionaries,
-                fuelTable, connectTags, multipart, v);
+    /** The game data of {@code sbo}; {@link #NONE} when it has none. */
+    public static SboGameplay of(SBOParseResult sbo) {
+        return sbo == null ? NONE : sbo.gameData(SboGameplayCodec::decode, NONE);
     }
 
     /** True when this SBO overrides its held kind's default grip. */
     public boolean hasHeld() {
         return held != null;
-    }
-
-    /** True when this SBO's shape depends on its neighbours. */
-    public boolean hasMultipart() {
-        return multipart != null && !multipart.parts().isEmpty();
     }
 
     /** True when this object is a member of at least one dictionary. */
@@ -263,52 +135,24 @@ public record SboGameplay(
     public record HeldData(String socket, Vec3 position, Vec3 rotation, float scale, Map<String, HeldPoint> points) {
 
         public HeldData {
-            Objects.requireNonNull(socket, "socket cannot be null");
-            socket = socket.strip();
-            if (socket.isEmpty()) throw new IllegalArgumentException("socket cannot be blank");
-            position = position == null ? Vec3.ZERO : position;
-            rotation = rotation == null ? Vec3.ZERO : rotation;
-            if (!Float.isFinite(scale) || scale <= 0f) {
-                throw new IllegalArgumentException("scale must be > 0, got " + scale);
-            }
-            java.util.LinkedHashMap<String, HeldPoint> copy = new java.util.LinkedHashMap<>();
-            java.util.Set<String> seen = new java.util.HashSet<>();
-            if (points != null) {
-                for (Map.Entry<String, HeldPoint> e : points.entrySet()) {
-                    String name = Objects.requireNonNull(e.getKey(), "point name cannot be null").strip();
-                    if (name.isEmpty()) throw new IllegalArgumentException("point name cannot be blank");
-                    if (!seen.add(name.toLowerCase(java.util.Locale.ROOT))) {
-                        throw new IllegalArgumentException("duplicate held point " + name);
-                    }
-                    copy.put(name, Objects.requireNonNull(e.getValue(), "point " + name + " cannot be null"));
-                }
-            }
-            points = java.util.Collections.unmodifiableMap(copy);
+            points = Collections.unmodifiableMap(new LinkedHashMap<>(points));
         }
+
 
         /** A grip without points. */
         public HeldData(String socket, Vec3 position, Vec3 rotation, float scale) {
-            this(socket, position, rotation, scale, null);
+            this(socket, position, rotation, scale, Map.of());
         }
     }
 
     /** A named point of a held object (#459): position and XYZ Euler degrees in its canonical held frame. */
     public record HeldPoint(Vec3 position, Vec3 rotation) {
-        public HeldPoint {
-            position = position == null ? Vec3.ZERO : position;
-            rotation = rotation == null ? Vec3.ZERO : rotation;
-        }
     }
 
     /** A plain float triple (the format stays free of math libraries). */
     public record Vec3(float x, float y, float z) {
         public static final Vec3 ZERO = new Vec3(0f, 0f, 0f);
 
-        public Vec3 {
-            if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(z)) {
-                throw new IllegalArgumentException("vector components must be finite");
-            }
-        }
     }
 
     /**
@@ -326,24 +170,6 @@ public record SboGameplay(
      * @param swingSeconds base seconds between hits, {@code > 0}
      */
     public record WeaponData(String group, String damageType, DamageDice dice, float swingSeconds) {
-
-        public WeaponData {
-            group = normalizeName(group, "group");
-            damageType = normalizeName(damageType, "damageType");
-            Objects.requireNonNull(dice, "dice cannot be null");
-            if (!Float.isFinite(swingSeconds) || swingSeconds <= 0f) {
-                throw new IllegalArgumentException("swingSeconds must be > 0, got " + swingSeconds);
-            }
-        }
-
-        private static String normalizeName(String value, String field) {
-            Objects.requireNonNull(value, field + " cannot be null");
-            String n = value.trim().toLowerCase(java.util.Locale.ROOT);
-            if (n.isEmpty()) {
-                throw new IllegalArgumentException(field + " cannot be blank");
-            }
-            return n;
-        }
     }
 
     /**
@@ -374,40 +200,6 @@ public record SboGameplay(
             Integer durability,
             Float attackDamage
     ) {
-        public ToolData {
-            Objects.requireNonNull(toolClass, "toolClass cannot be null");
-            toolClass = toolClass.trim().toLowerCase(java.util.Locale.ROOT);
-            if (toolClass.isEmpty()) {
-                throw new IllegalArgumentException("toolClass cannot be blank");
-            }
-            if (tier < 0) {
-                throw new IllegalArgumentException("tier must be >= 0, got " + tier);
-            }
-            if (!Float.isFinite(speedMultiplier) || speedMultiplier <= 0f) {
-                throw new IllegalArgumentException("speedMultiplier must be > 0, got " + speedMultiplier);
-            }
-            java.util.LinkedHashSet<String> normalized = new java.util.LinkedHashSet<>();
-            if (materials != null) {
-                for (String m : materials) {
-                    String n = normalizeMaterial(m);
-                    if (n != null) normalized.add(n);
-                }
-            }
-            materials = List.copyOf(normalized);
-            if (durability != null && durability < 1) {
-                throw new IllegalArgumentException("durability must be >= 1, got " + durability);
-            }
-            if (attackDamage != null && (!Float.isFinite(attackDamage) || attackDamage < 0f)) {
-                throw new IllegalArgumentException("attackDamage must be >= 0, got " + attackDamage);
-            }
-        }
-    }
-
-    /** Lowercased, trimmed material name, or {@code null} when blank (1.9+). */
-    public static String normalizeMaterial(String material) {
-        if (material == null) return null;
-        String m = material.trim().toLowerCase(java.util.Locale.ROOT);
-        return m.isEmpty() ? null : m;
     }
 
     /**
@@ -427,17 +219,6 @@ public record SboGameplay(
      * @param toolOverrides per-tool replacement lists; never null but may be empty
      */
     public record DropData(List<DropEntry> drops, List<ToolDropOverride> toolOverrides) {
-        public DropData {
-            drops = drops == null ? Collections.emptyList() : List.copyOf(drops);
-            toolOverrides = toolOverrides == null ? Collections.emptyList() : List.copyOf(toolOverrides);
-            java.util.Set<String> seen = new java.util.HashSet<>();
-            for (ToolDropOverride o : toolOverrides) {
-                if (!seen.add(o.toolObjectId())) {
-                    throw new IllegalArgumentException("duplicate tool override: " + o.toolObjectId());
-                }
-            }
-        }
-
         /** Convenience: an explicitly empty table ("drops nothing"). */
         public static DropData nothing() {
             return new DropData(Collections.emptyList(), Collections.emptyList());
@@ -478,23 +259,6 @@ public record SboGameplay(
      * @param chance   probability in {@code [0, 1]} that the line fires
      */
     public record DropEntry(String objectId, int minCount, int maxCount, float chance) {
-        public DropEntry {
-            Objects.requireNonNull(objectId, "objectId cannot be null");
-            if (objectId.isBlank()) {
-                throw new IllegalArgumentException("objectId cannot be blank");
-            }
-            if (minCount < 0) {
-                throw new IllegalArgumentException("minCount must be >= 0, got " + minCount);
-            }
-            if (maxCount < minCount) {
-                throw new IllegalArgumentException(
-                        "maxCount must be >= minCount, got " + maxCount + " < " + minCount);
-            }
-            if (Float.isNaN(chance) || chance < 0f || chance > 1f) {
-                throw new IllegalArgumentException("chance must be in [0,1], got " + chance);
-            }
-        }
-
         /** A guaranteed drop of exactly {@code count}. */
         public static DropEntry of(String objectId, int count) {
             return new DropEntry(objectId, count, count, 1f);
@@ -510,13 +274,6 @@ public record SboGameplay(
      *                     may be empty (= this tool yields nothing)
      */
     public record ToolDropOverride(String toolObjectId, List<DropEntry> drops) {
-        public ToolDropOverride {
-            Objects.requireNonNull(toolObjectId, "toolObjectId cannot be null");
-            if (toolObjectId.isBlank()) {
-                throw new IllegalArgumentException("toolObjectId cannot be blank");
-            }
-            drops = drops == null ? Collections.emptyList() : List.copyOf(drops);
-        }
     }
 
     /**
@@ -530,9 +287,6 @@ public record SboGameplay(
      * @param recipes list of smelting recipes; never null but may be empty
      */
     public record SmeltingRecipeData(List<SmeltingRecipeEntry> recipes) {
-        public SmeltingRecipeData {
-            recipes = recipes == null ? Collections.emptyList() : List.copyOf(recipes);
-        }
     }
 
     /**
@@ -548,15 +302,6 @@ public record SboGameplay(
             String inputObjectId,
             int outputCount
     ) {
-        public SmeltingRecipeEntry {
-            Objects.requireNonNull(inputObjectId, "inputObjectId cannot be null");
-            if (inputObjectId.isBlank()) {
-                throw new IllegalArgumentException("inputObjectId cannot be blank");
-            }
-            if (outputCount < 1) {
-                throw new IllegalArgumentException("outputCount must be >= 1, got " + outputCount);
-            }
-        }
     }
 
     /**
@@ -568,11 +313,6 @@ public record SboGameplay(
      * @param burnTicks burn time per unit, in game-ticks (>= 1)
      */
     public record FuelData(int burnTicks) {
-        public FuelData {
-            if (burnTicks < 1) {
-                throw new IllegalArgumentException("burnTicks must be >= 1, got " + burnTicks);
-            }
-        }
     }
 
     /**
@@ -583,9 +323,6 @@ public record SboGameplay(
      * @param entries fuel entries; never null but may be empty
      */
     public record FuelTableData(List<FuelTableEntry> entries) {
-        public FuelTableData {
-            entries = entries == null ? Collections.emptyList() : List.copyOf(entries);
-        }
     }
 
     /**
@@ -595,15 +332,6 @@ public record SboGameplay(
      * @param burnTicks  burn time per unit, in game-ticks (>= 1)
      */
     public record FuelTableEntry(String ingredient, int burnTicks) {
-        public FuelTableEntry {
-            if (ingredient == null || ingredient.isBlank()) {
-                throw new IllegalArgumentException("fuel table ingredient must not be blank");
-            }
-            if (burnTicks < 1) {
-                throw new IllegalArgumentException("burnTicks must be >= 1, got " + burnTicks);
-            }
-            ingredient = ingredient.strip();
-        }
     }
 
     /**
@@ -614,9 +342,6 @@ public record SboGameplay(
      * @param assembly the recipes; never null but may be empty
      */
     public record RecipeData(List<AssemblyRecipe> assembly) {
-        public RecipeData {
-            assembly = assembly == null ? Collections.emptyList() : List.copyOf(assembly);
-        }
     }
 
     /**
@@ -627,22 +352,6 @@ public record SboGameplay(
      * @param alwaysSucceeds true when even an untrained character never fails it by hand
      */
     public record AssemblyRecipe(List<RecipeIngredient> ingredients, int outputCount, boolean alwaysSucceeds) {
-        public AssemblyRecipe {
-            Objects.requireNonNull(ingredients, "ingredients cannot be null");
-            if (ingredients.isEmpty()) {
-                throw new IllegalArgumentException("a recipe needs at least one ingredient");
-            }
-            if (outputCount < 1) {
-                throw new IllegalArgumentException("outputCount must be >= 1, got " + outputCount);
-            }
-            Map<String, Integer> counts = new LinkedHashMap<>();
-            for (RecipeIngredient i : ingredients) {
-                counts.merge(i.item(), i.count(), Integer::sum);
-            }
-            List<RecipeIngredient> merged = new ArrayList<>(counts.size());
-            counts.forEach((item, count) -> merged.add(new RecipeIngredient(item, count)));
-            ingredients = List.copyOf(merged);
-        }
     }
 
     /**
@@ -650,15 +359,6 @@ public record SboGameplay(
      * dictionary ({@code "#stonebreak:wooden_planks"}: any mix of its members).
      */
     public record RecipeIngredient(String item, int count) {
-        public RecipeIngredient {
-            if (item == null || item.isBlank()) {
-                throw new IllegalArgumentException("ingredient item cannot be blank");
-            }
-            item = item.strip();
-            if (count < 1) {
-                throw new IllegalArgumentException("ingredient count must be >= 1, got " + count);
-            }
-        }
     }
 
     /**
@@ -717,12 +417,6 @@ public record SboGameplay(
             int requiredTier,
             boolean facing
     ) {
-        public GameProperties {
-            // category may be null; categoryOrDefault() defaults it.
-            material = normalizeMaterial(material);
-            requiredTier = Math.max(0, requiredTier);
-        }
-
         /** Without the facing flag (off): the shape every pre-facing caller builds. */
         public GameProperties(int numericId, float hardness, boolean solid, boolean breakable,
                               int atlasX, int atlasY, boolean flower, boolean stackable, int maxStackSize,
@@ -731,21 +425,7 @@ public record SboGameplay(
                     category, placeable, material, requiredTier, false);
         }
 
-        /** Copy with the 1.9 mining fields replaced. */
-        public GameProperties withMining(String newMaterial, int newRequiredTier) {
-            return new GameProperties(numericId, hardness, solid, breakable, atlasX, atlasY,
-                    flower, stackable, maxStackSize, category, placeable, newMaterial, newRequiredTier, facing);
-        }
+    
 
-        /** Copy with the facing flag replaced. */
-        public GameProperties withFacing(boolean newFacing) {
-            return new GameProperties(numericId, hardness, solid, breakable, atlasX, atlasY,
-                    flower, stackable, maxStackSize, category, placeable, material, requiredTier, newFacing);
-        }
-
-        /** Convenience: returns the category or "BLOCKS" if absent. */
-        public String categoryOrDefault() {
-            return category != null && !category.isBlank() ? category : "BLOCKS";
-        }
     }
 }

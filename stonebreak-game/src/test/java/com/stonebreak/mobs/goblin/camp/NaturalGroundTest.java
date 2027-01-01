@@ -1,7 +1,6 @@
 package com.stonebreak.mobs.goblin.camp;
 
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.world.generation.NativeCubeGenerator;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -16,10 +15,9 @@ class NaturalGroundTest {
 
     @Test
     void everyBlockWorldgenPlacesIsNatural() {
-        for (NativeCubeGenerator.Block role : NativeCubeGenerator.Block.values()) {
-            BlockType b = byName(role.name());
-            assertNotNull(b, "worldgen block " + role + " has a BlockType");
-            assertTrue(NaturalGround.isNatural(b), role + " is placed by worldgen, so it is natural");
+        for (BlockType b : com.stonebreak.world.generation.WorldgenBlocks.all()) {
+            assertNotNull(b, "every worldgen block has a BlockType");
+            assertTrue(NaturalGround.isNatural(b), b.name() + " is placed by worldgen, so it is natural");
         }
         for (BlockType grown : new BlockType[] {BlockType.OAK_SAPLING, BlockType.ELM_SAPLING,
                 BlockType.PINE_SAPLING, BlockType.CYPRESS_SAPLING, BlockType.DRY_OAK_SAPLING}) {
@@ -45,14 +43,6 @@ class NaturalGroundTest {
         for (BlockType b : new BlockType[] {BlockType.WOOD_PLANKS, BlockType.TORCH_PLACED, BlockType.CHEST,
                 BlockType.STONE_BRICKS, BlockType.WOOL, BlockType.OAK_DOOR, BlockType.WORKBENCH}) {
             assertFalse(NaturalGround.isNatural(b), b.name());
-        }
-    }
-
-    private static BlockType byName(String name) {
-        try {
-            return (BlockType) BlockType.class.getField(name).get(null);
-        } catch (ReflectiveOperationException e) {
-            return null;
         }
     }
 }

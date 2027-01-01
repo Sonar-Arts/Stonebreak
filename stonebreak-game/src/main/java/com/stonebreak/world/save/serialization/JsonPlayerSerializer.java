@@ -1,537 +1,307 @@
 package com.stonebreak.world.save.serialization;
 
-import com.stonebreak.mobs.entities.EntityType;
-import com.stonebreak.player.PlayerStats;
-import com.stonebreak.world.save.model.PlayerData;
-import com.stonebreak.world.save.util.JsonParsingUtil;
+import com.stonebreak.abi.GameAbi;
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.SavesAbi;
+import com.stonebreak.abi.SavesAbi.sbg_saved_count;
+import com.stonebreak.abi.SavesAbi.sbg_saved_names;
+import com.stonebreak.abi.SavesAbi.sbg_saved_player;
+import com.stonebreak.abi.SavesAbi.sbg_saved_spell;
+import com.stonebreak.abi.SavesAbi.sbg_saved_stack;
+import com.stonebreak.abi.Scratch;
 import com.stonebreak.items.ItemStack;
-import com.stonebreak.blocks.BlockType;
+import com.stonebreak.player.PlayerStats;
+import com.stonebreak.player.combat.magic.runes.RuneCounts;
+import com.stonebreak.player.combat.magic.runes.RuneOrigin;
+import com.stonebreak.player.combat.magic.runes.RunePouchSnapshot;
+import com.stonebreak.player.combat.magic.runes.RuneType;
+import com.stonebreak.player.combat.magic.runes.SpellPattern;
+import com.stonebreak.player.combat.magic.runes.SpellSlot;
+import com.stonebreak.world.save.model.PlayerData;
 import org.joml.Vector2f;
-import java.nio.charset.StandardCharsets;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
+import org.joml.Vector3d;
+
+import java.lang.foreign.MemorySegment;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Supplier;
+import java.util.function.ObjLongConsumer;
+
+import static com.stonebreak.world.save.serialization.SavedMemory.text;
+import static com.stonebreak.world.save.serialization.SavedMemory.time;
 
 /**
- * JSON serializer for PlayerData.
- * All serialization logic centralized here - follows Single Responsibility.
+ * A player's record ({@code player.json}, {@code players/*.json}, the packets that carry one) as {@link PlayerData}. What is in it and how it is read
+ * is libstonebreak's ({@code stonebreak/saves.h}); this only moves the values.
  */
 public class JsonPlayerSerializer {
-    private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
-    private static final java.util.regex.Pattern INVENTORY_PATTERN = slotArray("inventory");
-    private static final java.util.regex.Pattern EQUIPMENT_PATTERN = slotArray("equipment");
-
-    private static java.util.regex.Pattern slotArray(String field) {
-        return java.util.regex.Pattern.compile("\"" + field + "\"\\s*:\\s*\\[(.*?)\\]", java.util.regex.Pattern.DOTALL);
-    }
 
     public byte[] serialize(PlayerData player) {
-        StringBuilder json = new StringBuilder();
-        json.append("{\n");
-
-        org.joml.Vector3d pos = player.getPosition();
-        json.append("  \"position\": {\n");
-        json.append("    \"x\": ").append(pos.x).append(",\n");
-        json.append("    \"y\": ").append(pos.y).append(",\n");
-        json.append("    \"z\": ").append(pos.z).append("\n");
-        json.append("  },\n");
-
-        Vector2f rot = player.getRotation();
-        json.append("  \"rotation\": {\n");
-        json.append("    \"x\": ").append(rot.x).append(",\n");
-        json.append("    \"y\": ").append(rot.y).append("\n");
-        json.append("  },\n");
-
-        json.append("  \"health\": ").append(player.getHealth()).append(",\n");
-        json.append("  \"flightEnabled\": ").append(player.isFlightEnabled()).append(",\n");
-        json.append("  \"isFlying\": ").append(player.isFlying()).append(",\n");
-        json.append("  \"spectator\": ").append(player.isSpectator()).append(",\n");
-        json.append("  \"gameMode\": ").append(player.getGameMode()).append(",\n");
-        json.append("  \"selectedHotbarSlot\": ").append(player.getSelectedHotbarSlot()).append(",\n");
-
-        if (player.getWorldName() != null) {
-            json.append("  \"worldName\": \"").append(JsonParsingUtil.escapeJson(player.getWorldName())).append("\",\n");
+        try (Scratch s = Scratch.open()) {
+            MemorySegment record = record(s, player);
+            return SavedMemory.result(s, (out, cap) -> SavesAbi.sbg_saved_player_text(record, out, cap));
         }
-        if (player.getClientSecret() != null) {
-            json.append("  \"clientSecret\": \"").append(JsonParsingUtil.escapeJson(player.getClientSecret())).append("\",\n");
-        }
-        String look = appearanceObject(player.getAppearance());
-        if (look != null) {
-            // The look (#459): the omlook record itself, as a JSON object.
-            json.append("  \"appearance\": ").append(look).append(",\n");
-        }
-
-        org.joml.Vector3d vehicle = player.getVehiclePosition();
-        if (vehicle != null) {
-            json.append("  \"vehicle\": {\"x\": ").append(vehicle.x).append(", \"y\": ").append(vehicle.y)
-                .append(", \"z\": ").append(vehicle.z).append("},\n");
-        }
-
-        json.append("  \"lastSaved\": \"").append(player.getLastSaved().format(FORMATTER)).append("\",\n");
-
-        appendSlots(json, "inventory", player.getInventory());
-        appendSlots(json, "equipment", player.getEquipment());
-
-        // RPG / character progression
-        String classId = player.getSelectedClassId();
-        if (classId != null) {
-            json.append("  \"characterClass\": \"").append(JsonParsingUtil.escapeJson(classId)).append("\",\n");
-        } else {
-            json.append("  \"characterClass\": null,\n");
-        }
-        if (player.getClassInvestmentOrder() != null) {
-            json.append("  \"classInvestmentOrder\": [");
-            List<String> order = player.getClassInvestmentOrder();
-            for (int i = 0; i < order.size(); i++) {
-                if (i > 0) json.append(", ");
-                json.append("\"").append(JsonParsingUtil.escapeJson(order.get(i))).append("\"");
-            }
-            json.append("],\n");
-        }
-        json.append("  \"remainingCp\": ").append(player.getRemainingCp()).append(",\n");
-        json.append("  \"remainingSp\": ").append(player.getRemainingSkillPoints()).append(",\n");
-        json.append("  \"remainingFp\": ").append(player.getRemainingFeatPoints()).append(",\n");
-
-        // spentAbilityCp map
-        json.append("  \"spentAbilityCp\": {");
-        Map<String, Integer> abilityCp = player.getSpentAbilityCp();
-        boolean firstEntry = true;
-        for (Map.Entry<String, Integer> e : abilityCp.entrySet()) {
-            if (!firstEntry) json.append(", ");
-            json.append("\"").append(JsonParsingUtil.escapeJson(e.getKey())).append("\": ").append(e.getValue());
-            firstEntry = false;
-        }
-        json.append("},\n");
-
-        // skillLevels map
-        json.append("  \"skillLevels\": {");
-        Map<String, Integer> skills = player.getSkillLevels();
-        firstEntry = true;
-        for (Map.Entry<String, Integer> e : skills.entrySet()) {
-            if (!firstEntry) json.append(", ");
-            json.append("\"").append(JsonParsingUtil.escapeJson(e.getKey())).append("\": ").append(e.getValue());
-            firstEntry = false;
-        }
-        json.append("},\n");
-
-        // acquiredFeats set
-        json.append("  \"acquiredFeats\": [");
-        Set<String> feats = player.getAcquiredFeatIds();
-        firstEntry = true;
-        for (String featId : feats) {
-            if (!firstEntry) json.append(", ");
-            json.append("\"").append(JsonParsingUtil.escapeJson(featId)).append("\"");
-            firstEntry = false;
-        }
-        json.append("],\n");
-
-        // Ability scores
-        int[] scores = player.getAbilityScores();
-        json.append("  \"abilityScores\": [");
-        for (int i = 0; i < scores.length; i++) {
-            if (i > 0) json.append(", ");
-            json.append(scores[i]);
-        }
-        json.append("],\n");
-        json.append("  \"remainingAp\": ").append(player.getRemainingAp()).append(",\n");
-        json.append("  \"level\": ").append(player.getLevel()).append(",\n");
-        json.append("  \"xp\": ").append(player.getXp()).append(",\n");
-
-        json.append("  \"statistics\": {\n");
-        json.append("    \"entitiesKilled\": ").append(player.getStatEntitiesKilled()).append(",\n");
-        json.append("    \"damageDealt\": ").append(player.getStatDamageDealt()).append(",\n");
-        json.append("    \"totalDistance\": ").append(player.getStatTotalDistance()).append(",\n");
-        json.append("    \"distanceWalked\": ").append(player.getStatDistanceWalked()).append(",\n");
-        json.append("    \"distanceSprinted\": ").append(player.getStatDistanceSprinted()).append(",\n");
-        json.append("    \"distanceInAir\": ").append(player.getStatDistanceInAir()).append(",\n");
-        json.append("    \"timeInAir\": ").append(player.getStatTimeInAir()).append(",\n");
-        // Before killsByEntityType: readStatistics only sees the block up to its first '}'.
-        json.append("    \"timeFishing\": ").append(player.getStatTimeFishing()).append(",\n");
-        json.append("    \"bassCaught\": ").append(player.getStatBassCaught()).append(",\n");
-        json.append("    \"itemsCrafted\": ").append(player.getStatItemsCrafted()).append(",\n");
-        json.append("    \"killsByEntityType\": {");
-        Map<String, Long> killsByType = player.getStatKillsByEntityType();
-        boolean firstKill = true;
-        for (Map.Entry<String, Long> e : killsByType.entrySet()) {
-            if (!firstKill) json.append(", ");
-            json.append("\"").append(e.getKey()).append("\": ").append(e.getValue());
-            firstKill = false;
-        }
-        json.append("}\n");
-        json.append("  },\n");
-
-        // Discoveries (entity glossary)
-        json.append("  \"discoveries\": {\n");
-        json.append("    \"variantsSeen\": {");
-        Map<String, Set<String>> variants = player.getDiscoveredVariantsByEntityType();
-        boolean firstVariant = true;
-        for (Map.Entry<String, Set<String>> e : variants.entrySet()) {
-            if (!firstVariant) json.append(", ");
-            json.append("\"").append(e.getKey()).append("\": [");
-            boolean firstArr = true;
-            for (String v : e.getValue()) {
-                if (!firstArr) json.append(", ");
-                json.append("\"").append(JsonParsingUtil.escapeJson(v)).append("\"");
-                firstArr = false;
-            }
-            json.append("]");
-            firstVariant = false;
-        }
-        json.append("},\n");
-        json.append("    \"weaknessesDiscovered\": [");
-        Set<String> weaknesses = player.getDiscoveredWeaknessEntityTypes();
-        boolean firstWeak = true;
-        for (String w : weaknesses) {
-            if (!firstWeak) json.append(", ");
-            json.append("\"").append(JsonParsingUtil.escapeJson(w)).append("\"");
-            firstWeak = false;
-        }
-        json.append("]\n");
-        json.append("  },\n");
-
-        // Runes (Arcanist): one Jackson-written object, read back with Jackson (RunePouchJson).
-        json.append("  \"runes\": ").append(RunePouchJson.write(player.getRunes())).append("\n");
-
-        json.append("}");
-
-        return json.toString().getBytes(StandardCharsets.UTF_8);
     }
 
-    /**
-     * Reads a {@code player.json}. Every scalar field is optional and falls back to its default
-     * when missing or malformed (a blank {@code lastSaved} used to fail the whole world load,
-     * issue #358). The inventory is the one part that must read cleanly: a missing or damaged
-     * inventory throws, so the caller can set the file aside instead of letting the next save
-     * replace the player's items with an empty bag.
-     */
+    /** @throws RuntimeException when the items in it cannot be read: writing the rest again would lose them */
     public PlayerData deserialize(byte[] data) {
-        String json = new String(data, StandardCharsets.UTF_8);
-
-        try {
-            PlayerData.Builder builder = PlayerData.builder()
-                .position(tolerant("position", () -> JsonParsingUtil.extractVector3d(json, "position"),
-                    new org.joml.Vector3d(0, 100, 0)))
-                .rotation(tolerant("rotation", () -> JsonParsingUtil.extractVector2f(json, "rotation"),
-                    new Vector2f(0, 0)))
-                .health(tolerant("health", () -> JsonParsingUtil.extractFloat(json, "health", 20.0f), 20.0f))
-                .flightEnabled(JsonParsingUtil.extractBoolean(json, "flightEnabled", false))
-                .flying(JsonParsingUtil.extractBoolean(json, "isFlying", false))
-                .spectator(JsonParsingUtil.extractBoolean(json, "spectator", false))
-                .gameMode(intOrDefault(json, "gameMode", 1))
-                .selectedHotbarSlot(intOrDefault(json, "selectedHotbarSlot", 0))
-                .lastSaved(tolerant("lastSaved", () -> JsonParsingUtil.extractDateTime(json, "lastSaved"),
-                    LocalDateTime.now()));
-
-            String worldName = JsonParsingUtil.extractStringOptional(json, "worldName");
-            if (worldName != null) {
-                builder.worldName(worldName);
-            }
-            builder.clientSecret(JsonParsingUtil.extractStringOptional(json, "clientSecret"));
-            if (json.contains("\"appearance\"")) {
-                builder.appearance(tolerant("appearance", () -> readAppearance(json), (String) null));
-            }
-            if (json.contains("\"vehicle\"")) {
-                builder.vehiclePosition(tolerant("vehicle",
-                    () -> JsonParsingUtil.extractVector3d(json, "vehicle"), (org.joml.Vector3d) null));
-            }
-
-            builder.inventory(readSlots(json, INVENTORY_PATTERN, "inventory", 36));
-            if (EQUIPMENT_PATTERN.matcher(json).find()) { // absent in saves from before equipment worked
-                builder.equipment(readSlots(json, EQUIPMENT_PATTERN, "equipment",
-                        com.stonebreak.items.Inventory.EquipmentSlot.COUNT));
-            }
-
-            // RPG / character progression (gracefully absent in old saves)
-            String characterClass = JsonParsingUtil.extractStringOptional(json, "characterClass");
-            if (characterClass != null) {
-                builder.selectedClassId(characterClass);
-            }
-            builder.remainingCp(intOrDefault(json, "remainingCp", 100));
-            builder.remainingSp(intOrDefault(json, "remainingSp", 100));
-            builder.remainingFp(intOrDefault(json, "remainingFp", 100));
-            builder.classInvestmentOrder(tolerant("classInvestmentOrder",
-                () -> JsonParsingUtil.extractStringListOrNull(json, "classInvestmentOrder"), null));
-            builder.spentAbilityCp(tolerant("spentAbilityCp",
-                () -> JsonParsingUtil.extractStringIntMap(json, "spentAbilityCp"), Map.of()));
-            builder.skillLevels(tolerant("skillLevels",
-                () -> JsonParsingUtil.extractStringIntMap(json, "skillLevels"), Map.of()));
-            builder.acquiredFeatIds(JsonParsingUtil.extractStringSet(json, "acquiredFeats"));
-
-            // Ability scores (backward-compat: missing → all 10)
-            int[] abilityScores = {10, 10, 10, 10, 10, 10};
-            java.util.regex.Pattern scoresPattern = java.util.regex.Pattern.compile(
-                "\"abilityScores\"\\s*:\\s*\\[([^\\]]+)\\]");
-            java.util.regex.Matcher scoresMatcher = scoresPattern.matcher(json);
-            if (scoresMatcher.find()) {
-                String[] parts = scoresMatcher.group(1).trim().split("\\s*,\\s*");
-                for (int i = 0; i < Math.min(6, parts.length); i++) {
-                    try { abilityScores[i] = Integer.parseInt(parts[i].trim()); }
-                    catch (NumberFormatException ignored) {}
-                }
-            }
-            builder.abilityScores(abilityScores);
-            builder.remainingAp(intOrDefault(json, "remainingAp", 27));
-            builder.level(intOrDefault(json, "level", 1));
-            builder.xp(intOrDefault(json, "xp", 0));
-
-            // Statistics (backward-compat: missing block → all 0)
-            if (json.contains("\"statistics\"")) {
-                builder.stats(tolerant("statistics", () -> readStatistics(json), new PlayerStats()));
-            }
-
-            // Discoveries (backward-compat: missing block → empty)
-            if (json.contains("\"discoveries\"")) {
-                builder.discoveredVariantsByEntityType(tolerant("discoveries.variantsSeen",
-                    () -> extractVariantsSeen(json), Map.of()));
-                builder.discoveredWeaknessEntityTypes(tolerant("discoveries.weaknessesDiscovered",
-                    () -> extractWeaknessesDiscovered(json), Set.of()));
-            }
-
-            // Runes (backward-compat: missing block → empty pouch)
-            if (json.contains("\"runes\"")) {
-                builder.runes(tolerant("runes", () -> RunePouchJson.readFrom(json),
-                    com.stonebreak.player.combat.magic.runes.RunePouchSnapshot.EMPTY));
-            }
-
-            return builder.build();
-
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to deserialize PlayerData: " + e.getMessage(), e);
-        }
-    }
-
-    private static PlayerStats readStatistics(String json) {
-        PlayerStats ps = new PlayerStats();
-        ps.restore(
-            (long) JsonParsingUtil.extractDoubleFromObject(json, "statistics", "entitiesKilled"),
-            JsonParsingUtil.extractDoubleFromObject(json, "statistics", "damageDealt"),
-            JsonParsingUtil.extractDoubleFromObject(json, "statistics", "totalDistance"),
-            JsonParsingUtil.extractDoubleFromObject(json, "statistics", "distanceWalked"),
-            JsonParsingUtil.extractDoubleFromObject(json, "statistics", "distanceSprinted"),
-            JsonParsingUtil.extractDoubleFromObject(json, "statistics", "distanceInAir"),
-            JsonParsingUtil.extractDoubleFromObject(json, "statistics", "timeInAir")
-        );
-        ps.restoreActivity(
-            JsonParsingUtil.extractDoubleFromObject(json, "statistics", "timeFishing"),
-            (long) JsonParsingUtil.extractDoubleFromObject(json, "statistics", "bassCaught"),
-            (long) JsonParsingUtil.extractDoubleFromObject(json, "statistics", "itemsCrafted")
-        );
-        ps.restoreKillsByType(extractKillsByEntityType(json));
-        return ps;
-    }
-
-    /** Writes a slot array as {@code {id, count, state?}} entries. */
-    private static void appendSlots(StringBuilder json, String field, ItemStack[] slots) {
-        json.append("  \"").append(field).append("\": [\n");
-        for (int i = 0; i < slots.length; i++) {
-            ItemStack stack = slots[i];
-            int id = (stack == null) ? BlockType.AIR.getId() : stack.getBlockTypeId();
-            int count = (stack == null) ? 0 : stack.getCount();
-            String state = (stack == null) ? null : stack.getState();
-
-            json.append("    {\"id\": ").append(id).append(", \"count\": ").append(count);
-            if (state != null) {
-                json.append(", \"state\": \"").append(JsonParsingUtil.escapeJson(state)).append("\"");
-            }
-            json.append("}");
-            if (i < slots.length - 1) json.append(",");
-            json.append("\n");
-        }
-        json.append("  ],\n");
-    }
-
-    /**
-     * Strict slot read: the array must exist and every non-empty slot must carry an integer
-     * {@code id} and {@code count}. Anything else throws, because silently reading a damaged slot
-     * as AIR would lose the item on the next save.
-     */
-    private static ItemStack[] readSlots(String json, java.util.regex.Pattern array, String field, int count) {
-        java.util.regex.Matcher m = array.matcher(json);
-        if (!m.find()) {
-            throw new IllegalArgumentException(field + " array is missing");
-        }
-        ItemStack[] slots = new ItemStack[count];
-        String body = m.group(1);
-        if (!body.isBlank()) {
-            String[] items = body.split("\\}\\s*,?\\s*");
-            for (int i = 0; i < Math.min(count, items.length); i++) {
-                String item = items[i];
-                if (item.isBlank()) {
-                    continue;
-                }
-                ItemStack stack = new ItemStack(requireInt(item, "id", i), requireInt(item, "count", i));
-                String state = extractStateFromItem(item);
-                if (state != null) {
-                    stack.setState(state);
-                }
-                slots[i] = stack;
-            }
-        }
-
-        // Fill remaining slots with AIR
-        for (int i = 0; i < count; i++) {
-            if (slots[i] == null) {
-                slots[i] = new ItemStack(BlockType.AIR.getId(), 0);
-            }
-        }
-        return slots;
-    }
-
-    private static int requireInt(String item, String key, int slot) {
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile(
-            "\"" + key + "\"\\s*:\\s*(-?\\d+)").matcher(item);
-        if (!m.find()) {
-            throw new IllegalArgumentException("inventory slot " + slot + " has no readable " + key);
-        }
-        try {
-            return Integer.parseInt(m.group(1));
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("inventory slot " + slot + " has an invalid " + key, e);
-        }
-    }
-
-    private static int intOrDefault(String json, String key, int defaultValue) {
-        return tolerant(key, () -> JsonParsingUtil.extractInt(json, key, defaultValue), defaultValue);
-    }
-
-    /** Reads an optional field, logging and falling back to {@code defaultValue} if it is malformed. */
-    private static <T> T tolerant(String field, Supplier<T> read, T defaultValue) {
-        try {
-            return read.get();
-        } catch (RuntimeException e) {
-            System.err.println("[LOAD] player.json: unreadable '" + field + "' (" + e.getMessage()
-                + "); using the default");
-            return defaultValue;
-        }
-    }
-
-    private static Map<EntityType, Long> extractKillsByEntityType(String json) {
-        Map<EntityType, Long> result = new EnumMap<>(EntityType.class);
-        // "killsByEntityType" appears once in player.json; search the full string to avoid nested-brace regex pitfalls.
-        java.util.regex.Pattern killsBlock = java.util.regex.Pattern.compile(
-            "\"killsByEntityType\"\\s*:\\s*\\{([^}]*)\\}",
-            java.util.regex.Pattern.DOTALL);
-        java.util.regex.Matcher km = killsBlock.matcher(json);
-        if (!km.find()) return result;
-        String killsContent = km.group(1);
-
-        java.util.regex.Pattern entryPattern = java.util.regex.Pattern.compile(
-            "\"([^\"]+)\"\\s*:\\s*(\\d+)");
-        java.util.regex.Matcher em = entryPattern.matcher(killsContent);
-        while (em.find()) {
-            try {
-                EntityType type = EntityType.valueOf(em.group(1));
-                result.put(type, Long.parseLong(em.group(2)));
-            } catch (IllegalArgumentException ignored) {}
-        }
-        return result;
-    }
-
-    /**
-     * Extract weaknessesDiscovered array from the discoveries block.
-     */
-    private static Set<String> extractWeaknessesDiscovered(String json) {
-        Set<String> result = new HashSet<>();
-        java.util.regex.Pattern block = java.util.regex.Pattern.compile(
-            "\"weaknessesDiscovered\"\\s*:\\s*\\[([^\\]]*)\\]");
-        java.util.regex.Matcher m = block.matcher(json);
-        if (!m.find()) return result;
-        String content = m.group(1).trim();
-        if (content.isEmpty()) return result;
-        java.util.regex.Pattern entry = java.util.regex.Pattern.compile("\"([^\"]*)\"");
-        java.util.regex.Matcher em = entry.matcher(content);
-        while (em.find()) {
-            result.add(em.group(1));
-        }
-        return result;
-    }
-
-    /**
-     * Extract the variantsSeen map from the discoveries block.
-     * Format: "COW": ["default", "angus"]
-     */
-    private static Map<String, Set<String>> extractVariantsSeen(String json) {
-        Map<String, Set<String>> result = new HashMap<>();
-        // Extract the variantsSeen block — note: each value is an array, so we use [^\]]* for the array content
-        java.util.regex.Pattern variantsBlock = java.util.regex.Pattern.compile(
-            "\"variantsSeen\"\\s*:\\s*\\{([^}]*)\\}",
-            java.util.regex.Pattern.DOTALL);
-        java.util.regex.Matcher vm = variantsBlock.matcher(json);
-        if (!vm.find()) return result;
-        String variantsContent = vm.group(1);
-
-        // Each entry: "ENTITY_TYPE": ["variant1", "variant2"]
-        java.util.regex.Pattern entryPattern = java.util.regex.Pattern.compile(
-            "\"([^\"]+)\"\\s*:\\s*\\[([^\\]]*)\\]");
-        java.util.regex.Matcher em = entryPattern.matcher(variantsContent);
-        while (em.find()) {
-            String entityType = em.group(1);
-            String variantsStr = em.group(2).trim();
-            Set<String> variants = new HashSet<>();
-            if (!variantsStr.isEmpty()) {
-                java.util.regex.Pattern variantPattern = java.util.regex.Pattern.compile("\"([^\"]*)\"");
-                java.util.regex.Matcher variantMatcher = variantPattern.matcher(variantsStr);
-                while (variantMatcher.find()) {
-                    variants.add(variantMatcher.group(1));
-                }
-            }
-            result.put(entityType, variants);
-        }
-        return result;
-    }
-
-    /**
-     * Extract an inventory item's optional {@code "state"} field. Returns
-     * {@code null} when the field is absent or empty (default state).
-     * Inline regex avoids broadening {@link JsonParsingUtil} for one caller.
-     */
-    private static String extractStateFromItem(String itemJson) {
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile(
-                "\"state\"\\s*:\\s*\"([^\"]*)\"").matcher(itemJson);
-        if (m.find()) {
-            String s = m.group(1);
-            return s.isBlank() ? null : s;
-        }
-        return null;
-    }
-
-    /** The look record as a one-line JSON object, or null when absent / not an object (never written then). */
-    static String appearanceObject(String lookJson) {
-        if (lookJson == null) return null;
-        try {
-            com.fasterxml.jackson.databind.JsonNode node = LOOK_MAPPER.readTree(lookJson);
-            return node != null && node.isObject() ? LOOK_MAPPER.writeValueAsString(node) : null;
-        } catch (java.io.IOException e) {
-            return null;
+        try (Scratch s = Scratch.open()) {
+            MemorySegment bytes = SavedMemory.bytes(s, data), now = SavedMemory.now(s);
+            PlayerData player = SavedMemory.read(() -> SavesAbi.sbg_saved_player_read(bytes, data.length, now), sbg_saved_player.BYTES,
+                JsonPlayerSerializer::of, SavesAbi::sbg_saved_player_drop);
+            if (player == null) throw new RuntimeException(GameLibrary.error());
+            return player;
         }
     }
 
     /** The {@code appearance} object of a player file or creation blob as JSON text; null when absent or malformed. */
     public static String appearanceOf(byte[] json) {
         if (json == null) return null;
-        try {
-            return readAppearance(new String(json, StandardCharsets.UTF_8));
-        } catch (RuntimeException e) {
-            return null;
+        try (Scratch s = Scratch.open()) {
+            MemorySegment bytes = SavedMemory.bytes(s, json);
+            return s.text((out, cap) -> SavesAbi.sbg_saved_look(bytes, json.length, out, cap));
         }
     }
 
-    /** The {@code appearance} object of a player file as JSON text, or null. */
-    static String readAppearance(String json) {
-        try {
-            com.fasterxml.jackson.databind.JsonNode node = LOOK_MAPPER.readTree(json).get("appearance");
-            return node != null && node.isObject() ? LOOK_MAPPER.writeValueAsString(node) : null;
-        } catch (java.io.IOException e) {
-            throw new java.io.UncheckedIOException(e);
+    /** A {@code sbg_saved_player}. */
+    public static MemorySegment record(Scratch s, PlayerData p) {
+        MemorySegment to = SavedMemory.struct(s, sbg_saved_player.BYTES);
+        Vector3d position = p.getPosition(), vehicle = p.getVehiclePosition();
+        for (int i = 0; i < 3; i++) sbg_saved_player.set_position(to, i, position.get(i));
+        sbg_saved_player.set_rotation(to, 0, p.getRotation().x);
+        sbg_saved_player.set_rotation(to, 1, p.getRotation().y);
+        sbg_saved_player.set_health(to, p.getHealth());
+        sbg_saved_player.set_flight(to, p.isFlightEnabled() ? 1 : 0);
+        sbg_saved_player.set_flying(to, p.isFlying() ? 1 : 0);
+        sbg_saved_player.set_spectator(to, p.isSpectator() ? 1 : 0);
+        sbg_saved_player.set_game_mode(to, p.getGameMode());
+        sbg_saved_player.set_hotbar(to, p.getSelectedHotbarSlot());
+        if (vehicle != null) {
+            sbg_saved_player.set_seated(to, 1);
+            for (int i = 0; i < 3; i++) sbg_saved_player.set_vehicle(to, i, vehicle.get(i));
+        }
+        time(sbg_saved_player.slice_saved(to, 0), p.getLastSaved());
+        text(s, sbg_saved_player.slice_world(to, 0), p.getWorldName());
+        text(s, sbg_saved_player.slice_secret(to, 0), p.getClientSecret());
+        text(s, sbg_saved_player.slice_look(to, 0), p.getAppearance());
+        sbg_saved_player.set_slots(to, stacks(s, p.getInventory()));
+        sbg_saved_player.set_slot_count(to, p.getInventory().length);
+        sbg_saved_player.set_worn(to, stacks(s, p.getEquipment()));
+        sbg_saved_player.set_worn_count(to, p.getEquipment().length);
+
+        text(s, sbg_saved_player.slice_character(to, 0), p.getSelectedClassId());
+        List<String> order = p.getClassInvestmentOrder();
+        sbg_saved_player.set_class_order_count(to, order == null ? GameAbi.SBG_NONE : order.size());
+        if (order != null) sbg_saved_player.set_class_order(to, SavedMemory.texts(s, order));
+        sbg_saved_player.set_cp(to, p.getRemainingCp());
+        sbg_saved_player.set_sp(to, p.getRemainingSkillPoints());
+        sbg_saved_player.set_fp(to, p.getRemainingFeatPoints());
+        sbg_saved_player.set_ap(to, p.getRemainingAp());
+        sbg_saved_player.set_level(to, p.getLevel());
+        sbg_saved_player.set_xp(to, p.getXp());
+        int[] scores = p.getAbilityScores();
+        for (int i = 0; i < scores.length; i++) sbg_saved_player.set_scores(to, i, scores[i]);
+        sbg_saved_player.set_ability_cp(to, counts(s, p.getSpentAbilityCp()));
+        sbg_saved_player.set_ability_cp_count(to, p.getSpentAbilityCp().size());
+        sbg_saved_player.set_skills(to, counts(s, p.getSkillLevels()));
+        sbg_saved_player.set_skill_count(to, p.getSkillLevels().size());
+        sbg_saved_player.set_feats(to, SavedMemory.texts(s, p.getAcquiredFeatIds()));
+        sbg_saved_player.set_feat_count(to, p.getAcquiredFeatIds().size());
+
+        sbg_saved_player.set_entities_killed(to, p.getStatEntitiesKilled());
+        sbg_saved_player.set_damage_dealt(to, p.getStatDamageDealt());
+        sbg_saved_player.set_distance(to, p.getStatTotalDistance());
+        sbg_saved_player.set_walked(to, p.getStatDistanceWalked());
+        sbg_saved_player.set_sprinted(to, p.getStatDistanceSprinted());
+        sbg_saved_player.set_in_air(to, p.getStatDistanceInAir());
+        sbg_saved_player.set_seconds_in_air(to, p.getStatTimeInAir());
+        sbg_saved_player.set_seconds_fishing(to, p.getStatTimeFishing());
+        sbg_saved_player.set_bass_caught(to, p.getStatBassCaught());
+        sbg_saved_player.set_items_crafted(to, p.getStatItemsCrafted());
+        sbg_saved_player.set_kills(to, counts(s, p.getStatKillsByEntityType()));
+        sbg_saved_player.set_kill_count(to, p.getStatKillsByEntityType().size());
+
+        Map<String, Set<String>> variants = p.getDiscoveredVariantsByEntityType();
+        MemorySegment seen = SavedMemory.struct(s, sbg_saved_names.BYTES * variants.size());
+        long at = 0;
+        for (Map.Entry<String, Set<String>> e : variants.entrySet()) {
+            MemorySegment names = seen.asSlice(at, sbg_saved_names.BYTES);
+            text(s, sbg_saved_names.slice_of(names, 0), e.getKey());
+            sbg_saved_names.set_names(names, SavedMemory.texts(s, e.getValue()));
+            sbg_saved_names.set_count(names, e.getValue().size());
+            at += sbg_saved_names.BYTES;
+        }
+        sbg_saved_player.set_variants(to, seen);
+        sbg_saved_player.set_variant_count(to, variants.size());
+        sbg_saved_player.set_weaknesses(to, SavedMemory.texts(s, p.getDiscoveredWeaknessEntityTypes()));
+        sbg_saved_player.set_weakness_count(to, p.getDiscoveredWeaknessEntityTypes().size());
+        runes(s, to, p.getRunes());
+        text(s, sbg_saved_player.slice_blobs(to, 0), p.getScriptData());
+        return to;
+    }
+
+    private static void runes(Scratch s, MemorySegment to, RunePouchSnapshot runes) {
+        runes.fresh().asMap().forEach((type, n) -> sbg_saved_player.set_fresh(to, type.ordinal(), n));
+        runes.stable().asMap().forEach((type, n) -> sbg_saved_player.set_stable(to, type.ordinal(), n));
+        List<SpellSlot> slots = runes.slots();
+        MemorySegment spells = SavedMemory.struct(s, sbg_saved_spell.BYTES * slots.size());
+        for (int i = 0; i < slots.size(); i++) {
+            SpellPattern pattern = slots.get(i).pattern();
+            if (pattern == null) continue;
+            MemorySegment spell = spells.asSlice(sbg_saved_spell.BYTES * i, sbg_saved_spell.BYTES);
+            sbg_saved_spell.set_size(spell, pattern.size());
+            for (int k = 0; k < pattern.size(); k++) {
+                RuneOrigin origin = slots.get(i).fills().get(k);
+                sbg_saved_spell.set_runes(spell, k, pattern.get(k).ordinal());
+                sbg_saved_spell.set_origins(spell, k, origin == null ? GameAbi.SBG_NONE : origin.ordinal());
+            }
+        }
+        sbg_saved_player.set_spells(to, spells);
+        sbg_saved_player.set_spell_count(to, slots.size());
+        sbg_saved_player.set_cantrip(to, runes.cantrip().ordinal());
+        sbg_saved_player.set_last_rest(to, runes.lastRestDay());
+    }
+
+    private static MemorySegment stacks(Scratch s, ItemStack[] stacks) {
+        MemorySegment to = SavedMemory.struct(s, sbg_saved_stack.BYTES * stacks.length);
+        for (int i = 0; i < stacks.length; i++) {
+            if (stacks[i] == null) continue;
+            long at = sbg_saved_stack.BYTES * i;
+            sbg_saved_stack.set_item(to, at, stacks[i].getBlockTypeId());
+            sbg_saved_stack.set_count(to, at, stacks[i].getCount());
+            text(s, sbg_saved_stack.slice_state(to, at), stacks[i].getState());
+        }
+        return to;
+    }
+
+    private static MemorySegment counts(Scratch s, Map<String, ? extends Number> counts) {
+        MemorySegment to = SavedMemory.struct(s, sbg_saved_count.BYTES * counts.size());
+        long at = 0;
+        for (Map.Entry<String, ? extends Number> e : counts.entrySet()) {
+            text(s, sbg_saved_count.slice_name(to, at), e.getKey());
+            sbg_saved_count.set_count(to, at, e.getValue().longValue());
+            at += sbg_saved_count.BYTES;
+        }
+        return to;
+    }
+
+    /** Of a {@code sbg_saved_player}. */
+    public static PlayerData of(MemorySegment p) {
+        PlayerStats stats = new PlayerStats();
+        stats.restore(sbg_saved_player.get_entities_killed(p), sbg_saved_player.get_damage_dealt(p), sbg_saved_player.get_distance(p),
+            sbg_saved_player.get_walked(p), sbg_saved_player.get_sprinted(p), sbg_saved_player.get_in_air(p), sbg_saved_player.get_seconds_in_air(p));
+        stats.restoreActivity(sbg_saved_player.get_seconds_fishing(p), sbg_saved_player.get_bass_caught(p), sbg_saved_player.get_items_crafted(p));
+        PlayerData.Builder b = PlayerData.builder()
+            .position(sbg_saved_player.get_position(p, 0), sbg_saved_player.get_position(p, 1), sbg_saved_player.get_position(p, 2))
+            .rotation(new Vector2f(sbg_saved_player.get_rotation(p, 0), sbg_saved_player.get_rotation(p, 1)))
+            .health(sbg_saved_player.get_health(p))
+            .flightEnabled(sbg_saved_player.get_flight(p) != 0)
+            .flying(sbg_saved_player.get_flying(p) != 0)
+            .spectator(sbg_saved_player.get_spectator(p) != 0)
+            .gameMode(sbg_saved_player.get_game_mode(p))
+            .selectedHotbarSlot(sbg_saved_player.get_hotbar(p))
+            .lastSaved(time(sbg_saved_player.slice_saved(p, 0)))
+            .worldName(text(sbg_saved_player.slice_world(p, 0)))
+            .clientSecret(text(sbg_saved_player.slice_secret(p, 0)))
+            .appearance(text(sbg_saved_player.slice_look(p, 0)))
+            .inventory(stacks(sbg_saved_player.get_slots(p), sbg_saved_player.get_slot_count(p)))
+            .equipment(stacks(sbg_saved_player.get_worn(p), sbg_saved_player.get_worn_count(p)))
+            .selectedClassId(text(sbg_saved_player.slice_character(p, 0)))
+            .remainingCp(sbg_saved_player.get_cp(p))
+            .remainingSp(sbg_saved_player.get_sp(p))
+            .remainingFp(sbg_saved_player.get_fp(p))
+            .remainingAp(sbg_saved_player.get_ap(p))
+            .level(sbg_saved_player.get_level(p))
+            .xp(sbg_saved_player.get_xp(p))
+            .stats(stats)
+            .runes(runes(p))
+            .scriptData(text(sbg_saved_player.slice_blobs(p, 0)));
+        if (sbg_saved_player.get_seated(p) != 0) {
+            b.vehiclePosition(new Vector3d(sbg_saved_player.get_vehicle(p, 0), sbg_saved_player.get_vehicle(p, 1), sbg_saved_player.get_vehicle(p, 2)));
+        }
+        int classes = sbg_saved_player.get_class_order_count(p);
+        if (classes >= 0) {
+            List<String> order = new ArrayList<>(classes);
+            SavedMemory.eachText(sbg_saved_player.get_class_order(p), classes, order::add);
+            b.classInvestmentOrder(order);
+        }
+        int[] scores = new int[6];
+        for (int i = 0; i < scores.length; i++) scores[i] = sbg_saved_player.get_scores(p, i);
+        b.abilityScores(scores);
+
+        Map<String, Integer> abilities = new HashMap<>(), skills = new HashMap<>();
+        eachCount(sbg_saved_player.get_ability_cp(p), sbg_saved_player.get_ability_cp_count(p), (name, n) -> abilities.put(name, (int) n));
+        eachCount(sbg_saved_player.get_skills(p), sbg_saved_player.get_skill_count(p), (name, n) -> skills.put(name, (int) n));
+        Map<String, Long> kills = new HashMap<>();
+        eachCount(sbg_saved_player.get_kills(p), sbg_saved_player.get_kill_count(p), kills::put);
+        b.spentAbilityCp(abilities).skillLevels(skills).statKillsByEntityType(kills);
+
+        b.acquiredFeatIds(names(sbg_saved_player.get_feats(p), sbg_saved_player.get_feat_count(p)));
+        int types = sbg_saved_player.get_variant_count(p);
+        MemorySegment row = SavedMemory.row(sbg_saved_player.get_variants(p), types, sbg_saved_names.BYTES);
+        Map<String, Set<String>> variants = new HashMap<>();
+        for (int i = 0; i < types; i++) {
+            MemorySegment seen = row.asSlice(sbg_saved_names.BYTES * i, sbg_saved_names.BYTES);
+            variants.put(text(sbg_saved_names.slice_of(seen, 0)), names(sbg_saved_names.get_names(seen), sbg_saved_names.get_count(seen)));
+        }
+        return b.discoveredVariantsByEntityType(variants)
+            .discoveredWeaknessEntityTypes(names(sbg_saved_player.get_weaknesses(p), sbg_saved_player.get_weakness_count(p)))
+            .build();
+    }
+
+    private static Set<String> names(MemorySegment row, int count) {
+        Set<String> names = new HashSet<>();
+        SavedMemory.eachText(row, count, names::add);
+        return names;
+    }
+
+    private static void eachCount(MemorySegment pointer, int count, ObjLongConsumer<String> take) {
+        MemorySegment row = SavedMemory.row(pointer, count, sbg_saved_count.BYTES);
+        for (int i = 0; i < count; i++) {
+            long at = sbg_saved_count.BYTES * i;
+            take.accept(text(sbg_saved_count.slice_name(row, at)), sbg_saved_count.get_count(row, at));
         }
     }
 
-    private static final com.fasterxml.jackson.databind.ObjectMapper LOOK_MAPPER =
-            new com.fasterxml.jackson.databind.ObjectMapper();
+    private static ItemStack[] stacks(MemorySegment pointer, int count) {
+        MemorySegment row = SavedMemory.row(pointer, count, sbg_saved_stack.BYTES);
+        ItemStack[] stacks = new ItemStack[count];
+        for (int i = 0; i < count; i++) {
+            long at = sbg_saved_stack.BYTES * i;
+            stacks[i] = new ItemStack(sbg_saved_stack.get_item(row, at), sbg_saved_stack.get_count(row, at));
+            String state = text(sbg_saved_stack.slice_state(row, at));
+            if (state != null) stacks[i].setState(state);
+        }
+        return stacks;
+    }
+
+    private static RunePouchSnapshot runes(MemorySegment p) {
+        RuneType[] types = RuneType.values();
+        Map<RuneType, Integer> fresh = new EnumMap<>(RuneType.class), stable = new EnumMap<>(RuneType.class);
+        for (RuneType type : types) {
+            fresh.put(type, sbg_saved_player.get_fresh(p, type.ordinal()));
+            stable.put(type, sbg_saved_player.get_stable(p, type.ordinal()));
+        }
+        int count = sbg_saved_player.get_spell_count(p);
+        MemorySegment row = SavedMemory.row(sbg_saved_player.get_spells(p), count, sbg_saved_spell.BYTES);
+        List<SpellSlot> slots = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) {
+            MemorySegment spell = row.asSlice(sbg_saved_spell.BYTES * i, sbg_saved_spell.BYTES);
+            int size = sbg_saved_spell.get_size(spell);
+            List<RuneType> runes = new ArrayList<>(size);
+            List<RuneOrigin> origins = new ArrayList<>(size);
+            for (int k = 0; k < size; k++) {
+                int origin = sbg_saved_spell.get_origins(spell, k);
+                runes.add(types[sbg_saved_spell.get_runes(spell, k)]);
+                origins.add(origin < 0 ? null : RuneOrigin.values()[origin]);
+            }
+            slots.add(size == 0 ? SpellSlot.EMPTY : new SpellSlot(new SpellPattern(runes), origins));
+        }
+        return new RunePouchSnapshot(RuneCounts.of(fresh), RuneCounts.of(stable), slots, sbg_saved_player.get_last_rest(p),
+            types[sbg_saved_player.get_cantrip(p)]);
+    }
 }

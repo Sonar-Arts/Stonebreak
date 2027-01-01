@@ -1,11 +1,9 @@
 package com.stonebreak.player.interaction;
 
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.blocks.registry.BlockRegistry;
 import com.stonebreak.core.Game;
 import com.stonebreak.items.Inventory;
 import com.stonebreak.player.combat.AttackController;
-import com.stonebreak.rendering.sbo.SBOBlockRegistry;
 import com.stonebreak.world.World;
 import org.joml.Vector3i;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,9 +37,6 @@ class BlockBreakerHeldTest {
 
     @BeforeEach
     void setUp() {
-        SBOBlockRegistry registry = new SBOBlockRegistry();
-        assumeTrue(registry.scanAndLoad() > 0, "no SBO blocks on the classpath");
-        BlockRegistry.getInstance().loadFrom(registry);
         stoneSeconds = BlockType.STONE.getHardness();
         assumeTrue(stoneSeconds > 0.2f, "stone must take a while to break bare-handed");
 

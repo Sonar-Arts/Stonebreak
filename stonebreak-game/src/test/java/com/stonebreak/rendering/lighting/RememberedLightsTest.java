@@ -29,7 +29,7 @@ class RememberedLightsTest {
 
         Fixture() {
             when(world.getAnimatedBlockRegistry()).thenReturn(registry);
-            when(world.getFurnaceRegistry()).thenReturn(new com.stonebreak.blocks.furnace.FurnaceStateRegistry(null));
+            when(world.getFurnaceRegistry()).thenReturn(new com.stonebreak.blocks.container.Containers(null, null).furnaces());
             when(world.getBlockAt(anyLong(), anyLong(), anyLong())).thenAnswer(inv -> blocks.getOrDefault(
                     pos(inv.getArgument(0), inv.getArgument(1), inv.getArgument(2)), BlockType.AIR));
             when(world.getBlockStateAt(anyLong(), anyLong(), anyLong())).thenAnswer(inv -> states.get(

@@ -4,9 +4,9 @@ import com.openmason.engine.net.ConnectionRegistry;
 import com.openmason.engine.net.ServerConnection;
 import com.openmason.engine.voxel.stamp.BlockStamps;
 import com.openmason.engine.voxel.world.CubePos;
+import com.stonebreak.abi.WorldAbi;
 import com.stonebreak.blocks.BlockShape;
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.blocks.waterSystem.WorldFlowWorld;
 import com.stonebreak.crafting.CraftingManager;
 import com.stonebreak.crafting.RecipeLoader;
 import com.stonebreak.crafting.ShippedRecipesTest;
@@ -22,10 +22,8 @@ import com.stonebreak.network.server.ServerWorldContext;
 import com.stonebreak.network.server.handlers.ServerBlockHandler;
 import com.stonebreak.network.server.handlers.ServerChunkHandler;
 import com.stonebreak.util.DropUtil;
+import com.stonebreak.world.DetachedRegion;
 import com.stonebreak.world.TestWorld;
-import com.stonebreak.world.growth.SoilHydration;
-import com.stonebreak.world.growth.WheatGrowthSystem;
-import com.stonebreak.world.growth.WorldSaplingWorld;
 import com.stonebreak.world.operations.WorldConfiguration;
 import org.joml.Vector3d;
 import org.junit.jupiter.api.AfterEach;
@@ -38,7 +36,6 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -95,8 +92,36 @@ class FarmingTest {
         world.setBlockAt(X, Y + 1, Z, BlockType.WHEAT_CROP);
     }
 
+    private void growWheat(int ticks) {
+        world.advance(WorldAbi.SBG_SYSTEM_WHEAT, ticks);
+    }
+
+    private int wheatLeft() {
+        return world.remainingTicks(WorldAbi.SBG_SYSTEM_WHEAT, X, Y + 1, Z);
+    }
+
+    private void soak(int ticks) {
+        world.advance(WorldAbi.SBG_SYSTEM_SOIL, ticks);
+    }
+
+    /** Water runs from a source in a trough whose only way out is over the plant. */
+    private void washAway(BlockType plant) {
+        for (int[] d : new int[][]{{1, -1, 0}, {2, 0, 0}, {1, 0, 1}, {1, 0, -1}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}}) {
+            world.setBlockAt(X + d[0], Y + 1 + d[1], Z + d[2], BlockType.STONE);
+        }
+        world.setBlockAt(X + 1, Y + 1, Z, BlockType.WATER);
+        assertEquals(plant, at(Y + 1));
+        world.advance(WorldAbi.SBG_SYSTEM_WATER, 6);
+        assertEquals(BlockType.WATER, at(Y + 1));
+    }
+
+    private void plantAndWashAway(BlockType plant) {
+        world.setBlockAt(X, Y + 1, Z, plant);
+        washAway(plant);
+    }
+
     private void ripen() {
-        world.getWheatGrowth().advanceTicks(5 * LONGEST_STAGE);
+        growWheat(5 * LONGEST_STAGE);
         assertEquals(WheatStage.RIPE, stage());
     }
 
@@ -141,27 +166,27 @@ class FarmingTest {
         plant();
         for (WheatStage expected : WheatStage.values()) {
             assertEquals(expected, stage());
-            int left = world.getWheatGrowth().remainingAt(X, Y + 1, Z);
+            int left = wheatLeft();
             if (expected == WheatStage.RIPE) {
                 assertEquals(-1, left);
             } else {
                 assertTrue(left >= 60 * 20 && left <= LONGEST_STAGE, expected + ": " + left);
-                world.getWheatGrowth().advanceTicks(left);
+                growWheat(left);
             }
         }
-        world.getWheatGrowth().advanceTicks(LONGEST_STAGE);
+        growWheat(LONGEST_STAGE);
         assertEquals(WheatStage.RIPE, stage());
-        assertEquals(0, world.getWheatGrowth().getTrackedCount());
+        assertEquals(0, world.waiting(WorldAbi.SBG_SYSTEM_WHEAT));
     }
 
     @Test
     void growthGoesOnWhereItWasAfterAReload() {
         plant();
-        world.getWheatGrowth().advanceTicks(200);
-        int left = world.getWheatGrowth().remainingAt(X, Y + 1, Z);
-        WheatGrowthSystem reloaded = new WheatGrowthSystem(new WorldSaplingWorld(world), new Random(1));
-        reloaded.onCubeInstalled(world.getCube(0, 0, 0));
-        assertEquals(left, reloaded.remainingAt(X, Y + 1, Z));
+        growWheat(200);
+        int left = wheatLeft();
+        assertEquals(List.of(left), List.copyOf(DetachedRegion.timers(world.getCube(0, 0, 0), "wheat").values()));
+        world.reloadCube(0, 0, 0);
+        assertEquals(left, wheatLeft());
     }
 
     /** Longer than soil at the edge of the water's reach needs to soak through. */
@@ -170,12 +195,12 @@ class FarmingTest {
     /** How many ticks sooner than its timer the first stage ends, on soil the water around it had time to soak. */
     private int ticksSavedByWater() {
         assertTrue(Farmland.till(world, X, Y, Z));
-        world.getSoilHydration().advanceTicks(SOAKED);
+        soak(SOAKED);
         world.setBlockAt(X, Y + 1, Z, BlockType.WHEAT_CROP);
-        int planned = world.getWheatGrowth().remainingAt(X, Y + 1, Z);
+        int planned = wheatLeft();
         int took = 0;
         while (stage() == WheatStage.SPROUT) {
-            world.getWheatGrowth().advanceTicks(1);
+            growWheat(1);
             took++;
         }
         world.setBlockAt(X, Y + 1, Z, BlockType.AIR);
@@ -218,15 +243,14 @@ class FarmingTest {
             world.setBlockAt(x, Y, Z, BlockType.GRASS);
             Farmland.till(world, x, Y, Z);
         }
-        SoilHydration hydration = world.getSoilHydration();
-        hydration.advanceTicks(SOAKED);
+        soak(SOAKED);
         assertEquals(SoilMoisture.DRY, moisture(X), "no water");
 
         world.setBlockAt(X - 1, Y, Z, BlockType.WATER);
         java.util.List<SoilMoisture> nearest = new java.util.ArrayList<>(List.of(SoilMoisture.DRY));
         int[] wetAt = new int[9];
         for (int tick = 1; tick <= SOAKED; tick++) {
-            hydration.advanceTicks(1);
+            soak(1);
             if (moisture(X) != nearest.getLast()) {
                 nearest.add(moisture(X));
             }
@@ -244,14 +268,13 @@ class FarmingTest {
         assertEquals(0, wetAt[7] + wetAt[8], "out of reach");
 
         // It picks up where it was after a reload, and dries out step by step.
-        SoilHydration reloaded = new SoilHydration(new WorldSaplingWorld(world));
-        reloaded.onCubeInstalled(world.getCube(0, 0, 0));
-        reloaded.advanceTicks(200);
+        world.reloadCube(0, 0, 0);
+        soak(200);
         assertEquals(SoilMoisture.WET, moisture(X + 6));
         world.setBlockAt(X - 1, Y, Z, BlockType.AIR);
-        reloaded.advanceTicks(250);
+        soak(250);
         assertEquals(SoilMoisture.MOIST, moisture(X));
-        reloaded.advanceTicks(600);
+        soak(600);
         assertEquals(SoilMoisture.DRY, moisture(X));
     }
 
@@ -277,12 +300,12 @@ class FarmingTest {
         world.setBlockAt(X, Y, Z, BlockType.AIR);
         assertEquals(BlockType.AIR, at(Y + 1));
         assertEquals(1, drops.get(ItemType.WHEAT), "what breaking it ripe gives");
-        assertEquals(0, world.getWheatGrowth().getTrackedCount());
+        assertEquals(0, world.waiting(WorldAbi.SBG_SYSTEM_WHEAT));
 
         drops.clear();
         world.setBlockAt(X, Y, Z, BlockType.DIRT);
         plant();
-        new WorldFlowWorld(world).dropFragile(X, Y + 1, Z, BlockType.WHEAT_CROP);
+        washAway(BlockType.WHEAT_CROP);
         assertEquals(Map.of(ItemType.WHEAT_SEEDS, 1), drops);
     }
 
@@ -303,12 +326,12 @@ class FarmingTest {
 
         drops.clear();
         for (int i = 0; i < 50; i++) {
-            new WorldFlowWorld(world).dropFragile(X, Y + 1, Z, BlockType.WILDGRASS);
+            plantAndWashAway(BlockType.WILDGRASS);
         }
         assertFalse(drops.containsKey(BlockType.WILDGRASS), "water is not shears");
-        new WorldFlowWorld(world).dropFragile(X, Y + 1, Z, BlockType.ROSE);
+        plantAndWashAway(BlockType.ROSE);
         assertEquals(1, drops.get(BlockType.ROSE), "flowers still drop themselves");
-        new WorldFlowWorld(world).dropFragile(X, Y + 1, Z, BlockType.TORCH_PLACED);
+        plantAndWashAway(BlockType.TORCH_PLACED);
         assertEquals(1, drops.get(ItemType.getByObjectId("stonebreak:torch")), "and a torch its item");
     }
 

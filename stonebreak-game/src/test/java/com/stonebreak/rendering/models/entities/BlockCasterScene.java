@@ -7,7 +7,6 @@ import com.stonebreak.blocks.container.ChestRegistry;
 import com.stonebreak.blocks.registry.BlockRegistry;
 import com.stonebreak.rendering.models.blocks.AnimatedBlockRenderer;
 import com.stonebreak.rendering.sbo.SBOBlockBridge;
-import com.stonebreak.rendering.sbo.SBOBlockRegistry;
 import com.stonebreak.world.World;
 
 import java.util.List;
@@ -27,11 +26,8 @@ public final class BlockCasterScene {
     private int version;
 
     public BlockCasterScene() {
-        SBOBlockRegistry blocks = new SBOBlockRegistry();
-        assertTrue(blocks.scanAndLoad() > 0, "the shipped blocks load");
-        BlockRegistry.getInstance().loadFrom(blocks);
         SBOBlockBridge bridge = new SBOBlockBridge();
-        bridge.initialize(blocks);
+        bridge.initialize();
         try (var made = mockConstruction(SbeEntityRenderer.class)) {
             renderer = new AnimatedBlockRenderer();
             models = made.constructed().getFirst();

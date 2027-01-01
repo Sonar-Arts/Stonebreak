@@ -1,5 +1,6 @@
 package com.stonebreak.network.server.handlers;
 
+import com.stonebreak.util.SimClock;
 import com.openmason.engine.replication.ReplicationPacket;
 import com.openmason.engine.replication.ReplicationServer;
 import com.stonebreak.items.weapon.DamageRoll;
@@ -262,7 +263,7 @@ public final class ServerEntityHandler {
         }
         HitKind kind = HitKind.fromWire(pkt.hitKind());
         LivingEntity.DamageSource source = decodeSource(pkt.sourceOrdinal());
-        long now = System.nanoTime();
+        long now = SimClock.nanoTime();
         float cap;
         if (kind == HitKind.MELEE) {
             if (!CombatRules.withinMeleeReach(sp.x(), sp.y(), sp.z(), le.getBoundingBox())
@@ -324,7 +325,7 @@ public final class ServerEntityHandler {
                 || HitKind.fromWire(pkt.hitKind()) != HitKind.MELEE
                 || orb.getOwnerPlayerId() == sp.playerId()
                 || !CombatRules.withinMeleeReach(sp.x(), sp.y(), sp.z(), orb.getBoundingBox())
-                || !sp.combat().tryMelee(System.nanoTime())) {
+                || !sp.combat().tryMelee(SimClock.nanoTime())) {
             return;
         }
         orb.shatter();
@@ -357,7 +358,7 @@ public final class ServerEntityHandler {
             return;
         }
         if (distanceSq(sp, le) > rule.maxRange() * rule.maxRange()
-                || !sp.combat().tryStatusIntent(System.nanoTime())) {
+                || !sp.combat().tryStatusIntent(SimClock.nanoTime())) {
             return;
         }
         le.applyStatusEffect(type, Math.min(duration, rule.maxDuration()),
@@ -382,7 +383,7 @@ public final class ServerEntityHandler {
         if (!(e instanceof LivingEntity le) || !le.isAlive()) {
             return;
         }
-        if (!sp.hitRecently(pkt.targetNetworkId(), System.nanoTime(), KNOCKBACK_AFTER_HIT_NANOS)) {
+        if (!sp.hitRecently(pkt.targetNetworkId(), SimClock.nanoTime(), KNOCKBACK_AFTER_HIT_NANOS)) {
             return;
         }
         float dx = pkt.dirX();
@@ -422,7 +423,7 @@ public final class ServerEntityHandler {
         if (!(e instanceof Sheep sheep) || !sheep.isAlive()) {
             return; // unknown id (despawn raced the click) — the despawn shadow removal corrects the client
         }
-        long now = System.nanoTime();
+        long now = SimClock.nanoTime();
         if (now - sp.lastShearNanos() < SHEAR_RATE_LIMIT_NANOS) {
             // Echo the real variant even here: tryShear short-circuits on isSheared(), so
             // the client never retries a throttled click — without the echo a predicted
@@ -551,7 +552,7 @@ public final class ServerEntityHandler {
         // (mirrors the client cooldown) — #339.
         if (!rule.allows(sp.inventory().heldItemId(), sp.serverStats())
                 || (rule.liveType() != null && countOwned(em, sp.playerId(), rule.liveType()) >= rule.maxLive())
-                || !sp.combat().tryProjectile(pkt.kind(), rule, System.nanoTime())) {
+                || !sp.combat().tryProjectile(pkt.kind(), rule, SimClock.nanoTime())) {
             refuseSpawn(sp, arrow);
             return;
         }

@@ -1,6 +1,8 @@
 package com.stonebreak.blocks;
 
-import com.stonebreak.blocks.palisade.PalisadeState;
+import com.stonebreak.abi.BlocksAbi;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.assets.GameContent;
 import com.openmason.engine.model.Facing;
 
 /**
@@ -22,9 +24,9 @@ public final class BlockFacing {
     /** The state string (and stamp-cache key) for {@code facing}, or null when {@code type} doesn't turn. */
     public static String stateStringFor(BlockType type, Facing facing) {
         if (type == null) return null;
-        if (type == BlockType.PALISADE) return PalisadeState.stateStringFor(facing);
-        if (SboFacing.enabled(type)) return BlockMeta.withFacing(null, facing);
-        return null;
+        try (Scratch s = Scratch.open()) {
+            return s.text((out, cap) -> BlocksAbi.sbg_block_facing_state(GameContent.handle(), type.getId(), facing.quarterTurns(), out, cap));
+        }
     }
 
     /**
@@ -32,10 +34,10 @@ public final class BlockFacing {
      * turn. Takes the RAW state ({@code World.getRawBlockStateAt}): the generic facing lives in the block meta.
      */
     public static int quarterTurns(BlockType type, String rawState) {
-        if (type == null) return 0;
-        if (type == BlockType.PALISADE) return PalisadeState.parse(BlockMeta.payload(rawState)).facing().quarterTurns();
-        if (SboFacing.enabled(type)) return BlockMeta.quarterTurns(rawState);
-        return 0;
+        if (type == null || rawState == null || !isOrientable(type)) return 0;
+        try (Scratch s = Scratch.open()) {
+            return BlocksAbi.sbg_block_turns(GameContent.handle(), type.getId(), s.of(rawState));
+        }
     }
 
     /**
@@ -45,21 +47,8 @@ public final class BlockFacing {
      */
     public static int quarterTurnsOfKey(BlockType type, String key) {
         if (type == null || key == null) return -1;
-        if (SboFacing.enabled(type)) {
-            int sep = key.lastIndexOf(BlockMeta.SEP);
-            if (sep < 0) return -1;
-            String name = key.substring(sep + 1);
-            for (Facing f : Facing.values()) {
-                if (f.name().equals(name)) return f.quarterTurns();
-            }
-            return -1;
+        try (Scratch s = Scratch.open()) {
+            return BlocksAbi.sbg_block_turns_of_key(GameContent.handle(), type.getId(), s.of(key));
         }
-        for (Facing facing : Facing.values()) {
-            String k = BlockRenderState.meshVariantKey(stateStringFor(type, facing));
-            if (k != null && k.equals(key)) {
-                return facing.quarterTurns();
-            }
-        }
-        return -1;
     }
 }

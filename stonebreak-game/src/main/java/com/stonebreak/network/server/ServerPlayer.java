@@ -1,5 +1,6 @@
 package com.stonebreak.network.server;
 
+import com.stonebreak.util.SimClock;
 import com.openmason.engine.net.Packet;
 import com.openmason.engine.net.ServerConnection;
 
@@ -176,7 +177,7 @@ public final class ServerPlayer {
     private volatile boolean observer;
 
     public void updateState(double x, double y, double z, float yaw, float pitch) {
-        long now = System.nanoTime();
+        long now = SimClock.nanoTime();
         float dt = (now - lastStateNs) / 1.0e9f;
         if (lastStateNs != 0L && dt > 0f && dt <= MAX_SPEED_SAMPLE_SECONDS) {
             float dx = (float) (x - this.x);
@@ -284,13 +285,13 @@ public final class ServerPlayer {
     /** Nonce of the outstanding keepalive; the echo must match to count. */
     private long pendingKeepaliveNonce = 0L;
     /** Last time ANY packet arrived from this client (touched on every routed packet). */
-    private long lastInboundNs = System.nanoTime();
+    private long lastInboundNs = SimClock.nanoTime();
     /** Last measured round-trip time (ms). 0 until the first echo. */
     private int rttMs = 0;
 
     public long lastInboundNs() { return lastInboundNs; }
     public int rttMs() { return rttMs; }
-    public void touchInbound() { this.lastInboundNs = System.nanoTime(); }
+    public void touchInbound() { this.lastInboundNs = SimClock.nanoTime(); }
 
     public void markKeepaliveSent(long nonce, long nowNs) {
         this.pendingKeepaliveNonce = nonce;
@@ -316,7 +317,7 @@ public final class ServerPlayer {
 
     /** Debits one resync-request permit; false = over budget, drop the request. */
     public boolean allowResync() {
-        long now = System.nanoTime();
+        long now = SimClock.nanoTime();
         if (now - resyncWindowStartNs > RESYNC_WINDOW_NS) {
             resyncWindowStartNs = now;
             resyncCount = 0;
@@ -677,7 +678,7 @@ public final class ServerPlayer {
 
     /** Debits one toss permit; false = over budget, refuse the request. */
     public boolean allowDrop() {
-        long now = System.nanoTime();
+        long now = SimClock.nanoTime();
         if (now - dropWindowStartNs > DROP_WINDOW_NS) {
             dropWindowStartNs = now;
             dropCount = 0;
@@ -695,7 +696,7 @@ public final class ServerPlayer {
      * {@link #allowDrop} allows tosses. Deaths the server decides itself are not limited.
      */
     public boolean allowClaimedDeath() {
-        long now = System.nanoTime();
+        long now = SimClock.nanoTime();
         if (lastClaimedDeathNs != Long.MIN_VALUE && now - lastClaimedDeathNs <= DROP_WINDOW_NS) {
             return false;
         }

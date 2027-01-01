@@ -2,7 +2,7 @@ package com.stonebreak.ui.runtime.contracts;
 
 import com.openmason.engine.ui.data.HostContract;
 import com.openmason.engine.ui.data.UiHost;
-import com.stonebreak.items.ItemStack;
+import com.stonebreak.items.StackRow;
 import com.stonebreak.ui.inventoryScreen.handlers.ContainerSlotInput;
 
 import java.util.function.Supplier;
@@ -28,11 +28,11 @@ public final class ChestContracts {
     /** UI thread, once per frame and after every slot action: republishes only what changed. */
     public void poll() {
         ContainerSlotInput screen = open.get();
-        ItemStack[] slots = screen == null ? null : screen.containerSlots();
+        StackRow slots = screen == null ? null : screen.containerSlots();
         if (slots == null) {
             grid.refresh(0, i -> null, -1);
         } else {
-            grid.refresh(slots.length, i -> slots[i], -1);
+            grid.refresh(slots.size(), slots::get, -1);
         }
     }
 

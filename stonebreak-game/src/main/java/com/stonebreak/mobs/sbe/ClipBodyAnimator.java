@@ -1,12 +1,12 @@
 package com.stonebreak.mobs.sbe;
 
 import com.openmason.engine.entity.model.EntityAsset;
-import com.openmason.engine.format.oma.ParsedAnimClip;
 import com.openmason.engine.rig.Inertializer;
 import com.openmason.engine.rig.JointPalette;
 import com.openmason.engine.rig.PoseProgram;
 import com.openmason.engine.rig.PoseWorkspace;
 import com.openmason.engine.rig.Rig;
+import com.openmason.engine.rig.RigClip;
 import com.openmason.engine.rig.RigPoser;
 
 import java.util.Objects;
@@ -35,7 +35,7 @@ public final class ClipBodyAnimator implements AutoCloseable {
     public ClipBodyAnimator(EntityAsset asset, String variantName, float fadeSeconds) {
         this.asset = asset;
         this.fadeSeconds = fadeSeconds;
-        Rig rig = asset.geometryFor(variantName).rig().rig();
+        Rig rig = asset.geometryFor(variantName).rig();
         this.workspace = PoseWorkspace.create(rig, 1);
         this.inertializer = Inertializer.create(rig);
     }
@@ -46,7 +46,7 @@ public final class ClipBodyAnimator implements AutoCloseable {
             inertializer.request(fadeSeconds);
         }
         state = stateName;
-        ParsedAnimClip clip = asset.clipFor(stateName);
+        RigClip clip = asset.clipFor(stateName);
         program.clear();
         if (clip != null) {
             program.sample(0, clip, clipTime, PoseProgram.DRIVE_ALL);

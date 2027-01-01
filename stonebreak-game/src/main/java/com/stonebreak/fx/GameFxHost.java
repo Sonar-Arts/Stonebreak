@@ -8,7 +8,6 @@ import com.openmason.engine.rendering.particles.FxSystem;
 import com.stonebreak.audio.AudioSpace;
 import com.stonebreak.audio.GameSoundLoader;
 import com.stonebreak.core.Game;
-import com.stonebreak.fx.sbfx.SbfxDocument;
 
 import java.util.IdentityHashMap;
 import java.util.Map;
@@ -23,17 +22,15 @@ import java.util.function.Supplier;
  */
 public final class GameFxHost implements FxHost {
 
-    private final Supplier<FxLibrary> library;
     private final Supplier<SoundSystem> sounds;
     /** The name each system's sounds go by; a reloaded system is a new object and gets a new one. */
     private final Map<FxSystem, String> names = new IdentityHashMap<>();
 
-    public GameFxHost(Supplier<FxLibrary> library) {
-        this(library, Game::getSoundSystem);
+    public GameFxHost() {
+        this(Game::getSoundSystem);
     }
 
-    GameFxHost(Supplier<FxLibrary> library, Supplier<SoundSystem> sounds) {
-        this.library = library;
+    GameFxHost(Supplier<SoundSystem> sounds) {
         this.sounds = sounds;
     }
 
@@ -51,9 +48,8 @@ public final class GameFxHost implements FxHost {
         soundSystem.playEventAt(asset, sound, AudioSpace.x(x), AudioSpace.y(y), AudioSpace.z(z), volume, () -> soundsOf(system));
     }
 
-    private AssetSounds soundsOf(FxSystem system) {
-        SbfxDocument doc = library.get().documentOf(system);
-        return new AssetSounds(doc != null ? doc.objectId() : system.name(), system.sounds(),
-            doc != null ? doc.fx()::soundFile : path -> null, GameSoundLoader.RESOURCES);
+    private static AssetSounds soundsOf(FxSystem system) {
+        return new AssetSounds(system.objectId().isEmpty() ? system.id() : system.objectId(), system.sounds(), system::soundFile,
+            GameSoundLoader.RESOURCES);
     }
 }

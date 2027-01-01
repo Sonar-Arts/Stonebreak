@@ -2,37 +2,23 @@ package com.stonebreak.world.voxel;
 
 import com.openmason.engine.voxel.world.BlockFlags;
 import com.openmason.engine.voxel.world.CubeWorld;
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.WorldAbi;
+import com.stonebreak.abi.WorldAbi.sbg_looks;
+import com.stonebreak.assets.GameContent;
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.blocks.anim.AnimatedBlockRegistry;
-import com.stonebreak.world.lighting.BlockOpacity;
+import com.stonebreak.config.Settings;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 
 /**
- * What every Stonebreak block IS to the native voxel world: the {@code cv_block_table} flags
- * ({@link BlockFlags}), the water fluid ({@code cv_fluid_set}) and the two live neighbour face rules.
- * Applied to every {@link CubeWorld} a {@code World} creates ({@link #apply}); the render assets
- * ({@link CubeRenderAssets}) later refine which blocks are unit cubes and add faces/models on the client.
+ * What the engine's voxel world is told about the blocks: their flags ({@link BlockFlags}), the game's layers, the water, and the faces that go
+ * unseen between neighbours. The rules are libstonebreak's ({@code looks.cpp}).
  *
- * <h2>Flags</h2>
- * <ul>
- *   <li>AIR 0; WATER 0 (a fluid: meshed from the WATER layer, never SKY_OPAQUE - the surface band must reach
- *       the seabed; it still counts for TOP through the occupancy mask).</li>
- *   <li>{@link BlockFlags#SKY_OPAQUE} = {@link BlockOpacity#isOpaque} (the old heightmap rule: leaves, glass,
- *       ice, flowers, snow, torches, doors, stalagmites and cacti pass sky light).</li>
- *   <li>Unit cubes: {@code CUBE}, then {@code TRANSPARENT} (+{@code TRANSLUCENT} for the translucent pass)
- *       when {@link BlockType#isTransparent()} (setting-aware: leaves with "Leaf Transparency" off are opaque
- *       cubes), else {@code OPAQUE | VIS_OPAQUE}.</li>
- *   <li>Everything else (stairs, slabs, walls, flowers, saplings, snow layers, cactus, stalagmites, animated doors/torches)
- *       is {@code HOST_GEOMETRY} (+{@code OPAQUE} when it blocks sky light, for AO), meshed through the models
- *       {@link CubeRenderAssets} binds; animated blocks get no model (drawn by the animated-block renderer).
- *       See-through shapes ({@link BlockType#isTransparent()}: plants, torches, doors) also get
- *       {@code TRANSPARENT} (+{@code TRANSLUCENT}), so neighbouring faces stay drawn against them.</li>
- * </ul>
- * Which blocks are unit cubes is decided headlessly by {@link #isUnitCube} (shape predicates) and corrected
- * by the stamp cache on clients ({@link CubeRenderAssets#cubeOverride}); SKY_OPAQUE never depends on that,
- * so the surface tracker agrees between the server and its clients.
+ * <p>Whether a block draws as a unit cube follows from its file, and on a display from what was baked for it ({@link CubeRenderAssets}, the
+ * {@code cubeOverride} here). What stops the light of the sky never depends on that, so a server and its clients agree on the surface.
  */
 public final class StonebreakBlockTable {
 
@@ -50,94 +36,30 @@ public final class StonebreakBlockTable {
 
     /** True when the block draws as a unit cube by the headless shape rules. */
     public static boolean isUnitCube(BlockType type) {
-        if (type == null || type == BlockType.AIR || type == BlockType.WATER) {
-            return false;
-        }
-        if (type.isFlower() || type.collidesByModel() || type == BlockType.SNOW || type == BlockType.CACTUS
-                || type == BlockType.LIMESTONE_STALAGMITE || AnimatedBlockRegistry.isAnimatedType(type)
-                || com.stonebreak.blocks.SboFacing.enabled(type) // turned models, not the axis-aligned cube path
-                || type.isAnimated() || type.name().endsWith("SAPLING") || type.growsInWater()
-                || type == BlockType.TILLED_DIRT || type == BlockType.WHEAT_CROP) {
-            return false;
-        }
-        return true;
+        return type != null && type.isUnitCube();
     }
 
-    /**
-     * The cv flags of one block; {@code detail} (an opaque unit cube that also binds its relief model, e.g. an
-     * ore with nuggets) adds {@link BlockFlags#DETAIL}: the model near the camera, the cube faces beyond.
-     */
-    public static int flagsOf(BlockType type, boolean unitCube, boolean detail) {
-        if (type == null || type == BlockType.AIR || type == BlockType.WATER) {
-            return 0;
-        }
-        boolean skyOpaque = BlockOpacity.isOpaque(type);
-        int flags = skyOpaque ? BlockFlags.SKY_OPAQUE : 0;
-        if (unitCube) {
-            flags |= BlockFlags.CUBE;
-            if (type.isTransparent()) {
-                flags |= BlockFlags.TRANSPARENT;
-                if (type.isTranslucent()) {
-                    flags |= BlockFlags.TRANSLUCENT;
-                }
-            } else {
-                flags |= BlockFlags.OPAQUE | BlockFlags.VIS_OPAQUE;
-                if (detail) {
-                    flags |= BlockFlags.DETAIL;
-                }
-            }
-        } else {
-            flags |= BlockFlags.HOST_GEOMETRY;
-            if (skyOpaque) {
-                flags |= BlockFlags.OPAQUE;
-            }
-            // A see-through shape (plants, torches, doors: authored transparent or animated) never hides a
-            // neighbour's face, whatever its model covers - the pre-cubic MmsFaceCullingService rule. Without
-            // TRANSPARENT the mesher's one-way shape rule decides: a model-less cell (torch) counts as filling
-            // every plane, and a full-footprint model (grown blueberry bush) fills its floor (#461, #465).
-            if (type.isTransparent()) {
-                flags |= BlockFlags.TRANSPARENT;
-                if (type.isTranslucent()) {
-                    flags |= BlockFlags.TRANSLUCENT;
-                }
-            }
-        }
-        return flags;
-    }
-
-    /** The whole table, headless rules ({@code flags[id]}). */
+    /** The flags of every block by id, as their files say. */
     public static short[] flags() {
         return flags(null);
     }
 
-    /**
-     * The whole table; {@code cubeOverride} (indexed by id, may be null or shorter) replaces the headless
-     * unit-cube decision where it holds a non-null value.
-     */
+    /** The same; {@code cubeOverride} (by id, may be null or shorter) decides what is a cube where it holds a value. */
     public static short[] flags(Boolean[] cubeOverride) {
         return flags(cubeOverride, null);
     }
 
-    /**
-     * The whole table with the stamp cache's verdicts: {@code cubeOverride} as above, {@code detail} (indexed by
-     * id, may be null or shorter) marks the cube blocks that also bind a relief model ({@link BlockFlags#DETAIL}).
-     */
+    /** The same; {@code detail} (by id, may be null or shorter) marks the cubes that also have a relief model ({@link BlockFlags#DETAIL}). */
     public static short[] flags(Boolean[] cubeOverride, boolean[] detail) {
-        short[] out = new short[maxId() + 1];
-        for (BlockType type : BlockType.values()) {
-            int id = type.getId();
-            boolean cube = cubeOverride != null && id < cubeOverride.length && cubeOverride[id] != null
-                ? cubeOverride[id] : isUnitCube(type);
-            boolean relief = detail != null && id < detail.length && detail[id];
-            out[id] = (short) flagsOf(type, cube, relief);
+        try (Arena arena = Arena.ofConfined()) {
+            int room = maxId() + 1;
+            MemorySegment out = arena.allocate(ValueLayout.JAVA_SHORT, room);
+            int count = GameLibrary.check(WorldAbi.sbg_block_flags(GameContent.handle(), looks(arena, cubeOverride, detail), out, room));
+            return out.asSlice(0, 2L * Math.min(room, count)).toArray(ValueLayout.JAVA_SHORT);
         }
-        return out;
     }
 
-    /**
-     * Configures a fresh world: layers, block table, the water fluid and the live face rules. Safe to call
-     * again (e.g. after the leaf-transparency setting changed): every part is replaced.
-     */
+    /** Configures a world. Again (the leaf setting changed) replaces every part. */
     public static void apply(CubeWorld world) {
         apply(world, null);
     }
@@ -146,63 +68,35 @@ public final class StonebreakBlockTable {
         apply(world, cubeOverride, null);
     }
 
-    /** {@link #apply(CubeWorld, Boolean[])} with the relief (DETAIL) blocks of {@link #flags(Boolean[], boolean[])}. */
     public static void apply(CubeWorld world, Boolean[] cubeOverride, boolean[] detail) {
-        VoxelLayers.define(world);
-        world.setBlockTable(flags(cubeOverride, detail));
-        world.setFluid(VoxelLayers.WATER, BlockType.WATER.getId(), VoxelLayers.waterSurfaceByLevel());
-        applyFaceRules(world);
-    }
-
-    /**
-     * The neighbour face rules Stonebreak draws today: the top face of every translucent block is dropped
-     * under a snow layer, a cactus top is dropped under another cactus (the old stamp emitter's instance
-     * policies), water draws none toward seaweed and kelp, and leaves drop their faces toward every other leaf type. (The "ice touching water drawn
-     * opaque" policy was never wired: not added.)
-     */
-    public static void applyFaceRules(CubeWorld world) {
-        world.clearFaceRules(-1);
-        int top = CubeWorld.faceBit(0);
-        int snow = BlockType.SNOW.getId();
-        for (int id : translucentIds()) {
-            world.addFaceRule(id, -1, 0, top, CubeWorld.FACE_RULE_CULL_WHEN_NEIGHBOUR_IN, snow);
-        }
-        int cactus = BlockType.CACTUS.getId();
-        world.addFaceRule(cactus, -1, 0, top, CubeWorld.FACE_RULE_CULL_WHEN_NEIGHBOUR_IN, cactus);
-        // Seaweed and kelp stand in water: the water around them draws no face against their cells.
-        world.addFaceRule(BlockType.WATER.getId(), -1, 0, CubeWorld.ALL_FACES,
-            CubeWorld.FACE_RULE_CULL_WHEN_NEIGHBOUR_IN, BlockType.SEAWEED.getId(), BlockType.KELP.getId());
-        // Foliage is one mass: the mesher only drops a see-through cube's face against its OWN id, so two leaf
-        // types side by side each drew their face on the shared plane (coplanar, z-fighting). Every leaf type
-        // drops its faces toward the other leaf types, exactly as it does toward its own.
-        List<Integer> leaves = leafIds();
-        for (int id : leaves) {
-            int[] others = leaves.stream().filter(o -> o != id).mapToInt(Integer::intValue).toArray();
-            if (others.length > 0) {
-                world.addFaceRule(id, -1, 0, CubeWorld.ALL_FACES, CubeWorld.FACE_RULE_CULL_WHEN_NEIGHBOUR_IN, others);
-            }
+        try (Arena arena = Arena.ofConfined()) {
+            GameLibrary.check(WorldAbi.sbg_voxels_define(GameContent.handle(), world.pointer(), looks(arena, cubeOverride, detail)));
         }
     }
 
-    /** Ids of every leaf block ({@link BlockType#isLeaves()}). */
-    public static List<Integer> leafIds() {
-        List<Integer> out = new ArrayList<>();
-        for (BlockType type : BlockType.values()) {
-            if (type.isLeaves()) {
-                out.add(type.getId());
-            }
+    private static MemorySegment looks(Arena arena, Boolean[] cube, boolean[] relief) {
+        int count = Math.max(cube == null ? 0 : cube.length, relief == null ? 0 : relief.length);
+        MemorySegment looks = sbg_looks.allocate(arena);
+        sbg_looks.set_clear_leaves(looks, clearLeaves() ? 1 : 0);
+        sbg_looks.set_count(looks, count);
+        if (cube != null) {
+            MemorySegment to = arena.allocate(count);
+            for (int i = 0; i < count; i++) to.set(ValueLayout.JAVA_BYTE, i, (byte) (i >= cube.length || cube[i] == null ? -1 : cube[i] ? 1 : 0));
+            sbg_looks.set_cube(looks, to);
         }
-        return out;
+        if (relief != null) {
+            MemorySegment to = arena.allocate(count);
+            for (int i = 0; i < relief.length; i++) to.set(ValueLayout.JAVA_BYTE, i, (byte) (relief[i] ? 1 : 0));
+            sbg_looks.set_relief(looks, to);
+        }
+        return looks;
     }
 
-    /** Ids of the blocks drawn in the translucent pass (ice, glass), water excluded. */
-    public static List<Integer> translucentIds() {
-        List<Integer> out = new ArrayList<>();
-        for (BlockType type : BlockType.values()) {
-            if (type != BlockType.WATER && type != BlockType.AIR && type.isTranslucent()) {
-                out.add(type.getId());
-            }
+    private static boolean clearLeaves() {
+        try {
+            return Settings.getInstance().getLeafTransparency();
+        } catch (RuntimeException e) {
+            return true; // no settings this early
         }
-        return out;
     }
 }

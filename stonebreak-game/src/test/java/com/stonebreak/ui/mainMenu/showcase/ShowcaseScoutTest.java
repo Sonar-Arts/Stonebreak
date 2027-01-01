@@ -79,7 +79,7 @@ class ShowcaseScoutTest {
         String[] p = spec.split(":");
         long seed = Long.parseLong(p[0]);
         int cx = Integer.parseInt(p[1]), cz = Integer.parseInt(p[2]), r = Integer.parseInt(p[3]);
-        TerrainGenerator t = TerrainGeneratorType.STANDARD.create(seed);
+        TerrainGenerator t = com.stonebreak.world.generation.NativeTerrain.create(seed, TerrainGeneratorType.STANDARD, null, null);
         System.out.printf(Locale.ROOT, "[probe] centre (%d, %d): h %d water %d %s%n", cx, cz,
                 t.getFinalTerrainHeightAt(cx, cz), t.getWaterLevelAt(cx, cz), t.getBiomeAt(cx, cz));
         for (int k = 0; k < 16; k++) {
@@ -110,7 +110,7 @@ class ShowcaseScoutTest {
 
         private Scan(long seed) {
             this.seed = seed;
-            this.terrain = TerrainGeneratorType.STANDARD.create(seed);
+            this.terrain = com.stonebreak.world.generation.NativeTerrain.create(seed, TerrainGeneratorType.STANDARD, null, null);
         }
 
         static Scan of(long seed) {

@@ -1,84 +1,55 @@
 package com.stonebreak.world.save.repository;
 
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.SavesAbi;
+import com.stonebreak.abi.Scratch;
+
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
+
 /**
- * File names for remote players' saves, {@code players/<stem>.json} (issue #335). The stem is
- * {@code '@'} followed by a reversible encoding of the username that is collision-free and
- * case-safe: it only ever emits lowercase letters, digits, {@code '-'}, {@code '_'} and
- * {@code '.'}, so two names never share a file even on a case-insensitive file system.
- * <ul>
- *   <li>{@code a-z 0-9 -} stand for themselves;</li>
- *   <li>an uppercase letter is {@code '_'} + the letter in lowercase ({@code Bob} → {@code _bob});</li>
- *   <li>{@code '_'} is {@code "__"};</li>
- *   <li>any other UTF-16 unit is {@code "_."} + four lowercase hex digits.</li>
- * </ul>
- * The {@code '@'} prefix keeps these apart from the old lossy names ({@code [A-Za-z0-9_.-]},
- * the rest replaced by {@code '_'}), which never contain it; a player with no new-style file is
- * still read from the old one ({@link #legacyStem}).
+ * File names for remote players' saves, {@code players/<stem>.json} (issue #335), as libstonebreak makes them ({@code sbg_player_file}): a
+ * reversible spelling of the name that no two players share, on no file system.
  */
 public final class PlayerSaveNames {
-
-    private static final char PREFIX = '@';
-    private static final char ESCAPE = '_';
-    private static final char UNIT = '.';
 
     private PlayerSaveNames() {
     }
 
     /** {@code players/<stem>.json} stem for {@code username}. */
     public static String stem(String username) {
-        return PREFIX + encode(username == null ? "" : username);
-    }
-
-    public static String encode(String name) {
-        StringBuilder out = new StringBuilder(name.length() + 4);
-        for (int i = 0; i < name.length(); i++) {
-            char c = name.charAt(i);
-            if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-') {
-                out.append(c);
-            } else if (c >= 'A' && c <= 'Z') {
-                out.append(ESCAPE).append((char) (c - 'A' + 'a'));
-            } else if (c == ESCAPE) {
-                out.append(ESCAPE).append(ESCAPE);
-            } else {
-                out.append(ESCAPE).append(UNIT).append(String.format("%04x", (int) c));
-            }
+        try (Scratch s = Scratch.open()) {
+            return s.text((out, cap) -> SavesAbi.sbg_player_file(units(s, username), length(username), out, cap));
         }
-        return out.toString();
-    }
-
-    /** Inverse of {@link #encode}; throws {@link IllegalArgumentException} on a malformed input. */
-    public static String decode(String encoded) {
-        StringBuilder out = new StringBuilder(encoded.length());
-        for (int i = 0; i < encoded.length(); i++) {
-            char c = encoded.charAt(i);
-            if (c != ESCAPE) {
-                out.append(c);
-                continue;
-            }
-            if (++i >= encoded.length()) {
-                throw new IllegalArgumentException("dangling escape in '" + encoded + "'");
-            }
-            char next = encoded.charAt(i);
-            if (next >= 'a' && next <= 'z') {
-                out.append((char) (next - 'a' + 'A'));
-            } else if (next == ESCAPE) {
-                out.append(ESCAPE);
-            } else if (next == UNIT && i + 4 < encoded.length()) {
-                out.append((char) Integer.parseInt(encoded.substring(i + 1, i + 5), 16));
-                i += 4;
-            } else {
-                throw new IllegalArgumentException("bad escape in '" + encoded + "'");
-            }
-        }
-        return out.toString();
     }
 
     /** The stem the save used before #335 — read only, as a fallback for players saved then. */
     public static String legacyStem(String username) {
-        if (username == null || username.isBlank()) {
-            return "_anonymous";
+        try (Scratch s = Scratch.open()) {
+            return s.text((out, cap) -> SavesAbi.sbg_player_file_before(units(s, username), length(username), out, cap));
         }
-        String cleaned = username.replaceAll("[^A-Za-z0-9_.-]", "_");
-        return cleaned.length() > 64 ? cleaned.substring(0, 64) : cleaned;
+    }
+
+    /** The name of a {@link #stem}. @throws IllegalArgumentException for what is none */
+    public static String nameOf(String stem) {
+        if (!stem.startsWith("@")) throw new IllegalArgumentException("no name of a save: '" + stem + "'");
+        try (Scratch s = Scratch.open()) {
+            MemorySegment out = s.bytes(2L * stem.length() + 2);
+            int units = SavesAbi.sbg_player_of_file(s.of(stem.substring(1)), out, stem.length());
+            if (units < 0) throw new IllegalArgumentException(GameLibrary.error());
+            return new String(out.asSlice(0, 2L * units).toArray(ValueLayout.JAVA_CHAR));
+        }
+    }
+
+    /** UTF-16 as it is: the file's name spells each unit. */
+    static MemorySegment units(Scratch s, String name) {
+        if (name == null) return MemorySegment.NULL;
+        MemorySegment to = s.bytes(Math.max(1, 2L * name.length()));
+        MemorySegment.copy(name.toCharArray(), 0, to, ValueLayout.JAVA_CHAR, 0, name.length());
+        return to;
+    }
+
+    static int length(String name) {
+        return name == null ? 0 : name.length();
     }
 }

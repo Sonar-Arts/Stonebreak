@@ -18,8 +18,8 @@ import org.joml.Vector3d;
  * ({@link ShadowCasters}).
  */
 final class EntityShadowCasters {
-    /** How far past a cascade, horizontally, an entity still casts into it. */
-    private static final float SUN_MARGIN = 8f;
+    /** No limit: under a low sun a body's shadow falls far from it, and every cascade has to agree on it. */
+    private static final float ANY_DISTANCE = -1f;
     /** How far past its box a hull reaches (bow, oars). */
     private static final float HULL_ROOM = 1f;
     /** The local player's sphere: around the middle of the body, with room for the arms. */
@@ -52,14 +52,14 @@ final class EntityShadowCasters {
                 float height = entity.getHeight();
                 float limbs = entity instanceof LivingEntity mob ? mob.limbReach() : HULL_ROOM;
                 float radius = Math.max(height, Math.max(entity.getWidth(), entity.getLength())) + limbs;
-                casters.add(entity, p.x, p.y + height * .5f, p.z, radius, SUN_MARGIN, ShadowPass.SUN | ShadowPass.POINT, poser);
+                casters.add(entity, p.x, p.y + height * .5f, p.z, radius, ANY_DISTANCE, ShadowPass.SUN | ShadowPass.POINT, poser);
             }
         }
         // The local player always casts - including first person, where the body model isn't drawn to screen but
         // its shadow still should be. Its graph palette = the drawn pose (head look, attack layer included).
         if (player != null) {
             Vector3d p = player.getPosition();
-            casters.add(player, p.x, p.y + PLAYER_MIDDLE, p.z, PLAYER_RADIUS, -1f, ShadowPass.SUN | ShadowPass.POINT,
+            casters.add(player, p.x, p.y + PLAYER_MIDDLE, p.z, PLAYER_RADIUS, ANY_DISTANCE, ShadowPass.SUN | ShadowPass.POINT,
                     (pass, caster) -> cast(pass, caster, PosedPlayerBody.of(player)));
         }
     }

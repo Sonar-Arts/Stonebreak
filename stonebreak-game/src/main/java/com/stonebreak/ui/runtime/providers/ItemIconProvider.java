@@ -1,22 +1,20 @@
 package com.stonebreak.ui.runtime.providers;
 
 import com.stonebreak.ui.theme.StonebreakWidgets;
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.openmason.engine.ui.masonry.MPainter;
 import com.openmason.engine.ui.masonry.MStyle;
 import com.openmason.engine.ui.masonry.textures.MTexture;
 import com.openmason.engine.ui.rendering.GlStateSnapshot;
-import com.openmason.engine.ui.rendering.GlTextureImages;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
-import com.openmason.engine.ui.runtime.paint.UiPaintHost;
+import com.openmason.engine.ui.runtime.UiDrawProvider;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.items.Item;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.rendering.UI.masonryUI.textures.MTextureRegistry;
 import com.openmason.engine.ui.paint.Canvas;
 import com.openmason.engine.ui.paint.Font;
-import com.openmason.engine.ui.paint.Image;
 import com.openmason.engine.ui.paint.Paint;
 import com.openmason.engine.ui.paint.SamplingMode;
 import com.openmason.engine.ui.paint.Typeface;
@@ -60,7 +58,7 @@ import static org.lwjgl.opengl.GL11.glBindTexture;
  * never scaled them: 3 px and 2 px at every UI scale (#298). {@code countSizePx} fixes the count's font
  * size in device pixels (the recipe book never scaled its counts, #301).
  */
-public final class ItemIconProvider implements UiPaintHost.UiDrawProvider {
+public final class ItemIconProvider implements UiDrawProvider {
 
     public static final String ID = "stonebreak:item-icon";
     public static final int VERSION = 1;
@@ -176,16 +174,14 @@ public final class ItemIconProvider implements UiPaintHost.UiDrawProvider {
         Item item = ref.item();
         if (ItemIconAtlas.hasAtlasIcon(item)) {
             ItemIconAtlas.Icon cell = prepareFailed || atlas == null ? null : atlas.find(item, (int) icon.getWidth());
-            Image page = cell == null ? null
-                : GlTextureImages.borrow(canvas, cell.texture(), cell.pageSize(), cell.pageSize(), true);
-            if (page == null) {
+            if (cell == null) {
                 return; // not prepared (no GL host, e.g. a raster preview): leave the slot empty
             }
             // the image is upright (bottom-left origin wrapped); the cell's GL y flips once
             float srcY = cell.pageSize() - cell.y() - cell.size();
             Rect src = Rect.makeXYWH(cell.x(), srcY, cell.size(), cell.size());
             SamplingMode sampling = cell.size() == (int) icon.getWidth() ? SamplingMode.DEFAULT : SamplingMode.LINEAR;
-            canvas.drawImageRect(page, src, icon, sampling, null);
+            canvas.drawTexture(cell.texture(), cell.pageSize(), cell.pageSize(), true, src, icon, sampling);
             return;
         }
         if (item instanceof ItemType type && type.entry().isPresent()) {

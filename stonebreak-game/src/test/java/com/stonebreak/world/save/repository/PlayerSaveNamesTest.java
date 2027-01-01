@@ -38,8 +38,8 @@ class PlayerSaveNamesTest {
     void encodingRoundTripsAndNeverCollidesEvenIgnoringCase() {
         Set<String> folded = new HashSet<>();
         for (String name : NAMES) {
-            String encoded = PlayerSaveNames.encode(name);
-            assertEquals(name, PlayerSaveNames.decode(encoded), "round trip of '" + name + "'");
+            String encoded = PlayerSaveNames.stem(name).substring(1);
+            assertEquals(name, PlayerSaveNames.nameOf("@" + encoded), "round trip of '" + name + "'");
             assertEquals(encoded.toLowerCase(Locale.ROOT), encoded, "case-safe: '" + encoded + "'");
             assertTrue(encoded.matches("[a-z0-9._-]*"), "portable file name: '" + encoded + "'");
             assertTrue(folded.add(encoded.toLowerCase(Locale.ROOT)), "collision on '" + name + "'");
@@ -57,9 +57,9 @@ class PlayerSaveNamesTest {
 
     @Test
     void malformedEncodingsAreRejected() {
-        assertThrows(IllegalArgumentException.class, () -> PlayerSaveNames.decode("bob_"));
-        assertThrows(IllegalArgumentException.class, () -> PlayerSaveNames.decode("_A"));
-        assertThrows(IllegalArgumentException.class, () -> PlayerSaveNames.decode("_.12"));
+        assertThrows(IllegalArgumentException.class, () -> PlayerSaveNames.nameOf("@bob_"));
+        assertThrows(IllegalArgumentException.class, () -> PlayerSaveNames.nameOf("@_A"));
+        assertThrows(IllegalArgumentException.class, () -> PlayerSaveNames.nameOf("@_.12"));
     }
 
     @Test

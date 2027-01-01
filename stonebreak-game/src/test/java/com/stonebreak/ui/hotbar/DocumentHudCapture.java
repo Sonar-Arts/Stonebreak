@@ -1,13 +1,14 @@
 package com.stonebreak.ui.hotbar;
 
-import com.openmason.engine.format.omui.UiValue;
-import com.openmason.engine.format.sbui.SbuiArchive;
+import com.openmason.engine.ui.data.UiValue;
+import com.openmason.engine.ui.runtime.UiDocument;
+import com.stonebreak.ui.fidelity.Elements;
 import com.stonebreak.ui.fidelity.FidelityCase;
 import com.stonebreak.ui.fidelity.MigrationGate;
 import com.openmason.engine.ui.masonry.MasonryUI;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
-import com.openmason.engine.ui.runtime.paint.UiDocumentView;
+import com.openmason.engine.ui.runtime.UiDocumentView;
 import com.stonebreak.items.Inventory;
 import com.stonebreak.network.MultiplayerSession;
 import com.stonebreak.player.Player;
@@ -34,9 +35,9 @@ public final class DocumentHudCapture implements MigrationGate.Renderer {
 
     public static final String ID = "hud";
 
-    private final SbuiArchive shipped;
+    private final UiDocument shipped;
 
-    public DocumentHudCapture(SbuiArchive shipped) {
+    public DocumentHudCapture(UiDocument shipped) {
         this.shipped = shipped;
     }
 
@@ -56,14 +57,14 @@ public final class DocumentHudCapture implements MigrationGate.Renderer {
         /** The HUD's clock, which only a test moves. */
         public double seconds;
 
-        public Stage(SbuiArchive sbui, int w, int h, float scale, HudFixtures.Hud hud) throws Exception {
+        public Stage(UiDocument document, int w, int h, float scale, HudFixtures.Hud hud) throws Exception {
             raster = new UiRaster(w, h, scale);
             this.scale = scale;
             this.hud = hud;
             host = new GameUiHost(services(hud, () -> seconds), MultiplayerSession.Mode.SINGLEPLAYER);
             providers = new GameDrawProviders(null, raster.backend()::getMinecraftTypeface, hud::player);
-            view = GameUiDocuments.openBound(sbui, Map.of(), raster.backend()::getMinecraftTypeface,
-                providers.providers(), host.host(), null, new GameUiScriptServices(null), UiLayer.HUD);
+            view = GameUiDocuments.openBound(document, raster.backend()::getMinecraftTypeface,
+                providers.providers(), host.host(), new GameUiScriptServices(null), UiLayer.HUD);
             masonry = new MasonryUI(raster.backend());
             settle();
         }
@@ -144,7 +145,7 @@ public final class DocumentHudCapture implements MigrationGate.Renderer {
         }
         for (String bar : List.of("stamina", "mana")) {
             UiElement el = stage.q("#" + bar);
-            if (el != null && !el.computedStyle().collapsed()) {
+            if (el != null && !Elements.collapsed(el)) {
                 put(out, bar, el);
             }
         }

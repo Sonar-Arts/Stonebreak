@@ -5,6 +5,7 @@ import com.openmason.engine.ui.runtime.UiRect;
 import com.stonebreak.ui.UiWallClock;
 import com.stonebreak.ui.chat.emoji.EmojiType;
 import com.stonebreak.ui.fidelity.DocumentStage;
+import com.stonebreak.ui.fidelity.Elements;
 import com.stonebreak.ui.runtime.GameUiDocuments;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Tag;
@@ -98,8 +99,8 @@ class ChatDocumentInteractionTest {
 
     private static UiElement cell(DocumentStage stage, String emoji) {
         for (UiElement c : stage.view.instance().qAll(".emoji-cell")) {
-            if (find(c, "cell-sprite").prop("params") instanceof com.openmason.engine.format.omui.UiValue.Obj o
-                    && o.get("emoji") instanceof com.openmason.engine.format.omui.UiValue.Str s
+            if (find(c, "cell-sprite").prop("params") instanceof com.openmason.engine.ui.data.UiValue.Obj o
+                    && o.get("emoji") instanceof com.openmason.engine.ui.data.UiValue.Str s
                     && emoji.equals(s.value()) && !c.isCollapsed()) {
                 return c;
             }
@@ -135,7 +136,7 @@ class ChatDocumentInteractionTest {
         ChatDocumentGateTest.requireLua();
         ChatSystem chat = ChatFixtures.chat("closed");
         try (DocumentStage stage = stage(chat, 1f)) {
-            assertEquals("ignore", String.valueOf(stage.q("#root").computedStyle().keyword("picking-mode", "position")));
+            assertEquals("ignore", String.valueOf(Elements.keyword(stage.q("#root"), "picking-mode", "position")));
             assertEquals(null, stage.view.instance().hitTest(100, 1000), "the world behind gets every click");
         }
     }

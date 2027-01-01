@@ -7,7 +7,6 @@ import com.openmason.engine.rendering.particles.FxSystem;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -26,14 +25,7 @@ public final class FxParams {
 
     /** The declared parameter {@code name}, or null. */
     public static FxParameter find(FxSystem system, String name) {
-        List<FxParameter> params = system.parameters();
-        for (int i = 0, n = params.size(); i < n; i++) {
-            FxParameter p = params.get(i);
-            if (p.name().equals(name)) {
-                return p;
-            }
-        }
-        return null;
+        return system.parameter(name);
     }
 
     /** Sets float parameter {@code name} when declared; true when set. */
@@ -103,8 +95,8 @@ public final class FxParams {
     }
 
     private static void warnOnce(FxSystem system, String name, String why) {
-        if (warned.add(system.name() + "#" + name)) {
-            logger.warn("FX {}: parameter override '{}' ignored: {}", system.name(), name, why);
+        if (warned.add(system.id() + "#" + name)) {
+            logger.warn("FX {}: parameter override '{}' ignored: {}", system.id(), name, why);
         }
     }
 }

@@ -1,11 +1,9 @@
 package com.stonebreak.ui.runes;
 
-import com.openmason.engine.format.omui.UiValue;
-import com.openmason.engine.format.sbui.SbuiArchive;
+import com.openmason.engine.ui.data.UiValue;
+import com.openmason.engine.ui.runtime.UiDocument;
 import com.openmason.engine.ui.paint.MasonPaint;
-import com.openmason.engine.ui.data.CallSite;
-import com.openmason.engine.ui.data.UiScope;
-import com.openmason.engine.ui.runtime.paint.UiDocumentView;
+import com.openmason.engine.ui.runtime.UiDocumentView;
 import com.stonebreak.items.Inventory;
 import com.stonebreak.network.MultiplayerSession;
 import com.stonebreak.player.combat.ManaController;
@@ -20,6 +18,7 @@ import com.stonebreak.ui.fidelity.UiRaster;
 import com.stonebreak.ui.runtime.GameUiDocuments;
 import com.stonebreak.ui.runtime.GameUiHost;
 import com.stonebreak.ui.runtime.GameUiScriptServices;
+import com.stonebreak.ui.runtime.HostProbe;
 import com.stonebreak.ui.runtime.contracts.SettingsContract;
 import com.stonebreak.ui.runtime.providers.GameDrawProviders;
 import com.stonebreak.ui.runtime.screens.UiLayer;
@@ -52,11 +51,11 @@ class RuneDocumentTest {
             assumeTrue(Boolean.getBoolean("ui.script.allowMissingNative"), "the native UI library is not built");
             throw new AssertionError("the native UI library is not built (scripts/openmason-local.sh)");
         }
-        SbuiArchive sbui = GameUiDocuments.readScreen("runes");
+        UiDocument document = GameUiDocuments.readScreen("runes");
         RunePouch pouch = new RunePouch();
         pouch.restore(RunePouchSnapshot.EMPTY.withFresh(RuneCounts.of(RuneType.FIRE)));
         RuneScreenController controller = new RuneScreenController(new RuneScreenController.Context(
-                pouch, new ManaController(50f, 0f), () -> RestParams.BASE, () -> 1L, () -> true));
+                pouch, new ManaController(50f, 0f), () -> RestParams.BASE, () -> 1L, () -> true, java.util.Random::new));
         controller.open(RuneScreenController.Source.POUCH);
         Inventory inv = UiTestFixtures.emptyInventory();
         GameUiHost host = new GameUiHost(services(controller, inv), MultiplayerSession.Mode.SINGLEPLAYER);
@@ -65,8 +64,8 @@ class RuneDocumentTest {
              GameDrawProviders providers = new GameDrawProviders((t, s) -> { },
                  raster.backend()::getMinecraftTypeface)) {
             host.drain();
-            UiDocumentView view = GameUiDocuments.openBound(sbui, Map.of(), raster.backend()::getMinecraftTypeface,
-                providers.providers(), host.host(), null, new GameUiScriptServices(null), UiLayer.SCREEN);
+            UiDocumentView view = GameUiDocuments.openBound(document, raster.backend()::getMinecraftTypeface,
+                providers.providers(), host.host(), new GameUiScriptServices(null), UiLayer.SCREEN);
             assertNotNull(view, "the document passes its activation, asset and input gates");
             for (int f = 0; f < 3; f++) {
                 host.drain();
@@ -74,8 +73,8 @@ class RuneDocumentTest {
                 view.layout(W, H, 1f, 1f);
             }
 
-            UiScope scope = host.host().openScope("stonebreak:ui/screens/runes", null, p -> { });
-            CallSite site = scope.site("test", CallSite.Origin.SCRIPT);
+            HostProbe scope = HostProbe.on(host.host(), "stonebreak:ui/screens/runes");
+            String site = "test";
             invoke(host, scope, site, "edit", Map.of("slot", UiValue.of(0)));
             invoke(host, scope, site, "draft-add", Map.of("index", UiValue.of(RuneType.FIRE.ordinal())));
             invoke(host, scope, site, "draft-save", Map.of());
@@ -97,10 +96,10 @@ class RuneDocumentTest {
             assumeTrue(Boolean.getBoolean("ui.script.allowMissingNative"), "the native UI library is not built");
             throw new AssertionError("the native UI library is not built (scripts/openmason-local.sh)");
         }
-        SbuiArchive sbui = GameUiDocuments.readScreen("runes");
+        UiDocument document = GameUiDocuments.readScreen("runes");
         RunePouch pouch = new RunePouch();
         RuneScreenController controller = new RuneScreenController(new RuneScreenController.Context(
-                pouch, new ManaController(50f, 0f), () -> RestParams.BASE, () -> 1L, () -> false));
+                pouch, new ManaController(50f, 0f), () -> RestParams.BASE, () -> 1L, () -> false, java.util.Random::new));
         controller.open(RuneScreenController.Source.POUCH);
         GameUiHost host = new GameUiHost(services(controller, UiTestFixtures.emptyInventory()),
                 MultiplayerSession.Mode.SINGLEPLAYER);
@@ -109,8 +108,8 @@ class RuneDocumentTest {
              GameDrawProviders providers = new GameDrawProviders((t, s) -> { },
                  raster.backend()::getMinecraftTypeface)) {
             host.drain();
-            UiDocumentView view = GameUiDocuments.openBound(sbui, Map.of(), raster.backend()::getMinecraftTypeface,
-                providers.providers(), host.host(), null, new GameUiScriptServices(null), UiLayer.SCREEN);
+            UiDocumentView view = GameUiDocuments.openBound(document, raster.backend()::getMinecraftTypeface,
+                providers.providers(), host.host(), new GameUiScriptServices(null), UiLayer.SCREEN);
             assertNotNull(view);
             settle(host, view);
             assertEquals(RuneType.FIRE, pouch.cantrip(), "a new pouch starts on Fire");
@@ -156,7 +155,7 @@ class RuneDocumentTest {
         }
     }
 
-    private static void invoke(GameUiHost host, UiScope scope, CallSite site, String action, Map<String, UiValue> args) {
+    private static void invoke(GameUiHost host, HostProbe scope, String site, String action, Map<String, UiValue> args) {
         var call = scope.invoke("stonebreak:runes." + action, new UiValue.Obj(args), site);
         host.drain();
         assertTrue(call.error() == null, action + ": " + call.error());

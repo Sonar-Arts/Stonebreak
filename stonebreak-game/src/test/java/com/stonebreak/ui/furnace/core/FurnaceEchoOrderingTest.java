@@ -84,7 +84,8 @@ class FurnaceEchoOrderingTest {
         furnace.applyStateString("furnace:state=Lit;out=B:" + STONE + ":10;burn=80;burnTotal=100;cook=30", seq - 1);
 
         assertTrue(furnace.getOutput().isEmpty());
-        assertEquals(80, furnace.getBurnTimeRemaining());
+        assertTrue(furnace.isLit());
+        assertEquals(0.8f, furnace.getFuelRatio());
         assertEquals(30, furnace.getCookProgress());
     }
 

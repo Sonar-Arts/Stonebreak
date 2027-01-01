@@ -1,6 +1,7 @@
 package com.stonebreak.world.generation;
 
 import com.openmason.engine.voxel.world.StreamCenter;
+import com.stonebreak.abi.WorldAbi;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.blueberrybush.BlueberryBushState;
 import com.stonebreak.world.DeterministicRandom;
@@ -92,7 +93,7 @@ class WildBlueberryBushGenerationTest {
             String state = world.getBlockStateAt(x, y, z);
             assertTrue(WILD_STAGES.contains(state), "a grown, wild stage: " + state);
             BlueberryBushState parsed = BlueberryBushState.parse(state);
-            int remaining = world.getBlueberryBushGrowth().remainingAt(x, y, z);
+            int remaining = world.remainingTicks(WorldAbi.SBG_SYSTEM_BUSHES, x, y, z);
             if (parsed.isRipe()) {
                 assertEquals(-1, remaining, "a ripe bush waits for a harvest, untracked");
             } else {

@@ -20,13 +20,16 @@ import java.io.InputStream;
  */
 public class SkijaUIBackend extends GpuMasonryBackend implements UIBackend {
 
+    /** The game's own font. */
+    public static final String FONT = "/fonts/Minecraft.ttf";
+
     public void initialize(int width, int height) {
         initialize(UiRenderTarget.gameWindow(Math.max(1, width), Math.max(1, height), 1f));
         loadAssets();
     }
 
     private void loadAssets() {
-        setTypeface(loadTypeface("/fonts/Minecraft.ttf"));
+        setTypeface(loadTypeface(FONT));
     }
 
     private Typeface loadTypeface(String resourcePath) {

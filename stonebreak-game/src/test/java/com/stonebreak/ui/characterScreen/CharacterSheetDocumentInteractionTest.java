@@ -1,6 +1,6 @@
 package com.stonebreak.ui.characterScreen;
 
-import com.openmason.engine.format.sbui.SbuiArchive;
+import com.openmason.engine.ui.runtime.UiDocument;
 import com.openmason.engine.ui.runtime.UiRect;
 import com.stonebreak.items.weapon.WeaponGroup;
 import com.stonebreak.player.CharacterStats;
@@ -32,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @Tag("regression")
 class CharacterSheetDocumentInteractionTest {
 
-    private static SbuiArchive shipped;
+    private static UiDocument shipped;
 
     @BeforeAll
     static void load() throws Exception {

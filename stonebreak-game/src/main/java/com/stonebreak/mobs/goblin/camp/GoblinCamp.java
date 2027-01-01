@@ -222,7 +222,7 @@ public final class GoblinCamp {
     }
 
     /** The chest is in the world: the stash lives in its slots, and the pouch empties into it. */
-    public void bindChest(com.stonebreak.items.ItemStack[] slots) {
+    public void bindChest(com.stonebreak.items.StackRow slots) {
         chestStash = new StackFoodStore(slots);
         foodView = null;
         for (com.stonebreak.items.ItemStack s : pouch.takeAll()) {
@@ -268,7 +268,7 @@ public final class GoblinCamp {
     }
 
     /** A rack stands by the fire: cooked meat hangs on {@code hooks} (its live slots). */
-    public void bindRack(BlockPos rack, ItemStack[] hooks) {
+    public void bindRack(BlockPos rack, com.stonebreak.items.StackRow hooks) {
         this.rack = rack;
         this.rackStash = new StackFoodStore(hooks);
         foodView = null;

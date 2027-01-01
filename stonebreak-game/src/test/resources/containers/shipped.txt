@@ -1,0 +1,1265 @@
+== Items/Textures/SBT/Dagger.sbt
+texture stonebreak:dagger|Dagger|block|718:0f8683b0
+== Items/Textures/SBT/Staff.sbt
+texture stonebreak:staff|Staff|item|701:21cf9c15
+== sbe/Clothing/Outfit/SB_Outfit_Belt.sbe
+entity stonebreak:outfit_belt|Belt|114963:e807cc77|-
+== sbe/Clothing/Outfit/SB_Outfit_Boots.sbe
+entity stonebreak:outfit_boots|Boots|1141157:4bdb084a|-
+== sbe/Clothing/Outfit/SB_Outfit_Bracers.sbe
+entity stonebreak:outfit_bracers|Bracers|171524:45af935f|-
+== sbe/Clothing/Outfit/SB_Outfit_Gloves.sbe
+entity stonebreak:outfit_gloves|Gloves|459648:b56a54a3|-
+== sbe/Clothing/Outfit/SB_Outfit_Jacket.sbe
+entity stonebreak:outfit_jacket|Jacket|1786143:26d1d382|-
+== sbe/Clothing/Outfit/SB_Outfit_Trousers.sbe
+entity stonebreak:outfit_trousers|Trousers|1137614:0967cac2|-
+== sbe/Clothing/Outfit/SB_Outfit_Undershirt.sbe
+entity stonebreak:outfit_undershirt|Undershirt|577701:4cffef71|-
+== sbe/Clothing/SB_Bandana.sbe
+entity stonebreak:bandana|Bandana|7711:7cd0a4df|-
+variant Red 7711:2ee806c3
+variant Blue 7705:34322a03
+variant Green 7711:7714af4b
+variant Black 7711:7cd0a4df
+== sbe/Clothing/SB_GoldEarring.sbe
+entity stonebreak:gold_earring|Gold Earring|8474:21370fb0|-
+== sbe/Clothing/SB_PirateHat.sbe
+entity stonebreak:pirate_hat|Pirate Hat|9042:6964f9b7|-
+== sbe/Clothing/SB_Tophat.sbe
+entity stonebreak:tophat|Tophat|105652:16384319|-
+== sbe/Mobs/SB_Bass.sbe
+entity stonebreak:bass|Bass|24851:5d536998|-
+clip Idle 6038:8a26b007
+clip Swim 4229:25ba9740
+== sbe/Mobs/SB_Bobber.sbe
+entity stonebreak:Bobber|Bobber|25154:46392670|-
+== sbe/Mobs/SB_Chicken.sbe
+entity stonebreak:chicken|Chicken|17078:47ea61e2|-
+clip Idle 2320:85d69a3a
+clip Walking 4275:f817f9da
+clip Wingflap 1282:e23a94ef
+== sbe/Mobs/SB_Cow.sbe
+entity stonebreak:cow|Cow|30681:53ea1330|-
+variant Angus 29639:32acd36b
+variant Highland 31536:714504ec
+clip Idle 2249:26acf68f
+clip Grazing 1631:c5cde689
+clip Walking 3858:00031c1e
+== sbe/Mobs/SB_Dire_Vulture.sbe
+entity stonebreak:dire_vulture|Dire Vulture|83750:0b51e18b|-
+clip Idle 9505:dd231874
+clip Flap 13837:f38f3d8f
+clip Glide 18852:14c3567d
+clip Swoop 17542:543d8d34
+clip Carry 16826:a0f58b5c
+clip Walk 5695:a572754d
+clip Threat 18581:61d53305
+sound screech|/sounds/vulture/screech.wav|8.0|0.95|1.05|true|-
+sound wingbeat|/sounds/vulture/wingbeat.wav|3.0|0.92|1.08|true|-
+sound grab|/sounds/vulture/grab.wav|1.5|0.95|1.05|true|-
+sound struggle|/sounds/vulture/struggle.wav|1.0|0.9|1.1|true|-
+sound hurt|/sounds/vulture/hurt.wav|3.0|0.92|1.08|true|-
+sound death|/sounds/vulture/death.wav|4.0|0.95|1.05|true|-
+== sbe/Mobs/SB_Dire_Vulture_Chick.sbe
+entity stonebreak:dire_vulture_chick|Dire Vulture Chick|31692:6270d686|-
+clip Idle 9445:41cbc8c9
+clip Peck 6644:e3e86a69
+clip Sleep 4975:b39abc74
+sound ambient|/sounds/vulture/chick_ambient.wav|2.0|0.9|1.15|true|-
+sound peck|/sounds/vulture/chick_peck.wav|1.5|0.9|1.1|true|-
+sound hurt|/sounds/vulture/chick_hurt.wav|1.5|0.92|1.1|true|-
+sound death|/sounds/vulture/chick_death.wav|1.5|0.95|1.05|true|-
+== sbe/Mobs/SB_Goblin.sbe
+entity stonebreak:goblin|Goblin|82153:ca864566|2428:29c2a0f3
+clip Idle 5257:3d24631f
+clip Walking 5442:5d08a033
+clip Stab 5518:e4267452
+clip Smash 5515:9c3d5f10
+clip DrawBow 5408:214f7b2b
+clip ReleaseBow 5343:36fe71db
+== sbe/Mobs/SB_Goose.sbe
+entity stonebreak:goose|Goose|14769:089089d8|-
+clip idle 3853:0895d3c3
+clip walking 3068:30b823d9
+clip flying 3811:804c5fb2
+== sbe/Mobs/SB_Ice_Archon.sbe
+entity stonebreak:ice_archon|Ice Archon|6012438:78b06b40|-
+clip idle 26165:4fd5e868
+clip wandering 18658:12e47f21
+clip attack_slash 24818:8f4a829f
+clip attack_overhead 27878:60f408ed
+clip attack_frost_cast 30399:ff210013
+clip combat_idle 24227:a346d1d5
+clip hurt 14980:1b25d807
+clip stunned_enter 13250:7231a91b
+clip stunned 24397:b59a4c80
+clip stunned_exit 14599:81ed4930
+clip death 26898:2764be00
+clip defeated 14604:b6cc2e79
+== sbe/Mobs/SB_Player.sbe
+entity stonebreak:Player|Player|13801811:7bad6dbd|4782:98c936da
+clip idle 104155:36348b03
+clip walking 49196:b35918e8
+clip sprinting 45156:46ba9fff
+clip jumping 39171:483f4fe2
+clip falling 46342:ff1a3788
+clip landing 40567:24e344d3
+clip sitting 44740:a9e4a8ba
+clip sleeping 84987:72dd7899
+clip attacking 26157:b8aabfe0
+clip swimming 47963:0ec5562f
+clip floating 78510:1fe35999
+clip fp_idle 32787:9d4a3dfb
+clip fp_swing 26697:aa4f477d
+clip fp_use 19776:751fac34
+clip fp_place 19777:47495854
+clip fp_eat 19745:9a27865b
+clip fp_bow_draw 33563:64d0a8ff
+clip deprecated_block 59141:85239979
+clip deprecated_combat_dash 70676:21587027
+clip deprecated_combat_enter 87347:d34d62fb
+clip deprecated_combat_exit 116911:d27ec02a
+clip deprecated_combat_idle 162231:68cbea2e
+clip deprecated_defeat 185681:832bd2ca
+clip deprecated_defeated 172791:9a9dbd69
+clip deprecated_flurry 132254:c53870a3
+clip deprecated_focus_combo 300994:c3e70efe
+clip deprecated_guard 132092:3d0e9664
+clip deprecated_guard_enter 51557:756da6d3
+clip deprecated_guard_exit 57136:d0a5a2fc
+clip deprecated_hurt 72061:67ee47a2
+clip deprecated_kick 95610:1526daba
+clip deprecated_martial_surge 114312:b204a910
+clip deprecated_meditate 282151:2b4abcfb
+clip deprecated_meditate_enter 101884:1432c60d
+clip deprecated_meditate_exit 118402:187326cf
+clip deprecated_meditate_loop 183107:c6cc06ce
+clip deprecated_parry 73219:4dafb5c6
+clip deprecated_strike 80002:6730f5ed
+clip deprecated_stunned 134368:4aef1473
+clip deprecated_stunned_enter 60306:c0e97716
+clip deprecated_stunned_exit 90271:75b534be
+clip deprecated_stunning_strike 125544:92f33bf3
+clip deprecated_swift_step 91710:85dfe57a
+clip deprecated_victory 224846:002323b1
+clip deprecated_victory_exit 110683:1e95386c
+clip deprecated_victory_loop 149571:8987ab2c
+clip fp_tool_idle 30621:27976f41
+clip fp_tool_swing 22183:95e34601
+clip fp_block_idle 30255:eecac11c
+clip fp_block_place 19758:d67f4fcc
+clip fp_block_swing 21669:959d3fea
+clip hold_tool 47166:e1b25557
+clip hold_block 46019:fe9c9add
+clip attacking_tool 23035:6269710c
+clip attacking_block 33444:95635657
+clip fp_tool2_idle 34423:63c96714
+clip fp_tool2_swing 25282:264660f0
+clip hold_tool2 52054:a66ba07f
+clip attacking_tool2 29095:1dc855b4
+clip fp_bow_idle 29799:78a2441f
+clip hold_bow 46048:33f3157e
+clip bow_draw 55208:245e4901
+clip cast_gust 20260:6d7e3cbb
+clip fp_cast_gust 22807:c7e6c31e
+clip cast_kinetic 31249:8c298666
+clip fp_cast_kinetic 33861:1aa2363f
+clip cast_rot 64237:02d07621
+clip fp_cast_rot 67056:cfa1f7c9
+clip cast_spark 43986:fcbf639e
+clip fp_cast_spark 46606:37ec46d1
+clip cast_light 37007:ac5a90a0
+clip fp_cast_light 39923:aa336bac
+clip cast_ember 68389:fc8fea3c
+clip cast_ember_hold 47045:571c40d8
+clip fp_cast_ember 71282:c8aa21b6
+clip fp_cast_ember_hold 49596:9065c277
+clip cast_splash 50812:0e00f708
+clip cast_splash_hold 45686:f070c0ec
+clip fp_cast_splash_hold 48168:2db77a69
+clip fp_cast_splash 53472:6f4ab229
+fx splash|stonebreak:water_splash|0.0|0.0|0.0|false
+fx ripple|stonebreak:water_ripple|0.0|0.0|0.0|false
+== sbe/Mobs/SB_Sheep.sbe
+entity stonebreak:Sheep|Sheep|20782:69389ee0|-
+variant Sheared 21003:be871559
+clip Idle 1872:9c092ed2
+clip Grazing 1158:9db88786
+clip Walking 3665:4e638810
+== sbe/Mobs/SB_Vestige.sbe
+entity stonebreak:vestige|Vestige|123975:56a27b60|-
+sound laugh|sounds/laugh_0.wav|958ceca7aa5eae82a8ea699aadbe7c0046c32cf512107627be3df4c954784bec|1.0|0.95|1.05|true|373124:182c0c4f
+sound woosh|sounds/woosh_0.wav|d0d48c9b4cb2e9351536f6ed0b9487196104a17daf12983f3a26ba76b17ed069|1.0|0.9|1.1|true|270734:6cc0aa2c
+sound death|sounds/death_0.wav|0973e7100e242813aaee340a7cd1f0900e69ee733fe8185926206077cb9593d8|1.0|0.95|1.05|true|115760:aefda3de
+sound shriek|sounds/shriek_0.wav|0973e7100e242813aaee340a7cd1f0900e69ee733fe8185926206077cb9593d8|1.0|0.95|1.05|true|115760:aefda3de
+== sbe/PlayerCustomize/SB_MHair1.sbe
+entity stonebreak:mhar1|Male Hair 1|411667:e9fcacac|-
+== sbe/PlayerCustomize/SB_MHair2.sbe
+entity stonebreak:mhair2|Male Hair 2|538527:c2f72307|-
+== sbe/Vehicles/SB_Dinghy.sbe
+entity stonebreak:dinghy|Dinghy|39259:b279ae8c|-
+== sbo/blocks/SB_Bed.sbo
+model stonebreak:bed|Bed|block|-|-|CUTOUT|true
+gameplay 698:40f6d1fe
+== sbo/blocks/SB_Bedrock.sbo
+model stonebreak:bedrock|Bedrock|block|-|-|OPAQUE|false
+gameplay 411:4f5e18a0
+== sbo/blocks/SB_Bedroll.sbo
+model stonebreak:bedroll|Bedroll|block|-|-|CUTOUT|true
+gameplay 510:b213f978
+== sbo/blocks/SB_Blueberry_Bush.sbo
+model stonebreak:blueberry_bush|Blueberry Bush|block|-|-|CUTOUT|true
+state Sprout* 1734:31a6f21c|-|-
+state Young 2007:c2cb7327|-|-
+state Bushy 2435:d1bb7182|-|-
+state Mature 2651:bc869fcc|-|-
+state Berries_Unripe 2731:6592bf07|-|-
+state Berries_Ripening 2837:cd6dc4c4|-|-
+state Berries_Ripe 2793:ee03ccc5|-|-
+gameplay 512:18de1ad3
+== sbo/blocks/SB_Brick.sbo
+model stonebreak:bricks_block|Block of Bricks|block|-|-|OPAQUE|false
+gameplay 538:8d8e709d
+== sbo/blocks/SB_Brick_Corner_Wall.sbo
+model stonebreak:brick_corner_wall|Brick Corner Wall|block|-|-|OPAQUE|false
+gameplay 546:e941e971
+== sbo/blocks/SB_Brick_Slab.sbo
+model stonebreak:brick_slab|Brick Slab|block|-|-|OPAQUE|false
+gameplay 546:975831c2
+== sbo/blocks/SB_Brick_Wall.sbo
+model stonebreak:brick_wall|Brick Wall|block|-|-|OPAQUE|false
+gameplay 545:eb803bf2
+== sbo/blocks/SB_Cactus.sbo
+model stonebreak:cactus|Cactus|block|-|-|OPAQUE|false
+gameplay 403:b96c1d8b
+== sbo/blocks/SB_Campfire.sbo
+model stonebreak:campfire|Campfire|block|-|-|CUTOUT|true
+state Lit* 18845:49621fdc|-|3077:e0db3e72 loops
+fx ambient|stonebreak:campfire_fire|0.0|-0.4|0.0|false
+fx ambient|stonebreak:furnace_smoke|0.0|0.7|0.0|false
+gameplay 758:6df5cd58
+== sbo/blocks/SB_Chest.sbo
+model stonebreak:chest|Chest|block|-|-|OPAQUE|false
+state Open 47164:67481076|-|767:c47470e2 once
+state Closed* 47164:67481076|-|773:dc1339d1 once
+gameplay 546:f58d9056
+== sbo/blocks/SB_Clay.sbo
+model stonebreak:clay|Clay|block|-|-|OPAQUE|false
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+gameplay 651:ff1f42e1
+== sbo/blocks/SB_Coal_Ore.sbo
+model stonebreak:coal_ore|Coal Ore|block|-|-|OPAQUE|false
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+gameplay 530:97ebfc0e
+== sbo/blocks/SB_Cobbled_Red_Sandstone.sbo
+model stonebreak:cobbled_red_sandstone|Cobbled Red Sandstone|block|-|-|OPAQUE|false
+gameplay 404:40f476d4
+== sbo/blocks/SB_Cobbled_Red_Sandstone_Corner_Wall.sbo
+model stonebreak:cobbled_red_sandstone_corner_wall|Cobbled Red Sandstone Corner Wall|block|-|-|OPAQUE|false
+gameplay 555:bc6f5cc5
+== sbo/blocks/SB_Cobbled_Red_Sandstone_Slab.sbo
+model stonebreak:cobbled_red_sandstone_slab|Cobbled Red Sandstone Slab|block|-|-|OPAQUE|false
+gameplay 555:502c4f4b
+== sbo/blocks/SB_Cobbled_Red_Sandstone_Wall.sbo
+model stonebreak:cobbled_red_sandstone_wall|Cobbled Red Sandstone Wall|block|-|-|OPAQUE|false
+gameplay 554:63bdd4e1
+== sbo/blocks/SB_Cobbled_Sandstone.sbo
+model stonebreak:cobbled_sandstone|Cobbled Sandstone|block|-|-|OPAQUE|false
+gameplay 404:061221f3
+== sbo/blocks/SB_Cobbled_Sandstone_Corner_Wall.sbo
+model stonebreak:cobbled_sandstone_corner_wall|Cobbled Sandstone Corner Wall|block|-|-|OPAQUE|false
+gameplay 551:b4974d47
+== sbo/blocks/SB_Cobbled_Sandstone_Slab.sbo
+model stonebreak:cobbled_sandstone_slab|Cobbled Sandstone Slab|block|-|-|OPAQUE|false
+gameplay 551:e60a8ee1
+== sbo/blocks/SB_Cobbled_Sandstone_Wall.sbo
+model stonebreak:cobbled_sandstone_wall|Cobbled Sandstone Wall|block|-|-|OPAQUE|false
+gameplay 550:7d92aa09
+== sbo/blocks/SB_Cobblestone.sbo
+model stonebreak:cobblestone|Cobblestone|block|-|-|OPAQUE|false
+sound step|sounds/step_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|true|62706:73abeedc
+sound place|sounds/place_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|false|62706:73abeedc
+sound hit|sounds/hit_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|true|62706:73abeedc
+sound place|sounds/place_1.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|true|62706:73abeedc
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+gameplay 426:a6b58dec
+== sbo/blocks/SB_Cobblestone_Corner_Wall.sbo
+model stonebreak:cobblestone_corner_wall|Cobblestone Corner Wall|block|-|-|OPAQUE|false
+sound step|sounds/step_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|true|62706:73abeedc
+sound place|sounds/place_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|false|62706:73abeedc
+sound hit|sounds/hit_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|true|62706:73abeedc
+sound place|sounds/place_1.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|true|62706:73abeedc
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+gameplay 545:9b5e995b
+== sbo/blocks/SB_Cobblestone_Slab.sbo
+model stonebreak:cobblestone_slab|Cobblestone Slab|block|-|-|OPAQUE|false
+sound step|sounds/step_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|true|62706:73abeedc
+sound place|sounds/place_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|false|62706:73abeedc
+sound hit|sounds/hit_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|true|62706:73abeedc
+sound place|sounds/place_1.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|true|62706:73abeedc
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+gameplay 545:9e2fc8d9
+== sbo/blocks/SB_Cobblestone_Wall.sbo
+model stonebreak:cobblestone_wall|Cobblestone Wall|block|-|-|OPAQUE|false
+sound step|sounds/step_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|true|62706:73abeedc
+sound place|sounds/place_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|false|62706:73abeedc
+sound hit|sounds/hit_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|true|62706:73abeedc
+sound place|sounds/place_1.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|true|62706:73abeedc
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+gameplay 544:4369187e
+== sbo/blocks/SB_Copper_Ore.sbo
+model stonebreak:copper_ore|Copper Ore|block|-|-|OPAQUE|false
+gameplay 403:ba23fd31
+== sbo/blocks/SB_Crystal.sbo
+model stonebreak:crystal|Crystal|block|-|-|OPAQUE|false
+gameplay 407:2c666b17
+== sbo/blocks/SB_Cypress_Corner_Wall.sbo
+model stonebreak:cypress_corner_wall|Cypress Corner Wall|block|-|-|OPAQUE|false
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+gameplay 547:ee976de8
+== sbo/blocks/SB_Cypress_Leaves.sbo
+model stonebreak:cypress_leaves|Cypress Leaves|block|-|-|CUTOUT|true
+state Cube* 5097:79500186|-|-
+state Round_UN 5533:6450d39c|-|-
+state Round_DN 5527:a4166e98|-|-
+state Round_UDN 5806:69cab139|-|-
+state Round_US 5514:da69c70b|-|-
+state Round_DS 5528:a68e2e1c|-|-
+state Round_UDS 5808:2e6510f1|-|-
+state Round_UNS 5779:0720f768|-|-
+state Round_DNS 5792:e1b7dfbf|-|-
+state Round_UDNS 6196:ad0b4e23|-|-
+state Round_UE 5525:1ec290a3|-|-
+state Round_DE 5552:7fd8ca49|-|-
+state Round_UDE 5826:868e2d7e|-|-
+state Round_NE 5556:281f2799|-|-
+state Round_UNE 6039:a1acea2e|-|-
+state Round_DNE 6063:794d0d91|-|-
+state Round_UDNE 6517:2a436492|-|-
+state Round_SE 5534:33b03270|-|-
+state Round_USE 5958:758f3288|-|-
+state Round_DSE 5992:99708c0f|-|-
+state Round_UDSE 6419:70284e4e|-|-
+state Round_NSE 5846:ba0fbdd4|-|-
+state Round_UNSE 6496:aaedd330|-|-
+state Round_DNSE 6512:96f64677|-|-
+state Round_UDNSE 7062:8737d6f7|-|-
+state Round_UW 5539:c3cb9a50|-|-
+state Round_DW 5534:9c401dd6|-|-
+state Round_UDW 5823:0efacaf2|-|-
+state Round_NW 5542:bc0d623c|-|-
+state Round_UNW 6021:162bc905|-|-
+state Round_DNW 5962:54a12c1f|-|-
+state Round_UDNW 6438:772eb946|-|-
+state Round_SW 5556:76b785c9|-|-
+state Round_USW 6042:17b0a744|-|-
+state Round_DSW 6038:244ce04f|-|-
+state Round_UDSW 6491:a4f388ce|-|-
+state Round_NSW 5841:b407e2ac|-|-
+state Round_UNSW 6498:cec31d98|-|-
+state Round_DNSW 6446:f0a0d151|-|-
+state Round_UDNSW 7043:5602ff98|-|-
+state Round_UEW 5786:7f415eda|-|-
+state Round_DEW 5792:528dd52d|-|-
+state Round_UDEW 6212:ad768026|-|-
+state Round_NEW 5819:a1cb1257|-|-
+state Round_UNEW 6461:81930e87|-|-
+state Round_DNEW 6478:979870ce|-|-
+state Round_UDNEW 7026:d066ab30|-|-
+state Round_SEW 5817:c905ab58|-|-
+state Round_USEW 6470:81fe5296|-|-
+state Round_DSEW 6468:2f359222|-|-
+state Round_UDSEW 7039:f3c89bef|-|-
+state Round_NSEW 6231:5ff7a559|-|-
+state Round_UNSEW 7044:86ccb815|-|-
+state Round_DNSEW 7031:236287ae|-|-
+state Round_UDNSEW 7632:665409a6|-|-
+fx break|stonebreak:leaf_litter|0.0|0.0|0.0|true
+fx hit|stonebreak:leaf_litter|0.0|0.0|0.0|true|amount=[0.3]
+gameplay 24477:fd783237
+== sbo/blocks/SB_Cypress_Log.sbo
+model stonebreak:cypress_log|Cypress Log|block|-|-|OPAQUE|false
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+gameplay 417:37af73ad
+== sbo/blocks/SB_Cypress_Planks.sbo
+model stonebreak:cypress_planks|Cypress Planks|block|-|-|OPAQUE|false
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+gameplay 566:0b20df96
+== sbo/blocks/SB_Cypress_Sapling.sbo
+model stonebreak:cypress_sapling|Cypress Sapling|block|-|-|CUTOUT|true
+state teehee* 4436:6b2952cc|-|-
+gameplay 405:12d4e838
+== sbo/blocks/SB_Cypress_Slab.sbo
+model stonebreak:cypress_slab|Cypress Slab|block|-|-|OPAQUE|false
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+gameplay 547:fe6a3b1a
+== sbo/blocks/SB_Cypress_Wall.sbo
+model stonebreak:cypress_wall|Cypress Wall|block|-|-|OPAQUE|false
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+gameplay 546:46a9cb50
+== sbo/blocks/SB_Dandelion.sbo
+model stonebreak:dandelion|Dandelion|block|-|-|CUTOUT|true
+gameplay 405:534037c2
+== sbo/blocks/SB_Dead_Bush.sbo
+model stonebreak:dead_bush|Dead Bush|block|-|-|CUTOUT|true
+sound step|/sounds/GrassWalk.wav|0.9|1.0|1.2|true|-
+sound break|/sounds/WoodWalk.wav|0.8|1.2|1.4|true|-
+sound place|/sounds/GrassWalk.wav|0.8|0.95|1.1|true|-
+sound hit|/sounds/WoodWalk.wav|0.3|1.3|1.5|true|-
+gameplay 403:40850001
+== sbo/blocks/SB_Dirt.sbo
+model stonebreak:dirt|Dirt|block|-|-|OPAQUE|false
+sound step|sounds/step_0.wav|3e0e7be6dae2444778653c6371921ee01f2ba41e5d540df6e5ffdabec99cf678|1.0|0.9|1.1|true|130788:6cf02292
+sound place|sounds/place_0.wav|3e0e7be6dae2444778653c6371921ee01f2ba41e5d540df6e5ffdabec99cf678|1.0|0.9|1.1|false|130788:6cf02292
+sound break|sounds/break_0.wav|5085fc6d8a7fcf65bd00bab332b50baaa4ed5dad84ca38aef78e20251bc7925b|1.0|0.9|1.1|true|76860:8bfc461e
+sound hit|sounds/hit_0.wav|5085fc6d8a7fcf65bd00bab332b50baaa4ed5dad84ca38aef78e20251bc7925b|1.0|0.9|1.1|true|76860:8bfc461e
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+fx step|stonebreak:footstep_dust|0.0|0.0|0.0|true
+gameplay 402:a5ea6121
+== sbo/blocks/SB_Dry_Grass.sbo
+model stonebreak:dry_grass|Dry Grass|block|-|-|OPAQUE|false
+sound step|/sounds/GrassWalk.wav|1.0|0.9|1.1|true|-
+sound break|/sounds/GrassWalk.wav|0.9|0.7|0.85|true|-
+sound place|/sounds/GrassWalk.wav|0.8|0.95|1.05|true|-
+sound hit|/sounds/GrassWalk.wav|0.25|0.5|0.65|true|-
+gameplay 402:00a7fb29
+== sbo/blocks/SB_Dry_Oak_Corner_Wall.sbo
+model stonebreak:dry_oak_corner_wall|Dry Oak Corner Wall|block|-|-|OPAQUE|false
+gameplay 547:c7dd1060
+== sbo/blocks/SB_Dry_Oak_Leaves.sbo
+model stonebreak:dry_oak_leaves|Dry Oak Leaves|block|-|-|CUTOUT|true
+state Cube* 5938:afa9630b|-|-
+state Round_UN 6370:b4b2b0fe|-|-
+state Round_DN 6364:717918b7|-|-
+state Round_UDN 6647:48dcead2|-|-
+state Round_US 6353:663ea7bc|-|-
+state Round_DS 6368:ebcdfee7|-|-
+state Round_UDS 6649:d07d576f|-|-
+state Round_UNS 6619:9d95b93d|-|-
+state Round_DNS 6633:3e85c05d|-|-
+state Round_UDNS 7037:b188b477|-|-
+state Round_UE 6364:9e48ab8e|-|-
+state Round_DE 6392:c438e87a|-|-
+state Round_UDE 6666:f02e5165|-|-
+state Round_NE 6396:11375972|-|-
+state Round_UNE 6880:47978343|-|-
+state Round_DNE 6903:83cc6331|-|-
+state Round_UDNE 7356:a0870a4d|-|-
+state Round_SE 6373:9c2b614b|-|-
+state Round_USE 6798:9171a7b7|-|-
+state Round_DSE 6834:1631514e|-|-
+state Round_UDSE 7259:c2b69c75|-|-
+state Round_NSE 6687:7ca77e90|-|-
+state Round_UNSE 7335:4a4ecb46|-|-
+state Round_DNSE 7353:5a622f5f|-|-
+state Round_UDNSE 7901:60245aea|-|-
+state Round_UW 6378:c69f74a3|-|-
+state Round_DW 6374:412c123e|-|-
+state Round_UDW 6664:96e82f60|-|-
+state Round_NW 6382:75cc83f3|-|-
+state Round_UNW 6860:b766afaf|-|-
+state Round_DNW 6801:ab8bb536|-|-
+state Round_UDNW 7279:02ccf77d|-|-
+state Round_SW 6397:da7d6267|-|-
+state Round_USW 6882:01b19e43|-|-
+state Round_DSW 6879:96c5d08d|-|-
+state Round_UDSW 7330:92570d34|-|-
+state Round_NSW 6681:8b38dd6e|-|-
+state Round_UNSW 7338:bdf0574e|-|-
+state Round_DNSW 7285:ec693c16|-|-
+state Round_UDNSW 7886:78220308|-|-
+state Round_UEW 6626:c9f6ce06|-|-
+state Round_DEW 6632:7824d679|-|-
+state Round_UDEW 7051:bce2ec20|-|-
+state Round_NEW 6659:b41882e1|-|-
+state Round_UNEW 7300:395339af|-|-
+state Round_DNEW 7317:e53d0ca6|-|-
+state Round_UDNEW 7866:e8a993dd|-|-
+state Round_SEW 6657:ed28de2d|-|-
+state Round_USEW 7311:2bee8291|-|-
+state Round_DSEW 7308:de295ea6|-|-
+state Round_UDSEW 7880:bd3f1361|-|-
+state Round_NSEW 7071:2ea23702|-|-
+state Round_UNSEW 7885:26a1ff6e|-|-
+state Round_DNSEW 7871:234d4b53|-|-
+state Round_UDNSEW 8471:5c6432e6|-|-
+gameplay 24476:61877cd3
+== sbo/blocks/SB_Dry_Oak_Log.sbo
+model stonebreak:dry_oak_log|Dry Oak Log|block|-|-|OPAQUE|false
+gameplay 417:4158c5ba
+== sbo/blocks/SB_Dry_Oak_Planks.sbo
+model stonebreak:dry_oak_planks|Dry Oak Planks|block|-|-|OPAQUE|false
+gameplay 566:7895a57b
+== sbo/blocks/SB_Dry_Oak_Sapling.sbo
+model stonebreak:dry_oak_sapling|Dry Oak Sapling|block|-|-|CUTOUT|true
+gameplay 404:36aad63a
+== sbo/blocks/SB_Dry_Oak_Slab.sbo
+model stonebreak:dry_oak_slab|Dry Oak Slab|block|-|-|OPAQUE|false
+gameplay 547:b4d3f87a
+== sbo/blocks/SB_Dry_Oak_Stairs.sbo
+model stonebreak:dry_oak_stairs|Dry Oak Stairs|block|-|-|OPAQUE|false
+gameplay 545:2304b0d2
+== sbo/blocks/SB_Dry_Oak_Wall.sbo
+model stonebreak:dry_oak_wall|Dry Oak Wall|block|-|-|OPAQUE|false
+gameplay 546:6fe3b6d8
+== sbo/blocks/SB_Elm_Corner_Wall.sbo
+model stonebreak:elm_corner_wall|Elm Corner Wall|block|-|-|OPAQUE|false
+sound step|/sounds/WoodWalk.wav|1.0|0.9|1.1|true|-
+sound break|/sounds/WoodWalk.wav|0.9|0.7|0.85|true|-
+sound place|/sounds/WoodWalk.wav|0.8|0.95|1.05|true|-
+sound hit|/sounds/WoodWalk.wav|0.25|0.5|0.65|true|-
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+gameplay 547:39c6bcad
+== sbo/blocks/SB_Elm_Leaves.sbo
+model stonebreak:elm_leaves|Elm Leaves|block|-|-|CUTOUT|true
+state Cube* 2272:f7caa926|-|-
+state Round_UN 2702:c8aba97c|-|-
+state Round_DN 2711:596fd267|-|-
+state Round_UDN 2985:401e5028|-|-
+state Round_US 2693:1b492871|-|-
+state Round_DS 2689:9269b9c7|-|-
+state Round_UDS 2977:e0dec62a|-|-
+state Round_UNS 2987:a437ab1a|-|-
+state Round_DNS 2989:94ab3965|-|-
+state Round_UDNS 3424:0d0c989e|-|-
+state Round_UE 2701:f0bc8efa|-|-
+state Round_DE 2715:bce014e7|-|-
+state Round_UDE 2987:110e8523|-|-
+state Round_NE 2732:9d0bffe3|-|-
+state Round_UNE 3220:e05ec9db|-|-
+state Round_DNE 3242:d9fa4697|-|-
+state Round_UDNE 3684:1eda282f|-|-
+state Round_SE 2711:f5e9f4d9|-|-
+state Round_USE 3120:f0b6124e|-|-
+state Round_DSE 3183:904e12c9|-|-
+state Round_UDSE 3567:0c5d4d4e|-|-
+state Round_NSE 3011:5df8f6fb|-|-
+state Round_UNSE 3656:91749aa7|-|-
+state Round_DNSE 3688:65425aef|-|-
+state Round_UDNSE 4240:e4f27206|-|-
+state Round_UW 2718:1deee943|-|-
+state Round_DW 2718:cb47adde|-|-
+state Round_UDW 2996:26b8c885|-|-
+state Round_NW 2712:0ecfae83|-|-
+state Round_UNW 3204:73862ce9|-|-
+state Round_DNW 3127:7909084a|-|-
+state Round_UDNW 3590:284ee3c9|-|-
+state Round_SW 2724:d8cee7d3|-|-
+state Round_USW 3220:cfb3c3f4|-|-
+state Round_DSW 3221:75e44055|-|-
+state Round_UDSW 3665:a4fddb6f|-|-
+state Round_NSW 3001:2c6fe7df|-|-
+state Round_UNSW 3683:8891a88e|-|-
+state Round_DNSW 3636:2282ecaa|-|-
+state Round_UDNSW 4226:8ca0048f|-|-
+state Round_UEW 2994:c4474e50|-|-
+state Round_DEW 2992:bb05cb64|-|-
+state Round_UDEW 3436:74d5b356|-|-
+state Round_NEW 3017:62b14af0|-|-
+state Round_UNEW 3640:a2147ff9|-|-
+state Round_DNEW 3657:ff5345f3|-|-
+state Round_UDNEW 4209:2f4fb9d0|-|-
+state Round_SEW 3008:b70709ad|-|-
+state Round_USEW 3657:3fdc7732|-|-
+state Round_DSEW 3648:52c56c33|-|-
+state Round_UDSEW 4208:ba301973|-|-
+state Round_NSEW 3442:50a2c95d|-|-
+state Round_UNSEW 4234:cbf1e93f|-|-
+state Round_DNSEW 4228:f249b7f9|-|-
+state Round_UDNSEW 4842:70b049f4|-|-
+fx break|stonebreak:leaf_litter|0.0|0.0|0.0|true
+fx hit|stonebreak:leaf_litter|0.0|0.0|0.0|true|amount=[0.3]
+gameplay 24545:da238093
+== sbo/blocks/SB_Elm_Sapling.sbo
+model stonebreak:elm_sapling|Elm Sapling|block|-|-|CUTOUT|true
+gameplay 406:7761f522
+== sbo/blocks/SB_Elm_Slab.sbo
+model stonebreak:elm_slab|Elm Slab|block|-|-|OPAQUE|false
+sound step|/sounds/WoodWalk.wav|1.0|0.9|1.1|true|-
+sound break|/sounds/WoodWalk.wav|0.9|0.7|0.85|true|-
+sound place|/sounds/WoodWalk.wav|0.8|0.95|1.05|true|-
+sound hit|/sounds/WoodWalk.wav|0.25|0.5|0.65|true|-
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+gameplay 548:b42af861
+== sbo/blocks/SB_Elm_Stairs.sbo
+model stonebreak:elm_stairs|Elm Stairs|block|-|-|OPAQUE|false
+gameplay 545:e1a5056d
+== sbo/blocks/SB_Elm_Wall.sbo
+model stonebreak:elm_wall|Elm Wall|block|-|-|OPAQUE|false
+sound step|/sounds/WoodWalk.wav|1.0|0.9|1.1|true|-
+sound break|/sounds/WoodWalk.wav|0.9|0.7|0.85|true|-
+sound place|/sounds/WoodWalk.wav|0.8|0.95|1.05|true|-
+sound hit|/sounds/WoodWalk.wav|0.25|0.5|0.65|true|-
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+gameplay 547:3abdfee9
+== sbo/blocks/SB_Elm_Wood.sbo
+model stonebreak:elm_wood_log|Elm Log|block|-|-|OPAQUE|false
+sound step|/sounds/WoodWalk.wav|1.0|0.9|1.1|true|-
+sound break|/sounds/WoodWalk.wav|0.9|0.7|0.85|true|-
+sound place|/sounds/WoodWalk.wav|0.8|0.95|1.05|true|-
+sound hit|/sounds/WoodWalk.wav|0.25|0.5|0.65|true|-
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+gameplay 418:e0584afe
+== sbo/blocks/SB_Elm_Wood_Planks.sbo
+model stonebreak:elm_wood_planks|Elm Wood Planks|block|-|-|OPAQUE|false
+sound step|/sounds/WoodWalk.wav|1.0|0.9|1.1|true|-
+sound break|/sounds/WoodWalk.wav|0.9|0.7|0.85|true|-
+sound place|/sounds/WoodWalk.wav|0.8|0.95|1.05|true|-
+sound hit|/sounds/WoodWalk.wav|0.25|0.5|0.65|true|-
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+gameplay 567:772e82c6
+== sbo/blocks/SB_Furnace.sbo
+model stonebreak:furnace|Furnace|block|-|-|OPAQUE|false
+state Unlit* 11030:66ed7aa6|-|-
+state Lit 11984:25bc77ff|-|-
+fx ambient|stonebreak:furnace_smoke|0.0|0.5|-0.65|false
+gameplay 851:350f290a
+== sbo/blocks/SB_Glass.sbo
+model stonebreak:glass|Glass|block|-|-|TRANSLUCENT|true
+gameplay 496:972c583e
+== sbo/blocks/SB_Gold_Ore.sbo
+model stonebreak:gold_ore|Gold Ore|block|-|-|OPAQUE|false
+gameplay 402:e6d076ff
+== sbo/blocks/SB_Grass.sbo
+model stonebreak:grass|Grass|block|-|-|OPAQUE|false
+sound step|/sounds/GrassWalk.wav|1.0|0.9|1.1|true|-
+sound break|/sounds/GrassWalk.wav|0.9|0.7|0.85|true|-
+sound place|/sounds/GrassWalk.wav|0.8|0.95|1.05|true|-
+sound hit|/sounds/GrassWalk.wav|0.25|0.5|0.65|true|-
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+gameplay 402:886ab8da
+== sbo/blocks/SB_Gravel.sbo
+model stonebreak:gravel|Gravel|block|-|-|OPAQUE|false
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+fx step|stonebreak:footstep_dust|0.0|0.0|0.0|true
+gameplay 405:b1cbd0f4
+== sbo/blocks/SB_Ice.sbo
+model stonebreak:ice|Ice|block|-|-|TRANSLUCENT|true
+gameplay 402:03d305ba
+== sbo/blocks/SB_Iron_Ore.sbo
+model stonebreak:iron_ore|Iron Ore|block|-|-|OPAQUE|false
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+gameplay 402:beff6de7
+== sbo/blocks/SB_Kelp.sbo
+model stonebreak:kelp|Kelp|block|-|-|CUTOUT|true
+state Sprout 1998:3249a30f|-|-
+state Upper_Tip* 2495:e9df562d|-|-
+state Base 2416:5d3b7f0c|-|-
+state Stem 2416:5d3b7f0c|-|-
+gameplay 966:217a473b
+== sbo/blocks/SB_Leaves.sbo
+model stonebreak:leaves|Leaves|block|-|-|CUTOUT|true
+state Cube* 2351:337d4173|-|-
+state Round_UN 2781:5369a1b5|-|-
+state Round_DN 2791:24762252|-|-
+state Round_UDN 3065:f2605d6a|-|-
+state Round_US 2772:eded5ab9|-|-
+state Round_DS 2768:5d816a44|-|-
+state Round_UDS 3056:5ee08928|-|-
+state Round_UNS 3067:329fdeb7|-|-
+state Round_DNS 3068:821a56b5|-|-
+state Round_UDNS 3503:b4ec9988|-|-
+state Round_UE 2780:b533caa5|-|-
+state Round_DE 2794:22975f80|-|-
+state Round_UDE 3065:5430431a|-|-
+state Round_NE 2811:742c522f|-|-
+state Round_UNE 3300:33ad2b40|-|-
+state Round_DNE 3321:c8399ef2|-|-
+state Round_UDNE 3763:ca1041c4|-|-
+state Round_SE 2790:f27111bc|-|-
+state Round_USE 3198:62fd551c|-|-
+state Round_DSE 3261:7cb7e7da|-|-
+state Round_UDSE 3645:d13d708e|-|-
+state Round_NSE 3090:c109b7f5|-|-
+state Round_UNSE 3735:0fbbd35d|-|-
+state Round_DNSE 3766:80f6d821|-|-
+state Round_UDNSE 4320:c65217a8|-|-
+state Round_UW 2797:70e61044|-|-
+state Round_DW 2797:df981928|-|-
+state Round_UDW 3075:d69ba33e|-|-
+state Round_NW 2792:8be297b7|-|-
+state Round_UNW 3285:2d366c26|-|-
+state Round_DNW 3206:a575fc33|-|-
+state Round_UDNW 3669:34413501|-|-
+state Round_SW 2803:a042383d|-|-
+state Round_USW 3299:1fbca9f8|-|-
+state Round_DSW 3299:3941036e|-|-
+state Round_UDSW 3743:d4e22858|-|-
+state Round_NSW 3080:2c318b12|-|-
+state Round_UNSW 3761:b303aeba|-|-
+state Round_DNSW 3715:1494e34d|-|-
+state Round_UDNSW 4303:9ad9d4b1|-|-
+state Round_UEW 3073:bd892b95|-|-
+state Round_DEW 3071:161db385|-|-
+state Round_UDEW 3515:3b3d4aaa|-|-
+state Round_NEW 3096:815033ad|-|-
+state Round_UNEW 3720:5e1b6638|-|-
+state Round_DNEW 3735:30c381f5|-|-
+state Round_UDNEW 4287:30105572|-|-
+state Round_SEW 3088:19781f1b|-|-
+state Round_USEW 3736:24e50392|-|-
+state Round_DSEW 3727:026e660b|-|-
+state Round_UDSEW 4283:0088b729|-|-
+state Round_NSEW 3521:74d68673|-|-
+state Round_UNSEW 4313:85147f25|-|-
+state Round_DNSEW 4306:84993702|-|-
+state Round_UDNSEW 4920:cf11086d|-|-
+fx break|stonebreak:leaf_litter|0.0|0.0|0.0|true
+fx hit|stonebreak:leaf_litter|0.0|0.0|0.0|true|amount=[0.3]
+gameplay 24540:8be059ed
+== sbo/blocks/SB_Limestone.sbo
+model stonebreak:limestone|Limestone|block|-|-|OPAQUE|false
+state Base* 3218:5f87e9d6|-|-
+sound step|sounds/step_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|true|62706:73abeedc
+sound break|sounds/break_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|true|62706:73abeedc
+sound place|sounds/place_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|false|62706:73abeedc
+sound hit|sounds/hit_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|true|62706:73abeedc
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+gameplay 404:f0983cf8
+== sbo/blocks/SB_Limestone_Stalagmite.sbo
+model stonebreak:limestone_stalagmite|Limestone Stalagmite|block|-|-|OPAQUE|false
+state Stalagmite1* 5278:7df34532|-|-
+state Stalagmite2 6376:d1cb6569|-|-
+state Stalagmite3 7425:92844533|-|-
+sound break|sounds/break_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|true|62706:73abeedc
+sound place|sounds/place_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|false|62706:73abeedc
+sound hit|sounds/hit_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|true|62706:73abeedc
+gameplay 403:35fbd826
+== sbo/blocks/SB_Magma.sbo
+model stonebreak:magma|Magma|block|-|-|OPAQUE|false
+gameplay 405:7f24f02d
+== sbo/blocks/SB_Meat_Rack.sbo
+model stonebreak:meat_rack|Meat Rack|block|-|-|CUTOUT|true
+gameplay 513:009995fc
+== sbo/blocks/SB_Oak_Corner_Wall.sbo
+model stonebreak:oak_corner_wall|Oak Corner Wall|block|-|-|OPAQUE|false
+sound step|/sounds/WoodWalk.wav|1.0|0.9|1.1|true|-
+sound break|/sounds/WoodWalk.wav|0.9|0.7|0.85|true|-
+sound place|/sounds/WoodWalk.wav|0.8|0.95|1.05|true|-
+sound hit|/sounds/WoodWalk.wav|0.25|0.5|0.65|true|-
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+gameplay 543:bc91852b
+== sbo/blocks/SB_Oak_Door.sbo
+model stonebreak:oak_door|Oak Door|block|-|-|OPAQUE|true
+state Open 6286:8294429a|-|749:dc7c96a9 once
+state Closed* 6286:8294429a|-|751:605dca02 once
+gameplay 595:acecad36
+== sbo/blocks/SB_Oak_Sapling.sbo
+model stonebreak:oak_sapling|Oak Sapling|block|-|-|CUTOUT|true
+gameplay 406:15d54ecd
+== sbo/blocks/SB_Oak_Slab.sbo
+model stonebreak:oak_slab|Oak Slab|block|-|-|OPAQUE|false
+sound step|/sounds/WoodWalk.wav|1.0|0.9|1.1|true|-
+sound break|/sounds/WoodWalk.wav|0.9|0.7|0.85|true|-
+sound place|/sounds/WoodWalk.wav|0.8|0.95|1.05|true|-
+sound hit|/sounds/WoodWalk.wav|0.25|0.5|0.65|true|-
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+gameplay 544:2ca593d5
+== sbo/blocks/SB_Oak_Stairs.sbo
+model stonebreak:oak_stairs|Oak Stairs|block|-|-|OPAQUE|false
+gameplay 542:24fbdbce
+== sbo/blocks/SB_Oak_Wall.sbo
+model stonebreak:oak_wall|Oak Wall|block|-|-|OPAQUE|false
+sound step|/sounds/WoodWalk.wav|1.0|0.9|1.1|true|-
+sound break|/sounds/WoodWalk.wav|0.9|0.7|0.85|true|-
+sound place|/sounds/WoodWalk.wav|0.8|0.95|1.05|true|-
+sound hit|/sounds/WoodWalk.wav|0.25|0.5|0.65|true|-
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+gameplay 543:27efb20c
+== sbo/blocks/SB_Palisade.sbo
+model stonebreak:palisade|Spiked Wall|block|-|-|CUTOUT|true
+state Straight* 49512:16f41c29|-|-
+state Post 36993:1f62c98d|-|-
+state Post_NS 37113:8a9ceadf|-|-
+state Arm_E 37760:0e481162|-|-
+state Arm_W 37761:0dbdee98|-|-
+state Arm_S 37970:6fad332c|-|-
+state Arm_N 37919:6aa3c840|-|-
+state Arm_SW 47468:84a8e3ab|-|-
+state Arm_NE 47523:43718519|-|-
+state Arm_NW 47514:96394e70|-|-
+state Arm_SE 47491:93807478|-|-
+gameplay 10156:41a9d240
+== sbo/blocks/SB_Pine_Corner_Wall.sbo
+model stonebreak:pine_corner_wall|Pine Corner Wall|block|-|-|OPAQUE|false
+sound step|/sounds/WoodWalk.wav|1.0|0.9|1.1|true|-
+sound break|/sounds/WoodWalk.wav|0.9|0.7|0.85|true|-
+sound place|/sounds/WoodWalk.wav|0.8|0.95|1.05|true|-
+sound hit|/sounds/WoodWalk.wav|0.25|0.5|0.65|true|-
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+gameplay 548:9b30a830
+== sbo/blocks/SB_Pine_Leaves.sbo
+model stonebreak:pine_leaves|Pine Leaves|block|-|-|CUTOUT|true
+state Cube* 2142:469dfdce|-|-
+state Round_UN 2572:e6b8ba2c|-|-
+state Round_DN 2582:1d4c346a|-|-
+state Round_UDN 2856:90ef75f2|-|-
+state Round_US 2563:4bf6aae4|-|-
+state Round_DS 2560:095806cc|-|-
+state Round_UDS 2848:bd4cdf28|-|-
+state Round_UNS 2858:933cfc31|-|-
+state Round_DNS 2860:1c7dd7ae|-|-
+state Round_UDNS 3294:cf5cc31b|-|-
+state Round_UE 2571:73baa952|-|-
+state Round_DE 2585:70c4223f|-|-
+state Round_UDE 2856:95158037|-|-
+state Round_NE 2603:98afaadb|-|-
+state Round_UNE 3091:53d06646|-|-
+state Round_DNE 3113:11d335e5|-|-
+state Round_UDNE 3555:0b07d8eb|-|-
+state Round_SE 2581:5dc43fd3|-|-
+state Round_USE 2989:0e14615f|-|-
+state Round_DSE 3052:1ea47d90|-|-
+state Round_UDSE 3438:d2d1502c|-|-
+state Round_NSE 2881:1b11c55c|-|-
+state Round_UNSE 3526:eccdfabd|-|-
+state Round_DNSE 3558:80185867|-|-
+state Round_UDNSE 4112:0ecfc521|-|-
+state Round_UW 2588:534354ed|-|-
+state Round_DW 2588:25dafb41|-|-
+state Round_UDW 2866:f4d0ca7c|-|-
+state Round_NW 2583:b3535b02|-|-
+state Round_UNW 3075:03edc348|-|-
+state Round_DNW 2997:302a9833|-|-
+state Round_UDNW 3460:d846871b|-|-
+state Round_SW 2595:4f7fd555|-|-
+state Round_USW 3091:96070c94|-|-
+state Round_DSW 3091:e9faee3c|-|-
+state Round_UDSW 3535:13d74713|-|-
+state Round_NSW 2872:f77b69b4|-|-
+state Round_UNSW 3553:9c988d2b|-|-
+state Round_DNSW 3506:0280f745|-|-
+state Round_UDNSW 4095:0fa06bdd|-|-
+state Round_UEW 2864:57a7291d|-|-
+state Round_DEW 2862:bba43a04|-|-
+state Round_UDEW 3306:8ad1217e|-|-
+state Round_NEW 2887:7a6195af|-|-
+state Round_UNEW 3511:1c25fada|-|-
+state Round_DNEW 3527:2f8bec6a|-|-
+state Round_UDNEW 4079:41b7daa3|-|-
+state Round_SEW 2878:d521dc87|-|-
+state Round_USEW 3527:8847cdea|-|-
+state Round_DSEW 3518:92e425dc|-|-
+state Round_UDSEW 4077:980b996f|-|-
+state Round_NSEW 3312:1883b915|-|-
+state Round_UNSEW 4105:2f6d0e8e|-|-
+state Round_DNSEW 4098:fe3d9c21|-|-
+state Round_UDNSEW 4713:481f2818|-|-
+fx break|stonebreak:leaf_litter|0.0|0.0|0.0|true
+fx hit|stonebreak:leaf_litter|0.0|0.0|0.0|true|amount=[0.3]
+gameplay 24547:8c311e81
+== sbo/blocks/SB_Pine_Sapling.sbo
+model stonebreak:pine_sapling|Pine Sapling|block|-|-|CUTOUT|true
+gameplay 406:b27a66c1
+== sbo/blocks/SB_Pine_Slab.sbo
+model stonebreak:pine_slab|Pine Slab|block|-|-|OPAQUE|false
+sound step|/sounds/WoodWalk.wav|1.0|0.9|1.1|true|-
+sound break|/sounds/WoodWalk.wav|0.9|0.7|0.85|true|-
+sound place|/sounds/WoodWalk.wav|0.8|0.95|1.05|true|-
+sound hit|/sounds/WoodWalk.wav|0.25|0.5|0.65|true|-
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+gameplay 549:e3699788
+== sbo/blocks/SB_Pine_Stairs.sbo
+model stonebreak:pine_stairs|Pine Stairs|block|-|-|OPAQUE|false
+gameplay 547:bd29cb31
+== sbo/blocks/SB_Pine_Wall.sbo
+model stonebreak:pine_wall|Pine Wall|block|-|-|OPAQUE|false
+sound step|/sounds/WoodWalk.wav|1.0|0.9|1.1|true|-
+sound break|/sounds/WoodWalk.wav|0.9|0.7|0.85|true|-
+sound place|/sounds/WoodWalk.wav|0.8|0.95|1.05|true|-
+sound hit|/sounds/WoodWalk.wav|0.25|0.5|0.65|true|-
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+gameplay 548:b496148d
+== sbo/blocks/SB_Pine_Wood.sbo
+model stonebreak:pine_wood_log|Pine Log|block|-|-|OPAQUE|false
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+gameplay 418:6f01acfc
+== sbo/blocks/SB_Pine_Wood_Planks.sbo
+model stonebreak:pine_wood_planks|Pine Planks|block|-|-|OPAQUE|false
+sound step|/sounds/WoodWalk.wav|1.0|0.9|1.1|true|-
+sound break|/sounds/WoodWalk.wav|0.9|0.7|0.85|true|-
+sound place|/sounds/WoodWalk.wav|0.8|0.95|1.05|true|-
+sound hit|/sounds/WoodWalk.wav|0.25|0.5|0.65|true|-
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+gameplay 568:fc40e79a
+== sbo/blocks/SB_Red_Sand.sbo
+model stonebreak:red_sand|Red Sand|block|-|-|OPAQUE|false
+sound step|/sounds/SandWalk-001.wav|1.0|0.9|1.1|true|-
+sound break|/sounds/SandWalk-001.wav|0.9|0.7|0.85|true|-
+sound place|/sounds/SandWalk-001.wav|0.8|0.95|1.05|true|-
+sound hit|/sounds/SandWalk-001.wav|0.25|0.5|0.65|true|-
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+fx step|stonebreak:footstep_dust|0.0|0.0|0.0|true
+gameplay 418:38f1551d
+== sbo/blocks/SB_Red_Sand_Stone.sbo
+model stonebreak:red_sand_stone|Red Sand Stone|block|-|-|OPAQUE|false
+gameplay 404:a29b5221
+== sbo/blocks/SB_Red_Sandstone_Corner_Wall.sbo
+model stonebreak:red_sandstone_corner_wall|Red Sandstone Corner Wall|block|-|-|OPAQUE|false
+gameplay 548:9cf16349
+== sbo/blocks/SB_Red_Sandstone_Slab.sbo
+model stonebreak:red_sandstone_slab|Red Sandstone Slab|block|-|-|OPAQUE|false
+gameplay 548:14e586c7
+== sbo/blocks/SB_Red_Sandstone_Wall.sbo
+model stonebreak:red_sandstone_wall|Red Sandstone Wall|block|-|-|OPAQUE|false
+gameplay 547:03ae9bc5
+== sbo/blocks/SB_Rose.sbo
+model stonebreak:rose|Rose|block|-|-|CUTOUT|true
+gameplay 405:c446d3db
+== sbo/blocks/SB_Sand.sbo
+model stonebreak:sand|Sand|block|-|-|OPAQUE|false
+sound step|/sounds/SandWalk-001.wav|1.0|0.9|1.1|true|-
+sound break|/sounds/SandWalk-001.wav|0.9|0.7|0.85|true|-
+sound place|/sounds/SandWalk-001.wav|0.8|0.95|1.05|true|-
+sound hit|/sounds/SandWalk-001.wav|0.25|0.5|0.65|true|-
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+fx step|stonebreak:footstep_dust|0.0|0.0|0.0|true
+gameplay 417:e0e84c9f
+== sbo/blocks/SB_Sand_Stone.sbo
+model stonebreak:sand_stone|Sand Stone|block|-|-|OPAQUE|false
+gameplay 404:e47d0506
+== sbo/blocks/SB_Sandstone_Corner_Wall.sbo
+model stonebreak:sandstone_corner_wall|Sandstone Corner Wall|block|-|-|OPAQUE|false
+gameplay 544:43507e90
+== sbo/blocks/SB_Sandstone_Slab.sbo
+model stonebreak:sandstone_slab|Sandstone Slab|block|-|-|OPAQUE|false
+gameplay 544:0de2b5e7
+== sbo/blocks/SB_Sandstone_Wall.sbo
+model stonebreak:sandstone_wall|Sandstone Wall|block|-|-|OPAQUE|false
+gameplay 543:b341f940
+== sbo/blocks/SB_Seaweed.sbo
+model stonebreak:seaweed|Seaweed|block|-|-|CUTOUT|true
+state Tip* 1936:2154e6c5|-|-
+state Upper_Tip 1936:2154e6c5|-|-
+state Base 1961:7f316254|-|-
+state Stem 1961:7f316254|-|-
+gameplay 963:33637b93
+== sbo/blocks/SB_Silver_Ore.sbo
+model stonebreak:silver_ore|Silver Ore|block|-|-|OPAQUE|false
+gameplay 402:7281f4a6
+== sbo/blocks/SB_Snow.sbo
+model stonebreak:snow|Snow|block|-|-|CUTOUT|true
+sound step|sounds/step_0.wav|df9c6b44961642075c8614d85209cbf398fc12c049f26cfa5d57b5851ef596d7|1.0|0.9|1.1|true|130116:852fd6a7
+sound break|sounds/break_0.wav|005cfe32f3dbc2ab1aef5a60f92dd8533610a8de032b6a47b7a3b048df9027cd|1.0|0.9|1.1|true|86304:9a6ef489
+sound place|sounds/place_0.wav|df9c6b44961642075c8614d85209cbf398fc12c049f26cfa5d57b5851ef596d7|1.0|0.9|1.1|false|130116:852fd6a7
+sound hit|sounds/hit_0.wav|005cfe32f3dbc2ab1aef5a60f92dd8533610a8de032b6a47b7a3b048df9027cd|1.0|0.9|1.1|true|86304:9a6ef489
+gameplay 540:5b2f42dd
+== sbo/blocks/SB_Snowy_Dirt.sbo
+model stonebreak:snowy_dirt|Snowy Dirt|block|-|-|OPAQUE|false
+sound step|sounds/step_0.wav|df9c6b44961642075c8614d85209cbf398fc12c049f26cfa5d57b5851ef596d7|1.0|0.9|1.1|true|130116:852fd6a7
+sound break|sounds/break_0.wav|005cfe32f3dbc2ab1aef5a60f92dd8533610a8de032b6a47b7a3b048df9027cd|1.0|0.9|1.1|true|86304:9a6ef489
+sound place|sounds/place_0.wav|df9c6b44961642075c8614d85209cbf398fc12c049f26cfa5d57b5851ef596d7|1.0|0.9|1.1|false|130116:852fd6a7
+sound hit|sounds/hit_0.wav|005cfe32f3dbc2ab1aef5a60f92dd8533610a8de032b6a47b7a3b048df9027cd|1.0|0.9|1.1|true|86304:9a6ef489
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+gameplay 403:e7a56b61
+== sbo/blocks/SB_Sponge.sbo
+model stonebreak:sponge|Sponge Block|block|-|-|OPAQUE|false
+gameplay 405:8f7e91ea
+== sbo/blocks/SB_Stone.sbo
+model stonebreak:stone|Stone|block|-|-|OPAQUE|false
+sound step|sounds/step_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|true|62706:73abeedc
+sound place|sounds/place_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|false|62706:73abeedc
+sound hit|sounds/hit_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|true|62706:73abeedc
+sound break|sounds/break_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|true|62706:73abeedc
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+gameplay 501:6a92c809
+== sbo/blocks/SB_Stone_Brick_Corner_Wall.sbo
+model stonebreak:stone_brick_corner_wall|Stone Brick Corner Wall|block|-|-|OPAQUE|false
+sound step|sounds/step_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|true|62706:73abeedc
+sound break|sounds/break_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|true|62706:73abeedc
+sound place|sounds/place_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|false|62706:73abeedc
+sound hit|sounds/hit_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|true|62706:73abeedc
+gameplay 546:77884644
+== sbo/blocks/SB_Stone_Brick_Slab.sbo
+model stonebreak:stone_brick_slab|Stone Brick Slab|block|-|-|OPAQUE|false
+sound step|sounds/step_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|true|62706:73abeedc
+sound break|sounds/break_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|true|62706:73abeedc
+sound place|sounds/place_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|false|62706:73abeedc
+sound hit|sounds/hit_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|true|62706:73abeedc
+gameplay 546:ce1a9b02
+== sbo/blocks/SB_Stone_Brick_Wall.sbo
+model stonebreak:stone_brick_wall|Stone Brick Wall|block|-|-|OPAQUE|false
+sound step|sounds/step_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|true|62706:73abeedc
+sound break|sounds/break_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|true|62706:73abeedc
+sound place|sounds/place_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|false|62706:73abeedc
+sound hit|sounds/hit_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|true|62706:73abeedc
+gameplay 545:754994c7
+== sbo/blocks/SB_Stone_Bricks.sbo
+model stonebreak:stone_bricks|Stone Bricks|block|-|-|OPAQUE|false
+sound step|sounds/step_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|true|62706:73abeedc
+sound break|sounds/break_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|true|62706:73abeedc
+sound place|sounds/place_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|false|62706:73abeedc
+sound hit|sounds/hit_0.wav|cba647b9d05f7d9769190c5edb8c69e1d6ec753a222e907a9ee581aadf53248f|1.0|0.9|1.1|true|62706:73abeedc
+gameplay 538:21c24e2e
+== sbo/blocks/SB_Swampy_Grass.sbo
+model stonebreak:swampy_grass|Swampy Grass|block|-|-|OPAQUE|false
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+gameplay 402:e163b5c3
+== sbo/blocks/SB_Tilled_Dirt.sbo
+model stonebreak:tilled_dirt|Tilled Dirt|block|-|-|OPAQUE|false
+state Dry* 3961:fda6a306|-|-
+state Damp 3961:0f78d920|-|-
+state Moist 3957:c736307d|-|-
+state Wet 3950:58125a60|-|-
+sound step|sounds/step_0.wav|3e0e7be6dae2444778653c6371921ee01f2ba41e5d540df6e5ffdabec99cf678|1.0|0.9|1.1|true|130788:6cf02292
+sound place|sounds/place_0.wav|3e0e7be6dae2444778653c6371921ee01f2ba41e5d540df6e5ffdabec99cf678|1.0|0.9|1.1|false|130788:6cf02292
+sound break|sounds/break_0.wav|5085fc6d8a7fcf65bd00bab332b50baaa4ed5dad84ca38aef78e20251bc7925b|1.0|0.9|1.1|true|76860:8bfc461e
+sound hit|sounds/hit_0.wav|5085fc6d8a7fcf65bd00bab332b50baaa4ed5dad84ca38aef78e20251bc7925b|1.0|0.9|1.1|true|76860:8bfc461e
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+fx step|stonebreak:footstep_dust|0.0|0.0|0.0|true
+gameplay 508:a58304ee
+== sbo/blocks/SB_Tin_Ore.sbo
+model stonebreak:tin_ore|Tin Ore|block|-|-|OPAQUE|false
+gameplay 403:45e57a61
+== sbo/blocks/SB_Torch_Placed.sbo
+model stonebreak:torch_placed|Torch (Placed)|block|-|-|CUTOUT|true
+state Ground* 9001:87ac42bc|-|1139:b1ec38a7 loops
+state Side 9080:b9ea4246|-|1148:5f2b3519 loops
+fx ambient|stonebreak:torch_fire|0.0|0.0|0.0|false
+gameplay 509:4692981d
+== sbo/blocks/SB_Vulture_Nest.sbo
+model stonebreak:vulture_nest|Vulture Nest|block|-|-|CUTOUT|true
+state Lone* 63163:93db9d54|-|-
+state Floor 10965:c339f998|-|-
+state Rim_N 19681:cae8eeb7|-|-
+state Rim_S 21129:4752d4bb|-|-
+state Rim_W 20303:3b6b20e2|-|-
+state Rim_E 20239:b8d055a7|-|-
+state Skull 2551:0b33c69c|-|-
+state Ribs 4913:47cd5578|-|-
+state Leg_Bone 3912:7660f8ec|-|-
+state Wool_E 2618:b37fa6c5|-|-
+state Wool_W 2635:d4de8a34|-|-
+state Wool_Mid 3073:c77eb0e1|-|-
+gameplay 2237:2cab8b99
+== sbo/blocks/SB_Wheat_Crop.sbo
+model stonebreak:wheat_crop|Wheat Crop|block|-|-|CUTOUT|true
+state Sprout* 1895:ed971824|-|-
+state Young 2019:c54be5af|-|-
+state Stalks 2249:8781fb93|-|-
+state Tall 2314:799e4040|-|-
+state Heading 2413:ad87636d|-|-
+state Ripe 2478:d35fe1f7|-|-
+gameplay 590:d4f8f513
+== sbo/blocks/SB_Wildgrass.sbo
+model stonebreak:wildgrass|Wildgrass|block|-|-|CUTOUT|true
+gameplay 649:0f045ee5
+== sbo/blocks/SB_Wood.sbo
+model stonebreak:wood|Wood Log|block|-|-|OPAQUE|false
+sound step|/sounds/WoodWalk.wav|1.0|0.9|1.1|true|-
+sound break|/sounds/WoodWalk.wav|0.9|0.7|0.85|true|-
+sound place|/sounds/WoodWalk.wav|0.8|0.95|1.05|true|-
+sound hit|/sounds/WoodWalk.wav|0.25|0.5|0.65|true|-
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+gameplay 417:9adebbde
+== sbo/blocks/SB_Wood_Planks.sbo
+model stonebreak:wood_planks|Wood Planks|block|-|-|OPAQUE|false
+sound step|/sounds/WoodWalk.wav|1.0|0.9|1.1|true|-
+sound break|/sounds/WoodWalk.wav|0.9|0.7|0.85|true|-
+sound place|/sounds/WoodWalk.wav|0.8|0.95|1.05|true|-
+sound hit|/sounds/WoodWalk.wav|0.25|0.5|0.65|true|-
+fx break|stonebreak:block_debris|0.0|0.0|0.0|true
+fx hit|stonebreak:block_debris|0.0|0.0|0.0|true|amount=[0.2]
+gameplay 559:8f15bb6b
+== sbo/blocks/SB_Wool.sbo
+model stonebreak:wool|Wool|block|-|-|OPAQUE|false
+state Neutral* 2285:c86377f4|-|-
+gameplay 402:85319ef7
+== sbo/blocks/SB_Workbench.sbo
+model stonebreak:workbench|Workbench|block|-|-|OPAQUE|false
+gameplay 545:4b2993a6
+== sbo/items/SB_Arrow.sbo
+sprite stonebreak:arrow|Arrow|item|670:c50b7686|3933:37d3eecd|CUTOUT|true
+gameplay 791:5a2bb330
+== sbo/items/SB_Banana.sbo
+sprite stonebreak:banana|Banana|item|676:9a793395|3183:1d14b669|CUTOUT|true
+gameplay 407:0fcaee52
+== sbo/items/SB_Bass.sbo
+sprite stonebreak:bass|Bass|item|804:d76d7120|3344:793dd9dc|CUTOUT|true
+gameplay 407:14c73726
+== sbo/items/SB_Blueberry.sbo
+sprite stonebreak:blueberry|Blueberry|item|862:e8118e16|2697:e446dd8c|CUTOUT|true
+gameplay 407:8f8ddc79
+== sbo/items/SB_Bone.sbo
+sprite stonebreak:bone|Bone|item|647:7fb6d896|3750:84513b2b|CUTOUT|true
+gameplay 411:d8c0f154
+== sbo/items/SB_Bow.sbo
+sprite stonebreak:bow|Bow|item|613:d56af070|5685:0099d088|CUTOUT|true
+state bow* 613:d56af070|5685:0099d088|-
+state bow1 648:faa477cf|5400:14a80ac4|-
+state bow2 658:ad42cce8|4694:c9720009|-
+state bow3 663:c4f81999|4438:42c47dd0|-
+state bow4 648:df49805a|3641:d777f99a|-
+gameplay 539:e274354d
+== sbo/items/SB_Brick_Item.sbo
+sprite stonebreak:brick|Brick|item|918:c90e47df|3302:14b6dfc8|CUTOUT|true
+gameplay 510:7cbaa820
+== sbo/items/SB_Clay_Chunk.sbo
+sprite stonebreak:clay_chunk|Clay Chunk|item|722:47bc0c7c|2280:c990960f|CUTOUT|true
+gameplay 412:d8443229
+== sbo/items/SB_Coal_Chunk.sbo
+sprite stonebreak:coal_chunk|Coal Chunk|item|1998:da5af067|3294:3af43a25|CUTOUT|true
+gameplay 430:63ca584b
+== sbo/items/SB_Cooked_Beef.sbo
+sprite stonebreak:cooked_beef|Cooked Beef|item|865:f81835ec|2779:9b8acaf3|CUTOUT|true
+gameplay 501:4892d7b3
+== sbo/items/SB_Cooked_Chicken.sbo
+sprite stonebreak:cooked_chicken|Cooked Chicken|item|828:71b26f47|3531:d3f201da|CUTOUT|true
+gameplay 504:52f48b7f
+== sbo/items/SB_Cooked_Goose.sbo
+sprite stonebreak:cooked_goose|Cooked Goose|item|872:9304808c|3316:37500f51|CUTOUT|true
+gameplay 502:4519b4d7
+== sbo/items/SB_Cooked_Mutton.sbo
+sprite stonebreak:cooked_mutton|Cooked Mutton|item|878:b08d1e25|3609:79966e35|CUTOUT|true
+gameplay 503:57dc4e86
+== sbo/items/SB_Cooked_Vulture.sbo
+sprite stonebreak:cooked_vulture|Cooked Vulture|item|745:07d134d4|4027:ea64a7d8|CUTOUT|true
+gameplay 504:89e1c505
+== sbo/items/SB_Dagger.sbo
+sprite stonebreak:dagger|Dagger|item|718:0e3d663f|3878:f24362ab|CUTOUT|true
+gameplay 672:537289f9
+== sbo/items/SB_Dinghy.sbo
+sprite stonebreak:dinghy|Dinghy|item|586:0f11fe84|3323:6b35f0f4|CUTOUT|true
+gameplay 661:c008fe2e
+== sbo/items/SB_Feather.sbo
+sprite stonebreak:feather|Feather|item|701:80914215|3147:75e6bcf5|CUTOUT|true
+gameplay 411:721a8816
+== sbo/items/SB_Fishing_Rod.sbo
+sprite stonebreak:fishing_rod|Fishing_rod|item|752:d474b93a|6005:40ac86e0|CUTOUT|true
+state Reeled in* 752:d474b93a|6005:40ac86e0|-
+state Cast 726:f2897d7a|4108:d9a624a0|-
+gameplay 637:e018ffb4
+== sbo/items/SB_Iron_Chunk.sbo
+sprite stonebreak:iron_chunk|Iron Chunk|item|866:d1bbe068|2869:4ff857ac|OPAQUE|false
+gameplay 503:9ab55bea
+== sbo/items/SB_Leather.sbo
+sprite stonebreak:leather|leather|item|744:2409e9de|3958:629c9034|CUTOUT|true
+gameplay 411:ef6f5822
+== sbo/items/SB_Orange.sbo
+sprite stonebreak:orange|Orange|item|772:5d6d8fe9|2598:92602003|CUTOUT|true
+gameplay 407:b95c2d13
+== sbo/items/SB_Patty_Smacker.sbo
+sprite stonebreak:patty_smacker|Patty Smacker|item|708:1c105c55|4239:3e54a777|CUTOUT|true
+gameplay 669:a5c1cea8
+== sbo/items/SB_Raw_Beef.sbo
+sprite stonebreak:raw_beef|Raw Beef|item|886:774ffd0f|2783:07dc89ca|CUTOUT|true
+gameplay 406:5453a7c0
+== sbo/items/SB_Raw_Chicken.sbo
+sprite stonebreak:raw_chicken|Raw Chicken|item|810:3923c7f2|3532:c218385f|CUTOUT|true
+gameplay 406:cc721af1
+== sbo/items/SB_Raw_Goose.sbo
+sprite stonebreak:raw_goose|Raw Goose|item|835:40175280|3308:30549d13|CUTOUT|true
+gameplay 406:bf61dbe3
+== sbo/items/SB_Raw_Mutton.sbo
+sprite stonebreak:raw_mutton|Raw Mutton|item|889:66439de7|3615:0ba66aaf|CUTOUT|true
+gameplay 406:6f97a8ad
+== sbo/items/SB_Raw_Vulture.sbo
+sprite stonebreak:raw_vulture|Raw Vulture|item|745:6af63804|4024:216d72ee|CUTOUT|true
+gameplay 406:594659c7
+== sbo/items/SB_Shears.sbo
+sprite stonebreak:shears|shears|item|761:879a1a4b|3772:88fe1eac|CUTOUT|true
+gameplay 655:828f8dfc
+== sbo/items/SB_Snowball.sbo
+sprite stonebreak:snowball|Snowball|item|1084:bdd6463d|2698:90047470|CUTOUT|true
+gameplay 410:b5db3da8
+== sbo/items/SB_Staff.sbo
+sprite stonebreak:staff|Staff|item|701:21cf9c15|4749:8a161457|CUTOUT|true
+gameplay 913:19cd9fa9
+== sbo/items/SB_Stick.sbo
+sprite stonebreak:stick|Stick|item|651:f56776f3|4166:9bf9eead|CUTOUT|true
+gameplay 694:fbb1e328
+== sbo/items/SB_Stone_Axe.sbo
+sprite stonebreak:stone_axe|Stone Axe|item|739:480f57c0|3496:6a54ea9a|CUTOUT|true
+gameplay 775:ad08b7ef
+== sbo/items/SB_Stone_Hoe.sbo
+sprite stonebreak:stone_hoe|Stone Hoe|item|1095:906b329d|10106:8f5e912a|CUTOUT|true
+gameplay 842:0ad7aaf4
+== sbo/items/SB_Stone_Pickaxe.sbo
+sprite stonebreak:stone_pickaxe|Stone Pickaxe|item|798:e3548f2b|4552:94cc6a61|CUTOUT|true
+gameplay 799:ff4c582d
+== sbo/items/SB_Stone_Shovel.sbo
+sprite stonebreak:stone_shovel|Stone Shovel|item|739:e6137109|4497:92792383|CUTOUT|true
+gameplay 727:36d76d61
+== sbo/items/SB_Sword.sbo
+sprite stonebreak:sword|Sword|item|780:c6672315|4762:8e63f017|CUTOUT|true
+gameplay 478:8f400dd0
+== sbo/items/SB_Tinkering_Tools.sbo
+sprite stonebreak:tinkering_tools|Tinkering Tools|item|751:158c629d|2972:c9d3db45|CUTOUT|true
+gameplay 648:4d5777aa
+== sbo/items/SB_Torch.sbo
+sprite stonebreak:torch|Torch|item|586:0270704e|1039:ad67ff1c|CUTOUT|true
+gameplay 844:88b470fd
+== sbo/items/SB_Vulture_Feather.sbo
+sprite stonebreak:vulture_feather|Vulture Feather|item|695:6b4b6bb8|4239:97dfb533|CUTOUT|true
+gameplay 411:a167e48e
+== sbo/items/SB_WarAxe.sbo
+sprite stonebreak:war_axe|War Axe|item|825:3122759c|5070:ae8d0e2d|CUTOUT|true
+gameplay 670:1c4b9a99
+== sbo/items/SB_Wheat.sbo
+sprite stonebreak:wheat|Wheat|item|809:83d2820b|4405:13604169|CUTOUT|true
+gameplay 411:faf52978
+== sbo/items/SB_Wheat_Seeds.sbo
+sprite stonebreak:wheat_seeds|Wheat Seeds|item|854:57b18ceb|3905:01b6433e|CUTOUT|true
+gameplay 411:83523ca2
+== sbo/items/SB_Wooden_Axe.sbo
+sprite stonebreak:wooden_axe|Wooden Axe|item|742:208d116b|3494:bd7b9e7b|CUTOUT|true
+gameplay 775:68a83726
+== sbo/items/SB_Wooden_Bucket.sbo
+sprite stonebreak:wooden_bucket|Wooden Bucket|item|914:8dadbe21|2546:9f3f5ec8|CUTOUT|true
+state sb_wooden_bucket_empty* 914:8dadbe21|2546:9f3f5ec8|-
+state sb_wooden_bucket_water 957:6acb9b58|2634:219fe34c|-
+gameplay 601:34ba548c
+== sbo/items/SB_Wooden_Hoe.sbo
+sprite stonebreak:wooden_hoe|Wooden Hoe|item|1161:65d4f86c|10106:b0f6ce8f|CUTOUT|true
+gameplay 844:e5f1a336
+== sbo/items/SB_Wooden_Pickaxe.sbo
+sprite stonebreak:wooden_pickaxe|Wooden Pickaxe|item|787:927d02ef|4532:532b7646|CUTOUT|true
+gameplay 726:82a1dc83
+== sbo/items/SB_Wooden_Shovel.sbo
+sprite stonebreak:wooden_shovel|Wooden Shovel|item|733:73d57821|4499:9ce1d596|CUTOUT|true
+gameplay 729:b98cb37f
+== ui/content/UI/stonebreak/ui/hud/heart_empty.sbt
+texture stonebreak:health_symbol_empty|Health Symbol Empty|ui|3833:521aff20
+== ui/content/UI/stonebreak/ui/hud/heart_full.sbt
+texture stonebreak:health_symbol|Health Symbol|ui|1419:e1832c79
+== ui/content/UI/stonebreak/ui/hud/heart_half.sbt
+texture stonebreak:health_symbol_half|Health Symbol Half|ui|2634:a8fe7293
+== ui/recipeScreen/Elm_UI.sbt
+texture stonebreak:elm_ui|ElmUi|ui|1914:176fb137

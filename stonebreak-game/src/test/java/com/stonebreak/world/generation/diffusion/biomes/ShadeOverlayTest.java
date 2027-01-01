@@ -1,9 +1,14 @@
 package com.stonebreak.world.generation.diffusion.biomes;
 
+import com.stonebreak.abi.GenerationAbi;
+import com.stonebreak.abi.TerrainModelAbi;
 import com.stonebreak.world.generation.biomes.BiomeType;
 import com.stonebreak.world.generation.diffusion.TerrainTile;
 import com.stonebreak.world.generation.diffusion.TerrainTileSource;
 import org.junit.jupiter.api.Test;
+
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -23,15 +28,15 @@ class ShadeOverlayTest {
         int samples = 0, shade = 0, agree = 0, pairs = 0;
         for (long z = -40_000; z < 40_000; z += 97) {
             for (long x = -40_000; x < 40_000; x += 97) {
-                boolean s = overlay.isShadeRegion(x, z);
+                boolean s = shade(overlay, x, z);
                 samples++;
                 shade += s ? 1 : 0;
                 pairs++;
-                agree += s == overlay.isShadeRegion(x + 8, z) ? 1 : 0;
+                agree += s == shade(overlay, x + 8, z) ? 1 : 0;
             }
         }
         double share = (double) shade / samples;
-        assertTrue(share > ShadeOverlay.CHANCE - 0.08 && share < ShadeOverlay.CHANCE + 0.08, "region share " + share);
+        assertTrue(share > GenerationAbi.SBG_SHADE_CHANCE - 0.08 && share < GenerationAbi.SBG_SHADE_CHANCE + 0.08, "region share " + share);
         assertTrue((double) agree / pairs > 0.97, "whole woods, not speckles: " + agree + "/" + pairs);
     }
 
@@ -56,13 +61,13 @@ class ShadeOverlayTest {
         ShadeOverlay a = ShadeOverlay.of(1L), b = ShadeOverlay.of(2L);
         long[] spot = findShadeRegion(a);
         assertEquals(BiomeType.PLAINS, ShadeOverlay.NONE.apply(BiomeType.PLAINS, PLAINS_ID, spot[0], spot[1], NO_SEA));
-        assertFalse(ShadeOverlay.NONE.isShadeRegion(spot[0], spot[1]));
+        assertFalse(shade(ShadeOverlay.NONE, spot[0], spot[1]));
         int differ = 0;
         for (long x = 0; x < 64 * 640; x += 640) {
-            differ += a.isShadeRegion(x, 0) != b.isShadeRegion(x, 0) ? 1 : 0;
+            differ += shade(a, x, 0) != shade(b, x, 0) ? 1 : 0;
         }
         assertTrue(differ > 0, "the regions follow the world seed");
-        assertEquals(a.isShadeRegion(12_345, -6_789), ShadeOverlay.of(1L).isShadeRegion(12_345, -6_789), "pure");
+        assertEquals(shade(a, 12_345, -6_789), shade(ShadeOverlay.of(1L), 12_345, -6_789), "pure");
     }
 
     /** A DaedalusTGM-Exp world's biome mapping: plains and jungle tiles, the Shade only where the overlay rolled it. */
@@ -99,14 +104,14 @@ class ShadeOverlayTest {
                     continue;
                 }
                 plains++;
-                assertEquals(overlay.isShadeRegion(x, z) ? BiomeType.SHADE : BiomeType.PLAINS, mapped);
+                assertEquals(shade(overlay, x, z) ? BiomeType.SHADE : BiomeType.PLAINS, mapped);
                 shade += mapped == BiomeType.SHADE ? 1 : 0;
             }
         }
         assertTrue(shade > 0 && shade < plains, shade + " of " + plains + " plains columns");
     }
 
-    /** Never on a small isle nor along the shore: no open sea within SEA_CLEARANCE blocks. */
+    /** Never on a small isle nor along the shore: no open sea within 96 blocks. */
     @Test
     void smallIslesAndShoresStayClear() {
         ShadeOverlay overlay = ShadeOverlay.of(7L);
@@ -118,16 +123,28 @@ class ShadeOverlayTest {
         // a continent: the sea starts 300 blocks east of (x, z)
         ShadeOverlay.SeaProbe coast = (px, pz) -> px > x + 300;
         assertEquals(BiomeType.SHADE, overlay.apply(BiomeType.PLAINS, PLAINS_ID, x, z, coast), "deep land");
-        if (overlay.isShadeRegion(x + 250, z)) {
+        if (shade(overlay, x + 250, z)) {
             assertEquals(BiomeType.PLAINS, overlay.apply(BiomeType.PLAINS, PLAINS_ID, x + 250, z, coast), "the shore strip");
         }
-        assertTrue(ShadeOverlay.clearOfSea(x, z, coast));
-        assertFalse(ShadeOverlay.clearOfSea(x + 300 - ShadeOverlay.SEA_CLEARANCE + 10, z, coast));
+        assertTrue(clearOfSea(x, z, coast));
+        assertFalse(clearOfSea(x + 300 - 96 + 10, z, coast));
+    }
+
+    /** Whether the overlay's Shade has the block, the sea being far away. */
+    private static boolean shade(ShadeOverlay overlay, long x, long z) {
+        return overlay.apply(BiomeType.PLAINS, PLAINS_ID, x, z, NO_SEA) == BiomeType.SHADE;
+    }
+
+    private static boolean clearOfSea(long x, long z, ShadeOverlay.SeaProbe sea) {
+        try (Arena arena = Arena.ofConfined()) {
+            return TerrainModelAbi.sbg_clear_of_sea(x, z, TerrainModelAbi.sbg_sea_fn.pointer((user, px, pz) -> sea.isSea(px, pz) ? 1 : 0, arena),
+                MemorySegment.NULL) != 0;
+        }
     }
 
     private static long[] findShadeRegion(ShadeOverlay overlay) {
         for (long x = 0; x < 100_000; x += 64) {
-            if (overlay.isShadeRegion(x, 0)) return new long[]{x, 0};
+            if (shade(overlay, x, 0)) return new long[]{x, 0};
         }
         throw new AssertionError("no Shade region");
     }

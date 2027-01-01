@@ -59,16 +59,18 @@ public class PlayerSpawnService {
     public void giveStartingItems() {
         if (!loadedFromSave) {
             resetForFreshSpawn();
-            if (inventory != null) inventory.resetToStartingItems();
-
             // The same bonus + item rules the server applies to its fresh-character record
             // (issue #334): the replica sync that follows then agrees with this mirror.
             BackgroundRegistry.findById(characterStats.getSelectedBackground()).ifPresent(
                     characterStats::applyBackground);
             if (inventory != null) {
-                for (StartingItems.Entry e : StartingItems.backgroundEntries(
-                        characterStats.getSelectedBackground())) {
-                    inventory.addItem(e.itemId(), e.count());
+                // This is the thread that builds the world, and the main thread applies the server's first sync at any moment: in the
+                // middle of this, its items and these would add up (InventorySyncApplier has the same lock).
+                synchronized (inventory) {
+                    inventory.resetToStartingItems();
+                    for (StartingItems.Entry e : StartingItems.backgroundEntries(characterStats.getSelectedBackground())) {
+                        inventory.addItem(e.itemId(), e.count());
+                    }
                 }
             }
 

@@ -42,7 +42,7 @@ class DryOakTreeTest {
 
     private static Map<Cell, BlockType> grow(int x, int y, int z) {
         Map<Cell, BlockType> cells = new HashMap<>();
-        DryOakTree.place((bx, by, bz, type) -> cells.put(new Cell(bx - x, by - y, bz - z), type), x, y, z);
+        SaplingTree.DRY_OAK.place((bx, by, bz, type) -> cells.put(new Cell(bx - x, by - y, bz - z), type), x, y, z);
         return cells;
     }
 
@@ -74,8 +74,8 @@ class DryOakTreeTest {
             boolean leafy = false;
             for (Map.Entry<Cell, BlockType> e : cells.entrySet()) {
                 Cell c = e.getKey();
-                assertTrue(Math.abs(c.x()) <= DryOakTree.REACH && Math.abs(c.z()) <= DryOakTree.REACH, "reach " + c);
-                assertTrue(c.y() >= 0 && c.y() <= DryOakTree.TOP, "height " + c);
+                assertTrue(Math.abs(c.x()) <= SaplingTree.DRY_OAK.reach && Math.abs(c.z()) <= SaplingTree.DRY_OAK.reach, "reach " + c);
+                assertTrue(c.y() >= 0 && c.y() <= 12, "height " + c);
                 assertTrue(e.getValue() == BlockType.DRY_OAK_LOG || e.getValue() == BlockType.DRY_OAK_LEAVES);
                 leafy |= e.getValue() == BlockType.DRY_OAK_LEAVES;
             }

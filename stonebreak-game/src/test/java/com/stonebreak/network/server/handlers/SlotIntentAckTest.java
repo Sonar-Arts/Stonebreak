@@ -4,7 +4,6 @@ import com.openmason.engine.net.ConnectionRegistry;
 import com.openmason.engine.net.Packet;
 import com.openmason.engine.net.ServerConnection;
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.blocks.container.ChestRegistry;
 import com.stonebreak.crafting.SmeltingManager;
 import com.stonebreak.network.packet.player.ContainerActionC2S;
 import com.stonebreak.network.packet.world.BlockStateS2C;
@@ -56,7 +55,7 @@ class SlotIntentAckTest {
         when(world.getBlockAt(anyLong(), anyLong(), anyLong())).thenReturn(BlockType.CHEST);
         when(world.getBlockStateAt(anyLong(), anyLong(), anyLong())).thenReturn(GRID);
         when(world.getRawBlockStateAt(anyLong(), anyLong(), anyLong())).thenReturn(GRID);
-        when(world.getChestRegistry()).thenReturn(new ChestRegistry());
+        when(world.getChestRegistry()).thenReturn(new com.stonebreak.blocks.container.Containers(null, null).chests());
         ServerLevel level = mock(ServerLevel.class);
         when(level.world()).thenReturn(world);
 

@@ -1,12 +1,12 @@
 package com.stonebreak.ui.runtime.contracts;
 
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.openmason.engine.ui.data.ActionSpec;
 import com.openmason.engine.ui.data.DataCell;
 import com.openmason.engine.ui.data.DataType;
 import com.openmason.engine.ui.data.HostContract;
 import com.openmason.engine.ui.data.UiHost;
-import com.openmason.engine.ui.masonry.MCategoryButton;
+import com.stonebreak.ui.controls.TaggedButton;
 import com.stonebreak.ui.UiWallClock;
 import com.stonebreak.ui.terrainMapper.TerrainMapperLayout;
 import com.stonebreak.ui.terrainMapper.TerrainMapperScreen;
@@ -207,7 +207,7 @@ public final class TerrainMapperContracts {
             float w = (TerrainMapperConfig.SIDEBAR_WIDTH - TerrainMapperConfig.SIDEBAR_PADDING * 2f
                 - TerrainMapperConfig.MODE_BUTTON_SPACING) / TerrainMapperConfig.MODE_BUTTON_COLUMNS;
             int i = 0;
-            for (MCategoryButton<VisualizerKind> b : s.getModeButtons()) {
+            for (TaggedButton<VisualizerKind> b : s.getModeButtons()) {
                 VisualizerKind k = b.tag();
                 modes.add(new UiValue.Obj(Map.of("mode", UiValue.of(k.name()), "label", UiValue.of(k.displayName()),
                     "selected", UiValue.of(k == active), "x", UiValue.of(l.modeButtonX(i)),

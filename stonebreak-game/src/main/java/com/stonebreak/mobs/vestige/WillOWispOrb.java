@@ -104,7 +104,7 @@ public final class WillOWispOrb extends FireBolt {
     @Override
     protected boolean strike(Vector3dc from, Vector3dc to) {
         PlayerLocator players = roster();
-        if (players == null || !players.hitPlayerAt(to, HIT_RADIUS, CombatRolls.attack(dice), -1)) {
+        if (players == null || !players.hitPlayerAt(to, HIT_RADIUS, CombatRolls.attack(random(), dice), -1)) {
             return false;
         }
         players.ignitePlayerAt(to, HIT_RADIUS, burnSeconds, burnDps);

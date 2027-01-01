@@ -1,9 +1,8 @@
 package com.stonebreak.blocks;
 
 import com.stonebreak.gameplay.SboGameplay;
-import com.stonebreak.format.sbo.SBOFormat;
 import com.stonebreak.format.sbo.SBOParseResult;
-import com.stonebreak.rendering.sbo.SBOBlockRegistry;
+import com.stonebreak.assets.GameContent;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -25,12 +24,9 @@ class BlockNumericIdUniquenessTest {
 
     @Test
     void noTwoBlockSbosShareANumericId() {
-        SBOBlockRegistry sbo = new SBOBlockRegistry();
-        sbo.scanAndLoad();
-
         Map<Integer, List<String>> byId = new TreeMap<>();
-        for (SBOParseResult result : sbo.getAll()) {
-            SboGameplay.GameProperties gp = SboGameplay.of(result.manifest()).gameProperties();
+        for (SBOParseResult result : GameContent.get().blocks()) {
+            SboGameplay.GameProperties gp = SboGameplay.of(result).gameProperties();
             if (gp == null || gp.numericId() < 0) continue;
             byId.computeIfAbsent(gp.numericId(), id -> new ArrayList<>()).add(result.getObjectId());
         }

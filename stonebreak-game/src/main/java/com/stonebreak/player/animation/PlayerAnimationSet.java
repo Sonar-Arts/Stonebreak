@@ -7,7 +7,7 @@ import com.openmason.engine.character.CharacterDefinition;
 import com.openmason.engine.entity.model.EntityAsset;
 import com.openmason.engine.entity.model.EntityGeometry;
 import com.openmason.engine.rig.Rig;
-import com.stonebreak.mobs.sbe.GameSbeAssets;
+import com.openmason.engine.rig.RigClip;
 import com.stonebreak.player.PlayerCharacter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,7 +16,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -129,26 +128,22 @@ public final class PlayerAnimationSet {
         this.asset = asset;
         this.character = character;
         this.geometry = asset.geometryFor(EntityAsset.DEFAULT_VARIANT);
-        if (geometry == null || geometry.rig() == null) {
+        if (geometry == null) {
             throw new IllegalStateException(asset.objectId() + ": no rigged default geometry");
         }
-        this.rig = geometry.rig().rig();
+        this.rig = geometry.rig();
         this.graph = readGraph(graphPath);
         List<String> slots = graph.slots();
         this.slotClips = new AnimClipDocument[slots.size()];
         boolean footsteps = false;
         List<String> missing = new ArrayList<>();
         for (int i = 0; i < slots.size(); i++) {
-            byte[] bytes = asset.clipBytesFor(slots.get(i));
-            if (bytes == null) {
+            RigClip clip = asset.clipFor(slots.get(i));
+            if (clip == null) {
                 missing.add(slots.get(i));
                 continue;
             }
-            try {
-                slotClips[i] = AnimClipDocument.read(bytes);
-            } catch (IOException e) {
-                throw new IllegalStateException(asset.objectId() + ": clip '" + slots.get(i) + "' does not read", e);
-            }
+            slotClips[i] = clip.document();
             for (AnimClipDocument.Notify n : slotClips[i].notifies()) {
                 footsteps |= FOOTSTEP.equals(n.name());
             }
@@ -191,16 +186,11 @@ public final class PlayerAnimationSet {
 
     /** The asset's clip {@code state}, or null when it has none (a gesture then plays nothing). */
     private static AnimClipDocument optionalClip(EntityAsset asset, String state) {
-        byte[] bytes = state == null ? null : asset.clipBytesFor(state);
-        if (bytes == null) {
-            if (state != null) LOG.warn("{}: no clip '{}' (that gesture will not show)", asset.objectId(), state);
-            return null;
+        RigClip clip = asset.clipFor(state);
+        if (clip == null && state != null) {
+            LOG.warn("{}: no clip '{}' (that gesture will not show)", asset.objectId(), state);
         }
-        try {
-            return AnimClipDocument.read(bytes);
-        } catch (IOException e) {
-            throw new IllegalStateException(asset.objectId() + ": clip '" + state + "' does not read", e);
-        }
+        return clip == null ? null : clip.document();
     }
 
     /** {@code gesture}'s clip for the body ({@code firstPerson} false) or the first-person view; null = none. */

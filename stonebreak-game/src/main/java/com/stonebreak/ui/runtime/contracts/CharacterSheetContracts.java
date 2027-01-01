@@ -1,6 +1,6 @@
 package com.stonebreak.ui.runtime.contracts;
 
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.openmason.engine.ui.data.ActionSpec;
 import com.openmason.engine.ui.data.DataCell;
 import com.openmason.engine.ui.data.DataType;

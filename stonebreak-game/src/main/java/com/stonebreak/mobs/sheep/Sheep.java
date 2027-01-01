@@ -75,7 +75,7 @@ public class Sheep extends LivingEntity {
      */
     public void shear() {
         textureVariant = SHEARED_VARIANT;
-        int woolCount = 1 + (int) (Math.random() * 3); // 1-3 wool, Minecraft-style
+        int woolCount = 1 + (int) (random().nextDouble() * 3); // 1-3 wool, Minecraft-style
         for (int i = 0; i < woolCount; i++) {
             DropUtil.createBlockDrop(world, getPosition(), BlockType.WOOL);
         }

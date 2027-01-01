@@ -31,9 +31,9 @@ class MeatRackStateTest {
         rack.hang(new ItemStack(ItemType.COOKED_BEEF, 10));
         rack.hang(new ItemStack(ItemType.BANANA, 4));
         rack.hang(new ItemStack(ItemType.COOKED_BEEF, 5));
-        assertEquals(15, rack.getSlots()[0].getCount());
-        assertEquals(ItemType.BANANA, rack.getSlots()[1].getItem());
-        assertTrue(rack.getSlots()[2].isEmpty());
+        assertEquals(15, rack.getSlots().get(0).getCount());
+        assertEquals(ItemType.BANANA, rack.getSlots().get(1).getItem());
+        assertTrue(rack.getSlots().get(2).isEmpty());
     }
 
     @Test
@@ -55,7 +55,7 @@ class MeatRackStateTest {
         rack.hang(new ItemStack(ItemType.COOKED_GOOSE, 60));
         ItemStack more = new ItemStack(ItemType.COOKED_GOOSE, 20);
         int predicted = rack.roomFor(more);
-        assertEquals(60, rack.getSlots()[0].getCount(), "roomFor changed nothing");
+        assertEquals(60, rack.getSlots().get(0).getCount(), "roomFor changed nothing");
         assertEquals(predicted, rack.hang(more));
     }
 
@@ -82,9 +82,9 @@ class MeatRackStateTest {
         assertTrue(MeatRackState.isMeatRackState(raw));
         MeatRackState back = new MeatRackState(POS);
         back.loadStateString(raw);
-        assertEquals(3, back.getSlots()[0].getCount());
-        assertEquals(ItemType.RAW_GOOSE, back.getSlots()[1].getItem());
-        assertTrue(back.getSlots()[2].isEmpty());
+        assertEquals(3, back.getSlots().get(0).getCount());
+        assertEquals(ItemType.RAW_GOOSE, back.getSlots().get(1).getItem());
+        assertTrue(back.getSlots().get(2).isEmpty());
     }
 
     @Test

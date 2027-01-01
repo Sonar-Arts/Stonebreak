@@ -51,6 +51,8 @@ public abstract class Entity implements com.stonebreak.mobs.sbe.MountHost {
     protected float submersion;
     protected boolean alive;
     protected float age;
+    private final long randomSeed;
+    private java.util.Random random;
     
     // Physics constants
     protected static final float GRAVITY = -40.0f;
@@ -78,6 +80,8 @@ public abstract class Entity implements com.stonebreak.mobs.sbe.MountHost {
      * resets to false on reload.
      */
     private boolean commandSpawned = false;
+    /** What scripts keep with this entity, as its save has it ({@code stonebreak/saves.h}, {@code sbg_blob_*}); null for nothing. Handed on as it is. */
+    private String scriptData;
     private com.stonebreak.network.client.NetworkInterpolator interpolator;
     /**
      * This entity's handle in its {@link EntityManager}'s native entity world (OpenMason #114), or 0
@@ -92,6 +96,7 @@ public abstract class Entity implements com.stonebreak.mobs.sbe.MountHost {
      */
     public Entity(World world, Vector3dc position) {
         this.world = world;
+        this.randomSeed = com.stonebreak.world.WorldRandom.of(world).nextEntitySeed();
         this.position = new Vector3d(position);
         this.velocity = new Vector3f(0, 0, 0);
         this.rotation = new Vector3f(0, 0, 0);
@@ -107,6 +112,14 @@ public abstract class Entity implements com.stonebreak.mobs.sbe.MountHost {
         this.length = 1.0f;
     }
     
+    /** This entity's own chance ({@link com.stonebreak.world.WorldRandom}): its thinking, its drops, its blows. */
+    public java.util.Random random() {
+        if (random == null) {
+            random = new java.util.Random(randomSeed);
+        }
+        return random;
+    }
+
     /**
      * Updates the entity's state, physics, and behavior.
      */
@@ -277,6 +290,9 @@ public abstract class Entity implements com.stonebreak.mobs.sbe.MountHost {
     public int getNetworkId() { return networkId; }
     public void setAge(float age) { this.age = age; }
     public void setNetworkId(int networkId) { this.networkId = networkId; }
+
+    public String getScriptData() { return scriptData; }
+    public void setScriptData(String scriptData) { this.scriptData = scriptData; }
 
     /** Player id that launched/owns this entity (projectiles), or -1. Server-side only —
      *  used to route kill/damage credit back to the right client. */

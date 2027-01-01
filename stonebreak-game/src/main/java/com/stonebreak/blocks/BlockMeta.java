@@ -1,10 +1,10 @@
 package com.stonebreak.blocks;
 
+import com.stonebreak.abi.BlocksAbi;
+import com.stonebreak.abi.GameAbi;
+import com.stonebreak.abi.Scratch;
 import com.openmason.engine.model.Facing;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.regex.Pattern;
 
 /**
  * The block-meta segment of a cell's state string: data every block can carry beside its own
@@ -26,6 +26,8 @@ import java.util.regex.Pattern;
  * saves) carries the whole string: a string that contains {@link #SEP} is the full raw state and
  * replaces the cell's meta when applied. {@code ^} never appears in a payload (item tokens and
  * every state format use {@code : | ; =} and identifiers only).
+ *
+ * <p>The rules are libstonebreak's ({@code stonebreak/blocks.h}, {@code block_state.cpp}).
  */
 public final class BlockMeta {
 
@@ -36,10 +38,6 @@ public final class BlockMeta {
 
     /** Which way an unturned model's front points: every model is authored facing -Z (0 quarter turns). */
     public static final Facing AUTHORED_FRONT = Facing.NORTH;
-
-    /** What an anim value may be: an SBO state name (words of identifier characters). */
-    private static final Pattern SAFE_VALUE =
-            Pattern.compile("(?=.{1,32}$)[A-Za-z0-9_.-]+(?: [A-Za-z0-9_.-]+)*");
 
     private BlockMeta() {
     }
@@ -52,17 +50,17 @@ public final class BlockMeta {
     /** The payload part: everything before {@link #SEP}; null when empty. */
     public static String payload(String raw) {
         if (raw == null) return null;
-        int sep = raw.indexOf(SEP);
-        String p = sep < 0 ? raw : raw.substring(0, sep);
-        return p.isEmpty() ? null : p;
+        try (Scratch s = Scratch.open()) {
+            return s.text((out, cap) -> BlocksAbi.sbg_state_payload(s.of(raw), out, cap));
+        }
     }
 
     /** The meta part after {@link #SEP}; null when there is none (or it is empty). */
     public static String meta(String raw) {
         if (raw == null) return null;
-        int sep = raw.indexOf(SEP);
-        if (sep < 0 || sep == raw.length() - 1) return null;
-        return raw.substring(sep + 1);
+        try (Scratch s = Scratch.open()) {
+            return s.text((out, cap) -> BlocksAbi.sbg_state_meta(s.of(raw), out, cap));
+        }
     }
 
     /**
@@ -71,17 +69,16 @@ public final class BlockMeta {
      * no meta). What echoes and state presets that mean "exactly this" must use.
      */
     public static String whole(String raw) {
-        if (raw == null) return String.valueOf(SEP);
-        return hasMeta(raw) ? raw : raw + SEP;
+        try (Scratch s = Scratch.open()) {
+            return s.text((out, cap) -> BlocksAbi.sbg_state_whole(s.of(raw), out, cap));
+        }
     }
 
     /** {@code payload} with {@code meta} attached; null when both are empty. */
     public static String compose(String payload, String meta) {
-        boolean noPayload = payload == null || payload.isEmpty();
-        if (meta == null || meta.isEmpty()) {
-            return noPayload ? null : payload;
+        try (Scratch s = Scratch.open()) {
+            return s.text((out, cap) -> BlocksAbi.sbg_state_compose(s.of(payload), s.of(meta), out, cap));
         }
-        return (noPayload ? "" : payload) + SEP + meta;
     }
 
     /** {@code raw}'s meta on a new payload (a block system rewriting its own state). */
@@ -91,56 +88,28 @@ public final class BlockMeta {
 
     /** One meta value, or null. */
     public static String get(String raw, String key) {
-        String meta = meta(raw);
-        if (meta == null) return null;
-        for (String pair : meta.split(",")) {
-            int eq = pair.indexOf('=');
-            if (eq > 0 && pair.substring(0, eq).equals(key)) {
-                String v = pair.substring(eq + 1);
-                return v.isEmpty() ? null : v;
-            }
+        if (raw == null) return null;
+        try (Scratch s = Scratch.open()) {
+            return s.text((out, cap) -> BlocksAbi.sbg_state_get(s.of(raw), s.of(key), out, cap));
         }
-        return null;
     }
 
     /** {@code raw} with {@code key} set to {@code value} (null removes it); other keys keep their order. */
     public static String with(String raw, String key, String value) {
-        Map<String, String> pairs = parse(meta(raw));
-        if (value == null) {
-            pairs.remove(key);
-        } else {
-            pairs.put(key, value);
+        try (Scratch s = Scratch.open()) {
+            return s.text((out, cap) -> BlocksAbi.sbg_state_with(s.of(raw), s.of(key), s.of(value), out, cap));
         }
-        StringBuilder sb = new StringBuilder();
-        for (Map.Entry<String, String> e : pairs.entrySet()) {
-            if (!sb.isEmpty()) sb.append(',');
-            sb.append(e.getKey()).append('=').append(e.getValue());
-        }
-        return compose(payload(raw), sb.toString());
-    }
-
-    private static Map<String, String> parse(String meta) {
-        Map<String, String> pairs = new LinkedHashMap<>();
-        if (meta == null) return pairs;
-        for (String pair : meta.split(",")) {
-            int eq = pair.indexOf('=');
-            if (eq > 0 && eq < pair.length() - 1) {
-                pairs.put(pair.substring(0, eq), pair.substring(eq + 1));
-            }
-        }
-        return pairs;
     }
 
     // ---- facing ----------------------------------------------------------------------------------
 
-    /** The stored facing, or null when the cell has none (the authored SOUTH). */
+    /** The stored facing, or null when the cell has none (the authored front). */
     public static Facing facing(String raw) {
-        String v = get(raw, FACING);
-        if (v == null) return null;
-        for (Facing f : Facing.values()) {
-            if (f.name().equals(v)) return f;
+        if (raw == null) return null;
+        try (Scratch s = Scratch.open()) {
+            int facing = BlocksAbi.sbg_state_facing(s.of(raw));
+            return facing < 0 ? null : Facing.ofQuarterTurns(facing);
         }
-        return null;
     }
 
     /** Quarter turns about +Y the stored facing asks for ({@link Facing#quarterTurns()}); 0 without one. */
@@ -151,7 +120,9 @@ public final class BlockMeta {
 
     /** {@code raw} with its front toward {@code facing}; the authored front (or null) is stored as no facing at all. */
     public static String withFacing(String raw, Facing facing) {
-        return with(raw, FACING, facing == null || facing == AUTHORED_FRONT ? null : facing.name());
+        try (Scratch s = Scratch.open()) {
+            return s.text((out, cap) -> BlocksAbi.sbg_state_with_facing(s.of(raw), facing == null ? GameAbi.SBG_NONE : facing.quarterTurns(), out, cap));
+        }
     }
 
     // ---- animation state -------------------------------------------------------------------------
@@ -163,7 +134,9 @@ public final class BlockMeta {
 
     /** True when {@code name} can be stored as an anim value. */
     public static boolean isValidAnim(String name) {
-        return name != null && SAFE_VALUE.matcher(name).matches();
+        try (Scratch s = Scratch.open()) {
+            return BlocksAbi.sbg_state_storable(s.of(name)) != 0;
+        }
     }
 
     /** @throws IllegalArgumentException for a name {@link #isValidAnim} refuses */

@@ -1,9 +1,9 @@
 package com.stonebreak.ui.chest;
 
 import com.stonebreak.blocks.container.ChestState;
-import com.stonebreak.blocks.container.SlotGridState;
 import com.stonebreak.items.Inventory;
 import com.stonebreak.items.ItemStack;
+import com.stonebreak.items.StackRow;
 import com.stonebreak.ui.inventoryScreen.core.InventoryLayoutCalculator;
 import com.stonebreak.ui.inventoryScreen.handlers.ContainerSlotInput;
 import com.stonebreak.ui.inventoryScreen.handlers.InventoryDragDropHandler;
@@ -55,7 +55,7 @@ public class ChestInputManager implements ContainerSlotInput {
     }
 
     @Override
-    public ItemStack[] containerSlots() {
+    public StackRow containerSlots() {
         return controller.slots();
     }
 
@@ -257,12 +257,8 @@ public class ChestInputManager implements ContainerSlotInput {
             set(hit, rest.isEmpty() ? new ItemStack(0, 0) : rest);
             return;
         }
-        ItemStack[] chest = controller.slots();
-        if (chest == null) {
-            return;
-        }
         ItemStack moving = s.copy();
-        if (!SlotGridState.fill(chest, moving)) {
+        if (!controller.fill(moving)) {
             return;
         }
         actions.send(hit.region(), (byte) hit.index(), Action.QUICK_MOVE, true);

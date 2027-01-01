@@ -1,13 +1,16 @@
 package com.stonebreak.crafting;
 
-import com.stonebreak.format.sbo.SBOParseResult;
-import com.stonebreak.blocks.registry.BlockRegistry;
+import com.openmason.engine.cenda.NativeApi;
+import com.stonebreak.abi.ContainersAbi;
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.assets.GameContent;
+import com.stonebreak.blocks.BlockType;
 import com.stonebreak.gameplay.SboGameplay;
 import com.stonebreak.items.Item;
-import com.stonebreak.items.registry.ItemRegistry;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import com.stonebreak.items.ItemType;
 
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -24,28 +27,25 @@ import java.util.Map;
  */
 public final class ItemDictionary {
 
-    private static final Logger logger = LoggerFactory.getLogger(ItemDictionary.class);
-
     private final Map<String, List<Item>> members;
 
     private ItemDictionary(Map<String, List<Item>> members) {
         this.members = members;
     }
 
-    /** Builds the dictionaries from every registered block and item SBO. */
+    /** The dictionaries that the block and item SBOs declare, as libstonebreak reads them. */
     public static ItemDictionary fromRegistries() {
         Builder b = new Builder();
-        for (BlockRegistry.BlockEntry entry : List.copyOf(BlockRegistry.getInstance().all())) {
-            b.addFromSbo(entry.objectId(), entry.sboData());
+        try (Arena arena = Arena.ofConfined()) {
+            GameLibrary.check(ContainersAbi.sbg_dictionaries(GameContent.handle(), ContainersAbi.sbg_member_fn.pointer(
+                    (user, dictionary, item) -> b.add(NativeApi.text(dictionary), itemOf(item)), arena), MemorySegment.NULL));
         }
-        // A snapshot: resolving an item may first initialise ItemType, which rescans the registry.
-        for (ItemRegistry.ItemEntry entry : List.copyOf(ItemRegistry.getInstance().all())) {
-            b.addFromSbo(entry.objectId(), entry.sboData());
-        }
-        ItemDictionary dict = b.build();
-        logger.info("ItemDictionary: {} dictionar{} {}", dict.members.size(),
-                dict.members.size() == 1 ? "y" : "ies", dict.members.keySet());
-        return dict;
+        return b.build();
+    }
+
+    private static Item itemOf(int id) {
+        BlockType block = BlockType.getById(id);
+        return block != null ? block : ItemType.getById(id);
     }
 
     /** The members of {@code dictionaryId} (no {@code #}); empty when unknown. */
@@ -67,18 +67,6 @@ public final class ItemDictionary {
             List<Item> list = members.computeIfAbsent(dictionaryId.strip(), k -> new ArrayList<>());
             if (!list.contains(item)) list.add(item);
             return this;
-        }
-
-        void addFromSbo(String objectId, SBOParseResult sbo) {
-            if (sbo == null) return;
-            List<String> ids = SboGameplay.of(sbo.manifest()).dictionaries();
-            if (ids.isEmpty()) return;
-            Item item = ItemResolver.resolve(objectId);
-            if (item == null) {
-                logger.warn("Dictionary membership declared by unknown objectId {} — ignored", objectId);
-                return;
-            }
-            ids.forEach(id -> add(id, item));
         }
 
         public ItemDictionary build() {

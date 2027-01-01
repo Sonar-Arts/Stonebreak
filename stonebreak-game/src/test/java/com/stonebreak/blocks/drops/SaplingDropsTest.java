@@ -17,7 +17,6 @@ import com.stonebreak.gameplay.SboGameplay;
 import com.stonebreak.items.Item;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.world.generation.features.VegetationGenerator.TreeKind;
-import com.stonebreak.world.growth.SaplingGrowthSystem;
 
 /** Every tree can be replanted: its leaves drop themselves, now and then its own sapling, and the bananas they always did. */
 class SaplingDropsTest {
@@ -61,7 +60,7 @@ class SaplingDropsTest {
     @Test
     void saplingsArePlantsThatDropThemselves() {
         for (BlockType sapling : SAPLINGS.values()) {
-            assertTrue(SaplingGrowthSystem.isSapling(sapling), sapling.name() + " grows");
+            assertTrue(sapling.isSapling(), sapling.name() + " grows");
             assertFalse(sapling.isSolid(), sapling.name() + " is walked through");
             assertTrue(sapling.passesProjectiles(), sapling.name());
             assertNull(BlockDropTables.tableFor(sapling), sapling.name() + " drops itself by the built-in rule");

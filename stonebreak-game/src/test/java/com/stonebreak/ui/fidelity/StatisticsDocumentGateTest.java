@@ -82,8 +82,8 @@ class StatisticsDocumentGateTest {
                 hd, "played")) {
             stage.paint();
             var view = stage.q("#rows-scroll");
-            assertTrue(view.isScrollContainer(), "the stat rows live in a scroll container");
-            assertEquals(0f, view.maxScrollY(), 0.01f, "today's rows fit without scrolling");
+            assertTrue(Elements.isScrollContainer(view), "the stat rows live in a scroll container");
+            assertEquals(0f, Elements.maxScrollY(view), 0.01f, "today's rows fit without scrolling");
             assertTrue(view.rect().bottom() <= stage.rect("back").y(), "the scrolling rows end above Back");
             assertTrue(stage.rect("items-crafted").bottom() <= view.rect().bottom(), "the last row is in view");
         }

@@ -1,17 +1,16 @@
 package com.stonebreak.ui.inventoryScreen.core;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.mockito.Mockito.mock;
 
 import com.openmason.engine.ui.paint.MasonPaint;
-import com.openmason.engine.format.omui.UiValue;
-import com.openmason.engine.format.sbui.SbuiArchive;
-import com.openmason.engine.ui.data.CallSite;
-import com.openmason.engine.ui.data.UiScope;
-import com.openmason.engine.ui.runtime.paint.UiDocumentView;
+import com.openmason.engine.ui.data.UiValue;
+import com.openmason.engine.ui.runtime.UiDocument;
+import com.openmason.engine.ui.runtime.UiDocumentView;
 import com.stonebreak.core.GameState;
 import com.stonebreak.network.MultiplayerSession;
 import com.stonebreak.ui.fidelity.UiRaster;
@@ -20,6 +19,7 @@ import com.stonebreak.ui.runtime.GameUiDocuments;
 import com.stonebreak.ui.runtime.GameUiHost;
 import com.stonebreak.ui.runtime.GameUiInput;
 import com.stonebreak.ui.runtime.GameUiScriptServices;
+import com.stonebreak.ui.runtime.HostProbe;
 import com.stonebreak.ui.runtime.providers.GameDrawProviders;
 import com.stonebreak.ui.runtime.screens.ScreenPresentation;
 import com.stonebreak.ui.runtime.screens.UiLayer;
@@ -52,7 +52,7 @@ class InventoryDocumentLifecycleTest {
             assumeTrue(Boolean.getBoolean("ui.script.allowMissingNative"), "the native UI library is not built");
             throw new AssertionError("the native UI library is not built (the Open Mason engine-core jar has no Cenda library for this platform: scripts/openmason-local.sh)");
         }
-        SbuiArchive sbui = GameUiDocuments.readScreen(InventoryScreen.DOCUMENT_ID);
+        UiDocument document = GameUiDocuments.readScreen(InventoryScreen.DOCUMENT_ID);
         InventoryFixtures.Player3 player = InventoryFixtures.player("stocked");
         InventoryInputManager[] in = {InventoryFixtures.input(player)};
         boolean[] open = {false};
@@ -66,27 +66,26 @@ class InventoryDocumentLifecycleTest {
 
             for (int i = 0; i < 20; i++) {
                 open[0] = true;
-                UiDocumentView view = GameUiDocuments.openBound(sbui, Map.of(), raster.backend()::getMinecraftTypeface,
-                    providers.providers(), host.host(), null, new GameUiScriptServices(null), UiLayer.SCREEN);
+                UiDocumentView view = GameUiDocuments.openBound(document, raster.backend()::getMinecraftTypeface,
+                    providers.providers(), host.host(), new GameUiScriptServices(null), UiLayer.SCREEN);
                 for (int f = 0; f < 3; f++) {
                     host.drain();
                     GameUiDocuments.frame(view, 0.016, 0);
                     view.layout(W, H, 1f, 1f);
                 }
-                assertEquals(1, host.host().openScopes().size(), "one scope while open");
+                assertNotEquals(subscribers, subscribers(host), "it watches the data it shows while open");
 
                 GameUiDocuments.close(view);
                 in[0].handleCloseWithDraggedItems();
                 open[0] = false;
                 host.drain();
 
-                assertTrue(host.host().openScopes().isEmpty(), "close " + i + " released the scope");
                 assertEquals(subscribers, subscribers(host), "close " + i + " released every data subscription");
                 assertEquals(views, GameUiInput.get().views().size(), "close " + i + " left the input stack");
             }
 
-            UiScope late = host.host().openScope("stonebreak:ui/screens/inventory", null, p -> { });
-            CallSite site = late.site("late", CallSite.Origin.SCRIPT);
+            HostProbe late = HostProbe.on(host.host(), "stonebreak:ui/screens/inventory");
+            String site = "late";
             String before = ContainerParity.stack(player.inventory().getMainInventorySlot(0));
             var call = late.invoke("stonebreak:inventory.slot-press",
                 new UiValue.Obj(Map.of("slot", UiValue.of("main:0"))), site);

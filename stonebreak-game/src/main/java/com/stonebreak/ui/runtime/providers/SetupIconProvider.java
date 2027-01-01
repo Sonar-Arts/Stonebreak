@@ -1,10 +1,10 @@
 package com.stonebreak.ui.runtime.providers;
 
-import com.openmason.engine.format.omui.UiValue;
+import com.openmason.engine.ui.data.UiValue;
 import com.openmason.engine.ui.masonry.MPainter;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
-import com.openmason.engine.ui.runtime.paint.UiPaintHost;
+import com.openmason.engine.ui.runtime.UiDrawProvider;
 import com.openmason.engine.ui.paint.Canvas;
 import com.openmason.engine.ui.paint.Paint;
 import com.openmason.engine.ui.paint.PaintMode;
@@ -18,7 +18,7 @@ import com.openmason.engine.ui.paint.PathBuilder;
  * skipped (a faint ring with a dash), else pending (a faint ring). Params {@code status}, {@code angle}. Pure Skia
  * (Daedalus; the legacy ModelSetupScreen's icons).
  */
-public final class SetupIconProvider implements UiPaintHost.UiDrawProvider {
+public final class SetupIconProvider implements UiDrawProvider {
 
     public static final String ID = "stonebreak:setup-icon";
     public static final int VERSION = 1;

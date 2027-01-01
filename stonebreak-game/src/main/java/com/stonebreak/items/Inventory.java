@@ -1,12 +1,19 @@
 package com.stonebreak.items;
 
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.ItemsAbi;
+import com.stonebreak.abi.ItemsAbi.sbg_slot_change;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.assets.GameContent;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.ui.inventoryScreen.InventoryScreen;
 
-
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
 
 /**
- * Represents the player's inventory of blocks using fixed slots.
+ * What a player carries and wears, in fixed slots. The slots and what happens in them are libstonebreak's ({@code sbg_inventory},
+ * {@code stonebreak/items.h}, #479); this class hands out the stacks in them as objects, and tells the session and the screen what is selected.
  */
 public class Inventory {
 
@@ -14,14 +21,14 @@ public class Inventory {
     public enum EquipmentSlot {
         HEAD, CHEST, LEGS, BOOTS, NECK, RING_1, RING_2, BRACELET, TRINKET_1, TRINKET_2;
 
-        public static final int COUNT = 10;
+        public static final int COUNT = ItemsAbi.SBG_WORN;
 
         /**
          * Whether {@code item} may be worn here. Only the trinket slots work so far; the others are
          * drawn but take nothing.
          */
         public boolean accepts(Item item) {
-            return (this == TRINKET_1 || this == TRINKET_2) && item == ItemType.TINKERING_TOOLS;
+            return item != null && GameLibrary.check(ItemsAbi.sbg_worn_accepts(GameContent.handle(), ordinal(), item.getId())) != 0;
         }
 
         /** The first empty slot that takes {@code item}, or null. */
@@ -38,41 +45,67 @@ public class Inventory {
         }
     }
 
-    public static final int HOTBAR_SIZE = 9;
+    public static final int HOTBAR_SIZE = ItemsAbi.SBG_HOTBAR;
     public static final int MAIN_INVENTORY_ROWS = 3;
     public static final int MAIN_INVENTORY_COLS = 9;
     public static final int MAIN_INVENTORY_SIZE = MAIN_INVENTORY_ROWS * MAIN_INVENTORY_COLS; // 27 slots
     public static final int TOTAL_SLOTS = HOTBAR_SIZE + MAIN_INVENTORY_SIZE; // 36 slots
 
-    private final ItemStack[] hotbarSlots;
-    private final ItemStack[] mainInventorySlots;
-    private final ItemStack[] equipmentSlots;
-    private int selectedHotbarSlotIndex; // 0-8
+    /** {@code sbg_inventory*}; it goes with this object. */
+    private final MemorySegment inventory;
+    private final Slots slots;
     private InventoryScreen inventoryScreen; // Reference to InventoryScreen for tooltip
 
-    /**
-     * Creates a new inventory with fixed slots.
-     */
+    /** Creates a new inventory with empty slots. Starting items are for new players only ({@link #initializeStartingItems}). */
     public Inventory() {
-        this.hotbarSlots = new ItemStack[HOTBAR_SIZE];
-        this.mainInventorySlots = new ItemStack[MAIN_INVENTORY_SIZE];
-        this.equipmentSlots = new ItemStack[EquipmentSlot.COUNT];
-
-        for (int i = 0; i < HOTBAR_SIZE; i++) {
-            hotbarSlots[i] = new ItemStack(BlockType.AIR.getId(), 0);
-        }
-        for (int i = 0; i < MAIN_INVENTORY_SIZE; i++) {
-            mainInventorySlots[i] = new ItemStack(BlockType.AIR.getId(), 0);
-        }
-        for (int i = 0; i < EquipmentSlot.COUNT; i++) {
-            equipmentSlots[i] = new ItemStack(BlockType.AIR.getId(), 0);
-        }
-        this.selectedHotbarSlotIndex = 0;
-
-        // Starting items are now explicitly initialized via giveStartingItems() for new players only
-        // Loaded players will have inventory populated via StateConverter.applyPlayerData()
+        MemorySegment made = ItemsAbi.sbg_inventory_create(GameContent.handle());
+        if (made.equals(MemorySegment.NULL)) throw new IllegalStateException(GameLibrary.error());
+        Arena mine = Arena.ofAuto();
+        inventory = made.reinterpret(mine, ItemsAbi::sbg_inventory_destroy);
+        slots = new Slots(ItemsAbi.sbg_inventory_slots(inventory).reinterpret(mine, null));
     }
-    
+
+    // ---- slots and the stacks that stand for them -------------------------------------------------------------------------------
+
+    /** By their native numbers: hotbar, pack, worn. */
+    private final class Slots extends StackSlots {
+
+        Slots(MemorySegment slots) {
+            super(slots, ItemsAbi.SBG_SLOTS);
+        }
+
+        @Override
+        protected String readState(int slot) {
+            try (Scratch s = Scratch.open()) {
+                return s.text((out, cap) -> ItemsAbi.sbg_inventory_state(inventory, slot, out, cap));
+            }
+        }
+
+        @Override
+        protected void write(int slot, MemorySegment stack) {
+            GameLibrary.check(ItemsAbi.sbg_inventory_set(inventory, slot, stack));
+        }
+    }
+
+    private ItemStack slot(int slot) {
+        return slots.get(slot);
+    }
+
+    @FunctionalInterface
+    private interface Change {
+        int run(int apply, MemorySegment change);
+    }
+
+    /** Asks which slots a call will give another stack, lets go of their views and then makes it. */
+    private int change(Change call) {
+        try (Scratch s = Scratch.open()) {
+            MemorySegment change = s.bytes(sbg_slot_change.BYTES);
+            GameLibrary.check(call.run(0, change));
+            slots.release(sbg_slot_change.get_replaced(change));
+            return GameLibrary.check(call.run(1, change));
+        }
+    }
+
     /**
      * Initialize inventory with starting items.
      * Called explicitly for new players only (not when loading from save).
@@ -81,13 +114,9 @@ public class Inventory {
         StartingItems.applyTo(this);
 
         // Initial tooltip will be triggered by Game.init() after setInventoryScreen is called.
-    }    /**
-     * Adds a single item to the inventory.
-     * @param item The item to add
-     * @return True if the item was successfully added
-     */
-    
-/**
+    }
+
+    /**
      * Adds multiple items of the given block type to the inventory.
      * Tries to stack with existing items or find an empty slot.
      * @param blockTypeId The ID of the block type to add.
@@ -99,7 +128,8 @@ public class Inventory {
         // only merge with default-state stacks (issue #350).
         return addItem(new ItemStack(blockTypeId, count));
     }
-/**
+
+    /**
      * Adds an entire ItemStack to the inventory.
      * Tries to stack with existing items or find an empty slot.
      * @param itemStack The ItemStack to add.
@@ -121,7 +151,11 @@ public class Inventory {
         if (itemStack == null || itemStack.isEmpty()) {
             return 0;
         }
-        return itemStack.getCount() - place(itemStack, true);
+        try (Scratch s = Scratch.open()) {
+            MemorySegment stack = itemStack.in(s);
+            int count = itemStack.getCount();
+            return count - change((apply, change) -> ItemsAbi.sbg_inventory_add(inventory, stack, apply, change));
+        }
     }
 
     /**
@@ -133,50 +167,9 @@ public class Inventory {
         if (itemStack == null || itemStack.isEmpty()) {
             return true;
         }
-        return place(itemStack, false) == 0;
-    }
-
-    /**
-     * The one placement rule behind {@link #addItemAndReturnCount} and {@link #canAddItem}:
-     * stack onto state-matched stacks (hotbar, then main), then fill empty slots (hotbar,
-     * then main). Writes the slots only when {@code apply}. Returns the count left over.
-     */
-    private int place(ItemStack itemStack, boolean apply) {
-        int remainingCount = itemStack.getCount();
-        Item item = itemStack.getItem();
-        String state = itemStack.getState();
-
-        // First, stack with existing items (state must match): hotbar, then main inventory
-        for (ItemStack[] slots : new ItemStack[][] {hotbarSlots, mainInventorySlots}) {
-            for (ItemStack stack : slots) {
-                if (remainingCount == 0) break;
-                if (!stack.isEmpty()
-                        && stack.getItem().isSameType(item)
-                        && ItemStack.statesMatch(item, stack.getState(), state)
-                        && stack.getCount() < stack.getMaxStackSize()) {
-                    int canAdd = Math.min(remainingCount, stack.getMaxStackSize() - stack.getCount());
-                    if (apply) {
-                        stack.incrementCount(canAdd);
-                    }
-                    remainingCount -= canAdd;
-                }
-            }
+        try (Scratch s = Scratch.open()) {
+            return GameLibrary.check(ItemsAbi.sbg_inventory_add(inventory, itemStack.in(s), 0, MemorySegment.NULL)) == 0;
         }
-
-        // Then fill empty slots: hotbar, then main inventory
-        for (ItemStack[] slots : new ItemStack[][] {hotbarSlots, mainInventorySlots}) {
-            for (int i = 0; i < slots.length && remainingCount > 0; i++) {
-                if (slots[i].isEmpty()) {
-                    int canAdd = Math.min(remainingCount, itemStack.getMaxStackSize());
-                    if (apply) {
-                        // Replace the empty stack with a new one containing our item (preserve SBO state)
-                        slots[i] = new ItemStack(item, canAdd, state);
-                    }
-                    remainingCount -= canAdd;
-                }
-            }
-        }
-        return remainingCount;
     }
 
     /**
@@ -215,90 +208,13 @@ public class Inventory {
      * @return True if all requested items were removed, false otherwise.
      */
     public boolean removeItem(int blockTypeId, int count) {
-        if (blockTypeId == BlockType.AIR.getId() || count <= 0) {
-            return true;
+        try (Scratch s = Scratch.open()) {
+            MemorySegment change = s.bytes(sbg_slot_change.BYTES);
+            boolean all = GameLibrary.check(ItemsAbi.sbg_inventory_remove(inventory, blockTypeId, count, change)) != 0;
+            int from = sbg_slot_change.get_from(change), to = sbg_slot_change.get_to(change);
+            if (from >= 0) slots.moved(from, to); // the emptied slot in hand got the next stack of the same
+            return all;
         }
-
-        int remainingToRemove = count;
-
-        // Capture pre-removal state of selected slot — needed for auto-switch after depletion
-        Item depletedItem = null;
-        String depletedState = null;
-        ItemStack selectedStack = hotbarSlots[selectedHotbarSlotIndex];
-        if (selectedStack.getBlockTypeId() == blockTypeId && !selectedStack.isEmpty()) {
-            depletedItem = selectedStack.getItem();
-            depletedState = selectedStack.getState();
-        }
-
-        // Try removing from selected hotbar slot first if it matches
-        if (selectedStack.getBlockTypeId() == blockTypeId && !selectedStack.isEmpty()) {
-            int canRemove = Math.min(remainingToRemove, selectedStack.getCount());
-            selectedStack.decrementCount(canRemove);
-            remainingToRemove -= canRemove;
-            if (selectedStack.isEmpty()) {
-                selectedStack.clear();
-            }
-        }
-
-        // Then from other hotbar slots
-        for (int i = 0; i < HOTBAR_SIZE && remainingToRemove > 0; i++) {
-            if (i == selectedHotbarSlotIndex) continue; // Skip already processed selected slot
-            ItemStack stack = hotbarSlots[i];
-            if (stack.getBlockTypeId() == blockTypeId && !stack.isEmpty()) {
-                int canRemove = Math.min(remainingToRemove, stack.getCount());
-                stack.decrementCount(canRemove);
-                remainingToRemove -= canRemove;
-                if (stack.isEmpty()) {
-                    stack.clear();
-                }
-            }
-        }
-
-        // Then from main inventory slots
-        for (int i = 0; i < MAIN_INVENTORY_SIZE && remainingToRemove > 0; i++) {
-            ItemStack stack = mainInventorySlots[i];
-            if (stack.getBlockTypeId() == blockTypeId && !stack.isEmpty()) {
-                int canRemove = Math.min(remainingToRemove, stack.getCount());
-                stack.decrementCount(canRemove);
-                remainingToRemove -= canRemove;
-                if (stack.isEmpty()) {
-                    stack.clear();
-                }
-            }
-        }
-
-        // Auto-switch: if the selected slot was depleted, move the next matching
-        // stack into it (other hotbar slots first, then main inventory).
-        if (depletedItem != null && selectedStack.isEmpty()) {
-            boolean switched = false;
-            // Search other hotbar slots first
-            for (int i = 0; i < HOTBAR_SIZE && !switched; i++) {
-                if (i == selectedHotbarSlotIndex) continue;
-                ItemStack other = hotbarSlots[i];
-                if (other.getItem().isSameType(depletedItem)
-                        && ItemStack.statesMatch(depletedItem, other.getState(), depletedState)
-                        && !other.isEmpty()) {
-                    hotbarSlots[selectedHotbarSlotIndex] = other;
-                    hotbarSlots[i] = new ItemStack(BlockType.AIR.getId(), 0);
-                    switched = true;
-                }
-            }
-            // Fall back to main inventory if no hotbar match
-            if (!switched) {
-                for (int i = 0; i < MAIN_INVENTORY_SIZE && !switched; i++) {
-                    ItemStack mainStack = mainInventorySlots[i];
-                    if (mainStack.getItem().isSameType(depletedItem)
-                            && ItemStack.statesMatch(depletedItem, mainStack.getState(), depletedState)
-                            && !mainStack.isEmpty()) {
-                        hotbarSlots[selectedHotbarSlotIndex] = mainStack;
-                        mainInventorySlots[i] = new ItemStack(BlockType.AIR.getId(), 0);
-                        switched = true;
-                    }
-                }
-            }
-        }
-
-        return remainingToRemove == 0;
     }
 
     /**
@@ -316,19 +232,7 @@ public class Inventory {
      * @return The total count of the item.
      */
     public int getItemCount(int blockTypeId) {
-        if (blockTypeId == BlockType.AIR.getId()) return 0; // Or Integer.MAX_VALUE if air is "infinite"
-        int totalCount = 0;
-        for (ItemStack stack : hotbarSlots) {
-            if (stack.getBlockTypeId() == blockTypeId) {
-                totalCount += stack.getCount();
-            }
-        }
-        for (ItemStack stack : mainInventorySlots) {
-            if (stack.getBlockTypeId() == blockTypeId) {
-                totalCount += stack.getCount();
-            }
-        }
-        return totalCount;
+        return ItemsAbi.sbg_inventory_count(inventory, blockTypeId);
     }
 
     /**
@@ -352,23 +256,19 @@ public class Inventory {
      * This clears all existing items and restores the default starting inventory.
      */
     public void resetToStartingItems() {
-        // Clear all existing items
-        for (int i = 0; i < HOTBAR_SIZE; i++) {
-            hotbarSlots[i].clear();
-        }
-        for (int i = 0; i < MAIN_INVENTORY_SIZE; i++) {
-            mainInventorySlots[i].clear();
+        for (int i = 0; i < ItemsAbi.SBG_FIRST_WORN; i++) {
+            slot(i).clear();
         }
         for (EquipmentSlot slot : EquipmentSlot.values()) {
             setEquipment(slot, null);
         }
 
         // Reset to starting position
-        selectedHotbarSlotIndex = 0;
-        
+        ItemsAbi.sbg_inventory_select(inventory, 0);
+
         // Re-initialize with starting items
         initializeStartingItems();
-        
+
         System.out.println("Inventory reset to starting items for new world");
     }
 
@@ -379,7 +279,7 @@ public class Inventory {
     public ItemStack[] getMainInventorySlots() {
         ItemStack[] copy = new ItemStack[MAIN_INVENTORY_SIZE];
         for(int i=0; i < MAIN_INVENTORY_SIZE; i++) {
-            copy[i] = mainInventorySlots[i].copy(); // Use copy to prevent external modification
+            copy[i] = slot(HOTBAR_SIZE + i).copy(); // Use copy to prevent external modification
         }
         return copy;
     }
@@ -391,7 +291,7 @@ public class Inventory {
     public ItemStack[] getHotbarSlots() {
         ItemStack[] copy = new ItemStack[HOTBAR_SIZE];
         for(int i=0; i < HOTBAR_SIZE; i++) {
-            copy[i] = hotbarSlots[i].copy(); // Use copy to prevent external modification
+            copy[i] = slot(i).copy(); // Use copy to prevent external modification
         }
         return copy;
     }
@@ -403,7 +303,7 @@ public class Inventory {
      */
     public ItemStack getHotbarSlot(int index) {
         if (index >= 0 && index < HOTBAR_SIZE) {
-            return hotbarSlots[index]; // Return direct reference for modification by InventoryScreen drag/drop
+            return slot(index); // Return direct reference for modification by InventoryScreen drag/drop
         }
         return null;
     }
@@ -415,7 +315,7 @@ public class Inventory {
      */
     public ItemStack getMainInventorySlot(int index) {
         if (index >= 0 && index < MAIN_INVENTORY_SIZE) {
-            return mainInventorySlots[index]; // Return direct reference for modification
+            return slot(HOTBAR_SIZE + index); // Return direct reference for modification
         }
         return null;
     }
@@ -428,7 +328,7 @@ public class Inventory {
      */
     public void setHotbarSlot(int index, ItemStack stack) {
         if (index >= 0 && index < HOTBAR_SIZE) {
-            hotbarSlots[index] = (stack == null || stack.isEmpty()) ? new ItemStack(BlockType.AIR.getId(), 0) : stack;
+            slots.set(index, stack);
         }
     }
 
@@ -440,25 +340,24 @@ public class Inventory {
      */
     public void setMainInventorySlot(int index, ItemStack stack) {
         if (index >= 0 && index < MAIN_INVENTORY_SIZE) {
-            mainInventorySlots[index] = (stack == null || stack.isEmpty()) ? new ItemStack(BlockType.AIR.getId(), 0) : stack;
+            slots.set(HOTBAR_SIZE + index, stack);
         }
     }
 
 
     /** The worn stack in {@code slot}: a live reference, empty when nothing is worn. */
     public ItemStack getEquipment(EquipmentSlot slot) {
-        return equipmentSlots[slot.ordinal()];
+        return slot(ItemsAbi.SBG_FIRST_WORN + slot.ordinal());
     }
 
     public void setEquipment(EquipmentSlot slot, ItemStack stack) {
-        equipmentSlots[slot.ordinal()] = (stack == null || stack.isEmpty())
-                ? new ItemStack(BlockType.AIR.getId(), 0) : stack;
+        slots.set(ItemsAbi.SBG_FIRST_WORN + slot.ordinal(), stack);
     }
 
     /** Copies of every worn stack, by {@link EquipmentSlot} ordinal; null where nothing is worn. */
     public ItemStack[] copyEquipment() {
         ItemStack[] copy = new ItemStack[EquipmentSlot.COUNT];
-        java.util.Arrays.setAll(copy, i -> equipmentSlots[i].copy());
+        java.util.Arrays.setAll(copy, i -> slot(ItemsAbi.SBG_FIRST_WORN + i).copy());
         return copy;
     }
 
@@ -467,7 +366,7 @@ public class Inventory {
      * @return The selected ItemStack, never null (but may be empty)
      */
     public ItemStack getSelectedHotbarSlot() {
-        return hotbarSlots[selectedHotbarSlotIndex];
+        return slot(getSelectedHotbarSlotIndex());
     }
     
     /**
@@ -475,7 +374,7 @@ public class Inventory {
      * @return The block type ID, or BlockType.AIR.getId() if the slot is empty.
      */
     public int getSelectedBlockTypeId() {
-        ItemStack selectedStack = hotbarSlots[selectedHotbarSlotIndex];
+        ItemStack selectedStack = getSelectedHotbarSlot();
         return selectedStack.isEmpty() ? BlockType.AIR.getId() : selectedStack.getBlockTypeId();
     }
 
@@ -484,7 +383,7 @@ public class Inventory {
      * @return The index (0-8).
      */
     public int getSelectedHotbarSlotIndex() {
-        return selectedHotbarSlotIndex;
+        return ItemsAbi.sbg_inventory_selected(inventory);
     }
 
     /**
@@ -492,20 +391,17 @@ public class Inventory {
      * @param selectedHotbarSlotIndex The index (0-8).
      */
     public void setSelectedHotbarSlotIndex(int selectedHotbarSlotIndex) {
-        if (selectedHotbarSlotIndex >= 0 && selectedHotbarSlotIndex < HOTBAR_SIZE) {
-            boolean changed = this.selectedHotbarSlotIndex != selectedHotbarSlotIndex;
-            this.selectedHotbarSlotIndex = selectedHotbarSlotIndex;
-            if (changed) {
-                // The server derives the held item from its own replica (issue #334); every
-                // selection path funnels through here, and this is a no-op without a session.
-                com.stonebreak.network.MultiplayerSession.sendHotbarSelect(selectedHotbarSlotIndex);
-            }
-            if (changed && inventoryScreen != null) {
-                ItemStack newItem = hotbarSlots[this.selectedHotbarSlotIndex];
-                // Support all item types, not just BlockType
-                if (newItem != null && !newItem.isEmpty()) {
-                    inventoryScreen.displayHotbarItemTooltip(newItem);
-                }
+        if (ItemsAbi.sbg_inventory_select(inventory, selectedHotbarSlotIndex) == 0) {
+            return;
+        }
+        // The server derives the held item from its own replica (issue #334); every
+        // selection path funnels through here, and this is a no-op without a session.
+        com.stonebreak.network.MultiplayerSession.sendHotbarSelect(selectedHotbarSlotIndex);
+        if (inventoryScreen != null) {
+            ItemStack newItem = getSelectedHotbarSlot();
+            // Support all item types, not just BlockType
+            if (!newItem.isEmpty()) {
+                inventoryScreen.displayHotbarItemTooltip(newItem);
             }
         }
     }
@@ -572,30 +468,31 @@ public class Inventory {
      * ItemStack instances.
      */
     public void sortHotbar() {
-        ItemStack selectedBefore = hotbarSlots[selectedHotbarSlotIndex];
-        Item selectedItem = selectedBefore.getItem();
-        String selectedState = selectedBefore.getState();
-        boolean hadSelectedItem = !selectedBefore.isEmpty();
-
-        InventorySorter.sortRegion(hotbarSlots);
-
-        if (hadSelectedItem) {
-            for (int i = 0; i < HOTBAR_SIZE; i++) {
-                ItemStack stack = hotbarSlots[i];
-                if (!stack.isEmpty() && stack.getItem().isSameType(selectedItem)
-                        && ItemStack.statesMatch(selectedItem, stack.getState(), selectedState)) {
-                    if (i != selectedHotbarSlotIndex) {
-                        setSelectedHotbarSlotIndex(i);
-                    }
-                    break;
-                }
-            }
-        }
+        setSelectedHotbarSlotIndex(sort(0, HOTBAR_SIZE));
     }
 
     /** Sorts the main inventory independently of the hotbar. */
     public void sortMainInventory() {
-        InventorySorter.sortRegion(mainInventorySlots);
+        sort(HOTBAR_SIZE, MAIN_INVENTORY_SIZE);
+    }
+
+    /** Every slot of the region has another stack then. Returns the hotbar slot to select. */
+    private int sort(int first, int count) {
+        slots.release((1L << count) - 1 << first);
+        return GameLibrary.check(ItemsAbi.sbg_inventory_sort(inventory, first == 0 ? 0 : 1));
+    }
+
+    /**
+     * Turns a held bucket into one in {@code newState}, one of a stack at a time ({@link BucketStacks}).
+     *
+     * @return whether there is, or was, room for it
+     */
+    boolean convertBucket(ItemStack held, String newState, boolean apply) {
+        try (Scratch s = Scratch.open()) {
+            MemorySegment stack = held == null ? MemorySegment.NULL : held.in(s), state = s.of(newState);
+            if (!apply) return GameLibrary.check(ItemsAbi.sbg_bucket_convert(inventory, stack, state, 0, MemorySegment.NULL)) != 0;
+            return change((really, change) -> ItemsAbi.sbg_bucket_convert(inventory, stack, state, really, change)) != 0;
+        }
     }
 
     /** Sorts both regions independently; items never move between hotbar and main inventory. */

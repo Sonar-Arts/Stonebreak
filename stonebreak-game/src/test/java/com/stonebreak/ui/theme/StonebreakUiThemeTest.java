@@ -1,7 +1,6 @@
 package com.stonebreak.ui.theme;
 
-import com.openmason.engine.format.omui.UiVocabulary;
-import com.openmason.engine.ui.runtime.widget.WidgetRegistry;
+import com.openmason.engine.ui.data.UiValue;
 import com.openmason.engine.ui.theme.UiTheme;
 import com.openmason.engine.ui.theme.UiThemeWidget;
 import com.openmason.engine.ui.theme.UiThemes;
@@ -12,6 +11,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -36,30 +36,30 @@ class StonebreakUiThemeTest {
         for (String name : LEGACY_SURFACES) {
             assertNotNull(t.surface("stonebreak:" + name), name);
             assertSame(t.surface("stonebreak:" + name), t.surface(name), "alias " + name);
-            assertTrue(UiThemes.neutral().surface(name) == null, "the engine does not own " + name);
         }
         for (String name : LEGACY_SYMBOLS) {
             assertNotNull(t.symbol("stonebreak:" + name), name);
             assertSame(t.symbol("stonebreak:" + name), t.symbol(name), "alias " + name);
         }
         for (String neutral : List.of("panel", "button", "button-hover", "button-disabled", "inset")) {
-            assertSame(UiThemes.neutral().surface(neutral), t.surface(neutral), "neutral " + neutral + " kept");
+            assertNull(t.surface(neutral), "the engine's own " + neutral + " kept");
         }
     }
 
     @Test
     void theItemSlotIsANamespacedGameWidgetReadThroughItsLegacyName() {
-        assertEquals(StonebreakWidgets.ITEM_SLOT, UiVocabulary.canonicalType("ItemSlot"));
+        assertEquals(StonebreakWidgets.ITEM_SLOT, UiThemes.canonicalType("ItemSlot"));
         UiThemeWidget w = UiThemes.installed().widget("ItemSlot");
         assertNotNull(w);
         assertSame(w, UiThemes.installed().widget(StonebreakWidgets.ITEM_SLOT));
         assertTrue(w.drawsProvider());
         assertEquals("cell", w.accessibleRole());
-        assertSame(StonebreakWidgets.ITEM_SLOT_DESCRIPTOR, WidgetRegistry.installed().get("ItemSlot"));
+        assertSame(StonebreakWidgets.ITEM_SLOT_DESCRIPTOR, w.descriptor());
     }
 
     @Test
     void theHostOffersTheNamespacedSlotToDocumentsThatDeclareIt() {
-        assertEquals(1, GameUiHost.declaredProfile().providers().get(StonebreakWidgets.ITEM_SLOT));
+        UiValue.Obj providers = (UiValue.Obj) ((UiValue.Obj) GameUiHost.declaration().host().describe()).get("providers");
+        assertEquals(UiValue.of(1), providers.get(StonebreakWidgets.ITEM_SLOT));
     }
 }

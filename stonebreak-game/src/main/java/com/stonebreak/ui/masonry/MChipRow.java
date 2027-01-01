@@ -1,7 +1,5 @@
 package com.stonebreak.ui.masonry;
 
-import com.openmason.engine.ui.masonry.MBadge;
-import com.openmason.engine.ui.masonry.MWidget;
 import com.openmason.engine.ui.masonry.MasonryUI;
 
 import java.util.ArrayList;

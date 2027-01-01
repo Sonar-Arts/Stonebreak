@@ -167,7 +167,7 @@ public class RampageAbility {
                 // Knockback and stagger only follow a hit that counted. On a network shadow the
                 // knockback goes to the server (EntityKnockbackC2S), which accepts it right
                 // after this player's accepted hit on the same target.
-                boolean landed = entity.damage(CombatRolls.attack(RAMPAGE_DICE), LivingEntity.DamageSource.PLAYER);
+                boolean landed = entity.damage(CombatRolls.attack(entity.random(), RAMPAGE_DICE), LivingEntity.DamageSource.PLAYER);
                 if (!landed || tier != RageTier.T3) {
                     continue;
                 }

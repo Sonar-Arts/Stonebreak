@@ -8,12 +8,12 @@ import com.openmason.engine.assets.AssetSource;
 import com.openmason.engine.assets.AssetType;
 import com.openmason.engine.entity.model.EntityAsset;
 import com.openmason.engine.entity.model.EntityModelLoader;
-import com.openmason.engine.format.sbui.SbuiArchive;
-import com.stonebreak.format.sbo.SBOParseResult;
-import com.stonebreak.format.sbo.SBOParser;
+import com.openmason.engine.ui.runtime.UiDocument;
+import com.stonebreak.format.ModelFiles;
+import com.stonebreak.format.sbo.SBOFormat;
+import com.openmason.engine.rendering.particles.FxSystem;
 import com.stonebreak.fx.FxLibrary;
-import com.stonebreak.fx.sbfx.SbfxCodec;
-import com.stonebreak.fx.sbfx.SbfxDocument;
+import com.stonebreak.fx.sbfx.Sbfx;
 import com.stonebreak.ui.runtime.GameUiDocuments;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,7 +24,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -33,14 +32,14 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The game's assets in the engine's {@link AssetRegistry} (OpenMason#133): which types there are, how each is decoded
- * and which folders are catalogs. The engine shares, loads in the background and tracks what each was made from; the
- * familiar entry points ({@code SbeEntityRegistry}, {@code ShippedFx}, {@code BlockRegistry}, {@code ItemRegistry},
- * {@code GameSbeAssets}, {@code GameUiDocuments.readScreen}) read their values from here.
+ * and which folders are catalogs. Blocks and items are not among them: libstonebreak loads those, over the same registry
+ * ({@link GameContent}, #479). The engine shares, loads in the background and tracks what each was made from; the
+ * familiar entry points ({@code SbeEntityRegistry}, {@code ShippedFx}, {@code GameSbeAssets}, {@code GameUiDocuments.readScreen}) read their values from here.
  *
  * <p>What the game asks for stays loaded until it exits: its assets are few and used everywhere.
  *
  * <p><b>Loaders decode formats and nothing else.</b> They run on worker threads while the main thread may be inside a
- * class initialiser that waits for them ({@code BlockType} waits for the block catalog), so a loader that touched
+ * class initialiser that waits for them ({@code BlockType} waits for the blocks), so a loader that touched
  * {@code BlockType} would never return.
  */
 public final class GameAssets {
@@ -48,8 +47,7 @@ public final class GameAssets {
     private static final Logger LOGGER = LoggerFactory.getLogger(GameAssets.class);
 
     /** Catalog ids: the folders whose files each holds. */
-    private static final String BLOCK_FOLDER = "/sbo/blocks", ITEM_FOLDER = "/sbo/items", FX_FOLDER = "/sbfx",
-        ENTITIES = "entities";
+    private static final String FX_FOLDER = "/sbfx", ENTITIES = "entities";
     /** Creatures, and vehicles (the dinghy). */
     private static final List<String> ENTITY_FOLDERS = List.of("/sbe/Mobs", "/sbe/Vehicles");
 
@@ -59,7 +57,7 @@ public final class GameAssets {
     private static volatile AssetSource source = PACKAGED;
     private static volatile boolean hotReload;
 
-    static final AssetRegistry REGISTRY = new AssetRegistry(new AssetSource() {
+    static final AssetSource SOURCE = new AssetSource() {
         @Override
         public InputStream open(String path) throws IOException {
             return source.open(path);
@@ -69,12 +67,16 @@ public final class GameAssets {
         public List<String> list(String folder, String suffix) throws IOException {
             return source.list(folder, suffix);
         }
-    }, Math.clamp(Runtime.getRuntime().availableProcessors() / 2, 1, 4));
+    };
+    static final AssetRegistry REGISTRY = new AssetRegistry(SOURCE, Math.clamp(Runtime.getRuntime().availableProcessors() / 2, 1, 4));
 
     /** An entity or attachable model ({@code .sbe}, {@code .sbo}, {@code .omo}), by path. */
     static final AssetType<EntityAsset> MODELS = REGISTRY.type("model", load -> {
+        if (load.id().endsWith(SBOFormat.FILE_EXTENSION)) { // the same file the block or item is made of
+            return EntityModelLoader.build(ModelFiles.ofSbo(load.id(), GameContent.get().require(load, load.id()).file()));
+        }
         try (InputStream in = open(load)) {
-            return EntityModelLoader.build(EntityModelLoader.importSource(load.id(), in));
+            return EntityModelLoader.build(ModelFiles.read(load.id(), in.readAllBytes()));
         }
     });
     /** Every creature and vehicle by SBE object id. */
@@ -86,27 +88,17 @@ public final class GameAssets {
         return Collections.unmodifiableMap(byId);
     });
 
-    /** An SBO block or item, by path. */
-    static final AssetType<SBOParseResult> SBOS = REGISTRY.type("sbo", load -> {
+    /** An FX system, by path. */
+    static final AssetType<FxSystem> FX = REGISTRY.type("fx", load -> {
         try (InputStream in = open(load)) {
-            return new SBOParser().parse(in, load.id());
-        }
-    });
-    /** Every SBO of a folder, by file name. */
-    static final AssetType<List<SBOParseResult>> SBO_CATALOG =
-        REGISTRY.type("sbo catalog", load -> each(load, SBOS, load.id(), ".sbo"));
-
-    /** An FX document, by path. */
-    static final AssetType<SbfxDocument> FX = REGISTRY.type("fx", load -> {
-        try (InputStream in = open(load)) {
-            return SbfxCodec.read(in);
+            return Sbfx.read(in);
         }
     });
     static final AssetType<FxLibrary> FX_CATALOG = REGISTRY.type("fx library",
-        load -> new FxLibrary(each(load, FX, load.id(), SbfxCodec.FILE_EXTENSION)));
+        load -> new FxLibrary(each(load, FX, load.id(), Sbfx.FILE_EXTENSION)));
 
     /** A UI screen imported for the runtime, by screen id; made from its document and everything that uses. */
-    static final AssetType<SbuiArchive> SCREENS = REGISTRY.type("ui screen",
+    static final AssetType<UiDocument> SCREENS = REGISTRY.type("ui screen",
         load -> GameUiDocuments.importScreen(load.id(), load::open));
 
     /** The bytes of a file something else decodes, by path; only used while hot reload is on. */
@@ -149,8 +141,7 @@ public final class GameAssets {
 
     /** Begins loading the catalogs in the background, so that start-up finds them ready. */
     public static void preload() {
-        hold(SBO_CATALOG, BLOCK_FOLDER);
-        hold(SBO_CATALOG, ITEM_FOLDER);
+        GameContent.get(); // blocks and items begin with it
         hold(ENTITY_CATALOG, ENTITIES);
         hold(FX_CATALOG, FX_FOLDER);
     }
@@ -164,20 +155,12 @@ public final class GameAssets {
         return hold(ENTITY_CATALOG, ENTITIES).get();
     }
 
-    public static Collection<SBOParseResult> blocks() {
-        return hold(SBO_CATALOG, BLOCK_FOLDER).get();
-    }
-
-    public static Collection<SBOParseResult> items() {
-        return hold(SBO_CATALOG, ITEM_FOLDER).get();
-    }
-
     public static FxLibrary fx() {
         return hold(FX_CATALOG, FX_FOLDER).get();
     }
 
     /** The shipped UI screen {@code id}. @throws IOException why it could not be imported */
-    public static SbuiArchive screen(String id) throws IOException {
+    public static UiDocument screen(String id) throws IOException {
         try {
             return hold(SCREENS, id).get();
         } catch (IllegalStateException e) {
@@ -214,7 +197,7 @@ public final class GameAssets {
 
     /** Reads {@code resources} (the source tree) in front of the packaged copies from now on, and watches it. */
     static void startHotReload(Path resources, int intervalMillis) {
-        if (!HELD.isEmpty()) throw new IllegalStateException("hot reload must start before the first asset is used");
+        if (!HELD.isEmpty() || GameContent.started()) throw new IllegalStateException("hot reload must start before the first asset is used");
         source = AssetSource.overlay(resources, PACKAGED);
         REGISTRY.watch(resources, "/", intervalMillis);
         hotReload = true;
