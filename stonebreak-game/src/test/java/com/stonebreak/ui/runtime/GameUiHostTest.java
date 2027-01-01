@@ -120,7 +120,7 @@ class GameUiHostTest {
             FurnaceState furnace = new FurnaceState(new BlockPos(1, 2, 3));
             UiDocuments.scripts(view, game.host(), new GameUiScriptServices(null), null);
             game.furnaceOpened(furnace);
-            Thread echo = new Thread(() -> furnace.applyStateString("furnace:state=Lit;burn=50;burnTotal=100;cook=10"));
+            Thread echo = new Thread(() -> furnace.applyStateString("furnace:state=Lit;burn=50;burnTotal=100;cook=10", 0));
             echo.start();
             echo.join();
             game.drain();
@@ -129,7 +129,7 @@ class GameUiHostTest {
             assertTrue(expected > 0);
             assertEquals(expected, Elements.number(ui.find("bar"), "opacity", -1), 1e-6);
             game.furnaceClosed();
-            furnace.applyStateString("furnace:state=Lit;burn=50;burnTotal=100;cook=20");
+            furnace.applyStateString("furnace:state=Lit;burn=50;burnTotal=100;cook=20", 0);
             game.drain();
             ui.call("resolve_styles");
             assertEquals(0, Elements.number(ui.find("bar"), "opacity", -1), 1e-6, "closed: no longer mirrored");

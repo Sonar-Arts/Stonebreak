@@ -16,7 +16,7 @@ import com.stonebreak.world.generation.noise.NoiseRouter;
 
 /**
  * The Shade in Standard worlds (Java mirror of native shape.cpp {@code shadeOver}; the terrain mapper reads it): inside
- * a Shade region ({@link ShadeRegions}) it takes all temperate-to-warm land whatever its moisture, so it stands as one
+ * a Shade region ({@code sbg_shade_region}) it takes all temperate-to-warm land whatever its moisture, so it stands as one
  * mass; it stops at the sea and shore, mountains and ice, the cold and the hot. The selector itself never picks it.
  */
 class ShadeBiomeTest {
@@ -31,7 +31,7 @@ class ShadeBiomeTest {
 
     private static long[] inside(boolean shade) {
         for (long x = 0; x < 200_000; x += 97) {
-            if (ShadeRegions.isShadeRegion(SEED, x, 0) == shade) return new long[]{x, 0};
+            if ((com.stonebreak.abi.GenerationAbi.sbg_shade_region(SEED, x, 0) != 0) == shade) return new long[]{x, 0};
         }
         throw new AssertionError("no region");
     }

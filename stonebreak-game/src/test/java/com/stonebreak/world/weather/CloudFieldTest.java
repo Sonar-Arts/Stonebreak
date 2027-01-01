@@ -1,6 +1,12 @@
 package com.stonebreak.world.weather;
 
+import com.stonebreak.abi.WeatherAbi;
 import org.junit.jupiter.api.Test;
+
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -20,7 +26,7 @@ class CloudFieldTest {
         // The 2D columns rain and its fog hang from are the drawn cloud at the pivot: keep it at the cumulus base.
         assertEquals(CloudType.CUMULUS.baseY, CloudField.SHEAR_PIVOT_Y, 0f);
         assertEquals(1.0, Math.hypot(CloudField.windDirX(), CloudField.windDirZ()), 1e-6);
-        assertTrue(CloudField.windDirX() * CloudField.WIND_X > 0 && CloudField.windDirZ() * CloudField.WIND_Z > 0,
+        assertTrue(CloudField.windDirX() * WeatherAbi.SBG_WIND_X > 0 && CloudField.windDirZ() * WeatherAbi.SBG_WIND_Z > 0,
                 "the lean points downwind");
     }
 
@@ -36,8 +42,16 @@ class CloudFieldTest {
         CloudField a = new CloudField(SEED);
         CloudField b = new CloudField(SEED);
         for (int i = -50; i < 50; i++) {
-            assertEquals(a.raw(i * 7, i * -3), b.raw(i * 7, i * -3));
-            assertEquals(a.rawLife(i * 7, i * -3), b.rawLife(i * 7, i * -3));
+            assertEquals(raw(a, i * 7, i * -3), raw(b, i * 7, i * -3));
+        }
+    }
+
+    /** The two maps' texels of a cell. */
+    private static List<Integer> raw(CloudField field, int cellX, int cellZ) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment channels = arena.allocate(ValueLayout.JAVA_INT), life = arena.allocate(ValueLayout.JAVA_INT);
+            field.rows(cellX, cellZ, 1, 1, channels, life);
+            return List.of(channels.get(ValueLayout.JAVA_INT, 0), life.get(ValueLayout.JAVA_INT, 0));
         }
     }
 
@@ -51,11 +65,11 @@ class CloudFieldTest {
         CloudField field = new CloudField(SEED);
         WeatherBias bias = WeatherMode.CLOUDY.fixedBias();
         double whole = 1_591_540.0; // the least common multiple of the three turns
-        for (double turn : new double[]{CloudField.HEAP_TURN_SECONDS, CloudField.CLOUD_TURN_SECONDS,
-                CloudField.PUFF_TURN_SECONDS}) {
+        for (double turn : new double[]{WeatherAbi.SBG_CLOUD_HEAP_TURN, WeatherAbi.SBG_CLOUD_CLOUD_TURN,
+                WeatherAbi.SBG_CLOUD_PUFF_TURN}) {
             assertEquals(0.0, whole % turn, "every size has turned whole");
         }
-        double part = CloudField.CLOUD_TURN_SECONDS / 2;
+        double part = WeatherAbi.SBG_CLOUD_CLOUD_TURN / 2;
         int changed = 0;
         for (int x = 0; x < 200; x += 8) {
             CloudColumn now = field.columnAt(x, 40, 0.0, bias);
@@ -289,9 +303,9 @@ class CloudFieldTest {
     /**
      * Whether a cloud rides over a mountain or is steered aside changes slowly
      * across the sky, so a cloud is never torn between the two: even at the
-     * full {@link TerrainFlow#DEFLECT_REACH} the steering would move by under a
+     * full {@code SBG_FLOW_REACH} the steering would move by under a
      * block per block (the baked shift is far smaller, and sheared at most
-     * {@code TerrainRelief.MAX_SHEAR}, so the two together never fold the map).
+     * {@code MAX_SHEAR} in relief.cpp, so the two together never fold the map).
      */
     @Test
     void massChangesSlowlyAcrossTheSky() {
@@ -303,7 +317,7 @@ class CloudFieldTest {
                 float prev = hold(field.sample(0, z, 0.0, bias.instability()), bias);
                 for (int x = 4; x < 6000; x += 4) {
                     float h = hold(field.sample(x, z, 0.0, bias.instability()), bias);
-                    worst = Math.max(worst, Math.abs(h - prev) / 4f * TerrainFlow.DEFLECT_REACH);
+                    worst = Math.max(worst, Math.abs(h - prev) / 4f * WeatherAbi.SBG_FLOW_REACH);
                     prev = h;
                 }
             }
@@ -461,27 +475,20 @@ class CloudFieldTest {
         // cloud_shape.glsl draws no cloud thinner than MIN_THICKNESS (12).
         float thinnestRim = (Inversion.CAP_Y - Inversion.RELIEF - CloudType.CUMULUS.baseY) * Inversion.EDGE_RISE;
         assertTrue(thinnestRim >= 12f - 1e-4f, "a rim of " + thinnestRim + " would be drawn taller than it is");
-        assertTrue(CloudCells.AVERAGE <= Inversion.HOLE_LO, "columns with no position are never in a hole");
-    }
-
-    @Test
-    void biasMathCarriesTheInversion() {
-        WeatherBias bias = new WeatherBias(0.1f, 0.2f, 0.6f);
-        assertEquals(new WeatherBias(0.6f, 0.2f, 0.6f), bias.plus(0.5f, 0f), "terrain leaves the lid alone");
-        WeatherBias half = bias.lerp(new WeatherBias(0.3f, 0f, 1f), 0.5f);
-        assertEquals(0.2f, half.coverage(), 1e-6f);
-        assertEquals(0.1f, half.wetness(), 1e-6f);
-        assertEquals(0.8f, half.inversion(), 1e-6f);
-        assertEquals(bias, bias.lerp(WeatherMode.STORM.fixedBias(), 0f));
+        assertTrue(0.5f <= Inversion.HOLE_LO, "an average place is never in a hole");
     }
 
     @Test
     void theDevSwitchForcesOnlyTheInversion() {
-        WeatherBias bias = new WeatherBias(0.1f, 0.2f, 0.3f);
-        assertEquals(bias, Inversion.force(bias, Inversion.forced(null)));
-        assertEquals(bias, Inversion.force(bias, Inversion.forced("lots")), "nonsense is ignored");
-        assertEquals(new WeatherBias(0.1f, 0.2f, 0.75f), Inversion.force(bias, Inversion.forced("0.75")));
+        assertTrue(Float.isNaN(Inversion.forced(null)));
+        assertTrue(Float.isNaN(Inversion.forced("lots")), "nonsense is ignored");
+        assertEquals(0.75f, Inversion.forced("0.75"));
         assertEquals(1f, Inversion.forced("7"), "out of range is clamped");
+        CloudField free = new CloudField(SEED, Float.NaN), held = new CloudField(SEED, 0.75f);
+        for (WeatherMode mode : WeatherMode.values()) {
+            WeatherBias bias = free.bias(mode, 4000, -900, 700);
+            assertEquals(new WeatherBias(bias.coverage(), bias.wetness(), 0.75f, bias.instability()), held.bias(mode, 4000, -900, 700));
+        }
     }
 
     @Test
@@ -503,7 +510,8 @@ class CloudFieldTest {
     }
 
     private static float hold(CloudField.Channels ch, WeatherBias bias) {
-        return 1f - CloudField.smoothstep(TerrainFlow.PASS_MASS_LO, TerrainFlow.PASS_MASS_HI, CloudField.mass(ch, bias));
+        // Of a place that steers a shift of 1.
+        return TerrainFlow.around(new TerrainRelief.Sample(0f, 0f, 0f, 0f, 0f, 1f, 0f, 1f), CloudField.mass(ch, bias)).shiftX();
     }
 
     /** The column in the middle of a cloud-space cell at the start of the weather clock. */

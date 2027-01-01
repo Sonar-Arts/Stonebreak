@@ -1,5 +1,10 @@
 package com.stonebreak.world.generation;
 
+import com.stonebreak.abi.GenerationAbi;
+import com.stonebreak.abi.Scratch;
+
+import java.lang.foreign.MemorySegment;
+
 /**
  * Which DaedalusTGM terrain MODEL a DaedalusTGM-Exp (DIFFUSION) world was created with: fixed at creation and saved with
  * the world ({@code WorldData#getTerrainModel}, world.json {@code "terrainModel"} + {@code "terrainModelId"}), part of
@@ -34,7 +39,10 @@ public record TerrainModelRef(String path, String contentId) {
     public static final int MAX_CHARS = 512;
 
     public TerrainModelRef {
-        path = path == null ? "" : path.trim().replace('\\', '/');
+        try (Scratch s = Scratch.open()) {
+            MemorySegment given = s.of(path);
+            path = s.text((out, cap) -> GenerationAbi.sbg_model_ref_path(given, out, cap));
+        }
         contentId = contentId == null ? "" : contentId.trim();
         if (path.isEmpty()) {
             throw new IllegalArgumentException("a terrain model needs a path");
@@ -61,9 +69,8 @@ public record TerrainModelRef(String path, String contentId) {
 
     /** The folder's last name ({@code exp2-r3}, {@code world_exp2f}): what the player is told. */
     public String displayName() {
-        String p = path.endsWith("/") ? path.substring(0, path.length() - 1) : path;
-        int slash = p.lastIndexOf('/');
-        String name = slash >= 0 ? p.substring(slash + 1) : p;
-        return contentId.isEmpty() ? name : name + " (" + contentId.substring(0, Math.min(12, contentId.length())) + ")";
+        try (Scratch s = Scratch.open()) {
+            return s.text((out, cap) -> GenerationAbi.sbg_model_ref_title(s.of(path), s.of(contentId), out, cap));
+        }
     }
 }

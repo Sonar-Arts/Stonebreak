@@ -1,53 +1,57 @@
 package com.stonebreak.world.chunk;
 
+import com.openmason.engine.cenda.NativeApi;
 import com.openmason.engine.voxel.world.CubePos;
 import com.openmason.engine.voxel.world.CubeWorld;
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.abi.WorldAbi;
 import com.stonebreak.world.World;
-import com.stonebreak.world.voxel.VoxelLayers;
 
-import java.io.ByteArrayOutputStream;
-import java.io.DataInputStream;
-import java.io.DataOutputStream;
-import java.io.IOException;
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Collections;
-import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.TreeMap;
 
 /**
- * One loaded 32^3 cube of a {@link World}, as the GAME sees it (Stonebreak #447). The blocks and per-cell
- * layers (water, block-state ids, snow) live in the native {@link CubeWorld}; this object only holds what
- * the engine cannot: the full text of payload-carrying block states (furnace inventories, crafting grids -
- * the STATE layer holds just their mesh-variant id), named blob sections other systems persist with the
- * cube (entities: 3B-S/3B-E), and slots for render / entity bookkeeping.
+ * One loaded 32^3 cube of a {@link World} as the game sees it. Its blocks and layers live in the native {@link CubeWorld}; what the game keeps with
+ * it (states that are more than a look, and the named sections others save with the cube) is libstonebreak's {@code sbg_cube}, and this is a handle
+ * on it. The world has one of these for each loaded cube. One can also be made alone, to read what was saved.
  *
- * <p>Created by the world when the stream reports the cube INSTALLED (or on demand in a detached test
- * world), dropped when it is UNLOADED. Coordinates are {@code long} cube coordinates
- * ({@code cx = x >> 5}). Thread-safe for reads; mutations happen on the world's owner thread.
- *
- * <p><b>Blob.</b> {@link #encodeBlob()} = {@code u32 'SBC1' | u16 n | n x (u16 nameLen, name utf8, u32 len,
- * bytes)}; section {@code "states"} = the payload states ({@code u32 n | n x (u16 cell, u32 len, utf8)}).
- * Other sections are opaque bytes owned by whoever put them ({@link #putBlobSection}).
+ * <p>Coordinates are cube coordinates ({@code cx = x >> 5}). Reads are safe from any thread; writes belong to the world's owner thread.
  */
 public final class Cube {
 
     public static final int EDGE = CubeWorld.CUBE_EDGE;
-    private static final int BLOB_MAGIC = 0x53424331; // "SBC1"
-    public static final String SECTION_STATES = "states";
+
+    /** What a walk of this thread found, for the functions below: one for the process, as making one takes longer than most walks. */
+    private static final ThreadLocal<List<Seen>> FOUND = new ThreadLocal<>();
+    private static final MemorySegment SEE_CELL = WorldAbi.sbg_cell_visit_fn.pointer((user, x, y, z, state) ->
+        FOUND.get().add(new Seen(x, y, z, NativeApi.text(state))), Arena.global());
+    private static final MemorySegment SEE_TEXT = WorldAbi.sbg_text_visit_fn.pointer((user, cell, raw) ->
+        FOUND.get().add(new Seen(cell, 0, 0, NativeApi.text(raw))), Arena.global());
 
     private final World world;
     private final CubePos pos;
-    /** Cell index ({@link CubeWorld#cellIndex}) -> full state string, for states carrying payload. */
-    private final Map<Integer, String> payloadStates = new ConcurrentHashMap<>();
-    /** Named blob sections other systems keep with the cube (3B-S / 3B-E). */
-    private final Map<String, byte[]> blobSections = new ConcurrentHashMap<>();
-    private volatile boolean payloadDirty;
+    private final MemorySegment cube;
     private volatile boolean entitiesGenerated;
 
+    /** One by itself, empty. {@code world} is only whom {@link #world()} names; it may be null. */
     public Cube(World world, CubePos pos) {
+        this(world, pos, WorldAbi.sbg_cube_create(pos.x(), pos.y(), pos.z()));
+    }
+
+    /** @param cube a {@code sbg_cube*}, which becomes this one's */
+    public Cube(World world, CubePos pos, MemorySegment cube) {
+        if (cube.address() == 0) throw new IllegalStateException(GameLibrary.error());
         this.world = world;
         this.pos = pos;
+        this.cube = cube.reinterpret(Arena.ofAuto(), WorldAbi::sbg_cube_drop);
     }
 
     public World world() {
@@ -105,7 +109,7 @@ public final class Cube {
         return (cell >> 10) & 31;
     }
 
-    // ---- reads through the world ------------------------------------------------------------------------------
+    // ---- states --------------------------------------------------------------------------------------------------
 
     /** Visitor for {@link #forEachState}: world coordinates + the full state string. */
     @FunctionalInterface
@@ -113,197 +117,122 @@ public final class Cube {
         void accept(long x, long y, long z, String state);
     }
 
-    /**
-     * Every cell of this cube whose block system keeps a state, with that state - the payload, as
-     * {@link World#getBlockStateAt} reads it (block meta stripped; cells carrying only meta are skipped). Cheap for
-     * cubes without states (the layer scan checks palettes first).
-     */
+    /** Every cell whose block keeps a state, with that state; cells that only have a facing or an animation state are left out. */
     public void forEachState(StateVisitor visitor) {
-        forEachRawState((x, y, z, raw) -> {
-            String payload = com.stonebreak.blocks.BlockMeta.payload(raw);
-            if (payload != null) {
-                visitor.accept(x, y, z, payload);
-            }
-        });
+        visit(false, visitor);
     }
 
-    /**
-     * Every cell of this cube that carries a block state (STATE layer non-zero, or a payload state), with its
-     * whole raw state string, block meta included.
-     */
+    /** Every cell that has a state, with its whole raw string, block meta included. */
     public void forEachRawState(StateVisitor visitor) {
-        CubeWorld.LayerCells cells = world.voxels().scanLayer(VoxelLayers.STATE, pos.x(), pos.y(), pos.z());
-        java.util.Set<Integer> seen = payloadStates.isEmpty() ? null : new java.util.HashSet<>();
-        if (cells != null) {
-            for (int i = 0; i < cells.count(); i++) {
-                int cell = Short.toUnsignedInt(cells.index()[i]);
-                String raw = payloadStates.get(cell);
-                if (raw == null) {
-                    raw = world.blockStates().nameOf(Short.toUnsignedInt(cells.value()[i]));
-                } else {
-                    seen.add(cell);
-                }
-                if (raw != null) {
-                    visitor.accept(minX() + localX(cell), minY() + localY(cell), minZ() + localZ(cell), raw);
-                }
-            }
-        }
-        if (seen == null) {
-            return;
-        }
-        for (Map.Entry<Integer, String> e : payloadStates.entrySet()) {
-            if (!seen.contains(e.getKey())) {
-                int cell = e.getKey();
-                visitor.accept(minX() + localX(cell), minY() + localY(cell), minZ() + localZ(cell), e.getValue());
-            }
-        }
+        visit(true, visitor);
     }
 
-    // ---- payload states (World internals) ------------------------------------------------------------------
+    private record Seen(long x, long y, long z, String state) {
+    }
 
-    /** The payload state string of a cell, or null. */
+    /** Collected first: a visitor may do anything, and nothing may be thrown into the native code. */
+    private void visit(boolean raw, StateVisitor visitor) {
+        MemorySegment of = world == null ? null : world.handle();
+        if (of == null) return;
+        List<Seen> seen = found(() -> WorldAbi.sbg_world_states(of, cube, raw ? 1 : 0, SEE_CELL, MemorySegment.NULL));
+        for (Seen s : seen) visitor.accept(s.x, s.y, s.z, s.state);
+    }
+
+    private static List<Seen> found(java.util.function.IntSupplier walk) {
+        List<Seen> before = FOUND.get(), seen = new ArrayList<>();
+        FOUND.set(seen);
+        try {
+            GameLibrary.check(walk.getAsInt());
+        } finally {
+            FOUND.set(before);
+        }
+        return seen;
+    }
+
+    /** The raw state of a cell that is kept whole with the cube, or null. */
     public String payloadState(int cell) {
-        return payloadStates.get(cell);
-    }
-
-    /** Sets (non-null) or clears (null) a cell's payload state; marks the cube's game payload dirty. */
-    public void setPayloadState(int cell, String raw) {
-        String previous = raw == null ? payloadStates.remove(cell) : payloadStates.put(cell, raw);
-        if (!java.util.Objects.equals(previous, raw)) {
-            payloadDirty = true;
+        try (Scratch s = Scratch.open()) {
+            return s.text((out, cap) -> WorldAbi.sbg_cube_text(cube, cell, out, cap));
         }
     }
 
-    /** Read-only view of the payload states (cell index -> string). */
-    public Map<Integer, String> payloadStates() {
-        return Collections.unmodifiableMap(payloadStates);
+    /** Sets (non-null) or clears (null) it. */
+    public void setPayloadState(int cell, String raw) {
+        try (Scratch s = Scratch.open()) {
+            GameLibrary.check(WorldAbi.sbg_cube_text_set(cube, cell, s.of(raw)));
+        }
     }
 
-    /** True when payload states or blob sections changed since the last {@link #encodeBlob}. */
+    /** All of them, by cell index; a copy. */
+    public Map<Integer, String> payloadStates() {
+        Map<Integer, String> out = new TreeMap<>();
+        for (Seen s : found(() -> WorldAbi.sbg_cube_texts(cube, SEE_TEXT, MemorySegment.NULL))) out.put((int) s.x, s.state);
+        return Collections.unmodifiableMap(out);
+    }
+
+    // ---- sections and bytes ----------------------------------------------------------------------------------------
+
+    /** True when states or sections changed since they were last written down ({@link #encodeBlob}). */
     public boolean isPayloadDirty() {
-        return payloadDirty;
+        return WorldAbi.sbg_cube_dirty(cube) != 0;
     }
 
     public void markPayloadDirty() {
-        payloadDirty = true;
+        WorldAbi.sbg_cube_touch(cube);
     }
 
-    // ---- blob sections ------------------------------------------------------------------------------------
-
-    /** Sets a named blob section (null removes it); persisted with the cube at the next save/unload. */
+    /** Sets a named section (null removes it), saved with the cube the next time. The same bytes again change nothing. */
     public void putBlobSection(String name, byte[] bytes) {
-        if (bytes == null) {
-            if (blobSections.remove(name) != null) payloadDirty = true;
-        } else {
-            byte[] previous = blobSections.put(name, bytes);
-            if (previous == null || !java.util.Arrays.equals(previous, bytes)) {
-                payloadDirty = true; // an unchanged section does not re-save the cube at every autosave
-            }
+        try (Arena arena = Arena.ofConfined()) {
+            GameLibrary.check(WorldAbi.sbg_cube_section_set(cube, arena.allocateFrom(name, StandardCharsets.UTF_8),
+                bytes == null || bytes.length == 0 ? MemorySegment.NULL : arena.allocateFrom(ValueLayout.JAVA_BYTE, bytes), bytes == null ? -1 : bytes.length));
         }
     }
 
+    /** A named section, or null. */
     public byte[] blobSection(String name) {
-        return blobSections.get(name);
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment key = arena.allocateFrom(name, StandardCharsets.UTF_8);
+            return bytes(arena, (out, cap) -> WorldAbi.sbg_cube_section(cube, key, out, cap));
+        }
     }
 
-    /** The cube's blob bytes (payload states + sections); empty array when there is nothing to keep. */
+    /** The cube's blob, which is then written down; empty when there is nothing to keep. */
     public byte[] encodeBlob() {
-        payloadDirty = false;
-        Map<String, byte[]> sections = new LinkedHashMap<>();
-        if (!payloadStates.isEmpty()) {
-            sections.put(SECTION_STATES, encodeStates(payloadStates));
-        }
-        blobSections.forEach((k, v) -> {
-            if (!SECTION_STATES.equals(k)) sections.put(k, v);
-        });
-        if (sections.isEmpty()) {
-            return new byte[0];
-        }
-        try {
-            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-            DataOutputStream out = new DataOutputStream(bytes);
-            out.writeInt(BLOB_MAGIC);
-            out.writeShort(sections.size());
-            for (Map.Entry<String, byte[]> e : sections.entrySet()) {
-                byte[] name = e.getKey().getBytes(StandardCharsets.UTF_8);
-                out.writeShort(name.length);
-                out.write(name);
-                out.writeInt(e.getValue().length);
-                out.write(e.getValue());
-            }
-            out.flush();
-            return bytes.toByteArray();
-        } catch (IOException e) {
-            throw new IllegalStateException(e);
+        try (Arena arena = Arena.ofConfined()) {
+            return bytes(arena, (out, cap) -> WorldAbi.sbg_cube_bytes(cube, out, cap));
         }
     }
 
-    /** Restores payload states and sections from blob bytes (unknown/corrupt blobs are ignored). */
+    /** Takes states and sections from a blob; one that is none leaves nothing. */
     public void decodeBlob(byte[] blob) {
-        payloadStates.clear();
-        blobSections.clear();
-        payloadDirty = false;
-        if (blob == null || blob.length < 6) {
-            return;
-        }
-        try (DataInputStream in = new DataInputStream(new java.io.ByteArrayInputStream(blob))) {
-            if (in.readInt() != BLOB_MAGIC) {
-                return;
-            }
-            int n = in.readUnsignedShort();
-            for (int i = 0; i < n; i++) {
-                byte[] name = new byte[in.readUnsignedShort()];
-                in.readFully(name);
-                byte[] data = new byte[in.readInt()];
-                in.readFully(data);
-                String key = new String(name, StandardCharsets.UTF_8);
-                if (SECTION_STATES.equals(key)) {
-                    payloadStates.putAll(decodeStates(data));
-                } else {
-                    blobSections.put(key, data);
-                }
-            }
-        } catch (IOException | RuntimeException e) {
-            payloadStates.clear();
-            blobSections.clear();
+        try (Arena arena = Arena.ofConfined()) {
+            boolean empty = blob == null || blob.length == 0;
+            GameLibrary.check(WorldAbi.sbg_cube_bytes_set(cube, empty ? MemorySegment.NULL : arena.allocateFrom(ValueLayout.JAVA_BYTE, blob), empty ? 0 : blob.length));
         }
     }
 
-    private static byte[] encodeStates(Map<Integer, String> states) {
-        try {
-            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-            DataOutputStream out = new DataOutputStream(bytes);
-            out.writeInt(states.size());
-            for (Map.Entry<Integer, String> e : states.entrySet()) {
-                byte[] s = e.getValue().getBytes(StandardCharsets.UTF_8);
-                out.writeShort(e.getKey());
-                out.writeInt(s.length);
-                out.write(s);
+    private interface BytesCall {
+        long run(MemorySegment out, long cap);
+    }
+
+    private static byte[] bytes(Arena arena, BytesCall call) {
+        long room = 1024;
+        while (true) {
+            MemorySegment out = arena.allocate(room);
+            long size = call.run(out, room);
+            if (size < 0) {
+                GameLibrary.check((int) size);
+                return null;
             }
-            out.flush();
-            return bytes.toByteArray();
-        } catch (IOException e) {
-            throw new IllegalStateException(e);
+            if (size <= room) return out.asSlice(0, size).toArray(ValueLayout.JAVA_BYTE);
+            room = size;
         }
     }
 
-    private static Map<Integer, String> decodeStates(byte[] data) throws IOException {
-        Map<Integer, String> out = new LinkedHashMap<>();
-        try (DataInputStream in = new DataInputStream(new java.io.ByteArrayInputStream(data))) {
-            int n = in.readInt();
-            for (int i = 0; i < n; i++) {
-                int cell = in.readUnsignedShort();
-                byte[] s = new byte[in.readInt()];
-                in.readFully(s);
-                out.put(cell, new String(s, StandardCharsets.UTF_8));
-            }
-        }
-        return out;
-    }
+    // ---- the host's own ---------------------------------------------------------------------------------------------
 
-    // ---- game-side slots ------------------------------------------------------------------------------------
-
-    /** True once the initial mob population of this cube ran (persist through a blob section: 3B-E). */
+    /** True once the initial mob population of this cube ran (kept in a section: {@code CubeEntityStore}). */
     public boolean areEntitiesGenerated() {
         return entitiesGenerated;
     }

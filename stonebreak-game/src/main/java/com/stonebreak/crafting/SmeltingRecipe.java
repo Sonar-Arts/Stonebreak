@@ -44,6 +44,14 @@ public class SmeltingRecipe {
         this.output = output;
     }
 
+    String id() {
+        return id;
+    }
+
+    Ingredient ingredient() {
+        return ingredient;
+    }
+
     /** A representative input stack (a dictionary input shows its first member). */
     public ItemStack getInput() {
         return input;

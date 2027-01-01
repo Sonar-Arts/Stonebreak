@@ -1,5 +1,6 @@
 package com.stonebreak.world.weather;
 
+import com.stonebreak.abi.WeatherAbi;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -49,7 +50,8 @@ class CloudCellsTest {
 
     @Test
     void cellsAreTheRightSize() {
-        assertTrue(CloudCells.CELL_BLOCKS >= 24f && CloudCells.CELL_BLOCKS <= 48f, "cells are " + CloudCells.CELL_BLOCKS);
+        float blocks = CloudCells.TILE_BLOCKS / (float) WeatherAbi.SBG_CLOUD_CELLS_ACROSS;
+        assertTrue(blocks >= 24f && blocks <= 48f, "cells are " + blocks);
         // One heart per cell: count the texels no neighbour is above.
         byte[] t = CloudCells.texels();
         int n = CloudCells.SIZE, hearts = 0;
@@ -67,7 +69,7 @@ class CloudCellsTest {
                 if (peak) hearts++;
             }
         }
-        int cells = CloudCells.CELLS * CloudCells.CELLS;
+        int cells = WeatherAbi.SBG_CLOUD_CELLS_ACROSS * WeatherAbi.SBG_CLOUD_CELLS_ACROSS;
         assertTrue(hearts > 0.7 * cells && hearts < 1.4 * cells, hearts + " hearts for " + cells + " cells");
     }
 }

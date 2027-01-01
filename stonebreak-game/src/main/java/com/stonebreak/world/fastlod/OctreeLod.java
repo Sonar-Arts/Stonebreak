@@ -7,17 +7,23 @@ import com.openmason.engine.voxel.world.LodEvents;
 import com.openmason.engine.voxel.world.LodMesh;
 import com.openmason.engine.voxel.world.LodPolicy;
 import com.openmason.engine.voxel.world.LodStats;
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.GenerationAbi;
+import com.stonebreak.abi.GenerationAbi.sbg_lod_bands;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.assets.GameContent;
 import com.stonebreak.blocks.BlockType;
+import com.stonebreak.config.Settings;
 import com.stonebreak.rendering.lighting.SavedLightReader;
 import com.stonebreak.world.World;
 import com.stonebreak.world.generation.NativeTerrain;
 import com.stonebreak.world.chunk.Cube;
 import com.stonebreak.world.operations.WorldConfiguration;
 import com.stonebreak.world.voxel.CubeEvents;
-import com.stonebreak.world.voxel.StonebreakBlockTable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.lang.foreign.MemorySegment;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -49,9 +55,7 @@ public final class OctreeLod implements AutoCloseable {
     private static final Logger LOGGER = LoggerFactory.getLogger(OctreeLod.class);
 
     /** Highest level built and persisted (level k node = 32 << k blocks; 8 = 8192-block nodes). */
-    public static final int MAX_LEVEL = 8;
-    /** Bump when the LOD-relevant content rules change (block classes, fill, face layers). */
-    private static final long CONTENT_RULES = 1;
+    public static final int MAX_LEVEL = GenerationAbi.SBG_LOD_LEVELS;
     /** Levels a partly explored footprint is refined. */
     private static final int INCOMPLETE_DEPTH = 3;
     /** How long a column that just turned UNREADY makes newly shown LOD over it appear solid at once. */
@@ -171,15 +175,9 @@ public final class OctreeLod implements AutoCloseable {
 
     /** Version of everything LOD-relevant: block ids/names/flags; a change wipes the persisted levels. */
     static long contentVersion() {
-        long h = CONTENT_RULES * 0x9E3779B97F4A7C15L;
-        for (BlockType t : BlockType.values()) {
-            h = h * 31 + t.name().hashCode();
-            h = h * 31 + t.getId();
-        }
-        for (short f : StonebreakBlockTable.flags()) {
-            h = h * 31 + f;
-        }
-        return h & Long.MAX_VALUE;
+        long version = GenerationAbi.sbg_lod_content_version(GameContent.handle(), Settings.getInstance().getLeafTransparency() ? 1 : 0);
+        if (version < 0) throw new IllegalStateException(GameLibrary.error());
+        return version;
     }
 
     /** Tells the generator's side what quality and ring are wanted, when they changed. OWNER THREAD. */
@@ -360,13 +358,12 @@ public final class OctreeLod implements AutoCloseable {
 
     /** The bands of a quality ({@link FastLodQuality#blocksPerCell}) out to {@code radiusBlocks}. */
     public static LodPolicy policy(int blocksPerCell, int radiusBlocks, int renderRadiusBlocks) {
-        int k = Math.max(46, blocksPerCell);
-        int maxLevel = 0;
-        while (maxLevel < MAX_LEVEL && (long) (1 << (maxLevel + 1)) * k <= radiusBlocks) {
-            maxLevel++;
+        try (Scratch s = Scratch.open()) {
+            MemorySegment bands = s.bytes(sbg_lod_bands.BYTES);
+            GenerationAbi.sbg_lod_policy(blocksPerCell, radiusBlocks, renderRadiusBlocks, bands);
+            return new LodPolicy(sbg_lod_bands.get_blocks_per_cell(bands), sbg_lod_bands.get_level(bands), radiusBlocks, INCOMPLETE_DEPTH,
+                sbg_lod_bands.get_standby(bands));
         }
-        int standby = Math.max(0, renderRadiusBlocks - 64);
-        return new LodPolicy(k, maxLevel, radiusBlocks, INCOMPLETE_DEPTH, standby);
     }
 
     /**

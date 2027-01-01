@@ -128,7 +128,7 @@ class NativeStandardPreviewTest {
     }
 
     private static void assumeNative() {
-        assumeTrue(NativeTerrain.isAvailable() && com.stonebreak.world.generation.NativeCubeGenerator.hasPreviewColumn(),
+        assumeTrue(NativeTerrain.isAvailable(),
             "libstonebreak_worldgen not built (or older than sbw_preview_column)");
     }
 

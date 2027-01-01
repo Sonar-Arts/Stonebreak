@@ -1,11 +1,19 @@
 package com.stonebreak.network.server.recording;
 
 import com.stonebreak.blocks.BlockType;
+import com.stonebreak.blocks.campfire.CampfireRegistry;
+import com.stonebreak.blocks.container.ChestRegistry;
+import com.stonebreak.blocks.furnace.FurnaceState;
+import com.stonebreak.blocks.meatrack.MeatRackRegistry;
+import com.stonebreak.items.ItemStack;
+import com.stonebreak.items.ItemType;
 import com.stonebreak.network.packet.entity.ProjectileSpawnC2S;
 import com.stonebreak.network.packet.player.HotbarSelectC2S;
 import com.stonebreak.network.packet.world.CheatsSetC2S;
 import com.stonebreak.network.packet.world.TimeSetC2S;
 import com.stonebreak.network.packet.world.WeatherSetC2S;
+import com.stonebreak.util.BlockPos;
+import com.stonebreak.world.World;
 import com.stonebreak.world.weather.WeatherMode;
 
 import java.util.ArrayList;
@@ -14,7 +22,8 @@ import java.util.List;
 /** The scenes there are. Each looks at some systems closely; a part to be ported adds the ones it needs. */
 final class Scenes {
 
-    static final List<Scene> ALL = List.of(new Blocks(), new EveryBlock(0), new EveryBlock(1), new EveryBlock(2), new EveryBlock(3), new Animals(), new Combat());
+    static final List<Scene> ALL = List.of(new Blocks(), new EveryBlock(0), new EveryBlock(1), new EveryBlock(2), new EveryBlock(3), new Animals(), new Combat(),
+        new Waters(), new Woods(), new Farm(), new Growth(), new Snow(), new Containers());
 
     private Scenes() {
     }
@@ -195,6 +204,305 @@ final class Scenes {
                 double yaw = Math.toRadians(s.yaw());
                 s.send(new ProjectileSpawnC2S(ProjectileSpawnC2S.KIND_ARROW, s.x(), s.y() + 1.6, s.z(),
                     (float) Math.cos(yaw) * 30f, 2f, (float) Math.sin(yaw) * 30f, new float[0], 0));
+            }
+        }
+    }
+
+    /** Water that falls, spreads, finds holes, meets plants and sources, makes sources of its own, and dries up again. */
+    private static final class Waters implements Scene {
+        @Override
+        public String name() { return "waters"; }
+
+        @Override
+        public int ticks() { return 700; }
+
+        @Override
+        public void play(int tick, Stage s) {
+            int x = s.x0, y = s.y0, z = s.z0;
+            switch (tick) {
+                case 0 -> {
+                    s.floor(14, BlockType.STONE);
+                    s.send(new CheatsSetC2S(true));
+                    for (int i = -3; i <= 3; i++) s.set(x + i, y, z - 4, BlockType.COBBLESTONE);
+                    for (BlockType plant : List.of(BlockType.ROSE, BlockType.DANDELION, BlockType.WILDGRASS)) {
+                        s.set(x - 1 + plant.getId() % 3, y, z + 2, plant);
+                    }
+                    s.set(x + 5, y, z + 5, BlockType.TORCH_PLACED);
+                    s.set(x + 4, y - 1, z - 2, BlockType.AIR); // a hole to seek
+                }
+                case 5 -> s.set(x, y + 5, z, BlockType.WATER);
+                case 40 -> s.set(x + 8, y, z, BlockType.WATER);
+                case 90 -> {
+                    // two sources with a gap between them, over ground: the gap becomes one
+                    s.set(x - 8, y, z + 6, BlockType.WATER);
+                    s.set(x - 6, y, z + 6, BlockType.WATER);
+                }
+                case 150 -> s.set(x + 2, y, z, BlockType.COBBLESTONE);
+                case 200 -> s.set(x, y + 5, z, BlockType.AIR);
+                case 300 -> s.set(x + 2, y, z, BlockType.AIR);
+                case 330 -> s.set(x + 8, y, z, BlockType.COBBLESTONE);
+                case 400 -> {
+                    for (int h = 0; h < 6; h++) s.set(x - 2, y + h, z + 8, BlockType.DIRT);
+                    s.set(x - 2, y + 6, z + 8, BlockType.WATER);
+                }
+                case 460 -> {
+                    // a pool with plants in it, then let out at the bottom
+                    for (int dx = 7; dx <= 11; dx++) for (int dz = 7; dz <= 11; dz++) for (int h = 0; h < 4; h++) {
+                        boolean wall = dx == 7 || dx == 11 || dz == 7 || dz == 11;
+                        s.set(x + dx, y + h, z + dz, wall ? BlockType.STONE : BlockType.WATER);
+                    }
+                    s.set(x + 9, y, z + 9, BlockType.KELP);
+                    s.set(x + 9, y + 1, z + 9, BlockType.KELP);
+                    s.set(x + 8, y, z + 8, BlockType.SEAWEED);
+                }
+                case 520 -> s.set(x + 7, y, z + 9, BlockType.AIR);
+                case 560 -> s.set(x + 9, y, z + 9, BlockType.AIR);
+                case 600 -> {
+                    for (int dx = 8; dx <= 10; dx++) for (int dz = 8; dz <= 10; dz++) for (int h = 0; h < 4; h++) {
+                        s.set(x + dx, y + h, z + dz, BlockType.AIR);
+                    }
+                }
+                default -> { }
+            }
+        }
+    }
+
+    /** Trees that lose their trunks, one of them held by a second trunk, and a crown that is saved halfway. */
+    private static final class Woods implements Scene {
+        @Override
+        public String name() { return "woods"; }
+
+        @Override
+        public int ticks() { return 500; }
+
+        private static void tree(Stage s, int x, int z, BlockType log, BlockType leaves) {
+            for (int h = 0; h < 6; h++) s.set(x, s.y0 + h, z, log);
+            for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) for (int h = 4; h <= 7; h++) {
+                if ((dx != 0 || dz != 0 || h > 5) && Math.abs(dx) + Math.abs(dz) + Math.abs(h - 5) <= 4) s.set(x + dx, s.y0 + h, z + dz, leaves);
+            }
+        }
+
+        @Override
+        public void play(int tick, Stage s) {
+            int x = s.x0, y = s.y0, z = s.z0;
+            switch (tick) {
+                case 0 -> {
+                    s.floor(14, BlockType.GRASS);
+                    s.send(new CheatsSetC2S(true));
+                    tree(s, x - 7, z, BlockType.WOOD, BlockType.LEAVES);
+                    tree(s, x - 2, z, BlockType.ELM_WOOD_LOG, BlockType.ELM_LEAVES);
+                    tree(s, x + 7, z + 6, BlockType.PINE, BlockType.PINE_LEAVES);
+                }
+                case 20 -> {
+                    for (int h = 0; h < 6; h++) s.set(x - 7, y + h, z, BlockType.AIR);
+                    s.set(x + 1, y + 8, z + 8, BlockType.DRY_OAK_LEAVES); // in the air: nothing holds it
+                }
+                case 30 -> s.set(x - 2, y + 5, z, BlockType.AIR);
+                case 60 -> s.set(x - 7, y + 6, z + 1, BlockType.WOOD); // some of it is held again
+                case 150 -> {
+                    for (int h = 0; h < 5; h++) s.set(x - 2, y + h, z, BlockType.AIR);
+                    s.set(x + 7, y + 4, z + 6, BlockType.STONE);
+                }
+                case 300 -> {
+                    for (int h = 0; h < 6; h++) s.set(x + 7, y + h, z + 6, BlockType.AIR);
+                }
+                default -> { }
+            }
+        }
+    }
+
+    /** Tilled ground near and far from water, wheat on it, and the ground trampled by blocks set over it. */
+    private static final class Farm implements Scene {
+        @Override
+        public String name() { return "farm"; }
+
+        @Override
+        public int ticks() { return 5600; }
+
+        @Override
+        public void play(int tick, Stage s) {
+            int x = s.x0, y = s.y0, z = s.z0;
+            switch (tick) {
+                case 0 -> {
+                    s.floor(12, BlockType.DIRT);
+                    s.send(new CheatsSetC2S(true));
+                    s.send(new TimeSetC2S(1_000));
+                    s.set(x + 3, y - 1, z, BlockType.WATER);
+                    for (int i = -6; i <= 8; i++) if (i != 3) s.set(x + i, y - 1, z, BlockType.TILLED_DIRT);
+                    for (int i = -6; i <= 8; i += 2) s.set(x + i, y, z, BlockType.WHEAT_CROP);
+                    s.set(x + 4, y - 1, z + 2, BlockType.TILLED_DIRT);
+                    s.set(x + 5, y - 1, z + 2, BlockType.TILLED_DIRT);
+                }
+                case 400 -> s.set(x + 5, y, z + 2, BlockType.STONE);
+                case 1200 -> s.set(x + 3, y - 1, z, BlockType.DIRT); // the water is gone
+                case 2400 -> s.set(x + 3, y - 1, z, BlockType.WATER);
+                case 3000 -> s.set(x + 4, y - 1, z, BlockType.DIRT); // what it stood on
+                case 3400 -> s.set(x + 6, y, z, BlockType.AIR);
+                default -> { }
+            }
+        }
+    }
+
+    /** Saplings of every kind, free and hemmed in, blueberry bushes, and kelp that was cut. Long: a tree takes ten minutes. */
+    private static final class Growth implements Scene {
+        private static final List<BlockType> SAPLINGS = List.of(BlockType.OAK_SAPLING, BlockType.PINE_SAPLING, BlockType.ELM_SAPLING,
+            BlockType.CYPRESS_SAPLING, BlockType.DRY_OAK_SAPLING);
+
+        @Override
+        public String name() { return "growth"; }
+
+        @Override
+        public int ticks() { return 12_400; }
+
+        @Override
+        public void play(int tick, Stage s) {
+            int x = s.x0, y = s.y0, z = s.z0;
+            switch (tick) {
+                case 0 -> {
+                    s.floor(24, BlockType.DIRT);
+                    s.send(new CheatsSetC2S(true));
+                    s.say("/invincible on");
+                    for (int i = 0; i < SAPLINGS.size(); i++) s.set(x - 20 + 10 * i, y, z + 14, SAPLINGS.get(i));
+                    for (int i = 0; i < SAPLINGS.size(); i++) {
+                        s.set(x - 20 + 10 * i, y, z - 14, SAPLINGS.get(i));
+                        s.set(x - 19 + 10 * i, y + 4, z - 14, BlockType.COBBLESTONE); // in the way of the crown
+                        s.set(x - 20 + 10 * i, y + 5, z - 13, BlockType.WOOD_PLANKS);
+                    }
+                    s.set(x + 4, y, z, BlockType.OAK_SAPLING);
+                    s.set(x + 4, y + 2, z, BlockType.STONE); // no room to grow
+                    for (int i = 0; i < 4; i++) s.set(x - 3 + i, y, z + 3, BlockType.BLUEBERRY_BUSH);
+                    for (int h = 0; h < 9; h++) for (int dx = 6; dx <= 9; dx++) for (int dz = -2; dz <= 1; dz++) {
+                        boolean wall = dx == 6 || dx == 9 || dz == -2 || dz == 1;
+                        s.set(x + dx, y + h, z + dz, wall ? BlockType.STONE : BlockType.WATER);
+                    }
+                    s.set(x + 7, y, z, BlockType.KELP);
+                }
+                case 5000 -> s.set(x + 7, y + 2, z, BlockType.AIR);
+                case 8000 -> s.set(x + 4, y + 2, z, BlockType.AIR);
+                default -> { }
+            }
+        }
+    }
+
+    /** Snow that is laid, piled up and taken away, and torches and stalagmites that lose what they hold on to. */
+    private static final class Snow implements Scene {
+        @Override
+        public String name() { return "snow"; }
+
+        @Override
+        public int ticks() { return 160; }
+
+        @Override
+        public void play(int tick, Stage s) {
+            int x = s.x0, y = s.y0, z = s.z0;
+            World w = s.world();
+            switch (tick) {
+                case 0 -> {
+                    s.floor(10, BlockType.STONE);
+                    s.send(new CheatsSetC2S(true));
+                    for (int i = 0; i < 8; i++) s.set(x - 4 + i, y, z + 3, BlockType.SNOW);
+                    s.set(x + 3, y, z - 3, BlockType.STONE);
+                    s.set(x + 3, y + 1, z - 3, BlockType.TORCH_PLACED);
+                    s.set(x + 2, y, z - 3, BlockType.TORCH_PLACED);
+                    w.setBlockStateAt(x + 2, y, z - 3, com.stonebreak.blocks.torch.TorchState.forPlacementNormal(-1, 0, 0).toStateString());
+                }
+                case 10 -> {
+                    for (int i = 0; i < 8; i++) w.getSnowLayerManager().setSnowLayers(x - 4 + i, y, z + 3, i + 1);
+                }
+                case 20 -> w.getSnowLayerManager().addSnowLayer(x - 4, y, z + 3);
+                case 30 -> w.getSnowLayerManager().removeSnowLayers(x - 2, y, z + 3);
+                case 40 -> s.set(x - 1, y, z + 3, BlockType.AIR);
+                case 50 -> s.set(x - 3, y, z + 3, BlockType.WATER);
+                case 60 -> s.set(x + 3, y, z - 3, BlockType.AIR);
+                case 80 -> s.set(x - 1, y, z + 3, BlockType.SNOW);
+                default -> { }
+            }
+        }
+    }
+
+    /** A furnace, a campfire, chests and a meat rack: filled, worked, looked into, broken. */
+    private static final class Containers implements Scene {
+        @Override
+        public String name() { return "containers"; }
+
+        @Override
+        public int ticks() { return 900; }
+
+        @Override
+        public void play(int tick, Stage s) {
+            int x = s.x0, y = s.y0, z = s.z0;
+            World w = s.world();
+            CampfireRegistry fires = w.getCampfireRegistry();
+            ChestRegistry chests = w.getChestRegistry();
+            MeatRackRegistry racks = w.getMeatRackRegistry();
+            BlockPos fire = new BlockPos(x - 2, y, z + 2);
+            switch (tick) {
+                case 0 -> {
+                    s.floor(10, BlockType.STONE);
+                    s.send(new CheatsSetC2S(true));
+                    for (int i = 0; i < 3; i++) {
+                        s.set(x + 2 + i, y, z + 2, BlockType.FURNACE);
+                        w.getFurnaceRegistry().onBlockPlaced(w, x + 2 + i, y, z + 2, BlockType.FURNACE);
+                    }
+                    s.set(fire.x(), y, fire.z(), BlockType.CAMPFIRE);
+                    fires.onBlockPlaced(w, fire.x(), y, fire.z());
+                    for (int i = 0; i < 2; i++) {
+                        s.set(x - 2 - i, y, z - 3, BlockType.CHEST);
+                        chests.onBlockPlaced(w, x - 2 - i, y, z - 3);
+                    }
+                    s.set(x + 4, y, z - 3, BlockType.MEAT_RACK);
+                    racks.onBlockPlaced(w, x + 4, y, z - 3);
+                }
+                case 10 -> {
+                    FurnaceState f = w.getFurnaceRegistry().get(new BlockPos(x + 2, y, z + 2));
+                    f.setIngredient(new ItemStack(BlockType.SAND, 3));
+                    f.setFuel(new ItemStack(BlockType.WOOD, 2));
+                    w.getFurnaceRegistry().persist(w, f.getPos());
+                    f = w.getFurnaceRegistry().get(new BlockPos(x + 3, y, z + 2));
+                    f.setIngredient(new ItemStack(ItemType.RAW_BEEF, 2));
+                    f.setFuel(new ItemStack(ItemType.STICK, 1));
+                }
+                case 12 -> {
+                    fires.cook(w, fire, ItemType.RAW_BEEF);
+                    fires.cook(w, fire, ItemType.RAW_CHICKEN);
+                }
+                case 40 -> fires.cook(w, fire, ItemType.RAW_MUTTON);
+                case 50 -> {
+                    chests.get(new BlockPos(x - 2, y, z - 3)).getSlots().set(4, new ItemStack(ItemType.ARROW, 20));
+                    chests.persist(w, new BlockPos(x - 2, y, z - 3));
+                    chests.setViewing(w, new BlockPos(x - 2, y, z - 3), 1, true);
+                    chests.setViewing(w, new BlockPos(x - 3, y, z - 3), 2, true);
+                    chests.setViewing(w, new BlockPos(x - 3, y, z - 3), 1, true);
+                }
+                case 60 -> chests.stopViewingAll(w, 1);
+                case 70 -> chests.setViewing(w, new BlockPos(x - 3, y, z - 3), 2, false);
+                case 80 -> {
+                    BlockPos at = new BlockPos(x + 4, y, z - 3);
+                    racks.get(at).hang(new ItemStack(ItemType.COOKED_BEEF, 5));
+                    racks.get(at).hang(new ItemStack(ItemType.BASS, 2));
+                    racks.persist(w, at);
+                }
+                case 90 -> {
+                    racks.get(new BlockPos(x + 4, y, z - 3)).takeLast();
+                    racks.persist(w, new BlockPos(x + 4, y, z - 3));
+                }
+                case 180 -> {
+                    fires.cook(w, fire, ItemType.RAW_GOOSE);
+                    fires.cook(w, fire, ItemType.RAW_VULTURE);
+                }
+                case 200 -> w.flushCubeBlobs();
+                case 220 -> s.set(fire.x(), y, fire.z(), BlockType.AIR); // the next tick finds it gone
+                case 260 -> {
+                    chests.onBlockBroken(w, x - 2, y, z - 3, null);
+                    s.set(x - 2, y, z - 3, BlockType.AIR);
+                    racks.onBlockBroken(w, x + 4, y, z - 3, null);
+                    s.set(x + 4, y, z - 3, BlockType.AIR);
+                }
+                case 300 -> {
+                    w.getFurnaceRegistry().onBlockBroken(w, x + 3, y, z + 2);
+                    s.set(x + 3, y, z + 2, BlockType.AIR);
+                }
+                default -> { }
             }
         }
     }

@@ -78,6 +78,9 @@ public final class PlayerData {
     /** The Arcanist's runes (pouch, permanent pool, spell slots); EMPTY for everyone else. */
     private final com.stonebreak.player.combat.magic.runes.RunePouchSnapshot runes;
 
+    /** What scripts keep with the player, as the record has it ({@code sbg_blob_*} reads it); null for nothing. */
+    private final String scriptData;
+
     private PlayerData(Builder builder) {
         this.position = new Vector3d(builder.position);
         this.rotation = new Vector2f(builder.rotation);
@@ -120,6 +123,7 @@ public final class PlayerData {
         this.discoveredWeaknessEntityTypes = Collections.unmodifiableSet(new HashSet<>(builder.discoveredWeaknessEntityTypes));
         this.appearance = builder.appearance;
         this.runes = builder.runes;
+        this.scriptData = builder.scriptData;
     }
 
     // Getters - return defensive copies for mutable objects
@@ -171,6 +175,9 @@ public final class PlayerData {
     public String getAppearance() { return appearance; }
 
     public com.stonebreak.player.combat.magic.runes.RunePouchSnapshot getRunes() { return runes; }
+
+    /** What scripts keep with the player, to be handed on as it is; null for nothing. The server's: a client's never counts. */
+    public String getScriptData() { return scriptData; }
 
     /**
      * Creates default player data with spawn position.
@@ -228,6 +235,7 @@ public final class PlayerData {
         private Map<String, Set<String>> discoveredVariantsByEntityType = new HashMap<>();
         private Set<String> discoveredWeaknessEntityTypes = new HashSet<>();
         private String appearance;
+        private String scriptData;
         private com.stonebreak.player.combat.magic.runes.RunePouchSnapshot runes =
                 com.stonebreak.player.combat.magic.runes.RunePouchSnapshot.EMPTY;
 
@@ -280,6 +288,7 @@ public final class PlayerData {
             this.discoveredWeaknessEntityTypes = new HashSet<>(data.discoveredWeaknessEntityTypes);
             this.appearance = data.appearance;
             this.runes = data.runes;
+            this.scriptData = data.scriptData;
         }
 
         /** Float convenience (widened exactly); prefer {@link #position(Vector3dc)}. */
@@ -484,6 +493,11 @@ public final class PlayerData {
 
         public Builder discoveredWeaknessEntityTypes(Set<String> set) {
             this.discoveredWeaknessEntityTypes = new HashSet<>(set);
+            return this;
+        }
+
+        public Builder scriptData(String scriptData) {
+            this.scriptData = scriptData;
             return this;
         }
 

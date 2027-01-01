@@ -1,31 +1,33 @@
 package com.stonebreak.world.generation;
 
-import java.util.Locale;
+import com.stonebreak.abi.GenerationAbi;
+import com.stonebreak.abi.Scratch;
 
 /**
  * How a DaedalusTGM-Exp (EXP-2) world lays out its climate: chosen once at world creation and saved with the world
  * ({@code WorldData#getClimateLayout}), part of its identity like the seed and the terrain scale. Each layout is its
  * own world in the TGMPipe handshake (see {@code TerrainScale#worldIndex}), so tiles and every cache built from them
- * are kept apart per layout. Standard (noise) worlds carry the value but ignore it.
+ * are kept apart per layout. Standard (noise) worlds carry the value but ignore it. Names are libstonebreak's.
  */
 public enum ClimateLayout {
 
-    /** Banded climate belts (the service default). */
-    BELTS("belts", "Belts"),
+    /** Banded climate belts. */
+    BELTS,
     /** Patchwork climate zones. */
-    ZONES("zones", "Zones"),
+    ZONES,
     /** Climate by latitude (cold towards the poles). */
-    LATITUDE("latitude", "Latitude");
+    LATITUDE;
 
     /** The layout new worlds and old saves (no {@code climateLayout} in world.json) get. */
-    public static final ClimateLayout DEFAULT = BELTS;
+    public static final ClimateLayout DEFAULT = values()[GenerationAbi.SBG_DEFAULT_CLIMATE_LAYOUT];
 
-    private final String value;
-    private final String label;
+    private final String value = name(0);
+    private final String label = name(1);
 
-    ClimateLayout(String value, String label) {
-        this.value = value;
-        this.label = label;
+    private String name(int label) {
+        try (Scratch s = Scratch.open()) {
+            return s.text((out, cap) -> GenerationAbi.sbg_climate_layout_name(ordinal(), label, out, cap));
+        }
     }
 
     /** The service's spelling ({@code WorldConfig.climate_layout}): {@code belts}, {@code zones}, {@code latitude}. */
@@ -43,25 +45,12 @@ public enum ClimateLayout {
         return layout == null ? DEFAULT : layout;
     }
 
-    /**
-     * The service value ({@code zones}), the label or the constant name, any case; null for anything else (including
-     * null/blank).
-     */
+    /** The service value ({@code zones}) or the label, any case; null for anything else (including null/blank). */
     public static ClimateLayout parse(String text) {
-        if (text == null) {
-            return null;
+        try (Scratch s = Scratch.open()) {
+            int layout = GenerationAbi.sbg_climate_layout_parse(s.of(text));
+            return layout < 0 ? null : values()[layout];
         }
-        String t = text.trim().toLowerCase(Locale.ROOT);
-        if (t.isEmpty()) {
-            return null;
-        }
-        for (ClimateLayout l : values()) {
-            if (l.value.equals(t) || l.label.toLowerCase(Locale.ROOT).equals(t)
-                    || l.name().toLowerCase(Locale.ROOT).equals(t)) {
-                return l;
-            }
-        }
-        return null;
     }
 
     /** {@link #parse}, falling back to {@code fallback} when unrecognised. */

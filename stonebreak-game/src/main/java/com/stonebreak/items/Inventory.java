@@ -2,9 +2,7 @@ package com.stonebreak.items;
 
 import com.stonebreak.abi.GameLibrary;
 import com.stonebreak.abi.ItemsAbi;
-import com.stonebreak.abi.ItemsAbi.sbg_slot;
 import com.stonebreak.abi.ItemsAbi.sbg_slot_change;
-import com.stonebreak.abi.ItemsAbi.sbg_stack;
 import com.stonebreak.abi.Scratch;
 import com.stonebreak.assets.GameContent;
 import com.stonebreak.blocks.BlockType;
@@ -55,10 +53,7 @@ public class Inventory {
 
     /** {@code sbg_inventory*}; it goes with this object. */
     private final MemorySegment inventory;
-    /** Its {@code sbg_slot}s, which only native calls change. */
-    private final MemorySegment slots;
-    /** The stacks somebody got from {@link #slot}: they follow what is in their slots. */
-    private final ItemStack[] views = new ItemStack[ItemsAbi.SBG_SLOTS];
+    private final Slots slots;
     private InventoryScreen inventoryScreen; // Reference to InventoryScreen for tooltip
 
     /** Creates a new inventory with empty slots. Starting items are for new players only ({@link #initializeStartingItems}). */
@@ -67,69 +62,33 @@ public class Inventory {
         if (made.equals(MemorySegment.NULL)) throw new IllegalStateException(GameLibrary.error());
         Arena mine = Arena.ofAuto();
         inventory = made.reinterpret(mine, ItemsAbi::sbg_inventory_destroy);
-        slots = ItemsAbi.sbg_inventory_slots(inventory).reinterpret(sbg_slot.BYTES * ItemsAbi.SBG_SLOTS, mine, null);
+        slots = new Slots(ItemsAbi.sbg_inventory_slots(inventory).reinterpret(mine, null));
     }
 
     // ---- slots and the stacks that stand for them -------------------------------------------------------------------------------
 
-    /** The stack in a slot, by its native number: hotbar, pack, worn. The same object as long as that stack is there. */
-    private ItemStack slot(int slot) {
-        ItemStack view = views[slot];
-        if (view == null) {
-            view = ItemStack.in(this, slot);
-            views[slot] = view;
+    /** By their native numbers: hotbar, pack, worn. */
+    private final class Slots extends StackSlots {
+
+        Slots(MemorySegment slots) {
+            super(slots, ItemsAbi.SBG_SLOTS);
         }
-        return view;
-    }
 
-    Item itemIn(int slot) {
-        return ItemStack.byId(sbg_slot.get_item(slots, sbg_slot.BYTES * slot));
-    }
-
-    int countIn(int slot) {
-        return sbg_slot.get_count(slots, sbg_slot.BYTES * slot);
-    }
-
-    String stateIn(int slot) {
-        try (Scratch s = Scratch.open()) {
-            return s.text((out, cap) -> ItemsAbi.sbg_inventory_state(inventory, slot, out, cap));
+        @Override
+        protected String readState(int slot) {
+            try (Scratch s = Scratch.open()) {
+                return s.text((out, cap) -> ItemsAbi.sbg_inventory_state(inventory, slot, out, cap));
+            }
         }
-    }
 
-    void write(int slot, Item item, int count, String state) {
-        try (Scratch s = Scratch.open()) {
-            MemorySegment stack = s.bytes(sbg_stack.BYTES);
-            sbg_stack.set_item(stack, item.getId());
-            sbg_stack.set_count(stack, count);
-            sbg_stack.set_state(stack, s.of(state));
+        @Override
+        protected void write(int slot, MemorySegment stack) {
             GameLibrary.check(ItemsAbi.sbg_inventory_set(inventory, slot, stack));
         }
     }
 
-    /** Its view has left the slot. */
-    void forget(int slot) {
-        views[slot] = null;
-    }
-
-    /** The views of these slots (bit = slot) keep what they show: another stack is about to come in. */
-    private void release(long replaced) {
-        for (int i = 0; i < views.length; i++) {
-            if ((replaced >> i & 1) != 0 && views[i] != null) views[i].leave();
-        }
-    }
-
-    /** Puts a stack into a slot; from then on {@code stack} is that slot. */
-    private void put(int slot, ItemStack stack) {
-        if (stack != null && stack == views[slot] && !stack.isEmpty()) return;
-        release(1L << slot);
-        if (stack == null || stack.isEmpty()) {
-            write(slot, BlockType.AIR, 0, null);
-            return;
-        }
-        stack.leave(); // of another slot, which keeps its own
-        write(slot, stack.getItem(), stack.getCount(), stack.getState());
-        stack.moveTo(this, slot);
-        views[slot] = stack;
+    private ItemStack slot(int slot) {
+        return slots.get(slot);
     }
 
     @FunctionalInterface
@@ -142,7 +101,7 @@ public class Inventory {
         try (Scratch s = Scratch.open()) {
             MemorySegment change = s.bytes(sbg_slot_change.BYTES);
             GameLibrary.check(call.run(0, change));
-            release(sbg_slot_change.get_replaced(change));
+            slots.release(sbg_slot_change.get_replaced(change));
             return GameLibrary.check(call.run(1, change));
         }
     }
@@ -253,14 +212,7 @@ public class Inventory {
             MemorySegment change = s.bytes(sbg_slot_change.BYTES);
             boolean all = GameLibrary.check(ItemsAbi.sbg_inventory_remove(inventory, blockTypeId, count, change)) != 0;
             int from = sbg_slot_change.get_from(change), to = sbg_slot_change.get_to(change);
-            if (from >= 0) {
-                // The emptied slot in hand got the next stack of the same: its view goes with it, and who has the old one has an empty stack.
-                ItemStack moved = views[from], emptied = views[to];
-                views[from] = null;
-                views[to] = moved;
-                if (moved != null) moved.moveTo(this, to);
-                if (emptied != null) emptied.leaveEmpty();
-            }
+            if (from >= 0) slots.moved(from, to); // the emptied slot in hand got the next stack of the same
             return all;
         }
     }
@@ -376,7 +328,7 @@ public class Inventory {
      */
     public void setHotbarSlot(int index, ItemStack stack) {
         if (index >= 0 && index < HOTBAR_SIZE) {
-            put(index, stack);
+            slots.set(index, stack);
         }
     }
 
@@ -388,7 +340,7 @@ public class Inventory {
      */
     public void setMainInventorySlot(int index, ItemStack stack) {
         if (index >= 0 && index < MAIN_INVENTORY_SIZE) {
-            put(HOTBAR_SIZE + index, stack);
+            slots.set(HOTBAR_SIZE + index, stack);
         }
     }
 
@@ -399,7 +351,7 @@ public class Inventory {
     }
 
     public void setEquipment(EquipmentSlot slot, ItemStack stack) {
-        put(ItemsAbi.SBG_FIRST_WORN + slot.ordinal(), stack);
+        slots.set(ItemsAbi.SBG_FIRST_WORN + slot.ordinal(), stack);
     }
 
     /** Copies of every worn stack, by {@link EquipmentSlot} ordinal; null where nothing is worn. */
@@ -526,7 +478,7 @@ public class Inventory {
 
     /** Every slot of the region has another stack then. Returns the hotbar slot to select. */
     private int sort(int first, int count) {
-        release((1L << count) - 1 << first);
+        slots.release((1L << count) - 1 << first);
         return GameLibrary.check(ItemsAbi.sbg_inventory_sort(inventory, first == 0 ? 0 : 1));
     }
 

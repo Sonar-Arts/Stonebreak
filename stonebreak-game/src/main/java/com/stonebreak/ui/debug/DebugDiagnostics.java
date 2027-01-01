@@ -82,9 +82,7 @@ public final class DebugDiagnostics {
                     case com.stonebreak.world.chunk.ChunkWaterLayer.FALLING -> "Falling";
                     default -> "Flowing " + value;
                 };
-                String queued = (world.getWaterSim() != null)
-                        ? String.format(" (%d queued)", world.getWaterSim().getQueuedUpdateCount())
-                        : "";
+                String queued = String.format(" (%d queued)", world.waiting(com.stonebreak.abi.WorldAbi.SBG_SYSTEM_WATER));
                 return String.format("Water %s%s ~ (%d,%d,%d)", type, queued, bx, by, bz);
             }
             if (bt != null && bt != BlockType.AIR) break;

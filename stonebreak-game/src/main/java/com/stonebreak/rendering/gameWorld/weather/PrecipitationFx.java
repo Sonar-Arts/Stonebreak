@@ -9,7 +9,6 @@ import com.stonebreak.fx.FxRuntime;
 import com.stonebreak.rendering.gameWorld.particles.ParticlePass;
 import com.stonebreak.world.World;
 import com.stonebreak.world.weather.ClientWeather;
-import com.stonebreak.world.weather.CloudColumn;
 import com.stonebreak.world.weather.WeatherSurface;
 import org.joml.Vector3f;
 
@@ -22,7 +21,7 @@ import org.joml.Vector3f;
  * cloud's base) and where it snows (snowy ground). The far ring stays lanes: rain hanging under clouds 200 blocks
  * away is not particle work.
  *
- * <p>Where it rains comes from the CPU cloud field ({@link ClientWeather#columnAt}, the mirror of the field the
+ * <p>Where it rains comes from the CPU cloud field ({@link ClientWeather#precipitation}, the mirror of the field the
  * clouds and the lanes are drawn from), sampled on a coarse grid a few times a second. Ground heights come from
  * loaded cubes, or the surface tracker's estimate where the top is not loaded ({@link
  * WeatherSurface#estimatedGroundY}: no rain in a cave under LOD-only ground), as for the lanes, and also feed the GPU
@@ -85,6 +84,7 @@ public final class PrecipitationFx {
 
     private final float[] cloudRain = new float[CLOUD_SIZE * CLOUD_SIZE];
     private final float[] cloudBase = new float[CLOUD_SIZE * CLOUD_SIZE];
+    private final int[] cloudBaseY = new int[CLOUD_SIZE * CLOUD_SIZE];
     private int cloudX0 = Integer.MIN_VALUE, cloudZ0;
     private float cloudAge = Float.POSITIVE_INFINITY;
 
@@ -174,14 +174,8 @@ public final class PrecipitationFx {
         cloudX0 = x0;
         cloudZ0 = z0;
         cloudAge = 0f;
-        for (int j = 0; j < CLOUD_SIZE; j++) {
-            for (int i = 0; i < CLOUD_SIZE; i++) {
-                CloudColumn col = weather.columnAt(x0 + i * CLOUD_STEP, z0 + j * CLOUD_STEP);
-                float p = col.precipitation();
-                cloudRain[j * CLOUD_SIZE + i] = p;
-                cloudBase[j * CLOUD_SIZE + i] = p > 0f ? col.baseY() : NO_CLOUD;
-            }
-        }
+        weather.precipitation(x0, z0, CLOUD_STEP, CLOUD_SIZE, cloudRain, cloudBaseY);
+        for (int k = 0; k < cloudRain.length; k++) cloudBase[k] = cloudRain[k] > 0f ? cloudBaseY[k] : NO_CLOUD;
     }
 
     private void refreshGround(World world, Vector3f cam, float dt) {

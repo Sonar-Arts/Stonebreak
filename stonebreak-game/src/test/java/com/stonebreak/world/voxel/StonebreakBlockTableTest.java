@@ -7,7 +7,6 @@ import com.stonebreak.blocks.BlockType;
 import com.stonebreak.world.lighting.BlockOpacity;
 import org.junit.jupiter.api.Test;
 
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -100,8 +99,7 @@ class StonebreakBlockTableTest {
         assumeTrue(BlockType.LEAVES.isTransparent(), "leaf transparency off: leaves are opaque cubes");
         int same = cutoutFacesOfRow(BlockType.LEAVES, BlockType.LEAVES);
         assertEquals(10, same, "control: one leaf type hides the shared plane");
-        List<Integer> ids = StonebreakBlockTable.leafIds();
-        assertTrue(ids.size() >= 5, "every leaf type is covered");
+        assertTrue(java.util.Arrays.stream(BlockType.values()).filter(BlockType::isLeaves).count() >= 5, "every leaf type is covered");
         for (BlockType a : BlockType.values()) {
             for (BlockType b : BlockType.values()) {
                 if (a != b && a.isLeaves() && b.isLeaves()) {

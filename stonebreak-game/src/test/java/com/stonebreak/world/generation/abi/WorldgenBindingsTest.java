@@ -1,7 +1,6 @@
 package com.stonebreak.world.generation.abi;
 
 import com.openmason.engine.cenda.NativeLibraryLocator;
-import com.stonebreak.world.generation.NativeCubeGenerator;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -48,13 +47,6 @@ class WorldgenBindingsTest {
         Path check = temp.resolve("layouts.c");
         bindgen("--check", check.toString());
         assertEquals("", run("cc", "-std=c11", "-fsyntax-only", "-I" + GAME.resolve("native/include"), check.toString()));
-    }
-
-    /** {@link NativeCubeGenerator.Block} sends its ids by ordinal. */
-    @Test
-    void everyBlockRoleHasItsJavaConstant() {
-        assertEquals(WorldgenAbi.SBW_BLOCK_COUNT, NativeCubeGenerator.Block.values().length);
-        assertEquals(WorldgenAbi.SBW_KELP, NativeCubeGenerator.Block.KELP.ordinal());
     }
 
     private static String bindgen(String... arguments) throws Exception {

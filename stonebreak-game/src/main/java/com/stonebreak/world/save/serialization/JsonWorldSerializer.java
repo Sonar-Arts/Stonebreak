@@ -1,111 +1,133 @@
 package com.stonebreak.world.save.serialization;
 
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.SavesAbi;
+import com.stonebreak.abi.SavesAbi.sbg_saved_world;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.abi.WeatherAbi.sbg_weather_zone;
+import com.stonebreak.world.generation.ClimateLayout;
 import com.stonebreak.world.generation.HeightCurveVersion;
-import com.stonebreak.world.generation.WorldFeatureVersion;
+import com.stonebreak.world.generation.NativeCubeGenerator.TerrainScalePreset;
+import com.stonebreak.world.generation.StandardShapeVersion;
 import com.stonebreak.world.generation.TerrainGeneratorType;
+import com.stonebreak.world.generation.TerrainModelRef;
+import com.stonebreak.world.generation.WorldFeatureVersion;
 import com.stonebreak.world.save.model.WorldData;
-import com.stonebreak.world.save.util.JsonParsingUtil;
+import com.stonebreak.world.weather.WeatherMode;
 import com.stonebreak.world.weather.WeatherZone;
-import com.stonebreak.world.save.WorldFormat;
 import org.joml.Vector3d;
-import java.nio.charset.StandardCharsets;
-import java.time.format.DateTimeFormatter;
+
+import java.lang.foreign.MemorySegment;
+import java.util.ArrayList;
+import java.util.List;
+
+import static com.stonebreak.world.save.serialization.SavedMemory.text;
+import static com.stonebreak.world.save.serialization.SavedMemory.time;
 
 /**
- * JSON serializer for WorldData.
- * All serialization logic centralized here - follows Single Responsibility.
+ * {@code world.json} and {@code metadata.json} as {@link WorldData}. What is in them and how it is read is libstonebreak's ({@code stonebreak/saves.h});
+ * this only moves the values.
  */
 public class JsonWorldSerializer {
-    private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
 
     public byte[] serialize(WorldData world) {
-        StringBuilder json = new StringBuilder();
-        json.append("{\n");
-        json.append("  \"seed\": ").append(world.getSeed()).append(",\n");
-        json.append("  \"worldName\": \"").append(JsonParsingUtil.escapeJson(world.getWorldName())).append("\",\n");
-
-        Vector3d spawn = world.getSpawnPosition();
-        json.append("  \"spawnPosition\": {\n");
-        json.append("    \"x\": ").append(spawn.x).append(",\n");
-        json.append("    \"y\": ").append(spawn.y).append(",\n");
-        json.append("    \"z\": ").append(spawn.z).append("\n");
-        json.append("  },\n");
-        json.append("  \"hasExplicitSpawn\": ").append(world.hasExplicitSpawn()).append(",\n");
-
-        json.append("  \"creationTime\": \"").append(world.getCreatedTime().format(FORMATTER)).append("\",\n");
-        json.append("  \"lastPlayed\": \"").append(world.getLastPlayed().format(FORMATTER)).append("\",\n");
-        json.append("  \"totalPlayTimeMillis\": ").append(world.getTotalPlayTimeMillis()).append(",\n");
-        json.append("  \"worldTimeTicks\": ").append(world.getWorldTimeTicks()).append(",\n");
-        json.append("  \"cheatsEnabled\": ").append(world.isCheatsEnabled()).append(",\n");
-        json.append("  \"pvpEnabled\": ").append(world.isPvpEnabled()).append(",\n");
-        json.append("  \"weatherSeconds\": ").append(world.getWeatherSeconds()).append(",\n");
-        json.append("  \"weatherMode\": \"").append(world.getWeatherMode().name()).append("\",\n");
-        json.append("  \"weatherZones\": \"").append(WeatherZone.formatAll(world.getWeatherZones())).append("\",\n");
-        json.append("  \"formatVersion\": ").append(world.getFormatVersion()).append(",\n");
-        json.append("  \"generatorType\": \"").append(world.getGeneratorType().name()).append("\",\n");
-        json.append("  \"terrainScale\": \"").append(world.getTerrainScale().name()).append("\",\n");
-        json.append("  \"climateLayout\": \"").append(world.getClimateLayout().name()).append("\",\n");
-        json.append("  \"heightCurve\": ").append(world.getHeightCurve().number()).append(",\n");
-        json.append("  \"worldFeatures\": ").append(world.getWorldFeatures().number()).append(",\n");
-        json.append("  \"standardShape\": ").append(world.getStandardShape().number()).append(",\n");
-        json.append("  \"terrainModel\": \"").append(JsonParsingUtil.escapeJson(world.getTerrainModel().path())).append("\",\n");
-        json.append("  \"terrainModelId\": \"").append(JsonParsingUtil.escapeJson(world.getTerrainModel().contentId())).append("\",\n");
-        json.append("  \"minY\": ").append(world.getMinY()).append(",\n");
-        json.append("  \"maxY\": ").append(world.getMaxY()).append(",\n");
-        json.append("  \"cubeEdge\": ").append(world.getCubeEdge()).append("\n");
-        json.append("}");
-
-        return json.toString().getBytes(StandardCharsets.UTF_8);
+        try (Scratch s = Scratch.open()) {
+            MemorySegment record = record(s, world);
+            return SavedMemory.result(s, (out, cap) -> SavesAbi.sbg_saved_world_text(record, out, cap));
+        }
     }
 
+    /** @throws RuntimeException when it is no world's record */
     public WorldData deserialize(byte[] data) {
-        String json = new String(data, StandardCharsets.UTF_8);
-
-        try {
-            return WorldData.builder()
-                .seed(JsonParsingUtil.extractLong(json, "seed"))
-                .worldName(JsonParsingUtil.extractString(json, "worldName"))
-                .spawnPosition(JsonParsingUtil.extractVector3d(json, "spawnPosition"))
-                .hasExplicitSpawn(JsonParsingUtil.extractBoolean(json, "hasExplicitSpawn", false))
-                .createdTime(JsonParsingUtil.extractDateTime(json, "creationTime"))
-                .lastPlayed(JsonParsingUtil.extractDateTime(json, "lastPlayed"))
-                .totalPlayTimeMillis(JsonParsingUtil.extractLong(json, "totalPlayTimeMillis"))
-                .worldTimeTicks(JsonParsingUtil.extractLong(json, "worldTimeTicks", 6000L)) // Default to NOON if not present
-                .cheatsEnabled(JsonParsingUtil.extractBoolean(json, "cheatsEnabled", false))
-                .pvpEnabled(JsonParsingUtil.extractBoolean(json, "pvpEnabled", false))
-                .weatherSeconds(JsonParsingUtil.extractLong(json, "weatherSeconds", 0L))
-                .weatherMode(WorldData.parseWeatherMode(
-                    JsonParsingUtil.extractStringOptional(json, "weatherMode")))
-                .weatherZones(WeatherZone.parseAll(JsonParsingUtil.extractStringOptional(json, "weatherZones")))
-                // A record without a version predates versioning: the column format.
-                .formatVersion(JsonParsingUtil.extractInt(json, "formatVersion", WorldFormat.LEGACY_COLUMN_VERSION))
-                .generatorType(TerrainGeneratorType.parse(
-                    JsonParsingUtil.extractStringOptional(json, "generatorType"), WorldData.LEGACY_GENERATOR))
-                .terrainScale(WorldData.parseTerrainScale(JsonParsingUtil.extractStringOptional(json, "terrainScale")))
-                .climateLayout(WorldData.parseClimateLayout(JsonParsingUtil.extractStringOptional(json, "climateLayout")))
-                // Missing = a world saved before curve versions: it keeps the curve it was generated with.
-                .heightCurve(HeightCurveVersion.parse(
-                    Long.toString(JsonParsingUtil.extractLong(json, "heightCurve", HeightCurveVersion.LEGACY.number())),
-                    HeightCurveVersion.LEGACY))
-                // Missing = a world saved before world feature versions: no boulders next to its old terrain.
-                .worldFeatures(WorldFeatureVersion.of(
-                    JsonParsingUtil.extractLong(json, "worldFeatures", WorldFeatureVersion.LEGACY.number()),
-                    WorldFeatureVersion.LEGACY))
-                .standardShape(com.stonebreak.world.generation.StandardShapeVersion.of(
-                    JsonParsingUtil.extractLong(json, "standardShape",
-                        com.stonebreak.world.generation.StandardShapeVersion.LEGACY.number()),
-                    com.stonebreak.world.generation.StandardShapeVersion.LEGACY))
-                // Missing = a world saved before terrain models were recorded: made by v4 (TerrainModelRef.LEGACY, retired).
-                .terrainModel(com.stonebreak.world.generation.TerrainModelRef.parse(
-                    JsonParsingUtil.extractStringOptional(json, "terrainModel"),
-                    JsonParsingUtil.extractStringOptional(json, "terrainModelId")))
-                // Missing bounds = the old 0..256 column world (WorldFormat then reports it incompatible).
-                .bounds(JsonParsingUtil.extractLong(json, "minY", WorldFormat.LEGACY_MIN_Y),
-                    JsonParsingUtil.extractLong(json, "maxY", WorldFormat.LEGACY_MAX_Y),
-                    JsonParsingUtil.extractInt(json, "cubeEdge", WorldFormat.LEGACY_EDGE))
-                .build();
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to deserialize WorldData: " + e.getMessage(), e);
+        try (Scratch s = Scratch.open()) {
+            MemorySegment bytes = SavedMemory.bytes(s, data);
+            WorldData world = SavedMemory.read(() -> SavesAbi.sbg_saved_world_read(bytes, data.length), sbg_saved_world.BYTES, JsonWorldSerializer::of,
+                SavesAbi::sbg_saved_world_drop);
+            if (world == null) throw new RuntimeException(GameLibrary.error());
+            return world;
         }
+    }
+
+    /** A {@code sbg_saved_world}. */
+    public static MemorySegment record(Scratch s, WorldData w) {
+        MemorySegment to = SavedMemory.struct(s, sbg_saved_world.BYTES);
+        sbg_saved_world.set_seed(to, w.getSeed());
+        text(s, sbg_saved_world.slice_name(to, 0), w.getWorldName());
+        Vector3d spawn = w.getSpawnPosition();
+        sbg_saved_world.set_spawn(to, 0, spawn.x);
+        sbg_saved_world.set_spawn(to, 1, spawn.y);
+        sbg_saved_world.set_spawn(to, 2, spawn.z);
+        sbg_saved_world.set_explicit_spawn(to, w.hasExplicitSpawn() ? 1 : 0);
+        sbg_saved_world.set_cheats(to, w.isCheatsEnabled() ? 1 : 0);
+        sbg_saved_world.set_pvp(to, w.isPvpEnabled() ? 1 : 0);
+        sbg_saved_world.set_format(to, w.getFormatVersion());
+        time(sbg_saved_world.slice_created(to, 0), w.getCreatedTime());
+        time(sbg_saved_world.slice_last_played(to, 0), w.getLastPlayed());
+        sbg_saved_world.set_played_ms(to, w.getTotalPlayTimeMillis());
+        sbg_saved_world.set_ticks(to, w.getWorldTimeTicks());
+        sbg_saved_world.set_weather_seconds(to, w.getWeatherSeconds());
+        List<WeatherZone> zones = w.getWeatherZones();
+        MemorySegment row = SavedMemory.struct(s, sbg_weather_zone.BYTES * zones.size());
+        for (int i = 0; i < zones.size(); i++) {
+            WeatherZone zone = zones.get(i);
+            long at = sbg_weather_zone.BYTES * i;
+            sbg_weather_zone.set_x(row, at, zone.x());
+            sbg_weather_zone.set_z(row, at, zone.z());
+            sbg_weather_zone.set_radius(row, at, zone.radius());
+            sbg_weather_zone.set_mode(row, at, zone.mode().ordinal());
+        }
+        sbg_saved_world.set_zones(to, row);
+        sbg_saved_world.set_zone_count(to, zones.size());
+        sbg_saved_world.set_weather(to, w.getWeatherMode().ordinal());
+        sbg_saved_world.set_generator(to, w.getGeneratorType().ordinal());
+        sbg_saved_world.set_terrain_scale(to, w.getTerrainScale().ordinal());
+        sbg_saved_world.set_climate(to, w.getClimateLayout().ordinal());
+        sbg_saved_world.set_height_curve(to, w.getHeightCurve().number());
+        sbg_saved_world.set_features(to, w.getWorldFeatures().number());
+        sbg_saved_world.set_standard_shape(to, w.getStandardShape().number());
+        text(s, sbg_saved_world.slice_model(to, 0), w.getTerrainModel().path());
+        text(s, sbg_saved_world.slice_model_id(to, 0), w.getTerrainModel().contentId());
+        sbg_saved_world.set_min_y(to, w.getMinY());
+        sbg_saved_world.set_max_y(to, w.getMaxY());
+        sbg_saved_world.set_cube_edge(to, w.getCubeEdge());
+        text(s, sbg_saved_world.slice_blobs(to, 0), w.getScriptData());
+        return to;
+    }
+
+    /** Of a {@code sbg_saved_world}. */
+    public static WorldData of(MemorySegment w) {
+        int count = sbg_saved_world.get_zone_count(w);
+        MemorySegment row = SavedMemory.row(sbg_saved_world.get_zones(w), count, sbg_weather_zone.BYTES);
+        List<WeatherZone> zones = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) {
+            long at = sbg_weather_zone.BYTES * i;
+            zones.add(new WeatherZone(sbg_weather_zone.get_x(row, at), sbg_weather_zone.get_z(row, at), sbg_weather_zone.get_radius(row, at),
+                WeatherMode.values()[sbg_weather_zone.get_mode(row, at)]));
+        }
+        return WorldData.builder()
+            .seed(sbg_saved_world.get_seed(w))
+            .worldName(text(sbg_saved_world.slice_name(w, 0)))
+            .spawnPosition(new Vector3d(sbg_saved_world.get_spawn(w, 0), sbg_saved_world.get_spawn(w, 1), sbg_saved_world.get_spawn(w, 2)))
+            .hasExplicitSpawn(sbg_saved_world.get_explicit_spawn(w) != 0)
+            .createdTime(time(sbg_saved_world.slice_created(w, 0)))
+            .lastPlayed(time(sbg_saved_world.slice_last_played(w, 0)))
+            .totalPlayTimeMillis(sbg_saved_world.get_played_ms(w))
+            .worldTimeTicks(sbg_saved_world.get_ticks(w))
+            .cheatsEnabled(sbg_saved_world.get_cheats(w) != 0)
+            .pvpEnabled(sbg_saved_world.get_pvp(w) != 0)
+            .weatherSeconds(sbg_saved_world.get_weather_seconds(w))
+            .weatherMode(WeatherMode.values()[sbg_saved_world.get_weather(w)])
+            .weatherZones(zones)
+            .formatVersion(sbg_saved_world.get_format(w))
+            .generatorType(TerrainGeneratorType.values()[sbg_saved_world.get_generator(w)])
+            .terrainScale(TerrainScalePreset.values()[sbg_saved_world.get_terrain_scale(w)])
+            .climateLayout(ClimateLayout.values()[sbg_saved_world.get_climate(w)])
+            .heightCurve(HeightCurveVersion.of(sbg_saved_world.get_height_curve(w)))
+            .worldFeatures(WorldFeatureVersion.of(sbg_saved_world.get_features(w)))
+            .standardShape(StandardShapeVersion.of(sbg_saved_world.get_standard_shape(w)))
+            .terrainModel(new TerrainModelRef(text(sbg_saved_world.slice_model(w, 0)), text(sbg_saved_world.slice_model_id(w, 0))))
+            .bounds(sbg_saved_world.get_min_y(w), sbg_saved_world.get_max_y(w), sbg_saved_world.get_cube_edge(w))
+            .scriptData(text(sbg_saved_world.slice_blobs(w, 0)))
+            .build();
     }
 }

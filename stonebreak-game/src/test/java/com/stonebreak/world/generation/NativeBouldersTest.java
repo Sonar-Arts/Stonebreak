@@ -33,26 +33,19 @@ class NativeBouldersTest {
         return true;
     }
 
-    private static NativeCubeGenerator generator(boolean boulders) {
-        NativeCubeGenerator.Config c = new NativeCubeGenerator.Config();
-        c.seed = 4242L;
-        c.kind = NativeCubeGenerator.Kind.PROFILE;
-        c.profiles = NativeBouldersTest::tundra;
-        c.blockIds = NativeCubeGenerator.blockIds(n -> NativeCubeGenerator.Block.valueOf(n).ordinal());
-        if (boulders) {
-            c.flags |= NativeCubeGenerator.FLAG_BOULDERS;
-            c.rockBank = WorldFeatureVersion.CURRENT.rockBank();
-        }
-        return NativeCubeGenerator.create(c);
+    private static NativeTerrain terrain(boolean boulders) {
+        // The first set of features is the one before it with boulders.
+        return NativeTerrain.over(4242L, NativeCubeGenerator.TerrainScalePreset.ONE_TO_FOUR, boulders ? WorldFeatureVersion.V1 : WorldFeatureVersion.V0,
+            lod -> NativeBouldersTest::tundra);
     }
 
-    private static long[] tops(NativeCubeGenerator g) {
+    private static long[] tops(NativeTerrain terrain) {
         long[] all = new long[6 * 6 * 1024];
         long[] sky = new long[1024], top = new long[1024];
         int k = 0;
         for (int cx = -3; cx < 3; cx++) {
             for (int cz = -3; cz < 3; cz++) {
-                assertTrue(g.columnSurface(cx, cz, sky, top));
+                assertTrue(terrain.nativeGenerator().columnSurface(cx, cz, sky, top));
                 System.arraycopy(top, 0, all, k, 1024);
                 k += 1024;
             }
@@ -65,13 +58,13 @@ class NativeBouldersTest {
     void bouldersRaiseTheSurfaceDeterministically() {
         assumeTrue(NativeCubeGenerator.isAvailable(), NativeCubeGenerator.unavailableReason());
         long[] plain, rocky, again;
-        try (NativeCubeGenerator off = generator(false)) {
+        try (NativeTerrain off = terrain(false)) {
             plain = tops(off);
         }
-        try (NativeCubeGenerator on = generator(true)) {
+        try (NativeTerrain on = terrain(true)) {
             rocky = tops(on);
         }
-        try (NativeCubeGenerator on = generator(true)) {
+        try (NativeTerrain on = terrain(true)) {
             again = tops(on);
         }
         assertArrayEquals(rocky, again, "boulders are a pure function of the seed and the profiles");

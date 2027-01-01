@@ -55,7 +55,7 @@ class ChestDocumentTest {
         controller.setInputManager(input);
         controller.setChestAt(p -> true);
         ChestState chest = new ChestState(new BlockPos(0, 64, 0));
-        chest.getSlots()[0] = new ItemStack(ItemType.COOKED_BEEF, 7);
+        chest.getSlots().set(0, new ItemStack(ItemType.COOKED_BEEF, 7));
         controller.bind(chest);
         GameUiHost host = new GameUiHost(services(input, inv), MultiplayerSession.Mode.SINGLEPLAYER);
 
@@ -76,7 +76,7 @@ class ChestDocumentTest {
             String site = "test";
             press(host, scope, site, "chest:0");
             assertTrue(input.getDragState().isDragging(), "picked up from the chest");
-            assertTrue(chest.getSlots()[0].isEmpty());
+            assertTrue(chest.getSlots().get(0).isEmpty());
 
             press(host, scope, site, "main:0");
             assertSame(ItemType.COOKED_BEEF, inv.getMainInventorySlot(0).getItem());

@@ -27,6 +27,7 @@ public final class WorldRandom {
     private final long seed;
     private final Map<String, Random> streams = new ConcurrentHashMap<>();
     private final AtomicLong entities = new AtomicLong();
+    private volatile Runnable alsoRestart = () -> { };
 
     public WorldRandom(long seed) {
         this.seed = seed;
@@ -52,6 +53,12 @@ public final class WorldRandom {
     public void restart() {
         streams.forEach((name, stream) -> stream.setSeed(streamSeed(name)));
         entities.set(0);
+        alsoRestart.run();
+    }
+
+    /** What begins again with this: the streams of the native world. */
+    void alsoRestart(Runnable other) {
+        alsoRestart = other;
     }
 
     /** The stream called {@code name}: the same one at every call. */

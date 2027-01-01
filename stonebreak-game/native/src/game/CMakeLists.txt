@@ -1,4 +1,4 @@
-# libstonebreak: the game in C++ (#477), sbg_*. Headers: include/stonebreak/{game,content,blocks,items,options}.h.
+# libstonebreak: the game in C++ (#477), sbg_*. Headers: include/stonebreak/{game,content,blocks,items,options,world,containers,saves,weather,generation,terrain_model}.h.
 #
 # It does not link the engine: its host hands over the address of an engine function (engine.cpp says why and how). The engine's headers and
 # the C++ helpers over them (mason/host) come from the Cenda SDK like everything else here.
@@ -10,9 +10,14 @@ add_custom_command(OUTPUT "${_sbg_sbo_format}"
         COMMAND ${CMAKE_COMMAND} -DIN=${_sbg_formats}/sbo/sbo.json -DOUT=${_sbg_sbo_format} -P "${CMAKE_CURRENT_SOURCE_DIR}/../terrain/cmake/EmbedText.cmake"
         DEPENDS "${_sbg_formats}/sbo/sbo.json" "${CMAKE_CURRENT_SOURCE_DIR}/../terrain/cmake/EmbedText.cmake" VERBATIM)
 
+# The parts of the world (#480), a folder each.
+file(GLOB _sbg_world CONFIGURE_DEPENDS
+        world/*.cpp containers/*.cpp saves/*.cpp weather/*.cpp generation/*.cpp terrain_model/*.cpp)
+
 add_library(stonebreak_game_obj OBJECT
-        block_state.cpp blocks_abi.cpp content.cpp content_abi.cpp dice.cpp drops.cpp engine.cpp game_abi.cpp gameplay.cpp halves.cpp java.cpp
+        block_state.cpp blocks_abi.cpp content.cpp content_abi.cpp dice.cpp drops.cpp engine.cpp game_abi.cpp gameplay.cpp halves.cpp image.cpp java.cpp java_math.cpp
         inventory.cpp items.cpp items_abi.cpp json.cpp options.cpp options_abi.cpp sbo.cpp shapes.cpp world_rules.cpp
+        ${_sbg_world}
         "${_sbg_sbo_format}")
 target_include_directories(stonebreak_game_obj
         PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../../include ${CMAKE_CURRENT_SOURCE_DIR}/..

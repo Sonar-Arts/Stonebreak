@@ -9,8 +9,7 @@ import com.stonebreak.world.weather.CloudField;
 import com.stonebreak.world.weather.TerrainRelief;
 import com.stonebreak.world.weather.WeatherMap;
 
-import java.nio.FloatBuffer;
-import java.nio.IntBuffer;
+import java.lang.foreign.MemorySegment;
 import java.util.stream.IntStream;
 
 /**
@@ -44,7 +43,7 @@ final class CloudMaps {
     /** Terrain tiles a frame, so a burst of finished ones never stalls one frame. */
     private static final int TILES_PER_FRAME = 4;
 
-    /** {@link CloudField#raw} and {@link CloudField#rawLife}. */
+    /** {@link CloudField#rows}. */
     private final StreamedMap clouds = StreamedMap.window(CLOUD_CELLS, Format.RGBA8, Format.RGBA8);
     /** Coverage, wetness and inversion bias, and instability. */
     private final StreamedMap weather = StreamedMap.still(WeatherMap.SIZE, WeatherMap.SIZE, true, Format.RGBA16F);
@@ -76,19 +75,13 @@ final class CloudMaps {
         int x = centerX - CLOUD_CELLS / 2;
         int z = centerZ - CLOUD_CELLS / 2;
         StreamedMap.Fill raw = strip -> {
-            IntBuffer channels = strip.ints(0);
-            IntBuffer life = strip.ints(1);
+            MemorySegment channels = MemorySegment.ofBuffer(strip.bytes(0)), life = MemorySegment.ofBuffer(strip.bytes(1));
             int width = strip.width();
+            long row = 4L * width;
             // The strips of a moving camera are small; a new world is a million cells.
             IntStream rows = IntStream.range(0, strip.height());
-            (width * strip.height() >= PARALLEL_CELLS ? rows.parallel() : rows).forEach(j -> {
-                for (int i = 0; i < width; i++) {
-                    int cellX = (int) strip.x() + i;
-                    int cellZ = (int) strip.z() + j;
-                    channels.put(j * width + i, current.raw(cellX, cellZ));
-                    life.put(j * width + i, current.rawLife(cellX, cellZ));
-                }
-            });
+            (width * strip.height() >= PARALLEL_CELLS ? rows.parallel() : rows).forEach(j -> current.rows((int) strip.x(), (int) strip.z() + j, width, 1,
+                    channels.asSlice(j * row, row), life.asSlice(j * row, row)));
         };
         if (current == field) {
             clouds.move(x, z, raw);
@@ -100,14 +93,7 @@ final class CloudMaps {
 
     private void updateWeather(WeatherMap map) {
         if (map == shownWeather && map.version() == shownWeatherVersion) return;
-        weather.refill(all -> {
-            FloatBuffer out = all.floats(0);
-            float[] coverage = map.coverage(), wetness = map.wetness(), inversion = map.inversion(),
-                    instability = map.instability();
-            for (int i = 0; i < coverage.length; i++) {
-                out.put(coverage[i]).put(wetness[i]).put(inversion[i]).put(instability[i]);
-            }
-        });
+        weather.refill(all -> map.texels(MemorySegment.ofBuffer(all.bytes(0))));
         shownWeather = map;
         shownWeatherVersion = map.version();
     }
@@ -120,20 +106,15 @@ final class CloudMaps {
         if (current == null) return;
         terrain.updateTiles(Math.floorDiv((long) Math.floor(worldX), TerrainRelief.TILE_BLOCKS),
                 Math.floorDiv((long) Math.floor(worldZ), TerrainRelief.TILE_BLOCKS),
-                TerrainRelief.RADIUS_TILES, TILES_PER_FRAME, (x, z) -> {
-                    TerrainRelief.Tile tile = current.tile((int) x, (int) z);
-                    return tile == null ? null : place -> write(tile, place.floats(0), place.floats(1));
-                });
+                TerrainRelief.RADIUS_TILES, TILES_PER_FRAME,
+                (x, z) -> current.has((int) x, (int) z) ? place -> write(current, (int) x, (int) z, place) : null);
     }
 
-    private static void write(TerrainRelief.Tile tile, FloatBuffer height, FloatBuffer flow) {
-        int n = TerrainRelief.TILE_CELLS;
-        for (int j = 0; j < n; j++) {
-            for (int i = 0; i < n; i++) {
-                height.put(tile.at(TerrainRelief.HEIGHT, i, j));
-                flow.put(tile.at(TerrainRelief.PILEUP, i, j)).put(tile.at(TerrainRelief.SHIFT_X, i, j))
-                        .put(tile.at(TerrainRelief.SHIFT_Z, i, j)).put(tile.at(TerrainRelief.STEER, i, j));
-            }
+    private static void write(TerrainRelief relief, int tx, int tz, StreamedMap.Cells place) {
+        MemorySegment height = MemorySegment.ofBuffer(place.bytes(0)), flow = MemorySegment.ofBuffer(place.bytes(1));
+        if (!relief.writeTile(tx, tz, height, flow)) { // gone since it was asked for
+            height.fill((byte) 0);
+            flow.fill((byte) 0);
         }
     }
 

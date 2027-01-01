@@ -5,6 +5,7 @@ import com.stonebreak.abi.BlocksAbi;
 import com.stonebreak.abi.BlocksAbi.sbg_cells;
 import com.stonebreak.abi.GameAbi;
 import com.stonebreak.abi.Scratch;
+import com.stonebreak.abi.WorldAbi;
 import com.stonebreak.world.World;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,8 +15,8 @@ import java.lang.foreign.MemorySegment;
 import java.util.function.Function;
 
 /**
- * The cells a rule of libstonebreak's asks about ({@code sbg_cells}), while the world is still Java's (#480). They are lent for one call, on the
- * calling thread.
+ * The cells a rule of libstonebreak's asks about ({@code sbg_cells}). A world's are in C++ already, and the rule reads them there; other cells
+ * (tests, a stub of a world) are lent for one call, on the calling thread.
  */
 public interface WorldCells {
 
@@ -27,6 +28,11 @@ public interface WorldCells {
 
     default float snowHeight(long x, long y, long z) {
         return 0f;
+    }
+
+    /** The level of the water, 0 to 8 (falling), or -1 for none. */
+    default int water(long x, long y, long z) {
+        return -1;
     }
 
     default void set(long x, long y, long z, BlockType block, String payload) {
@@ -48,6 +54,20 @@ public interface WorldCells {
             @Override
             public float snowHeight(long x, long y, long z) {
                 return world.getSnowHeight(x, y, z);
+            }
+
+            @Override
+            public int water(long x, long y, long z) {
+                return world.getWaterLevelAt(x, y, z);
+            }
+
+            @Override
+            public <T> T lend(Function<MemorySegment, T> call) {
+                MemorySegment own = world.handle();
+                if (own == null || world.isClosed()) return WorldCells.super.lend(call);
+                T result = call.apply(WorldAbi.sbg_world_cells(own));
+                com.stonebreak.world.WorldHost.rethrow();
+                return result;
             }
         };
     }
@@ -89,6 +109,7 @@ public interface WorldCells {
                 return 1;
             }), forever));
             sbg_cells.set_snow(CELLS, BlocksAbi.sbg_cell_snow_fn.pointer((user, x, y, z) -> ask(0f, cells -> cells.snowHeight(x, y, z)), forever));
+            sbg_cells.set_water(CELLS, BlocksAbi.sbg_cell_water_fn.pointer((user, x, y, z) -> ask(-1, cells -> cells.water(x, y, z)), forever));
             sbg_cells.set_set(CELLS, BlocksAbi.sbg_cell_set_fn.pointer((user, x, y, z, block, payload) -> ask(null, cells -> {
                 cells.set(x, y, z, BlockType.getById(block), NativeApi.text(payload));
                 return null;

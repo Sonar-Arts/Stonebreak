@@ -1,9 +1,9 @@
 // Cloud field on the GPU: the raw noise map plus the rule that resolves it
 // into columns under the local weather, and the terrain that bends it. Shared
 // by the cloud raymarch and every receiver of cloud shadows. The rules mirror
-// CloudField.resolve, CloudType.forWetness and TerrainFlow in Java — change
+// those of libstonebreak (native/src/game/weather/clouds.cpp, relief.cpp) — change
 // them together. Every number they use arrives as a uniform from
-// CloudUniforms, so the tuning lives only in Java.
+// CloudUniforms, so the tuning lives only in stonebreak/weather.h.
 
 // RGBA8, GL_REPEAT, the noise of the sky, which depends on neither weather nor time. Texel (i, j)
 // holds cloud-space cell (i, j) modulo the map size. The cumulus noise comes in three sizes, each

@@ -12,7 +12,7 @@ import java.lang.foreign.MemorySegment;
 /**
  * So many of an item, in one of its states. What stacks with what, and how much of it, is libstonebreak's to say ({@code stonebreak/items.h}).
  *
- * <p>One in a slot of an {@link Inventory} is a view of that slot, whose contents are native: it changes with the slot and changes it, until another
+ * <p>One in a slot of {@link StackSlots} is a view of that slot, whose contents are native: it changes with the slot and changes it, until another
  * stack takes the slot. From then on, like any other stack, it has values of its own.
  */
 public class ItemStack {
@@ -26,8 +26,8 @@ public class ItemStack {
      */
     private String state;
 
-    /** The inventory and slot whose contents these are; null: its own. */
-    private Inventory home;
+    /** The slot whose contents these are; null: its own. */
+    private StackSlots home;
     private int slot;
 
     /**
@@ -80,14 +80,14 @@ public class ItemStack {
 
     // ---- in a slot --------------------------------------------------------------------------------
 
-    static ItemStack in(Inventory home, int slot) {
+    static ItemStack in(StackSlots home, int slot) {
         ItemStack s = new ItemStack(BlockType.AIR, 0);
         s.moveTo(home, slot);
         return s;
     }
 
     /** From now on a view of the slot. */
-    void moveTo(Inventory home, int slot) {
+    void moveTo(StackSlots home, int slot) {
         this.home = home;
         this.slot = slot;
     }

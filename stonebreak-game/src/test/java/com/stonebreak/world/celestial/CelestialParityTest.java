@@ -157,7 +157,7 @@ class CelestialParityTest {
             assertNear(FrozenTimeOfDay.directionAt(p), TimeOfDay.directionAt(p), DIRECTION, "direction at " + p);
         }
         for (float y = -1f; y <= 1f; y += 0.004f) {
-            assertEquals(FrozenTimeOfDay.ambientAt(y), TimeOfDay.ambientAt(y), LIGHT, "ambient for sun y " + y);
+            assertEquals(FrozenTimeOfDay.ambientAt(y), TimeOfDay.AMBIENT_CURVE.eval((float) Math.toDegrees(Math.asin(y)))[0], LIGHT, "ambient for sun y " + y);
         }
     }
 

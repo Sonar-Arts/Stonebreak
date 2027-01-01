@@ -2,6 +2,7 @@ package com.stonebreak.world.save.repository;
 
 import com.stonebreak.world.save.model.PlayerData;
 import com.stonebreak.world.save.model.WorldData;
+import com.stonebreak.world.save.serialization.JsonPlayerSerializer;
 import com.stonebreak.world.operations.WorldConfiguration;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -47,14 +48,13 @@ class FileSaveRepositoryTest {
             }
         }
 
-        Optional<PlayerData> loaded = repo.loadPlayer();
+        Optional<PlayerData> loaded = Optional.ofNullable(player(worldPath));
         assertTrue(loaded.isPresent());
         int survivor = loaded.get().getSelectedHotbarSlot();
         assertTrue(survivor >= 0 && survivor <= 3, "survivor " + survivor);
         try (Stream<Path> walk = Files.walk(Path.of(worldPath))) {
             assertFalse(walk.anyMatch(p -> p.toString().endsWith(".tmp")), "No .tmp residue");
         }
-        repo.close();
     }
 
     @Test
@@ -70,16 +70,16 @@ class FileSaveRepositoryTest {
         repo.ensureWorldDirectory();
         assertTrue(Files.exists(Path.of(worldPath)));
 
-        repo.close();
     }
 
     @Test
-    void worldExistsFlipsAfterSaveWorld() throws IOException {
+    void aWorldIsThereAfterItsFirstSave() throws IOException {
         String worldPath = tempDir.resolve("world").toString();
         FileSaveRepository repo = new FileSaveRepository(worldPath);
 
-        assertFalse(repo.worldExists());
-        assertTrue(repo.loadWorld().isEmpty());
+        assertFalse(Files.exists(Path.of(worldPath, "metadata.json")));
+        repo.ensureWorldDirectory();
+        assertTrue(repo.load().isWorldMissing());
 
         WorldData wd = WorldData.builder()
             .seed(42L)
@@ -89,16 +89,15 @@ class FileSaveRepositoryTest {
             .build();
         repo.saveWorld(wd);
 
-        assertTrue(repo.worldExists());
+        assertTrue(Files.isReadable(Path.of(worldPath, "metadata.json")));
 
-        Optional<WorldData> loaded = repo.loadWorld();
+        Optional<WorldData> loaded = Optional.ofNullable(repo.load().getWorldData());
         assertTrue(loaded.isPresent());
         assertEquals(42L, loaded.get().getSeed());
         assertEquals("TestWorld", loaded.get().getWorldName());
         assertEquals(12345L, loaded.get().getWorldTimeTicks());
         assertTrue(loaded.get().isCheatsEnabled());
 
-        repo.close();
     }
 
     @Test
@@ -122,14 +121,13 @@ class FileSaveRepositoryTest {
             .build();
         repo.saveWorld(second);
 
-        Optional<WorldData> loaded = repo.loadWorld();
+        Optional<WorldData> loaded = Optional.ofNullable(repo.load().getWorldData());
         assertTrue(loaded.isPresent());
         assertEquals(999L, loaded.get().getSeed());
         assertEquals("SecondWorld", loaded.get().getWorldName());
         assertEquals(200L, loaded.get().getWorldTimeTicks());
         assertTrue(loaded.get().isCheatsEnabled());
 
-        repo.close();
     }
 
     @Test
@@ -137,34 +135,34 @@ class FileSaveRepositoryTest {
         String worldPath = tempDir.resolve("world").toString();
         FileSaveRepository repo = new FileSaveRepository(worldPath);
 
-        assertTrue(repo.loadPlayer().isEmpty());
+        assertNull(player(worldPath));
 
         PlayerData player = PlayerData.createDefault("w");
         repo.savePlayer(player);
 
-        Optional<PlayerData> loaded = repo.loadPlayer();
+        Optional<PlayerData> loaded = Optional.ofNullable(player(worldPath));
         assertTrue(loaded.isPresent());
         assertEquals(20.0f, loaded.get().getHealth(), 0.0f);
         assertEquals("w", loaded.get().getWorldName());
 
-        repo.close();
     }
 
+    /** An unreadable player.json is set aside when its world opens, and never in the place of one from before. */
     @Test
-    void setPlayerFileAsideNeverOverwritesEarlierCopies() throws IOException {
+    void settingThePlayerAsideNeverOverwritesEarlierCopies() throws IOException {
         String worldPath = tempDir.resolve("world").toString();
         FileSaveRepository repo = new FileSaveRepository(worldPath);
         Path playerFile = Path.of(worldPath, "player.json");
+        repo.saveWorld(WorldData.builder().worldName("w").build());
 
-        repo.savePlayer(PlayerData.createDefault("w"));
-        assertEquals(Path.of(worldPath, "player.json.corrupt"), repo.setPlayerFileAside());
+        Files.writeString(playerFile, "first");
+        assertTrue(repo.load().getPlayerNotice().contains("player.json.corrupt"));
         assertFalse(Files.exists(playerFile));
 
-        repo.savePlayer(PlayerData.createDefault("w"));
-        assertEquals(Path.of(worldPath, "player.json.corrupt.1"), repo.setPlayerFileAside());
-        assertTrue(Files.exists(Path.of(worldPath, "player.json.corrupt")));
-
-        repo.close();
+        Files.writeString(playerFile, "second");
+        assertTrue(repo.load().getPlayerNotice().contains("player.json.corrupt.1"));
+        assertEquals("first", Files.readString(Path.of(worldPath, "player.json.corrupt")));
+        assertEquals("second", Files.readString(Path.of(worldPath, "player.json.corrupt.1")));
     }
 
     @Test
@@ -191,7 +189,6 @@ class FileSaveRepositoryTest {
 
         assertTrue(repo.loadNamedPlayerBytes("Nobody").isEmpty());
 
-        repo.close();
     }
 
     @Test
@@ -214,6 +211,10 @@ class FileSaveRepositoryTest {
         }
         assertTrue(tmpFiles.isEmpty(), "No .tmp files should remain: " + tmpFiles);
 
-        repo.close();
+    }
+
+    private static PlayerData player(String worldPath) throws IOException {
+        Path file = Path.of(worldPath, "player.json");
+        return Files.exists(file) ? new JsonPlayerSerializer().deserialize(Files.readAllBytes(file)) : null;
     }
 }

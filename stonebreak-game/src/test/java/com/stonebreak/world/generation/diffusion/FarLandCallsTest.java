@@ -3,13 +3,15 @@ package com.stonebreak.world.generation.diffusion;
 import com.openmason.engine.voxel.world.CubeLod;
 import com.openmason.engine.voxel.world.CubeWorld;
 import com.openmason.engine.voxel.world.LodPolicy;
+import com.stonebreak.abi.TerrainModelAbi;
 import com.stonebreak.world.generation.NativeCubeGenerator;
-import com.stonebreak.world.generation.biomes.BiomeType;
-import com.stonebreak.world.generation.diffusion.tgmpipe.TGMPipe;
+import com.stonebreak.world.generation.TestGenerators;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.Set;
@@ -18,7 +20,6 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -31,49 +32,40 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 class FarLandCallsTest {
 
     /** Tiles of 256 samples; what they contain does not matter, only who asks for them and when they come. */
-    private static final class Tiles implements NativeCubeGenerator.ColumnProfiles {
-        final Map<Long, CompletableFuture<TerrainTile>> open = new ConcurrentHashMap<>();
+    private static final class Tiles implements AutoCloseable {
+        final Map<Long, CompletableFuture<MemorySegment>> open = new ConcurrentHashMap<>();
         final Map<Long, Integer> priorities = new ConcurrentHashMap<>();
         volatile boolean late, failing;
         final int height;
-        final DiffusionTileCache cache = new DiffusionTileCache((seed, x, z, lod, priority) -> {
+        final NativeTiles cache = new NativeTiles((seed, x, z, lod, priority) -> {
             long key = (long) x << 32 | z & 0xFFFFFFFFL;
             priorities.merge(key, priority, Math::min);
             if (failing) return CompletableFuture.failedFuture(new TGMPipeException("no service"));
-            CompletableFuture<TerrainTile> tile = new CompletableFuture<>();
+            CompletableFuture<MemorySegment> tile = new CompletableFuture<>();
             open.put(key, tile);
             if (!late) tile.complete(tile(x, z));
             return tile;
-        }, 7L, 1, TGMPipe.PRIORITY_WORLD, 256, 4096);
+        }, 7L, 1, TerrainModelAbi.SBG_PRIORITY_WORLD, 256, 4096);
 
         Tiles(int height) {
             this.height = height;
         }
 
-        static TerrainTile tile(int x, int z) {
-            short[] dry = new short[256 * 256];
+        MemorySegment tile(int x, int z) {
+            short[] heights = new short[256 * 256], tundra = new short[256 * 256], dry = new short[256 * 256];
+            Arrays.fill(heights, (short) height);
+            Arrays.fill(tundra, (short) 31);
             Arrays.fill(dry, TerrainTile.NO_WATER);
-            return new TerrainTile(x, z, x * 256, z * 256, x * 256 + 256, z * 256 + 256, 256, 256, new short[256 * 256],
-                new short[256 * 256], dry);
-        }
-
-        @Override
-        public boolean fill(long cx, long cz, int[] heights, int[] water, int[] riverFloor, int[] riverRoof, byte[] biome,
-                            byte[] riverFlow, short[] carve) {
-            cache.getTile((int) cx * 32, (int) cz * 32);
-            Arrays.fill(heights, height);
-            Arrays.fill(water, NativeCubeGenerator.NO_WATER);
-            Arrays.fill(biome, (byte) BiomeType.TUNDRA.ordinal());
-            Arrays.fill(riverFlow, (byte) -1);
-            return true;
+            return NativeTiles.tile(x, z, x * 256, z * 256, 256, 256, null, heights, tundra, dry);
         }
 
         NativeCubeGenerator generator(FarLandCalls calls) {
-            NativeCubeGenerator.Config c = new NativeCubeGenerator.Config();
-            c.kind = NativeCubeGenerator.Kind.PROFILE;
-            c.profiles = calls.profiles(this);
-            c.blockIds = NativeCubeGenerator.blockIds(n -> NativeCubeGenerator.Block.valueOf(n).ordinal());
-            return NativeCubeGenerator.create(c);
+            return TestGenerators.of(0L, 0, cache.columns(1, NativeTiles.rule(Arena.global(), 1, 8, false, false, 0), calls));
+        }
+
+        @Override
+        public void close() {
+            cache.close();
         }
     }
 
@@ -103,8 +95,7 @@ class FarLandCallsTest {
 
     @Test
     void nearTilesFirstAndCoarseCellsFromTheCoarseGenerator() throws Exception {
-        Tiles fine = new Tiles(80), eight = new Tiles(90), sixteen = new Tiles(100);
-        try (CubeWorld w = CubeWorld.create(-384, 640, 0, null); NativeCubeGenerator g = fine.generator(calls);
+        try (Tiles fine = new Tiles(80); Tiles eight = new Tiles(90); Tiles sixteen = new Tiles(100); CubeWorld w = CubeWorld.create(-384, 640, 0, null); NativeCubeGenerator g = fine.generator(calls);
              NativeCubeGenerator g8 = eight.generator(calls); NativeCubeGenerator g16 = sixteen.generator(calls)) {
             g.lodCoarse(8, g8);
             g.lodCoarse(16, g16);
@@ -121,28 +112,27 @@ class FarLandCallsTest {
                 }
             }
             int here = fine.priorities.get(0L);
-            assertEquals(TGMPipe.PRIORITY_LOD, here, "under the viewer: right after the chunks being generated");
+            assertEquals(TerrainModelAbi.SBG_PRIORITY_LOD, here, "under the viewer: right after the chunks being generated");
             for (Tiles t : Set.of(fine, eight, sixteen)) {
                 for (var e : t.priorities.entrySet()) {
                     double x = (e.getKey() >> 32) * 256 + 128, z = (int) (long) e.getKey() * 256 + 128;
                     // A tile is asked for by the nearest footprint it lies under; those reach 512 blocks at most.
-                    int nearest = TGMPipe.lodPriority((long) Math.max(0, Math.hypot(x, z) - 182 - 725));
-                    int farthest = TGMPipe.lodPriority((long) Math.hypot(x, z) + 182 + 32);
+                    int nearest = TerrainModelAbi.sbg_lod_priority((long) Math.max(0, Math.hypot(x, z) - 182 - 725));
+                    int farthest = TerrainModelAbi.sbg_lod_priority((long) Math.hypot(x, z) + 182 + 32);
                     assertTrue(e.getValue() >= nearest && e.getValue() <= farthest, x + ", " + z + ": " + e.getValue());
                 }
             }
             // The world itself still asks as urgently as ever.
             g.sampleColumns(100_000, 0, 1, 1, false, new int[1], null, null, null);
-            assertEquals(TGMPipe.PRIORITY_WORLD, fine.priorities.get((long) (100_000 / 256) << 32));
+            assertEquals(TerrainModelAbi.SBG_PRIORITY_WORLD, fine.priorities.get((long) (100_000 / 256) << 32));
             assertEquals(-1, NativeCubeGenerator.lodDistance());
         }
     }
 
     @Test
     void closesWhileCallsWaitForTilesAndLeavesTheTerrainRunning() throws Exception {
-        Tiles tiles = new Tiles(80);
-        tiles.late = true;
-        try (CubeWorld w = CubeWorld.create(-384, 640, 0, null); NativeCubeGenerator g = tiles.generator(calls)) {
+        try (Tiles tiles = new Tiles(80); CubeWorld w = CubeWorld.create(-384, 640, 0, null); NativeCubeGenerator g = tiles.generator(calls)) {
+            tiles.late = true;
             CubeLod lod = lod(w, g, 2);
             assertTrue(tick(lod, () -> !tiles.open.isEmpty()));
             assertFalse(lod.stats().idle(), "still wanted");
@@ -159,7 +149,7 @@ class FarLandCallsTest {
             for (int i = 0; i < 1000 && !tiles.open.containsKey(0L); i++) Thread.sleep(2);
             Thread.sleep(20);
             assertFalse(other.isDone());
-            tiles.open.forEach((key, tile) -> tile.complete(Tiles.tile((int) (key >> 32), (int) (long) key)));
+            tiles.open.forEach((key, tile) -> tile.complete(tiles.tile((int) (key >> 32), (int) (long) key)));
             assertEquals(80, other.join());
             // And a new far terrain of it works again.
             tiles.late = false;
@@ -172,18 +162,12 @@ class FarLandCallsTest {
 
     @Test
     void aFailingServiceIsAskedAgain() throws Exception {
-        Tiles tiles = new Tiles(80);
-        tiles.failing = true;
-        try (CubeWorld w = CubeWorld.create(-384, 640, 0, null); NativeCubeGenerator g = tiles.generator(calls);
+        try (Tiles tiles = new Tiles(80); CubeWorld w = CubeWorld.create(-384, 640, 0, null); NativeCubeGenerator g = tiles.generator(calls);
              CubeLod lod = lod(w, g, 2)) {
+            tiles.failing = true;
             assertTrue(tick(lod, () -> lod.stats().gridsFailing() > 0));
             tiles.failing = false;
             assertTrue(tick(lod, () -> lod.stats().gridsFailing() == 0 && lod.stats().idle() && lod.stats().fallbackFootprints() == 0));
-            assertThrows(TileRequestCancelledException.class, () -> DiffusionTileCache.deferred(3,
-                CompletableFuture.failedFuture(new TileRequestCancelledException("closed")), () -> {
-                    tiles.late = true;
-                    return tiles.cache.getTile(9_999_999, 0);
-                }));
         }
     }
 }

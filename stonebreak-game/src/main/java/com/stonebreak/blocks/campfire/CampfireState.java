@@ -1,69 +1,55 @@
 package com.stonebreak.blocks.campfire;
 
-import com.stonebreak.util.BlockPos;
+import com.stonebreak.abi.ContainersAbi;
+import com.stonebreak.abi.ContainersAbi.sbg_fire_spot;
+import com.stonebreak.blocks.container.BlockHolder;
 import com.stonebreak.crafting.SmeltingManager;
-import com.stonebreak.crafting.SmeltingRecipe;
 import com.stonebreak.items.Item;
 import com.stonebreak.items.ItemStack;
+import com.stonebreak.util.BlockPos;
 
+import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * One campfire: what is cooking on it. (A goblin camp that made it its hearth is saved in the
- * fire's cube by its {@link CampAnchor}, not here; older saves kept it in this state string, and
- * {@link #campData()} still reads that so the anchor can take it over.)
+ * One campfire: what is cooking on its {@link #SLOTS} spots. Whatever a furnace can smelt cooks here too, {@link #COOK_SECONDS} each and without fuel, and
+ * comes off as a drop.
  *
- * <p>Anything the furnace can smelt cooks here too ({@link SmeltingManager}), one item per spot,
- * {@link #COOK_SECONDS} each, no fuel. A finished item comes off the fire as a drop.
- *
- * <p>State string: {@code campfire:state=Lit[;cook=<id>@<seconds>,...][;camp=<legacy data>]}. The
- * {@code state=} key is the mesh/clip variant ({@code BlockRenderState.meshVariantKey}), so the
- * payload after it never remeshes or restarts the flicker. Cook entries are by spot, an empty
- * spot written {@code 0@0} (trailing empties dropped), so food keeps its stone when a neighbour
- * comes off — clients draw each spot on its own stone ({@code CampfireFoodRenderer}).
+ * <p>State: {@code campfire:state=Lit[;cook=<id>@<seconds>,...]}, by spot, and an empty one before others is {@code 0@0}: clients draw each on its own
+ * stone ({@code CampfireFoodRenderer}).
  */
-public final class CampfireState {
+public final class CampfireState extends BlockHolder {
 
     public static final String PREFIX = "campfire:";
     public static final String LIT = "Lit";
     /** Spots on the fire. */
-    public static final int SLOTS = 4;
-    public static final float COOK_SECONDS = 8.0f;
+    public static final int SLOTS = ContainersAbi.SBG_FIRE_SPOTS;
+    public static final float COOK_SECONDS = ContainersAbi.SBG_COOK_SECONDS;
 
-    private final BlockPos pos;
-    private final int[] cooking = new int[SLOTS];      // item id, 0 = empty spot
-    private final float[] progress = new float[SLOTS]; // seconds cooked
-    private String campData;
+    /** {@code sbg_fire_spot}s, read at any time. */
+    private final MemorySegment spots;
 
+    /** One by itself with nothing on it. */
     public CampfireState(BlockPos pos) {
-        this.pos = pos;
+        super(ContainersAbi.SBG_CAMPFIRE, pos);
+        spots = spots();
     }
 
-    public BlockPos pos() {
-        return pos;
+    CampfireState(BlockPos pos, MemorySegment holder) {
+        super(pos, holder);
+        spots = spots();
     }
 
-    public static boolean isCampfireState(String raw) {
-        return raw != null && raw.startsWith(PREFIX);
+    private MemorySegment spots() {
+        return ContainersAbi.sbg_holder_fire(holder()).reinterpret(sbg_fire_spot.BYTES * SLOTS);
     }
 
-    /** The camp data an old save kept in this fire's state string, or {@code null}. */
-    public String campData() {
-        return campData;
-    }
-
-    public void setCampData(String campData) {
-        this.campData = campData == null || campData.isBlank() ? null : campData;
-    }
-
-    public boolean hasFreeSpot() {
-        for (int id : cooking) {
-            if (id == 0) {
-                return true;
-            }
-        }
-        return false;
+    /** One by itself with what a state says; a missing or damaged one is an empty fire. */
+    public static CampfireState parse(BlockPos pos, String raw) {
+        CampfireState s = new CampfireState(pos);
+        s.loadStateString(raw);
+        return s;
     }
 
     /** Whether {@code item} cooks into something. */
@@ -71,123 +57,30 @@ public final class CampfireState {
         return smelting != null && item != null && smelting.getRecipe(new ItemStack(item, 1)) != null;
     }
 
-    /** Puts one {@code item} on a free spot; false when it does not cook or the fire is full. */
-    public boolean put(SmeltingManager smelting, Item item) {
-        if (!isCookable(smelting, item)) {
-            return false;
-        }
+    public boolean hasFreeSpot() {
         for (int i = 0; i < SLOTS; i++) {
-            if (cooking[i] == 0) {
-                cooking[i] = item.getId();
-                progress[i] = 0.0f;
-                return true;
-            }
+            if (itemAt(i) == 0) return true;
         }
         return false;
     }
 
-    /** Cooks for {@code dt}; whatever finished, already turned into its cooked result. */
-    public List<ItemStack> tick(SmeltingManager smelting, float dt) {
-        List<ItemStack> done = null;
-        for (int i = 0; i < SLOTS; i++) {
-            if (cooking[i] == 0) {
-                continue;
-            }
-            progress[i] += dt;
-            if (progress[i] < COOK_SECONDS) {
-                continue;
-            }
-            SmeltingRecipe recipe = smelting == null ? null : smelting.getRecipe(new ItemStack(cooking[i], 1));
-            if (done == null) {
-                done = new ArrayList<>();
-            }
-            done.add(recipe != null ? recipe.getOutput().copy() : new ItemStack(cooking[i], 1));
-            cooking[i] = 0;
-            progress[i] = 0.0f;
-        }
-        return done == null ? List.of() : done;
-    }
-
     /** The item id cooking on spot {@code slot}, 0 when the spot is empty. */
     public int itemAt(int slot) {
-        return cooking[slot];
+        return sbg_fire_spot.get_item(spots, sbg_fire_spot.BYTES * slot);
     }
 
     /** Seconds spot {@code slot} has cooked, out of {@link #COOK_SECONDS}. */
     public float progressAt(int slot) {
-        return progress[slot];
+        return sbg_fire_spot.get_seconds(spots, sbg_fire_spot.BYTES * slot);
     }
 
-    /** What is still on the fire, uncooked — spilled when the fire is broken. */
+    /** What is still on the fire. */
     public List<ItemStack> contents() {
         List<ItemStack> out = new ArrayList<>();
-        for (int id : cooking) {
-            if (id != 0) {
-                out.add(new ItemStack(id, 1));
-            }
+        for (int i = 0; i < SLOTS; i++) {
+            int id = itemAt(i);
+            if (id != 0) out.add(new ItemStack(id, 1));
         }
         return out;
-    }
-
-    public String toStateString() {
-        StringBuilder sb = new StringBuilder(PREFIX).append("state=").append(LIT);
-        int last = SLOTS - 1;
-        while (last >= 0 && cooking[last] == 0) {
-            last--;
-        }
-        StringBuilder cook = new StringBuilder();
-        for (int i = 0; i <= last; i++) {
-            if (i > 0) {
-                cook.append(',');
-            }
-            if (cooking[i] == 0) {
-                cook.append("0@0"); // keeps the later spots on their own stones
-            } else {
-                cook.append(cooking[i]).append('@').append(Math.round(progress[i] * 10) / 10f);
-            }
-        }
-        if (!cook.isEmpty()) {
-            sb.append(";cook=").append(cook);
-        }
-        if (campData != null) {
-            sb.append(";camp=").append(campData);
-        }
-        return sb.toString();
-    }
-
-    /** Reads a state string; a missing or malformed one is an unlit-looking empty fire. */
-    public static CampfireState parse(BlockPos pos, String raw) {
-        CampfireState s = new CampfireState(pos);
-        if (!isCampfireState(raw)) {
-            return s;
-        }
-        for (String field : raw.substring(PREFIX.length()).split(";")) {
-            int eq = field.indexOf('=');
-            if (eq < 0) {
-                continue;
-            }
-            String key = field.substring(0, eq);
-            String value = field.substring(eq + 1);
-            if (key.equals("camp")) {
-                s.setCampData(value);
-            } else if (key.equals("cook")) {
-                int slot = 0;
-                for (String entry : value.split(",")) {
-                    int at = entry.indexOf('@');
-                    if (at < 0 || slot >= SLOTS) {
-                        continue;
-                    }
-                    try {
-                        int id = Integer.parseInt(entry.substring(0, at));
-                        s.cooking[slot] = Math.max(id, 0);
-                        s.progress[slot] = id > 0 ? Float.parseFloat(entry.substring(at + 1)) : 0.0f;
-                        slot++;
-                    } catch (NumberFormatException ignored) {
-                        // skip a damaged entry
-                    }
-                }
-            }
-        }
-        return s;
     }
 }

@@ -3,6 +3,7 @@ package com.stonebreak.mobs.goblin.food;
 import com.stonebreak.items.FoodRules;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemStackStateCodec;
+import com.stonebreak.items.StackRow;
 
 /**
  * A {@link FoodStore} over a fixed row of item slots. It holds any item (a goblin may pocket
@@ -10,12 +11,12 @@ import com.stonebreak.items.ItemStackStateCodec;
  */
 public class StackFoodStore implements FoodStore {
 
-    private final ItemStack[] slots;
+    private final StackRow slots;
     /** Slots owned by a block grid (chest, rack): emptied with an empty stack, never {@code null}. */
     private final boolean backed;
 
     public StackFoodStore(int size) {
-        this.slots = new ItemStack[size];
+        this.slots = StackRow.of(new ItemStack[size]);
         this.backed = false;
     }
 
@@ -23,13 +24,13 @@ public class StackFoodStore implements FoodStore {
      * Over slots that live elsewhere — a chest's — read and written in place. Emptied slots get
      * {@link ItemStackStateCodec#empty()}: the grid and the container code expect no {@code null}s.
      */
-    public StackFoodStore(ItemStack[] backing) {
+    public StackFoodStore(StackRow backing) {
         this.slots = backing;
         this.backed = true;
     }
 
     /** The live slots ({@code null} or an empty stack for empty): read them, do not keep them. */
-    public ItemStack[] slots() {
+    public StackRow slots() {
         return slots;
     }
 
@@ -104,15 +105,15 @@ public class StackFoodStore implements FoodStore {
     public java.util.List<ItemStack> takeRaw(int max) {
         java.util.List<ItemStack> out = new java.util.ArrayList<>();
         int left = max;
-        for (int i = 0; i < slots.length && left > 0; i++) {
-            ItemStack s = slots[i];
+        for (int i = 0; i < slots.size() && left > 0; i++) {
+            ItemStack s = slots.get(i);
             if (s != null && !s.isEmpty() && FoodRules.isRawMeat(s.getItem())) {
                 int n = Math.min(left, s.getCount());
                 out.add(new ItemStack(s.getItem(), n, s.getState()));
                 s.decrementCount(n);
                 left -= n;
                 if (s.isEmpty()) {
-                    slots[i] = cleared();
+                    slots.set(i, cleared());
                 }
             }
         }
@@ -127,14 +128,15 @@ public class StackFoodStore implements FoodStore {
      */
     public int cookAllRaw() {
         int cooked = 0;
-        for (int i = 0; i < slots.length; i++) {
-            ItemStack s = slots[i];
+        for (int i = 0; i < slots.size(); i++) {
+            ItemStack s = slots.get(i);
             if (s != null && !s.isEmpty() && FoodRules.isRawMeat(s.getItem())) {
                 com.stonebreak.items.ItemType to = FoodRules.cookedOf(s.getItem());
                 if (to != null) {
                     // Cooked in its own slot: the count is unchanged, so it always fits.
-                    slots[i] = new ItemStack(to, s.getCount());
-                    cooked += s.getCount();
+                    int count = s.getCount();
+                    slots.set(i, new ItemStack(to, count));
+                    cooked += count;
                 }
             }
         }
@@ -143,13 +145,13 @@ public class StackFoodStore implements FoodStore {
 
     @Override
     public int eatOne() {
-        for (int i = 0; i < slots.length; i++) {
-            ItemStack s = slots[i];
+        for (int i = 0; i < slots.size(); i++) {
+            ItemStack s = slots.get(i);
             if (s != null && !s.isEmpty() && FoodRules.goblinEdible(s.getItem())) {
                 int value = FoodRules.goblinFood(s.getItem());
                 s.decrementCount(1);
                 if (s.isEmpty()) {
-                    slots[i] = cleared();
+                    slots.set(i, cleared());
                 }
                 return value;
             }
@@ -171,10 +173,10 @@ public class StackFoodStore implements FoodStore {
                 left -= moved;
             }
         }
-        for (int i = 0; i < slots.length && left > 0; i++) {
-            if (slots[i] == null || slots[i].isEmpty()) {
+        for (int i = 0; i < slots.size() && left > 0; i++) {
+            if (slots.get(i) == null || slots.get(i).isEmpty()) {
                 int moved = Math.min(left, max);
-                slots[i] = new ItemStack(stack.getItem(), moved, stack.getState());
+                slots.set(i, new ItemStack(stack.getItem(), moved, stack.getState()));
                 left -= moved;
             }
         }
@@ -191,11 +193,11 @@ public class StackFoodStore implements FoodStore {
         }
         ItemStack[] out = new ItemStack[n];
         n = 0;
-        for (int i = 0; i < slots.length; i++) {
-            if (slots[i] != null && !slots[i].isEmpty()) {
-                out[n++] = slots[i];
+        for (int i = 0; i < slots.size(); i++) {
+            if (slots.get(i) != null && !slots.get(i).isEmpty()) {
+                out[n++] = slots.get(i);
             }
-            slots[i] = cleared();
+            slots.set(i, cleared());
         }
         return out;
     }

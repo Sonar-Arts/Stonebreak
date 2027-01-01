@@ -62,7 +62,8 @@ public class EntitySerializer {
             .health(entity.getHealth())
             .maxHealth(entity.getMaxHealth())
             .age(entity.getAge())
-            .alive(entity.isAlive());
+            .alive(entity.isAlive())
+            .scriptData(entity.getScriptData());
 
         // Add entity-specific data
         switch (entityType) {
@@ -95,7 +96,7 @@ public class EntitySerializer {
         }
 
         EntityType entityType = entityData.getEntityType();
-        return switch (entityType) {
+        Entity entity = switch (entityType) {
             case BLOCK_DROP -> deserializeBlockDrop(entityData, world);
             case ITEM_DROP -> deserializeItemDrop(entityData, world);
             case COW -> deserializeCow(entityData, world);
@@ -109,6 +110,8 @@ public class EntitySerializer {
                 yield null;
             }
         };
+        if (entity != null) entity.setScriptData(entityData.getScriptData());
+        return entity;
     }
 
     /**

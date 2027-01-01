@@ -133,12 +133,13 @@ SBG_API void sbg_half_break_box(const sbg_half* half, int32_t high, float out[6]
 SBG_API int32_t sbg_half_edit_parse(sbg_content* content, const char* text, sbg_half* before, sbg_half* after);
 SBG_API int32_t sbg_half_edit_text(const sbg_half* before, const sbg_half* after, char* out, int32_t cap);
 
-/* ---- The world a rule asks about, until it is C++ too (#480) ---------------------------------------------------------------------------- */
+/* ---- The world a rule asks about: sbg_world_cells (stonebreak/world.h), or somebody's own --------------------------------------------------- */
 
 typedef int32_t (*sbg_cell_block_fn)(void* user, int64_t x, int64_t y, int64_t z); /* a block's number; negative: nothing is there, not even air */
 typedef int32_t (*sbg_cell_state_fn)(void* user, int64_t x, int64_t y, int64_t z, sbg_bytes* raw); /* 1, or 0 for no state */
 typedef float (*sbg_cell_snow_fn)(void* user, int64_t x, int64_t y, int64_t z); /* the height of the snow */
 typedef void (*sbg_cell_set_fn)(void* user, int64_t x, int64_t y, int64_t z, int32_t block, const char* payload);
+typedef int32_t (*sbg_cell_water_fn)(void* user, int64_t x, int64_t y, int64_t z); /* the level, 0 .. 8 (falling), or -1 for no water */
 
 typedef struct sbg_cells { /* a function a rule has no use for may be NULL */
     void* user;
@@ -146,6 +147,7 @@ typedef struct sbg_cells { /* a function a rule has no use for may be NULL */
     sbg_cell_state_fn state;
     sbg_cell_snow_fn snow;
     sbg_cell_set_fn set;
+    sbg_cell_water_fn water;
 } sbg_cells;
 
 /* Whether a torch in this state, in this cell, has a block that holds it. */

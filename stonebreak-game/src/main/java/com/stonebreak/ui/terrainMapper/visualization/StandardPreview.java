@@ -40,11 +40,10 @@ final class StandardPreview implements GeneratorPreview {
         return scale;
     }
 
-    /** Every mode reads the native columns: none without a worldgen library that has {@code sbw_preview_column}. */
+    /** Every mode reads the native columns: none without the worldgen library. */
     @Override
     public List<VisualizerKind> modes() {
-        return com.stonebreak.world.generation.NativeTerrain.isAvailable()
-                && com.stonebreak.world.generation.NativeCubeGenerator.hasPreviewColumn() ? MODES : List.of();
+        return com.stonebreak.world.generation.NativeTerrain.isAvailable() ? MODES : List.of();
     }
 
     @Override
@@ -61,7 +60,7 @@ final class StandardPreview implements GeneratorPreview {
         put(visualizers, VisualizerKind.PEAKS_VALLEYS, FieldLook.peaksValleys(), PreviewChannel.RANGES, columns);
         put(visualizers, VisualizerKind.TEMPERATURE, FieldLook.temperature(), PreviewChannel.TEMPERATURE, columns);
         put(visualizers, VisualizerKind.MOISTURE, FieldLook.moisture(), PreviewChannel.MOISTURE, columns);
-        put(visualizers, VisualizerKind.BIOME, new BiomeVisualizer(null), PreviewChannel.BIOME, columns);
+        put(visualizers, VisualizerKind.BIOME, new BiomeVisualizer(), PreviewChannel.BIOME, columns);
         put(visualizers, VisualizerKind.WATER, new WaterVisualizer(null), PreviewChannel.WATER, columns);
         put(visualizers, VisualizerKind.RIVERS, new RiverVisualizer(null), PreviewChannel.RIVER, columns);
         PreviewSource source = new PreviewSource(seed, columns.columns(), store, columns.overviewColumns(),

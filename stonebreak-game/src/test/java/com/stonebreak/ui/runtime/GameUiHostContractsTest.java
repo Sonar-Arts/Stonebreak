@@ -191,13 +191,13 @@ class GameUiHostContractsTest {
         FurnaceState a = new FurnaceState(new BlockPos(1, 1, 1));
         FurnaceState b = new FurnaceState(new BlockPos(2, 2, 2));
         game.furnaceOpened(a);
-        a.applyStateString("furnace:state=Lit;burn=50;burnTotal=100;cook=10"); // queues a refresh
+        a.applyStateString("furnace:state=Lit;burn=50;burnTotal=100;cook=10", 0); // queues a refresh
         game.furnaceClosed();
         game.drain();
         assertEquals(UiValue.FALSE, HostProbe.at(game.furnaceCell().value(), "furnace.open"));
 
         game.furnaceOpened(a);
-        a.applyStateString("furnace:state=Lit;burn=50;burnTotal=100;cook=20");
+        a.applyStateString("furnace:state=Lit;burn=50;burnTotal=100;cook=20", 0);
         b.setIngredient(new ItemStack(BlockType.SAND, 3));
         game.furnaceOpened(b); // switched before the drain
         game.drain();

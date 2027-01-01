@@ -23,7 +23,7 @@ class TreeShapeGoldenTest {
 
     @FunctionalInterface
     private interface Shape {
-        void place(TreeBlockSink out, int x, int y, int z);
+        void place(SaplingTree.Sink out, int x, int y, int z);
     }
 
     /** Folds {@link #TREES} trees, cells relative to the base in (x, y, z) order, and checks the tree's own bounds. */
@@ -58,11 +58,11 @@ class TreeShapeGoldenTest {
     @Test
     void saplingTreesMatchTheNativeGeneratorsGoldens() {
         assertAll(
-            () -> check("oak", RegularTree::place, BlockType.WOOD, BlockType.LEAVES, RegularTree.LEAF_RADIUS,
-                RegularTree.MAX_HEIGHT, RegularTree.MAX_TRUNK, 5125, 0xD9A0F8AD08FD77A4L),
-            () -> check("elm", ElmTree::place, BlockType.ELM_WOOD_LOG, BlockType.ELM_LEAVES, ElmTree.LEAF_RADIUS,
-                ElmTree.MAX_HEIGHT, ElmTree.MAX_LOG_HEIGHT, 11059, 0xF5C9D40B9F5A4904L),
-            () -> check("pine", PineTree::place, BlockType.PINE, BlockType.PINE_LEAVES, PineTree.LEAF_RADIUS,
-                PineTree.MAX_HEIGHT, PineTree.MAX_TRUNK, 4387, 0xD727535E6C9BE507L));
+            () -> check("oak", SaplingTree.OAK::place, BlockType.WOOD, BlockType.LEAVES, SaplingTree.OAK.reach,
+                SaplingTree.OAK.maxHeight, 7, 5125, 0xD9A0F8AD08FD77A4L),
+            () -> check("elm", SaplingTree.ELM::place, BlockType.ELM_WOOD_LOG, BlockType.ELM_LEAVES, SaplingTree.ELM.reach,
+                SaplingTree.ELM.maxHeight, 15, 11059, 0xF5C9D40B9F5A4904L),
+            () -> check("pine", SaplingTree.PINE::place, BlockType.PINE, BlockType.PINE_LEAVES, SaplingTree.PINE.reach,
+                SaplingTree.PINE.maxHeight, 11, 4387, 0xD727535E6C9BE507L));
     }
 }

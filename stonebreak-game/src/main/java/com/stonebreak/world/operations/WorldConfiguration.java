@@ -1,5 +1,6 @@
 package com.stonebreak.world.operations;
 
+import com.stonebreak.abi.GenerationAbi;
 import com.stonebreak.abi.OptionsAbi;
 
 /**
@@ -12,12 +13,12 @@ public class WorldConfiguration {
     // column height any more: code that used WORLD_HEIGHT asks MIN_Y / MAX_Y (or the world's own
     // CubeWorld bounds) instead.
     /** Lowest block y (inclusive): the bedrock floor. */
-    public static final int MIN_Y = -384;
+    public static final int MIN_Y = GenerationAbi.SBG_MIN_Y;
     /** One past the highest block y. */
-    public static final int MAX_Y = 640;
+    public static final int MAX_Y = GenerationAbi.SBG_MAX_Y;
     /** Total world height in blocks ({@code MAX_Y - MIN_Y}). */
     public static final int HEIGHT = MAX_Y - MIN_Y;
-    public static final int SEA_LEVEL = 64;
+    public static final int SEA_LEVEL = GenerationAbi.SBG_SEA_LEVEL;
     /** Cube edge in blocks ({@code CubeWorld.CUBE_EDGE}); cube coordinate = block coordinate {@code >> CUBE_SHIFT}. */
     public static final int CUBE_EDGE = 32;
     public static final int CUBE_SHIFT = 5;
@@ -43,7 +44,7 @@ public class WorldConfiguration {
      * a height (the world reaches y = -384, so the old -1 was a real water level), equal to the native
      * generator's own sentinel. The DaedalusTGM tile planes keep their -1 ({@code TerrainTile.NO_WATER}, tile domain only).
      */
-    public static final int NO_WATER = Integer.MIN_VALUE;
+    public static final int NO_WATER = GenerationAbi.SBG_NO_WATER;
 
     // Rendering settings
     public static final int DEFAULT_RENDER_DISTANCE = OptionsAbi.SBG_DEFAULT_RENDER_DISTANCE;

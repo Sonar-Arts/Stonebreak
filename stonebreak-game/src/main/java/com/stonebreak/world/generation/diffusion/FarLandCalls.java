@@ -1,49 +1,38 @@
 package com.stonebreak.world.generation.diffusion;
 
-import com.stonebreak.world.generation.NativeCubeGenerator;
-import com.stonebreak.world.generation.diffusion.tgmpipe.TGMPipe;
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.TerrainModelAbi;
 
-import java.util.concurrent.CompletableFuture;
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
 
 /**
- * Column profiles as the far terrain asks for them. Its workers call the native generator, whose profile upcalls run on the
- * same threads: here they take the priority of their distance ({@link TGMPipe#lodPriority}) - nearest first, after the
- * chunks being generated - and stop waiting for tiles once {@link #close} was called, so that the LOD can end while the
- * terrain, which a server may share, goes on. Everybody else's calls pass through.
+ * The far terrain's calls into a world's generator ({@code sbg_far_land}): they wait for their tiles behind the cubes being made, the nearest first,
+ * and stop waiting once {@link #close} was called, so that the LOD can end while the terrain, which a server may share, goes on.
  */
 public final class FarLandCalls implements AutoCloseable {
 
-    private volatile CompletableFuture<Void> closed = new CompletableFuture<>();
+    private final MemorySegment far;
+
+    public FarLandCalls() {
+        MemorySegment made = TerrainModelAbi.sbg_far_land_create();
+        if (made.equals(MemorySegment.NULL)) throw new IllegalStateException(GameLibrary.error());
+        far = made.reinterpret(Arena.ofAuto(), TerrainModelAbi::sbg_far_land_destroy);
+    }
+
+    /** {@code sbg_far_land*}, for the world's profiles ({@code sbg_daedalus_profiles}). */
+    public MemorySegment handle() {
+        return far;
+    }
 
     /** Lets the far terrain's calls wait (again). */
     public void open() {
-        closed = new CompletableFuture<>();
+        TerrainModelAbi.sbg_far_land_open(far);
     }
 
     /** Fails the calls that wait for a tile and every later one, until {@link #open}. */
     @Override
     public void close() {
-        closed.completeExceptionally(new TileRequestCancelledException("the far terrain is closed"));
-    }
-
-    public NativeCubeGenerator.ColumnProfiles profiles(NativeCubeGenerator.ColumnProfiles of) {
-        return new NativeCubeGenerator.ColumnProfiles() {
-            @Override
-            public boolean fill(long cx, long cz, int[] height, int[] water, int[] riverFloor, int[] riverRoof, byte[] biome,
-                                byte[] riverFlow, short[] carve) {
-                throw new UnsupportedOperationException("asked for with surface channels");
-            }
-
-            @Override
-            public boolean fill(long cx, long cz, int[] height, int[] water, int[] riverFloor, int[] riverRoof, byte[] biome,
-                                byte[] riverFlow, short[] carve, byte[] surface) {
-                int distance = NativeCubeGenerator.lodDistance();
-                if (distance < 0) {
-                    return of.fill(cx, cz, height, water, riverFloor, riverRoof, biome, riverFlow, carve, surface);
-                }
-                return DiffusionTileCache.deferred(TGMPipe.lodPriority(distance), closed,
-                    () -> of.fill(cx, cz, height, water, riverFloor, riverRoof, biome, riverFlow, carve, surface));
-            }
-        };
+        TerrainModelAbi.sbg_far_land_close(far);
     }
 }

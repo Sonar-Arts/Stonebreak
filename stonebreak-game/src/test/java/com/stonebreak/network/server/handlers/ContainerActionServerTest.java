@@ -7,6 +7,7 @@ import com.stonebreak.blocks.container.ChestRegistry;
 import com.stonebreak.blocks.furnace.FurnaceState;
 import com.stonebreak.blocks.furnace.FurnaceStateRegistry;
 import com.stonebreak.items.ItemStack;
+import com.stonebreak.items.StackRow;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.mobs.goblin.food.StackFoodStore;
 import com.stonebreak.network.packet.player.ContainerActionC2S;
@@ -54,15 +55,9 @@ class ContainerActionServerTest {
         alice.updateState(POS.x() + 0.5f, POS.y() + 1f, POS.z() + 0.5f, 0f, 0f);
         bob.updateState(POS.x() + 0.5f, POS.y() + 1f, POS.z() + 0.5f, 0f, 0f);
 
-        furnace = new FurnaceState(POS);
-
         world = mock(World.class);
-        FurnaceStateRegistry furnaceRegistry = new FurnaceStateRegistry(null) {
-            @Override
-            public FurnaceState getOrCreate(BlockPos pos) {
-                return furnace;
-            }
-        };
+        FurnaceStateRegistry furnaceRegistry = new com.stonebreak.blocks.container.Containers(null, null).furnaces();
+        furnace = furnaceRegistry.getOrCreate(POS);
         when(world.getFurnaceRegistry()).thenReturn(furnaceRegistry);
         when(world.getBlockAt(POS.x(), POS.y(), POS.z())).thenReturn(BlockType.FURNACE);
 
@@ -306,12 +301,12 @@ class ContainerActionServerTest {
 
     private static final BlockPos CHEST_POS = new BlockPos(10, 64, 13);
 
-    private ItemStack[] chestHolding(ItemStack stack) {
-        ChestRegistry chests = new ChestRegistry();
+    private StackRow chestHolding(ItemStack stack) {
+        ChestRegistry chests = new com.stonebreak.blocks.container.Containers(null, null).chests();
         when(world.getChestRegistry()).thenReturn(chests);
         when(world.getBlockAt(CHEST_POS.x(), CHEST_POS.y(), CHEST_POS.z())).thenReturn(BlockType.CHEST);
-        ItemStack[] slots = chests.getOrCreate(CHEST_POS).getSlots();
-        slots[0] = stack;
+        StackRow slots = chests.getOrCreate(CHEST_POS).getSlots();
+        slots.set(0, stack);
         return slots;
     }
 
@@ -322,7 +317,7 @@ class ContainerActionServerTest {
 
     @Test
     void aStackTakenFromAGoblinChestIsThePlayersAndGoneFromTheStash() {
-        ItemStack[] slots = chestHolding(new ItemStack(BlockType.WOOD, 5));
+        StackRow slots = chestHolding(new ItemStack(BlockType.WOOD, 5));
         StackFoodStore stash = new StackFoodStore(slots);
 
         assertTrue(processor.apply(alice, chestAction(ContainerActionC2S.Region.CHEST_SLOTS, 0,
@@ -337,22 +332,22 @@ class ContainerActionServerTest {
 
     @Test
     void shiftClickAndTakeOneTakeFromAChest() {
-        ItemStack[] slots = chestHolding(new ItemStack(BlockType.WOOD, 5));
+        StackRow slots = chestHolding(new ItemStack(BlockType.WOOD, 5));
 
         assertTrue(processor.apply(alice, chestAction(ContainerActionC2S.Region.CHEST_SLOTS, 0,
                 ContainerActionC2S.Action.TAKE_ONE), ctx));
         assertEquals(1, alice.inventory().carried().getCount());
-        assertEquals(4, slots[0].getCount());
+        assertEquals(4, slots.get(0).getCount());
 
         assertTrue(processor.apply(alice, chestAction(ContainerActionC2S.Region.CHEST_SLOTS, 0,
                 ContainerActionC2S.Action.QUICK_MOVE), ctx));
         assertEquals(4, alice.inventory().countOf(BlockType.WOOD.getId()));
-        assertTrue(slots[0].isEmpty());
+        assertTrue(slots.get(0).isEmpty());
     }
 
     @Test
     void aCarriedStackGoesIntoAChestSlot() {
-        ItemStack[] slots = chestHolding(new ItemStack(BlockType.WOOD, 5));
+        StackRow slots = chestHolding(new ItemStack(BlockType.WOOD, 5));
         seedPlayer(alice, BlockType.STONE.getId(), 8);
 
         assertTrue(processor.apply(alice, chestAction(ContainerActionC2S.Region.PLAYER_HOTBAR, 0,
@@ -360,14 +355,14 @@ class ContainerActionServerTest {
         assertTrue(processor.apply(alice, chestAction(ContainerActionC2S.Region.CHEST_SLOTS, 1,
                 ContainerActionC2S.Action.PUT_ALL), ctx));
 
-        assertEquals(8, slots[1].getCount());
+        assertEquals(8, slots.get(1).getCount());
         assertTrue(alice.inventory().carried().isEmpty());
     }
 
     /** Issue #407: deposits still in flight when the container breaks never leave the server's cursor. */
     @Test
     void chestBrokenMidDragAccountsForEveryItemOnce() {
-        ItemStack[] slots = chestHolding(new ItemStack(BlockType.WOOD, 1));
+        StackRow slots = chestHolding(new ItemStack(BlockType.WOOD, 1));
         seedPlayer(bob, BlockType.WOOD.getId(), 8);
         assertTrue(processor.apply(bob, chestAction(ContainerActionC2S.Region.PLAYER_HOTBAR, 0,
                 ContainerActionC2S.Action.TAKE_ALL), ctx));

@@ -39,8 +39,8 @@ class HeightCurveV2GoldenTest {
 
     @Test
     void curveV2HandshakeIsFrozenAtEveryScale() {
-        assertEquals(ONE_TO_FOUR, TerrainScale.worldConfigJson(TerrainScalePreset.ONE_TO_FOUR, ClimateLayout.BELTS, HeightCurveVersion.V2));
-        assertEquals(ONE_TO_TWO, TerrainScale.worldConfigJson(TerrainScalePreset.ONE_TO_TWO, ClimateLayout.BELTS, HeightCurveVersion.V2));
-        assertEquals(ONE_TO_ONE, TerrainScale.worldConfigJson(TerrainScalePreset.ONE_TO_ONE, ClimateLayout.BELTS, HeightCurveVersion.V2));
+        assertEquals(ONE_TO_FOUR, NativeTiles.config(TerrainScalePreset.ONE_TO_FOUR, ClimateLayout.BELTS, HeightCurveVersion.V2));
+        assertEquals(ONE_TO_TWO, NativeTiles.config(TerrainScalePreset.ONE_TO_TWO, ClimateLayout.BELTS, HeightCurveVersion.V2));
+        assertEquals(ONE_TO_ONE, NativeTiles.config(TerrainScalePreset.ONE_TO_ONE, ClimateLayout.BELTS, HeightCurveVersion.V2));
     }
 }

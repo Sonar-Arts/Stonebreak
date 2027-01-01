@@ -23,7 +23,7 @@ public final class VramPanel implements DebugPanel {
     private final Supplier<TGMPipeVram.Reading> daedalus;
 
     public VramPanel(GpuInfoProbe gpu) {
-        this(gpu, TGMPipeVram.shared()::latest);
+        this(gpu, TGMPipeVram::latest);
     }
 
     /** {@code daedalus} returns the terrain service's reading, or null to leave its section out. */

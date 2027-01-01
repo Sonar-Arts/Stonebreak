@@ -12,6 +12,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  */
 class VoxelLayersTest {
 
+    private static final int RAW_FALLING = 1 << 3;
+    private static final int RAW_SOURCE = 1 << 4;
+
     @Test
     void gameValuesRoundTrip() {
         for (int v = ChunkWaterLayer.SOURCE; v <= ChunkWaterLayer.MAX_VALUE; v++) {
@@ -23,31 +26,22 @@ class VoxelLayersTest {
     void rawEncodingFollowsCvFluid() {
         assertEquals(0, VoxelLayers.waterToRaw(ChunkWaterLayer.SOURCE));
         assertEquals(3, VoxelLayers.waterToRaw(3));
-        assertEquals(VoxelLayers.RAW_FALLING, VoxelLayers.waterToRaw(ChunkWaterLayer.FALLING));
+        assertEquals(RAW_FALLING, VoxelLayers.waterToRaw(ChunkWaterLayer.FALLING));
         assertEquals((5 + 1) << 5, VoxelLayers.waterToRaw(ChunkWaterLayer.river(5)));
     }
 
     @Test
     void sourceBitAndZeroAreSources() {
         assertEquals(ChunkWaterLayer.SOURCE, VoxelLayers.waterToGame(0));
-        assertEquals(ChunkWaterLayer.SOURCE, VoxelLayers.waterToGame(VoxelLayers.RAW_SOURCE));
-        assertEquals(ChunkWaterLayer.river(2), VoxelLayers.waterToGame(VoxelLayers.RAW_SOURCE | (3 << 5)));
+        assertEquals(ChunkWaterLayer.SOURCE, VoxelLayers.waterToGame(RAW_SOURCE));
+        assertEquals(ChunkWaterLayer.river(2), VoxelLayers.waterToGame(RAW_SOURCE | (3 << 5)));
     }
 
     @Test
-    void riverValuesForTheGenerator() {
-        short[] river = VoxelLayers.riverRawValues();
+    void aRiverComesBackFromWhatIsStored() {
         for (int o = 0; o < 8; o++) {
-            assertEquals(ChunkWaterLayer.river(o), VoxelLayers.waterToGame(river[o]));
+            assertEquals(ChunkWaterLayer.river(o), VoxelLayers.waterToGame(VoxelLayers.waterToRaw(ChunkWaterLayer.river(o))));
         }
-    }
-
-    @Test
-    void surfaceTableMatchesTheGameRule() {
-        float[] surface = VoxelLayers.waterSurfaceByLevel();
-        assertEquals(8, surface.length);
-        assertEquals(com.stonebreak.blocks.waterSystem.WaterHeightUtil.surfaceFraction(0), surface[0], 0f);
-        assertEquals(com.stonebreak.blocks.waterSystem.WaterHeightUtil.surfaceFraction(7), surface[7], 0f);
     }
 
     @Test

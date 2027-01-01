@@ -7,17 +7,15 @@ import com.stonebreak.mobs.entities.EntityManager;
 import com.stonebreak.mobs.entities.LivingEntity;
 import com.stonebreak.mobs.entities.status.StatusEffectType;
 import com.stonebreak.world.World;
-import com.stonebreak.world.weather.CloudColumn;
 import com.stonebreak.world.weather.CloudField;
-import com.stonebreak.world.weather.TerrainFlow;
 import com.stonebreak.world.weather.TerrainRelief;
 import com.stonebreak.world.weather.WeatherState;
 import com.stonebreak.world.weather.WeatherSurface;
 import org.joml.Vector3dc;
 
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
+import java.util.stream.DoubleStream;
+import java.util.stream.IntStream;
 
 /**
  * Rain soaks the creatures it falls on ({@link StatusEffectType#SOAKED}), so Electricity jumps between them as it does
@@ -53,25 +51,44 @@ final class RainSoaking implements AutoCloseable {
         if (sinceCheck < CHECK_SECONDS) return;
         sinceCheck = 0f;
         List<LivingEntity> creatures = entities.getLivingEntities();
-        Set<Long> tiles = new HashSet<>();
-        for (LivingEntity creature : creatures) {
-            Vector3dc at = creature.getPosition();
-            tiles.add(TerrainRelief.tileAt(at.x(), at.z()));
-            if (rainsOn(at)) creature.applyStatusEffect(StatusEffectType.SOAKED, RAIN_SOAK_DURATION, 0f);
+        List<Vector3dc> feet = creatures.stream().<Vector3dc>map(LivingEntity::getPosition).toList();
+        boolean[] soaked = rainOn(feet);
+        for (int i = 0; i < soaked.length; i++) {
+            if (soaked[i]) creatures.get(i).applyStatusEffect(StatusEffectType.SOAKED, RAIN_SOAK_DURATION, 0f);
         }
-        relief.focusTiles(tiles);
+        relief.focus(places(feet));
     }
 
     /** Whether rain falls on a creature standing at {@code feet}: open sky, rain not snow, and not above the cloud. */
     boolean rainsOn(Vector3dc feet) {
-        long x = (long) Math.floor(feet.x()), z = (long) Math.floor(feet.z());
-        if (WeatherSurface.coverAbove(world, x, z, feet.y()) > OPEN_COVER) return false;
-        double seconds = weather.seconds();
-        CloudColumn cloud = TerrainFlow.columnAt(field,
-                field.bias(weather.mode(), weather.zones(), feet.x(), feet.z(), seconds),
-                relief.sample(feet.x(), feet.z()), feet.x(), feet.z(), seconds);
-        return cloud.precipitation() >= RAIN_SOAK_MIN_RATE && feet.y() < cloud.topY()
-                && !WeatherSurface.isSnow(world, x, z);
+        return rainOn(List.of(feet))[0];
+    }
+
+    private boolean[] rainOn(List<Vector3dc> feet) {
+        // The cloud is asked only over those in the open, and all at once.
+        int[] open = IntStream.range(0, feet.size()).filter(i -> !(WeatherSurface.coverAbove(world, blockX(feet.get(i)), blockZ(feet.get(i)),
+                feet.get(i).y()) > OPEN_COVER)).toArray();
+        float[] rain = new float[open.length];
+        int[] cloudTop = new int[open.length];
+        field.rain(weather, relief, places(IntStream.of(open).mapToObj(feet::get).toList()), rain, cloudTop);
+        boolean[] out = new boolean[feet.size()];
+        for (int k = 0; k < open.length; k++) {
+            Vector3dc at = feet.get(open[k]);
+            out[open[k]] = rain[k] >= RAIN_SOAK_MIN_RATE && at.y() < cloudTop[k] && !WeatherSurface.isSnow(world, blockX(at), blockZ(at));
+        }
+        return out;
+    }
+
+    private static double[] places(List<Vector3dc> feet) {
+        return feet.stream().flatMapToDouble(at -> DoubleStream.of(at.x(), at.z())).toArray();
+    }
+
+    private static long blockX(Vector3dc at) {
+        return (long) Math.floor(at.x());
+    }
+
+    private static long blockZ(Vector3dc at) {
+        return (long) Math.floor(at.z());
     }
 
     @Override

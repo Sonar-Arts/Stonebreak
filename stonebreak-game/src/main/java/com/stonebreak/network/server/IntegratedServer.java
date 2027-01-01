@@ -209,8 +209,8 @@ public final class IntegratedServer {
         // And for water flow-level mutations → BlockMetaS2C (KIND_WATER_LEVEL), so clients
         // render live flow heights instead of full-height columns.
         level.world().serverSinks().setWaterSink(blockHandler::onServerWaterChange);
-        // State strings the simulation writes with a block it builds (a camp's spiked wall leans)
-        // → BlockStateS2C, queued behind the block batches like a placement echo.
+        // State strings the simulation writes: with a block it builds (a camp's spiked wall leans), when a bush or wheat reaches its next
+        // stage, when tilled dirt gets wet or dries → BlockStateS2C, queued behind the block batches like a placement echo.
         level.world().serverSinks().setStateSink(blockHandler::queueStateEcho);
         // Sounds the simulation makes (a mob's hurt/death voice) → SoundEventS2C to the players
         // near it (issue #344); the tick thread never plays into the host client's mixer (#340).
@@ -228,23 +228,6 @@ public final class IntegratedServer {
         if (level.world().getFurnaceRegistry() != null) {
             level.world().getFurnaceRegistry().setStateChangeListener((pos, state) ->
                 blockHandler.queueStateEcho(pos.x(), pos.y(), pos.z()));
-        }
-        // Blueberry bush stage changes (growth, ripening, picking) → BlockStateS2C, queued behind
-        // the block batches for the same reason as the furnace: a placed bush writes its first
-        // stage in the tick its block change goes out. Timer-only rewrites never fire this.
-        if (level.world().getBlueberryBushGrowth() != null) {
-            level.world().getBlueberryBushGrowth().setStageListener((x, y, z) ->
-                blockHandler.queueStateEcho(Math.toIntExact(x), Math.toIntExact(y), Math.toIntExact(z)));
-        }
-        // Wheat growing a stage, the same way.
-        if (level.world().getWheatGrowth() != null) {
-            level.world().getWheatGrowth().setStageListener((x, y, z) ->
-                blockHandler.queueStateEcho(Math.toIntExact(x), Math.toIntExact(y), Math.toIntExact(z)));
-        }
-        // Tilled dirt getting wet or drying out, too.
-        if (level.world().getSoilHydration() != null) {
-            level.world().getSoilHydration().setStateListener((x, y, z) ->
-                blockHandler.queueStateEcho(Math.toIntExact(x), Math.toIntExact(y), Math.toIntExact(z)));
         }
         // Campfire contents and camp data → BlockStateS2C, same dedup-at-source rule.
         level.world().getCampfireRegistry().setStateChangeListener((pos, state) ->

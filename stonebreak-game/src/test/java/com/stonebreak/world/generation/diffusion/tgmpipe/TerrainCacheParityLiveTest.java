@@ -1,7 +1,19 @@
 package com.stonebreak.world.generation.diffusion.tgmpipe;
 
+import com.openmason.engine.cenda.CendaKernels;
+import com.openmason.engine.cenda.NativeApi;
+import com.stonebreak.abi.TerrainModelAbi;
+import com.stonebreak.world.generation.ClimateLayout;
+import com.stonebreak.world.generation.HeightCurveVersion;
+import com.stonebreak.world.generation.NativeCubeGenerator.TerrainScalePreset;
+import com.stonebreak.world.generation.abi.TerrainAbi;
+import com.stonebreak.world.generation.abi.TerrainAbi.sbtg_terrain_options;
+import com.stonebreak.world.generation.diffusion.NativeTiles;
 import org.junit.jupiter.api.Test;
 
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -39,21 +51,14 @@ class TerrainCacheParityLiveTest {
         String expect = System.getProperty("stonebreak.terrain.parity.expect");
         assumeTrue(out != null || expect != null, "opt-in: -Dstonebreak.terrain.parity.out / .expect");
         boolean releaseBetween = Boolean.getBoolean("stonebreak.terrain.parity.releaseBetween");
-        NativeTerrainLauncher.Opened opened = NativeTerrainLauncher.open();
         List<String> lines = new ArrayList<>();
-        try (NativeTerrain terrain = opened.terrain()) {
-            terrain.setLanes(1);
-            terrain.warmup();
-            List<String> worlds = NativeTerrainLauncher.worlds();
-            for (int i = 0; i < worlds.size(); i++) {
-                terrain.setWorld(i, worlds.get(i));
-            }
+        try (Terrain terrain = new Terrain()) {
             // -Dstonebreak.terrain.parity.soak=N: N tiles of fresh seeds first (each fills the window caches anew),
             // then the parity set (which must still match: order never changes a tile).
             int soak = Integer.getInteger("stonebreak.terrain.parity.soak", 0);
             long s0 = System.nanoTime();
             for (int i = 0; i < soak; i++) {
-                terrain.tile(0, 0, 1000 + i, i % 3, i % 2, i % 2 == 0 ? 1 : 8);   // a fresh seed: fresh windows every tile
+                terrain.tile(0, 1000 + i, i % 3, i % 2, i % 2 == 0 ? 1 : 8);   // a fresh seed: fresh windows every tile
                 if ((i + 1) % 10 == 0 || i + 1 == soak) {
                     System.out.printf("soak %d/%d %.1f s  %s  %s%n", i + 1, soak, (System.nanoTime() - s0) / 1e9,
                             memory(terrain.stats()), rss());
@@ -61,7 +66,7 @@ class TerrainCacheParityLiveTest {
             }
             for (long[] t : TILES) {
                 long t0 = System.nanoTime();
-                NativeTerrain.Tile tile = terrain.tile(0, (int) t[0], t[1], (int) t[2], (int) t[3], (int) t[4]);
+                Tile tile = terrain.tile((int) t[0], t[1], (int) t[2], (int) t[3], (int) t[4]);
                 String line = String.format("w%d seed %d tile (%d,%d) lod %d %s", t[0], t[1], t[2], t[3], t[4], hash(tile));
                 lines.add(line);
                 System.out.printf("%s  %.0f ms%n", line, (System.nanoTime() - t0) / 1e6);
@@ -77,6 +82,78 @@ class TerrainCacheParityLiveTest {
         }
         if (expect != null) {
             assertEquals(Files.readAllLines(Path.of(expect)), lines, "tiles changed");
+        }
+    }
+
+    private record Tile(int rows, int cols, short[][] planes, Map<String, byte[]> surface) {
+    }
+
+    /** libstonebreak_terrain itself, opened on the model as the pipeline opens it, with every world. */
+    private static final class Terrain implements AutoCloseable {
+        private final MemorySegment handle;
+
+        Terrain() {
+            NativeModel game = NativeModel.GAME;
+            TGMPipe.getInstance().ensureRunning();   // the compiler is there and the model can be used
+            TGMPipe.getInstance().shutdown();
+            try (Arena a = Arena.ofConfined()) {
+                String nvrtc = System.getProperty("stonebreak.terrain.nvrtc", game.place(TerrainModelAbi.SBG_MODEL_TOOLS) + "/nvrtc/12.9.86/"
+                    + NativeModel.text((out, cap) -> TerrainModelAbi.sbg_nvrtc_wheel(a.allocateFrom(System.getProperty("os.name")),
+                        a.allocateFrom(System.getProperty("os.arch")), out, cap)).lines().findFirst().orElseThrow());
+                MemorySegment o = sbtg_terrain_options.allocate(a);
+                sbtg_terrain_options.set_device(o, Integer.getInteger("stonebreak.terrain.parity.device", 0));
+                sbtg_terrain_options.set_cache_dir(o, a.allocateFrom(game.place(TerrainModelAbi.SBG_MODEL_KERNELS)));
+                sbtg_terrain_options.set_nvrtc_path(o, a.allocateFrom(nvrtc));
+                sbtg_terrain_options.set_host_cache_bytes(o, TerrainModelAbi.sbg_model_setting(game.model, TerrainModelAbi.SBG_HOST_CACHE_BYTES));
+                sbtg_terrain_options.set_pool_host_keep_bytes(o, TerrainModelAbi.sbg_model_setting(game.model, TerrainModelAbi.SBG_POOL_KEEP_BYTES));
+                handle = TerrainAbi.sbtg_terrain_open(a.allocateFrom(CendaKernels.libraryPath().orElseThrow().toString()),
+                    a.allocateFrom(game.place(TerrainModelAbi.SBG_MODEL_EXPORT)), o);
+                if (handle.equals(MemorySegment.NULL)) throw new IllegalStateException(NativeApi.text(TerrainAbi.sbtg_last_error()));
+                check(TerrainAbi.sbtg_terrain_warmup(handle));
+                for (HeightCurveVersion c : HeightCurveVersion.values()) {
+                    for (ClimateLayout l : ClimateLayout.values()) {
+                        for (TerrainScalePreset p : TerrainScalePreset.values()) {
+                            check(TerrainAbi.sbtg_terrain_set_world(handle, NativeTiles.world(l, p, c), a.allocateFrom(NativeTiles.config(p, l, c))));
+                        }
+                    }
+                }
+            }
+        }
+
+        private static void check(int result) {
+            if (result != 0) throw new IllegalStateException(NativeApi.text(TerrainAbi.sbtg_last_error()));
+        }
+
+        Tile tile(int world, long seed, int x, int z, int lod) {
+            try (Arena a = Arena.ofConfined()) {
+                MemorySegment out = a.allocate(ValueLayout.ADDRESS), dims = a.allocate(ValueLayout.JAVA_INT, 3);
+                check(TerrainAbi.sbtg_terrain_tile(handle, world, seed, x, z, lod, out));
+                MemorySegment t = out.get(ValueLayout.ADDRESS, 0);
+                MemorySegment values = TerrainAbi.sbtg_tile_planes(t, dims, dims.asSlice(4), dims.asSlice(8));
+                int planes = dims.getAtIndex(ValueLayout.JAVA_INT, 0), rows = dims.getAtIndex(ValueLayout.JAVA_INT, 1), cols = dims.getAtIndex(ValueLayout.JAVA_INT, 2);
+                long cells = (long) rows * cols;
+                short[][] p = new short[planes][];
+                for (int i = 0; i < planes; i++) p[i] = values.reinterpret(2 * planes * cells).asSlice(2 * i * cells, 2 * cells).toArray(ValueLayout.JAVA_SHORT);
+                Map<String, byte[]> surface = new TreeMap<>();
+                for (int i = 0; i < TerrainAbi.sbtg_tile_surface_count(t); i++) {
+                    surface.put(NativeApi.text(TerrainAbi.sbtg_tile_surface_name(t, i)), TerrainAbi.sbtg_tile_surface(t, i).reinterpret(cells).toArray(ValueLayout.JAVA_BYTE));
+                }
+                TerrainAbi.sbtg_tile_free(t);
+                return new Tile(rows, cols, p, surface);
+            }
+        }
+
+        String stats() {
+            return NativeModel.text((out, cap) -> TerrainAbi.sbtg_terrain_stats(handle, out, cap));
+        }
+
+        void release() {
+            check(TerrainAbi.sbtg_terrain_release(handle));
+        }
+
+        @Override
+        public void close() {
+            TerrainAbi.sbtg_terrain_close(handle);
         }
     }
 
@@ -103,7 +180,7 @@ class TerrainCacheParityLiveTest {
         }
     }
 
-    private static String hash(NativeTerrain.Tile t) throws Exception {
+    private static String hash(Tile t) throws Exception {
         MessageDigest md = MessageDigest.getInstance("SHA-256");
         md.update(ByteBuffer.allocate(8).putInt(t.rows()).putInt(t.cols()).array());
         for (short[] plane : t.planes()) {

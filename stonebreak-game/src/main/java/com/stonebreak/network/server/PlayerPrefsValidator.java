@@ -242,11 +242,13 @@ public final class PlayerPrefsValidator {
                 // Runes are client state like mana: cleaned to a safe shape, never a reason to refuse,
                 // since a refusal would roll back every other part of the progression report.
                 .runes(candidate.getRunes().sanitized())
+                .scriptData(null)
                 .build();
         if (new JsonPlayerSerializer().serialize(accepted).length > MAX_ACCEPTED_BYTES) {
             return null;
         }
-        return accepted;
+        // What scripts keep with the player is the server's, and not part of what a report may weigh.
+        return new PlayerData.Builder(accepted).scriptData(baseline.getScriptData()).build();
     }
 
     /**
@@ -305,6 +307,7 @@ public final class PlayerPrefsValidator {
                 .remainingFp(CharacterStats.grantedFp(1) - feats.size())
                 .remainingAp(ap)
                 .runes(com.stonebreak.player.combat.magic.runes.RunePouchSnapshot.EMPTY)
+                .scriptData(null)
                 .build();
     }
 

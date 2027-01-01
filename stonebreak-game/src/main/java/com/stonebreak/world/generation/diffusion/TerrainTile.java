@@ -1,168 +1,91 @@
 package com.stonebreak.world.generation.diffusion;
 
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.TerrainModelAbi;
+import com.stonebreak.abi.TerrainModelAbi.sbg_tile;
+
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
+
 /**
- * One tile from the terrain pipeline ({@link com.stonebreak.world.generation.diffusion.tgmpipe.TGMPipe}): a
- * {@code height x width} grid of block heights, the co-located biome ids, the
- * per-column water level and the river planes, row-major with
- * row = worldX - worldI1, col = worldZ - worldJ1.
+ * One tile of the terrain model ({@code sbg_tile}, {@code stonebreak/terrain_model.h}): heights, the model's own biome numbers, water and rivers of a
+ * square of columns. What a world makes of them is libstonebreak's ({@code sbg_tile_column_get}).
  *
- * <p><em>Rows are the i axis</em> — world X ({@code i1 = tile_x * tile_size}, see
- * {@code terrain_slm/world/tiles.py}) — and columns are the j axis, i.e. world Z. Getting this backwards transposes each
- * tile about its own diagonal; because tiles are square no length check ever
- * catches it, and the only symptom is tile-sized terrain patches that don't
- * line up at their seams.
- *
- * <p>Careful with the canonical constructor: it takes {@code width} <em>before</em>
- * {@code height}, while the wire header carries rows first.
+ * <p><em>Rows go along world X</em>, columns along world Z. Getting this backwards turns each tile about its own diagonal; as tiles are square no
+ * length check notices it, and all one sees is land that does not fit together at the seams.
  */
-public record TerrainTile(
-        int tileX,
-        int tileZ,
-        int worldI1,
-        int worldJ1,
-        int worldI2,
-        int worldJ2,
-        int width,
-        int height,
-        short[] blockHeights,
-        short[] biomeIds,
-        short[] waterLevels,
-        short[] riverFloors,
-        short[] riverRoofs,
-        short[] riverFlows,
-        short[] carves,
-        SurfaceChannels surface
-) {
+public final class TerrainTile {
 
-    /** Normalises a null surface to {@link SurfaceChannels#NONE}. */
-    public TerrainTile {
-        if (surface == null) {
-            surface = SurfaceChannels.NONE;
-        }
-    }
-
-    /** A tile without carve codes (the plane every tile had before TGMPipe v2's carve node). */
-    public TerrainTile(int tileX, int tileZ, int worldI1, int worldJ1, int worldI2, int worldJ2,
-                       int width, int height,
-                       short[] blockHeights, short[] biomeIds, short[] waterLevels,
-                       short[] riverFloors, short[] riverRoofs, short[] riverFlows) {
-        this(tileX, tileZ, worldI1, worldJ1, worldI2, worldJ2, width, height,
-                blockHeights, biomeIds, waterLevels, riverFloors, riverRoofs, riverFlows, null, null);
-    }
-
-    /**
-     * A tile with no river tunnels in it. Every source of tiles other than the
-     * water carve — the service decoder, the test fixtures — produces one of
-     * these, so the two planes are nullable rather than allocated and filled
-     * with a sentinel per tile.
-     */
-    public TerrainTile(int tileX, int tileZ, int worldI1, int worldJ1, int worldI2, int worldJ2,
-                       int width, int height,
-                       short[] blockHeights, short[] biomeIds, short[] waterLevels) {
-        this(tileX, tileZ, worldI1, worldJ1, worldI2, worldJ2, width, height,
-                blockHeights, biomeIds, waterLevels, null, null, null, null, null);
-    }
-
-    /**
-     * Water level for a column: the first y that is <em>not</em> water, so a column
-     * holds water for {@code height <= y < waterLevel}. {@link #NO_WATER} means the
-     * column holds none at all.
-     *
-     * <p>Ocean is one case of this and not a separate rule — a submerged column
-     * reports sea level, which is exactly what the old {@code y < SEA_LEVEL} test
-     * placed. Inland lakes and rivers report their own surface, which is higher.
-     */
+    /** In the water plane: this column has none. */
     public static final short NO_WATER = -1;
-
-    /**
-     * Sentinel for "this column carries no river tunnel", in both
-     * {@link #riverFloorAt} and {@link #riverRoofAt}.
-     */
+    /** In both river planes: no river runs under this column. */
     public static final short NO_TUNNEL = -1;
-
-    /**
-     * Sentinel for "the water over this column does not run": dry ground, a
-     * lake, the sea. @see #riverFlowAt
-     */
+    /** In the flow plane: the water here does not run. */
     public static final short NO_FLOW = -1;
 
-    public short heightAt(int worldX, int worldZ) {
-        return blockHeights[indexOf(worldX, worldZ)];
+    /** {@code const sbg_tile*}; given back when this object is gone. */
+    private final MemorySegment tile;
+    private final MemorySegment biomes;
+
+    /** Takes over a reference to {@code tile}. */
+    TerrainTile(MemorySegment tile) {
+        if (tile.equals(MemorySegment.NULL)) throw new IllegalStateException(GameLibrary.error());
+        this.tile = tile.reinterpret(sbg_tile.BYTES, Arena.ofAuto(), TerrainModelAbi::sbg_tile_release);
+        this.biomes = sbg_tile.get_biome(this.tile).reinterpret(2L * sbg_tile.get_rows(this.tile) * sbg_tile.get_cols(this.tile));
     }
 
-    public short biomeIdAt(int worldX, int worldZ) {
-        return biomeIds[indexOf(worldX, worldZ)];
+    /** A tile without rivers. {@code width} are its columns, {@code height} its rows. */
+    public TerrainTile(int tileX, int tileZ, int worldI1, int worldJ1, int worldI2, int worldJ2, int width, int height,
+                       short[] blockHeights, short[] biomeIds, short[] waterLevels) {
+        this(tileX, tileZ, worldI1, worldJ1, worldI2, worldJ2, width, height, blockHeights, biomeIds, waterLevels, null, null, null);
     }
 
-    /** @see #NO_WATER */
-    public short waterLevelAt(int worldX, int worldZ) {
-        return waterLevels[indexOf(worldX, worldZ)];
+    /** With the river planes, each of which may be null. */
+    public TerrainTile(int tileX, int tileZ, int worldI1, int worldJ1, int worldI2, int worldJ2, int width, int height,
+                       short[] blockHeights, short[] biomeIds, short[] waterLevels, short[] riverFloors, short[] riverRoofs, short[] riverFlows) {
+        this(make(tileX, tileZ, worldI1, worldJ1, width, height, blockHeights, biomeIds, waterLevels, riverFloors, riverRoofs, riverFlows));
+        if (worldI2 != worldI1 + height || worldJ2 != worldJ1 + width) throw new IllegalArgumentException("a tile of another size");
     }
 
-    /**
-     * The floor of the river tunnel through this column, or {@link #NO_TUNNEL}.
-     *
-     * <p>A river that meets ground standing above its own surface runs under it
-     * rather than removing it, so the column keeps its full {@link #heightAt}
-     * and the passage lives in this pair: the void is
-     * {@code riverFloorAt < y < riverRoofAt}, holding water below
-     * {@link #waterLevelAt} and air above it. The roof is always well below the
-     * terrain surface, so the ground over a tunnel is never breached.
-     *
-     * <p>A DRY column ({@link #waterLevelAt} is {@link #NO_WATER}) can carry one
-     * too: the bulge that widens a tunnel's air past the channel edge. Its floor
-     * is a stone lip level with the top water block beside it, and its void is
-     * all air.
-     *
-     * <p>This is also the <em>bed</em> of a tunnelled column, and the one a cave
-     * guard must measure from — {@link #heightAt} is the hilltop there, and
-     * guarding from it leaves the tunnel open to be drained.
-     */
-    public short riverFloorAt(int worldX, int worldZ) {
-        return riverFloors == null ? NO_TUNNEL : riverFloors[indexOf(worldX, worldZ)];
-    }
-
-    /** @see #riverFloorAt */
-    public short riverRoofAt(int worldX, int worldZ) {
-        return riverRoofs == null ? NO_TUNNEL : riverRoofs[indexOf(worldX, worldZ)];
-    }
-
-    /**
-     * Which way the water over this column RUNS, as an octant 0..7 of
-     * {@code (dx, dz)} — 0 is +X, counter-clockwise in eighths of a turn — or
-     * {@link #NO_FLOW} where nothing runs.
-     *
-     * <p>Set only where a river CHANNEL decided the column's level: a lake the
-     * river crosses and anything the sea raised are flat water and report
-     * {@link #NO_FLOW}. This is what lets the game tell a reach from a pond at
-     * all — worldgen water is source blocks either way, so without it they are
-     * the same thing to everything downstream of the carve.
-     *
-     * <p>It carries no containment meaning. The water is still a source block
-     * and the kernel's invariant is unchanged; this only says which of it moves.
-     */
-    public short riverFlowAt(int worldX, int worldZ) {
-        return riverFlows == null ? NO_FLOW : riverFlows[indexOf(worldX, worldZ)];
-    }
-
-    /**
-     * The terrain model's carve-node code for a column (TGMPipe v2 plane 6; Python {@code world/carve_node.py},
-     * native {@code sbw_column_profile.carve}): bits 0-3 ravine density, 4-6 style, 7-10 strike, 11-15 depth class.
-     * 0 (no terrain-aware carving) when the tile has none.
-     */
-    public short carveAt(int worldX, int worldZ) {
-        return carves == null ? 0 : carves[indexOf(worldX, worldZ)];
-    }
-
-    private int indexOf(int worldX, int worldZ) {
-        int row = worldX - worldI1;   // i axis — rows, extent = height
-        int col = worldZ - worldJ1;   // j axis — cols, extent = width
-        if (row < 0 || row >= height || col < 0 || col >= width) {
-            throw new IllegalStateException(
-                    "world (" + worldX + "," + worldZ + ") is outside tile (" + tileX + "," + tileZ +
-                    ") bounds i[" + worldI1 + "," + worldI2 + ") j[" + worldJ1 + "," + worldJ2 + ") — " +
-                    "likely a tile-size mismatch between the tile cache and TerrainScale.TILE_SIZE_BLOCKS");
+    private static MemorySegment make(int tileX, int tileZ, int x0, int z0, int cols, int rows, short[]... planes) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment t = sbg_tile.allocate(arena);
+            sbg_tile.set_tile_x(t, tileX);
+            sbg_tile.set_tile_z(t, tileZ);
+            sbg_tile.set_x0(t, x0);
+            sbg_tile.set_z0(t, z0);
+            sbg_tile.set_rows(t, rows);
+            sbg_tile.set_cols(t, cols);
+            MemorySegment[] p = new MemorySegment[planes.length];
+            for (int i = 0; i < p.length; i++) {
+                if (planes[i] != null && planes[i].length != rows * cols) throw new IllegalArgumentException("a plane of another size");
+                p[i] = planes[i] == null ? MemorySegment.NULL : arena.allocateFrom(ValueLayout.JAVA_SHORT, planes[i]);
+            }
+            sbg_tile.set_height(t, p[0]);
+            sbg_tile.set_biome(t, p[1]);
+            sbg_tile.set_water(t, p[2]);
+            sbg_tile.set_river_floor(t, p[3]);
+            sbg_tile.set_river_roof(t, p[4]);
+            sbg_tile.set_river_flow(t, p[5]);
+            return TerrainModelAbi.sbg_tile_make(t);
         }
-        return row * width + col;
+    }
+
+    MemorySegment handle() {
+        return tile;
+    }
+
+    /** The model's own number, of a column in this tile. */
+    public short biomeIdAt(int worldX, int worldZ) {
+        int cols = sbg_tile.get_cols(tile);
+        int row = worldX - sbg_tile.get_x0(tile), col = worldZ - sbg_tile.get_z0(tile);
+        if (row < 0 || row >= sbg_tile.get_rows(tile) || col < 0 || col >= cols) {
+            throw new IllegalStateException("world (" + worldX + "," + worldZ + ") is outside tile (" + sbg_tile.get_tile_x(tile) + ","
+                + sbg_tile.get_tile_z(tile) + ")");
+        }
+        short biome = biomes.getAtIndex(ValueLayout.JAVA_SHORT, (long) row * cols + col);
+        java.lang.ref.Reference.reachabilityFence(this);
+        return biome;
     }
 }

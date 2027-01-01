@@ -1,9 +1,13 @@
 package com.stonebreak.world.weather;
 
+import com.stonebreak.abi.WeatherAbi;
+import com.stonebreak.abi.WeatherAbi.sbg_cloud_column;
+
+import java.lang.foreign.MemorySegment;
+
 /**
  * The cloud over one column, resolved for the current weather: how dense it
- * is, what type it is and the block range it fills. {@link #CLEAR} when there
- * is no cloud.
+ * is, what type it is and the block range it fills.
  *
  * @param density in [0, 1]; 0 means clear sky
  * @param type    null when clear
@@ -14,30 +18,24 @@ package com.stonebreak.world.weather;
  */
 public record CloudColumn(float density, CloudType type, int baseY, int topY, float build, float wet) {
 
+    /** Share of a fully grown column's rain that the smallest cloud drops. */
+    public static final float SMALL_CLOUD_RAIN = WeatherAbi.SBG_CLOUD_SMALL_RAIN;
+
+    /** No cloud. */
     public static final CloudColumn CLEAR = new CloudColumn(0f, null, 0, 0, 0f, 0f);
 
-    /**
-     * Share of a fully grown column's rain that the smallest cloud drops: a
-     * little shower falls lighter than the cloud mass a front brings.
-     */
-    public static final float SMALL_CLOUD_RAIN = 0.3f;
+    /** From a {@code sbg_cloud_column}. */
+    static CloudColumn of(MemorySegment c) {
+        return new CloudColumn(sbg_cloud_column.get_density(c), CloudType.byId(sbg_cloud_column.get_type(c)), sbg_cloud_column.get_base_y(c),
+                sbg_cloud_column.get_top_y(c), sbg_cloud_column.get_build(c), sbg_cloud_column.get_wet(c));
+    }
 
     public boolean isClear() {
         return density <= 0f;
     }
 
-    /**
-     * Rain or snow falling from this column, in [0, 1]: each type's
-     * {@link CloudType#rain rate} by its share of the column (so rain fades in
-     * across a type boundary instead of switching on), times the density, and
-     * lighter for smaller clouds. Mirrored by {@code cloudPrecipitation} in
-     * cloud_field.glsl.
-     */
+    /** Rain or snow falling from this column, in [0, 1]. */
     public float precipitation() {
-        if (isClear()) return 0f;
-        float[] w = CloudType.weights(wet);
-        float rate = 0f;
-        for (CloudType t : CloudType.values()) rate += w[t.ordinal()] * t.rain;
-        return density * rate * (SMALL_CLOUD_RAIN + (1f - SMALL_CLOUD_RAIN) * build);
+        return WeatherAbi.sbg_cloud_rain(density, build, wet);
     }
 }

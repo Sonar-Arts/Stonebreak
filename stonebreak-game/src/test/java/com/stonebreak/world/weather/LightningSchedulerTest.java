@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -17,56 +18,50 @@ class LightningSchedulerTest {
 
     private static final long SEED = 987654321L;
     private static final double RANGE = 1500;
+    /** Most a query looks at. */
+    private static final double WINDOW = 10;
 
     @Test
     void sameSeedAndWindowGiveTheSameStrikes() {
-        List<LightningScheduler.Strike> a = scheduler().strikesBetween(1000, 1010, 0, 0, RANGE, columns(storm()));
-        List<LightningScheduler.Strike> b = scheduler().strikesBetween(1000, 1010, 0, 0, RANGE, columns(storm()));
+        List<LightningScheduler.Strike> a = weather(WeatherMode.STORM).strikesBetween(1000, 1010, 0, 0, RANGE);
+        List<LightningScheduler.Strike> b = weather(WeatherMode.STORM).strikesBetween(1000, 1010, 0, 0, RANGE);
         assertEquals(a, b);
     }
 
     @Test
     void frameSlicingDoesNotChangeTheStrikes() {
-        LightningScheduler s = scheduler();
-        List<LightningScheduler.Strike> whole = s.strikesBetween(500, 510, 0, 0, RANGE, columns(storm()));
-        List<LightningScheduler.Strike> sliced = new ArrayList<>();
-        for (double t = 500; t < 510; t += 1.0 / 60) {
-            sliced.addAll(s.strikesBetween(t, Math.min(t + 1.0 / 60, 510), 0, 0, RANGE, columns(storm())));
+        ClientWeather weather = weather(WeatherMode.STORM);
+        List<LightningScheduler.Strike> whole = new ArrayList<>(), sliced = new ArrayList<>();
+        for (double start = 500; start < 600; start += WINDOW) {
+            whole.addAll(weather.strikesBetween(start, start + WINDOW, 0, 0, RANGE));
+            for (double t = start; t < start + WINDOW; t += 1.0 / 60) {
+                sliced.addAll(weather.strikesBetween(t, Math.min(t + 1.0 / 60, start + WINDOW), 0, 0, RANGE));
+            }
         }
+        assertFalse(whole.isEmpty());
         assertEquals(whole, sliced);
     }
 
     @Test
     void stormsStrikeAndClearSkiesDoNot() {
-        LightningScheduler s = scheduler();
-        // One query evaluates at most MAX_WINDOW_SECONDS, so walk ten minutes in steps.
+        ClientWeather storm = weather(WeatherMode.STORM), clear = weather(WeatherMode.CLEAR);
         List<LightningScheduler.Strike> strikes = new ArrayList<>();
-        for (double t = 0; t < 600; t += LightningScheduler.MAX_WINDOW_SECONDS) {
-            strikes.addAll(s.strikesBetween(t, t + LightningScheduler.MAX_WINDOW_SECONDS, 0, 0, RANGE, columns(storm())));
+        for (double t = 0; t < 600; t += WINDOW) {
+            strikes.addAll(storm.strikesBetween(t, t + WINDOW, 0, 0, RANGE));
+            assertTrue(clear.strikesBetween(t, t + WINDOW, 0, 0, RANGE).isEmpty());
         }
         // Real storms flash a few times a minute; a sky full of them, tens at most.
         double perMinute = strikes.size() / 10.0;
         assertTrue(perMinute >= 2 && perMinute <= 20, "STORM strikes per minute: " + perMinute);
-        assertTrue(s.strikesBetween(0, 600, 0, 0, RANGE, columns(WeatherMode.CLEAR.fixedBias())).isEmpty());
-        CloudField field = new CloudField(SEED);
         for (LightningScheduler.Strike strike : strikes) {
-            CloudColumn col = field.columnAt(strike.x(), strike.z(), strike.seconds(), storm());
+            // Judged at the start of its two seconds.
+            CloudColumn col = storm.columnAt(strike.x(), strike.z(), Math.floor(strike.seconds() / 2) * 2);
             assertTrue(!col.isClear() && col.type().storm, "strike outside a storm cell: " + strike);
             assertTrue(Math.hypot(strike.x(), strike.z()) <= RANGE);
         }
     }
 
-    private static LightningScheduler scheduler() {
-        return new LightningScheduler(SEED);
-    }
-
-    /** Clouds under one bias everywhere, terrain aside. */
-    private static LightningScheduler.Columns columns(WeatherBias bias) {
-        CloudField field = new CloudField(SEED);
-        return (x, z, seconds) -> field.columnAt(x, z, seconds, bias);
-    }
-
-    private static WeatherBias storm() {
-        return WeatherMode.STORM.fixedBias();
+    private static ClientWeather weather(WeatherMode mode) {
+        return new ClientWeather(SEED, 0, mode);
     }
 }

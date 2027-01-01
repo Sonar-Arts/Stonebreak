@@ -28,8 +28,7 @@ public final class BlueberryBushHarvest {
      * @return true when the bush was ripe and was picked
      */
     public static boolean harvest(World world, long x, long y, long z, Vector3dc picker) {
-        if (world == null || world.getBlueberryBushGrowth() == null
-                || !world.getBlueberryBushGrowth().harvest(x, y, z)) {
+        if (world == null || !world.pickBush(x, y, z)) {
             return false;
         }
         DropUtil.handleBlockBroken(world, new Vector3d(x + 0.5, y + 0.5, z + 0.5),

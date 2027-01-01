@@ -1,57 +1,42 @@
 package com.stonebreak.blocks.campfire;
 
-import com.stonebreak.util.BlockPos;
-import com.stonebreak.blocks.BlockType;
+import com.stonebreak.abi.ContainersAbi;
+import com.stonebreak.blocks.container.Containers;
+import com.stonebreak.blocks.container.Holders;
 import com.stonebreak.crafting.SmeltingManager;
 import com.stonebreak.items.Item;
-import com.stonebreak.items.ItemStack;
-import com.stonebreak.util.DropUtil;
+import com.stonebreak.util.BlockPos;
 import com.stonebreak.world.World;
-import com.stonebreak.world.chunk.Cube;
-import org.joml.Vector3d;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The authoritative world's campfires: cooking, and the goblin camps they anchor. Server-side only —
- * a client draws a fire from its block and state string and needs nothing more.
- *
- * <p>Like the furnace and crafting table, a fire's state lives in its cube's block states, so the
- * cube save captures it. The string is rewritten (and echoed to clients) only when what is on
- * the fire changes; cooking progress in between is flushed at save points and when the cube
- * unloads. A camp is kept by its {@link CampAnchor} in the cube's blob, told here when the cube
- * comes, goes and is saved.
+ * The campfires of the server's world ({@link Containers}), and the goblin camps they anchor. A client draws a fire from its block and state and has
+ * none here.
  */
 public class CampfireRegistry {
 
-    /** Fired when a fire's state string changes, to echo it to clients. */
-    @FunctionalInterface
-    public interface StateChangeListener {
-        void onCampfireStateChanged(BlockPos pos, String stateString);
-    }
+    private static final int KIND = ContainersAbi.SBG_CAMPFIRE;
 
-    private final Map<BlockPos, CampfireState> states = new ConcurrentHashMap<>();
+    private final Containers containers;
     private final SmeltingManager smelting;
-    private volatile StateChangeListener stateChangeListener;
-    private volatile CampAnchor anchor = CampAnchor.NONE;
+    private final Holders<CampfireState> holders;
 
-    public CampfireRegistry(SmeltingManager smelting) {
+    public CampfireRegistry(Containers containers, SmeltingManager smelting) {
+        this.containers = containers;
         this.smelting = smelting;
+        this.holders = containers.holders(KIND, CampfireState::new);
     }
 
-    public void setStateChangeListener(StateChangeListener listener) {
-        this.stateChangeListener = listener;
+    /** Hears of every fire whose state changed when it was written; the server tells its clients then. */
+    public void setStateChangeListener(Containers.StateListener listener) {
+        containers.listen(KIND, listener);
     }
 
     public void setAnchor(CampAnchor anchor) {
-        this.anchor = anchor != null ? anchor : CampAnchor.NONE;
+        containers.setAnchor(anchor);
     }
 
     public CampfireState get(BlockPos pos) {
-        return states.get(pos);
+        return holders.get(pos);
     }
 
     /** Whether {@code item} would cook on a fire. */
@@ -61,139 +46,15 @@ public class CampfireRegistry {
 
     /** Puts one {@code item} on the fire at {@code pos}; false when it is not a fire, full, or uncookable. */
     public boolean cook(World world, BlockPos pos, Item item) {
-        CampfireState s = states.get(pos);
-        if (s == null || !s.put(smelting, item)) {
-            return false;
-        }
-        write(world, s);
-        return true;
+        return item != null && containers.cook(pos, item.getId());
     }
-
-    /* ── Lifecycle ───────────────────────────────────────────── */
 
     public void onBlockPlaced(World world, int x, int y, int z) {
-        CampfireState s = new CampfireState(new BlockPos(x, y, z));
-        CampfireState previous = states.put(s.pos(), s);
-        if (previous != null) {
-            anchor.extinguished(s.pos());
-        }
-        write(world, s);
+        containers.placed(KIND, x, y, z);
     }
 
-    /** The fire went out — broken or replaced. Spills what was cooking; any camp there disbands. */
+    /** The fire went out, broken or replaced. Spills what was cooking; any camp there disbands. */
     public void onBlockBroken(World world, int x, int y, int z) {
-        BlockPos pos = new BlockPos(x, y, z);
-        CampfireState s = states.remove(pos);
-        if (s == null) {
-            return;
-        }
-        Vector3d at = new Vector3d(x + 0.5, y + 0.5, z + 0.5);
-        for (ItemStack item : s.contents()) {
-            DropUtil.createItemDrop(world, at, item);
-        }
-        anchor.extinguished(pos);
-    }
-
-    /**
-     * Discovers the fires of a cube that entered the world, and wakes the camps they anchor. A camp
-     * an old save kept in its fire's state string goes over to the anchor; the string drops it at
-     * the next write of the fire (the save point that also writes the camp the anchor's way).
-     */
-    public void onCubeInstalled(Cube cube) {
-        List<CampfireState> legacy = new ArrayList<>();
-        cube.forEachState((x, y, z, value) -> {
-            if (!CampfireState.isCampfireState(value)) {
-                return;
-            }
-            BlockPos pos = new BlockPos(Math.toIntExact(x), Math.toIntExact(y), Math.toIntExact(z));
-            CampfireState s = CampfireState.parse(pos, value);
-            states.put(pos, s);
-            if (s.campData() != null) {
-                legacy.add(s);
-            }
-        });
-        anchor.cubeInstalled(cube);
-        for (CampfireState s : legacy) {
-            anchor.legacyCamp(s.pos(), s.campData());
-            s.setCampData(null);
-        }
-    }
-
-    /**
-     * The cube is about to unload: every camp anchored in it freezes into it, and each fire's state
-     * — cooking included — is written to the still-resident cube, ahead of its save.
-     */
-    public void freezeCamps(World world, Cube cube) {
-        anchor.cubeUnloading(cube);
-        for (CampfireState s : statesIn(cube)) {
-            write(world, s);
-        }
-    }
-
-    /**
-     * A save point: writes every fire's current state (cooking progress) into the cube, and has
-     * the camps it anchors write theirs.
-     */
-    public void flushToWorld(World world, Cube cube) {
-        for (CampfireState s : statesIn(cube)) {
-            BlockPos p = s.pos();
-            if (CampfireState.isCampfireState(world.getBlockStateAt(p.x(), p.y(), p.z()))) {
-                write(world, s);
-            }
-        }
-        anchor.cubeSaving(cube);
-    }
-
-    /** Drops the cube's fires (their camps froze and their state was written in {@link #freezeCamps}). */
-    public void onCubeUnloaded(Cube cube) {
-        states.keySet().removeIf(p -> cube.contains(p.x(), p.y(), p.z()));
-    }
-
-    private List<CampfireState> statesIn(Cube cube) {
-        List<CampfireState> in = new ArrayList<>();
-        for (CampfireState s : states.values()) {
-            BlockPos p = s.pos();
-            if (cube.contains(p.x(), p.y(), p.z())) {
-                in.add(s);
-            }
-        }
-        return in;
-    }
-
-    /** Cooks, and lets go of any fire whose block is no longer a campfire. */
-    public void tick(World world, float dt) {
-        for (CampfireState s : states.values()) {
-            BlockPos p = s.pos();
-            if (!world.isLoaded(p.x(), p.y(), p.z())) {
-                continue; // unloading — the cube hook saves it
-            }
-            if (world.getBlockAt(p.x(), p.y(), p.z()) != BlockType.CAMPFIRE) {
-                onBlockBroken(world, p.x(), p.y(), p.z());
-                continue;
-            }
-            List<ItemStack> done = s.tick(smelting, dt);
-            if (!done.isEmpty()) {
-                // Cooked food hops off the fire, for a player — or a goblin — to pick up.
-                Vector3d at = new Vector3d(p.x() + 0.5, p.y() + 0.6, p.z() + 0.5);
-                for (ItemStack item : done) {
-                    DropUtil.createItemDrop(world, at, item);
-                }
-                write(world, s);
-            }
-        }
-    }
-
-    private void write(World world, CampfireState s) {
-        if (world == null) {
-            return;
-        }
-        BlockPos p = s.pos();
-        String next = s.toStateString();
-        String previous = world.getBlockStateAt(p.x(), p.y(), p.z());
-        world.setBlockStateAt(p.x(), p.y(), p.z(), next);
-        StateChangeListener l = stateChangeListener;
-        if (l != null && !next.equals(previous)) {
-            l.onCampfireStateChanged(p, next);
-        }
+        containers.broken(KIND, x, y, z, null);
     }
 }

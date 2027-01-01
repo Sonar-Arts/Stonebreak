@@ -49,7 +49,6 @@ class WorldFormatTest {
         Files.createDirectories(dir.resolve("chunks/r.0.0"));
         assertTrue(WorldFormat.check(data, dir).compatible(), "an empty chunks/ folder is not old data");
         Files.write(dir.resolve("chunks/r.0.0/c.0.0.sbc"), new byte[4]);
-        assertTrue(WorldFormat.hasLegacyColumnFiles(dir));
         assertFalse(WorldFormat.check(data, dir).compatible());
         Files.createDirectories(dir.resolve("cubes"));
         assertTrue(WorldFormat.check(data, dir).compatible(), "a cube store makes it a cubic world");

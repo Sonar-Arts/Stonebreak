@@ -1,11 +1,11 @@
 package com.stonebreak.blocks.waterplants;
 
+import com.stonebreak.abi.WorldAbi;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.util.DropUtil;
+import com.stonebreak.world.DetachedRegion;
 import com.stonebreak.world.TestWorld;
-import com.stonebreak.world.growth.KelpGrowthSystem;
-import com.stonebreak.world.growth.WorldSaplingWorld;
 import com.stonebreak.world.operations.WorldConfiguration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,7 +15,6 @@ import org.mockito.Mockito;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -77,22 +76,31 @@ class KelpTest {
         world.setBlockAt(X, FLOOR + 1, Z, BlockType.KELP);
     }
 
-    private KelpGrowthSystem growth() {
-        return world.getKelpGrowth();
+    private void grow(int ticks) {
+        world.advance(WorldAbi.SBG_SYSTEM_KELP, ticks);
+    }
+
+    /** Tips that grow. */
+    private int growing() {
+        return world.waiting(WorldAbi.SBG_SYSTEM_KELP);
+    }
+
+    private int remainingAt(int y) {
+        return world.remainingTicks(WorldAbi.SBG_SYSTEM_KELP, X, y, Z);
     }
 
     @Test
     void growsOneBlockAtATimeUntilJustBelowTheSurfaceAndThenRests() {
         plant();
-        assertEquals(1, growth().getTrackedCount());
-        growth().advanceTicks(45 * 20 - 1);
+        assertEquals(1, growing());
+        grow(45 * 20 - 1);
         assertEquals(1, height(), "never sooner than 45 s");
-        growth().advanceTicks(45 * 20 + 1);
+        grow(45 * 20 + 1);
         assertEquals(2, height(), "never later than 90 s");
-        assertEquals(1, growth().getTrackedCount(), "only its tip grows");
-        growth().advanceTicks(LONG);
+        assertEquals(1, growing(), "only its tip grows");
+        grow(LONG);
         assertEquals(SURFACE - FLOOR - 1, height(), "the top water cell stays free");
-        assertEquals(0, growth().getTrackedCount(), "full-grown: nothing left to time");
+        assertEquals(0, growing(), "full-grown: nothing left to time");
         assertEquals(List.of(), drops);
     }
 
@@ -101,28 +109,28 @@ class KelpTest {
         for (int y = FLOOR + 1; y < SURFACE; y++) {
             world.setBlockAt(X, y, Z, BlockType.KELP); // as worldgen leaves one: full-grown
         }
-        assertEquals(0, growth().getTrackedCount());
+        assertEquals(0, growing());
         world.setBlockAt(X, FLOOR + 3, Z, BlockType.AIR); // the break itself: its own drop is the server handler's
         assertEquals(2, height());
         assertEquals(SURFACE - FLOOR - 1 - 3, drops.size());
-        assertTrue(growth().remainingAt(X, FLOOR + 2, Z) > 0);
-        growth().advanceTicks(LONG);
+        assertTrue(remainingAt(FLOOR + 2) > 0);
+        grow(LONG);
         assertEquals(SURFACE - FLOOR - 1, height());
 
         world.setBlockAt(X, FLOOR + 1, Z, BlockType.AIR);
         assertEquals(0, height(), "cut at the root it is gone");
-        assertEquals(0, growth().getTrackedCount());
+        assertEquals(0, growing());
     }
 
     @Test
     void risingWaterSetsAFullGrownPlantGrowingAndALidStopsIt() {
         plant();
-        growth().advanceTicks(LONG);
+        grow(LONG);
         world.setBlockAt(X, SURFACE + 1, Z, BlockType.WATER);
-        assertEquals(1, growth().getTrackedCount());
+        assertEquals(1, growing());
         world.setBlockAt(X, SURFACE + 1, Z, BlockType.STONE);
-        assertEquals(0, growth().getTrackedCount());
-        growth().advanceTicks(LONG);
+        assertEquals(0, growing());
+        grow(LONG);
         assertEquals(BlockType.WATER, world.getBlockAt(X, SURFACE, Z));
     }
 
@@ -130,21 +138,21 @@ class KelpTest {
     void runningWaterIsWaitedOut() {
         plant();
         world.setWaterValueAt(X, FLOOR + 2, Z, 3);
-        growth().advanceTicks(LONG);
+        grow(LONG);
         assertEquals(1, height());
         world.setWaterValueAt(X, FLOOR + 2, Z, 0);
-        growth().advanceTicks(200);
+        grow(200);
         assertEquals(2, height());
     }
 
     @Test
     void itsTimerIsSavedWithTheCube() {
         plant();
-        growth().advanceTicks(400);
-        int left = growth().remainingAt(X, FLOOR + 1, Z);
-        KelpGrowthSystem reloaded = new KelpGrowthSystem(new WorldSaplingWorld(world), new Random(1));
-        reloaded.onCubeInstalled(world.getCube(0, 0, 0));
-        assertEquals(left, reloaded.remainingAt(X, FLOOR + 1, Z));
+        grow(400);
+        int left = remainingAt(FLOOR + 1);
+        assertEquals(List.of(left), List.copyOf(DetachedRegion.timers(world.getCube(0, 0, 0), "kelp").values()));
+        world.reloadCube(0, 0, 0);
+        assertEquals(left, remainingAt(FLOOR + 1));
         assertFalse(left <= 0);
     }
 

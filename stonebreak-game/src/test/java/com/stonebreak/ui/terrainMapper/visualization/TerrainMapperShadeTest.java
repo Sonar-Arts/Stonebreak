@@ -34,7 +34,7 @@ class TerrainMapperShadeTest {
     @Test
     @Tag("data")
     void theStandardPreviewShowsTheShadeWhereANewWorldGrowsIt() {
-        assumeTrue(NativeTerrain.isAvailable() && NativeCubeGenerator.hasPreviewColumn(),
+        assumeTrue(NativeTerrain.isAvailable(),
                 () -> "worldgen natives: " + NativeCubeGenerator.unavailableReason());
         int count = 48, stride = 256, origin = -count * stride / 2, n = count * count;
         BlockType[] surface = new BlockType[n];
@@ -77,14 +77,13 @@ class TerrainMapperShadeTest {
     @Tag("data")
     void theDaedalusOverviewShowsTheWorldsShadeWhenZoomedOut() {
         ShadeOverlay shade = DiffusionPreview.newWorldShade(SEED);
-        assertTrue(shade.enabled(), "a new world has The Shade");
         TerrainColumns overview = DiffusionPreview.overviewColumns(plainsTiles(), shade);
         float[] out = new float[PreviewChannel.values().length];
         int shadeColumns = 0, samples = 0;
         for (int x = 0; x < 40_000; x += 113) {
             for (int z = 0; z < 8_000; z += 113) {
                 overview.sample(x, z, out);
-                BiomeType expected = shade.isShadeRegion(x, z) ? BiomeType.SHADE : BiomeType.PLAINS;
+                BiomeType expected = com.stonebreak.abi.GenerationAbi.sbg_shade_region(SEED, x, z) != 0 ? BiomeType.SHADE : BiomeType.PLAINS;
                 assertEquals(expected.ordinal(), Math.round(out[PreviewChannel.BIOME.ordinal()]),
                         "the overview's biome at " + x + "," + z);
                 shadeColumns += expected == BiomeType.SHADE ? 1 : 0;
@@ -96,7 +95,7 @@ class TerrainMapperShadeTest {
 
     @Test
     void bothMapsColourEveryBiome() {
-        var standard = new com.stonebreak.ui.terrainMapper.visualization.impl.BiomeVisualizer(null);
+        var standard = new com.stonebreak.ui.terrainMapper.visualization.impl.BiomeVisualizer();
         var daedalus = new com.stonebreak.ui.terrainMapper.visualization.impl.diffusion.BiomeVisualizer(null);
         for (BiomeType biome : BiomeType.values()) {
             int c = daedalus.colorFor(biome.ordinal());

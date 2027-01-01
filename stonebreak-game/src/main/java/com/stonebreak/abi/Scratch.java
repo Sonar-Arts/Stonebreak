@@ -117,11 +117,13 @@ public final class Scratch implements AutoCloseable {
 
     /** What the call writes; null for none. @throws IllegalStateException when it fails */
     public String text(TextCall call) {
-        MemorySegment out = bytes(TEXT);
-        int length = call.run(out, TEXT);
-        if (length >= TEXT) {
-            out = bytes(length + 1L);
-            length = call.run(out, length + 1);
+        int room = TEXT;
+        MemorySegment out = bytes(room);
+        int length = call.run(out, room);
+        while (length >= room) { // again when somebody made it longer meanwhile
+            room = length + 1;
+            out = bytes(room);
+            length = call.run(out, room);
         }
         if (length < 0) {
             GameLibrary.check(length);

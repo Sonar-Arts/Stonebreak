@@ -90,24 +90,6 @@ int32_t sbg_stack_decode(sbg_content* content, const char* text, sbg_stack* out,
         return SBG_OK;
     });
 }
-int32_t sbg_stacks_fill(sbg_content* content, sbg_stack* slots, int32_t count, sbg_stack* from) {
-    return guard(SBG_ERROR, [&] {
-        Borrowed all(slots, count);
-        ItemStack moving = stacks::of(need(from, "stack"));
-        const bool moved = stacks::fill(of(content), all.stacks, moving);
-        for (int32_t i = 0; i < count; i++) {
-            const ItemStack& s = all.stacks[static_cast<size_t>(i)];
-            const bool was_empty = slots[i].count <= 0 || slots[i].item == 0;
-            if (was_empty && !s.empty()) {
-                slots[i] = {s.item, s.count, from->state};
-            } else if (!was_empty) {
-                slots[i].count = s.count;
-            }
-        }
-        from->count = moving.count;
-        return moved ? 1 : 0;
-    });
-}
 int32_t sbg_stacks_sort(sbg_content* content, sbg_stack* slots, int32_t count) {
     return guard(SBG_ERROR, [&] {
         Borrowed all(slots, count);

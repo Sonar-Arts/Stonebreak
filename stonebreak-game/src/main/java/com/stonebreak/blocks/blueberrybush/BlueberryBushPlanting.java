@@ -16,7 +16,7 @@ public final class BlueberryBushPlanting {
     /**
      * The state a client predicts for a bush it plants, so it shows the Sprout model at once
      * (never the SBO's base model or a stale stage). Carries no timer: the authoritative
-     * growth system starts Sprout's timer itself ({@code BlueberryBushGrowthSystem.onBlockChanged}).
+     * growth system starts Sprout's timer itself (libstonebreak, {@code growth.cpp}).
      */
     public static final String PLANTED_STATE = BlueberryBushState.STATE_PREFIX + "state=" + Stage.SPROUT.sboStateName();
 

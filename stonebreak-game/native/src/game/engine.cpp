@@ -1,21 +1,12 @@
 #include "game/engine.hpp"
 
 #include "game/error.hpp"
+#include "game/image.hpp"
 
 #include "cenda/kernels.h"
 
 #include <mutex>
 #include <string>
-
-#if defined(_WIN32)
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
-#else
-#include <dlfcn.h>
-#include <link.h>
-#endif
 
 // The functions this library uses: result, name, parameters, arguments. The compiler holds each line to the engine's header.
 #define ENGINE_FUNCTIONS(F)                                                                                                            \
@@ -76,7 +67,54 @@
                              const cr_joint_extra* extras, int32_t extra_count, const float* base, float* skin, float* world, float* child), \
       (rig, clip, time, overlays, overlay_count, extras, extra_count, base, skin, world, child))                                       \
     F(const char*, mbs_last_error, (void), ())                                                                                         \
-    F(int32_t, mbs_steps, (const mbs_mesh* mesh, mbs_step* out, int32_t cap), (mesh, out, cap))
+    F(int32_t, mbs_steps, (const mbs_mesh* mesh, mbs_step* out, int32_t cap), (mesh, out, cap))                                        \
+    F(int32_t, cv_cube_exists, (const cv_world* w, int64_t cx, int64_t cy, int64_t cz), (w, cx, cy, cz))                               \
+    F(int32_t, cv_cube_create, (cv_world * w, int64_t cx, int64_t cy, int64_t cz, uint16_t fill), (w, cx, cy, cz, fill))               \
+    F(int32_t, cv_cube_read_ids, (const cv_world* w, int64_t cx, int64_t cy, int64_t cz, uint16_t* out), (w, cx, cy, cz, out))         \
+    F(int32_t, cv_cube_uniform, (const cv_world* w, int64_t cx, int64_t cy, int64_t cz, uint16_t* out), (w, cx, cy, cz, out))          \
+    F(int32_t, cv_get, (const cv_world* w, int64_t x, int64_t y, int64_t z), (w, x, y, z))                                             \
+    F(int32_t, cv_set, (cv_world * w, int64_t x, int64_t y, int64_t z, uint16_t id), (w, x, y, z, id))                                 \
+    F(int32_t, cv_layer_get, (const cv_world* w, int32_t layer, int64_t x, int64_t y, int64_t z), (w, layer, x, y, z))                 \
+    F(int32_t, cv_layer_set, (cv_world * w, int32_t layer, int64_t x, int64_t y, int64_t z, uint16_t value),                           \
+      (w, layer, x, y, z, value))                                                                                                      \
+    F(int64_t, cv_layer_scan, (const cv_world* w, int32_t layer, int64_t cx, int64_t cy, int64_t cz, uint16_t* index, uint16_t* value, \
+                               int64_t cap), (w, layer, cx, cy, cz, index, value, cap))                                                \
+    F(int32_t, cv_cube_set_blob, (cv_world * w, int64_t cx, int64_t cy, int64_t cz, const uint8_t* src, int64_t len),                  \
+      (w, cx, cy, cz, src, len))                                                                                                       \
+    F(int64_t, cv_cube_get_blob, (const cv_world* w, int64_t cx, int64_t cy, int64_t cz, uint8_t* dst, int64_t cap),                   \
+      (w, cx, cy, cz, dst, cap))                                                                                                       \
+    F(int32_t, cv_top_range, (cv_world * w, int64_t cx, int64_t cz, int64_t* least, int64_t* most, int64_t* sky),                      \
+      (w, cx, cz, least, most, sky))                                                                                                   \
+    F(int32_t, cv_stream_tick, (cv_stream * s, const cv_budget* budget, const cv_event** events), (s, budget, events))                 \
+    F(void, cp_invalidate_cell, (cp_world * w, int64_t x, int64_t y, int64_t z), (w, x, y, z))                                         \
+    F(void, cp_invalidate_box, (cp_world * w, int64_t x0, int64_t y0, int64_t z0, int64_t x1, int64_t y1, int64_t z1),                 \
+      (w, x0, y0, z0, x1, y1, z1))                                                                                                     \
+    F(const char*, cv_last_error, (void), ())                                                                                          \
+    F(int32_t, cv_layer_define, (cv_world * w, int32_t layer, uint32_t flags), (w, layer, flags))                                      \
+    F(int32_t, cv_block_table_set, (cv_world * w, const uint16_t* flags, int32_t count), (w, flags, count))                            \
+    F(int32_t, cv_fluid_set, (cv_world * w, const cv_fluid_desc* desc), (w, desc))                                                     \
+    F(int32_t, cv_face_rule_add, (cv_world * w, uint16_t block, int32_t layer, uint16_t value, uint8_t faces, uint32_t kind,           \
+                                  const uint16_t* beside, int32_t count), (w, block, layer, value, faces, kind, beside, count))        \
+    F(int32_t, cv_face_rules_clear, (cv_world * w, int32_t block), (w, block))                                                         \
+    F(int64_t, cv_read_box, (const cv_world* w, int64_t x0, int64_t y0, int64_t z0, int32_t sx, int32_t sy, int32_t sz, uint16_t* out, \
+                             uint16_t missing), (w, x0, y0, z0, sx, sy, sz, out, missing))                                             \
+    F(int32_t, cp_shape_define, (cp_world * w, int32_t id, const cp_box* boxes, int32_t count, uint32_t category, uint32_t flags),     \
+      (w, id, boxes, count, category, flags))                                                                                          \
+    F(int32_t, cp_fluid_define, (cp_world * w, int32_t id, const cp_fluid* fluid), (w, id, fluid))                                     \
+    F(int32_t, cv_surface_y, (cv_world * w, int64_t x, int64_t z, int64_t* y), (w, x, z, y))                                           \
+    F(int32_t, cv_top_y, (cv_world * w, int64_t x, int64_t z, int64_t* y), (w, x, z, y))                                               \
+    F(const char*, matm_last_error, (void), ())                                                                                        \
+    F(int32_t, matm_clock_init, (matm_clock * c, const matm_celestial_settings* s, int64_t ticks), (c, s, ticks))                      \
+    F(int64_t, matm_clock_total, (const matm_clock* c), (c))                                                                           \
+    F(int32_t, matm_clock_advance, (matm_clock * c, const matm_celestial_settings* s, float seconds), (c, s, seconds))                 \
+    F(int32_t, matm_clock_set, (matm_clock * c, const matm_celestial_settings* s, int64_t ticks), (c, s, ticks))                       \
+    F(int32_t, matm_clock_set_time_of_day, (matm_clock * c, const matm_celestial_settings* s, int64_t tick), (c, s, tick))             \
+    F(int32_t, matm_clock_set_speed, (matm_clock * c, const matm_celestial_settings* s, float speed), (c, s, speed))                   \
+    F(int32_t, matm_clock_nudge, (matm_clock * c, const matm_celestial_settings* s, int64_t ticks, int64_t snap, float part),          \
+      (c, s, ticks, snap, part))                                                                                                       \
+    F(int32_t, matm_track_eval, (const matm_track* t, float x, float* out), (t, x, out))                                               \
+    F(const char*, cn_last_error, (void), ())                                                                                          \
+    F(int32_t, cn_flood, (cp_world * w, const cn_flood_query* query, cn_flood_cell* out, int32_t cap), (w, query, out, cap))
 
 // The versions the functions above are declared for.
 #define ENGINE_VERSIONS(V)                    \
@@ -87,7 +125,11 @@
     V(cm_abi_version, CM_ABI_VERSION)         \
     V(cr_abi_version, CR_ABI_VERSION)         \
     V(mml_abi_version, MML_ABI_VERSION)       \
-    V(mbs_abi_version, MBS_ABI_VERSION)
+    V(mbs_abi_version, MBS_ABI_VERSION)       \
+    V(cv_abi_version, CV_ABI_VERSION)         \
+    V(cp_abi_version, CP_ABI_VERSION)         \
+    V(cn_abi_version, CN_ABI_VERSION)         \
+    V(matm_abi_version, MATM_ABI_VERSION)
 
 namespace {
 
@@ -98,47 +140,8 @@ struct Table {
 };
 
 Table table;
-const void* image = nullptr;
+const void* bound_to = nullptr;
 std::mutex mutex;
-
-#if defined(_WIN32)
-
-void* holding(const void* address) {
-    HMODULE m = nullptr;
-    return GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, static_cast<LPCWSTR>(address), &m) ? m : nullptr;
-}
-void* symbol(void* library, const char* name) { return reinterpret_cast<void*>(GetProcAddress(static_cast<HMODULE>(library), name)); }
-
-#else
-
-#if defined(__APPLE__)
-void* holding(const void* address) {
-    Dl_info at{};
-    return address == nullptr || dladdr(address, &at) == 0 ? nullptr : dlopen(at.dli_fname, RTLD_NOW | RTLD_LOCAL | RTLD_NOLOAD);
-}
-void* symbol(void* library, const char* name) { return dlsym(library, name); }
-#else
-const void* base_of(void* library) {
-    link_map* map = nullptr;
-    Dl_info at{};
-    return dlinfo(library, RTLD_DI_LINKMAP, &map) == 0 && dladdr(map->l_ld, &at) != 0 ? at.dli_fbase : nullptr;
-}
-void* holding(const void* address) {
-    Dl_info at{};
-    if (address == nullptr || dladdr(address, &at) == 0) return nullptr;
-    void* library = dlopen(at.dli_fname, RTLD_NOW | RTLD_LOCAL | RTLD_NOLOAD);
-    // The name must lead back to the same image.
-    return library != nullptr && base_of(library) == at.dli_fbase ? library : nullptr;
-}
-void* symbol(void* library, const char* name) {
-    void* p = dlsym(library, name);
-    Dl_info at{};
-    // dlsym also looks in what the library depends on.
-    return p != nullptr && dladdr(p, &at) != 0 && at.dli_fbase == base_of(library) ? p : nullptr;
-}
-#endif
-
-#endif
 
 }  // namespace
 
@@ -146,12 +149,12 @@ namespace stonebreak::engine {
 
 void bind(const void* function) {
     const std::lock_guard lock(mutex);
-    void* library = holding(function);
+    void* library = image::holding(function);
     if (library == nullptr) throw Error("the engine: that address is in no library");
-    if (image == library) return;
-    if (image != nullptr) throw Error("the engine: another copy of it is in use already");
+    if (bound_to == library) return;
+    if (bound_to != nullptr) throw Error("the engine: another copy of it is in use already");
     const auto find = [&](const char* name) {
-        void* p = symbol(library, name);
+        void* p = image::symbol(library, name);
         if (p == nullptr) throw Error(std::string("the engine: the library of that address has no ") + name);
         return p;
     };
@@ -166,12 +169,12 @@ void bind(const void* function) {
     ENGINE_FUNCTIONS(F)
 #undef F
     table = found;
-    image = library;
+    bound_to = library;
 }
 
 bool bound() {
     const std::lock_guard lock(mutex);
-    return image != nullptr;
+    return bound_to != nullptr;
 }
 
 }  // namespace stonebreak::engine

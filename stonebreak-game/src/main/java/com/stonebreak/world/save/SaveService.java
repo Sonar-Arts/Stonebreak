@@ -1,5 +1,7 @@
 package com.stonebreak.world.save;
 
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.SavesAbi;
 import com.stonebreak.player.Player;
 import com.stonebreak.world.World;
 import com.stonebreak.world.save.model.PlayerData;
@@ -8,6 +10,8 @@ import com.stonebreak.world.save.repository.FileSaveRepository;
 import com.stonebreak.world.save.util.StateConverter;
 
 import java.io.IOException;
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -29,8 +33,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *       and the {@code SaveHook}s - entities, saplings - into each cube's game blob; no I/O), then
  *       {@link World#commitCubes()} on the save pool (block-state table, every changed cube + column record,
  *       {@code cv_store_flush} = durable).</li>
- *   <li><b>metadata.json / player.json / players/*.json</b> - JSON records written here (atomic + fsync).</li>
+ *   <li><b>metadata.json / player.json / players/*.json</b> - JSON records ({@link FileSaveRepository}).</li>
  * </ul>
+ * The rules - what a save writes, when none may, what counts as time played, how a damaged world opens - are libstonebreak's
+ * ({@code stonebreak/saves.h}); here are the threads.
+ *
+ * <p>
  * Threads: the owner hand-offs are executors the caller binds - {@link #setWorldOwner} (the integrated server's
  * {@code executeOnTick}) for the world, {@link #bindPlayerSource} for the player record. Without a world owner
  * an autosave/pause save only commits what the world already handed to the store (blobs are still written at
@@ -40,17 +48,21 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public class SaveService implements AutoCloseable {
 
-    private static final int AUTO_SAVE_INTERVAL_SECONDS = 30;
+    private static final int AUTO_SAVE_INTERVAL_SECONDS = SavesAbi.SBG_AUTOSAVE_SECONDS;
     private static final int SAVE_THREADS = 4;
     private static final int LOAD_THREADS = 4;
-    private static final int PLAYER_SNAPSHOT_TIMEOUT_SECONDS = 10;
+    private static final int PLAYER_SNAPSHOT_TIMEOUT_SECONDS = SavesAbi.SBG_SNAPSHOT_SECONDS;
 
     private final String worldPath;
     private final FileSaveRepository repository;
     private final ExecutorService savePool;
     private final ExecutorService loadPool;
     private final ScheduledExecutorService autoSaveScheduler;
-    private final AtomicBoolean autoSaveInProgress = new AtomicBoolean(false);
+    /**
+     * What this world's saves go by ({@code sbg_saving}): whether writes are suspended (the main menu's preview of a saved world shows it without
+     * one byte changing on disk), whether an autosave runs, up to when play time is in {@link #worldData}, and whether close() has begun.
+     */
+    private final MemorySegment saving;
 
     /**
      * In-flight write per remote player name, for {@code players/<name>.json}: a write chains behind that
@@ -62,14 +74,6 @@ public class SaveService implements AutoCloseable {
         new java.util.concurrent.ConcurrentHashMap<>();
 
     private ScheduledFuture<?> autoSaveTask;
-    /**
-     * While true every write is a no-op that leaves the in-memory state (dirty flags, play time)
-     * as it was: the main menu's preview of a saved world ({@link #suspendWrites}) shows the
-     * world without one byte of it changing on disk.
-     */
-    private volatile boolean writesSuspended;
-    /** Once true, close() has started: no further autosave may snapshot or submit. */
-    private final AtomicBoolean closed = new AtomicBoolean();
     /** The autosave currently past its in-progress gate, so close() can join it before the final flush. */
     private volatile CompletableFuture<Void> inFlightAutoSave;
     private volatile WorldData worldData;
@@ -106,8 +110,6 @@ public class SaveService implements AutoCloseable {
     private CompletableFuture<Void> cubeCommitChain = CompletableFuture.completedFuture(null);
     /** Wall clock the play time is measured on (milliseconds); a test seam. */
     private final java.util.function.LongSupplier clock;
-    /** Clock reading up to which play time is already in {@link #worldData}; guarded by {@code this}. */
-    private long lastAutoSaveTime;
 
     // World-time source for save snapshots. In the two-world model the authoritative clock is
     // the server's TimeOfDay (a render-only client's clock is frozen), so it is injected here.
@@ -135,7 +137,9 @@ public class SaveService implements AutoCloseable {
         this.loadPool = loadPool;
         this.autoSaveScheduler = Executors.newSingleThreadScheduledExecutor(namedDaemonFactory("AutoSave"));
         this.clock = Objects.requireNonNull(clock, "clock");
-        this.lastAutoSaveTime = clock.getAsLong();
+        MemorySegment made = SavesAbi.sbg_saving_create(clock.getAsLong());
+        if (made.equals(MemorySegment.NULL)) throw new IllegalStateException(GameLibrary.error());
+        this.saving = made.reinterpret(Arena.ofAuto(), SavesAbi::sbg_saving_destroy);
 
         try {
             repository.ensureWorldDirectory();
@@ -151,6 +155,21 @@ public class SaveService implements AutoCloseable {
             t.setDaemon(true);
             return t;
         };
+    }
+
+    /**
+     * The parts ({@code SBG_SAVE_*}) that a save of this kind writes now; 0 for none.
+     *
+     * @throws IllegalStateException when everything is to be saved before {@link #initialize}
+     */
+    private int begin(int kind) {
+        int there = (worldData != null ? SavesAbi.SBG_SAVE_WORLD : 0) | (player != null ? SavesAbi.SBG_SAVE_PLAYER : 0)
+            | (world != null ? SavesAbi.SBG_SAVE_CUBES : 0);
+        return GameLibrary.check(SavesAbi.sbg_saving_begin(saving, kind, there));
+    }
+
+    private boolean isClosed() {
+        return SavesAbi.sbg_saving_closed(saving) != 0;
     }
 
     public void initialize(WorldData worldData, Player player, World world) {
@@ -226,8 +245,7 @@ public class SaveService implements AutoCloseable {
      * failed write never adds the same interval twice, and a failed write loses nothing.
      */
     private synchronized WorldData advanceWorldDataForSave(long now) {
-        WorldData updatedWorld = worldData.withAddedPlayTime(now - lastAutoSaveTime);
-        lastAutoSaveTime = now;
+        WorldData updatedWorld = worldData.withAddedPlayTime(SavesAbi.sbg_saving_played(saving, now));
 
         // Capture current world time from the authoritative clock (server-owned in the two-world
         // model; falls back to the Game singleton's clock when none is injected).
@@ -274,7 +292,7 @@ public class SaveService implements AutoCloseable {
      * which loads it but must never change it.
      */
     public void suspendWrites() {
-        writesSuspended = true;
+        SavesAbi.sbg_saving_suspend(saving);
     }
 
     /**
@@ -282,12 +300,11 @@ public class SaveService implements AutoCloseable {
      * now, not from the load: time spent looking at the menu is not play time.
      */
     public synchronized void resumeWrites() {
-        lastAutoSaveTime = clock.getAsLong();
-        writesSuspended = false;
+        SavesAbi.sbg_saving_resume(saving, clock.getAsLong());
     }
 
     public boolean areWritesSuspended() {
-        return writesSuspended;
+        return SavesAbi.sbg_saving_suspended(saving) != 0;
     }
 
     public void startAutoSave() {
@@ -321,21 +338,15 @@ public class SaveService implements AutoCloseable {
      *                       could not run the snapshot while blocked here)
      */
     private void flushSavesBlocking(String reason, boolean snapshotInline) {
-        if (writesSuspended) {
-            System.out.println("[SAVE] Flush skipped (" + reason + "): writes are suspended");
+        int parts = begin(SavesAbi.SBG_SAVE_FLUSH);
+        if (parts == 0) {
+            if (areWritesSuspended()) System.out.println("[SAVE] Flush skipped (" + reason + "): writes are suspended");
             return;
         }
-        CompletableFuture<Void> future;
-        if (worldData != null && world != null) {
-            future = saveAll(snapshotInline);
-        } else if (world != null) {
-            future = saveCubes(snapshotInline);
-        } else {
-            return;
-        }
+        CompletableFuture<Void> future = (parts & SavesAbi.SBG_SAVE_WORLD) != 0 ? saveAll(snapshotInline) : saveCubes(snapshotInline);
 
         try {
-            future.get(15, TimeUnit.SECONDS);
+            future.get(SavesAbi.SBG_FLUSH_SECONDS, TimeUnit.SECONDS);
             System.out.println("[SAVE] Flush completed (" + reason + ")");
         } catch (Exception e) {
             System.err.println("[SAVE] Flush failed (" + reason + "): " + e.getMessage());
@@ -353,13 +364,10 @@ public class SaveService implements AutoCloseable {
     }
 
     private CompletableFuture<Void> saveAll(boolean snapshotInline) {
-        if (writesSuspended) {
-            return CompletableFuture.completedFuture(null);
-        }
-        if (worldData == null || world == null) {
-            return CompletableFuture.failedFuture(
-                new IllegalStateException("Save service not initialized")
-            );
+        try {
+            if (begin(SavesAbi.SBG_SAVE_ALL) == 0) return CompletableFuture.completedFuture(null);
+        } catch (IllegalStateException e) {
+            return CompletableFuture.failedFuture(e);
         }
 
         long now = clock.getAsLong();
@@ -387,7 +395,7 @@ public class SaveService implements AutoCloseable {
     }
 
     private CompletableFuture<Void> saveCubes(boolean inline) {
-        if (writesSuspended || world == null) {
+        if (begin(SavesAbi.SBG_SAVE_ONLY_CUBES) == 0) {
             return CompletableFuture.completedFuture(null);
         }
         return flushBlobsAsync(inline).thenCompose(ignored -> submitSave(new SaveWork(null, null, true, "cubes")));
@@ -434,116 +442,11 @@ public class SaveService implements AutoCloseable {
     }
 
     /**
-     * Loads the world metadata and player record. {@code metadata.json} is guarded like every
-     * other save file: a load that cannot be trusted never reads as a new world, whose first
-     * save would overwrite the real one.
-     * <ul>
-     *   <li>missing, nothing else saved: {@link LoadResult#isWorldMissing()}, a new world;</li>
-     *   <li>unreadable: set aside to {@code metadata.json.corrupt[.N]} and rebuilt from
-     *       {@code world.json} (seed, generator: the terrain is unchanged), with a
-     *       {@link LoadResult#getWorldNotice() notice};</li>
-     *   <li>missing although the world has saved data (e.g. set aside by an earlier load): rebuilt
-     *       the same way;</li>
-     *   <li>not rebuildable, or not readable at all (an I/O error: the file may be fine): a failed
-     *       load, file untouched. The caller must not open the world.</li>
-     * </ul>
+     * Opens the world: its metadata and the host's record. What becomes of damaged files is {@code sbg_world_open}'s to say; only
+     * {@link LoadResult#isWorldMissing()} may be booted as a new world.
      */
     public CompletableFuture<LoadResult> loadWorld() {
-        long start = System.currentTimeMillis();
-        return CompletableFuture.supplyAsync(() -> {
-            try {
-                var worldOpt = repository.loadWorld();
-                if (worldOpt.isPresent()) {
-                    System.out.printf("[LOAD] World metadata loaded in %dms%n", System.currentTimeMillis() - start);
-                    LoadResult refused = refuseIfIncompatible(worldOpt.get());
-                    return refused != null ? refused : loadPlayerInto(worldOpt.get(), null);
-                }
-                if (!repository.hasSavedWorldContent()) {
-                    return LoadResult.worldMissing();
-                }
-                return rebuildWorldData("metadata.json is missing but the world has saved data", null);
-            } catch (com.stonebreak.world.save.repository.UnreadableSaveFileException e) {
-                System.err.println("[LOAD] " + e.getMessage());
-                java.nio.file.Path aside;
-                try {
-                    aside = repository.setWorldFileAside();
-                } catch (IOException moveFailure) {
-                    // Opening the world anyway would overwrite the damaged file on the next save.
-                    return LoadResult.failed("World metadata is unreadable and could not be set aside ("
-                        + moveFailure.getMessage() + "); the world was not opened.");
-                }
-                return rebuildWorldData(e.getMessage(), aside);
-            } catch (IOException | RuntimeException e) {
-                System.err.printf("[LOAD] Failed in %dms: %s%n", System.currentTimeMillis() - start, e.getMessage());
-                return LoadResult.failed("World metadata could not be read (" + e.getMessage()
-                    + "); the world was not opened.");
-            }
-        }, loadPool);
-    }
-
-    /**
-     * Rebuilds the metadata from {@code world.json}. What only {@code metadata.json} held (play
-     * time, world time, weather, world settings, the chosen spawn) starts over; the terrain does
-     * not change. {@code aside} is where the unreadable file went, or null when it was missing.
-     */
-    private LoadResult rebuildWorldData(String why, java.nio.file.Path aside) {
-        String kept = aside == null ? "" : " (the damaged file was kept as " + aside.getFileName() + ")";
-        java.util.Optional<WorldData> record;
-        try {
-            record = repository.loadWorldCreationRecord();
-        } catch (IOException | RuntimeException e) {
-            return LoadResult.failed("World metadata is lost" + kept + " and world.json cannot replace it ("
-                + e.getMessage() + "); the world was not opened.");
-        }
-        if (record.isEmpty()) {
-            return LoadResult.failed("World metadata is lost" + kept
-                + " and there is no world.json to rebuild it from; the world was not opened.");
-        }
-        LoadResult refused = refuseIfIncompatible(record.get());
-        if (refused != null) {
-            return refused;
-        }
-        String notice = "This world's metadata could not be read" + kept + "; it was rebuilt from world.json."
-            + " The terrain is unchanged, but play time, world time, weather and world settings were reset.";
-        System.err.println("[LOAD] " + why + ": " + notice);
-        return loadPlayerInto(record.get(), notice);
-    }
-
-    /**
-     * Null when this build can open the world; else the refusal. An incompatible world (another save format,
-     * other bounds) is never opened, rewritten or deleted - no migration (pre-alpha rule).
-     */
-    private LoadResult refuseIfIncompatible(WorldData data) {
-        WorldFormat.Check check = WorldFormat.check(data, repository.worldRoot());
-        if (check.compatible()) {
-            return null;
-        }
-        System.err.println("[LOAD] " + check.reason());
-        return LoadResult.incompatible(check.reason());
-    }
-
-    /**
-     * Loads {@code player.json} apart from the world metadata, so a damaged player file can never
-     * make the world look new (issue #358). An unreadable file is moved aside and the player
-     * starts fresh in the loaded world; the result's {@link LoadResult#getPlayerNotice} says so.
-     */
-    private LoadResult loadPlayerInto(WorldData data, String worldNotice) {
-        try {
-            return new LoadResult(true, null, data, repository.loadPlayer().orElse(null), null, worldNotice);
-        } catch (IOException | RuntimeException e) {
-            System.err.println("[LOAD] player.json is unreadable: " + e.getMessage());
-            String notice;
-            try {
-                java.nio.file.Path aside = repository.setPlayerFileAside();
-                notice = "Your saved player data could not be read; it was kept as "
-                    + aside.getFileName() + " and you start fresh.";
-            } catch (IOException moveFailure) {
-                notice = "Your saved player data could not be read or set aside ("
-                    + moveFailure.getMessage() + "); the next save will replace it.";
-            }
-            System.err.println("[LOAD] " + notice);
-            return new LoadResult(true, null, data, null, notice, worldNotice);
-        }
+        return CompletableFuture.supplyAsync(repository::load, loadPool);
     }
 
     /**
@@ -552,7 +455,7 @@ public class SaveService implements AutoCloseable {
      * thread, ordered behind this player's previous write ({@link #pendingNamedSaves}).
      */
     public CompletableFuture<Void> saveNamedPlayer(String username, byte[] json) {
-        if (writesSuspended || username == null || json == null || json.length == 0) {
+        if (areWritesSuspended() || username == null || json == null || json.length == 0) {
             return CompletableFuture.completedFuture(null);
         }
         return chainNamed(username, () -> {
@@ -592,7 +495,7 @@ public class SaveService implements AutoCloseable {
      */
     public CompletableFuture<java.nio.file.Path> setNamedPlayerAside(String username) {
         CompletableFuture<java.nio.file.Path> result = new CompletableFuture<>();
-        if (writesSuspended) {
+        if (areWritesSuspended()) {
             result.completeExceptionally(new IllegalStateException("writes are suspended"));
             return result;
         }
@@ -634,7 +537,7 @@ public class SaveService implements AutoCloseable {
     public void close() {
         // First, and atomically: any autosave not yet past its in-progress gate bails instead of
         // submitting, and a second (or concurrent) close() returns without a second teardown.
-        if (!closed.compareAndSet(false, true)) {
+        if (SavesAbi.sbg_saving_close(saving) == 0) {
             return;
         }
         stopAutoSave();
@@ -646,7 +549,7 @@ public class SaveService implements AutoCloseable {
         }
         awaitInFlightAutoSave();
         World closing = world;
-        if (closing != null && !writesSuspended) {
+        if (closing != null && !areWritesSuspended()) {
             try {
                 closing.freezeCampsForClose();
             } catch (RuntimeException e) {
@@ -657,7 +560,6 @@ public class SaveService implements AutoCloseable {
         autoSaveScheduler.shutdown();
         shutdownAndAwait(savePool, "save");
         shutdownAndAwait(loadPool, "load");
-        repository.close();
         System.out.println("[SAVE] SaveService closed");
     }
 
@@ -667,7 +569,7 @@ public class SaveService implements AutoCloseable {
      */
     private void awaitInFlightAutoSave() {
         long deadline = System.currentTimeMillis() + 15_000L;
-        while (autoSaveInProgress.get() && System.currentTimeMillis() < deadline) {
+        while (SavesAbi.sbg_saving_auto_runs(saving) != 0 && System.currentTimeMillis() < deadline) {
             try {
                 Thread.sleep(10);
             } catch (InterruptedException e) {
@@ -749,16 +651,7 @@ public class SaveService implements AutoCloseable {
     }
 
     void performAutoSave() {
-        if (writesSuspended || closed.get() || worldData == null || world == null) {
-            return;
-        }
-        if (!autoSaveInProgress.compareAndSet(false, true)) {
-            return;
-        }
-        if (closed.get()) {
-            // close() started between the entry check and the CAS: bail before any snapshot
-            // or submit, or this older autosave would land after the final flush.
-            autoSaveInProgress.set(false);
+        if (begin(SavesAbi.SBG_SAVE_AUTO) == 0) {
             return;
         }
 
@@ -774,8 +667,8 @@ public class SaveService implements AutoCloseable {
             // only player.json: cubes and world time still save. It used to skip the whole
             // autosave — every chunk of a host world went unsaved while the player was unbound.
             PlayerData playerData = player == null ? null : snapshotPlayerOnOwner(worldData.getWorldName());
-            if (playerData == null && closed.get()) {
-                autoSaveInProgress.set(false);
+            if (playerData == null && isClosed()) {
+                SavesAbi.sbg_saving_auto_end(saving);
                 inFlight.complete(null);
                 return;
             }
@@ -785,20 +678,20 @@ public class SaveService implements AutoCloseable {
         } catch (RuntimeException e) {
             // Never leave the gate set: every later autosave would skip, and close() would wait
             // out its full deadline. Not rethrown, so the fixed-rate schedule keeps running.
-            autoSaveInProgress.set(false);
+            SavesAbi.sbg_saving_auto_end(saving);
             inFlight.completeExceptionally(e);
             System.err.println("[AUTO-SAVE] Failed before writing: " + e);
             return;
         }
 
         write.whenComplete((ignored, throwable) -> {
-            autoSaveInProgress.set(false);
+            SavesAbi.sbg_saving_auto_end(saving);
             if (throwable == null) {
                 inFlight.complete(null);
                 long duration = clock.getAsLong() - started;
                 System.out.printf("[AUTO-SAVE] Completed in %dms (cube blobs %s)%n", duration,
                     blobsFlushed ? "refreshed" : "not refreshed");
-                if (duration > 5000) {
+                if (duration > SavesAbi.SBG_SLOW_SAVE_MS) {
                     System.err.printf("[AUTO-SAVE] WARNING: Save took %dms%n", duration);
                 }
             } else {
@@ -819,7 +712,7 @@ public class SaveService implements AutoCloseable {
             () -> bound.snapshot(worldName), playerOwner);
         pendingPlayerSnapshot = snapshot;
         try {
-            if (closed.get()) {
+            if (isClosed()) {
                 snapshot.cancel(false);
             }
             return snapshot.get(PLAYER_SNAPSHOT_TIMEOUT_SECONDS, TimeUnit.SECONDS);
@@ -872,24 +765,20 @@ public class SaveService implements AutoCloseable {
                             boolean cubes,
                             String reason) { }
 
-    public static class LoadResult {
-        static final String WORLD_NOT_FOUND = "World metadata not found";
-        private boolean incompatible;
+    /** What {@code sbg_world_open} found. */
+    public static final class LoadResult {
 
-        private final boolean success;
+        private final int outcome;
         private final String error;
         private final WorldData worldData;
         private final PlayerData playerData;
         private final String playerNotice;
         private final String worldNotice;
 
-        public LoadResult(boolean success, String error, WorldData worldData, PlayerData playerData) {
-            this(success, error, worldData, playerData, null, null);
-        }
-
-        public LoadResult(boolean success, String error, WorldData worldData, PlayerData playerData,
+        /** @param outcome {@code SBG_OPENED}, {@code SBG_NO_WORLD}, {@code SBG_NOT_OPENED} or {@code SBG_INCOMPATIBLE} */
+        public LoadResult(int outcome, String error, WorldData worldData, PlayerData playerData,
                           String playerNotice, String worldNotice) {
-            this.success = success;
+            this.outcome = outcome;
             this.error = error;
             this.worldData = worldData;
             this.playerData = playerData;
@@ -897,30 +786,16 @@ public class SaveService implements AutoCloseable {
             this.worldNotice = worldNotice;
         }
 
-        static LoadResult worldMissing() {
-            return new LoadResult(false, WORLD_NOT_FOUND, null, null);
-        }
-
-        static LoadResult failed(String error) {
-            return new LoadResult(false, error, null, null);
-        }
-
-        static LoadResult incompatible(String reason) {
-            LoadResult r = new LoadResult(false, reason, null, null);
-            r.incompatible = true;
-            return r;
-        }
-
         /**
          * True when the world exists but was saved in a format this build cannot open
          * ({@link WorldFormat}); {@link #getError()} says why, starting with {@link WorldFormat#INCOMPATIBLE}.
          */
         public boolean isIncompatible() {
-            return incompatible;
+            return outcome == SavesAbi.SBG_INCOMPATIBLE;
         }
 
         public boolean isSuccess() {
-            return success;
+            return outcome == SavesAbi.SBG_OPENED;
         }
 
         /**
@@ -928,7 +803,7 @@ public class SaveService implements AutoCloseable {
          * as a new world. Any other failure means the world exists but could not be opened.
          */
         public boolean isWorldMissing() {
-            return !success && WORLD_NOT_FOUND.equals(error);
+            return outcome == SavesAbi.SBG_NO_WORLD;
         }
 
         public String getError() {

@@ -111,8 +111,6 @@ class SaveServiceLifecycleTest {
             assertEquals(42L, result2.getWorldData().getSeed());
             assertEquals("TestWorld", result2.getWorldData().getWorldName());
             assertNull(result2.getPlayerData());
-        } finally {
-            repo.close();
         }
     }
 

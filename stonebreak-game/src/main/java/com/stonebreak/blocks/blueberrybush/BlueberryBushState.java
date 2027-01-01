@@ -80,7 +80,7 @@ public record BlueberryBushState(Stage stage, int ticksLeft) {
 
     /**
      * The state string the world stores: the stage only. The cubic world keeps block states as ids in a
-     * per-world table, so the timer lives in the cube's blob section instead ({@code BlueberryBushGrowthSystem}).
+     * per-world table, so the timer lives in the cube's blob section instead (libstonebreak, {@code growth.cpp}).
      */
     public String toStageString() {
         return text(false);

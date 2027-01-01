@@ -1,226 +1,116 @@
 package com.stonebreak.world.save.repository;
 
-import com.stonebreak.world.save.WorldFormat;
-import com.stonebreak.world.save.io.AtomicFiles;
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.SavesAbi;
+import com.stonebreak.abi.SavesAbi.sbg_opened_world;
+import com.stonebreak.abi.SavesAbi.sbg_saved_file;
+import com.stonebreak.abi.SavesAbi.sbg_saved_player;
+import com.stonebreak.abi.SavesAbi.sbg_saved_world;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.world.save.SaveService.LoadResult;
 import com.stonebreak.world.save.model.PlayerData;
 import com.stonebreak.world.save.model.WorldData;
 import com.stonebreak.world.save.serialization.JsonPlayerSerializer;
 import com.stonebreak.world.save.serialization.JsonWorldSerializer;
+import com.stonebreak.world.save.serialization.SavedMemory;
 
 import java.io.IOException;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.Optional;
 
 /**
- * Thin file I/O abstraction used by {@link com.stonebreak.world.save.SaveService} for the JSON records of a world
- * (metadata, creation record, players). Blocks live in the world's native cube store ({@code <world>/cubes},
- * written by the world's stream - see {@link WorldFormat}). All methods are synchronous; callers decide threading.
+ * The records in a world's folder, for {@link com.stonebreak.world.save.SaveService}: metadata, the host and the remote players. Which file is
+ * which, how it is written and what happens to one that cannot be read is libstonebreak's ({@code stonebreak/saves.h}). Blocks live in the world's
+ * native cube store. All methods are synchronous; callers decide threading.
  */
 public class FileSaveRepository {
 
-    private final Path worldRoot;
-    private final Path metadataFile;
-    /** world.json: written once at creation (seed, generator, format) and never rewritten. */
-    private final Path creationRecordFile;
-    private final Path playerFile;
-    private final JsonWorldSerializer worldSerializer = new JsonWorldSerializer();
-    private final JsonPlayerSerializer playerSerializer = new JsonPlayerSerializer();
+    /** What {@code sbg_player_file_set_aside} needs. */
+    private static final int NAME = 1024;
+
+    private final Path folder;
 
     public FileSaveRepository(String worldPath) {
-        this.worldRoot = Paths.get(worldPath);
-        this.metadataFile = worldRoot.resolve("metadata.json");
-        this.creationRecordFile = worldRoot.resolve("world.json");
-        this.playerFile = worldRoot.resolve("player.json");
+        this.folder = Path.of(worldPath);
     }
 
     public void ensureWorldDirectory() throws IOException {
-        if (!Files.exists(worldRoot)) {
-            Files.createDirectories(worldRoot);
+        if (!Files.exists(folder)) {
+            Files.createDirectories(folder);
         }
     }
 
     public void saveWorld(WorldData world) throws IOException {
-        ensureWorldDirectory();
-        AtomicFiles.writeDurable(metadataFile, worldSerializer.serialize(world));
-    }
-
-    /**
-     * Reads {@code metadata.json}. Empty only when the file does not exist; a file that cannot be
-     * read throws {@link IOException}, and one that reads but does not parse throws
-     * {@link UnreadableSaveFileException} — never empty, which would make the world look new.
-     */
-    public Optional<WorldData> loadWorld() throws IOException {
-        return readWorldFile(metadataFile);
-    }
-
-    /**
-     * Reads {@code world.json}, the record written when the world was created. It carries what
-     * the terrain depends on (seed, generator, format version), so a lost {@code metadata.json}
-     * can be rebuilt from it without changing the world. Same contract as {@link #loadWorld()}.
-     */
-    public Optional<WorldData> loadWorldCreationRecord() throws IOException {
-        return readWorldFile(creationRecordFile);
-    }
-
-    private Optional<WorldData> readWorldFile(Path file) throws IOException {
-        if (!Files.exists(file)) {
-            return Optional.empty();
-        }
-        byte[] payload = Files.readAllBytes(file);
-        try {
-            return Optional.of(worldSerializer.deserialize(payload));
-        } catch (RuntimeException e) {
-            throw new UnreadableSaveFileException(file, e);
-        }
-    }
-
-    /**
-     * Moves an unreadable {@code metadata.json} aside, exactly like {@link #setPlayerFileAside()}
-     * does for {@code player.json}. Returns where it went.
-     */
-    public Path setWorldFileAside() throws IOException {
-        return setAside(metadataFile);
-    }
-
-    /** The world's directory. */
-    public Path worldRoot() {
-        return worldRoot;
-    }
-
-    /**
-     * Whether this world has anything saved besides its metadata: cube store files, column chunk
-     * files of an old world, a player record, or a metadata file set aside earlier. A missing
-     * {@code metadata.json} only means "new world" when this is false — otherwise booting it as
-     * new would overwrite the real world.
-     */
-    public boolean hasSavedWorldContent() throws IOException {
-        if (Files.exists(playerFile) || Files.isDirectory(playersDir())) {
-            return true;
-        }
-        try (var entries = Files.list(worldRoot)) {
-            if (entries.anyMatch(p -> p.getFileName().toString().startsWith("metadata.json.corrupt"))) {
-                return true;
-            }
-        }
-        if (WorldFormat.hasCubeStoreFiles(worldRoot)) {
-            return true;
-        }
-        Path chunks = worldRoot.resolve(WorldFormat.LEGACY_CHUNKS_DIR);
-        if (!Files.isDirectory(chunks)) {
-            return false;
-        }
-        try (var files = Files.walk(chunks, 2)) {
-            return files.anyMatch(Files::isRegularFile);
+        try (Scratch s = Scratch.open()) {
+            check(SavesAbi.sbg_world_save(s.of(folder.toString()), JsonWorldSerializer.record(s, world)));
         }
     }
 
     public void savePlayer(PlayerData player) throws IOException {
-        ensureWorldDirectory();
-        AtomicFiles.writeDurable(playerFile, playerSerializer.serialize(player));
-    }
-
-    public Optional<PlayerData> loadPlayer() throws IOException {
-        if (!Files.exists(playerFile)) {
-            return Optional.empty();
+        try (Scratch s = Scratch.open()) {
+            check(SavesAbi.sbg_player_save(s.of(folder.toString()), JsonPlayerSerializer.record(s, player)));
         }
-        byte[] payload = Files.readAllBytes(playerFile);
-        return Optional.of(playerSerializer.deserialize(payload));
     }
 
     /**
-     * Moves an unreadable {@code player.json} to {@code player.json.corrupt} (or
-     * {@code player.json.corrupt.N} when earlier copies exist) so the next save writes a fresh
-     * file instead of overwriting the player's data (issue #358). Returns where it went.
+     * Opens the world: its metadata and its host's record. Damaged files are set aside, and the metadata is made again from {@code world.json}
+     * where that is possible; {@code sbg_world_open} says when.
      */
-    public Path setPlayerFileAside() throws IOException {
-        return setAside(playerFile);
-    }
-
-    /** Moves {@code file} to {@code <name>.corrupt}, or {@code <name>.corrupt.N} past earlier copies. */
-    private static Path setAside(Path file) throws IOException {
-        Path aside = file.resolveSibling(file.getFileName() + ".corrupt");
-        for (int n = 1; Files.exists(aside); n++) {
-            aside = file.resolveSibling(file.getFileName() + ".corrupt." + n);
+    public LoadResult load() {
+        try (Scratch s = Scratch.open()) {
+            MemorySegment path = s.of(folder.toString()), now = SavedMemory.now(s);
+            LoadResult result = SavedMemory.read(() -> SavesAbi.sbg_world_open(path, now), sbg_opened_world.BYTES, FileSaveRepository::of,
+                SavesAbi::sbg_opened_world_drop);
+            if (result == null) throw new IllegalStateException(GameLibrary.error());
+            return result;
         }
-        Files.move(file, aside);
-        return aside;
     }
 
-    // ── Per-username player blobs (remote multiplayer players) ──────────────────
-    // The host persists every connected player's serialized PlayerData under
-    // players/<stem>.json, the stem a reversible, case-safe encoding of the name
-    // (PlayerSaveNames, issue #335). Saves made before it used a lossy sanitized name; the first
-    // load of such a player renames its file to the new name. The in-process local player keeps
-    // using player.json.
+    private static LoadResult of(MemorySegment opened) {
+        MemorySegment world = sbg_opened_world.get_world(opened), player = sbg_opened_world.get_player(opened);
+        return new LoadResult(sbg_opened_world.get_outcome(opened), SavedMemory.text(sbg_opened_world.slice_error(opened, 0)),
+            world.equals(MemorySegment.NULL) ? null : JsonWorldSerializer.of(world.reinterpret(sbg_saved_world.BYTES)),
+            player.equals(MemorySegment.NULL) ? null : JsonPlayerSerializer.of(player.reinterpret(sbg_saved_player.BYTES)),
+            SavedMemory.text(sbg_opened_world.slice_player_notice(opened, 0)), SavedMemory.text(sbg_opened_world.slice_world_notice(opened, 0)));
+    }
+
+    // ── Per-username player blobs (remote multiplayer players), players/<PlayerSaveNames.stem>.json ──
 
     public void saveNamedPlayerBytes(String username, byte[] json) throws IOException {
-        ensureWorldDirectory();
-        AtomicFiles.writeDurable(namedPlayerFile(username), json);
+        try (Scratch s = Scratch.open()) {
+            check(SavesAbi.sbg_player_file_save(s.of(folder.toString()), PlayerSaveNames.units(s, username), PlayerSaveNames.length(username),
+                SavedMemory.bytes(s, json), json.length));
+        }
     }
 
+    /** A file under the name it had before #335 gets its new one. */
     public Optional<byte[]> loadNamedPlayerBytes(String username) throws IOException {
-        Optional<Path> found = existingNamedPlayerFile(username);
-        if (found.isEmpty()) {
-            return Optional.empty();
+        try (Scratch s = Scratch.open()) {
+            MemorySegment out = s.bytes(ValueLayout.ADDRESS.byteSize());
+            int there = check(SavesAbi.sbg_player_file_load(s.of(folder.toString()), PlayerSaveNames.units(s, username), PlayerSaveNames.length(username), out));
+            if (there == 0) return Optional.empty();
+            return Optional.of(SavedMemory.read(() -> out.get(ValueLayout.ADDRESS, 0), sbg_saved_file.BYTES,
+                file -> sbg_saved_file.get_bytes(file).reinterpret(sbg_saved_file.get_size(file)).toArray(ValueLayout.JAVA_BYTE), SavesAbi::sbg_saved_file_drop));
         }
-        Path file = found.get();
-        Path current = namedPlayerFile(username);
-        if (!file.equals(current)) {
-            // Migrate, so no old-name copy is left to come back after a later set-aside.
-            Files.move(file, current);
-            file = current;
-        }
-        return Optional.of(Files.readAllBytes(file));
     }
 
     /**
-     * Moves an unreadable {@code players/<username>.json} aside, exactly like
-     * {@link #setPlayerFileAside()} does for {@code player.json} (issue #358, applied to
-     * remote players by #334). Returns where it went.
+     * Moves an unreadable record aside ({@code .corrupt[.N]}), so the player's next save writes a fresh file instead of overwriting it
+     * (issues #358, #334). Returns where it went.
      */
     public Path setNamedPlayerFileAside(String username) throws IOException {
-        return setAside(existingNamedPlayerFile(username).orElse(namedPlayerFile(username)));
-    }
-
-    private Path playersDir() {
-        return worldRoot.resolve("players");
-    }
-
-    /** Where {@code username}'s save is written. */
-    private Path namedPlayerFile(String username) {
-        return playersDir().resolve(PlayerSaveNames.stem(username) + ".json");
-    }
-
-    /**
-     * The file {@code username}'s save is read from: the current one, else one written before
-     * #335 under the old sanitized name. The old name is matched against the directory listing
-     * with its exact case, so on a case-insensitive file system {@code bob} never reads
-     * {@code Bob.json}.
-     */
-    private Optional<Path> existingNamedPlayerFile(String username) throws IOException {
-        Path current = namedPlayerFile(username);
-        if (Files.exists(current)) {
-            return Optional.of(current);
-        }
-        Path dir = playersDir();
-        if (!Files.isDirectory(dir)) {
-            return Optional.empty();
-        }
-        String legacy = PlayerSaveNames.legacyStem(username) + ".json";
-        try (var entries = Files.list(dir)) {
-            return entries.filter(p -> p.getFileName().toString().equals(legacy))
-                    .filter(Files::isRegularFile)
-                    .findFirst();
+        try (Scratch s = Scratch.open()) {
+            MemorySegment out = s.bytes(NAME);
+            check(SavesAbi.sbg_player_file_set_aside(s.of(folder.toString()), PlayerSaveNames.units(s, username), PlayerSaveNames.length(username), out, NAME));
+            return folder.resolve(out.getString(0));
         }
     }
 
-    public boolean worldExists() {
-        return Files.exists(metadataFile) && Files.isReadable(metadataFile);
-    }
-
-    public void close() {
-        // no-op: kept for API parity with legacy implementation
+    private static int check(int result) throws IOException {
+        if (result < 0) throw new IOException(GameLibrary.error());
+        return result;
     }
 }

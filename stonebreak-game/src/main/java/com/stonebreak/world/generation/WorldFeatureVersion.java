@@ -1,5 +1,12 @@
 package com.stonebreak.world.generation;
 
+import com.stonebreak.abi.GenerationAbi;
+import com.stonebreak.abi.GenerationAbi.sbg_features;
+import com.stonebreak.abi.Scratch;
+
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
+
 /**
  * Which set of world FEATURES a DaedalusTGM-Exp (DIFFUSION) world was created with: fixed at creation and saved with
  * the world ({@code WorldData#getWorldFeatures}, world.json {@code "worldFeatures"}), like the height curve. A feature
@@ -14,26 +21,26 @@ package com.stonebreak.world.generation;
 public enum WorldFeatureVersion {
 
     /** Worlds saved before 2026-11-19 (no {@code worldFeatures} in world.json): no boulders. */
-    V0(0, false, 0, false, false, false, false),
+    V0,
     /** 2026-11-19: boulders, scree and erratics (native {@code SBW_FLAG_BOULDERS}) with rock shape bank 1. */
-    V1(1, true, 1, false, false, false, false),
+    V1,
     /**
      * 2026-11-19 (agent L): V1 + land surface materials from the terrain model's surface-detail channels (native
      * {@code SBW_FLAG_LAND_SURFACE}: bare rock, talus, broken ground where the tiles carry rock / scree / roughness).
      */
-    V2(2, true, 1, true, false, false, false),
+    V2,
     /**
      * 2026-11-19 (agent V): V2 + vegetation from the terrain model's vegetation channels (native
      * {@code SBW_FLAG_VEGETATION}: tree density, size and clearings, bushes, grass, bare and wet-meadow patches where
      * the tiles carry canopy / ground-cover channels; ETH canopy height + ESA WorldCover trained).
      */
-    V3(3, true, 1, true, true, false, false),
+    V3,
     /**
      * 2026-11-20: V3 + open land (native {@code SBW_FLAG_VEG_OPEN_LAND}): V3 temperate worlds came out ~90 % closed
      * forest (the node predicts natural vegetation and its canopy cover saturates in forest), so V4 adds big meadow
      * patches per biome and a steeper cover-to-density curve; closed forest stays closed.
      */
-    V4(4, true, 1, true, true, true, false),
+    V4,
     /**
      * 2026-11-21 (Project-Heracles): V4 + The Shade, dry temperate woodland of dry oaks under a night ground fog (native
      * {@code SBW_FLAG_SHADE}; DaedalusTGM-Exp: the chance-based {@code ShadeOverlay} on the model's plains / sparse
@@ -41,77 +48,58 @@ public enum WorldFeatureVersion {
      * (oak-shaped to the gnarled DryOakTree) without a new version - accepted 2026-12-03: V5 worlds explored before
      * then show half-and-half trees at their explored edge.
      */
-    V5(5, true, 1, true, true, true, true);
+    V5;
 
     /** The feature set of worlds saved without one (older saves). */
-    public static final WorldFeatureVersion LEGACY = V0;
+    public static final WorldFeatureVersion LEGACY = of(GenerationAbi.SBG_OLDEST_FEATURES);
     /** The feature set new worlds get. */
-    public static final WorldFeatureVersion CURRENT = V5;
+    public static final WorldFeatureVersion CURRENT = of(GenerationAbi.SBG_CURRENT_FEATURES);
 
-    private final int number;
-    private final boolean boulders;
+    private final boolean boulders, landSurface, vegetation, shade;
     private final int rockBank;
-    private final boolean landSurface;
-    private final boolean vegetation;
-    private final boolean openLand;
-    private final boolean shade;
 
-    WorldFeatureVersion(int number, boolean boulders, int rockBank, boolean landSurface, boolean vegetation,
-                        boolean openLand, boolean shade) {
-        this.number = number;
-        this.boulders = boulders;
-        this.rockBank = rockBank;
-        this.landSurface = landSurface;
-        this.vegetation = vegetation;
-        this.openLand = openLand;
-        this.shade = shade;
-    }
-
-    /**
-     * Whether the world has The Shade ({@link NativeCubeGenerator#FLAG_SHADE}) - Standard and DaedalusTGM-Exp worlds
-     * alike; worlds created before it keep their biomes, so explored edges never show a Shade seam.
-     */
-    public boolean shade() {
-        return shade;
-    }
-
-    /**
-     * Whether trees and ground vegetation follow the tiles' vegetation channels ({@link NativeCubeGenerator#FLAG_VEGETATION});
-     * worlds created before it keep the biome-rule vegetation, so explored edges never show a forest seam.
-     */
-    public boolean vegetation() {
-        return vegetation;
-    }
-
-    /**
-     * Whether vegetation opens the land up ({@link NativeCubeGenerator#FLAG_VEG_OPEN_LAND}: meadows, steeper density
-     * curve); only with {@link #vegetation()}. V3 worlds keep their denser forests at the explored edge.
-     */
-    public boolean openLand() {
-        return openLand;
-    }
-
-    /**
-     * Whether dry land's surface block follows the tiles' surface-detail channels ({@link NativeCubeGenerator#FLAG_LAND_SURFACE});
-     * worlds created before it keep their surface, so explored edges never show a material seam.
-     */
-    public boolean landSurface() {
-        return landSurface;
+    WorldFeatureVersion() {
+        try (Scratch s = Scratch.open()) {
+            MemorySegment all = s.bytes(ValueLayout.ADDRESS.byteSize());
+            int count = GenerationAbi.sbg_feature_sets(all);
+            MemorySegment sets = all.get(ValueLayout.ADDRESS, 0).reinterpret(count * sbg_features.BYTES);
+            long mine = ordinal() * sbg_features.BYTES;
+            boulders = sbg_features.get_boulders(sets, mine) != 0;
+            rockBank = sbg_features.get_rock_bank(sets, mine);
+            landSurface = sbg_features.get_land_surface(sets, mine) != 0;
+            vegetation = sbg_features.get_vegetation(sets, mine) != 0;
+            shade = sbg_features.get_shade(sets, mine) != 0;
+        }
     }
 
     /** The persisted number. */
     public int number() {
-        return number;
+        return ordinal();
     }
 
-    /** Whether the world places boulders ({@link NativeCubeGenerator#FLAG_BOULDERS}). */
+    /** Whether the world has The Shade - Standard and DaedalusTGM-Exp worlds alike. */
+    public boolean shade() {
+        return shade;
+    }
+
+    /** Whether trees and ground vegetation follow the tiles' vegetation channels. */
+    public boolean vegetation() {
+        return vegetation;
+    }
+
+    /** Whether dry land's surface block follows the tiles' surface-detail channels. */
+    public boolean landSurface() {
+        return landSurface;
+    }
+
+    /** Whether the world places boulders. */
     public boolean boulders() {
         return boulders;
     }
 
     /**
-     * The rock shape bank id the world's boulders read ({@code worldgen/rocks/rock_bank_v<id>.sbrb}); 0 = procedural
-     * shapes only. A new bank (e.g. the learned one) ships under a new id with a new version, so older worlds keep theirs.
+     * The rock shape bank the world's boulders read ({@code worldgen/rocks/rock_bank_v<id>.sbrb}); 0 = none. A new bank ships under a new id with
+     * a new version, so older worlds keep theirs.
      */
     public int rockBank() {
         return rockBank;
@@ -124,20 +112,13 @@ public enum WorldFeatureVersion {
 
     /** The version numbered {@code number}; null for an unknown number. */
     public static WorldFeatureVersion of(int number) {
-        for (WorldFeatureVersion v : values()) {
-            if (v.number == number) {
-                return v;
-            }
-        }
-        return null;
+        WorldFeatureVersion[] all = values();
+        return number >= 0 && number < all.length ? all[number] : null;
     }
 
     /** A persisted number; {@code fallback} when missing (negative) or unknown. */
     public static WorldFeatureVersion of(long number, WorldFeatureVersion fallback) {
-        if (number < 0 || number > Integer.MAX_VALUE) {
-            return fallback;
-        }
-        WorldFeatureVersion v = of((int) number);
+        WorldFeatureVersion v = number == (int) number ? of((int) number) : null;
         return v != null ? v : fallback;
     }
 }

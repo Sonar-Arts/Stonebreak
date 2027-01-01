@@ -32,7 +32,7 @@ module stonebreak.game{
     // Java base modules
     requires java.desktop;
     requires java.management;
-    requires jdk.management;  // DaedalusRequirements reads total system RAM
+    requires jdk.management;  // ModelHost reads total system RAM
     requires java.logging;
     requires java.net.http;   // ModelSetup downloads uv on a first launch without it
 

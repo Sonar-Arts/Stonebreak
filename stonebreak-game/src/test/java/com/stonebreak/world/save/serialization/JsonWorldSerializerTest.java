@@ -1,7 +1,7 @@
 package com.stonebreak.world.save.serialization;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.stonebreak.world.generation.TerrainGeneratorType;
 import com.stonebreak.world.save.model.WorldData;
 import org.joml.Vector3d;
@@ -153,9 +153,11 @@ class JsonWorldSerializerTest {
         assertEquals(V1, old.getHeightCurve());
         // ... and keeps it through a load/save cycle.
         assertEquals(V1, serializer.deserialize(serializer.serialize(old)).getHeightCurve());
-        assertEquals(V1, WorldData.parseHeightCurve(null));
-        assertEquals(V1, WorldData.parseHeightCurve("99"));
-        assertEquals(V2, WorldData.parseHeightCurve("2"));
+        for (String number : new String[]{"99", "0", "-1"}) {
+            String unknown = new String(serializer.serialize(new WorldData.Builder(fresh).heightCurve(V2).build()), StandardCharsets.UTF_8)
+                .replace("\"heightCurve\": 2", "\"heightCurve\": " + number);
+            assertEquals(V1, serializer.deserialize(unknown.getBytes(StandardCharsets.UTF_8)).getHeightCurve(), number);
+        }
     }
 
     /* ---------- worldFeatures (boulders, 2026-11-19) ---------- */
@@ -366,22 +368,21 @@ class JsonWorldSerializerTest {
 
         byte[] serialized = serializer.serialize(original);
 
-        ObjectMapper mapper = new ObjectMapper();
-        mapper.registerModule(new JavaTimeModule());
-        WorldData jacksonRead = mapper.readValue(serialized, WorldData.class);
+        JsonNode read = new ObjectMapper().readTree(serialized);
 
-        assertEquals(original.getSeed(), jacksonRead.getSeed());
-        assertEquals(original.getWorldName(), jacksonRead.getWorldName());
-        assertEquals(original.getWorldTimeTicks(), jacksonRead.getWorldTimeTicks());
-        assertEquals(original.isCheatsEnabled(), jacksonRead.isCheatsEnabled());
-        assertEquals(original.getWeatherSeconds(), jacksonRead.getWeatherSeconds());
-        assertEquals(original.getWeatherMode(), jacksonRead.getWeatherMode());
-        assertEquals(original.getCreatedTime(), jacksonRead.getCreatedTime());
-        assertEquals(original.getLastPlayed(), jacksonRead.getLastPlayed());
-        assertEquals(original.getSpawnPosition(), jacksonRead.getSpawnPosition());
-        assertEquals(original.getMinY(), jacksonRead.getMinY());
-        assertEquals(original.getMaxY(), jacksonRead.getMaxY());
-        assertEquals(original.getCubeEdge(), jacksonRead.getCubeEdge());
+        assertEquals(original.getSeed(), read.get("seed").asLong());
+        assertEquals(original.getWorldName(), read.get("worldName").asText());
+        assertEquals(original.getWorldTimeTicks(), read.get("worldTimeTicks").asLong());
+        assertTrue(read.get("cheatsEnabled").isBoolean() && read.get("cheatsEnabled").asBoolean());
+        assertEquals(original.getWeatherSeconds(), read.get("weatherSeconds").asLong());
+        assertEquals("RAIN", read.get("weatherMode").asText());
+        assertEquals(original.getCreatedTime(), LocalDateTime.parse(read.get("creationTime").asText()));
+        assertEquals(original.getLastPlayed(), LocalDateTime.parse(read.get("lastPlayed").asText()));
+        assertEquals(original.getSpawnPosition(), new Vector3d(read.get("spawnPosition").get("x").asDouble(), read.get("spawnPosition").get("y").asDouble(),
+            read.get("spawnPosition").get("z").asDouble()));
+        assertEquals(original.getMinY(), read.get("minY").asLong());
+        assertEquals(original.getMaxY(), read.get("maxY").asLong());
+        assertEquals(original.getCubeEdge(), read.get("cubeEdge").asInt());
     }
 
     /* ---------- cubic format (#447): bounds, version, double spawn ---------- */

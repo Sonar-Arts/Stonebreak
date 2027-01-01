@@ -40,6 +40,11 @@ final class Stage {
         z0 = (int) Math.floor(z);
     }
 
+    /** For what no packet reaches; the calls themselves are not written down. */
+    World world() {
+        return world;
+    }
+
     void send(Packet packet) {
         recording.input(packet);
         client.accept(packet);

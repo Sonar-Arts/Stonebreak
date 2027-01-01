@@ -1,17 +1,13 @@
 package com.stonebreak.world;
 
+import com.stonebreak.abi.WeatherAbi;
+
 /**
  * How thick the Shade's night fog is, as a number gameplay can ask for. The fog is drawn by
  * the client ({@code ShadeFog}), but whether it has rolled in is a matter of the sun alone, so the
- * server's mobs and spawner read the same curve from the same clock and never disagree with what
- * the player sees.
+ * server's mobs and spawner read the same curve (libstonebreak's, {@code sbg_night_fog}) from the same clock.
  */
 public final class ShadeNight {
-
-    /** Sun height (sin of elevation) at which the fog starts to form... */
-    public static final float FORM_SUN_Y = 0.03f;
-    /** ...and at which it is fully formed. */
-    public static final float FULL_SUN_Y = -0.15f;
 
     private ShadeNight() {}
 
@@ -20,12 +16,11 @@ public final class ShadeNight {
      * 0 by day, rising to 1 as the sun sinks below the horizon, and back at dawn.
      */
     public static float fogStrength(float sunY) {
-        float t = Math.max(0f, Math.min(1f, (FORM_SUN_Y - sunY) / (FORM_SUN_Y - FULL_SUN_Y)));
-        return t * t * (3f - 2f * t);
+        return WeatherAbi.sbg_night_fog(sunY);
     }
 
     /** {@link #fogStrength(float)} for the sun of {@code time}. */
     public static float fogStrength(TimeOfDay time) {
-        return time == null ? 0f : fogStrength(time.getSunDirection().y);
+        return time == null ? 0f : fogStrength(time.sky().sunY());
     }
 }

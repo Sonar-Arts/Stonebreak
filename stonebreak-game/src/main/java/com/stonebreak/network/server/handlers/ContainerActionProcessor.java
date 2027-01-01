@@ -11,6 +11,7 @@ import com.stonebreak.items.Inventory.EquipmentSlot;
 import com.stonebreak.items.InventorySorter;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemStackStateCodec;
+import com.stonebreak.items.StackRow;
 import com.stonebreak.network.packet.player.ContainerActionC2S;
 import com.stonebreak.network.packet.player.InventorySyncS2C;
 import com.stonebreak.network.packet.world.BlockStateS2C;
@@ -333,7 +334,7 @@ public final class ContainerActionProcessor {
                     || region == ContainerActionC2S.Region.PLAYER_MAIN)) {
             // With a chest open, a player stack goes into the chest — as much as fits.
             ChestState chest = chestAt(sp, a, ctx);
-            if (chest == null || !SlotGridState.fill(chest.getSlots(), s)) {
+            if (chest == null || !chest.fill(s)) {
                 return false;
             }
             if (s.isEmpty()) {
@@ -531,12 +532,11 @@ public final class ContainerActionProcessor {
             return null;
         }
         final int idx = slot;
-        ItemStack[] slots = state.getSlots();
+        StackRow slots = state.getSlots();
         return new SlotView() {
-            @Override public ItemStack get() { return slots[idx]; }
+            @Override public ItemStack get() { return slots.get(idx); }
             @Override public void set(ItemStack stack) {
-                slots[idx] = (stack == null || stack.isEmpty())
-                        ? ItemStackStateCodec.empty() : ItemStackStateCodec.clamp(stack);
+                slots.set(idx, ItemStackStateCodec.clamp(stack));
             }
         };
     }

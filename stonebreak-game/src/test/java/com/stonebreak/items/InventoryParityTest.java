@@ -1,7 +1,7 @@
 package com.stonebreak.items;
 
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.blocks.container.SlotGridState;
+import com.stonebreak.blocks.container.ChestState;
 import com.stonebreak.frozen.FrozenBucketStacks;
 import com.stonebreak.frozen.FrozenInventory;
 import com.stonebreak.frozen.FrozenInventorySorter;
@@ -192,6 +192,35 @@ class InventoryParityTest {
         assertEquals(text(FrozenItemStackStateCodec.decode(null)), text(ItemStackStateCodec.decode(null)));
     }
 
+    /** An empty slot of a chest forgets what was in it last. */
+    private static String inSlot(FrozenItemStack s) {
+        return s == null || s.isEmpty() ? text(FrozenItemStackStateCodec.empty()) : text(s);
+    }
+
+    @Test
+    void chestsAreFilledAlike() {
+        Random r = new Random(5);
+        for (int round = 0; round < 300; round++) {
+            FrozenItemStack[] a = new FrozenItemStack[ChestState.SLOT_COUNT];
+            ChestState chest = new ChestState(new com.stonebreak.util.BlockPos(round, 1, -round));
+            int free = r.nextInt(4); // now and then it is full
+            for (int i = 0; i < a.length; i++) {
+                Pair p = stack(r);
+                if (p.was.getCount() > p.was.getMaxStackSize() || r.nextInt(4) < free) continue;
+                a[i] = p.was;
+                chest.getSlots().set(i, p.is);
+            }
+            Pair held = a[0] == null || a[0].isEmpty() ? null : new Pair(a[0], chest.getSlots().get(0));
+            for (int k = 0; k < 6; k++) {
+                Pair p = stack(r);
+                assertEquals(fill(a, p.was), chest.fill(p.is));
+                assertEquals(text(p.was), text(p.is));
+                for (int i = 0; i < a.length; i++) assertEquals(inSlot(a[i]), text(chest.getSlots().get(i)));
+                if (held != null) assertEquals(text(held.was), text(held.is), "the stack that was in the first slot");
+            }
+        }
+    }
+
     /** Was {@code SlotGridState.fill}. */
     private static boolean fill(FrozenItemStack[] grid, FrozenItemStack s) {
         int before = s.getCount();
@@ -215,7 +244,7 @@ class InventoryParityTest {
     }
 
     @Test
-    void gridsAreFilledAndSortedAlike() {
+    void gridsAreSortedAlike() {
         Random r = new Random(3);
         for (int round = 0; round < 1500; round++) {
             int size = 1 + r.nextInt(12);
@@ -226,14 +255,6 @@ class InventoryParityTest {
                 if (p.was.getCount() > p.was.getMaxStackSize() || r.nextInt(4) == 0) continue;
                 a[i] = p.was;
                 b[i] = p.is;
-            }
-            Pair held = new Pair(a[0], b[0]);
-            for (int k = 0; k < 3; k++) {
-                Pair p = stack(r);
-                assertEquals(fill(a, p.was), SlotGridState.fill(b, p.is));
-                assertEquals(text(p.was), text(p.is));
-                for (int i = 0; i < size; i++) assertEquals(text(a[i]), text(b[i]));
-                assertEquals(text(held.was), text(held.is), "the stack that was in the first slot");
             }
             FrozenInventorySorter.sortRegion(a);
             InventorySorter.sortRegion(b);

@@ -1,5 +1,10 @@
 package com.stonebreak.blocks.furnace;
 
+import com.stonebreak.abi.ContainersAbi;
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.WorldAbi;
+import com.stonebreak.blocks.container.Containers;
+import com.stonebreak.crafting.SmeltingManager;
 import com.stonebreak.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.items.ItemStack;
@@ -10,10 +15,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Issue #369: a chunk re-stream used to replace every {@link FurnaceState} in it, so an open
@@ -27,17 +30,20 @@ class FurnaceStateRegistryReStreamTest {
     private static final BlockPos POS = new BlockPos(3, Y, 5);
 
     private World world;
+    private Containers containers;
     private FurnaceStateRegistry registry;
 
     @BeforeEach
     void freshRegistry() {
         world = World.createDetached(new WorldConfiguration(), 1L);
         world.setBlockAt(POS.x(), POS.y(), POS.z(), BlockType.FURNACE);
-        registry = new FurnaceStateRegistry(null);
+        containers = new Containers(world, new SmeltingManager()); // with no recipes
+        registry = containers.furnaces();
     }
 
     @AfterEach
     void close() {
+        containers.close();
         world.cleanup();
     }
 
@@ -52,7 +58,7 @@ class FurnaceStateRegistryReStreamTest {
 
     private void stream(String state) {
         world.setBlockStateAt(POS.x(), POS.y(), POS.z(), state);
-        registry.onCubeInstalled(world.getCubeAt(POS.x(), POS.y(), POS.z()));
+        GameLibrary.check(ContainersAbi.sbg_containers_cube(containers.handle(), WorldAbi.SBG_CUBE_INSTALLED, POS.x() >> 5, POS.y() >> 5, POS.z() >> 5));
     }
 
     @Test
@@ -87,17 +93,24 @@ class FurnaceStateRegistryReStreamTest {
         assertEquals(30, bound.getCookProgress(), "server-owned timers still apply");
     }
 
+    /** Clients got the value with the cube itself. */
     @Test
-    void theEchoMarkerFollowsTheStreamedValue() {
-        String first = serverState(4, 0, 10);
-        stream(first);
+    void aStreamedValueIsNotEchoedAgain() {
+        int[] echoes = {0};
+        registry.setStateChangeListener((pos, state) -> echoes[0]++);
+        String cold = "furnace:state=Unlit;ing=B:%d:%d;fuel=B:0:0;out=B:0:0;burn=0;burnTotal=0;cook=0";
+        stream(cold.formatted(BlockType.COBBLESTONE.getId(), 4));
         FurnaceState s = registry.get(POS);
-        assertFalse(s.echoDue(first), "a freshly streamed value is not echoed again");
+        containers.tick(0.05f);
+        assertEquals(0, echoes[0], "a freshly streamed value");
 
-        String second = serverState(3, 1, 40);
-        stream(second);
+        stream(cold.formatted(BlockType.COBBLESTONE.getId(), 3));
         assertSame(s, registry.get(POS));
-        assertFalse(s.echoDue(second), "the marker moved to the re-streamed value");
-        assertTrue(s.echoDue(serverState(2, 2, 0)), "a real change after it still echoes");
+        containers.tick(0.05f);
+        assertEquals(0, echoes[0], "the marker moved to the re-streamed value");
+
+        s.setIngredient(new ItemStack(BlockType.COBBLESTONE, 2));
+        containers.tick(0.05f);
+        assertEquals(1, echoes[0], "a real change after it still echoes");
     }
 }

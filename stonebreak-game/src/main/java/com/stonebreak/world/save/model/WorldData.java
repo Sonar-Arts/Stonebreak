@@ -1,8 +1,5 @@
 package com.stonebreak.world.save.model;
 
-import com.fasterxml.jackson.annotation.JsonAlias;
-import com.fasterxml.jackson.annotation.JsonCreator;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import com.stonebreak.world.generation.ClimateLayout;
 import com.stonebreak.world.generation.HeightCurveVersion;
 import com.stonebreak.world.generation.TerrainModelRef;
@@ -73,87 +70,8 @@ public final class WorldData {
     private final long maxY;
     private final int cubeEdge;
 
-    /**
-     * Saves from before the generator choice existed were all made by the diffusion
-     * generator, so a missing field keeps them generating the terrain they started with.
-     */
-    public static final TerrainGeneratorType LEGACY_GENERATOR = TerrainGeneratorType.DIFFUSION;
-
-    @JsonCreator
-    private WorldData(
-            @JsonProperty("seed") long seed,
-            @JsonProperty("worldName") String worldName,
-            @JsonProperty("spawnPosition") Vector3d spawnPosition,
-            @JsonProperty("hasExplicitSpawn") boolean hasExplicitSpawn,
-            @JsonProperty("createdTime") @JsonAlias("creationTime") LocalDateTime createdTime,
-            @JsonProperty("lastPlayed") LocalDateTime lastPlayed,
-            @JsonProperty("totalPlayTimeMillis") long totalPlayTimeMillis,
-            @JsonProperty("worldTimeTicks") long worldTimeTicks,
-            @JsonProperty("cheatsEnabled") boolean cheatsEnabled,
-            @JsonProperty("pvpEnabled") boolean pvpEnabled,
-            @JsonProperty("weatherSeconds") long weatherSeconds,
-            @JsonProperty("weatherMode") String weatherMode,
-            @JsonProperty("weatherZones") String weatherZones,
-            @JsonProperty("formatVersion") int formatVersion,
-            @JsonProperty("generatorType") String generatorType,
-            @JsonProperty("terrainScale") String terrainScale,
-            @JsonProperty("climateLayout") String climateLayout,
-            @JsonProperty("heightCurve") String heightCurve,
-            @JsonProperty("worldFeatures") Integer worldFeatures,
-            @JsonProperty("standardShape") Integer standardShape,
-            @JsonProperty("terrainModel") String terrainModel,
-            @JsonProperty("terrainModelId") String terrainModelId,
-            @JsonProperty("minY") Long minY,
-            @JsonProperty("maxY") Long maxY,
-            @JsonProperty("cubeEdge") Integer cubeEdge) {
-        this(seed, worldName, spawnPosition != null ? spawnPosition : new Vector3d(0, 100, 0), hasExplicitSpawn,
-             createdTime, lastPlayed, totalPlayTimeMillis,
-             worldTimeTicks, cheatsEnabled, pvpEnabled, weatherSeconds, parseWeatherMode(weatherMode),
-             WeatherZone.parseAll(weatherZones), formatVersion,
-             TerrainGeneratorType.parse(generatorType, LEGACY_GENERATOR), parseTerrainScale(terrainScale),
-             parseClimateLayout(climateLayout), parseHeightCurve(heightCurve),
-             worldFeatures != null ? WorldFeatureVersion.of(worldFeatures, WorldFeatureVersion.LEGACY)
-                                   : WorldFeatureVersion.LEGACY,
-             standardShape != null ? com.stonebreak.world.generation.StandardShapeVersion.of(standardShape,
-                     com.stonebreak.world.generation.StandardShapeVersion.LEGACY)
-                                   : com.stonebreak.world.generation.StandardShapeVersion.LEGACY,
-             TerrainModelRef.parse(terrainModel, terrainModelId),
-             // Missing bounds = a world written before the cubic format: the old 0..256 column world.
-             minY != null ? minY : com.stonebreak.world.save.WorldFormat.LEGACY_MIN_Y,
-             maxY != null ? maxY : com.stonebreak.world.save.WorldFormat.LEGACY_MAX_Y,
-             cubeEdge != null ? cubeEdge : com.stonebreak.world.save.WorldFormat.LEGACY_EDGE);
-    }
-
-    /** A persisted terrain scale name; missing or unknown names (older worlds) read as ONE_TO_FOUR. */
-    public static com.stonebreak.world.generation.NativeCubeGenerator.TerrainScalePreset parseTerrainScale(String name) {
-        if (name != null) {
-            for (com.stonebreak.world.generation.NativeCubeGenerator.TerrainScalePreset p : com.stonebreak.world.generation.NativeCubeGenerator.TerrainScalePreset.values()) {
-                if (p.name().equalsIgnoreCase(name.trim())) {
-                    return p;
-                }
-            }
-        }
-        return com.stonebreak.world.generation.NativeCubeGenerator.TerrainScalePreset.ONE_TO_FOUR;
-    }
-
-    /** A persisted climate layout; missing or unknown values (older worlds) read as {@link ClimateLayout#DEFAULT}. */
-    public static ClimateLayout parseClimateLayout(String name) {
-        return ClimateLayout.parse(name, ClimateLayout.DEFAULT);
-    }
-
-    /**
-     * A persisted height-curve version (its number, e.g. {@code 2}); missing or unknown values (worlds saved before
-     * curve versions existed) read as {@link HeightCurveVersion#LEGACY}, the curve they were generated with.
-     */
-    public static HeightCurveVersion parseHeightCurve(String value) {
-        return HeightCurveVersion.parse(value, HeightCurveVersion.LEGACY);
-    }
-
-    /** Saves from before weather existed (or with an unknown mode) start in AUTO. */
-    public static WeatherMode parseWeatherMode(String name) {
-        WeatherMode mode = WeatherMode.parse(name);
-        return mode != null ? mode : WeatherMode.AUTO;
-    }
+    /** What scripts keep with the world, as the record has it ({@code sbg_blob_*} reads it); null for nothing. */
+    private final String scriptData;
 
     private WorldData(long seed, String worldName, Vector3dc spawnPosition, boolean hasExplicitSpawn,
                       LocalDateTime createdTime, LocalDateTime lastPlayed, long totalPlayTimeMillis,
@@ -162,7 +80,7 @@ public final class WorldData {
                       TerrainGeneratorType generatorType, com.stonebreak.world.generation.NativeCubeGenerator.TerrainScalePreset terrainScale,
                       ClimateLayout climateLayout, HeightCurveVersion heightCurve, WorldFeatureVersion worldFeatures,
                       com.stonebreak.world.generation.StandardShapeVersion standardShape,
-                      TerrainModelRef terrainModel, long minY, long maxY, int cubeEdge) {
+                      TerrainModelRef terrainModel, long minY, long maxY, int cubeEdge, String scriptData) {
         this.seed = seed;
         this.worldName = worldName;
         this.spawnPosition = new Vector3d(spawnPosition);
@@ -188,6 +106,7 @@ public final class WorldData {
         this.minY = minY;
         this.maxY = maxY;
         this.cubeEdge = cubeEdge;
+        this.scriptData = scriptData;
     }
 
     private WorldData(Builder builder) {
@@ -197,7 +116,7 @@ public final class WorldData {
              builder.pvpEnabled, builder.weatherSeconds, builder.weatherMode, builder.weatherZones, builder.formatVersion,
              builder.generatorType, builder.terrainScale, builder.climateLayout, builder.heightCurve,
              builder.worldFeatures, builder.standardShape, builder.terrainModelOrCurrent(), builder.minY, builder.maxY,
-             builder.cubeEdge);
+             builder.cubeEdge, builder.scriptData);
     }
 
     // Getters
@@ -236,6 +155,8 @@ public final class WorldData {
     public long getMaxY() { return maxY; }
     /** Cube edge in blocks the saved cubes use. */
     public int getCubeEdge() { return cubeEdge; }
+    /** What scripts keep with the world, to be handed on as it is; null for nothing. */
+    public String getScriptData() { return scriptData; }
 
     /**
      * Creates a new WorldData with updated last played time.
@@ -329,6 +250,7 @@ public final class WorldData {
         private long minY = com.stonebreak.world.operations.WorldConfiguration.MIN_Y;
         private long maxY = com.stonebreak.world.operations.WorldConfiguration.MAX_Y;
         private int cubeEdge = com.stonebreak.world.operations.WorldConfiguration.CUBE_EDGE;
+        private String scriptData;
 
         public Builder() {}
 
@@ -357,6 +279,7 @@ public final class WorldData {
             this.minY = data.minY;
             this.maxY = data.maxY;
             this.cubeEdge = data.cubeEdge;
+            this.scriptData = data.scriptData;
         }
 
         public Builder seed(long seed) {
@@ -485,6 +408,11 @@ public final class WorldData {
             this.minY = minY;
             this.maxY = maxY;
             this.cubeEdge = cubeEdge;
+            return this;
+        }
+
+        public Builder scriptData(String scriptData) {
+            this.scriptData = scriptData;
             return this;
         }
 

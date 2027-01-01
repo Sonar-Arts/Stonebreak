@@ -19,6 +19,7 @@ import org.mockito.ArgumentCaptor;
 import java.io.IOException;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -164,7 +165,7 @@ class CampSaveTest {
 
         camps.cubeSaving(other);
 
-        assertEquals(frozenElsewhere, other.blobSection(CampSectionCodec.SECTION),
+        assertArrayEquals(frozenElsewhere, other.blobSection(CampSectionCodec.SECTION),
                 "a camp frozen at close is not wiped by the closing save");
     }
 

@@ -6,6 +6,7 @@ import com.stonebreak.blocks.container.ChestRegistry;
 import com.stonebreak.blocks.container.ChestState;
 import com.stonebreak.items.FoodRules;
 import com.stonebreak.items.ItemStack;
+import com.stonebreak.items.StackRow;
 import com.stonebreak.mobs.entities.ai.MobBehaviorState;
 import com.stonebreak.mobs.entities.ai.behavior.AiContext;
 import com.stonebreak.mobs.entities.ai.behavior.Behavior;
@@ -91,7 +92,7 @@ public final class RaidBehavior implements Behavior {
                     takeMeat(rival.rackStash().slots(), raider); // the hanging meat goes too
                 }
             }
-            ItemStack[] chest = chestNear(world, fire);
+            StackRow chest = chestNear(world, fire);
             if (chest != null) {
                 takeMeat(chest, raider);
             }
@@ -107,9 +108,9 @@ public final class RaidBehavior implements Behavior {
         }
     }
 
-    private static void takeMeat(ItemStack[] slots, Goblin raider) {
-        for (int i = 0; i < slots.length && raider.inventory().hasFreeSlot(); i++) {
-            ItemStack s = slots[i];
+    private static void takeMeat(StackRow slots, Goblin raider) {
+        for (int i = 0; i < slots.size() && raider.inventory().hasFreeSlot(); i++) {
+            ItemStack s = slots.get(i);
             if (s != null && !s.isEmpty() && FoodRules.isMeat(s.getItem())) {
                 ItemStack left = raider.inventory().add(s.copy());
                 if (left == null) {
@@ -121,7 +122,7 @@ public final class RaidBehavior implements Behavior {
         }
     }
 
-    private static ItemStack[] chestNear(World world, BlockPos fire) {
+    private static StackRow chestNear(World world, BlockPos fire) {
         ChestRegistry chests = world.getChestRegistry();
         if (chests == null) {
             return null;

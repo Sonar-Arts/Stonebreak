@@ -1,24 +1,20 @@
 package com.stonebreak.world.generation.diffusion.heightmap;
 
-import com.stonebreak.world.generation.features.ColumnHeights;
-import com.stonebreak.world.generation.heightmap.SurfaceHeights;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.abi.TerrainModelAbi;
+import com.stonebreak.abi.TerrainModelAbi.sbg_tile_column;
+import com.stonebreak.world.generation.diffusion.TGMPipeException;
 import com.stonebreak.world.generation.diffusion.TerrainTile;
 import com.stonebreak.world.generation.diffusion.TerrainTileSource;
-import com.stonebreak.world.operations.WorldConfiguration;
+
+import java.lang.foreign.MemorySegment;
+import java.util.function.ToIntFunction;
 
 /**
- * Terrain height for the DaedalusTGM-Exp world, read from TGMPipe's tiles —
- * the tile-backed counterpart of Standard's noise
- * {@link com.stonebreak.world.generation.heightmap.HeightMapGenerator}. As a
- * {@link com.stonebreak.world.generation.heightmap.SurfaceHeights} it drives Standard's
- * cave stack, so both worlds carve with the same code.
- *
- * <p>A tile carries a single elevation value per column — there is no layered
- * base/shape/detail decomposition.
+ * Heights, water and rivers of a DaedalusTGM-Exp world's columns, for the terrain mapper: a column as libstonebreak reads it out of its tile
+ * ({@code sbg_tile_column_get}).
  */
-public class HeightMapGenerator implements ColumnHeights, SurfaceHeights {
-    private static final int WORLD_TOP = WorldConfiguration.MAX_Y;
-    private static final int CHUNK_SIZE = WorldConfiguration.CHUNK_SIZE;
+public class HeightMapGenerator {
 
     private final TerrainTileSource tileSource;
 
@@ -26,81 +22,38 @@ public class HeightMapGenerator implements ColumnHeights, SurfaceHeights {
         this.tileSource = tileSource;
     }
 
-    /** Final surface height, read directly from the service's tile data. */
-    @Override
+    private int column(int x, int z, ToIntFunction<MemorySegment> field) {
+        return tileSource.lend(from -> {
+            try (Scratch s = Scratch.open()) {
+                MemorySegment column = s.bytes(sbg_tile_column.BYTES);
+                TGMPipeException.check(TerrainModelAbi.sbg_tile_column_get(from, MemorySegment.NULL, x, z, column));
+                return field.applyAsInt(column);
+            }
+        });
+    }
+
+    /** Final surface height, inside the world. */
     public int generateHeight(int x, int z) {
-        return clampToWorld(tileSource.getTile(x, z).heightAt(x, z));
+        return column(x, z, sbg_tile_column::get_height);
     }
 
     /** Water level at a column, or {@link TerrainTile#NO_WATER}. */
-    @Override
     public int waterLevel(int x, int z) {
-        return tileSource.getTile(x, z).waterLevelAt(x, z);
+        return column(x, z, sbg_tile_column::get_water);
     }
 
-    /**
-     * Floor of the river tunnel through a column, or {@link TerrainTile#NO_TUNNEL}.
-     *
-     * <p>This, not {@link #generateHeight}, is the bed of a tunnelled column:
-     * the height there is the ground standing over the river, so a cave guard
-     * measuring from the height leaves the tunnel itself open.
-     */
+    /** Floor of the river tunnel through a column, or {@link TerrainTile#NO_TUNNEL}. The height there is the ground standing over the river. */
     public int riverFloor(int x, int z) {
-        return tileSource.getTile(x, z).riverFloorAt(x, z);
+        return column(x, z, sbg_tile_column::get_river_floor);
     }
 
     /** @see #riverFloor */
     public int riverRoof(int x, int z) {
-        return tileSource.getTile(x, z).riverRoofAt(x, z);
+        return column(x, z, sbg_tile_column::get_river_roof);
     }
 
     /** Flow octant of the water over a column (0 = +X, toward +Z), or {@link TerrainTile#NO_FLOW}. */
     public int riverFlow(int x, int z) {
-        return tileSource.getTile(x, z).riverFlowAt(x, z);
-    }
-
-    /**
-     * Fills a 16x16 final-height grid for the given chunk, indexed [x*16+z], and the planes co-located with it
-     * when they are non-null: the water levels, the river-tunnel void (a river running under standing ground, as
-     * {@code outRiverFloors < y < outRiverRoofs}, or {@link TerrainTile#NO_TUNNEL} in both) and the river flow
-     * directions ({@link TerrainTile#NO_FLOW} where the water does not run).
-     *
-     * <p>A chunk always fits inside a single bridge tile, so all planes come from the one resolved tile: they
-     * describe one column between them and must not be able to disagree about which tile it is.
-     *
-     * <p>The water level is <em>not</em> clamped to the world column the way the height is: the service already
-     * emits it inside {@code [0, world_height)} or as {@link TerrainTile#NO_WATER}, and clamping a negative
-     * sentinel to 1 would turn "no water here" into "one block of water at bedrock".
-     */
-    public void populateChunkHeights(int chunkX, int chunkZ, int[] out, int[] outWaterLevels,
-                                     int[] outRiverFloors, int[] outRiverRoofs,
-                                     int[] outRiverFlows) {
-        int baseX = chunkX * CHUNK_SIZE;
-        int baseZ = chunkZ * CHUNK_SIZE;
-        TerrainTile tile = tileSource.getTile(baseX, baseZ);
-        for (int x = 0; x < CHUNK_SIZE; x++) {
-            for (int z = 0; z < CHUNK_SIZE; z++) {
-                int idx = x * CHUNK_SIZE + z;
-                int worldX = baseX + x;
-                int worldZ = baseZ + z;
-                out[idx] = clampToWorld(tile.heightAt(worldX, worldZ));
-                if (outWaterLevels != null) {
-                    outWaterLevels[idx] = tile.waterLevelAt(worldX, worldZ);
-                }
-                if (outRiverFloors != null) {
-                    outRiverFloors[idx] = tile.riverFloorAt(worldX, worldZ);
-                }
-                if (outRiverRoofs != null) {
-                    outRiverRoofs[idx] = tile.riverRoofAt(worldX, worldZ);
-                }
-                if (outRiverFlows != null) {
-                    outRiverFlows[idx] = tile.riverFlowAt(worldX, worldZ);
-                }
-            }
-        }
-    }
-
-    private static int clampToWorld(int height) {
-        return Math.max(1, Math.min(height, WORLD_TOP - 1));
+        return column(x, z, sbg_tile_column::get_river_flow);
     }
 }

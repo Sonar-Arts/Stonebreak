@@ -4,8 +4,12 @@
 
 #include "cenda/anim_clip.h"
 #include "cenda/model.h"
+#include "cenda/nav.h"
+#include "cenda/physics.h"
 #include "cenda/rig.h"
+#include "cenda/voxel_world.h"
 #include "mason/assets.h"
+#include "mason/atmosphere.h"
 #include "mason/container.h"
 #include "mason/model_load.h"
 #include "mason/stamp.h"

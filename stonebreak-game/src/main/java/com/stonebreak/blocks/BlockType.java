@@ -104,8 +104,8 @@ public final class BlockType implements Item {
     public static final BlockType ELM_WOOD_LOG = named("ELM_WOOD_LOG");
     public static final BlockType ELM_WOOD_PLANKS = named("ELM_WOOD_PLANKS");
     public static final BlockType ELM_LEAVES = named("ELM_LEAVES");
-    // Swamp biome blocks: cypress trees (world/generation/trees/CypressTree) grow only in
-    // SWAMP on SWAMPY_GRASS; saplings grow via world/growth/SaplingGrowthSystem.
+    // Swamp biome blocks: cypress trees (game/generation/trees.cpp) grow only in
+    // SWAMP on SWAMPY_GRASS; saplings grow via game/world/growth.cpp.
     public static final BlockType CYPRESS_LOG = named("CYPRESS_LOG");
     public static final BlockType CYPRESS_LEAVES = named("CYPRESS_LEAVES");
     public static final BlockType CYPRESS_SAPLING = named("CYPRESS_SAPLING");
@@ -115,7 +115,7 @@ public final class BlockType implements Item {
     public static final BlockType PINE_SAPLING = named("PINE_SAPLING");
     public static final BlockType SWAMPY_GRASS = named("SWAMPY_GRASS");
     // Dry oak set ("The Shade"): gnarled, nearly bare DryOakTree shapes, grown by the native generator
-    // (features.cpp dryOakTree) and from saplings via world/growth/SaplingGrowthSystem.
+    // (features.cpp dryOakTree) and from saplings via game/world/growth.cpp.
     public static final BlockType DRY_GRASS = named("DRY_GRASS");
     public static final BlockType DRY_OAK_LOG = named("DRY_OAK_LOG");
     public static final BlockType DRY_OAK_LEAVES = named("DRY_OAK_LEAVES");
@@ -156,7 +156,7 @@ public final class BlockType implements Item {
     // (Renderer instance cull policy) and contact rules live in blocks/cactus/.
     public static final BlockType CACTUS = named("CACTUS");
     // Blueberry bush: cross-pane plant whose SBO carries one state per growth stage (see
-    // blocks/blueberrybush/BlueberryBushState). Grows via world/growth/BlueberryBushGrowthSystem;
+    // blocks/blueberrybush/BlueberryBushState). Grows via game/world/growth.cpp;
     // a ripe bush is picked with right-click and goes back to Mature instead of breaking.
     public static final BlockType BLUEBERRY_BUSH = named("BLUEBERRY_BUSH");
     // Dead bush: cross-pane plant, scattered sparsely on desert / red sand desert sand by the native
@@ -165,13 +165,13 @@ public final class BlockType implements Item {
     // Seaweed: cross-pane plant growing under water, 1-3 tall from worldgen (native/src/features.cpp,
     // SBW_SEAWEED). Its cell stays full of water (holdsWater); rules in blocks/waterplants/WaterPlants.
     public static final BlockType SEAWEED = named("SEAWEED");
-    // Kelp: as seaweed, but it grows until just below the surface (world/growth/KelpGrowthSystem); worldgen plants
+    // Kelp: as seaweed, but it grows until just below the surface (game/world/growth.cpp); worldgen plants
     // forests of it full-grown (native/src/features.cpp, SBW_KELP).
     public static final BlockType KELP = named("KELP");
     // Tilled dirt: what a hoe makes of soil, 15/16 tall; the only ground wheat grows on (blocks/farming/Farmland).
     public static final BlockType TILLED_DIRT = named("TILLED_DIRT");
     // Planted wheat: one SBO state per growth stage (blocks/farming/WheatStage), grown by
-    // world/growth/WheatGrowthSystem; planted with the wheat seeds ITEM and sways in the wind (world.vert).
+    // game/world/growth.cpp; planted with the wheat seeds ITEM and sways in the wind (world.vert).
     public static final BlockType WHEAT_CROP = named("WHEAT_CROP");
     /** Cooks raw meat put on it; a goblin camp gathers round one (blocks.campfire). */
     public static final BlockType CAMPFIRE = named("CAMPFIRE");
@@ -408,6 +408,15 @@ public final class BlockType implements Item {
      */
     public boolean holdsWater() {
         return is(ContentAbi.SBG_HOLDS_WATER);
+    }
+
+    /** Soil a sapling may be planted on and grow from. */
+    public boolean isSoil() {
+        return com.stonebreak.abi.WorldAbi.sbg_block_is_soil(com.stonebreak.assets.GameContent.handle(), getId()) > 0;
+    }
+
+    public boolean isSapling() {
+        return com.stonebreak.abi.WorldAbi.sbg_block_is_sapling(com.stonebreak.assets.GameContent.handle(), getId()) > 0;
     }
 
     /** True for the plants that stand in water ({@code blocks.waterplants.WaterPlants}). */

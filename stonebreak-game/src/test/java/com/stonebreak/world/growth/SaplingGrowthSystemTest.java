@@ -8,104 +8,97 @@ import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
-import java.util.Random;
 import java.util.Set;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-import com.stonebreak.util.BlockPos;
+import com.stonebreak.abi.WorldAbi;
 import com.stonebreak.blocks.BlockType;
-import com.openmason.engine.voxel.world.CubePos;
-import com.stonebreak.world.generation.trees.DryOakTree;
-import com.stonebreak.world.leaves.LeafDecaySystem;
+import com.stonebreak.world.DetachedRegion;
+import com.stonebreak.world.chunk.Cube;
+import com.stonebreak.world.generation.trees.SaplingTree;
 
 class SaplingGrowthSystemTest {
 
     private static final int X = 5;
     private static final int Y = 80;
     private static final int Z = 6;
-    private static final int LONGEST_WAIT =
-        SaplingGrowthSystem.MIN_GROW_TICKS + SaplingGrowthSystem.GROW_TICK_RANGE;
+    private static final int LONGEST_WAIT = 10 * 60 * 20;
+    /** What game/world/growth.cpp waits before it tries again, and how often it writes the timers into the cube. */
+    private static final int RETRY_TICKS = 10 * 20;
+    private static final int PERSIST_INTERVAL_TICKS = 20;
+    /** game/world/leaves.cpp, kReach. */
+    private static final int DECAY_RADIUS = 6;
+    private static final String SECTION = "saplings";
 
-    /** In-memory world whose writes re-enter the system, like World.setBlockAt's funnel. */
-    private static final class FakeWorld implements SaplingWorld {
-        final Map<BlockPos, BlockType> blocks = new HashMap<>();
-        final Map<CubePos, byte[]> sections = new HashMap<>();
-        SaplingGrowthSystem system;
-        boolean loaded = true;
+    private DetachedRegion world;
 
-        private static BlockPos at(long x, long y, long z) {
-            return new BlockPos(Math.toIntExact(x), Math.toIntExact(y), Math.toIntExact(z));
-        }
-
-        @Override
-        public BlockType getBlock(long x, long y, long z) {
-            return blocks.getOrDefault(at(x, y, z), BlockType.AIR);
-        }
-
-        @Override
-        public void setBlock(long x, long y, long z, BlockType type) {
-            BlockType previous = getBlock(x, y, z);
-            blocks.put(at(x, y, z), type);
-            system.onBlockChanged(x, y, z, previous, type);
-        }
-
-        @Override
-        public boolean isAreaLoaded(long x, long y, long z, int radius, int height) {
-            return loaded;
-        }
-
-        @Override
-        public byte[] readSaplings(CubePos cube) {
-            return sections.get(cube);
-        }
-
-        @Override
-        public void writeSaplings(CubePos cube, byte[] section) {
-            if (section == null) {
-                sections.remove(cube);
-            } else {
-                sections.put(cube, section);
-            }
-        }
+    @AfterEach
+    void tearDown() {
+        world.cleanup();
     }
 
-    private static FakeWorld worldWithSaplingOn(BlockType ground) {
-        FakeWorld world = new FakeWorld();
-        world.system = new SaplingGrowthSystem(world, new Random(42));
-        world.blocks.put(new BlockPos(X, Y - 1, Z), ground);
-        world.setBlock(X, Y, Z, BlockType.CYPRESS_SAPLING);
+    /** An empty world in place of the last one. */
+    private DetachedRegion emptyWorld() {
+        if (world != null) world.cleanup();
+        world = new DetachedRegion(0, 0, 0);
         return world;
+    }
+
+    private void worldWithSaplingOn(BlockType ground) {
+        plantIn(emptyWorld(), X, Z, ground, BlockType.CYPRESS_SAPLING);
+    }
+
+    private static void plantIn(DetachedRegion world, int x, int z, BlockType ground, BlockType sapling) {
+        world.put(x, Y - 1, z, ground);
+        world.setBlockAt(x, Y, z, sapling);
+    }
+
+    private void grow(int ticks) {
+        world.advance(WorldAbi.SBG_SYSTEM_SAPLINGS, ticks);
+    }
+
+    private int tracked() {
+        return world.waiting(WorldAbi.SBG_SYSTEM_SAPLINGS);
+    }
+
+    private int remaining() {
+        return world.remainingTicks(WorldAbi.SBG_SYSTEM_SAPLINGS, X, Y, Z);
+    }
+
+    /** The one timer that is saved with a cube, the one of the sapling at (X, Y, Z). */
+    private static int saved(Cube cube) {
+        Map<Integer, Integer> timers = DetachedRegion.timers(cube, SECTION);
+        assertEquals(Set.of(Cube.cellOf(X, Y, Z)), timers.keySet());
+        return timers.values().iterator().next();
     }
 
     @Test
     void placedSaplingGetsAFiveToTenMinuteTimer() {
-        FakeWorld world = worldWithSaplingOn(BlockType.SWAMPY_GRASS);
-        int ticks = world.system.remainingAt(X, Y, Z);
+        worldWithSaplingOn(BlockType.SWAMPY_GRASS);
+        int ticks = remaining();
         assertTrue(ticks >= 5 * 60 * 20 && ticks < 10 * 60 * 20, "timer " + ticks);
-        assertEquals(1, world.system.getTrackedCount());
+        assertEquals(1, tracked());
     }
 
     @Test
     void saplingGrowsIntoACypressWhenDue() {
-        FakeWorld world = worldWithSaplingOn(BlockType.GRASS);
-        world.system.advanceTicks(LONGEST_WAIT);
-        assertEquals(BlockType.CYPRESS_LOG, world.getBlock(X, Y, Z));
-        assertTrue(world.blocks.containsValue(BlockType.CYPRESS_LEAVES));
-        assertEquals(0, world.system.getTrackedCount());
+        worldWithSaplingOn(BlockType.GRASS);
+        grow(LONGEST_WAIT);
+        assertEquals(BlockType.CYPRESS_LOG, world.getBlockAt(X, Y, Z));
+        assertTrue(world.kinds().contains(BlockType.CYPRESS_LEAVES));
+        assertEquals(0, tracked());
     }
 
     @Test
     void drySaplingGrowsIntoADryOakOnDryGrass() {
-        FakeWorld world = new FakeWorld();
-        world.system = new SaplingGrowthSystem(world, new Random(42));
-        world.blocks.put(new BlockPos(X, Y - 1, Z), BlockType.DRY_GRASS);
-        world.setBlock(X, Y, Z, BlockType.DRY_OAK_SAPLING);
-        world.system.advanceTicks(LONGEST_WAIT);
-        assertEquals(BlockType.DRY_OAK_LOG, world.getBlock(X, Y, Z));
-        assertTrue(world.blocks.containsValue(BlockType.DRY_OAK_LEAVES));
-        assertFalse(world.blocks.containsValue(BlockType.CYPRESS_LOG));
-        assertEquals(0, world.system.getTrackedCount());
+        plantIn(emptyWorld(), X, Z, BlockType.DRY_GRASS, BlockType.DRY_OAK_SAPLING);
+        grow(LONGEST_WAIT);
+        assertEquals(BlockType.DRY_OAK_LOG, world.getBlockAt(X, Y, Z));
+        assertTrue(world.kinds().contains(BlockType.DRY_OAK_LEAVES));
+        assertFalse(world.kinds().contains(BlockType.CYPRESS_LOG));
+        assertEquals(0, tracked());
     }
 
     @Test
@@ -116,101 +109,97 @@ class SaplingGrowthSystemTest {
             {BlockType.PINE_SAPLING, BlockType.PINE, BlockType.PINE_LEAVES}};
         for (BlockType[] tree : trees) {
             for (BlockType soil : new BlockType[] {BlockType.GRASS, BlockType.SNOWY_DIRT}) {
-                FakeWorld world = new FakeWorld();
-                world.system = new SaplingGrowthSystem(world, new Random(42));
-                world.blocks.put(new BlockPos(X, Y - 1, Z), soil);
-                world.setBlock(X, Y, Z, tree[0]);
-                world.system.advanceTicks(LONGEST_WAIT);
-                assertEquals(tree[1], world.getBlock(X, Y, Z), tree[0].name() + " on " + soil.name());
-                assertTrue(world.blocks.containsValue(tree[2]), tree[0].name() + " grows its leaves");
-                assertEquals(Set.of(BlockType.AIR, soil, tree[1], tree[2]), withAir(world.blocks.values()),
+                plantIn(emptyWorld(), X, Z, soil, tree[0]);
+                grow(LONGEST_WAIT);
+                assertEquals(tree[1], world.getBlockAt(X, Y, Z), tree[0].name() + " on " + soil.name());
+                assertTrue(world.kinds().contains(tree[2]), tree[0].name() + " grows its leaves");
+                assertEquals(Set.of(soil, tree[1], tree[2]), world.kinds(),
                     tree[0].name() + " grows nothing else");
-                assertEquals(0, world.system.getTrackedCount());
+                assertEquals(0, tracked());
             }
         }
     }
 
-    private static Set<BlockType> withAir(java.util.Collection<BlockType> blocks) {
-        Set<BlockType> out = new HashSet<>(blocks);
-        out.add(BlockType.AIR);
-        return out;
-    }
-
     @Test
     void doesNotGrowWithoutSoil() {
-        FakeWorld world = worldWithSaplingOn(BlockType.STONE);
-        world.system.advanceTicks(LONGEST_WAIT + 100);
-        assertEquals(BlockType.CYPRESS_SAPLING, world.getBlock(X, Y, Z));
-        assertEquals(1, world.system.getTrackedCount(), "keeps retrying");
+        worldWithSaplingOn(BlockType.STONE);
+        grow(LONGEST_WAIT + 100);
+        assertEquals(BlockType.CYPRESS_SAPLING, world.getBlockAt(X, Y, Z));
+        assertEquals(1, tracked(), "keeps retrying");
     }
 
     @Test
     void waitsWhileBlockedOrUnloadedThenGrows() {
-        FakeWorld world = worldWithSaplingOn(BlockType.DIRT);
-        world.blocks.put(new BlockPos(X, Y + 4, Z), BlockType.STONE);
-        world.loaded = false;
-        world.system.advanceTicks(LONGEST_WAIT);
-        assertEquals(BlockType.CYPRESS_SAPLING, world.getBlock(X, Y, Z));
+        worldWithSaplingOn(BlockType.DIRT);
+        world.put(X, Y + 4, Z, BlockType.STONE);
+        // The tree needs to know what is at (-1, .., Z), and that is in a cube that was there and left.
+        world.put(-1, 95, Z, BlockType.STONE);
+        world.leave(-1, 2, 0);
+        assertFalse(world.isKnown(-1, Y, Z));
+        grow(LONGEST_WAIT);
+        assertEquals(BlockType.CYPRESS_SAPLING, world.getBlockAt(X, Y, Z));
 
-        world.loaded = true;
-        world.system.advanceTicks(SaplingGrowthSystem.RETRY_TICKS);
-        assertEquals(BlockType.CYPRESS_SAPLING, world.getBlock(X, Y, Z), "still blocked overhead");
+        world.ensureCube(-1, 2, 0);
+        assertTrue(world.isKnown(-1, Y, Z));
+        grow(RETRY_TICKS);
+        assertEquals(BlockType.CYPRESS_SAPLING, world.getBlockAt(X, Y, Z), "still blocked overhead");
 
-        world.blocks.remove(new BlockPos(X, Y + 4, Z));
-        world.system.advanceTicks(SaplingGrowthSystem.RETRY_TICKS);
-        assertEquals(BlockType.CYPRESS_LOG, world.getBlock(X, Y, Z));
+        world.put(X, Y + 4, Z, BlockType.AIR);
+        grow(RETRY_TICKS);
+        assertEquals(BlockType.CYPRESS_LOG, world.getBlockAt(X, Y, Z));
     }
 
     @Test
     void growthNeverOverwritesPlayerBlocks() {
-        FakeWorld world = worldWithSaplingOn(BlockType.GRASS);
+        worldWithSaplingOn(BlockType.GRASS);
         // A wall beside the trunk, through the whole canopy height.
         for (int y = Y; y < Y + 30; y++) {
-            world.blocks.put(new BlockPos(X + 2, y, Z), BlockType.STONE_BRICKS);
+            world.put(X + 2, y, Z, BlockType.STONE_BRICKS);
         }
-        world.system.advanceTicks(LONGEST_WAIT);
-        assertEquals(BlockType.CYPRESS_LOG, world.getBlock(X, Y, Z));
+        grow(LONGEST_WAIT);
+        assertEquals(BlockType.CYPRESS_LOG, world.getBlockAt(X, Y, Z));
         for (int y = Y; y < Y + 30; y++) {
-            assertEquals(BlockType.STONE_BRICKS, world.getBlock(X + 2, y, Z));
+            assertEquals(BlockType.STONE_BRICKS, world.getBlockAt(X + 2, y, Z));
         }
     }
 
     @Test
     void brokenSaplingStopsBeingTracked() {
-        FakeWorld world = worldWithSaplingOn(BlockType.GRASS);
-        world.setBlock(X, Y, Z, BlockType.AIR);
-        assertEquals(0, world.system.getTrackedCount());
+        worldWithSaplingOn(BlockType.GRASS);
+        world.setBlockAt(X, Y, Z, BlockType.AIR);
+        assertEquals(0, tracked());
     }
 
     @Test
     void progressIsSavedAndResumesAfterReload() {
-        FakeWorld world = worldWithSaplingOn(BlockType.GRASS);
-        CubePos cube = CubePos.ofBlock(X, Y, Z);
-        int start = world.system.remainingAt(X, Y, Z);
+        worldWithSaplingOn(BlockType.GRASS);
+        int start = remaining();
         // Persisted with the cube every PERSIST_INTERVAL_TICKS.
-        world.system.advanceTicks(SaplingGrowthSystem.PERSIST_INTERVAL_TICKS * 5);
-        assertEquals(start - SaplingGrowthSystem.PERSIST_INTERVAL_TICKS * 5,
-            SaplingGrowthSystem.decodeSection(world.sections.get(cube)).values().iterator().next());
+        grow(PERSIST_INTERVAL_TICKS * 5);
+        assertEquals(start - PERSIST_INTERVAL_TICKS * 5, saved(world.getCubeAt(X, Y, Z)));
 
-        // Unload-pending writes the latest progress into the cube; a fresh system resumes from it.
-        world.system.advanceTicks(7);
-        world.system.onCubeUnloadPending(cube);
-        world.system.onCubeUnloaded(cube);
-        assertEquals(0, world.system.getTrackedCount());
-        int saved = start - SaplingGrowthSystem.PERSIST_INTERVAL_TICKS * 5 - 7;
-        assertEquals(saved, SaplingGrowthSystem.decodeSection(world.sections.get(cube)).values().iterator().next());
+        // A cube that leaves takes the latest progress with it.
+        grow(7);
+        assertEquals(start - PERSIST_INTERVAL_TICKS * 5, saved(world.getCubeAt(X, Y, Z)));
+        Cube cube = world.getCubeAt(X, Y, Z);
+        world.leave(X >> 5, Y >> 5, Z >> 5);
+        assertEquals(0, tracked());
+        int saved = start - PERSIST_INTERVAL_TICKS * 5 - 7;
+        assertEquals(saved, saved(cube));
+        byte[] section = cube.blobSection(SECTION);
 
-        FakeWorld reloaded = new FakeWorld();
-        reloaded.system = new SaplingGrowthSystem(reloaded, new Random(1));
-        reloaded.blocks.put(new BlockPos(X, Y - 1, Z), BlockType.GRASS);
-        reloaded.blocks.put(new BlockPos(X, Y, Z), BlockType.CYPRESS_SAPLING);
-        reloaded.sections.put(cube, world.sections.get(cube));
-        reloaded.system.onCubeLoaded(cube);
-        assertEquals(1, reloaded.system.getTrackedCount());
-        reloaded.system.advanceTicks(saved - 1);
-        assertEquals(BlockType.CYPRESS_SAPLING, reloaded.getBlock(X, Y, Z), "one tick early");
-        reloaded.system.advanceTicks(1);
-        assertEquals(BlockType.CYPRESS_LOG, reloaded.getBlock(X, Y, Z));
+        // A fresh world resumes from it.
+        emptyWorld();
+        world.put(X, Y - 1, Z, BlockType.GRASS);
+        world.put(X, Y, Z, BlockType.CYPRESS_SAPLING);
+        world.getCubeAt(X, Y, Z).putBlobSection(SECTION, section);
+        assertEquals(0, tracked());
+        world.reloadCube(X >> 5, Y >> 5, Z >> 5);
+        assertEquals(1, tracked());
+        grow(saved - 1);
+        assertEquals(BlockType.CYPRESS_SAPLING, world.getBlockAt(X, Y, Z), "one tick early");
+        grow(1);
+        assertEquals(BlockType.CYPRESS_LOG, world.getBlockAt(X, Y, Z));
     }
 
     // ===== Growing around obstacles (dry oak roots / kinked trunk / limbs leave the sapling's column) =====
@@ -228,16 +217,12 @@ class SaplingGrowthSystemTest {
     /** The dry oak a sapling at (x, Y, z) grows into, unobstructed. */
     private static Map<Cell, BlockType> dryOakPlan(int x, int z) {
         Map<Cell, BlockType> plan = new HashMap<>();
-        DryOakTree.place((bx, by, bz, type) -> plan.put(new Cell(bx, by, bz), type), x, Y, z);
+        SaplingTree.DRY_OAK.place((bx, by, bz, type) -> plan.put(new Cell(bx, by, bz), type), x, Y, z);
         return plan;
     }
 
-    private static FakeWorld dryOakWorld(int x, int z) {
-        FakeWorld world = new FakeWorld();
-        world.system = new SaplingGrowthSystem(world, new Random(42));
-        world.blocks.put(new BlockPos(x, Y - 1, z), BlockType.DRY_GRASS);
-        world.setBlock(x, Y, z, BlockType.DRY_OAK_SAPLING);
-        return world;
+    private void dryOakWorld(int x, int z) {
+        plantIn(emptyWorld(), x, z, BlockType.DRY_GRASS, BlockType.DRY_OAK_SAPLING);
     }
 
     /** Logs reachable from the base through orthogonal log steps, skipping {@code blocked}. */
@@ -260,13 +245,13 @@ class SaplingGrowthSystemTest {
     }
 
     /** Every tree block the world holds around (x, Y, z). */
-    private static Map<Cell, BlockType> treeAround(FakeWorld world, int x, int z) {
+    private Map<Cell, BlockType> treeAround(int x, int z) {
         Map<Cell, BlockType> out = new HashMap<>();
-        int r = DryOakTree.REACH + 1;
+        int r = SaplingTree.DRY_OAK.reach + 1;
         for (int bx = x - r; bx <= x + r; bx++) {
-            for (int by = Y - 1; by <= Y + DryOakTree.MAX_HEIGHT + 1; by++) {
+            for (int by = Y - 1; by <= Y + SaplingTree.DRY_OAK.maxHeight + 1; by++) {
                 for (int bz = z - r; bz <= z + r; bz++) {
-                    BlockType t = world.getBlock(bx, by, bz);
+                    BlockType t = world.getBlockAt(bx, by, bz);
                     if (t.isLog() || t.isLeaves()) out.put(new Cell(bx, by, bz), t);
                 }
             }
@@ -282,7 +267,7 @@ class SaplingGrowthSystemTest {
         });
         Set<Cell> reached = new HashSet<>(joined);
         ArrayDeque<Cell> frontier = new ArrayDeque<>(joined);
-        for (int depth = 0; depth < LeafDecaySystem.DECAY_RADIUS && !frontier.isEmpty(); depth++) {
+        for (int depth = 0; depth < DECAY_RADIUS && !frontier.isEmpty(); depth++) {
             for (int i = frontier.size(); i > 0; i--) {
                 Cell c = frontier.poll();
                 for (int[] d : ORTHOGONALS) {
@@ -305,11 +290,11 @@ class SaplingGrowthSystemTest {
                 .filter(e -> e.getValue().isLog() && e.getKey().y() == Y && !e.getKey().equals(base))
                 .map(Map.Entry::getKey).findFirst().orElse(null);
             if (root == null) continue;
-            FakeWorld world = dryOakWorld(x, Z);
-            world.blocks.put(new BlockPos(root.x(), root.y(), root.z()), BlockType.DRY_OAK_SAPLING);
-            world.system.advanceTicks(LONGEST_WAIT);
-            assertEquals(BlockType.DRY_OAK_LOG, world.getBlock(x, Y, Z), "the tree grew");
-            assertEquals(BlockType.DRY_OAK_SAPLING, world.getBlock(root.x(), root.y(), root.z()),
+            dryOakWorld(x, Z);
+            world.put(root.x(), root.y(), root.z(), BlockType.DRY_OAK_SAPLING);
+            grow(LONGEST_WAIT);
+            assertEquals(BlockType.DRY_OAK_LOG, world.getBlockAt(x, Y, Z), "the tree grew");
+            assertEquals(BlockType.DRY_OAK_SAPLING, world.getBlockAt(root.x(), root.y(), root.z()),
                 "the neighbouring sapling survives the root that would have taken its cell");
             return;
         }
@@ -336,12 +321,12 @@ class SaplingGrowthSystemTest {
                 }
             }
             if (worst == null) continue;
-            FakeWorld world = dryOakWorld(x, Z);
-            world.blocks.put(new BlockPos(worst.x(), worst.y(), worst.z()), BlockType.STONE_BRICKS);
-            world.system.advanceTicks(LONGEST_WAIT);
-            assertEquals(BlockType.DRY_OAK_LOG, world.getBlock(x, Y, Z), "grows around the block, never waits on it");
-            assertEquals(BlockType.STONE_BRICKS, world.getBlock(worst.x(), worst.y(), worst.z()));
-            Map<Cell, BlockType> tree = treeAround(world, x, Z);
+            dryOakWorld(x, Z);
+            world.put(worst.x(), worst.y(), worst.z(), BlockType.STONE_BRICKS);
+            grow(LONGEST_WAIT);
+            assertEquals(BlockType.DRY_OAK_LOG, world.getBlockAt(x, Y, Z), "grows around the block, never waits on it");
+            assertEquals(BlockType.STONE_BRICKS, world.getBlockAt(worst.x(), worst.y(), worst.z()));
+            Map<Cell, BlockType> tree = treeAround(x, Z);
             assertNothingFloats(tree, base);
             long logs = tree.values().stream().filter(BlockType::isLog).count();
             assertEquals(planned - 1 - worstCut, logs, "exactly the wood beyond the block is dropped");
@@ -354,9 +339,9 @@ class SaplingGrowthSystemTest {
     void anUnobstructedDryOakGrowsItsWholePlannedShape() {
         for (int x = 0; x < 60; x += 5) {
             Map<Cell, BlockType> plan = dryOakPlan(x, Z);
-            FakeWorld world = dryOakWorld(x, Z);
-            world.system.advanceTicks(LONGEST_WAIT);
-            Map<Cell, BlockType> tree = treeAround(world, x, Z);
+            dryOakWorld(x, Z);
+            grow(LONGEST_WAIT);
+            Map<Cell, BlockType> tree = treeAround(x, Z);
             assertEquals(plan, tree, "x " + x);
             assertNothingFloats(tree, new Cell(x, Y, Z));
         }

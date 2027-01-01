@@ -6,6 +6,9 @@ import com.openmason.engine.net.Packet;
 import com.openmason.engine.voxel.world.StreamBudget;
 import com.openmason.engine.voxel.world.StreamCenter;
 import com.openmason.engine.voxel.world.StreamStats;
+import com.stonebreak.core.Game;
+import com.stonebreak.crafting.SmeltingManager;
+import com.stonebreak.crafting.SmeltingRecipeLoader;
 import com.stonebreak.mobs.entities.Entity;
 import com.stonebreak.network.EntityReplicationListener;
 import com.stonebreak.network.ProtocolVersion;
@@ -67,6 +70,7 @@ final class SceneRecorder {
         System.setProperty(WorldStorage.DATA_DIR_PROPERTY, home.toString());
         System.setProperty(WorldRandom.SEED_PROPERTY, Long.toString(CHANCE_SEED));
         SimClock.use(() -> recorder.now);
+        smelting();
         try {
             recorder.run(scene, new Recording(out));
         } finally {
@@ -74,6 +78,17 @@ final class SceneRecorder {
             restore(WorldStorage.DATA_DIR_PROPERTY, dataDir);
             restore(WorldRandom.SEED_PROPERTY, chance);
         }
+    }
+
+    /** A running game knows what burns and cooks before it opens a world; a server alone would have cold furnaces. */
+    private static void smelting() throws ReflectiveOperationException {
+        Game game = Game.getInstance();
+        if (game.getSmeltingManager() != null) return;
+        SmeltingManager smelting = new SmeltingManager();
+        SmeltingRecipeLoader.loadFromSBOs(smelting);
+        java.lang.reflect.Field services = Game.class.getDeclaredField("services");
+        services.setAccessible(true);
+        ((com.stonebreak.core.services.GameServices) services.get(game)).setSmeltingManager(smelting);
     }
 
     private static void restore(String property, String value) {

@@ -20,7 +20,7 @@ import java.lang.foreign.ValueLayout;
  * can hold one ({@link BlockType#canHoldTorch()} — Ground) or hang from one
  * (Side), never under one. Torches have no collision (the animated-block
  * collision pass skips them), are washed away by water
- * ({@code FlowBlockInteraction}) and pop off when their support is removed
+ * (libstonebreak, {@code washes_away}) and pop off when their support is removed
  * ({@link #popUnsupported}, called from the {@code World.setBlockAt} funnel for
  * every authoritative block change — issue #247).
  */
@@ -154,17 +154,6 @@ public final class TorchBlock {
      */
     public static java.util.List<Vector3i> popUnsupported(World world, int x, int y, int z,
                                                           boolean treatCellAsNonSupport) {
-        java.util.List<Vector3i> unsupported =
-                findUnsupported(world, x, y, z, treatCellAsNonSupport);
-        for (Vector3i t : unsupported) {
-            com.stonebreak.util.DropUtil.handleBlockBroken(world,
-                    new org.joml.Vector3d(t.x + 0.5, t.y + 0.5, t.z + 0.5), block());
-            world.setBlockAt(t.x, t.y, t.z, BlockType.AIR, false);
-            com.stonebreak.world.ServerMutationSinks.BlockSink sink = world.serverSinks().blocks();
-            if (sink != null) {
-                sink.onServerBlockChange(t.x, t.y, t.z, BlockType.AIR);
-            }
-        }
-        return unsupported;
+        return world.dropTorches(x, y, z, treatCellAsNonSupport);
     }
 }

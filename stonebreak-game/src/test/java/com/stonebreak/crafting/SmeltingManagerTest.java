@@ -65,36 +65,6 @@ class SmeltingManagerTest {
     }
 
     @Test
-    void getBurnTimeReturnsPerUnitTicksTimesCount() {
-        SmeltingManager mgr = new SmeltingManager();
-        mgr.registerFuel(ItemType.STICK, 100);
-
-        assertEquals(300, mgr.getBurnTime(new ItemStack(ItemType.STICK, 3)));
-    }
-
-    @Test
-    void getBurnTimeReturnsZeroForNonFuel() {
-        SmeltingManager mgr = new SmeltingManager();
-        mgr.registerFuel(ItemType.STICK, 100);
-
-        assertEquals(0, mgr.getBurnTime(new ItemStack(BlockType.STONE, 1)));
-    }
-
-    @Test
-    void getBurnTimeReturnsZeroForNullStack() {
-        SmeltingManager mgr = new SmeltingManager();
-
-        assertEquals(0, mgr.getBurnTime(null));
-    }
-
-    @Test
-    void getBurnTimeReturnsZeroForEmptyStack() {
-        SmeltingManager mgr = new SmeltingManager();
-
-        assertEquals(0, mgr.getBurnTime(new ItemStack(ItemType.STICK, 0)));
-    }
-
-    @Test
     void registerFuelIgnoresZeroAndNegativeBurnTicks() {
         SmeltingManager mgr = new SmeltingManager();
 

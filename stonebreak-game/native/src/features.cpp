@@ -1018,7 +1018,7 @@ int seaweedAt(const Config& cfg, const DeterministicRandom& r, int64_t x, int64_
 
 /* Blocks of kelp on the water floor of column (x, z), 0 = none (2026-12-26). Forests over about a fifth of the seas and
  * lakes, thinning towards their edge, never in rivers; every wild plant is full-grown: its tip is just below the surface,
- * under the free top water cell (world/growth/KelpGrowthSystem grows a planted or cut one to the same height). MAX_DEPTH
+ * under the free top water cell (game/world/growth.cpp grows a planted or cut one to the same height). MAX_DEPTH
  * is what a population feature can hold: 30 cells from its anchor up (worldgen.h). Takes the column before seaweed;
  * own DeterministicRandom keys: nothing else moves. */
 int kelpAt(const Config& cfg, const DeterministicRandom& r, int64_t x, int64_t z, const ColumnFacts& f) {

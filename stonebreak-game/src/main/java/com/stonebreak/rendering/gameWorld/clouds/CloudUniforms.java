@@ -9,7 +9,6 @@ import com.stonebreak.world.weather.Inversion;
 import com.stonebreak.world.weather.MidDeck;
 import com.stonebreak.world.weather.TerrainFlow;
 import com.stonebreak.world.weather.WeatherMap;
-import com.stonebreak.world.weather.WeatherBias;
 import org.joml.Vector2f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -100,8 +99,6 @@ public final class CloudUniforms {
     private static final Vector2f WIND_DIR = new Vector2f(CloudField.windDirX(), CloudField.windDirZ());
     private static final Vector2f ORGANISED_LIFT = new Vector2f(CloudField.ORGANISED_COVERAGE_LIFT,
             CloudField.ORGANISED_WETNESS_LIFT);
-    /** The weather is applied on the GPU; the threshold uniform is the unbiased one. */
-    private static final WeatherBias NO_BIAS = new WeatherBias(0f, 0f, 0f);
     private static final Vector3f WET_SPLITS = new Vector3f(
             CloudType.STRATUS_MAX_WETNESS,
             CloudType.NIMBOSTRATUS_MIN_WETNESS,
@@ -274,7 +271,7 @@ public final class CloudUniforms {
         shader.setVec3("u_cloudSizesStable", SIZES[0]);
         shader.setVec3("u_cloudSizesOrdinary", SIZES[1]);
         shader.setVec3("u_cloudSizesUnstable", SIZES[2]);
-        shader.setFloat("u_cloudSizeSpread", CloudField.sizeSpread());
+        shader.setFloat("u_cloudSizeSpread", CloudField.SIZE_SPREAD);
         shader.setVec2("u_cloudStature", STATURE);
         shader.setVec4("u_cloudLift", LIFT);
         shader.setFloat("u_cloudLiftFairWetness", CloudField.LIFT_FAIR_WETNESS);
@@ -290,7 +287,7 @@ public final class CloudUniforms {
         shader.setVec2("u_flowPass", FLOW_PASS);
         shader.setFloat("u_cloudCell", CloudField.CELL);
         shader.setFloat("u_cloudVoxel", CloudField.VOXEL);
-        shader.setFloat("u_cloudThreshold", CloudField.coverageThreshold(NO_BIAS));
+        shader.setFloat("u_cloudThreshold", CloudField.COVERAGE_THRESHOLD);
         shader.setFloat("u_cloudBiasSpan", CloudField.COVERAGE_BIAS_SPAN);
         shader.setFloat("u_cloudEdge", CloudField.COVERAGE_EDGE);
         shader.setFloat("u_cloudDomeRamp", CloudField.DOME_RAMP);

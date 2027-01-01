@@ -10,7 +10,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -30,11 +29,10 @@ class BlockStateRegistryTest {
                 for (int facing = 0; facing < 4; facing++) {
                     int index = ((size - 1) * 2 + hanging) * 4 + facing;
                     String name = new StalagmiteState(size, hanging == 1, f[facing]).toStateString();
-                    assertEquals(r.stalagmiteAnchorIds()[index], r.find(name), name);
+                    assertEquals(1 + index, r.find(name), name);
                 }
             }
         }
-        assertArrayEquals(new short[]{25, 26}, r.stalagmitePartIds());
         assertEquals(Stalagmite.UPPER, r.nameOf(25));
         assertEquals(Stalagmite.LOWER, r.nameOf(26));
     }

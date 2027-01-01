@@ -29,9 +29,6 @@ SBG_API int32_t sbg_stack_encode(sbg_content* content, const sbg_stack* stack, c
 /* What cannot be read is an empty stack. The state is written to `state`, which has room for `cap`, and out->state points to it. */
 SBG_API int32_t sbg_stack_decode(sbg_content* content, const char* text, sbg_stack* out, char* state, int32_t cap);
 
-/* Moves as much of `from` as fits into the slots: onto stacks of the same first, then into empty ones. Changes the counts, and gives slots that
- * were empty the item and the state pointer of `from`. 1 when anything moved. */
-SBG_API int32_t sbg_stacks_fill(sbg_content* content, sbg_stack* slots, int32_t count, sbg_stack* from);
 /* Joins what stacks and orders it by category, name and state; the empty ones come last. The state pointers are those that were there. */
 SBG_API int32_t sbg_stacks_sort(sbg_content* content, sbg_stack* slots, int32_t count);
 

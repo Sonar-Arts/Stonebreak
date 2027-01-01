@@ -6,15 +6,15 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.Random;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.stonebreak.abi.WorldAbi;
 import com.stonebreak.util.BlockPos;
-import com.openmason.engine.voxel.world.CubePos;
+import com.stonebreak.world.DetachedRegion;
 import com.stonebreak.world.chunk.Cube;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.blueberrybush.BlueberryBushState;
@@ -25,141 +25,106 @@ class BlueberryBushGrowthSystemTest {
     private static final int X = 3;
     private static final int Y = 70;
     private static final int Z = -4;
-    private static final int LONGEST_GROW =
-        BlueberryBushGrowthSystem.MIN_GROW_TICKS + BlueberryBushGrowthSystem.GROW_TICK_RANGE;
-    private static final int LONGEST_FRUIT =
-        BlueberryBushGrowthSystem.MIN_FRUIT_TICKS + BlueberryBushGrowthSystem.FRUIT_TICK_RANGE;
+    /** game/world/growth.cpp: 2 to 4 minutes for a stage of the bush, 2 to 3 for one of its berries. */
+    private static final int MIN_GROW_TICKS = 2 * 60 * 20;
+    private static final int LONGEST_GROW = 4 * 60 * 20;
+    private static final int MIN_FRUIT_TICKS = 2 * 60 * 20;
+    private static final int LONGEST_FRUIT = 3 * 60 * 20;
+    private static final int PERSIST_INTERVAL_TICKS = 20;
 
-    /** In-memory world whose block writes re-enter the system, like World.setBlockAt's funnel. */
-    private static final class FakeWorld implements SaplingWorld {
-        final Map<BlockPos, BlockType> blocks = new HashMap<>();
-        final Map<BlockPos, String> states = new HashMap<>();
-        final List<BlockPos> announced = new ArrayList<>();
-        final Map<String, byte[]> sections = new HashMap<>();
-        final BlueberryBushGrowthSystem system = new BlueberryBushGrowthSystem(this, new Random(7));
+    private DetachedRegion world;
+    /** Bushes whose stage changed, as the world reports them. */
+    private final List<BlockPos> announced = new ArrayList<>();
 
-        FakeWorld() {
-            system.setStageListener((x, y, z) -> announced.add(pos(x, y, z)));
-        }
+    @BeforeEach
+    void setUp() {
+        world = new DetachedRegion(0, 0, 0);
+        world.serverSinks().setStateSink((x, y, z) -> announced.add(new BlockPos(x, y, z)));
+    }
 
-        private static BlockPos pos(long x, long y, long z) {
-            return new BlockPos((int) x, (int) y, (int) z);
-        }
+    @AfterEach
+    void tearDown() {
+        world.cleanup();
+    }
 
-        @Override
-        public BlockType getBlock(long x, long y, long z) {
-            return blocks.getOrDefault(pos(x, y, z), BlockType.AIR);
-        }
+    private void grow(int ticks) {
+        world.advance(WorldAbi.SBG_SYSTEM_BUSHES, ticks);
+    }
 
-        @Override
-        public void setBlock(long x, long y, long z, BlockType type) {
-            BlockType previous = getBlock(x, y, z);
-            blocks.put(pos(x, y, z), type);
-            states.remove(pos(x, y, z));
-            system.onBlockChanged(x, y, z, previous, type);
-        }
+    private int tracked() {
+        return world.waiting(WorldAbi.SBG_SYSTEM_BUSHES);
+    }
 
-        @Override
-        public String getState(long x, long y, long z) {
-            return states.get(pos(x, y, z));
-        }
+    private int remainingAt(int x) {
+        return world.remainingTicks(WorldAbi.SBG_SYSTEM_BUSHES, x, Y, Z);
+    }
 
-        @Override
-        public void setState(long x, long y, long z, String state) {
-            states.put(pos(x, y, z), state);
-        }
+    private static int timerFor(Stage stage, float roll) {
+        return WorldAbi.sbg_bush_ticks(stage.ordinal(), roll);
+    }
 
-        @Override
-        public boolean isAreaLoaded(long x, long y, long z, int radius, int height) {
-            return true;
-        }
+    /** The bush's stage (from its state string) with the system's live timer. */
+    private BlueberryBushState bush() {
+        BlueberryBushState stage = BlueberryBushState.parse(world.getBlockStateAt(X, Y, Z));
+        return stage == null ? null : new BlueberryBushState(stage.stage(), Math.max(0, remainingAt(X)));
+    }
 
-        @Override
-        public byte[] readSaplings(CubePos cube) {
-            return null;
-        }
+    /** The timer the cube's section holds for the bush at (X, Y, Z), or null. */
+    private Integer savedTimer() {
+        return DetachedRegion.timers(world.getCubeAt(X, Y, Z), "blueberries").get(Cube.cellOf(X, Y, Z));
+    }
 
-        @Override
-        public void writeSaplings(CubePos cube, byte[] section) {
-        }
-
-        @Override
-        public byte[] readSection(CubePos cube, String section) {
-            return sections.get(cube + "/" + section);
-        }
-
-        @Override
-        public void writeSection(CubePos cube, String section, byte[] bytes) {
-            if (bytes == null) {
-                sections.remove(cube + "/" + section);
-            } else {
-                sections.put(cube + "/" + section, bytes);
-            }
-        }
-
-        /** The bush's stage (from its state string) with the system's live timer. */
-        BlueberryBushState bush() {
-            BlueberryBushState stage = BlueberryBushState.parse(getState(X, Y, Z));
-            return stage == null ? null : new BlueberryBushState(stage.stage(), Math.max(0, system.remainingAt(X, Y, Z)));
-        }
-
-        /** The timer the cube's blob section holds for the bush at (X, Y, Z), or null. */
-        Integer savedTimer() {
-            return SaplingGrowthSystem.decodeSection(readSection(CubePos.ofBlock(X, Y, Z),
-                    BlueberryBushGrowthSystem.BLOB_SECTION)).get(Cube.cellOf(X, Y, Z));
-        }
+    /** A bush at a stage that nothing counts for yet, as the generator leaves one. */
+    private void putBush(int x, Stage stage) {
+        world.put(x, Y, Z, BlockType.BLUEBERRY_BUSH);
+        world.setBlockStateAt(x, Y, Z, new BlueberryBushState(stage, 0).toStageString());
     }
 
     /** A ripe bush loaded from disk: ripe bushes carry no timer, so nothing tracks them. */
-    private static FakeWorld worldWithRipeBush() {
-        FakeWorld world = new FakeWorld();
-        world.blocks.put(new BlockPos(X, Y, Z), BlockType.BLUEBERRY_BUSH);
-        world.setState(X, Y, Z, new BlueberryBushState(Stage.BERRIES_RIPE, 0).toStageString());
-        return world;
+    private void worldWithRipeBush() {
+        putBush(X, Stage.BERRIES_RIPE);
     }
 
-    private static FakeWorld worldWithBush() {
-        FakeWorld world = new FakeWorld();
-        world.setBlock(X, Y, Z, BlockType.BLUEBERRY_BUSH);
-        return world;
+    private void worldWithBush() {
+        world.setBlockAt(X, Y, Z, BlockType.BLUEBERRY_BUSH);
     }
 
     @Test
     void placedBushStartsAsASproutWithAGrowthTimer() {
-        FakeWorld world = worldWithBush();
-        BlueberryBushState s = world.bush();
+        worldWithBush();
+        BlueberryBushState s = bush();
         assertEquals(Stage.SPROUT, s.stage());
-        assertTrue(s.ticksLeft() >= BlueberryBushGrowthSystem.MIN_GROW_TICKS && s.ticksLeft() < LONGEST_GROW,
+        assertTrue(s.ticksLeft() >= MIN_GROW_TICKS && s.ticksLeft() < LONGEST_GROW,
             "timer " + s.ticksLeft());
-        assertEquals(1, world.system.getTrackedCount());
-        assertEquals(List.of(new BlockPos(X, Y, Z)), world.announced);
+        assertEquals(1, tracked());
+        assertEquals(List.of(new BlockPos(X, Y, Z)), announced);
     }
 
     @Test
     void growsOneStageAtATimeToRipe() {
-        FakeWorld world = worldWithBush();
+        worldWithBush();
         Stage[] expected = Stage.values();
         for (int i = 1; i < expected.length; i++) {
             Stage from = expected[i - 1];
             int limit = from.isGrowing() ? LONGEST_GROW : LONGEST_FRUIT;
             int ticks = 0;
-            while (world.bush().stage() == from && ticks <= limit) {
-                world.system.advanceTicks(1);
+            while (bush().stage() == from && ticks <= limit) {
+                grow(1);
                 ticks++;
             }
-            assertEquals(expected[i], world.bush().stage(), "after " + from);
+            assertEquals(expected[i], bush().stage(), "after " + from);
             assertTrue(ticks <= limit, from + " took " + ticks + " ticks");
         }
-        assertTrue(world.bush().isRipe());
-        assertEquals(0, world.system.getTrackedCount(), "a ripe bush waits for a harvest");
-        assertEquals(expected.length, world.announced.size(), "placement + one announcement per stage");
+        assertTrue(bush().isRipe());
+        assertEquals(0, tracked(), "a ripe bush waits for a harvest");
+        assertEquals(expected.length, announced.size(), "placement + one announcement per stage");
     }
 
     @Test
     void ripeBushStaysRipeUntilPicked() {
-        FakeWorld world = worldWithRipeBush();
-        world.system.advanceTicks(LONGEST_FRUIT * 3);
-        assertTrue(world.bush().isRipe());
+        worldWithRipeBush();
+        grow(LONGEST_FRUIT * 3);
+        assertTrue(bush().isRipe());
     }
 
     @Test
@@ -167,83 +132,77 @@ class BlueberryBushGrowthSystemTest {
         int twoMinutes = 2 * 60 * 20;
         int threeMinutes = 3 * 60 * 20;
         for (Stage stage : List.of(Stage.MATURE, Stage.BERRIES_UNRIPE, Stage.BERRIES_RIPENING)) {
-            assertEquals(twoMinutes, BlueberryBushGrowthSystem.timerFor(stage, 0f), stage.name());
-            int longest = BlueberryBushGrowthSystem.timerFor(stage, 1f);
+            assertEquals(twoMinutes, timerFor(stage, 0f), stage.name());
+            int longest = timerFor(stage, 1f);
             assertTrue(longest < threeMinutes && longest >= threeMinutes - 1, stage + " longest " + longest);
         }
     }
 
     @Test
     void harvestSendsARipeBushBackToMatureAndKeepsTheBlock() {
-        FakeWorld world = worldWithRipeBush();
+        worldWithRipeBush();
 
-        assertTrue(world.system.harvest(X, Y, Z));
-        assertEquals(BlockType.BLUEBERRY_BUSH, world.getBlock(X, Y, Z));
-        BlueberryBushState s = world.bush();
+        assertTrue(world.pickBush(X, Y, Z));
+        assertEquals(BlockType.BLUEBERRY_BUSH, world.getBlockAt(X, Y, Z));
+        BlueberryBushState s = bush();
         assertEquals(Stage.MATURE, s.stage());
-        assertTrue(s.ticksLeft() >= BlueberryBushGrowthSystem.MIN_FRUIT_TICKS && s.ticksLeft() < LONGEST_FRUIT,
+        assertTrue(s.ticksLeft() >= MIN_FRUIT_TICKS && s.ticksLeft() < LONGEST_FRUIT,
             "fruit timer " + s.ticksLeft());
-        assertEquals(1, world.system.getTrackedCount());
-        assertEquals(1, world.announced.size());
+        assertEquals(1, tracked());
+        assertEquals(1, announced.size());
 
-        world.system.advanceTicks(s.ticksLeft());
-        assertEquals(Stage.BERRIES_UNRIPE, world.bush().stage(), "fruits again after picking");
+        grow(s.ticksLeft());
+        assertEquals(Stage.BERRIES_UNRIPE, bush().stage(), "fruits again after picking");
     }
 
     @Test
     void harvestRefusesUnripeBushesAndOtherBlocks() {
-        FakeWorld world = worldWithBush();
-        assertFalse(world.system.harvest(X, Y, Z));
-        assertEquals(Stage.SPROUT, world.bush().stage());
+        worldWithBush();
+        assertFalse(world.pickBush(X, Y, Z));
+        assertEquals(Stage.SPROUT, bush().stage());
 
-        world.blocks.put(new BlockPos(0, Y, 0), BlockType.DIRT);
-        world.setState(0, Y, 0, new BlueberryBushState(Stage.BERRIES_RIPE, 0).toStageString());
-        assertFalse(world.system.harvest(0, Y, 0));
+        world.put(0, Y, 0, BlockType.DIRT);
+        world.setBlockStateAt(0, Y, 0, new BlueberryBushState(Stage.BERRIES_RIPE, 0).toStageString());
+        assertFalse(world.pickBush(0, Y, 0));
     }
 
     @Test
     void breakingTheBushStopsTrackingIt() {
-        FakeWorld world = worldWithBush();
-        world.setBlock(X, Y, Z, BlockType.AIR);
-        assertEquals(0, world.system.getTrackedCount());
-        world.system.advanceTicks(LONGEST_GROW);
-        assertNull(world.getState(X, Y, Z));
+        worldWithBush();
+        world.setBlockAt(X, Y, Z, BlockType.AIR);
+        assertEquals(0, tracked());
+        grow(LONGEST_GROW);
+        assertNull(world.getBlockStateAt(X, Y, Z));
     }
 
     @Test
     void timerOnlyRewritesDoNotAnnounce() {
-        FakeWorld world = worldWithBush();
-        world.announced.clear();
-        world.system.advanceTicks(BlueberryBushGrowthSystem.MIN_GROW_TICKS - 1);
-        assertTrue(world.announced.isEmpty());
-        Integer saved = world.savedTimer();
+        worldWithBush();
+        announced.clear();
+        grow(MIN_GROW_TICKS - 1);
+        assertTrue(announced.isEmpty());
+        Integer saved = savedTimer();
         assertTrue(saved != null && saved < LONGEST_GROW - 20, "remaining time was persisted: " + saved);
-        assertEquals(new BlueberryBushState(Stage.SPROUT, 0).toStageString(), world.getState(X, Y, Z),
+        assertEquals(new BlueberryBushState(Stage.SPROUT, 0).toStageString(), world.getBlockStateAt(X, Y, Z),
             "the state string carries the stage only (a countdown there would mint a state id a second)");
     }
 
     @Test
     void aCubeInstallResumesSavedTimersAndStartsWildBushes() {
-        FakeWorld world = worldWithBush();
-        world.system.advanceTicks(BlueberryBushGrowthSystem.PERSIST_INTERVAL_TICKS);
-        int saved = world.savedTimer();
-        Cube cube = org.mockito.Mockito.mock(Cube.class);
-        org.mockito.Mockito.when(cube.pos()).thenReturn(CubePos.ofBlock(X, Y, Z));
-        org.mockito.Mockito.doAnswer(inv -> {
-            Cube.StateVisitor v = inv.getArgument(0);
-            v.accept(X, Y, Z, world.getState(X, Y, Z));
-            v.accept(X + 1, Y, Z, new BlueberryBushState(Stage.MATURE, 0).toStageString());
-            return null;
-        }).when(cube).forEachState(org.mockito.ArgumentMatchers.any());
-        world.blocks.put(new BlockPos(X + 1, Y, Z), BlockType.BLUEBERRY_BUSH);
+        worldWithBush();
+        grow(PERSIST_INTERVAL_TICKS);
+        int saved = savedTimer();
+        putBush(X + 1, Stage.MATURE);
+        assertEquals(1, tracked());
 
-        world.system.onCubeUnloaded(cube);
-        assertEquals(0, world.system.getTrackedCount());
-        world.system.onCubeInstalled(cube);
-        assertEquals(2, world.system.getTrackedCount());
-        assertEquals(saved, world.system.remainingAt(X, Y, Z), "the saved timer resumes");
-        int wild = world.system.remainingAt(X + 1, Y, Z);
-        assertTrue(wild >= BlueberryBushGrowthSystem.MIN_FRUIT_TICKS && wild < LONGEST_FRUIT,
+        world.reloadCube(X >> 5, Y >> 5, Z >> 5);
+        assertEquals(2, tracked());
+        assertEquals(saved, remainingAt(X), "the saved timer resumes");
+        int wild = remainingAt(X + 1);
+        assertTrue(wild >= MIN_FRUIT_TICKS && wild < LONGEST_FRUIT,
             "a bush with no saved timer starts a fresh one for its stage: " + wild);
+
+        world.leave(X >> 5, Y >> 5, Z >> 5);
+        assertEquals(0, tracked());
     }
 }

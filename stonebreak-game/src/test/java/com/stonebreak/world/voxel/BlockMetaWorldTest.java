@@ -132,8 +132,11 @@ class BlockMetaWorldTest {
     void aLidSavedOpenComesBackDownWhenTheChestLoads() {
         world.getChestRegistry().onBlockPlaced(world, POS.x(), POS.y(), POS.z());
         world.setBlockAnimState(POS.x(), POS.y(), POS.z(), ChestRegistry.LID_OPEN);
-        ChestRegistry fresh = new ChestRegistry(); // the server started again: nobody looks in
-        fresh.onCubeInstalled(world.getCubeAt(POS.x(), POS.y(), POS.z()));
+        // The server started again: nobody looks in.
+        try (com.stonebreak.blocks.container.Containers fresh = new com.stonebreak.blocks.container.Containers(world, null)) {
+            com.stonebreak.abi.GameLibrary.check(com.stonebreak.abi.ContainersAbi.sbg_containers_cube(fresh.handle(), com.stonebreak.abi.WorldAbi.SBG_CUBE_INSTALLED,
+                POS.x() >> 5, POS.y() >> 5, POS.z() >> 5));
+        }
         assertEquals(ChestRegistry.LID_CLOSED, world.getBlockAnimState(POS.x(), POS.y(), POS.z()));
     }
 

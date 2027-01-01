@@ -25,6 +25,9 @@ public final class EntityData {
     private final boolean alive;
     private final Map<String, Object> customData; // For entity-specific properties
 
+    /** What scripts keep with the entity, as the record has it ({@code sbg_blob_*} reads it); null for nothing. */
+    private final String scriptData;
+
     private EntityData(Builder builder) {
         this.entityType = builder.entityType;
         this.position = new Vector3d(builder.position);
@@ -35,6 +38,7 @@ public final class EntityData {
         this.age = builder.age;
         this.alive = builder.alive;
         this.customData = new HashMap<>(builder.customData);
+        this.scriptData = builder.scriptData;
     }
 
     // Getters - return defensive copies for mutable objects
@@ -47,6 +51,7 @@ public final class EntityData {
     public float getAge() { return age; }
     public boolean isAlive() { return alive; }
     public Map<String, Object> getCustomData() { return new HashMap<>(customData); }
+    public String getScriptData() { return scriptData; }
 
     public static Builder builder() {
         return new Builder();
@@ -62,6 +67,7 @@ public final class EntityData {
         private float age = 0.0f;
         private boolean alive = true;
         private Map<String, Object> customData = new HashMap<>();
+        private String scriptData;
 
         public Builder entityType(EntityType entityType) {
             this.entityType = entityType;
@@ -110,6 +116,11 @@ public final class EntityData {
 
         public Builder addCustomData(String key, Object value) {
             this.customData.put(key, value);
+            return this;
+        }
+
+        public Builder scriptData(String scriptData) {
+            this.scriptData = scriptData;
             return this;
         }
 

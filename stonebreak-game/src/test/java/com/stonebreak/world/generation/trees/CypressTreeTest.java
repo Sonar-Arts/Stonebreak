@@ -16,7 +16,7 @@ import com.stonebreak.blocks.BlockType;
 /**
  * Cypress shape invariants: the tree fits the footprint the chunk scheduler reserves, its
  * wood is one connected piece, its canopy reads as separate layers, and sizes vary.
- * Leaf-decay reach is structural ({@link TreeShapeBuffer#flushAnchored}), so it is not
+ * Leaf-decay reach is structural (leaves no log would hold are left out), so it is not
  * re-proven here.
  */
 class CypressTreeTest {
@@ -30,7 +30,7 @@ class CypressTreeTest {
 
     private static Map<Cell, BlockType> grow(int x, int y, int z) {
         Map<Cell, BlockType> blocks = new HashMap<>();
-        CypressTree.place((bx, by, bz, type) -> blocks.put(new Cell(bx, by, bz), type), x, y, z);
+        SaplingTree.CYPRESS.place((bx, by, bz, type) -> blocks.put(new Cell(bx, by, bz), type), x, y, z);
         return blocks;
     }
 
@@ -43,10 +43,10 @@ class CypressTreeTest {
         for (int i = 0; i < TREES; i++) {
             int[] p = position(i);
             for (Cell c : grow(p[0], p[1], p[2]).keySet()) {
-                assertTrue(Math.abs(c.x() - p[0]) <= CypressTree.LEAF_RADIUS
-                        && Math.abs(c.z() - p[2]) <= CypressTree.LEAF_RADIUS,
+                assertTrue(Math.abs(c.x() - p[0]) <= SaplingTree.CYPRESS.reach
+                        && Math.abs(c.z() - p[2]) <= SaplingTree.CYPRESS.reach,
                     () -> "cell " + c + " outside LEAF_RADIUS of " + p[0] + "," + p[2]);
-                assertTrue(c.y() >= p[1] && c.y() < p[1] + CypressTree.MAX_HEIGHT,
+                assertTrue(c.y() >= p[1] && c.y() < p[1] + SaplingTree.CYPRESS.maxHeight,
                     () -> "cell " + c + " outside MAX_HEIGHT above y " + p[1]);
             }
         }

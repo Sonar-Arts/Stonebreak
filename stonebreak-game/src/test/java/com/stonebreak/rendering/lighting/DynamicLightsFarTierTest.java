@@ -3,7 +3,6 @@ package com.stonebreak.rendering.lighting;
 import com.stonebreak.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.anim.AnimatedBlockRegistry;
-import com.stonebreak.blocks.furnace.FurnaceStateRegistry;
 import com.stonebreak.config.Settings;
 import com.stonebreak.world.World;
 import com.openmason.engine.voxel.world.CubePos;
@@ -37,7 +36,7 @@ class DynamicLightsFarTierTest {
         animated = new AnimatedBlockRegistry();
         remembered = new RememberedLights();
         when(world.getAnimatedBlockRegistry()).thenReturn(animated);
-        when(world.getFurnaceRegistry()).thenReturn(new FurnaceStateRegistry(null));
+        when(world.getFurnaceRegistry()).thenReturn(new com.stonebreak.blocks.container.Containers(null, null).furnaces());
         when(world.getRememberedLights()).thenReturn(remembered);
         when(world.getBlockAt(anyLong(), anyLong(), anyLong())).thenReturn(BlockType.AIR);
     }
@@ -55,7 +54,7 @@ class DynamicLightsFarTierTest {
         World resident = mock(World.class);
         AnimatedBlockRegistry registry = new AnimatedBlockRegistry();
         when(resident.getAnimatedBlockRegistry()).thenReturn(registry);
-        when(resident.getFurnaceRegistry()).thenReturn(new FurnaceStateRegistry(null));
+        when(resident.getFurnaceRegistry()).thenReturn(new com.stonebreak.blocks.container.Containers(null, null).furnaces());
         when(resident.getBlockAt(anyLong(), anyLong(), anyLong())).thenReturn(BlockType.AIR);
         for (BlockPos t : torches) {
             registry.positions().add(t);

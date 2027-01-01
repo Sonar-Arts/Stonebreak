@@ -3,6 +3,7 @@
 #include "game/error.hpp"
 #include "game/java.hpp"
 
+#include <algorithm>
 #include <charconv>
 #include <cmath>
 #include <limits>
@@ -14,12 +15,42 @@ namespace {
 
 const Json kMissing;
 constexpr int kDeepest = 200;
+// What Jackson allows.
+constexpr int kDeepestFirst = 1000;
+constexpr size_t kLongestNumber = 1000;
+
+// -?(0|[1-9][0-9]*)([.][0-9]+)?([eE][+-]?[0-9]+)?
+bool strict_number(std::string_view n) {
+    const auto digits = [&] {
+        const size_t size = std::min(n.find_first_not_of("0123456789"), n.size());
+        n.remove_prefix(size);
+        return size > 0;
+    };
+    if (n.size() > kLongestNumber) return false;
+    if (n.starts_with('-')) n.remove_prefix(1);
+    if (!digits()) return false;
+    if (n.starts_with('.')) {
+        n.remove_prefix(1);
+        if (!digits()) return false;
+    }
+    if (n.starts_with('e') || n.starts_with('E')) {
+        n.remove_prefix(1);
+        if (n.starts_with('+') || n.starts_with('-')) n.remove_prefix(1);
+        if (!digits()) return false;
+    }
+    return n.empty();
+}
 
 }  // namespace
 
 class JsonParser {
 public:
-    explicit JsonParser(std::string_view text) : text_(text) {}
+    explicit JsonParser(std::string_view text, bool first = false) : text_(text), first_(first) {}
+
+    Json first() {
+        space();
+        return at_ == text_.size() ? Json() : value(1);
+    }
 
     Json all() {
         Json v = value(0);
@@ -53,18 +84,19 @@ private:
     }
 
     Json value(int depth) {
-        if (depth > kDeepest) fail("too deep");
+        if (!first_ && depth > kDeepest) fail("too deep");
         space();
         if (at_ >= text_.size()) fail("it ends early");
         Json v;
         const char c = text_[at_];
+        if (first_ && depth > kDeepestFirst && (c == '{' || c == '[')) fail("too deep");
         if (c == '{') {
             at_++;
             v.kind_ = Json::Kind::Object;
             while (!take('}')) {
                 if (!v.members_.empty()) expect(',');
                 space();
-                std::string name = text();
+                std::string name = text(true);
                 expect(':');
                 Json member = value(depth + 1);
                 bool there = false;
@@ -110,6 +142,7 @@ private:
         }
         const std::string_view n = text_.substr(from, at_ - from);
         const std::string_view digits = n.substr(n.starts_with('-') ? 1 : 0);
+        if (first_ && !strict_number(n)) fail("no number");
         if (digits.empty() || digits[0] < '0' || digits[0] > '9' || (digits.size() > 1 && digits[0] == '0' && digits[1] >= '0' && digits[1] <= '9')) {
             fail("no value");
         }
@@ -166,7 +199,7 @@ private:
         }
     }
 
-    std::string text() {
+    std::string text(bool name = false) {
         if (at_ >= text_.size() || text_[at_] != '"') fail("expected a text");
         at_++;
         std::string out;
@@ -190,6 +223,22 @@ private:
                 case 't': out += '\t'; break;
                 case 'u': {
                     uint32_t p = code();
+                    if (first_ && p >= 0xD800 && p < 0xE000) {
+                        const size_t after = at_;
+                        uint32_t low = 0;
+                        if (p < 0xDC00 && text_.substr(at_, 2) == "\\u") {
+                            at_ += 2;
+                            low = code();
+                        }
+                        if (low < 0xDC00 || low >= 0xE000) {
+                            if (name) fail("half of a surrogate pair in a name");
+                            at_ = after;
+                            out += '?';
+                            break;
+                        }
+                        append(out, 0x10000 + ((p - 0xD800) << 10) + (low - 0xDC00));
+                        break;
+                    }
                     if (p >= 0xD800 && p < 0xDC00 && text_.substr(at_, 2) == "\\u") {
                         at_ += 2;
                         p = 0x10000 + ((p - 0xD800) << 10) + (code() - 0xDC00);
@@ -203,10 +252,12 @@ private:
     }
 
     std::string_view text_;
+    bool first_ = false;
     size_t at_ = 0;
 };
 
 Json Json::parse(std::string_view text) { return JsonParser(text).all(); }
+Json Json::parse_first(std::string_view text) { return JsonParser(text, true).first(); }
 
 const Json& Json::operator[](std::string_view name) const {
     for (const auto& [n, v] : members_) {

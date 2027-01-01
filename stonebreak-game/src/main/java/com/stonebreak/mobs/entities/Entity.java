@@ -80,6 +80,8 @@ public abstract class Entity implements com.stonebreak.mobs.sbe.MountHost {
      * resets to false on reload.
      */
     private boolean commandSpawned = false;
+    /** What scripts keep with this entity, as its save has it ({@code stonebreak/saves.h}, {@code sbg_blob_*}); null for nothing. Handed on as it is. */
+    private String scriptData;
     private com.stonebreak.network.client.NetworkInterpolator interpolator;
     /**
      * This entity's handle in its {@link EntityManager}'s native entity world (OpenMason #114), or 0
@@ -288,6 +290,9 @@ public abstract class Entity implements com.stonebreak.mobs.sbe.MountHost {
     public int getNetworkId() { return networkId; }
     public void setAge(float age) { this.age = age; }
     public void setNetworkId(int networkId) { this.networkId = networkId; }
+
+    public String getScriptData() { return scriptData; }
+    public void setScriptData(String scriptData) { this.scriptData = scriptData; }
 
     /** Player id that launched/owns this entity (projectiles), or -1. Server-side only —
      *  used to route kill/damage credit back to the right client. */

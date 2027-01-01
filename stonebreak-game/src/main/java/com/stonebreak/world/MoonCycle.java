@@ -2,6 +2,8 @@ package com.stonebreak.world;
 
 import com.openmason.engine.atmosphere.CelestialState;
 import com.openmason.engine.atmosphere.MasonAtmosphere;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.abi.WeatherAbi;
 import org.joml.Vector3f;
 
 /**
@@ -26,16 +28,12 @@ import org.joml.Vector3f;
  * Sun–Moon–Earth phase angle in degrees.
  *
  * <p>The arithmetic is the engine's native celestial model ({@link TimeOfDay#celestial()}, OpenMason #125);
- * this class keeps Stonebreak's month ({@link #CYCLE_DAYS}) and the phases' names.
+ * the month ({@link #CYCLE_DAYS}) and the phases' names are libstonebreak's ({@code stonebreak/weather.h}).
  */
 public final class MoonCycle {
 
     /** Days from one new moon to the next. Real: 29.53; shortened so players see it turn. */
-    public static final int CYCLE_DAYS = TimeOfDay.MOON_CYCLE_DAYS;
-
-    private static final String[] NAMES = {
-            "New Moon", "Waxing Crescent", "First Quarter", "Waxing Gibbous",
-            "Full Moon", "Waning Gibbous", "Last Quarter", "Waning Crescent"};
+    public static final int CYCLE_DAYS = WeatherAbi.SBG_MOON_DAYS;
 
     private MoonCycle() {}
 
@@ -76,7 +74,8 @@ public final class MoonCycle {
 
     /** "Waxing Gibbous" and the like: the name of the nearest of the eight phases. */
     public static String phaseName(float phase) {
-        int i = Math.floorMod(Math.round(phase * NAMES.length), NAMES.length);
-        return NAMES[i];
+        try (Scratch s = Scratch.open()) {
+            return s.text((out, cap) -> WeatherAbi.sbg_moon_name(phase, out, cap));
+        }
     }
 }

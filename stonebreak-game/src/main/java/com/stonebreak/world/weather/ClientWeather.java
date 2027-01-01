@@ -1,7 +1,13 @@
 package com.stonebreak.world.weather;
 
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.abi.WeatherAbi;
+import com.stonebreak.abi.WeatherAbi.sbg_cloud_column;
 import com.stonebreak.world.generation.TerrainGenerator;
 
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 import java.util.List;
 
 /**
@@ -14,13 +20,10 @@ import java.util.List;
 public final class ClientWeather implements AutoCloseable {
 
     private final CloudField field;
-    private final LightningScheduler lightning;
     private final WeatherState state;
-    private final WeatherMap map = new WeatherMap();
+    private final WeatherMap map;
     private TerrainRelief relief;
     private TerrainGenerator reliefSource;
-    private double focusX, focusZ;
-    private boolean focused;
 
     public ClientWeather(long worldSeed, double weatherSeconds, WeatherMode mode) {
         this(worldSeed, weatherSeconds, mode, List.of());
@@ -28,14 +31,13 @@ public final class ClientWeather implements AutoCloseable {
 
     public ClientWeather(long worldSeed, double weatherSeconds, WeatherMode mode, List<WeatherZone> zones) {
         this.field = new CloudField(worldSeed);
-        this.lightning = new LightningScheduler(worldSeed);
         this.state = new WeatherState(weatherSeconds, mode, zones);
-        map.snap(field, state, 0, 0);
+        this.map = new WeatherMap(field, state);
     }
 
     public void update(float deltaSeconds) {
         state.advance(deltaSeconds);
-        map.update(field, state, focusX, focusZ, deltaSeconds);
+        map.update(deltaSeconds);
     }
 
     /**
@@ -49,11 +51,7 @@ public final class ClientWeather implements AutoCloseable {
             relief = terrain != null ? new TerrainRelief(terrain::sampleReliefHeights) : null;
             reliefSource = terrain;
         }
-        boolean jumped = !focused || Math.abs(worldX - focusX) + Math.abs(worldZ - focusZ) > WeatherMap.PERIOD_BLOCKS / 4.0;
-        focusX = worldX;
-        focusZ = worldZ;
-        focused = true;
-        if (jumped) map.snap(field, state, worldX, worldZ);
+        map.focus(worldX, worldZ);
         if (relief != null) relief.focus(worldX, worldZ);
     }
 
@@ -64,27 +62,22 @@ public final class ClientWeather implements AutoCloseable {
         state.setZones(zones);
     }
 
-    /** The weather (bias) at a world column, terrain aside. */
-    public WeatherBias biasAt(double worldX, double worldZ) {
-        return map.sample(worldX, worldZ);
-    }
-
-    /** The relief under a world column; flat where none is known. */
-    public TerrainRelief.Sample reliefAt(double worldX, double worldZ) {
-        return relief != null ? relief.sample(worldX, worldZ) : TerrainRelief.Sample.FLAT;
-    }
-
     public CloudColumn columnAt(double worldX, double worldZ) {
         return columnAt(worldX, worldZ, state.seconds());
     }
 
     /**
      * The cloud over a world position at {@code weatherSeconds} as rain and
-     * lightning see it, under the local weather ({@link TerrainFlow#columnAt}).
+     * lightning see it: under the local weather, piled up and steered around the ground, and none inside it.
      */
     public CloudColumn columnAt(double worldX, double worldZ, double weatherSeconds) {
-        return TerrainFlow.columnAt(field, biasAt(worldX, worldZ), reliefAt(worldX, worldZ),
-                worldX, worldZ, weatherSeconds);
+        try (Scratch s = Scratch.open()) {
+            MemorySegment place = s.bytes(16), out = s.bytes(sbg_cloud_column.BYTES);
+            place.setAtIndex(ValueLayout.JAVA_DOUBLE, 0, worldX);
+            place.setAtIndex(ValueLayout.JAVA_DOUBLE, 1, worldZ);
+            GameLibrary.check(WeatherAbi.sbg_sky_columns(field.handle(), map.handle(), ground(), weatherSeconds, place, 1, out, MemorySegment.NULL));
+            return CloudColumn.of(out);
+        }
     }
 
     /** Rain or snow intensity falling at world column ({@code worldX}, {@code worldZ}). */
@@ -92,11 +85,28 @@ public final class ClientWeather implements AutoCloseable {
         return columnAt(worldX, worldZ).precipitation();
     }
 
+    /**
+     * What falls at {@code size * size} places, x fastest, {@code step} blocks apart from ({@code x}, {@code z}) on, and the base of the cloud it
+     * falls from.
+     */
+    public void precipitation(int x, int z, int step, int size, float[] rain, int[] baseY) {
+        int count = size * size;
+        try (Scratch s = Scratch.open()) {
+            MemorySegment rains = s.bytes(4L * count), bases = s.bytes(4L * count);
+            GameLibrary.check(WeatherAbi.sbg_sky_grid(field.handle(), map.handle(), ground(), state.seconds(), x, z, step, size, rains, bases));
+            MemorySegment.copy(rains, ValueLayout.JAVA_FLOAT, 0, rain, 0, count);
+            MemorySegment.copy(bases, ValueLayout.JAVA_INT, 0, baseY, 0, count);
+        }
+    }
+
     /** Lightning with {@code from <= seconds < to} within {@code range} blocks (see {@link LightningScheduler}). */
     public List<LightningScheduler.Strike> strikesBetween(double from, double to,
                                                           double x, double z, double range) {
-        return lightning.strikesBetween(from, to, x, z, range,
-                this::columnAt);
+        return LightningScheduler.strikesBetween(field, map, relief, from, to, x, z, range);
+    }
+
+    private MemorySegment ground() {
+        return relief == null ? MemorySegment.NULL : relief.handle();
     }
 
     public CloudField field() {

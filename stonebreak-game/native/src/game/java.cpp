@@ -26,7 +26,9 @@ std::string number(T v) {
     if (std::isinf(v)) return v < 0 ? "-Infinity" : "Infinity";
     if (v == 0) return std::signbit(v) ? "-0.0" : "0.0";
     char text[64];
-    const auto end = std::to_chars(text, text + sizeof text, v, std::chars_format::scientific).ptr;
+    auto end = std::to_chars(text, text + sizeof text, v, std::chars_format::scientific).ptr;
+    // Where one digit is enough Java still gives the best two, which are others for the smallest numbers: 4.9E-324.
+    if (std::abs(v) < std::numeric_limits<T>::min() && std::find(text, end, '.') == end) end = std::to_chars(text, text + sizeof text, v, std::chars_format::scientific, 1).ptr;
     std::string_view s(text, static_cast<size_t>(end - text));
     std::string out;
     if (s.front() == '-') {
@@ -125,8 +127,8 @@ std::optional<float> parse_float(std::string_view s) {
     if (error == std::errc::result_out_of_range) {  // Java rounds it to the end of the range
         double wide = 0;
         std::from_chars(s.data(), s.data() + s.size(), wide);
-        return std::abs(wide) > 1 || s.find("e-") == std::string_view::npos ? std::copysign(std::numeric_limits<float>::infinity(), s.front() == '-' ? -1.0f : 1.0f)
-                                                                             : static_cast<float>(wide);
+        return std::abs(wide) > 1 || (s.find("e-") == std::string_view::npos && s.find("E-") == std::string_view::npos) ? std::copysign(std::numeric_limits<float>::infinity(), s.front() == '-' ? -1.0f : 1.0f)
+                                                                             : std::copysign(static_cast<float>(wide), s.front() == '-' ? -1.0f : 1.0f);
     }
     return v;
 }

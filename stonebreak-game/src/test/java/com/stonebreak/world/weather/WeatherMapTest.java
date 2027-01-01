@@ -20,8 +20,7 @@ class WeatherMapTest {
     void texelCentresHoldTheWeatherThere() {
         CloudField field = new CloudField(SEED);
         WeatherState state = new WeatherState(900, WeatherMode.AUTO);
-        WeatherMap map = new WeatherMap();
-        map.snap(field, state, 0, 0);
+        WeatherMap map = new WeatherMap(field, state);
         for (int k = -20; k <= 20; k += 5) {
             double x = (k + 0.5) * WeatherMap.TEXEL_BLOCKS, z = (3 * k + 0.5) * WeatherMap.TEXEL_BLOCKS;
             WeatherBias expected = field.bias(WeatherMode.AUTO, state.zones(), x, z, 900);
@@ -36,13 +35,12 @@ class WeatherMapTest {
     void aNewZoneRollsInRatherThanPopping() {
         CloudField field = new CloudField(SEED);
         WeatherState state = new WeatherState(0, WeatherMode.CLEAR);
-        WeatherMap map = new WeatherMap();
-        map.snap(field, state, 0, 0);
+        WeatherMap map = new WeatherMap(field, state);
         state.placeZone(new WeatherZone(0, 0, WeatherZone.DEFAULT_RADIUS, WeatherMode.STORM));
-        map.update(field, state, 0, 0, 1f);
+        map.update(1f);
         float after1s = map.sample(48, 48).coverage();
         assertTrue(after1s > WeatherMode.CLEAR.fixedBias().coverage() && after1s < 0f, "eases in: " + after1s);
-        for (int i = 0; i < 240; i++) map.update(field, state, 0, 0, 0.5f);
+        for (int i = 0; i < 240; i++) map.update(0.5f);
         assertEquals(WeatherMode.STORM.fixedBias().coverage(), map.sample(48, 48).coverage(), 1e-3f);
         // Far outside the zone it stays clear.
         assertEquals(WeatherMode.CLEAR.fixedBias().coverage(), map.sample(3000, 0).coverage(), 1e-3f);

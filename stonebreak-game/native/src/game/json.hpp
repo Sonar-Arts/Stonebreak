@@ -16,6 +16,9 @@ public:
 
     // Throws Error with the place.
     static Json parse(std::string_view text);
+    // The value a text begins with, as Jackson's readTree takes it: what comes after it does not count, and of nothing at all it is Missing.
+    // Stricter with numbers than parse. Half of a surrogate pair is a question mark in a text and an error in a name.
+    static Json parse_first(std::string_view text);
 
     Kind kind() const { return kind_; }
     bool missing() const { return kind_ == Kind::Missing; }
