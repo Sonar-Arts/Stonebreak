@@ -34,7 +34,7 @@ public final class ItemIconAtlas implements AutoCloseable {
         void paint(BlockType type, int size);
 
         /** The game's block icons ({@code BlockIconRenderer}). */
-        BlockIconPainter GAME = (type, size) -> {
+        BlockIconPainter GAME = (type, _) -> {
             Renderer renderer = Game.getRenderer();
             if (renderer != null && renderer.getUIRenderer() != null) {
                 renderer.getUIRenderer().drawBlockIcon(renderer.getShaderProgram(), type);
@@ -52,7 +52,7 @@ public final class ItemIconAtlas implements AutoCloseable {
          * orthographic camera spanning {@link ItemModels.ItemModel#iconRadius()} each way, so the
          * whole model fills the cell.
          */
-        ModelIconPainter ENTITY = (model, size) -> {
+        ModelIconPainter ENTITY = (model, _) -> {
             Renderer renderer = Game.getRenderer();
             if (renderer == null || renderer.getEntityRenderer() == null) {
                 return;
@@ -136,7 +136,7 @@ public final class ItemIconAtlas implements AutoCloseable {
     }
 
     private ThumbnailTarget page(IconAtlasLayout.Cell cell) {
-        List<ThumbnailTarget> list = pages.computeIfAbsent(cell.size(), s -> new ArrayList<>());
+        List<ThumbnailTarget> list = pages.computeIfAbsent(cell.size(), _ -> new ArrayList<>());
         while (list.size() <= cell.page()) list.add(new ThumbnailTarget());
         return list.get(cell.page());
     }

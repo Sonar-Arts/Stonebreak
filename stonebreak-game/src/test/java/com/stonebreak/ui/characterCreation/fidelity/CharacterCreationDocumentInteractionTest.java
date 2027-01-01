@@ -93,8 +93,8 @@ class CharacterCreationDocumentInteractionTest {
 
                 click(stage, "tab2");
                 click(stage, "cls0");
-                String tierOne = ClassRegistry.pathKey(ClassRegistry.ALL.get(0).id(), 1, 0);
-                String node = "node" + (1 + ClassRegistry.ALL.get(0).abilities().size() + 4);
+                String tierOne = ClassRegistry.pathKey(ClassRegistry.ALL.getFirst().id(), 1, 0);
+                String node = "node" + (1 + ClassRegistry.ALL.getFirst().abilities().size() + 4);
                 click(stage, node);
                 assertEquals(1, stats.getRank(tierOne));
                 rightClick(stage, node);
@@ -112,7 +112,7 @@ class CharacterCreationDocumentInteractionTest {
                 click(stage, "talent2");
                 click(stage, "acquire0");
                 rightClick(stage, "acquire0");
-                assertFalse(stats.hasFeat(FeatRegistry.ALL.get(0).id()));
+                assertFalse(stats.hasFeat(FeatRegistry.ALL.getFirst().id()));
                 assertFalse(stats.hasChangedSince(blank), "every point is back");
                 assertFalse(stats.canUndo(), "and Undo has nothing left to replay");
             }
@@ -145,12 +145,12 @@ class CharacterCreationDocumentInteractionTest {
                 assertEquals(0, screen.state().getSelectedClassIndex());
                 // the tree: a core ability takes no press; the starting CP buys a Tier I path node (the second path's,
                 // after the passive, the core abilities and the first path), which unlocks that path's ability
-                String berserker = ClassRegistry.ALL.get(0).id();
+                String berserker = ClassRegistry.ALL.getFirst().id();
                 int cp = stats.getRemainingCp();
                 click(stage, "node1");
                 assertEquals(cp, stats.getRemainingCp(), "core abilities are not bought");
                 String tierOne = ClassRegistry.pathKey(berserker, 1, 0);
-                click(stage, "node" + (1 + ClassRegistry.ALL.get(0).abilities().size() + 4));
+                click(stage, "node" + (1 + ClassRegistry.ALL.getFirst().abilities().size() + 4));
                 assertEquals(cp - 1, stats.getRemainingCp());
                 assertEquals(1, stats.getRank(tierOne));
                 assertTrue(stats.hasAbility(ClassRegistry.coreKey(berserker, 1)), "Wrecker unlocks Skull Crusher");
@@ -179,11 +179,11 @@ class CharacterCreationDocumentInteractionTest {
                 click(stage, "talent2");
                 assertEquals(TalentSubTab.FEATS, screen.state().getTalentSubTab());
                 click(stage, "acquire0");
-                assertTrue(stats.hasFeat(FeatRegistry.ALL.get(0).id()));
+                assertTrue(stats.hasFeat(FeatRegistry.ALL.getFirst().id()));
 
                 // Undo takes the allocations back, newest first, and does nothing once they are all gone
                 click(stage, "undo");
-                assertFalse(stats.hasFeat(FeatRegistry.ALL.get(0).id()), "the feat comes off first");
+                assertFalse(stats.hasFeat(FeatRegistry.ALL.getFirst().id()), "the feat comes off first");
                 click(stage, "undo");
                 assertEquals(ProficiencyRank.UNTRAINED, stats.getProficiency(WeaponGroup.values()[1]),
                     "then the weapon training");
@@ -214,8 +214,8 @@ class CharacterCreationDocumentInteractionTest {
         List<String> equipped = new ArrayList<>();
         try (MockedStatic<PlayerLooks> looks = Mockito.mockStatic(PlayerLooks.class, Mockito.CALLS_REAL_METHODS);
              UiRaster fonts = new UiRaster(1920, 1080, 1f)) {
-            looks.when(PlayerLooks::getSelectedHairId).thenAnswer(i -> hair[0]);
-            looks.when(PlayerLooks::getSelectedHatId).thenAnswer(i -> hat[0]);
+            looks.when(PlayerLooks::getSelectedHairId).thenAnswer(_ -> hair[0]);
+            looks.when(PlayerLooks::getSelectedHatId).thenAnswer(_ -> hat[0]);
             looks.when(() -> PlayerLooks.selectHair(anyString())).thenAnswer(i -> {
                 hair[0] = i.getArgument(0);
                 equipped.add("hair " + hair[0]);
@@ -273,7 +273,7 @@ class CharacterCreationDocumentInteractionTest {
         List<String> equipped = new ArrayList<>();
         try (MockedStatic<PlayerLooks> looks = Mockito.mockStatic(PlayerLooks.class, Mockito.CALLS_REAL_METHODS);
              UiRaster fonts = new UiRaster(1920, 1080, 1f)) {
-            looks.when(PlayerLooks::getSelectedAccessoryId).thenAnswer(i -> accessory[0]);
+            looks.when(PlayerLooks::getSelectedAccessoryId).thenAnswer(_ -> accessory[0]);
             looks.when(() -> PlayerLooks.selectAccessory(anyString())).thenAnswer(i -> {
                 accessory[0] = i.getArgument(0);
                 equipped.add(accessory[0]);

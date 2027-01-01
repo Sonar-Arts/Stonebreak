@@ -72,7 +72,7 @@ public final class Stalagmite {
      * when the cell is not part of one (including an orphaned part cell).
      */
     public static int anchorY(Cells cells, int x, int y, int z) {
-        return ask(cells, (s, world) -> BlocksAbi.sbg_stalagmite_anchor(GameContent.handle(), world, x, y, z));
+        return ask(cells, (_, world) -> BlocksAbi.sbg_stalagmite_anchor(GameContent.handle(), world, x, y, z));
     }
 
     /** Writes a stalagmite with its anchor at {@code (x, y, z)}. Its cells must be clear. */
@@ -82,7 +82,7 @@ public final class Stalagmite {
 
     /** Whether {@link #grow} would succeed: below full size, with air where the next cell goes. */
     public static boolean canGrow(Cells cells, int x, int y, int z) {
-        return ask(cells, (s, world) -> GameLibrary.check(BlocksAbi.sbg_stalagmite_can_grow(GameContent.handle(), world, x, y, z))) != 0;
+        return ask(cells, (_, world) -> GameLibrary.check(BlocksAbi.sbg_stalagmite_can_grow(GameContent.handle(), world, x, y, z))) != 0;
     }
 
     /**

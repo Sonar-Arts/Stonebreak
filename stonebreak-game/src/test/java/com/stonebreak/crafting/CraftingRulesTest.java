@@ -8,8 +8,6 @@ import com.stonebreak.items.weapon.FixedRolls;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-import java.util.List;
-
 import static com.stonebreak.crafting.CraftingRules.Basis.NEEDS_WORKBENCH;
 import static com.stonebreak.crafting.CraftingRules.Basis.ROLL;
 import static com.stonebreak.crafting.CraftingRules.Basis.SIMPLE;

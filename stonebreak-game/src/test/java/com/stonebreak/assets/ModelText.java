@@ -43,7 +43,7 @@ final class ModelText {
         }
 
         Digest add(short[] values) {
-            for (short v : values) add((int) v);
+            for (short v : values) add(v);
             return this;
         }
 

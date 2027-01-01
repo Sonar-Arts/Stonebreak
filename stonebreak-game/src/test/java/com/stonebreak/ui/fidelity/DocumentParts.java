@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 /**
  * UI documents that tests put together: each part as its JSON file in an {@code .omui} has it ({@link UiDocument#json}).
@@ -37,7 +38,7 @@ public final class DocumentParts {
 
     /** A list of texts. */
     public static UiValue texts(String... values) {
-        return new UiValue.Arr(List.of(values).stream().map(v -> (UiValue) UiValue.of(v)).toList());
+        return new UiValue.Arr(Stream.of(values).map(v -> (UiValue) UiValue.of(v)).toList());
     }
 
     public static UiValue.Obj node(String id, String type, Map<String, UiValue> props, Map<String, UiValue> style,
@@ -127,7 +128,7 @@ public final class DocumentParts {
 
     private static void write(UiValue value, String line, StringBuilder out) {
         switch (value) {
-            case UiValue.Null n -> out.append("null");
+            case UiValue.Null _ -> out.append("null");
             case UiValue.Bool b -> out.append(b.value());
             case UiValue.Num n -> out.append(n.isIntegral() ? Long.toString((long) n.value()) : Double.toString(n.value()));
             case UiValue.Str s -> text(s.value(), out);

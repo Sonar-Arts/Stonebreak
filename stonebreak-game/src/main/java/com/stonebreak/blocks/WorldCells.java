@@ -95,11 +95,11 @@ public interface WorldCells {
         static {
             Arena forever = Arena.global();
             sbg_cells.set_user(CELLS, MemorySegment.NULL);
-            sbg_cells.set_block(CELLS, BlocksAbi.sbg_cell_block_fn.pointer((user, x, y, z) -> ask(-1, cells -> {
+            sbg_cells.set_block(CELLS, BlocksAbi.sbg_cell_block_fn.pointer((_, x, y, z) -> ask(-1, cells -> {
                 BlockType block = cells.block(x, y, z);
                 return block == null ? -1 : block.getId();
             }), forever));
-            sbg_cells.set_state(CELLS, BlocksAbi.sbg_cell_state_fn.pointer((user, x, y, z, to) -> ask(0, cells -> {
+            sbg_cells.set_state(CELLS, BlocksAbi.sbg_cell_state_fn.pointer((_, x, y, z, to) -> ask(0, cells -> {
                 String raw = cells.state(x, y, z);
                 if (raw == null) return 0;
                 try (Scratch s = Scratch.open()) {
@@ -108,9 +108,9 @@ public interface WorldCells {
                 }
                 return 1;
             }), forever));
-            sbg_cells.set_snow(CELLS, BlocksAbi.sbg_cell_snow_fn.pointer((user, x, y, z) -> ask(0f, cells -> cells.snowHeight(x, y, z)), forever));
-            sbg_cells.set_water(CELLS, BlocksAbi.sbg_cell_water_fn.pointer((user, x, y, z) -> ask(-1, cells -> cells.water(x, y, z)), forever));
-            sbg_cells.set_set(CELLS, BlocksAbi.sbg_cell_set_fn.pointer((user, x, y, z, block, payload) -> ask(null, cells -> {
+            sbg_cells.set_snow(CELLS, BlocksAbi.sbg_cell_snow_fn.pointer((_, x, y, z) -> ask(0f, cells -> cells.snowHeight(x, y, z)), forever));
+            sbg_cells.set_water(CELLS, BlocksAbi.sbg_cell_water_fn.pointer((_, x, y, z) -> ask(-1, cells -> cells.water(x, y, z)), forever));
+            sbg_cells.set_set(CELLS, BlocksAbi.sbg_cell_set_fn.pointer((_, x, y, z, block, payload) -> ask(null, cells -> {
                 cells.set(x, y, z, BlockType.getById(block), NativeApi.text(payload));
                 return null;
             }), forever));

@@ -31,9 +31,9 @@ public final class Cube {
 
     /** What a walk of this thread found, for the functions below: one for the process, as making one takes longer than most walks. */
     private static final ThreadLocal<List<Seen>> FOUND = new ThreadLocal<>();
-    private static final MemorySegment SEE_CELL = WorldAbi.sbg_cell_visit_fn.pointer((user, x, y, z, state) ->
+    private static final MemorySegment SEE_CELL = WorldAbi.sbg_cell_visit_fn.pointer((_, x, y, z, state) ->
         FOUND.get().add(new Seen(x, y, z, NativeApi.text(state))), Arena.global());
-    private static final MemorySegment SEE_TEXT = WorldAbi.sbg_text_visit_fn.pointer((user, cell, raw) ->
+    private static final MemorySegment SEE_TEXT = WorldAbi.sbg_text_visit_fn.pointer((_, cell, raw) ->
         FOUND.get().add(new Seen(cell, 0, 0, NativeApi.text(raw))), Arena.global());
 
     private final World world;

@@ -86,7 +86,7 @@ public final class DocumentEvents {
 
     private static void listen(UiElement el, String type, Handler handler, boolean trickleDown) {
         UiDocumentInstance ui = el.owner();
-        List<Handler> handlers = HANDLERS.computeIfAbsent(ui, u -> new ArrayList<>());
+        List<Handler> handlers = HANDLERS.computeIfAbsent(ui, _ -> new ArrayList<>());
         if (handlers.isEmpty()) {
             ui.answer("event", v -> {
                 Event e = new Event(ui, v);

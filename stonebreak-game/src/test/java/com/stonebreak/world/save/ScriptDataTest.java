@@ -146,7 +146,7 @@ class ScriptDataTest {
         // an entity of a cube, loaded and saved again
         World empty = mock(World.class);
         EntityData kept = EntityData.builder().entityType(EntityType.DINGHY).health(3).scriptData(KEPT).build();
-        Entity entity = EntitySerializer.deserialize(EntitySectionCodec.decode(EntitySectionCodec.encode(List.of(kept))).get(0), empty);
+        Entity entity = EntitySerializer.deserialize(EntitySectionCodec.decode(EntitySectionCodec.encode(List.of(kept))).getFirst(), empty);
         assertNotNull(entity);
         assertEquals(KEPT, entity.getScriptData());
         assertEquals(KEPT, EntitySerializer.serialize(entity).getScriptData());

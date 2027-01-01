@@ -4,8 +4,6 @@ import com.stonebreak.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.world.chunk.Cube;
 
-import java.util.Iterator;
-import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -73,7 +71,7 @@ public final class AnimatedBlockRegistry {
      * block writes its state at placement).
      */
     public void onCubeInstalled(Cube cube) {
-        cube.forEachRawState((x, y, z, state) -> { // raw: a plain facing block may carry block meta only
+        cube.forEachRawState((x, y, z, _) -> { // raw: a plain facing block may carry block meta only
             if (isAnimatedType(cube.world().getBlockAt(x, y, z))) {
                 positions.add(new BlockPos(Math.toIntExact(x), Math.toIntExact(y), Math.toIntExact(z)));
             }

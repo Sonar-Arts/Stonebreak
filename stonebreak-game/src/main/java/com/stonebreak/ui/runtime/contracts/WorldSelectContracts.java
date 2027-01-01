@@ -248,7 +248,7 @@ public final class WorldSelectContracts {
     }
 
     private void action(UiHost ui, ActionSpec spec, String name, String arg) {
-        ui.actions().register(spec, (args, ctx) -> {
+        ui.actions().register(spec, (args, _) -> {
             try {
                 double a = arg != null && args != null && args.get(arg) instanceof UiValue.Num n ? n.value() : 0;
                 String problem = services.worldSelectAction(name, a);

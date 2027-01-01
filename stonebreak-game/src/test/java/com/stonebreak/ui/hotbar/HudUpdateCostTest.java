@@ -11,7 +11,6 @@ import com.openmason.engine.ui.data.UiValue;
 import com.stonebreak.ui.runtime.GameUiDocuments;
 import com.stonebreak.ui.runtime.HostProbe;
 import org.junit.jupiter.api.Tag;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -34,7 +33,7 @@ class HudUpdateCostTest {
         assumeTrue(MasonPaint.isAvailable(), "the native UI library is not built");
         HudFixtures.Hud fixture = HudFixtures.hud("hurt");
         float[] stamina = {15f};
-        when(fixture.player().getStamina()).thenAnswer(i -> stamina[0]);
+        when(fixture.player().getStamina()).thenAnswer(_ -> stamina[0]);
         try (DocumentHudCapture.Stage hud = new DocumentHudCapture.Stage(
                 GameUiDocuments.readScreen(DocumentHudCapture.ID), W, H, 1f, fixture)) {
             var root = hud.host.host().data().root("hud").source();
@@ -43,7 +42,7 @@ class HudUpdateCostTest {
             UiValue before = ((com.openmason.engine.ui.data.DataCell) root).value();
             try (HostProbe probe = HostProbe.on(hud.host.host(), "stonebreak:ui/test")) {
                 int[] published = {0};
-                assertTrue(probe.watch("hud", (state, changes) -> published[0]++));
+                assertTrue(probe.watch("hud", (_, _) -> published[0]++));
                 for (int i = 0; i < 60; i++) {
                     frame(hud);
                 }

@@ -56,8 +56,8 @@ class ClayChunkDropTest {
             List<BlockDropTables.RolledDrop> rolled = BlockDropTables.roll(BlockType.CLAY, null, random);
             assertNotNull(rolled);
             assertEquals(1, rolled.size(), "exactly one clay-chunk stack per break");
-            assertEquals(ItemType.CLAY_CHUNK, rolled.get(0).item());
-            int count = rolled.get(0).count();
+            assertEquals(ItemType.CLAY_CHUNK, rolled.getFirst().item());
+            int count = rolled.getFirst().count();
             assertTrue(count >= 3 && count <= 4, "clay chunk drop count out of range: " + count);
             if (count == 3) sawMin = true;
             if (count == 4) sawMax = true;

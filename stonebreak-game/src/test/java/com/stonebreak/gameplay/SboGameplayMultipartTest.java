@@ -11,7 +11,6 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /** {@code connectTags} and {@code multipart} are read, and bad rows degrade, not fail. */
 public class SboGameplayMultipartTest {

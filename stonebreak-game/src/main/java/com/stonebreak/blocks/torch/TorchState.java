@@ -129,7 +129,7 @@ public record TorchState(String renderState, Facing facing) {
      * ~0.2 blocks off the wall.
      */
     public Vector3f emberPosition(int x, int y, int z, Vector3f out) {
-        org.joml.Vector3d d = emberPosition((long) x, y, z, new org.joml.Vector3d());
+        org.joml.Vector3d d = emberPosition(x, y, z, new org.joml.Vector3d());
         return out.set((float) d.x, (float) d.y, (float) d.z);
     }
 

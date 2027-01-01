@@ -47,7 +47,7 @@ public final class IntroContracts {
     public IntroContracts(UiHost ui, Services services) {
         this.services = services;
         cell = ui.data().register("intro", new DataCell(TYPE, value(null)), INTRO);
-        ui.actions().register(ActionSpec.of(INTRO.id() + ".skip", INTRO, null, DataType.ANY), (args, ctx) -> {
+        ui.actions().register(ActionSpec.of(INTRO.id() + ".skip", INTRO, null, DataType.ANY), (_, _) -> {
             String problem = services.introSkip();
             return problem == null ? CompletableFuture.completedFuture(UiValue.NULL)
                 : CompletableFuture.failedFuture(new IllegalStateException(problem));

@@ -37,6 +37,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -85,7 +86,7 @@ class TerrainParityTest {
                                 long seed = SEEDS[compared % SEEDS.length];
                                 try (Arena a = Arena.ofConfined()) {
                                     byte[] was = bytes(FrozenNativeCubeGenerator.bytes(
-                                        oldConfig(seed, type, scale, layout, curve, features, shape, (x, z, h, w, f, r, b, v, c) -> true), a));
+                                        oldConfig(seed, type, scale, layout, curve, features, shape, (_, _, _, _, _, _, _, _, _) -> true), a));
                                     MemorySegment world = NativeTerrain.describe(a, seed, type, scale, layout, curve, features, shape, null);
                                     MemorySegment config = sbw_gen_config.allocate(a);
                                     GameLibrary.check(GenerationAbi.sbg_terrain_config(GameContent.handle(), world, config));
@@ -269,7 +270,7 @@ class TerrainParityTest {
 
         @Override
         public void closeColumns() {
-            assertTrue(!closed);
+            assertFalse(closed);
             closed = true;
         }
     }

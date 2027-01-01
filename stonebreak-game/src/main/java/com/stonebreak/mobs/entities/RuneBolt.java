@@ -210,7 +210,7 @@ public class RuneBolt extends Entity {
         EntityManager em = OwningEntityManager.of(this);
         float reach = reach();
         if (effect.radius() > 0f) {
-            RuneStrike.area(this, em, position, effect.radius(), RuneStrike.Blow.blast(effect), distance -> reach,
+            RuneStrike.area(this, em, position, effect.radius(), RuneStrike.Blow.blast(effect), _ -> reach,
                     effect.knockback());
         } else {
             strike(target);

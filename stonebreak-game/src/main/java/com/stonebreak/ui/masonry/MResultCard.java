@@ -145,7 +145,7 @@ public class MResultCard extends MWidget {
             for (MButton b : list) if (b != null) buttons.add(b);
         }
         focused = 0;
-        if (!buttons.isEmpty() && !buttons.get(0).enabled()) focused = nextEnabled(0, 1);
+        if (!buttons.isEmpty() && !buttons.getFirst().enabled()) focused = nextEnabled(0, 1);
         syncSelection();
         return this;
     }

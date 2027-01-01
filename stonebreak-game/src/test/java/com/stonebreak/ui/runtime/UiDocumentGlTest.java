@@ -108,7 +108,7 @@ class UiDocumentGlTest {
 
     /** Hover the first button, focus the second, then disable the first. */
     private static final List<Consumer<UiDocumentView>> STEPS = List.of(
-        v -> { },
+        _ -> { },
         v -> v.pointerMove(W / 2f, H / 2f - 20),
         v -> {
             v.pointerLeave();

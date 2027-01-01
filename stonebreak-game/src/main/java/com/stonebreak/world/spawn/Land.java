@@ -51,20 +51,20 @@ public final class Land {
     private static MemorySegment functions() {
         Arena forever = Arena.global();
         MemorySegment land = sbg_land.allocate(forever);
-        sbg_land.set_block(land, GenerationAbi.sbg_land_block.pointer((user, x, y, z) -> ask(-1, w -> {
+        sbg_land.set_block(land, GenerationAbi.sbg_land_block.pointer((_, x, y, z) -> ask(-1, w -> {
             BlockType block = w.getBlockAt(x, y, z);
             return block == null ? -1 : block.getId();
         }), forever));
-        sbg_land.set_still_water(land, GenerationAbi.sbg_land_still_water.pointer((user, x, y, z) -> ask(0, w -> w.isWaterSourceAt(x, y, z) ? 1 : 0), forever));
-        sbg_land.set_surface(land, GenerationAbi.sbg_land_surface.pointer((user, x, z) -> ask((long) GenerationAbi.SBG_MIN_Y, w -> w.surfaceY(x, z)), forever));
-        sbg_land.set_top(land, GenerationAbi.sbg_land_top.pointer((user, x, z) -> ask((long) GenerationAbi.SBG_MIN_Y, w -> w.topY(x, z)), forever));
-        sbg_land.set_ready(land, GenerationAbi.sbg_land_ready.pointer((user, cx, cz) -> ask(0, w -> w.isColumnReady(cx, cz) ? 1 : 0), forever));
+        sbg_land.set_still_water(land, GenerationAbi.sbg_land_still_water.pointer((_, x, y, z) -> ask(0, w -> w.isWaterSourceAt(x, y, z) ? 1 : 0), forever));
+        sbg_land.set_surface(land, GenerationAbi.sbg_land_surface.pointer((_, x, z) -> ask((long) GenerationAbi.SBG_MIN_Y, w -> w.surfaceY(x, z)), forever));
+        sbg_land.set_top(land, GenerationAbi.sbg_land_top.pointer((_, x, z) -> ask((long) GenerationAbi.SBG_MIN_Y, w -> w.topY(x, z)), forever));
+        sbg_land.set_ready(land, GenerationAbi.sbg_land_ready.pointer((_, cx, cz) -> ask(0, w -> w.isColumnReady(cx, cz) ? 1 : 0), forever));
         sbg_land.set_biome(land, GenerationAbi.sbg_land_biome.pointer(
-            (user, x, z) -> ask(GameAbi.SBG_NONE, w -> w.terrain() == null ? GameAbi.SBG_NONE : w.terrain().getBiomeAt(x, z).ordinal()), forever));
+            (_, x, z) -> ask(GameAbi.SBG_NONE, w -> w.terrain() == null ? GameAbi.SBG_NONE : w.terrain().getBiomeAt(x, z).ordinal()), forever));
         sbg_land.set_height(land, GenerationAbi.sbg_land_height.pointer(
-            (user, x, z) -> ask(GenerationAbi.SBG_MIN_Y, w -> w.terrain().getFinalTerrainHeightAt(x, z)), forever));
+            (_, x, z) -> ask(GenerationAbi.SBG_MIN_Y, w -> w.terrain().getFinalTerrainHeightAt(x, z)), forever));
         sbg_land.set_made_water(land, GenerationAbi.sbg_land_made_water.pointer(
-            (user, x, z) -> ask(GenerationAbi.SBG_NO_WATER, w -> w.getGeneratedWaterLevelAt(x, z)), forever));
+            (_, x, z) -> ask(GenerationAbi.SBG_NO_WATER, w -> w.getGeneratedWaterLevelAt(x, z)), forever));
         return land;
     }
 

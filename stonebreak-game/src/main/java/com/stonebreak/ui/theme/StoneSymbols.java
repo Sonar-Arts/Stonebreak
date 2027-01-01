@@ -21,8 +21,7 @@ final class StoneSymbols {
      * The container screens' crafting arrow ({@link StonePainter#craftingArrow}): a shaft and head
      * spanning the whole box, not centred in its square like the others (#300).
      */
-    static final SymbolPainter CRAFTING_ARROW = guarded((c, x, y, w, h, color) ->
-        StonePainter.craftingArrow(c, x, y, w, h, color));
+    static final SymbolPainter CRAFTING_ARROW = guarded(StonePainter::craftingArrow);
 
     /**
      * The chat's emoji-button face (#301): a 1.5 px circle of radius {@code min(w, h) / 2 - 4}, two

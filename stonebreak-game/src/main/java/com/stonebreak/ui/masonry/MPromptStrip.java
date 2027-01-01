@@ -20,6 +20,7 @@ import com.openmason.engine.ui.paint.Rect;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * A strip of N sequential input prompts in a HUD frame: direction strings, quick-time steps, the
@@ -91,7 +92,7 @@ public class MPromptStrip extends MWidget {
 
     /** Replaces the steps and clears every result. */
     public MPromptStrip steps(List<Step> value) {
-        this.steps = value != null ? value.stream().filter(s -> s != null).toList() : List.of();
+        this.steps = value != null ? value.stream().filter(Objects::nonNull).toList() : List.of();
         this.resolved = new State[steps.size()];
         this.stampAge = new float[steps.size()];
         Arrays.fill(stampAge, -1f);

@@ -139,7 +139,7 @@ public final class RuneScreenController {
 
     public String draftRemoveLast() {
         if (editSlot < 0 || draft.isEmpty()) return say("");
-        draft.remove(draft.size() - 1);
+        draft.removeLast();
         return sayDraft();
     }
 

@@ -184,18 +184,18 @@ public class FakeTerrain {
             error.set(arena.allocateFrom(why));
             return MemorySegment.NULL;
         }, arena));
-        sbg_tile_maker.set_close(m, TerrainModelAbi.sbg_maker_close_fn.pointer(t -> calls.add("close"), arena));
-        sbg_tile_maker.set_info(m, TerrainModelAbi.sbg_maker_info_fn.pointer(t -> arena.allocateFrom(info), arena));
-        sbg_tile_maker.set_warmup(m, TerrainModelAbi.sbg_maker_warmup_fn.pointer(t -> attempt(this::warmup), arena));
-        sbg_tile_maker.set_set_world(m, TerrainModelAbi.sbg_maker_set_world_fn.pointer((t, i, json) -> attempt(() -> world(i, NativeApi.text(json))), arena));
-        sbg_tile_maker.set_set_lanes(m, TerrainModelAbi.sbg_maker_set_lanes_fn.pointer((t, n) -> {
+        sbg_tile_maker.set_close(m, TerrainModelAbi.sbg_maker_close_fn.pointer(_ -> calls.add("close"), arena));
+        sbg_tile_maker.set_info(m, TerrainModelAbi.sbg_maker_info_fn.pointer(_ -> arena.allocateFrom(info), arena));
+        sbg_tile_maker.set_warmup(m, TerrainModelAbi.sbg_maker_warmup_fn.pointer(_ -> attempt(this::warmup), arena));
+        sbg_tile_maker.set_set_world(m, TerrainModelAbi.sbg_maker_set_world_fn.pointer((_, i, json) -> attempt(() -> world(i, NativeApi.text(json))), arena));
+        sbg_tile_maker.set_set_lanes(m, TerrainModelAbi.sbg_maker_set_lanes_fn.pointer((_, n) -> {
             calls.add("lanes " + n);
             lanes = n;
             return 0;
         }, arena));
-        sbg_tile_maker.set_lanes(m, TerrainModelAbi.sbg_maker_lanes_fn.pointer(t -> lanes, arena));
-        sbg_tile_maker.set_tile(m, TerrainModelAbi.sbg_maker_tile_fn.pointer((t, w, s, x, z, l, out) -> tile(out, 0, w, s, x, z, l), arena));
-        sbg_tile_maker.set_tile_lane(m, TerrainModelAbi.sbg_maker_tile_lane_fn.pointer((t, n, w, s, x, z, l, out) -> tile(out, n, w, s, x, z, l), arena));
+        sbg_tile_maker.set_lanes(m, TerrainModelAbi.sbg_maker_lanes_fn.pointer(_ -> lanes, arena));
+        sbg_tile_maker.set_tile(m, TerrainModelAbi.sbg_maker_tile_fn.pointer((_, w, s, x, z, l, out) -> tile(out, 0, w, s, x, z, l), arena));
+        sbg_tile_maker.set_tile_lane(m, TerrainModelAbi.sbg_maker_tile_lane_fn.pointer((_, n, w, s, x, z, l, out) -> tile(out, n, w, s, x, z, l), arena));
         sbg_tile_maker.set_planes(m, TerrainModelAbi.sbg_maker_planes_fn.pointer((t, planes, rows, cols) -> {
             Held h = held.get(t.address());
             planes.reinterpret(4).set(ValueLayout.JAVA_INT, 0, h.made.planes.length);
@@ -207,13 +207,13 @@ public class FakeTerrain {
         sbg_tile_maker.set_surface_name(m, TerrainModelAbi.sbg_maker_surface_name_fn.pointer((t, i) -> held.get(t.address()).names.get(i), arena));
         sbg_tile_maker.set_surface(m, TerrainModelAbi.sbg_maker_surface_fn.pointer((t, i) -> held.get(t.address()).surface.get(i), arena));
         sbg_tile_maker.set_tile_free(m, TerrainModelAbi.sbg_maker_tile_free_fn.pointer(t -> held.remove(t.address()).arena.close(), arena));
-        sbg_tile_maker.set_stats(m, TerrainModelAbi.sbg_maker_stats_fn.pointer((t, out, cap) -> {
+        sbg_tile_maker.set_stats(m, TerrainModelAbi.sbg_maker_stats_fn.pointer((_, out, cap) -> {
             byte[] s = stats.getBytes(java.nio.charset.StandardCharsets.UTF_8);
             if (cap > s.length) out.reinterpret(cap).setString(0, stats);
             return s.length;
         }, arena));
-        sbg_tile_maker.set_release(m, TerrainModelAbi.sbg_maker_release_fn.pointer(t -> attempt(() -> calls.add("release")), arena));
-        sbg_tile_maker.set_trim(m, TerrainModelAbi.sbg_maker_trim_fn.pointer(t -> attempt(() -> calls.add("trim")), arena));
+        sbg_tile_maker.set_release(m, TerrainModelAbi.sbg_maker_release_fn.pointer(_ -> attempt(() -> calls.add("release")), arena));
+        sbg_tile_maker.set_trim(m, TerrainModelAbi.sbg_maker_trim_fn.pointer(_ -> attempt(() -> calls.add("trim")), arena));
     }
 
     /** Tiles libstonebreak has not given back. */

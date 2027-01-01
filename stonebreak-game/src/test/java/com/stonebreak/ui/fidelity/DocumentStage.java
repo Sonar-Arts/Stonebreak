@@ -47,7 +47,7 @@ public class DocumentStage implements AutoCloseable {
                          MultiplayerSession.Mode mode,
                          Map<String, com.openmason.engine.ui.runtime.UiDrawProvider> providers)
             throws Exception {
-        this(document, w, h, scale, services, mode, providers, host -> { });
+        this(document, w, h, scale, services, mode, providers, _ -> { });
     }
 
     /** @param beforeOpen publishes host data before the document opens, as a game screen's owner does */
@@ -70,7 +70,7 @@ public class DocumentStage implements AutoCloseable {
 
     /** A provider that paints nothing: the stand-in for GL-only content on a CPU raster. */
     public static final com.openmason.engine.ui.runtime.UiDrawProvider NO_GL =
-        (canvas, element, rect, scale) -> { };
+        (_, _, _, _) -> { };
 
     /** Scripts, bindings and layout caught up (the game's frame, minus painting). */
     public void settle() {

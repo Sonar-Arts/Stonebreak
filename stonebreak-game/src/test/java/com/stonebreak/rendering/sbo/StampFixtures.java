@@ -14,9 +14,9 @@ import java.util.Map;
 public final class StampFixtures {
 
     /** Every face in layer 0: only the geometry counts. */
-    public static final SboStamps.Baker ONE_LAYER = (stamps, mesh, type, state) -> stamps.bake(mesh, new FaceLayers(0, 0, 0, 0, 0, 0));
+    public static final SboStamps.Baker ONE_LAYER = (stamps, mesh, _, _) -> stamps.bake(mesh, new FaceLayers(0, 0, 0, 0, 0, 0));
     /** Every side in the layer of its own number. */
-    public static final SboStamps.Baker SIDE_LAYERS = (stamps, mesh, type, state) -> stamps.bake(mesh, new FaceLayers(0, 1, 2, 3, 4, 5));
+    public static final SboStamps.Baker SIDE_LAYERS = (stamps, mesh, _, _) -> stamps.bake(mesh, new FaceLayers(0, 1, 2, 3, 4, 5));
 
     private StampFixtures() {
     }

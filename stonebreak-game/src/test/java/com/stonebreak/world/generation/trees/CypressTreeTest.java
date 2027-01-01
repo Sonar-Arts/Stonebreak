@@ -1,5 +1,7 @@
 package com.stonebreak.world.generation.trees;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayDeque;
@@ -60,7 +62,7 @@ class CypressTreeTest {
             Set<Cell> reached = new HashSet<>();
             ArrayDeque<Cell> frontier = new ArrayDeque<>();
             Cell base = new Cell(p[0], p[1], p[2]);
-            assertTrue(blocks.get(base) == BlockType.CYPRESS_LOG, "trunk must start at the origin");
+            assertSame(BlockType.CYPRESS_LOG, blocks.get(base), "trunk must start at the origin");
             reached.add(base);
             frontier.add(base);
             while (!frontier.isEmpty()) {
@@ -73,7 +75,7 @@ class CypressTreeTest {
                 }
             }
             long logs = blocks.values().stream().filter(t -> t == BlockType.CYPRESS_LOG).count();
-            assertTrue(reached.size() == logs, "floating branch log in tree " + i);
+            assertEquals(logs, reached.size(), "floating branch log in tree " + i);
         }
     }
 

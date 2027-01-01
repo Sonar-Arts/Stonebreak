@@ -106,7 +106,7 @@ public final class AnimatedBlockShapes {
      * clip's end pose (the pose a play-once clip holds). Cached.
      */
     public static float[] settledModelAabb(BlockType type, String stateName) {
-        return CACHE.computeIfAbsent(type.name() + '/' + stateName, key -> {
+        return CACHE.computeIfAbsent(type.name() + '/' + stateName, _ -> {
             try (Scratch s = Scratch.open()) {
                 MemorySegment box = s.bytes(24);
                 GameLibrary.check(BlocksAbi.sbg_block_settled_box(GameContent.handle(), type.getId(), s.of(stateName), box));

@@ -28,7 +28,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
@@ -56,12 +56,12 @@ class FurnaceDocumentLifecycleTest {
         FurnaceController controller = new FurnaceController(null, null, DocumentFurnaceCapture.smelting());
         FurnaceInputManager input = new FurnaceInputManager(inv, controller);
         controller.setInputManager(input);
-        controller.setFurnaceAt(p -> true);
+        controller.setFurnaceAt(_ -> true);
         boolean[] open = {false};
         GameUiHost host = new GameUiHost(services(input, inv, open), MultiplayerSession.Mode.SINGLEPLAYER);
 
         try (UiRaster raster = new UiRaster(W, H, 1f);
-             GameDrawProviders providers = new GameDrawProviders((t, s) -> { },
+             GameDrawProviders providers = new GameDrawProviders((_, _) -> { },
                  raster.backend()::getMinecraftTypeface)) {
             host.drain();
             int views = GameUiInput.get().views().size();
@@ -98,7 +98,7 @@ class FurnaceDocumentLifecycleTest {
             var call = late.invoke("stonebreak:inventory.slot-press",
                 new UiValue.Obj(Map.of("slot", UiValue.of("main:0"))), site);
             host.drain();
-            assertTrue(call.error() != null, "refused: no container screen is open, got " + call.state());
+            assertNotNull(call.error(), "refused: no container screen is open, got " + call.state());
             assertEquals(before, inv.getMainInventorySlot(0).getCount() + "/" + input.getDragState().isDragging(),
                 "nothing moved");
             late.close();

@@ -91,14 +91,14 @@ class WaterSimTest {
     /**
      * A worldgen river surface behaves EXACTLY like the source block it is.
      *
-     * This is the whole safety argument for the marker, and it is worth an
+     * <p>This is the whole safety argument for the marker, and it is worth an
      * assertion rather than a comment: the water kernel's banks, its guard rail
      * and every containment measurement behind them were taken against a sim in
      * which worldgen water is a source. If a river value spread differently, or
      * dissipated, or stopped protecting its own cell from being flowed into,
      * all of that would go stale at once.
      *
-     * Asserted against a plain source in the same world, so the two cannot
+     * <p>Asserted against a plain source in the same world, so the two cannot
      * drift apart silently: the marked river spreads the identical diamond, and
      * comes out of the settle still marked.
      */
@@ -422,7 +422,7 @@ class WaterSimTest {
         assertEquals(BlockType.WATER, world.getBlockAt(1, 11, 0));
         assertEquals(BlockType.WATER, world.getBlockAt(0, 11, 1));
         assertEquals(0, world.getWaterValueAt(0, 11, 0));
-        assertFalse(countWaterBlocks() == 0);
+        assertNotEquals(0, countWaterBlocks());
         assertFalse(world.hasCube(-1, 0, 0) || world.hasCube(0, 0, -1), "nothing was made for it beyond the edge");
     }
 }

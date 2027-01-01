@@ -54,7 +54,7 @@ class PauseDocumentTest {
 
     private UiDocumentView top() {
         List<UiDocumentView> views = GameUiInput.get().views();
-        return views.get(views.size() - 1);
+        return views.getLast();
     }
 
     @Test

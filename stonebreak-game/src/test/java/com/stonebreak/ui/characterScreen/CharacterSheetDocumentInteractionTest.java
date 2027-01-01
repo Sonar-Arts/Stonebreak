@@ -88,7 +88,7 @@ class CharacterSheetDocumentInteractionTest {
                 assertEquals(cp - 2, stats.getRemainingCp());
                 assertEquals(monk + ":p0:0", controller.classes().focusKey(), "the clicked node fills the detail panel");
                 // the pointer over another node shows that one instead, and off the nodes the clicked one again
-                UiRect passive = stage.view.instance().qAll(".tn").get(0).rect();
+                UiRect passive = stage.view.instance().qAll(".tn").getFirst().rect();
                 stage.view.input().pointerMove(passive.x() + 5, passive.y() + 5);
                 stage.settle();
                 assertEquals(monk + ":passive", controller.classes().focusKey());
@@ -136,7 +136,7 @@ class CharacterSheetDocumentInteractionTest {
                 click(stage, "general");
                 assertFalse(feats.filterGeneral());
                 click(stage, "feat0");
-                String first = FeatRegistry.filter(0, false).get(0).id();
+                String first = FeatRegistry.filter(0, false).getFirst().id();
                 assertEquals(first, feats.selectedFeatId());
                 click(stage, "acquire");
                 assertTrue(stats.hasFeat(first));
@@ -196,7 +196,7 @@ class CharacterSheetDocumentInteractionTest {
 
                 click(stage, "talent2");
                 click(stage, "feat0");
-                String first = FeatRegistry.filter(0, false).get(0).id();
+                String first = FeatRegistry.filter(0, false).getFirst().id();
                 click(stage, "acquire");
                 assertTrue(stats.hasFeat(first));
                 click(stage, "feat0", 1);

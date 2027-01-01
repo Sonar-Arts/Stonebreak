@@ -115,7 +115,7 @@ public final class FakeMachine implements ModelHost {
         m.engine = engine;
         m.program = program;
         m.noProgram = noProgram;
-        m.download = url -> new FrozenMachine.Response(status, new ByteArrayInputStream(file));
+        m.download = _ -> new FrozenMachine.Response(status, new ByteArrayInputStream(file));
         FrozenMachine.now = m;
         FrozenTileMaker.unavailable = noTerrain;
         FrozenTileMaker.library = library;

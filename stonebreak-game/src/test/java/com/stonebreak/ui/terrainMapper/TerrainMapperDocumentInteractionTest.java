@@ -20,6 +20,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static com.openmason.engine.input.InputCodes.KEY_ENTER;
 import static com.openmason.engine.input.InputCodes.KEY_TAB;
@@ -74,7 +75,7 @@ class TerrainMapperDocumentInteractionTest {
         TerrainMapperFixtures.prepare(s, "default");
         try (DocumentStage stage = DocumentTerrainMapperCapture.stage(shipped, screen, 1920, 1080, 1f, 0.1)) {
             click(stage, s, "create");
-            assertEquals(null, s.getErrorMessage(), "Create waits for a generator: the press does nothing");
+            assertNull(s.getErrorMessage(), "Create waits for a generator: the press does nothing");
             click(stage, s, "gen0");
             assertEquals(TerrainGeneratorType.STANDARD, s.getSelectedGenerator());
             assertEquals(VisualizerKind.HEIGHT, s.getActiveVisualizer(), "picking a generator shows its first mode");
@@ -132,7 +133,7 @@ class TerrainMapperDocumentInteractionTest {
         try (DocumentStage stage = DocumentTerrainMapperCapture.stage(shipped, screen, 1920, 1080, 1f, 0.1)) {
             assertTrue(stage.q("#scale-opt").isCollapsed(), "no world options before a generator is picked");
             assertTrue(stage.q("#climate-opt").isCollapsed());
-            assertTrue(s.getSelectedGenerator() == null);
+            assertNull(s.getSelectedGenerator());
             assertTrue(screen.mouse().pressButton("scale:next"));
             assertEquals(com.stonebreak.config.TerrainScaleOption.DEFAULT, s.getSelectedScale(),
                 "the hidden row does nothing");

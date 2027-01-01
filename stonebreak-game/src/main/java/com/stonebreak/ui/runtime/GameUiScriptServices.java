@@ -23,7 +23,7 @@ public final class GameUiScriptServices implements UiScriptServices {
         /** @return false when there is no such target (the script gets an error) */
         boolean navigate(String target, UiValue.Obj args);
 
-        Navigation NONE = (target, args) -> false;
+        Navigation NONE = (_, _) -> false;
     }
 
     private final Runnable close;

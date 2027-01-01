@@ -43,7 +43,7 @@ class DynamicLightsFarTierTest {
 
     private void placeTorch(int x, int y, int z) {
         animated.positions().add(new BlockPos(x, y, z));
-        when(world.getBlockAt((long) x, (long) y, (long) z)).thenReturn(BlockType.TORCH_PLACED);
+        when(world.getBlockAt(x, y, z)).thenReturn(BlockType.TORCH_PLACED);
     }
 
     /**
@@ -58,8 +58,8 @@ class DynamicLightsFarTierTest {
         when(resident.getBlockAt(anyLong(), anyLong(), anyLong())).thenReturn(BlockType.AIR);
         for (BlockPos t : torches) {
             registry.positions().add(t);
-            when(resident.getBlockAt((long) t.x(), (long) t.y(), (long) t.z())).thenReturn(BlockType.TORCH_PLACED);
-            when(resident.getBlockStateAt((long) t.x(), (long) t.y(), (long) t.z())).thenReturn(
+            when(resident.getBlockAt(t.x(), t.y(), t.z())).thenReturn(BlockType.TORCH_PLACED);
+            when(resident.getBlockStateAt(t.x(), t.y(), t.z())).thenReturn(
                     com.stonebreak.blocks.torch.TorchState.STATE_PREFIX + "state=Ground;facing=NORTH");
         }
         BlockPos first = torches[0];

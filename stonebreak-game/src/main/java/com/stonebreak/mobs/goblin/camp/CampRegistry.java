@@ -443,7 +443,7 @@ public final class CampRegistry implements CampAnchor {
 
     private void track(GoblinCamp camp) {
         camps.put(camp.fire(), camp);
-        byCube.computeIfAbsent(cubeOf(camp.fire()), c -> new ArrayList<>(1)).add(camp);
+        byCube.computeIfAbsent(cubeOf(camp.fire()), _ -> new ArrayList<>(1)).add(camp);
     }
 
     private GoblinCamp untrack(BlockPos fire) {
@@ -705,7 +705,7 @@ public final class CampRegistry implements CampAnchor {
             camp.invalidateSurveys(); // the ground round the camp changed
         }
         CampWalker walker = CampWalker.of(world,
-                com.stonebreak.mobs.entities.ai.nav.NavProfiles.forEntity(members.get(0)));
+                com.stonebreak.mobs.entities.ai.nav.NavProfiles.forEntity(members.getFirst()));
         java.util.function.Supplier<List<Vector3i>> walkway = () -> walkwayOf(camp, terrain, walker);
         CampBuilder.Survey survey = CampBuilder.survey(terrain, walkway, fire, camp.population(),
                 c -> (c.x == fire.x() && c.y == fire.y() && c.z == fire.z())
@@ -763,7 +763,7 @@ public final class CampRegistry implements CampAnchor {
         }
         CampTerrain terrain = CampTerrain.of(world);
         CampWalker walker = CampWalker.of(world,
-                com.stonebreak.mobs.entities.ai.nav.NavProfiles.forEntity(members.get(0)));
+                com.stonebreak.mobs.entities.ai.nav.NavProfiles.forEntity(members.getFirst()));
         Vector3i start = CampBuilder.standingBeside(terrain, new Vector3i(fire.x(), fire.y(), fire.z()));
         com.openmason.engine.nav.NavWorld.Reach reach = walker.reach(start, HOME_GROUND_RADIUS, HOME_GROUND_CELLS);
         java.util.List<Vector3i> cells = new ArrayList<>();

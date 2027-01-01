@@ -69,7 +69,7 @@ class ItemIconProviderTest {
     void hostSlotRecordsResolveByObjectIdOrNumericItem() throws Exception {
         // contracts.SlotRecords shape: {slot, item, objectId, name, count, state, maxStack}
         UiValue.Obj withId = new UiValue.Obj(Map.of("slot", UiValue.of("main:4"),
-            "item", UiValue.of((double) BlockType.DIRT.getId()), "objectId", UiValue.of("stonebreak:dirt"),
+            "item", UiValue.of(BlockType.DIRT.getId()), "objectId", UiValue.of("stonebreak:dirt"),
             "name", UiValue.of("Dirt"), "count", UiValue.of(5.0), "state", UiValue.of(""), "maxStack", UiValue.of(64.0)));
         ItemRef a = ItemRef.of(element("ItemSlot", props("stack", withId)));
         assertNotNull(a);
@@ -77,7 +77,7 @@ class ItemIconProviderTest {
         assertEquals(5, a.count());
         assertNull(a.state(), "a blank state is no state");
 
-        UiValue.Obj blankId = new UiValue.Obj(Map.of("item", UiValue.of((double) BlockType.STONE.getId()),
+        UiValue.Obj blankId = new UiValue.Obj(Map.of("item", UiValue.of(BlockType.STONE.getId()),
             "objectId", UiValue.of(""), "count", UiValue.of(2.0)));
         assertSame(BlockType.STONE, ItemRef.of(element("ItemSlot", props("stack", blankId))).item());
 
@@ -134,7 +134,7 @@ class ItemIconProviderTest {
 
     @Test
     void declaredProvidersMatchTheImplementationsAndAreOffered() {
-        try (GameDrawProviders set = new GameDrawProviders((t, s) -> { }, () -> null)) {
+        try (GameDrawProviders set = new GameDrawProviders((_, _) -> { }, () -> null)) {
             assertEquals(GameDrawProviders.DECLARED.keySet(), set.providers().keySet());
         }
         UiHost host = new UiHost();

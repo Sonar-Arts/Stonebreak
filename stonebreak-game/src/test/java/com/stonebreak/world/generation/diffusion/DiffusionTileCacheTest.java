@@ -35,7 +35,7 @@ class DiffusionTileCacheTest {
     @Test
     void dedupesRequestsForTheSameTile() {
         AtomicInteger fetchCount = new AtomicInteger();
-        NativeTiles cache = cache((seed, x, z, lod, prio) -> {
+        NativeTiles cache = cache((_, x, z, _, _) -> {
             fetchCount.incrementAndGet();
             return CompletableFuture.completedFuture(stubTile(x, z));
         });
@@ -52,7 +52,7 @@ class DiffusionTileCacheTest {
     @Test
     void doesNotCacheFailures() {
         AtomicInteger fetchCount = new AtomicInteger();
-        NativeTiles cache = cache((seed, x, z, lod, prio) -> fetchCount.incrementAndGet() == 1
+        NativeTiles cache = cache((_, x, z, _, _) -> fetchCount.incrementAndGet() == 1
                 ? CompletableFuture.failedFuture(new TGMPipeException("boom"))
                 : CompletableFuture.completedFuture(stubTile(x, z)));
 
@@ -73,14 +73,14 @@ class DiffusionTileCacheTest {
         cache.get(-1, -1);
 
         assertEquals(1, asked.size());
-        assertArrayEquals(new long[] {42L, -1, -1, 8, 1}, asked.get(0));
+        assertArrayEquals(new long[] {42L, -1, -1, 8, 1}, asked.getFirst());
     }
 
     @Test
     void aSweepLargerThanTheCacheMissesEverywhereAndResizingStopsIt() {
         // The 2026-11-20 thrash: a ring sweep over more tiles than the LRU holds misses on every request.
         AtomicInteger fetches = new AtomicInteger();
-        NativeTiles cache = cache((seed, x, z, lod, prio) -> {
+        NativeTiles cache = cache((_, x, z, _, _) -> {
             fetches.incrementAndGet();
             return CompletableFuture.completedFuture(stubTile(x, z));
         });
@@ -105,7 +105,7 @@ class DiffusionTileCacheTest {
     @Test
     void thrashMissesGrowTheCacheToTheWorkingSetButNoFurtherThanItsLimit() {
         AtomicInteger fetches = new AtomicInteger();
-        NativeTiles cache = cache((seed, x, z, lod, prio) -> {
+        NativeTiles cache = cache((_, x, z, _, _) -> {
             fetches.incrementAndGet();
             return CompletableFuture.completedFuture(stubTile(x, z));
         });
@@ -133,7 +133,7 @@ class DiffusionTileCacheTest {
 
     @Test
     void aFixedSizeCacheNeverGrows() {
-        NativeTiles cache = cache((seed, x, z, lod, prio) -> CompletableFuture.completedFuture(stubTile(x, z)));
+        NativeTiles cache = cache((_, x, z, _, _) -> CompletableFuture.completedFuture(stubTile(x, z)));
         for (int pass = 0; pass < 5; pass++) {
             for (int t = 0; t < 12; t++) {
                 cache.get(t * TILE, 0);
@@ -145,7 +145,7 @@ class DiffusionTileCacheTest {
     @Test
     void shrinkingTheCacheEvictsTheLeastRecentTiles() {
         AtomicInteger fetches = new AtomicInteger();
-        NativeTiles cache = cache((seed, x, z, lod, prio) -> {
+        NativeTiles cache = cache((_, x, z, _, _) -> {
             fetches.incrementAndGet();
             return CompletableFuture.completedFuture(stubTile(x, z));
         });
@@ -165,7 +165,7 @@ class DiffusionTileCacheTest {
     @Test
     void closingWithdrawsRequestsStillInFlight() {
         CompletableFuture<MemorySegment> never = new CompletableFuture<>();
-        NativeTiles cache = cache((seed, x, z, lod, prio) -> never);
+        NativeTiles cache = cache((_, _, _, _, _) -> never);
         CompletableFuture<Long> waiting = cache.ask(0, 0);
 
         cache.stop();
@@ -178,7 +178,7 @@ class DiffusionTileCacheTest {
     @Test
     void deferredWorkAsksAtItsOwnPriorityButNeverSoonerThanTheCache() {
         List<Integer> asked = new CopyOnWriteArrayList<>();
-        NativeTiles.Fetcher fetcher = (seed, x, z, lod, prio) -> {
+        NativeTiles.Fetcher fetcher = (_, x, z, _, prio) -> {
             asked.add(prio);
             return CompletableFuture.completedFuture(stubTile(x, z));
         };
@@ -201,7 +201,7 @@ class DiffusionTileCacheTest {
     void urgentWorkExpeditesATileQueuedAtALowerPriority() {
         List<CompletableFuture<MemorySegment>> requests = new CopyOnWriteArrayList<>();
         List<Integer> priorities = new CopyOnWriteArrayList<>();
-        NativeTiles cache = cache((seed, x, z, lod, prio) -> {
+        NativeTiles cache = cache((_, _, _, _, prio) -> {
             CompletableFuture<MemorySegment> f = new CompletableFuture<>();
             requests.add(f);
             priorities.add(prio);

@@ -38,7 +38,7 @@ public interface TerrainTileSource {
     /** What the native side calls: one function for the process, over the tiles this thread has lent. */
     final class Lent {
         private static final ThreadLocal<Lent> NOW = new ThreadLocal<>();
-        private static final MemorySegment AT = TerrainModelAbi.sbg_tile_at_fn.pointer((user, x, z) -> NOW.get().at(x, z), Arena.global());
+        private static final MemorySegment AT = TerrainModelAbi.sbg_tile_at_fn.pointer((_, x, z) -> NOW.get().at(x, z), Arena.global());
 
         private final TerrainTileSource source;
         /** The last tile, which has to be there until the native side has taken it. */

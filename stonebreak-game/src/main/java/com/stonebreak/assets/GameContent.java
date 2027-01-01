@@ -64,10 +64,10 @@ public final class GameContent {
         this.source = source;
         MemorySegment host = sbg_host.allocate(arena);
         sbg_host.set_user(host, MemorySegment.NULL);
-        sbg_host.set_read(host, ContentAbi.sbg_read_fn.pointer((user, path, to) -> answer(to, () -> read(NativeApi.text(path))), arena));
+        sbg_host.set_read(host, ContentAbi.sbg_read_fn.pointer((_, path, to) -> answer(to, () -> read(NativeApi.text(path))), arena));
         sbg_host.set_list(host, ContentAbi.sbg_list_fn.pointer(
-            (user, folder, suffix, to) -> answer(to, () -> list(NativeApi.text(folder), NativeApi.text(suffix))), arena));
-        sbg_host.set_run(host, ContentAbi.sbg_run_fn.pointer((user, job) -> runJava(job), arena));
+            (_, folder, suffix, to) -> answer(to, () -> list(NativeApi.text(folder), NativeApi.text(suffix))), arena));
+        sbg_host.set_run(host, ContentAbi.sbg_run_fn.pointer((_, job) -> runJava(job), arena));
         content = ContentAbi.sbg_content_create(registry.handle(), host);
         if (content.equals(MemorySegment.NULL)) throw new IllegalStateException(GameLibrary.error());
         registry.share(new AssetRegistry.OtherHost() {
@@ -184,7 +184,7 @@ public final class GameContent {
 
     /** The same object for the same file. */
     private SBOParseResult view(MemorySegment sbo) {
-        return views.computeIfAbsent(sbo.address(), a -> {
+        return views.computeIfAbsent(sbo.address(), _ -> {
             ContentAbi.sbg_sbo_keep(sbo);
             return take(sbo);
         });

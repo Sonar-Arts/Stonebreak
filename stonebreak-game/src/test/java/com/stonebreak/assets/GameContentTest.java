@@ -26,7 +26,7 @@ import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -58,7 +58,7 @@ class GameContentTest {
     }
 
     private void start(int workers) {
-        AssetSource source = AssetSource.overlay(dir, AssetSource.resources(p -> null, n -> null));
+        AssetSource source = AssetSource.overlay(dir, AssetSource.resources(_ -> null, _ -> null));
         assets = new AssetRegistry(source, workers);
         labels = assets.type("label", load -> {
             SBOParseResult sbo = content.require(load, load.id());
@@ -84,7 +84,7 @@ class GameContentTest {
                 byte[] bytes = in.readAllBytes();
                 if (e.getName().equals("manifest.json")) {
                     String text = new String(bytes, StandardCharsets.UTF_8), edited = edit.apply(text);
-                    assertFalse(text.equals(edited), "nothing edited");
+                    assertNotEquals(text, edited, "nothing edited");
                     bytes = edited.getBytes(StandardCharsets.UTF_8);
                 }
                 zip.putNextEntry(new ZipEntry(e.getName()));
@@ -120,7 +120,7 @@ class GameContentTest {
                 content.loaded();
                 SBOParseResult before = stone();
                 List<String> heard = new ArrayList<>();
-                assets.onReload(labels, (id, old, now) -> heard.add(old + " -> " + now));
+                assets.onReload(labels, (_, old, now) -> heard.add(old + " -> " + now));
 
                 edit("SB_Stone.sbo", "SB_Stone.sbo", m -> m.replace("\"hardness\": 4.0", "\"hardness\": 9.5"));
                 assertTrue(assets.changed(STONE, AssetRegistry.Change.MODIFIED) > 0);

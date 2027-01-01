@@ -46,13 +46,13 @@ public final class CharacterCreationFixtures {
         List<FidelityCase> out = new ArrayList<>(FidelityCase.matrix("character-creation", List.of("background"),
             FidelityCase.STANDARD));
         for (String v : STATES) {
-            out.add(new FidelityCase("character-creation", v, FidelityCase.STANDARD.get(0)));
+            out.add(new FidelityCase("character-creation", v, FidelityCase.STANDARD.getFirst()));
         }
         out.add(new FidelityCase("character-creation", "classes", FidelityCase.STANDARD.get(1)));
         // at 1080p the whole Skills column fits its pane: scrolled, it is shown in the smaller window
         out.add(new FidelityCase("character-creation", "skills-scrolled", FidelityCase.STANDARD.get(1)));
         for (String h : HOVERS) {
-            out.add(new FidelityCase("character-creation", h, FidelityCase.STANDARD.get(0)));
+            out.add(new FidelityCase("character-creation", h, FidelityCase.STANDARD.getFirst()));
         }
         out.add(new FidelityCase("character-creation", "hover-next", FidelityCase.STANDARD.get(3)));
         return out;
@@ -115,7 +115,7 @@ public final class CharacterCreationFixtures {
             }
             case "feats", "feats-owned" -> {
                 talents(s, TalentSubTab.FEATS);
-                if ("feats-owned".equals(variant)) a.onAcquireFeat(FeatRegistry.ALL.get(0).id());
+                if ("feats-owned".equals(variant)) a.onAcquireFeat(FeatRegistry.ALL.getFirst().id());
             }
             case "looks" -> s.setActiveTab(CharacterCreationTab.LOOKS);
             default -> throw new IllegalArgumentException(variant);

@@ -11,7 +11,6 @@ import com.stonebreak.mobs.entities.BlockDrop;
 import com.stonebreak.mobs.entities.EntityManager;
 import com.stonebreak.mobs.entities.ItemDrop;
 import com.stonebreak.player.Player;
-import com.stonebreak.player.Camera;
 import com.stonebreak.world.World;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;

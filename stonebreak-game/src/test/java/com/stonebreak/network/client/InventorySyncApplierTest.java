@@ -26,6 +26,7 @@ import org.mockito.MockedStatic;
 import java.util.Arrays;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
@@ -99,10 +100,10 @@ class InventorySyncApplierTest {
 
             InventorySyncApplier.apply(player, String.join("|", parts));
             assertEquals(worn.getItem(), player.getInventory().getEquipment(EquipmentSlot.TRINKET_2).getItem());
-            assertEquals(true, player.getInventory().getEquipment(EquipmentSlot.TRINKET_1).isEmpty());
+            assertTrue(player.getInventory().getEquipment(EquipmentSlot.TRINKET_1).isEmpty());
 
             InventorySyncApplier.apply(player, payload(FULL, "0"));
-            assertEquals(true, player.getInventory().getEquipment(EquipmentSlot.TRINKET_2).isEmpty(), "taken off");
+            assertTrue(player.getInventory().getEquipment(EquipmentSlot.TRINKET_2).isEmpty(), "taken off");
         }
     }
 

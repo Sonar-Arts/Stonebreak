@@ -31,7 +31,7 @@ class AmbientFxTest {
             : block == BlockType.FURNACE ? data(def("ambient", "test:glow", 0, 0.5f, 0, java.util.Map.of(), false))
             : block == PULSING ? data(def("ambient", "test:pulse-glow"), def("ambient", "test:glow"))
             : new FxData(List.of());
-    private final ToIntFunction<BlockType> tints = b -> 0xFFFFFFFF;
+    private final ToIntFunction<BlockType> tints = _ -> 0xFFFFFFFF;
     private FxRuntime runtime;
     private AmbientFx ambient;
 

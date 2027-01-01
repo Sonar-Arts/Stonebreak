@@ -34,7 +34,7 @@ class WorldOwnershipTest {
         CountDownLatch inTick = new CountDownLatch(1), goOn = new CountDownLatch(1), closed = new CountDownLatch(1);
         AtomicReference<Throwable> failed = new AtomicReference<>();
         world.setBlockAt(0, 72, 0, BlockType.WATER);
-        world.serverSinks().setBlockSink((x, y, z, type) -> {
+        world.serverSinks().setBlockSink((_, _, _, _) -> {
             inTick.countDown();
             try {
                 goOn.await();
@@ -70,7 +70,7 @@ class WorldOwnershipTest {
         World world = world();
         world.setBlockAt(1, 70, 0, BlockType.CHEST);
         world.getChestRegistry().onBlockPlaced(world, 1, 70, 0);
-        world.setBlockMetaListener((x, y, z) -> {
+        world.setBlockMetaListener((_, _, _) -> {
             throw new IllegalArgumentException("lid");
         });
         // Through the containers, which reach the world in C++.
@@ -85,11 +85,11 @@ class WorldOwnershipTest {
         World world = world();
         world.setBlockAt(0, 72, 0, BlockType.WATER);
         StringBuilder heard = new StringBuilder();
-        world.serverSinks().setWaterSink((x, y, z, value) -> {
+        world.serverSinks().setWaterSink((_, _, _, _) -> {
             world.setBlockAt(3, 75, 3, heard.length() % 2 == 0 ? BlockType.DIRT : BlockType.STONE); // comes back whole
             heard.append('w');
         });
-        world.serverSinks().setBlockSink((x, y, z, type) -> {
+        world.serverSinks().setBlockSink((_, _, _, _) -> {
             throw new IllegalStateException("first");
         });
         assertEquals("first", assertThrows(IllegalStateException.class, () -> world.advance(WorldAbi.SBG_SYSTEM_WATER, 20)).getMessage());

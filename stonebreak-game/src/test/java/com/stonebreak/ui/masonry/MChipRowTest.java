@@ -33,7 +33,7 @@ class MChipRowTest {
         RasterUiFixture fx = new RasterUiFixture(W, H);
         List<float[]> rects = row(MChipRow.Align.RIGHT).chipRects(fx.ui);
         assertEquals(4, rects.size());
-        assertEquals(340f, rects.get(0)[0] + rects.get(0)[2], 0.001f, "the first chip touches the right edge");
+        assertEquals(340f, rects.getFirst()[0] + rects.getFirst()[2], 0.001f, "the first chip touches the right edge");
         for (int i = 1; i < rects.size(); i++) {
             float[] prev = rects.get(i - 1), cur = rects.get(i);
             assertEquals(prev[0] - 5f, cur[0] + cur[2], 0.001f, "5px gap, growing leftwards");
@@ -118,13 +118,13 @@ class MChipRowTest {
         RasterUiFixture fx = new RasterUiFixture(W, H);
         List<float[]> one = new MChipRow().chips(chips("Chilled", "Haste")).scale(1f).bounds(0, 0, 360, 60).chipRects(fx.ui);
         List<float[]> two = new MChipRow().chips(chips("Chilled", "Haste")).scale(2f).bounds(0, 0, 360, 60).chipRects(fx.ui);
-        assertEquals(20f, one.get(0)[3]);
-        assertEquals(40f, two.get(0)[3]);
+        assertEquals(20f, one.getFirst()[3]);
+        assertEquals(40f, two.getFirst()[3]);
         assertTrue(two.get(0)[2] > one.get(0)[2] * 1.7f, "chip text scaled with the row");
         assertEquals(5f, one.get(0)[0] - (one.get(1)[0] + one.get(1)[2]), 0.001f);
         assertEquals(10f, two.get(0)[0] - (two.get(1)[0] + two.get(1)[2]), 0.001f);
         // A row shorter than the design chip height shrinks the chips to fit it.
-        assertEquals(12f, new MChipRow().chips(chips("A")).scale(1f).bounds(0, 0, 100, 12).chipRects(fx.ui).get(0)[3]);
+        assertEquals(12f, new MChipRow().chips(chips("A")).scale(1f).bounds(0, 0, 100, 12).chipRects(fx.ui).getFirst()[3]);
     }
 
     @Test

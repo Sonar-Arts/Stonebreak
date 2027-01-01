@@ -103,7 +103,7 @@ final class Recording {
             Vector3d at = e.getPosition();
             Vector3f v = e.getVelocity();
             String mind = e instanceof LivingEntity l && l.getAI() != null ? l.getAI().getCurrentState().name() : "-";
-            line("entity " + numbers.computeIfAbsent(e, k -> numbers.size()) + " " + e.getType().name()
+            line("entity " + numbers.computeIfAbsent(e, _ -> numbers.size()) + " " + e.getType().name()
                 + " " + bits(at.x) + " " + bits(at.y) + " " + bits(at.z) + " " + bits(v.x) + " " + bits(v.y) + " " + bits(v.z)
                 + " " + bits(e.getYaw()) + " " + bits(e.getHealth()) + " " + bits(e.getAge())
                 + " " + (e.isOnGround() ? 1 : 0) + " " + mind);

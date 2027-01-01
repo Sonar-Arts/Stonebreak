@@ -1,6 +1,5 @@
 package com.stonebreak.world.voxel;
 
-import com.stonebreak.blocks.stairs.StairState;
 import com.stonebreak.blocks.stalagmite.Stalagmite;
 import com.stonebreak.blocks.stalagmite.StalagmiteState;
 import org.junit.jupiter.api.Test;
@@ -54,7 +53,7 @@ class BlockStateRegistryTest {
     }
 
     @Test
-    void saveAndLoadRoundTrip(@TempDir Path dir) throws Exception {
+    void saveAndLoadRoundTrip(@TempDir Path dir) {
         BlockStateRegistry r = new BlockStateRegistry();
         int id = r.idOf("stairs:facing=EAST");
         Path file = dir.resolve("states.txt");

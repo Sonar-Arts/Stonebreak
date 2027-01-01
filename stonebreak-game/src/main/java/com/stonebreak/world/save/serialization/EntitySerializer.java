@@ -15,7 +15,6 @@ import com.stonebreak.mobs.entities.EntityType;
 import com.stonebreak.mobs.entities.ItemDrop;
 import com.stonebreak.world.World;
 import com.stonebreak.world.save.model.EntityData;
-import org.joml.Vector3f;
 
 import java.util.Map;
 import java.util.logging.Level;

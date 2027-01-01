@@ -103,8 +103,8 @@ final class GarmentRenderer {
     /** The garment's palette in the body's pose this draw, or null when the two skeletons do not fit. */
     private JointPalette paletteFor(BodyMounts.Garment g, PosedPlayerBody body) {
         JointPalette posed = body.palette();
-        Optional<PaletteRemap> remap = remaps.computeIfAbsent(g.asset(), k -> new IdentityHashMap<>())
-                .computeIfAbsent(body.asset(), k -> remap(g.asset(), g.variant(), body.asset()));
+        Optional<PaletteRemap> remap = remaps.computeIfAbsent(g.asset(), _ -> new IdentityHashMap<>())
+                .computeIfAbsent(body.asset(), _ -> remap(g.asset(), g.variant(), body.asset()));
         return posed != null && remap.isPresent() && remap.get().apply(posed, garmentPalette) ? garmentPalette : null;
     }
 

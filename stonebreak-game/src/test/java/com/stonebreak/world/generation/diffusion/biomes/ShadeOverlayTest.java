@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** The chance-based Shade overlay of DaedalusTGM-Exp worlds ({@link ShadeOverlay}). */
 class ShadeOverlayTest {
 
-    private static final ShadeOverlay.SeaProbe NO_SEA = (x, z) -> false;
+    private static final ShadeOverlay.SeaProbe NO_SEA = (_, _) -> false;
 
     private static final short PLAINS_ID = 1, FOREST_SPARSE_ID = 108, FOREST_ID = 8, SWAMP_ID = 6, DESERT_ID = 5,
             MEADOW_ID = 29, JUNGLE_ID = 23, SAVANNA_ID = 17;
@@ -77,7 +77,7 @@ class ShadeOverlayTest {
         java.util.Map<Long, TerrainTile> cache = new java.util.HashMap<>();
         TerrainTileSource tiles = (x, z) -> {
             int tx = Math.floorDiv(x, n), tz = Math.floorDiv(z, n);
-            return cache.computeIfAbsent(((long) tx << 32) ^ (tz & 0xFFFFFFFFL), k -> {
+            return cache.computeIfAbsent(((long) tx << 32) ^ (tz & 0xFFFFFFFFL), _ -> {
                 short[] h = new short[n * n], b = new short[n * n], w = new short[n * n];
                 java.util.Arrays.fill(h, (short) 90);
                 java.util.Arrays.fill(w, TerrainTile.NO_WATER);
@@ -121,7 +121,7 @@ class ShadeOverlayTest {
         ShadeOverlay.SeaProbe isle = (px, pz) -> (px - x) * (px - x) + (pz - z) * (pz - z) > 60 * 60;
         assertEquals(BiomeType.PLAINS, overlay.apply(BiomeType.PLAINS, PLAINS_ID, x, z, isle), "a small isle");
         // a continent: the sea starts 300 blocks east of (x, z)
-        ShadeOverlay.SeaProbe coast = (px, pz) -> px > x + 300;
+        ShadeOverlay.SeaProbe coast = (px, _) -> px > x + 300;
         assertEquals(BiomeType.SHADE, overlay.apply(BiomeType.PLAINS, PLAINS_ID, x, z, coast), "deep land");
         if (shade(overlay, x + 250, z)) {
             assertEquals(BiomeType.PLAINS, overlay.apply(BiomeType.PLAINS, PLAINS_ID, x + 250, z, coast), "the shore strip");
@@ -137,7 +137,7 @@ class ShadeOverlayTest {
 
     private static boolean clearOfSea(long x, long z, ShadeOverlay.SeaProbe sea) {
         try (Arena arena = Arena.ofConfined()) {
-            return TerrainModelAbi.sbg_clear_of_sea(x, z, TerrainModelAbi.sbg_sea_fn.pointer((user, px, pz) -> sea.isSea(px, pz) ? 1 : 0, arena),
+            return TerrainModelAbi.sbg_clear_of_sea(x, z, TerrainModelAbi.sbg_sea_fn.pointer((_, px, pz) -> sea.isSea(px, pz) ? 1 : 0, arena),
                 MemorySegment.NULL) != 0;
         }
     }

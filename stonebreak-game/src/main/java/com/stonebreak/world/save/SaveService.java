@@ -283,8 +283,7 @@ public class SaveService implements AutoCloseable {
         if (injected != null) {
             return injected;
         }
-        com.stonebreak.core.Game game = com.stonebreak.core.Game.getInstance();
-        return game != null ? game.getTimeOfDay() : null;
+        return com.stonebreak.core.Game.getInstance() != null ? com.stonebreak.core.Game.getTimeOfDay() : null;
     }
 
     /**
@@ -381,7 +380,7 @@ public class SaveService implements AutoCloseable {
 
         CompletableFuture<Boolean> blobs = flushBlobsAsync(snapshotInline);
 
-        return playerData.thenCombine(blobs, (pd, flushed) -> pd)
+        return playerData.thenCombine(blobs, (pd, _) -> pd)
             .thenCompose(pd -> submitSave(new SaveWork(updatedWorld, pd, true, "manual/full")))
             .whenComplete((ignored, throwable) -> {
                 if (throwable == null) {
@@ -514,15 +513,15 @@ public class SaveService implements AutoCloseable {
     private CompletableFuture<Void> namedGate(String username) {
         CompletableFuture<Void> pending = username == null ? null : pendingNamedSaves.get(username);
         return pending == null ? CompletableFuture.completedFuture(null)
-            : pending.exceptionally(t -> null);
+            : pending.exceptionally(_ -> null);
     }
 
     /** Runs {@code work} on the save pool after {@code username}'s previous write. */
     private CompletableFuture<Void> chainNamed(String username, Runnable work) {
-        CompletableFuture<Void> next = pendingNamedSaves.compute(username, (k, prev) ->
-            (prev == null ? CompletableFuture.<Void>completedFuture(null) : prev.exceptionally(t -> null))
+        CompletableFuture<Void> next = pendingNamedSaves.compute(username, (_, prev) ->
+            (prev == null ? CompletableFuture.<Void>completedFuture(null) : prev.exceptionally(_ -> null))
                 .thenRunAsync(work, savePool));
-        next.whenComplete((v, t) -> pendingNamedSaves.remove(username, next));
+        next.whenComplete((_, _) -> pendingNamedSaves.remove(username, next));
         return next;
     }
 
@@ -640,7 +639,7 @@ public class SaveService implements AutoCloseable {
     }
 
     private synchronized CompletableFuture<Void> chainCubeCommit(World w, String reason) {
-        CompletableFuture<Void> next = cubeCommitChain.exceptionally(t -> null)
+        CompletableFuture<Void> next = cubeCommitChain.exceptionally(_ -> null)
             .thenRunAsync(w::commitCubes, savePool)
             .whenComplete((ignored, throwable) -> {
                 if (throwable != null) {

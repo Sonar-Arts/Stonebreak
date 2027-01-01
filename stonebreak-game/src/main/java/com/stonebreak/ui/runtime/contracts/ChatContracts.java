@@ -116,7 +116,7 @@ public final class ChatContracts {
             }
             return null;
         });
-        action(ui, "emoji-toggle", null, (c, a) -> {
+        action(ui, "emoji-toggle", null, (c, _) -> {
             c.toggleEmojiPicker();
             return null;
         });
@@ -136,7 +136,7 @@ public final class ChatContracts {
             c.getEmojiSystem().toggleFavorite(e);
             return null;
         });
-        action(ui, "picker-close", null, (c, a) -> {
+        action(ui, "picker-close", null, (c, _) -> {
             c.closeEmojiPicker();
             return null;
         });
@@ -314,7 +314,7 @@ public final class ChatContracts {
 
     private void action(UiHost ui, String name, DataType.Obj params,
                         java.util.function.BiFunction<ChatSystem, UiValue.Obj, String> rule) {
-        ui.actions().register(ActionSpec.of(CHAT.id() + "." + name, CHAT, params, DataType.ANY), (args, ctx) -> {
+        ui.actions().register(ActionSpec.of(CHAT.id() + "." + name, CHAT, params, DataType.ANY), (args, _) -> {
             ChatSystem c = services.chatSystem();
             String problem = c == null || !c.isOpen() ? "the chat is not open"
                 : rule.apply(c, args instanceof UiValue.Obj o ? o : new UiValue.Obj(Map.of()));

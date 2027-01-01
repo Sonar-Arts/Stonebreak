@@ -35,10 +35,10 @@ class GoblinWatchViewTest {
         assertEquals(2, cards.size());
         assertEquals(DebugCard.Column.LEFT, cards.get(0).column());
         assertEquals(DebugCard.Column.RIGHT, cards.get(1).column());
-        DebugCard.Line food = cards.get(0).lines().get(0);
+        DebugCard.Line food = cards.get(0).lines().getFirst();
         assertEquals("food", food.label());
         assertEquals(DebugCard.Tone.BAD, food.tone());
-        assertTrue(cards.get(0).lines().get(1).section());
+        assertTrue(cards.getFirst().lines().get(1).section());
     }
 
     @Test

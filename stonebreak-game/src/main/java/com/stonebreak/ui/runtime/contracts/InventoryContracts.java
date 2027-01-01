@@ -29,7 +29,6 @@ public final class InventoryContracts {
     public static final HostContract CHARACTER = HostContract.of("stonebreak:player.character", 1);
     public static final HostContract SCREEN = HostContract.of("stonebreak:screen.inventory", 3);
 
-    /** The tab strip's tabs a click can switch to (the first, Inventory, is the screen itself). */
     /**
      * {@code stonebreak:player.progression} 1: what the merged Character tab spends and lists besides the
      * {@link CharacterRecord}: root {@code progression} {@code {present, pending, classLine, pools: [{line, text}],
@@ -39,7 +38,10 @@ public final class InventoryContracts {
      * {@code .confirm} (keeps the session's allocations; {@code pending} says there are any).
      */
     public static final HostContract PROGRESSION = HostContract.of("stonebreak:player.progression", 1);
-    /** The character sheet's only tab reached from the inventory (the Character tab is the inventory itself). */
+    /**
+     * The tab strip's tabs a click can switch to: the character sheet's only tab reached from the inventory (the
+     * Character tab is the inventory itself).
+     */
     public static final List<String> TABS = List.of("talents");
 
     private static final DataType.Obj EQUIPMENT_TYPE =
@@ -105,7 +107,7 @@ public final class InventoryContracts {
         character = ui.data().register("character", new DataCell(CharacterRecord.TYPE, CharacterRecord.NONE.value()),
             CHARACTER);
         ui.actions().register(ActionSpec.of(SCREEN.id() + ".tab", SCREEN, DataType.object("tab", DataType.string()),
-            DataType.ANY), (args, ctx) -> {
+            DataType.ANY), (args, _) -> {
                 String tab = args.get("tab") instanceof UiValue.Str s ? s.value() : "";
                 String problem = TABS.contains(tab) ? services.inventoryTab(tab)
                     : "tab must be one of " + TABS;
@@ -115,13 +117,13 @@ public final class InventoryContracts {
         equipment = ui.data().register("equipment", new DataCell(EQUIPMENT_TYPE, equipment(null)), SCREEN);
         progression = ui.data().register("progression", new DataCell(DataType.ANY, NO_PROGRESSION), PROGRESSION);
         ui.actions().register(ActionSpec.of(PROGRESSION.id() + ".ability", PROGRESSION,
-            DataType.object("index", DataType.number(), "delta", DataType.number()), DataType.ANY), (args, ctx) ->
+            DataType.object("index", DataType.number(), "delta", DataType.number()), DataType.ANY), (args, _) ->
                 done(services.pressAbility(number(args, "index"), number(args, "delta"))));
         ui.actions().register(ActionSpec.of(PROGRESSION.id() + ".refund", PROGRESSION,
-            DataType.object("index", DataType.number()), DataType.ANY), (args, ctx) ->
+            DataType.object("index", DataType.number()), DataType.ANY), (args, _) ->
                 done(services.refundAbility(number(args, "index"))));
         ui.actions().register(ActionSpec.of(PROGRESSION.id() + ".confirm", PROGRESSION, DataType.object(),
-            DataType.ANY), (args, ctx) -> done(services.confirmProgression()));
+            DataType.ANY), (_, _) -> done(services.confirmProgression()));
     }
 
     private CompletableFuture<UiValue> done(String problem) {

@@ -78,7 +78,7 @@ class ModelSetupParityTest {
         public String waited() {
             String said = null;
             try {
-                setup.awaitUsable(f -> { });
+                setup.awaitUsable(_ -> { });
             } catch (RuntimeException e) {
                 said = e.getMessage();
             }
@@ -107,7 +107,7 @@ class ModelSetupParityTest {
 
         @Override
         public String waited() {
-            return model.waitForSetup(f -> true);
+            return model.waitForSetup(_ -> true);
         }
     }
 
@@ -170,7 +170,7 @@ class ModelSetupParityTest {
     private static final String MODEL = "Models/DaedalusTGM-Exp/checkpoints/exp2-r3";
 
     private static final List<Story> STORIES = List.of(
-        Story.of("all is well, then nothing has changed", Stage::well, s -> { }),
+        Story.of("all is well, then nothing has changed", Stage::well, _ -> { }),
         Story.of("something changes each time", Stage::well, s -> s.file("lib/terrain.so", "terrain 2"), s -> s.file(MODEL + "/native/manifest.json", "{}"),
             s -> s.machine.program = c -> c.equals(FakeMachine.MEMORY) ? "A, 9000\nB, 24000\n" : "A, 8.9\nB, with comma, 9.0\nC\n",
             s -> s.set("stonebreak.tgmpipe.device", "cuda:0"), s -> s.set("stonebreak.tgmpipe.device", "metal"), s -> s.remove("Models/kernel_cache"),
@@ -187,8 +187,8 @@ class ModelSetupParityTest {
         Story.of("once more by force", Stage::well, s -> s.set("stonebreak.modelSetup.force", "true")),
         Story.of("no card", s -> {
             s.well();
-            s.machine.program = c -> null;
-        }, s -> { }, Stage::well),
+            s.machine.program = _ -> null;
+        }, _ -> { }, Stage::well),
         Story.of("no driver", s -> {
             s.well();
             s.machine.noProgram = "Cannot run program \"nvidia-smi\": error=2";
@@ -200,7 +200,7 @@ class ModelSetupParityTest {
         }),
         Story.of("too small a machine", s -> {
             s.well();
-            s.machine.program = c -> "Small, 4096\n";
+            s.machine.program = _ -> "Small, 4096\n";
             s.machine.ram = 8_000;
             s.machine.cpus = 4;
         }),
@@ -239,7 +239,7 @@ class ModelSetupParityTest {
         }, s -> {
             s.machine.status = 200;
             s.machine.file = new byte[200_000];
-        }, s -> System.setProperty("os.name", "Mac OS X")),
+        }, _ -> System.setProperty("os.name", "Mac OS X")),
         Story.of("half a compiler", s -> {
             s.well();
             s.set("stonebreak.terrain.nvrtc", " ");
@@ -262,13 +262,12 @@ class ModelSetupParityTest {
     }
 
     /** What the screen saw and what is on disk afterwards. */
-    private List<String> play(Path root, Story story, Function2<Stage, Side> make) throws IOException, InterruptedException {
+    private List<String> play(Path root, Story story, Function2<Stage, Side> make) throws IOException {
         List<String> seen = new ArrayList<>();
         Stage stage = new Stage(root);
         System.setProperty("user.dir", root.toString());
         int n = 0;
         for (Consumer<Stage> launch : story.launches) {
-            FakeMachine was = stage.machine;
             launch.accept(stage);
             // Each start of the game is a machine of its own; the last one's answers go on.
             FakeMachine m = stage.machine;
@@ -332,14 +331,14 @@ class ModelSetupParityTest {
         Map<String, Integer> outcomes = new TreeMap<>();
         for (Story story : STORIES) {
             Path root = Files.createDirectories(dir.resolve("game"));
-            List<String> was = play(root, story, (stage, m) -> {
+            List<String> was = play(root, story, (_, m) -> {
                 m.install();
                 return new Old();
             });
             clear();
             new Stage(root).remove("");
             Files.createDirectories(root);
-            List<String> is = play(root, story, (stage, m) -> new Now(new NativeModel(m)));
+            List<String> is = play(root, story, (_, m) -> new Now(new NativeModel(m)));
             clear();
             new Stage(root).remove("");
             FakeMachine.same(was, is, story.name);

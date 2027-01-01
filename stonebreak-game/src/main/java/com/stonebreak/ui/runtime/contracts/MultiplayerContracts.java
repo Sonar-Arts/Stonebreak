@@ -97,10 +97,10 @@ public final class MultiplayerContracts {
         join = ui.data().register("joinWorld", new DataCell(JOIN_TYPE, joinValue(null)), JOIN);
         for (String choice : List.of("host", "join", "back")) {
             action(ui, ActionSpec.of(MENU.id() + "." + choice, MENU, null, DataType.ANY),
-                args -> refusal(services.multiplayerChoice(choice)));
+                _ -> refusal(services.multiplayerChoice(choice)));
         }
-        action(ui, ActionSpec.of(HOST.id() + ".back", HOST, null, DataType.ANY), args -> refusal(services.multiplayerBack()));
-        action(ui, ActionSpec.of(JOIN.id() + ".back", JOIN, null, DataType.ANY), args -> refusal(services.multiplayerBack()));
+        action(ui, ActionSpec.of(HOST.id() + ".back", HOST, null, DataType.ANY), _ -> refusal(services.multiplayerBack()));
+        action(ui, ActionSpec.of(JOIN.id() + ".back", JOIN, null, DataType.ANY), _ -> refusal(services.multiplayerBack()));
         action(ui, ActionSpec.of(HOST.id() + ".select", HOST, DataType.object("index", DataType.integer()), DataType.ANY)
             .withReentrancy(ActionSpec.Reentrancy.PARALLEL), args -> refusal(services.hostSelect(integer(args, "index"))));
         action(ui, ActionSpec.of(HOST.id() + ".start", HOST, DataType.object("port", DataType.string()),
@@ -163,7 +163,7 @@ public final class MultiplayerContracts {
     }
 
     private void action(UiHost ui, ActionSpec spec, Rule rule) {
-        ui.actions().register(spec, (args, ctx) -> {
+        ui.actions().register(spec, (args, _) -> {
             try {
                 CompletableFuture<UiValue> f = rule.run(args);
                 poll(); // the document sees the result before the next frame

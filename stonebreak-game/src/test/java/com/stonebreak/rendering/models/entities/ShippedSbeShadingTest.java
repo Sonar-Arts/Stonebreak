@@ -17,6 +17,7 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -28,8 +29,8 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 class ShippedSbeShadingTest {
 
     private static final Path SBE = Path.of("src/main/resources/sbe");
-    /** Models that ship a shading section (smooth normals); every other one keeps its exact flat look. */
-    /** The rebuilt player and its outfit's garments (cut from the same smooth model, cosmetics v2). */
+    /** Models that ship a shading section (smooth normals); every other one keeps its exact flat look.
+     * They are the rebuilt player and its outfit's garments (cut from the same smooth model, cosmetics v2). */
     private static final java.util.Set<String> SMOOTH = java.util.Set.of("/sbe/Mobs/SB_Player.sbe",
             "/sbe/Clothing/Outfit/SB_Outfit_Belt.sbe", "/sbe/Clothing/Outfit/SB_Outfit_Boots.sbe",
             "/sbe/Clothing/Outfit/SB_Outfit_Bracers.sbe", "/sbe/Clothing/Outfit/SB_Outfit_Gloves.sbe",
@@ -60,7 +61,7 @@ class ShippedSbeShadingTest {
                     assertNotNull(g.normals(), where + ": the smooth model lost its normals");
                     assertEquals(g.vertexCount() * 2, g.normals().length, where + ": one normal per vertex");
                 } else {
-                    assertEquals(null, g.normals(), where + ": no shading section = every corner flat (no normals)");
+                    assertNull(g.normals(), where + ": no shading section = every corner flat (no normals)");
                 }
                 variants++;
             }

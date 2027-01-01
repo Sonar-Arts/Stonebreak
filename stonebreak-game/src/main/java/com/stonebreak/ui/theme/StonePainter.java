@@ -109,7 +109,7 @@ public final class StonePainter {
      * The head is a real triangle (not a right-aligned diamond), so the arrow
      * always points toward the output slot.
      *
-     * Used by inventory, workbench, and the recipe detail pane. Vertical
+     * <p>Used by inventory, workbench, and the recipe detail pane. Vertical
      * centring against the output slot is handled by
      * {@link #craftingArrowPlacement(float, float, float, float, float)}.
      */

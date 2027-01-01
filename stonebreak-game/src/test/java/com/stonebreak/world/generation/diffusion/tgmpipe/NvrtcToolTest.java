@@ -95,7 +95,7 @@ class NvrtcToolTest {
         String old = System.setProperty("user.dir", dir.toString());
         FakeMachine machine = new FakeMachine();
         try (NativeModel model = new NativeModel(machine)) {
-            String said = model.start(f -> true);
+            String said = model.start(_ -> true);
             assertTrue(said.contains("could not download the CUDA compiler") || said.contains("no NVRTC build"), said);
         } finally {
             System.setProperty("user.dir", old);

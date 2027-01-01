@@ -15,6 +15,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -53,7 +54,7 @@ class ChatDocumentInteractionTest {
             press(stage, stage.q("#tab-commands"));
             assertEquals(ChatSystem.ChatTab.COMMANDS, chat.getCurrentTab(), "a scaled tab hits where it is drawn");
             List<UiElement> buttons = stage.view.instance().qAll(".command-button");
-            UiElement first = buttons.get(0);
+            UiElement first = buttons.getFirst();
             String label = find(first, "command-name").text("text");
             press(stage, first);
             assertEquals(label + " ", chat.getCurrentInput(), "fills the command, does not run it");
@@ -137,7 +138,7 @@ class ChatDocumentInteractionTest {
         ChatSystem chat = ChatFixtures.chat("closed");
         try (DocumentStage stage = stage(chat, 1f)) {
             assertEquals("ignore", String.valueOf(Elements.keyword(stage.q("#root"), "picking-mode", "position")));
-            assertEquals(null, stage.view.instance().hitTest(100, 1000), "the world behind gets every click");
+            assertNull(stage.view.instance().hitTest(100, 1000), "the world behind gets every click");
         }
     }
 }

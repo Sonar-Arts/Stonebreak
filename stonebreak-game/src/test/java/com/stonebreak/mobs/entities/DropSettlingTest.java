@@ -1,7 +1,6 @@
 package com.stonebreak.mobs.entities;
 
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.blocks.stairs.StairShape;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.world.World;
 import org.joml.Vector3d;
@@ -12,7 +11,6 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;

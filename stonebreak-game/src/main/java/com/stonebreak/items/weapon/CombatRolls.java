@@ -37,12 +37,12 @@ public final class CombatRolls {
 
     /** A spell's hit: the dice {@link DamageDice#near nearest} to {@code average}, plus a flat {@code bonus}. */
     public static DamageRoll spell(RandomGenerator random, float average, int bonus) {
-        return roll(random, (s, chance, hit) -> ItemsAbi.sbg_roll_spell(average, bonus, chance, hit));
+        return roll(random, (_, chance, hit) -> ItemsAbi.sbg_roll_spell(average, bonus, chance, hit));
     }
 
     /** One of many repeating hits: rolled as a {@link #spell} is, never a crit. */
     public static DamageRoll tick(RandomGenerator random, float average, int bonus) {
-        return roll(random, (s, chance, hit) -> ItemsAbi.sbg_roll_tick(average, bonus, chance, hit));
+        return roll(random, (_, chance, hit) -> ItemsAbi.sbg_roll_tick(average, bonus, chance, hit));
     }
 
     /** A saving throw: whether 1d20 plus {@code modifier} reaches {@code dc}. */

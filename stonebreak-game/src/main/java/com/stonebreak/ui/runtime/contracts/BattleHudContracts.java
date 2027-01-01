@@ -69,7 +69,7 @@ public final class BattleHudContracts {
             new com.stonebreak.ui.focusBattle.BattleCanvasBackend(services::uiTypeface));
         state = ui.data().register("battleHud", new DataCell(DataType.ANY, model(null, 1920, 1080, null)), BATTLE);
         ui.actions().register(ActionSpec.of(BATTLE.id() + ".pointer", BATTLE, DataType.object("down", DataType.bool(),
-            "x", DataType.number(), "y", DataType.number(), "button", DataType.number()), DataType.ANY), (args, ctx) -> {
+            "x", DataType.number(), "y", DataType.number(), "button", DataType.number()), DataType.ANY), (args, _) -> {
             FocusBattleScreen screen = services.focusBattle();
             if (screen == null || !(args instanceof UiValue.Obj a)) {
                 return CompletableFuture.failedFuture(new IllegalStateException("no battle is showing"));

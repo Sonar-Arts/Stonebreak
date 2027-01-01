@@ -118,9 +118,9 @@ public final class TerrainMapperContracts {
     public TerrainMapperContracts(UiHost ui, Services services) {
         this.services = services;
         state = ui.data().register("terrainMapper", new DataCell(STATE, state(null)), MAPPER);
-        action(ui, "button", DataType.object("name", DataType.string()), (t, a, w, h) ->
+        action(ui, "button", DataType.object("name", DataType.string()), (t, a, _, _) ->
             t.mouse().pressButton(str(a, "name")) ? null : "no such control");
-        action(ui, "field", DataType.object("field", DataType.string()), (t, a, w, h) -> {
+        action(ui, "field", DataType.object("field", DataType.string()), (t, a, _, _) -> {
             switch (str(a, "field")) {
                 case "name" -> t.mouse().pressField(ActiveField.WORLD_NAME);
                 case "seed" -> t.mouse().pressField(ActiveField.SEED);
@@ -130,7 +130,7 @@ public final class TerrainMapperContracts {
             }
             return null;
         });
-        action(ui, "map-press", POINT, (t, a, w, h) -> {
+        action(ui, "map-press", POINT, (t, a, _, _) -> {
             t.mouse().pressMap((float) num(a, "x"), (float) num(a, "y"));
             return null;
         });
@@ -302,7 +302,7 @@ public final class TerrainMapperContracts {
     }
 
     private void action(UiHost ui, String name, DataType.Obj params, Rule rule) {
-        ui.actions().register(ActionSpec.of(MAPPER.id() + "." + name, MAPPER, params, DataType.ANY), (args, ctx) -> {
+        ui.actions().register(ActionSpec.of(MAPPER.id() + "." + name, MAPPER, params, DataType.ANY), (args, _) -> {
             TerrainMapperScreen t = services.terrainMapper();
             int[] size = services.screenSize();
             String problem = t == null ? "the terrain mapper is not showing"

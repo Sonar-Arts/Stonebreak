@@ -7,6 +7,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The online override (#296) reaches both what the UI reads as online ({@link UiOnlineState#isOnline})
@@ -26,14 +28,14 @@ class UiOnlineStateSessionTest {
 
         UiOnlineState.override(() -> true);
         assertEquals(UiValue.TRUE, online(MultiplayerSession.Mode.SINGLEPLAYER));
-        assertEquals(true, UiOnlineState.isOnline());
+        assertTrue(UiOnlineState.isOnline());
 
         UiOnlineState.override(() -> false);
         assertEquals(UiValue.FALSE, online(MultiplayerSession.Mode.HOST));
-        assertEquals(false, UiOnlineState.isOnline());
+        assertFalse(UiOnlineState.isOnline());
     }
 
     private static UiValue online(MultiplayerSession.Mode mode) {
-        return ((UiValue.Obj) GameUiHost.sessionValue(mode)).get("online");
+        return GameUiHost.sessionValue(mode).get("online");
     }
 }

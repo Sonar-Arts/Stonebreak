@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -221,7 +222,7 @@ class GooseForestFlightTest {
 
         assertTrue(LandingSite.find(world, new Vector3d(0.5, GROUND + 30, 0.5), site), "above the trunk");
         BlockType ground = world.getBlockAt((long) Math.floor(site.x), (long) site.y - 1, (long) Math.floor(site.z));
-        assertTrue(ground == BlockType.GRASS, "moved onto " + ground.name());
+        assertSame(BlockType.GRASS, ground, "moved onto " + ground.name());
         assertTrue(site.distance(0.5, site.y, 0.5) <= LandingSite.SEARCH_RADIUS * Math.sqrt(2.0));
 
         assertFalse(LandingSite.find(world, new Vector3d(20.5, GROUND + 30, 20.5), site), "open ground stays put");

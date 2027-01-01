@@ -75,13 +75,13 @@ interface ModelHost {
     static MemorySegment create(ModelHost host, Arena arena) {
         MemorySegment s = sbg_model_host.allocate(arena);
         sbg_model_host.set_user(s, MemorySegment.NULL);
-        sbg_model_host.set_property(s, TerrainModelAbi.sbg_model_property_fn.pointer((user, name, out) -> answer(out, 0, () -> {
+        sbg_model_host.set_property(s, TerrainModelAbi.sbg_model_property_fn.pointer((_, name, out) -> answer(out, 0, () -> {
             String value = host.property(NativeApi.text(name));
             if (value == null) return 0;
             say(out, value);
             return 1;
         }), arena));
-        sbg_model_host.set_run(s, TerrainModelAbi.sbg_model_run_fn.pointer((user, command, words, seconds, exit, out) ->
+        sbg_model_host.set_run(s, TerrainModelAbi.sbg_model_run_fn.pointer((_, command, words, seconds, exit, out) ->
             answer(out, GameAbi.SBG_ERROR, () -> {
                 List<String> line = new ArrayList<>();
                 MemorySegment all = command.reinterpret(words * ValueLayout.ADDRESS.byteSize());
@@ -92,7 +92,7 @@ interface ModelHost {
                 say(out, ran.text());
                 return GameAbi.SBG_OK;
             }), arena));
-        sbg_model_host.set_download(s, TerrainModelAbi.sbg_model_download_fn.pointer((user, url, connect, seconds, to, why) ->
+        sbg_model_host.set_download(s, TerrainModelAbi.sbg_model_download_fn.pointer((_, url, connect, seconds, to, why) ->
             answer(why, GameAbi.SBG_ERROR, () -> {
                 try (Arena own = Arena.ofConfined()) {
                     MemorySegment part = own.allocate(1 << 16);
@@ -102,7 +102,7 @@ interface ModelHost {
                     });
                 }
             }), arena));
-        sbg_model_host.set_maker(s, TerrainModelAbi.sbg_model_maker_fn.pointer((user, out, why) -> answer(why, GameAbi.SBG_ERROR, () -> {
+        sbg_model_host.set_maker(s, TerrainModelAbi.sbg_model_maker_fn.pointer((_, out, why) -> answer(why, GameAbi.SBG_ERROR, () -> {
             host.maker(out.reinterpret(TerrainModelAbi.sbg_tile_maker.BYTES));
             return GameAbi.SBG_OK;
         }), arena));

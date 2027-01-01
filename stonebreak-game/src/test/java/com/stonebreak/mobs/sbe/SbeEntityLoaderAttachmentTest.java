@@ -113,7 +113,7 @@ class SbeEntityLoaderAttachmentTest {
                 """);
         assertEquals(2, geometry.attachmentPoints().size());
 
-        EntityAttachmentPoint face = geometry.attachmentPoints().get(0);
+        EntityAttachmentPoint face = geometry.attachmentPoints().getFirst();
         assertEquals("a1", face.id());
         assertEquals("face", face.name());
         assertEquals("p-head", face.parentPartId());

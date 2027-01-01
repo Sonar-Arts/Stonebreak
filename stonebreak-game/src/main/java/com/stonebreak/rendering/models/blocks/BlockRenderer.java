@@ -24,14 +24,11 @@ import static org.lwjgl.opengl.GL20.*;
 public class BlockRenderer {
     private int crackTextureId;
     private int blockOverlayVao;
-    /**
-     * Crack overlays for neighbour-driven shapes, by the stamp they wrap: {vao, vbo, vertexCount};
-     * built on first use. Stamps are baked once at startup, so identity is a stable key.
-     */
-    /** Crack overlays of neighbour-shaped cells, by the native shape they draw. */
+    /** The native shape a neighbour-shaped cell draws. */
     private record ShapeKey(int shape, int turns, int mask) {
     }
 
+    /** Crack overlays of neighbour-shaped cells, by the native shape they draw: {vao, vbo, vertexCount}; built on first use. */
     private final java.util.Map<ShapeKey, int[]> shapedOverlays = new java.util.HashMap<>();
 
     public BlockRenderer() {

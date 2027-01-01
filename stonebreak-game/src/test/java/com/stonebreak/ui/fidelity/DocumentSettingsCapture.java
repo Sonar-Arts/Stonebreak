@@ -4,8 +4,6 @@ import com.openmason.engine.ui.runtime.UiDocument;
 import com.stonebreak.ui.controls.Choice;
 import com.stonebreak.ui.controls.Control;
 import com.stonebreak.ui.controls.Slider;
-import com.stonebreak.ui.fidelity.FidelityCase;
-import com.stonebreak.ui.fidelity.MigrationGate;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
 import com.stonebreak.network.MultiplayerSession;

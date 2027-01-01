@@ -27,30 +27,30 @@ import java.util.function.BiConsumer;
 public final class StateNavigation {
 
     private static final Map<String, BiConsumer<Game, UiValue.Obj>> TARGETS = Map.of(
-        "resume", (g, a) -> {
+        "resume", (g, _) -> {
             PauseMenu pause = g.getPauseMenu();
             if (pause != null && pause.isVisible()) {
                 PauseMenuActions.resume(g);
             }
         },
-        "pause", (g, a) -> {
+        "pause", (g, _) -> {
             PauseMenu pause = g.getPauseMenu();
             if (g.getState() == GameState.PLAYING && (pause == null || !pause.isVisible())) {
                 g.togglePauseMenu();
             }
         },
-        "settings", (g, a) -> openSettings(g),
-        "statistics", (g, a) -> PauseMenuActions.openStatistics(g),
-        "glossary", (g, a) -> PauseMenuActions.openGlossary(g),
-        "main_menu", (g, a) -> {
+        "settings", (g, _) -> openSettings(g),
+        "statistics", (g, _) -> PauseMenuActions.openStatistics(g),
+        "glossary", (g, _) -> PauseMenuActions.openGlossary(g),
+        "main_menu", (g, _) -> {
             if (Game.isInGameWorld()) {
                 PauseMenuActions.quitToMenu(g);
             } else {
                 g.setState(GameState.MAIN_MENU);
             }
         },
-        "world_select", (g, a) -> g.setState(GameState.WORLD_SELECT),
-        "multiplayer", (g, a) -> g.setState(GameState.MULTIPLAYER_MENU));
+        "world_select", (g, _) -> g.setState(GameState.WORLD_SELECT),
+        "multiplayer", (g, _) -> g.setState(GameState.MULTIPLAYER_MENU));
 
     private StateNavigation() {
     }

@@ -85,7 +85,7 @@ public final class CraftingContracts {
         ui.data().register("recipes", recipes, CRAFTING);
         state = ui.data().register("crafting", new DataCell(STATE, lastState), CRAFTING);
         ui.actions().register(ActionSpec.of(CRAFTING.id() + ".craft", CRAFTING,
-            DataType.object("recipe", DataType.string(), "times", DataType.number()), DataType.ANY), (args, ctx) -> {
+            DataType.object("recipe", DataType.string(), "times", DataType.number()), DataType.ANY), (args, _) -> {
                 CraftingPanel panel = services.crafting();
                 String problem = panel == null ? "no inventory is showing"
                     : panel.craft(args.get("recipe") instanceof UiValue.Str s ? s.value() : "",

@@ -18,7 +18,7 @@ public final class Dice {
 
     static {
         sbg_random.set_user(RANDOM, MemorySegment.NULL);
-        sbg_random.set_next_int(RANDOM, GameAbi.sbg_next_int_fn.pointer((user, bound) -> {
+        sbg_random.set_next_int(RANDOM, GameAbi.sbg_next_int_fn.pointer((_, bound) -> {
             Dice now = NOW.get();
             try {
                 return now.random.nextInt(bound);
@@ -26,7 +26,7 @@ public final class Dice {
                 return now.failed(e);
             }
         }, Arena.global()));
-        sbg_random.set_next_float(RANDOM, GameAbi.sbg_next_float_fn.pointer(user -> {
+        sbg_random.set_next_float(RANDOM, GameAbi.sbg_next_float_fn.pointer(_ -> {
             Dice now = NOW.get();
             try {
                 return now.random.nextFloat();

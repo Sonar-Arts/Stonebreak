@@ -51,7 +51,7 @@ class TGMPipeLiveTest {
         List<Double> progress = new ArrayList<>();
         service.ensureRunning(progress::add);
         assertEquals(List.of(0.0, 1.0), progress);
-        service.ensureRunning(fraction -> { throw new AssertionError("already running: no restart"); });
+        service.ensureRunning(_ -> { throw new AssertionError("already running: no restart"); });
     }
 
     @AfterAll
@@ -143,7 +143,7 @@ class TGMPipeLiveTest {
 
     @Test
     @Order(4)
-    void aStoppedPipelineFailsFast() throws Exception {
+    void aStoppedPipelineFailsFast() {
         service.shutdown();
         var cache = tiles(freshSeed(), OVERVIEW_LOD, TerrainScalePreset.ONE_TO_FOUR);
         assertThrows(TGMPipeException.class, () -> cache.getTile(0, 0));

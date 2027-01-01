@@ -41,7 +41,7 @@ public final class NativeTiles implements AutoCloseable {
     private final Map<Long, CompletableFuture<MemorySegment>> open = new ConcurrentHashMap<>();
 
     public NativeTiles(Fetcher fetcher, long seed, int lod, int priority, int size, int keep) {
-        MemorySegment fetch = TerrainModelAbi.sbg_tile_fetch_fn.pointer((user, request, s, x, z, l, p) -> {
+        MemorySegment fetch = TerrainModelAbi.sbg_tile_fetch_fn.pointer((_, request, s, x, z, l, p) -> {
             try {
                 CompletableFuture<MemorySegment> tile = fetcher.fetch(s, x, z, l, p);
                 open.put(request, tile);
@@ -58,7 +58,7 @@ public final class NativeTiles implements AutoCloseable {
                 t.printStackTrace();
             }
         }, arena);
-        MemorySegment unwanted = TerrainModelAbi.sbg_tile_unwanted_fn.pointer((user, request) -> {
+        MemorySegment unwanted = TerrainModelAbi.sbg_tile_unwanted_fn.pointer((_, request) -> {
             CompletableFuture<MemorySegment> tile = open.get(request);
             if (tile != null) tile.completeExceptionally(new TileRequestCancelledException("unwanted"));
         }, arena);
@@ -83,7 +83,7 @@ public final class NativeTiles implements AutoCloseable {
 
     public CompletableFuture<Long> ask(int x, int z) {
         CompletableFuture<Long> f = new CompletableFuture<>();
-        MemorySegment done = TerrainModelAbi.sbg_tile_done_fn.pointer((user, result, tile, why) -> {
+        MemorySegment done = TerrainModelAbi.sbg_tile_done_fn.pointer((_, result, tile, why) -> {
             if (result == GameAbi.SBG_OK) {
                 TerrainModelAbi.sbg_tile_release(tile);
                 f.complete(tile.address());

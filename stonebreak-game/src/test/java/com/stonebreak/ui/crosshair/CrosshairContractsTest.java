@@ -40,7 +40,7 @@ class CrosshairContractsTest {
 
         try (HostProbe probe = HostProbe.on(host, "stonebreak:ui/test")) {
             int[] published = {0};
-            assertTrue(probe.watch("crosshair", (state, changes) -> published[0]++));
+            assertTrue(probe.watch("crosshair", (_, _) -> published[0]++));
             contracts.poll();
             assertEquals(0, published[0], "unchanged: nothing republished");
             applied.setOutline(false);

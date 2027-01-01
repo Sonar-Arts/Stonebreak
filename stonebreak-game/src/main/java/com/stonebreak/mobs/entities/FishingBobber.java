@@ -1,10 +1,8 @@
 package com.stonebreak.mobs.entities;
 
 import com.stonebreak.world.World;
-import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.joml.Vector3f;
-
 
 /**
  * Bobber entity spawned when the player casts a fishing rod.

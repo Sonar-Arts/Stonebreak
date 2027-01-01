@@ -29,7 +29,7 @@ class FxRuntimeAllocationTest {
     @Test
     void aWarmFrameAllocatesNothing() {
         FxRuntime runtime = FxFixtures.runtime();
-        runtime.setCollider((x, y, z) -> y < 64);
+        runtime.setCollider((_, y, _) -> y < 64);
         AmbientFx ambient = new AmbientFx();
         MovingSources sources = new MovingSources();
         FxData debris = data(def("break", "stonebreak:block_debris", 0, 0, 0,
@@ -37,7 +37,7 @@ class FxRuntimeAllocationTest {
         // Torches run a pulse-aware FX, so the per-frame pulse feed is inside the measured frame.
         FxData torch = data(def("ambient", "stonebreak:torch_flame"), def("ambient", "test:pulse-glow"));
         Function<BlockType, FxData> bindings = b -> b == BlockType.TORCH_PLACED ? torch : debris;
-        ToIntFunction<BlockType> tints = b -> 0x7A6A5AFF;
+        ToIntFunction<BlockType> tints = _ -> 0x7A6A5AFF;
 
         long m0 = allocated();
         long meterCost = allocated() - m0; // reading the meter allocates on some JVMs

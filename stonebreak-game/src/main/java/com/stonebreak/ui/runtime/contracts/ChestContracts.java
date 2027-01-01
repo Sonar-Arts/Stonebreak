@@ -30,7 +30,7 @@ public final class ChestContracts {
         ContainerSlotInput screen = open.get();
         StackRow slots = screen == null ? null : screen.containerSlots();
         if (slots == null) {
-            grid.refresh(0, i -> null, -1);
+            grid.refresh(0, _ -> null, -1);
         } else {
             grid.refresh(slots.size(), slots::get, -1);
         }

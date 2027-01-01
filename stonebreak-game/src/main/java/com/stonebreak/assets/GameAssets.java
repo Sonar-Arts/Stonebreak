@@ -133,7 +133,7 @@ public final class GameAssets {
 
     @SuppressWarnings("unchecked")
     static <T> Asset<T> hold(AssetType<T> type, String id) {
-        return (Asset<T>) HELD.computeIfAbsent(type, t -> new ConcurrentHashMap<>())
+        return (Asset<T>) HELD.computeIfAbsent(type, _ -> new ConcurrentHashMap<>())
             .computeIfAbsent(id, i -> REGISTRY.acquire(type, i));
     }
 

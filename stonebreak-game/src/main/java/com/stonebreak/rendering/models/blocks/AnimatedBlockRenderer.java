@@ -243,7 +243,7 @@ public final class AnimatedBlockRenderer {
             anchorZ = com.stonebreak.blocks.anim.AnimatedBlockShapes.PLAIN_MODEL_ANCHOR;
         }
         Placed block = new Placed(pos, type, asset, torch, renderState, yaw,
-                playbacks.computeIfAbsent(pos, p -> new Playback()));
+                playbacks.computeIfAbsent(pos, _ -> new Playback()));
         block.anchor.set(pos.x() + anchorX, pos.y() + anchorY, pos.z() + anchorZ);
         return block;
     }
@@ -265,12 +265,12 @@ public final class AnimatedBlockRenderer {
             // Before the frustum test: a door opened behind the camera must have finished when it comes into view.
             followState(world, block, totalTime);
             if (!frustum.testSphere(
-                    com.openmason.engine.rendering.RenderOrigin.relativeX((long) pos.x()) + .5f,
-                    com.openmason.engine.rendering.RenderOrigin.relativeY((long) pos.y()) + 1f,
-                    com.openmason.engine.rendering.RenderOrigin.relativeZ((long) pos.z()) + .5f, MODEL_RADIUS)) continue;
+                    com.openmason.engine.rendering.RenderOrigin.relativeX(pos.x()) + .5f,
+                    com.openmason.engine.rendering.RenderOrigin.relativeY(pos.y()) + 1f,
+                    com.openmason.engine.rendering.RenderOrigin.relativeZ(pos.z()) + .5f, MODEL_RADIUS)) continue;
             SbeEntityRenderer.Instance instance = instanceOf(block, totalTime);
             instance.light(SbeEntityRenderer.sampleEntityLight(world, block.anchor));
-            instances.computeIfAbsent(block.asset, a -> new java.util.ArrayList<>()).add(instance);
+            instances.computeIfAbsent(block.asset, _ -> new java.util.ArrayList<>()).add(instance);
         }
         instances.forEach((asset, all) -> {
             if (all.isEmpty()) return;

@@ -16,6 +16,7 @@ import com.openmason.engine.ui.paint.Rect;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Keyboard / gamepad / mouse driven vertical list inside a HUD frame: command menus, dialogue
@@ -129,7 +130,7 @@ public class MMenuList extends MWidget {
     // ─────────────────────────────────────────────── Fluent config
 
     public MMenuList rows(List<Row> value) {
-        this.rows = value != null ? value.stream().filter(r -> r != null).toList() : List.of();
+        this.rows = value != null ? value.stream().filter(Objects::nonNull).toList() : List.of();
         return this;
     }
 

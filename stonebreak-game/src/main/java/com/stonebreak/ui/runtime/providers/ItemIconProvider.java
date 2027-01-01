@@ -9,7 +9,6 @@ import com.openmason.engine.ui.rendering.GlStateSnapshot;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
 import com.openmason.engine.ui.runtime.UiDrawProvider;
-import com.stonebreak.blocks.BlockType;
 import com.stonebreak.items.Item;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.rendering.UI.masonryUI.textures.MTextureRegistry;

@@ -174,7 +174,7 @@ public final class ContainerActionProcessor {
      * answers a numbered action from the chunk's state string, so the ack is never lost.
      */
     private void echoContainer(ServerPlayer sp, ContainerActionC2S a, ServerWorldContext ctx) {
-        String state = null;
+        String state;
         if (a.containerKind() == ContainerActionC2S.ContainerKind.FURNACE) {
             FurnaceState s = furnaceAt(sp, a, ctx);
             state = s == null ? null : s.toStateString();
@@ -470,7 +470,7 @@ public final class ContainerActionProcessor {
         ServerInventory inv = sp.inventory();
         return switch (region) {
             case ContainerActionC2S.Region.PLAYER_HOTBAR -> slotView(inv, slot, 0, ServerInventory.HOTBAR_SIZE,
-                i -> inv.slot(i), (i, s) -> inv.setSlot(i, s));
+                inv::slot, inv::setSlot);
             case ContainerActionC2S.Region.PLAYER_MAIN -> slotView(inv, slot, 0, ServerInventory.MAIN_SIZE,
                 i -> inv.slot(ServerInventory.HOTBAR_SIZE + i),
                 (i, s) -> inv.setSlot(ServerInventory.HOTBAR_SIZE + i, s));

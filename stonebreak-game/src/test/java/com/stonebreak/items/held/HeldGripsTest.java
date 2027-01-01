@@ -1,6 +1,5 @@
 package com.stonebreak.items.held;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.torch.TorchBlock;
 import com.stonebreak.gameplay.SboGameplay;
@@ -18,6 +17,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -37,14 +37,14 @@ class HeldGripsTest {
     @Test
     void everyHoldableObjectResolvesAGripOnAPlayerSocket() {
         List<Item> holdable = new ArrayList<>();
-        for (ItemType t : ItemType.values()) holdable.add(t);
-        for (BlockType b : BlockType.values()) holdable.add(b);
+        holdable.addAll(List.of(ItemType.values()));
+        holdable.addAll(List.of(BlockType.values()));
         int drawn = 0;
         for (Item item : holdable) {
             HeldKind kind = HeldKind.of(item);
             HeldGrip grip = HeldGrips.of(item);
             if (kind == HeldKind.NONE) {
-                assertEquals(null, grip, item + " is not drawable in a hand");
+                assertNull(grip, item + " is not drawable in a hand");
                 continue;
             }
             drawn++;
@@ -136,8 +136,7 @@ class HeldGripsTest {
     }
 
     @Test
-    void aMalformedDefaultsFileFailsLoudly() throws Exception {
-        ObjectMapper json = new ObjectMapper();
+    void aMalformedDefaultsFileFailsLoudly() {
         assertThrows(IllegalStateException.class, () -> HeldGrips.parseDefaults(
                 "{\"format\":\"other\",\"version\":2,\"kinds\":{}}"));
         assertThrows(IllegalStateException.class, () -> HeldGrips.parseDefaults(

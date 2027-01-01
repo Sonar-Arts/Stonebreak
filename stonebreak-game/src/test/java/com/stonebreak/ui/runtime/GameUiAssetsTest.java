@@ -52,14 +52,14 @@ class GameUiAssetsTest {
         UiValue.Obj root = DocumentParts.node("root", "Box", Map.of(),
             Map.of("background-image", UiValue.of(PACKAGED_TEX)), List.of());
         UiValue.Obj manifest = DocumentParts.object("documentId", UiValue.of("stonebreak:ui-test/menu"),
-            "hostApis", new UiValue.Arr(List.<UiValue>of(DocumentParts.object(
+            "hostApis", new UiValue.Arr(List.of(DocumentParts.object(
                 "id", UiValue.of("stonebreak:screen.pause"), "version", UiValue.of(1)))));
         UiValue.Obj document = DocumentParts.object("root", root);
         UiValue.Obj dependency = DocumentParts.object("id", UiValue.of(PACKAGED_TEX),
             "kind", UiValue.of("texture"), "sha256", UiValue.of(hash), "size", UiValue.of(bytes.length),
             "mode", UiValue.of("shared"));
         Map<String, UiValue> parts = Map.of("dependencies",
-            DocumentParts.object("dependencies", new UiValue.Arr(List.<UiValue>of(dependency))));
+            DocumentParts.object("dependencies", new UiValue.Arr(List.of(dependency))));
         return DocumentParts.document(GameUiAssets.CONTENT, manifest, document, parts, true);
     }
 

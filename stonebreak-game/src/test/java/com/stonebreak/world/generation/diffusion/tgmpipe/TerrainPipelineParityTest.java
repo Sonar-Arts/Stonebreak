@@ -181,7 +181,7 @@ class TerrainPipelineParityTest {
                 @Override
                 public CompletableFuture<String> ask(int x, int z, int priority) {
                     CompletableFuture<String> f = new CompletableFuture<>();
-                    MemorySegment done = TerrainModelAbi.sbg_tile_done_fn.pointer((user, result, tile, why) -> {
+                    MemorySegment done = TerrainModelAbi.sbg_tile_done_fn.pointer((_, result, tile, why) -> {
                         if (result != 0) {
                             f.complete(com.openmason.engine.cenda.NativeApi.text(why));
                             return;
@@ -371,7 +371,7 @@ class TerrainPipelineParityTest {
 
     @Test
     void startingAndStopping() throws Exception {
-        both(FakeTerrain::new, (side, machine, out) -> {
+        both(FakeTerrain::new, (side, _, out) -> {
             List<Double> heard = new ArrayList<>();
             out.add(side.describe() + " " + side.status());
             out.add(side.tiles(1, 1, 0).ask(0, 0, 0).join());
@@ -417,7 +417,7 @@ class TerrainPipelineParityTest {
             out.add(side.start(heard) + " " + heard);
         });
         both(FakeTerrain::new, (side, machine, out) -> {
-            machine.program = c -> "Small, 2048\n";
+            machine.program = _ -> "Small, 2048\n";
             machine.install();
             out.add(side.start(new ArrayList<>()));
         });

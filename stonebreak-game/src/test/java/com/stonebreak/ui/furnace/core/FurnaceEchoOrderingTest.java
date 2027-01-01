@@ -40,7 +40,7 @@ class FurnaceEchoOrderingTest {
         input = new FurnaceInputManager(inventory, controller);
         controller.setInputManager(input);
         controller.actions().setCapture(sent::add);
-        controller.setFurnaceAt(p -> true);
+        controller.setFurnaceAt(_ -> true);
         furnace = new FurnaceState(POS);
         furnace.setOutput(new ItemStack(STONE, 10));
         controller.bind(furnace);
@@ -53,7 +53,7 @@ class FurnaceEchoOrderingTest {
         input.shiftClickSlot(FurnaceController.SLOT_OUTPUT);
         controller.update(0f);
         assertEquals(1, sent.size());
-        int seq = sent.get(0).seq();
+        int seq = sent.getFirst().seq();
         assertTrue(furnace.getOutput().isEmpty());
         assertEquals(10, stoneInInventory());
 
@@ -79,7 +79,7 @@ class FurnaceEchoOrderingTest {
     void aStaleEchoStillMovesTheServerOwnedTimers() {
         input.shiftClickSlot(FurnaceController.SLOT_OUTPUT);
         controller.update(0f);
-        int seq = sent.get(0).seq();
+        int seq = sent.getFirst().seq();
 
         furnace.applyStateString("furnace:state=Lit;out=B:" + STONE + ":10;burn=80;burnTotal=100;cook=30", seq - 1);
 

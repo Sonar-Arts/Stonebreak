@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -105,7 +106,7 @@ class GarmentRendererTest {
                     new Vector3f(1f), worn)).contains("covered_jacket"));
             BodyMounts open = new BodyMounts();
             AppearanceMounts.apply(PlayerAppearance.defaults().withItem("jacket", CosmeticCatalog.NONE), open);
-            assertTrue(!GarmentRenderer.hiddenGroups(PosedPlayerBody.of(animator, new Vector3d(), 0f,
+            assertFalse(GarmentRenderer.hiddenGroups(PosedPlayerBody.of(animator, new Vector3d(), 0f,
                     new Vector3f(1f), open)).contains("covered_jacket"), "jacket off: the whole shirt shows");
         }
     }

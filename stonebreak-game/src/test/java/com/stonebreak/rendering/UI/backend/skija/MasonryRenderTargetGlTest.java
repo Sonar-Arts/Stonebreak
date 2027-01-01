@@ -10,7 +10,6 @@ import com.openmason.engine.ui.masonry.textures.MTexture;
 import com.openmason.engine.ui.rendering.GlStateSnapshot;
 import com.openmason.engine.ui.rendering.GpuMasonryBackend;
 import com.openmason.engine.ui.rendering.MasonryBackend;
-import com.stonebreak.rendering.UI.backend.skija.OffscreenFramebuffer;
 import com.openmason.engine.ui.rendering.UiRenderTarget;
 import com.stonebreak.rendering.UI.masonryUI.textures.MTextureRegistry;
 import com.openmason.engine.ui.paint.Canvas;
@@ -112,7 +111,7 @@ class MasonryRenderTargetGlTest {
 
     @Test
     void previewRowsAreTopDownAndPremultiplied() {
-        int[] px = paintPreview(64, 64, (ui, c) -> {
+        int[] px = paintPreview(64, 64, (_, c) -> {
             c.clear(0x00000000);
             try (Paint p = new Paint()) {
                 p.setColor(0xFFFF0000);
@@ -132,7 +131,7 @@ class MasonryRenderTargetGlTest {
 
     @Test
     void clipsHold() {
-        int[] px = paintPreview(64, 64, (ui, c) -> {
+        int[] px = paintPreview(64, 64, (_, c) -> {
             c.clear(0x00000000);
             c.save();
             c.clipRect(Rect.makeXYWH(0, 0, 32, 32));
@@ -291,7 +290,7 @@ class MasonryRenderTargetGlTest {
     void aHostGlTextureDrawsThroughTheDocumentCanvasOnTheGpu() {
         int tex = stripedTexture(); // first uploaded rows red, last rows green
         try {
-            int[] px = paintPreview(64, 64, (ui, canvas) -> {
+            int[] px = paintPreview(64, 64, (_, canvas) -> {
                 canvas.clear(0xFF000000);
                 Rect all = Rect.makeWH(8, 8);
                 canvas.drawTexture(tex, 8, 8, false, all, Rect.makeXYWH(8, 8, 8, 8), SamplingMode.DEFAULT);

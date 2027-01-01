@@ -23,6 +23,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -79,7 +80,7 @@ class GameUiInputTest {
         assertFalse(in.onMouseMove(300, 250, false), "empty space is the world's");
         assertTrue(in.onKey(MKeys.KEY_TAB, MKeys.PRESS, 0, false), "the overlay focuses its button");
         assertEquals("panel", overlay.input().focus().focused().key());
-        assertEquals(null, menu.input().focus().focused());
+        assertNull(menu.input().focus().focused());
     }
 
     @Test

@@ -17,7 +17,6 @@ import com.stonebreak.world.generation.diffusion.DiffusionTileCache;
 import com.stonebreak.world.generation.diffusion.FarLandCalls;
 import com.stonebreak.world.generation.diffusion.tgmpipe.TGMPipe;
 import com.stonebreak.world.generation.features.VegetationGenerator;
-import com.stonebreak.world.operations.WorldConfiguration;
 import com.stonebreak.world.voxel.BlockStateRegistry;
 import org.slf4j.LoggerFactory;
 
@@ -66,7 +65,7 @@ public final class NativeTerrain implements TerrainGenerator, AutoCloseable {
         try (Arena a = Arena.ofConfined()) {
             MemorySegment world = describe(a, seed, type, scale, layout, curve, features, shape, states);
             if (columns != null) {
-                sbg_terrain_desc.set_columns(world, GenerationAbi.sbg_terrain_desc_columns.pointer((user, lod, out) -> open(columns, lod, out), mine));
+                sbg_terrain_desc.set_columns(world, GenerationAbi.sbg_terrain_desc_columns.pointer((_, lod, out) -> open(columns, lod, out), mine));
             } else if (type == TerrainGeneratorType.DIFFUSION) {
                 MemorySegment tiles = sbg_daedalus_world.allocate(mine);
                 sbg_daedalus_world.set_model(tiles, TGMPipe.getInstance().model());
@@ -250,7 +249,7 @@ public final class NativeTerrain implements TerrainGenerator, AutoCloseable {
     }
 
     private void relief(int x0, int z0, int count, int stride, int[] heights) {
-        sample(count * count, heights, null, null, null, (h, w, s, t) -> GenerationAbi.sbg_terrain_relief(terrain, x0, z0, count, stride, h));
+        sample(count * count, heights, null, null, null, (h, _, _, _) -> GenerationAbi.sbg_terrain_relief(terrain, x0, z0, count, stride, h));
     }
 
     /** From the same tiles as {@link #sampleReliefHeights}, and as patiently. */

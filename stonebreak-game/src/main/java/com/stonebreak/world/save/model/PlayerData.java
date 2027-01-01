@@ -347,7 +347,7 @@ public final class PlayerData {
 
         private static ItemStack[] noEquipment() {
             ItemStack[] none = new ItemStack[EquipmentSlot.COUNT];
-            Arrays.setAll(none, i -> new ItemStack(BlockType.AIR.getId(), 0));
+            Arrays.setAll(none, _ -> new ItemStack(BlockType.AIR.getId(), 0));
             return none;
         }
 

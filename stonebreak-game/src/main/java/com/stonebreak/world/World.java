@@ -19,7 +19,6 @@ import com.stonebreak.world.generation.ClimateLayout;
 import com.stonebreak.world.generation.HeightCurveVersion;
 import com.stonebreak.world.generation.NativeCubeGenerator.TerrainScalePreset;
 import com.stonebreak.world.generation.NativeTerrain;
-import com.stonebreak.world.generation.TerrainGenerator;
 import com.stonebreak.world.generation.TerrainGeneratorType;
 import com.stonebreak.world.operations.WorldConfiguration;
 import com.stonebreak.world.voxel.BlockIds;
@@ -203,7 +202,7 @@ public class World {
     private volatile boolean cleanedUp;
 
     // World spawn position
-    private Vector3f spawnPosition = new Vector3f(0, 100, 0);
+    private final Vector3f spawnPosition = new Vector3f(0, 100, 0);
 
     private volatile com.stonebreak.mobs.entities.EntitySpawner entitySpawner;
     private volatile com.stonebreak.mobs.entities.EntityManager entityManager;
@@ -404,7 +403,7 @@ public class World {
             default -> {
                 // No generator: never-generated space is empty, so its surface and top sit on the floor and
                 // every missing cube above it is KNOWN AIR (a detached world reads as an empty world).
-                v = CubeWorld.create(minY, maxY, air, (cx, cz, sky, top) -> {
+                v = CubeWorld.create(minY, maxY, air, (_, _, sky, top) -> {
                     java.util.Arrays.fill(sky, minY);
                     java.util.Arrays.fill(top, minY);
                     return true;

@@ -72,7 +72,7 @@ class ClassTreeModelTest {
         for (PlayerClassDefinition cls : ClassRegistry.ALL) {
             UiValue.Obj t = (UiValue.Obj) ClassTreeModel.build(withCp(1), cls, null, 1f, 383f, 330f);
             List<String> keys = list(t, "nodes").stream().map(n -> str((UiValue.Obj) n, "key")).toList();
-            assertEquals(ClassTreeModel.passiveKey(cls), keys.get(0), "the core passive leads");
+            assertEquals(ClassTreeModel.passiveKey(cls), keys.getFirst(), "the core passive leads");
             int core = cls.abilities().size();
             for (int i = 0; i < core; i++) {
                 assertEquals(ClassRegistry.coreKey(cls.id(), i), keys.get(1 + i), "then the core abilities");
@@ -150,7 +150,7 @@ class ClassTreeModelTest {
         CharacterStats cs = withCp(30);
         UiValue.Obj m = obj(sheet(cs, null), "mastery");
         assertEquals(0f, num(m, "fill"));
-        assertFalse(bool((UiValue.Obj) list(m, "notches").get(0), "lit"));
+        assertFalse(bool((UiValue.Obj) list(m, "notches").getFirst(), "lit"));
 
         addRanks(cs, ClassRegistry.pathKey("berserker", 1, 0), 5);
         m = obj(sheet(cs, null), "mastery");

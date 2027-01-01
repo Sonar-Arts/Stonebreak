@@ -6,6 +6,7 @@ import com.stonebreak.rpg.classes.ClassRegistry;
 import com.stonebreak.rpg.classes.PlayerClassDefinition;
 import com.stonebreak.rpg.classes.TalentNode;
 import com.stonebreak.rpg.classes.TalentPath;
+import com.stonebreak.rpg.feats.FeatDefinition;
 import com.stonebreak.rpg.feats.FeatRegistry;
 import com.stonebreak.rpg.proficiency.ProficiencyRank;
 import com.stonebreak.rpg.proficiency.WeaponProficiency;
@@ -306,7 +307,7 @@ public class CharacterStats {
         .map(id -> FeatRegistry.ALL.stream()
             .filter(f -> f.id().equals(id))
             .findFirst()
-            .map(f -> f.name())
+            .map(FeatDefinition::name)
             .orElse(id))
         .collect(Collectors.toList());
   }
@@ -557,7 +558,7 @@ public class CharacterStats {
 
   /** Primary class follows the investment order; with no ranks it keeps {@code fallback}. */
   private void syncPrimaryClass(String fallback) {
-    selectedClassId = classInvestmentOrder.isEmpty() ? fallback : classInvestmentOrder.get(0);
+    selectedClassId = classInvestmentOrder.isEmpty() ? fallback : classInvestmentOrder.getFirst();
   }
 
   /**

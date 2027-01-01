@@ -63,6 +63,6 @@ class StampVariantsSboFacingTest {
             }
         }
         assertEquals(Facing.EAST.quarterTurns(), com.stonebreak.blocks.BlockFacing.quarterTurnsOfKey(BlockType.CHEST,
-                BlockRenderState.facingKey(states.get(0), Facing.EAST)), "the shape binder reads the turns back");
+                BlockRenderState.facingKey(states.getFirst(), Facing.EAST)), "the shape binder reads the turns back");
     }
 }

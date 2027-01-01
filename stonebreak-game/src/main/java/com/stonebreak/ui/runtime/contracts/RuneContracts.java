@@ -22,7 +22,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.Function;
 
 /**
  * The Arcanist's Runes screen for its document ({@code stonebreak:runes} 1): root {@code runes} with
@@ -105,17 +104,17 @@ public final class RuneContracts {
             (c, a) -> c.showTab("rest".equals(str(a, "tab")) ? RuneScreenController.Tab.REST : RuneScreenController.Tab.POUCH));
         action(ui, "edit", slotArg, (c, a) -> c.beginEdit(integer(a, "slot")));
         action(ui, "draft-add", indexArg, (c, a) -> c.draftAdd(RuneType.byOrdinal(integer(a, "index"))));
-        action(ui, "draft-remove", null, (c, a) -> c.draftRemoveLast());
-        action(ui, "draft-clear", null, (c, a) -> c.draftClear());
-        action(ui, "draft-save", null, (c, a) -> c.saveDraft());
-        action(ui, "draft-cancel", null, (c, a) -> c.cancelEdit());
-        action(ui, "cantrip-list", null, (c, a) -> c.toggleCantripList());
+        action(ui, "draft-remove", null, (c, _) -> c.draftRemoveLast());
+        action(ui, "draft-clear", null, (c, _) -> c.draftClear());
+        action(ui, "draft-save", null, (c, _) -> c.saveDraft());
+        action(ui, "draft-cancel", null, (c, _) -> c.cancelEdit());
+        action(ui, "cantrip-list", null, (c, _) -> c.toggleCantripList());
         action(ui, "cantrip", indexArg, (c, a) -> c.chooseCantrip(RuneType.byOrdinal(integer(a, "index"))));
         action(ui, "step", DataType.object("column", DataType.string(), "index", DataType.integer(),
                 "delta", DataType.integer()),
             (c, a) -> c.step(column(str(a, "column")), RuneType.byOrdinal(integer(a, "index")), integer(a, "delta")));
-        action(ui, "rest", null, (c, a) -> c.rest());
-        ui.actions().register(ActionSpec.of(RUNES.id() + ".close", RUNES, null, DataType.ANY), (args, ctx) -> {
+        action(ui, "rest", null, (c, _) -> c.rest());
+        ui.actions().register(ActionSpec.of(RUNES.id() + ".close", RUNES, null, DataType.ANY), (_, _) -> {
             String problem = services.closeRuneScreen();
             return problem == null ? CompletableFuture.completedFuture(UiValue.NULL)
                 : CompletableFuture.failedFuture(new IllegalStateException(problem));
@@ -341,7 +340,7 @@ public final class RuneContracts {
     private void action(UiHost ui, String name, DataType.Obj params,
                         java.util.function.BiFunction<RuneScreenController, UiValue.Obj, String> rule) {
         ui.actions().register(ActionSpec.of(RUNES.id() + "." + name, RUNES, params, DataType.ANY)
-            .withReentrancy(ActionSpec.Reentrancy.PARALLEL), (args, ctx) -> {
+            .withReentrancy(ActionSpec.Reentrancy.PARALLEL), (args, _) -> {
             RuneScreenController c = services.runeScreen();
             if (c == null || !c.isVisible()) {
                 return CompletableFuture.failedFuture(new IllegalStateException("no runes screen is showing"));

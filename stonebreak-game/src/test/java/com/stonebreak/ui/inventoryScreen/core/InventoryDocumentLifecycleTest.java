@@ -3,9 +3,9 @@ package com.stonebreak.ui.inventoryScreen.core;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
-import static org.mockito.Mockito.mock;
 
 import com.openmason.engine.ui.paint.MasonPaint;
 import com.openmason.engine.ui.data.UiValue;
@@ -90,7 +90,7 @@ class InventoryDocumentLifecycleTest {
             var call = late.invoke("stonebreak:inventory.slot-press",
                 new UiValue.Obj(Map.of("slot", UiValue.of("main:0"))), site);
             host.drain();
-            assertTrue(call.error() != null, "refused: no container screen is open, got " + call.state());
+            assertNotNull(call.error(), "refused: no container screen is open, got " + call.state());
             assertEquals(before, ContainerParity.stack(player.inventory().getMainInventorySlot(0)), "nothing moved");
             assertFalse(in[0].getDragState().isDragging());
             late.close();

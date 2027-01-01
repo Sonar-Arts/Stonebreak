@@ -14,7 +14,6 @@ import com.stonebreak.network.packet.player.ConsumeHeldC2S;
 import com.stonebreak.network.packet.player.ContainerActionC2S;
 import com.stonebreak.network.packet.player.DropItemC2S;
 import com.stonebreak.network.packet.player.HotbarSelectC2S;
-import com.stonebreak.network.packet.player.InventorySyncS2C;
 import com.stonebreak.network.packet.player.PlayerHeldItemS2C;
 import com.stonebreak.network.packet.player.PlayerJoinS2C;
 import com.stonebreak.network.packet.player.PlayerStateC2S;
@@ -373,7 +372,6 @@ public final class ServerPlayerHandler {
         return sp.movement().allowMove(sp.x(), sp.y(), sp.z(), x, y, z, nowNs);
     }
 
-    /** A respawn must land at the world spawn (where the client's respawn puts it). */
     /** Puts the client back where the server holds it (rate-limited by the guard). */
     private static void correct(ServerPlayer sp, int refusedReport, long nowNs) {
         if (sp.movement().shouldCorrect(nowNs)) {

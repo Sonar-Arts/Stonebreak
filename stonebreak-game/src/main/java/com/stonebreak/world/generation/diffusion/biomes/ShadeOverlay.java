@@ -26,7 +26,7 @@ public final class ShadeOverlay {
 
     private static final class Asked {
         static final ThreadLocal<Asked> NOW = new ThreadLocal<>();
-        static final MemorySegment SEA = TerrainModelAbi.sbg_sea_fn.pointer((user, x, z) -> NOW.get().isSea(x, z), Arena.global());
+        static final MemorySegment SEA = TerrainModelAbi.sbg_sea_fn.pointer((_, x, z) -> NOW.get().isSea(x, z), Arena.global());
         private final SeaProbe probe;
         private RuntimeException failure;
 

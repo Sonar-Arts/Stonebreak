@@ -33,7 +33,7 @@ class ModelSetupLiveTest {
         String old = System.setProperty("user.dir", root.toString());
         try (NativeModel model = NativeModel.ofThisMachine()) {
             GameLibrary.check(TerrainModelAbi.sbg_setup_start(model.model));
-            String said = model.waitForSetup(f -> true);
+            String said = model.waitForSetup(_ -> true);
             assertNotNull(said);
             assertTrue(model.setup().contains("1 2 -1.0 NVRTC 12.9.86"), model.setup().toString());
             assertTrue(Files.isDirectory(root.resolve("Models/tools/nvrtc/12.9.86")), said);
@@ -66,6 +66,6 @@ class ModelSetupLiveTest {
                 + (s.message() != null ? ", " + s.message() : ""));
         assertEquals(ModelSetup.Outcome.READY, s.outcome(), s.message());
         assertTrue(Files.isRegularFile(Path.of(NativeModel.GAME.place(TerrainModelAbi.SBG_MODEL_KERNELS), ".stonebreak-setup")), "stamp written");
-        assertNull(NativeModel.GAME.waitForSetup(f -> true));
+        assertNull(NativeModel.GAME.waitForSetup(_ -> true));
     }
 }

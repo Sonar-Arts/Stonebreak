@@ -10,11 +10,11 @@ import com.stonebreak.world.generation.heightmap.DistilledShape;
  * moisture) and the terrain {@link DistilledShape} (continents, ranges, hill provinces, relief),
  * so the height map, the biome manager and the native contexts all read one instance.
  *
- * Channels are sampled through {@link NoiseChannel2D}, built by {@link TerrainNoise} on Cenda's
+ * <p>Channels are sampled through {@link NoiseChannel2D}, built by {@link TerrainNoise} on Cenda's
  * FastNoise2 (required: there is no Java noise fallback). Per-point and batched sampling agree
  * bit-for-bit at the same coordinate.
  *
- * Seed offset map (each channel must stay distinct):
+ * <p>Seed offset map (each channel must stay distinct):
  *   seed + 0 : moisture
  *   seed + 1 : temperature
  *   seed + 2, 3, 8, 21..28 : DistilledShape (continent, detail, range, warp, spur, along, hills,

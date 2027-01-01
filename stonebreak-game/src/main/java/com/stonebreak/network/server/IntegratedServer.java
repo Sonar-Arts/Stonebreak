@@ -5,7 +5,6 @@ import com.openmason.engine.net.NetAddress;
 import com.openmason.engine.net.NetworkServer;
 import com.openmason.engine.net.Packet;
 import com.openmason.engine.net.ServerConnection;
-import com.stonebreak.blocks.BlockType;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.mobs.entities.Entity;
 import com.stonebreak.mobs.entities.EntitySpawner;
@@ -27,7 +26,6 @@ import com.stonebreak.network.packet.player.ContainerActionC2S;
 import com.stonebreak.network.packet.player.DropItemC2S;
 import com.stonebreak.network.packet.player.GiveItemS2C;
 import com.stonebreak.network.packet.player.HotbarSelectC2S;
-import com.stonebreak.network.packet.player.InventorySyncS2C;
 import com.stonebreak.network.packet.player.PlayerDamageC2S;
 import com.stonebreak.network.packet.player.PlayerDataS2C;
 import com.stonebreak.network.packet.player.PlayerJoinS2C;
@@ -226,20 +224,20 @@ public final class IntegratedServer {
         // same tick as its block change, and an echo that overtook the block change would be
         // wiped by it on every other client (issue #362 removed the re-stream that hid this).
         if (level.world().getFurnaceRegistry() != null) {
-            level.world().getFurnaceRegistry().setStateChangeListener((pos, state) ->
+            level.world().getFurnaceRegistry().setStateChangeListener((pos, _) ->
                 blockHandler.queueStateEcho(pos.x(), pos.y(), pos.z()));
         }
         // Campfire contents and camp data → BlockStateS2C, same dedup-at-source rule.
-        level.world().getCampfireRegistry().setStateChangeListener((pos, state) ->
+        level.world().getCampfireRegistry().setStateChangeListener((pos, _) ->
             blockHandler.queueStateEcho(pos.x(), pos.y(), pos.z()));
-        level.world().getChestRegistry().setStateChangeListener((pos, state) ->
+        level.world().getChestRegistry().setStateChangeListener((pos, _) ->
             blockHandler.queueStateEcho(pos.x(), pos.y(), pos.z()));
         // Block meta (generic facing, animation states) → BlockStateS2C: a core channel, every change of
         // either on the authoritative world reaches every client through the queued state echo.
         level.world().setBlockMetaListener((x, y, z) ->
             blockHandler.queueStateEcho(Math.toIntExact(x), Math.toIntExact(y), Math.toIntExact(z)));
         // Meat-rack hooks → BlockStateS2C, so every client draws the food that hangs there.
-        level.world().getMeatRackRegistry().setStateChangeListener((pos, state) ->
+        level.world().getMeatRackRegistry().setStateChangeListener((pos, _) ->
             blockHandler.queueStateEcho(pos.x(), pos.y(), pos.z()));
 
         networkServer.start(localAddress, tcpAddress);
@@ -941,7 +939,7 @@ public final class IntegratedServer {
                 ctx.serverLevel() != null ? ctx.serverLevel().saveService() : null;
         java.util.concurrent.CompletableFuture
                 .supplyAsync(() -> loadSavedRecord(saves, hs.username()), PLAYER_LOAD_EXECUTOR)
-                .exceptionally(t -> new SavedRecord(null, null, UNLOADABLE_SAVE))
+                .exceptionally(_ -> new SavedRecord(null, null, UNLOADABLE_SAVE))
                 .thenAccept(saved -> executeOnTick(() -> completeHandshake(sp, stableId, saved)));
     }
 
@@ -1005,13 +1003,12 @@ public final class IntegratedServer {
             } else if (saved == null) {
                 // The live session this one was taking over left meanwhile: read the file now
                 // (its leave just saved it; the named-save gate orders the read behind that).
-                int id = stableId;
                 com.stonebreak.world.save.SaveService saves =
                         ctx.serverLevel() != null ? ctx.serverLevel().saveService() : null;
                 java.util.concurrent.CompletableFuture
                         .supplyAsync(() -> loadSavedRecord(saves, username), PLAYER_LOAD_EXECUTOR)
-                        .exceptionally(t -> new SavedRecord(null, null, UNLOADABLE_SAVE))
-                        .thenAccept(rec -> executeOnTick(() -> completeHandshake(sp, id, rec)));
+                        .exceptionally(_ -> new SavedRecord(null, null, UNLOADABLE_SAVE))
+                        .thenAccept(rec -> executeOnTick(() -> completeHandshake(sp, stableId, rec)));
                 return;
             }
             if (saved.refusal() != null) {
@@ -1393,7 +1390,7 @@ public final class IntegratedServer {
             String classVal = classM.group(1);
             if (!"null".equals(classVal)) {
                 String classId = classVal.substring(1, classVal.length() - 1); // strip quotes
-                if (!ClassRegistry.findById(classId).isPresent()) {
+                if (ClassRegistry.findById(classId).isEmpty()) {
                     return "unknown class: " + classId;
                 }
             }
@@ -1404,7 +1401,7 @@ public final class IntegratedServer {
         java.util.regex.Matcher bgM = java.util.regex.Pattern.compile(bgPattern).matcher(s);
         if (bgM.find()) {
             String bgId = bgM.group(1);
-            if (!BackgroundRegistry.findById(bgId).isPresent()) {
+            if (BackgroundRegistry.findById(bgId).isEmpty()) {
                 return "unknown background: " + bgId;
             }
         }

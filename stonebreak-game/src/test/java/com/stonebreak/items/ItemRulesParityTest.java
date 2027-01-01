@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 /** What every item is good for: libstonebreak against the Java before it (#479), to the last bit. */
 class ItemRulesParityTest {
@@ -169,7 +170,7 @@ class ItemRulesParityTest {
             assertEquals(FrozenItemLookup.parseName(name), ItemLookup.parseName(name));
             assertEquals(FrozenItemLookup.find(name), ItemLookup.find(name), name);
         }
-        assertEquals(null, ItemLookup.find(null));
-        assertEquals(null, ItemLookup.parseName(null));
+        assertNull(ItemLookup.find(null));
+        assertNull(ItemLookup.parseName(null));
     }
 }

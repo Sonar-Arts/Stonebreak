@@ -24,7 +24,7 @@ import org.mockito.ArgumentCaptor;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.atLeastOnce;
@@ -102,7 +102,7 @@ class ContainerActionServerTest {
                 ContainerActionC2S.Region.FURNACE_OUT, (byte) 2,
                 ContainerActionC2S.Action.PUT_ALL), ctx);
 
-        assertTrue(!accepted, "the output slot is TAKE-only");
+        assertFalse(accepted, "the output slot is TAKE-only");
         assertTrue(furnace.getOutput().isEmpty(), "nothing was written into the output");
         assertEquals(8, alice.inventory().carried().getCount(), "the carried stack survived the refusal");
         List<Packet> packets = sent(alice);
@@ -128,16 +128,16 @@ class ContainerActionServerTest {
         boolean merged = processor.apply(alice, action(alice,
                 ContainerActionC2S.Region.FURNACE_OUT, (byte) 2,
                 ContainerActionC2S.Action.MERGE), ctx);
-        assertTrue(!merged, "MERGE cannot write the output");
+        assertFalse(merged, "MERGE cannot write the output");
         assertEquals(1, furnace.getOutput().getCount(), "the output was untouched");
         boolean swapped = processor.apply(alice, action(alice,
                 ContainerActionC2S.Region.FURNACE_OUT, (byte) 2,
                 ContainerActionC2S.Action.SWAP), ctx);
-        assertTrue(!swapped, "SWAP cannot write the output");
+        assertFalse(swapped, "SWAP cannot write the output");
         boolean dropOne = processor.apply(alice, action(alice,
                 ContainerActionC2S.Region.FURNACE_OUT, (byte) 2,
                 ContainerActionC2S.Action.DROP_ONE), ctx);
-        assertTrue(!dropOne, "DROP_ONE cannot write the output");
+        assertFalse(dropOne, "DROP_ONE cannot write the output");
     }
 
     @Test
@@ -157,7 +157,7 @@ class ContainerActionServerTest {
         boolean bobTook = processor.apply(bob, action(bob,
                 ContainerActionC2S.Region.FURNACE_OUT, (byte) 2,
                 ContainerActionC2S.Action.TAKE_ALL), ctx);
-        assertTrue(!bobTook, "the last-write-wins duplication is gone");
+        assertFalse(bobTook, "the last-write-wins duplication is gone");
         assertEquals(0, bob.inventory().carried().getCount());
         assertTrue(sent(bob).stream().anyMatch(p -> p instanceof InventorySyncS2C));
     }
@@ -169,7 +169,7 @@ class ContainerActionServerTest {
         boolean moved = processor.apply(alice, action(alice,
                 ContainerActionC2S.Region.FURNACE_FUEL, (byte) 1,
                 ContainerActionC2S.Action.QUICK_MOVE), ctx);
-        assertTrue(!moved);
+        assertFalse(moved);
         assertEquals(before, alice.inventory().countOf(BlockType.STONE.getId()));
 
         // With stock in the slot it moves into the player's replica.
@@ -191,7 +191,7 @@ class ContainerActionServerTest {
         boolean put = processor.apply(alice, action(alice,
                 ContainerActionC2S.Region.FURNACE_FUEL, (byte) 1,
                 ContainerActionC2S.Action.PUT_ALL), ctx);
-        assertTrue(!put, "only fuels enter the fuel slot");
+        assertFalse(put, "only fuels enter the fuel slot");
         assertTrue(furnace.getFuel().isEmpty());
         assertEquals(4, alice.inventory().carried().getCount(), "the carried stack survived");
     }
@@ -219,7 +219,7 @@ class ContainerActionServerTest {
         boolean put = processor.apply(alice, action(alice,
                 ContainerActionC2S.Region.FURNACE_ING, (byte) 0,
                 ContainerActionC2S.Action.PUT_ALL), ctx);
-        assertTrue(!put, "only smeltables enter the ingredient slot");
+        assertFalse(put, "only smeltables enter the ingredient slot");
         assertTrue(furnace.getIngredient().isEmpty());
         assertEquals(4, alice.inventory().carried().getCount());
     }
@@ -287,7 +287,7 @@ class ContainerActionServerTest {
 
         when(world.getBlockAt(POS.x(), POS.y(), POS.z())).thenReturn(BlockType.AIR);
 
-        assertTrue(!processor.apply(bob, furnaceAction(ContainerActionC2S.Region.FURNACE_FUEL, 1,
+        assertFalse(processor.apply(bob, furnaceAction(ContainerActionC2S.Region.FURNACE_FUEL, 1,
                 ContainerActionC2S.Action.PUT_ALL, ++seq), ctx), "the fuel never reached a furnace");
         processor.apply(bob, furnaceAction(ContainerActionC2S.Region.PLAYER_HOTBAR, 0,
                 ContainerActionC2S.Action.DEPOSIT_CARRIED, ++seq), ctx);
@@ -372,9 +372,9 @@ class ContainerActionServerTest {
         for (ItemStack s : slots) dropped += s.isEmpty() ? 0 : s.getCount();
         when(world.getBlockAt(CHEST_POS.x(), CHEST_POS.y(), CHEST_POS.z())).thenReturn(BlockType.AIR);
 
-        assertTrue(!processor.apply(bob, chestAction(ContainerActionC2S.Region.CHEST_SLOTS, 2,
+        assertFalse(processor.apply(bob, chestAction(ContainerActionC2S.Region.CHEST_SLOTS, 2,
                 ContainerActionC2S.Action.DROP_ONE), ctx), "a broken chest takes nothing");
-        assertTrue(!processor.apply(bob, chestAction(ContainerActionC2S.Region.CHEST_SLOTS, 0,
+        assertFalse(processor.apply(bob, chestAction(ContainerActionC2S.Region.CHEST_SLOTS, 0,
                 ContainerActionC2S.Action.QUICK_MOVE), ctx), "and gives nothing");
         processor.apply(bob, chestAction(ContainerActionC2S.Region.PLAYER_HOTBAR, 0,
                 ContainerActionC2S.Action.DEPOSIT_CARRIED), ctx);
@@ -387,7 +387,7 @@ class ContainerActionServerTest {
     void anUnknownRegionIsRefused() {
         chestHolding(new ItemStack(BlockType.WOOD, 5));
         for (byte region : new byte[]{-1, 5, 8, 127}) {
-            assertTrue(!processor.apply(alice, chestAction(region, 0,
+            assertFalse(processor.apply(alice, chestAction(region, 0,
                     ContainerActionC2S.Action.TAKE_ALL), ctx), "region " + region);
         }
     }

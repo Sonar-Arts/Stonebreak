@@ -197,8 +197,8 @@ class SettingsParityTest {
                 FrozenSettings old = FrozenSettings.defaults();
                 Settings now = Settings.defaults();
                 List<String> oldPushed = new ArrayList<>(), pushed = new ArrayList<>();
-                assertEquals(FrozenSettingsContract.setLive(old, field, value, (f, s) -> oldPushed.add(f)),
-                    SettingsContract.setLive(now, field, value, (f, s) -> pushed.add(f)), field + " = " + value);
+                assertEquals(FrozenSettingsContract.setLive(old, field, value, (f, _) -> oldPushed.add(f)),
+                    SettingsContract.setLive(now, field, value, (f, _) -> pushed.add(f)), field + " = " + value);
                 assertEquals(oldPushed, pushed);
                 assertEquals(written(old), now.store().toJson(), field + " = " + value);
                 if (expected != null || value instanceof UiValue.Null) continue;

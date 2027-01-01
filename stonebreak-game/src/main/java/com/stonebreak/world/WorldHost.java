@@ -85,7 +85,7 @@ public final class WorldHost {
     private static MemorySegment functions() {
         Arena forever = Arena.global();
         MemorySegment host = sbg_world_host.allocate(forever);
-        sbg_world_host.set_nanos(host, WorldAbi.sbg_world_host_nanos.pointer(user -> nanos(), forever));
+        sbg_world_host.set_nanos(host, WorldAbi.sbg_world_host_nanos.pointer(_ -> nanos(), forever));
         sbg_world_host.set_cube(host, WorldAbi.sbg_world_host_cube.pointer((user, what, cx, cy, cz) ->
             of(user, w -> w.onCube(what, new CubePos(cx, cy, cz))), forever));
         sbg_world_host.set_mesh(host, WorldAbi.sbg_world_host_mesh.pointer((user, slot) -> of(user, w -> w.onMesh(slot)), forever));

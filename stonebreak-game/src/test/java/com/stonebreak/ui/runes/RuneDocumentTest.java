@@ -31,6 +31,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -61,7 +62,7 @@ class RuneDocumentTest {
         GameUiHost host = new GameUiHost(services(controller, inv), MultiplayerSession.Mode.SINGLEPLAYER);
 
         try (UiRaster raster = new UiRaster(W, H, 1f);
-             GameDrawProviders providers = new GameDrawProviders((t, s) -> { },
+             GameDrawProviders providers = new GameDrawProviders((_, _) -> { },
                  raster.backend()::getMinecraftTypeface)) {
             host.drain();
             UiDocumentView view = GameUiDocuments.openBound(document, raster.backend()::getMinecraftTypeface,
@@ -105,7 +106,7 @@ class RuneDocumentTest {
                 MultiplayerSession.Mode.SINGLEPLAYER);
 
         try (UiRaster raster = new UiRaster(W, H, 1f);
-             GameDrawProviders providers = new GameDrawProviders((t, s) -> { },
+             GameDrawProviders providers = new GameDrawProviders((_, _) -> { },
                  raster.backend()::getMinecraftTypeface)) {
             host.drain();
             UiDocumentView view = GameUiDocuments.openBound(document, raster.backend()::getMinecraftTypeface,
@@ -158,7 +159,7 @@ class RuneDocumentTest {
     private static void invoke(GameUiHost host, HostProbe scope, String site, String action, Map<String, UiValue> args) {
         var call = scope.invoke("stonebreak:runes." + action, new UiValue.Obj(args), site);
         host.drain();
-        assertTrue(call.error() == null, action + ": " + call.error());
+        assertNull(call.error(), action + ": " + call.error());
     }
 
     private static GameUiHost.Services services(RuneScreenController controller, Inventory inv) {

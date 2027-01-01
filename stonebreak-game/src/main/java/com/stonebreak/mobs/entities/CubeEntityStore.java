@@ -214,7 +214,7 @@ final class CubeEntityStore implements CubeEvents.InstallListener, CubeEvents.Sa
         for (Entity entity : manager.getAllEntitiesIncludingPending()) {
             CubePos owner = ownerCube(world, entity.getX(), entity.getY(), entity.getZ());
             if (owner != null) {
-                index.computeIfAbsent(owner, p -> new ArrayList<>()).add(entity);
+                index.computeIfAbsent(owner, _ -> new ArrayList<>()).add(entity);
             }
         }
         indexStale = false;

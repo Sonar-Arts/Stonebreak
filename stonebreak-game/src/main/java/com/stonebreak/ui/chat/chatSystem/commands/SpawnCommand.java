@@ -21,7 +21,7 @@ import java.util.List;
  * saved with the world. {@link #execute} is only the no-session fallback (battle-test arena).
  * Usage: /spawn <mob> [count]
  *
- * Examples:
+ * <p>Examples:
  * - /spawn cow
  * - /spawn sheep 3
  * - /spawn goose

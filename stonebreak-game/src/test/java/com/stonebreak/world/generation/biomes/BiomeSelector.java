@@ -8,7 +8,7 @@ import com.stonebreak.world.generation.noise.MultiNoiseSample;
  * Selects a biome from the distilled terrain shape (land, mountain, hilly, rough) and climate
  * (temperature, moisture). Biomes are matched to terrain shape — selection does NOT alter shape.
  *
- * Precedence, top-down:
+ * <p>Precedence, top-down:
  *   1. Submerged columns (surface under sea level) → ocean, or ice fields when frozen
  *   2. Coastal strip (within two blocks of the sea, in the continent-edge transition) → beach variants
  *   3. Mountain-range body → peak biomes, climate-skinned (smooth bodies read as plateaus)

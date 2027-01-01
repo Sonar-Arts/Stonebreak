@@ -28,7 +28,7 @@ class BlockNumericIdUniquenessTest {
         for (SBOParseResult result : GameContent.get().blocks()) {
             SboGameplay.GameProperties gp = SboGameplay.of(result).gameProperties();
             if (gp == null || gp.numericId() < 0) continue;
-            byId.computeIfAbsent(gp.numericId(), id -> new ArrayList<>()).add(result.getObjectId());
+            byId.computeIfAbsent(gp.numericId(), _ -> new ArrayList<>()).add(result.getObjectId());
         }
 
         String collisions = byId.entrySet().stream()

@@ -90,7 +90,7 @@ class PrecipitationFxContentTest {
     /** A CPU particle system over solid ground below y = {@value #GROUND}. */
     private static ParticleSystem groundedSystem() {
         ParticleSystem system = new ParticleSystem(1024, 7L);
-        system.setCollider((x, y, z) -> y < GROUND);
+        system.setCollider((_, y, _) -> y < GROUND);
         return system;
     }
 }

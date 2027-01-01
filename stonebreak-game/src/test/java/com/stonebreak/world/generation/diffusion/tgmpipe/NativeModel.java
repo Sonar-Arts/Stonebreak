@@ -135,7 +135,7 @@ public final class NativeModel implements AutoCloseable {
 
     private String waiting(DoublePredicate progress, Call call) {
         try (Arena a = Arena.ofConfined()) {
-            int result = call.run(TerrainModelAbi.sbg_model_progress_fn.pointer((user, fraction) -> progress.test(fraction) ? 1 : 0, a), model);
+            int result = call.run(TerrainModelAbi.sbg_model_progress_fn.pointer((_, fraction) -> progress.test(fraction) ? 1 : 0, a), model);
             if (result >= 0) return null;
             return NativeTiles.error(result, GameLibrary.error()).getMessage();
         }

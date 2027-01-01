@@ -1601,7 +1601,7 @@ public class Main {
             Game.logDetailedMemoryInfo("After renderer cleanup");
         }
 
-        World world = Game.getInstance().getWorld();
+        World world = Game.getWorld();
         if (world != null) {
             world.cleanup();
             Game.logDetailedMemoryInfo("After world cleanup");

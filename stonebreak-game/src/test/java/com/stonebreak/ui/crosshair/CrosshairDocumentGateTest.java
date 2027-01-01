@@ -12,7 +12,8 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
@@ -53,7 +54,7 @@ class CrosshairDocumentGateTest {
     @Test
     void theShippedCrosshairDocumentPassesTheMigrationGate() throws Exception {
         requireLua();
-        MigrationGate.Report r = new MigrationGate(GeometryRule.FLOAT_EXACT, c -> PixelTolerance.EXACT)
+        MigrationGate.Report r = new MigrationGate(GeometryRule.FLOAT_EXACT, _ -> PixelTolerance.EXACT)
             .run("crosshair", gateCases(), FrozenCaptures.forTests("crosshair").replay(),
                 DocumentCrosshairCapture.shipped());
         GateAssert.passed(r);
@@ -73,16 +74,16 @@ class CrosshairDocumentGateTest {
                 com.stonebreak.network.MultiplayerSession.Mode.SINGLEPLAYER)) {
             stage.paint();
             for (int i = 1; i <= 4; i++) {
-                assertEquals(true, stage.q("#arm" + i).isCollapsed(), "arm " + i);
-                assertEquals(true, stage.q("#rim" + i).isCollapsed(), "rim " + i);
+                assertTrue(stage.q("#arm" + i).isCollapsed(), "arm " + i);
+                assertTrue(stage.q("#rim" + i).isCollapsed(), "rim " + i);
             }
         }
         try (var stage = new com.stonebreak.ui.fidelity.DocumentStage(document, 1920, 1080, 1f,
                 DocumentCrosshairCapture.services(CrosshairFixtures.crosshair("t-wide")),
                 com.stonebreak.network.MultiplayerSession.Mode.SINGLEPLAYER)) {
             stage.paint();
-            assertEquals(false, stage.q("#arm1").isCollapsed(), "the bar");
-            assertEquals(true, stage.q("#arm2").isCollapsed(), "the stem (5 - 7 = -2 px)");
+            assertFalse(stage.q("#arm1").isCollapsed(), "the bar");
+            assertTrue(stage.q("#arm2").isCollapsed(), "the stem (5 - 7 = -2 px)");
         }
     }
 }

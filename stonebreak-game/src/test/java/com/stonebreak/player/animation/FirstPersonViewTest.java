@@ -178,11 +178,6 @@ class FirstPersonViewTest {
     }
 
     /**
-     * A held punch alternates fists (user 2026-11-28): repeated 0.25 s swings, each ended and restarted by the attack
-     * timer, keep one loop running (the animator's actionHold), so the second swing is the LEFT jab - with empty hands and with an item
-     * held alike (user: "the 2nd punch does not play when holding other items"); letting go returns to the ready fist.
-     */
-    /**
      * Tools and blocks (2026-11-29) have their own first-person clips: a tool stands upright in a gripping fist
      * (fp_tool_idle) and is swung with one arm (fp_tool_swing, a loop while the attack is held); a block is held palm
      * down (fp_block_idle), placed (fp_block_place) and swung (fp_block_swing). The right hand stays in view, the left
@@ -241,6 +236,11 @@ class FirstPersonViewTest {
         }
     }
 
+    /**
+     * A held punch alternates fists (user 2026-11-28): repeated 0.25 s swings, each ended and restarted by the attack
+     * timer, keep one loop running (the animator's actionHold), so the second swing is the LEFT jab - with empty hands and with an item
+     * held alike (user: "the 2nd punch does not play when holding other items"); letting go returns to the ready fist.
+     */
     @Test
     void repeatedSwingsAlternateFistsWithOrWithoutAnItem() {
         PlayerAnimationSet set = PlayerAnimationSet.player();

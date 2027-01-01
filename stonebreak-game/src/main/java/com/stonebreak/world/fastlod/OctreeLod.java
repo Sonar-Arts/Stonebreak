@@ -27,7 +27,6 @@ import java.lang.foreign.MemorySegment;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -116,8 +115,8 @@ public final class OctreeLod implements AutoCloseable {
         this.store = store;
         this.storeDir = storeDir;
         this.lod = lod;
-        this.installListener = (w, cube) -> note(cube.cx(), cube.cy(), cube.cz());
-        this.meshListener = (w, mesh) -> note(mesh.cx(), mesh.cy(), mesh.cz());
+        this.installListener = (_, cube) -> note(cube.cx(), cube.cy(), cube.cz());
+        this.meshListener = (_, mesh) -> note(mesh.cx(), mesh.cy(), mesh.cz());
         this.readinessListener = new CubeEvents.ColumnReadinessListener() {
             @Override
             public void onColumnReady(World w, long cx, long cz) {

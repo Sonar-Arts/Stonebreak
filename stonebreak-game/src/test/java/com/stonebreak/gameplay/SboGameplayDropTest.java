@@ -56,8 +56,8 @@ class SboGameplayDropTest {
         assertNotNull(data);
         assertEquals(List.of(new SboGameplay.DropEntry("test:ok", 1, 2, 1f)), data.drops());
         assertEquals(1, data.toolOverrides().size());
-        assertEquals("test:axe", data.toolOverrides().get(0).toolObjectId());
-        assertTrue(data.toolOverrides().get(0).drops().isEmpty());
+        assertEquals("test:axe", data.toolOverrides().getFirst().toolObjectId());
+        assertTrue(data.toolOverrides().getFirst().drops().isEmpty());
 
         assertNull(SboGameplayCodec.decode("{}").drops(), "absent section ⇒ null");
         assertNull(SboGameplayCodec.decode("{\"drops\": null}").drops());

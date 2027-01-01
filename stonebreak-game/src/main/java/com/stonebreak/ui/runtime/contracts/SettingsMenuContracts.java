@@ -103,7 +103,7 @@ public final class SettingsMenuContracts {
         this.services = services;
         cell = ui.data().register("settingsMenu", new DataCell(TYPE, value(null, false, false)), SCREEN);
         ACTIONS.forEach((name, params) -> ui.actions().register(ActionSpec.of(SCREEN.id() + "." + name, SCREEN,
-            params, DataType.ANY).withReentrancy(ActionSpec.Reentrancy.PARALLEL), (args, ctx) -> {
+            params, DataType.ANY).withReentrancy(ActionSpec.Reentrancy.PARALLEL), (args, _) -> {
                 try {
                     String problem = services.settingsAction(name, args);
                     publish(); // the document sees the result before the next frame

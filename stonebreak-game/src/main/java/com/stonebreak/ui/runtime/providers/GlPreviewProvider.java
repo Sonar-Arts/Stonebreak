@@ -74,7 +74,7 @@ public abstract class GlPreviewProvider implements UiDrawProvider, AutoCloseable
         if (w <= 0 || h <= 0) {
             return;
         }
-        Slot slot = slots.computeIfAbsent(element.key(), k -> new Slot());
+        Slot slot = slots.computeIfAbsent(element.key(), _ -> new Slot());
         slot.lastPrepared = now;
         GlStateSnapshot saved = GlStateSnapshot.capture();
         try {

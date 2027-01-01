@@ -10,7 +10,7 @@ import com.openmason.engine.ui.paint.Canvas;
  * MasonryUI widget for a single inventory slot background.
  * Renders a recessed stone slot with hover and hotbar-selection states.
  *
- * Item icon and count rendering are handled by the coordinator in separate
+ * <p>Item icon and count rendering are handled by the coordinator in separate
  * GL and Skija phases — keeping this widget pure Skija and free of GL coupling.
  */
 public class MItemSlot extends MWidget {

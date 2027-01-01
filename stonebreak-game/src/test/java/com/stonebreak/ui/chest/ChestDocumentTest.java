@@ -27,6 +27,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -53,14 +54,14 @@ class ChestDocumentTest {
         ChestController controller = new ChestController(null);
         ChestInputManager input = new ChestInputManager(inv, controller);
         controller.setInputManager(input);
-        controller.setChestAt(p -> true);
+        controller.setChestAt(_ -> true);
         ChestState chest = new ChestState(new BlockPos(0, 64, 0));
         chest.getSlots().set(0, new ItemStack(ItemType.COOKED_BEEF, 7));
         controller.bind(chest);
         GameUiHost host = new GameUiHost(services(input, inv), MultiplayerSession.Mode.SINGLEPLAYER);
 
         try (UiRaster raster = new UiRaster(W, H, 1f);
-             GameDrawProviders providers = new GameDrawProviders((t, s) -> { },
+             GameDrawProviders providers = new GameDrawProviders((_, _) -> { },
                  raster.backend()::getMinecraftTypeface)) {
             host.drain();
             UiDocumentView view = GameUiDocuments.openBound(document, raster.backend()::getMinecraftTypeface,
@@ -90,7 +91,7 @@ class ChestDocumentTest {
         var call = scope.invoke("stonebreak:inventory.slot-press",
             new UiValue.Obj(Map.of("slot", UiValue.of(slot))), site);
         host.drain();
-        assertTrue(call.error() == null, "press " + slot + ": " + call.error());
+        assertNull(call.error(), "press " + slot + ": " + call.error());
         scope.invoke("stonebreak:inventory.slot-release", new UiValue.Obj(Map.of()), site);
         host.drain();
     }

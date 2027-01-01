@@ -1,10 +1,5 @@
 package com.stonebreak.ui.fidelity;
 
-import com.stonebreak.ui.fidelity.FidelityCase;
-import com.stonebreak.ui.fidelity.FrozenCaptures;
-import com.stonebreak.ui.fidelity.GeometryRule;
-import com.stonebreak.ui.fidelity.MigrationGate;
-import com.stonebreak.ui.fidelity.PixelTolerance;
 import com.openmason.engine.ui.masonry.MKeys;
 import com.openmason.engine.ui.runtime.UiRect;
 import com.stonebreak.config.Settings;
@@ -40,22 +35,22 @@ class SettingsDocumentGateTest {
                 "general-open-hover-item2", "advanced-open", "general-confirm", "general-confirm-hover-keep",
                 "general-hover-category2", "general-hover-row0", "general-hover-apply", "general-hover-back",
                 "audio-hover-row2")) {
-            out.add(new FidelityCase("settings", v, FidelityCase.STANDARD.get(0)));
+            out.add(new FidelityCase("settings", v, FidelityCase.STANDARD.getFirst()));
         }
         return out;
     }
 
     @Test
-    void theSettingsScreenPassesTheMigrationGate() throws Exception {
+    void theSettingsScreenPassesTheMigrationGate() {
         DeathDocumentGateTest.requireLua();
-        MigrationGate.Report r = new MigrationGate(GeometryRule.FLOAT_EXACT, c -> PixelTolerance.EXACT)
+        MigrationGate.Report r = new MigrationGate(GeometryRule.FLOAT_EXACT, _ -> PixelTolerance.EXACT)
             .run("settings", cases(), FrozenCaptures.forTests("settings").replay(),
                 new DocumentSettingsCapture());
         GateAssert.passed(r);
     }
 
     private static FidelityCase at(String variant) {
-        return new FidelityCase("settings", variant, FidelityCase.STANDARD.get(0));
+        return new FidelityCase("settings", variant, FidelityCase.STANDARD.getFirst());
     }
 
     @Test

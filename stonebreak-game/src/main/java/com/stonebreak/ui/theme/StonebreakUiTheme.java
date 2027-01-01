@@ -28,22 +28,22 @@ public final class StonebreakUiTheme implements UiThemeProvider {
 
     @Override
     public void contribute(UiTheme.Builder t) {
-        surface(t, "container", (c, r, s) -> StonePainter.containerPanel(c, r.x(), r.y(), r.width(), r.height()));
-        surface(t, "hud", (c, r, s) -> MPainter.hudFrame(c, r.x(), r.y(), r.width(), r.height()));
+        surface(t, "container", (c, r, _) -> StonePainter.containerPanel(c, r.x(), r.y(), r.width(), r.height()));
+        surface(t, "hud", (c, r, _) -> MPainter.hudFrame(c, r.x(), r.y(), r.width(), r.height()));
         // the chat's folder tabs and input well (#301), at the legacy chat's device-px radii
-        surface(t, "folder-tab", (c, r, s) -> StonePainter.folderTab(c, r.x(), r.y(), r.width(), r.height(), false));
-        surface(t, "folder-tab-active", (c, r, s) ->
+        surface(t, "folder-tab", (c, r, _) -> StonePainter.folderTab(c, r.x(), r.y(), r.width(), r.height(), false));
+        surface(t, "folder-tab-active", (c, r, _) ->
             StonePainter.folderTab(c, r.x(), r.y(), r.width(), r.height(), true));
-        surface(t, "input-well", (c, r, s) -> StonePainter.inputWell(c, r.x(), r.y(), r.width(), r.height()));
-        surface(t, "search-field", (c, r, s) -> StonePainter.searchWell(c, r.x(), r.y(), r.width(), r.height(), false));
-        surface(t, "search-field-active", (c, r, s) ->
+        surface(t, "input-well", (c, r, _) -> StonePainter.inputWell(c, r.x(), r.y(), r.width(), r.height()));
+        surface(t, "search-field", (c, r, _) -> StonePainter.searchWell(c, r.x(), r.y(), r.width(), r.height(), false));
+        surface(t, "search-field-active", (c, r, _) ->
             StonePainter.searchWell(c, r.x(), r.y(), r.width(), r.height(), true));
         // the gameplay hotbar's frame (#300): dark translucent stone, radius 8
-        surface(t, "hotbar", (c, r, s) -> MPainter.stoneSurface(c, r.x(), r.y(), r.width(), r.height(), 8f,
+        surface(t, "hotbar", (c, r, _) -> MPainter.stoneSurface(c, r.x(), r.y(), r.width(), r.height(), 8f,
             0xC8282828, 0xFF505050, 0x22FFFFFF, 0x44000000, 0x78000000,
             MStyle.PANEL_NOISE_DARK, MStyle.PANEL_NOISE_LIGHT));
         // a stone panel on the deep fill: the hotbar's item-name tooltip (#300)
-        surface(t, "panel-deep", (c, r, s) -> MPainter.stoneSurface(c, r.x(), r.y(), r.width(), r.height(),
+        surface(t, "panel-deep", (c, r, _) -> MPainter.stoneSurface(c, r.x(), r.y(), r.width(), r.height(),
             MStyle.PANEL_RADIUS, MStyle.PANEL_FILL_DEEP, MStyle.PANEL_BORDER, MStyle.PANEL_HIGHLIGHT,
             MStyle.PANEL_SHADOW, MStyle.PANEL_DROP_SHADOW, MStyle.PANEL_NOISE_DARK, MStyle.PANEL_NOISE_LIGHT));
         // the inventory/character sheet tab strip: a button without the drop shadow (#300); also the
@@ -58,16 +58,16 @@ public final class StonebreakUiTheme implements UiThemeProvider {
         surface(t, "mini-button-hover", miniButton(MStyle.BUTTON_FILL_HI));
         surface(t, "mini-button-disabled", miniButton(MStyle.BUTTON_FILL_DIS));
         // the character sheet's earthy ability pane, its skill hint strip and the feat filter bar (#301)
-        surface(t, "dirt", (c, r, s) -> MPainter.stoneSurface(c, r.x(), r.y(), r.width(), r.height(),
+        surface(t, "dirt", (c, r, _) -> MPainter.stoneSurface(c, r.x(), r.y(), r.width(), r.height(),
             MStyle.PANEL_RADIUS, 0xBF5C4033, 0xFF2A1A0A, MStyle.PANEL_HIGHLIGHT, MStyle.PANEL_SHADOW, 0,
             0x38000000, 0x1A7A5A2A));
-        surface(t, "tip-strip", (c, r, s) -> MPainter.stoneSurface(c, r.x(), r.y(), r.width(), r.height(), 3f,
+        surface(t, "tip-strip", (c, r, _) -> MPainter.stoneSurface(c, r.x(), r.y(), r.width(), r.height(), 3f,
             0xCC1A1A1A, 0xFF141414, 0x1AFFFFFF, 0x1A000000, 0, 0, 0));
-        surface(t, "filter-bar", (c, r, s) -> MPainter.stoneSurface(c, r.x(), r.y(), r.width(), r.height(),
+        surface(t, "filter-bar", (c, r, _) -> MPainter.stoneSurface(c, r.x(), r.y(), r.width(), r.height(),
             MStyle.PANEL_RADIUS, 0xBF3C3C3C, MStyle.PANEL_BORDER, MStyle.PANEL_HIGHLIGHT, MStyle.PANEL_SHADOW, 0,
             MStyle.PANEL_NOISE_DARK, MStyle.PANEL_NOISE_LIGHT));
         // the item slot's recessed frame (MItemSlot) on any element: the ability score tiles (#301)
-        surface(t, "slot", (c, r, s) -> MPainter.stoneSurface(c, r.x(), r.y(), r.width(), r.height(), 3f,
+        surface(t, "slot", (c, r, _) -> MPainter.stoneSurface(c, r.x(), r.y(), r.width(), r.height(), 3f,
             0xFF252525, 0xFF151515, 0x55000000, 0x1AFFFFFF, 0, MStyle.PANEL_NOISE_DARK, MStyle.PANEL_NOISE_LIGHT));
 
         symbol(t, "crafting-arrow", StoneSymbols.CRAFTING_ARROW);
@@ -89,13 +89,13 @@ public final class StonebreakUiTheme implements UiThemeProvider {
     }
 
     private static SurfacePainter tab(int fill) {
-        return (c, r, s) -> MPainter.stoneSurface(c, r.x(), r.y(), r.width(), r.height(), MStyle.BUTTON_RADIUS,
+        return (c, r, _) -> MPainter.stoneSurface(c, r.x(), r.y(), r.width(), r.height(), MStyle.BUTTON_RADIUS,
             fill, MStyle.BUTTON_BORDER, MStyle.BUTTON_HIGHLIGHT, MStyle.BUTTON_SHADOW, 0,
             MStyle.BUTTON_NOISE_DARK, MStyle.BUTTON_NOISE_LIGHT);
     }
 
     private static SurfacePainter miniButton(int fill) {
-        return (c, r, s) -> MPainter.stoneSurface(c, r.x(), r.y(), r.width(), r.height(), 2f,
+        return (c, r, _) -> MPainter.stoneSurface(c, r.x(), r.y(), r.width(), r.height(), 2f,
             fill, MStyle.BUTTON_BORDER, MStyle.BUTTON_HIGHLIGHT, MStyle.BUTTON_SHADOW, 0,
             MStyle.BUTTON_NOISE_DARK, MStyle.BUTTON_NOISE_LIGHT);
     }

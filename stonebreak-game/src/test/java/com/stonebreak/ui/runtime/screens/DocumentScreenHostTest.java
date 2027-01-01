@@ -166,7 +166,7 @@ class DocumentScreenHostTest {
         UiDocumentView v = open("dev", host.services(dev), UiLayer.OVERLAY);
         host.adopt(dev, v);
         int[] clicks = {0};
-        DocumentEvents.on(v.instance().find("b"), "CLICK", e -> clicks[0]++);
+        DocumentEvents.on(v.instance().find("b"), "CLICK", _ -> clicks[0]++);
         host.attachAutoClick(dev, com.openmason.engine.ui.runtime.input.UiAutoClick.parse("b@0"), () -> armed[0]);
         for (int i = 0; i < 3; i++) {
             host.frame();

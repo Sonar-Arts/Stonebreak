@@ -114,8 +114,8 @@ class SBOParseResultTest {
         }
         assertEquals(1, decoded.get());
         assertEquals(3, sprite(", \"extensions\": {\"stonebreak:gameplay\": {\"tool\": {\"tier\": 3}}}").gameData(SBOParseResultTest::tier, -1));
-        assertEquals(-1, sprite("").gameData(data -> 1, -1));
-        assertEquals(-1, sprite(", \"tool\": {\"tier\": 2}").gameData(data -> {
+        assertEquals(-1, sprite("").gameData(_ -> 1, -1));
+        assertEquals(-1, sprite(", \"tool\": {\"tier\": 2}").gameData(_ -> {
             throw new IllegalArgumentException("not that");
         }, -1), "what cannot be read is as good as not there");
     }

@@ -26,7 +26,6 @@ import java.util.Map;
 import static com.stonebreak.ui.support.UiTestFixtures.emptyInventory;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -210,7 +209,7 @@ class GameUiHostContractsTest {
     void gridsRepublishOnlyTheRowThatChangedInPlace() {
         game.drain();
         List<List<UiValue>> seen = new ArrayList<>();
-        assertTrue(scope.watch("inventory", (state, changes) -> seen.add(changes)));
+        assertTrue(scope.watch("inventory", (_, changes) -> seen.add(changes)));
         game.drain();
         assertTrue(seen.isEmpty(), "an unchanged frame publishes nothing");
 
@@ -220,7 +219,7 @@ class GameUiHostContractsTest {
         game.drain();
         assertEquals(2, seen.size());
         assertEquals(1, seen.get(1).size());
-        List<UiValue> change = ((UiValue.Arr) seen.get(1).get(0)).items();
+        List<UiValue> change = ((UiValue.Arr) seen.get(1).getFirst()).items();
         assertEquals(UiValue.of("update"), change.get(0));
         assertEquals(UiValue.of(7), change.get(1));
         assertEquals(5, count(change.get(2)));

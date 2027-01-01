@@ -9,6 +9,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -42,7 +43,7 @@ class PlayerSleepPoseTest {
     @Test
     void theGraphHasASleepingInputAndTheAssetItsClip() {
         assertTrue(set.sleeping >= 0, "the graph declares the sleeping parameter");
-        assertTrue(set.asset().clipFor("sleeping") != null, "the player asset ships the sleeping clip");
+        assertNotNull(set.asset().clipFor("sleeping"), "the player asset ships the sleeping clip");
     }
 
     @Test

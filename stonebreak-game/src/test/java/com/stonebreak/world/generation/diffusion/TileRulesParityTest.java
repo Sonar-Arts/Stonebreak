@@ -137,9 +137,9 @@ class TileRulesParityTest {
                 MemorySegment rule = NativeTiles.rule(a, 1, 8, false, old.enabled(), seed);
                 MemorySegment probe = i == 0 ? sea(a) : lastProbe;
                 lastCoast = coast;
-                BiomeType was = old.apply(mapped, id, x, z, (px, pz) -> px > lastCoast);
+                BiomeType was = old.apply(mapped, id, x, z, (px, _) -> px > lastCoast);
                 assertEquals(was.ordinal(), TerrainModelAbi.sbg_tile_shade(rule, mapped.ordinal(), id, x, z, probe, MemorySegment.NULL));
-                boolean clear = FrozenShadeOverlay.clearOfSea(x, z, (px, pz) -> px > lastCoast);
+                boolean clear = FrozenShadeOverlay.clearOfSea(x, z, (px, _) -> px > lastCoast);
                 assertEquals(clear ? 1 : 0, TerrainModelAbi.sbg_clear_of_sea(x, z, probe, MemorySegment.NULL));
                 if (was == BiomeType.SHADE) shade++;
                 if (!clear) sea++;
@@ -152,7 +152,7 @@ class TileRulesParityTest {
     private static MemorySegment lastProbe;
 
     private static MemorySegment sea(Arena a) {
-        return lastProbe = TerrainModelAbi.sbg_sea_fn.pointer((user, x, z) -> x > lastCoast ? 1 : 0, a);
+        return lastProbe = TerrainModelAbi.sbg_sea_fn.pointer((_, x, _) -> x > lastCoast ? 1 : 0, a);
     }
 
     // ---- columns ------------------------------------------------------------------------------------------------------------------------
@@ -167,11 +167,11 @@ class TileRulesParityTest {
         final StringBuilder oldAsked = new StringBuilder(), nowAsked = new StringBuilder();
 
         Both(long seed, int lod, int keep) {
-            frozen = new FrozenTileCache((s, x, z, l, p) -> {
+            frozen = new FrozenTileCache((_, x, z, _, p) -> {
                 oldAsked.append(x).append(',').append(z).append('@').append(p).append(' ');
                 return CompletableFuture.completedFuture(tile(seed, x, z));
             }, seed, lod, 0, SIZE, keep);
-            now = new NativeTiles((s, x, z, l, p) -> {
+            now = new NativeTiles((_, x, z, _, p) -> {
                 nowAsked.append(x).append(',').append(z).append('@').append(p).append(' ');
                 FrozenTile t = tile(seed, x, z);
                 byte[][] surface = new byte[FrozenSurfaceChannel.SLOTS][];
@@ -182,7 +182,7 @@ class TileRulesParityTest {
         }
 
         private FrozenTile tile(long seed, int x, int z) {
-            return old.computeIfAbsent((long) x << 32 | z & 0xFFFFFFFFL, k -> {
+            return old.computeIfAbsent((long) x << 32 | z & 0xFFFFFFFFL, _ -> {
                 FakeTerrain.Made m = FakeTerrain.made(seed, x, z, SIZE, SIZE);
                 boolean rivers = m.planes()[3][0] != -1 || x % 2 == 0;
                 return new FrozenTile(x, z, x * SIZE, z * SIZE, x * SIZE + SIZE, z * SIZE + SIZE, SIZE, SIZE, m.planes()[0], m.planes()[1], m.planes()[2],

@@ -73,16 +73,16 @@ class SettingsContractTest {
     void liveFieldsApplyAtOnceAndOthersWaitForApply() {
         Settings s = Settings.defaults();
         List<String> pushed = new ArrayList<>();
-        assertNull(SettingsContract.setLive(s, "musicVolume", UiValue.of(0.2), (f, set) -> pushed.add(f)));
+        assertNull(SettingsContract.setLive(s, "musicVolume", UiValue.of(0.2), (f, _) -> pushed.add(f)));
         assertEquals(0.2f, s.getMusicVolume());
-        assertNull(SettingsContract.setLive(s, "cloudQuality", UiValue.of("LOW"), (f, set) -> pushed.add(f)));
+        assertNull(SettingsContract.setLive(s, "cloudQuality", UiValue.of("LOW"), (f, _) -> pushed.add(f)));
         assertEquals(List.of("musicVolume"), pushed, "read-live fields need no push");
 
         int before = s.getRenderDistance();
-        assertNotNull(SettingsContract.setLive(s, "renderDistance", UiValue.of(4), (f, set) -> pushed.add(f)),
+        assertNotNull(SettingsContract.setLive(s, "renderDistance", UiValue.of(4), (f, _) -> pushed.add(f)),
             "world distances are pushed on Apply, as in the legacy menu");
         assertEquals(before, s.getRenderDistance());
-        assertNotNull(SettingsContract.setLive(s, "musicVolume", UiValue.of(4), (f, set) -> pushed.add(f)));
+        assertNotNull(SettingsContract.setLive(s, "musicVolume", UiValue.of(4), (f, _) -> pushed.add(f)));
         assertTrue(SettingsContract.liveFields().containsAll(List.of("musicVolume", "musicEnabled", "lodEnabled",
             "vsyncEnabled", "maxFps", "leafTransparency", "smoothLightingEnabled")));
     }

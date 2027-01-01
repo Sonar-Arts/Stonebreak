@@ -97,7 +97,7 @@ class FurnaceStateRegistryReStreamTest {
     @Test
     void aStreamedValueIsNotEchoedAgain() {
         int[] echoes = {0};
-        registry.setStateChangeListener((pos, state) -> echoes[0]++);
+        registry.setStateChangeListener((_, _) -> echoes[0]++);
         String cold = "furnace:state=Unlit;ing=B:%d:%d;fuel=B:0:0;out=B:0:0;burn=0;burnTotal=0;cook=0";
         stream(cold.formatted(BlockType.COBBLESTONE.getId(), 4));
         FurnaceState s = registry.get(POS);

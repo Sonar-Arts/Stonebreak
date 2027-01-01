@@ -74,7 +74,7 @@ class SnowLayerManagerTest {
     void theServerHearsOfRealChangesOnly() {
         snowAt(1, 70, 1);
         List<Integer> fired = new ArrayList<>();
-        world.serverSinks().setSnowSink((x, y, z, layers) -> fired.add(layers));
+        world.serverSinks().setSnowSink((_, _, _, layers) -> fired.add(layers));
         snow.setSnowLayers(1, 70, 1, 3);
         snow.setSnowLayers(1, 70, 1, 3);
         snow.putRaw(1, 70, 1, 5);

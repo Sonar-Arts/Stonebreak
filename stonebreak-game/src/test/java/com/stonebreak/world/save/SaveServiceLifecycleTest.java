@@ -2,7 +2,6 @@ package com.stonebreak.world.save;
 
 import com.stonebreak.world.save.model.WorldData;
 import com.stonebreak.world.save.repository.FileSaveRepository;
-import com.stonebreak.world.operations.WorldConfiguration;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -13,7 +12,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 
@@ -29,7 +27,7 @@ class SaveServiceLifecycleTest {
     private static final LocalDateTime FIXED_TIME = LocalDateTime.of(2024, 3, 15, 10, 30, 45);
 
     @Test
-    void constructorCreatesWorldDirectoryAndEchoesPath() throws IOException {
+    void constructorCreatesWorldDirectoryAndEchoesPath() {
         String worldPath = tempDir.resolve("w1").toString();
         try (SaveService svc = new SaveService(worldPath)) {
             assertTrue(Files.isDirectory(Path.of(worldPath)));
@@ -39,13 +37,13 @@ class SaveServiceLifecycleTest {
     }
 
     @Test
-    void saveAllBeforeInitializeFailsWithIllegalState() throws IOException {
+    void saveAllBeforeInitializeFailsWithIllegalState() {
         String worldPath = tempDir.resolve("w2").toString();
         try (SaveService svc = new SaveService(worldPath)) {
             ExecutionException ex = assertThrows(ExecutionException.class,
                 () -> svc.saveAll().get(10, TimeUnit.SECONDS));
             Assertions.assertInstanceOf(IllegalStateException.class, ex.getCause());
-            assertEquals("Save service not initialized", ((IllegalStateException) ex.getCause()).getMessage());
+            assertEquals("Save service not initialized", ex.getCause().getMessage());
         }
     }
 
@@ -131,7 +129,7 @@ class SaveServiceLifecycleTest {
     }
 
     @Test
-    void flushSavesBlockingOnUninitializedServiceIsANoOp() throws IOException {
+    void flushSavesBlockingOnUninitializedServiceIsANoOp() {
         String worldPath = tempDir.resolve("w8").toString();
         try (SaveService svc = new SaveService(worldPath)) {
             // Should return immediately without throwing
@@ -140,7 +138,7 @@ class SaveServiceLifecycleTest {
     }
 
     @Test
-    void autoSaveStartStopIsIdempotent() throws IOException {
+    void autoSaveStartStopIsIdempotent() {
         String worldPath = tempDir.resolve("w9").toString();
         try (SaveService svc = new SaveService(worldPath)) {
             svc.startAutoSave();

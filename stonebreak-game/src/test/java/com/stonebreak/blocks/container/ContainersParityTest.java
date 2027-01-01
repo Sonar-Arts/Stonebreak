@@ -223,17 +223,17 @@ class ContainersParityTest {
             }
         });
         MemorySegment host = sbg_containers_host.allocate(arena);
-        sbg_containers_host.set_changed(host, ContainersAbi.sbg_containers_host_changed.pointer((user, kind, x, y, z, state) ->
+        sbg_containers_host.set_changed(host, ContainersAbi.sbg_containers_host_changed.pointer((_, kind, x, y, z, state) ->
             is.add("changed " + kind + " " + at(x, y, z) + " " + NativeApi.text(state)), arena));
-        sbg_containers_host.set_drop(host, ContainersAbi.sbg_containers_host_drop.pointer((user, x, y, z, stack, near) -> {
+        sbg_containers_host.set_drop(host, ContainersAbi.sbg_containers_host_drop.pointer((_, x, y, z, stack, near) -> {
             MemorySegment s = stack.reinterpret(sbg_stack.BYTES);
             MemorySegment n = near.reinterpret(24);
             is.add("drop " + x + " " + y + " " + z + " " + sbg_stack.get_item(s) + " x" + sbg_stack.get_count(s) + " " + NativeApi.text(sbg_stack.get_state(s)) + " near "
                 + (near.address() == 0 ? null : n.get(java.lang.foreign.ValueLayout.JAVA_DOUBLE, 0) + " " + n.get(java.lang.foreign.ValueLayout.JAVA_DOUBLE, 8) + " "
                     + n.get(java.lang.foreign.ValueLayout.JAVA_DOUBLE, 16)));
         }, arena));
-        sbg_containers_host.set_camps(host, ContainersAbi.sbg_containers_host_camps.pointer((user, what, x, y, z) -> is.add("camps " + what + " " + at(x, y, z)), arena));
-        sbg_containers_host.set_camp(host, ContainersAbi.sbg_containers_host_camp.pointer((user, x, y, z, old) -> is.add("camp " + at(x, y, z) + " " + NativeApi.text(old)), arena));
+        sbg_containers_host.set_camps(host, ContainersAbi.sbg_containers_host_camps.pointer((_, what, x, y, z) -> is.add("camps " + what + " " + at(x, y, z)), arena));
+        sbg_containers_host.set_camp(host, ContainersAbi.sbg_containers_host_camp.pointer((_, x, y, z, old) -> is.add("camp " + at(x, y, z) + " " + NativeApi.text(old)), arena));
         containers = ContainersAbi.sbg_containers_create(GameContent.handle(), world.handle(), recipes, host);
         assertTrue(containers.address() != 0, GameLibrary::error);
     }

@@ -72,9 +72,9 @@ class SpawningParityTest {
             when(world.surfaceY(anyLong(), anyLong())).thenAnswer(c -> ground(c.getArgument(0), c.getArgument(1)) + tree(c.getArgument(0), c.getArgument(1)));
             when(world.topY(anyLong(), anyLong())).thenAnswer(c -> top(c.getArgument(0), c.getArgument(1)));
             when(world.getGeneratedWaterLevelAt(anyLong(), anyLong())).thenAnswer(c -> madeWater(c.getArgument(0), c.getArgument(1)));
-            when(terrain.getBiomeAt(anyInt(), anyInt())).thenAnswer(c -> biome((int) c.getArgument(0)));
+            when(terrain.getBiomeAt(anyInt(), anyInt())).thenAnswer(c -> biome(c.getArgument(0)));
             when(terrain.getFinalTerrainHeightAt(anyInt(), anyInt())).thenAnswer(c -> (int) rim((int) c.getArgument(0), (int) c.getArgument(1)) - 1);
-            when(manager.getAllEntitiesIncludingPending()).thenAnswer(c -> new ArrayList<>(living));
+            when(manager.getAllEntitiesIncludingPending()).thenAnswer(_ -> new ArrayList<>(living));
             when(manager.getEntitiesInRange(any(), anyDouble())).thenAnswer(c -> {
                 Vector3dc at = c.getArgument(0);
                 double far = c.getArgument(1);
@@ -133,7 +133,7 @@ class SpawningParityTest {
             if (pond(x, z) && g == 64 && y < 67) return BlockType.WATER;
             if (y < g + tree(x, z)) return BlockType.WOOD;
             if (y == g && tree(x, z) == 0 && !pond(x, z)) {
-                int cover = (int) Math.floorMod(mix(x, z, 5), 12);
+                int cover = Math.floorMod(mix(x, z, 5), 12);
                 if (cover == 0) return BlockType.ROSE;
                 if (cover == 1) return BlockType.SNOW;
                 if (cover == 2) return BlockType.CAMPFIRE;
@@ -153,7 +153,7 @@ class SpawningParityTest {
             Vector3d place = new Vector3d(at);
             when(e.getType()).thenReturn(type);
             when(e.isAlive()).thenReturn(true);
-            when(e.getPosition()).thenAnswer(c -> new Vector3d(place));
+            when(e.getPosition()).thenAnswer(_ -> new Vector3d(place));
             when(e.isCommandSpawned()).thenReturn(called);
             when(e.despawnsWhenFar()).thenReturn(leaves);
             int name = names.size();
@@ -180,7 +180,7 @@ class SpawningParityTest {
             .map(p -> new EntitySpawner.SpawnAnchor(new Vector3d(p[0], p[1], p[2]), (int) p[3], p[4] != 0, (int) p[5])).toList());
         old.setNightSource(() -> step[0].night);
         now.setNightSource(() -> step[0].night);
-        for (Side side : List.of(was, is)) when(side.world.getNightFog()).thenAnswer(c -> step[0].fog);
+        for (Side side : List.of(was, is)) when(side.world.getNightFog()).thenAnswer(_ -> step[0].fog);
 
         Random r = new Random(seed);
         List<double[]> players = new ArrayList<>();
@@ -245,7 +245,7 @@ class SpawningParityTest {
             now.setSpawnAnchorSource(() -> List.of(0, 1, 2).stream().map(i -> new EntitySpawner.SpawnAnchor(new Vector3d(x[i], 75, 400 * i), 1, alive[i] != 0, i)).toList());
             old.setNightSource(() -> true);
             now.setNightSource(() -> true);
-            for (Side side : List.of(was, is)) when(side.world.getNightFog()).thenAnswer(c -> fog[0]);
+            for (Side side : List.of(was, is)) when(side.world.getNightFog()).thenAnswer(_ -> fog[0]);
             for (int second = 0; second < 240; second++) {
                 x[2] = second / 50 % 2 == 0 ? 100 : 300; // never long enough
                 alive[0] = second == 130 ? 0 : 1; // begins again

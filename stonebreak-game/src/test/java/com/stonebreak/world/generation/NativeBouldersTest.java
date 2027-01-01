@@ -36,7 +36,7 @@ class NativeBouldersTest {
     private static NativeTerrain terrain(boolean boulders) {
         // The first set of features is the one before it with boulders.
         return NativeTerrain.over(4242L, NativeCubeGenerator.TerrainScalePreset.ONE_TO_FOUR, boulders ? WorldFeatureVersion.V1 : WorldFeatureVersion.V0,
-            lod -> NativeBouldersTest::tundra);
+            _ -> NativeBouldersTest::tundra);
     }
 
     private static long[] tops(NativeTerrain terrain) {

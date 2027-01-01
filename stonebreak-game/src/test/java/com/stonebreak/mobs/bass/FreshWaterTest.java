@@ -41,7 +41,7 @@ class FreshWaterTest {
         when(world.terrain()).thenReturn(terrain);
         when(world.isColumnReady(anyLong(), anyLong())).thenReturn(true);
         when(world.surfaceY(anyLong(), anyLong())).thenReturn((long) BED);
-        when(world.getGeneratedWaterLevelAt(anyLong(), anyLong())).thenAnswer(call -> generated);
+        when(world.getGeneratedWaterLevelAt(anyLong(), anyLong())).thenAnswer(_ -> generated);
         when(world.isWaterSourceAt(anyLong(), anyLong(), anyLong())).thenAnswer(call -> {
             long y = call.getArgument(1);
             long z = call.getArgument(2);

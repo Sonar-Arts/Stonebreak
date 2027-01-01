@@ -61,7 +61,7 @@ class DebugCardTest {
         assertEquals(UiValue.of("right"), v.get("column"));
         assertEquals(UiValue.of("bad"), v.get("barTone"), "90% full");
         UiValue.Arr lines = (UiValue.Arr) v.get("lines");
-        UiValue.Obj section = (UiValue.Obj) lines.items().get(0);
+        UiValue.Obj section = (UiValue.Obj) lines.items().getFirst();
         assertEquals(UiValue.of(true), section.get("section"));
         assertEquals(UiValue.of(false), section.get("first"), "a bar sits above it");
         UiValue.Obj meter = (UiValue.Obj) lines.items().get(1);

@@ -4,7 +4,6 @@ import com.stonebreak.ui.terrainMapper.handlers.TerrainActionHandler;
 import com.stonebreak.ui.terrainMapper.handlers.TerrainInputHandler;
 import com.stonebreak.ui.terrainMapper.handlers.TerrainMouseHandler;
 import com.stonebreak.ui.terrainMapper.managers.TerrainMapperStateManager;
-import com.stonebreak.ui.terrainMapper.visualization.VisualizerKind;
 import com.stonebreak.ui.worldSelect.managers.WorldDiscoveryManager;
 
 /**

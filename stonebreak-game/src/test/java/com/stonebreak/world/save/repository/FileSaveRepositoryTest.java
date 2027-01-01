@@ -3,7 +3,6 @@ package com.stonebreak.world.save.repository;
 import com.stonebreak.world.save.model.PlayerData;
 import com.stonebreak.world.save.model.WorldData;
 import com.stonebreak.world.save.serialization.JsonPlayerSerializer;
-import com.stonebreak.world.operations.WorldConfiguration;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

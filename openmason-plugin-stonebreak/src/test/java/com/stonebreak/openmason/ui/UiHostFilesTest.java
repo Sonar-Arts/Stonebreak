@@ -91,7 +91,7 @@ class UiHostFilesTest {
     /** JSON with two spaces an indent, members in the value's order. */
     private static void write(UiValue value, String line, StringBuilder out) {
         switch (value) {
-            case UiValue.Null n -> out.append("null");
+            case UiValue.Null _ -> out.append("null");
             case UiValue.Bool b -> out.append(b.value());
             case UiValue.Num n -> out.append(n.isIntegral() ? Long.toString((long) n.value()) : Double.toString(n.value()));
             case UiValue.Str s -> out.append(quoted(s.value()));

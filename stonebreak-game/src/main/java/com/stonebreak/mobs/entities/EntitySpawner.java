@@ -151,30 +151,30 @@ public class EntitySpawner {
         private static MemorySegment functions() {
             Arena forever = Arena.global();
             MemorySegment host = sbg_spawn_host.allocate(forever);
-            sbg_spawn_host.set_players(host, GenerationAbi.sbg_spawn_host_players.pointer((user, out, cap) -> ask(0, h -> h.players(out, cap)), forever));
-            sbg_spawn_host.set_creatures(host, GenerationAbi.sbg_spawn_host_creatures.pointer((user, out, cap) -> ask(0, h -> h.creatures(out, cap)), forever));
+            sbg_spawn_host.set_players(host, GenerationAbi.sbg_spawn_host_players.pointer((_, out, cap) -> ask(0, h -> h.players(out, cap)), forever));
+            sbg_spawn_host.set_creatures(host, GenerationAbi.sbg_spawn_host_creatures.pointer((_, out, cap) -> ask(0, h -> h.creatures(out, cap)), forever));
             sbg_spawn_host.set_crowd(host, GenerationAbi.sbg_spawn_host_crowd.pointer(
-                (user, x, y, z) -> ask(0, h -> h.of.entityManager.getEntitiesInRange(new Vector3d(x, y, z), 5.0f).size()), forever));
-            sbg_spawn_host.set_night(host, GenerationAbi.sbg_spawn_host_night.pointer(user -> ask(0, h -> h.of.night.getAsBoolean() ? 1 : 0), forever));
-            sbg_spawn_host.set_fog(host, GenerationAbi.sbg_spawn_host_fog.pointer(user -> ask(0f, h -> h.of.world.getNightFog()), forever));
-            sbg_spawn_host.set_camp(host, GenerationAbi.sbg_spawn_host_camp.pointer((user, x, y, z) -> ask(0, h -> {
+                (_, x, y, z) -> ask(0, h -> h.of.entityManager.getEntitiesInRange(new Vector3d(x, y, z), 5.0f).size()), forever));
+            sbg_spawn_host.set_night(host, GenerationAbi.sbg_spawn_host_night.pointer(_ -> ask(0, h -> h.of.night.getAsBoolean() ? 1 : 0), forever));
+            sbg_spawn_host.set_fog(host, GenerationAbi.sbg_spawn_host_fog.pointer(_ -> ask(0f, h -> h.of.world.getNightFog()), forever));
+            sbg_spawn_host.set_camp(host, GenerationAbi.sbg_spawn_host_camp.pointer((_, x, y, z) -> ask(0, h -> {
                 CampRegistry camps = h.of.world.goblinCamps();
                 return camps != null && camps.campWithin(new Vector3d(x, y, z), CampRegistry.TERRITORY) ? 1 : 0;
             }), forever));
             sbg_spawn_host.set_place(host, GenerationAbi.sbg_spawn_host_place.pointer(
-                (user, kind, look, x, y, z) -> ask(-1, h -> h.place(KINDS[kind], look, new Vector3d(x, y, z))), forever));
-            sbg_spawn_host.set_turn(host, GenerationAbi.sbg_spawn_host_turn.pointer((user, number, yaw) -> ask(null, h -> {
+                (_, kind, look, x, y, z) -> ask(-1, h -> h.place(KINDS[kind], look, new Vector3d(x, y, z))), forever));
+            sbg_spawn_host.set_turn(host, GenerationAbi.sbg_spawn_host_turn.pointer((_, number, yaw) -> ask(null, h -> {
                 h.placed.get(number).setRotation(new Vector3f(0f, yaw, 0f));
                 return null;
             }), forever));
-            sbg_spawn_host.set_group(host, GenerationAbi.sbg_spawn_host_group.pointer((user, numbers, count) -> ask(null, h -> {
+            sbg_spawn_host.set_group(host, GenerationAbi.sbg_spawn_host_group.pointer((_, numbers, count) -> ask(null, h -> {
                 MemorySegment all = numbers.reinterpret(4L * count);
                 List<Entity> group = new ArrayList<>(count);
                 for (int i = 0; i < count; i++) group.add(h.placed.get(all.getAtIndex(java.lang.foreign.ValueLayout.JAVA_INT, i)));
-                group.get(0).onSpawnedWithGroup(group); // a goblin band becomes one pack, bass a school
+                group.getFirst().onSpawnedWithGroup(group); // a goblin band becomes one pack, bass a school
                 return null;
             }), forever));
-            sbg_spawn_host.set_remove(host, GenerationAbi.sbg_spawn_host_remove.pointer((user, creature) -> ask(null, h -> {
+            sbg_spawn_host.set_remove(host, GenerationAbi.sbg_spawn_host_remove.pointer((_, creature) -> ask(null, h -> {
                 h.of.entityManager.removeEntity(h.creatures.get(creature));
                 return null;
             }), forever));

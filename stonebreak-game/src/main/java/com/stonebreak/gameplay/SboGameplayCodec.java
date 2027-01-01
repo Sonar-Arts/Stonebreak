@@ -75,7 +75,7 @@ public final class SboGameplayCodec {
             one(sbg_gameplay.get_tool(g), sbg_tool.BYTES, SboGameplayCodec::tool),
             one(sbg_gameplay.get_weapon(g), sbg_weapon.BYTES, SboGameplayCodec::weapon),
             texts(sbg_gameplay.get_dictionaries(g), sbg_gameplay.get_dictionary_count(g)),
-            one(sbg_gameplay.get_fuel_table(g), sbg_fuel_table.BYTES, (s, at) -> new SboGameplay.FuelTableData(
+            one(sbg_gameplay.get_fuel_table(g), sbg_fuel_table.BYTES, (s, _) -> new SboGameplay.FuelTableData(
                 list(sbg_fuel_table.get_entries(s), sbg_fuel_table.get_count(s), sbg_fuel.BYTES,
                     (e, o) -> new SboGameplay.FuelTableEntry(NativeApi.text(sbg_fuel.get_ingredient(e, o)), sbg_fuel.get_burn_ticks(e, o))))),
             texts(sbg_gameplay.get_connect_tags(g), sbg_gameplay.get_connect_tag_count(g)),

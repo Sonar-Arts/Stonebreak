@@ -4,6 +4,7 @@ import com.openmason.engine.ui.masonry.MasonryUI;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * A single line of {@link MBadge} chips: status effects beside a name, tags on a quest entry,
@@ -35,7 +36,7 @@ public class MChipRow extends MWidget {
     // ─────────────────────────────────────────────── Fluent config
 
     public MChipRow chips(List<MBadge> value) {
-        this.chips = value != null ? value.stream().filter(c -> c != null).toList() : List.of();
+        this.chips = value != null ? value.stream().filter(Objects::nonNull).toList() : List.of();
         return this;
     }
 
@@ -127,7 +128,7 @@ public class MChipRow extends MWidget {
     public float contentEdge(MasonryUI ui) {
         List<float[]> rects = chipRects(ui);
         if (rects.isEmpty()) return align == Align.RIGHT ? x + Math.max(0f, width) : x;
-        float[] last = rects.get(rects.size() - 1);
+        float[] last = rects.getLast();
         return align == Align.RIGHT ? last[0] : last[0] + last[2];
     }
 

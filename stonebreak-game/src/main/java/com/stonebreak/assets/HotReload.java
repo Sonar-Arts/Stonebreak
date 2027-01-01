@@ -79,13 +79,13 @@ public final class HotReload {
 
     static void start(Path resources) {
         GameAssets.startHotReload(resources, INTERVAL_MILLIS);
-        GameAssets.REGISTRY.onReload(GameAssets.MODELS, (id, old, now) -> {
+        GameAssets.REGISTRY.onReload(GameAssets.MODELS, (_, old, now) -> {
             if (old != null) models.put(old, now);
         });
-        GameAssets.REGISTRY.onReload(GameAssets.ENTITY_CATALOG, (id, old, now) -> entities = true);
-        GameAssets.REGISTRY.onReload(GameAssets.FX_CATALOG, (id, old, now) -> fx = true);
-        GameAssets.REGISTRY.onReload(GameAssets.FILES, (id, old, now) -> files.add(id));
-        GameAssets.REGISTRY.onReload(GameAssets.SCREENS, (id, old, now) -> screens.add(id));
+        GameAssets.REGISTRY.onReload(GameAssets.ENTITY_CATALOG, (_, _, _) -> entities = true);
+        GameAssets.REGISTRY.onReload(GameAssets.FX_CATALOG, (_, _, _) -> fx = true);
+        GameAssets.REGISTRY.onReload(GameAssets.FILES, (id, _, _) -> files.add(id));
+        GameAssets.REGISTRY.onReload(GameAssets.SCREENS, (id, _, _) -> screens.add(id));
         LOGGER.info("Hot reload: watching {}", resources);
     }
 

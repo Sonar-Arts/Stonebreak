@@ -57,7 +57,7 @@ public final class ModelSetupContracts {
         this.services = services;
         state = ui.data().register("modelSetup", new DataCell(DataType.ANY, closed()), SETUP);
         ui.actions().register(ActionSpec.of(SETUP.id() + ".press", SETUP, DataType.object("id", DataType.string()),
-            DataType.ANY), (args, ctx) -> {
+            DataType.ANY), (args, _) -> {
                 ModelSetupScreen s = services.modelSetup();
                 String id = args instanceof UiValue.Obj o && o.get("id") instanceof UiValue.Str str ? str.value() : "";
                 String problem = s == null ? "the model setup screen is not showing"

@@ -38,7 +38,7 @@ public class ChestInputManager implements ContainerSlotInput {
     private final InventoryDragDropHandler.DragState dragState = new InventoryDragDropHandler.DragState();
     private final Set<String> rightDragVisited = new HashSet<>();
     private SlotActionSink actions = new SlotActionSink();
-    private Consumer<InventoryDragDropHandler.DragState> worldDrop = InventoryDragDropHandler::dropEntireStackIntoWorld;
+    private final Consumer<InventoryDragDropHandler.DragState> worldDrop = InventoryDragDropHandler::dropEntireStackIntoWorld;
 
     public ChestInputManager(Inventory inventory, ChestController controller) {
         this.inventory = inventory;

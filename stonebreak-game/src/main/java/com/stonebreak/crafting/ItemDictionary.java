@@ -38,7 +38,7 @@ public final class ItemDictionary {
         Builder b = new Builder();
         try (Arena arena = Arena.ofConfined()) {
             GameLibrary.check(ContainersAbi.sbg_dictionaries(GameContent.handle(), ContainersAbi.sbg_member_fn.pointer(
-                    (user, dictionary, item) -> b.add(NativeApi.text(dictionary), itemOf(item)), arena), MemorySegment.NULL));
+                    (_, dictionary, item) -> b.add(NativeApi.text(dictionary), itemOf(item)), arena), MemorySegment.NULL));
         }
         return b.build();
     }
@@ -64,7 +64,7 @@ public final class ItemDictionary {
 
         public Builder add(String dictionaryId, Item item) {
             if (dictionaryId == null || dictionaryId.isBlank() || item == null) return this;
-            List<Item> list = members.computeIfAbsent(dictionaryId.strip(), k -> new ArrayList<>());
+            List<Item> list = members.computeIfAbsent(dictionaryId.strip(), _ -> new ArrayList<>());
             if (!list.contains(item)) list.add(item);
             return this;
         }

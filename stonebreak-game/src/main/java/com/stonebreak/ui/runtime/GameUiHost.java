@@ -752,7 +752,7 @@ public final class GameUiHost {
             (g, args) -> g.cycleVariant(Integer.signum(integer(args, "delta", 1)))
                 ? null : "this entity has fewer than two discovered variants");
         host.actions().register(ActionSpec.of("stonebreak:network.resync", RESYNC, null,
-            DataType.object("audited", DataType.integer())), (args, ctx) -> done(new UiValue.Obj(
+            DataType.object("audited", DataType.integer())), (_, _) -> done(new UiValue.Obj(
                 Map.of("audited", UiValue.of(services.resync())))));
         registerSettingsActions();
         registerSlotActions();
@@ -760,7 +760,7 @@ public final class GameUiHost {
 
     private void registerSettingsActions() {
         host.actions().register(ActionSpec.of("stonebreak:settings.apply", SETTINGS,
-            DataType.object("value", SettingsContract.PARTIAL), APPLY_RESULT), (args, ctx) -> {
+            DataType.object("value", SettingsContract.PARTIAL), APPLY_RESULT), (args, _) -> {
                 UiValue.Obj value = (UiValue.Obj) args.get("value");
                 String problem = SettingsContract.problem(value);
                 if (problem != null) {
@@ -776,7 +776,7 @@ public final class GameUiHost {
             });
         host.actions().register(new ActionSpec("stonebreak:settings.set-live", SETTINGS, 2,
             DataType.object("field", DataType.string(), "value", DataType.ANY), DataType.ANY,
-            ActionSpec.Reentrancy.PARALLEL, false), (args, ctx) -> {
+            ActionSpec.Reentrancy.PARALLEL, false), (args, _) -> {
                 String field = ((UiValue.Str) args.get("field")).value();
                 String problem = services.setLiveSetting(field, args.get("value"));
                 if (problem != null) {
@@ -786,13 +786,13 @@ public final class GameUiHost {
                 return done(UiValue.NULL);
             });
         host.actions().register(new ActionSpec("stonebreak:settings.keep-ui-scale", SETTINGS, 2, null, DataType.ANY,
-            ActionSpec.Reentrancy.REJECT_WHILE_PENDING, false), (args, ctx) -> {
+            ActionSpec.Reentrancy.REJECT_WHILE_PENDING, false), (_, _) -> {
                 services.keepUiScale();
                 settings.set(settingsValue());
                 return done(UiValue.NULL);
             });
         host.actions().register(new ActionSpec("stonebreak:settings.revert-ui-scale", SETTINGS, 2, null, DataType.ANY,
-            ActionSpec.Reentrancy.REJECT_WHILE_PENDING, false), (args, ctx) -> {
+            ActionSpec.Reentrancy.REJECT_WHILE_PENDING, false), (_, _) -> {
                 services.revertUiScale();
                 settings.set(settingsValue());
                 return done(UiValue.NULL);
@@ -806,19 +806,19 @@ public final class GameUiHost {
             integer(args, "button", ContainerSlots.LEFT), bool(args, "shift"), size[0], size[1]));
         slotAction("slot-drag", DRAG_ARGS, (screen, args, size) -> ContainerSlots.drag(screen, str(args, "slot"),
             integer(args, "button", ContainerSlots.RIGHT), size[0], size[1]));
-        slotAction("slot-release", null, (screen, args, size) -> {
+        slotAction("slot-release", null, (screen, _, size) -> {
             ContainerSlots.release(screen, size[0], size[1]);
             return null;
         });
-        slotAction("sort", null, (screen, args, size) -> screen.sort() ? null : "this screen cannot sort");
+        slotAction("sort", null, (screen, _, _) -> screen.sort() ? null : "this screen cannot sort");
         host.actions().register(ActionSpec.of("stonebreak:inventory.close", INVENTORY, null, DataType.ANY),
-            (args, ctx) -> {
+            (_, _) -> {
                 services.closeContainer();
                 return done(UiValue.NULL);
             });
         host.actions().register(ActionSpec.of("stonebreak:hotbar.select", HOTBAR,
             DataType.object("index", DataType.integer()), DataType.ANY).withReentrancy(ActionSpec.Reentrancy.PARALLEL),
-            (args, ctx) -> {
+            (args, _) -> {
                 int i = integer(args, "index", -1);
                 Inventory inv = services.inventory();
                 if (inv == null) {
@@ -846,7 +846,7 @@ public final class GameUiHost {
     private void slotAction(String name, DataType.Obj params, SlotRule rule) {
         // Slot clicks complete synchronously and players click fast: never refuse a click as a duplicate.
         host.actions().register(ActionSpec.of("stonebreak:inventory." + name, INVENTORY, params, DataType.ANY)
-            .withReentrancy(ActionSpec.Reentrancy.PARALLEL), (args, ctx) -> {
+            .withReentrancy(ActionSpec.Reentrancy.PARALLEL), (args, _) -> {
                 ContainerSlotInput screen = services.openContainer();
                 if (screen == null) {
                     return CompletableFuture.failedFuture(new IllegalStateException("no container screen is open"));
@@ -861,7 +861,7 @@ public final class GameUiHost {
     }
 
     private void pause(String name, Runnable run) {
-        ActionHandler h = (args, ctx) -> {
+        ActionHandler h = (_, _) -> {
             run.run();
             return done(UiValue.NULL);
         };
@@ -870,7 +870,7 @@ public final class GameUiHost {
 
     /** A no-argument screen action ({@code <contract id>.<name>}); the service returns null or why it refused. */
     private void screenAction(HostContract contract, String name, java.util.function.Supplier<String> run) {
-        host.actions().register(ActionSpec.of(contract.id() + "." + name, contract, null, DataType.ANY), (args, ctx) -> {
+        host.actions().register(ActionSpec.of(contract.id() + "." + name, contract, null, DataType.ANY), (_, _) -> {
             String problem = run.get();
             return problem == null ? done(UiValue.NULL)
                 : CompletableFuture.failedFuture(new IllegalStateException(problem));
@@ -881,7 +881,7 @@ public final class GameUiHost {
     private void glossaryAction(String name, DataType.Obj params,
                                 java.util.function.BiFunction<com.stonebreak.ui.glossaryScreen.GlossaryScreen, UiValue.Obj, String> rule) {
         host.actions().register(ActionSpec.of(GLOSSARY.id() + "." + name, GLOSSARY, params, DataType.ANY)
-            .withReentrancy(ActionSpec.Reentrancy.PARALLEL), (args, ctx) -> {
+            .withReentrancy(ActionSpec.Reentrancy.PARALLEL), (args, _) -> {
                 var screen = services.glossaryScreen();
                 if (screen == null) {
                     return CompletableFuture.failedFuture(new IllegalStateException("no glossary is showing"));

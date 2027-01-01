@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -103,7 +104,7 @@ class PlayerGraphParityTest {
                 com.stonebreak.player.PlayerCharacter.get().definition().animGraph());
         // Every slot, the first-person view layer's fp_* included (#462: first person is drawn from the body).
         for (String slot : set.graph().slots()) {
-            assertTrue(set.asset().clipFor(slot) != null, set.asset().objectId() + " has no clip for " + slot);
+            assertNotNull(set.asset().clipFor(slot), set.asset().objectId() + " has no clip for " + slot);
         }
     }
 

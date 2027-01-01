@@ -6,7 +6,6 @@ import com.openmason.engine.ui.data.DataCell;
 import com.openmason.engine.ui.data.DataType;
 import com.openmason.engine.ui.data.HostContract;
 import com.openmason.engine.ui.data.UiHost;
-import com.openmason.engine.ui.masonry.MPainter;
 import com.openmason.engine.ui.masonry.MStyle;
 import com.stonebreak.items.weapon.WeaponGroup;
 import com.stonebreak.player.CharacterStats;
@@ -15,8 +14,6 @@ import com.stonebreak.rpg.SkillListMode;
 import com.stonebreak.rpg.TalentSubTab;
 import com.stonebreak.rpg.classes.ClassRegistry;
 import com.stonebreak.rpg.classes.PlayerClassDefinition;
-
-
 
 import com.stonebreak.rpg.feats.FeatDefinition;
 import com.stonebreak.rpg.feats.FeatRegistry;
@@ -152,7 +149,7 @@ public final class CharacterSheetContracts {
             c.getController().feats().cycleLevel(num(a, "direction") < 0 ? -1 : 1);
             return null;
         });
-        action(ui, "general", DataType.object(), (c, a) -> {
+        action(ui, "general", DataType.object(), (c, _) -> {
             c.getController().feats().toggleGeneral();
             return null;
         });
@@ -160,7 +157,7 @@ public final class CharacterSheetContracts {
             c.getController().feats().selectFeat(str(a, "id"));
             return null;
         });
-        action(ui, "acquire", DataType.object(), (c, a) -> {
+        action(ui, "acquire", DataType.object(), (c, _) -> {
             c.getController().feats().acquire(c.getController().stats());
             return null;
         });
@@ -426,7 +423,7 @@ public final class CharacterSheetContracts {
     }
 
     private void action(UiHost ui, String name, DataType.Obj params, Rule rule) {
-        ui.actions().register(ActionSpec.of(SHEET.id() + "." + name, SHEET, params, DataType.ANY), (args, ctx) -> {
+        ui.actions().register(ActionSpec.of(SHEET.id() + "." + name, SHEET, params, DataType.ANY), (args, _) -> {
             CharacterScreen c = services.characterSheet();
             String problem = c == null ? "the character sheet is not open"
                 : rule.apply(c, args instanceof UiValue.Obj o ? o : new UiValue.Obj(Map.of()));

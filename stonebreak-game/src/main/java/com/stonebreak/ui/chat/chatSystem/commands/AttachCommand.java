@@ -4,7 +4,6 @@ import com.stonebreak.mobs.sbe.GameSbeAssets;
 import com.stonebreak.core.Game;
 import com.stonebreak.mobs.entities.Entity;
 import com.stonebreak.mobs.entities.EntityManager;
-import com.stonebreak.mobs.entities.EntityType;
 import com.stonebreak.mobs.entities.LivingEntity;
 import com.stonebreak.mobs.sbe.BodyMounts;
 import com.stonebreak.mobs.sbe.HostSockets;

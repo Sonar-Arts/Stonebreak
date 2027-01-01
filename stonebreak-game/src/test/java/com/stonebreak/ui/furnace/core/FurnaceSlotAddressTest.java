@@ -18,6 +18,7 @@ import java.util.Map;
 
 import static com.stonebreak.ui.support.UiTestFixtures.emptyInventory;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -114,7 +115,7 @@ class FurnaceSlotAddressTest {
         assertTrue(at[0] >= layout.panelStartX && at[1] >= layout.panelStartY, "inside the panel");
         com.stonebreak.ui.runtime.contracts.ContainerSlots.click(input, "panel", 0, false, W, H);
 
-        assertTrue(!input.getDragState().isDragging(), "nothing left on the cursor");
+        assertFalse(input.getDragState().isDragging(), "nothing left on the cursor");
         assertEquals(7, inv.getMainInventorySlot(3).getCount(), "back in its slot, not dropped into the world");
     }
 }

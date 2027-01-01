@@ -53,7 +53,7 @@ class BlockDropTablesTest {
             assertTrue(out.size() <= 1);
             if (out.isEmpty()) continue;
             fired++;
-            int c = out.get(0).count();
+            int c = out.getFirst().count();
             assertTrue(c >= 2 && c <= 5, "count out of range: " + c);
         }
         assertTrue(fired > 1700 && fired < 2300, "50% chance fired " + fired + "/4000");

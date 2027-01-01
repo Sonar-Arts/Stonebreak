@@ -5,14 +5,11 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Model-measured stalagmite boxes, and that they turn and flip the way the renderer's stamps do. */
 class StalagmiteShapeTest {
-
-    private static final float EPS = 1e-4f;
 
     @Test
     void realModelsFollowTheirTiersAndTaper() {
@@ -26,8 +23,8 @@ class StalagmiteShapeTest {
             }
             assertEquals(-0.5f, bottom, 0.01f, "size " + size + " stands on its cell floor");
             assertEquals(size - 0.5f, top, 0.01f, "size " + size + " reaches its full height");
-            float[] base = boxes.get(0);
-            float[] tip = boxes.get(boxes.size() - 1);
+            float[] base = boxes.getFirst();
+            float[] tip = boxes.getLast();
             assertTrue(tip[3] - tip[0] < base[3] - base[0], "size " + size + " tapers to a tip");
             assertTrue(base[3] - base[0] < 1f, "size " + size + " is narrower than a block");
         }

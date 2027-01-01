@@ -17,7 +17,7 @@ import java.util.Random;
  * buttons — no rendering, no input dispatch, no business actions. Handlers,
  * the map renderer and the UI host collaborate around this object.
  *
- * Name + seed are stored as plain Strings rather than a NanoVG-backed
+ * <p>Name + seed are stored as plain Strings rather than a NanoVG-backed
  * {@code TextInputField}; the document shows the fields and the input
  * handler mutates the strings directly.
  */
@@ -272,7 +272,7 @@ public final class TerrainMapperStateManager {
             button.setOnClick(() -> setActiveVisualizer(kind));
             modeButtons.add(button);
         }
-        activeVisualizer = modeButtons.isEmpty() ? null : modeButtons.get(0).tag();
+        activeVisualizer = modeButtons.isEmpty() ? null : modeButtons.getFirst().tag();
     }
 
     // ─────────────────────────────────────────────── Seed

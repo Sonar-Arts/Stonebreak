@@ -4,7 +4,6 @@ import com.openmason.engine.net.ConnectionRegistry;
 import com.openmason.engine.net.Packet;
 import com.openmason.engine.net.ServerConnection;
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.blocks.stairs.StairState;
 import com.stonebreak.blocks.stalagmite.StalagmiteState;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;
@@ -33,6 +32,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -126,14 +126,14 @@ class BlockEditInventoryTest {
     // ─── helpers ────────────────────────────────────────────────────────────────
 
     private void edit(int x, int y, int z, BlockType to, BlockType from) {
-        try (MockedStatic<DropUtil> drops = mockStatic(DropUtil.class)) {
+        try (MockedStatic<DropUtil> _ = mockStatic(DropUtil.class)) {
             handler.handleBlockChange(player,
                     new BlockChangeC2S(x, y, z, (short) to.getId(), (short) from.getId()), ctx);
         }
     }
 
     private void tick() {
-        try (MockedStatic<DropUtil> drops = mockStatic(DropUtil.class)) {
+        try (MockedStatic<DropUtil> _ = mockStatic(DropUtil.class)) {
             handler.tick(ctx);
         }
     }
@@ -423,7 +423,7 @@ class BlockEditInventoryTest {
 
         edit(0, 64, 2, BlockType.STONE, BlockType.AIR);
 
-        assertEquals(null, states.get(key(0, 64, 2)));
+        assertNull(states.get(key(0, 64, 2)));
     }
 
     @Test
@@ -497,7 +497,7 @@ class BlockEditInventoryTest {
     // ─── Generic SBO facing: the placement proposal is authoritative once validated ─────────
 
     private void place(int x, int y, int z, BlockType to, String placementState) {
-        try (MockedStatic<DropUtil> drops = mockStatic(DropUtil.class)) {
+        try (MockedStatic<DropUtil> _ = mockStatic(DropUtil.class)) {
             handler.handleBlockChange(player, new BlockChangeC2S(x, y, z, (short) to.getId(),
                     (short) BlockType.AIR.getId(), placementState), ctx);
         }

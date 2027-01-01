@@ -77,7 +77,7 @@ public final class TGMPipe {
     }
 
     public void ensureRunning() {
-        ensureRunning(fraction -> { });
+        ensureRunning(_ -> { });
     }
 
     /**
@@ -90,7 +90,7 @@ public final class TGMPipe {
         RuntimeException[] thrown = new RuntimeException[1];
         int result;
         try (Arena arena = Arena.ofConfined()) {
-            result = TerrainModelAbi.sbg_model_start(model, TerrainModelAbi.sbg_model_progress_fn.pointer((user, fraction) -> {
+            result = TerrainModelAbi.sbg_model_start(model, TerrainModelAbi.sbg_model_progress_fn.pointer((_, fraction) -> {
                 try {
                     if (fraction >= 0 && thrown[0] == null) progress.accept(fraction);
                 } catch (Throwable e) { // nothing may be thrown into the native code

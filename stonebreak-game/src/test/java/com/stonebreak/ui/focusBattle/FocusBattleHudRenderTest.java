@@ -11,7 +11,6 @@ import com.stonebreak.battle.api.StatusView;
 import com.stonebreak.battle.api.TelegraphView;
 import com.openmason.engine.ui.data.UiValue;
 import com.openmason.engine.ui.masonry.MStyle;
-import com.openmason.engine.ui.paint.Image;
 import com.openmason.engine.ui.masonry.MPainter;
 import org.junit.jupiter.api.Test;
 
@@ -57,7 +56,7 @@ class FocusBattleHudRenderTest {
     }
 
     private static BattleRasterFixture hud(FakeBattleView view) {
-        return hud(view, s -> { });
+        return hud(view, _ -> { });
     }
 
     private static void openQiArts(FocusBattleScreen screen) {
@@ -84,7 +83,7 @@ class FocusBattleHudRenderTest {
         view.commandWindowOpen = true;
         BattleRasterFixture fx = hud(view);
         assertTrue(fx.countPainted(FocusBattleLayout.commandWindowRect(W, H, UI_SCALE)) > 30_000, "E1");
-        assertTrue(help(restingScreen(view, s -> { })).get("shown") instanceof UiValue.Bool b && b.value(),
+        assertTrue(help(restingScreen(view, _ -> { })).get("shown") instanceof UiValue.Bool b && b.value(),
                 "E4: the document is given a line to show");
         assertEquals(0, fx.countPainted(FocusBattleLayout.submenuRect(W, H, UI_SCALE)) > 5000 ? 1 : 0,
                 "E2 stays closed until opened");
@@ -119,13 +118,13 @@ class FocusBattleHudRenderTest {
     @Test
     void layersPaintAroundTheWindowsInOrder() {
         List<String> order = new ArrayList<>();
-        FocusBattleScreen screen = restingScreen(new FakeBattleView(), s -> { });
+        FocusBattleScreen screen = restingScreen(new FakeBattleView(), _ -> { });
         BattleHudLayers layers = screen.layers();
-        layers.addUnderlay((ui, c, w, h, s, raw, v, a, vp) -> {
+        layers.addUnderlay((_, c, w, h, _, _, _, _, _) -> {
             order.add("under");
             MPainter.fillRect(c, 0f, 0f, w, h, 0xFF000000);
         });
-        layers.addOverlay((ui, c, w, h, s, raw, v, a, vp) -> {
+        layers.addOverlay((_, _, w, h, s, raw, _, _, _) -> {
             order.add("over");
             assertEquals(FocusBattleLayout.effectiveScale(w, h, raw), s, 1e-6f);
         });
@@ -167,7 +166,7 @@ class FocusBattleHudRenderTest {
         float[] cmd = FocusBattleLayout.commandWindowRect(W, H, UI_SCALE);
         assertEquals(0, hud(both).diff(hud(resting), cmd),
                 "no cursor, veiled: identical to the resting window");
-        assertTrue(!BattleHudRules.menuLive(both), "a prompt outranks the menu");
+        assertFalse(BattleHudRules.menuLive(both), "a prompt outranks the menu");
         both.prompt = null;
         assertTrue(BattleHudRules.menuLive(both));
     }
@@ -317,7 +316,7 @@ class FocusBattleHudRenderTest {
         resting.archon.atb = 0.3f;
         resting.focus = 42f;
         resting.monk.statuses.add(new StatusView(BattleStatus.HASTE, 12f, 1));
-        put(all, views, "1_resting", resting, s -> { });
+        put(all, views, "1_resting", resting, _ -> { });
 
         FakeBattleView live = new FakeBattleView();
         live.commandWindowOpen = true;

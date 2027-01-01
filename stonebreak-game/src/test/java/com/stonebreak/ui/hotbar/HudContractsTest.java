@@ -1,6 +1,7 @@
 package com.stonebreak.ui.hotbar;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -42,7 +43,7 @@ class HudContractsTest {
             hud.settle();
             List<UiElement> after = hud.view.instance().qAll(".hud-slot");
             for (int i = 0; i < before.size(); i++) {
-                assertTrue(before.get(i) == after.get(i), "slot " + i + " kept its element");
+                assertSame(before.get(i), after.get(i), "slot " + i + " kept its element");
             }
             assertTrue(selected(after.get(0)) && !selected(after.get(4)), "the ring moved to slot 0");
             float slot0 = after.get(0).rect().x() + after.get(0).rect().width() / 2f;

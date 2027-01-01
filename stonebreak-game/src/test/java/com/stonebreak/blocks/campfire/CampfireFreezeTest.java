@@ -18,6 +18,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -83,9 +84,9 @@ class CampfireFreezeTest {
         happens(WorldAbi.SBG_CUBE_GONE);
 
         assertEquals(List.of("unloading " + cube.pos()), anchor.calls, "frozen once, while resident");
-        assertEquals(null, anchor.stateAtUnload, "before the fire is written");
+        assertNull(anchor.stateAtUnload, "before the fire is written");
         assertTrue(world.getBlockStateAt(X, Y, Z).startsWith(CampfireState.PREFIX), "the fire itself is written too");
-        assertEquals(null, containers.fires().get(FIRE));
+        assertNull(containers.fires().get(FIRE));
     }
 
     @Test

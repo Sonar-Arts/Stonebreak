@@ -11,7 +11,6 @@ import com.stonebreak.world.World;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
@@ -846,9 +845,6 @@ public class EntityManager {
     // Getters
     public World getWorld() { return world; }
     public List<Entity> getAllEntities() { return new ArrayList<>(entities); }
-    /** Snapshot of live entities + queued additions. Needed when callers
-     *  inspect what was just queued via {@link #addEntity} before the next
-     *  update tick promotes it into {@code entities}. */
     /**
      * Whether {@code entity} is leaving at the end of this update ({@link #removeEntity} on a live entity): it is
      * still in the live list until then, but a save must not write it — a goblin frozen into its camp as its cube
@@ -861,6 +857,9 @@ public class EntityManager {
         }
     }
 
+    /** Snapshot of live entities + queued additions. Needed when callers
+     *  inspect what was just queued via {@link #addEntity} before the next
+     *  update tick promotes it into {@code entities}. */
     public List<Entity> getAllEntitiesIncludingPending() {
         List<Entity> out = new ArrayList<>(entities);
         synchronized (nativeWorld) {

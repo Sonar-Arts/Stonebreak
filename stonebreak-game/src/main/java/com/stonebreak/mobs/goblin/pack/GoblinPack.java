@@ -315,7 +315,7 @@ public final class GoblinPack {
                 best = g;
             }
         }
-        return best != null ? best : members.get(0);
+        return best != null ? best : members.getFirst();
     }
 
     /** Someone other than the leader when there is anyone: the most worn-down, the newest on a tie. */
@@ -409,7 +409,7 @@ public final class GoblinPack {
         if (band.isEmpty()) {
             return;
         }
-        GoblinPack pack = band.get(0).pack();
+        GoblinPack pack = band.getFirst().pack();
         for (Goblin g : band) {
             pack.recruit(g);
         }
@@ -608,7 +608,7 @@ public final class GoblinPack {
     /** The first rival pack this one is fighting, or {@code null}. */
     public GoblinPack enemy() {
         List<GoblinPack> live = enemies();
-        return live.isEmpty() ? null : live.get(0);
+        return live.isEmpty() ? null : live.getFirst();
     }
 
     /** Every rival pack this one is fighting. */
@@ -1000,7 +1000,7 @@ public final class GoblinPack {
             return;
         }
         if (camp != null) {
-            camp.preySeen(prey.get(0).getPosition());
+            camp.preySeen(prey.getFirst().getPosition());
         }
         PathCosts costs = PathCosts.around(lead, (int) PREY_RADIUS, PREY_FLOOD_CELLS);
         if (costs != null) {
@@ -1050,7 +1050,7 @@ public final class GoblinPack {
             if (claims.merge(best, 1, Integer::sum) == 1) {
                 covered += mealsOf(best);
             }
-            Chase c = chases.computeIfAbsent(best, k -> new Chase());
+            Chase c = chases.computeIfAbsent(best, _ -> new Chase());
             c.best = Math.min(c.best, (float) hunter.getPosition().distance(best.getPosition()));
         }
     }

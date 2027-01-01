@@ -44,7 +44,7 @@ public final class GameFxHost implements FxHost {
             return;
         }
         FxSystem system = instance.system();
-        String asset = names.computeIfAbsent(system, s -> "fx/" + names.size());
+        String asset = names.computeIfAbsent(system, _ -> "fx/" + names.size());
         soundSystem.playEventAt(asset, sound, AudioSpace.x(x), AudioSpace.y(y), AudioSpace.z(z), volume, () -> soundsOf(system));
     }
 

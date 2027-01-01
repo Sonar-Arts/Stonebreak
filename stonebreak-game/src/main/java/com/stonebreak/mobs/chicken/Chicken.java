@@ -1,8 +1,6 @@
 package com.stonebreak.mobs.chicken;
 
-import org.joml.Vector3d;
 import org.joml.Vector3dc;
-import org.joml.Vector3f;
 import com.stonebreak.world.World;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;

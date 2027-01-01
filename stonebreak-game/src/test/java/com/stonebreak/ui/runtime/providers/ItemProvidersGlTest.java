@@ -97,7 +97,7 @@ class ItemProvidersGlTest {
 
     /** Paints with {@code draw} into a 64 x 64 frame on the graphics card; the picture as {@code 0xAARRGGBB}. */
     private static int[] paint(Consumer<Canvas> draw) {
-        int[] rgba = PreviewFrame.paint(64, 64, typeface, (ui, canvas) -> {
+        int[] rgba = PreviewFrame.paint(64, 64, typeface, (_, canvas) -> {
             canvas.clear(BG);
             draw.accept(canvas);
         });
@@ -158,7 +158,7 @@ class ItemProvidersGlTest {
 
     @Test
     void emptyAndUnknownSlotsNeverTouchGl() throws IOException {
-        ItemIconAtlas atlas = new ItemIconAtlas((type, size) -> {
+        ItemIconAtlas atlas = new ItemIconAtlas((_, _) -> {
             throw new AssertionError("nothing to render");
         });
         ItemIconProvider provider = new ItemIconProvider(atlas, () -> typeface);

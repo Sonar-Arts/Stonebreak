@@ -184,7 +184,7 @@ class StonebreakManifestTest {
             return null;
         }
 
-        void compare(String objectId, String socket, Matrix4fc offset, List<String> differences) throws IOException {
+        void compare(String objectId, String socket, Matrix4fc offset, List<String> differences) {
             JsonNode item = items.get(objectId);
             JsonNode grip = item == null ? null : grip(item);
             if (grip == null || grip.isMissingNode()) {

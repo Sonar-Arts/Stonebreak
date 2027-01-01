@@ -2,8 +2,6 @@ package com.stonebreak.ui.fidelity;
 
 import com.openmason.engine.ui.runtime.UiDocument;
 import com.openmason.engine.ui.data.UiValue;
-import com.stonebreak.ui.fidelity.FidelityCase;
-import com.stonebreak.ui.fidelity.MigrationGate;
 import com.openmason.engine.ui.masonry.MasonryUI;
 import com.openmason.engine.ui.runtime.UiElement;
 import com.openmason.engine.ui.runtime.UiRect;
@@ -79,7 +77,7 @@ public final class DocumentPauseCapture implements MigrationGate.Renderer {
         final MasonryUI masonry;
         final float scale;
 
-        Stage(UiDocument document, int w, int h, float scale, boolean online) throws Exception {
+        Stage(UiDocument document, int w, int h, float scale, boolean online) {
             raster = new UiRaster(w, h, scale);
             this.scale = scale;
             host = new GameUiHost(services, online ? MultiplayerSession.Mode.HOST : MultiplayerSession.Mode.SINGLEPLAYER);

@@ -10,7 +10,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
-import org.joml.Vector3f;
 import org.joml.Vector3i;
 import org.mockito.MockedStatic;
 
@@ -207,7 +206,7 @@ class TorchPopTest {
 
         // One item drop at the torch's cell center.
         assertEquals(1, drops.size());
-        assertEquals(new Vector3d(5.5, 6.5, 5.5), drops.get(0));
+        assertEquals(new Vector3d(5.5, 6.5, 5.5), drops.getFirst());
         // The torch block removed through the funnel AIR write...
         assertEquals(BlockType.AIR, w.getBlockAt(5, 6, 5));
         // ...and reported through the replication sink for remote clients.

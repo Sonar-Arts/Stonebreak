@@ -105,8 +105,8 @@ class StackFoodStoreTest {
         assertEquals(3, store.rawCount());
         List<ItemStack> taken = store.takeRaw(2);
         assertEquals(1, taken.size());
-        assertEquals(ItemType.RAW_MUTTON, taken.get(0).getItem());
-        assertEquals(2, taken.get(0).getCount());
+        assertEquals(ItemType.RAW_MUTTON, taken.getFirst().getItem());
+        assertEquals(2, taken.getFirst().getCount());
         assertEquals(1, store.rawCount());
         assertEquals(2, store.raw(), "one mutton is left");
         assertEquals(6, store.food(), "and the beef");

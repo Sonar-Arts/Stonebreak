@@ -14,8 +14,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
  */
 class StairStateTest {
 
-    private static final float EPS = 1e-6f;
-
     @Test
     void placementAscendsTheWayThePlacerLooks() {
         // Camera convention: yaw 0 looks +X (east), yaw 90 looks +Z (south). The generic facing turns the low

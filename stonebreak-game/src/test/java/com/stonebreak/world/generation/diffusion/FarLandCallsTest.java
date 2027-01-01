@@ -37,7 +37,7 @@ class FarLandCallsTest {
         final Map<Long, Integer> priorities = new ConcurrentHashMap<>();
         volatile boolean late, failing;
         final int height;
-        final NativeTiles cache = new NativeTiles((seed, x, z, lod, priority) -> {
+        final NativeTiles cache = new NativeTiles((_, x, z, _, priority) -> {
             long key = (long) x << 32 | z & 0xFFFFFFFFL;
             priorities.merge(key, priority, Math::min);
             if (failing) return CompletableFuture.failedFuture(new TGMPipeException("no service"));

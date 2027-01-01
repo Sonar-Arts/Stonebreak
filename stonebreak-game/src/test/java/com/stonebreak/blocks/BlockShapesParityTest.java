@@ -232,7 +232,7 @@ class BlockShapesParityTest {
     @Test
     void whatEveryBlockDropsWithEveryTool() {
         Random seeds = new Random(6);
-        List<ItemType> tools = new ArrayList<>(Arrays.asList(ItemType.values()).stream().filter(ItemType::isTool).toList());
+        List<ItemType> tools = new ArrayList<>(Arrays.stream(ItemType.values()).filter(ItemType::isTool).toList());
         tools.add(null);
         tools.add(ItemType.STICK);
         String[] states = {null, "blueberry_bush:state=Berries_Ripe", "blueberry_bush:state=Mature;grow=5", "wheat_crop:state=Ripe", "wheat_crop:state=Tall", "Lit"};

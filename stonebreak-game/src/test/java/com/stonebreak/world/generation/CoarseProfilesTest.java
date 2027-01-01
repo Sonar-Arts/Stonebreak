@@ -49,7 +49,7 @@ class CoarseProfilesTest {
     void everyBlockColumnTakesTheSampleCoveringIt() {
         for (int lod : new int[] {2, 4, 8, 16}) {
             AtomicInteger fetches = new AtomicInteger();
-            try (Arena arena = Arena.ofConfined(); NativeTiles tiles = new NativeTiles((seed, x, z, l, p) -> {
+            try (Arena arena = Arena.ofConfined(); NativeTiles tiles = new NativeTiles((_, x, z, _, _) -> {
                 fetches.incrementAndGet();
                 return CompletableFuture.completedFuture(tile(x, z));
             }, 1, lod, 1, N, 8)) {
@@ -82,7 +82,7 @@ class CoarseProfilesTest {
 
     @Test
     void rejectsLodsThatDoNotTileAColumnCube() {
-        try (Arena arena = Arena.ofConfined(); NativeTiles tiles = new NativeTiles((seed, x, z, l, p) -> new CompletableFuture<>(), 1, 1, 1, N, 8)) {
+        try (Arena arena = Arena.ofConfined(); NativeTiles tiles = new NativeTiles((_, _, _, _, _) -> new CompletableFuture<>(), 1, 1, 1, N, 8)) {
             for (int lod : new int[] {0, 3, 64}) {
                 assertThrows(IllegalArgumentException.class, () -> tiles.columns(lod, NativeTiles.rule(arena, 1, 8, false, false, 0), null));
             }

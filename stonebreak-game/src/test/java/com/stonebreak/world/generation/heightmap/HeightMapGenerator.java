@@ -9,7 +9,7 @@ import com.stonebreak.world.operations.WorldConfiguration;
  * The Standard generator's height oracle: {@link DistilledShape} (DaedalusTGM-Exp's continents,
  * ranges and hill provinces, fitted to the model's output) through the model's height curve.
  *
- * Biomes do NOT contribute to terrain shape. They are selected to match the shape
+ * <p>Biomes do NOT contribute to terrain shape. They are selected to match the shape
  * downstream via {@code BiomeSelector}, from the same column fields.
  *
  * @deprecated Java Standard height sampler over NoiseRouter; no game code builds it (only tests). Part of the Java

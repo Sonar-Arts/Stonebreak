@@ -6,7 +6,7 @@ package com.stonebreak.world.generation.noise;
  * returning raw fbm values in ~[-1, 1] (any post-transform, such as a
  * [0, 1] remap, belongs to the caller).
  *
- * Contract: {@code sample(x, z)} and any cell of {@link #fill} at the same
+ * <p>Contract: {@code sample(x, z)} and any cell of {@link #fill} at the same
  * block coordinate return the SAME value.
  *
  * @deprecated Channel type of the Java Standard mirror only. Part of the Java mirror of the native Standard generator

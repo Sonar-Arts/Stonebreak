@@ -31,7 +31,7 @@ class DiffusionBiomeMapperTest {
     private static boolean isOceanId(short id) {
         short[] heights = {SEA_LEVEL - 9, SEA_LEVEL + 1}, biomes = {id, 1}, water = {SEA_LEVEL, TerrainTile.NO_WATER};
         TerrainTile tile = new TerrainTile(0, 0, 0, 0, 1, 2, 2, 1, heights, biomes, water);
-        return new BiomeManager((x, z) -> tile).getBiome(0, 1) == BiomeType.BEACH;
+        return new BiomeManager((_, _) -> tile).getBiome(0, 1) == BiomeType.BEACH;
     }
 
     @Test

@@ -64,7 +64,7 @@ public final class ServerPlayerLocator implements PlayerLocator {
     /** A locator whose hits land on the server-owned health in {@code health}. */
     public ServerPlayerLocator(Collection<ServerPlayer> roster, ServerWorldContext ctx,
                                ServerHealthHandler health) {
-        this(roster, ctx, health, id -> false);
+        this(roster, ctx, health, _ -> false);
     }
 
     /** A locator that also knows who sleeps: nobody is carried off out of their bed. */

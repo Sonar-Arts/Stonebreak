@@ -511,7 +511,7 @@ public final class GoblinCamp {
 
     /** Takes the next goblin waiting to come back, or {@code null}. */
     public GoblinRecord pollWaiting() {
-        return waiting.isEmpty() ? null : waiting.remove(0);
+        return waiting.isEmpty() ? null : waiting.removeFirst();
     }
 
     /** Takes the first goblin waiting to come back that is {@code ready} to, or {@code null}. */

@@ -27,6 +27,9 @@ import java.util.concurrent.CompletableFuture;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -143,7 +146,7 @@ class GameUiHostTest {
         FakeServices services = new FakeServices();
         GameUiHost game = new GameUiHost(services, MultiplayerSession.Mode.HOST);
         game.host().actions().register(ActionSpec.of("t:test.wait", HostContract.of("t:test", 1), null, DataType.ANY),
-            (args, context) -> new CompletableFuture<>());
+            (_, _) -> new CompletableFuture<>());
         HostProbe scope = HostProbe.on(game.host(), "stonebreak:ui/pause_menu");
         assertEquals(HostProbe.State.PENDING, scope.invoke("t:test.wait", null, "x").state());
         assertEquals(List.of("t:test.wait"), scope.pendingActions());
@@ -180,8 +183,8 @@ class GameUiHostTest {
         HostProbe scope = HostProbe.on(game.host(), "stonebreak:ui/settings",
             Set.of("stonebreak:settings"));
         String site = "scale";
-        assertTrue(scope.stage("settings.uiScale", UiValue.of(5), site) != null);
-        assertTrue(scope.stage("settings.uiScale", UiValue.of(1.5), site) == null);
+        assertNotNull(scope.stage("settings.uiScale", UiValue.of(5), site));
+        assertNull(scope.stage("settings.uiScale", UiValue.of(1.5), site));
         assertTrue(services.calls.isEmpty(), "staging never saves");
         HostProbe.Call apply = scope.applyEdits("settings", site);
         assertEquals(HostProbe.State.SUCCEEDED, apply.state());
@@ -199,15 +202,15 @@ class GameUiHostTest {
         String site = "hud";
         assertTrue(scope.read("session.online").isReady());
         for (String path : List.of("vitals.health", "settings.uiScale", "carried.count", "furnace.lit")) {
-            assertTrue(scope.read(path) instanceof DataState.Failed, path);
+            assertInstanceOf(DataState.Failed.class, scope.read(path), path);
             HostProbe.Refused e = assertThrows(HostProbe.Refused.class, () -> scope.requireDeclared(path, site), path);
             assertEquals("CAPABILITY_MISSING", e.code());
         }
         assertTrue(assertThrows(HostProbe.Refused.class,
             () -> scope.requireDeclared("carried.count", site)).getMessage().contains("stonebreak:inventory"),
             "carried belongs to the inventory contract");
-        assertFalse(scope.watch("inventory", (state, changes) -> { }));
-        assertTrue(scope.stage("settings.uiScale", UiValue.of(1.5), site) != null);
+        assertFalse(scope.watch("inventory", (_, _) -> { }));
+        assertNotNull(scope.stage("settings.uiScale", UiValue.of(1.5), site));
         scope.close();
     }
 }

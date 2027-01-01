@@ -92,7 +92,7 @@ class BlockTextureArrayParityTest {
         for (BlockType block : BlockType.values()) {
             SBOParseResult sbo = bridge.getSBODefinition(block);
             if (sbo == null || !sbo.hasStates()) continue;
-            List<String> authored = sbo.states().stream().filter(s -> sbo.isModelBearing()).map(s -> s.name()).toList();
+            List<String> authored = sbo.states().stream().filter(_ -> sbo.isModelBearing()).map(s -> s.name()).toList();
             assertEquals(authored, List.copyOf(sbo.stateOmoData().keySet()), block.name());
             if (authored.size() > 1) several++;
         }

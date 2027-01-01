@@ -269,7 +269,7 @@ public final class CharacterCreationContracts {
             }
             return null;
         });
-        action(ui, "outfit", DataType.object("slot", DataType.string(), "delta", DataType.number()), (c, a) -> {
+        action(ui, "outfit", DataType.object("slot", DataType.string(), "delta", DataType.number()), (_, a) -> {
             com.stonebreak.player.appearance.CosmeticCatalog.Slot slot =
                 com.stonebreak.player.appearance.CosmeticCatalog.get().slot(str(a, "slot"));
             if (slot == null || !slot.garment()) return "no such outfit slot";
@@ -561,12 +561,12 @@ public final class CharacterCreationContracts {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < 6 && i < bonuses.length; i++) {
             if (bonuses[i] == 0) continue;
-            if (sb.length() > 0) sb.append(", ");
+            if (!sb.isEmpty()) sb.append(", ");
             sb.append(ABBREV[i]).append(' ');
             if (bonuses[i] > 0) sb.append('+');
             sb.append(bonuses[i]);
         }
-        return sb.length() == 0 ? "No stat changes" : sb.toString();
+        return sb.isEmpty() ? "No stat changes" : sb.toString();
     }
 
     private static UiValue icon(String path) {
@@ -615,7 +615,7 @@ public final class CharacterCreationContracts {
     }
 
     private void action(UiHost ui, String name, DataType.Obj params, Rule rule) {
-        ui.actions().register(ActionSpec.of(CREATION.id() + "." + name, CREATION, params, DataType.ANY), (args, ctx) -> {
+        ui.actions().register(ActionSpec.of(CREATION.id() + "." + name, CREATION, params, DataType.ANY), (args, _) -> {
             CharacterCreationScreen c = services.characterCreation();
             String problem = c == null ? "character creation is not showing"
                 : rule.apply(c, args instanceof UiValue.Obj o ? o : new UiValue.Obj(Map.of()));

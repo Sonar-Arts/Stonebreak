@@ -110,7 +110,7 @@ class CampSaveTest {
 
         camps.tick(CampRegistry.SPOT_WAIT_SECONDS);
 
-        Goblin g = spawned(1).get(0);
+        Goblin g = spawned(1).getFirst();
         assertTrue(g.getPosition().distance(FIRE.x() + 0.5, FIRE.y(), FIRE.z() + 0.5) < 2.0, "waited long enough: at the fire");
     }
 
@@ -119,7 +119,7 @@ class CampSaveTest {
         install(GoblinRecord.atFire(ARCHER), GoblinRecord.atFire(DAGGER));
         camps.tick(TICK);
         List<Goblin> live = spawned(2);
-        Goblin wounded = live.get(0);
+        Goblin wounded = live.getFirst();
         wounded.setPosition(new Vector3d(FIRE.x() + 9.25, FIRE.y() + 1, FIRE.z() + 2.5));
         wounded.setYaw(180.0f);
         wounded.setHealth(2.5f);
@@ -132,7 +132,7 @@ class CampSaveTest {
         }
         List<CampRecord> saved = section();
         assertEquals(1, saved.size());
-        CampRecord camp = saved.get(0);
+        CampRecord camp = saved.getFirst();
         assertEquals(1000L, camp.stamp(), "stamped with the time it froze");
         assertEquals(2, camp.goblins().size());
         GoblinRecord record = camp.goblins().stream()
@@ -146,13 +146,13 @@ class CampSaveTest {
     void aSavePointWritesTheLiveCampAndTheCampStaysLive() throws IOException {
         install(GoblinRecord.atFire(ARCHER));
         camps.tick(TICK);
-        Goblin g = spawned(1).get(0);
+        Goblin g = spawned(1).getFirst();
         g.setPosition(new Vector3d(FIRE.x() + 2, FIRE.y(), FIRE.z() + 2));
 
         camps.cubeSaving(cube);
 
         assertEquals(1, camps.camps().size());
-        GoblinRecord record = section().get(0).goblins().get(0);
+        GoblinRecord record = section().getFirst().goblins().getFirst();
         assertEquals(new Vector3d(FIRE.x() + 2, FIRE.y(), FIRE.z() + 2), record.spot());
         verify(entities, times(0)).removeEntity(any());
     }
@@ -208,9 +208,9 @@ class CampSaveTest {
         assertEquals(500L, camp.offlineSince());
 
         camps.cubeSaving(cube);
-        CampRecord saved = section().get(0);
+        CampRecord saved = section().getFirst();
         assertEquals(500L, saved.stamp(), "still owes from when the old save froze it");
         assertEquals(List.of(GoblinRecord.atFire(DAGGER), GoblinRecord.atFire(ARCHER)), saved.goblins());
-        assertFalse(saved.goblins().get(0).hasSpot());
+        assertFalse(saved.goblins().getFirst().hasSpot());
     }
 }

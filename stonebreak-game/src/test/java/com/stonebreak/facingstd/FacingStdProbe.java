@@ -248,7 +248,7 @@ final class FacingStdProbe {
     static Map<String, Wall> oldPalisade() throws Exception {
         SBOParseResult sbo = oldSbo("SB_Palisade");
         FrozenMultipartShape old = new FrozenMultipartShape(BlockType.PALISADE,
-                com.stonebreak.gameplay.SboGameplay.of(sbo).multipart(), t -> false, t -> List.of());
+                com.stonebreak.gameplay.SboGameplay.of(sbo).multipart(), _ -> false, _ -> List.of());
         Shape shape = new Shape(old.parts(), old::partCare, old::partWant, (layout, turns) -> old.evaluate(layout::at, 0, 0, 0, turns), old::boxes);
         BlockStamps stamps = rawStamps(Map.of(BlockType.PALISADE, sbo));
         Map<String, Wall> out = new TreeMap<>();

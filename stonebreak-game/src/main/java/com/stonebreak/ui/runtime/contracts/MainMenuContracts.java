@@ -130,7 +130,7 @@ public final class MainMenuContracts {
     }
 
     private void action(UiHost ui, String name, java.util.function.Supplier<String> rule) {
-        ui.actions().register(ActionSpec.of(MENU.id() + "." + name, MENU, null, DataType.ANY), (args, ctx) -> {
+        ui.actions().register(ActionSpec.of(MENU.id() + "." + name, MENU, null, DataType.ANY), (_, _) -> {
             String problem = rule.get();
             poll();
             return problem == null ? CompletableFuture.completedFuture(UiValue.NULL)

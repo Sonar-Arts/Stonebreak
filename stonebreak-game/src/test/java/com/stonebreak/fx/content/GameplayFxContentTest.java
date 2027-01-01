@@ -39,7 +39,7 @@ class GameplayFxContentTest {
     private FxRuntime runtime;
 
     @BeforeEach
-    void setUp() throws Exception {
+    void setUp() {
         ShippedFx.LoadResult shipped = ShippedFx.load(Stream.of("Fire_Trail", "Fire_Burst", "Illusion_Smoke", "Water_Ripple")
                 .map(name -> "/sbfx/SB_" + name + Sbfx.FILE_EXTENSION).toList());
         assertEquals(List.of(), shipped.failures());

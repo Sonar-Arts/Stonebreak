@@ -89,7 +89,7 @@ class SmeltingParityTest {
         Map<String, List<Item>> is = new LinkedHashMap<>();
         try (Arena arena = Arena.ofConfined()) {
             GameLibrary.check(ContainersAbi.sbg_dictionaries(GameContent.handle(), ContainersAbi.sbg_member_fn.pointer(
-                (user, name, id) -> is.computeIfAbsent(NativeApi.text(name), k -> new ArrayList<>()).add(item(id)), arena), MemorySegment.NULL));
+                (_, name, id) -> is.computeIfAbsent(NativeApi.text(name), _ -> new ArrayList<>()).add(item(id)), arena), MemorySegment.NULL));
         }
         FrozenItemDictionary was = FrozenItemDictionary.fromRegistries();
         assertTrue(is.size() > 3);

@@ -43,7 +43,7 @@ public record ModelBounds(float minX, float maxX, float minY, float maxY, float 
         if (objectId == null) {
             return null;
         }
-        return CACHE.computeIfAbsent(objectId + '#' + variant, key -> {
+        return CACHE.computeIfAbsent(objectId + '#' + variant, _ -> {
             EntityAsset asset = SbeEntityRegistry.get(objectId);
             EntityGeometry geometry = asset == null ? null : asset.geometryFor(variant);
             return Optional.ofNullable(geometry == null ? null : of(geometry));

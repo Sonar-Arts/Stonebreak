@@ -9,7 +9,6 @@ import com.stonebreak.network.packet.chat.ChatMessageS2C;
 import com.stonebreak.network.server.ServerLevel;
 import com.stonebreak.network.server.ServerPlayer;
 import com.stonebreak.network.server.ServerWorldContext;
-import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -267,7 +266,7 @@ public final class ServerCommandHandler {
             }
         }
         if (!group.isEmpty()) {
-            group.get(0).onSpawnedWithGroup(group); // goblins spawned together are one pack
+            group.getFirst().onSpawnedWithGroup(group); // goblins spawned together are one pack
         }
 
         if (spawned == count) {

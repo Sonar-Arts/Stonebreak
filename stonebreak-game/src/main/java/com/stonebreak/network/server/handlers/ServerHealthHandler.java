@@ -62,7 +62,7 @@ public final class ServerHealthHandler {
     }
 
     public ServerHealthHandler() {
-        this((sp, ctx) -> { });
+        this((_, _) -> { });
     }
 
     // ─── Inputs ─────────────────────────────────────────────────────────────────

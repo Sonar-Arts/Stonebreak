@@ -78,7 +78,7 @@ public final class DocumentFurnaceCapture implements MigrationGate.Renderer {
         final MasonryUI masonry;
         final float scale;
 
-        Stage(UiDocument document, int w, int h, float scale, FurnaceState furnace, Inventory inventory) throws Exception {
+        Stage(UiDocument document, int w, int h, float scale, FurnaceState furnace, Inventory inventory) {
             raster = new UiRaster(w, h, scale);
             this.scale = scale;
             this.inventory = inventory;
@@ -86,7 +86,7 @@ public final class DocumentFurnaceCapture implements MigrationGate.Renderer {
             controller = new FurnaceController(null, null, smelting());
             input = new FurnaceInputManager(inventory, controller);
             controller.setInputManager(input);
-            controller.setFurnaceAt(p -> true);
+            controller.setFurnaceAt(_ -> true);
             controller.bind(furnace);
             host = new GameUiHost(services(input, inventory, w, h), MultiplayerSession.Mode.SINGLEPLAYER);
             host.furnaceOpened(furnace);

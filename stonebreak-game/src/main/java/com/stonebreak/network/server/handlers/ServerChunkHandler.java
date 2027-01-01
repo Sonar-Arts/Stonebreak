@@ -152,9 +152,9 @@ public final class ServerChunkHandler {
         hashCache.clear();
     }
 
-    private final CubeEvents.InstallListener installListener = (w, cube) -> onInstalled(cube);
-    private final CubeEvents.UnloadListener unloadListener = (w, cube) -> onUnloaded(cube.pos());
-    private final CubeEvents.ChangeListener changeListener = (w, cube) -> onChanged(cube.pos());
+    private final CubeEvents.InstallListener installListener = (_, cube) -> onInstalled(cube);
+    private final CubeEvents.UnloadListener unloadListener = (_, cube) -> onUnloaded(cube.pos());
+    private final CubeEvents.ChangeListener changeListener = (_, cube) -> onChanged(cube.pos());
 
     /** Attaches to the authoritative world's stream events (once per session). */
     public void bind(World world) {

@@ -9,8 +9,6 @@ import com.stonebreak.rpg.proficiency.WeaponProficiency;
 import com.stonebreak.world.save.model.PlayerData;
 import com.stonebreak.world.save.serialization.JsonPlayerSerializer;
 
-import org.joml.Vector3f;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;

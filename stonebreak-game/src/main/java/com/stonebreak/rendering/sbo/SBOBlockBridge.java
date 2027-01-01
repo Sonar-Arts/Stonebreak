@@ -93,7 +93,7 @@ public class SBOBlockBridge {
         if (bytes == null) return null;
 
         String key = blockType.name() + "/" + stateName;
-        return clipCache.computeIfAbsent(key, k -> {
+        return clipCache.computeIfAbsent(key, _ -> {
             try {
                 return java.util.Optional.of(RigClip.read(bytes));
             } catch (IOException e) {

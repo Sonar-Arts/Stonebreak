@@ -1,10 +1,5 @@
 package com.stonebreak.ui.fidelity;
 
-import com.stonebreak.ui.fidelity.FidelityCase;
-import com.stonebreak.ui.fidelity.FrozenCaptures;
-import com.stonebreak.ui.fidelity.GeometryRule;
-import com.stonebreak.ui.fidelity.MigrationGate;
-import com.stonebreak.ui.fidelity.PixelTolerance;
 import com.stonebreak.ui.runtime.GameUiDocuments;
 import com.stonebreak.ui.runtime.contracts.StatsRecord;
 import com.stonebreak.ui.statisticsScreen.StatisticsScreen;
@@ -53,7 +48,7 @@ class StatisticsDocumentGateTest {
     void theShippedStatisticsDocumentPassesTheMigrationGate() throws Exception {
         DeathDocumentGateTest.requireLua();
         MigrationGate.Report r = inUs(() ->
-            new MigrationGate(GeometryRule.FLOAT_EXACT, c -> PixelTolerance.EXACT).run("statistics",
+            new MigrationGate(GeometryRule.FLOAT_EXACT, _ -> PixelTolerance.EXACT).run("statistics",
                 cases(), FrozenCaptures.forTests("statistics").replay(), DocumentStatisticsCapture.shipped()));
         GateAssert.passed(r);
     }
@@ -61,7 +56,7 @@ class StatisticsDocumentGateTest {
     @Test
     void valuesFollowTheHostWhileOpen() throws Exception {
         DeathDocumentGateTest.requireLua();
-        FidelityCase.Viewport hd = FidelityCase.STANDARD.get(0);
+        FidelityCase.Viewport hd = FidelityCase.STANDARD.getFirst();
         try (DocumentStage stage = DocumentStatisticsCapture.stage(GameUiDocuments.readScreen(StatisticsScreen.DOCUMENT_ID),
                 hd, "fresh")) {
             stage.paint();
@@ -77,7 +72,7 @@ class StatisticsDocumentGateTest {
     @Test
     void theRowsScrollAboveBackSoNewTrackersNeverPushItOffThePanel() throws Exception {
         DeathDocumentGateTest.requireLua();
-        FidelityCase.Viewport hd = FidelityCase.STANDARD.get(0);
+        FidelityCase.Viewport hd = FidelityCase.STANDARD.getFirst();
         try (DocumentStage stage = DocumentStatisticsCapture.stage(GameUiDocuments.readScreen(StatisticsScreen.DOCUMENT_ID),
                 hd, "played")) {
             stage.paint();
@@ -92,7 +87,7 @@ class StatisticsDocumentGateTest {
     @Test
     void onlyBackLeavesTheScreen() throws Exception {
         DeathDocumentGateTest.requireLua();
-        FidelityCase.Viewport hd = FidelityCase.STANDARD.get(0);
+        FidelityCase.Viewport hd = FidelityCase.STANDARD.getFirst();
         try (DocumentStage stage = DocumentStatisticsCapture.stage(GameUiDocuments.readScreen(StatisticsScreen.DOCUMENT_ID),
                 hd, "played")) {
             assertEquals(List.of(), stage.clickAt(960, 400), "a stat row");

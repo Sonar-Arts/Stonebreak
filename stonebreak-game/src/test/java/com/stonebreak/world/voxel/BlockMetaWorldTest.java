@@ -88,7 +88,7 @@ class BlockMetaWorldTest {
         world.setBlockAnimState(POS.x(), POS.y(), POS.z(), "Open");
         world.setBlockAnimState(POS.x(), POS.y(), POS.z(), "Open"); // unchanged: nothing to send
         assertEquals(2, heard.size());
-        assertEquals(POS.x(), heard.get(0)[0]);
+        assertEquals(POS.x(), heard.getFirst()[0]);
     }
 
     @Test
