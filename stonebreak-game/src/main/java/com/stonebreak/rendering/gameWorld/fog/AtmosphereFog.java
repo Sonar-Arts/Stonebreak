@@ -8,6 +8,7 @@ import com.openmason.engine.atmosphere.SkyState;
 import com.openmason.engine.rendering.RenderOrigin;
 import com.openmason.engine.rendering.shaders.ShaderProgram;
 import com.stonebreak.rendering.gameWorld.UnderwaterFog;
+import com.stonebreak.rendering.lighting.SkyLight;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
 
@@ -32,6 +33,7 @@ public final class AtmosphereFog {
     private final FogFrame frame = new FogFrame();
     private final Vector3d eyeWorld = new Vector3d();
     private final Vector3f throughColor = new Vector3f();
+    private final Vector3f horizon = new Vector3f();
 
     /**
      * The final pass's tone curve ({@code FogFrame.TONE_MAPPER_*}): fog colours authored as the screen shows them go
@@ -81,6 +83,7 @@ public final class AtmosphereFog {
         frame.distanceStart = farStart;
         frame.distanceEnd = farEnd;
         frame.sky(sky);
+        set(frame.color, SkyLight.drawnHorizon(sky, sky.clearSkyColor(), horizon));
         set(frame.mediumColor, mediumColor);
         frame.mediumDepth = mediumDepth;
         if (underwater) {

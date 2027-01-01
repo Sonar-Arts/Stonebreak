@@ -124,10 +124,8 @@ const int CONE_STORM = 3;
 // Behind cloud that lets less than this through, those are the only ones: the light volume says the rest.
 const float CONE_HIDDEN = 0.75;
 // Past its near cascade the light volume's texels are so wide that the sunlit face of a tower reads the dark inside of
-// it: the volume is asked this much nearer the sun there. Far samples look at the cloud on the way just once, and only
-// a storm's: smaller cloud has no such inside.
+// it: the volume is asked this much nearer the sun there.
 const float LIGHT_BLUR = 40.0;
-const float FAR_LOOK = 40.0;
 // ...and each of those texels is one sample of the cloud, unlike its neighbours: the mean of four taps, this far apart.
 const float BLUR_TAPS = 22.0;
 // Skylight at a cloud's base against its top; how strongly the cloud above dims it, and at most.
@@ -263,17 +261,9 @@ float sunDepthFrom(vec3 p, float away) {
 
 // Optical depth of the cloud between p and the sun.
 float sunDepth(vec3 p, float footprint, int quality, bool storm) {
-    if (quality == VOL_QUALITY_LOW || storm && quality != VOL_QUALITY_FULL) {
-        if (!storm) return volLightDepth(p).r;
-        if (gVolTransmittance < CONE_HIDDEN) return sunDepthFrom(p, FAR_LOOK);
-        bool covered;
-        VolSite column = volSite(p);
-        vec3 q = p + 0.5 * FAR_LOOK * u_sunDir;
-        column.site.xz += q.xz - p.xz;
-        column.site.at = q.xz;
-        return FAR_LOOK * volSample(column, q, max(footprint, 0.5 * FAR_LOOK), VOL_QUALITY_LIGHT, covered).shadow
-                + sunDepthFrom(p, FAR_LOOK);
-    }
+    // A storm's shade is too deep for the light volume alone: lit by that from afar it was far paler than close by, and where
+    // the two met, static.
+    if (quality == VOL_QUALITY_LOW && !storm) return volLightDepth(p).r;
     // The clouds' columns change over a hundred blocks: p's own serves the whole cone.
     VolSite column = volSite(p);
     int samples = gVolTransmittance < CONE_HIDDEN ? CONE_FINE : storm ? CONE_STORM : CONE_SAMPLES;

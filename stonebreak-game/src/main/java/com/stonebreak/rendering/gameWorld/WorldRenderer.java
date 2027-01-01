@@ -512,7 +512,8 @@ public class WorldRenderer {
         com.stonebreak.config.Settings settings = com.stonebreak.config.Settings.getInstance();
         frame.fogStart = 0f;
         frame.fogEnd = 0f;
-        frame.fogColor = frame.cameraUnderwater ? UnderwaterFog.COLOR : frame.air.clearSkyColor();
+        frame.fogColor = frame.cameraUnderwater ? UnderwaterFog.COLOR
+                : SkyLight.drawnHorizon(frame.air, frame.air.clearSkyColor(), new Vector3f());
         if (!frame.cameraUnderwater && settings.getLodEnabled() && settings.getLodDistance() > 0) {
             frame.fogStart = settings.getRenderDistance() * (float) WorldConfiguration.CHUNK_SIZE;
             frame.fogEnd = horizonDistance(settings);
@@ -652,7 +653,7 @@ public class WorldRenderer {
         cloudRenderer.render(pass, projectionMatrix, frame.player.getViewMatrix(),
                 frame.player.getRenderPosition(new Vector3f()), frame.sky, frame.air.clearSkyColor(),
                 lightningRenderer.flashes(), precipitationFog,
-                frame.world.getConfig().getLodQuality());
+                frame.world.getConfig().getLodQuality(), frame.fogStart, frame.fogEnd);
     }
 
     /**

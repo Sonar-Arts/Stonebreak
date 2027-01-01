@@ -94,6 +94,8 @@ const float FIBRE_CURL = 24.0;
 const float FIBRE_TRAIL = 3.0;
 const float FIBRE_SIGMA = 0.004;
 const float FIBRE_EDGE = 0.35;
+// Their noise is read this much finer than other cloud's: so thin, they fade away when it is blurred.
+const float FIBRE_SHARP = 0.4;
 // The wind is stronger up there: they run ahead of the low clouds, this many times u_shapeDrift.
 const float HIGH_WIND = 2.0;
 
@@ -343,7 +345,7 @@ void thinBodyAt(CloudSite s, float y, float cover, float bottom, float top, bool
     vec2 curl = cloudCurl(s.xz);
     vec3 q = vec3(s.xz.x - HIGH_WIND * u_shapeDrift.x, y, s.xz.y);
     float sheet = smoothstep(CLOUD_HEADS_COVER, CLOUD_SHEET_COVER, cover);
-    float billows = fibres ? fibreBillows(q, curl, footprint) : mix(headBillows(q, curl, footprint), 1.0, SHEET_CLOSED * sheet);
+    float billows = fibres ? fibreBillows(q, curl, FIBRE_SHARP * footprint) : mix(headBillows(q, curl, footprint), 1.0, SHEET_CLOSED * sheet);
     float d = billows * profile - floorAt;
     if (d <= -0.05) return;
     covered = true;

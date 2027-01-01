@@ -45,7 +45,7 @@ public enum CloudQuality {
      * Sets what this preset changes of the engine's {@code defaults}.
      *
      * @param storm one is about: its thick cloud costs several times what any other weather does, so every preset then
-     *              draws the clouds at a third of the screen's resolution instead of half, and in longer steps
+     *              draws the clouds at a third of the screen's resolution, and in longer steps
      */
     VolumeSettings applyTo(VolumeSettings defaults, boolean storm) {
         VolumeSettings s = defaults;
@@ -57,6 +57,8 @@ public enum CloudQuality {
         // Inside a cloud; the march halves them at its surface, which is mist (MIST in cloud_shape.glsl) and needs no finer.
         s.minStep = 4.5f;
         s.stepGrowth = 0.02f;
+        // Grown that long already, the farthest steps are not stretched again: they missed the thin edges, which showed as grain.
+        s.lowStride = 1f;
         // One cloud pixel of each 2x2 is marched a frame, the rest carried over from the last ones.
         s.interleave = 2;
         s.lightLayers[0] = s.lightLayers[1] = this == LOW ? 32 : 48;
@@ -71,6 +73,7 @@ public enum CloudQuality {
                 s.localSkyStep = 0f;
             }
             case HIGH -> {
+                s.divisor = 1; // clouds as sharp as the screen, not half
                 s.localQuality = 1;
                 s.bakeBudget *= 2;
             }

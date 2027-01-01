@@ -9,8 +9,8 @@ import com.stonebreak.world.fastlod.FastLodQuality;
  * <ul>
  *   <li><b>C0</b> (near, full quality): the detail noise, one sample toward the sun and two up the column on
  *       top of the light volume.</li>
- *   <li><b>C1</b> (from {@link #start1}, medium): the light volume alone toward the sun, one sample up the column.</li>
- *   <li><b>C2</b> (from {@link #start2}, low): the light volume alone, longer view steps, and once a pixel spans
+ *   <li><b>C1</b> (from {@link #start1}, medium): coarser samples toward the sun, one sample up the column.</li>
+ *   <li><b>C2</b> (from {@link #start2}, low): the light volume alone but for storms, and once a sample spans
  *       several detail-noise texels the noise's mean stands in for it.</li>
  * </ul>
  * The boundaries come from the player's LOD quality preset ({@link FastLodQuality#blocksPerCell()}), so one

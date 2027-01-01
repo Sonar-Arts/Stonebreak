@@ -122,8 +122,6 @@ public final class CloudRenderer {
     private static final float MOONLIT_CLOUD = 0.3f;
     /** The overhead sun's light on the cloud, before the march's own exposure curve. */
     private static final float SUN_ON_CLOUD = 0.85f;
-    /** How far daylight pales the horizon. */
-    private static final float PALE_HORIZON = 0.8f;
     private final Vector3f ambientColor = new Vector3f();
     private final Vector3f ambientClear = new Vector3f();
     private final Vector3f ambientRain = new Vector3f();
@@ -234,19 +232,21 @@ public final class CloudRenderer {
      *                        each lighting only the cloud around it
      * @param fog             rain and snow fog, which hides the cloud behind it
      * @param lodQuality      the LOD quality preset, which also sets where far cloud is drawn cheaper ({@link CloudLod})
+     * @param dissolveStart   the far dissolve of the terrain into the sky, as the fog has it: cloud behind land that is
+     * @param dissolveEnd     gone shows like the sky there, or the land's blocky edge would be cut into the clouds
      */
     public void render(FrameGraph.Pass scene, Matrix4f projection, Matrix4f view, Vector3f renderCameraPos,
                        SkyState sky, Vector3f seenSkyColor,
                        Vector4f[] flashes,
                        PrecipitationFog fog,
-                       com.stonebreak.world.fastlod.FastLodQuality lodQuality) {
+                       com.stonebreak.world.fastlod.FastLodQuality lodQuality, float dissolveStart, float dissolveEnd) {
         if (!prepared) {
             scene.wrote(FrameGraph.NONE);
             return;
         }
         volume.scene(scene.sceneDepth());
         renderVolume(projection, view, renderCameraPos, sky, seenSkyColor, flashes,
-                fog, lodQuality);
+                fog, lodQuality, dissolveStart, dissolveEnd);
     }
 
     /**
@@ -257,7 +257,8 @@ public final class CloudRenderer {
     private void renderVolume(Matrix4f projection, Matrix4f view, Vector3f renderCameraPos,
                               SkyState sky, Vector3f seenSkyColor,
                               Vector4f[] flashes, PrecipitationFog fog,
-                              com.stonebreak.world.fastlod.FastLodQuality lodQuality) {
+                              com.stonebreak.world.fastlod.FastLodQuality lodQuality, float dissolveStart,
+                              float dissolveEnd) {
         int previousProgram = glGetInteger(GL20.GL_CURRENT_PROGRAM);
         com.stonebreak.core.dev.Perf.begin("clouds.sites");
         siteCache.build(uniforms, renderCameraPos);
@@ -306,7 +307,7 @@ public final class CloudRenderer {
         float grey = GREY_RAIN * ambient * (sky != null ? sky.daylight() : 1f);
         march.setVec3("u_ambientRain", ambientRain.set(
                 lerp(1f, 1f / DAY_SHADE.x, grey), lerp(1f, 1f / DAY_SHADE.y, grey), lerp(1f, 1f / DAY_SHADE.z, grey)));
-        march.setVec3("u_hazeColor", hazeColor(sky, seenSkyColor, hazeColor));
+        march.setVec3("u_hazeColor", SkyLight.drawnHorizon(sky, seenSkyColor, hazeColor));
         march.setFloat("u_fadeStart", fadeStart);
         march.setFloat("u_fadeEnd", reach);
         march.setVec3("u_eye", renderCameraPos);
@@ -330,6 +331,8 @@ public final class CloudRenderer {
         f.curve = curve;
         f.fadeStart = fadeStart;
         f.fadeEnd = reach;
+        f.dissolveStart = dissolveStart;
+        f.dissolveEnd = dissolveEnd;
         f.lodMedium = CloudLod.medium(lodQuality);
         f.lodLow = CloudLod.low(lodQuality);
         f.lightDirection[0].set(keyDirection);
@@ -441,16 +444,6 @@ public final class CloudRenderer {
             if (most <= 0f) continue;
             for (int c = i; c < i + 3; c++) rgb[c] = gain * most * (float) Math.pow(rgb[c] / most, power);
         }
-    }
-
-    /**
-     * What far cloud fades toward, into {@code dest}: the horizon as the sky draws it, which by day is paler than its
-     * colour ({@code hazeColor} in sky.frag).
-     */
-    static Vector3f hazeColor(SkyState sky, Vector3f clearSkyColor, Vector3f dest) {
-        float bright = Math.max(clearSkyColor.x, Math.max(clearSkyColor.y, clearSkyColor.z));
-        return dest.set(clearSkyColor).lerp(new Vector3f(0.92f, 0.96f, 1f).mul(bright),
-                PALE_HORIZON * (sky != null ? sky.daylight() : 1f));
     }
 
     private static float lerp(float a, float b, float t) {

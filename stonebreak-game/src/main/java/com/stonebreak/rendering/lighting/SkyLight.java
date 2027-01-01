@@ -212,4 +212,18 @@ public final class SkyLight {
     public static float luminance(Vector3f c) {
         return 0.3f * c.x + 0.55f * c.y + 0.15f * c.z;
     }
+
+    /** How far daylight pales the horizon. */
+    private static final float PALE_HORIZON = 0.8f;
+
+    /**
+     * The sky at the horizon as it is drawn, into {@code dest}: by day the air there is paler than {@code clearSkyColor},
+     * the palette's, save in the golden hour, when the painted sky stands in for the physical one. Whatever fades into the distance (land, water, cloud) must fade toward this, or what has gone
+     * entirely still stands before the sky as a silhouette.
+     */
+    public static Vector3f drawnHorizon(SkyState sky, Vector3f clearSkyColor, Vector3f dest) {
+        float bright = Math.max(clearSkyColor.x, Math.max(clearSkyColor.y, clearSkyColor.z));
+        return dest.set(clearSkyColor).lerp(new Vector3f(0.92f, 0.96f, 1f).mul(bright),
+                PALE_HORIZON * (sky != null ? sky.daylight() * (1f - sky.painted()) : 1f));
+    }
 }
