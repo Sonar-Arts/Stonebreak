@@ -20,7 +20,6 @@ import com.stonebreak.blocks.stairs.StairShape;
 import com.stonebreak.blocks.stalagmite.Stalagmite;
 import com.stonebreak.blocks.stalagmite.StalagmiteShape;
 import com.stonebreak.blocks.torch.TorchBlock;
-import com.stonebreak.blocks.waterSystem.WaterFlowPhysics;
 import com.stonebreak.blocks.waterSystem.WaterHeightUtil;
 import com.stonebreak.world.World;
 import com.openmason.engine.voxel.world.CubeWorld;
@@ -61,7 +60,7 @@ import java.util.Objects;
  * carry {@link #LEAVES} / {@link #LOG}, for the leaf-decay flood (no collision mask includes them).
  *
  * <p><b>Fluids.</b> Water cells carry their surface height ({@link WaterHeightUtil}) and the force
- * of their current ({@link WaterFlowPhysics#cellForce}).
+ * of their current ({@code bodies.cpp}).
  *
  * <p><b>Cache.</b> The engine pulls cells through {@link #fill} one 16³ brick (an eighth of a cube) at a
  * time and keeps them; {@link #fill} reads the bricks from the native voxel world in one
@@ -87,11 +86,11 @@ public final class WorldPhysics implements AutoCloseable {
     /** An animated block's cell: mobs and drops treat it as a block, the player and rays use its model. */
     public static final int DOOR_CELL = WorldAbi.SBG_BODY_DOOR_CELL;
     /** A door's posed model box: the player walks into it, rays stop at it. */
-    public static final int PANEL = 8;
+    public static final int PANEL = WorldAbi.SBG_BODY_PANEL;
     /** A torch's model box: aimed at, never walked into. */
-    public static final int MODEL_PICK = 16;
+    public static final int MODEL_PICK = WorldAbi.SBG_BODY_MODEL;
     /** A static scene collider (the battle-test arena): walls and sight blockers, not blocks to target. */
-    public static final int SCENE = 32;
+    public static final int SCENE = WorldAbi.SBG_BODY_SCENE;
     /** Foliage that decays when cut off from a log (leaf decay floods through LEAVES | LOG cells). */
     public static final int LEAVES = WorldAbi.SBG_BODY_LEAVES;
     /** A trunk: what holds a canopy up. */
@@ -106,24 +105,24 @@ public final class WorldPhysics implements AutoCloseable {
     public static final int WATER = WorldAbi.SBG_FLUID_WATER;
 
     // ---- masks ---------------------------------------------------------------------------
-    public static final int PLAYER_MASK = SOLID | PANEL;
-    public static final int MOB_MASK = SOLID | DOOR_CELL;
-    public static final int DROP_MASK = SOLID | DOOR_CELL;
+    public static final int PLAYER_MASK = WorldAbi.SBG_STOPS_PLAYER;
+    public static final int MOB_MASK = WorldAbi.SBG_STOPS_MOB;
+    public static final int DROP_MASK = WorldAbi.SBG_STOPS_MOB;
     /** Block picking and placement: anything with a surface to aim at. */
-    public static final int PICK_MASK = PICK | PANEL | MODEL_PICK;
+    public static final int PICK_MASK = WorldAbi.SBG_STOPS_PICK;
     /** Line of sight (cameras, hitscan): what can be aimed at, and scene colliders. */
-    public static final int SIGHT_MASK = PICK_MASK | SCENE;
+    public static final int SIGHT_MASK = WorldAbi.SBG_STOPS_SIGHT;
     /**
      * What a projectile stops at: any block but the plants it cuts through (tall grass, flowers,
      * saplings), door cell, model or scene collider.
      */
-    public static final int PROJECTILE_MASK = SOLID | SHOT | DOOR_CELL | PANEL | MODEL_PICK;
+    public static final int PROJECTILE_MASK = WorldAbi.SBG_STOPS_PROJECTILE;
     /** {@link #SIGHT_MASK}, but through those plants: how far a shot flies (aiming, hitscan) and a mob sees. */
-    public static final int SIGHT_THROUGH_PLANTS_MASK = SOLID | SHOT | PANEL | MODEL_PICK | SCENE;
+    public static final int SIGHT_THROUGH_PLANTS_MASK = WorldAbi.SBG_STOPS_SHOT;
 
     /** The player climbs anything up to half a block, partial shapes (snow, treads) up to a full block. */
-    public static final float PLAYER_STEP = 0.5f;
-    public static final float PLAYER_PARTIAL_STEP = 1.0f;
+    public static final float PLAYER_STEP = com.stonebreak.abi.PlayerAbi.SBG_PLAYER_STEP;
+    public static final float PLAYER_PARTIAL_STEP = com.stonebreak.abi.PlayerAbi.SBG_PLAYER_PARTIAL_STEP;
 
     private static final int BRICK_SHIFT = 4;
     /** 2048 bricks = 2048 chunk sections per world, a few MiB with uniform bricks folded. */
@@ -372,18 +371,15 @@ public final class WorldPhysics implements AutoCloseable {
 
         /** Never 0 (the top bit marks it), so a scene box's 0 can never pass for a block. */
         public static long pack(BlockPos p) {
-            return Long.MIN_VALUE | ((long) (p.x() & 0x1FFFFFF) << 38) | ((long) (p.y() & 0xFFF) << 26)
-                | (p.z() & 0x3FFFFFFL);
+            return com.stonebreak.abi.PlayerAbi.sbg_box_owner(p.x(), p.y(), p.z());
         }
 
         public static BlockPos unpack(long v) {
-            int x = (int) ((v >>> 38) & 0x1FFFFFF);
-            x = (x << 7) >> 7;
-            int y = (int) ((v >>> 26) & 0xFFF);
-            y = (y << 20) >> 20;
-            int z = (int) (v & 0x3FFFFFF);
-            z = (z << 6) >> 6;
-            return new BlockPos(x, y, z);
+            try (com.stonebreak.abi.Scratch s = com.stonebreak.abi.Scratch.open()) {
+                MemorySegment at = s.bytes(12);
+                com.stonebreak.abi.PlayerAbi.sbg_box_block(v, at);
+                return new BlockPos(at.get(ValueLayout.JAVA_INT, 0), at.get(ValueLayout.JAVA_INT, 4), at.get(ValueLayout.JAVA_INT, 8));
+            }
         }
     }
 }

@@ -155,6 +155,105 @@ double exp(double x) {
     return with_high(y, static_cast<int32_t>(static_cast<uint32_t>(high(y)) + (static_cast<uint32_t>(k + 1000) << 20))) * 0x1.0p-1000;
 }
 
+namespace {
+
+double atan(double x) {
+    constexpr double HIGH[] = {4.63647609000806093515e-01, 7.85398163397448278999e-01, 9.82793723247329054082e-01, 1.57079632679489655800e+00};
+    constexpr double LOW[] = {2.26987774529616870924e-17, 3.06161699786838301793e-17, 1.39033110312309984516e-17, 6.12323399573676603587e-17};
+    constexpr double T[] = {3.33333333333329318027e-01,  -1.99999999998764832476e-01, 1.42857142725034663711e-01,  -1.11111104054623557880e-01,
+                            9.09088713343650656196e-02,  -7.69187620504482999495e-02, 6.66107313738753120669e-02,  -5.83357013379057348645e-02,
+                            4.97687799461593236017e-02,  -3.65315727442169155270e-02, 1.62858201153657823623e-02};
+    const int32_t hx = high(x), ix = hx & NO_SIGN;
+    if (ix >= 0x44100000) {  // |x| >= 2^66
+        if (x != x) return x + x;
+        return hx > 0 ? HIGH[3] + LOW[3] : -HIGH[3] - LOW[3];
+    }
+    int id = -1;
+    if (ix < 0x3fdc0000) {  // |x| < 0.4375
+        if (ix < 0x3e200000) return x;
+    } else {
+        x = std::abs(x);
+        if (ix < 0x3ff30000) {
+            if (ix < 0x3fe60000) {
+                id = 0;
+                x = (2.0 * x - 1.0) / (2.0 + x);
+            } else {
+                id = 1;
+                x = (x - 1.0) / (x + 1.0);
+            }
+        } else if (ix < 0x40038000) {
+            id = 2;
+            x = (x - 1.5) / (1.0 + 1.5 * x);
+        } else {
+            id = 3;
+            x = -1.0 / x;
+        }
+    }
+    const double z = x * x, w = z * z;
+    const double s1 = z * (T[0] + w * (T[2] + w * (T[4] + w * (T[6] + w * (T[8] + w * T[10])))));
+    const double s2 = w * (T[1] + w * (T[3] + w * (T[5] + w * (T[7] + w * T[9]))));
+    if (id < 0) return x - x * (s1 + s2);
+    const double r = HIGH[id] - ((x * (s1 + s2) - LOW[id]) - x);
+    return hx < 0 ? -r : r;
+}
+
+}  // namespace
+
+double atan2(double y, double x) {
+    constexpr double TINY = 1.0e-300, PI = 0x1.921fb54442d18p1, PI_2 = 0x1.921fb54442d18p0, PI_4 = 0x1.921fb54442d18p-1, PI_LOW = 1.2246467991473531772E-16;
+    if (x != x || y != y) return x + y;
+    const int32_t hx = high(x), ix = hx & NO_SIGN, hy = high(y), iy = hy & NO_SIGN;
+    const uint32_t lx = low(x), ly = low(y);
+    if (((static_cast<uint32_t>(hx) - 0x3ff00000U) | lx) == 0) return atan(y);
+    const int m = (hy < 0 ? 1 : 0) | (hx < 0 ? 2 : 0);
+    if ((static_cast<uint32_t>(iy) | ly) == 0) return m < 2 ? y : m == 2 ? PI + TINY : -PI - TINY;
+    if ((static_cast<uint32_t>(ix) | lx) == 0) return hy < 0 ? -PI_2 - TINY : PI_2 + TINY;
+    if (ix == 0x7ff00000) {
+        const double r = iy == 0x7ff00000 ? (m < 2 ? PI_4 : 3.0 * PI_4) : (m < 2 ? 0.0 : PI);
+        return (m & 1) == 0 ? r + (r == 0 ? 0.0 : TINY) : -r - (r == 0 ? 0.0 : TINY);
+    }
+    if (iy == 0x7ff00000) return hy < 0 ? -PI_2 - TINY : PI_2 + TINY;
+    const int32_t k = (iy - ix) >> 20;
+    const double z = k > 60 ? PI_2 + 0.5 * PI_LOW : hx < 0 && k < -60 ? 0.0 : atan(std::abs(y / x));
+    switch (m) {
+        case 0: return z;
+        case 1: return -z;
+        case 2: return PI - (z - PI_LOW);
+        default: return (z - PI_LOW) - PI;
+    }
+}
+
+double acos(double x) {
+    constexpr double PIO2_HI = 0x1.921fb54442d18p0, PIO2_LO = 0x1.1a62633145c07p-54, PI = 0x1.921fb54442d18p1;
+    constexpr double PS0 = 0x1.5555555555555p-3, PS1 = -0x1.4d61203eb6f7dp-2, PS2 = 0x1.9c1550e884455p-3, PS3 = -0x1.48228b5688f3bp-5,
+                     PS4 = 0x1.9efe07501b288p-11, PS5 = 0x1.23de10dfdf709p-15, QS1 = -0x1.33a271c8a2d4bp1, QS2 = 0x1.02ae59c598ac8p1,
+                     QS3 = -0x1.6066c1b8d0159p-1, QS4 = 0x1.3b8c5b12e9282p-4;
+    const auto ratio = [](double z) {
+        const double p = z * (PS0 + z * (PS1 + z * (PS2 + z * (PS3 + z * (PS4 + z * PS5)))));
+        const double q = 1.0 + z * (QS1 + z * (QS2 + z * (QS3 + z * QS4)));
+        return p / q;
+    };
+    const int32_t hx = high(x), ix = hx & NO_SIGN;
+    if (ix >= 0x3ff00000) {  // |x| >= 1
+        if (((ix - 0x3ff00000) | static_cast<int32_t>(low(x))) == 0) return hx > 0 ? 0.0 : PI + 2.0 * PIO2_LO;
+        return (x - x) / (x - x);
+    }
+    if (ix < 0x3fe00000) {  // |x| < 0.5
+        if (ix <= 0x3c600000) return PIO2_HI + PIO2_LO;
+        return PIO2_HI - (x - (PIO2_LO - x * ratio(x * x)));
+    }
+    if (hx < 0) {
+        const double z = (1.0 + x) * 0.5, s = std::sqrt(z);
+        const double w = ratio(z) * s - PIO2_LO;
+        return PI - 2.0 * (s + w);
+    }
+    const double z = (1.0 - x) * 0.5, s = std::sqrt(z);
+    const double df = from(high(s), 0);
+    const double c = (z - df * df) / (s + df);
+    const double w = ratio(z) * s + c;
+    return 2.0 * (df + w);
+}
+
 double hypot(double x, double y) {
     double a = std::abs(x), b = std::abs(y);
     if (!std::isfinite(a) || !std::isfinite(b)) return std::isinf(a) || std::isinf(b) ? std::numeric_limits<double>::infinity() : a + b;

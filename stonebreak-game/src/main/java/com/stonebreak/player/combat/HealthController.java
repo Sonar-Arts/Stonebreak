@@ -1,11 +1,13 @@
 package com.stonebreak.player.combat;
 
-import static com.stonebreak.player.PlayerConstants.HEALTH_PER_HEART;
-import static com.stonebreak.player.PlayerConstants.MAX_HEALTH;
-import static com.stonebreak.player.PlayerConstants.SPAWN_PROTECTION_DURATION;
+import com.stonebreak.abi.CharacterAbi;
+import com.stonebreak.abi.CharacterAbi.sbg_health;
+
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
 
 /**
- * Owns player health, death flag, and spawn-protection window. Damage requests from
+ * Owns player health, death flag, and spawn-protection window: libstonebreak's {@code sbg_health} ({@code stonebreak/character.h}). Damage requests from
  * other subsystems (fall damage, combat) funnel through damage(); death is a terminal
  * state cleared only by {@link DeathHandler#respawn()}.
  *
@@ -15,74 +17,54 @@ import static com.stonebreak.player.PlayerConstants.SPAWN_PROTECTION_DURATION;
  */
 public class HealthController {
 
-    private float health;
-    private float maxHealth;
-    private boolean dead;
-
-    private boolean spawnProtection;
-    private float spawnProtectionTimer;
+    private final MemorySegment health = sbg_health.allocate(Arena.ofAuto());
 
     public HealthController() {
-        this.maxHealth = MAX_HEALTH;
-        this.health = maxHealth;
-        this.dead = false;
-        this.spawnProtection = true;
-        this.spawnProtectionTimer = 0.0f;
+        CharacterAbi.sbg_health_init(health);
     }
 
     public void updateSpawnProtection(float deltaTime, boolean onGround) {
-        if (!spawnProtection) return;
-        spawnProtectionTimer += deltaTime;
-        if (spawnProtectionTimer >= SPAWN_PROTECTION_DURATION) {
-            spawnProtection = false;
+        int ended = CharacterAbi.sbg_health_tick(health, deltaTime, onGround ? 1 : 0);
+        if ((ended & CharacterAbi.SBG_PROTECTION_OVER) != 0) {
             System.out.println("Spawn protection ended - fall damage now active");
         }
-        if (onGround && spawnProtectionTimer > 0.5f) {
-            spawnProtection = false;
+        if ((ended & CharacterAbi.SBG_PROTECTION_LANDED) != 0) {
             System.out.println("Spawn protection ended early - player safely on ground");
         }
     }
 
     public void damage(float amount) {
-        if (dead) return;
-        System.out.println("DEBUG: Player took " + amount + " damage. Health: " + health + " -> " + (health - amount));
-        health -= amount;
-        if (health <= 0) {
-            health = 0;
+        if (isDead()) return;
+        System.out.println("DEBUG: Player took " + amount + " damage. Health: " + getHealth() + " -> " + (getHealth() - amount));
+        if (CharacterAbi.sbg_health_hurt(health, amount) == 1) {
             System.out.println("DEBUG: Health <= 0, triggering death");
-            dead = true;
         }
     }
 
     public void heal(float amount) {
-        if (dead) return;
-        health = Math.min(health + amount, maxHealth);
+        CharacterAbi.sbg_health_heal(health, amount);
     }
 
-    public float getHealth() { return health; }
-    public float getMaxHealth() { return maxHealth; }
-    public boolean isDead() { return dead; }
-    public int getHearts() { return (int) Math.ceil(health / HEALTH_PER_HEART); }
+    public float getHealth() { return sbg_health.get_now(health); }
+    public float getMaxHealth() { return sbg_health.get_most(health); }
+    public boolean isDead() { return sbg_health.get_dead(health) != 0; }
+    public int getHearts() { return CharacterAbi.sbg_health_hearts(health); }
 
-    public void setHealth(float health) { this.health = health; }
+    public void setHealth(float health) { sbg_health.set_now(this.health, health); }
 
+    /** A raised maximum adds the difference, a lowered one only clamps. */
     public void applyNewMaxHealth(float newMax) {
-        float diff = newMax - this.maxHealth;
-        this.maxHealth = newMax;
-        if (diff > 0) health = Math.min(maxHealth, health + diff);
-        else          health = Math.min(health, maxHealth);
+        CharacterAbi.sbg_health_most(health, newMax);
     }
 
     public void enableSpawnProtection() {
-        this.spawnProtection = true;
-        this.spawnProtectionTimer = 0.0f;
+        CharacterAbi.sbg_health_protect(health);
     }
 
-    public boolean hasSpawnProtection() { return spawnProtection; }
+    public boolean hasSpawnProtection() { return sbg_health.get_is_protected(health) != 0; }
 
     public void restoreFullHealth() {
-        this.health = maxHealth;
-        this.dead = false;
+        CharacterAbi.sbg_health_fill(health);
     }
 
     /**
@@ -91,11 +73,6 @@ public class HealthController {
      * respawn is the caller's business — it needs the death handler's reset.
      */
     public void applyServerState(float health, float maxHealth, boolean dead) {
-        this.maxHealth = maxHealth;
-        this.health = Math.max(0f, Math.min(health, maxHealth));
-        if (dead) {
-            this.health = 0f;
-            this.dead = true;
-        }
+        CharacterAbi.sbg_health_mirror(this.health, health, maxHealth, dead ? 1 : 0);
     }
 }

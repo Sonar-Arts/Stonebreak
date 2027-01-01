@@ -59,10 +59,10 @@ class MobHuntingDamageTest {
         double y = archer.getPosition().y + 0.5;
         Arrow arrow = new Arrow(world, new Vector3d(archer.getPosition().x, y, 0.0), new Vector3f(30f, 0f, 0f))
                 .firedBy(archer, com.stonebreak.gameplay.DamageDice.flat(3.0f));
-        for (int i = 0; i < 100 && arrow.isAlive() && arrow.position.x < 12f; i++) {
+        for (int i = 0; i < 100 && arrow.isAlive() && arrow.getX() < 12f; i++) {
             arrow.update(TICK);
-            arrow.velocity.y = 0f;
-            arrow.position.add(new Vector3f(arrow.velocity).mul(TICK));
+            arrow.setVelocityY(0f);
+            arrow.setPosition(arrow.getPosition().add(arrow.getVelocity().mul(TICK)));
         }
         boolean[] hurt = new boolean[targets.length];
         for (int i = 0; i < targets.length; i++) {

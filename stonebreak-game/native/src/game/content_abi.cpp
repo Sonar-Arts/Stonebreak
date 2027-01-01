@@ -12,6 +12,7 @@ sbg_content::sbg_content(mas_registry* registry, const sbg_host& h)
     : host(h),
       assets(registry, source(), {[this](const mas_job& job) { host.run(host.user, &job); }, {}, {}}, [](const std::string& text) { log::error(text); }),
       content(assets),
+      figures(assets, content),
       shapes(content) {}
 
 mason::host::AssetSource sbg_content::source() {

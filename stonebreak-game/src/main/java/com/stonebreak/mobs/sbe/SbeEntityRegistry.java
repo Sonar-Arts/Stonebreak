@@ -1,7 +1,10 @@
 package com.stonebreak.mobs.sbe;
 
 import com.openmason.engine.entity.model.EntityAsset;
+import com.stonebreak.abi.FiguresAbi;
+import com.stonebreak.abi.GameLibrary;
 import com.stonebreak.assets.AssetCaches;
+import com.stonebreak.assets.Figures;
 import com.stonebreak.assets.GameAssets;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,6 +42,7 @@ public final class SbeEntityRegistry {
      */
     public static synchronized int scanAndLoad() {
         byObjectId = GameAssets.entities();
+        GameLibrary.check(FiguresAbi.sbg_figures_take(Figures.content()));
         AssetCaches.drop(AssetCaches.From.MODELS);
         logger.info("SBE entity registry: {} entit(ies) loaded", byObjectId.size());
         return byObjectId.size();

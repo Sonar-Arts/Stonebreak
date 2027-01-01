@@ -39,7 +39,6 @@ public final class Cube {
     private final World world;
     private final CubePos pos;
     private final MemorySegment cube;
-    private volatile boolean entitiesGenerated;
 
     /** One by itself, empty. {@code world} is only whom {@link #world()} names; it may be null. */
     public Cube(World world, CubePos pos) {
@@ -232,13 +231,9 @@ public final class Cube {
 
     // ---- the host's own ---------------------------------------------------------------------------------------------
 
-    /** True once the initial mob population of this cube ran (kept in a section: {@code CubeEntityStore}). */
-    public boolean areEntitiesGenerated() {
-        return entitiesGenerated;
-    }
-
-    public void setEntitiesGenerated(boolean generated) {
-        this.entitiesGenerated = generated;
+    /** {@code sbg_cube*}; it goes with this object. */
+    public MemorySegment handle() {
+        return cube;
     }
 
     @Override

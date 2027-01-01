@@ -88,7 +88,7 @@ class HitboxMatchesModelTest {
         for (LivingEntity le : creatures()) {
             assertNotNull(SbeEntityRegistry.get(le.modelObjectId()), le.getType() + " has a model");
             for (float yaw : CARDINAL_YAWS) {
-                le.rotation.y = yaw;
+                le.setYaw(yaw);
                 if (le instanceof RemotePlayer rp) {
                     rp.updateClientVisuals(10f); // let the body settle onto the new heading
                 }
@@ -101,7 +101,7 @@ class HitboxMatchesModelTest {
     void theHitboxHoldsTheWholeModelBetweenHeadings() {
         for (LivingEntity le : creatures()) {
             for (float yaw = 0f; yaw < 360f; yaw += 15f) {
-                le.rotation.y = yaw;
+                le.setYaw(yaw);
                 Entity.BoundingBox model = renderedModel(le);
                 Entity.BoundingBox hit = le.getHitBox();
                 String what = le.getType() + " facing " + yaw;

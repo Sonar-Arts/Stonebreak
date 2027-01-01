@@ -21,8 +21,6 @@ public final class CombatRolls {
     /** Chance for any attack, a player's or a mob's, to be a critical hit. */
     public static final float CRIT_CHANCE = ItemsAbi.SBG_CRIT_CHANCE;
 
-    private static volatile RandomGenerator loaded;
-
     private CombatRolls() {
     }
 
@@ -47,7 +45,7 @@ public final class CombatRolls {
 
     /** A saving throw: whether 1d20 plus {@code modifier} reaches {@code dc}. */
     public static boolean save(RandomGenerator random, int dc, int modifier) {
-        return Dice.lend(dice(random), chance -> GameLibrary.check(ItemsAbi.sbg_roll_save(dc, modifier, chance))) != 0;
+        return Dice.lend(random, chance -> GameLibrary.check(ItemsAbi.sbg_roll_save(dc, modifier, chance))) != 0;
     }
 
     @FunctionalInterface
@@ -58,18 +56,13 @@ public final class CombatRolls {
     private static DamageRoll roll(RandomGenerator random, Roll roll) {
         try (Scratch s = Scratch.open()) {
             MemorySegment hit = s.bytes(sbg_hit.BYTES);
-            Dice.lend(dice(random), chance -> GameLibrary.check(roll.into(s, chance, hit)));
+            Dice.lend(random, chance -> GameLibrary.check(roll.into(s, chance, hit)));
             return new DamageRoll(sbg_hit.get_amount(hit), sbg_hit.get_crit(hit) != 0);
         }
     }
 
     /** Tests: every roll comes from {@code source}, whoever makes it; null restores the real dice. */
     public static void useRandom(RandomGenerator source) {
-        loaded = source;
-    }
-
-    private static RandomGenerator dice(RandomGenerator own) {
-        RandomGenerator r = loaded;
-        return r == null ? own : r;
+        ItemsAbi.sbg_dice_fix(source == null ? MemorySegment.NULL : Dice.lasting(source));
     }
 }

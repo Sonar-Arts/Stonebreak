@@ -56,7 +56,7 @@ class EntityWaterPhysicsTest {
     void wadingKeepsMostOfItsWeight() {
         // Ankle-deep: the mob should still fall essentially normally, or it would bob on puddles.
         float shallow = EntityWaterPhysics.verticalVelocityAfter(0.0f, 0.1f, TICK);
-        float dry = Entity.GRAVITY * TICK;
+        float dry = -40.0f * TICK;
 
         assertTrue(shallow < 0.0f, "a wading mob still falls");
         assertTrue(shallow < dry * 0.7f,
@@ -105,7 +105,7 @@ class EntityWaterPhysicsTest {
     @Test
     void submersionOfAWorldlessMobIsZero() {
         // Guards every caller that runs before a mob has a world (spawn, tests, headless tools).
-        assertEquals(0.0f, EntityWaterPhysics.submersion(null, new StubMob(EntityType.COW)), EPS);
+        assertEquals(0.0f, EntityWaterPhysics.submersion(new StubMob(EntityType.COW)), EPS);
     }
 
     /**

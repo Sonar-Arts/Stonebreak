@@ -7,10 +7,7 @@ import com.openmason.engine.assets.AssetRegistry;
 import com.openmason.engine.assets.AssetSource;
 import com.openmason.engine.assets.AssetType;
 import com.openmason.engine.entity.model.EntityAsset;
-import com.openmason.engine.entity.model.EntityModelLoader;
 import com.openmason.engine.ui.runtime.UiDocument;
-import com.stonebreak.format.ModelFiles;
-import com.stonebreak.format.sbo.SBOFormat;
 import com.openmason.engine.rendering.particles.FxSystem;
 import com.stonebreak.fx.FxLibrary;
 import com.stonebreak.fx.sbfx.Sbfx;
@@ -32,8 +29,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The game's assets in the engine's {@link AssetRegistry} (OpenMason#133): which types there are, how each is decoded
- * and which folders are catalogs. Blocks and items are not among them: libstonebreak loads those, over the same registry
- * ({@link GameContent}, #479). The engine shares, loads in the background and tracks what each was made from; the
+ * and which folders are catalogs. Blocks, items and models are libstonebreak's, over the same registry ({@link GameContent}, {@link Figures});
+ * a model here is what Java sees of one. The engine shares, loads in the background and tracks what each was made from; the
  * familiar entry points ({@code SbeEntityRegistry}, {@code ShippedFx}, {@code GameSbeAssets}, {@code GameUiDocuments.readScreen}) read their values from here.
  *
  * <p>What the game asks for stays loaded until it exits: its assets are few and used everywhere.
@@ -48,8 +45,6 @@ public final class GameAssets {
 
     /** Catalog ids: the folders whose files each holds. */
     private static final String FX_FOLDER = "/sbfx", ENTITIES = "entities";
-    /** Creatures, and vehicles (the dinghy). */
-    private static final List<String> ENTITY_FOLDERS = List.of("/sbe/Mobs", "/sbe/Vehicles");
 
     /** This module's resources (JPMS: only code in this module can open them). */
     private static final AssetSource PACKAGED = AssetSource.resources(
@@ -70,21 +65,12 @@ public final class GameAssets {
     };
     static final AssetRegistry REGISTRY = new AssetRegistry(SOURCE, Math.clamp(Runtime.getRuntime().availableProcessors() / 2, 1, 4));
 
-    /** An entity or attachable model ({@code .sbe}, {@code .sbo}, {@code .omo}), by path. */
-    static final AssetType<EntityAsset> MODELS = REGISTRY.type("model", load -> {
-        if (load.id().endsWith(SBOFormat.FILE_EXTENSION)) { // the same file the block or item is made of
-            return EntityModelLoader.build(ModelFiles.ofSbo(load.id(), GameContent.get().require(load, load.id()).file()));
-        }
-        try (InputStream in = open(load)) {
-            return EntityModelLoader.build(ModelFiles.read(load.id(), in.readAllBytes()));
-        }
-    });
+    /** An entity or attachable model ({@code .sbe}, {@code .sbo}, {@code .omo}), by path; libstonebreak loads the file. */
+    static final AssetType<EntityAsset> MODELS = REGISTRY.type("model", load -> Figures.require(load, load.id()));
     /** Every creature and vehicle by SBE object id. */
     static final AssetType<Map<String, EntityAsset>> ENTITY_CATALOG = REGISTRY.type("entity catalog", load -> {
         Map<String, EntityAsset> byId = new LinkedHashMap<>();
-        for (String folder : ENTITY_FOLDERS) {
-            for (EntityAsset asset : each(load, MODELS, folder, ".sbe")) byId.put(asset.objectId(), asset);
-        }
+        for (EntityAsset asset : each(load, MODELS, Figures.catalog(load), "the catalog")) byId.put(asset.objectId(), asset);
         return Collections.unmodifiableMap(byId);
     });
 
@@ -95,7 +81,7 @@ public final class GameAssets {
         }
     });
     static final AssetType<FxLibrary> FX_CATALOG = REGISTRY.type("fx library",
-        load -> new FxLibrary(each(load, FX, load.id(), Sbfx.FILE_EXTENSION)));
+        load -> new FxLibrary(each(load, FX, load.list(load.id(), Sbfx.FILE_EXTENSION), load.id())));
 
     /** A UI screen imported for the runtime, by screen id; made from its document and everything that uses. */
     static final AssetType<UiDocument> SCREENS = REGISTRY.type("ui screen",
@@ -116,16 +102,15 @@ public final class GameAssets {
         return in;
     }
 
-    /** The assets of a folder in file-name order; one that does not load is left out (the registry logged why). */
-    private static <T> List<T> each(AssetLoad load, AssetType<T> type, String folder, String suffix) throws IOException {
-        List<String> files = load.list(folder, suffix);
+    /** The assets of files in their order; one that does not load is left out (the registry logged why). */
+    private static <T> List<T> each(AssetLoad load, AssetType<T> type, List<String> files, String of) throws IOException {
         load.prepare(type, files);
         List<T> out = new ArrayList<>(files.size());
         for (String file : files) {
             try {
                 out.add(load.require(type, file));
             } catch (AssetException e) {
-                LOGGER.error("{} left out of {}: {}", file, folder, e.getMessage());
+                LOGGER.error("{} left out of {}: {}", file, of, e.getMessage());
             }
         }
         return Collections.unmodifiableList(out);

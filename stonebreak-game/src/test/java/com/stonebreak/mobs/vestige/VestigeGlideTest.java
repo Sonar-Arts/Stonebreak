@@ -52,12 +52,11 @@ class VestigeGlideTest {
 
     /** Walks the mob east off the cliff edge; returns its fastest fall, blocks per second. */
     private static float walkOff(World world, LivingEntity mob, float seconds) {
-        EntityCollision collision = new EntityCollision(world);
         float fastestFall = 0f;
         for (int i = 0; i < seconds / TICK; i++) {
             Vector3f v = mob.getVelocity();
             mob.setVelocity(new Vector3f(2f, v.y, 0f));
-            collision.applyLivingEntityPhysics(mob, TICK);
+            EntityCollision.applyEntityPhysics(mob, TICK);
             fastestFall = Math.max(fastestFall, -mob.getVelocity().y);
         }
         return fastestFall;
@@ -112,10 +111,10 @@ class VestigeGlideTest {
             physics.defineShape(1, new float[] {0, 0, 0, 1, 1, 1}, WorldPhysics.SOLID | WorldPhysics.PICK, 0);
             PathfindingService service = PathfindingService.over(physics, 0, 256);
             try {
-                long id = service.nav().searchGround(new NavWorld.GroundQuery(from.x(), from.y(), from.z(), to.x(), to.y(), to.z(),
+                long id = service.searchGround(new NavWorld.GroundQuery(from.x(), from.y(), from.z(), to.x(), to.y(), to.z(),
                         1.0f, 4, 2, profile, new NavLimits(500, Float.MAX_VALUE, 1.0f)));
                 service.step();
-                return service.nav().poll(id).path();
+                return service.poll(id).path();
             } finally {
                 service.close();
             }

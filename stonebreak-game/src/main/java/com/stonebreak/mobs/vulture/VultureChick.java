@@ -54,10 +54,8 @@ public class VultureChick extends LivingEntity {
     @Override
     public void update(float deltaTime) {
         Vector3dc spot = seat().spot();
-        position.x = spot.x();
-        position.z = spot.z();
-        velocity.x = 0f;
-        velocity.z = 0f;
+        setPosition(spot.x(), getY(), spot.z());
+        setVelocity(0f, velocityY(), 0f);
         super.update(deltaTime);
     }
 

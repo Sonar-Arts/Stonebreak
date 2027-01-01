@@ -1,50 +1,27 @@
 package com.stonebreak.player.locomotion;
 
+import com.stonebreak.abi.PlayerAbi;
 import com.stonebreak.player.combat.HealthController;
 import com.stonebreak.player.state.PhysicsState;
 
-/**
- * Owns spectator-mode state. Toggling spectator on forces flight enabled+flying and
- * remembers the prior flight state so it can be restored on toggle-off. Other
- * subsystems (collision, ground check, fall damage, jump-toggle) query
- * {@link #isActive()} to bypass their normal behavior.
- */
+/** Spectator mode of the body: it flies, through everything, and afterwards it may fly and does as it did before. */
 public class SpectatorController {
 
     private final PhysicsState state;
-    private final FlightController flight;
     private final HealthController health;
-
-    private boolean active;
-    private boolean savedFlightEnabled;
-    private boolean savedFlying;
 
     public SpectatorController(PhysicsState state, FlightController flight, HealthController health) {
         this.state = state;
-        this.flight = flight;
         this.health = health;
     }
 
     public void setActive(boolean enable) {
-        if (enable == active) return;
-
-        if (enable) {
-            savedFlightEnabled = flight.isFlightEnabled();
-            savedFlying = flight.isFlying();
-            flight.setFlightEnabled(true);
-            flight.setFlying(true);
-            active = true;
-        } else {
-            active = false;
-            flight.setFlightEnabled(savedFlightEnabled);
-            flight.setFlying(savedFlying);
-            // Suppress fall damage briefly while the player re-enters normal physics.
-            health.enableSpawnProtection();
-        }
-
-        state.setWasFalling(false);
-        state.setPreviousY(state.getPosition().y);
+        if (enable == isActive()) return;
+        PlayerAbi.sbg_player_spectate(state.push(), enable ? 1 : 0);
+        state.pull();
+        // No fall damage while the player gets back into normal physics.
+        if (!enable) health.enableSpawnProtection();
     }
 
-    public boolean isActive() { return active; }
+    public boolean isActive() { return state.isSpectating(); }
 }

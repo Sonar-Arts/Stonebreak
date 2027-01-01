@@ -74,8 +74,8 @@ public class Vestige extends LivingEntity {
 
     public Vestige(World world, Vector3dc position, VestigeTuning tuning) {
         super(world, position, EntityType.VESTIGE);
-        this.scale.set(MODEL_SCALE);
-        this.moveSpeed = RUN_SPEED;
+        setScale(MODEL_SCALE, MODEL_SCALE, MODEL_SCALE);
+        setMoveSpeed(RUN_SPEED);
         this.mind = new VestigeMind(tuning);
         this.shade = new ShadeColumns(world);
         this.cover = new CoverFinder(world, shade);
@@ -101,7 +101,7 @@ public class Vestige extends LivingEntity {
     public void update(float deltaTime) {
         holdInsideShade(deltaTime);
         super.update(deltaTime);
-        if (alive && !dissolving && !shade.isShade(position)) {
+        if (isAlive() && !dissolving && !shade.isShade(getPosition())) {
             dissolve(); // pushed, carried or spawned out of its forest: it cannot exist out there
         }
     }
@@ -112,11 +112,10 @@ public class Vestige extends LivingEntity {
      * what holds against knockback and routes that clip a corner.
      */
     private void holdInsideShade(float deltaTime) {
-        double nextX = position.x + velocity.x * deltaTime;
-        double nextZ = position.z + velocity.z * deltaTime;
+        double nextX = getX() + velocityX() * deltaTime;
+        double nextZ = getZ() + velocityZ() * deltaTime;
         if (!shade.isShade((int) Math.floor(nextX), (int) Math.floor(nextZ))) {
-            velocity.x = 0f;
-            velocity.z = 0f;
+            setVelocity(0f, velocityY(), 0f);
         }
     }
 
@@ -128,10 +127,10 @@ public class Vestige extends LivingEntity {
         }
         mind.tick(getAge(), deltaTime);
         if (senses.hasVictim() && senses.victimLook() != null) {
-            mind.look().update(senses.victimLook(), senses.victimFeet(), position, deltaTime);
+            mind.look().update(senses.victimLook(), senses.victimFeet(), getPosition(), deltaTime);
         }
         if (senses.hasVictim()) {
-            mind.tracking().update(senses.inView(), senses.watched(), position, senses.victimEye(),
+            mind.tracking().update(senses.inView(), senses.watched(), getPosition(), senses.victimEye(),
                     senses.victimLook(), deltaTime);
         }
         if (mind.mode() == VestigeMind.Mode.ATTACK && (!senses.hasVictim() || !senses.victimInShade())) {
@@ -157,7 +156,7 @@ public class Vestige extends LivingEntity {
      * teleports are taken at once — only climbing is eased.
      */
     private void easeDrawnHeight(float deltaTime) {
-        double y = position.y;
+        double y = getY();
         if (Double.isNaN(drawnY) || y <= drawnY || y - drawnY > 2f * STEP_UP) {
             drawnY = y;
         } else {
@@ -252,7 +251,7 @@ public class Vestige extends LivingEntity {
         if (manager != null) {
             manager.removeEntity(this);
         } else {
-            alive = false;
+            setAlive(false);
         }
     }
 
@@ -265,7 +264,7 @@ public class Vestige extends LivingEntity {
 
     @Override
     public float renderLift() {
-        float easing = Double.isNaN(drawnY) ? 0f : (float) (drawnY - position.y); // ≤ 0 while gliding up a step
+        float easing = Double.isNaN(drawnY) ? 0f : (float) (drawnY - getY()); // ≤ 0 while gliding up a step
         return HOVER + BOB * (float) Math.sin(getAge() * BOB_RATE) + easing;
     }
 
@@ -331,10 +330,10 @@ public class Vestige extends LivingEntity {
      * Stonebreak#441), thrown several times over the body's height and spread.
      */
     private void screenSmoke() {
-        double y = position.y + renderLift();
-        Fx.fire(SMOKE_FX, position.x, y + 0.4, position.z);
-        Fx.fire(SMOKE_FX, position.x + 0.5, y + 1.2, position.z - 0.4);
-        Fx.fire(SMOKE_FX, position.x - 0.5, y + 1.6, position.z + 0.4);
+        double y = getY() + renderLift();
+        Fx.fire(SMOKE_FX, getX(), y + 0.4, getZ());
+        Fx.fire(SMOKE_FX, getX() + 0.5, y + 1.2, getZ() - 0.4);
+        Fx.fire(SMOKE_FX, getX() - 0.5, y + 1.6, getZ() + 0.4);
     }
 
     /** The smoke a vestige vanishes into (the Illusionist decoys' puff). */

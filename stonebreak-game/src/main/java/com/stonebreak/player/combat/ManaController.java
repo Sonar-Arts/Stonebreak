@@ -1,59 +1,52 @@
 package com.stonebreak.player.combat;
 
+import com.stonebreak.abi.CharacterAbi;
+import com.stonebreak.abi.CharacterAbi.sbg_pool;
+
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
+
 /**
- * Tracks player mana. Regenerates continuously at a rate driven by WIS score
+ * Tracks player mana: libstonebreak's {@code sbg_pool}. Regenerates continuously at a rate driven by WIS score
  * via Player.updateDerivedStats(). Spent by Arcanist spell casts.
  */
 public class ManaController {
 
-    private float mana;
-    private float maxMana;
-    private float regenRate;
-    /** /infinite mana (cheats): spends are free and the pool stays full. Never saved. */
-    private boolean infinite;
+    private final MemorySegment mana = sbg_pool.allocate(Arena.ofAuto());
 
     public ManaController(float maxMana, float regenRate) {
-        this.maxMana = maxMana;
-        this.regenRate = regenRate;
-        this.mana = maxMana;
+        CharacterAbi.sbg_pool_init(mana, maxMana, regenRate);
     }
 
     public void update(float dt) {
-        mana = infinite ? maxMana : Math.min(maxMana, mana + regenRate * dt);
+        CharacterAbi.sbg_mana_tick(mana, dt);
     }
 
-    public float getMana()    { return mana; }
-    public float getMaxMana() { return maxMana; }
+    public float getMana()    { return sbg_pool.get_now(mana); }
+    public float getMaxMana() { return sbg_pool.get_most(mana); }
 
-    public boolean isInfinite() { return infinite; }
+    public boolean isInfinite() { return sbg_pool.get_infinite(mana) != 0; }
 
-    /** Turning it on also fills the pool. */
+    /** /infinite mana (cheats): spends are free and the pool stays full. Never saved. */
     public void setInfinite(boolean infinite) {
-        this.infinite = infinite;
-        if (infinite) mana = maxMana;
+        CharacterAbi.sbg_pool_infinite(mana, infinite ? 1 : 0);
     }
 
     /** Deducts the cost if affordable. Returns false (and deducts nothing) otherwise. */
     public boolean trySpend(float cost) {
-        if (infinite) return true;
-        if (mana < cost) return false;
-        mana -= cost;
-        return true;
+        return CharacterAbi.sbg_pool_spend(mana, cost) == 1;
     }
 
     /** Returns previously spent mana (e.g. when a cast fails after payment), clamped to max. */
     public void refund(float amount) {
-        mana = Math.min(maxMana, mana + amount);
+        CharacterAbi.sbg_pool_refund(mana, amount);
     }
 
     public void setMaxMana(float newMax) {
-        float diff = newMax - this.maxMana;
-        this.maxMana = newMax;
-        if (diff > 0) mana = Math.min(maxMana, mana + diff);
-        else          mana = Math.min(mana, maxMana);
+        CharacterAbi.sbg_pool_most(mana, newMax);
     }
 
     public void setRegenRate(float regenRate) {
-        this.regenRate = regenRate;
+        sbg_pool.set_regen(mana, regenRate);
     }
 }

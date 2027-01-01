@@ -5,6 +5,10 @@ import static com.stonebreak.player.PlayerConstants.RUNE_LIGHT_ORB_FADE_SECONDS;
 import static com.stonebreak.player.PlayerConstants.RUNE_LIGHT_ORB_SECONDS;
 
 import com.openmason.engine.rendering.particles.FxInstance;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.abi.ThingsAbi;
+import com.stonebreak.abi.ThingsAbi.sbg_orb_state;
+import com.stonebreak.assets.GameContent;
 import com.stonebreak.fx.Fx;
 import com.stonebreak.fx.FxParams;
 import com.stonebreak.fx.HeldFx;
@@ -16,6 +20,7 @@ import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.joml.Vector3f;
 
+import java.lang.foreign.MemorySegment;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -23,7 +28,7 @@ import java.util.Set;
 /**
  * The Glint cantrip's (Luminosity) summoned orb of light. It leaves its caster's index fingertip, brightens over
  * {@value com.stonebreak.player.PlayerConstants#RUNE_LIGHT_ORB_BRIGHTEN_SECONDS} s and floats by the caster's head
- * (the top right of the first-person view), trailing their movement on a slow spring ({@link LightOrbFollow}). It
+ * (the top right of the first-person view), trailing their movement on a slow spring ({@code things/orbs.cpp}). It
  * shines {@value com.stonebreak.player.PlayerConstants#RUNE_LIGHT_ORB_SECONDS} s, dimming over the last
  * {@value com.stonebreak.player.PlayerConstants#RUNE_LIGHT_ORB_FADE_SECONDS}; a recast {@link #refresh refreshes}
  * it. A projectile or a melee blow from anyone but its caster puts it out ({@link #shatter}): it bursts and is gone.
@@ -33,7 +38,7 @@ import java.util.Set;
  * caster's own client draws its orb where its own spring puts it, stepped every frame from the camera, so the light
  * in its view moves smoothly rather than at the network's rate. Everyone else sees the server's orb.
  */
-public class LightOrb extends Entity {
+public class LightOrb extends Entity implements ThingHost.Watched {
 
     /** What the orb follows: its caster's eye and look, while the caster is in the world. */
     @FunctionalInterface
@@ -52,10 +57,8 @@ public class LightOrb extends Entity {
     static final String SHATTER_STATE = "Shatter";
     /** Replicated on every refresh as this prefix + the refresh count, so shadows restart their clocks. */
     static final String LIT_STATE_PREFIX = "Lit:";
-    /** How long a shattered orb stays, so the shatter reaches every client before it despawns. */
-    static final float SHATTER_LINGER = 0.2f;
     /** Size of the orb's box, blocks: what blows and projectiles must touch. */
-    static final float SIZE = 0.4f;
+    static final float SIZE = ThingsAbi.SBG_ORB_SIZE;
     /** A gentle float up and down on the drawn orb, blocks and Hz. */
     private static final double BOB_HEIGHT = 0.03, BOB_HZ = 0.35;
     private static final float FX_FADE = 0.35f;
@@ -64,14 +67,8 @@ public class LightOrb extends Entity {
     private static final Set<LightOrb> LIT = Collections.synchronizedSet(new LinkedHashSet<>());
 
     private final Anchor anchor;
-    private final LightOrbFollow follow;
-    private final Vector3d eye = new Vector3d();
-    private final Vector3f look = new Vector3f();
-    /** Seconds of light left (the server's clock; a shadow keeps its own, {@link #shownLeft}). */
-    private float secondsLeft;
-    private int refreshes;
-    private boolean shattered;
-    private float shatterAge;
+    /** {@code sbg_orb_state}, in the entity: the server's clock, and whether it was put out. A shadow keeps a clock of its own, {@link #shownLeft}. */
+    private final MemorySegment orb;
 
     // Client visuals (see updateClientVisuals).
     private final HeldFx orbFx = new HeldFx();
@@ -94,16 +91,11 @@ public class LightOrb extends Entity {
     }
 
     private LightOrb(World world, Vector3dc position, Anchor anchor, float secondsLeft) {
-        super(world, position);
+        super(world, position, desc -> ThingsAbi.sbg_orb_create(desc, ThingHost.FUNCTIONS, GameContent.handle(), secondsLeft));
+        orb = ThingHost.values(this, ThingsAbi.sbg_orb_values(handle()), sbg_orb_state.BYTES);
         this.anchor = anchor;
-        this.follow = new LightOrbFollow(position);
-        this.secondsLeft = secondsLeft;
         this.shownLeft = secondsLeft;
-        this.shown.set(position);
-        this.width = SIZE;
-        this.height = SIZE;
-        this.length = SIZE;
-        this.scale.set(SIZE, SIZE, SIZE);
+        this.shown.set(getPosition());
     }
 
     /**
@@ -119,25 +111,12 @@ public class LightOrb extends Entity {
 
     @Override
     public void update(float deltaTime) {
-        age += deltaTime;
-        velocity.set(0, 0, 0);
-        onGround = false;
-        if (shattered) {
-            shatterAge += deltaTime;
-            if (shatterAge >= SHATTER_LINGER) alive = false;
-            return;
-        }
-        secondsLeft -= deltaTime;
-        if (secondsLeft <= 0f || anchor == null || !anchor.read(eye, look)) {
-            alive = false;
-            return;
-        }
-        follow.step(deltaTime, eye, look, this::solidAt);
-        position.set(follow.position());
-        // No session: this orb lives in the drawn world and draws itself (a server's never does).
-        if (!isNetworkShadow() && world != null && world == com.stonebreak.core.Game.getWorld()) {
-            updateClientVisuals(deltaTime);
-        }
+        ThingHost.tick(this, deltaTime);
+    }
+
+    @Override
+    public int sees(Vector3d eye, Vector3f look) {
+        return anchor != null && anchor.read(eye, look) ? ThingsAbi.SBG_SEES : ThingsAbi.SBG_SEES_NOTHING;
     }
 
     private boolean solidAt(double x, double y, double z) {
@@ -149,37 +128,32 @@ public class LightOrb extends Entity {
 
     /** A recast while the orb shines: its full time again. False once it has been put out. */
     public boolean refresh() {
-        if (shattered || !alive) return false;
-        secondsLeft = RUNE_LIGHT_ORB_SECONDS;
+        if (EntityHost.check(ThingsAbi.sbg_orb_relight(handle(), RUNE_LIGHT_ORB_SECONDS)) == 0) return false;
         shownLeft = RUNE_LIGHT_ORB_SECONDS; // a sessionless orb's own clock (a shadow's restarts on the replicated count)
-        refreshes++;
         return true;
     }
 
     /** Puts the orb out (a blow or a projectile): it bursts and is gone. False when it already was. */
     public boolean shatter() {
-        if (shattered || !alive) return false;
-        shattered = true;
-        shatterAge = 0f;
-        return true;
+        return EntityHost.check(ThingsAbi.sbg_orb_put_out(handle())) != 0;
     }
 
     /** Whether the orb was put out (it lingers a moment so its shadows see it burst). */
     public boolean isShattered() {
-        return shattered;
+        return sbg_orb_state.get_out(orb) != 0;
     }
 
     /** Seconds of light left on the server's clock. */
     public float getSecondsLeft() {
-        return Math.max(0f, secondsLeft);
+        return Math.max(0f, sbg_orb_state.get_left(orb));
     }
 
     /** Centred on the orb (an entity's box otherwise stands on its position). */
     @Override
     public BoundingBox getBoundingBox() {
         double h = SIZE * 0.5;
-        return new BoundingBox(position.x - h, position.y - h, position.z - h,
-                position.x + h, position.y + h, position.z + h);
+        return new BoundingBox(getX() - h, getY() - h, getZ() - h,
+                getX() + h, getY() + h, getZ() + h);
     }
 
     /**
@@ -192,17 +166,18 @@ public class LightOrb extends Entity {
     public static boolean shatterAlong(EntityManager em, Vector3dc from, Vector3dc to, float margin,
                                        int shooterPlayerId) {
         if (em == null || from == null || to == null) return false;
-        Vector3d dir = new Vector3d(to).sub(from);
-        Vector3d mid = new Vector3d(from).add(to).mul(0.5);
-        double reach = dir.length() * 0.5 + SIZE + margin;
-        for (Entity e : em.getEntitiesInRange(mid, reach)) {
-            if (!(e instanceof LightOrb orb) || !orb.isAlive() || orb.shattered) continue;
-            if (shooterPlayerId >= 0 && orb.getOwnerPlayerId() == shooterPlayerId) continue;
-            if (orb.getBoundingBox().expand(margin).rayIntersect(from, dir) <= 1f) {
-                return orb.shatter();
+        try (Scratch s = Scratch.open()) {
+            MemorySegment all = em.handle(), some = MemorySegment.NULL;
+            int count = 0;
+            if (all == null) { // a stub that only names its entities
+                all = MemorySegment.NULL;
+                double reach = from.distance(to) * 0.5 + SIZE + margin;
+                java.util.List<Entity> named = em.getEntitiesInRange(new Vector3d(from).add(to).mul(0.5), reach);
+                some = ThingHost.handles(named);
+                count = named.size();
             }
+            return EntityHost.check(ThingsAbi.sbg_orbs_shot(all, some, count, s.point(from), s.point(to), margin, shooterPlayerId)) != 0;
         }
-        return false;
     }
 
     // ── client visuals ────────────────────────────────────────────────────────────────────────
@@ -221,11 +196,11 @@ public class LightOrb extends Entity {
         com.stonebreak.player.Player viewer = com.stonebreak.core.Game.getPlayer();
         boolean own = viewer != null && isOwnedBy(com.stonebreak.network.MultiplayerSession.localPlayerId());
         if (own && !viewer.isDead()) {
-            if (ownView == null) ownView = new LightOrbFollow(position);
+            if (ownView == null) ownView = new LightOrbFollow(getPosition());
             ownView.step(dt, viewer.getRaycastEngine().eyeOrigin(), viewer.getCamera().getFront(), this::solidAt);
             shown.set(ownView.position());
         } else {
-            shown.set(position);
+            shown.set(getPosition());
         }
         shown.y += BOB_HEIGHT * Math.sin(shownAge * BOB_HZ * 2 * Math.PI);
         brightness = brightness(shownAge, shownLeft);
@@ -265,7 +240,7 @@ public class LightOrb extends Entity {
     @Override
     public void applyNetworkState(String state) {
         if (SHATTER_STATE.equals(state)) {
-            shattered = true;
+            sbg_orb_state.set_out(orb, 1);
             showBurst();
         } else if (state != null && state.startsWith(LIT_STATE_PREFIX)) {
             int n;
@@ -285,7 +260,7 @@ public class LightOrb extends Entity {
 
     @Override
     public String networkVisualState() {
-        return shattered ? SHATTER_STATE : LIT_STATE_PREFIX + refreshes;
+        return isShattered() ? SHATTER_STATE : LIT_STATE_PREFIX + sbg_orb_state.get_relit(orb);
     }
 
     /** The orb is put out where it is seen: a burst of light, and the orb gone. */
@@ -299,7 +274,7 @@ public class LightOrb extends Entity {
 
     @Override
     public void onRemovedFromWorld() {
-        if (shattered) showBurst();
+        if (isShattered()) showBurst();
         LIT.remove(this);
         orbFx.end(FX_FADE);
     }

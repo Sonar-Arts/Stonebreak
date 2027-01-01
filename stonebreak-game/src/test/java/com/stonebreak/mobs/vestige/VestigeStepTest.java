@@ -45,14 +45,13 @@ class VestigeStepTest {
 
     /** Settles the mob onto the ground, then runs it east for two seconds. */
     private static void runEast(World world, LivingEntity mob) {
-        EntityCollision collision = new EntityCollision(world);
         for (int i = 0; i < 10; i++) {
-            collision.applyLivingEntityPhysics(mob, TICK);
+            EntityCollision.applyEntityPhysics(mob, TICK);
         }
         for (int i = 0; i < 40; i++) {
             Vector3f v = mob.getVelocity();
             mob.setVelocity(new Vector3f(RUN, v.y, 0f));
-            collision.applyLivingEntityPhysics(mob, TICK);
+            EntityCollision.applyEntityPhysics(mob, TICK);
         }
     }
 

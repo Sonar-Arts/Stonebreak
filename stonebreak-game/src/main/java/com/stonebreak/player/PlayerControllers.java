@@ -82,8 +82,6 @@ final class PlayerControllers {
     final CharacterStats characterStats;
 
     PlayerControllers(Player player, World world, PhysicsState state, Camera camera, Inventory inventory) {
-        IBlockPlacementService blockPlacementService = new BlockPlacementValidator(world);
-
         this.collisionHandler = new CollisionHandler(state, world);
         this.swimming = new SwimmingController(state, world);
         this.flight = new FlightController(state);
@@ -110,7 +108,7 @@ final class PlayerControllers {
 
         this.raycastEngine = new RaycastEngine(state, camera, world);
         this.blockBreaker = new BlockBreaker(raycastEngine, inventory, attack, world);
-        this.blockPlacer = new BlockPlacer(state, raycastEngine, inventory, blockPlacementService, world);
+        this.blockPlacer = new BlockPlacer(state, camera, raycastEngine, inventory, world);
 
         this.characterStats = new CharacterStats(player);
         this.spawnService = new PlayerSpawnService(state, camera, inventory, health, attack,

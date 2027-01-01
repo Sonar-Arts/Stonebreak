@@ -1,5 +1,6 @@
 package com.stonebreak.mobs.entities;
 
+import com.stonebreak.abi.ThingsAbi.sbg_pace;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.items.Item;
 import com.stonebreak.items.ItemStack;
@@ -42,7 +43,8 @@ public class RemotePlayer extends LivingEntity {
      */
     private volatile Item heldItem;
 
-    private Vector3d prevPosition;
+    /** {@code sbg_pace}: how it moved since it was last asked. */
+    private final java.lang.foreign.MemorySegment pace = com.stonebreak.abi.ThingsAbi.sbg_pace.allocate(java.lang.foreign.Arena.ofAuto());
     /**
      * This body's pose (#457): the player animation graph's own instance, fed the replicated flags + displacement
      * through the same {@link com.stonebreak.player.animation.PlayerPoseInputs} as the local player. Client only
@@ -51,8 +53,6 @@ public class RemotePlayer extends LivingEntity {
     private com.stonebreak.player.animation.PlayerBodyAnimator bodyAnimator;
     private final com.stonebreak.player.animation.PlayerPoseInputs poseInputs =
         new com.stonebreak.player.animation.PlayerPoseInputs();
-    /** Horizontal speed estimated from the last displacement (blocks/second). */
-    private float horizontalSpeed;
     /** Whether the last body update planted a foot. */
     private boolean footContact;
     private final com.stonebreak.player.animation.PlayerBodyAnimator.Events bodyEvents =
@@ -64,7 +64,7 @@ public class RemotePlayer extends LivingEntity {
 
             @Override
             public void event(String name) {
-                com.stonebreak.player.animation.PlayerAnimEvents.assetEvent(name, position);
+                com.stonebreak.player.animation.PlayerAnimEvents.assetEvent(name, getPosition());
             }
         };
 
@@ -126,8 +126,11 @@ public class RemotePlayer extends LivingEntity {
     public RemotePlayer(World world, Vector3dc position, int playerId, String username) {
         super(world, position, EntityType.REMOTE_PLAYER);
         this.playerId = playerId;
+        com.stonebreak.abi.LivingAbi.sbg_entity_state.set_player(state(), playerId); // seats name players
         this.username = username;
-        this.prevPosition = new Vector3d(position);
+        sbg_pace.set_x(pace, getX());
+        sbg_pace.set_y(pace, getY());
+        sbg_pace.set_z(pace, getZ());
     }
 
     public int getPlayerId() { return playerId; }
@@ -208,7 +211,7 @@ public class RemotePlayer extends LivingEntity {
     public com.stonebreak.player.animation.PlayerBodyAnimator bodyAnimator() { return bodyAnimator; }
 
     /** Horizontal speed from the last displacement, blocks/second (the body graph's {@code speed}). */
-    public float getHorizontalSpeed() { return horizontalSpeed; }
+    public float getHorizontalSpeed() { return sbg_pace.get_speed(pace); }
 
     /** Body facing in SBE model space (degrees) — what renderers should rotate the figure by. */
     public float getBodyYaw() { return bodyOrientation.getBodyYaw(); }
@@ -231,8 +234,8 @@ public class RemotePlayer extends LivingEntity {
         if (interp != null) {
             interp.receive(x, y, z, yaw, pitch, this);
         } else {
-            this.position.set(x, y, z);
-            this.rotation.y = yaw;
+            setPosition(x, y, z);
+            setYaw(yaw);
         }
         this.pitch = pitch;
     }
@@ -240,7 +243,7 @@ public class RemotePlayer extends LivingEntity {
     @Override
     public void update(float deltaTime) {
         // Skip default physics/AI; remote players are network-driven.
-        age += deltaTime;
+        setAge(getAge() + deltaTime);
         updateMovementAnimation(deltaTime);
     }
 
@@ -250,18 +253,13 @@ public class RemotePlayer extends LivingEntity {
      * derivation after repositioning. Server-safe: the pose itself is {@link #animateBody} (client only).
      */
     protected void updateMovementAnimation(float deltaTime) {
-        float dx = (float) (position.x - prevPosition.x);
-        float dy = (float) (position.y - prevPosition.y);
-        float dz = (float) (position.z - prevPosition.z);
-        horizontalSpeed = deltaTime > 0f ? (float) Math.sqrt(dx * dx + dz * dz) / deltaTime : 0f;
-        prevPosition.set(position);
-
-        updateWaterEffects(deltaTime, dx, dy, dz);
+        com.stonebreak.abi.ThingsAbi.sbg_pace_of(handle(), deltaTime, pace);
+        updateWaterEffects(deltaTime);
 
         // Convert the replicated camera yaw to model space and drive the body/head
         // orientation from it plus the displacement-estimated velocity. Renderers read
         // getBodyYaw()/getHeadYaw()/getHeadPitch() instead of the raw rotation.
-        float yawRad = (float) Math.toRadians(rotation.y);
+        float yawRad = (float) Math.toRadians(getYaw());
         lookModelYaw = com.openmason.engine.model.ModelFacing.yawToward(
                 (float) Math.cos(yawRad), (float) Math.sin(yawRad));
         com.stonebreak.vehicles.Rideable vehicle = getVehicle();
@@ -271,7 +269,7 @@ public class RemotePlayer extends LivingEntity {
         } else if (vehicle != null) {
             bodyOrientation.seat(vehicle.seatYaw(getSeatIndex()));
         } else if (deltaTime > 0f) {
-            velocityEstimate.set(dx / deltaTime, 0f, dz / deltaTime);
+            velocityEstimate.set(sbg_pace.get_vx(pace), 0f, sbg_pace.get_vz(pace));
             bodyOrientation.update(deltaTime, velocityEstimate, lookModelYaw);
         }
         clipClock.advance(deltaTime, 0.0f);
@@ -292,7 +290,7 @@ public class RemotePlayer extends LivingEntity {
                 com.stonebreak.network.packet.player.PlayerStateFlags.DRAWING_BOW) ? bowDrawSeconds + deltaTime : 0f;
         // Held in talons they hang; only in a boat do they sit.
         boolean sitting = getVehicle() != null && !getVehicle().isCaptor();
-        poseInputs.set(stateFlags, horizontalSpeed, sitting, getHeadYaw(), getHeadPitch())
+        poseInputs.set(stateFlags, getHorizontalSpeed(), sitting, getHeadYaw(), getHeadPitch())
                 .held(com.stonebreak.items.held.HeldKind.of(heldItem).graphValue(),
                         bowDrawSeconds / com.stonebreak.player.combat.BowController.DRAW_DURATION);
         poseInputs.sleeping = sleepBed() != null;
@@ -307,7 +305,7 @@ public class RemotePlayer extends LivingEntity {
         com.stonebreak.player.Player viewer = com.stonebreak.core.Game.getPlayer();
         if (viewer == null || viewer.getCamera() == null) return 1;
         return com.stonebreak.player.animation.PlayerBodyAnimator.intervalFor(
-                viewer.getCamera().getPosition().distanceSquared(position));
+                viewer.getCamera().getPosition().distanceSquared(getPosition()));
     }
 
     @Override
@@ -330,7 +328,7 @@ public class RemotePlayer extends LivingEntity {
      * ({@code Player.update}), but reads the replicated water flags and derives velocity from
      * position deltas instead of local block queries.
      */
-    private void updateWaterEffects(float deltaTime, float dx, float dy, float dz) {
+    private void updateWaterEffects(float deltaTime) {
         // Read order matters: receivedFirstState before stateFlags, so a true here always
         // pairs with the flags of a real packet (see the field's doc).
         boolean hasState = receivedFirstState;
@@ -349,15 +347,14 @@ public class RemotePlayer extends LivingEntity {
                 wasPartiallyInWaterLastFrame = partiallyInWater;
             }
         } else if (partiallyInWater && !wasPartiallyInWaterLastFrame && deltaTime > 0f) {
-            swimFx.enteredWater(com.stonebreak.player.PlayerCharacter.ASSET_ID, com.stonebreak.player.PlayerConstants.PLAYER_HEIGHT, world, position, Math.max(0f, -dy / deltaTime));
+            swimFx.enteredWater(com.stonebreak.player.PlayerCharacter.ASSET_ID, com.stonebreak.player.PlayerConstants.PLAYER_HEIGHT, world, getPosition(), Math.max(0f, -sbg_pace.get_vy(pace)));
         }
         if (waterStateInitialized) {
             wasPartiallyInWaterLastFrame = partiallyInWater;
         }
 
         // Surface ripples while touching water but not submerged, same as the local player.
-        float horizSpeed = deltaTime > 0f ? (float) Math.sqrt(dx * dx + dz * dz) / deltaTime : 0f;
-        swimFx.update(deltaTime, com.stonebreak.player.PlayerCharacter.ASSET_ID, com.stonebreak.player.PlayerConstants.PLAYER_HEIGHT, world, position, partiallyInWater, eyesInWater, horizSpeed);
+        swimFx.update(deltaTime, com.stonebreak.player.PlayerCharacter.ASSET_ID, com.stonebreak.player.PlayerConstants.PLAYER_HEIGHT, world, getPosition(), partiallyInWater, eyesInWater, getHorizontalSpeed());
     }
 
     @Override
@@ -375,7 +372,7 @@ public class RemotePlayer extends LivingEntity {
         updateMovementAnimation(deltaTime);
         // Footsteps (issue #344) on the body's foot contacts, as the local player's are.
         if (animateBody(deltaTime)) {
-            com.stonebreak.audio.PlayerSounds.playStepAt(world, position);
+            com.stonebreak.audio.PlayerSounds.playStepAt(world, getPosition());
         }
         Vector3d palm = gesture == com.stonebreak.player.animation.PlayerGesture.NONE ? null
                 : gestureFx.gatherPoint(this, gesture, new Vector3d());
@@ -396,11 +393,11 @@ public class RemotePlayer extends LivingEntity {
      */
     private org.joml.Vector3f coneDirection(Vector3d palm, double reach) {
         double yawR = Math.toRadians(lookYaw), pitchR = Math.toRadians(pitch);
-        double eyeY = position.y + com.stonebreak.player.PlayerCharacter.get().eyeHeight();
+        double eyeY = getY() + com.stonebreak.player.PlayerCharacter.get().eyeHeight();
         org.joml.Vector3f dir = new org.joml.Vector3f(
-                (float) (position.x + Math.cos(yawR) * Math.cos(pitchR) * reach - palm.x),
+                (float) (getX() + Math.cos(yawR) * Math.cos(pitchR) * reach - palm.x),
                 (float) (eyeY + Math.sin(pitchR) * reach - palm.y),
-                (float) (position.z + Math.sin(yawR) * Math.cos(pitchR) * reach - palm.z));
+                (float) (getZ() + Math.sin(yawR) * Math.cos(pitchR) * reach - palm.z));
         return dir.lengthSquared() < 1e-6f ? null : dir.normalize();
     }
 

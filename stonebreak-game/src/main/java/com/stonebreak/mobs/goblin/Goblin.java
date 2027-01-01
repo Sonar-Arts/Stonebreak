@@ -116,8 +116,9 @@ public class Goblin extends LivingEntity {
     public Goblin(World world, Vector3dc position, GoblinLoadout loadout) {
         super(world, position, EntityType.GOBLIN);
         this.loadout = Objects.requireNonNull(loadout, "loadout");
-        this.scale.set(MODEL_SCALE);
-        this.awareness = new AwarenessController(this);
+        setScale(MODEL_SCALE, MODEL_SCALE, MODEL_SCALE);
+        AwarenessController awareness = new AwarenessController(this);
+        setAwareness(awareness);
         this.nearby = NearbyEntities.of(world);
         this.mobAI = new MobAI(this, new Steering(this, ROTATION_SPEED, HOP_BOOST_SPEED, HOP_DURATION),
                 attackFor(loadout.weapon(), AttackTarget.playerFirst(AttackTarget.firstEngaged(

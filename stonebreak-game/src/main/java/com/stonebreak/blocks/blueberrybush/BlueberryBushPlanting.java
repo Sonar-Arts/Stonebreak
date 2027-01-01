@@ -30,6 +30,6 @@ public final class BlueberryBushPlanting {
 
     /** Ground a blueberry bush can be planted on: any grass block. */
     public static boolean canPlantOn(BlockType ground) {
-        return ground == BlockType.GRASS || ground == BlockType.SWAMPY_GRASS || ground == BlockType.DRY_GRASS;
+        return com.stonebreak.abi.PlayerAbi.sbg_block_is_bush_ground(com.stonebreak.assets.GameContent.handle(), ground.getId()) > 0;
     }
 }

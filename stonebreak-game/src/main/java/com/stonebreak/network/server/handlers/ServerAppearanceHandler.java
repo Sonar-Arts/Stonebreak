@@ -55,14 +55,11 @@ public final class ServerAppearanceHandler {
 
     /** {@code bytes} as a look the catalog accepts (missing slots at their defaults), or null. */
     PlayerAppearance checked(byte[] bytes) {
-        PlayerAppearance look;
         try {
-            look = PlayerAppearance.read(bytes);
-        } catch (RuntimeException e) {
+            return PlayerAppearance.accept(catalog, bytes);
+        } catch (IllegalArgumentException refused) {
             return null;
         }
-        if (look.problem(catalog) != null) return null;
-        return look.withDefaults(catalog);
     }
 
     /** The look of a character-creation blob ({@code "appearance"} object); the defaults when absent or refused. */
@@ -79,15 +76,12 @@ public final class ServerAppearanceHandler {
     /** A saved look (omlook JSON) the catalog accepts, or null (none saved, unreadable or refused). */
     public static PlayerAppearance fromSave(String lookJson) {
         if (lookJson == null) return null;
-        CosmeticCatalog catalog = CosmeticCatalog.get();
         try {
-            PlayerAppearance look = PlayerAppearance.readJson(lookJson);
-            if (look.problem(catalog) == null) return look.withDefaults(catalog);
-            System.err.println("[SERVER] Ignoring a saved look the catalog refuses: " + look.problem(catalog));
-        } catch (RuntimeException e) {
-            System.err.println("[SERVER] Ignoring an unreadable saved look: " + e.getMessage());
+            return PlayerAppearance.accept(CosmeticCatalog.get(), lookJson.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (IllegalArgumentException refused) {
+            System.err.println("[SERVER] Ignoring a saved look: " + refused.getMessage());
+            return null;
         }
-        return null;
     }
 
     /** {@code sp}'s look as a packet. */

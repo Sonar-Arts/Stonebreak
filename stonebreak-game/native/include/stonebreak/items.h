@@ -159,6 +159,8 @@ SBG_API int32_t sbg_roll_spell(float average, int32_t bonus, const sbg_random* r
 SBG_API int32_t sbg_roll_tick(float average, int32_t bonus, const sbg_random* random, sbg_hit* out);
 /* 1d20 and the modifier against dc: 1 when it is saved. */
 SBG_API int32_t sbg_roll_save(int32_t dc, int32_t modifier, const sbg_random* random);
+/* For tests: the four above, and every roll the library makes of them by itself, roll with these dice whoever asks; NULL: no longer. They have to stay. */
+SBG_API void sbg_dice_fix(const sbg_random* random);
 /* What a saving throw leaves of a hit. */
 SBG_API float sbg_hit_halved(float amount);
 

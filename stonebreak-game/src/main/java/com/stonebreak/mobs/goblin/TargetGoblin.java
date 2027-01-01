@@ -26,9 +26,9 @@ public final class TargetGoblin extends LivingEntity {
     public TargetGoblin(World world, Vector3dc post, float yaw) {
         super(world, post, EntityType.GOBLIN);
         this.post = new Vector3d(post);
-        this.scale.set(Goblin.MODEL_SCALE);
-        this.rotation.y = yaw;
-        this.onGround = true;
+        setScale(Goblin.MODEL_SCALE, Goblin.MODEL_SCALE, Goblin.MODEL_SCALE);
+        setYaw(yaw);
+        setOnGround(true);
         setMaxHealth(HEALTH);
         setHealth(HEALTH);
         // The renderer reads the animation state from an AI; this one has no behaviours and is never ticked.
@@ -39,8 +39,8 @@ public final class TargetGoblin extends LivingEntity {
     public void update(float deltaTime) {
         super.update(deltaTime);
         setHealth(getMaxHealth());
-        velocity.zero();
-        position.set(post);
+        setVelocity(0, 0, 0);
+        setPosition(post);
     }
 
     @Override

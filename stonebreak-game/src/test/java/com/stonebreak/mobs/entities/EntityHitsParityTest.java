@@ -64,11 +64,11 @@ class EntityHitsParityTest {
 
     private static void scatter(List<LivingEntity> all, Random random, double cx, double cz) {
         for (LivingEntity e : all) {
-            e.position.set(cx + (random.nextDouble() - 0.5) * 16, 64 + random.nextDouble() * 3,
+            e.setPosition(cx + (random.nextDouble() - 0.5) * 16, 64 + random.nextDouble() * 3,
                     cz + (random.nextDouble() - 0.5) * 16);
-            e.rotation.y = random.nextFloat() * 720f - 360f;
+            e.setYaw(random.nextFloat() * 720f - 360f);
             float scale = 0.5f + random.nextFloat();
-            e.scale.set(scale, scale * 1.1f, scale * 0.9f);
+            e.setScale(scale, scale * 1.1f, scale * 0.9f);
         }
     }
 
@@ -80,7 +80,7 @@ class EntityHitsParityTest {
         for (int trial = 0; trial < 3000; trial++) {
             if (trial % 100 == 0) scatter(all, random, cx, cz);
             LivingEntity moved = all.get(random.nextInt(all.size())); // moves between queries are seen at once
-            moved.position.add(random.nextDouble() - 0.5, 0, random.nextDouble() - 0.5);
+            moved.setPosition(moved.getPosition().add(random.nextDouble() - 0.5, 0, random.nextDouble() - 0.5));
             Vector3d from = new Vector3d(cx + (random.nextDouble() - 0.5) * 18, 63.5 + random.nextDouble() * 4,
                     cz + (random.nextDouble() - 0.5) * 18);
             Vector3f dir = new Vector3f(random.nextFloat() - 0.5f, (random.nextFloat() - 0.5f) * 0.3f,
@@ -120,12 +120,12 @@ class EntityHitsParityTest {
         Random random = new Random(7);
         for (LivingEntity e : crowd(random, 100, -50)) {
             for (int i = 0; i < 200; i++) {
-                e.rotation.y = random.nextFloat() * 1080f - 540f;
+                e.setYaw(random.nextFloat() * 1080f - 540f);
                 Entity.BoundingBox want = Frozen.hitBox(e);
                 Entity.BoundingBox got = e.getHitBox();
                 assertEquals(List.of(want.minX, want.minY, want.minZ, want.maxX, want.maxY, want.maxZ),
                         List.of(got.minX, got.minY, got.minZ, got.maxX, got.maxY, got.maxZ),
-                        e.getType() + " facing " + e.rotation.y);
+                        e.getType() + " facing " + e.getYaw());
             }
         }
     }
@@ -202,9 +202,9 @@ class EntityHitsParityTest {
             if (model == null) {
                 return e.getBoundingBox();
             }
-            Vector3d p = e.position;
+            Vector3d p = e.getPosition();
             return placed(model, p.x, p.y - e.getLegHeight() + e.renderLift(), p.z, e.modelYaw(),
-                    e.scale.x, e.scale.y, e.scale.z);
+                    e.getScale().x, e.getScale().y, e.getScale().z);
         }
 
         private static Entity.BoundingBox placed(ModelBounds m, double x, double feetY, double z, float yawDegrees,

@@ -1,9 +1,8 @@
 package com.stonebreak.mobs.sbe;
 
 import com.openmason.engine.entity.model.EntityAsset;
-import com.openmason.engine.entity.model.EntityModelLoader;
+import com.stonebreak.assets.Figures;
 import com.stonebreak.assets.GameAssets;
-import com.stonebreak.format.ModelFiles;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -39,7 +38,7 @@ public final class GameSbeAssets {
     public static EntityAsset loadAttachable(Path file) {
         return FILES.computeIfAbsent(file.toAbsolutePath().toString(), path -> {
             try {
-                return EntityModelLoader.build(ModelFiles.read(path, Files.readAllBytes(file)));
+                return Figures.read(path, Files.readAllBytes(file));
             } catch (IOException e) {
                 throw new IllegalStateException("Failed to load attachable asset: " + path, e);
             }

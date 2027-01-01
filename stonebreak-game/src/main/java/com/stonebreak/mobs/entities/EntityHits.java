@@ -1,98 +1,79 @@
 package com.stonebreak.mobs.entities;
 
-import com.openmason.engine.entity.EntityFilter;
-import com.openmason.engine.entity.EntityWorld;
-import com.openmason.engine.entity.HandleList;
-import com.openmason.engine.entity.RayHits;
-import org.joml.Vector3d;
-import org.joml.Vector3f;
+import com.stonebreak.abi.LivingAbi;
+import com.stonebreak.abi.LivingAbi.sbg_crossing;
+import com.stonebreak.abi.Scratch;
 
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
+import java.lang.ref.Reference;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.function.LongFunction;
 
 /**
- * Which living entities a ray enters, answered by the engine's native entity world (OpenMason #139,
- * {@code ce_query_ray}) against each one's {@linkplain LivingEntity#getHitBox() hitbox}. What the ray
- * means (a projectile's step, a swing, a shot) and who may be hit are the callers' ({@link ProjectileSweep}).
+ * Which creatures a ray enters, by the boxes around their models ({@code sbg_entities_cross}). What the ray is (a shot's way, a swing) and who may be
+ * hit by it is for the callers ({@link ProjectileSweep}).
  */
 final class EntityHits {
 
-    private final EntityWorld world;
-    private final Runnable sync;
-    private final LongFunction<Entity> entityAt;
-    private final EntityFilter targets;
-    private final RayHits hits = new RayHits();
+    private static final int ROOM = 64;
 
-    /** {@code sync} pushes the bodies and hitboxes as they are now; {@code entityAt} gives the entity behind a handle. */
-    EntityHits(EntityWorld world, Runnable sync, LongFunction<Entity> entityAt, EntityFilter targets) {
-        this.world = world;
-        this.sync = sync;
-        this.entityAt = entityAt;
-        this.targets = targets;
+    private EntityHits() {
     }
 
-    /**
-     * The living entities of {@code em} whose hitbox, grown by {@code margin}, {@code origin + t * direction}
-     * enters at {@code t <= maxT}, nearest first (ties: the one that entered the world first).
-     */
-    static List<ProjectileSweep.Crossing> along(EntityManager em, double ox, double oy, double oz,
-                                                double dx, double dy, double dz, float maxT, float margin) {
-        EntityHits own = em.hits();
-        return own != null ? own.query(ox, oy, oz, dx, dy, dz, maxT, margin)
-                : alongDetached(em.getLivingEntities(), ox, oy, oz, dx, dy, dz, maxT, margin);
+    /** Those of {@code em} that {@code origin + t * direction} enters at {@code t <= maxT}, their boxes grown by {@code margin}, the nearest first. */
+    static List<ProjectileSweep.Crossing> along(EntityManager em, double ox, double oy, double oz, double dx, double dy, double dz, float maxT, float margin) {
+        MemorySegment all = em.handle();
+        if (all != null) {
+            List<ProjectileSweep.Crossing> found = ask((from, way, out, cap) -> LivingAbi.sbg_entities_cross(all, from, way, maxT, margin, out, cap),
+                EntityHost::of, ox, oy, oz, dx, dy, dz);
+            Reference.reachabilityFence(em); // it is asked for the models' boxes meanwhile
+            return found;
+        }
+        // A stub that only names its creatures.
+        List<LivingEntity> some = em.getLivingEntities();
+        some.forEach(LivingEntity::tellHitBox);
+        try (Scratch s = Scratch.open()) {
+            MemorySegment handles = s.bytes(8L * Math.max(1, some.size()));
+            for (int i = 0; i < some.size(); i++) handles.setAtIndex(ValueLayout.ADDRESS, i, some.get(i).handle());
+            return ask((from, way, out, cap) -> LivingAbi.sbg_living_cross(handles, some.size(), from, way, maxT, margin, out, cap), i -> some.get((int) i),
+                ox, oy, oz, dx, dy, dz);
+        }
     }
 
-    private List<ProjectileSweep.Crossing> query(double ox, double oy, double oz, double dx, double dy, double dz,
-                                                 float maxT, float margin) {
-        synchronized (world) {
-            sync.run();
-            world.queryRay(ox, oy, oz, dx, dy, dz, maxT, margin, targets, hits);
-            if (hits.isEmpty()) {
-                return List.of();
+    private interface Question {
+        int ask(MemorySegment from, MemorySegment way, MemorySegment out, int cap);
+    }
+
+    private static List<ProjectileSweep.Crossing> ask(Question question, LongFunction<Entity> named, double ox, double oy, double oz, double dx, double dy, double dz) {
+        try (Scratch s = Scratch.open()) {
+            MemorySegment from = doubles(s, ox, oy, oz), way = doubles(s, dx, dy, dz);
+            int room = ROOM;
+            MemorySegment out = s.bytes(room * sbg_crossing.BYTES);
+            int n = EntityHost.check(question.ask(from, way, out, room));
+            if (n > room) {
+                room = n;
+                out = s.bytes(room * sbg_crossing.BYTES);
+                n = Math.min(room, EntityHost.check(question.ask(from, way, out, room)));
             }
-            List<ProjectileSweep.Crossing> out = new ArrayList<>(hits.size());
-            for (int i = 0; i < hits.size(); i++) {
-                if (entityAt.apply(hits.handle(i)) instanceof LivingEntity living) {
-                    out.add(new ProjectileSweep.Crossing(living, hits.t(i)));
+            if (n == 0) return List.of();
+            List<ProjectileSweep.Crossing> found = new ArrayList<>(n);
+            for (int i = 0; i < n; i++) {
+                long at = i * sbg_crossing.BYTES;
+                if (named.apply(sbg_crossing.get_who(out, at)) instanceof LivingEntity living) {
+                    found.add(new ProjectileSweep.Crossing(living, sbg_crossing.get_at(out, at)));
                 }
             }
-            return out;
+            return found;
         }
     }
 
-    /** The same query for a manager with no native world of its own (a unit-test stub), as {@code WorldPhysics.of}. */
-    private static List<ProjectileSweep.Crossing> alongDetached(List<LivingEntity> living,
-            double ox, double oy, double oz, double dx, double dy, double dz, float maxT, float margin) {
-        try (EntityWorld world = EntityWorld.create(8)) {
-            world.defineType(0, EntityType.COW.descriptor()); // every body is pushed whole: the type's size is unused
-            Map<Long, Entity> byHandle = new HashMap<>();
-            int i = 0;
-            for (LivingEntity e : living) {
-                long handle = world.spawn(0, 0, e.position.x, e.position.y, e.position.z, 0f);
-                byHandle.put(handle, e);
-                push(world, i++, handle, e, 0, true);
-            }
-            world.commitSpawns(new HandleList(Math.max(1, i)));
-            int count = i;
-            return new EntityHits(world, () -> world.syncBodies(count), byHandle::get, EntityFilter.ANY)
-                    .query(ox, oy, oz, dx, dy, dz, maxT, margin);
-        }
-    }
-
-    /** Writes body {@code index} of the next sync: where {@code e} is, its movement box and, if asked, its hitbox. */
-    static void push(EntityWorld world, int index, long handle, Entity e, int flags, boolean hitBox) {
-        LivingEntity living = e instanceof LivingEntity l ? l : null;
-        Vector3d p = e.position;
-        world.body(index, handle, p.x, p.y, p.z, e.rotation.y, e.width, e.height, e.length,
-                living != null ? living.getLegHeight() : 0.0f, flags);
-        ModelBounds model = hitBox && living != null ? living.hitModel() : null;
-        if (model != null) {
-            Vector3f scale = e.scale;
-            world.hitModel(index, model.minX(), model.minY(), model.minZ(), model.maxX(), model.maxY(), model.maxZ(),
-                    scale.x, scale.y, scale.z, living.modelYaw(), living.renderLift());
-        }
+    private static MemorySegment doubles(Scratch s, double x, double y, double z) {
+        MemorySegment to = s.bytes(24);
+        to.setAtIndex(ValueLayout.JAVA_DOUBLE, 0, x);
+        to.setAtIndex(ValueLayout.JAVA_DOUBLE, 1, y);
+        to.setAtIndex(ValueLayout.JAVA_DOUBLE, 2, z);
+        return to;
     }
 }

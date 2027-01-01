@@ -101,9 +101,7 @@ public class PlayerSpawnService {
         // Game.buildClientWorld -> player.setPosition) before this runs; this only resets
         // physics/state. Snap fall bookkeeping to the current spawn so a low-surface spawn
         // doesn't register phantom fall damage.
-        state.setPreviousY(state.getPosition().y);
-        state.getVelocity().set(0, 0, 0);
-        state.setOnGround(false);
+        state.forget(com.stonebreak.abi.PlayerAbi.SBG_FORGET_MOTION);
 
         swimming.reset();
         attack.reset();

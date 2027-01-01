@@ -18,12 +18,13 @@ import com.stonebreak.world.weather.WeatherMode;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 /** The scenes there are. Each looks at some systems closely; a part to be ported adds the ones it needs. */
 final class Scenes {
 
-    static final List<Scene> ALL = List.of(new Blocks(), new EveryBlock(0), new EveryBlock(1), new EveryBlock(2), new EveryBlock(3), new Animals(), new Combat(),
-        new Waters(), new Woods(), new Farm(), new Growth(), new Snow(), new Containers());
+    static final List<Scene> ALL = Stream.of(List.of(new Blocks(), new EveryBlock(0), new EveryBlock(1), new EveryBlock(2), new EveryBlock(3), new Animals(),
+        new Combat(), new Waters(), new Woods(), new Farm(), new Growth(), new Snow(), new Containers()), MobScenes.ALL, BodyScenes.ALL, FightScenes.ALL).flatMap(List::stream).toList();
 
     private Scenes() {
     }

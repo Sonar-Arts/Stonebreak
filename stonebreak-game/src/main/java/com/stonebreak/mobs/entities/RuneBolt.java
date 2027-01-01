@@ -4,7 +4,11 @@ import static com.stonebreak.player.PlayerConstants.RUNE_KINETIC_PUSH_PER_PIERCE
 import static com.stonebreak.player.PlayerConstants.RUNE_PROJECTILE_SPEED;
 import static com.stonebreak.player.PlayerConstants.RUNE_PUSH_LIFT;
 
-import com.stonebreak.blocks.BlockType;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.abi.ThingsAbi;
+import com.stonebreak.abi.ThingsAbi.sbg_flight_state;
+import com.stonebreak.abi.ThingsAbi.sbg_rune_bolt_desc;
+import com.stonebreak.assets.GameContent;
 import com.stonebreak.fx.TrailFx;
 import com.stonebreak.mobs.entities.runes.KineticReach;
 import com.stonebreak.mobs.entities.runes.RuneSpellFx;
@@ -16,10 +20,9 @@ import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.joml.Vector3f;
 
+import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 /**
  * One bolt of a runic spell: it flies up to its {@link RuneEffect}'s range and lands on
@@ -27,37 +30,24 @@ import java.util.Set;
  * runs out. Landing strikes the creature hit (no radius) or everything within the radius, leaves a lingering
  * {@link RuneZone} there if the spell has one, and tells the spell ({@link #onEnd}) so its next step goes off.
  * All numbers are precomputed by the cast; a Kinetic bolt's hits grow with the way it has flown.
+ * How it flies and whom it meets is libstonebreak's ({@code things/shots.cpp}); what it does to them is here.
  *
  * <p>Looks: the element's {@link RuneSpellFx} cast flash where it leaves, its trail in flight and its burst where
  * it lands, sized by the spell's radius and strength. Drawn copies only (client shadows): after landing the bolt
- * lingers {@link #IMPACT_LINGER} seconds so the impact state and final position reach every client.
+ * lingers a moment so the impact state and final position reach every client.
  */
 public class RuneBolt extends Entity {
 
-    /** Seconds past its flight time after which a bolt lands wherever it is. */
-    private static final float AGE_SLACK = 1.0f;
-    /** The bolt's own half-width: it hits once it touches a creature's model, not only once its centre is inside. */
-    private static final float HIT_MARGIN = 0.125f;
-    // Sub-steps so a fast bolt cannot tunnel through thin blocks or skip creatures (as FireBolt).
-    private static final float COLLISION_STEP = 0.25f;
-    /** How long a landed bolt stays, so clients see it land where it did (as FireBolt). */
-    static final float IMPACT_LINGER = 0.25f;
     /** Replicated visual state when the bolt lands, so a client shadow bursts and hides its core. */
     static final String IMPACT_STATE = "Impact";
 
-    private final Vector3f direction;
     private final RuneEffect effect;
-    /** Creatures already punched through. */
-    private final Set<LivingEntity> pierced = new HashSet<>();
+    private final MemorySegment flight;
     private SpellEnd onEnd = SpellEnd.NOTHING;
     private boolean leadsVolley = true;
-    private float distanceTraveled;
-    private boolean impacted;
-    private float impactAge;
 
     // Client shadow visuals (see updateClientVisuals).
     private final List<TrailFx> trails = new ArrayList<>();
-    private final Vector3d lastShadowPos = new Vector3d(Double.NaN, 0, 0);
     private boolean castShown;
     /**
      * The cast flash waits until the bolt is this far from the viewer's eye: a bolt leaves its caster's hand a hand's
@@ -70,14 +60,21 @@ public class RuneBolt extends Entity {
     private boolean burstShown;
 
     public RuneBolt(World world, Vector3dc position, Vector3f direction, RuneEffect effect) {
-        super(world, position);
-        this.direction = new Vector3f(direction).normalize();
+        super(world, position, desc -> {
+            try (Scratch s = Scratch.open()) {
+                MemorySegment bolt = s.bytes(sbg_rune_bolt_desc.BYTES);
+                sbg_rune_bolt_desc.set_direction(bolt, 0, direction.x);
+                sbg_rune_bolt_desc.set_direction(bolt, 1, direction.y);
+                sbg_rune_bolt_desc.set_direction(bolt, 2, direction.z);
+                sbg_rune_bolt_desc.set_speed(bolt, RUNE_PROJECTILE_SPEED);
+                sbg_rune_bolt_desc.set_range(bolt, effect.range());
+                sbg_rune_bolt_desc.set_radius(bolt, effect.radius());
+                sbg_rune_bolt_desc.set_pierces(bolt, effect.pierce());
+                return ThingsAbi.sbg_rune_bolt_create(desc, ThingHost.FUNCTIONS, GameContent.handle(), bolt);
+            }
+        });
         this.effect = effect;
-        this.width = 0.25f;
-        this.height = 0.25f;
-        this.length = 0.25f;
-        this.rotation.y = com.openmason.engine.model.ModelFacing.yawToward(this.direction.x, this.direction.z);
-        this.scale.set(0.25f, 0.25f, 0.25f);
+        flight = ThingHost.values(this, ThingsAbi.sbg_flight_values(handle()), sbg_flight_state.BYTES);
         for (RuneType element : effect.elements()) {
             trails.add(new TrailFx(RuneSpellFx.id(element, RuneSpellFx.Kind.TRAIL)));
         }
@@ -114,111 +111,64 @@ public class RuneBolt extends Entity {
 
     @Override
     public void update(float deltaTime) {
-        age += deltaTime;
-        velocity.set(0, 0, 0);
-        onGround = false;
-        if (impacted) {
-            impactAge += deltaTime;
-            if (impactAge >= IMPACT_LINGER) {
-                alive = false;
-            }
-            return;
-        }
-        if (age > effect.range() / RUNE_PROJECTILE_SPEED + AGE_SLACK) {
-            land(null);
-            return;
-        }
-
-        float remaining = RUNE_PROJECTILE_SPEED * deltaTime;
-        EntityManager em = OwningEntityManager.of(this); // server-spawned: scan the OWNING world
-        while (remaining > 0.0f && alive) {
-            float stepLen = Math.min(COLLISION_STEP, remaining);
-            remaining -= stepLen;
-            Vector3d next = new Vector3d(position).fma(stepLen, direction);
-            BlockType block = world.getBlockAt(
-                    (int) Math.floor(next.x), (int) Math.floor(next.y), (int) Math.floor(next.z));
-            // Creatures first: one standing against a wall is reached before the wall is.
-            if (em != null && crossCreatures(em, next, stepLen)) return;
-            if (block != null && block != BlockType.AIR && !block.passesProjectiles()) { // cuts through grass and flowers
-                land(null);
-                return;
-            }
-            // A Glint orb of light on the path goes out; the bolt flies on through it.
-            LightOrb.shatterAlong(em, position, next, 0f, getOwnerPlayerId());
-            position.set(next);
-            distanceTraveled += stepLen;
-            if (distanceTraveled >= effect.range()) {
-                land(null);
-                return;
-            }
-        }
+        ThingHost.tick(this, deltaTime);
     }
 
-    /**
-     * Strikes each creature whose model the bolt touches on its way from where it is to {@code next}, nearest first:
-     * it punches through as many as it pierces and lands on the next one, where it touched it.
-     *
-     * @return whether the bolt landed
-     */
-    private boolean crossCreatures(EntityManager em, Vector3d next, float stepLen) {
-        for (ProjectileSweep.Crossing crossing
-                : ProjectileSweep.along(em, position, next, HIT_MARGIN, le -> !pierced.contains(le))) {
-            LivingEntity le = crossing.entity();
-            if (!RuneStrike.strikes(le)) {
-                RuneStrike.cleanse(le, effect.elements()); // it flies on through an ally
-                continue;
-            }
-            if (pierced.size() >= effect.pierce()) {
-                position.lerp(next, crossing.t());
-                distanceTraveled += stepLen * crossing.t();
-                land(le);
-                return true;
-            }
-            pierced.add(le);
-            strike(le);
-            pushAlong(le);
-        }
+    private Vector3f direction() {
+        return new Vector3f(sbg_flight_state.get_dir_x(flight), sbg_flight_state.get_dir_y(flight), sbg_flight_state.get_dir_z(flight));
+    }
+
+    /** A creature is in its way: whether the spell can strike it. An ally is only cleansed, and the bolt flies on. */
+    boolean meets(LivingEntity creature) {
+        if (RuneStrike.strikes(creature)) return true;
+        RuneStrike.cleanse(creature, effect.elements());
         return false;
     }
 
-    /** What a hit landing now is multiplied by: Kinetic's grows with the way flown. */
-    private float reach() {
-        return KineticReach.multiplier(effect.elements(), distanceTraveled, effect.range());
+    /** It goes through {@code creature}, {@code flown} blocks from where it began. */
+    void pierced(LivingEntity creature, float flown) {
+        strike(creature, reach(flown));
+        pushAlong(creature);
+    }
+
+    /**
+     * It is over where it is: in {@code struck}, or null, and with everybody in {@code reached} if it has a radius ({@code reached} null: nobody can be
+     * asked). Leaves an area if the spell has one, and the spell goes on.
+     */
+    void landed(LivingEntity struck, float flown, List<ThingHost.Reached> reached) {
+        float reach = reach(flown);
+        if (effect.radius() > 0f) {
+            RuneStrike.area(this, reached, getPosition(), RuneStrike.Blow.blast(effect), distance -> reach, effect.knockback());
+        } else {
+            strike(struck, reach);
+        }
+        EntityManager em = effect.leavesZone() ? OwningEntityManager.of(this) : null;
+        if (em != null) em.addEntity(RuneZone.leftBy(this, effect, effect.pulseDamage() * reach));
+        onEnd.at(getPosition(), direction());
+    }
+
+    /** What a hit after so many blocks is multiplied by: Kinetic's grows with the way flown. */
+    private float reach(float flown) {
+        return KineticReach.multiplier(effect.elements(), flown, effect.range());
     }
 
     /** The bolt itself hits {@code target}, with a roll of its own. */
-    private void strike(LivingEntity target) {
+    private void strike(LivingEntity target, float reach) {
         RuneStrike.Blow blow = RuneStrike.Blow.direct(effect);
-        RuneStrike.hit(this, target, blow, blow.roll(random()), reach(), behind());
+        RuneStrike.hit(this, target, blow, blow.roll(random()), reach, behind());
     }
 
     /** Kinetic: what the bolt punches through is knocked along its path, harder the more it can pierce. */
     private void pushAlong(LivingEntity pierced) {
         if (!effect.elements().contains(RuneType.KINETIC)) return;
         float push = RUNE_KINETIC_PUSH_PER_PIERCE * effect.pierce();
-        pierced.applyKnockback(new Vector3f(direction.x, 0f, direction.z), push, push * RUNE_PUSH_LIFT);
+        Vector3f way = direction();
+        pierced.applyKnockback(new Vector3f(way.x, 0f, way.z), push, push * RUNE_PUSH_LIFT);
     }
 
     /** A point just behind the bolt: where its hit comes from, so a push goes the way it flies. */
     private Vector3d behind() {
-        return new Vector3d(position).fma(-1.0, direction);
-    }
-
-    /** Ends the flight here, striking {@code target} (or the area), leaving a zone if the spell has one. */
-    private void land(LivingEntity target) {
-        impacted = true;
-        EntityManager em = OwningEntityManager.of(this);
-        float reach = reach();
-        if (effect.radius() > 0f) {
-            RuneStrike.area(this, em, position, effect.radius(), RuneStrike.Blow.blast(effect), distance -> reach,
-                    effect.knockback());
-        } else {
-            strike(target);
-        }
-        if (em != null && effect.leavesZone()) {
-            em.addEntity(RuneZone.leftBy(this, effect, effect.pulseDamage() * reach));
-        }
-        onEnd.at(new Vector3d(position), direction);
+        return getPosition().fma(-1.0, direction());
     }
 
     /** The elements it carries; the first names its look where only one can show. */
@@ -236,12 +186,12 @@ public class RuneBolt extends Entity {
     private boolean nearViewer() {
         com.stonebreak.player.Player viewer = com.stonebreak.core.Game.getPlayer();
         if (viewer == null || viewer.getCamera() == null) return false;
-        return viewer.getCamera().getPosition().distanceSquared(position)
+        return viewer.getCamera().getPosition().distanceSquared(getPosition())
                 < CAST_FLASH_MIN_VIEW_DIST * CAST_FLASH_MIN_VIEW_DIST;
     }
 
     /** Whether the bolt has landed and is only lingering (its core is no longer drawn). */
-    public boolean isImpacted() { return impacted; }
+    public boolean isImpacted() { return sbg_flight_state.get_spent(flight) != 0; }
 
     /**
      * Client shadow: the cast flash on the first frame (where the bolt left the caster), then the trail behind its
@@ -249,29 +199,18 @@ public class RuneBolt extends Entity {
      */
     @Override
     public void updateClientVisuals(float deltaTime) {
-        if (!castShown && (impacted || (castWait += deltaTime) >= CAST_FLASH_MAX_WAIT || !nearViewer())) {
+        if (!castShown && (isImpacted() || (castWait += deltaTime) >= CAST_FLASH_MAX_WAIT || !nearViewer())) {
             castShown = true;
             if (leadsVolley) {
                 for (RuneType element : effect.elements()) {
-                    RuneSpellFx.cast(element, position.x, position.y, position.z, getVisualIntensity());
+                    RuneSpellFx.cast(element, getX(), getY(), getZ(), getVisualIntensity());
                 }
             }
         }
-        if (impacted) {
-            return;
+        if (isImpacted() || ThingsAbi.sbg_flight_seen(handle()) == 0) return;
+        for (TrailFx trail : trails) {
+            trail.follow(getX(), getY(), getZ(), -sbg_flight_state.get_head_x(flight), -sbg_flight_state.get_head_y(flight), -sbg_flight_state.get_head_z(flight));
         }
-        if (!Double.isNaN(lastShadowPos.x)) {
-            float bx = (float) (lastShadowPos.x - position.x);
-            float by = (float) (lastShadowPos.y - position.y);
-            float bz = (float) (lastShadowPos.z - position.z);
-            float len = (float) Math.sqrt(bx * bx + by * by + bz * bz);
-            if (len > 1e-3f) {
-                for (TrailFx trail : trails) {
-                    trail.follow(position.x, position.y, position.z, bx / len, by / len, bz / len);
-                }
-            }
-        }
-        lastShadowPos.set(position);
     }
 
     @Override
@@ -283,14 +222,14 @@ public class RuneBolt extends Entity {
     @Override
     public void applyNetworkState(String state) {
         if (IMPACT_STATE.equals(state)) {
-            impacted = true;
+            sbg_flight_state.set_spent(flight, 1);
             showBurst();
         }
     }
 
     @Override
     public String networkVisualState() {
-        return impacted ? IMPACT_STATE : null;
+        return isImpacted() ? IMPACT_STATE : null;
     }
 
     /** The trail stops and the element bursts where the bolt is, once. */
@@ -299,7 +238,7 @@ public class RuneBolt extends Entity {
         burstShown = true;
         trails.forEach(TrailFx::end);
         for (RuneType element : effect.elements()) {
-            RuneSpellFx.burst(element, position.x, position.y, position.z, effect.radius(), getVisualIntensity());
+            RuneSpellFx.burst(element, getX(), getY(), getZ(), effect.radius(), getVisualIntensity());
         }
     }
 

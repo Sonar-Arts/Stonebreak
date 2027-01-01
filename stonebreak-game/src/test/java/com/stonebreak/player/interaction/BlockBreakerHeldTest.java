@@ -1,5 +1,6 @@
 package com.stonebreak.player.interaction;
 
+import com.stonebreak.abi.PlayerAbi.sbg_ray_hit;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.core.Game;
 import com.stonebreak.items.Inventory;
@@ -8,6 +9,9 @@ import com.stonebreak.world.World;
 import org.joml.Vector3i;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -44,7 +48,10 @@ class BlockBreakerHeldTest {
         Game.setDeltaTimeForTesting(DT);
 
         RaycastEngine ray = mock(RaycastEngine.class);
-        when(ray.raycast()).thenReturn(new Vector3i(TARGET));
+        MemorySegment hit = Arena.ofAuto().allocate(sbg_ray_hit.BYTES, 8);
+        sbg_ray_hit.set_aimed(hit, 1);
+        for (int i = 0; i < 3; i++) sbg_ray_hit.set_block(hit, i, TARGET.get(i));
+        when(ray.pick()).thenReturn(hit);
         world = mock(World.class);
         when(world.getBlockAt(anyLong(), anyLong(), anyLong())).thenReturn(BlockType.STONE);
         breaker = new BlockBreaker(ray, mock(Inventory.class), mock(AttackController.class), world);

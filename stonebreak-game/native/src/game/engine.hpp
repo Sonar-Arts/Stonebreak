@@ -3,6 +3,13 @@
 #pragma once
 
 #include "cenda/anim_clip.h"
+#include "cenda/appearance.h"
+#include "cenda/behavior.h"
+#include "cenda/character.h"
+#include "cenda/anim_graph.h"
+#include "cenda/retarget.h"
+#include "cenda/socket.h"
+#include "cenda/entity.h"
 #include "cenda/model.h"
 #include "cenda/nav.h"
 #include "cenda/physics.h"

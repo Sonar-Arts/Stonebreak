@@ -48,6 +48,16 @@ public final class Dice {
         return 0;
     }
 
+    /** A {@code sbg_random} that stays, over {@code random}; for tests, which give all rolls one source. */
+    public static MemorySegment lasting(RandomGenerator random) {
+        Arena forever = Arena.global();
+        MemorySegment made = sbg_random.allocate(forever);
+        sbg_random.set_user(made, MemorySegment.NULL);
+        sbg_random.set_next_int(made, GameAbi.sbg_next_int_fn.pointer((user, bound) -> random.nextInt(bound), forever));
+        sbg_random.set_next_float(made, GameAbi.sbg_next_float_fn.pointer(user -> random.nextFloat(), forever));
+        return made;
+    }
+
     /** Runs {@code call} with a {@code sbg_random}. What the generator throws is thrown again when the call is back. */
     public static <T> T lend(RandomGenerator random, Function<MemorySegment, T> call) {
         Dice before = NOW.get(), now = new Dice(random);

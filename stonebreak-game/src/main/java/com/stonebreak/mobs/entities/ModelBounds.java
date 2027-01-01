@@ -1,41 +1,28 @@
 package com.stonebreak.mobs.entities;
 
 import com.openmason.engine.entity.EntityWorld;
-import com.openmason.engine.entity.model.EntityAsset;
 import com.openmason.engine.entity.model.EntityGeometry;
-import com.stonebreak.mobs.sbe.SbeEntityRegistry;
+import com.stonebreak.abi.FiguresAbi;
+import com.stonebreak.abi.GameAbi;
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.assets.Figures;
 
-import java.util.Map;
-import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 
 /**
  * The extent of a mob's rendered model in its rest pose, in model space (unscaled, origin as
  * authored) — what a hitbox must cover for a hit to land wherever the player sees the mob.
  *
- * <p>Measured from the same SBE geometry the renderer draws, so a model change moves the hitbox
+ * <p>Measured from the same geometry the renderer draws, so a model change moves the hitbox
  * with it. Only indexed vertices count, as for {@link EntityGeometry#restMinY()}.
  */
 public record ModelBounds(float minX, float maxX, float minY, float maxY, float minZ, float maxZ) {
 
-    /** Measured once per model variant; an absent value means no model is registered. */
-    private static final Map<String, Optional<ModelBounds>> CACHE = new ConcurrentHashMap<>();
-
-    private static volatile int version;
-
-    static {
-        com.stonebreak.assets.AssetCaches.onReload(com.stonebreak.assets.AssetCaches.From.MODELS, ModelBounds::invalidate);
-    }
-
-    /** Forgets every measured model: the registry reloaded, and one that was missing may be there now. */
-    public static synchronized void invalidate() {
-        CACHE.clear();
-        version++;
-    }
-
-    /** Moves on whenever {@link #of(String, String)} may answer differently than before. */
+    /** Moves on whenever {@link #of(String, String)} may answer differently than before: the registry reloaded. */
     static int version() {
-        return version;
+        return FiguresAbi.sbg_figures_version(Figures.content());
     }
 
     /** The bounds of the registered SBE model {@code objectId} in {@code variant}, or null without one. */
@@ -43,16 +30,19 @@ public record ModelBounds(float minX, float maxX, float minY, float maxY, float 
         if (objectId == null) {
             return null;
         }
-        return CACHE.computeIfAbsent(objectId + '#' + variant, key -> {
-            EntityAsset asset = SbeEntityRegistry.get(objectId);
-            EntityGeometry geometry = asset == null ? null : asset.geometryFor(variant);
-            return Optional.ofNullable(geometry == null ? null : of(geometry));
-        }).orElse(null);
+        try (Scratch s = Scratch.open()) {
+            MemorySegment box = s.bytes(24);
+            int found = GameLibrary.check(FiguresAbi.sbg_figure_box_of(Figures.content(), s.of(objectId), s.of(variant), box));
+            return found == GameAbi.SBG_NONE ? null : of(box.toArray(ValueLayout.JAVA_FLOAT));
+        }
     }
 
     /** The bounds of {@code geometry}'s rest pose. */
     public static ModelBounds of(EntityGeometry geometry) {
-        float[] box = geometry.restBox();
+        return of(geometry.restBox());
+    }
+
+    private static ModelBounds of(float[] box) {
         return new ModelBounds(box[0], box[3], box[1], box[4], box[2], box[5]);
     }
 

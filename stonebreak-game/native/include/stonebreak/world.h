@@ -188,9 +188,20 @@ enum { /* categories of shapes */
     SBG_BODY_SOLID = 1,        /* stops every body */
     SBG_BODY_PICK = 2,         /* something to aim at; sight ends there */
     SBG_BODY_DOOR_CELL = 4,    /* an animated block's cell: a block to creatures and drops; players and rays meet its model */
+    SBG_BODY_PANEL = 8,        /* the model of a door, which the host keeps as a box: it stops players and rays */
+    SBG_BODY_MODEL = 16,       /* the model of a torch: something to aim at */
+    SBG_BODY_SCENE = 32,       /* a wall of a scene, no block */
     SBG_BODY_LEAVES = 64,      /* these two are in no mask of a body: for walks through a crown */
     SBG_BODY_LOG = 128,
     SBG_BODY_SHOT = 256        /* stops a shot though it stops no body: a bed, a campfire */
+};
+enum { /* what stops whom */
+    SBG_STOPS_PLAYER = SBG_BODY_SOLID | SBG_BODY_PANEL,
+    SBG_STOPS_MOB = SBG_BODY_SOLID | SBG_BODY_DOOR_CELL, /* drops too */
+    SBG_STOPS_PICK = SBG_BODY_PICK | SBG_BODY_PANEL | SBG_BODY_MODEL,
+    SBG_STOPS_SIGHT = SBG_STOPS_PICK | SBG_BODY_SCENE,
+    SBG_STOPS_PROJECTILE = SBG_BODY_SOLID | SBG_BODY_SHOT | SBG_BODY_DOOR_CELL | SBG_BODY_PANEL | SBG_BODY_MODEL,
+    SBG_STOPS_SHOT = SBG_BODY_SOLID | SBG_BODY_SHOT | SBG_BODY_PANEL | SBG_BODY_MODEL | SBG_BODY_SCENE /* aim and a creature's eye: through plants */
 };
 enum { SBG_FLUID_WATER = 1 };
 typedef struct sbg_bodies sbg_bodies;

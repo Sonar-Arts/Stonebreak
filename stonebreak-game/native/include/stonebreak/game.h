@@ -11,6 +11,13 @@
  *   stonebreak/weather.h   the weather, and the clock of the sky
  *   stonebreak/generation.h  how a world's land is asked for; where things spawn
  *   stonebreak/terrain_model.h  the model behind Daedalus worlds
+ *   stonebreak/character.h  what a player is: levels and points, health, what was seen and counted, the look
+ *   stonebreak/player.h    the player's own body: how it moves, looks, aims, breaks and places blocks
+ *   stonebreak/figures.h   what creatures and players look like, and how they are posed
+ *   stonebreak/living.h    who is in a world besides its blocks: their values, harm, lasting effects, their tick, keeping them with cubes
+ *   stonebreak/minds.h     what creatures notice of players, what they choose to do, and the ways they find
+ *   stonebreak/things.h    drops, shots, areas of spells, orbs of light, fishing
+ *   stonebreak/vehicles.h  who sits where; the dinghy; the player of this machine in a seat
  *
  * THE ENGINE. The library does not link Open Mason's engine: a process with the Java game has it loaded already, and a second copy could get
  * in without an error. The host hands over the address of one engine function (sbg_engine), and the rest comes from the same image.
@@ -40,7 +47,7 @@ extern "C" {
 #define SBG_API __attribute__((visibility("default")))
 #endif
 
-#define SBG_ABI_VERSION 2
+#define SBG_ABI_VERSION 3
 
 enum { SBG_OK = 0, SBG_ERROR = -1, SBG_NONE = -2 };
 

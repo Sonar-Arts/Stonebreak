@@ -1,21 +1,28 @@
 package com.stonebreak.player.interaction;
 
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.PlayerAbi;
+import com.stonebreak.abi.PlayerAbi.sbg_break;
+import com.stonebreak.assets.GameContent;
 import com.stonebreak.audio.BlockSounds;
 import com.stonebreak.blocks.BlockType;
+import com.stonebreak.blocks.WorldCells;
 import com.stonebreak.blocks.slabs.HalfCell;
 import com.stonebreak.blocks.slabs.HalfEdit;
 import com.stonebreak.core.Game;
 import com.stonebreak.items.Inventory;
-import com.stonebreak.items.ToolMiningRules;
+import com.stonebreak.items.ItemStack;
 import com.stonebreak.player.combat.AttackController;
 import com.stonebreak.world.World;
 import org.joml.Vector3i;
 
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
+import java.util.function.ToIntFunction;
+
 /**
- * Tracks block-breaking progress for the currently targeted block. Per-frame progress
- * advances based on block hardness and tool efficiency — the held tool's SBO
- * mining data against the block's SBO material (see {@link ToolMiningRules}). Breaking completes when progress reaches 1.0;
- * instant-break blocks complete on press.
+ * The block the player is breaking ({@code sbg_break}): libstonebreak keeps the time, by the block and the tool in hand; here it is heard, seen,
+ * sent and taken out of the world.
  *
  * <p><b>Held, not latched (#454).</b> Progress only advances while gameplay input keeps asking for it:
  * {@link #startBreaking()} is called every frame the break button is held in {@code PLAYING}, and
@@ -25,22 +32,14 @@ import org.joml.Vector3i;
  */
 public class BlockBreaker {
 
-    /** Seconds between "hit" sounds while a block is being demolished. */
-    private static final float HIT_SOUND_INTERVAL = 0.25f;
-
     private final RaycastEngine raycastEngine;
     private final Inventory inventory;
     private final AttackController attack;
     private World world;
 
+    private final MemorySegment now = Arena.ofAuto().allocate(sbg_break.BYTES, 8);
+    /** Its place, as long as there is one. */
     private Vector3i breakingBlock;
-    /** Of two different slabs or walls in the cell, the one in its high half ({@link HalfCell}) is being broken. */
-    private boolean breakingHighHalf;
-    private float breakingProgress;
-    private float breakingTime;
-    private float hitSoundTimer;
-    /** {@link #startBreaking()} ran since the last {@link #update()}: the break button is still held. */
-    private boolean heldSinceUpdate;
 
     public BlockBreaker(RaycastEngine raycastEngine, Inventory inventory, AttackController attack, World world) {
         this.raycastEngine = raycastEngine;
@@ -54,110 +53,73 @@ public class BlockBreaker {
     }
 
     public void update() {
-        boolean held = heldSinceUpdate;
-        heldSinceUpdate = false;
-        if (breakingBlock == null) return;
-        if (!held) {
-            // Nobody is holding the break any more (a screen opened, chat, pause): cancel, never complete.
-            reset();
+        if (breakingBlock == null) {
+            sbg_break.set_held(now, 0);
             return;
         }
-
-        Vector3i currentTarget = raycastEngine.raycast();
-        if (currentTarget == null || !currentTarget.equals(breakingBlock)
-                || aimsAtHighHalf(currentTarget) != breakingHighHalf) {
-            reset();
-            return;
-        }
-
-        BlockType blockType = blockBeingBroken(breakingBlock, breakingHighHalf);
-        if (!blockType.isBreakable() || blockType == BlockType.AIR) {
-            reset();
-            return;
-        }
-
-        float effectiveHardness = effectiveHardness(blockType);
-        if (effectiveHardness <= 0 || effectiveHardness == Float.POSITIVE_INFINITY) return;
-
-        breakingTime += Game.getDeltaTime();
-        breakingProgress = Math.min(breakingTime / effectiveHardness, 1.0f);
-
-        hitSoundTimer += Game.getDeltaTime();
-        if (hitSoundTimer >= HIT_SOUND_INTERVAL && breakingProgress < 1.0f) {
-            BlockSounds.playHit(blockType, breakingBlock.x, breakingBlock.y, breakingBlock.z);
-            com.stonebreak.fx.bindings.BlockFx.hitAt(blockType, breakingBlock.x, breakingBlock.y, breakingBlock.z);
-            hitSoundTimer = 0.0f;
-        }
-
-        if (breakingProgress >= 1.0f) {
-            completeBreak(breakingBlock, blockType, breakingHighHalf);
-            reset();
-        }
+        MemorySegment hit = sbg_break.get_held(now) == 0 ? MemorySegment.NULL : aim();
+        ItemStack tool = inventory.getSelectedHotbarSlot();
+        int item = tool == null || tool.isEmpty() ? 0 : tool.getItem().getId();
+        follow(ask(cells -> PlayerAbi.sbg_break_step(now, GameContent.handle(), cells, hit, item, Game.getDeltaTime())));
     }
 
     public void startBreaking() {
-        heldSinceUpdate = true;
-        Vector3i blockPos = raycastEngine.raycast();
-        if (blockPos == null) return;
+        MemorySegment hit = aim();
+        follow(ask(cells -> PlayerAbi.sbg_break_hold(now, GameContent.handle(), cells, hit)));
+    }
 
-        boolean highHalf = aimsAtHighHalf(blockPos);
-        BlockType blockType = blockBeingBroken(blockPos, highHalf);
-        if (!blockType.isBreakable() || blockType == BlockType.AIR) return;
+    private MemorySegment aim() {
+        MemorySegment hit = raycastEngine.pick();
+        return hit == null ? MemorySegment.NULL : hit;
+    }
 
-        if (breakingBlock == null || !breakingBlock.equals(blockPos) || breakingHighHalf != highHalf) {
-            breakingBlock = new Vector3i(blockPos);
-            breakingHighHalf = highHalf;
-            breakingProgress = 0.0f;
-            breakingTime = 0.0f;
-            hitSoundTimer = 0.0f;
-            if (blockType.getHardness() > 0.0f) {
-                BlockSounds.playHit(blockType, blockPos.x, blockPos.y, blockPos.z);
-                com.stonebreak.fx.bindings.BlockFx.hitAt(blockType, blockPos.x, blockPos.y, blockPos.z);
-                // The server times the break from this start (issue #333); our progress
-                // restarted, so its clock does too.
-                com.stonebreak.network.MultiplayerSession.sendBreakStart(blockPos.x, blockPos.y, blockPos.z);
-            }
+    private int ask(ToIntFunction<MemorySegment> call) {
+        return WorldCells.of(world).lend(cells -> GameLibrary.check(call.applyAsInt(cells)));
+    }
+
+    private void follow(int happened) {
+        readPlace();
+        if (happened == 0) return;
+        Vector3i at = breakingBlock;
+        BlockType block = BlockType.getById(sbg_break.get_block(now));
+        if ((happened & PlayerAbi.SBG_BREAK_SOUND) != 0) {
+            BlockSounds.playHit(block, at.x, at.y, at.z);
+            com.stonebreak.fx.bindings.BlockFx.hitAt(block, at.x, at.y, at.z);
         }
-
-        attack.beginAttackForBreak();
-
-        if (blockType.getHardness() <= 0.0f) {
-            completeBreak(blockPos, blockType, highHalf);
+        if ((happened & PlayerAbi.SBG_BREAK_BEGAN) != 0) {
+            // The server times the break from this start (issue #333); our progress
+            // restarted, so its clock does too.
+            com.stonebreak.network.MultiplayerSession.sendBreakStart(at.x, at.y, at.z);
+        }
+        if ((happened & PlayerAbi.SBG_BREAK_STRIKE) != 0) attack.beginAttackForBreak();
+        if ((happened & PlayerAbi.SBG_BREAK_DONE) != 0) {
+            completeBreak(at, block, isBreakingHighHalf());
             reset();
         }
     }
 
+    private void readPlace() {
+        if (sbg_break.get_active(now) == 0) {
+            breakingBlock = null;
+            return;
+        }
+        int x = sbg_break.get_at(now, 0), y = sbg_break.get_at(now, 1), z = sbg_break.get_at(now, 2);
+        if (breakingBlock == null || !breakingBlock.equals(x, y, z)) breakingBlock = new Vector3i(x, y, z);
+    }
+
     public void stopBreaking() {
-        heldSinceUpdate = false;
         reset();
     }
 
     public void reset() {
+        now.fill((byte) 0);
         breakingBlock = null;
-        breakingHighHalf = false;
-        breakingProgress = 0.0f;
-        breakingTime = 0.0f;
-        hitSoundTimer = 0.0f;
     }
 
     public Vector3i getBreakingBlock() { return breakingBlock; }
-    public boolean isBreakingHighHalf() { return breakingHighHalf; }
-    public float getBreakingProgress() { return breakingProgress; }
-
-    /** True when the raycast that just answered {@code pos} hit the high one of two different slabs or walls there. */
-    private boolean aimsAtHighHalf(Vector3i pos) {
-        HalfCell halves = HalfCell.at(world, pos.x, pos.y, pos.z);
-        return halves != null && !halves.breaksWhole() && raycastEngine.hitHighHalf(halves.axis());
-    }
-
-    private BlockType blockBeingBroken(Vector3i pos, boolean highHalf) {
-        HalfCell halves = HalfCell.at(world, pos.x, pos.y, pos.z);
-        return halves == null ? world.getBlockAt(pos.x, pos.y, pos.z) : halves.nearest(highHalf);
-    }
-
-    private float effectiveHardness(BlockType blockType) {
-        return ToolMiningRules.breakSeconds(inventory.getSelectedHotbarSlot(), blockType);
-    }
+    /** Of two different slabs or walls in the cell, the one in its high half ({@link HalfCell}) is being broken. */
+    public boolean isBreakingHighHalf() { return sbg_break.get_high(now) != 0; }
+    public float getBreakingProgress() { return sbg_break.get_progress(now); }
 
     private void completeBreak(Vector3i pos, BlockType blockType, boolean highHalf) {
         if (blockType == BlockType.SNOW) {

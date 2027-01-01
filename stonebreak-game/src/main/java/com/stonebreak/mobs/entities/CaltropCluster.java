@@ -1,60 +1,24 @@
 package com.stonebreak.mobs.entities;
 
-import static com.stonebreak.player.PlayerConstants.CALTROP_CONTACT_RADIUS;
-import static com.stonebreak.player.PlayerConstants.FLAT_FOOTED_DURATION;
-
-import com.stonebreak.mobs.entities.status.StatusEffectType;
+import com.stonebreak.abi.ThingsAbi;
+import com.stonebreak.player.PlayerConstants;
 import com.stonebreak.world.World;
-import org.joml.Vector3d;
 import org.joml.Vector3dc;
-import org.joml.Vector3f;
 
 /**
- * A caltrop cluster spawned by the Rogue's Caltrop Scatter. Rests on the ground for its duration and
- * flat-foots the first creature to step on it, then is consumed. The Rogue is immune by construction:
- * caltrops only test living entities (mobs), and the player is not one of them.
- *
- * <p>Detached from the caster and dumb, in the spirit of {@link RuneZone}: it owns only its
- * lifetime and the single contact check.</p>
+ * The Rogue's caltrops: they lie there for a while, and the first creature that steps on them is caught flat-footed and uses them up. Players are no
+ * creatures, so the Rogue walks over them.
  */
 public class CaltropCluster extends Entity {
 
-    private final float duration;
-
     public CaltropCluster(World world, Vector3dc position, float duration) {
-        super(world, position);
-        this.duration = duration;
-        this.width = 0.4f;
-        this.height = 0.25f;
-        this.length = 0.4f;
-        // Small, low spiky footprint for the glow-cube render path.
-        this.scale.set(0.4f, 0.25f, 0.4f);
+        super(world, position, desc -> ThingsAbi.sbg_caltrops_create(desc, ThingHost.FUNCTIONS, duration,
+            PlayerConstants.CALTROP_CONTACT_RADIUS, PlayerConstants.FLAT_FOOTED_DURATION));
     }
 
     @Override
     public void update(float deltaTime) {
-        age += deltaTime;
-
-        // Stationary: keep velocity zeroed so EntityManager's physics step is a no-op.
-        velocity.set(0, 0, 0);
-        onGround = true;
-
-        if (age > duration) {
-            alive = false;
-            return;
-        }
-
-        EntityManager entityManager = OwningEntityManager.of(this); // server-spawned: scan the OWNING world
-        if (entityManager == null) return;
-
-        for (LivingEntity entity : entityManager.getLivingEntities()) {
-            if (!entity.isAlive()) continue;
-            if (entity.getPosition().distance(position) > CALTROP_CONTACT_RADIUS) continue;
-
-            entity.applyStatusEffect(StatusEffectType.FLAT_FOOTED, FLAT_FOOTED_DURATION, 0f);
-            alive = false; // cluster is consumed on contact
-            return;
-        }
+        ThingHost.tick(this, deltaTime);
     }
 
     @Override

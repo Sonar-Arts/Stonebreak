@@ -229,6 +229,7 @@ int32_t sbg_roll_tick(float average, int32_t bonus, const sbg_random* random, sb
 int32_t sbg_roll_save(int32_t dc, int32_t modifier, const sbg_random* random) {
     return guard(SBG_ERROR, [&] { return combat::save(dc, modifier, need(random, "chance")) ? 1 : 0; });
 }
+void sbg_dice_fix(const sbg_random* random) { combat::fix(random); }
 float sbg_hit_halved(float amount) { return combat::halved(amount); }
 
 int32_t sbg_item_weapon(sbg_content* content, int32_t item, sbg_weapon_stats* out) {

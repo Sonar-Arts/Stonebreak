@@ -18,10 +18,6 @@
 
 using namespace stonebreak;
 
-struct sbg_cube {
-    World::CubeRef cube;
-};
-
 namespace {
 
 const Content& content_of(sbg_content* c) { return abi::need(c, "content").content; }

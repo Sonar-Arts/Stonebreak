@@ -118,34 +118,10 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
         c.stamina.setSprinting(sprinting);
         c.jumpHandler.setCanDoubleJump(c.characterStats.hasFeat("double_jump"));
         float speedMultiplier = c.rangerAbilities.getSpeedMultiplier(this,
-                computeIntendedMoveDirection(forward, backward, left, right));
+                camera.heading(forward, backward, left, right));
         speedMultiplier *= c.stealth.getMovementMultiplier(this); // stealth movement penalty
         speedMultiplier *= c.effects.movementMultiplier(); // Speed (the Surge cantrip)
         c.movement.processMovement(forward, backward, left, right, jump, shift, crouch, sprinting, speedMultiplier);
-    }
-
-    /**
-     * Horizontal direction the WASD input is asking for (same camera math as
-     * {@link com.stonebreak.player.physics.MovementController}), normalized, or the zero
-     * vector when no movement keys are held or the inputs cancel out.
-     */
-    private Vector3f computeIntendedMoveDirection(boolean forward, boolean backward,
-                                                  boolean left, boolean right) {
-        Vector3f front = camera.getFront();
-        Vector3f rightVec = camera.getRight();
-        Vector3f frontDirection = new Vector3f(front.x, 0, front.z);
-        Vector3f rightDirection = new Vector3f(rightVec.x, 0, rightVec.z);
-        Vector3f intended = new Vector3f();
-        if (forward) intended.add(frontDirection);
-        if (backward) intended.sub(frontDirection);
-        if (right) intended.add(rightDirection);
-        if (left) intended.sub(rightDirection);
-        if (intended.lengthSquared() > 0.0001f) {
-            intended.normalize();
-        } else {
-            intended.set(0f, 0f, 0f);
-        }
-        return intended;
     }
 
     public void updateDerivedStats() {
@@ -173,10 +149,7 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
     /** Teleport between temporary scenes without carrying a fall arc or a death state across worlds. */
     public void resetForScene(Vector3dc position) {
         stopBreakingBlock();
-        state.setPreviousY(position.y());
-        state.setWasFalling(false);
-        state.setOnGround(false);
-        state.getVelocity().zero();
+        state.put(position.x(), position.y(), position.z());
         c.health.restoreFullHealth();
         c.health.enableSpawnProtection();
         setPosition(position);
@@ -196,11 +169,8 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
      */
     public void teleport(double x, double y, double z) {
         riding.onTeleport(this, x, y, z);
+        state.put(x, y, z);
         setPosition(x, y, z);
-        state.getVelocity().set(0, 0, 0);
-        state.setPreviousY(y);
-        state.setWasFalling(false);
-        state.setOnGround(false);
     }
 
     // Camera / view / inventory
@@ -515,10 +485,7 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
     }
 
     /** Horizontal speed, blocks per second (the body graph's {@code speed}). */
-    public float getHorizontalSpeed() {
-        Vector3f vel = state.getVelocity();
-        return (float) Math.sqrt(vel.x * vel.x + vel.z * vel.z);
-    }
+    public float getHorizontalSpeed() { return state.horizontalSpeed(); }
 
     /**
      * The movement/action flags this player replicates ({@link com.stonebreak.network.packet.player.PlayerStateFlags}):
@@ -735,7 +702,7 @@ public class Player implements com.stonebreak.mobs.sbe.MountHost {
      * math as movement so the dash follows live input, not residual momentum.
      */
     public boolean tryDodge(boolean forward, boolean backward, boolean left, boolean right) {
-        return c.dodge.tryDodge(this, computeIntendedMoveDirection(forward, backward, left, right));
+        return c.dodge.tryDodge(this, camera.heading(forward, backward, left, right));
     }
 
     // Stealth (universal)

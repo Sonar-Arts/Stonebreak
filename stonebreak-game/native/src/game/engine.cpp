@@ -43,6 +43,50 @@
     F(int32_t, mct_get, (const mct_file* f, mct_info* out), (f, out))                                                                  \
     F(int32_t, mct_state_get, (const mct_file* f, int32_t index, mct_state* out), (f, index, out))                                     \
     F(const char*, mct_json, (const mct_file* f, const char* pointer), (f, pointer))                                                   \
+    F(const char*, ce_last_error, (void), ()) \
+    F(ce_world*, ce_world_create, (int32_t cell_size), (cell_size)) \
+    F(void, ce_world_destroy, (ce_world* world), (world)) \
+    F(int32_t, ce_set_origin, (ce_world* world, int64_t ox, int64_t oy, int64_t oz), (world, ox, oy, oz)) \
+    F(int32_t, ce_type_define, (ce_world* world, int32_t type_id, const ce_type_desc* desc, const char* model_id), (world, type_id, desc, model_id)) \
+    F(ce_handle, ce_spawn, (ce_world* world, int32_t type_id, uint32_t flags, double x, double y, double z, float yaw), (world, type_id, flags, x, y, z, yaw)) \
+    F(int32_t, ce_despawn, (ce_world* world, ce_handle handle), (world, handle)) \
+    F(int32_t, ce_commit_spawns, (ce_world* world, ce_handle* out, int32_t cap), (world, out, cap)) \
+    F(int32_t, ce_commit_despawns, (ce_world* world, ce_handle* out, int32_t cap), (world, out, cap)) \
+    F(int32_t, ce_state, (const ce_world* world, ce_handle handle), (world, handle)) \
+    F(int32_t, ce_live, (const ce_world* world, ce_handle* out, int32_t cap), (world, out, cap)) \
+    F(int32_t, ce_pending, (const ce_world* world, ce_handle* out, int32_t cap), (world, out, cap)) \
+    F(int32_t, ce_sync_bodies, (ce_world* world, const ce_body* bodies, int32_t count), (world, bodies, count)) \
+    F(int32_t, ce_hit_box, (const ce_body* body, double out[6]), (body, out)) \
+    F(int32_t, ce_query_radius, (const ce_world* world, double x, double y, double z, double r, const ce_filter* filter, ce_handle* out, int32_t cap), (world, x, y, z, r, filter, out, cap)) \
+    F(ce_handle, ce_query_nearest, (const ce_world* world, double x, double y, double z, double max_r, const ce_filter* filter, double* out_distance), (world, x, y, z, max_r, filter, out_distance)) \
+    F(int32_t, ce_query_box, (const ce_world* world, const double box[6], const ce_filter* filter, ce_handle* out, int32_t cap), (world, box, filter, out, cap)) \
+    F(int32_t, ce_query_ray, (const ce_world* world, const double origin[3], const double direction[3], float max_t, double margin, const ce_filter* filter, ce_ray_hit* out, int32_t cap), (world, origin, direction, max_t, margin, filter, out, cap)) \
+    F(int32_t, ce_query_all, (const ce_world* world, const ce_filter* filter, ce_handle* out, int32_t cap), (world, filter, out, cap)) \
+    F(const char*, cp_last_error, (void), ()) \
+    F(int32_t, cp_get_origin, (const cp_world* world, int64_t* out), (world, out)) \
+    F(int32_t, cp_overlaps, (cp_world* world, const cp_aabb* box, uint32_t mask), (world, box, mask)) \
+    F(int32_t, cp_move, (cp_world* world, cp_body* body, float dt), (world, body, dt)) \
+    F(int32_t, cp_step, (cp_world* world, cp_body* bodies, int32_t count, float dt, const cp_integrator* params, cp_fluid_sample* out_samples), (world, bodies, count, dt, params, out_samples)) \
+    F(float, cp_cell_top, (cp_world* world, int64_t x, int64_t y, int64_t z, double min_x, double min_z, double max_x, double max_z, uint32_t mask), (world, x, y, z, min_x, min_z, max_x, max_z, mask)) \
+    F(int32_t, cp_raycast, (cp_world* world, const double origin[3], const double direction[3], double max_distance, uint32_t mask, uint32_t fluid_mask, cp_hit* out), (world, origin, direction, max_distance, mask, fluid_mask, out)) \
+    F(int32_t, cp_fluid_measure, (cp_world* world, double x, double feet_y, double z, float height, float half_x, double flow_base_y, float flow_height, uint32_t mask, cp_fluid_sample* out), (world, x, feet_y, z, height, half_x, flow_base_y, flow_height, mask, out)) \
+    F(float, cp_buoyancy_vy, (float vy, float submersion, float dt, const cp_integrator* params), (vy, submersion, dt, params)) \
+    F(int32_t, cp_nearest_open_cell, (cp_world* world, const int64_t* cells, int32_t count, const double* preference, uint32_t mask), (world, cells, count, preference, mask)) \
+    F(int32_t, cp_sweep, (cp_world* world, const double from[3], const double to[3], float hx, float hy, float hz, uint32_t mask, cp_hit* out), (world, from, to, hx, hy, hz, mask, out)) \
+    F(const uint8_t*, cc_bytes_data, (const cc_bytes* b), (b)) \
+    F(int64_t, cc_bytes_size, (const cc_bytes* b), (b)) \
+    F(void, cc_bytes_destroy, (cc_bytes* b), (b)) \
+    F(cc_look*, cc_look_create, (void), ()) \
+    F(cc_look*, cc_look_read, (const uint8_t* bytes, int64_t size, int32_t* result), (bytes, size, result)) \
+    F(void, cc_look_destroy, (cc_look* l), (l)) \
+    F(cc_bytes*, cc_look_write_json, (const cc_look* l), (l)) \
+    F(cc_bytes*, cc_look_write_binary, (const cc_look* l), (l)) \
+    F(int32_t, cc_look_set_character, (cc_look* l, const char* id), (l, id)) \
+    F(int32_t, cc_look_count, (const cc_look* l), (l)) \
+    F(int32_t, cc_look_get, (const cc_look* l, int32_t index, const char** name, int32_t* type, float* color, int32_t* flag, float* number, const char** text), (l, index, name, type, color, flag, number, text)) \
+    F(int32_t, cc_look_set_color, (cc_look* l, const char* name, const float* rgb), (l, name, rgb)) \
+    F(int32_t, cc_look_set_bool, (cc_look* l, const char* name, int32_t value), (l, name, value)) \
+    F(int32_t, cc_look_set_string, (cc_look* l, const char* name, const char* value), (l, name, value)) \
     F(const char*, co_last_error, (void), ())                                                                                          \
     F(co_doc*, co_doc_read, (const uint8_t* bytes, int64_t size, int32_t* result), (bytes, size, result))                              \
     F(void, co_doc_destroy, (co_doc * d), (d))                                                                                         \
@@ -66,6 +110,90 @@
     F(int32_t, cr_rig_pose, (const cr_rig* rig, const cr_clip* clip, float time, const cr_layer* overlays, int32_t overlay_count,      \
                              const cr_joint_extra* extras, int32_t extra_count, const float* base, float* skin, float* world, float* child), \
       (rig, clip, time, overlays, overlay_count, extras, extra_count, base, skin, world, child))                                       \
+    F(int32_t, mct_variant_get, (const mct_file* file, int32_t index, mct_variant* out), (file, index, out)) \
+    F(cr_sockets*, mml_sockets, (const mml_model* model), (model)) \
+    F(int32_t, mml_socket_count, (const mml_model* model), (model)) \
+    F(int32_t, mml_socket_get, (const mml_model* model, int32_t index, mml_socket* out), (model, index, out)) \
+    F(int32_t, cm_clip_notify_count, (const cm_clip* c), (c)) \
+    F(int32_t, cm_clip_notify_get, (const cm_clip* c, int32_t index, const char** out_name, float* out_time, float* out_duration, const char** out_payload_json), (c, index, out_name, out_time, out_duration, out_payload_json)) \
+    F(int32_t, cr_rig_find, (const cr_rig* rig, const char* id_or_name), (rig, id_or_name)) \
+    F(int32_t, cr_rig_find_head, (const cr_rig* rig), (rig)) \
+    F(int32_t, cr_rig_rest_world, (const cr_rig* rig, float* out_world, float* out_child_frame), (rig, out_world, out_child_frame)) \
+    F(int32_t, cr_rig_pose_locals, (const cr_rig* rig, const float* locals, const cr_joint_extra* extras, int32_t extra_count, const float* base_matrix, float* out_skin, float* out_world, float* out_child), (rig, locals, extras, extra_count, base_matrix, out_skin, out_world, out_child)) \
+    F(cr_poses*, cr_poses_create, (const cr_rig* rig, int32_t slot_count), (rig, slot_count)) \
+    F(void, cr_poses_destroy, (cr_poses* poses), (poses)) \
+    F(int32_t, cr_poses_evaluate, (cr_poses* poses, const cr_pose_op* ops, int32_t op_count, int32_t slot, const cr_joint_extra* extras, int32_t extra_count, const float* base_matrix, float* out_skin, float* out_world, float* out_child), (poses, ops, op_count, slot, extras, extra_count, base_matrix, out_skin, out_world, out_child)) \
+    F(cr_inertia*, cr_inertia_create, (const cr_rig* rig), (rig)) \
+    F(void, cr_inertia_destroy, (cr_inertia* inertia), (inertia)) \
+    F(int32_t, cr_inertia_request, (cr_inertia* inertia, float blend_time), (inertia, blend_time)) \
+    F(cr_mask*, cr_mask_create, (const cr_rig* rig, float fill), (rig, fill)) \
+    F(void, cr_mask_destroy, (cr_mask* mask), (mask)) \
+    F(int32_t, cr_palette_hide, (const cr_rig* rig, const cr_mask* visible, const float* world, float* skin), (rig, visible, world, skin)) \
+    F(int32_t, cr_first_person_projection, (const float* view, const float* world_projection, const cr_first_person_desc* desc, float* out_projection, float* out_pull), (view, world_projection, desc, out_projection, out_pull)) \
+    F(cr_stabilizer*, cr_stabilizer_create, (const cr_stabilizer_desc* desc), (desc)) \
+    F(void, cr_stabilizer_destroy, (cr_stabilizer* s), (s)) \
+    F(int32_t, cr_stabilizer_update, (cr_stabilizer* s, const float* point, const float* base, float dt, float* out), (s, point, base, dt, out)) \
+    F(void, cr_sockets_destroy, (cr_sockets* set), (set)) \
+    F(int32_t, cr_sockets_find, (const cr_sockets* set, const char* name), (set, name)) \
+    F(int32_t, cr_sockets_frame, (const cr_sockets* set, int32_t index, const float* skin, int32_t joint_count, const float* pre, const float* root, float* out), (set, index, skin, joint_count, pre, root, out)) \
+    F(cr_mounts*, cr_mounts_create, (void), ()) \
+    F(void, cr_mounts_destroy, (cr_mounts* mounts), (mounts)) \
+    F(int32_t, cr_mounts_set, (cr_mounts* mounts, const char* name, int32_t socket, const float* offset, const float* attach), (mounts, name, socket, offset, attach)) \
+    F(int32_t, cr_mounts_clear, (cr_mounts* mounts), (mounts)) \
+    F(int32_t, cr_mounts_set_point, (cr_mounts* mounts, int32_t mount, const char* name, const float* local), (mounts, mount, name, local)) \
+    F(int32_t, cr_mounts_total_points, (const cr_mounts* mounts), (mounts)) \
+    F(int32_t, cr_mounts_point_base, (const cr_mounts* mounts, int32_t mount), (mounts, mount)) \
+    F(int32_t, cr_mounts_resolve, (const cr_mounts* mounts, const cr_sockets* sockets, const float* skin, int32_t joint_count, const float* pre, const float* root, float* out_frames, float* out_points, uint8_t* out_valid), (mounts, sockets, skin, joint_count, pre, root, out_frames, out_points, out_valid)) \
+    F(const char*, cc_last_error, (void), ()) \
+    F(cc_char*, cc_char_read, (const uint8_t* bytes, int64_t length, int32_t* out_result), (bytes, length, out_result)) \
+    F(void, cc_char_destroy, (cc_char* c), (c)) \
+    F(const char*, cc_char_get_string, (const cc_char* c, int32_t field), (c, field)) \
+    F(const char*, cc_char_role_joint, (const cc_char* c, const char* role), (c, role)) \
+    F(int32_t, cc_char_metrics_get, (const cc_char* c, cc_metrics* out), (c, out)) \
+    F(cc_report*, cc_char_check, (const cc_char* c, const cr_rig* rig), (c, rig)) \
+    F(int32_t, cc_char_view_mask, (const cc_char* c, const cr_rig* rig, int32_t view, cr_mask* mask, int32_t* out_missing), (c, rig, view, mask, out_missing)) \
+    F(int32_t, cc_char_eyes_point, (const cc_char* c, const cr_rig* rig, const float* skin, const float* world, float* out_point), (c, rig, skin, world, out_point)) \
+    F(int32_t, cc_char_sockets_into, (const cc_char* c, cr_sockets* set, int32_t* out_unresolved), (c, set, out_unresolved)) \
+    F(int32_t, cc_report_count, (const cc_report* r), (r)) \
+    F(int32_t, cc_report_get, (const cc_report* r, int32_t index, int32_t* out_severity, int32_t* out_code, const char** out_subject, const char** out_message), (r, index, out_severity, out_code, out_subject, out_message)) \
+    F(void, cc_report_destroy, (cc_report* r), (r)) \
+    F(cc_retargeter*, cc_retarget_create, (const cr_rig* source_rig, const cc_char* source, const cr_rig* target_rig, const cc_char* target), (source_rig, source, target_rig, target)) \
+    F(void, cc_retarget_destroy, (cc_retargeter* rt), (rt)) \
+    F(const char*, cg_last_error, (void), ()) \
+    F(cg_graph*, cg_graph_read, (const char* json, int64_t length, int32_t* out_result), (json, length, out_result)) \
+    F(void, cg_graph_destroy, (cg_graph* g), (g)) \
+    F(int32_t, cg_graph_param_find, (const cg_graph* g, const char* name), (g, name)) \
+    F(int32_t, cg_graph_slot_count, (const cg_graph* g), (g)) \
+    F(const char*, cg_graph_slot_name, (const cg_graph* g, int32_t index), (g, index)) \
+    F(int32_t, cg_graph_slot_find, (const cg_graph* g, const char* name), (g, name)) \
+    F(int32_t, cg_graph_node_count, (const cg_graph* g), (g)) \
+    F(int32_t, cg_graph_node_find, (const cg_graph* g, const char* id), (g, id)) \
+    F(int32_t, cg_graph_montage_slot_find, (const cg_graph* g, const char* name), (g, name)) \
+    F(int32_t, cg_graph_target_find, (const cg_graph* g, const char* name), (g, name)) \
+    F(int32_t, cg_graph_first_person_layer_count, (const cg_graph* g), (g)) \
+    F(cg_instance*, cg_instance_create, (const cg_graph* g, const cr_rig* rig, const cc_char* character, int32_t* out_unresolved), (g, rig, character, out_unresolved)) \
+    F(void, cg_instance_destroy, (cg_instance* inst), (inst)) \
+    F(int32_t, cg_instance_bind_slot, (cg_instance* inst, int32_t slot, const cm_clip* clip, int32_t* out_dropped), (inst, slot, clip, out_dropped)) \
+    F(int32_t, cg_instance_bind_slot_retarget, (cg_instance* inst, int32_t slot, const cm_clip* clip, cc_retargeter* retargeter, int32_t* out_dropped), (inst, slot, clip, retargeter, out_dropped)) \
+    F(int32_t, cg_instance_add_montage, (cg_instance* inst, const cm_clip* clip), (inst, clip)) \
+    F(int32_t, cg_instance_set_float, (cg_instance* inst, int32_t param, float value), (inst, param, value)) \
+    F(int32_t, cg_instance_set_int, (cg_instance* inst, int32_t param, int32_t value), (inst, param, value)) \
+    F(int32_t, cg_instance_set_bool, (cg_instance* inst, int32_t param, int32_t value), (inst, param, value)) \
+    F(int32_t, cg_instance_set_target, (cg_instance* inst, int32_t target, int32_t kind, const float* pos, const float* rot), (inst, target, kind, pos, rot)) \
+    F(int32_t, cg_instance_montage_play, (cg_instance* inst, int32_t slot, int32_t montage, float rate, float blend_in, float blend_out, const char* section), (inst, slot, montage, rate, blend_in, blend_out, section)) \
+    F(int32_t, cg_instance_montage_stop, (cg_instance* inst, int32_t slot, float blend_out), (inst, slot, blend_out)) \
+    F(int32_t, cg_instance_montage_set_next, (cg_instance* inst, int32_t slot, const char* section, const char* next), (inst, slot, section, next)) \
+    F(int32_t, cg_instance_montage_status, (const cg_instance* inst, int32_t slot, cg_montage_status* out), (inst, slot, out)) \
+    F(int32_t, cg_instance_evaluate, (cg_instance* inst, float dt, const cr_joint_extra* extras, int32_t extra_count, const float* base_matrix, float* out_skin, float* out_world, float* out_child), (inst, dt, extras, extra_count, base_matrix, out_skin, out_world, out_child)) \
+    F(int32_t, cg_instance_compose_view, (const cg_instance* inst, int32_t view, const cr_joint_extra* extras, int32_t extra_count, const float* base_matrix, float* out_skin, float* out_world, float* out_child), (inst, view, extras, extra_count, base_matrix, out_skin, out_world, out_child)) \
+    F(int32_t, cg_instance_morph_weights, (const cg_instance* inst, int32_t view, float* out, int32_t capacity), (inst, view, out, capacity)) \
+    F(int32_t, cg_instance_notify_count, (const cg_instance* inst), (inst)) \
+    F(int32_t, cg_instance_notify_get, (const cg_instance* inst, int32_t index, cg_notify* out, const char** out_name, const char** out_payload_json), (inst, index, out, out_name, out_payload_json)) \
+    F(int32_t, cg_instance_debug, (const cg_instance* inst, cg_node_debug* out), (inst, out)) \
+    F(int32_t, cg_instance_state, (const cg_instance* inst, int32_t machine_node, int32_t* out_state, int32_t* out_previous, float* out_blend), (inst, machine_node, out_state, out_previous, out_blend)) \
+    F(int32_t, cm_clip_unbound, (const cm_clip* c, const cr_rig* rig, const char** out, int32_t capacity), (c, rig, out, capacity)) \
+    F(cm_clip*, cm_clip_clone, (const cm_clip* c), (c)) \
+    F(int32_t, cr_mask_get, (const cr_mask* mask, float* out_weights), (mask, out_weights)) \
     F(const char*, mbs_last_error, (void), ())                                                                                         \
     F(int32_t, mbs_steps, (const mbs_mesh* mesh, mbs_step* out, int32_t cap), (mesh, out, cap))                                        \
     F(int32_t, cv_cube_exists, (const cv_world* w, int64_t cx, int64_t cy, int64_t cz), (w, cx, cy, cz))                               \
@@ -114,6 +242,55 @@
       (c, s, ticks, snap, part))                                                                                                       \
     F(int32_t, matm_track_eval, (const matm_track* t, float x, float* out), (t, x, out))                                               \
     F(const char*, cn_last_error, (void), ())                                                                                          \
+    F(const char*, cb_last_error, (void), ()) \
+    F(cb_scheduler*, cb_scheduler_create, (const cb_behavior_desc* behaviors, int32_t count), (behaviors, count)) \
+    F(void, cb_scheduler_destroy, (cb_scheduler* scheduler), (scheduler)) \
+    F(int32_t, cb_scheduler_tick, (cb_scheduler* scheduler, cb_host_fn host, void* user, float dt), (scheduler, host, user, dt)) \
+    F(int32_t, cb_scheduler_stop_all, (cb_scheduler* scheduler, cb_host_fn host, void* user), (scheduler, host, user)) \
+    F(int32_t, cb_scheduler_leader, (const cb_scheduler* scheduler), (scheduler)) \
+    F(int32_t, cb_scheduler_is_running, (const cb_scheduler* scheduler, int32_t index), (scheduler, index)) \
+    F(int32_t, cb_scheduler_running, (const cb_scheduler* scheduler, int32_t* out, int32_t cap), (scheduler, out, cap)) \
+    F(cn_world*, cn_world_create, (const cn_world_desc* desc), (desc)) \
+    F(void, cn_world_destroy, (cn_world* world), (world)) \
+    F(int32_t, cn_world_set_origin, (cn_world* world, int64_t ox, int64_t oy, int64_t oz), (world, ox, oy, oz)) \
+    F(int32_t, cn_world_get_origin, (const cn_world* world, int64_t* out), (world, out)) \
+    F(uint32_t, cn_cell, (cn_world* world, int64_t x, int64_t y, int64_t z, float* out_top), (world, x, y, z, out_top)) \
+    F(int32_t, cn_world_step, (cn_world* world, int32_t expansion_budget), (world, expansion_budget)) \
+    F(void, cn_stats_get, (const cn_world* world, cn_stats* out), (world, out)) \
+    F(int64_t, cn_search_ground, (cn_world* world, const cn_ground_query* query), (world, query)) \
+    F(int32_t, cn_search_poll, (cn_world* world, int64_t id, cn_search_info* info), (world, id, info)) \
+    F(int32_t, cn_search_points, (cn_world* world, int64_t id, double* xyz, int32_t cap), (world, id, xyz, cap)) \
+    F(void, cn_search_release, (cn_world* world, int64_t id), (world, id)) \
+    F(cn_ground_agent*, cn_ground_agent_create, (const cn_ground_agent_desc* desc, const int64_t* origin, double x, double y, double z), (desc, origin, x, y, z)) \
+    F(void, cn_ground_agent_destroy, (cn_ground_agent* agent), (agent)) \
+    F(int32_t, cn_ground_agent_set_origin, (cn_ground_agent* agent, int64_t ox, int64_t oy, int64_t oz), (agent, ox, oy, oz)) \
+    F(int32_t, cn_ground_agent_move_to, (cn_ground_agent* agent, double x, double y, double z, float goal_radius, float speed, cn_agent_view* view), (agent, x, y, z, goal_radius, speed, view)) \
+    F(int32_t, cn_ground_agent_stop, (cn_ground_agent* agent, cn_world* world, cn_apply* out, cn_agent_view* view), (agent, world, out, view)) \
+    F(int32_t, cn_ground_agent_tick, (cn_ground_agent* agent, cn_steering* steering, cn_world* world, cp_world* physics, const cn_body* body, float dt, cn_apply* out, cn_agent_view* view), (agent, steering, world, physics, body, dt, out, view)) \
+    F(int32_t, cn_ground_agent_path, (const cn_ground_agent* agent, double* xyz, int32_t cap, int32_t* out_complete), (agent, xyz, cap, out_complete)) \
+    F(cn_air_agent*, cn_air_agent_create, (const cn_air_agent_desc* desc, const int64_t* origin, double x, double y, double z), (desc, origin, x, y, z)) \
+    F(void, cn_air_agent_destroy, (cn_air_agent* agent), (agent)) \
+    F(int32_t, cn_air_agent_set_origin, (cn_air_agent* agent, int64_t ox, int64_t oy, int64_t oz), (agent, ox, oy, oz)) \
+    F(void, cn_air_agent_set_cruise, (cn_air_agent* agent, double cruise_y), (agent, cruise_y)) \
+    F(int32_t, cn_air_agent_move_to, (cn_air_agent* agent, double x, double y, double z, cn_agent_view* view), (agent, x, y, z, view)) \
+    F(int32_t, cn_air_agent_stop, (cn_air_agent* agent, cn_world* world, cn_agent_view* view), (agent, world, view)) \
+    F(int32_t, cn_air_agent_replan, (cn_air_agent* agent, cn_world* world, cn_agent_view* view), (agent, world, view)) \
+    F(int32_t, cn_air_agent_tick, (cn_air_agent* agent, cn_world* world, double x, double y, double z, float dt, cn_agent_view* view), (agent, world, x, y, z, dt, view)) \
+    F(int32_t, cn_air_agent_steer_target, (const cn_air_agent* agent, double x, double y, double z, double* out_xyz), (agent, x, y, z, out_xyz)) \
+    F(int32_t, cn_air_agent_path, (const cn_air_agent* agent, double* xyz, int32_t cap, int32_t* out_complete), (agent, xyz, cap, out_complete)) \
+    F(cn_steering*, cn_steering_create, (const cn_steering_desc* desc), (desc)) \
+    F(void, cn_steering_destroy, (cn_steering* steering), (steering)) \
+    F(int32_t, cn_steering_tick, (cn_steering* steering, int32_t on_ground, float dt), (steering, on_ground, dt)) \
+    F(int32_t, cn_steering_steer, (cn_steering* steering, cp_world* physics, const cn_body* body, float dir_x, float dir_z, float speed_multiplier, float dt, int32_t allow_jump, cn_apply* out), (steering, physics, body, dir_x, dir_z, speed_multiplier, dt, allow_jump, out)) \
+    F(int32_t, cn_steering_request_jump, (cn_steering* steering, const cn_body* body, cn_apply* out), (steering, body, out)) \
+    F(float, cn_steer_yaw_for, (float dir_x, float dir_z), (dir_x, dir_z)) \
+    F(float, cn_steer_turn, (float yaw, float target_yaw, float max_step), (yaw, target_yaw, max_step)) \
+    F(float, cn_steer_yaw_error, (float yaw, float target_yaw), (yaw, target_yaw)) \
+    F(double, cn_probe_ground_level, (cp_world* physics, double x, double z, double start_y, int32_t scan_up, int32_t scan_down, uint32_t mask), (physics, x, z, start_y, scan_up, scan_down, mask)) \
+    F(double, cn_probe_fluid_top, (cp_world* physics, double x, double y, double z, int32_t scan_up, int32_t scan_down, uint32_t fluid_mask), (physics, x, y, z, scan_up, scan_down, fluid_mask)) \
+    F(int32_t, cn_probe_clear, (cp_world* physics, double x, double y, double z, float radius, uint32_t mask), (physics, x, y, z, radius, mask)) \
+    F(double, cn_probe_column_peak, (cp_world* physics, double x, double z, double from_y, int32_t range, uint32_t mask), (physics, x, z, from_y, range, mask)) \
+    F(int32_t, cn_reach_ground, (cn_world* world, const cn_reach_query* query, cn_reach_cell* out, int32_t cap), (world, query, out, cap)) \
     F(int32_t, cn_flood, (cp_world * w, const cn_flood_query* query, cn_flood_cell* out, int32_t cap), (w, query, out, cap))
 
 // The versions the functions above are declared for.
@@ -125,10 +302,14 @@
     V(cm_abi_version, CM_ABI_VERSION)         \
     V(cr_abi_version, CR_ABI_VERSION)         \
     V(mml_abi_version, MML_ABI_VERSION)       \
+    V(cc_abi_version, CC_ABI_VERSION)         \
+    V(cg_abi_version, CG_ABI_VERSION)         \
     V(mbs_abi_version, MBS_ABI_VERSION)       \
     V(cv_abi_version, CV_ABI_VERSION)         \
     V(cp_abi_version, CP_ABI_VERSION)         \
+    V(ce_abi_version, CE_ABI_VERSION)         \
     V(cn_abi_version, CN_ABI_VERSION)         \
+    V(cb_abi_version, CB_ABI_VERSION)         \
     V(matm_abi_version, MATM_ABI_VERSION)
 
 namespace {

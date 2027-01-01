@@ -1,13 +1,17 @@
 package com.stonebreak.mobs.entities;
 
 import static com.stonebreak.player.PlayerConstants.RUNE_HELD_MIN_SECONDS;
+import static com.stonebreak.player.PlayerConstants.RUNE_ZONE_CRAWL_SPEED;
 import static com.stonebreak.player.PlayerConstants.RUNE_ZONE_PULSE_INTERVAL;
+import static com.stonebreak.player.PlayerConstants.RUNE_ZONE_SINK_SPEED;
 
-import com.stonebreak.blocks.BlockType;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.abi.ThingsAbi;
+import com.stonebreak.abi.ThingsAbi.sbg_zone_desc;
+import com.stonebreak.assets.GameContent;
 import com.stonebreak.fx.HeldFx;
 import com.stonebreak.mobs.entities.runes.KineticReach;
 import com.stonebreak.mobs.entities.runes.RuneSpellFx;
-import com.stonebreak.mobs.entities.runes.ZoneCrawl;
 import com.stonebreak.player.combat.magic.runes.RuneEffect;
 import com.stonebreak.player.combat.magic.runes.RuneType;
 import com.stonebreak.player.combat.magic.runes.SpellStep;
@@ -16,6 +20,7 @@ import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.joml.Vector3f;
 
+import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -24,14 +29,15 @@ import java.util.List;
  * held with the cast key. It strikes everything inside once on arrival (not when a bolt already struck), then pulses
  * while it lasts: for the {@link RuneEffect}'s linger seconds, and before that, when held, for as long as the key is
  * down (at least {@value com.stonebreak.player.PlayerConstants#RUNE_HELD_MIN_SECONDS} s). A held area crawls along the
- * ground to where its caster looks ({@link ZoneCrawl}). When it ends it tells the spell ({@link #onEnd}), whose next
+ * ground to where its caster looks. When it ends it tells the spell ({@link #onEnd}), whose next
  * step goes off there. All numbers are precomputed by the cast.
+ * When it strikes, whom it reaches and how it goes is libstonebreak's ({@code things/areas.cpp}); what it does to them is here.
  *
  * <p>Looks ({@link RuneSpellFx}, client shadows only): a zone that strikes on arrival flashes the
  * cast and bursts over its area; one that lasts holds each element's pulsing zone FX and refills its area with
  * motes on every pulse (a held one's through a dome, its reach being a sphere) until it ends.
  */
-public class RuneZone extends Entity {
+public class RuneZone extends Entity implements ThingHost.Watched {
 
     /** The key and view of the caster steering a held area. */
     public interface Steering {
@@ -42,8 +48,6 @@ public class RuneZone extends Entity {
         boolean view(Vector3d eye, Vector3f look);
     }
 
-    /** How long a zone that does not last stays visible after its one strike, in seconds. */
-    static final float FLASH_SECONDS = 0.35f;
     /** Height above the zone's centre (the caster's feet) where a self-burst's cast flash plays. */
     private static final double CAST_HEIGHT = 1.2;
     /** Seconds the zone FX fades out over when the zone ends. */
@@ -53,12 +57,8 @@ public class RuneZone extends Entity {
     private final boolean burstsOnArrival;
     private final float pulseInterval;
     private final float intensity;
-    private boolean struck;
-    private float pulseTimer;
     /** Null unless held: who steers it. Once let go it lingers where it lies. */
     private Steering steering;
-    private boolean released;
-    private float sinceRelease;
     private SpellEnd onEnd = SpellEnd.NOTHING;
     private int castId;
 
@@ -100,17 +100,25 @@ public class RuneZone extends Entity {
 
     private RuneZone(World world, Vector3dc position, RuneEffect effect, boolean burstsOnArrival, float pulseInterval,
                      float intensity) {
-        super(world, position);
+        super(world, position, desc -> {
+            try (Scratch s = Scratch.open()) {
+                MemorySegment zone = s.bytes(sbg_zone_desc.BYTES);
+                sbg_zone_desc.set_radius(zone, effect.radius());
+                sbg_zone_desc.set_lingers(zone, effect.linger());
+                sbg_zone_desc.set_interval(zone, pulseInterval);
+                sbg_zone_desc.set_arrives(zone, burstsOnArrival ? 1 : 0);
+                sbg_zone_desc.set_pulses(zone, effect.pulseDamage() > 0f ? 1 : 0);
+                sbg_zone_desc.set_held(zone, effect.held() ? 1 : 0);
+                sbg_zone_desc.set_held_least(zone, RUNE_HELD_MIN_SECONDS);
+                sbg_zone_desc.set_crawl(zone, RUNE_ZONE_CRAWL_SPEED);
+                sbg_zone_desc.set_sink(zone, RUNE_ZONE_SINK_SPEED);
+                return ThingsAbi.sbg_zone_create(desc, ThingHost.FUNCTIONS, GameContent.handle(), zone);
+            }
+        });
         this.effect = effect;
         this.burstsOnArrival = burstsOnArrival;
         this.pulseInterval = pulseInterval;
         this.intensity = intensity;
-        float radius = effect.radius();
-        this.width = 0.4f;
-        this.height = 0.4f;
-        this.length = 0.4f;
-        // Drawn as a flat slab over the footprint.
-        this.scale.set(radius * 2f, 0.15f, radius * 2f);
     }
 
     /** Hands a held area to its caster. */
@@ -132,59 +140,28 @@ public class RuneZone extends Entity {
 
     @Override
     public void update(float deltaTime) {
-        age += deltaTime;
-        velocity.set(0, 0, 0);
-        onGround = true;
-
-        EntityManager em = OwningEntityManager.of(this); // server-spawned: scan the OWNING world
-        if (!struck) {
-            struck = true;
-            if (burstsOnArrival) {
-                strike(em, RuneStrike.Blow.blast(effect), effect.knockback());
-            }
-        }
-        if (!released) {
-            released = !holdOn(deltaTime);
-        } else {
-            sinceRelease += deltaTime;
-        }
-        if (released && sinceRelease >= (effect.held() ? effect.linger() : Math.max(effect.linger(), FLASH_SECONDS))) {
-            alive = false;
-            onEnd.at(new Vector3d(position), null);
-            return;
-        }
-        if (effect.pulseDamage() <= 0f || (released && sinceRelease >= effect.linger())) return;
-        pulseTimer += deltaTime;
-        while (pulseTimer >= pulseInterval) {
-            pulseTimer -= pulseInterval;
-            strike(em, RuneStrike.Blow.pulse(effect), 0f);
-        }
+        ThingHost.tick(this, deltaTime);
     }
 
     /**
-     * Strikes everything inside. Kinetic's hit grows with the distance from the centre, unless a bolt left this area:
-     * its way already counted when it landed.
+     * Strikes everybody in {@code reached}, on arrival or with a pulse. Kinetic's hit grows with the distance from the centre, unless a bolt left this
+     * area: its way already counted when it landed.
      */
-    private void strike(EntityManager em, RuneStrike.Blow blow, float knockback) {
+    void strike(boolean arrival, List<ThingHost.Reached> reached) {
         RuneStrike.Reach reach = effect.form().flies() ? distance -> 1f
                 : distance -> KineticReach.multiplier(effect.elements(), distance, effect.radius());
-        RuneStrike.area(this, em, position, effect.radius(), blow, reach, knockback);
+        RuneStrike.area(this, reached, getPosition(), arrival ? RuneStrike.Blow.blast(effect) : RuneStrike.Blow.pulse(effect), reach,
+                arrival ? effect.knockback() : 0f);
     }
 
-    /** One tick of a held area: crawls where its caster looks. False once let go (or never held). */
-    private boolean holdOn(float deltaTime) {
-        if (!effect.held() || steering == null) return false;
-        Vector3d eye = new Vector3d();
-        Vector3f look = new Vector3f();
-        if (!steering.view(eye, look)) return false;
-        if (!steering.held() && age >= RUNE_HELD_MIN_SECONDS) return false;
-        ZoneCrawl.step(deltaTime, position, eye, look, this::solidAt);
-        return true;
+    void ended() {
+        onEnd.at(getPosition(), null);
     }
 
-    private boolean solidAt(double x, double y, double z) {
-        BlockType b = world.getBlockAt((long) Math.floor(x), (long) Math.floor(y), (long) Math.floor(z));
-        return b != null && b.isSolid();
+    @Override
+    public int sees(Vector3d eye, Vector3f look) {
+        if (steering == null || !steering.view(eye, look)) return ThingsAbi.SBG_SEES_NOTHING;
+        return steering.held() ? ThingsAbi.SBG_SEES_AND_HOLDS : ThingsAbi.SBG_SEES;
     }
 
     /** The elements it strikes with; the first names its look where only one can show. */
@@ -215,7 +192,7 @@ public class RuneZone extends Entity {
      */
     @Override
     public void updateClientVisuals(float deltaTime) {
-        double x = position.x, y = position.y, z = position.z;
+        double x = getX(), y = getY(), z = getZ();
         float radius = effect.radius();
         boolean lasts = effect.held() || effect.linger() > 0f;
         if (!visualsStarted) {

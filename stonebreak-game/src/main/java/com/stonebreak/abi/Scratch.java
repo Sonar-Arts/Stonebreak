@@ -90,6 +90,15 @@ public final class Scratch implements AutoCloseable {
         return to;
     }
 
+    /** x, y and z as doubles. */
+    public MemorySegment point(org.joml.Vector3dc at) {
+        MemorySegment to = bytes(24);
+        to.set(ValueLayout.JAVA_DOUBLE, 0, at.x());
+        to.set(ValueLayout.JAVA_DOUBLE, 8, at.y());
+        to.set(ValueLayout.JAVA_DOUBLE, 16, at.z());
+        return to;
+    }
+
     public MemorySegment ints(int... values) {
         MemorySegment to = bytes(4L * values.length);
         MemorySegment.copy(values, 0, to, ValueLayout.JAVA_INT, 0, values.length);

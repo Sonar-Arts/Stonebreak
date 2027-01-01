@@ -137,7 +137,7 @@ class MobWaterEscapeTest {
             for (int i = 0; i < 300; i++) {
                 steering.tick(TICK);
                 steering.steerAlong(new Vector3f(0, 0, 1), 1.0f, TICK, false);
-                collision(world).applyLivingEntityPhysics(mob, TICK);
+                EntityCollision.applyEntityPhysics(mob, TICK);
                 if (sounds.updateSounds(mob)) {
                     steps++;
                 }
@@ -177,13 +177,12 @@ class MobWaterEscapeTest {
 
         Steering steering = new Steering(mob, 360.0f, 0.0f, 0.0f);
         Vector3f towardBank = new Vector3f(-1, 0, 0); // land lies at x < POND_MIN
-        EntityCollision collision = collision(world);
 
         float highestReached = feetY(mob);
         for (int i = 0; i < ESCAPE_TICKS; i++) {
             steering.tick(TICK);
             steering.steerAlong(towardBank, 1.0f, TICK, true);
-            collision.applyLivingEntityPhysics(mob, TICK);
+            EntityCollision.applyEntityPhysics(mob, TICK);
             highestReached = Math.max(highestReached, feetY(mob));
             if (!mob.isInWater() && mob.isOnGround() && feetY(mob) >= landSurface(bankRise) - 0.1f) {
                 return null;
@@ -244,14 +243,9 @@ class MobWaterEscapeTest {
         return mob;
     }
 
-    private EntityCollision collision(TestWorld world) {
-        return new EntityCollision(world);
-    }
-
     private void tick(TestWorld world, StubMob mob, int ticks) {
-        EntityCollision collision = collision(world);
         for (int i = 0; i < ticks; i++) {
-            collision.applyLivingEntityPhysics(mob, TICK);
+            EntityCollision.applyEntityPhysics(mob, TICK);
         }
     }
 

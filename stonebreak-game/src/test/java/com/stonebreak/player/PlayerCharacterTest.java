@@ -3,6 +3,7 @@ package com.stonebreak.player;
 import com.openmason.engine.character.CharacterDefinition;
 import com.openmason.engine.entity.model.EntityAsset;
 import com.stonebreak.mobs.entities.EntityType;
+import com.stonebreak.mobs.sbe.GameSbeAssets;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -62,7 +63,7 @@ class PlayerCharacterTest {
 
     @Test
     void anAssetWithoutACharacterIsRefused() {
-        EntityAsset bare = new EntityAsset("test:bare", java.util.Map.of(), java.util.Map.of());
+        EntityAsset bare = GameSbeAssets.load("/sbe/Mobs/SB_Cow.sbe");
         IllegalStateException e = assertThrows(IllegalStateException.class, () -> PlayerCharacter.load(bare));
         assertTrue(e.getMessage().contains("character"), e.getMessage());
     }

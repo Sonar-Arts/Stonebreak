@@ -1,36 +1,40 @@
 package com.stonebreak.player.interaction;
 
-import com.openmason.engine.physics.RayHit;
-import com.stonebreak.util.BlockPos;
-import com.stonebreak.blocks.BlockType;
-import com.stonebreak.blocks.slabs.HalfCell;
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.PlayerAbi;
+import com.stonebreak.abi.PlayerAbi.sbg_ray_hit;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.assets.GameContent;
+import com.stonebreak.blocks.WorldCells;
 import com.stonebreak.mobs.entities.EntityManager;
 import com.stonebreak.mobs.entities.LivingEntity;
 import com.stonebreak.mobs.entities.ProjectileSweep;
 import com.stonebreak.player.Camera;
+import com.stonebreak.player.PlayerCharacter;
 import com.stonebreak.player.state.PhysicsState;
 import com.stonebreak.world.World;
-import com.stonebreak.world.physics.WorldPhysics;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 import org.joml.Vector3i;
+
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 import java.util.function.Predicate;
 
-import static com.stonebreak.player.PlayerConstants.RAY_CAST_DISTANCE;
-
 /**
- * Rays from the player's eye through the engine physics (exact voxel DDA against block shapes and
- * model boxes, OpenMason #117) to find targeted blocks. Three variants cover breaking/placement
- * (ignore water), bucket interactions (detect water) and line of sight. Also provides a ray/plane
- * intersection helper used by face-picking logic.
+ * Rays from the player's eye ({@code sbg_ray_*}), and what they meet: blocks by their shape, doors and torches by their models. They find the
+ * block that is aimed at, with water ({@link #raycastIncludingWater}) or without, and say how far one sees and shoots.
  */
 public class RaycastEngine {
 
     private final PhysicsState state;
     private final Camera camera;
     private World world;
+    /** What the last ray for a block hit ({@code sbg_ray_hit}). */
+    private final MemorySegment hit = Arena.ofAuto().allocate(sbg_ray_hit.BYTES, 8);
 
     public RaycastEngine(PhysicsState state, Camera camera, World world) {
         this.state = state;
@@ -44,79 +48,51 @@ public class RaycastEngine {
 
     /** First solid (non-air, non-water) block hit; water is transparent. */
     public Vector3i raycast() {
-        return marchToFirstSolid(eyeOrigin(), camera.getFront(), RAY_CAST_DISTANCE);
+        return raycast(PlayerAbi.SBG_REACH);
     }
 
     /** First solid block hit along the look ray within {@code maxDistance} (e.g. trap placement). */
     public Vector3i raycast(float maxDistance) {
-        return marchToFirstSolid(eyeOrigin(), camera.getFront(), maxDistance);
-    }
-
-    /** Alias used by placement code — identical logic to raycast(). */
-    public Vector3i raycastForPlacement() {
-        return marchToFirstSolid(eyeOrigin(), camera.getFront(), RAY_CAST_DISTANCE);
-    }
-
-    /**
-     * The cell beside the surface the last raycast hit ({@link #raycastForPlacement()},
-     * {@link #raycastIncludingWater()}), or null when the ray started inside it or hit no block.
-     * For blocks that fill only part of their cell, whose surface can lie inside it: a slab's top answers
-     * the cell above wherever on it the player clicks.
-     */
-    public Vector3i cellBesideHitSurface() {
-        if (hit.kind != RayHit.KIND_CELL || hit.face == RayHit.FACE_NONE) {
-            return null;
-        }
-        Vector3i cell = cellOf(hit);
-        if (cell == null) {
-            return null;
-        }
-        return switch (hit.face) {
-            case RayHit.FACE_NEG_X -> cell.add(-1, 0, 0);
-            case RayHit.FACE_POS_X -> cell.add(1, 0, 0);
-            case RayHit.FACE_NEG_Y -> cell.add(0, -1, 0);
-            case RayHit.FACE_POS_Y -> cell.add(0, 1, 0);
-            case RayHit.FACE_NEG_Z -> cell.add(0, 0, -1);
-            default -> cell.add(0, 0, 1);
-        };
-    }
-
-    /** True when the last raycast hit the surface of a half-filled cell that faces its open half. */
-    public boolean hitOpenSide(HalfCell cell) {
-        return hit.kind == RayHit.KIND_CELL && hit.face == cell.axis().ordinal() * 2 + (cell.low() != null ? 1 : 0);
-    }
-
-    /** Which half of its cell, along {@code axis}, what the last raycast hit lies in: true for the high one. */
-    public boolean hitHighHalf(HalfCell.Axis axis) {
-        double at = switch (axis) {
-            case X -> hit.px;
-            case Y -> hit.py;
-            case Z -> hit.pz;
-        };
-        // A surface facing along the axis belongs to what lies behind it.
-        if (hit.face == axis.ordinal() * 2) {
-            at += 1e-3;
-        } else if (hit.face == axis.ordinal() * 2 + 1) {
-            at -= 1e-3;
-        }
-        return at - Math.floor(at) >= HalfCell.MIDDLE;
+        return blockOf(cast(PlayerAbi.SBG_RAY_PICK, maxDistance));
     }
 
     /** First non-air block hit (water is opaque). Used by bucket interactions. */
     public Vector3i raycastIncludingWater() {
-        Vector3d origin = eyeOrigin();
-        Vector3f direction = camera.getFront();
-        return cellOf(cast(origin, direction, RAY_CAST_DISTANCE,
-                WorldPhysics.PICK_MASK | WorldPhysics.DOOR_CELL, WorldPhysics.WATER));
+        return blockOf(pickIncludingWater());
+    }
+
+    /** What {@link #raycast()} hits, a {@code sbg_ray_hit} until the next ray; null when that is no block. */
+    public MemorySegment pick() {
+        return cast(PlayerAbi.SBG_RAY_PICK, PlayerAbi.SBG_REACH);
+    }
+
+    /** The same of {@link #raycastIncludingWater()}. */
+    public MemorySegment pickIncludingWater() {
+        return cast(PlayerAbi.SBG_RAY_BUCKET, PlayerAbi.SBG_REACH);
+    }
+
+    private MemorySegment cast(int what, float maxDistance) {
+        try (Scratch s = Scratch.open()) {
+            GameLibrary.check(PlayerAbi.sbg_ray_cast(physics(), s.point(eyeOrigin()), direction(s, camera.getFront()), maxDistance, what, hit));
+        }
+        return sbg_ray_hit.get_aimed(hit) == 0 ? null : hit;
+    }
+
+    private static Vector3i blockOf(MemorySegment hit) {
+        return hit == null ? null : new Vector3i(sbg_ray_hit.get_block(hit, 0), sbg_ray_hit.get_block(hit, 1), sbg_ray_hit.get_block(hit, 2));
+    }
+
+    private MemorySegment physics() {
+        return PhysicsState.physicsOf(world, true);
+    }
+
+    private static MemorySegment direction(Scratch s, Vector3fc d) {
+        return s.floats(d.x(), d.y(), d.z());
     }
 
     public Vector3d eyeOrigin() {
         Vector3d p = state.getPosition();
-        return new Vector3d(p.x, p.y + com.stonebreak.player.PlayerCharacter.get().eyeHeight(), p.z);
-    }
-
-    public Vector3f eyeDirection() {
-        return camera.getFront();
+        return new Vector3d(p.x, p.y + PlayerCharacter.get().eyeHeight(), p.z);
     }
 
     /**
@@ -124,7 +100,7 @@ public class RaycastEngine {
      * direction projectiles leave the eyes in. In first person that is just the look
      * direction; the third-person camera sits behind and above the eyes, so a shot
      * parallel to its ray would land off the crosshair. Instead it aims at the point the
-     * camera ray reaches (the first solid block, or {@link #AIM_DISTANCE} out).
+     * camera ray reaches (the first solid block, or {@code SBG_AIM_DISTANCE} out).
      */
     public Vector3f aimDirection() {
         return aimDirectionFrom(eyeOrigin());
@@ -135,18 +111,11 @@ public class RaycastEngine {
      * (e.g. a staff head): the unit direction from it to the point the crosshair is on.
      */
     public Vector3f aimDirectionFrom(Vector3dc origin) {
-        Vector3d cam = new Vector3d(camera.getPosition());
-        Vector3f front = new Vector3f(camera.getFront()).normalize();
-        float behind = (float) cam.distance(origin);
-        if (behind < 1e-3f) {
-            return front;
+        try (Scratch s = Scratch.open()) {
+            MemorySegment out = s.bytes(12);
+            PlayerAbi.sbg_ray_aim(camera.handle(), physics(), s.point(origin), out);
+            return new Vector3f(out.get(ValueLayout.JAVA_FLOAT, 0), out.get(ValueLayout.JAVA_FLOAT, 4), out.get(ValueLayout.JAVA_FLOAT, 8));
         }
-        // Through tall grass and flowers, as the shot itself flies: aiming over them must not snap to them.
-        float hit = distanceThroughPlants(cam, front, AIM_DISTANCE, false);
-        // Never aim at a point level with or behind the origin, or the shot swings sideways.
-        float t = Math.max(hit == Float.MAX_VALUE ? AIM_DISTANCE : hit, behind + 1f);
-        Vector3d aim = new Vector3d(front).mul(t).add(cam).sub(origin).normalize();
-        return new Vector3f((float) aim.x, (float) aim.y, (float) aim.z);
     }
 
     /**
@@ -155,37 +124,18 @@ public class RaycastEngine {
      * staff pushed into a wall must not cast from its far side — when it is the eyes.
      */
     public Vector3d launchOrigin(Vector3dc source) {
-        Vector3d eye = eyeOrigin();
-        if (source == null) {
-            return eye;
+        try (Scratch s = Scratch.open()) {
+            MemorySegment out = s.bytes(24);
+            PlayerAbi.sbg_ray_muzzle(physics(), s.point(eyeOrigin()), source == null ? MemorySegment.NULL : s.point(source), out);
+            return new Vector3d(out.get(ValueLayout.JAVA_DOUBLE, 0), out.get(ValueLayout.JAVA_DOUBLE, 8), out.get(ValueLayout.JAVA_DOUBLE, 16));
         }
-        Vector3d toSource = new Vector3d(source).sub(eye);
-        double length = toSource.length();
-        if (length < 1e-3) {
-            return eye;
-        }
-        toSource.div(length);
-        Vector3f dir = new Vector3f((float) toSource.x, (float) toSource.y, (float) toSource.z);
-        boolean blocked = distanceThroughPlants(eye, dir, (float) length, false) < length;
-        return blocked ? eye : new Vector3d(source);
     }
 
-    /** How far out the third-person aim point sits when the crosshair is on open sky. */
-    private static final float AIM_DISTANCE = 64f;
-
-    /**
-     * Ray/plane intersection. Returns distance along ray to intersection, or -1 if
-     * parallel or behind the origin.
-     */
-    public static float rayIntersectsPlane(Vector3dc rayOrigin, Vector3fc rayDirection,
-                                           Vector3dc planePoint, Vector3fc planeNormal) {
-        float denominator = rayDirection.dot(planeNormal);
-        if (Math.abs(denominator) < 0.001f) return -1;
-        // Plane point minus ray origin in double, then small enough for float.
-        float t = (float) (((planePoint.x() - rayOrigin.x()) * planeNormal.x()
-                + (planePoint.y() - rayOrigin.y()) * planeNormal.y()
-                + (planePoint.z() - rayOrigin.z()) * planeNormal.z()) / denominator);
-        return t > 0.001f ? t : -1;
+    /** Puts the camera at the player's eyes, or behind them and as near as the land wants it. {@code eyeDrop}: how much lower they are (seated). */
+    public void placeCamera(float eyeDrop, boolean fromBehind) {
+        GameLibrary.check(PlayerAbi.sbg_player_see(state.push(), camera.handle(), fromBehind ? physics() : MemorySegment.NULL,
+                PlayerCharacter.get().eyeHeight(), eyeDrop, fromBehind ? 1 : 0));
+        camera.moved();
     }
 
     /** Melee reach from the eye to a target's box; the server's melee check derives from it. */
@@ -226,13 +176,11 @@ public class RaycastEngine {
 
     /**
      * {@link #distanceToFirstSolid(Vector3dc, Vector3fc, float)}, optionally looking through leaves —
-     * for eyes that make a player out between the twigs, where a block-solid view would not. Leaves
-     * are aimable cells like any block to the physics cache, so the ray resumes past each leaf cell
-     * it meets rather than masking them out.
+     * for eyes that make a player out between the twigs, where a block-solid view would not.
      */
     public float distanceToFirstSolid(Vector3dc origin, Vector3fc direction, float maxDistance,
                                       boolean throughLeaves) {
-        return distanceToFirst(origin, direction, maxDistance, WorldPhysics.SIGHT_MASK, throughLeaves);
+        return length(origin, direction, maxDistance, PlayerAbi.SBG_RAY_SIGHT, throughLeaves);
     }
 
     /**
@@ -242,92 +190,17 @@ public class RaycastEngine {
      */
     public float distanceThroughPlants(Vector3dc origin, Vector3fc direction, float maxDistance,
                                        boolean throughLeaves) {
-        return distanceToFirst(origin, direction, maxDistance, WorldPhysics.SIGHT_THROUGH_PLANTS_MASK, throughLeaves);
+        return length(origin, direction, maxDistance, PlayerAbi.SBG_RAY_SHOT, throughLeaves);
     }
 
-    private float distanceToFirst(Vector3dc origin, Vector3fc direction, float maxDistance, int mask,
-                                  boolean throughLeaves) {
-        if (!throughLeaves) {
-            RayHit h = cast(origin, direction, maxDistance, mask, 0);
-            return h == null ? Float.MAX_VALUE : (float) h.distance;
-        }
-        float length = direction.length();
-        if (length < 1e-6f) {
-            return Float.MAX_VALUE;
-        }
-        Vector3f unit = new Vector3f(direction).div(length);
-        Vector3d from = new Vector3d(origin);
-        float travelled = 0.0f;
-        for (int leaves = 0; leaves < MAX_LEAF_CELLS && travelled < maxDistance; leaves++) {
-            RayHit h = cast(from, unit, maxDistance - travelled, mask, 0);
-            if (h == null) {
-                return Float.MAX_VALUE;
+    private float length(Vector3dc origin, Vector3fc direction, float maxDistance, int what, boolean throughLeaves) {
+        try (Scratch s = Scratch.open()) {
+            MemorySegment physics = physics(), from = s.point(origin), along = direction(s, direction);
+            if (!throughLeaves || world == null) {
+                return PlayerAbi.sbg_ray_length(MemorySegment.NULL, MemorySegment.NULL, physics, from, along, maxDistance, what, 0);
             }
-            BlockType bt = h.kind == RayHit.KIND_CELL ? world.getBlockAt(h.x, h.y, h.z) : null;
-            if (bt == null || !bt.isLeaves()) {
-                return travelled + (float) h.distance;
-            }
-            // Through the leaf cell: resume just past where the ray leaves it.
-            float exit = (float) cellExit(from, unit, h.x, h.y, h.z) + 1e-4f;
-            travelled += exit;
-            from.set(unit).mul(travelled).add(origin);
+            return WorldCells.of(world).lend(cells ->
+                    PlayerAbi.sbg_ray_length(GameContent.handle(), cells, physics, from, along, maxDistance, what, 1));
         }
-        return travelled < maxDistance ? travelled : Float.MAX_VALUE;
-    }
-
-    /** Leaf cells one see-through ray may pass before it gives up (a forest is not transparent forever). */
-    private static final int MAX_LEAF_CELLS = 64;
-
-    /** Distance along a unit ray from {@code from} to where it leaves cell (x, y, z). */
-    private static double cellExit(Vector3dc from, Vector3fc unit, long x, long y, long z) {
-        double exit = Double.MAX_VALUE;
-        double[] o = {from.x(), from.y(), from.z()};
-        float[] d = {unit.x(), unit.y(), unit.z()};
-        long[] c = {x, y, z};
-        for (int a = 0; a < 3; a++) {
-            if (d[a] > 1e-6f) {
-                exit = Math.min(exit, (c[a] + 1 - o[a]) / d[a]);
-            } else if (d[a] < -1e-6f) {
-                exit = Math.min(exit, (c[a] - o[a]) / d[a]);
-            }
-        }
-        return Math.max(0.0, exit);
-    }
-
-    /**
-     * The cell targeted along a ray: the first block surface (shaped blocks by their shape, so a
-     * stair's open corner lets the ray through to what stands behind it), or — hitting a door panel
-     * or torch model anywhere — that block's anchor cell (break, toggle and the crack overlay all
-     * key on it). Animated cells are never targets themselves: the ray passes an open doorway.
-     */
-    private Vector3i marchToFirstSolid(Vector3dc origin, Vector3fc direction, float maxDistance) {
-        return cellOf(cast(origin, direction, maxDistance, WorldPhysics.PICK_MASK, 0));
-    }
-
-    private final RayHit hit = new RayHit();
-
-    private RayHit cast(Vector3dc origin, Vector3fc direction, float maxDistance, int mask, int fluidMask) {
-        if (world == null) {
-            return null;
-        }
-        boolean any = WorldPhysics.of(world).raycast(origin.x(), origin.y(), origin.z(),
-                direction.x(), direction.y(), direction.z(), maxDistance, mask, fluidMask, hit);
-        return any ? hit : null;
-    }
-
-    private static Vector3i cellOf(RayHit h) {
-        if (h == null) {
-            return null;
-        }
-        if (h.kind == RayHit.KIND_BOX && h.user != 0L) {
-            BlockPos anchor = WorldPhysics.BlockPosKey.unpack(h.user);
-            return new Vector3i(anchor.x(), anchor.y(), anchor.z());
-        }
-        // The targeted-cell API is int (block edits, highlight, packets): beyond +-2^31 nothing is
-        // targetable rather than throwing (worldgen is valid to ~+-2^23 anyway, see the cube doc).
-        if (h.x != (int) h.x || h.y != (int) h.y || h.z != (int) h.z) {
-            return null;
-        }
-        return new Vector3i((int) h.x, (int) h.y, (int) h.z);
     }
 }

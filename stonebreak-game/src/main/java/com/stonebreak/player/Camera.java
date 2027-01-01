@@ -1,60 +1,64 @@
 package com.stonebreak.player;
 
 import com.openmason.engine.rendering.RenderOrigin;
+import com.stonebreak.abi.PlayerAbi;
+import com.stonebreak.abi.PlayerAbi.sbg_camera;
+import com.stonebreak.abi.PlayerAbi.sbg_view;
+import com.stonebreak.abi.Scratch;
 import org.joml.Matrix4f;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.joml.Vector3f;
 
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
+
 /**
- * Camera class for the player's view.
+ * The player's view ({@code sbg_camera}): where it looks by yaw and pitch, and the scripted shots (the battle camera) that may take it over for a
+ * while and leave the player's own view as it was.
+ *
+ * <p>The vectors that are handed out follow the camera; they are to be read.
  */
 public class Camera {
-    
-    // Default camera values
-    private static final float YAW = -90.0f;
-    private static final float PITCH = 0.0f;
-    private static final float MAX_PITCH = 89.0f;
-    
-    // Camera attributes
-    private final Vector3d position;
-    private final Vector3f front;
-    private Vector3f up;
-    private Vector3f right;
-    private final Vector3f worldUp;
-    
-    // Euler angles
-    private float yaw;
-    private float pitch;
 
-    // Cinematic override (battle camera). While active the camera answers from an explicit
-    // eye/target/roll instead of the player-driven position + Euler angles; the player-driven
-    // state is left untouched so clearing the override restores first/third person exactly.
-    private boolean cinematicActive;
-    private final Vector3d cinematicEye = new Vector3d();
-    private final Vector3f cinematicFront = new Vector3f(0.0f, 0.0f, -1.0f);
-    private final Vector3f cinematicUp = new Vector3f(0.0f, 1.0f, 0.0f);
-    private final Vector3f cinematicRight = new Vector3f(1.0f, 0.0f, 0.0f);
+    private final MemorySegment self = Arena.ofAuto().allocate(sbg_camera.BYTES, 8);
+    private final Basis own = new Basis(self.asSlice(sbg_camera.own, sbg_view.BYTES));
+    private final Basis scene = new Basis(self.asSlice(sbg_camera.scene, sbg_view.BYTES));
 
-    // View-only shake (degrees), see setViewShake.
-    private float shakeYaw;
-    private float shakePitch;
-    private float shakeRoll;
+    /** One {@code sbg_view} as JOML's vectors. */
+    private record Basis(MemorySegment view, Vector3d position, Vector3f front, Vector3f up, Vector3f right) {
+        Basis(MemorySegment view) {
+            this(view, new Vector3d(), new Vector3f(), new Vector3f(), new Vector3f());
+        }
 
-    /**
-     * Creates a camera with default values.
-     */
-    public Camera() {
-        this.position = new Vector3d();
-        this.worldUp = new Vector3f(0.0f, 1.0f, 0.0f);
-        this.yaw = YAW;
-        this.pitch = PITCH;
-        this.front = new Vector3f(0.0f, 0.0f, -1.0f);
-        this.up = new Vector3f(0.0f, 1.0f, 0.0f);
-        this.right = new Vector3f(1.0f, 0.0f, 0.0f);
-        updateCameraVectors();
+        void read() {
+            position.set(sbg_view.get_x(view), sbg_view.get_y(view), sbg_view.get_z(view));
+            front.set(sbg_view.get_front(view, 0), sbg_view.get_front(view, 1), sbg_view.get_front(view, 2));
+            up.set(sbg_view.get_up(view, 0), sbg_view.get_up(view, 1), sbg_view.get_up(view, 2));
+            right.set(sbg_view.get_right(view, 0), sbg_view.get_right(view, 1), sbg_view.get_right(view, 2));
+        }
     }
-    
+
+    /** Creates a camera with default values. */
+    public Camera() {
+        reset();
+    }
+
+    /** The {@code sbg_camera}. Who moves it there calls {@link #moved}. */
+    public MemorySegment handle() {
+        return self;
+    }
+
+    /** The player's own view was changed on the native side. */
+    public void moved() {
+        own.read();
+    }
+
+    private Basis current() {
+        return isCinematicActive() ? scene : own;
+    }
+
     /**
      * The view matrix for scene rendering, built in <b>render space</b> — world
      * axes rebased on {@link RenderOrigin}, so the camera sits within a
@@ -68,9 +72,26 @@ public class Camera {
      * {@link #getAbsoluteViewMatrix()} instead.
      */
     public Matrix4f getViewMatrix() {
-        Vector3f eye = getRenderPosition(new Vector3f());
-        Vector3f target = eye.add(getFront(), new Vector3f());
-        return applyShake(new Matrix4f()).lookAt(eye, target, getUp());
+        return matrix(getRenderPosition(new Vector3f()), true);
+    }
+
+    /**
+     * The view matrix in absolute world coordinates — the pre-rebase form.
+     * Loses precision far from spawn (that is the whole reason
+     * {@link #getViewMatrix()} exists), so use it only where the consumer works
+     * in world coordinates and the error is provably harmless.
+     */
+    public Matrix4f getAbsoluteViewMatrix() {
+        return matrix(new Vector3f().set(getPosition()), false);
+    }
+
+    private Matrix4f matrix(Vector3f eye, boolean shaken) {
+        try (Scratch s = Scratch.open()) {
+            MemorySegment out = s.bytes(64);
+            PlayerAbi.sbg_camera_matrix(self, s.floats(eye.x, eye.y, eye.z), shaken ? 1 : 0, out);
+            // JOML multiplies a matrix by what it knows of it.
+            return new Matrix4f().set(out.toArray(ValueLayout.JAVA_FLOAT)).assume(Matrix4f.PROPERTY_AFFINE | Matrix4f.PROPERTY_ORTHONORMAL);
+        }
     }
 
     /**
@@ -81,35 +102,7 @@ public class Camera {
      * Ignored while a cinematic owns the view.
      */
     public void setViewShake(float yawDeg, float pitchDeg, float rollDeg) {
-        this.shakeYaw = finiteOr0(yawDeg);
-        this.shakePitch = finiteOr0(pitchDeg);
-        this.shakeRoll = finiteOr0(rollDeg);
-    }
-
-    /** {@code m} times the view-space shake rotation (identity when there is none). */
-    private Matrix4f applyShake(Matrix4f m) {
-        if (cinematicActive || (shakeYaw == 0f && shakePitch == 0f && shakeRoll == 0f)) {
-            return m;
-        }
-        return m.rotateZ((float) Math.toRadians(shakeRoll))
-                .rotateX((float) Math.toRadians(-shakePitch))
-                .rotateY((float) Math.toRadians(shakeYaw));
-    }
-
-    private static float finiteOr0(float v) {
-        return Float.isFinite(v) ? v : 0f;
-    }
-
-    /**
-     * The view matrix in absolute world coordinates — the pre-rebase form.
-     * Loses precision far from spawn (that is the whole reason
-     * {@link #getViewMatrix()} exists), so use it only where the consumer works
-     * in world coordinates and the error is provably harmless.
-     */
-    public Matrix4f getAbsoluteViewMatrix() {
-        Vector3f eye = new Vector3f().set(getPosition());
-        Vector3f target = new Vector3f(eye).add(getFront());
-        return new Matrix4f().lookAt(eye, target, getUp());
+        PlayerAbi.sbg_camera_shake(self, yawDeg, pitchDeg, rollDeg);
     }
 
     /**
@@ -119,85 +112,54 @@ public class Camera {
     public Vector3f getRenderPosition(Vector3f dest) {
         return RenderOrigin.toRender(getPosition(), dest);
     }
-    
-    /**
-     * Processes input received from a mouse input system.
-     */
+
+    /** Processes input received from a mouse input system; a scripted shot ignores it. */
     public void processMouseMovement(float xOffset, float yOffset) {
-        if (cinematicActive) return; // scripted camera: mouse look is ignored
-        yaw += xOffset;
-        pitch += yOffset;
-        
-        // Constrain pitch
-        if (pitch > MAX_PITCH) {
-            pitch = MAX_PITCH;
-        } else if (pitch < -MAX_PITCH) {
-            pitch = -MAX_PITCH;
-        }
-        
-        // Update front, right and up vectors using the updated Euler angles
-        updateCameraVectors();
-    }
-    
-    /**
-     * Calculates the front, right and up vectors from the camera's Euler angles.
-     */
-    private void updateCameraVectors() {
-        // Calculate the new front vector
-        front.x = (float) (Math.cos(Math.toRadians(yaw)) * Math.cos(Math.toRadians(pitch)));
-        front.y = (float) Math.sin(Math.toRadians(pitch));
-        front.z = (float) (Math.sin(Math.toRadians(yaw)) * Math.cos(Math.toRadians(pitch)));
-        front.normalize();
-        
-        // Recalculate the right vector
-        front.cross(worldUp, right);
-        right.normalize();
-        
-        // Recalculate the up vector
-        right.cross(front, up);
-        up.normalize();
-    }
-    
-    /**
-     * Sets the camera position.
-     */
-    public void setPosition(double x, double y, double z) {
-        position.set(x, y, z);
-    }
-    
-    /**
-     * Gets the camera position.
-     */
-    public Vector3d getPosition() {
-        return cinematicActive ? cinematicEye : position;
-    }
-    
-    /**
-     * Gets the camera's front vector.
-     */
-    public Vector3f getFront() {
-        return cinematicActive ? cinematicFront : front;
+        PlayerAbi.sbg_camera_turn(self, xOffset, yOffset);
+        own.read();
     }
 
+    /** Sets the camera position. */
+    public void setPosition(double x, double y, double z) {
+        sbg_view.set_x(own.view, x);
+        sbg_view.set_y(own.view, y);
+        sbg_view.set_z(own.view, z);
+        own.position.set(x, y, z);
+    }
+
+    /** Gets the camera position. */
+    public Vector3d getPosition() { return current().position; }
+
+    /** Gets the camera's front vector. */
+    public Vector3f getFront() { return current().front; }
+
     /** Where the player looks (from the yaw/pitch), even while a scripted shot owns the view. */
-    public Vector3f getLookFront() {
-        return front;
-    }
-    
+    public Vector3f getLookFront() { return own.front; }
+
+    /** Gets the camera's up vector. */
+    public Vector3f getUp() { return current().up; }
+
+    /** Gets the camera's right vector. */
+    public Vector3f getRight() { return current().right; }
+
     /**
-     * Gets the camera's up vector.
+     * Horizontal direction the movement keys ask for, seen from here: normalized, or the zero
+     * vector when no movement keys are held or the inputs cancel out.
      */
-    public Vector3f getUp() {
-        return cinematicActive ? cinematicUp : up;
+    Vector3f heading(boolean forward, boolean backward, boolean left, boolean right) {
+        try (Scratch s = Scratch.open()) {
+            MemorySegment out = s.bytes(12);
+            PlayerAbi.sbg_camera_heading(self, keys(forward, backward, left, right), out);
+            return new Vector3f(out.get(ValueLayout.JAVA_FLOAT, 0), out.get(ValueLayout.JAVA_FLOAT, 4), out.get(ValueLayout.JAVA_FLOAT, 8));
+        }
     }
-    
-    /**
-     * Gets the camera's right vector.
-     */
-    public Vector3f getRight() {
-        return cinematicActive ? cinematicRight : right;
+
+    /** {@code SBG_KEY_*} of the keys that lead somewhere. */
+    public static int keys(boolean forward, boolean backward, boolean left, boolean right) {
+        return (forward ? PlayerAbi.SBG_KEY_FORWARD : 0) | (backward ? PlayerAbi.SBG_KEY_BACKWARD : 0) | (left ? PlayerAbi.SBG_KEY_LEFT : 0)
+                | (right ? PlayerAbi.SBG_KEY_RIGHT : 0);
     }
-    
+
     /**
      * Takes the camera over for a scripted shot. While active, {@link #getViewMatrix()},
      * {@link #getPosition()} and the basis vectors answer from this eye/target/roll and mouse
@@ -209,78 +171,40 @@ public class Camera {
      * @param rollDeg roll about the view axis in degrees (0 = level horizon)
      */
     public void setCinematicView(Vector3dc eye, Vector3dc target, float rollDeg) {
-        Vector3f f = new Vector3f(
-                (float) (target.x() - eye.x()), (float) (target.y() - eye.y()), (float) (target.z() - eye.z()));
-        if (f.lengthSquared() < 1.0e-10f) {
-            f.set(cinematicFront); // degenerate request: keep the previous direction
+        try (Scratch s = Scratch.open()) {
+            PlayerAbi.sbg_camera_shoot(self, s.point(eye), s.point(target), rollDeg);
         }
-        f.normalize();
-        Vector3f r = new Vector3f(f).cross(worldUp);
-        if (r.lengthSquared() < 1.0e-8f) {
-            r.set(1.0f, 0.0f, 0.0f); // looking straight up/down: pick a stable right axis
-        }
-        r.normalize();
-        Vector3f u = new Vector3f(r).cross(f).normalize();
-        if (rollDeg != 0.0f) {
-            float a = (float) Math.toRadians(rollDeg);
-            r.rotateAxis(a, f.x, f.y, f.z);
-            u.rotateAxis(a, f.x, f.y, f.z);
-        }
-        cinematicEye.set(eye);
-        cinematicFront.set(f);
-        cinematicRight.set(r);
-        cinematicUp.set(u);
-        cinematicActive = true;
+        scene.read();
     }
 
     /** Ends a scripted shot; the player-driven camera state resumes unchanged. */
     public void clearCinematicView() {
-        cinematicActive = false;
+        sbg_camera.set_cinematic(self, 0);
     }
 
     /** True while a scripted shot owns the view. */
-    public boolean isCinematicActive() {
-        return cinematicActive;
+    public boolean isCinematicActive() { return sbg_camera.get_cinematic(self) != 0; }
+
+    /** Resets the camera to default orientation for a new world. */
+    public void reset() {
+        PlayerAbi.sbg_camera_reset(self);
+        own.read();
     }
 
-    /**
-     * Resets the camera to default orientation for a new world.
-     */
-    public void reset() {
-        this.yaw = YAW;
-        this.pitch = PITCH;
-        this.front.set(0.0f, 0.0f, -1.0f);
-        this.shakeYaw = this.shakePitch = this.shakeRoll = 0f;
-        updateCameraVectors();
-    }
-    
-    /**
-     * Gets the camera's yaw angle in degrees.
-     */
-    public float getYaw() {
-        return yaw;
-    }
-    
-    /**
-     * Gets the camera's pitch angle in degrees.
-     */
-    public float getPitch() {
-        return pitch;
-    }
-    
-    /**
-     * Sets the camera's yaw angle.
-     */
-    public void setYaw(float yaw) {
-        this.yaw = yaw;
-        updateCameraVectors();
-    }
-    
-    /**
-     * Sets the camera's pitch angle.
-     */
-    public void setPitch(float pitch) {
-        this.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch));
-        updateCameraVectors();
+    /** Gets the camera's yaw angle in degrees. */
+    public float getYaw() { return sbg_camera.get_yaw(self); }
+
+    /** Gets the camera's pitch angle in degrees. */
+    public float getPitch() { return sbg_camera.get_pitch(self); }
+
+    /** Sets the camera's yaw angle. */
+    public void setYaw(float yaw) { look(yaw, getPitch()); }
+
+    /** Sets the camera's pitch angle. */
+    public void setPitch(float pitch) { look(getYaw(), pitch); }
+
+    private void look(float yaw, float pitch) {
+        PlayerAbi.sbg_camera_look(self, yaw, pitch);
+        own.read();
     }
 }

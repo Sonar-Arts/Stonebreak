@@ -2,9 +2,14 @@ package com.stonebreak.player;
 
 import com.openmason.engine.character.CharacterDefinition;
 import com.openmason.engine.entity.model.EntityAsset;
+import com.stonebreak.abi.FiguresAbi;
+import com.stonebreak.abi.FiguresAbi.sbg_measures;
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.assets.Figures;
 import com.stonebreak.mobs.sbe.GameSbeAssets;
 
-import java.util.List;
+import java.lang.foreign.MemorySegment;
 import java.util.Optional;
 
 /**
@@ -36,13 +41,15 @@ public final class PlayerCharacter {
     }
 
     private final EntityAsset asset;
-    private final CharacterDefinition definition;
-    private final CharacterDefinition.Metrics metrics;
+    private final float eyeHeight, height, hipHeight, width;
+    private volatile CharacterDefinition definition;
 
-    private PlayerCharacter(EntityAsset asset, CharacterDefinition definition) {
+    private PlayerCharacter(EntityAsset asset, MemorySegment measures) {
         this.asset = asset;
-        this.definition = definition;
-        this.metrics = definition.metrics();
+        this.eyeHeight = sbg_measures.get_eyes(measures);
+        this.height = sbg_measures.get_height(measures);
+        this.hipHeight = sbg_measures.get_hips(measures);
+        this.width = sbg_measures.get_width(measures);
     }
 
     /** The player character (loaded on first use). */
@@ -60,61 +67,59 @@ public final class PlayerCharacter {
         return c;
     }
 
-    /** A player character over {@code asset} (its embedded definition checked against its skeleton). */
+    /** A player character over {@code asset} (libstonebreak checks its embedded definition against its skeleton). */
     static PlayerCharacter load(EntityAsset asset) {
-        if (asset == null) {
-            throw new IllegalStateException("player asset " + ASSET_PATH + " did not load");
+        try (Scratch s = Scratch.open()) {
+            MemorySegment measures = s.bytes(sbg_measures.BYTES);
+            GameLibrary.check(FiguresAbi.sbg_figure_measures(Figures.of(asset), measures));
+            return new PlayerCharacter(asset, measures);
         }
-        if (!asset.hasCharacter()) {
-            throw new IllegalStateException(ASSET_PATH + " embeds no character definition (SBE 1.7 character.omchar)");
-        }
-        CharacterDefinition def;
-        try {
-            def = CharacterDefinition.read(asset.character());
-        } catch (Exception e) {
-            throw new IllegalStateException(ASSET_PATH + ": unreadable character definition: " + e.getMessage(), e);
-        }
-        var rig = asset.geometryFor(EntityAsset.DEFAULT_VARIANT).rig();
-        List<CharacterDefinition.Issue> errors = def.check(rig).stream()
-                .filter(i -> i.severity() == CharacterDefinition.Severity.ERROR).toList();
-        if (!errors.isEmpty()) {
-            def.close();
-            throw new IllegalStateException(ASSET_PATH + ": the character does not fit its skeleton: " + errors);
-        }
-        return new PlayerCharacter(asset, def);
     }
 
     public EntityAsset asset() {
         return asset;
     }
 
-    /** The character definition (roles, reference pose, limits, chains, sockets, metrics). */
+    /** The character definition as the engine's Java reads it (roles, reference pose, limits, chains, sockets, metrics). */
     public CharacterDefinition definition() {
-        return definition;
+        CharacterDefinition d = definition;
+        if (d == null) {
+            synchronized (this) {
+                d = definition;
+                if (d == null) {
+                    try {
+                        definition = d = CharacterDefinition.read(asset.character());
+                    } catch (java.io.IOException e) {
+                        throw new IllegalStateException(ASSET_PATH + ": unreadable character definition", e);
+                    }
+                }
+            }
+        }
+        return d;
     }
 
     /** Eyes above the feet (the camera, reach and sight origin). */
     public float eyeHeight() {
-        return metrics.eyeHeight();
+        return eyeHeight;
     }
 
     /** Top of the head above the feet. */
     public float height() {
-        return metrics.height();
+        return height;
     }
 
     /** Hips above the feet. */
     public float hipHeight() {
-        return metrics.hipHeight();
+        return hipHeight;
     }
 
     /** Shoulder-to-shoulder width. */
     public float width() {
-        return metrics.width();
+        return width;
     }
 
     /** A named socket ({@code grip_r}, {@code grip_l}, {@code head}, {@code eyes}, {@code back}, or custom). */
     public Optional<CharacterDefinition.Socket> socket(String name) {
-        return definition.sockets().stream().filter(s -> s.name().equals(name)).findFirst();
+        return definition().sockets().stream().filter(s -> s.name().equals(name)).findFirst();
     }
 }

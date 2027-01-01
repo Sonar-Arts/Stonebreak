@@ -37,5 +37,6 @@ std::optional<std::string> from_base64(std::string_view text);
 
 // JSON on one line, as Jackson writes a tree.
 std::string jackson(const Json& v);
+void jackson_text(std::string& out, std::string_view s);  // a text or a name in it, with its quotes
 
 }  // namespace stonebreak::saves

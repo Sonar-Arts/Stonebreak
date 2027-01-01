@@ -1,5 +1,7 @@
 package com.stonebreak.player;
 
+import com.stonebreak.abi.CharacterAbi;
+import com.stonebreak.abi.PlayerAbi;
 import com.stonebreak.gameplay.DamageDice;
 
 /**
@@ -9,55 +11,42 @@ import com.stonebreak.gameplay.DamageDice;
 public final class PlayerConstants {
     private PlayerConstants() {}
 
-    public static final float PLAYER_HEIGHT = 1.8f;
-    public static final float PLAYER_WIDTH = 0.6f;
+    // How the body moves is libstonebreak's (stonebreak/player.h has all its numbers); these are the ones that others go by.
 
-    public static final float MOVE_SPEED = 20.0f;
-    public static final float SWIM_SPEED = 13.0f;
-    public static final float JUMP_FORCE = 8.5f;
-    public static final float GRAVITY = 35.0f;
-    public static final float WATER_GRAVITY = 4.0f;
-    public static final float WATER_BUOYANCY = 25.0f;
-    public static final float WATER_JUMP_BOOST = 5.0f;
-    public static final float CURRENT_RESISTANCE_THRESHOLD = 3.0f; // flow magnitude at which swim control bottoms out
-    public static final float MIN_SWIM_CONTROL_AUTHORITY = 0.35f;  // floor on swim-speed control against strong currents
-    public static final float WATER_HORIZONTAL_DRAG = 6.5f;         // higher than ground(5.0)/air(2.5) friction — water resistance without feeling sluggish
-    public static final float WATER_VERTICAL_DRAG = 1.6f;           // vertical damping in water, applied regardless of direction
-    public static final float WATER_SWIM_DOWN_ACCEL = 20.0f;        // shift-held downward swim acceleration
-    public static final float WATER_IDLE_BUOYANCY_DRIFT_SPEED = 0.8f; // passive upward drift cap when no vertical input held
-    public static final float WATER_IDLE_BUOYANCY_ACCEL = 3.0f;     // how fast idle drift ramps up to the cap
-    public static final float WATER_SURFACE_BOB_FRACTION = 0.3f;    // apply treading-water bob once this shallow or less submerged
-    public static final float WATER_SURFACE_BOB_SPEED = 2.2f;
-    public static final float WATER_SURFACE_BOB_AMPLITUDE = 0.35f;
+    public static final float PLAYER_HEIGHT = PlayerAbi.SBG_PLAYER_HEIGHT;
+    public static final float PLAYER_WIDTH = PlayerAbi.SBG_PLAYER_WIDTH;
+
+    public static final float MOVE_SPEED = PlayerAbi.SBG_MOVE_SPEED;
+    public static final float SWIM_SPEED = PlayerAbi.SBG_SWIM_SPEED;
+    public static final float JUMP_FORCE = PlayerAbi.SBG_JUMP_SPEED;
+    public static final float GRAVITY = PlayerAbi.SBG_GRAVITY;
+    public static final float WATER_BUOYANCY = PlayerAbi.SBG_WATER_BUOYANCY;
+    public static final float WATER_JUMP_BOOST = PlayerAbi.SBG_WATER_JUMP_BOOST;
+    public static final float WATER_HORIZONTAL_DRAG = PlayerAbi.SBG_WATER_DRAG;
+    public static final float WATER_VERTICAL_DRAG = PlayerAbi.SBG_WATER_VERTICAL_DRAG;
     public static final float UNDERWATER_AUDIO_DUCK_GAIN = 0.35f; // muffling multiplier while eyes are submerged
     public static final float UNDERWATER_AUDIO_LOWPASS_HZ = 1200f; // world sound muffled through water (music/UI untouched)
     public static final float WATER_RIPPLE_SPAWN_INTERVAL = 0.35f;
     public static final float WATER_RIPPLE_SPEED_THRESHOLD = 0.5f; // blocks/sec horizontal, gates periodic surface ripples
 
-    public static final float RAY_CAST_DISTANCE = 5.0f;
     public static final float ATTACK_ANIMATION_DURATION = 0.25f;
 
-    public static final float HEALTH_PER_HEART = 2.0f;
+    public static final float HEALTH_PER_HEART = CharacterAbi.SBG_HEALTH_PER_HEART;
     public static final int MAX_HEARTS = 10;
-    public static final float MAX_HEALTH = MAX_HEARTS * HEALTH_PER_HEART;
+    public static final float MAX_HEALTH = CharacterAbi.SBG_HEALTH_AT_START;
 
-    public static final float SPRINT_MULTIPLIER       = 1.5f;
+    public static final float SPRINT_MULTIPLIER       = PlayerAbi.SBG_SPRINT_FACTOR;
 
-    public static final float HEALTH_PER_CON_POINT     = 2f;   // CON 10 → 20 HP
-    public static final float STAMINA_PER_DEX_POINT    = 10f;  // DEX 10 → 100 stamina
-    public static final float STAMINA_DRAIN_RATE       = 10f;  // per sec while sprinting
-    public static final float STAMINA_REGEN_RATE       = 15f;  // per sec while not sprinting
-    public static final float MANA_PER_WIS_POINT       = 5f;   // WIS 10 → 50 mana
-    public static final float MANA_REGEN_PER_WIS_POINT = 0.2f; // WIS 10 → 2/sec regen
+    public static final float HEALTH_PER_CON_POINT     = CharacterAbi.SBG_HEALTH_PER_CONSTITUTION;  // CON 10 → 20 HP
+    public static final float STAMINA_PER_DEX_POINT    = CharacterAbi.SBG_STAMINA_PER_DEXTERITY; // DEX 10 → 100 stamina
+    public static final float STAMINA_DRAIN_RATE       = CharacterAbi.SBG_STAMINA_DRAIN; // per sec while sprinting
+    public static final float STAMINA_REGEN_RATE       = CharacterAbi.SBG_STAMINA_REGEN; // per sec while not sprinting
+    public static final float MANA_PER_WIS_POINT       = CharacterAbi.SBG_MANA_PER_WISDOM;  // WIS 10 → 50 mana
+    public static final float MANA_REGEN_PER_WIS_POINT = CharacterAbi.SBG_MANA_REGEN_PER_WISDOM; // WIS 10 → 2/sec regen
 
-    public static final float SPAWN_PROTECTION_DURATION = 2.0f;
+    public static final float SPAWN_PROTECTION_DURATION = CharacterAbi.SBG_SPAWN_PROTECTION;
 
-    public static final float WATER_EXIT_ANTI_FLOAT_DURATION = 0.5f;
-    public static final float NORMAL_JUMP_GRACE_PERIOD = 0.2f;
-    public static final float DOUBLE_TAP_WINDOW = 0.3f;
-
-    public static final float FLY_SPEED = MOVE_SPEED * 2.5f;
-    public static final float FLY_VERTICAL_SPEED = 15.0f;
+    public static final float FLY_SPEED = PlayerAbi.SBG_FLY_SPEED;
 
     public static final float SPAWN_X = 0.0f;
     public static final float SPAWN_Y = 100.0f;
@@ -69,8 +58,8 @@ public final class PlayerConstants {
     // ── Universal: Dodge ──────────────────────────────────────────────────────
     public static final float DODGE_DASH_DISTANCE          = 3f;    // blocks
     public static final float DODGE_SPEED                  = 24f;   // blocks/sec — 3-block dash finishes within the i-frame window
-    public static final float DODGE_INVINCIBILITY_TIME     = 0.25f; // seconds
-    public static final float DODGE_COOLDOWN               = 1.5f;  // seconds
+    public static final float DODGE_INVINCIBILITY_TIME     = CharacterAbi.SBG_DODGE_SECONDS; // seconds
+    public static final float DODGE_COOLDOWN               = CharacterAbi.SBG_DODGE_COOLDOWN; // seconds
     public static final float DODGE_STEALTH_NOISE_DURATION = 0.5f;  // seconds
     public static final float DODGE_STAMINA_COST           = 15f;   // stamina spent per dash
 

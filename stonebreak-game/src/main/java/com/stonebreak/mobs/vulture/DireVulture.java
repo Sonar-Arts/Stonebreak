@@ -63,11 +63,10 @@ public class DireVulture extends LivingEntity implements Rideable {
     private float reachBelow;
     /** Client: the wing beat last heard, or -1 while the wings are still. */
     private int lastBeat = -1;
-    /** Client shadow: the replicated token of whoever is in the talons. */
-    private String talonToken = SeatToken.EMPTY;
 
     public DireVulture(World world, Vector3dc position) {
         super(world, position, EntityType.DIRE_VULTURE);
+        Rideable.seats(this, 1);
         Steering steering = new Steering(this, TURN_SPEED, 0f, 0f);
         this.wings = new VultureWings(this, steering);
         this.hunt = new VultureHuntBehavior(this, wings);
@@ -124,19 +123,19 @@ public class DireVulture extends LivingEntity implements Rideable {
             super.applyPhysics(deltaTime);
             return;
         }
-        age += deltaTime;
-        reachBelow = load();
-        if (reachBelow > 0f && !wings.fits(position)) {
-            reachBelow = 0f; // just taken, beside a step in the ground: a box starting in it would stick there
+        setAge(getAge() + deltaTime);
+        hang(load());
+        if (reachBelow > 0f && !wings.fits(getPosition())) {
+            hang(0f); // just taken, beside a step in the ground: a box starting in it would stick there
         }
         wings.move(deltaTime);
-        reachBelow = 0f;
+        hang(0f);
     }
 
     /** While it moves, what it carries is part of its body. */
-    @Override
-    public float getLegHeight() {
-        return super.getLegHeight() + reachBelow;
+    private void hang(float below) {
+        reachBelow = below;
+        setLegHeight(getType().getLegHeight() + below);
     }
 
     @Override
@@ -184,11 +183,6 @@ public class DireVulture extends LivingEntity implements Rideable {
     // ─── The talons ──────────────────────────────────────────────────────────
 
     @Override
-    public int seatCount() {
-        return 1;
-    }
-
-    @Override
     public boolean isCaptor() {
         return true;
     }
@@ -208,11 +202,6 @@ public class DireVulture extends LivingEntity implements Rideable {
     @Override
     public float seatYaw(int seat) {
         return getRotation().y;
-    }
-
-    @Override
-    public String seatToken(int seat) {
-        return talonToken;
     }
 
     /** Server: closes the talons on player {@code playerId}. */
@@ -290,7 +279,7 @@ public class DireVulture extends LivingEntity implements Rideable {
         }
         int split = state.indexOf(';');
         super.applyNetworkState(split < 0 ? state : state.substring(0, split));
-        talonToken = split < 0 ? SeatToken.EMPTY : state.substring(split + 1);
+        nameSeat(TALONS, split < 0 ? SeatToken.EMPTY : state.substring(split + 1));
     }
 
     // ─── Entity plumbing ─────────────────────────────────────────────────────

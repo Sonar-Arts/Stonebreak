@@ -2,35 +2,59 @@ package com.stonebreak.network.server.recording;
 
 import com.openmason.engine.net.Packet;
 import com.stonebreak.blocks.BlockType;
+import com.stonebreak.items.ItemStack;
+import com.stonebreak.items.ItemType;
 import com.stonebreak.mobs.entities.Entity;
+import com.stonebreak.mobs.entities.EntityManager;
+import com.stonebreak.mobs.entities.EntityType;
 import com.stonebreak.mobs.entities.HitKind;
 import com.stonebreak.mobs.entities.LivingEntity;
+import com.stonebreak.mobs.entities.status.StatusEffectBits;
+import com.stonebreak.mobs.entities.status.StatusEffectType;
 import com.stonebreak.network.packet.chat.ChatMessageC2S;
 import com.stonebreak.network.packet.entity.EntityDamageC2S;
+import com.stonebreak.network.packet.entity.EntityStatusEffectC2S;
+import com.stonebreak.network.packet.entity.ProjectileSpawnC2S;
 import com.stonebreak.network.packet.player.PlayerStateC2S;
 import com.stonebreak.network.packet.player.PlayerStateFlags;
 import com.stonebreak.network.packet.world.BlockBreakStartC2S;
 import com.stonebreak.network.packet.world.BlockChangeC2S;
+import com.stonebreak.network.server.ServerLevel;
+import com.stonebreak.network.server.ServerPlayer;
+import com.stonebreak.player.CharacterStats;
+import com.stonebreak.rpg.classes.ClassRegistry;
+import com.stonebreak.rpg.classes.TalentPath;
 import com.stonebreak.world.World;
+import org.joml.Vector3d;
+import org.joml.Vector3f;
 
 import java.util.List;
 import java.util.function.Consumer;
 
-/** What a {@link Scene} can do: act as the player, through the packets a client sends, and set blocks in the world. */
+/**
+ * What a {@link Scene} can do: act as a player, through the packets a client sends, set blocks in the world, and put
+ * creatures and things into it. Each player has a stage of its own over the same world.
+ */
 final class Stage {
 
-    private final World world;
-    private final Consumer<Packet> client;
+    private ServerLevel level;
+    private World world;
+    private ServerPlayer self;
+    private final int index;
+    private final Runnable restart;
+    private Stage other;
+    private Consumer<Packet> client;
     private final Recording recording;
     /** The spawn, where the scene is built around. */
     final int x0, y0, z0;
     private double x, y, z;
-    private float yaw;
+    private float yaw, pitch;
     private int moves;
+    private int seq = 1;
 
-    Stage(World world, Consumer<Packet> client, Recording recording, double x, double y, double z) {
-        this.world = world;
-        this.client = client;
+    Stage(int index, Recording recording, Runnable restart, double x, double y, double z) {
+        this.index = index;
+        this.restart = restart;
         this.recording = recording;
         this.x = x;
         this.y = y;
@@ -40,13 +64,59 @@ final class Stage {
         z0 = (int) Math.floor(z);
     }
 
+    /** Whom and what this stage speaks to from now on: another server after {@link #restart}. */
+    void play(ServerLevel level, ServerPlayer self, Consumer<Packet> client) {
+        this.level = level;
+        this.world = level.world();
+        this.self = self;
+        this.client = client;
+    }
+
     /** For what no packet reaches; the calls themselves are not written down. */
     World world() {
         return world;
     }
 
+    ServerLevel level() {
+        return level;
+    }
+
+    EntityManager entities() {
+        return level.entityManager();
+    }
+
+    /** The server's record of this player. */
+    ServerPlayer self() {
+        return self;
+    }
+
+    /** The second player's stage, in a scene for two. */
+    Stage other() {
+        return other;
+    }
+
+    void setOther(Stage other) {
+        this.other = other;
+    }
+
+    /** After this call of {@link Scene#play}: the world is saved and closed, and opened again. Nothing of it may be kept. */
+    void restart() {
+        recording.input("restart");
+        restart.run();
+    }
+
+    /** Writes down something the scene does by a call. */
+    void done(String what) {
+        recording.input(what);
+    }
+
+    /** The number for the next packet the server answers by number. */
+    int seq() {
+        return seq++;
+    }
+
     void send(Packet packet) {
-        recording.input(packet);
+        recording.input(index, packet);
         client.accept(packet);
     }
 
@@ -59,6 +129,64 @@ final class Stage {
     void set(int bx, int by, int bz, BlockType type) {
         recording.input(bx, by, bz, type);
         world.setBlockAt(bx, by, bz, type);
+    }
+
+    /** A box of {@code type}, both corners in it, relative to the scene's ground. */
+    void fill(int dx0, int dy0, int dz0, int dx1, int dy1, int dz1, BlockType type) {
+        for (int dy = dy0; dy <= dy1; dy++) for (int dz = dz0; dz <= dz1; dz++) for (int dx = dx0; dx <= dx1; dx++) {
+            if (world.getBlockAt(x0 + dx, y0 + dy, z0 + dz) != type) set(x0 + dx, y0 + dy, z0 + dz, type);
+        }
+    }
+
+    /** A basin sunk into the scene's ground: {@code depth} blocks of water from the floor's height down, on stone. */
+    void pond(int dx0, int dz0, int dx1, int dz1, int depth) {
+        fill(dx0 - 1, -depth - 1, dz0 - 1, dx1 + 1, -1, dz1 + 1, BlockType.STONE);
+        fill(dx0, -depth, dz0, dx1, -1, dz1, BlockType.WATER);
+    }
+
+    /** A creature, where {@code /spawn} would put it, relative to the scene's ground. */
+    LivingEntity spawn(EntityType type, double dx, double dy, double dz) {
+        recording.input("spawn " + type + " " + dx + " " + dy + " " + dz);
+        Entity e = entities().spawnEntity(type, new Vector3d(x0 + dx, y0 + dy, z0 + dz));
+        if (e == null) throw new IllegalStateException("no land for a " + type);
+        e.setCommandSpawned(true);
+        return (LivingEntity) e;
+    }
+
+    /** Something that is no creature: a drop, an arrow. */
+    <T extends Entity> T put(T e) {
+        recording.input("put " + e.getType());
+        e.setCommandSpawned(true); // not taken away when no player is near
+        entities().addEntity(e);
+        return e;
+    }
+
+    /** A spot relative to the scene's ground. */
+    Vector3d at(double dx, double dy, double dz) {
+        return new Vector3d(x0 + dx, y0 + dy, z0 + dz);
+    }
+
+    /** Of a class, high enough for its abilities, as the character screen would leave it. */
+    void become(String classId, String... abilities) {
+        recording.input("class " + classId);
+        CharacterStats stats = self.serverStats();
+        stats.setLevel(40);
+        for (String key : List.copyOf(stats.getSpentAbilityCp().keySet())) while (stats.removeRank(key)) { } // the first class learnt would stay the primary one
+        stats.selectClass(classId);
+        for (String key : abilities) {
+            for (TalentPath path : ClassRegistry.pathsGranting(key)) {
+                if (!stats.hasAbility(key)) stats.addRank(path.nodes().getFirst().key());
+            }
+            if (!stats.hasAbility(key) || !classId.equals(stats.getSelectedClassId())) throw new IllegalStateException("cannot learn " + key + ": " + stats.lockReason(key));
+        }
+        self.refreshProgressionBaseline();
+    }
+
+    /** Holds this item, out of the air. */
+    void hold(ItemType item, int count) {
+        recording.input("hold " + item.getName() + " " + count);
+        self.inventory().setSlot(self.inventory().selectedHotbarSlot(), new ItemStack(item, count));
+        self.queueInventorySync();
     }
 
     /** First free height over a column. */
@@ -82,11 +210,66 @@ final class Stage {
 
     /** The player stands at this spot now and looks along {@code yaw}, degrees. */
     void stand(double nx, double ny, double nz, float yaw) {
+        move(nx, ny, nz, yaw, 0f, PlayerStateFlags.ON_GROUND);
+    }
+
+    /** The same relative to the scene's ground. */
+    void at(double dx, double dy, double dz, float yaw) {
+        stand(x0 + dx, y0 + dy, z0 + dz, yaw);
+    }
+
+    void move(double nx, double ny, double nz, float yaw, float pitch, int flags) {
         x = nx;
         y = ny;
         z = nz;
         this.yaw = yaw;
-        send(new PlayerStateC2S(x, y, z, yaw, 0f, (short) PlayerStateFlags.ON_GROUND, (byte) 0, ++moves));
+        this.pitch = pitch;
+        send(new PlayerStateC2S(x, y, z, yaw, pitch, (short) flags, (byte) 0, ++moves));
+    }
+
+    /** Turns to look at {@code target}'s middle from where the player stands. */
+    void face(Entity target) {
+        Vector3d p = target.getPosition();
+        double dx = p.x - x, dy = p.y + target.getHeight() * 0.5 - (y + 1.6), dz = p.z - z;
+        move(x, y, z, (float) Math.toDegrees(Math.atan2(dz, dx)), (float) Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))),
+            PlayerStateFlags.ON_GROUND);
+    }
+
+    /** Where the player looks. */
+    Vector3f look() {
+        double yr = Math.toRadians(yaw), pr = Math.toRadians(pitch);
+        return new Vector3f((float) (Math.cos(yr) * Math.cos(pr)), (float) Math.sin(pr), (float) (Math.sin(yr) * Math.cos(pr)));
+    }
+
+    /** Where the player's eye is, near enough. */
+    Vector3d eye() {
+        return new Vector3d(x, y + 1.6, z);
+    }
+
+    /** An arrow, a bolt, a cantrip: {@code kind} of {@link ProjectileSpawnC2S}, from the eye along the look. */
+    void launch(byte kind, float speed, float... params) {
+        Vector3d from = eye();
+        Vector3f v = look().mul(speed);
+        send(new ProjectileSpawnC2S(kind, from.x, from.y, from.z, v.x, v.y, v.z, params, kind == ProjectileSpawnC2S.KIND_ARROW ? seq() : 0));
+    }
+
+    /** Hits {@code target} with what the hand holds. */
+    void hit(LivingEntity target, float damage) {
+        send(new EntityDamageC2S(target.getNetworkId(), damage, (byte) LivingEntity.DamageSource.PLAYER.ordinal(),
+            (byte) 0, HitKind.MELEE.wireId(), false));
+    }
+
+    /** An ability's effect on {@code target}. */
+    void afflict(LivingEntity target, StatusEffectType type, float seconds, float magnitude) {
+        send(new EntityStatusEffectC2S(target.getNetworkId(), (byte) StatusEffectBits.wireId(type), seconds, magnitude));
+    }
+
+    /** The first creature of this kind that lives, or null. */
+    LivingEntity first(EntityType type) {
+        for (Entity e : entities().getAllEntities()) {
+            if (e.getType() == type && e.isAlive()) return (LivingEntity) e;
+        }
+        return null;
     }
 
     void startBreak(int bx, int by, int bz) {
@@ -113,10 +296,7 @@ final class Stage {
                 nearest = living;
             }
         }
-        if (nearest != null) {
-            send(new EntityDamageC2S(nearest.getNetworkId(), damage, (byte) LivingEntity.DamageSource.PLAYER.ordinal(),
-                (byte) 0, HitKind.MELEE.wireId(), false));
-        }
+        if (nearest != null) hit(nearest, damage);
     }
 
     double x() { return x; }
@@ -126,4 +306,6 @@ final class Stage {
     double z() { return z; }
 
     float yaw() { return yaw; }
+
+    float pitch() { return pitch; }
 }

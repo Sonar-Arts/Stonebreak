@@ -48,12 +48,10 @@ public class Bass extends LivingEntity {
         super(world, position, EntityType.BASS);
         this.size = size;
         float length = size.length();
-        this.scale.set(length);
-        this.width *= length;
-        this.height *= length;
-        this.length *= length;
-        this.maxHealth = size.maxHealth();
-        this.health = maxHealth;
+        setScale(length, length, length);
+        setSize(getWidth() * length, getHeight() * length, getLength() * length);
+        setMaxHealth(size.maxHealth());
+        setHealth(getMaxHealth());
         this.drawnAt.set(position);
 
         Steering steering = new Steering(this, 0f, 0f, 0f); // the motion gives its own turn speeds
@@ -72,7 +70,7 @@ public class Bass extends LivingEntity {
 
     /** The middle of its body, where it is asked whether it is in the water. */
     Vector3d middle() {
-        return getPosition().add(0.0, height * 0.5, 0.0);
+        return getPosition().add(0.0, getHeight() * 0.5, 0.0);
     }
 
     /** Where to swim now to end up at {@code place}: straight there, or along {@code route} when a bank is in the way. */
@@ -89,7 +87,7 @@ public class Bass extends LivingEntity {
     boolean canSwimTo(Vector3dc point) {
         Vector3d from = middle();
         return SwimSpace.around(world, from.x, from.y, from.z)
-                .clear(from, new Vector3d(point).add(0.0, height * 0.5, 0.0), flank());
+                .clear(from, new Vector3d(point).add(0.0, getHeight() * 0.5, 0.0), flank());
     }
 
     /** From its middle to the tip of its nose. */
@@ -99,7 +97,7 @@ public class Bass extends LivingEntity {
 
     /** Half its width, a hair less so that a flank along a bank does not count as in it. */
     float flank() {
-        return width * 0.45f;
+        return getWidth() * 0.45f;
     }
 
     // ─── School ──────────────────────────────────────────────────────────────
@@ -166,7 +164,7 @@ public class Bass extends LivingEntity {
             super.applyPhysics(deltaTime);
             return;
         }
-        age += deltaTime;
+        setAge(getAge() + deltaTime);
         setSubmersion(1f);
         if (isStunned()) {
             motion.hover(); // nothing steers it: the water stops it
@@ -179,8 +177,8 @@ public class Bass extends LivingEntity {
     /** The faster it goes, the faster it beats its tail. */
     @Override
     public void updateClientVisuals(float deltaTime) {
-        float speed = deltaTime > 0f ? (float) position.distance(drawnAt) / deltaTime : 0f;
-        drawnAt.set(position);
+        float speed = deltaTime > 0f ? (float) getPosition().distance(drawnAt) / deltaTime : 0f;
+        drawnAt.set(getPosition());
         super.updateClientVisuals(deltaTime * Math.max(1f, Math.min(MAX_TAIL_RATE, speed / CLIP_SPEED)));
     }
 

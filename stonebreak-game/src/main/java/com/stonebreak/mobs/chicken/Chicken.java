@@ -53,7 +53,7 @@ public class Chicken extends LivingEntity {
                 new WingFlapBehavior(0.15f, 1.2f),
                 StandStillBehavior.idle(0.5f, 3.0f, 8.0f),
                 new WanderBehavior(0.5f, 3.0f, 8.0f, 0.8f));
-        this.jumpVelocity = JUMP_VELOCITY;
+        setJumpVelocity(JUMP_VELOCITY);
 
     }
 

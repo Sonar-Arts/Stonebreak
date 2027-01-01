@@ -1,107 +1,41 @@
 package com.stonebreak.mobs.entities;
 
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.abi.ThingsAbi;
+import com.stonebreak.abi.ThingsAbi.sbg_bobber_state;
+import com.stonebreak.assets.GameContent;
 import com.stonebreak.world.World;
-import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.joml.Vector3f;
 
+import java.lang.foreign.MemorySegment;
 
 /**
- * Bobber entity spawned when the player casts a fishing rod.
- * Launched with an arc, then settles with a small bob animation when it lands.
- * When settled in water, a random bite timer triggers a bite event; the bobber
- * dips below the surface until the player reels in or the bite window expires.
- * Physics (gravity + block collision) are handled by EntityCollision.applyEntityPhysics.
+ * The bobber of a cast fishing rod. It is thrown in an arc, and where it comes down it stays; in water a fish bites after a while, and lets go of it
+ * again when nobody reels it in. That is libstonebreak's ({@code things/fishing.cpp}).
  */
 public class FishingBobber extends Entity {
 
-    private static final float LAUNCH_SPEED   = 12.0f;
-    private static final float LAUNCH_UP_BIAS = 2.5f;
-    private static final float BOB_AMPLITUDE  = 0.05f;
-    private static final float BOB_FREQUENCY  = 2.5f;
-
-    private static final float BITE_DELAY_MIN = 3.0f;
-    private static final float BITE_DELAY_MAX = 15.0f;
-    private static final float BITE_WINDOW    = 5.0f;
-    private static final float BITE_DIP       = -0.15f;
-
-    private boolean settled       = false;
-    private double  floatY        = Double.NaN; // NaN = not floating (the world goes below y 0)
-    private boolean inWaterSettled = false;
-
-    private float   biteDelay      = 0f;
-    private float   biteTimer      = 0f;
-    private boolean fishBiting     = false;
-    private float   biteWindowTimer = 0f;
+    /** {@code sbg_bobber_state}, in the entity. */
+    private final MemorySegment values;
 
     public FishingBobber(World world, Vector3dc position, Vector3f direction) {
-        super(world, position);
-        this.width  = 0.2f;
-        this.height = 0.2f;
-        this.length = 0.2f;
-        this.scale.set(0.2f, 0.2f, 0.2f);
-
-        Vector3f normalizedDir = new Vector3f(direction).normalize();
-        this.velocity.set(
-            normalizedDir.x * LAUNCH_SPEED,
-            normalizedDir.y * LAUNCH_SPEED + LAUNCH_UP_BIAS,
-            normalizedDir.z * LAUNCH_SPEED
-        );
+        super(world, position, desc -> {
+            try (Scratch s = Scratch.open()) {
+                return ThingsAbi.sbg_bobber_create(desc, ThingHost.FUNCTIONS, GameContent.handle(), s.floats(direction.x, direction.y, direction.z));
+            }
+        });
+        values = ThingHost.values(this, ThingsAbi.sbg_bobber_values(handle()), sbg_bobber_state.BYTES);
     }
 
     @Override
     public void update(float deltaTime) {
-        age += deltaTime;
-
-        if (!settled && (onGround || inWater)) {
-            settled = true;
-            velocity.set(0, 0, 0);
-            if (inWater) {
-                long bx = (long) Math.floor(position.x);
-                long bz = (long) Math.floor(position.z);
-                long by = (long) Math.floor(position.y + height / 2.0f);
-                while (world.isPositionUnderwater(bx, by + 1, bz)) by++;
-                floatY = by + 1.0f;
-                position.y = floatY;
-                inWaterSettled = true;
-                biteDelay = BITE_DELAY_MIN + random().nextFloat() * (BITE_DELAY_MAX - BITE_DELAY_MIN);
-            }
-        }
-
-        if (settled) {
-            velocity.set(0, 0, 0);
-            if (!Double.isNaN(floatY)) {
-                position.y = floatY;
-            }
-        }
-
-        if (inWaterSettled) {
-            if (!fishBiting) {
-                biteTimer += deltaTime;
-                if (biteTimer >= biteDelay) {
-                    fishBiting = true;
-                    biteWindowTimer = 0f;
-                }
-            } else {
-                biteWindowTimer += deltaTime;
-                if (biteWindowTimer >= BITE_WINDOW) {
-                    fishBiting = false;
-                    biteTimer = 0f;
-                    biteDelay = BITE_DELAY_MIN + random().nextFloat() * (BITE_DELAY_MAX - BITE_DELAY_MIN);
-                }
-            }
-        }
+        ThingHost.tick(this, deltaTime);
     }
 
-    /**
-     * Visual Y offset applied by the renderer. Only the bobber floating in water
-     * animates: when a fish is biting it dips below the surface, otherwise it
-     * gently bobs on the waves. A bobber that landed on solid ground sits still.
-     */
+    /** How far over or under its place it is drawn: in water it bobs, and with a fish on it it is pulled under. */
     public float getBobOffset() {
-        if (!inWaterSettled) return 0f;
-        if (fishBiting) return BITE_DIP;
-        return (float) Math.sin(age * BOB_FREQUENCY) * BOB_AMPLITUDE;
+        return ThingsAbi.sbg_bobber_offset(handle());
     }
 
     @Override
@@ -115,11 +49,11 @@ public class FishingBobber extends Entity {
     }
 
     public boolean isSettled() {
-        return settled;
+        return sbg_bobber_state.get_settled(values) != 0;
     }
 
     public boolean isFishBiting() {
-        return fishBiting;
+        return sbg_bobber_state.get_bites(values) != 0;
     }
 
     // ─── Replication (#341: the bobber is a server entity; clients hold shadows) ─────────
@@ -131,22 +65,23 @@ public class FishingBobber extends Entity {
 
     @Override
     public String networkVisualState() {
-        if (!inWaterSettled) return STATE_CAST;
-        return fishBiting ? STATE_BITE : STATE_FLOAT;
+        if (sbg_bobber_state.get_floats(values) == 0) return STATE_CAST;
+        return isFishBiting() ? STATE_BITE : STATE_FLOAT;
     }
 
     /** Shadow side: adopt the server bobber's float/bite state so {@link #getBobOffset} matches it. */
     @Override
     public void applyNetworkState(String state) {
-        inWaterSettled = STATE_FLOAT.equals(state) || STATE_BITE.equals(state);
-        fishBiting = STATE_BITE.equals(state);
-        settled = inWaterSettled;
+        boolean floats = STATE_FLOAT.equals(state) || STATE_BITE.equals(state);
+        sbg_bobber_state.set_floats(values, floats ? 1 : 0);
+        sbg_bobber_state.set_bites(values, STATE_BITE.equals(state) ? 1 : 0);
+        sbg_bobber_state.set_settled(values, floats ? 1 : 0);
     }
 
     /** Shadows skip {@link #update}: advance the clock the bob animation reads. */
     @Override
     public void updateClientVisuals(float deltaTime) {
-        age += deltaTime;
+        setAge(getAge() + deltaTime);
     }
 
     /**

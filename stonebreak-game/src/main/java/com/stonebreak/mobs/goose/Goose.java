@@ -62,7 +62,7 @@ public class Goose extends LivingEntity {
                 StandStillBehavior.idle(0.45f, 3.0f, 7.0f),
                 new WanderBehavior(0.55f, 3.0f, 8.0f, 0.7f));
 
-        this.jumpVelocity = JUMP_VELOCITY;
+        setJumpVelocity(JUMP_VELOCITY);
     }
 
     @Override
@@ -130,7 +130,7 @@ public class Goose extends LivingEntity {
     @Override
     protected void applyPhysics(float deltaTime) {
         if (flight.isAirborne()) {
-            age += deltaTime;
+            setAge(getAge() + deltaTime);
             motion.move(deltaTime);
         } else {
             motion.clearContacts();

@@ -1,5 +1,7 @@
 package com.stonebreak.player;
 
+import com.stonebreak.abi.CharacterAbi;
+import com.stonebreak.abi.Scratch;
 import com.stonebreak.config.Settings;
 import com.stonebreak.mobs.sbe.BodyMounts;
 import com.stonebreak.mobs.sbe.Clothing;
@@ -7,6 +9,9 @@ import com.stonebreak.player.appearance.AppearanceMounts;
 import com.stonebreak.player.appearance.CosmeticCatalog;
 import com.stonebreak.player.appearance.PlayerAppearance;
 
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -140,13 +145,12 @@ public final class PlayerLooks {
 
     /** A character-creation blob with the preferred look added as its {@code appearance} object (#459). */
     public static byte[] withLook(byte[] creationJson) {
-        try {
-            com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
-            com.fasterxml.jackson.databind.JsonNode root = mapper.readTree(creationJson);
-            if (!(root instanceof com.fasterxml.jackson.databind.node.ObjectNode obj)) return creationJson;
-            obj.set("appearance", mapper.readTree(preferred().toJson()));
-            return mapper.writeValueAsBytes(obj);
-        } catch (java.io.IOException | RuntimeException e) {
+        try (Scratch s = Scratch.open()) {
+            MemorySegment look = s.of(preferred().toJson()), creation = s.bytes(Math.max(1, creationJson.length));
+            MemorySegment.copy(creationJson, 0, creation, ValueLayout.JAVA_BYTE, 0, creationJson.length);
+            return s.text((out, cap) -> CharacterAbi.sbg_creation_with_look(creation, creationJson.length, look, out, cap))
+                    .getBytes(StandardCharsets.UTF_8);
+        } catch (RuntimeException e) {
             System.err.println("[LOOK] Could not add the look to the character: " + e.getMessage());
             return creationJson;
         }

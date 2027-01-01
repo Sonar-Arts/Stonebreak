@@ -42,6 +42,7 @@ float seconds(const Content& content, int32_t item, int32_t block);
 
 namespace combat {
 
+void fix(const sbg_random* random);  // for tests: all of these roll with it
 sbg_hit attack(const sbg_dice& d, float bonus_crit, const sbg_random& random);
 sbg_hit spell(float average, int32_t bonus, const sbg_random& random);
 sbg_hit tick(float average, int32_t bonus, const sbg_random& random);

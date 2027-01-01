@@ -17,7 +17,12 @@ namespace stonebreak::java {
 double sin(double x);  // up to 800,000; beyond that it is libm's
 double cos(double x);
 double exp(double x);
+double acos(double x);  // equal to Java's
 double hypot(double x, double y);
+double atan2(double y, double x);  // equal to Java's: no JVM has one of its own
+
+inline double to_radians(double degrees) { return degrees * 0.017453292519943295; }
+inline double to_degrees(double radians) { return radians * 57.29577951308232; }
 
 // Math.min and max: a NaN wins, and -0 is less than 0.
 inline float min(float a, float b) {

@@ -12,7 +12,7 @@ import org.joml.Vector3f;
  * the death and punishes the attacker (slow + Reveal + Doubt).
  *
  * <p>No hostile mob attacks exist yet, and players may not hit each other's decoys (no PvP,
- * #343/#374), so the SERVER's decoy takes no damage at all ({@link #getIncomingDamageMultiplier}):
+ * #343/#374), so the SERVER's decoy takes no damage at all ({@link #setHarmFactor}):
  * a projectile, cactus or burn trail must not "destroy" it and punish a bystander mob. A decoy
  * despawn on a client is therefore always an expiry. Hostile AI that strikes decoys has to give
  * them a damage path of its own, and tell the caster's client who struck.
@@ -60,20 +60,15 @@ public class IllusionDecoy extends RemotePlayer {
     /** Set externally to mirror the owner's attack pose. */
     private boolean fakeCasting;
 
-    /** Nothing may damage a decoy yet (see the class comment). */
-    @Override
-    public float getIncomingDamageMultiplier(DamageSource source) {
-        return 0f;
-    }
-
     public IllusionDecoy(World world, Vector3dc position, MirrorSource owner, float angle) {
         super(world, position, DECOY_TINT_ID, "");
         this.owner = owner;
         this.angle = angle;
-        this.previousOwnerPos = owner != null ? new Vector3d(owner.position()) : new Vector3d(position);
+        this.previousOwnerPos = owner != null ? new Vector3d(owner.position()) : new Vector3d(getPosition());
         // 1 HP so any contact kills it (overrides REMOTE_PLAYER's 20 HP from the super ctor).
         setMaxHealth(1f);
         setHealth(1f);
+        setHarmFactor(0f); // nothing may damage a decoy yet (see the class comment)
     }
 
     /**
@@ -83,25 +78,12 @@ public class IllusionDecoy extends RemotePlayer {
      */
     private void mirrorOwner(float deltaTime) {
         Vector3d ownerPos = owner.position();
-        float dx = (float) (ownerPos.x - previousOwnerPos.x);
-        float dz = (float) (ownerPos.z - previousOwnerPos.z);
-        float dy = (float) (ownerPos.y - previousOwnerPos.y);
-
-        // Rotate the horizontal delta by the fixed offset (2D rotation on the XZ plane).
-        double rad = Math.toRadians(angle);
-        float cos = (float) Math.cos(rad);
-        float sin = (float) Math.sin(rad);
-        float rx = dx * cos - dz * sin;
-        float rz = dx * sin + dz * cos;
-
-        position.add(rx, dy, rz);
+        try (com.stonebreak.abi.Scratch s = com.stonebreak.abi.Scratch.open()) {
+            // While the owner is attacking it faces where he looks, so that the cast pose reads right. Both are yaws of the model, not of the camera.
+            EntityHost.check(com.stonebreak.abi.ThingsAbi.sbg_decoy_follow(handle(), s.point(previousOwnerPos), s.point(ownerPos), angle,
+                fakeCasting ? owner.lookYaw() : owner.bodyYaw()));
+        }
         previousOwnerPos.set(ownerPos);
-
-        // Face the same way the owner's body does, rotated by this decoy's offset so the
-        // fanned-out figures stay oriented with their mirrored movement. While the owner is
-        // attacking, face the look direction instead so the cast pose reads correctly.
-        // Both are MODEL-space yaw (raw camera degrees are a different angle space).
-        rotation.y = (fakeCasting ? owner.lookYaw() : owner.bodyYaw()) + angle;
 
         // Speed and facing from the move just applied (the pose: update / updateClientVisuals).
         updateMovementAnimation(deltaTime);
@@ -117,7 +99,7 @@ public class IllusionDecoy extends RemotePlayer {
     // converted look yaw above), unlike a networked RemotePlayer whose rotation.y is a raw
     // camera yaw. Renderers call these accessors uniformly for every player-shaped figure.
     @Override
-    public float getBodyYaw() { return rotation.y; }
+    public float getBodyYaw() { return getYaw(); }
 
     @Override
     public float getHeadYaw() { return 0f; }
@@ -138,7 +120,7 @@ public class IllusionDecoy extends RemotePlayer {
     @Override
     public void update(float deltaTime) {
         // No AI: an owned decoy mirrors its owner each tick.
-        age += deltaTime;
+        setAge(getAge() + deltaTime);
         if (owner != null) {
             mirrorOwner(deltaTime);
             // A local-only decoy (no session) lives in the rendered world and poses itself there; the server's

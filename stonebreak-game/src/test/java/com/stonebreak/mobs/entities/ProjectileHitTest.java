@@ -17,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.withSettings;
 
 /**
  * Arrows, fire bolts and rune bolts hit a creature anywhere on its body, at any draw strength, on the
@@ -40,14 +41,22 @@ class ProjectileHitTest {
         SbeEntityRegistry.scanAndLoad();
     }
 
-    /** A mob standing in open air at the origin, the only living entity in its world. */
+    /** One for all: each has a physics of its own, and the sweeps below try tens of thousands of shots. */
+    private static final World OPEN_AIR = mock(World.class, withSettings().stubOnly()); // getBlockAt → null: nothing solid
+    private static final List<LivingEntity> THERE = new ArrayList<>();
+
+    static {
+        EntityManager em = mock(EntityManager.class, withSettings().stubOnly());
+        when(em.getLivingEntities()).thenReturn(THERE);
+        when(OPEN_AIR.getEntityManager()).thenReturn(em);
+    }
+
+    /** A new mob standing in open air at the origin, the only living entity there from now on. */
     private static Range range(EntityType type) {
-        World world = mock(World.class); // getBlockAt → null: nothing solid
-        StubMob mob = new StubMob(type, new Vector3d(0f, 64f + type.getLegHeight(), 0f), world);
-        EntityManager em = mock(EntityManager.class);
-        when(em.getLivingEntities()).thenReturn(List.of(mob));
-        when(world.getEntityManager()).thenReturn(em);
-        return new Range(world, mob);
+        StubMob mob = new StubMob(type, new Vector3d(0f, 64f + type.getLegHeight(), 0f), OPEN_AIR);
+        THERE.clear();
+        THERE.add(mob);
+        return new Range(OPEN_AIR, mob);
     }
 
     private static float bodyHeight(StubMob mob, float fraction) {
@@ -59,10 +68,10 @@ class ProjectileHitTest {
     private static boolean arrowHits(Range r, float startX, float y, float speed) {
         Arrow arrow = new Arrow(r.world(), new Vector3d(startX, y, 0f), new Vector3f(speed, 0f, 0f));
         float before = r.mob().getHealth();
-        for (int i = 0; i < 100 && arrow.isAlive() && arrow.position.x < 6f; i++) {
+        for (int i = 0; i < 100 && arrow.isAlive() && arrow.getX() < 6f; i++) {
             arrow.update(TICK);
-            arrow.velocity.y = 0f; // level flight: aim height is what is under test, not drop
-            arrow.position.add(new Vector3f(arrow.velocity).mul(TICK));
+            arrow.setVelocityY(0f); // level flight: aim height is what is under test, not drop
+            arrow.setPosition(arrow.getPosition().add(arrow.getVelocity().mul(TICK)));
         }
         return r.mob().getHealth() < before;
     }

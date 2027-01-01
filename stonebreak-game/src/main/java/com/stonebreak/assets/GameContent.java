@@ -70,6 +70,7 @@ public final class GameContent {
         sbg_host.set_run(host, ContentAbi.sbg_run_fn.pointer((user, job) -> runJava(job), arena));
         content = ContentAbi.sbg_content_create(registry.handle(), host);
         if (content.equals(MemorySegment.NULL)) throw new IllegalStateException(GameLibrary.error());
+        Figures.lend(content);
         registry.share(new AssetRegistry.OtherHost() {
             @Override
             public void run(MemorySegment job) {
@@ -103,6 +104,11 @@ public final class GameContent {
     /** {@code sbg_content*} of the game, with its tables made: for the bindings of what is computed from them. */
     public static MemorySegment handle() {
         return get().loaded();
+    }
+
+    /** The same while it may still be loading: for {@link Figures}. */
+    MemorySegment content() {
+        return content;
     }
 
     /** @throws IllegalStateException when a file that the game names itself is missing */

@@ -1,5 +1,11 @@
 package com.stonebreak.player.sleep;
 
+import com.stonebreak.abi.PlayerAbi;
+import com.stonebreak.abi.PlayerAbi.sbg_night;
+
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
+
 /**
  * Notices when this player slept through the night: asleep in a bed, then awake on a later world
  * day. The server wakes sleepers in the same tick it moves the clock to morning, and the two
@@ -9,10 +15,9 @@ package com.stonebreak.player.sleep;
 public final class NightRestWatcher {
 
     /** Seconds after getting up within which the morning's clock jump may still arrive. */
-    static final float GRACE_SECONDS = 3f;
+    static final float GRACE_SECONDS = PlayerAbi.SBG_NIGHT_GRACE_SECONDS;
 
-    private long dayAtLieDown = -1;
-    private float sinceWake = -1f;
+    private final MemorySegment night = Arena.ofAuto().allocate(sbg_night.BYTES, 8);
 
     /**
      * Once per tick.
@@ -20,23 +25,6 @@ public final class NightRestWatcher {
      * @return true exactly once, on the tick a slept-through night is noticed
      */
     public boolean update(boolean asleep, long today, float deltaTime) {
-        if (asleep) {
-            if (dayAtLieDown < 0) dayAtLieDown = today;
-            sinceWake = -1f;
-            return false;
-        }
-        if (dayAtLieDown < 0) return false;
-        sinceWake = sinceWake < 0f ? 0f : sinceWake + deltaTime;
-        if (today > dayAtLieDown) {
-            forget();
-            return true;
-        }
-        if (sinceWake > GRACE_SECONDS) forget();
-        return false;
-    }
-
-    private void forget() {
-        dayAtLieDown = -1;
-        sinceWake = -1f;
+        return PlayerAbi.sbg_night_step(night, asleep ? 1 : 0, today, deltaTime) != 0;
     }
 }

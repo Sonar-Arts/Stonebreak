@@ -50,6 +50,7 @@ public:
     void close();
     bool closed() const { return closed_.load(std::memory_order_acquire); }
     bool decides() const { return mode_ != SBG_WORLD_CLIENT; }
+    int32_t mode() const { return mode_; }
 
     sbg_content& handle() const { return handle_; }
     const Content& content() const { return content_; }
@@ -67,7 +68,7 @@ public:
     int64_t max_y() const { return max_y_; }
     bool inside(int64_t y) const { return y >= min_y_ && y < max_y_; }
     cv_world* voxels() const { return voxels_; }
-    cp_world* physics();
+    cp_world* physics() const;
     void set_physics(cp_world* physics) { physics_.store(physics, std::memory_order_release); }
 
     // ---- Cells ------------------------------------------------------------------------------------------------------------------------------
@@ -160,7 +161,7 @@ private:
     sbg_cells cells_;
     CubeKeepers* keepers_ = nullptr;
     std::atomic<bool> closed_{false};
-    std::atomic<cp_world*> physics_{nullptr};
+    mutable std::atomic<cp_world*> physics_{nullptr};  // asked for when it is needed first
     bool sweeping_torches_ = false;
 
     mutable std::shared_mutex cubes_mutex_;
@@ -178,4 +179,8 @@ void physics_touched(cp_world* physics, int32_t what, int64_t x, int64_t y, int6
 
 struct sbg_world : stonebreak::World {
     using World::World;
+};
+
+struct sbg_cube {
+    stonebreak::World::CubeRef cube;
 };

@@ -11,6 +11,30 @@
 
 namespace stonebreak::saves {
 
+void jackson_text(std::string& out, std::string_view s) {
+    out += '"';
+    for (const char c : s) {
+        switch (c) {
+            case '"': out += "\\\""; break;
+            case '\\': out += "\\\\"; break;
+            case '\b': out += "\\b"; break;
+            case '\t': out += "\\t"; break;
+            case '\n': out += "\\n"; break;
+            case '\f': out += "\\f"; break;
+            case '\r': out += "\\r"; break;
+            default:
+                if (static_cast<unsigned char>(c) < 0x20) {
+                    out += "\\u00";
+                    out += "0123456789ABCDEF"[c >> 4];
+                    out += "0123456789ABCDEF"[c & 15];
+                } else {
+                    out += c;
+                }
+        }
+    }
+    out += '"';
+}
+
 namespace {
 
 constexpr std::string_view kBroken = "\xEF\xBF\xBD";
@@ -84,30 +108,6 @@ T whole(std::string_view digits) {
 
 constexpr std::string_view kDigits = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
-void quoted(std::string& out, std::string_view s) {
-    out += '"';
-    for (const char c : s) {
-        switch (c) {
-            case '"': out += "\\\""; break;
-            case '\\': out += "\\\\"; break;
-            case '\b': out += "\\b"; break;
-            case '\t': out += "\\t"; break;
-            case '\n': out += "\\n"; break;
-            case '\f': out += "\\f"; break;
-            case '\r': out += "\\r"; break;
-            default:
-                if (static_cast<unsigned char>(c) < 0x20) {
-                    out += "\\u00";
-                    out += "0123456789ABCDEF"[c >> 4];
-                    out += "0123456789ABCDEF"[c & 15];
-                } else {
-                    out += c;
-                }
-        }
-    }
-    out += '"';
-}
-
 void write(std::string& out, const Json& v) {
     switch (v.kind()) {
         case Json::Kind::Object: {
@@ -116,7 +116,7 @@ void write(std::string& out, const Json& v) {
             for (const auto& [name, member] : v.members()) {
                 if (!first) out += ',';
                 first = false;
-                quoted(out, name);
+                jackson_text(out, name);
                 out += ':';
                 write(out, member);
             }
@@ -134,12 +134,12 @@ void write(std::string& out, const Json& v) {
             out += ']';
             break;
         }
-        case Json::Kind::Text: quoted(out, v.as_text()); break;
+        case Json::Kind::Text: jackson_text(out, v.as_text()); break;
         case Json::Kind::Real:
             if (std::isfinite(v.as_double())) {
                 out += number(v.as_double());
             } else {
-                quoted(out, v.as_text());
+                jackson_text(out, v.as_text());
             }
             break;
         default: out += v.as_text(); break;

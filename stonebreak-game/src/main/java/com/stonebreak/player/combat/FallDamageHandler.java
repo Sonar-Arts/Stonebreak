@@ -1,8 +1,7 @@
 package com.stonebreak.player.combat;
 
+import com.stonebreak.abi.PlayerAbi;
 import com.stonebreak.player.state.PhysicsState;
-
-import static com.stonebreak.player.PlayerConstants.HEALTH_PER_HEART;
 
 /**
  * Tracks the player's descent arc and applies damage on landing. No damage for falls
@@ -20,38 +19,10 @@ public class FallDamageHandler {
     }
 
     public void update(boolean flying) {
-        if (health.hasSpawnProtection()) {
-            state.setPreviousY(state.getPosition().y);
-            state.setWasFalling(false);
-            return;
-        }
-
-        if (flying) {
-            // Being in flight (including re-catching yourself mid-air after a toggle-off)
-            // voids any fall in progress. Without this, wasFalling stays set and previousY
-            // stays frozen at the pre-flight height, so the next landing takes damage for
-            // a fall that never happened.
-            state.setWasFalling(false);
-        }
-
-        if (!state.isOnGround() && state.getVelocity().y < 0 && !flying) {
-            state.setWasFalling(true);
-        }
-
-        if (state.isOnGround() && state.wasFalling()) {
-            float fallDistance = (float) (state.getPreviousY() - state.getPosition().y);
-            if (fallDistance > 4.0f && !state.isPhysicallyInWater()) {
-                float damage = (fallDistance - 4.0f) * (HEALTH_PER_HEART * 0.25f);
-                // In a session the server lands the fall from the reported positions (#343).
-                if (!com.stonebreak.network.MultiplayerSession.serverOwnsPlayerHealth()) {
-                    health.damage(damage);
-                }
-            }
-            state.setWasFalling(false);
-        }
-
-        if (state.isOnGround() || !state.wasFalling()) {
-            state.setPreviousY(state.getPosition().y);
+        float damage = PlayerAbi.sbg_player_land(state.push(), flying ? 1 : 0, health.hasSpawnProtection() ? 1 : 0);
+        // In a session the server lands the fall from the reported positions (#343).
+        if (damage > 0f && !com.stonebreak.network.MultiplayerSession.serverOwnsPlayerHealth()) {
+            health.damage(damage);
         }
     }
 }

@@ -1,11 +1,13 @@
 package com.stonebreak.mobs.entities;
 
-import com.stonebreak.util.SimClock;
+import com.stonebreak.abi.GameAbi;
+import com.stonebreak.abi.LivingAbi;
+import com.stonebreak.abi.LivingAbi.sbg_entity_state;
+import com.stonebreak.abi.Scratch;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.joml.Vector3f;
 import com.stonebreak.audio.MobSounds;
-import com.stonebreak.player.Player;
 import com.stonebreak.world.World;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.weapon.DamageRoll;
@@ -14,41 +16,17 @@ import com.stonebreak.mobs.entities.ai.AwarenessController;
 import com.stonebreak.mobs.entities.ai.MobAI;
 import com.stonebreak.mobs.entities.status.StatusEffectType;
 
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
+
 /**
- * Base class for all living entities that can move, interact, and have AI behavior.
- * Extends Entity with health management, movement, and interaction capabilities.
- *
- * <p>Thin facade over three single-responsibility components (issue #233):
- * {@link LivingEntityCombat} (damage, death/XP credit, i-frames, knockback, Fracture stubs),
- * {@link LivingEntityStatusEffects} (timed debuffs and the multipliers they derive) and
- * {@link LivingEntityLocomotion} (jump/swim, steering, knockback impulse, collision probes).
- * The per-tick order in {@link #update} is the contract: physics → status effects →
- * bewildered timer → AI → animation → footsteps.
+ * A creature, or a figure that is hit like one. What all of them share is libstonebreak's ({@code stonebreak/living.h}): what a blow comes to, lasting
+ * effects, being pushed, jumping, and the order of a tick ({@code sbg_living_update}: friction, effects, what it thinks, its animation's clock). A
+ * species says here what is its own: what it thinks with, what it does when it is hurt or dies, what it drops, how it looks.
  */
 public abstract class LivingEntity extends Entity {
     /** Weapon id of a hit that was not a melee swing (arrows, spells, abilities, damage over time). */
-    public static final int NO_WEAPON = -1;
-
-    // Components
-    private final LivingEntityCombat combat = new LivingEntityCombat(this);
-    private final LivingEntityStatusEffects statusEffects = new LivingEntityStatusEffects(this);
-    private final LivingEntityLocomotion locomotion = new LivingEntityLocomotion(this);
-
-    // Movement and behavior
-    protected float moveSpeed;
-    protected boolean isMoving;
-
-    // Physical properties
-    protected float legHeight; // Distance from ground to bottom of body
-
-    /**
-     * Upward velocity applied by {@link #jump()}. Under entity gravity (40),
-     * the jump apex is {@code v²/80} blocks: 8.5 peaks at only ~0.90 — never
-     * clearing a full block — so the default is 10.5 (apex ~1.38), enough for
-     * every mob to mount a one-block ledge even from a standstill flush
-     * against it. Subclasses override for stronger hops (chicken: 12).
-     */
-    protected float jumpVelocity = 10.5f;
+    public static final int NO_WEAPON = LivingAbi.SBG_BLOW_NO_WEAPON;
 
     /**
      * This mob's AI controller, or null for AI-less living entities (remote
@@ -64,11 +42,8 @@ public abstract class LivingEntity extends Entity {
     private com.stonebreak.mobs.sbe.ClipBodyAnimator clipBody;
     private final Vector3d graphPrevPosition = new Vector3d();
 
-    /**
-     * Clip clock for SBE-driven rendering (the engine's native clip clock while this entity is in an
-     * {@link EntityManager}); the continuous half is ticked every update, the state half by the AI.
-     */
-    protected final EntityClipClock clipClock = new EntityClipClock();
+    /** The clock its animations run by: the one half goes on with every tick, the other begins again with each state of its AI. */
+    protected final EntityClipClock clipClock = new EntityClipClock(state());
 
     /**
      * Footsteps, sized from this mob's own dimensions. Lives here rather than in each mob class so
@@ -86,24 +61,14 @@ public abstract class LivingEntity extends Entity {
      * ALERTED/SEARCHING, #321). Null on entities that don't react to a stealthed player; subclasses opt in by
      * assigning one. Exposed so the combat and UI layers can query any entity generically.
      */
-    protected AwarenessController awareness;
+    private AwarenessController awareness;
 
     /**
      * Creates a new living entity at the specified position.
      */
     public LivingEntity(World world, Vector3dc position, EntityType type) {
-        super(world, position);
-
-        // Set properties based on entity type
-        this.maxHealth = type.getMaxHealth();
-        this.health = maxHealth;
-        this.moveSpeed = type.getMoveSpeed();
-        this.width = type.getWidth();
-        this.height = type.getHeight();
-        this.length = type.getLength();
-        this.legHeight = type.getLegHeight();
-
-        this.isMoving = false;
+        super(world, position, type);
+        tellTraits();
         this.footsteps = hasFootsteps() ? MobSounds.forEntity(world, this) : null;
     }
 
@@ -116,48 +81,22 @@ public abstract class LivingEntity extends Entity {
         return true;
     }
 
-    /**
-     * Updates the living entity's state, including invulnerability and movement.
-     */
+    /** One tick ({@code sbg_living_update}), which comes back for {@link #applyPhysics} and {@link #updateAI}. */
     @Override
     public void update(float deltaTime) {
-        // Update invulnerability timer
-        combat.updateInvulnerability(deltaTime);
+        called(LivingAbi.sbg_living_update(handle(), deltaTime));
+    }
 
-        // Water forces (buoyancy, drag, current) belong to the physics step, where they act on the
-        // velocity about to be integrated — see EntityWaterPhysics.
+    /** Steps are heard where it is drawn: here for a creature of a world that only shows, from the shadow for a server's. */
+    void soundSteps() {
+        if (footsteps != null) footsteps.updateSounds(this);
+    }
 
-        // Update movement state
-        isMoving = locomotion.computeIsMoving();
-
-        // Rooted entities are pinned in place — kill residual horizontal drift
-        // (knockback slide, water flow) before it integrates into position.
-        locomotion.pinIfRooted();
-
-        // Apply basic physics
-        applyPhysics(deltaTime);
-
-        // Tick timed debuffs (burning DOT, stun, armor break, ...)
-        updateStatusEffects(deltaTime);
-
-        // Tick the Illusionist Bewildered/panic timer; clear the forced target when it lapses.
-        combat.updateBewildered(deltaTime);
-
-        // Update AI behavior — suppressed while stunned or seated in a vehicle
-        if (!isStunned() && !isRiding()) {
-            updateAI(deltaTime);
-        }
-
-        // Advance the clip clock; SBE renderers sample animations from it.
-        clipClock.advance(deltaTime, 0.0f);
-
-        // Footsteps are heard where the mob is RENDERED: a client-local mob in a render-only
-        // world plays them here; a server-world mob's are played by its client shadow
-        // (updateClientVisuals). Playing them here on the server world would sound on the host's
-        // own mixer and stay silent for remote clients.
-        if (footsteps != null && world != null && world.isRenderOnly()) {
-            footsteps.updateSounds(this);
-        }
+    @Override
+    void tellTraits() {
+        sbg_entity_state.set_max_step_up(state(), getMaxStepUp());
+        sbg_entity_state.set_glide_sink(state(), getGlideSinkSpeed());
+        sbg_entity_state.set_max_glide_drop(state(), getMaxGlideDrop());
     }
 
     /**
@@ -168,50 +107,35 @@ public abstract class LivingEntity extends Entity {
      * bespoke behaviour may override.
      */
     protected void updateAI(float deltaTime) {
-        if (awareness != null) {
-            awareness.update(deltaTime);
-        }
-        if (mobAI != null) {
-            mobAI.update(deltaTime);
-        }
+        EntityHost.check(com.stonebreak.abi.MindsAbi.sbg_entity_think(handle(), deltaTime));
     }
 
-    /**
-     * Makes the entity jump by applying {@link #jumpVelocity} upward. Only
-     * fires on the ground; immediately clears onGround to prevent double jumps
-     * (same scheme as the player).
-     */
+    /** Off the ground, as fast as {@link #setJumpVelocity} says; nothing without ground. */
     public void jump() {
-        locomotion.jump();
+        LivingAbi.sbg_living_jump(handle());
     }
 
     /**
-     * A swim stroke: pushes the mob up through the water it is in.
-     *
-     * <p>Distinct from {@link #jump()}, which needs ground to push off and so does nothing to a mob
-     * floating in a lake. This is what gets a mob over the lip of a bank and back onto land.
-     *
-     * <p>It uses the mob's <em>own jump strength</em>, and that is the whole reason it works. A mob
-     * floating at the surface is barely submerged, so it is fighting nearly full gravity: a gentle
-     * paddle lifts it a few centimetres and it stays pinned against the bank forever. A stroke as
-     * strong as its jump clears the same one-block ledge in water that it clears on land.
+     * A swim stroke: up through the water it is in, with the strength of its jump and never less than what takes it over a bank. Floating it is hardly
+     * under, so a gentle paddle would lift it a few centimetres and leave it there.
      */
     public void swimUp() {
-        locomotion.swimUp();
+        LivingAbi.sbg_living_swim_up(handle());
     }
 
-    /** How high a swim stroke carries this mob, in blocks — what a shore must be within. */
+    /** How high a swim stroke carries it, in blocks: what a shore must be within. */
     public float getSwimStrokeReach() {
-        return locomotion.swimStrokeReach();
+        return LivingAbi.sbg_living_stroke_height(handle());
     }
 
-    /**
-     * How high this mob's jump actually carries it, in blocks. Route planning derives its climb
-     * limit from this rather than from a constant, so a stronger jumper plans routes a weaker one
-     * will not — and the two can never disagree, because both read the same velocity.
-     */
+    /** How high its jump carries it, in blocks; its routes climb no higher. */
     public float getJumpApexHeight() {
-        return locomotion.jumpApexHeight();
+        return LivingAbi.sbg_living_jump_height(handle());
+    }
+
+    /** Upward, in blocks per second: it reaches v * v / 80 blocks. 10.5 clears a whole block from a stand, which 8.5 would not. */
+    protected void setJumpVelocity(float velocity) {
+        sbg_entity_state.set_jump_velocity(state(), velocity);
     }
 
     /**
@@ -243,13 +167,14 @@ public abstract class LivingEntity extends Entity {
         damage(amount, DamageSource.UNKNOWN);
     }
 
-    /** @return whether the hit counted (see {@link LivingEntityCombat#damage}) */
+    /** @return whether the hit counted */
     public boolean damage(float amount, DamageSource source) {
         return damage(amount, source, null, true);
     }
 
     /**
-     * Authoritative damage application; see {@link LivingEntityCombat#damage}.
+     * A blow. After it the creature is safe from the same weapon for half a second, and from the same source for what is no weapon. A shadow is not
+     * changed: the server is asked to do it.
      *
      * @param attackerPos       authoritative attacker position for knockback direction, or
      *                          null when unknown (then no knockback)
@@ -286,7 +211,7 @@ public abstract class LivingEntity extends Entity {
     public boolean damage(DamageRoll roll, DamageSource source, DamageType type, int weaponId,
                           Vector3dc attackerPos, boolean creditLocalPlayer) {
         HitKind kind = weaponId != NO_WEAPON ? HitKind.MELEE : HitKind.ABILITY;
-        return combat.damage(roll, source, type, weaponId, attackerPos, creditLocalPlayer, kind);
+        return Blows.hit(this, roll, source, type, weaponId, attackerPos, creditLocalPlayer, kind);
     }
 
     /**
@@ -295,35 +220,14 @@ public abstract class LivingEntity extends Entity {
      * profile). Off a shadow it behaves like {@link #damage(float, DamageSource)}.
      */
     public boolean damage(float amount, DamageSource source, HitKind kind) {
-        return combat.damage(DamageRoll.plain(amount), source, source.defaultDamageType(), NO_WEAPON, null, true, kind);
+        return Blows.hit(this, DamageRoll.plain(amount), source, source.defaultDamageType(), NO_WEAPON, null, true, kind);
     }
-
-    /**
-     * One damage-over-time tick (burn, bleed, rot). It has an invulnerability window of its own, so a
-     * tick and a direct hit of the same source never swallow each other. Never credits the local
-     * player: on the server this ticks the real mob, where that would resolve the HOST's Player.
-     */
-    void damageOverTime(float amount, DamageSource source) {
-        combat.damage(DamageRoll.plain(amount), source, source.defaultDamageType(), DOT_TICK, null, false,
-                HitKind.ABILITY);
-    }
-
-    /** The {@code weaponId} of a {@link #damageOverTime} tick: its own invulnerability key. */
-    static final int DOT_TICK = -2;
 
     /**
      * The {@code weaponId} of an Electricity rune's jump: its own invulnerability key, so a jump landing just before
      * the spell itself reaches a creature does not swallow that stronger hit.
      */
-    public static final int CHAIN_JUMP = -3;
-
-    /** Applies already-multiplied damage to health via {@link Entity#damage} (may trigger death). */
-    void applyBaseDamage(float effectiveAmount) {
-        super.damage(effectiveAmount);
-    }
-
-    /** The status-effect component, for sibling components. */
-    LivingEntityStatusEffects statusEffects() { return statusEffects; }
+    public static final int CHAIN_JUMP = LivingAbi.SBG_BLOW_JUMP;
 
     // ─────────────────────────────────────────────── Status effects
 
@@ -336,7 +240,7 @@ public abstract class LivingEntity extends Entity {
      * ({@link #applyNetworkStatus}).
      */
     public void applyStatusEffect(StatusEffectType type, float duration, float magnitude) {
-        applyStatusEffect(type, duration, magnitude, com.stonebreak.mobs.entities.status.StatusEffect.NO_CREDIT);
+        applyStatusEffect(type, duration, magnitude, -1);
     }
 
     /**
@@ -344,18 +248,12 @@ public abstract class LivingEntity extends Entity {
      * {@code creditPlayerId} (server-side: the caster sees each tick's number and gets the kill).
      */
     public void applyStatusEffect(StatusEffectType type, float duration, float magnitude, int creditPlayerId) {
-        if (isNetworkShadow()) {
-            if (alive && statusEffects.shouldForward(type, duration, magnitude, SimClock.nanoTime())) {
-                com.stonebreak.network.MultiplayerSession.onLocalEntityStatusEffect(this, type, duration, magnitude);
-            }
-            return;
-        }
-        statusEffects.apply(type, duration, magnitude, creditPlayerId);
+        called(LivingAbi.sbg_living_affect(handle(), type.ordinal(), duration, magnitude, creditPlayerId));
     }
 
     /** The active status effects as a {@link com.stonebreak.mobs.entities.status.StatusEffectBits} set. */
     public int getStatusEffectBits() {
-        return statusEffects.activeBits();
+        return LivingAbi.sbg_living_effects(handle());
     }
 
     /**
@@ -365,59 +263,75 @@ public abstract class LivingEntity extends Entity {
     public void applyNetworkStatus(float healthFraction, int statusBits) {
         float fraction = healthFraction > 0f ? Math.min(1f, healthFraction) : 0f;
         setHealth(fraction * getMaxHealth());
-        statusEffects.setReplicatedBits(statusBits);
+        sbg_entity_state.set_effect_bits(state(), com.stonebreak.mobs.entities.status.StatusEffectBits.sanitize(statusBits));
     }
 
-    // Package-private so tests can advance the DOT clock directly without a full update().
+    /** So much of them passes; {@link #update} does it. */
     void updateStatusEffects(float deltaTime) {
-        statusEffects.update(deltaTime);
+        called(LivingAbi.sbg_living_effects_pass(handle(), deltaTime));
     }
 
     /** Removes any active status effect of the given type (no-op if absent). */
     public void removeStatusEffect(StatusEffectType type) {
-        statusEffects.remove(type);
+        LivingAbi.sbg_living_cure(handle(), type.ordinal());
     }
 
     /** True while a status effect of the given type is active. */
     public boolean hasStatusEffect(StatusEffectType type) {
-        return statusEffects.has(type);
+        return com.stonebreak.mobs.entities.status.StatusEffectBits.has(getStatusEffectBits(), type);
     }
 
     /** Magnitude of the active effect of the given type, or {@code 0f} if none is active. */
     public float getStatusEffectMagnitude(StatusEffectType type) {
-        return statusEffects.magnitude(type);
+        return LivingAbi.sbg_living_strength(handle(), type.ordinal());
     }
 
     /** True while any STUNNED effect is active — suppresses AI updates. */
     public boolean isStunned() {
-        return statusEffects.isStunned();
+        return hasStatusEffect(StatusEffectType.STUNNED);
     }
 
     /** True while any ROOT (or STUNNED — stun implies immobility) effect is active. */
     public boolean isRooted() {
-        return statusEffects.isRooted();
+        return hasStatusEffect(StatusEffectType.ROOT) || isStunned();
     }
 
     /**
      * Combined multiplier applied to incoming damage from {@code source}: Armor Break composed with Exposed
      * (multiplicative across the two debuff types, max-of-magnitude within each); magical sources are
-     * additionally amplified by any active Amplified debuff. Pure — Spellmarked consumption
-     * (a mutation) happens separately in {@link #damage}.
+     * additionally amplified by any active Amplified debuff. A spell mark is not in it: a hit uses that up.
      */
     public float getIncomingDamageMultiplier(DamageSource source) {
-        return statusEffects.incomingDamageMultiplier(source);
+        return LivingAbi.sbg_living_harm_factor(handle(), source.ordinal());
     }
 
     /** Multiplier applied to movement speed; {@code 1.0} with no Cripple active, lower otherwise. */
     public float getMoveSpeedMultiplier() {
-        return statusEffects.moveSpeedMultiplier();
+        return LivingAbi.sbg_living_speed_factor(handle());
     }
+
+    /** Beside everything else, what all harm is multiplied by: 0 for what cannot be hurt. */
+    protected void setHarmFactor(float factor) { sbg_entity_state.set_damage_factor(state(), factor); }
 
     /** XP awarded to the player when this entity is killed. Override in subclasses. */
     public int getXpReward() { return 0; }
 
     /** This entity's stealth awareness component, or null if it doesn't track the player. */
     public AwarenessController getAwareness() { return awareness; }
+
+    /** It notices players with these from now on; null: every player is in plain sight. */
+    protected void setAwareness(AwarenessController awareness) {
+        this.awareness = awareness;
+        EntityHost.check(com.stonebreak.abi.MindsAbi.sbg_entity_notice(handle(), awareness == null ? MemorySegment.NULL : awareness.handle()));
+    }
+
+    /** Whether a wall, and whether floor or ceiling stopped it when it last flew ({@code AirborneMotion}). */
+    public boolean isBlockedAcross() { return sbg_entity_state.get_blocked_across(state()) != 0; }
+    public boolean isBlockedUpOrDown() { return sbg_entity_state.get_blocked_up(state()) != 0; }
+    public void setBlocked(boolean across, boolean upOrDown) {
+        sbg_entity_state.set_blocked_across(state(), across ? 1 : 0);
+        sbg_entity_state.set_blocked_up(state(), upOrDown ? 1 : 0);
+    }
 
     /**
      * The one player this mob is set on, whoever else is closer, or
@@ -458,20 +372,31 @@ public abstract class LivingEntity extends Entity {
 
     // ─────────────────────────────────────────────── Illusionist Fracture stubs
 
-    /** World position of the most recent attacker (null if unknown / the local player). */
-    public Vector3d getLastAttackerPosition() { return combat.getLastAttackerPosition(); }
+    /** Where whoever hit it last stood; null when that is not known. */
+    public Vector3d getLastAttackerPosition() {
+        try (Scratch s = Scratch.open()) {
+            MemorySegment at = s.bytes(24);
+            if (called(LivingAbi.sbg_living_attacker(handle(), at)) == 0) return null;
+            return new Vector3d(at.getAtIndex(ValueLayout.JAVA_DOUBLE, 0), at.getAtIndex(ValueLayout.JAVA_DOUBLE, 1), at.getAtIndex(ValueLayout.JAVA_DOUBLE, 2));
+        }
+    }
 
-    /** Puts this entity into the Bewildered panic state for {@code duration} seconds. */
-    public void setBewildered(float duration) { combat.setBewildered(duration); }
+    /** Panics for {@code duration} seconds, or for as long as it did already. */
+    public void setBewildered(float duration) { LivingAbi.sbg_living_bewilder(handle(), duration); }
 
-    /** Names an entity this one should attack next, overriding normal AI target selection. */
-    public void setForcedAttackTarget(LivingEntity target) { combat.setForcedAttackTarget(target); }
+    /** Whom it attacks next, whatever it would choose; forgotten when the panic ends. */
+    public void setForcedAttackTarget(LivingEntity target) {
+        forcedTarget = target;
+        LivingAbi.sbg_living_turn_on(handle(), target == null ? MemorySegment.NULL : target.handle());
+    }
 
-    /** True while this entity is panicked (Fracture at full Doubt). */
-    public boolean isBewildered() { return combat.isBewildered(); }
+    public boolean isBewildered() { return LivingAbi.sbg_living_bewildered(handle()) != 0; }
 
-    /** The forced attack target set by Fracture, or null. */
-    public LivingEntity getForcedAttackTarget() { return combat.getForcedAttackTarget(); }
+    public LivingEntity getForcedAttackTarget() {
+        if (LivingAbi.sbg_living_victim(handle()) == GameAbi.SBG_NONE) forcedTarget = null;
+        return forcedTarget;
+    }
+    private LivingEntity forcedTarget;
 
     /**
      * Whether this mob counts {@code other} as one of its own — never fights it, never shoots it.
@@ -484,15 +409,12 @@ public abstract class LivingEntity extends Entity {
      * derived from the current yaw and the type's model yaw offset. Used by sight cones and any forward probing.
      */
     public Vector3f getForwardDirection() {
-        return locomotion.forwardDirection();
+        return com.openmason.engine.model.ModelFacing.forward(getYaw(), new Vector3f());
     }
 
-    /**
-     * Applies knockback away from the attacking player. Call from {@link #onDamage} when
-     * source is {@link DamageSource#PLAYER}.
-     */
+    /** Pushed away from whoever hit it last, if that is known: never from a guess. */
     protected void applyPlayerKnockback() {
-        combat.applyPlayerKnockback();
+        called(LivingAbi.sbg_living_recoil(handle()));
     }
 
     /**
@@ -507,14 +429,7 @@ public abstract class LivingEntity extends Entity {
      * {@code horizontalDirection} need not be normalized; only its horizontal (XZ) component is used.
      */
     public void applyKnockback(Vector3f horizontalDirection, float horizontalForce, float verticalForce) {
-        if (isNetworkShadow()) {
-            // A shadow never integrates velocity: send the push to the real entity (the server
-            // takes it only right after our hit on it), like damage().
-            com.stonebreak.network.MultiplayerSession.onLocalEntityKnockback(
-                    this, horizontalDirection, horizontalForce, verticalForce);
-            return;
-        }
-        locomotion.applyKnockback(horizontalDirection, horizontalForce, verticalForce);
+        called(LivingAbi.sbg_living_push(handle(), horizontalDirection.x, horizontalDirection.y, horizontalDirection.z, horizontalForce, verticalForce));
     }
 
     // Abstract methods that must be implemented by subclasses
@@ -607,11 +522,11 @@ public abstract class LivingEntity extends Entity {
         if (rotPuffTimer > 0f) return;
         rotPuffTimer = ROT_PUFF_INTERVAL;
         java.util.Random rng = random();
-        double spread = Math.max(0.05, width * 0.4); // nextDouble needs a non-empty range
+        double spread = Math.max(0.05, getWidth() * 0.4); // nextDouble needs a non-empty range
         com.stonebreak.mobs.entities.runes.RuneSpellFx.rot(
-                position.x + rng.nextDouble(-spread, spread),
-                position.y + height * rng.nextDouble(0.3, 0.9),
-                position.z + rng.nextDouble(-spread, spread));
+                getX() + rng.nextDouble(-spread, spread),
+                getY() + getHeight() * rng.nextDouble(0.3, 0.9),
+                getZ() + rng.nextDouble(-spread, spread));
     }
 
     /**
@@ -632,13 +547,13 @@ public abstract class LivingEntity extends Entity {
                 return;
             }
             bodyAnimator = new com.stonebreak.mobs.sbe.MobBodyAnimator(set);
-            graphPrevPosition.set(position);
+            graphPrevPosition.set(getX(), getY(), getZ());
         }
-        double dx = position.x - graphPrevPosition.x, dz = position.z - graphPrevPosition.z;
-        graphPrevPosition.set(position);
+        double dx = getX() - graphPrevPosition.x, dz = getZ() - graphPrevPosition.z;
+        graphPrevPosition.set(getX(), getY(), getZ());
         float groundSpeed = deltaTime > 0f ? (float) Math.sqrt(dx * dx + dz * dz) / deltaTime : 0f;
         try {
-            bodyAnimator.update(deltaTime, groundSpeed, getMoveSpeed(), scale.y, mobAI.getCurrentState(),
+            bodyAnimator.update(deltaTime, groundSpeed, getMoveSpeed(), getScale().y, mobAI.getCurrentState(),
                     mobAI.getCurrentState() == com.stonebreak.mobs.entities.ai.MobBehaviorState.SWIMMING
                             || isInWater());
         } catch (RuntimeException e) {
@@ -705,9 +620,12 @@ public abstract class LivingEntity extends Entity {
     }
 
     // Getters
-    public float getMoveSpeed() { return moveSpeed; }
-    public boolean isMoving() { return isMoving; }
-    public float getLegHeight() { return legHeight; }
+    public float getMoveSpeed() { return sbg_entity_state.get_move_speed(state()); }
+    public void setMoveSpeed(float speed) { sbg_entity_state.set_move_speed(state(), speed); }
+    public boolean isMoving() { return sbg_entity_state.get_moving(state()) != 0; }
+    /** From the ground to the bottom of its body. */
+    public float getLegHeight() { return sbg_entity_state.get_leg_height(state()); }
+    protected void setLegHeight(float legs) { sbg_entity_state.set_leg_height(state(), legs); }
 
     /**
      * What hits are tested against — arrows, bolts, swings and targeting: the rendered model,
@@ -716,12 +634,21 @@ public abstract class LivingEntity extends Entity {
      * to that body when no model is registered.
      */
     public BoundingBox getHitBox() {
+        tellHitBox();
+        return box((h, out) -> called(LivingAbi.sbg_entity_hit_box(h, out)));
+    }
+
+    /** The box that rays find it by: that of its model at rest, as it is drawn now. */
+    void tellHitBox() {
+        sbg_entity_state.set_lift(state(), renderLift());
+        sbg_entity_state.set_hit_yaw(state(), modelYaw());
+        HitModel before = hitModel;
         ModelBounds model = hitModel();
-        if (model == null) {
-            return getBoundingBox();
+        if (before == hitModel) return;
+        try (Scratch s = Scratch.open()) {
+            LivingAbi.sbg_entity_model_box(handle(), model == null ? MemorySegment.NULL
+                : s.floats(model.minX(), model.minY(), model.minZ(), model.maxX(), model.maxY(), model.maxZ()));
         }
-        return model.placed(position.x, position.y - legHeight + renderLift(), position.z, modelYaw(),
-                scale.x, scale.y, scale.z);
     }
 
     /** The model bounds {@link #hitModel} last found, and what for. */
@@ -745,7 +672,7 @@ public abstract class LivingEntity extends Entity {
     protected String modelObjectId() { return getType().getSbeObjectId(); }
 
     /** The heading, in degrees, the renderer turns this entity's model to. */
-    protected float modelYaw() { return rotation.y; }
+    protected float modelYaw() { return getYaw(); }
 
 
     /**

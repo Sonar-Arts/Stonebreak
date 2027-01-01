@@ -1,22 +1,29 @@
 package com.stonebreak.player.appearance;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.openmason.engine.cenda.NativeApi;
+import com.stonebreak.abi.CharacterAbi;
+import com.stonebreak.abi.CharacterAbi.sbg_cosmetics_view;
+import com.stonebreak.abi.CharacterAbi.sbg_tint;
+import com.stonebreak.abi.CharacterAbi.sbg_wear_item;
+import com.stonebreak.abi.CharacterAbi.sbg_wear_slot;
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.Scratch;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.regex.Pattern;
 
 /**
  * The player's appearance slots and the items they take (#459), read from {@code appearance/cosmetics.json} (format
- * {@code stonebreak.cosmetics} 2; 1 is read too). GL-free: the server checks every look against it, the client lists
+ * {@code stonebreak.cosmetics} 2; 1 is read too) by libstonebreak ({@code sbg_cosmetics}, {@code stonebreak/character.h}), which also
+ * holds looks to it ({@link PlayerAppearance#problem}). GL-free: the server checks every look against it, the client lists
  * the options and puts the chosen items on bodies. No cosmetic constants live in code.
  *
  * <p>An equipment slot is one of two kinds: a {@link SlotKind#SOCKET} slot hangs a rigid model on a socket of the
@@ -27,11 +34,8 @@ import java.util.regex.Pattern;
 public final class CosmeticCatalog {
 
     public static final String RESOURCE = "/appearance/cosmetics.json";
-    public static final String FORMAT = "stonebreak.cosmetics";
     /** The item id an equipment slot holds when it is empty. */
-    public static final String NONE = "NONE";
-
-    private static final Pattern COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
+    public static final String NONE = CharacterAbi.SBG_NOTHING_WORN;
 
     /** A tint slot and its default colour ({@code 0xRRGGBB}). */
     public record Tint(String name, int defaultRgb) {}
@@ -78,16 +82,50 @@ public final class CosmeticCatalog {
 
     private static volatile CosmeticCatalog shipped;
 
+    private final MemorySegment cosmetics;
     private final List<Tint> tints;
     private final List<String> groups;
     private final List<Slot> slots;
-    private final Map<String, Item> items;
+    private final List<Item> items;
 
-    private CosmeticCatalog(List<Tint> tints, List<String> groups, List<Slot> slots, Map<String, Item> items) {
-        this.tints = List.copyOf(tints);
-        this.groups = List.copyOf(groups);
-        this.slots = List.copyOf(slots);
-        this.items = Collections.unmodifiableMap(new LinkedHashMap<>(items));
+    private CosmeticCatalog(byte[] json) {
+        try (Scratch s = Scratch.open()) {
+            MemorySegment bytes = s.bytes(Math.max(1, json.length));
+            MemorySegment.copy(json, 0, bytes, ValueLayout.JAVA_BYTE, 0, json.length);
+            MemorySegment made = CharacterAbi.sbg_cosmetics_read(bytes, json.length);
+            if (made.address() == 0) throw new IllegalArgumentException(GameLibrary.error());
+            cosmetics = made.reinterpret(Arena.ofAuto(), CharacterAbi::sbg_cosmetics_destroy);
+        }
+        MemorySegment v = CharacterAbi.sbg_cosmetics_get(cosmetics).reinterpret(sbg_cosmetics_view.BYTES);
+        tints = rows(sbg_cosmetics_view.get_tints(v), sbg_cosmetics_view.get_tint_count(v), sbg_tint.BYTES,
+                t -> new Tint(NativeApi.text(sbg_tint.get_name(t)), sbg_tint.get_color(t)));
+        groups = texts(sbg_cosmetics_view.get_groups(v), sbg_cosmetics_view.get_group_count(v));
+        slots = rows(sbg_cosmetics_view.get_slots(v), sbg_cosmetics_view.get_slot_count(v), sbg_wear_slot.BYTES,
+                s -> new Slot(NativeApi.text(sbg_wear_slot.get_name(s)), NativeApi.text(sbg_wear_slot.get_socket(s)),
+                        NativeApi.text(sbg_wear_slot.get_nothing(s)),
+                        sbg_wear_slot.get_kind(s) == CharacterAbi.SBG_WORN_AS_GARMENT ? SlotKind.GARMENT : SlotKind.SOCKET,
+                        NativeApi.text(sbg_wear_slot.get_usual(s)), sbg_wear_slot.get_required(s) != 0));
+        items = rows(sbg_cosmetics_view.get_items(v), sbg_cosmetics_view.get_item_count(v), sbg_wear_item.BYTES,
+                i -> new Item(NativeApi.text(sbg_wear_item.get_id(i)), NativeApi.text(sbg_wear_item.get_slot(i)),
+                        NativeApi.text(sbg_wear_item.get_name(i)), NativeApi.text(sbg_wear_item.get_asset(i)),
+                        NativeApi.text(sbg_wear_item.get_variant(i)), NativeApi.text(sbg_wear_item.get_socket(i)),
+                        texts(sbg_wear_item.get_covers(i), sbg_wear_item.get_cover_count(i))));
+    }
+
+    private static <T> List<T> rows(MemorySegment from, int count, long size, java.util.function.Function<MemorySegment, T> read) {
+        MemorySegment all = from.reinterpret(count * size);
+        List<T> out = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) out.add(read.apply(all.asSlice(i * size, size)));
+        return List.copyOf(out);
+    }
+
+    private static List<String> texts(MemorySegment from, int count) {
+        return rows(from, count, ValueLayout.ADDRESS.byteSize(), t -> NativeApi.text(t.get(ValueLayout.ADDRESS, 0)));
+    }
+
+    /** {@code sbg_cosmetics*}; it goes with this object. */
+    MemorySegment handle() {
+        return cosmetics;
     }
 
     /** The game's catalog (loaded once). */
@@ -99,7 +137,7 @@ public final class CosmeticCatalog {
                 if (c == null) {
                     try (InputStream in = CosmeticCatalog.class.getResourceAsStream(RESOURCE)) {
                         if (in == null) throw new IllegalStateException(RESOURCE + " is missing");
-                        c = shipped = parse(new ObjectMapper().readTree(in));
+                        c = shipped = new CosmeticCatalog(in.readAllBytes());
                     } catch (IOException e) {
                         throw new UncheckedIOException(RESOURCE + " is unreadable", e);
                     }
@@ -111,95 +149,7 @@ public final class CosmeticCatalog {
 
     /** Parses a catalog document; throws {@link IllegalArgumentException} on anything malformed. */
     public static CosmeticCatalog parse(JsonNode root) {
-        if (root == null || !FORMAT.equals(root.path("format").asText())) {
-            throw new IllegalArgumentException("not a " + FORMAT + " document");
-        }
-        int version = root.path("version").asInt(0);
-        if (version != 1 && version != 2) {
-            throw new IllegalArgumentException("unsupported " + FORMAT + " version " + root.path("version"));
-        }
-        java.util.Set<String> names = new java.util.HashSet<>();
-        List<Tint> tints = new ArrayList<>();
-        for (JsonNode t : root.path("tints")) {
-            String name = required(t, "name");
-            tints.add(new Tint(unique(names, name), parseColor(required(t, "default"))));
-        }
-        List<String> groups = new ArrayList<>();
-        for (JsonNode g : root.path("groups")) {
-            groups.add(unique(names, g.isTextual() ? g.asText() : required(g, "name")));
-        }
-        List<Slot> slots = new ArrayList<>();
-        for (JsonNode s : root.path("slots")) {
-            String name = unique(names, required(s, "name"));
-            String kindText = s.path("kind").asText("socket").strip().toUpperCase(Locale.ROOT);
-            SlotKind kind;
-            try {
-                kind = SlotKind.valueOf(kindText);
-            } catch (IllegalArgumentException e) {
-                throw new IllegalArgumentException("slot " + name + " has unknown kind " + kindText);
-            }
-            String socket = kind == SlotKind.SOCKET ? required(s, "socket") : null;
-            String def = s.hasNonNull("default") ? s.get("default").asText().strip() : null;
-            if (def != null && (def.isEmpty() || def.equalsIgnoreCase(NONE))) def = null;
-            boolean req = s.path("required").asBoolean(false);
-            if (req && def == null) throw new IllegalArgumentException("required slot " + name + " has no default");
-            slots.add(new Slot(name, socket, s.path("none").asText("None"), kind,
-                    def == null ? null : def.toUpperCase(Locale.ROOT), req));
-        }
-        Map<String, Item> items = new LinkedHashMap<>();
-        for (JsonNode i : root.path("items")) {
-            String id = required(i, "id");
-            if (id.equalsIgnoreCase(NONE)) throw new IllegalArgumentException("item id " + NONE + " is reserved");
-            String slot = required(i, "slot");
-            Slot owner = slots.stream().filter(s -> s.name().equals(slot)).findFirst().orElseThrow(
-                    () -> new IllegalArgumentException("item " + id + " names unknown slot " + slot));
-            if (owner.garment() && i.hasNonNull("socket")) {
-                throw new IllegalArgumentException("garment item " + id + " cannot name a socket");
-            }
-            List<String> covers = new ArrayList<>();
-            for (JsonNode c : i.path("covers")) {
-                if (!c.isTextual() || c.asText().isBlank()) {
-                    throw new IllegalArgumentException("item " + id + " has a blank covers entry");
-                }
-                covers.add(c.asText().strip());
-            }
-            Item item = new Item(id, slot, i.path("name").asText(id), required(i, "asset"),
-                    i.hasNonNull("variant") ? i.get("variant").asText() : null,
-                    i.hasNonNull("socket") ? i.get("socket").asText() : null, covers);
-            if (items.put(id.toUpperCase(Locale.ROOT), item) != null) {
-                throw new IllegalArgumentException("duplicate item " + id);
-            }
-        }
-        for (Slot s : slots) {
-            if (s.defaultItem() == null) continue;
-            Item d = items.get(s.defaultItem());
-            if (d == null || !d.slot().equals(s.name())) {
-                throw new IllegalArgumentException("slot " + s.name() + " defaults to " + s.defaultItem()
-                        + ", which is not one of its items");
-            }
-        }
-        return new CosmeticCatalog(tints, groups, slots, items);
-    }
-
-    private static String required(JsonNode n, String field) {
-        JsonNode v = n.get(field);
-        if (v == null || !v.isTextual() || v.asText().isBlank()) {
-            throw new IllegalArgumentException("missing " + field + " in " + n);
-        }
-        return v.asText().strip();
-    }
-
-    private static String unique(java.util.Set<String> names, String name) {
-        if (!names.add(name)) throw new IllegalArgumentException("duplicate slot name " + name);
-        return name;
-    }
-
-    /** {@code #rrggbb} to {@code 0xRRGGBB}. */
-    public static int parseColor(String text) {
-        if (text == null || !COLOR.matcher(text).matches()) {
-            throw new IllegalArgumentException("a colour must be #rrggbb, got " + text);
-        }
-        return Integer.parseInt(text.substring(1), 16);
+        return new CosmeticCatalog((root == null ? "" : root.toString()).getBytes(StandardCharsets.UTF_8));
     }
 
     public List<Tint> tints() {
@@ -216,17 +166,20 @@ public final class CosmeticCatalog {
 
     /** Every item, in file order. */
     public List<Item> items() {
-        return List.copyOf(items.values());
+        return items;
     }
 
     /** The items {@code slot} takes, in file order. */
     public List<Item> itemsFor(String slot) {
-        return items.values().stream().filter(i -> i.slot().equals(slot)).toList();
+        return items.stream().filter(i -> i.slot().equals(slot)).toList();
     }
 
     /** The item {@code id} (case-insensitive), or null ({@link #NONE} too). */
     public Item item(String id) {
-        return id == null ? null : items.get(id.toUpperCase(Locale.ROOT));
+        for (Item i : items) {
+            if (i.id().equalsIgnoreCase(id)) return i;
+        }
+        return null;
     }
 
     public Slot slot(String name) {

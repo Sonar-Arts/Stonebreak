@@ -1,9 +1,14 @@
 package com.stonebreak.blocks.cactus;
 
-import static com.stonebreak.player.PlayerConstants.HEALTH_PER_HEART;
-
-import com.stonebreak.blocks.BlockType;
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.PlayerAbi;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.assets.GameContent;
+import com.stonebreak.blocks.WorldCells;
 import com.stonebreak.world.World;
+
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 
 /**
  * Cactus contact rules shared by the player's contact handler
@@ -19,42 +24,24 @@ import com.stonebreak.world.World;
 public final class CactusContactRules {
 
     /** One contact pulse every 0.5 s while a body stays in contact. */
-    public static final float PULSE_INTERVAL = 0.5f;
+    public static final float PULSE_INTERVAL = PlayerAbi.SBG_CACTUS_SECONDS;
     /** Eighth heart = 0.25 hearts; hearts are 2.0 HP each ({@code PlayerConstants.HEALTH_PER_HEART}). */
-    public static final float DAMAGE_PER_PULSE = HEALTH_PER_HEART * 0.25f;
-    /**
-     * World-space expansion of a body's AABB for the contact probe: a body flush
-     * against the solid spiky cell shares a face boundary with it, and only an
-     * expanded probe counts that as touching. Sized well under a block so mere
-     * diagonal adjacency never reads as contact.
-     */
-    public static final float TOUCH_MARGIN = 0.1f;
+    public static final float DAMAGE_PER_PULSE = PlayerAbi.SBG_CACTUS_DAMAGE;
 
     private CactusContactRules() {}
 
     /**
-     * True when any cactus cell overlaps the world-space AABB, expanded by
-     * {@code TOUCH_MARGIN} so a body flush against the spiky cell counts as touching.
-     * Bounded by construction: the cell range is the body's footprint plus one.
+     * True when any cactus cell overlaps the world-space box or is right beside it: a cactus is solid, so a body that walked against one ends where
+     * it begins.
      */
     public static boolean touchesCactus(World world,
                                         double minX, double minY, double minZ,
                                         double maxX, double maxY, double maxZ) {
-        long ix0 = (long) Math.floor(minX - TOUCH_MARGIN);
-        long ix1 = (long) Math.ceil(maxX + TOUCH_MARGIN);
-        long iy0 = (long) Math.floor(minY - TOUCH_MARGIN);
-        long iy1 = (long) Math.ceil(maxY + TOUCH_MARGIN);
-        long iz0 = (long) Math.floor(minZ - TOUCH_MARGIN);
-        long iz1 = (long) Math.ceil(maxZ + TOUCH_MARGIN);
-        for (long x = ix0; x < ix1; x++) {
-            for (long y = iy0; y < iy1; y++) {
-                for (long z = iz0; z < iz1; z++) {
-                    if (world.getBlockAt(x, y, z) == BlockType.CACTUS) {
-                        return true;
-                    }
-                }
-            }
+        try (Scratch s = Scratch.open()) {
+            MemorySegment box = s.bytes(48);
+            double[] sides = {minX, minY, minZ, maxX, maxY, maxZ};
+            MemorySegment.copy(sides, 0, box, ValueLayout.JAVA_DOUBLE, 0, 6);
+            return WorldCells.of(world).lend(cells -> GameLibrary.check(PlayerAbi.sbg_touches_cactus(GameContent.handle(), cells, box))) != 0;
         }
-        return false;
     }
 }

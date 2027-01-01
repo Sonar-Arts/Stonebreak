@@ -5,7 +5,6 @@ import com.stonebreak.player.combat.RageTier;
 import com.stonebreak.player.state.PhysicsState;
 import com.stonebreak.world.World;
 import org.joml.Vector3d;
-import org.joml.Vector3f;
 
 import static com.stonebreak.player.PlayerConstants.RAGE_T2_ATTACK_SPEED_BONUS;
 
@@ -88,7 +87,8 @@ final class PlayerUpdatePipeline {
         }
 
         Vector3d p = state.getPosition();
-        placeCamera(p, seated ? com.stonebreak.vehicles.PlayerRiding.EYE_DROP : 0f);
+        // Eye height in first person; behind the player and clear of the terrain in third person.
+        c.raycastEngine.placeCamera(seated ? com.stonebreak.vehicles.PlayerRiding.EYE_DROP : 0f, player.isThirdPerson());
 
         c.berserkerAbilities.update(dt, player);
         c.rangerAbilities.update(dt, player);
@@ -151,28 +151,14 @@ final class PlayerUpdatePipeline {
         Game.getSoundSystem().setEnvironmentGain(underwater ? PlayerConstants.UNDERWATER_AUDIO_DUCK_GAIN : 1.0f);
         Game.getSoundSystem().setEnvironmentLowPass(underwater ? PlayerConstants.UNDERWATER_AUDIO_LOWPASS_HZ : 0f);
         waterEffects.update(dt, state, c.swimming.isInWater());
-        c.swimming.applyAntiFloatingPreIntegration(c.flight.isFlying(),
-                c.jumpHandler.getLastNormalJumpTime(), c.jumpHandler.getNormalJumpGracePeriod());
-        c.swimming.applyWaterFlow(c.flight.isFlying());
-
-        c.movement.applyGravity();
-        Vector3d posBeforeIntegrate = state.getPosition(); // live: reads the moved position after
-        double prevX = posBeforeIntegrate.x;
-        double prevZ = posBeforeIntegrate.z;
         boolean wasOnGround = state.isOnGround();
         boolean wasSprinting = c.stamina.isSprinting();
-        c.movement.integrateAndCollide();
-        recordDistance(dt, (float) (posBeforeIntegrate.x - prevX), (float) (posBeforeIntegrate.z - prevZ),
-                wasOnGround, wasSprinting);
-        if (c.spectator.isActive()) {
-            state.setOnGround(false);
-        }
-        c.movement.applyDamping();
+        c.movement.moveBody();
+        recordDistance(dt, state.travelled(), wasOnGround, wasSprinting);
     }
 
     /** Accumulates horizontal travel (walked / sprinted / airborne) and airtime into the statistics. */
-    private void recordDistance(float dt, float dx, float dz, boolean wasOnGround, boolean wasSprinting) {
-        float horizDist = (float) Math.sqrt(dx * dx + dz * dz);
+    private void recordDistance(float dt, float horizDist, boolean wasOnGround, boolean wasSprinting) {
         if (horizDist > 0f) {
             stats.addTotalDistance(horizDist);
             if (wasOnGround && wasSprinting) {
@@ -199,27 +185,6 @@ final class PlayerUpdatePipeline {
                 c.health.isDead(), motion);
         camera.setViewShake(c.damageFeedback.shakeYaw(), c.damageFeedback.shakePitch(),
                 c.damageFeedback.shakeRoll());
-    }
-
-    /** Eye-height camera in first person; terrain-clamped orbit camera in third person. */
-    private void placeCamera(Vector3d feet, float eyeDrop) {
-        Vector3d p = new Vector3d(feet.x, feet.y - eyeDrop, feet.z);
-        if (player.getPerspective() == Player.Perspective.THIRD_PERSON) {
-            // Pull camera back behind and slightly above the player, but stop short of
-            // any solid terrain in the way so it never clips through walls/cliffs.
-            Vector3d pivot = new Vector3d(p.x, p.y + com.stonebreak.player.PlayerCharacter.get().eyeHeight(), p.z);
-            Vector3f offset = new Vector3f(camera.getFront()).mul(-4.0f).add(0f, 0.5f, 0f);
-            float desired = offset.length();
-            Vector3f dir = offset.normalize(new Vector3f());
-            float hit = c.raycastEngine.distanceToFirstSolid(pivot, dir, desired);
-            float dist = (hit == Float.MAX_VALUE) ? desired : Math.max(0.5f, hit - 0.3f);
-            camera.setPosition(
-                    pivot.x + dir.x * dist,
-                    pivot.y + dir.y * dist,
-                    pivot.z + dir.z * dist);
-        } else {
-            camera.setPosition(p.x, p.y + com.stonebreak.player.PlayerCharacter.get().eyeHeight(), p.z);
-        }
     }
 
     /**

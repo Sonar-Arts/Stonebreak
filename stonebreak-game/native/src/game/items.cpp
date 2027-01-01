@@ -5,6 +5,7 @@
 #include "game/java.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <span>
 
@@ -183,7 +184,18 @@ float seconds(const Content& content, int32_t item, int32_t block) {
 
 namespace combat {
 
-sbg_hit attack(const sbg_dice& d, float bonus_crit, const sbg_random& random) {
+namespace {
+std::atomic<const sbg_random*> fixed{nullptr};
+const sbg_random& dice_of(const sbg_random& own) {
+    const sbg_random* f = fixed.load(std::memory_order_acquire);
+    return f == nullptr ? own : *f;
+}
+}  // namespace
+
+void fix(const sbg_random* random) { fixed.store(random, std::memory_order_release); }
+
+sbg_hit attack(const sbg_dice& d, float bonus_crit, const sbg_random& own) {
+    const sbg_random& random = dice_of(own);
     const bool crit = random.next_float(random.user) < SBG_CRIT_CHANCE + bonus_crit;
     return {dice::roll(d, crit, random), crit ? 1 : 0};
 }
@@ -191,10 +203,13 @@ sbg_hit attack(const sbg_dice& d, float bonus_crit, const sbg_random& random) {
 sbg_hit spell(float average, int32_t bonus, const sbg_random& random) { return attack(dice::plus(dice::closest(average), static_cast<float>(bonus)), 0, random); }
 
 sbg_hit tick(float average, int32_t bonus, const sbg_random& random) {
-    return {dice::roll(dice::plus(dice::closest(average), static_cast<float>(bonus)), false, random), 0};
+    return {dice::roll(dice::plus(dice::closest(average), static_cast<float>(bonus)), false, dice_of(random)), 0};
 }
 
-bool save(int32_t dc, int32_t modifier, const sbg_random& random) { return random.next_int(random.user, 20) + 1 + modifier >= dc; }
+bool save(int32_t dc, int32_t modifier, const sbg_random& own) {
+    const sbg_random& random = dice_of(own);
+    return random.next_int(random.user, 20) + 1 + modifier >= dc;
+}
 
 float halved(float amount) { return std::max(1.0f, std::floor(amount / 2.0f)); }
 
