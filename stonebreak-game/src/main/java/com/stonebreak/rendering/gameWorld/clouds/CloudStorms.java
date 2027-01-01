@@ -46,7 +46,7 @@ final class CloudStorms {
     private ClientWeather source;
     private double lastSeconds;
     private int count;
-    private boolean tall, supercell;
+    private boolean tall;
 
     /** Takes the storms with some part within {@code reach} blocks of the camera; {@code originX/Z} = the render origin. */
     void prepare(ClientWeather weather, double cameraX, double cameraZ, float reach, double originX, double originZ) {
@@ -72,7 +72,7 @@ final class CloudStorms {
 
         float step = jump ? 1f : (float) (passed / FADE_SECONDS);
         count = 0;
-        tall = supercell = false;
+        tall = false;
         bodies.clear();
         for (int pass = 0; pass < 2; pass++) {
             for (Iterator<Shown> it = shown.values().iterator(); it.hasNext(); ) {
@@ -96,7 +96,6 @@ final class CloudStorms {
                 bodies.put(at + STRENGTH, s.body[STRENGTH] * s.share);
                 bodies.put(at + ANVIL_STRENGTH, s.body[ANVIL_STRENGTH] * s.share);
                 tall |= s.body[TOP] > TALL;
-                supercell |= isSupercell;
             }
         }
     }
@@ -109,9 +108,9 @@ final class CloudStorms {
         return tall ? NativeWeather.LAYOUT.slabTop() : NativeWeather.LAYOUT.calmTop();
     }
 
-    /** Whether any part of a supercell is near enough to be drawn. */
-    boolean supercell() {
-        return supercell;
+    /** Whether any part of a storm is near enough to be drawn. */
+    boolean any() {
+        return count > 0;
     }
 
     /** Sets them on a BOUND shader. */

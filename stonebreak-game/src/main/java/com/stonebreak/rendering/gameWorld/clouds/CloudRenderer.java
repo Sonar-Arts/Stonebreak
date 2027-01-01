@@ -33,7 +33,7 @@ import static org.lwjgl.opengl.GL11.*;
  *       resolves the columns ({@link CloudSiteCache}) and runs the engine's
  *       volumetrics pass ({@link CendaRender.Volume}, Open Mason #112) over
  *       them: it bakes a few layers of the light volume the clouds are lit
- *       from, marches the clouds at half resolution, blends that into the
+ *       from, marches the clouds at reduced resolution, blends that into the
  *       reprojected history of earlier frames (the march's dither changes every
  *       frame, so its grain averages away), then composites the result over
  *       the scene.</li>
@@ -91,7 +91,7 @@ public final class CloudRenderer {
     private final ShaderProgram volumeMarch, volumeLight;
     /** What the pass is set to; null until the first frame. */
     private CloudQuality quality;
-    private boolean supercell;
+    private boolean storm;
     private final VolumeFrame volumeFrame = new VolumeFrame();
     private long volumeBytes;
     private boolean volumeBakedLastFrame;
@@ -182,10 +182,10 @@ public final class CloudRenderer {
         }
         maps.update(weather, cameraWorldPos.x(), cameraWorldPos.z(), quality);
         uniforms.prepareStorms(weather, cameraWorldPos.x(), cameraWorldPos.z(), reach, RenderOrigin.blockX(), RenderOrigin.blockZ());
-        if (prepared && (quality != this.quality || supercell != uniforms.supercell())) {
+        if (prepared && (quality != this.quality || storm != uniforms.storm())) {
             this.quality = quality;
-            supercell = uniforms.supercell();
-            volume.settings(quality.applyTo(CendaRender.volumeDefaults(), supercell));
+            storm = uniforms.storm();
+            volume.settings(quality.applyTo(CendaRender.volumeDefaults(), storm));
         }
         uniforms.prepare(maps, weather.seconds(), RenderOrigin.blockX(), RenderOrigin.blockZ(), sunDirection, true);
         if (!prepared) uniforms.disable();

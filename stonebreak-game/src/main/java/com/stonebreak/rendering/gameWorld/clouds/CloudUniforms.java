@@ -139,9 +139,9 @@ public final class CloudUniforms {
         return storms.slabTop();
     }
 
-    /** Whether a supercell is about ({@link CloudStorms#supercell}). */
-    boolean supercell() {
-        return storms.supercell();
+    /** Whether a storm is about ({@link CloudStorms#any}). */
+    boolean storm() {
+        return storms.any();
     }
 
     /** Applies the storms' bodies to a BOUND shader that {@link #applyShapeTo} set up: the clouds' own. */

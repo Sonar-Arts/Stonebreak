@@ -44,19 +44,19 @@ public enum CloudQuality {
     /**
      * Sets what this preset changes of the engine's {@code defaults}.
      *
-     * @param supercell one is about: it fills the sky with thick cloud, which costs far more than any other weather, so
-     *                  no preset draws the clouds finer than half the screen's resolution then
+     * @param storm one is about: its thick cloud costs several times what any other weather does, so every preset then
+     *              draws the clouds at a third of the screen's resolution instead of half, and in longer steps
      */
-    VolumeSettings applyTo(VolumeSettings defaults, boolean supercell) {
+    VolumeSettings applyTo(VolumeSettings defaults, boolean storm) {
         VolumeSettings s = defaults;
         // Blocks over which a cloud's shadow on other cloud fades: a tower shades its own foot.
         s.lightReach = 240f;
         s.skyReach = 24f;
         // How much of the light one step inside a cloud may take: a cloud's face is only a few steps deep.
         s.maxStepDepth = 0.55f;
-        // A cloud's surface is mist (MIST in cloud_shape.glsl): it needs no finer steps than these.
-        s.minStep = 3f;
-        s.stepGrowth = 0.013f;
+        // Inside a cloud; the march halves them at its surface, which is mist (MIST in cloud_shape.glsl) and needs no finer.
+        s.minStep = 4.5f;
+        s.stepGrowth = 0.02f;
         // One cloud pixel of each 2x2 is marched a frame, the rest carried over from the last ones.
         s.interleave = 2;
         s.lightLayers[0] = s.lightLayers[1] = this == LOW ? 32 : 48;
@@ -64,18 +64,24 @@ public enum CloudQuality {
         s.localLightStep = 0f;
         switch (this) {
             case LOW -> {
-                s.minStep = 3.5f;
+                s.minStep = 5.2f;
                 s.maxStep = 56f;
-                s.stepGrowth = 0.016f;
+                s.stepGrowth = 0.024f;
                 s.maxStepDepth = 0.6f;
                 s.localSkyStep = 0f;
             }
             case HIGH -> {
-                if (!supercell) s.divisor = 1; // clouds as sharp as the screen, not half
                 s.localQuality = 1;
                 s.bakeBudget *= 2;
             }
             default -> { }
+        }
+        if (storm) {
+            s.divisor = 3;
+            s.minStep = 8f;
+            s.stepGrowth = 0.03f;
+            // Longer steps are grainier: more frames averaged. Much more, and edges flown past turn blocky.
+            s.historyWeight = 0.95f;
         }
         return s;
     }
