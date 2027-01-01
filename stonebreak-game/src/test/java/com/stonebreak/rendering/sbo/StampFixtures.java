@@ -4,7 +4,6 @@ import com.openmason.engine.voxel.stamp.BlockStamps;
 import com.openmason.engine.voxel.stamp.BlockStamps.FaceLayers;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.anim.AnimatedBlockRegistry;
-import com.stonebreak.blocks.registry.BlockRegistry;
 import com.stonebreak.format.sbo.SBOParseResult;
 
 import java.nio.file.Path;
@@ -24,11 +23,8 @@ public final class StampFixtures {
 
     /** Loads the block registry from the shipped SBOs; the blocks that are part of the chunk mesh, as the renderer picks them. */
     public static Map<BlockType, SBOParseResult> shipped() {
-        SBOBlockRegistry registry = new SBOBlockRegistry();
-        registry.scanAndLoad();
-        BlockRegistry.getInstance().loadFrom(registry);
         SBOBlockBridge bridge = new SBOBlockBridge();
-        bridge.initialize(registry);
+        bridge.initialize();
         Map<BlockType, SBOParseResult> stamped = new LinkedHashMap<>();
         for (BlockType type : BlockType.values()) {
             if (bridge.isSBOBlock(type) && !AnimatedBlockRegistry.isAnimatedType(type)) {

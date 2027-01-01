@@ -1,6 +1,13 @@
 package com.stonebreak.items;
 
+import com.openmason.engine.cenda.NativeApi;
+import com.stonebreak.abi.ItemsAbi;
+import com.stonebreak.abi.ItemsAbi.sbg_item_model;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.assets.GameContent;
 import org.joml.Matrix4f;
+
+import java.lang.foreign.MemorySegment;
 
 /**
  * Items drawn as a 3D entity model (an SBE) instead of their sprite: the inventory icon and the
@@ -28,15 +35,18 @@ public final class ItemModels {
         }
     }
 
-    /** The dinghy: about 3.8 blocks oar tip to oar tip, so the icon frames ±2. */
-    private static final ItemModel DINGHY = new ItemModel("stonebreak:dinghy", 0.35f, 2.0f, 0.13f, 90f);
-
     private ItemModels() {
         throw new UnsupportedOperationException("Utility class");
     }
 
     /** The model {@code item} is drawn as, or null when it draws its sprite. */
     public static ItemModel of(Item item) {
-        return item == ItemType.DINGHY ? DINGHY : null;
+        if (item == null) return null;
+        try (Scratch s = Scratch.open()) {
+            MemorySegment model = s.bytes(sbg_item_model.BYTES);
+            if (ItemsAbi.sbg_item_model_of(GameContent.handle(), item.getId(), model) == 0) return null;
+            return new ItemModel(NativeApi.text(sbg_item_model.get_model(model)), sbg_item_model.get_icon_center_y(model),
+                    sbg_item_model.get_icon_radius(model), sbg_item_model.get_hand_scale(model), sbg_item_model.get_hand_yaw(model));
+        }
     }
 }

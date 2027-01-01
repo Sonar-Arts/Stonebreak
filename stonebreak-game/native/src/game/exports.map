@@ -1,0 +1,5 @@
+/* Only what the headers declare leaves the library. */
+{
+  global: sbg_*;
+  local: *;
+};

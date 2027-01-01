@@ -62,19 +62,29 @@ def tree_classpath():
     return [str(ROOT / "stonebreak-game/target/classes")] + cp.read_text().strip().split(":")
 
 
-def worldgen_lib():
-    libs = [ROOT / "stonebreak-game/native/build/release" / n for n in ("libstonebreak_worldgen.so", "libstonebreak_worldgen.dylib")]
-    return next((p for p in libs if p.exists()), None)
+# The game's own libraries: {property that names the file: where a build has it}.
+NATIVE_LIBS = {"worldgen.path": ("", "stonebreak_worldgen"), "game.path": ("src/game", "stonebreak")}
+
+
+def native_libs(folder=None):
+    """{property: file} in the tree, or in a snapshot's folder."""
+    out = {}
+    for prop, (sub, name) in NATIVE_LIBS.items():
+        d = folder or ROOT / "stonebreak-game/native/build/release" / sub
+        lib = next((d / n for n in (f"lib{name}.so", f"lib{name}.dylib") if (d / n).exists()), None)
+        if lib:
+            out[prop] = lib
+    return out
 
 
 def build(name):
-    """(module path entries, worldgen library) of a build by name."""
+    """(module path entries, {property: native library}) of a build by name."""
     if name == "now":
-        return tree_classpath(), worldgen_lib()
+        return tree_classpath(), native_libs()
     d = CACHE / "builds" / name
     if not d.is_dir():
         die(f"no build '{name}'; have: {', '.join(p.name for p in (CACHE / 'builds').glob('*')) or 'none'}")
-    return (d / "path").read_text().split(":"), next(iter(d.glob("libstonebreak_worldgen.*")), None)
+    return (d / "path").read_text().split(":"), native_libs(d)
 
 
 def snapshot(name):
@@ -97,8 +107,8 @@ def snapshot(name):
         else:
             entries.append(src)
     (d / "path").write_text(":".join(entries))
-    if worldgen_lib():
-        shutil.copy2(worldgen_lib(), d)
+    for lib in native_libs().values():
+        shutil.copy2(lib, d)
     print(f"[perf] build '{name}' kept: compare with  perf.sh ab <scene> -a build:{name} -b build:now")
 
 
@@ -192,7 +202,7 @@ def measure(scene_name, changes, tag, opt):
             if key not in settings:
                 die(f"no setting '{key}' in Testing/perf/settings.json (flags start with -D)")
             settings[key] = json.loads(value) if re.fullmatch(r"true|false|-?[\d.]+", value) else value
-    path, worldgen = build(name)
+    path, natives = build(name)
     home = CACHE / "home"  # the game's folder and data home: never the player's settings or worlds
     shutil.rmtree(home, ignore_errors=True)
     home.mkdir(parents=True)
@@ -207,8 +217,7 @@ def measure(scene_name, changes, tag, opt):
     for key in ("stage", "move"):
         if key in scene:
             props["perf." + key] = scene[key]
-    if worldgen:
-        props["worldgen.path"] = worldgen
+    props.update(natives)
     cmd = [str(jdk() / "bin/java"), "-XX:+UseZGC", "-Xms2g", "-Xmx8g", "-XX:SoftMaxHeapSize=3g",
            "-XX:+UnlockDiagnosticVMOptions", "-XX:-ReduceAllocationMerges",
            "--enable-native-access=ALL-UNNAMED,openmason.engine.core,openmason.engine.ui,openmason.engine.voxel,openmason.engine.platform",

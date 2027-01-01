@@ -1,14 +1,21 @@
 package com.stonebreak.blocks.stalagmite;
 
+import com.stonebreak.abi.BlocksAbi;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.abi.BlocksAbi.sbg_stalagmite_world;
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.assets.GameContent;
+import com.stonebreak.blocks.WorldCells;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.world.World;
 import com.stonebreak.world.operations.WorldConfiguration;
 import org.joml.Vector3i;
 
-import java.util.ArrayDeque;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 import java.util.ArrayList;
-import java.util.Deque;
 import java.util.List;
+import java.util.function.BiFunction;
 
 /**
  * Rules for {@link BlockType#LIMESTONE_STALAGMITE}: a 1, 2 or 3 block formation that stands on
@@ -60,68 +67,22 @@ public final class Stalagmite {
         };
     }
 
-    public static String partState(int direction) {
-        return direction > 0 ? UPPER : LOWER;
-    }
-
-    public static boolean isPartState(String state) {
-        return UPPER.equals(state) || LOWER.equals(state);
-    }
-
-    private static boolean isStalagmite(Cells cells, int x, int y, int z) {
-        return y >= LO && y < H && cells.block(x, y, z) == BlockType.LIMESTONE_STALAGMITE;
-    }
-
-    /** A part cell extending in {@code direction} from its anchor. */
-    private static boolean isPart(Cells cells, int x, int y, int z, int direction) {
-        return isStalagmite(cells, x, y, z) && partState(direction).equals(cells.state(x, y, z));
-    }
-
-    private static boolean isAnchor(Cells cells, int x, int y, int z) {
-        return isStalagmite(cells, x, y, z) && !isPartState(cells.state(x, y, z));
-    }
-
     /**
      * The anchor Y of the stalagmite occupying {@code (x, y, z)}, or {@code Integer.MIN_VALUE}
      * when the cell is not part of one (including an orphaned part cell).
      */
     public static int anchorY(Cells cells, int x, int y, int z) {
-        if (!isStalagmite(cells, x, y, z)) {
-            return Integer.MIN_VALUE;
-        }
-        String state = cells.state(x, y, z);
-        if (!isPartState(state)) {
-            return y;
-        }
-        int direction = UPPER.equals(state) ? 1 : -1;
-        int ay = y;
-        while (isPart(cells, x, ay, z, direction)) {
-            ay -= direction;
-        }
-        if (!isAnchor(cells, x, ay, z)) {
-            return Integer.MIN_VALUE;
-        }
-        StalagmiteState anchor = StalagmiteState.parse(cells.state(x, ay, z));
-        return anchor.direction() == direction && Math.abs(y - ay) < anchor.size() ? ay : Integer.MIN_VALUE;
+        return ask(cells, (s, world) -> BlocksAbi.sbg_stalagmite_anchor(GameContent.handle(), world, x, y, z));
     }
 
     /** Writes a stalagmite with its anchor at {@code (x, y, z)}. Its cells must be clear. */
     public static void place(Cells cells, int x, int y, int z, StalagmiteState state) {
-        cells.set(x, y, z, BlockType.LIMESTONE_STALAGMITE, state.toStateString());
-        for (int i = 1; i < state.size(); i++) {
-            cells.set(x, y + i * state.direction(), z, BlockType.LIMESTONE_STALAGMITE, partState(state.direction()));
-        }
+        ask(cells, (s, world) -> GameLibrary.check(BlocksAbi.sbg_stalagmite_place(GameContent.handle(), world, x, y, z, state.in(s))));
     }
 
     /** Whether {@link #grow} would succeed: below full size, with air where the next cell goes. */
     public static boolean canGrow(Cells cells, int x, int y, int z) {
-        int ay = anchorY(cells, x, y, z);
-        if (ay == Integer.MIN_VALUE) {
-            return false;
-        }
-        StalagmiteState state = StalagmiteState.parse(cells.state(x, ay, z));
-        int next = ay + state.size() * state.direction();
-        return state.size() < MAX_SIZE && next >= LO && next < H && cells.block(x, next, z) == BlockType.AIR;
+        return ask(cells, (s, world) -> GameLibrary.check(BlocksAbi.sbg_stalagmite_can_grow(GameContent.handle(), world, x, y, z))) != 0;
     }
 
     /**
@@ -132,15 +93,10 @@ public final class Stalagmite {
      *         when it cannot grow
      */
     public static List<Vector3i> grow(Cells cells, int x, int y, int z) {
-        if (!canGrow(cells, x, y, z)) {
-            return List.of();
-        }
-        int ay = anchorY(cells, x, y, z);
-        StalagmiteState state = StalagmiteState.parse(cells.state(x, ay, z));
-        int next = ay + state.size() * state.direction();
-        cells.set(x, next, z, BlockType.LIMESTONE_STALAGMITE, partState(state.direction()));
-        cells.set(x, ay, z, BlockType.LIMESTONE_STALAGMITE, state.withSize(state.size() + 1).toStateString());
-        return List.of(new Vector3i(x, next, z), new Vector3i(x, ay, z));
+        return ask(cells, (s, world) -> {
+            MemorySegment out = s.bytes(8);
+            return GameLibrary.check(BlocksAbi.sbg_stalagmite_grow(GameContent.handle(), world, x, y, z, out)) == 0 ? List.of() : column(x, z, out, 2);
+        });
     }
 
     /**
@@ -153,51 +109,48 @@ public final class Stalagmite {
      *         (each of those drops one item; the broken cell's own drop is the caller's)
      */
     public static BreakResult breakAt(Cells cells, int x, int y, int z, boolean brokeStalagmite) {
-        List<Vector3i> removed = new ArrayList<>();
-        List<Vector3i> fallen = new ArrayList<>();
-        Deque<Integer> cleared = new ArrayDeque<>();
-        cleared.add(y);
-
-        if (brokeStalagmite) {
-            // The broken cell may have been a part: clear the anchor (and parts) that owned it.
-            for (int direction : new int[]{1, -1}) {
-                int ay = y - direction;
-                while (isPart(cells, x, ay, z, direction)) {
-                    ay -= direction;
-                }
-                if (isAnchor(cells, x, ay, z)) {
-                    StalagmiteState owner = StalagmiteState.parse(cells.state(x, ay, z));
-                    if (owner.direction() == direction && Math.abs(y - ay) < owner.size()) {
-                        for (int cy = ay; cy != y; cy += direction) {
-                            clear(cells, x, cy, z, removed, cleared);
-                        }
-                    }
-                }
-            }
-        }
-
-        while (!cleared.isEmpty()) {
-            int cy = cleared.poll();
-            for (int direction : new int[]{1, -1}) {
-                int ny = cy + direction;
-                if (isPart(cells, x, ny, z, direction)) {
-                    // Its chain ran through the cleared cell.
-                    clear(cells, x, ny, z, removed, cleared);
-                } else if (isAnchor(cells, x, ny, z)
-                        && StalagmiteState.parse(cells.state(x, ny, z)).direction() == direction) {
-                    // Stood on (or hung from) the cleared cell: falls whole.
-                    fallen.add(new Vector3i(x, ny, z));
-                    clear(cells, x, ny, z, removed, cleared);
-                }
-            }
-        }
-        return new BreakResult(removed, fallen);
+        int most = H - LO; // a column of the world
+        return ask(cells, (s, world) -> {
+            MemorySegment removed = s.bytes(4L * most), fallen = s.bytes(4L * most), fell = s.bytes(4);
+            int count = GameLibrary.check(BlocksAbi.sbg_stalagmite_break(GameContent.handle(), world, x, y, z, brokeStalagmite ? 1 : 0,
+                    removed, fallen, most, fell));
+            return new BreakResult(column(x, z, removed, count), column(x, z, fallen, fell.get(ValueLayout.JAVA_INT, 0)));
+        });
     }
 
-    private static void clear(Cells cells, int x, int y, int z, List<Vector3i> removed, Deque<Integer> cleared) {
-        cells.set(x, y, z, BlockType.AIR, null);
-        removed.add(new Vector3i(x, y, z));
-        cleared.add(y);
+    /** The cells of a column at the ys in {@code from}. */
+    private static List<Vector3i> column(int x, int z, MemorySegment from, int count) {
+        List<Vector3i> out = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) out.add(new Vector3i(x, from.getAtIndex(ValueLayout.JAVA_INT, i), z));
+        return out;
+    }
+
+    /** Asks with a {@code sbg_stalagmite_world} over {@code cells}. */
+    private static <T> T ask(Cells cells, BiFunction<Scratch, MemorySegment, T> question) {
+        return new WorldCells() {
+            @Override
+            public BlockType block(long x, long y, long z) {
+                return cells.block((int) x, (int) y, (int) z);
+            }
+
+            @Override
+            public String state(long x, long y, long z) {
+                return cells.state((int) x, (int) y, (int) z);
+            }
+
+            @Override
+            public void set(long x, long y, long z, BlockType block, String payload) {
+                cells.set((int) x, (int) y, (int) z, block, payload);
+            }
+        }.lend(lent -> {
+            try (Scratch s = Scratch.open()) {
+                MemorySegment world = s.bytes(sbg_stalagmite_world.BYTES);
+                sbg_stalagmite_world.set_cells(world, lent);
+                sbg_stalagmite_world.set_min_y(world, LO);
+                sbg_stalagmite_world.set_max_y(world, H);
+                return question.apply(s, world);
+            }
+        });
     }
 
     /** Cells cleared by {@link #breakAt}, and the anchors of whole stalagmites that fell. */

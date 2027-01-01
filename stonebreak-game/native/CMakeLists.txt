@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 
-# Stonebreak's own native library (#386, cube generator #446): the WHOLE world generator behind the
+# Stonebreak's own native libraries. libstonebreak is the game itself, moving to C++ part by part (src/game, #477). libstonebreak_worldgen
+# (#386, cube generator #446): the WHOLE world generator behind the
 # engine's cv_generator (cenda/voxel_world.h). The engine keeps noise, the voxel runtime, the mesher
 # and the UI hosts; this library builds Stonebreak's generator on top of the engine's noise contract
 # (the shared FastNoise2 pin + cenda/noise_nodes.hpp, from Open Mason's Cenda SDK).
@@ -10,7 +11,7 @@ cmake_minimum_required(VERSION 3.25)
 # The game finds the result via WorldgenNatives (build/<preset>/, or -Dstonebreak.worldgen.path).
 project(stonebreak_native
         VERSION 0.1.0
-        DESCRIPTION "Stonebreak native worldgen kernels"
+        DESCRIPTION "Stonebreak native libraries"
         LANGUAGES C CXX)
 
 # Visual Studio builds one project at a time per core (--parallel) but compiles a project's files one by
@@ -138,9 +139,12 @@ else()
     target_compile_options(stonebreak_worldgen_obj PRIVATE -ffp-contract=off)
 endif()
 
+add_subdirectory(src/game)
+
 include(CTest)
 if(BUILD_TESTING)
     add_subdirectory(tests)
+    add_subdirectory(tests/game)
 endif()
 
 # DaedalusTGM terrain pipeline (the native inference engine, phases 2-3; Dev Working/docs/DaedalusTGM-Exp-2-Native-

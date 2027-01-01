@@ -2,6 +2,7 @@ package com.stonebreak.blocks.container;
 
 import com.stonebreak.util.BlockPos;
 import com.stonebreak.items.ItemStack;
+import com.stonebreak.items.NativeStacks;
 import com.stonebreak.items.ItemStackStateCodec;
 import com.stonebreak.util.DropUtil;
 import com.stonebreak.world.World;
@@ -170,25 +171,7 @@ public class SlotGridState {
      * @return whether anything moved
      */
     public static boolean fill(ItemStack[] grid, ItemStack s) {
-        int before = s.getCount();
-        for (ItemStack cell : grid) {
-            if (s.isEmpty()) break;
-            if (cell != null && !cell.isEmpty() && cell.getItem().isSameType(s.getItem())
-                    && ItemStack.statesMatch(cell.getItem(), cell.getState(), s.getState())
-                    && cell.getCount() < cell.getMaxStackSize()) {
-                int move = Math.min(cell.getMaxStackSize() - cell.getCount(), s.getCount());
-                cell.incrementCount(move);
-                s.decrementCount(move);
-            }
-        }
-        for (int i = 0; i < grid.length && !s.isEmpty(); i++) {
-            if (grid[i] == null || grid[i].isEmpty()) {
-                int move = Math.min(s.getMaxStackSize(), s.getCount());
-                grid[i] = new ItemStack(s.getItem(), move, s.getState());
-                s.decrementCount(move);
-            }
-        }
-        return s.getCount() < before;
+        return NativeStacks.fill(grid, s);
     }
 
     /* ── Break ───────────────────────────────────────────────── */

@@ -50,17 +50,7 @@ public final class StonebreakBlockTable {
 
     /** True when the block draws as a unit cube by the headless shape rules. */
     public static boolean isUnitCube(BlockType type) {
-        if (type == null || type == BlockType.AIR || type == BlockType.WATER) {
-            return false;
-        }
-        if (type.isFlower() || type.collidesByModel() || type == BlockType.SNOW || type == BlockType.CACTUS
-                || type == BlockType.LIMESTONE_STALAGMITE || AnimatedBlockRegistry.isAnimatedType(type)
-                || com.stonebreak.blocks.SboFacing.enabled(type) // turned models, not the axis-aligned cube path
-                || type.isAnimated() || type.name().endsWith("SAPLING") || type.growsInWater()
-                || type == BlockType.TILLED_DIRT || type == BlockType.WHEAT_CROP) {
-            return false;
-        }
-        return true;
+        return type != null && type.isUnitCube();
     }
 
     /**

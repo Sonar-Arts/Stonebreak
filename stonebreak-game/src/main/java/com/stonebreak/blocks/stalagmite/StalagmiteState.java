@@ -1,7 +1,12 @@
 package com.stonebreak.blocks.stalagmite;
 
+import com.stonebreak.abi.BlocksAbi;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.abi.BlocksAbi.sbg_stalagmite;
 import com.stonebreak.blocks.BlockMeta;
 import com.openmason.engine.model.Facing;
+
+import java.lang.foreign.MemorySegment;
 
 /**
  * Parsed state of a stalagmite's anchor cell.
@@ -28,40 +33,12 @@ public record StalagmiteState(int size, boolean hanging, Facing facing) {
     }
 
     public static StalagmiteState parse(String raw) {
-        if (raw == null) {
-            return new StalagmiteState(1, false, BlockMeta.AUTHORED_FRONT);
+        try (Scratch s = Scratch.open()) {
+            MemorySegment out = s.bytes(sbg_stalagmite.BYTES);
+            BlocksAbi.sbg_stalagmite_parse(s.of(raw), out);
+            return new StalagmiteState(sbg_stalagmite.get_size(out), sbg_stalagmite.get_hanging(out) != 0,
+                    Facing.ofQuarterTurns(sbg_stalagmite.get_facing(out)));
         }
-        if (raw.startsWith(STATE_PREFIX)) {
-            int size = 1;
-            boolean hanging = false;
-            Facing facing = BlockMeta.AUTHORED_FRONT;
-            for (String pair : raw.substring(STATE_PREFIX.length()).split(";")) {
-                int eq = pair.indexOf('=');
-                if (eq <= 0) continue;
-                String key = pair.substring(0, eq).trim();
-                String value = pair.substring(eq + 1).trim();
-                switch (key) {
-                    case "size" -> {
-                        try {
-                            size = Integer.parseInt(value);
-                        } catch (NumberFormatException ignored) {
-                            size = 1;
-                        }
-                    }
-                    case "hanging" -> hanging = Boolean.parseBoolean(value);
-                    case "facing" -> facing = Facing.parse(value, BlockMeta.AUTHORED_FRONT);
-                    default -> { /* forward-compat */ }
-                }
-            }
-            return new StalagmiteState(size, hanging, facing);
-        }
-        if (raw.length() == SBO_STATE_PREFIX.length() + 1 && raw.startsWith(SBO_STATE_PREFIX)) {
-            int size = raw.charAt(SBO_STATE_PREFIX.length()) - '0';
-            if (size >= 1 && size <= Stalagmite.MAX_SIZE) {
-                return new StalagmiteState(size, false, BlockMeta.AUTHORED_FRONT);
-            }
-        }
-        return new StalagmiteState(1, false, BlockMeta.AUTHORED_FRONT);
     }
 
     /** The SBO state whose model this size draws. */
@@ -78,8 +55,16 @@ public record StalagmiteState(int size, boolean hanging, Facing facing) {
         return new StalagmiteState(newSize, hanging, facing);
     }
 
+    /** A {@code sbg_stalagmite}. */
+    MemorySegment in(Scratch s) {
+        return s.ints(size, hanging ? 1 : 0, facing.quarterTurns());
+    }
+
     public String toStateString() {
-        return STATE_PREFIX + "size=" + size + ";hanging=" + hanging + ";facing=" + facing.name();
+        try (Scratch s = Scratch.open()) {
+            MemorySegment stalagmite = in(s);
+            return s.text((out, cap) -> BlocksAbi.sbg_stalagmite_state(stalagmite, out, cap));
+        }
     }
 
     /**

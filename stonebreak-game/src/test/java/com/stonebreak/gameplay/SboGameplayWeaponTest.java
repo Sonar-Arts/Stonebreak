@@ -5,7 +5,6 @@ import com.stonebreak.assets.SboInCode;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-import java.io.IOException;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -23,34 +22,23 @@ class SboGameplayWeaponTest {
     }
 
     @Test
-    void parserNormalizesNamesAndDropsInvalidSections() throws IOException {
-        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
-        SboGameplay.WeaponData w = SboGameplayCodec.readWeapon(mapper.readTree("""
-                {"weapon": {"group": " Two_Handed ", "damageType": "BLUNT", "damage": 5, "swingSeconds": 0.9}}"""));
+    void parserNormalizesNamesAndDropsInvalidSections() {
+        SboGameplay.WeaponData w = SboGameplayCodec.decode("""
+                {"weapon": {"group": " Two_Handed ", "damageType": "BLUNT", "damage": 5, "swingSeconds": 0.9}}""").weapon();
         assertEquals(new SboGameplay.WeaponData("two_handed", "blunt", DamageDice.flat(5f), 0.9f), w);
 
-        SboGameplay.WeaponData both = SboGameplayCodec.readWeapon(mapper.readTree("""
-                {"weapon": {"group": "a", "damageType": "b", "damage": 5, "dice": "2d4+1", "swingSeconds": 1}}"""));
+        SboGameplay.WeaponData both = SboGameplayCodec.decode("""
+                {"weapon": {"group": "a", "damageType": "b", "damage": 5, "dice": "2d4+1", "swingSeconds": 1}}""").weapon();
         assertNotNull(both);
         assertEquals(DamageDice.parse("2d4+1"), both.dice(), "dice win over the older flat damage");
-        assertNull(SboGameplayCodec.readWeapon(mapper.readTree("""
-                {"weapon": {"group": "a", "damageType": "b", "dice": "lots", "swingSeconds": 1}}""")),
+        assertNull(SboGameplayCodec.decode("""
+                {"weapon": {"group": "a", "damageType": "b", "dice": "lots", "swingSeconds": 1}}""").weapon(),
                 "unreadable dice ⇒ section ignored");
 
-        assertNull(SboGameplayCodec.readWeapon(mapper.readTree("{}")), "absent section ⇒ null");
-        assertNull(SboGameplayCodec.readWeapon(mapper.readTree("{\"weapon\": null}")));
-        assertNull(SboGameplayCodec.readWeapon(mapper.readTree(
-                "{\"weapon\": {\"group\": \"one_handed\", \"damageType\": \"blunt\", \"damage\": 1}}")),
+        assertNull(SboGameplayCodec.decode("{}").weapon(), "absent section ⇒ null");
+        assertNull(SboGameplayCodec.decode("{\"weapon\": null}").weapon());
+        assertNull(SboGameplayCodec.decode(
+                "{\"weapon\": {\"group\": \"one_handed\", \"damageType\": \"blunt\", \"damage\": 1}}").weapon(),
                 "missing swing time ⇒ section ignored");
-    }
-
-    @Test
-    void recordValidation() {
-        assertThrows(IllegalArgumentException.class, () -> new SboGameplay.WeaponData(" ", "blunt", DamageDice.flat(1f), 1f));
-        assertThrows(IllegalArgumentException.class, () -> new SboGameplay.WeaponData("a", "", DamageDice.flat(1f), 1f));
-        assertThrows(IllegalArgumentException.class, () -> new SboGameplay.WeaponData("a", "b", DamageDice.flat(-1f), 1f));
-        assertThrows(IllegalArgumentException.class, () -> new SboGameplay.WeaponData("a", "b", DamageDice.flat(1f), 0f));
-        assertThrows(IllegalArgumentException.class, () -> new SboGameplay.WeaponData("a", "b", DamageDice.flat(Float.NaN), 1f));
-        assertThrows(NullPointerException.class, () -> new SboGameplay.WeaponData(null, "b", DamageDice.flat(1f), 1f));
     }
 }

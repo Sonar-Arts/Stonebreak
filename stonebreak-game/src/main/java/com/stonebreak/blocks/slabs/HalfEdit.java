@@ -1,9 +1,13 @@
 package com.stonebreak.blocks.slabs;
 
+import com.stonebreak.abi.BlocksAbi;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.abi.BlocksAbi.sbg_half;
+import com.stonebreak.assets.GameContent;
 import com.stonebreak.blocks.BlockType;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import java.lang.foreign.MemorySegment;
+
 
 /**
  * A player's edit of one half of a {@link HalfCell}: a slab or wall put in the open half beside another, or one of
@@ -13,36 +17,16 @@ import java.util.regex.Pattern;
  */
 public record HalfEdit(HalfCell before, HalfCell after) {
 
-    private static final Pattern FORMAT = Pattern.compile("half:([XYZ]):(\\d{1,5}),(\\d{1,5})>(\\d{1,5}),(\\d{1,5})");
-
     /** The edit {@code text} describes; null when it describes none, or one no player can make. */
     public static HalfEdit parse(String text) {
-        Matcher m = text == null ? null : FORMAT.matcher(text);
-        if (m == null || !m.matches()) {
+        if (text == null) {
             return null;
         }
-        HalfCell.Axis axis = HalfCell.Axis.valueOf(m.group(1));
-        BlockType[] blocks = new BlockType[4];
-        for (int i = 0; i < 4; i++) {
-            int id = Integer.parseInt(m.group(2 + i));
-            blocks[i] = id == 0 ? null : BlockType.getById(id);
-            if (id != 0 && (blocks[i] == null || !blocks[i].fillsHalf()
-                    || blocks[i].isSlab() != (axis == HalfCell.Axis.Y))) {
-                return null;
-            }
+        try (Scratch s = Scratch.open()) {
+            MemorySegment before = s.bytes(sbg_half.BYTES), after = s.bytes(sbg_half.BYTES);
+            return BlocksAbi.sbg_half_edit_parse(GameContent.handle(), s.of(text), before, after) <= 0 ? null
+                    : new HalfEdit(HalfCell.of(before), HalfCell.of(after));
         }
-        HalfEdit edit = new HalfEdit(new HalfCell(axis, blocks[0], blocks[1]), new HalfCell(axis, blocks[2], blocks[3]));
-        return edit.isPossible() ? edit : null;
-    }
-
-    /** The rules of {@link HalfCell#filledBy} and {@link HalfCell#broken}, the only edits a player makes. */
-    private boolean isPossible() {
-        if (after.isEmpty()) {
-            return false;
-        }
-        return isPlacement()
-                ? after.isFull() && after.equals(before.filledBy(block()))
-                : after.equals(before.broken(false)) || after.equals(before.broken(true));
     }
 
     /** True when the edit adds a slab or wall, false when it breaks one. */
@@ -59,14 +43,9 @@ public record HalfEdit(HalfCell before, HalfCell after) {
 
     @Override
     public String toString() {
-        return "half:" + before.axis() + ":" + ids(before) + ">" + ids(after);
-    }
-
-    private static String ids(HalfCell cell) {
-        return id(cell.low()) + "," + id(cell.high());
-    }
-
-    private static int id(BlockType block) {
-        return block == null ? 0 : block.getId();
+        try (Scratch s = Scratch.open()) {
+            MemorySegment from = before.in(s), to = after.in(s);
+            return s.text((out, cap) -> BlocksAbi.sbg_half_edit_text(from, to, out, cap));
+        }
     }
 }

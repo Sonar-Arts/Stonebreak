@@ -1,5 +1,11 @@
 package com.stonebreak.blocks.blueberrybush;
 
+import com.stonebreak.abi.BlocksAbi;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.abi.BlocksAbi.sbg_bush;
+
+import java.lang.foreign.MemorySegment;
+
 /**
  * Parsed form of a blueberry bush's per-position state string.
  *
@@ -50,14 +56,6 @@ public record BlueberryBushState(Stage stage, int ticksLeft) {
             return ordinal() < MATURE.ordinal();
         }
 
-        public static Stage fromSboName(String name) {
-            for (Stage s : values()) {
-                if (s.sboStateName.equalsIgnoreCase(name)) {
-                    return s;
-                }
-            }
-            return null;
-        }
     }
 
     public BlueberryBushState {
@@ -71,31 +69,13 @@ public record BlueberryBushState(Stage stage, int ticksLeft) {
         return stage == Stage.BERRIES_RIPE;
     }
 
-    public static boolean isBushState(String raw) {
-        return raw != null && raw.startsWith(STATE_PREFIX);
-    }
-
     /** Parses a raw state string, or returns {@code null} when it names no bush stage. */
     public static BlueberryBushState parse(String raw) {
-        if (!isBushState(raw)) {
-            return null;
+        try (Scratch s = Scratch.open()) {
+            MemorySegment bush = s.bytes(sbg_bush.BYTES);
+            return BlocksAbi.sbg_bush_parse(s.of(raw), bush) == 0 ? null
+                    : new BlueberryBushState(Stage.values()[sbg_bush.get_stage(bush)], sbg_bush.get_ticks_left(bush));
         }
-        Stage stage = null;
-        int ticks = 0;
-        for (String pair : raw.substring(STATE_PREFIX.length()).split(";")) {
-            int eq = pair.indexOf('=');
-            if (eq <= 0) {
-                continue;
-            }
-            String key = pair.substring(0, eq).trim();
-            String value = pair.substring(eq + 1).trim();
-            switch (key) {
-                case "state" -> stage = Stage.fromSboName(value);
-                case "grow" -> ticks = parseTicks(value);
-                default -> { /* forward-compat: ignore unknown keys */ }
-            }
-        }
-        return stage == null ? null : new BlueberryBushState(stage, ticks);
     }
 
     /**
@@ -103,19 +83,17 @@ public record BlueberryBushState(Stage stage, int ticksLeft) {
      * per-world table, so the timer lives in the cube's blob section instead ({@code BlueberryBushGrowthSystem}).
      */
     public String toStageString() {
-        return STATE_PREFIX + "state=" + stage.sboStateName();
+        return text(false);
     }
 
     public String toStateString() {
-        String base = STATE_PREFIX + "state=" + stage.sboStateName();
-        return ticksLeft == NO_TIMER ? base : base + ";grow=" + ticksLeft;
+        return text(true);
     }
 
-    private static int parseTicks(String value) {
-        try {
-            return Integer.parseInt(value);
-        } catch (NumberFormatException e) {
-            return 0; // unreadable timer: grow on the next tick rather than never
+    private String text(boolean withTime) {
+        try (Scratch s = Scratch.open()) {
+            MemorySegment bush = s.ints(stage.ordinal(), ticksLeft);
+            return s.text((out, cap) -> BlocksAbi.sbg_bush_state(bush, withTime ? 1 : 0, out, cap));
         }
     }
 }

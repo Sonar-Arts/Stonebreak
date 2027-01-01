@@ -136,8 +136,8 @@ public class BlockRenderer {
                 partialBoxes = java.util.List.of(com.stonebreak.blocks.slabs.HalfCell
                         .at(world, breakingBlock.x, breakingBlock.y, breakingBlock.z).breakBox(player.isBreakingHighHalf()));
             } else if (bt.isPartialBlock()) {
-                partialBoxes = com.stonebreak.blocks.stairs.StairShape.of(bt).cellBoxes(com.stonebreak.blocks.stairs.StairShape
-                        .facingAt(world, breakingBlock.x, breakingBlock.y, breakingBlock.z));
+                partialBoxes = com.stonebreak.blocks.stairs.StairShape.of(bt).cellBoxes(com.stonebreak.blocks.BlockMeta.facing(
+                        world.getRawBlockStateAt(breakingBlock.x, breakingBlock.y, breakingBlock.z)));
             }
         }
 

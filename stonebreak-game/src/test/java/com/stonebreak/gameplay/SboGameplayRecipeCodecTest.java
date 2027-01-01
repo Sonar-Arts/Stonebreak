@@ -1,6 +1,5 @@
 package com.stonebreak.gameplay;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -13,8 +12,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 @Tag("regression")
 class SboGameplayRecipeCodecTest {
 
-    private static SboGameplay.RecipeData read(String json) throws Exception {
-        return SboGameplayCodec.readRecipes(new ObjectMapper().readTree(json.replace('\'', '"')));
+    private static SboGameplay.RecipeData read(String json) {
+        return SboGameplayCodec.decode(json.replace('\'', '"')).recipes();
     }
 
     private static SboGameplay.RecipeIngredient part(String item, int count) {
@@ -22,7 +21,7 @@ class SboGameplayRecipeCodecTest {
     }
 
     @Test
-    void assemblyRecipes() throws Exception {
+    void assemblyRecipes() {
         assertEquals(new SboGameplay.RecipeData(List.of(
                         new SboGameplay.AssemblyRecipe(List.of(part("a", 3), part("#b", 1)), 2, true),
                         new SboGameplay.AssemblyRecipe(List.of(part("c", 1)), 1, false))),
@@ -33,7 +32,7 @@ class SboGameplayRecipeCodecTest {
     }
 
     @Test
-    void anOldGridPatternBecomesItsIngredientCounts() throws Exception {
+    void anOldGridPatternBecomesItsIngredientCounts() {
         assertEquals(new SboGameplay.RecipeData(List.of(
                         new SboGameplay.AssemblyRecipe(List.of(part("head", 3), part("stick", 2)), 1, false))),
                 read("""
@@ -42,7 +41,7 @@ class SboGameplayRecipeCodecTest {
     }
 
     @Test
-    void mirroredPatternsAreOneRecipe() throws Exception {
+    void mirroredPatternsAreOneRecipe() {
         SboGameplay.RecipeData data = read("""
                 {'recipes': {'shaped': [
                   {'width': 2, 'height': 1, 'outputCount': 4, 'pattern': ['a', 'b']},
@@ -51,7 +50,7 @@ class SboGameplayRecipeCodecTest {
     }
 
     @Test
-    void brokenRecipesAreSkipped() throws Exception {
+    void brokenRecipesAreSkipped() {
         assertNull(read("{'recipes': {'assembly': [{'ingredients': []}, {'ingredients': [{'item': ''}]}]}}"));
         assertNull(read("{'recipes': {'shaped': [{'width': 1, 'height': 1, 'pattern': ['']}]}}"));
     }

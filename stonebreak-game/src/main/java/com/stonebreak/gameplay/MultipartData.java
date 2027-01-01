@@ -1,11 +1,7 @@
 package com.stonebreak.gameplay;
 
-import java.util.Collections;
-import java.util.EnumMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 
 /**
  * A block's neighbour-driven shape ({@code multipart} in an SBO): a list of parts, each one of the
@@ -21,16 +17,6 @@ import java.util.Objects;
  * @param parts the parts, in draw order; never null, never empty for a stored table
  */
 public record MultipartData(List<Part> parts) {
-
-    /** Most distinct (side, test) pairs one block may test: 2^12 = 4096 resolved shapes. */
-    public static final int MAX_ATOMS = 12;
-
-    /** Tallest a collision box may reach, in blocks above the cell floor (a fence's 1.5). */
-    public static final float MAX_BOX_HEIGHT = 1.5f;
-
-    public MultipartData {
-        parts = parts == null ? Collections.emptyList() : List.copyOf(parts);
-    }
 
     /**
      * The neighbours a condition can name: the six faces, in the chunk mesher's face order (for
@@ -49,20 +35,6 @@ public record MultipartData(List<Part> parts) {
             this.dx = dx;
             this.dy = dy;
             this.dz = dz;
-        }
-
-        /** The manifest key: {@code "up"}, {@code "north"}, {@code "northeast"}... */
-        public String key() {
-            return name().toLowerCase(Locale.ROOT);
-        }
-
-        /** The side for a manifest key, or null when it names none. */
-        public static Side ofKey(String key) {
-            if (key == null) return null;
-            for (Side s : values()) {
-                if (s.key().equals(key.strip().toLowerCase(Locale.ROOT))) return s;
-            }
-            return null;
         }
     }
 
@@ -85,49 +57,12 @@ public record MultipartData(List<Part> parts) {
      * @param negate true to require the test to fail
      */
     public record Condition(Test test, String tag, boolean negate) {
-
-        private static final String TAG_PREFIX = "tag:";
-
-        public Condition {
-            Objects.requireNonNull(test, "test");
-            if (test == Test.TAG) {
-                tag = tag == null ? "" : tag.strip();
-                if (tag.isEmpty()) throw new IllegalArgumentException("tag condition needs a tag");
-            } else {
-                tag = null;
-            }
-        }
-
-        /** Parses {@code [!]full_cube | [!]same | [!]tag:<id>}. */
-        public static Condition parse(String text) {
-            String t = text == null ? "" : text.strip();
-            boolean negate = t.startsWith("!");
-            if (negate) t = t.substring(1).strip();
-            if (t.equalsIgnoreCase("full_cube")) return new Condition(Test.FULL_CUBE, null, negate);
-            if (t.equalsIgnoreCase("same")) return new Condition(Test.SAME, null, negate);
-            if (t.regionMatches(true, 0, TAG_PREFIX, 0, TAG_PREFIX.length())) {
-                return new Condition(Test.TAG, t.substring(TAG_PREFIX.length()), negate);
-            }
-            throw new IllegalArgumentException("unknown neighbour condition '" + text + "'");
-        }
     }
 
     /**
-     * A collision box in cell space: x and z in {@code [0, 1]}, y in {@code [0, MAX_BOX_HEIGHT]}.
+     * A collision box in cell space: x and z in {@code [0, 1]}, y in {@code [0, 1.5]} (a fence's).
      */
     public record Box(float minX, float minY, float minZ, float maxX, float maxY, float maxZ) {
-        public Box {
-            check(minX, maxX, 1f, "x");
-            check(minY, maxY, MAX_BOX_HEIGHT, "y");
-            check(minZ, maxZ, 1f, "z");
-        }
-
-        private static void check(float min, float max, float limit, String axis) {
-            if (!Float.isFinite(min) || !Float.isFinite(max) || min < 0f || max > limit || min >= max) {
-                throw new IllegalArgumentException("box " + axis + " range [" + min + ", " + max
-                        + "] must satisfy 0 <= min < max <= " + limit);
-            }
-        }
     }
 
     /**
@@ -139,14 +74,5 @@ public record MultipartData(List<Part> parts) {
      * @param boxes collision boxes this part adds; never null, may be empty
      */
     public record Part(String state, Map<Side, Condition> when, List<Box> boxes) {
-        public Part {
-            Objects.requireNonNull(state, "state");
-            state = state.strip();
-            if (state.isEmpty()) throw new IllegalArgumentException("part state must not be blank");
-            EnumMap<Side, Condition> copy = new EnumMap<>(Side.class);
-            if (when != null) copy.putAll(when);
-            when = Collections.unmodifiableMap(copy);
-            boxes = boxes == null ? Collections.emptyList() : List.copyOf(boxes);
-        }
     }
 }

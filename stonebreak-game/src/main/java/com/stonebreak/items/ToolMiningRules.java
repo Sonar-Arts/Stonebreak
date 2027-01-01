@@ -1,17 +1,16 @@
 package com.stonebreak.items;
 
+import com.stonebreak.abi.ContentAbi;
+import com.stonebreak.abi.ContentAbi.sbg_tool;
+import com.stonebreak.abi.ItemsAbi;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.assets.GameContent;
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.blocks.registry.BlockRegistry;
 import com.stonebreak.gameplay.SboGameplay;
-import com.stonebreak.items.registry.ItemRegistry;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Defines how the held tool speeds up breaking blocks of a matching material.
@@ -26,27 +25,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * (lower = faster), floored at {@link #MIN_EFFECTIVE_HARDNESS}.
  * There is no table in code — a new tool or block only needs its SBO data.
  *
- * <p>The per-frame breaking logic lives in {@code BlockBreaker}; this class
- * stays pure (no GL/world dependencies — lookups go through the headless
- * {@link ItemRegistry} / {@link BlockRegistry}) so it is unit-testable, and
- * {@code hardnessMultiplier(tool, block)} is deterministic.
+ * <p>The rule is libstonebreak's ({@code mining} in {@code items.cpp}); the per-frame breaking logic lives in {@code BlockBreaker}.
  */
 public final class ToolMiningRules {
-
-    private static final Logger logger = LoggerFactory.getLogger(ToolMiningRules.class);
-
-    /** Per-tool cache; {@code Optional.empty()} = item is not a mining tool. */
-    private static final Map<ItemType, Optional<SboGameplay.ToolData>> TOOL_CACHE = new ConcurrentHashMap<>();
-
-    /** Per-block cache; {@code Optional.empty()} = block has no gameProperties. */
-    private static final Map<BlockType, Optional<SboGameplay.GameProperties>> BLOCK_CACHE = new ConcurrentHashMap<>();
-
-    static {
-        com.stonebreak.assets.AssetCaches.onReload(com.stonebreak.assets.AssetCaches.From.SBO, ToolMiningRules::invalidate);
-    }
-
-    /** Display names for tiers 0..n; a tier past the end is shown numerically. */
-    public static final List<String> TIER_NAMES = List.of("wood", "stone", "iron", "diamond");
 
     /** Hardness floor once a tool applies, so a tool never makes a break instantaneous. */
     public static final float MIN_EFFECTIVE_HARDNESS = 0.1f;
@@ -56,18 +37,14 @@ public final class ToolMiningRules {
 
     // ── the rule (pure; #383 moved it here from the engine's SBO format) ─────
 
-    /** True when {@code tool} speeds up a block of {@code material} needing {@code requiredTier}. */
-    public static boolean isEffectiveOn(SboGameplay.ToolData tool, String material, int requiredTier) {
-        String m = SboGameplay.normalizeMaterial(material);
-        return tool != null && m != null && tool.tier() >= requiredTier && tool.materials().contains(m);
-    }
-
     /**
      * Hardness multiplier for a block of {@code material} needing {@code requiredTier}:
      * {@code tool.speedMultiplier()} when effective, else 1.
      */
     public static float hardnessMultiplier(SboGameplay.ToolData tool, String material, int requiredTier) {
-        return isEffectiveOn(tool, material, requiredTier) ? tool.speedMultiplier() : 1.0f;
+        try (Scratch s = Scratch.open()) {
+            return ItemsAbi.sbg_tool_factor(in(s, tool), s.of(material), requiredTier);
+        }
     }
 
     /**
@@ -77,32 +54,40 @@ public final class ToolMiningRules {
      */
     public static float effectiveHardness(SboGameplay.ToolData tool, String material, int requiredTier,
                                           float hardness) {
-        float multiplier = tool == null ? 1.0f : hardnessMultiplier(tool, material, requiredTier);
-        if (multiplier >= 1.0f) {
-            return hardness;
+        try (Scratch s = Scratch.open()) {
+            return ItemsAbi.sbg_tool_hardness(in(s, tool), s.of(material), requiredTier, hardness);
         }
-        return Math.max(MIN_EFFECTIVE_HARDNESS, hardness * multiplier);
+    }
+
+    /** A {@code sbg_tool}; NULL for none. */
+    private static MemorySegment in(Scratch s, SboGameplay.ToolData tool) {
+        if (tool == null) return MemorySegment.NULL;
+        List<String> names = tool.materials();
+        MemorySegment materials = s.bytes(8L * Math.max(1, names.size()));
+        for (int i = 0; i < names.size(); i++) materials.setAtIndex(ValueLayout.ADDRESS, i, s.of(names.get(i)));
+        MemorySegment out = s.bytes(sbg_tool.BYTES);
+        sbg_tool.set_tool_class(out, s.of(tool.toolClass()));
+        sbg_tool.set_materials(out, materials);
+        sbg_tool.set_material_count(out, names.size());
+        sbg_tool.set_tier(out, tool.tier());
+        sbg_tool.set_speed(out, tool.speedMultiplier());
+        return out;
     }
 
     /** Display name for a tier ("stone"), or its number when unnamed. */
     public static String tierName(int tier) {
-        return tier >= 0 && tier < TIER_NAMES.size() ? TIER_NAMES.get(tier) : String.valueOf(tier);
+        try (Scratch s = Scratch.open()) {
+            return s.text((out, cap) -> ContentAbi.sbg_tier_name(tier, out, cap));
+        }
     }
 
     /**
-     * Parses a tier written as a number or a name from {@link #TIER_NAMES} (case-insensitive;
+     * Parses a tier written as a number or a name (wood, stone, iron, diamond; case-insensitive;
      * "wooden" is accepted for "wood"). Returns -1 when the text is neither.
      */
     public static int parseTier(String text) {
-        if (text == null) return -1;
-        String t = text.trim().toLowerCase(Locale.ROOT);
-        if (t.equals("wooden")) t = "wood";
-        int named = TIER_NAMES.indexOf(t);
-        if (named >= 0) return named;
-        try {
-            return Integer.parseInt(t);
-        } catch (NumberFormatException ex) {
-            return -1;
+        try (Scratch s = Scratch.open()) {
+            return ContentAbi.sbg_tier_parse(s.of(text));
         }
     }
 
@@ -117,18 +102,9 @@ public final class ToolMiningRules {
         if (tool == null || block == null) {
             return 1.0f;
         }
-        SboGameplay.ToolData data = toolDataFor(tool);
-        if (data == null) {
-            return 1.0f;
-        }
-        return hardnessMultiplier(data, materialOf(block), requiredTierOf(block));
+        return ItemsAbi.sbg_item_tool_factor(GameContent.handle(), tool.getId(), block.getId());
     }
 
-    /**
-     * Effective hardness of {@code block} under {@code tool}. Convenience for
-     * break-progress callers: applies the tool's multiplier with a small floor
-     * so a tool never makes a block an instant break.
-     */
     /**
      * Seconds it takes to break {@code block} with {@code held} in hand — THE break time, shared
      * by the client's {@code BlockBreaker} (progress per frame) and the server's break timing
@@ -136,68 +112,22 @@ public final class ToolMiningRules {
      * block's plain hardness; {@code <= 0} breaks instantly.
      */
     public static float breakSeconds(ItemStack held, BlockType block) {
-        float hardness = block.getHardness();
-        if (held == null || held.isEmpty() || !held.isTool()) {
-            return hardness;
-        }
-        return effectiveHardness(held.asItemType(), block, hardness);
+        return ItemsAbi.sbg_break_seconds(GameContent.handle(), held == null || held.isEmpty() ? 0 : held.getItem().getId(), block.getId());
     }
 
+    /**
+     * Effective hardness of {@code block} under {@code tool}: the tool's multiplier with a small floor
+     * so a tool never makes a block an instant break.
+     */
     public static float effectiveHardness(ItemType tool, BlockType block, float hardness) {
-        if (block == null) {
+        if (block == null || tool == null) {
             return hardness;
         }
-        return effectiveHardness(tool == null ? null : toolDataFor(tool), materialOf(block), requiredTierOf(block),
-                hardness);
+        return ItemsAbi.sbg_item_tool_hardness(GameContent.handle(), tool.getId(), block.getId(), hardness);
     }
 
     /** The item's authored mining-tool data, or {@code null} when it is not a mining tool. */
     public static SboGameplay.ToolData toolDataFor(ItemType tool) {
-        if (tool == null) return null;
-        return TOOL_CACHE.computeIfAbsent(tool, ToolMiningRules::lookupTool).orElse(null);
-    }
-
-    /** The block's authored material, or {@code null} when it has none. */
-    public static String materialOf(BlockType block) {
-        return blockProperties(block).map(SboGameplay.GameProperties::material).orElse(null);
-    }
-
-    /** Minimum tool tier for a speed-up on {@code block} ({@code 0} = any). */
-    public static int requiredTierOf(BlockType block) {
-        return blockProperties(block).map(SboGameplay.GameProperties::requiredTier).orElse(0);
-    }
-
-    /** Drops the caches (e.g. after the item/block registries are reloaded). */
-    public static void invalidate() {
-        TOOL_CACHE.clear();
-        BLOCK_CACHE.clear();
-    }
-
-    private static Optional<SboGameplay.GameProperties> blockProperties(BlockType block) {
-        if (block == null) return Optional.empty();
-        return BLOCK_CACHE.computeIfAbsent(block, ToolMiningRules::lookupBlock);
-    }
-
-    private static Optional<SboGameplay.ToolData> lookupTool(ItemType tool) {
-        String objectId = ItemType.objectIdFor(tool);
-        if (objectId == null) return Optional.empty();
-        try {
-            return ItemRegistry.getInstance().get(objectId)
-                    .map(e -> e.sboData() != null
-                            ? SboGameplay.of(e.sboData()).tool() : null);
-        } catch (RuntimeException ex) {
-            logger.warn("Failed to read tool data for {}: {}", tool, ex.getMessage());
-            return Optional.empty();
-        }
-    }
-
-    private static Optional<SboGameplay.GameProperties> lookupBlock(BlockType block) {
-        try {
-            return BlockRegistry.getInstance().getById(block.getId())
-                    .map(BlockRegistry.BlockEntry::properties);
-        } catch (RuntimeException ex) {
-            logger.warn("Failed to read mining data for {}: {}", block, ex.getMessage());
-            return Optional.empty();
-        }
+        return tool == null ? null : tool.entry().map(e -> SboGameplay.of(e.sboData()).tool()).orElse(null);
     }
 }

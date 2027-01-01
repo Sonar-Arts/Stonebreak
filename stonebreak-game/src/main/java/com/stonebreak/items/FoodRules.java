@@ -1,10 +1,16 @@
 package com.stonebreak.items;
 
+import com.stonebreak.abi.ItemsAbi;
+import com.stonebreak.abi.ItemsAbi.sbg_food;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.assets.GameContent;
+import java.lang.foreign.MemorySegment;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * What every edible item is worth, in one table: the health a player gets back from eating it, and
- * how many goblins one of it feeds (camp food accounting). Items not listed are not food.
+ * What every edible item is worth, as libstonebreak has it ({@code items.cpp}): the health a player gets back from eating it, and
+ * how many goblins one of it feeds (camp food accounting). 
  *
  * <p>Heal is in health points ({@code PlayerConstants.HEALTH_PER_HEART} = 2 per heart). Cooked meat
  * always heals more than the raw cut it came from. Goblin food is per item: a sheep's mutton feeds
@@ -23,35 +29,31 @@ public final class FoodRules {
         static final FoodValue NONE = new FoodValue(0.0f, 0, false);
     }
 
-    /** Built on first use: the meat constants are only valid once ItemType has initialised. */
-    private static volatile Map<ItemType, FoodValue> table;
-
     private FoodRules() {
     }
 
-    private static Map<ItemType, FoodValue> table() {
-        Map<ItemType, FoodValue> t = table;
-        if (t == null) {
-            t = Map.ofEntries(
-                    Map.entry(ItemType.BANANA, new FoodValue(4.0f, 0, false)),
-                    Map.entry(ItemType.BLUEBERRY, new FoodValue(4.0f, 0, false)),
-                    Map.entry(ItemType.RAW_MUTTON, new FoodValue(2.0f, 2, false)),
-                    Map.entry(ItemType.COOKED_MUTTON, new FoodValue(6.0f, 2, true)),
-                    Map.entry(ItemType.RAW_BEEF, new FoodValue(3.0f, 3, false)),
-                    Map.entry(ItemType.COOKED_BEEF, new FoodValue(8.0f, 3, true)),
-                    Map.entry(ItemType.RAW_CHICKEN, new FoodValue(2.0f, 1, false)),
-                    Map.entry(ItemType.COOKED_CHICKEN, new FoodValue(5.0f, 1, true)),
-                    Map.entry(ItemType.RAW_GOOSE, new FoodValue(2.0f, 1, false)),
-                    Map.entry(ItemType.COOKED_GOOSE, new FoodValue(5.0f, 1, true)),
-                    Map.entry(ItemType.RAW_VULTURE, new FoodValue(2.0f, 2, false)),
-                    Map.entry(ItemType.COOKED_VULTURE, new FoodValue(6.0f, 2, true)));
-            table = t;
+    private static final Map<Item, Food> KNOWN = new ConcurrentHashMap<>();
+
+    /** With what it becomes on a fire. */
+    private record Food(FoodValue value, int becomes) {
+        static final Food NONE = new Food(FoodValue.NONE, 0);
+
+        static Food of(Item item) {
+            try (Scratch s = Scratch.open()) {
+                MemorySegment food = s.bytes(sbg_food.BYTES);
+                if (ItemsAbi.sbg_item_food(GameContent.handle(), item.getId(), food) == 0) return NONE;
+                return new Food(new FoodValue(sbg_food.get_heal(food), sbg_food.get_goblins(food), sbg_food.get_cooked(food) != 0),
+                        sbg_food.get_becomes(food));
+            }
         }
-        return t;
+    }
+
+    private static Food food(Item item) {
+        return item instanceof ItemType ? KNOWN.computeIfAbsent(item, Food::of) : Food.NONE;
     }
 
     public static FoodValue valueOf(Item item) {
-        return item instanceof ItemType type ? table().getOrDefault(type, FoodValue.NONE) : FoodValue.NONE;
+        return food(item).value();
     }
 
     /** Health a player gets back from eating {@code item}; zero when it is not edible. */
@@ -81,25 +83,12 @@ public final class FoodRules {
         return v.goblinFood() > 0 && !v.cooked();
     }
 
-    /** Built on first use (see {@link #table}). */
-    private static volatile Map<ItemType, ItemType> cookedTable;
-
     /**
      * What a raw cut becomes on the fire ({@code null} for anything that is not raw meat). The same
      * pairs the furnace and campfire smelt (FoodRulesTest pins it to the smelting recipes); used when
      * a frozen camp's cook works through its time away without a fire in the world to use.
      */
     public static ItemType cookedOf(Item item) {
-        Map<ItemType, ItemType> m = cookedTable;
-        if (m == null) {
-            m = Map.of(
-                    ItemType.RAW_MUTTON, ItemType.COOKED_MUTTON,
-                    ItemType.RAW_BEEF, ItemType.COOKED_BEEF,
-                    ItemType.RAW_CHICKEN, ItemType.COOKED_CHICKEN,
-                    ItemType.RAW_GOOSE, ItemType.COOKED_GOOSE,
-                    ItemType.RAW_VULTURE, ItemType.COOKED_VULTURE);
-            cookedTable = m;
-        }
-        return item instanceof ItemType type ? m.get(type) : null;
+        return ItemType.getById(food(item).becomes());
     }
 }

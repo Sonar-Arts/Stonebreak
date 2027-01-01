@@ -74,12 +74,13 @@ class BlockShapeTest {
         world.setBlockRaw(5, Y, 5, BlockType.OAK_STAIRS);
         world.setBlockStateAt(5, Y, 5, StairState.climbing(com.openmason.engine.model.Facing.NORTH));
 
+        var facing = BlockMeta.facing(world.getRawBlockStateAt(5, Y, 5));
         // The whole cell, and a narrow leading-edge footprint — both must agree with the shape.
         assertEquals(
-                StairShape.stepHeight(world, 5, Y, 5, BlockType.OAK_STAIRS, 5.0f, 5.0f, 6.0f, 6.0f),
+                StairShape.of(BlockType.OAK_STAIRS).maxHeightIn(facing, 0f, 0f, 1f, 1f),
                 BlockShape.collisionHeight(world, 5, Y, 5), EPS);
         assertEquals(
-                StairShape.stepHeight(world, 5, Y, 5, BlockType.OAK_STAIRS, 5.0f, 5.0f, 5.2f, 5.2f),
+                StairShape.of(BlockType.OAK_STAIRS).maxHeightIn(facing, 0f, 0f, 0.2f, 0.2f),
                 BlockShape.collisionHeight(world, 5, Y, 5, 5.0f, 5.0f, 5.2f, 5.2f), EPS);
     }
 

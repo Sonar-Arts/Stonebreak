@@ -38,7 +38,7 @@ fi
 CP="$(cat "$CP_FILE")"
 
 # the sources, and the bindings Maven generated from the C headers
-SRC=("$ROOT/stonebreak-game/src/main/java" "$ROOT/stonebreak-game/target/generated-sources/bindings")
+SRC=("$ROOT/stonebreak-game/src/main/java" "$ROOT/stonebreak-game/target/generated-sources/bindings" "$ROOT/stonebreak-game/target/generated-sources/bindings-game")
 LIST="$BASE/$NAME/sources.txt"
 # javac @argfiles split on whitespace: quote every path (the checkout path contains spaces).
 find "${SRC[@]}" -name '*.java' | sed 's/\\/\\\\/g; s/.*/"&"/' > "$LIST"

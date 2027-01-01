@@ -8,12 +8,13 @@ import com.stonebreak.network.packet.world.TimeSetC2S;
 import com.stonebreak.network.packet.world.WeatherSetC2S;
 import com.stonebreak.world.weather.WeatherMode;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /** The scenes there are. Each looks at some systems closely; a part to be ported adds the ones it needs. */
 final class Scenes {
 
-    static final List<Scene> ALL = List.of(new Blocks(), new Animals(), new Combat());
+    static final List<Scene> ALL = List.of(new Blocks(), new EveryBlock(0), new EveryBlock(1), new EveryBlock(2), new EveryBlock(3), new Animals(), new Combat());
 
     private Scenes() {
     }
@@ -71,6 +72,60 @@ final class Scenes {
                 case 250 -> s.send(new WeatherSetC2S(WeatherMode.STORM, true));
                 default -> { }
             }
+        }
+    }
+
+    /**
+     * One block after another, set before a player who breaks it with one tool or another: states, shapes, break times, drops, stacks. In four
+     * parts, because a scene has to end before the wild bushes ripen: their timers start in the order the land loads, which no two runs share.
+     */
+    private static final class EveryBlock implements Scene {
+        private static final int FIRST = 20, MOST = 90, PARTS = 4;
+        /** The block whose turn it is, and since how many ticks, by tick. */
+        private final List<int[]> turns = new ArrayList<>();
+
+        private final int part;
+
+        EveryBlock(int part) {
+            this.part = part;
+            BlockType[] all = BlockType.values();
+            for (int i = part; i < all.length; i += PARTS) {
+                BlockType b = all[i];
+                // As long as it takes by hand. A break is not given up: the server would hold back the next ones until it is due.
+                int ticks = b == BlockType.AIR || !b.isBreakable() ? 0 : (int) Math.ceil(Math.max(0, b.getHardness()) * 20) + 3;
+                int wait = ticks > MOST ? 2 : ticks;
+                for (int t = 0; t < wait + 4; t++) turns.add(new int[]{i, t, ticks});
+            }
+        }
+
+        @Override
+        public String name() { return "every_block_" + (part + 1); }
+
+        @Override
+        public int ticks() { return FIRST + turns.size() + 20; }
+
+        @Override
+        public void play(int tick, Stage s) {
+            switch (tick) {
+                case 0 -> {
+                    s.floor(8, BlockType.DIRT);
+                    s.send(new CheatsSetC2S(true));
+                }
+                case 2 -> {
+                    for (String item : List.of("wooden_pickaxe", "wooden_axe", "stone_pickaxe", "sword", "wooden_bucket")) s.say("/obtain stonebreak:" + item + " 1");
+                    s.say("/obtain stonebreak:cobblestone 70");
+                }
+                default -> { }
+            }
+            if (tick < FIRST || tick - FIRST >= turns.size()) return;
+            int[] turn = turns.get(tick - FIRST);
+            int x = s.x0 + 2, z = s.z0;
+            if (turn[1] == 0) {
+                s.set(x, s.y0, z, BlockType.values()[turn[0]]);
+                s.send(new HotbarSelectC2S(turn[0] / PARTS % 6));
+            }
+            if (turn[1] == 1) s.startBreak(x, s.y0, z);
+            if (turn[1] == turn[2]) s.finishBreak(x, s.y0, z);
         }
     }
 

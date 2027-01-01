@@ -3,7 +3,6 @@ package com.stonebreak.items;
 import com.stonebreak.gameplay.SboGameplay;
 import com.stonebreak.blocks.registry.BlockRegistry;
 import com.stonebreak.items.registry.ItemRegistry;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -24,11 +23,6 @@ class MiningDataCoverageTest {
 
     /** Items named like mining tools that are deliberately not mining tools. */
     private static final Set<String> NOT_MINING_TOOLS = Set.of("stonebreak:war_axe");
-
-    @BeforeAll
-    static void loadRegistries() {
-        BlockRegistry.getInstance().ensureLoaded();
-    }
 
     @Test
     void everyBlockDeclaresAMaterial() {

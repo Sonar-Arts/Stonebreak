@@ -3,6 +3,7 @@ package com.stonebreak.rendering.sbo;
 import com.openmason.engine.rig.RigClip;
 import com.stonebreak.format.sbo.SBOParseResult;
 import com.stonebreak.blocks.BlockType;
+import com.stonebreak.blocks.registry.BlockRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -37,23 +38,15 @@ public class SBOBlockBridge {
     private final Map<String, java.util.Optional<RigClip>> clipCache = new ConcurrentHashMap<>();
 
 
-    /**
-     * Initialize the bridge from a populated registry.
-     * Maps each SBO's objectId to the corresponding BlockType via
-     * {@link BlockType#getByObjectId(String)}.
-     *
-     * @param registry the loaded SBO block registry
-     */
-    public void initialize(SBOBlockRegistry registry) {
+    /** Takes every block's SBO as {@link BlockRegistry} has it now. */
+    public void initialize() {
         Map<BlockType, SBOParseResult> sboByBlockType = new HashMap<>();
-        for (SBOParseResult result : registry.getAll()) {
-            String objectId = result.getObjectId();
-            BlockType blockType = BlockType.getByObjectId(objectId);
+        for (BlockRegistry.BlockEntry entry : BlockRegistry.getInstance().all()) {
+            BlockType blockType = BlockType.getByObjectId(entry.objectId());
             if (blockType != null) {
-                sboByBlockType.put(blockType, result);
-                logger.info("Bridged SBO {} -> BlockType.{}", objectId, blockType.name());
+                sboByBlockType.put(blockType, entry.sboData());
             } else {
-                logger.debug("No BlockType registered for SBO objectId: {}", objectId);
+                logger.debug("No BlockType registered for SBO objectId: {}", entry.objectId());
             }
         }
 
@@ -117,8 +110,4 @@ public class SBOBlockBridge {
     public int size() {
         return sboByBlockType.size();
     }
-
-    // Render layer / transparency resolution lives in
-    // com.stonebreak.blocks.BlockRenderTraits (read via BlockType) — the
-    // SBO manifest plus authored face materials, resolved once at registry load.
 }

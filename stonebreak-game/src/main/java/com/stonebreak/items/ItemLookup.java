@@ -1,5 +1,9 @@
 package com.stonebreak.items;
 
+import com.stonebreak.abi.ItemsAbi;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.assets.GameContent;
+
 /**
  * Resolves a user-typed item name to an {@link Item} — shared by the client command's
  * autocomplete-adjacent parsing and the server-side /obtain executor, so both accept the
@@ -7,18 +11,15 @@ package com.stonebreak.items;
  */
 public final class ItemLookup {
 
-    private static final String PREFIX = "stonebreak:";
-
     private ItemLookup() {
         throw new UnsupportedOperationException("Utility class");
     }
 
     /** Strips a leading {@code stonebreak:} prefix, if present. */
     public static String parseName(String input) {
-        if (input != null && input.toLowerCase().startsWith(PREFIX)) {
-            return input.substring(PREFIX.length());
+        try (Scratch s = Scratch.open()) {
+            return s.text((out, cap) -> ItemsAbi.sbg_item_typed_name(s.of(input), out, cap));
         }
-        return input;
     }
 
     /**
@@ -30,55 +31,9 @@ public final class ItemLookup {
         if (name == null || name.isEmpty()) {
             return null;
         }
-
-        try {
-            return com.stonebreak.blocks.BlockType.valueOf(name.toUpperCase());
-        } catch (IllegalArgumentException e) {
-            // not an enum name — continue
+        try (Scratch s = Scratch.open()) {
+            int id = ItemsAbi.sbg_item_find(GameContent.handle(), s.of(name));
+            return id < 0 ? null : ItemStack.byId(id);
         }
-
-        try {
-            return ItemType.valueOf(name.toUpperCase());
-        } catch (IllegalArgumentException e) {
-            // not an enum name — continue
-        }
-
-        com.stonebreak.blocks.BlockType blockByName = com.stonebreak.blocks.BlockType.getByName(name);
-        if (blockByName != null) {
-            return blockByName;
-        }
-        ItemType itemByName = ItemType.getByName(name);
-        if (itemByName != null) {
-            return itemByName;
-        }
-
-        String converted = convertUnderscoresToSpaces(name);
-        blockByName = com.stonebreak.blocks.BlockType.getByName(converted);
-        if (blockByName != null) {
-            return blockByName;
-        }
-        return ItemType.getByName(converted);
-    }
-
-    /** "wooden_pickaxe" → "Wooden Pickaxe" */
-    private static String convertUnderscoresToSpaces(String input) {
-        if (input == null || input.isEmpty()) {
-            return input;
-        }
-        String[] words = input.split("_");
-        StringBuilder result = new StringBuilder();
-        for (int i = 0; i < words.length; i++) {
-            String word = words[i];
-            if (!word.isEmpty()) {
-                result.append(Character.toUpperCase(word.charAt(0)));
-                if (word.length() > 1) {
-                    result.append(word.substring(1).toLowerCase());
-                }
-                if (i < words.length - 1) {
-                    result.append(" ");
-                }
-            }
-        }
-        return result.toString();
     }
 }

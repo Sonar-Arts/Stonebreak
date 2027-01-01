@@ -81,6 +81,9 @@ class TorchPopTest {
         when(world.getBlockStateAt(anyLong(), anyLong(), anyLong())).thenAnswer(inv -> states.get(
                 key(inv.getArgument(0, Long.class).intValue(), inv.getArgument(1, Long.class).intValue(),
                         inv.getArgument(2, Long.class).intValue())));
+        when(world.getRawBlockStateAt(anyLong(), anyLong(), anyLong())).thenAnswer(inv -> states.get(
+                key(inv.getArgument(0, Long.class).intValue(), inv.getArgument(1, Long.class).intValue(),
+                        inv.getArgument(2, Long.class).intValue())));
         when(world.setBlockAt(anyLong(), anyLong(), anyLong(), any(BlockType.class), anyBoolean()))
                 .thenAnswer(inv -> {
                     int x = inv.getArgument(0, Long.class).intValue();

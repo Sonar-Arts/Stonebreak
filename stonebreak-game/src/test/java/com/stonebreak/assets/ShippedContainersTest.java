@@ -9,6 +9,7 @@ import com.openmason.engine.format.sound.SoundDef;
 import com.stonebreak.format.ModelFiles;
 import com.stonebreak.format.sbo.SBOParseResult;
 import com.stonebreak.format.sbt.SBTFormat;
+import com.stonebreak.frozen.FrozenRendering;
 import com.stonebreak.gameplay.SboGameplay;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -71,8 +72,8 @@ class ShippedContainersTest {
             SBOParseResult sbo = SBOParseResult.read(bytes, name);
             out.append(sbo.isModelBearing() ? "model " : "sprite ").append(sbo.getObjectId()).append('|').append(sbo.getObjectName()).append('|')
                 .append(sbo.getObjectType()).append('|').append(sbo.isTextureOnly() ? sum(sbo.embeddedOmtBytes()) : "-").append('|')
-                .append(sum(sbo.meshBytesFor(null))).append('|').append(sbo.rendering().renderLayer()).append('|')
-                .append(sbo.rendering().transparent()).append('\n');
+                .append(sum(sbo.meshBytesFor(null))).append('|').append(FrozenRendering.of(sbo).renderLayer()).append('|')
+                .append(FrozenRendering.of(sbo).transparent()).append('\n');
             for (AssetFile.State s : sbo.states()) {
                 byte[] content = sbo.isModelBearing() ? sbo.stateOmoBytes(s.name()) : sbo.stateOmtBytes(s.name());
                 out.append("state ").append(s.name()).append(s.name().equals(sbo.defaultStateName()) ? "* " : " ").append(sum(content))

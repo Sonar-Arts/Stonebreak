@@ -60,7 +60,7 @@ class GameAssetsTest {
         for (String folder : List.of("sbo/blocks", "sbo/items")) {
             List<SBOParseResult> direct = new ArrayList<>();
             for (Path p : files(folder, ".sbo")) direct.add(SBOParseResult.read(p));
-            Collection<SBOParseResult> catalog = folder.endsWith("blocks") ? GameAssets.blocks() : GameAssets.items();
+            Collection<SBOParseResult> catalog = folder.endsWith("blocks") ? GameContent.get().blocks() : GameContent.get().items();
             assertFalse(direct.isEmpty());
             assertEquals(direct.size(), catalog.size(), folder);
             assertEquals(ids(direct), ids(catalog), folder);
@@ -127,21 +127,20 @@ class GameAssetsTest {
 
     @Test
     void aChangedBlockReloadsTheBlocksAndNothingElse() throws Exception {
-        Collection<SBOParseResult> blocks = GameAssets.blocks();
-        Collection<SBOParseResult> items = GameAssets.items();
+        Collection<SBOParseResult> blocks = GameContent.get().blocks();
+        Collection<SBOParseResult> items = GameContent.get().items();
         FxLibrary fx = GameAssets.fx();
-        List<String> sbos = heard(GameAssets.SBOS), catalogs = heard(GameAssets.SBO_CATALOG);
-
         assertEquals(1, change("/sbo/blocks/SB_Stone.sbo"), "made directly from the file; the catalog follows");
 
-        assertEquals(List.of("/sbo/blocks/SB_Stone.sbo"), sbos);
-        assertEquals(List.of("/sbo/blocks"), catalogs);
-        assertNotSame(blocks, GameAssets.blocks());
-        assertEquals(ids(blocks), ids(GameAssets.blocks()));
-        assertSame(items, GameAssets.items());
+        assertEquals(blocks, GameContent.get().blocks(), "the game goes on with the old ones until it takes the new");
+        assertTrue(GameContent.get().changed());
+        GameContent.get().take();
+        assertFalse(GameContent.get().changed());
+        assertEquals(ids(blocks), ids(GameContent.get().blocks()));
+        assertEquals(items, GameContent.get().items());
         assertSame(fx, GameAssets.fx());
         // Every other block is the object it was.
-        List<SBOParseResult> before = List.copyOf(blocks), after = List.copyOf(GameAssets.blocks());
+        List<SBOParseResult> before = List.copyOf(blocks), after = List.copyOf(GameContent.get().blocks());
         long replaced = java.util.stream.IntStream.range(0, before.size())
             .filter(i -> before.get(i) != after.get(i)).count();
         assertEquals(1, replaced);
@@ -177,26 +176,8 @@ class GameAssetsTest {
 
     @Test
     void anUnusedFileReloadsNothing() throws Exception {
-        GameAssets.blocks();
+        GameContent.get().blocks();
         assertEquals(0, change("/logback.xml"));
-    }
-
-    // ── what a running game can take ────────────────────────────────────────
-
-    @Test
-    void aRunningGameKeepsItsBlocksAndTheirNumbers() {
-        List<SBOParseResult> all = List.copyOf(GameAssets.blocks());
-        SBOParseResult removed = all.get(0), added = all.get(1);
-        List<SBOParseResult> running = new ArrayList<>(all);
-        running.remove(added);
-        List<SBOParseResult> onDisk = new ArrayList<>(all);
-        onDisk.remove(removed);
-
-        List<SBOParseResult> next = HotReload.replaceable(running, onDisk);
-
-        assertEquals(ids(running), ids(next));
-        assertTrue(next.contains(removed), "a removed block stays until the next start");
-        assertFalse(next.contains(added), "a new block waits for the next start");
     }
 
     @Test

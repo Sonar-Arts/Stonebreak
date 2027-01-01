@@ -33,9 +33,7 @@ public final class RecipeLoader {
     /**
      * Iterate the block and item registries, harvest recipes, and register them.
      *
-     * <p>Both registries are expected to be populated before this is called
-     * (they are: {@code BlockType} and {@code ItemType} static initializers
-     * trigger their own {@code scanAndLoad}).
+     * <p>Both registries fill themselves with their first use.
      *
      * @return number of recipes registered
      */

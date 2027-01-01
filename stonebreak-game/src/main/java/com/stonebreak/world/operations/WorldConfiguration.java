@@ -1,5 +1,7 @@
 package com.stonebreak.world.operations;
 
+import com.stonebreak.abi.OptionsAbi;
+
 /**
  * Central configuration class for world generation, rendering, and performance settings.
  * Provides constants and configurable parameters for the chunk-based world system.
@@ -44,25 +46,25 @@ public class WorldConfiguration {
     public static final int NO_WATER = Integer.MIN_VALUE;
 
     // Rendering settings
-    public static final int DEFAULT_RENDER_DISTANCE = 8;
+    public static final int DEFAULT_RENDER_DISTANCE = OptionsAbi.SBG_DEFAULT_RENDER_DISTANCE;
 
     // LOD (distant terrain) settings
-    public static final int DEFAULT_LOD_RANGE = 24;
-    public static final int MIN_LOD_RANGE = 0;
+    public static final int DEFAULT_LOD_RANGE = OptionsAbi.SBG_DEFAULT_LOD_RANGE;
+    public static final int MIN_LOD_RANGE = OptionsAbi.SBG_MIN_LOD_RANGE;
     /** Slider ceiling (chunks). Dev: {@code -Dstonebreak.lod.maxRange} lifts it for measurements (never saved past 64 by the UI). */
-    public static final int MAX_LOD_RANGE = Integer.getInteger("stonebreak.lod.maxRange", 64);
+    public static final int MAX_LOD_RANGE = Integer.getInteger("stonebreak.lod.maxRange", OptionsAbi.SBG_MAX_LOD_RANGE);
     public static final boolean DEFAULT_LOD_ENABLED = true;
 
     // Render-distance bounds for settings UI / runtime tuning.
-    public static final int MIN_RENDER_DISTANCE = 4;
-    public static final int MAX_RENDER_DISTANCE = 24;
+    public static final int MIN_RENDER_DISTANCE = OptionsAbi.SBG_MIN_RENDER_DISTANCE;
+    public static final int MAX_RENDER_DISTANCE = OptionsAbi.SBG_MAX_RENDER_DISTANCE;
 
 
     // Threading
     public static final int CHUNK_BUILD_EXECUTOR_TIMEOUT_SECONDS = 2;
     
     /** Default vertical half-height of the streaming ellipsoid ("Vertical Render Distance"), blocks. */
-    public static final int DEFAULT_VERTICAL_RENDER_DISTANCE = 128;
+    public static final int DEFAULT_VERTICAL_RENDER_DISTANCE = OptionsAbi.SBG_DEFAULT_VERTICAL_RENDER_DISTANCE;
 
     // Render/LOD distances are settings-driven and mutable at runtime; worker count is fixed.
     private volatile int renderDistance;

@@ -138,31 +138,31 @@ class HeldGripsTest {
     @Test
     void aMalformedDefaultsFileFailsLoudly() throws Exception {
         ObjectMapper json = new ObjectMapper();
-        assertThrows(IllegalStateException.class, () -> HeldGrips.parseDefaults(json.readTree(
-                "{\"format\":\"other\",\"version\":2,\"kinds\":{}}")));
-        assertThrows(IllegalStateException.class, () -> HeldGrips.parseDefaults(json.readTree(
-                "{\"format\":\"stonebreak.heldGrips\",\"version\":2,\"kinds\":{\"block\":{\"socket\":\"grip_r\"}}}")));
-        assertThrows(IllegalStateException.class, () -> HeldGrips.parseDefaults(json.readTree(
+        assertThrows(IllegalStateException.class, () -> HeldGrips.parseDefaults(
+                "{\"format\":\"other\",\"version\":2,\"kinds\":{}}"));
+        assertThrows(IllegalStateException.class, () -> HeldGrips.parseDefaults(
+                "{\"format\":\"stonebreak.heldGrips\",\"version\":2,\"kinds\":{\"block\":{\"socket\":\"grip_r\"}}}"));
+        assertThrows(IllegalStateException.class, () -> HeldGrips.parseDefaults(
                 "{\"format\":\"stonebreak.heldGrips\",\"version\":2,\"kinds\":{"
                         + "\"block\":{\"socket\":\"grip_r\",\"scale\":0},"
                         + "\"tool\":{\"socket\":\"grip_r\"},\"item\":{\"socket\":\"grip_r\"},"
-                        + "\"model\":{\"socket\":\"grip_r\"}}}")));
-        Map<HeldKind, HeldGrip> ok = HeldGrips.parseDefaults(json.readTree(
+                        + "\"model\":{\"socket\":\"grip_r\"}}}"));
+        Map<HeldKind, HeldGrip> ok = HeldGrips.parseDefaults(
                 "{\"format\":\"stonebreak.heldGrips\",\"version\":2,\"kinds\":{"
                         + "\"block\":{\"socket\":\"grip_r\"},\"tool\":{\"socket\":\"grip_l\",\"scale\":0.5},"
                         + "\"item\":{\"socket\":\"grip_r\"},"
                         + "\"model\":{\"socket\":\"back\",\"position\":[1,2,3]},"
                         + "\"two_handed\":{\"socket\":\"grip_r\",\"scale\":0.6},"
-                        + "\"bow\":{\"socket\":\"grip_l\"}}}"));
+                        + "\"bow\":{\"socket\":\"grip_l\"}}}");
         assertEquals(Set.of(HeldKind.BLOCK, HeldKind.TOOL, HeldKind.ITEM, HeldKind.MODEL, HeldKind.TWO_HANDED,
                 HeldKind.BOW), ok.keySet());
         assertFalse(ok.containsKey(HeldKind.NONE));
         assertEquals(3f, ok.get(HeldKind.MODEL).local().m32(), 1e-6f, "position is the grip's translation");
         // Version 1 put the canonical sprite front on +Z: never read (old data is re-authored, not corrected).
-        assertThrows(IllegalStateException.class, () -> HeldGrips.parseDefaults(json.readTree(
+        assertThrows(IllegalStateException.class, () -> HeldGrips.parseDefaults(
                 "{\"format\":\"stonebreak.heldGrips\",\"version\":1,\"kinds\":{"
                         + "\"block\":{\"socket\":\"grip_r\"},\"tool\":{\"socket\":\"grip_r\"},"
                         + "\"item\":{\"socket\":\"grip_r\"},\"model\":{\"socket\":\"grip_r\"},"
-                        + "\"two_handed\":{\"socket\":\"grip_r\"},\"bow\":{\"socket\":\"grip_l\"}}}")));
+                        + "\"two_handed\":{\"socket\":\"grip_r\"},\"bow\":{\"socket\":\"grip_l\"}}}"));
     }
 }

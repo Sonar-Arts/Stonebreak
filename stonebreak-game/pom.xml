@@ -206,8 +206,8 @@
             </plugin>
             <!-- Stonebreak's own native library (#386: the worldgen kernels moved out of the engine's
                  Cenda lib) goes into the jar as natives/<platform>/<lib>, like the engine's, where
-                 WorldgenLibraries finds it for a shipped game. Absent build output = nothing copied;
-                 the game then generates on the Java path. -->
+                 WorldgenLibraries finds it for a shipped game. libstonebreak, the game itself moving to C++
+                 (#477), comes the same way (com.stonebreak.abi.GameLibrary); without it the game does not start. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-resources-plugin</artifactId>
@@ -228,6 +228,15 @@
                                         <include>libstonebreak_worldgen.so</include>
                                         <include>libstonebreak_worldgen.dylib</include>
                                         <include>stonebreak_worldgen.dll</include>
+                                    </includes>
+                                </resource>
+                                <resource>
+                                    <directory>${project.basedir}/native/build/release/src/game</directory>
+                                    <filtering>false</filtering>
+                                    <includes>
+                                        <include>libstonebreak.so</include>
+                                        <include>libstonebreak.dylib</include>
+                                        <include>stonebreak.dll</include>
                                     </includes>
                                 </resource>
                                 <resource>
@@ -347,6 +356,22 @@
                                 <argument>${project.build.directory}/generated-sources/bindings</argument>
                             </arguments>
                             <sourceRoot>${project.build.directory}/generated-sources/bindings</sourceRoot>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>bindings-game</id>
+                        <phase>generate-sources</phase>
+                        <goals>
+                            <goal>exec</goal>
+                        </goals>
+                        <configuration>
+                            <executable>${java.home}/bin/java</executable>
+                            <arguments>
+                                <argument>${project.build.directory}/openmason-sdk/bindgen/Bindgen.java</argument>
+                                <argument>${project.basedir}/bindings-game.txt</argument>
+                                <argument>${project.build.directory}/generated-sources/bindings-game</argument>
+                            </arguments>
+                            <sourceRoot>${project.build.directory}/generated-sources/bindings-game</sourceRoot>
                         </configuration>
                     </execution>
                 </executions>

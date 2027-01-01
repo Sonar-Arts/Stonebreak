@@ -2,6 +2,7 @@ package com.stonebreak.network.client;
 
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.core.Game;
+import com.stonebreak.items.Inventory;
 import com.stonebreak.items.Inventory.EquipmentSlot;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemStackStateCodec;
@@ -68,14 +69,20 @@ public final class InventorySyncApplier {
         if (inventory == null || parts.length < 37) {
             return;
         }
+        // As a whole: a new character may be getting its starting items on another thread (PlayerSpawnService).
+        synchronized (inventory) {
+            fill(inventory, parts, applySelection);
+        }
+        adoptCarried(decode(parts[36]));
+    }
+
+    private static void fill(Inventory inventory, String[] parts, boolean applySelection) {
         for (int i = 0; i < 9; i++) {
             inventory.setHotbarSlot(i, decode(parts[i]));
         }
         for (int i = 0; i < 27; i++) {
             inventory.setMainInventorySlot(i, decode(parts[9 + i]));
         }
-        ItemStack carried = decode(parts[36]);
-
         // 49 tokens: 36 slots + carried + the worn equipment + selected slot + held id.
         int selected = 37 + EquipmentSlot.COUNT;
         if (parts.length > selected) {
@@ -90,8 +97,6 @@ public final class InventorySyncApplier {
             } catch (NumberFormatException ignored) {
             }
         }
-
-        adoptCarried(carried);
     }
 
     private static ItemStack decode(String token) {

@@ -59,6 +59,7 @@ MODULES = ["stonebreak-formats",
 # build of the very library in use counts, so an outdated checkout does no harm.
 _OPENMASON = [ROOT.parent / "OpenMason", Path.home() / ".cache/stonebreak/openmason/main"]
 NATIVE_BUILDS = {
+    "stonebreak": [ROOT / "stonebreak-game/native/build/release/src/game"],
     "stonebreak_worldgen": [ROOT / "stonebreak-game/native/build/release"],
     "stonebreak_terrain": [ROOT / "stonebreak-game/native/build/release/src/terrain"],
     "cenda_kernels": [p / "openmason-engine/cenda/build/release/native/kernels" for p in _OPENMASON],

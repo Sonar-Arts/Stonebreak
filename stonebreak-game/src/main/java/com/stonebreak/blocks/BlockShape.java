@@ -1,7 +1,7 @@
 package com.stonebreak.blocks;
 
-import com.stonebreak.blocks.slabs.HalfCell;
-import com.stonebreak.blocks.stairs.StairShape;
+import com.stonebreak.abi.BlocksAbi;
+import com.stonebreak.assets.GameContent;
 import com.stonebreak.world.World;
 
 /**
@@ -11,7 +11,7 @@ import com.stonebreak.world.World;
  * <p>Three of them used to answer it separately (player collision, entity collision, placement
  * validation), and they had already drifted: one knew about stairs, one did not. Navigation needs
  * the same answer as collision or mobs plan routes their own physics refuses to walk, so the rule
- * lives here once.
+ * lives in libstonebreak once ({@code sbg_cell_height}).
  *
  * <p>Shaped blocks are answered over an XZ footprint: a stair reports the tallest step the
  * footprint overlaps, which is what makes a body rest on the tread it is really on, and what lets
@@ -44,41 +44,9 @@ public final class BlockShape {
         if (block == null) {
             return 0f;
         }
-        if (block == BlockType.SNOW) {
-            return world.getSnowHeight(x, y, z);
+        if (!block.isShaped()) {
+            return block.getCollisionHeight();
         }
-        if (block.fillsHalf()) {
-            return boxHeight(HalfCell.at(world, x, y, z).box(),
-                    (float) (minX - x), (float) (minZ - z), (float) (maxX - x), (float) (maxZ - z));
-        }
-        if (block.collidesByModel()) {
-            return StairShape.stepHeight(world, x, y, z, block, minX, minZ, maxX, maxZ);
-        }
-        com.stonebreak.blocks.multipart.MultipartShape shape =
-                com.stonebreak.blocks.multipart.MultipartRegistry.of(block);
-        if (shape != null && shape.hasBoxes()) {
-            // A shape that turns with a stored facing (the spiked wall) reads its sides and boxes
-            // turned with it, exactly as its stamp is drawn.
-            int turns = BlockFacing.isOrientable(block)
-                    ? BlockFacing.quarterTurns(block, world.getRawBlockStateAt(x, y, z)) : 0;
-            return boxHeight(shape.boxes(shape.evaluate(world::getBlockAt, x, y, z, turns), turns),
-                    (float) (minX - x), (float) (minZ - z), (float) (maxX - x), (float) (maxZ - z));
-        }
-        return block.getCollisionHeight();
-    }
-
-    /**
-     * The tallest top among the boxes (6 floats each, cell space) whose XZ extent overlaps the
-     * cell-local footprint; 0 when none does. A neighbour-shaped block with no boxes for its
-     * current neighbours (a lone fence post's missing arms) is answered by its post alone.
-     */
-    static float boxHeight(float[] boxes, float minX, float minZ, float maxX, float maxZ) {
-        float top = 0f;
-        for (int b = 0; b < boxes.length; b += 6) {
-            if (boxes[b] < maxX && boxes[b + 3] > minX && boxes[b + 2] < maxZ && boxes[b + 5] > minZ) {
-                top = Math.max(top, boxes[b + 4]);
-            }
-        }
-        return top;
+        return WorldCells.of(world).lend(cells -> BlocksAbi.sbg_cell_height(GameContent.handle(), cells, x, y, z, minX, minZ, maxX, maxZ));
     }
 }

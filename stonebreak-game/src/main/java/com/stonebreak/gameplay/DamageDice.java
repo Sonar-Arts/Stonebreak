@@ -1,8 +1,12 @@
 package com.stonebreak.gameplay;
 
-import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import com.stonebreak.abi.ContentAbi.sbg_dice;
+import com.stonebreak.abi.Dice;
+import com.stonebreak.abi.GameAbi;
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.ItemsAbi;
+import com.stonebreak.abi.Scratch;
+import java.lang.foreign.MemorySegment;
 import java.util.random.RandomGenerator;
 
 /**
@@ -15,20 +19,25 @@ import java.util.random.RandomGenerator;
  */
 public record DamageDice(int count, int sides, float bonus) {
 
-    private static final Pattern NOTATION =
-            Pattern.compile("(?:(\\d{1,3})d(\\d{1,4}))?\\s*([+-]?\\s*\\d+(?:\\.\\d+)?)?");
-    private static final int SMALLEST_DIE = 4, BIGGEST_DIE = 12;
-
     public DamageDice {
-        if (count < 0 || (count > 0 && sides < 1)) {
-            throw new IllegalArgumentException("invalid dice " + count + "d" + sides);
+        try (Scratch s = Scratch.open()) {
+            MemorySegment made = s.bytes(sbg_dice.BYTES);
+            if (ItemsAbi.sbg_dice_make(count, sides, bonus, made) == GameAbi.SBG_ERROR) throw new IllegalArgumentException(GameLibrary.error());
+            sides = sbg_dice.get_sides(made);
         }
-        if (!Float.isFinite(bonus) || (count == 0 && bonus < 0f)) {
-            throw new IllegalArgumentException("invalid flat damage " + bonus);
-        }
-        if (count == 0) {
-            sides = 1;
-        }
+    }
+
+    private static DamageDice of(MemorySegment dice) {
+        return new DamageDice(sbg_dice.get_count(dice), sbg_dice.get_sides(dice), sbg_dice.get_bonus(dice));
+    }
+
+    /** A {@code sbg_dice}. */
+    public MemorySegment in(Scratch s) {
+        MemorySegment dice = s.bytes(sbg_dice.BYTES);
+        sbg_dice.set_count(dice, count);
+        sbg_dice.set_sides(dice, sides);
+        sbg_dice.set_bonus(dice, bonus);
+        return dice;
     }
 
     /** Fixed damage: no dice, so nothing for a critical hit to double. */
@@ -38,15 +47,11 @@ public record DamageDice(int count, int sides, float bonus) {
 
     /** Reads {@link #toString()}'s notation: {@code 1d6}, {@code 2d4+1}, {@code 1d8-1}, or a plain number. */
     public static DamageDice parse(String notation) {
-        String text = notation == null ? "" : notation.trim().toLowerCase(Locale.ROOT);
-        Matcher m = NOTATION.matcher(text);
-        if (text.isEmpty() || !m.matches() || (m.group(1) != null && m.group(3) != null
-                && Character.isDigit(m.group(3).charAt(0)))) {
-            throw new IllegalArgumentException("not dice (expected e.g. 1d8+1): '" + notation + "'");
+        try (Scratch s = Scratch.open()) {
+            MemorySegment dice = s.bytes(sbg_dice.BYTES);
+            if (ItemsAbi.sbg_dice_parse(s.of(notation), dice) == GameAbi.SBG_ERROR) throw new IllegalArgumentException(GameLibrary.error());
+            return of(dice);
         }
-        float bonus = m.group(3) == null ? 0f : Float.parseFloat(m.group(3).replace(" ", ""));
-        return m.group(1) == null ? flat(bonus)
-                : new DamageDice(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), bonus);
     }
 
     /**
@@ -55,13 +60,11 @@ public record DamageDice(int count, int sides, float bonus) {
      * rolls at least 1d4, however weak.
      */
     public static DamageDice near(float average) {
-        if (!(average > 0f)) {
-            return flat(0f);
+        try (Scratch s = Scratch.open()) {
+            MemorySegment dice = s.bytes(sbg_dice.BYTES);
+            ItemsAbi.sbg_dice_near(average, dice);
+            return of(dice);
         }
-        float biggest = (1 + BIGGEST_DIE) / 2f;
-        int count = Math.max(1, (int) Math.ceil(average / biggest - 1e-3f));
-        float sides = 2f * average / count - 1f;
-        return new DamageDice(count, Math.clamp(2 * Math.round(sides / 2f), SMALLEST_DIE, BIGGEST_DIE), 0f);
     }
 
     public DamageDice plus(float extraBonus) {
@@ -70,36 +73,30 @@ public record DamageDice(int count, int sides, float bonus) {
 
     /** One roll; never below 0. */
     public float roll(boolean crit, RandomGenerator random) {
-        float total = bonus;
-        for (int i = diceRolled(crit); i > 0; i--) {
-            total += 1 + random.nextInt(sides);
+        try (Scratch s = Scratch.open()) {
+            MemorySegment dice = in(s);
+            return Dice.lend(random, chance -> ItemsAbi.sbg_dice_roll(dice, crit ? 1 : 0, chance));
         }
-        return Math.max(0f, total);
     }
 
     /** The most one roll can deal. */
     public float max(boolean crit) {
-        return Math.max(0f, diceRolled(crit) * sides + bonus);
+        try (Scratch s = Scratch.open()) {
+            return ItemsAbi.sbg_dice_most(in(s), crit ? 1 : 0);
+        }
     }
 
     public float average() {
-        return count * (1 + sides) / 2f + bonus;
-    }
-
-    private int diceRolled(boolean crit) {
-        return crit ? count * 2 : count;
+        try (Scratch s = Scratch.open()) {
+            return ItemsAbi.sbg_dice_average(in(s));
+        }
     }
 
     @Override
     public String toString() {
-        if (count == 0) {
-            return number(bonus);
+        try (Scratch s = Scratch.open()) {
+            MemorySegment dice = in(s);
+            return s.text((out, cap) -> ItemsAbi.sbg_dice_text(dice, out, cap));
         }
-        String dice = count + "d" + sides;
-        return bonus == 0f ? dice : dice + (bonus > 0f ? "+" : "-") + number(Math.abs(bonus));
-    }
-
-    private static String number(float value) {
-        return value == Math.rint(value) ? String.valueOf((int) value) : String.valueOf(value);
     }
 }

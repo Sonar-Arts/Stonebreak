@@ -1,0 +1,26 @@
+# What Open Mason's Bindgen makes of libstonebreak's headers: the game in C++ (#477). worldgen and terrain are in bindings.txt.
+package com.stonebreak.abi
+include native/include
+
+library GameLibrary.GAME
+header stonebreak/game.h stonebreak/content.h
+header stonebreak/blocks.h
+
+# Short, without locks, and nothing that calls back.
+critical sbg_state_payload sbg_state_meta sbg_state_whole sbg_state_compose sbg_state_get sbg_state_with sbg_state_facing sbg_state_with_facing
+critical sbg_state_storable sbg_state_mesh_key sbg_state_facing_key sbg_block_turns sbg_block_facing_state sbg_block_turns_of_key
+critical sbg_block_placed_facing sbg_block_shown_state sbg_door_parse sbg_door_state sbg_door_placed sbg_door_anchor sbg_door_box
+critical sbg_torch_parse sbg_torch_state sbg_torch_make sbg_torch_on sbg_torch_box sbg_torch_ember
+critical sbg_palisade_facing sbg_palisade_state sbg_palisade_beside sbg_palisade_lean
+critical sbg_wheat_stage sbg_wheat_state sbg_soil_moisture sbg_soil_state sbg_bush_parse sbg_bush_stage_named sbg_bush_state
+critical sbg_half_of sbg_half_state sbg_half_filled sbg_half_broken sbg_half_box sbg_half_break_box sbg_half_edit_parse sbg_half_edit_text
+critical sbg_stalagmite_parse sbg_stalagmite_state sbg_snow_height
+
+header stonebreak/items.h
+critical sbg_stack_most sbg_stack_states_match sbg_stack_state sbg_stack_encode sbg_stack_decode
+critical sbg_inventory_slots sbg_inventory_selected sbg_worn_accepts sbg_item_has_icon sbg_item_food sbg_item_model_of sbg_item_held_kind
+critical sbg_tool_hardness sbg_tool_factor sbg_item_tool_factor sbg_item_tool_hardness sbg_break_seconds
+critical sbg_dice_make sbg_dice_parse sbg_dice_text sbg_dice_near sbg_dice_most sbg_dice_average sbg_hit_halved
+
+header stonebreak/options.h
+critical sbg_resolution_index sbg_terrain_scale_name sbg_terrain_scale_parse sbg_terrain_scale_next sbg_ease

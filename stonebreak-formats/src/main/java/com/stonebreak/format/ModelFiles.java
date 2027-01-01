@@ -28,7 +28,11 @@ public final class ModelFiles {
         if (lower.endsWith(OMO)) return EntityModelSource.modelOnly(name, bytes);
         if (lower.endsWith(SBEFormat.FILE_EXTENSION)) return EntityModelSource.of(SBEFormat.format().read(bytes, name, true));
         if (!lower.endsWith(SBOFormat.FILE_EXTENSION)) throw new IOException(name + " is no .omo, .sbe or .sbo");
-        AssetFile sbo = SBOFormat.format().read(bytes, name, false);
+        return ofSbo(name, SBOFormat.format().read(bytes, name, false));
+    }
+
+    /** The same of an {@code .sbo} that is open already. */
+    public static EntityModelSource ofSbo(String name, AssetFile sbo) throws IOException {
         AssetFile.Entry model = sbo.isModel() ? sbo.content() : sbo.mesh();
         if (model == null) throw new IOException(name + " is about a texture and has no model made of it");
         return EntityModelSource.modelOnly(name, model.bytes());

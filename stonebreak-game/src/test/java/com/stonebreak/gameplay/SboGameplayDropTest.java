@@ -5,7 +5,6 @@ import com.stonebreak.assets.SboInCode;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-import java.io.IOException;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -42,9 +41,8 @@ class SboGameplayDropTest {
     }
 
     @Test
-    void parserSkipsInvalidLinesButKeepsSection() throws IOException {
-        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
-        var root = mapper.readTree("""
+    void parserSkipsInvalidLinesButKeepsSection() {
+        String root = """
                 {"drops": {"default": [
                     {"objectId": "test:ok", "min": 1, "max": 2},
                     {"objectId": "", "min": 1},
@@ -53,29 +51,24 @@ class SboGameplayDropTest {
                 ], "byTool": [
                     {"tool": "", "drops": []},
                     {"tool": "test:axe"}
-                ]}}""");
-        SboGameplay.DropData data = SboGameplayCodec.readDrops(root);
+                ]}}""";
+        SboGameplay.DropData data = SboGameplayCodec.decode(root).drops();
         assertNotNull(data);
         assertEquals(List.of(new SboGameplay.DropEntry("test:ok", 1, 2, 1f)), data.drops());
         assertEquals(1, data.toolOverrides().size());
         assertEquals("test:axe", data.toolOverrides().get(0).toolObjectId());
         assertTrue(data.toolOverrides().get(0).drops().isEmpty());
 
-        assertNull(SboGameplayCodec.readDrops(mapper.readTree("{}")), "absent section ⇒ null");
-        assertNull(SboGameplayCodec.readDrops(mapper.readTree("{\"drops\": null}")));
+        assertNull(SboGameplayCodec.decode("{}").drops(), "absent section ⇒ null");
+        assertNull(SboGameplayCodec.decode("{\"drops\": null}").drops());
     }
 
     @Test
-    void recordValidation() {
-        assertThrows(IllegalArgumentException.class, () -> new SboGameplay.DropEntry("", 1, 1, 1f));
-        assertThrows(IllegalArgumentException.class, () -> new SboGameplay.DropEntry("a:b", -1, 1, 1f));
-        assertThrows(IllegalArgumentException.class, () -> new SboGameplay.DropEntry("a:b", 2, 1, 1f));
-        assertThrows(IllegalArgumentException.class, () -> new SboGameplay.DropEntry("a:b", 1, 1, 1.01f));
-        assertThrows(IllegalArgumentException.class, () -> new SboGameplay.ToolDropOverride(" ", List.of()));
-        assertThrows(IllegalArgumentException.class, () -> new SboGameplay.DropData(List.of(), List.of(
-                new SboGameplay.ToolDropOverride("a:t", List.of()),
-                new SboGameplay.ToolDropOverride("a:t", List.of()))));
-        // zero-count lines are legal (a "may drop nothing" line with min 0)
-        assertDoesNotThrow(() -> new SboGameplay.DropEntry("a:b", 0, 2, 1f));
+    void aToolThatIsNamedTwiceSpoilsTheTable() {
+        assertNull(SboGameplayCodec.decode("""
+                {"drops": {"byTool": [{"tool": "a:t"}, {"tool": "a:t"}]}}""").drops());
+        // A line that may drop nothing is a line.
+        assertEquals(List.of(new SboGameplay.DropEntry("a:b", 0, 2, 1f)),
+                SboGameplayCodec.decode("{\"drops\": {\"default\": [{\"objectId\": \"a:b\", \"min\": 0, \"max\": 2}]}}").drops().drops());
     }
 }

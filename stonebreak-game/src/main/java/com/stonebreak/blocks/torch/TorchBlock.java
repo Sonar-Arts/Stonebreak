@@ -1,10 +1,18 @@
 package com.stonebreak.blocks.torch;
 
+import com.stonebreak.abi.BlocksAbi;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.assets.GameContent;
+import com.stonebreak.blocks.WorldCells;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.items.Item;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.world.World;
 import org.joml.Vector3i;
+
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 
 /**
  * Game rules for the torch: the {@code stonebreak:torch} ITEM places the
@@ -19,6 +27,9 @@ import org.joml.Vector3i;
 public final class TorchBlock {
 
     public static final String ITEM_OBJECT_ID = "stonebreak:torch";
+
+    /** One above a block and one on each of its sides. */
+    private static final int MOST_LOOSE = 5;
 
     private TorchBlock() {}
 
@@ -58,16 +69,16 @@ public final class TorchBlock {
 
     /** True when the block a torch at {@code (x,y,z)} with {@code state} rests on/hangs from can hold a torch. */
     public static boolean isSupported(World world, int x, int y, int z, TorchState state) {
-        return canHoldTorch(world, x + state.supportDx(), y + state.supportDy(), z + state.supportDz());
+        try (Scratch s = Scratch.open()) {
+            MemorySegment torch = state.in(s);
+            return WorldCells.of(world).lend(cells -> GameLibrary.check(BlocksAbi.sbg_torch_supported(GameContent.handle(), cells, x, y, z, torch))) != 0;
+        }
     }
 
     /** {@link BlockType#canHoldTorch()} for a placed block: two slabs or walls in one cell hold one, as the
      * whole block they are. */
     private static boolean canHoldTorch(World world, int x, int y, int z) {
-        BlockType support = world.getBlockAt(x, y, z);
-        if (support == null) return false;
-        com.stonebreak.blocks.slabs.HalfCell halves = com.stonebreak.blocks.slabs.HalfCell.at(world, x, y, z);
-        return halves != null ? halves.isFull() : support.canHoldTorch();
+        return WorldCells.of(world).lend(cells -> GameLibrary.check(BlocksAbi.sbg_torch_holder(GameContent.handle(), cells, x, y, z))) != 0;
     }
 
     /**
@@ -102,21 +113,17 @@ public final class TorchBlock {
      */
     public static java.util.List<Vector3i> findUnsupported(World world, int x, int y, int z,
                                                            boolean treatCellAsNonSupport) {
-        BlockType now = world.getBlockAt(x, y, z);
-        if (!treatCellAsNonSupport && now != null && now.isSolid()) return java.util.List.of();
-        java.util.List<Vector3i> out = null;
-        // Above (ground torch) and the four horizontal neighbours (side torches).
-        int[][] offsets = {{0, 1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}};
-        for (int[] o : offsets) {
-            int tx = x + o[0], ty = y + o[1], tz = z + o[2];
-            if (!isTorch(world.getBlockAt(tx, ty, tz))) continue;
-            TorchState state = TorchState.parse(world.getBlockStateAt(tx, ty, tz));
-            // Only torches whose support IS this cell.
-            if (tx + state.supportDx() != x || ty + state.supportDy() != y || tz + state.supportDz() != z) continue;
-            if (out == null) out = new java.util.ArrayList<>(2);
-            out.add(new Vector3i(tx, ty, tz));
+        try (Scratch s = Scratch.open()) {
+            MemorySegment out = s.bytes(MOST_LOOSE * 24L);
+            int count = WorldCells.of(world).lend(cells -> GameLibrary.check(
+                    BlocksAbi.sbg_torch_loose(GameContent.handle(), cells, x, y, z, treatCellAsNonSupport ? 1 : 0, out)));
+            java.util.List<Vector3i> loose = new java.util.ArrayList<>(count);
+            for (int i = 0; i < count; i++) {
+                loose.add(new Vector3i((int) out.getAtIndex(ValueLayout.JAVA_LONG, i * 3L), (int) out.getAtIndex(ValueLayout.JAVA_LONG, i * 3L + 1),
+                        (int) out.getAtIndex(ValueLayout.JAVA_LONG, i * 3L + 2)));
+            }
+            return loose;
         }
-        return out == null ? java.util.List.of() : out;
     }
 
     /**

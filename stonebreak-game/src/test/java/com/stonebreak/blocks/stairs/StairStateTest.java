@@ -41,40 +41,4 @@ class StairStateTest {
         assertEquals(Facing.SOUTH, StairState.ascending(null),
                 "no meta: the model as authored in Open Mason - front step at -Z - climbs south (+Z)");
     }
-
-    @Test
-    void cellRotationIsTheInverseOfTheStampRotation() {
-        // The stamp is turned by rotateY (x' = z, z' = -x for one quarter turn); a shape query must undo exactly
-        // that, or collision drifts away from what is drawn.
-        float[] probe = {0.2f, 0.9f};
-        for (Facing facing : Facing.values()) {
-            float[] forward = rotateCell(probe[0], probe[1], facing.quarterTurns());
-            float[] back = StairShape.toModelCell(facing.quarterTurns(), forward[0], forward[1]);
-            assertEquals(probe[0], back[0], EPS, "x for " + facing);
-            assertEquals(probe[1], back[1], EPS, "z for " + facing);
-            float[] again = StairShape.fromModelCell(facing.quarterTurns(), back[0], back[1]);
-            assertEquals(forward[0], again[0], EPS, "fromModelCell inverts toModelCell for " + facing);
-            assertEquals(forward[1], again[1], EPS);
-        }
-    }
-
-    @Test
-    void theAuthoredFacingIsTheIdentityMapping() {
-        float[] mapped = StairShape.toModelCell(0, 0.25f, 0.75f);
-        assertEquals(0.25f, mapped[0], EPS);
-        assertEquals(0.75f, mapped[1], EPS);
-    }
-
-    /** JOML rotateY in cell space, matching BlockStamps.turned. */
-    private static float[] rotateCell(float x, float z, int turns) {
-        float u = x - 0.5f;
-        float v = z - 0.5f;
-        float[] r = switch (turns) {
-            case 0 -> new float[]{u, v};
-            case 1 -> new float[]{v, -u};
-            case 2 -> new float[]{-u, -v};
-            default -> new float[]{-v, u};
-        };
-        return new float[]{r[0] + 0.5f, r[1] + 0.5f};
-    }
 }

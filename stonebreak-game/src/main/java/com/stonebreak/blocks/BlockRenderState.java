@@ -1,5 +1,7 @@
 package com.stonebreak.blocks;
 
+import com.stonebreak.abi.BlocksAbi;
+import com.stonebreak.abi.Scratch;
 import java.util.Objects;
 
 /**
@@ -25,9 +27,6 @@ import java.util.Objects;
  */
 public final class BlockRenderState {
 
-    /** Marks the variant-naming key inside a payload-carrying state string. */
-    private static final String STATE_KEY = "state=";
-
     private BlockRenderState() {
         throw new UnsupportedOperationException("Utility class");
     }
@@ -40,48 +39,18 @@ public final class BlockRenderState {
      * {@code null}; anything else is returned whole.
      */
     public static String meshVariantKey(String raw) {
-        String variant = payloadVariantKey(BlockMeta.payload(raw));
-        // Block meta: a generic facing (SboFacing) turns the mesh, so it is part of the key; the
-        // authored front needs no rotated stamp. An anim state never changes the mesh.
-        int turns = BlockMeta.quarterTurns(raw);
-        if (turns == 0) {
-            return variant;
+        if (raw == null) return null;
+        try (Scratch s = Scratch.open()) {
+            return s.text((out, cap) -> BlocksAbi.sbg_state_mesh_key(s.of(raw), out, cap));
         }
-        return facingKey(variant, BlockMeta.facing(raw));
     }
 
     /** The mesh-variant key of payload variant {@code variant} (null = the default model) turned to {@code facing}. */
     public static String facingKey(String variant, com.openmason.engine.model.Facing facing) {
-        if (facing == null || facing.quarterTurns() == 0) {
-            return variant;
+        if (facing == null) return variant;
+        try (Scratch s = Scratch.open()) {
+            return s.text((out, cap) -> BlocksAbi.sbg_state_facing_key(s.of(variant), facing.quarterTurns(), out, cap));
         }
-        return (variant == null ? "" : variant) + BlockMeta.SEP + facing.name();
-    }
-
-    /** {@link #meshVariantKey} of a payload alone (no block meta). */
-    private static String payloadVariantKey(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        if (com.stonebreak.blocks.workbench.LegacyWorkbenchGrid.isGrid(raw)
-                || com.stonebreak.blocks.container.ChestState.isChestState(raw)
-                || com.stonebreak.blocks.meatrack.MeatRackState.isMeatRackState(raw)) {
-            return null; // slot edits must never remesh the chunk
-        }
-        if (com.stonebreak.blocks.leaves.LeafState.isPlaced(raw)) {
-            return null; // the placed-leaf marker only steers decay; it draws nothing
-        }
-        int colon = raw.indexOf(':');
-        if (colon < 0) {
-            return raw;
-        }
-        int stateKey = raw.indexOf(STATE_KEY, colon + 1);
-        if (stateKey < 0) {
-            return raw; // no volatile payload to strip — the string is the key
-        }
-        int valueStart = stateKey + STATE_KEY.length();
-        int semi = raw.indexOf(';', valueStart);
-        return semi < 0 ? raw.substring(valueStart) : raw.substring(valueStart, semi);
     }
 
     /** True when moving from {@code previous} to {@code next} changes what is drawn. */

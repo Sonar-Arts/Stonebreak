@@ -1,0 +1,633 @@
+package com.stonebreak.frozen;
+
+
+import com.stonebreak.format.sbo.SBOParseResult;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * The Java this was until 2026-12-31, before libstonebreak did it (#479): what the parity tests hold the C++ to. Never edit.
+ */
+public record FrozenGameplay(
+        GameProperties gameProperties,
+        RecipeData recipes,
+        SmeltingRecipeData smeltingRecipes,
+        FuelData fuel,
+        DropData drops,
+        ToolData tool,
+        WeaponData weapon,
+        List<String> dictionaries,
+        FuelTableData fuelTable,
+        List<String> connectTags,
+        FrozenMultipartData multipart,
+        HeldData held
+) {
+
+    /** Normalises {@code dictionaries}: never null, no blanks, no duplicates, order kept. */
+    public FrozenGameplay {
+        dictionaries = normaliseDictionaries(dictionaries);
+        connectTags = normaliseTags(connectTags);
+    }
+
+    /** The legacy seven-part constructor: no dictionaries, no fuel table, no shape data. */
+    public FrozenGameplay(GameProperties gameProperties, RecipeData recipes, SmeltingRecipeData smeltingRecipes,
+                       FuelData fuel, DropData drops, ToolData tool, WeaponData weapon) {
+        this(gameProperties, recipes, smeltingRecipes, fuel, drops, tool, weapon, List.of(), null, List.of(), null, null);
+    }
+
+    private static List<String> normaliseTags(List<String> tags) {
+        if (tags == null || tags.isEmpty()) return List.of();
+        var out = new java.util.LinkedHashSet<String>();
+        for (String tag : tags) {
+            if (tag == null) continue;
+            String t = tag.strip();
+            if (!t.isEmpty()) out.add(t);
+        }
+        return List.copyOf(out);
+    }
+
+    private static List<String> normaliseDictionaries(List<String> ids) {
+        if (ids == null || ids.isEmpty()) return List.of();
+        var out = new java.util.LinkedHashSet<String>();
+        for (String id : ids) {
+            if (id == null) continue;
+            String t = id.strip();
+            if (t.startsWith(DICTIONARY_PREFIX)) t = t.substring(DICTIONARY_PREFIX.length()).strip();
+            if (!t.isEmpty()) out.add(t);
+        }
+        return List.copyOf(out);
+    }
+
+    /**
+     * Prefix that marks an ingredient reference (recipe slot, smelting input, fuel-table entry) as a
+     * dictionary rather than one specific object: {@code "#stonebreak:wooden_planks"}.
+     */
+    public static final String DICTIONARY_PREFIX = "#";
+
+    /** A dictionary id for people: {@code stonebreak:wooden_planks} (or {@code #...}) → {@code "Wooden Planks"}. */
+    public static String dictionaryDisplayName(String dictionaryId) {
+        String id = dictionaryId == null ? "" : dictionaryId.strip();
+        if (id.startsWith(DICTIONARY_PREFIX)) id = id.substring(DICTIONARY_PREFIX.length());
+        String path = id.substring(id.indexOf(':') + 1);
+        StringBuilder sb = new StringBuilder();
+        for (String word : path.split("[_\\s]+")) {
+            if (word.isEmpty()) continue;
+            if (!sb.isEmpty()) sb.append(' ');
+            sb.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
+        }
+        return sb.toString();
+    }
+
+    /** No game data. */
+    public static final FrozenGameplay NONE = new FrozenGameplay(null, null, null, null, null, null, null);
+
+    /** The game data of {@code sbo}; {@link #NONE} when it has none. */
+    public static FrozenGameplay of(SBOParseResult sbo) {
+        return sbo == null ? NONE : FrozenGameplayCodec.of(sbo);
+    }
+
+    /** True when this SBO overrides its held kind's default grip. */
+    public boolean hasHeld() {
+        return held != null;
+    }
+
+    /** True when this SBO's shape depends on its neighbours. */
+    public boolean hasMultipart() {
+        return multipart != null && !multipart.parts().isEmpty();
+    }
+
+    /** True when this object is a member of at least one dictionary. */
+    public boolean hasDictionaries() {
+        return !dictionaries.isEmpty();
+    }
+
+    /** True when this SBO carries a fuel table (present but empty = no extra fuels). */
+    public boolean hasFuelTable() {
+        return fuelTable != null;
+    }
+
+    /** True when this SBO declares one or more crafting recipes. */
+    public boolean hasRecipes() {
+        return recipes != null && !recipes.assembly().isEmpty();
+    }
+
+    /** True when this SBO declares one or more smelting recipes. */
+    public boolean hasSmeltingRecipes() {
+        return smeltingRecipes != null && smeltingRecipes.recipes() != null && !smeltingRecipes.recipes().isEmpty();
+    }
+
+    /** True when this SBO declares fuel data. */
+    public boolean hasFuel() {
+        return fuel != null && fuel.burnTicks() > 0;
+    }
+
+    /** True when this SBO carries a drop table (present but empty = drops nothing). */
+    public boolean hasDrops() {
+        return drops != null;
+    }
+
+    /** True when this SBO declares itself a mining tool. */
+    public boolean hasTool() {
+        return tool != null;
+    }
+
+    /** True when this SBO declares itself a weapon. */
+    public boolean hasWeapon() {
+        return weapon != null;
+    }
+
+    /**
+     * How the object sits in a hand (#458): the grip that places it on a character socket, overriding the
+     * default grip of its held kind ({@code held/held_grips.json}). The item is drawn in its canonical held
+     * frame (a sprite centred on the origin, one unit across, handle-to-tip along +Y; a block a unit cube on
+     * the origin; a model at its origin), then by this grip, then by the socket's posed frame.
+     *
+     * @param socket   the character socket ({@code grip_r}, {@code grip_l}, ...); never blank
+     * @param position grip offset in the socket frame (blocks)
+     * @param rotation grip rotation, XYZ Euler degrees (the socket convention)
+     * @param scale    uniform size in the socket frame, {@code > 0}
+     * @param points   named points of the object (#459: {@code flame}, {@code tip}, {@code head}, a second grip),
+     *                 in its CANONICAL held frame; insertion order kept, names unique (case-insensitive)
+     */
+    public record HeldData(String socket, Vec3 position, Vec3 rotation, float scale, Map<String, HeldPoint> points) {
+
+        public HeldData {
+            Objects.requireNonNull(socket, "socket cannot be null");
+            socket = socket.strip();
+            if (socket.isEmpty()) throw new IllegalArgumentException("socket cannot be blank");
+            position = position == null ? Vec3.ZERO : position;
+            rotation = rotation == null ? Vec3.ZERO : rotation;
+            if (!Float.isFinite(scale) || scale <= 0f) {
+                throw new IllegalArgumentException("scale must be > 0, got " + scale);
+            }
+            java.util.LinkedHashMap<String, HeldPoint> copy = new java.util.LinkedHashMap<>();
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            if (points != null) {
+                for (Map.Entry<String, HeldPoint> e : points.entrySet()) {
+                    String name = Objects.requireNonNull(e.getKey(), "point name cannot be null").strip();
+                    if (name.isEmpty()) throw new IllegalArgumentException("point name cannot be blank");
+                    if (!seen.add(name.toLowerCase(java.util.Locale.ROOT))) {
+                        throw new IllegalArgumentException("duplicate held point " + name);
+                    }
+                    copy.put(name, Objects.requireNonNull(e.getValue(), "point " + name + " cannot be null"));
+                }
+            }
+            points = java.util.Collections.unmodifiableMap(copy);
+        }
+
+        /** A grip without points. */
+        public HeldData(String socket, Vec3 position, Vec3 rotation, float scale) {
+            this(socket, position, rotation, scale, null);
+        }
+    }
+
+    /** A named point of a held object (#459): position and XYZ Euler degrees in its canonical held frame. */
+    public record HeldPoint(Vec3 position, Vec3 rotation) {
+        public HeldPoint {
+            position = position == null ? Vec3.ZERO : position;
+            rotation = rotation == null ? Vec3.ZERO : rotation;
+        }
+    }
+
+    /** A plain float triple (the format stays free of math libraries). */
+    public record Vec3(float x, float y, float z) {
+        public static final Vec3 ZERO = new Vec3(0f, 0f, 0f);
+
+        public Vec3 {
+            if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(z)) {
+                throw new IllegalArgumentException("vector components must be finite");
+            }
+        }
+    }
+
+    /**
+     * Optional melee-weapon descriptor embedded in an item SBO manifest (1.10+).
+     *
+     * <p>The group and damage type are free-form, lowercased names so the
+     * format stays game-agnostic; the game maps them onto its own enums.
+     *
+     * @param group        how the weapon is wielded ({@code one_handed},
+     *                     {@code two_handed}, {@code ranged}, ...); never blank
+     * @param damageType   kind of damage a hit deals ({@code slashing},
+     *                     {@code piercing}, {@code blunt}, ...); never blank
+     * @param dice         damage dice rolled per hit, written {@code "1d8+1"}; a section with only the
+     *                     older {@code damage} number reads as that much flat damage
+     * @param swingSeconds base seconds between hits, {@code > 0}
+     */
+    public record WeaponData(String group, String damageType, FrozenDamageDice dice, float swingSeconds) {
+
+        public WeaponData {
+            group = normalizeName(group, "group");
+            damageType = normalizeName(damageType, "damageType");
+            Objects.requireNonNull(dice, "dice cannot be null");
+            if (!Float.isFinite(swingSeconds) || swingSeconds <= 0f) {
+                throw new IllegalArgumentException("swingSeconds must be > 0, got " + swingSeconds);
+            }
+        }
+
+        private static String normalizeName(String value, String field) {
+            Objects.requireNonNull(value, field + " cannot be null");
+            String n = value.trim().toLowerCase(java.util.Locale.ROOT);
+            if (n.isEmpty()) {
+                throw new IllegalArgumentException(field + " cannot be blank");
+            }
+            return n;
+        }
+    }
+
+    /**
+     * Optional mining-tool descriptor embedded in an item SBO manifest (1.9+).
+     *
+     * <p>Declares which block materials the tool breaks efficiently and by how
+     * much. The rule (a block is sped up when its {@link GameProperties#material()}
+     * is in {@code materials} and {@code tier >= block.requiredTier}) lives in
+     * {@link com.stonebreak.items.ToolMiningRules}; this record is data only.
+     *
+     * @param toolClass       free-form tool kind ({@code pickaxe}, {@code axe},
+     *                        {@code shovel}, ...); lowercased, never blank
+     * @param tier            tool tier, {@code >= 0} (see {@code ToolMiningRules.TIER_NAMES})
+     * @param speedMultiplier hardness multiplier on matching blocks, {@code > 0}
+     * @param materials       block materials this tool is effective on;
+     *                        lowercased, de-duplicated, never null, may be empty
+     * @param durability      optional uses before breaking ({@code >= 1});
+     *                        {@code null} = unspecified. Not read by the game yet.
+     * @param attackDamage    optional melee damage ({@code >= 0}); {@code null}
+     *                        = unspecified. Superseded by {@link WeaponData#dice()}
+     *                        (1.10); not read by the game.
+     */
+    public record ToolData(
+            String toolClass,
+            int tier,
+            float speedMultiplier,
+            List<String> materials,
+            Integer durability,
+            Float attackDamage
+    ) {
+        public ToolData {
+            Objects.requireNonNull(toolClass, "toolClass cannot be null");
+            toolClass = toolClass.trim().toLowerCase(java.util.Locale.ROOT);
+            if (toolClass.isEmpty()) {
+                throw new IllegalArgumentException("toolClass cannot be blank");
+            }
+            if (tier < 0) {
+                throw new IllegalArgumentException("tier must be >= 0, got " + tier);
+            }
+            if (!Float.isFinite(speedMultiplier) || speedMultiplier <= 0f) {
+                throw new IllegalArgumentException("speedMultiplier must be > 0, got " + speedMultiplier);
+            }
+            java.util.LinkedHashSet<String> normalized = new java.util.LinkedHashSet<>();
+            if (materials != null) {
+                for (String m : materials) {
+                    String n = normalizeMaterial(m);
+                    if (n != null) normalized.add(n);
+                }
+            }
+            materials = List.copyOf(normalized);
+            if (durability != null && durability < 1) {
+                throw new IllegalArgumentException("durability must be >= 1, got " + durability);
+            }
+            if (attackDamage != null && (!Float.isFinite(attackDamage) || attackDamage < 0f)) {
+                throw new IllegalArgumentException("attackDamage must be >= 0, got " + attackDamage);
+            }
+        }
+    }
+
+    /** Lowercased, trimmed material name, or {@code null} when blank (1.9+). */
+    public static String normalizeMaterial(String material) {
+        if (material == null) return null;
+        String m = material.trim().toLowerCase(java.util.Locale.ROOT);
+        return m.isEmpty() ? null : m;
+    }
+
+    /**
+     * Optional drop table embedded in a block SBO manifest (format version 1.8+).
+     *
+     * <p>Describes what the block yields when broken. {@code drops} is the
+     * default list, used whenever no tool override matches the breaking tool
+     * (including breaking by hand). {@code toolOverrides} replace — not
+     * augment — the default list when the breaking tool's {@code objectId}
+     * matches; the first matching override wins.
+     *
+     * <p>Presence of this section is authoritative: an empty {@code drops} list
+     * means the block drops nothing. Blocks whose manifest has no section fall
+     * back to the game's built-in rule.
+     *
+     * @param drops         default drop entries; never null but may be empty
+     * @param toolOverrides per-tool replacement lists; never null but may be empty
+     */
+    public record DropData(List<DropEntry> drops, List<ToolDropOverride> toolOverrides) {
+        public DropData {
+            drops = drops == null ? Collections.emptyList() : List.copyOf(drops);
+            toolOverrides = toolOverrides == null ? Collections.emptyList() : List.copyOf(toolOverrides);
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            for (ToolDropOverride o : toolOverrides) {
+                if (!seen.add(o.toolObjectId())) {
+                    throw new IllegalArgumentException("duplicate tool override: " + o.toolObjectId());
+                }
+            }
+        }
+
+        /** Convenience: an explicitly empty table ("drops nothing"). */
+        public static DropData nothing() {
+            return new DropData(Collections.emptyList(), Collections.emptyList());
+        }
+
+        /**
+         * Resolves the drop list that applies when the block is broken with the
+         * given tool: the matching override's list, or the default list when
+         * {@code toolObjectId} is null or has no override.
+         */
+        public List<DropEntry> dropsFor(String toolObjectId) {
+            if (toolObjectId != null) {
+                for (ToolDropOverride o : toolOverrides) {
+                    if (o.toolObjectId().equals(toolObjectId)) return o.drops();
+                }
+            }
+            return drops;
+        }
+
+        /** True when both the default list and every override are empty. */
+        public boolean isEmpty() {
+            if (!drops.isEmpty()) return false;
+            for (ToolDropOverride o : toolOverrides) {
+                if (!o.drops().isEmpty()) return false;
+            }
+            return true;
+        }
+    }
+
+    /**
+     * One drop line (1.8+): an item or block, an inclusive count range and a
+     * probability that the line yields anything at all.
+     *
+     * @param objectId SBO {@code objectId} of the dropped item or block
+     *                 (e.g. {@code "stonebreak:clay_chunk"})
+     * @param minCount minimum count when the line fires (>= 0)
+     * @param maxCount maximum count when the line fires (>= minCount)
+     * @param chance   probability in {@code [0, 1]} that the line fires
+     */
+    public record DropEntry(String objectId, int minCount, int maxCount, float chance) {
+        public DropEntry {
+            Objects.requireNonNull(objectId, "objectId cannot be null");
+            if (objectId.isBlank()) {
+                throw new IllegalArgumentException("objectId cannot be blank");
+            }
+            if (minCount < 0) {
+                throw new IllegalArgumentException("minCount must be >= 0, got " + minCount);
+            }
+            if (maxCount < minCount) {
+                throw new IllegalArgumentException(
+                        "maxCount must be >= minCount, got " + maxCount + " < " + minCount);
+            }
+            if (Float.isNaN(chance) || chance < 0f || chance > 1f) {
+                throw new IllegalArgumentException("chance must be in [0,1], got " + chance);
+            }
+        }
+
+        /** A guaranteed drop of exactly {@code count}. */
+        public static DropEntry of(String objectId, int count) {
+            return new DropEntry(objectId, count, count, 1f);
+        }
+    }
+
+    /**
+     * A per-tool replacement for the default drop list (1.8+).
+     *
+     * @param toolObjectId SBO {@code objectId} of the breaking tool
+     *                     (e.g. {@code "stonebreak:stone_shovel"})
+     * @param drops        drop lines used instead of the defaults; never null,
+     *                     may be empty (= this tool yields nothing)
+     */
+    public record ToolDropOverride(String toolObjectId, List<DropEntry> drops) {
+        public ToolDropOverride {
+            Objects.requireNonNull(toolObjectId, "toolObjectId cannot be null");
+            if (toolObjectId.isBlank()) {
+                throw new IllegalArgumentException("toolObjectId cannot be blank");
+            }
+            drops = drops == null ? Collections.emptyList() : List.copyOf(drops);
+        }
+    }
+
+    /**
+     * Optional smelting recipe block embedded in an SBO manifest (format version 1.5+).
+     *
+     * <p>Like {@link RecipeData}, smelting recipes are declared on the SBO that
+     * <em>produces</em> the output. Each entry references its input by SBO
+     * {@code objectId}; the output is implicit (the SBO's own object) and may
+     * be produced in {@code outputCount} copies per smelt.
+     *
+     * @param recipes list of smelting recipes; never null but may be empty
+     */
+    public record SmeltingRecipeData(List<SmeltingRecipeEntry> recipes) {
+        public SmeltingRecipeData {
+            recipes = recipes == null ? Collections.emptyList() : List.copyOf(recipes);
+        }
+    }
+
+    /**
+     * One smelting recipe (1.5+).
+     *
+     * <p>The output is implicit: the SBO that owns this recipe.
+     *
+     * @param inputObjectId SBO {@code objectId} of the input ingredient
+     *                      (e.g. {@code "stonebreak:cobblestone"})
+     * @param outputCount   number of output items produced per smelt (>= 1)
+     */
+    public record SmeltingRecipeEntry(
+            String inputObjectId,
+            int outputCount
+    ) {
+        public SmeltingRecipeEntry {
+            Objects.requireNonNull(inputObjectId, "inputObjectId cannot be null");
+            if (inputObjectId.isBlank()) {
+                throw new IllegalArgumentException("inputObjectId cannot be blank");
+            }
+            if (outputCount < 1) {
+                throw new IllegalArgumentException("outputCount must be >= 1, got " + outputCount);
+            }
+        }
+    }
+
+    /**
+     * Optional fuel descriptor embedded in an SBO manifest (format version 1.5+).
+     *
+     * <p>Declares that the SBO's own item burns as furnace fuel for the given
+     * number of game-ticks per unit.
+     *
+     * @param burnTicks burn time per unit, in game-ticks (>= 1)
+     */
+    public record FuelData(int burnTicks) {
+        public FuelData {
+            if (burnTicks < 1) {
+                throw new IllegalArgumentException("burnTicks must be >= 1, got " + burnTicks);
+            }
+        }
+    }
+
+    /**
+     * Fuel table: burn times for objects that do not declare their own {@link FuelData}. Lets one
+     * SBO (the furnace) make a whole dictionary burnable, e.g. {@code "#stonebreak:logs"} → 300.
+     * An object's own {@code fuel} always takes precedence over a table entry.
+     *
+     * @param entries fuel entries; never null but may be empty
+     */
+    public record FuelTableData(List<FuelTableEntry> entries) {
+        public FuelTableData {
+            entries = entries == null ? Collections.emptyList() : List.copyOf(entries);
+        }
+    }
+
+    /**
+     * One fuel-table entry.
+     *
+     * @param ingredient an objectId, or {@code #}-prefixed dictionary id; never blank
+     * @param burnTicks  burn time per unit, in game-ticks (>= 1)
+     */
+    public record FuelTableEntry(String ingredient, int burnTicks) {
+        public FuelTableEntry {
+            if (ingredient == null || ingredient.isBlank()) {
+                throw new IllegalArgumentException("fuel table ingredient must not be blank");
+            }
+            if (burnTicks < 1) {
+                throw new IllegalArgumentException("burnTicks must be >= 1, got " + burnTicks);
+            }
+            ingredient = ingredient.strip();
+        }
+    }
+
+    /**
+     * The crafting recipes that produce this SBO's own object ({@code recipes.assembly}).
+     * Older files carry {@code recipes.shaped} grid patterns; {@link SboGameplayCodec} reads those
+     * as the ingredient counts they add up to, and only ever writes this form.
+     *
+     * @param assembly the recipes; never null but may be empty
+     */
+    public record RecipeData(List<AssemblyRecipe> assembly) {
+        public RecipeData {
+            assembly = assembly == null ? Collections.emptyList() : List.copyOf(assembly);
+        }
+    }
+
+    /**
+     * One crafting recipe: the ingredients it uses up and how many of the owning object it makes.
+     *
+     * @param ingredients    what one craft consumes, each {@code item} listed once; never empty
+     * @param outputCount    number of output items produced per craft (>= 1)
+     * @param alwaysSucceeds true when even an untrained character never fails it by hand
+     */
+    public record AssemblyRecipe(List<RecipeIngredient> ingredients, int outputCount, boolean alwaysSucceeds) {
+        public AssemblyRecipe {
+            Objects.requireNonNull(ingredients, "ingredients cannot be null");
+            if (ingredients.isEmpty()) {
+                throw new IllegalArgumentException("a recipe needs at least one ingredient");
+            }
+            if (outputCount < 1) {
+                throw new IllegalArgumentException("outputCount must be >= 1, got " + outputCount);
+            }
+            Map<String, Integer> counts = new LinkedHashMap<>();
+            for (RecipeIngredient i : ingredients) {
+                counts.merge(i.item(), i.count(), Integer::sum);
+            }
+            List<RecipeIngredient> merged = new ArrayList<>(counts.size());
+            counts.forEach((item, count) -> merged.add(new RecipeIngredient(item, count)));
+            ingredients = List.copyOf(merged);
+        }
+    }
+
+    /**
+     * {@code count} of one ingredient: an SBO {@code objectId} ({@code "stonebreak:stick"}) or a
+     * dictionary ({@code "#stonebreak:wooden_planks"}: any mix of its members).
+     */
+    public record RecipeIngredient(String item, int count) {
+        public RecipeIngredient {
+            if (item == null || item.isBlank()) {
+                throw new IllegalArgumentException("ingredient item cannot be blank");
+            }
+            item = item.strip();
+            if (count < 1) {
+                throw new IllegalArgumentException("ingredient count must be >= 1, got " + count);
+            }
+        }
+    }
+
+    /**
+     * Stonebreak block/item properties ({@code gameProperties}; SBO 1.1+, a game extension since 1.11).
+     *
+     * <p>This block lets the game populate its block/item registry directly from
+     * the SBO file rather than relying on an enforced enum. All fields are
+     * primitive or nullable so the registry can fall back to defaults when an
+     * older 1.0 SBO is encountered.
+     *
+     * <p>Field semantics:
+     * <ul>
+     *   <li>{@code numericId} - stable numeric ID used by the chunk save format.
+     *       Must be unique across the registry. Required for blocks (so saves are
+     *       portable); items use a separate ID space (1000+).</li>
+     *   <li>{@code hardness} - seconds to break with bare hands. Use
+     *       {@link Float#POSITIVE_INFINITY} for unbreakable.</li>
+     *   <li>{@code solid} - whether the block has collision geometry.</li>
+     *   <li>{@code breakable} - whether players can break the block.</li>
+     *   <li>{@code atlasX}, {@code atlasY} - texture atlas coords for the
+     *       inventory/hotbar icon (legacy field; -1 means "no icon").</li>
+     *   <li>{@code flower} - whether water flow can break this block.</li>
+     *   <li>{@code stackable} - whether the block supports layered stacking
+     *       (e.g. snow).</li>
+     *   <li>{@code maxStackSize} - inventory stack size (default 64 for blocks).</li>
+     *   <li>{@code category} - item category for inventory grouping ("BLOCKS",
+     *       "TOOLS", "MATERIALS", etc.).</li>
+     *   <li>{@code placeable} - whether the item can be placed in the world as a
+     *       block. True for all blocks; false for tool/material items.</li>
+     *   <li>{@code material} (1.9+) - block material name ({@code stone},
+     *       {@code wood}, {@code dirt}, ...) that {@link ToolData#materials()}
+     *       lists refer to. Lowercased; {@code null} = no material, so no tool
+     *       speeds the block up. On a crafting ingredient it also says how hard the
+     *       ingredient is to work by hand ({@code crafting.CraftToughness}).</li>
+     *   <li>{@code requiredTier} (1.9+) - minimum {@link ToolData#tier()} for a
+     *       tool to speed this block up; {@code 0} = any tier.</li>
+     *   <li>{@code facing} - the placed block turns to face the placer (its front - the
+     *       model's -Z side, Open Mason's convention - points back at them), stored per cell in the block state's meta
+     *       segment ({@code BlockMeta}). Off by default; blocks with their own facing
+     *       rules (stairs, doors, torches, the spiked wall) leave it off.</li>
+     * </ul>
+     */
+    public record GameProperties(
+            int numericId,
+            float hardness,
+            boolean solid,
+            boolean breakable,
+            int atlasX,
+            int atlasY,
+            boolean flower,
+            boolean stackable,
+            int maxStackSize,
+            String category,
+            boolean placeable,
+            String material,
+            int requiredTier,
+            boolean facing
+    ) {
+        public GameProperties {
+            // category may be null; categoryOrDefault() defaults it.
+            material = normalizeMaterial(material);
+            requiredTier = Math.max(0, requiredTier);
+        }
+
+        /** Without the facing flag (off): the shape every pre-facing caller builds. */
+        public GameProperties(int numericId, float hardness, boolean solid, boolean breakable,
+                              int atlasX, int atlasY, boolean flower, boolean stackable, int maxStackSize,
+                              String category, boolean placeable, String material, int requiredTier) {
+            this(numericId, hardness, solid, breakable, atlasX, atlasY, flower, stackable, maxStackSize,
+                    category, placeable, material, requiredTier, false);
+        }
+
+        /** Convenience: returns the category or "BLOCKS" if absent. */
+        public String categoryOrDefault() {
+            return category != null && !category.isBlank() ? category : "BLOCKS";
+        }
+    }
+}

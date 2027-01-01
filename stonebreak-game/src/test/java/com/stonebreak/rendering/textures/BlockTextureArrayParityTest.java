@@ -3,10 +3,8 @@ package com.stonebreak.rendering.textures;
 import com.openmason.engine.format.mesh.ParsedFaceMapping;
 import com.openmason.engine.voxel.tiles.BlockTiles;
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.blocks.registry.BlockRegistry;
 import com.stonebreak.format.sbo.SBOParseResult;
 import com.stonebreak.rendering.sbo.SBOBlockBridge;
-import com.stonebreak.rendering.sbo.SBOBlockRegistry;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -33,11 +31,8 @@ class BlockTextureArrayParityTest {
     @BeforeAll
     static void build() {
         assumeTrue(BlockTiles.isAvailable());
-        SBOBlockRegistry registry = new SBOBlockRegistry();
-        registry.scanAndLoad();
-        BlockRegistry.getInstance().loadFrom(registry);
         bridge = new SBOBlockBridge();
-        bridge.initialize(registry);
+        bridge.initialize();
         before = new FrozenBlockTextureArray(bridge);
         now = new BlockTextureArray(bridge, false);
     }

@@ -1,5 +1,8 @@
 package com.stonebreak.items;
 
+import com.stonebreak.abi.ItemsAbi;
+import com.stonebreak.assets.GameContent;
+
 /**
  * Base interface for all items in the game (blocks and non-placeable items).
  * This interface unifies blocks and items under a common contract for inventory,
@@ -62,16 +65,6 @@ public interface Item {
      * bucket — which intentionally have no atlas slot — get filtered out.
      */
     default boolean hasIcon() {
-        if (getAtlasX() != -1 && getAtlasY() != -1) return true;
-        if (this instanceof ItemType itemType) {
-            return itemType.entry().isPresent();
-        }
-        if (this instanceof com.stonebreak.blocks.BlockType blockType
-                && blockType != com.stonebreak.blocks.BlockType.AIR) {
-            return com.stonebreak.blocks.registry.BlockRegistry.getInstance().getById(blockType.getId())
-                    .map(entry -> entry.sboData() != null)
-                    .orElse(false);
-        }
-        return false;
+        return ItemsAbi.sbg_item_has_icon(GameContent.handle(), getId()) != 0;
     }
 }

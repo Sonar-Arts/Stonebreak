@@ -8,9 +8,9 @@
 # (#388; for now a snapshot following OpenMason main, so every mvn call here passes -U to fetch the
 # newest one and the jars and the Cenda SDK come from the same publish); its engine-core jar already carries every platform's Cenda library, so the shaded game jar
 # gets it from there, and this job fails if it does not (UI scripting and layout have no Java
-# fallback). Stonebreak's own worldgen library (stonebreak-game/native, #386) is built here against
-# the Open Mason Cenda SDK of the same version and packaged into the game jar; it has a Java
-# fallback, but a release without it generates on the slow path, so the job checks it too.
+# fallback). Stonebreak's own libraries (stonebreak-game/native: the game in C++, #477, and worldgen,
+# #386) are built here against the Open Mason Cenda SDK of the same version and packaged into the
+# game jar; the game does not start without them, so the job checks them too.
 #
 # Reading GitHub Packages needs a token even for public packages: the workflow token, or the
 # OPENMASON_PACKAGES_TOKEN secret (a read:packages token) if the workflow token is refused.
@@ -70,14 +70,14 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.OPENMASON_PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
         run: mvn -B -ntp -U -s .mvn/settings.xml -f stonebreak-game/native/pom.xml initialize
 
-      - name: Configure Stonebreak worldgen natives (release)
+      - name: Configure Stonebreak's natives (release)
         working-directory: stonebreak-game/native
         run: >
           cmake --preset release
           -DFETCHCONTENT_BASE_DIR="${{ runner.temp }}/stonebreak-native-deps"
           -DBUILD_TESTING=OFF
 
-      - name: Build Stonebreak worldgen natives
+      - name: Build Stonebreak's natives
         working-directory: stonebreak-game/native
         run: cmake --build --preset release --parallel
 
@@ -90,8 +90,8 @@ jobs:
           mvn -B -ntp -U -s .mvn/settings.xml package -DskipTests
           -Dplugin.release.version=nightly-${GITHUB_SHA::7}
 
-      - name: Verify Cenda + worldgen natives are packaged
-        # The Cenda library arrives inside the published engine-core jar; the worldgen library is
+      - name: Verify the natives are packaged
+        # The Cenda library arrives inside the published engine-core jar; the game's own are
         # copied by the game POM, which skips a missing one silently. The platform dir must match
         # cenda.natives.dir.
         run: |
@@ -117,19 +117,21 @@ jobs:
               echo "::error::$jar is missing $entry"; status=1
             fi
           done
-          # The game's own worldgen library (#386) rides the game jars only.
+          # The game's own libraries ride the game jars only: the game in C++ (#477) and worldgen (#386).
           case "${{ runner.os }}" in
-            Linux) wlib=libstonebreak_worldgen.so ;;
-            macOS) wlib=libstonebreak_worldgen.dylib ;;
-            Windows) wlib=stonebreak_worldgen.dll ;;
+            Linux) own="libstonebreak.so libstonebreak_worldgen.so" ;;
+            macOS) own="libstonebreak.dylib libstonebreak_worldgen.dylib" ;;
+            Windows) own="stonebreak.dll stonebreak_worldgen.dll" ;;
           esac
-          wentry="natives/$os-$arch/$wlib"
           for jar in stonebreak-game/target/stonebreak-game-*-shaded.jar; do
-            if jar tf "$jar" | grep -qx "$wentry"; then
-              echo "$jar: $wentry"
-            else
-              echo "::error::$jar is missing $wentry"; status=1
-            fi
+            for lib in $own; do
+              wentry="natives/$os-$arch/$lib"
+              if jar tf "$jar" | grep -qx "$wentry"; then
+                echo "$jar: $wentry"
+              else
+                echo "::error::$jar is missing $wentry"; status=1
+              fi
+            done
           done
           exit $status
 

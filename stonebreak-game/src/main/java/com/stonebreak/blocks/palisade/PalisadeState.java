@@ -1,7 +1,13 @@
 package com.stonebreak.blocks.palisade;
 
+import com.stonebreak.abi.BlocksAbi;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.abi.GameAbi;
 import com.stonebreak.blocks.BlockMeta;
 import com.openmason.engine.model.Facing;
+
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 
 /**
  * Parsed state of a spiked wall (the {@code stonebreak:palisade} block): which way its stakes lean.
@@ -32,16 +38,9 @@ public record PalisadeState(Facing facing) {
 
     /** Tolerant of nulls, foreign prefixes and unknown keys: anything unreadable is the authored lean (NORTH). */
     public static PalisadeState parse(String raw) {
-        Facing facing = BlockMeta.AUTHORED_FRONT;
-        if (isPalisadeState(raw)) {
-            for (String pair : raw.substring(STATE_PREFIX.length()).split(";")) {
-                int eq = pair.indexOf('=');
-                if (eq > 0 && "facing".equals(pair.substring(0, eq).trim())) {
-                    facing = Facing.parse(pair.substring(eq + 1), BlockMeta.AUTHORED_FRONT);
-                }
-            }
+        try (Scratch s = Scratch.open()) {
+            return new PalisadeState(Facing.ofQuarterTurns(BlocksAbi.sbg_palisade_facing(s.of(raw))));
         }
-        return new PalisadeState(facing);
     }
 
     /** Leaning along the horizontal direction {@code (dx, dz)}: the placer's look, or out of a camp. */
@@ -63,40 +62,16 @@ public record PalisadeState(Facing facing) {
      * just {@link #leaningToward}.
      */
     public static PalisadeState placedBeside(float lookX, float lookZ, Neighbours neighbours) {
-        java.util.List<int[]> joined = new java.util.ArrayList<>();
-        java.util.List<Facing> theirs = new java.util.ArrayList<>();
+        int[] around = new int[9];
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
-                Facing f = (dx == 0 && dz == 0) ? null : neighbours.facingAt(dx, dz);
-                // A corner joins only when neither side cell between is a wall (see SB_Palisade's table).
-                if (f == null || (dx != 0 && dz != 0
-                        && (neighbours.facingAt(dx, 0) != null || neighbours.facingAt(0, dz) != null))) {
-                    continue;
-                }
-                joined.add(new int[]{dx, dz});
-                theirs.add(f);
+                Facing f = dx == 0 && dz == 0 ? null : neighbours.facingAt(dx, dz);
+                around[(dx + 1) * 3 + dz + 1] = f == null ? GameAbi.SBG_NONE : f.quarterTurns();
             }
         }
-        Facing best = Facing.fromLook(lookX, lookZ);
-        int bestScore = -1;
-        float bestLook = Float.NEGATIVE_INFINITY;
-        for (Facing f : Facing.values()) {
-            int score = 0;
-            for (int i = 0; i < joined.size(); i++) {
-                int[] d = joined.get(i);
-                if (java.util.Arrays.equals(leanAlong(f, d[0], d[1]), leanAlong(theirs.get(i), d[0], d[1]))) {
-                    score++;
-                }
-            }
-            int[] v = vector(f);
-            float look = v[0] * lookX + v[1] * lookZ;
-            if (score > bestScore || (score == bestScore && look > bestLook)) {
-                best = f;
-                bestScore = score;
-                bestLook = look;
-            }
+        try (Scratch s = Scratch.open()) {
+            return new PalisadeState(Facing.ofQuarterTurns(BlocksAbi.sbg_palisade_beside(lookX, lookZ, s.ints(around))));
         }
-        return new PalisadeState(best);
     }
 
     /**
@@ -111,19 +86,11 @@ public record PalisadeState(Facing facing) {
      * @return the lean as an unnormalised {@code {x, z}} direction
      */
     public static int[] leanAlong(Facing facing, int ax, int az) {
-        int px = -az;
-        int pz = ax; // a perpendicular of the stretch
-        int[] f = vector(facing);
-        int side = px * f[0] + pz * f[1];
-        if (side == 0) {
-            int[] cw = {-f[1], f[0]}; // clockwise seen from above: S -> W -> N -> E
-            side = px * cw[0] + pz * cw[1];
+        try (Scratch s = Scratch.open()) {
+            MemorySegment out = s.bytes(8);
+            BlocksAbi.sbg_palisade_lean(facing.quarterTurns(), ax, az, out);
+            return out.toArray(ValueLayout.JAVA_INT);
         }
-        return side > 0 ? new int[]{px, pz} : new int[]{-px, -pz};
-    }
-
-    private static int[] vector(Facing facing) {
-        return new int[]{facing.dx(), facing.dz()};
     }
 
     public String toStateString() {
@@ -132,6 +99,8 @@ public record PalisadeState(Facing facing) {
 
     /** The state string — and stamp cache key — for a lean. */
     public static String stateStringFor(Facing facing) {
-        return STATE_PREFIX + "facing=" + facing.name();
+        try (Scratch s = Scratch.open()) {
+            return s.text((out, cap) -> BlocksAbi.sbg_palisade_state(facing.quarterTurns(), out, cap));
+        }
     }
 }

@@ -1,7 +1,9 @@
 package com.stonebreak.items.held;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.ItemsAbi;
+import com.stonebreak.abi.ItemsAbi.sbg_grips;
+import com.stonebreak.abi.Scratch;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.registry.BlockRegistry;
 import com.stonebreak.format.sbo.SBOParseResult;
@@ -16,8 +18,9 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.lang.foreign.MemorySegment;
+import java.nio.charset.StandardCharsets;
 import java.util.EnumMap;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -33,8 +36,6 @@ public final class HeldGrips {
 
     /** The defaults file (game resources). */
     public static final String DEFAULTS_RESOURCE = "/held/held_grips.json";
-    /** Its {@code format} value. */
-    public static final String FORMAT = "stonebreak.heldGrips";
 
     private static volatile Map<HeldKind, HeldGrip> defaults;
     /** Per-object override cache; {@code Optional.empty()} = the object has no {@code held} record. */
@@ -65,40 +66,6 @@ public final class HeldGrips {
     public static Optional<SboGameplay.HeldData> heldData(Item item) {
         SBOParseResult sbo = sboOf(item);
         return sbo == null ? Optional.empty() : Optional.ofNullable(SboGameplay.of(sbo).held());
-    }
-
-    /** Whether {@code type}'s SBO declares it a mining tool or a weapon (held like a handle: {@link HeldKind#TOOL}). */
-    static boolean isToolOrWeapon(ItemType type) {
-        try {
-            SBOParseResult sbo = sboOf(type);
-            if (sbo == null) return false;
-            SboGameplay g = SboGameplay.of(sbo);
-            return g.hasTool() || g.hasWeapon();
-        } catch (RuntimeException ex) {
-            logger.warn("Failed to read the tool/weapon data of {}: {}", type, ex.getMessage());
-            return false;
-        }
-    }
-
-    /** Whether {@code type}'s SBO declares it a mining tool ({@code tool} data): held with both hands. */
-    static boolean isMiningTool(ItemType type) {
-        try {
-            SBOParseResult sbo = sboOf(type);
-            return sbo != null && SboGameplay.of(sbo).hasTool();
-        } catch (RuntimeException ex) {
-            logger.warn("Failed to read the tool data of {}: {}", type, ex.getMessage());
-            return false;
-        }
-    }
-
-    /** Whether {@code type}'s SBO grip is on the left hand ({@code grip_l}): held like a bow. */
-    static boolean isHeldInTheLeftHand(ItemType type) {
-        try {
-            return heldData(type).map(h -> "grip_l".equals(h.socket())).orElse(false);
-        } catch (RuntimeException ex) {
-            logger.warn("Failed to read the held grip of {}: {}", type, ex.getMessage());
-            return false;
-        }
     }
 
     private static Optional<HeldGrip> lookupOverride(Item item) {
@@ -132,7 +99,7 @@ public final class HeldGrips {
                 if (d == null) {
                     try (InputStream in = HeldGrips.class.getResourceAsStream(DEFAULTS_RESOURCE)) {
                         if (in == null) throw new IllegalStateException(DEFAULTS_RESOURCE + " is missing");
-                        d = parseDefaults(new ObjectMapper().readTree(in));
+                        d = parseDefaults(new String(in.readAllBytes(), StandardCharsets.UTF_8));
                     } catch (IOException e) {
                         throw new UncheckedIOException(DEFAULTS_RESOURCE + " is unreadable", e);
                     }
@@ -147,26 +114,21 @@ public final class HeldGrips {
      * The defaults document: {@code {"format": "stonebreak.heldGrips", "version": 2, "kinds": {"block": held,
      * "tool": held, "item": held, "model": held}}}, every drawable kind present. Throws when malformed.
      */
-    static Map<HeldKind, HeldGrip> parseDefaults(JsonNode root) {
-        if (root == null || !FORMAT.equals(root.path("format").asText())) {
-            throw new IllegalStateException(DEFAULTS_RESOURCE + ": format must be " + FORMAT);
+    static Map<HeldKind, HeldGrip> parseDefaults(String json) {
+        MemorySegment grips;
+        try (Scratch s = Scratch.open()) {
+            grips = ItemsAbi.sbg_grips_read(s.of(json));
         }
-        // Version 2 (2026-12-04): the canonical sprite frame faces -Z like every model. Only that is read.
-        if (root.path("version").asInt(0) != 2) {
-            throw new IllegalStateException(DEFAULTS_RESOURCE + ": unsupported version " + root.path("version"));
-        }
-        JsonNode kinds = root.path("kinds");
-        Map<HeldKind, HeldGrip> out = new EnumMap<>(HeldKind.class);
-        for (HeldKind kind : HeldKind.values()) {
-            if (kind == HeldKind.NONE) continue;
-            JsonNode entry = kinds.get(kind.name().toLowerCase(Locale.ROOT));
-            if (entry == null) throw new IllegalStateException(DEFAULTS_RESOURCE + ": no grip for " + kind);
-            try {
-                out.put(kind, HeldGrip.of(SboGameplayCodec.heldOf(entry)));
-            } catch (IllegalArgumentException ex) {
-                throw new IllegalStateException(DEFAULTS_RESOURCE + ": " + kind + ": " + ex.getMessage(), ex);
+        if (grips.equals(MemorySegment.NULL)) throw new IllegalStateException(DEFAULTS_RESOURCE + ": " + GameLibrary.error());
+        try {
+            MemorySegment all = grips.reinterpret(sbg_grips.BYTES);
+            Map<HeldKind, HeldGrip> out = new EnumMap<>(HeldKind.class);
+            for (HeldKind kind : HeldKind.values()) {
+                if (kind != HeldKind.NONE) out.put(kind, HeldGrip.of(SboGameplayCodec.held(sbg_grips.get_of(all, kind.ordinal()))));
             }
+            return Map.copyOf(out);
+        } finally {
+            ItemsAbi.sbg_grips_drop(grips);
         }
-        return Map.copyOf(out);
     }
 }

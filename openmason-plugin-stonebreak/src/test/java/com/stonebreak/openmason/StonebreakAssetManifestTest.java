@@ -97,7 +97,7 @@ class StonebreakAssetManifestTest {
             assertEquals(names(described), names(read));
         }
         JsonNode keep = container("sbo").at("/fields/rendering/keep");
-        assertEquals(SBOFormat.Rendering.DEFAULT, new SBOFormat.Rendering(keep.path("renderLayer").asText(), keep.path("transparent").asBoolean()));
+        assertEquals("OPAQUE false", keep.path("renderLayer").asText() + " " + keep.path("transparent").asBoolean(), "what a file that says nothing is to the game");
         assertEquals("other", container("sbe").at("/fields/entityType/keep").asText());
     }
 
@@ -143,7 +143,7 @@ class StonebreakAssetManifestTest {
         }
         assertEquals(GAMEPLAY, sbo.at("/gather/into").asText());
         assertEquals(new TreeSet<>(strings(sbo.at("/gather/fields"))), names(JSON.readTree(EVERYTHING)));
-        SboGameplay read = SboGameplayCodec.decode(JSON.readTree(EVERYTHING));
+        SboGameplay read = SboGameplayCodec.decode(EVERYTHING);
         for (var section : SboGameplay.class.getRecordComponents()) {
             try {
                 assertNotNull(section.getAccessor().invoke(read), section.getName());
@@ -207,7 +207,6 @@ class StonebreakAssetManifestTest {
         JsonNode folders = contributes("gameTargets").get(0).path("folders");
         // Blocks without an SBO (air, water) are in the code alone; without them the editor would give away their numbers.
         BlockRegistry registry = BlockRegistry.getInstance();
-        registry.ensureLoaded();
         List<String> builtIn = Arrays.stream(BlockType.values()).filter(b -> registry.getById(b.getId()).isEmpty())
                 .sorted(Comparator.comparingInt(BlockType::getId))
                 .map(b -> b.getId() + " builtin:" + b.name().toLowerCase(Locale.ROOT) + " " + b.getName() + " (engine sentinel)").toList();

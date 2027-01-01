@@ -14,7 +14,6 @@ import com.stonebreak.rendering.UI.backend.skija.SkijaUIBackend;
 import com.stonebreak.rendering.UI.components.OverlayRenderer;
 import com.stonebreak.rendering.textures.BlockTextureArray;
 import com.stonebreak.rendering.sbo.SBOBlockBridge;
-import com.stonebreak.rendering.sbo.SBOBlockRegistry;
 import com.stonebreak.rendering.sbo.SBOHandMeshRegistry;
 import com.openmason.engine.voxel.stamp.BlockStamps;
 import com.stonebreak.format.sbo.SBOParseResult;
@@ -43,8 +42,6 @@ public class Renderer {
     private final RenderingConfigurationManager configManager;
     /** The baked SBO block stamps, or null if SBO initialization failed. */
     private BlockStamps blockStamps;
-    /** The block SBOs the game runs with. */
-    private final SBOBlockRegistry sboBlocks = new SBOBlockRegistry();
     /** The stamps {@link #applySBODispatcher} has yet to hand to the worlds. */
     private BlockStamps pendingStamps;
 
@@ -155,24 +152,14 @@ public class Renderer {
     }
     
     /**
-     * Initializes the SBO block system.
-     * Scans for .sbo files, parses them, and builds the block texture array.
+     * Builds the block texture array and the stamps from the blocks' SBOs.
      */
     private void initializeSBOBlocks() {
         try {
-            SBOBlockRegistry registry = sboBlocks;
-            int loaded = registry.scanAndLoad();
-
-            if (loaded > 0) {
-                int registered = com.stonebreak.blocks.registry.BlockRegistry.getInstance().loadFrom(registry);
-                logger.debug("[Renderer] BlockRegistry: {} blocks auto-populated from SBOs", registered);
-
-                int items = com.stonebreak.items.registry.ItemRegistry.getInstance().scanAndLoad();
-                com.stonebreak.rendering.player.items.ItemMeshes.invalidate(); // built from the registry's bytes
-                logger.debug("[Renderer] ItemRegistry: {} items auto-populated from SBOs", items);
-
-                SBOBlockBridge bridge = new SBOBlockBridge();
-                bridge.initialize(registry);
+            com.stonebreak.rendering.player.items.ItemMeshes.invalidate(); // built from the registry's bytes
+            SBOBlockBridge bridge = new SBOBlockBridge();
+            bridge.initialize();
+            if (bridge.size() > 0) {
                 this.sboBlockBridge = bridge;
 
                 // Build the SBO-driven block texture array.
@@ -204,7 +191,7 @@ public class Renderer {
     }
 
     /**
-     * Hot reload: every block and item as its SBO is now, in the same block texture array. The caller re-meshes the
+     * Hot reload: every block and item as the registries have it now ({@code HotReload}), in the same block texture array. The caller re-meshes the
      * worlds. GL thread.
      *
      * @return true when blocks sit in other layers of the array than before
@@ -213,11 +200,7 @@ public class Renderer {
         if (sboBlockBridge == null || blockTextureArray == null) {
             throw new IllegalStateException("the blocks did not load at start-up");
         }
-        sboBlocks.reload();
-        com.stonebreak.blocks.registry.BlockRegistry.getInstance().loadFrom(sboBlocks);
-        com.stonebreak.items.registry.ItemRegistry.getInstance().reload();
-        com.stonebreak.assets.AssetCaches.drop(com.stonebreak.assets.AssetCaches.From.SBO);
-        sboBlockBridge.initialize(sboBlocks);
+        sboBlockBridge.initialize();
 
         boolean layersMoved = blockTextureArray.rebuild(sboBlockBridge);
         buildBlockStamps(sboBlockBridge);

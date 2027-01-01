@@ -1,20 +1,25 @@
 package com.stonebreak.config;
 
+import com.openmason.engine.cenda.NativeApi;
+import com.openmason.engine.settings.SettingSpec;
+import com.stonebreak.abi.OptionsAbi;
+import com.stonebreak.abi.OptionsAbi.sbg_setting;
 import java.io.IOException;
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.openmason.engine.rendering.lighting.MasonLights;
 import com.openmason.engine.settings.Setting;
 import com.openmason.engine.settings.SettingsStore;
-import com.stonebreak.ui.crosshair.CrosshairSettings.CrosshairStyle;
-import com.stonebreak.world.fastlod.FastLodQuality;
 import com.stonebreak.world.operations.WorldConfiguration;
 
 import static com.openmason.engine.settings.SettingSpec.bool;
@@ -50,154 +55,183 @@ public class Settings {
     
     // ─── The settings, in the order the file lists them ──────────────────────────
     //
-    // Adding one = one declaration here plus its getter and setter. Range, choices and default are declared once and
-    // hold wherever a value comes from: the menu, a UI document or a hand-edited file.
+    // Adding one = one line in libstonebreak's options.cpp, which has its range, choices and default, and here its field, getter and setter.
 
-    public static final int MIN_SHADOW_DISTANCE = 48;
-    public static final int MAX_SHADOW_DISTANCE = 160;
+    public static final int MIN_SHADOW_DISTANCE = OptionsAbi.SBG_MIN_SHADOW_DISTANCE;
+    public static final int MAX_SHADOW_DISTANCE = OptionsAbi.SBG_MAX_SHADOW_DISTANCE;
     /** The shadow map tiers, in the settings button's order. */
     public static final List<String> SHADOW_QUALITIES = List.of("LOW", "MEDIUM", "HIGH");
     /**
      * "Max Light Sources": how many torches, campfires and other point lights are drawn at once, nearest first.
      * The most is what the engine's light block holds (its shadowed near lights and its plain far ones).
      */
-    public static final int MIN_LIGHT_SOURCES = 4;
-    public static final int DEFAULT_LIGHT_SOURCES = 80;
-    public static final int MAX_LIGHT_SOURCES = MasonLights.MAX_NEAR + MasonLights.MAX_FAR; // 1024
+    public static final int MIN_LIGHT_SOURCES = OptionsAbi.SBG_MIN_LIGHT_SOURCES;
+    public static final int DEFAULT_LIGHT_SOURCES = OptionsAbi.SBG_DEFAULT_LIGHT_SOURCES;
+    public static final int MAX_LIGHT_SOURCES = OptionsAbi.SBG_MAX_LIGHT_SOURCES;
     /**
      * "Vertical Render Distance": half-height in blocks of the streaming ellipsoid around the player (cubic
      * world, Y -384..640). The surface band always loads regardless; this is how far above/below the eye
      * caves and sky load. Stepped by whole cubes (32).
      */
-    public static final int MIN_VERTICAL_RENDER_DISTANCE = 64;
-    public static final int MAX_VERTICAL_RENDER_DISTANCE = 384;
-    public static final int VERTICAL_RENDER_DISTANCE_STEP = 32;
-    public static final int MIN_MAX_FPS = 30;
-    public static final int MAX_MAX_FPS = 260; // sentinel: this value means Unlimited
+    public static final int MIN_VERTICAL_RENDER_DISTANCE = OptionsAbi.SBG_MIN_VERTICAL_RENDER_DISTANCE;
+    public static final int MAX_VERTICAL_RENDER_DISTANCE = OptionsAbi.SBG_MAX_VERTICAL_RENDER_DISTANCE;
+    public static final int VERTICAL_RENDER_DISTANCE_STEP = OptionsAbi.SBG_VERTICAL_RENDER_DISTANCE_STEP;
+    public static final int MIN_MAX_FPS = OptionsAbi.SBG_MIN_MAX_FPS;
+    public static final int MAX_MAX_FPS = OptionsAbi.SBG_MAX_MAX_FPS; // sentinel: this value means Unlimited
 
-    private final SettingsStore store = new SettingsStore();
+    private final SettingsStore store = declareAll();
 
-    private final Setting<Integer> windowWidth = store.add(integer("windowWidth", 1280));
-    private final Setting<Integer> windowHeight = store.add(integer("windowHeight", 720));
-    private final Setting<Float> masterVolume = store.add(number("masterVolume", 1.0f).range(0, 1));
-    private final Setting<Float> musicVolume = store.add(number("musicVolume", 0.6f).range(0, 1));
-    private final Setting<Boolean> musicEnabled = store.add(bool("musicEnabled", true));
+    /** Every setting libstonebreak declares ({@code options.cpp}), in its order, which is that of the file. */
+    private static SettingsStore declareAll() {
+        SettingsStore store = new SettingsStore();
+        try (Arena once = Arena.ofConfined()) {
+            MemorySegment at = once.allocate(ValueLayout.ADDRESS);
+            int count = OptionsAbi.sbg_settings(at);
+            MemorySegment all = at.get(ValueLayout.ADDRESS, 0).reinterpret(sbg_setting.BYTES * count);
+            for (int i = 0; i < count; i++) store.add(spec(all, sbg_setting.BYTES * i));
+        }
+        return store;
+    }
+
+    private static SettingSpec<?> spec(MemorySegment s, long at) {
+        String name = NativeApi.text(sbg_setting.get_name(s, at)), text = NativeApi.text(sbg_setting.get_text(s, at));
+        double min = sbg_setting.get_min(s, at), max = sbg_setting.get_max(s, at), initial = sbg_setting.get_number(s, at);
+        // -Dstonebreak.lod.maxRange lets a run look further than players may.
+        if (name.equals("lodDistance")) max = WorldConfiguration.MAX_LOD_RANGE;
+        int flags = sbg_setting.get_flags(s, at), choices = sbg_setting.get_choice_count(s, at);
+        SettingSpec<?> spec = switch (SettingSpec.Type.values()[sbg_setting.get_type(s, at)]) {
+            case BOOL -> bool(name, initial != 0);
+            case INT -> integer(name, (int) initial).range(min, max).step(sbg_setting.get_step(s, at));
+            case FLOAT -> number(name, (float) initial).range(min, max).step(sbg_setting.get_step(s, at));
+            case LISTS -> lists(name);
+            case TEXT -> {
+                if (text == null) yield optionalText(name);
+                if (choices == 0) yield text(name, text);
+                MemorySegment all = sbg_setting.get_choices(s, at).reinterpret(ValueLayout.ADDRESS.byteSize() * choices);
+                yield choice(name, text, IntStream.range(0, choices).mapToObj(i -> NativeApi.text(all.getAtIndex(ValueLayout.ADDRESS, i))).toList());
+            }
+        };
+        return spec.withFlags(flags);
+    }
+
+    @SuppressWarnings("unchecked") // each field below names the type its declaration has
+    private <T> Setting<T> declared(String name) {
+        Setting<?> setting = store.setting(name);
+        if (setting == null) throw new IllegalStateException("libstonebreak declares no setting " + name);
+        return (Setting<T>) setting;
+    }
+
+    private final Setting<Integer> windowWidth = declared("windowWidth");
+    private final Setting<Integer> windowHeight = declared("windowHeight");
+    private final Setting<Float> masterVolume = declared("masterVolume");
+    private final Setting<Float> musicVolume = declared("musicVolume");
+    private final Setting<Boolean> musicEnabled = declared("musicEnabled");
     /**
      * The look this machine's player prefers (#459): an omlook JSON record ({@code PlayerAppearance}), what character
      * creation starts from and what a new character on any server begins with; null = the catalog's defaults. The
      * authoritative copy of a player's look is the one the server saves with the player. Older files' three cosmetic
      * keys ({@link #selectedHat} ...) are converted into it once.
      */
-    private final Setting<String> preferredLook = store.add(optionalText("preferredLook"));
+    private final Setting<String> preferredLook = declared("preferredLook");
 
-    private final Setting<String> crosshairStyle = store.add(choice("crosshairStyle",
-        CrosshairStyle.SIMPLE_CROSS.name(), Arrays.stream(CrosshairStyle.values()).map(Enum::name).toList()));
-    private final Setting<Float> crosshairSize = store.add(number("crosshairSize", 16.0f).range(4, 64));
-    private final Setting<Float> crosshairThickness = store.add(number("crosshairThickness", 2.0f).range(1, 8));
-    private final Setting<Float> crosshairGap = store.add(number("crosshairGap", 4.0f).range(0, 16));
-    private final Setting<Float> crosshairOpacity = store.add(number("crosshairOpacity", 1.0f).range(0.1, 1));
-    private final Setting<Float> crosshairColorR = store.add(number("crosshairColorR", 1.0f).range(0, 1));
-    private final Setting<Float> crosshairColorG = store.add(number("crosshairColorG", 1.0f).range(0, 1));
-    private final Setting<Float> crosshairColorB = store.add(number("crosshairColorB", 1.0f).range(0, 1));
-    private final Setting<Boolean> crosshairOutline = store.add(bool("crosshairOutline", true));
+    private final Setting<String> crosshairStyle = declared("crosshairStyle");
+    private final Setting<Float> crosshairSize = declared("crosshairSize");
+    private final Setting<Float> crosshairThickness = declared("crosshairThickness");
+    private final Setting<Float> crosshairGap = declared("crosshairGap");
+    private final Setting<Float> crosshairOpacity = declared("crosshairOpacity");
+    private final Setting<Float> crosshairColorR = declared("crosshairColorR");
+    private final Setting<Float> crosshairColorG = declared("crosshairColorG");
+    private final Setting<Float> crosshairColorB = declared("crosshairColorB");
+    private final Setting<Boolean> crosshairOutline = declared("crosshairOutline");
 
-    private final Setting<Boolean> leafTransparency = store.add(bool("leafTransparency", true));
+    private final Setting<Boolean> leafTransparency = declared("leafTransparency");
     // Persisted as "cosmeticShapes" since 2026-12-03 (renamed from Connected Shapes, off by default, only
     // cosmetic shapes): the old "connectedShapes" key, written true for everyone by the old default, is
     // ignored instead of keeping every existing install on.
-    private final Setting<Boolean> cosmeticShapes = store.add(bool("cosmeticShapes", false));
-    private final Setting<Boolean> waterShaderEnabled = store.add(bool("waterShaderEnabled", true));
-    private final Setting<Boolean> cloudsEnabled = store.add(bool("cloudsEnabled", true));
-    private final Setting<Boolean> godRaysEnabled = store.add(bool("godRaysEnabled", true));
+    private final Setting<Boolean> cosmeticShapes = declared("cosmeticShapes");
+    private final Setting<Boolean> waterShaderEnabled = declared("waterShaderEnabled");
+    private final Setting<Boolean> cloudsEnabled = declared("cloudsEnabled");
+    private final Setting<Boolean> godRaysEnabled = declared("godRaysEnabled");
     /** The sun's glow: the painted sky's aureole round it (golden hour to blue hour), the land haze that matches it and the god-ray pass, and the post stack's bloom (OpenMason #127). */
-    private final Setting<Boolean> bloomEnabled = store.add(bool("bloomEnabled", true));
+    private final Setting<Boolean> bloomEnabled = declared("bloomEnabled");
     /** Screen-space ambient occlusion over the terrain's ambient light (engine post stack, OpenMason #127). Off by default. */
-    private final Setting<Boolean> ambientOcclusionEnabled = store.add(bool("ambientOcclusionEnabled", false));
+    private final Setting<Boolean> ambientOcclusionEnabled = declared("ambientOcclusionEnabled");
     /** Anti-aliasing of the world image (engine post stack, OpenMason #127). Off by default. */
-    private final Setting<String> antiAliasing =
-        store.add(choice("antiAliasing", "off", List.of(ANTI_ALIASING_MODES)).ignoringCase());
-    private final Setting<String> toneMapping =
-        store.add(choice("toneMapping", "aces", List.of(TONE_MAPPINGS)).ignoringCase());
-    private final Setting<Boolean> shadowsEnabled = store.add(bool("shadowsEnabled", true));
+    private final Setting<String> antiAliasing = declared("antiAliasing");
+    private final Setting<String> toneMapping = declared("toneMapping");
+    private final Setting<Boolean> shadowsEnabled = declared("shadowsEnabled");
 
     // HUD / multiplayer — show floating username tags above remote players' heads.
-    private final Setting<Boolean> playerNameTagsEnabled = store.add(bool("playerNameTagsEnabled", true));
+    private final Setting<Boolean> playerNameTagsEnabled = declared("playerNameTagsEnabled");
     // Singleplayer only: freeze the world (both the client view and the integrated server) while
     // the pause menu is open. Off by default — the world keeps running, as it does in multiplayer.
-    private final Setting<Boolean> pauseSingleplayerWorld = store.add(bool("pauseSingleplayerWorld", false));
+    private final Setting<Boolean> pauseSingleplayerWorld = declared("pauseSingleplayerWorld");
     // F1 (hide HUD) also hides the first-person arm and held item. Off by default — the arm stays.
-    private final Setting<Boolean> hideArmWithHud = store.add(bool("hideArmWithHud", false));
+    private final Setting<Boolean> hideArmWithHud = declared("hideArmWithHud");
     // Particle FX (Stonebreak#436): on/off, and a density 0.25..1 every FX's "density" parameter starts at
     // (shipped FX bind it to their emission), so lower settings thin every effect.
-    private final Setting<Boolean> particlesEnabled = store.add(bool("particlesEnabled", true));
-    private final Setting<Float> particleDensity = store.add(number("particleDensity", 1.0f).range(0.25, 1));
+    private final Setting<Boolean> particlesEnabled = declared("particlesEnabled");
+    private final Setting<Float> particleDensity = declared("particleDensity");
     /** The main menu's live world backdrop (a quiet simulated world flown by a drone camera). */
-    private final Setting<Boolean> liveMenuBackground = store.add(bool("liveMenuBackground", true));
+    private final Setting<Boolean> liveMenuBackground = declared("liveMenuBackground");
 
     // Lighting quality — shadow map tier, shadow reach in blocks, and baked smooth lighting (per-vertex AO + soft
     // sky gradients). Shadow quality/distance are read live by the shadow pass each frame; smooth lighting is
     // pushed to the engine mesh sampler (getInstance) and needs a chunk rebuild.
-    private final Setting<String> shadowQuality = store.add(choice("shadowQuality", "MEDIUM", SHADOW_QUALITIES));
-    private final Setting<Integer> shadowDistance =
-        store.add(integer("shadowDistance", 100).range(MIN_SHADOW_DISTANCE, MAX_SHADOW_DISTANCE));
+    private final Setting<String> shadowQuality = declared("shadowQuality");
+    private final Setting<Integer> shadowDistance = declared("shadowDistance");
     /** Point lights drawn at once; read live by the light selection each frame ({@code DynamicLights}). */
-    private final Setting<Integer> maxLightSources =
-        store.add(integer("maxLightSources", DEFAULT_LIGHT_SOURCES).range(MIN_LIGHT_SOURCES, MAX_LIGHT_SOURCES));
-    private final Setting<Boolean> smoothLightingEnabled = store.add(bool("smoothLightingEnabled", true));
+    private final Setting<Integer> maxLightSources = declared("maxLightSources");
+    private final Setting<Boolean> smoothLightingEnabled = declared("smoothLightingEnabled");
 
     // Performance + advanced settings — defaults sourced from WorldConfiguration to avoid drift.
-    private final Setting<Integer> renderDistance =
-        store.add(integer("renderDistance", WorldConfiguration.DEFAULT_RENDER_DISTANCE)
-            .range(WorldConfiguration.MIN_RENDER_DISTANCE, WorldConfiguration.MAX_RENDER_DISTANCE));
-    private final Setting<Integer> lodDistance =
-        store.add(integer("lodDistance", WorldConfiguration.DEFAULT_LOD_RANGE)
-            .range(WorldConfiguration.MIN_LOD_RANGE, WorldConfiguration.MAX_LOD_RANGE));
-    private final Setting<Integer> verticalRenderDistance =
-        store.add(integer("verticalRenderDistance", WorldConfiguration.DEFAULT_VERTICAL_RENDER_DISTANCE)
-            .range(MIN_VERTICAL_RENDER_DISTANCE, MAX_VERTICAL_RENDER_DISTANCE).step(VERTICAL_RENDER_DISTANCE_STEP));
-    private final Setting<Boolean> lodEnabled =
-        store.add(bool("lodEnabled", WorldConfiguration.DEFAULT_LOD_ENABLED));
+    private final Setting<Integer> renderDistance = declared("renderDistance");
+    private final Setting<Integer> lodDistance = declared("lodDistance");
+    private final Setting<Integer> verticalRenderDistance = declared("verticalRenderDistance");
+    private final Setting<Boolean> lodEnabled = declared("lodEnabled");
     /** Far-terrain fidelity preset name ({@link FastLodQuality}). */
-    private final Setting<String> lodQuality = store.add(choice("lodQuality", FastLodQuality.DEFAULT.name(),
-        Arrays.stream(FastLodQuality.values()).map(Enum::name).toList()).ignoringCase());
+    private final Setting<String> lodQuality = declared("lodQuality");
 
     // VSync — when true, GLFW caps to display refresh and the manual FPS
     // limiter is bypassed. Default ON: most users expect tear-free output and
     // ZGC keeps frame pacing stable.
-    private final Setting<Boolean> vsyncEnabled = store.add(bool("vsyncEnabled", true));
+    private final Setting<Boolean> vsyncEnabled = declared("vsyncEnabled");
     // Max FPS — upper bound enforced by the manual frame limiter, independent of
     // VSync (the lowest active cap wins). A value of MAX_MAX_FPS means "Unlimited"
     // (no cap). Default 240 keeps high-refresh displays fast without running wild.
-    private final Setting<Integer> maxFps = store.add(integer("maxFps", 240).range(MIN_MAX_FPS, MAX_MAX_FPS));
+    private final Setting<Integer> maxFps = declared("maxFps");
 
-    private final Setting<Integer> multiplayerPort = store.add(integer("multiplayerPort", 25565));
-    private final Setting<String> lastJoinHost = store.add(text("lastJoinHost", "localhost"));
-    private final Setting<String> multiplayerUsername = store.add(text("multiplayerUsername", "Player").required());
+    private final Setting<Integer> multiplayerPort = declared("multiplayerPort");
+    private final Setting<String> lastJoinHost = declared("lastJoinHost");
+    private final Setting<String> multiplayerUsername = declared("multiplayerUsername");
 
     // UI scaling factor applied to all HUD and menu elements.
-    private final Setting<Float> uiScale = store.add(number("uiScale", 1.0f).range(0.5, 2));
+    private final Setting<Float> uiScale = declared("uiScale");
     // Accessibility and UI input (#288): honoured by every UI document (engine UiPreferences,
     // UiActionMap). Off/1.0/defaults keep today's behaviour.
-    private final Setting<Boolean> reducedMotion = store.add(bool("reducedMotion", false));
-    private final Setting<Float> uiTextScale = store.add(number("uiTextScale", 1.0f).range(0.5, 3));
+    private final Setting<Boolean> reducedMotion = declared("reducedMotion");
+    private final Setting<Float> uiTextScale = declared("uiTextScale");
     /** UI action bindings in UiActionMap wire form ("ui.submit" → ["key:257", "pad:0"]); empty = defaults, not written. */
-    private final Setting<Map<String, List<String>>> uiBindings = store.add(lists("uiBindings").omittedByDefault());
+    private final Setting<Map<String, List<String>>> uiBindings = declared("uiBindings");
 
     // The pre-#459 cosmetic keys, read once to make the preferred look and not written again.
-    private final Setting<String> selectedHat = store.add(optionalText("selectedHat").retired());
-    private final Setting<String> selectedHair = store.add(optionalText("selectedHair").retired());
-    private final Setting<String> selectedAccessory = store.add(optionalText("selectedAccessory").retired());
+    private final Setting<String> selectedHat = declared("selectedHat");
+    private final Setting<String> selectedHair = declared("selectedHair");
+    private final Setting<String> selectedAccessory = declared("selectedAccessory");
 
-    // Available resolutions (ordered smallest to largest by total pixels)
-    private static final int[][] RESOLUTIONS = {
-        {1024, 768},     // 786,432 pixels
-        {1280, 720},     // 921,600 pixels  
-        {1366, 768},     // 1,049,088 pixels
-        {1600, 900},     // 1,440,000 pixels
-        {1920, 1080},    // 2,073,600 pixels
-        {2560, 1440},    // 3,686,400 pixels
-        {3840, 2160}     // 8,294,400 pixels
-    };
+    /** The sizes to choose from, smallest first. */
+    private static final int[][] RESOLUTIONS = resolutions();
+
+    private static int[][] resolutions() {
+        try (Arena once = Arena.ofConfined()) {
+            MemorySegment at = once.allocate(ValueLayout.ADDRESS);
+            int[][] sizes = new int[OptionsAbi.sbg_resolutions(at)][];
+            MemorySegment all = at.get(ValueLayout.ADDRESS, 0).reinterpret(8L * sizes.length);
+            for (int i = 0; i < sizes.length; i++) sizes[i] = all.asSlice(8L * i, 8).toArray(ValueLayout.JAVA_INT);
+            return sizes;
+        }
+    }
+
     /** The last size that is not a preset, kept while a preset is chosen so it can be picked again; null = none. */
     private int[] customResolution;
     
@@ -663,13 +697,7 @@ public class Settings {
 
     /** The preset matching the current size, or -1 when the size is custom. */
     private int presetIndex() {
-        int[] current = currentResolution();
-        for (int i = 0; i < RESOLUTIONS.length; i++) {
-            if (Arrays.equals(RESOLUTIONS[i], current)) {
-                return i;
-            }
-        }
-        return -1;
+        return OptionsAbi.sbg_resolution_index(getWindowWidth(), getWindowHeight());
     }
     
     public void setResolutionByIndex(int index) {

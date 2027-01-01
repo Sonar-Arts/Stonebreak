@@ -1,37 +1,33 @@
 package com.stonebreak.blocks.farming;
 
+import com.stonebreak.abi.BlocksAbi;
+import com.stonebreak.abi.Scratch;
+
 /**
  * How far water has soaked into tilled dirt, in order. The block state {@code tilled_dirt:state=<SBO state>} picks the
  * look, so what the player sees is what the wheat on it gets; each name must match a state in {@code SB_Tilled_Dirt.sbo}.
  * Only {@link #WET} soil makes wheat grow faster.
  */
 public enum SoilMoisture {
-    DRY("Dry"),
-    DAMP("Damp"),
-    MOIST("Moist"),
-    WET("Wet");
-
-    private final String state;
-
-    SoilMoisture(String sboStateName) {
-        this.state = "tilled_dirt:state=" + sboStateName;
-    }
+    DRY,
+    DAMP,
+    MOIST,
+    WET;
 
     public String toStateString() {
-        return state;
+        try (Scratch s = Scratch.open()) {
+            return s.text((out, cap) -> BlocksAbi.sbg_soil_state(ordinal(), out, cap));
+        }
     }
 
     /** The moisture a block-state string names; dry when it names none. */
     public static SoilMoisture parse(String state) {
-        for (SoilMoisture m : values()) {
-            if (m.state.equals(state)) {
-                return m;
-            }
+        try (Scratch s = Scratch.open()) {
+            return values()[BlocksAbi.sbg_soil_moisture(s.of(state))];
         }
-        return DRY;
     }
 
     public static boolean isWet(String state) {
-        return WET.state.equals(state);
+        return parse(state) == WET;
     }
 }

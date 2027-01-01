@@ -22,10 +22,7 @@ public final class BucketStacks {
      * swap); a stack needs room for the one bucket of the new state it gives up.
      */
     public static boolean canConvertHeld(Inventory inventory, ItemStack held, String newState) {
-        if (held == null || held.isEmpty() || held.getCount() <= 1) {
-            return true;
-        }
-        return inventory.canAddItem(new ItemStack(ItemType.WOODEN_BUCKET, 1, newState));
+        return inventory.convertBucket(held, newState, false);
     }
 
     /**
@@ -33,14 +30,6 @@ public final class BucketStacks {
      * {@link #canConvertHeld} first.
      */
     public static void convertHeld(Inventory inventory, ItemStack held, String newState) {
-        int slot = inventory.getSelectedHotbarSlotIndex();
-        int count = held.getCount();
-        if (count == 1) {
-            inventory.setHotbarSlot(slot, new ItemStack(ItemType.WOODEN_BUCKET, 1, newState));
-        } else {
-            inventory.setHotbarSlot(slot,
-                    new ItemStack(ItemType.WOODEN_BUCKET, count - 1, held.getState()));
-            inventory.addItem(new ItemStack(ItemType.WOODEN_BUCKET, 1, newState));
-        }
+        inventory.convertBucket(held, newState, true);
     }
 }

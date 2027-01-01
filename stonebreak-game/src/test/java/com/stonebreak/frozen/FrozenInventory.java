@@ -1,0 +1,602 @@
+package com.stonebreak.frozen;
+
+import com.stonebreak.items.Item;
+import com.stonebreak.items.ItemType;
+
+
+import com.stonebreak.blocks.BlockType;
+import com.stonebreak.ui.inventoryScreen.InventoryScreen;
+
+
+
+/**
+ * The Java this was until 2026-12-31, before libstonebreak did it (#479): what the parity tests hold the C++ to. Never edit.
+ */
+public class FrozenInventory {
+
+    /** Equipment slot types. Order determines the rendering grid layout (index = slot id). */
+    public enum EquipmentSlot {
+        HEAD, CHEST, LEGS, BOOTS, NECK, RING_1, RING_2, BRACELET, TRINKET_1, TRINKET_2;
+
+        public static final int COUNT = 10;
+
+        /**
+         * Whether {@code item} may be worn here. Only the trinket slots work so far; the others are
+         * drawn but take nothing.
+         */
+        public boolean accepts(Item item) {
+            return (this == TRINKET_1 || this == TRINKET_2) && item == ItemType.TINKERING_TOOLS;
+        }
+
+        /** The first empty slot that takes {@code item}, or null. */
+        public static EquipmentSlot firstFree(Item item, java.util.function.Function<EquipmentSlot, FrozenItemStack> worn) {
+            for (EquipmentSlot slot : values()) {
+                if (slot.accepts(item) && worn.apply(slot).isEmpty()) return slot;
+            }
+            return null;
+        }
+
+        /** The slot with this ordinal, or null. */
+        public static EquipmentSlot at(int index) {
+            return index >= 0 && index < COUNT ? values()[index] : null;
+        }
+    }
+
+    public static final int HOTBAR_SIZE = 9;
+    public static final int MAIN_INVENTORY_ROWS = 3;
+    public static final int MAIN_INVENTORY_COLS = 9;
+    public static final int MAIN_INVENTORY_SIZE = MAIN_INVENTORY_ROWS * MAIN_INVENTORY_COLS; // 27 slots
+    public static final int TOTAL_SLOTS = HOTBAR_SIZE + MAIN_INVENTORY_SIZE; // 36 slots
+
+    private final FrozenItemStack[] hotbarSlots;
+    private final FrozenItemStack[] mainInventorySlots;
+    private final FrozenItemStack[] equipmentSlots;
+    private int selectedHotbarSlotIndex; // 0-8
+    private InventoryScreen inventoryScreen; // Reference to InventoryScreen for tooltip
+
+    /**
+     * Creates a new inventory with fixed slots.
+     */
+    public FrozenInventory() {
+        this.hotbarSlots = new FrozenItemStack[HOTBAR_SIZE];
+        this.mainInventorySlots = new FrozenItemStack[MAIN_INVENTORY_SIZE];
+        this.equipmentSlots = new FrozenItemStack[EquipmentSlot.COUNT];
+
+        for (int i = 0; i < HOTBAR_SIZE; i++) {
+            hotbarSlots[i] = new FrozenItemStack(BlockType.AIR.getId(), 0);
+        }
+        for (int i = 0; i < MAIN_INVENTORY_SIZE; i++) {
+            mainInventorySlots[i] = new FrozenItemStack(BlockType.AIR.getId(), 0);
+        }
+        for (int i = 0; i < EquipmentSlot.COUNT; i++) {
+            equipmentSlots[i] = new FrozenItemStack(BlockType.AIR.getId(), 0);
+        }
+        this.selectedHotbarSlotIndex = 0;
+
+        // Starting items are now explicitly initialized via giveStartingItems() for new players only
+        // Loaded players will have inventory populated via StateConverter.applyPlayerData()
+    }
+    
+    /**
+     * Initialize inventory with starting items.
+     * Called explicitly for new players only (not when loading from save).
+     */
+    public void initializeStartingItems() {
+        FrozenStartingItems.applyTo(this);
+
+        // Initial tooltip will be triggered by Game.init() after setInventoryScreen is called.
+    }    /**
+     * Adds a single item to the inventory.
+     * @param item The item to add
+     * @return True if the item was successfully added
+     */
+    
+/**
+     * Adds multiple items of the given block type to the inventory.
+     * Tries to stack with existing items or find an empty slot.
+     * @param blockTypeId The ID of the block type to add.
+     * @param count The number of items to add.
+     * @return True if all items were successfully added, false if inventory is full or couldn't add all.
+     */
+    public final boolean addItem(int blockTypeId, int count) {
+        // An id carries no state, so the items arrive in the default state and
+        // only merge with default-state stacks (issue #350).
+        return addItem(new FrozenItemStack(blockTypeId, count));
+    }
+/**
+     * Adds an entire FrozenItemStack to the inventory.
+     * Tries to stack with existing items or find an empty slot.
+     * @param itemStack The FrozenItemStack to add.
+     * @return True if the entire itemStack was successfully added, false otherwise.
+     */
+    public boolean addItem(FrozenItemStack itemStack) {
+        if (itemStack == null || itemStack.isEmpty()) {
+            return true; // Adding nothing is success
+        }
+        return addItemAndReturnCount(itemStack) == itemStack.getCount();
+    }
+
+    /**
+     * Adds an FrozenItemStack to the inventory without mutating it, returning the number
+     * of items actually added (partial fills are possible when there is no room).
+     * Stacks with existing items first (state must match), then fills empty slots.
+     */
+    public int addItemAndReturnCount(FrozenItemStack itemStack) {
+        if (itemStack == null || itemStack.isEmpty()) {
+            return 0;
+        }
+        return itemStack.getCount() - place(itemStack, true);
+    }
+
+    /**
+     * Non-mutating capacity check: a dry run of {@link #addItemAndReturnCount}'s placement,
+     * so the answer cannot drift from what an add would really do.
+     * @return True if the entire stack would fit right now.
+     */
+    public boolean canAddItem(FrozenItemStack itemStack) {
+        if (itemStack == null || itemStack.isEmpty()) {
+            return true;
+        }
+        return place(itemStack, false) == 0;
+    }
+
+    /**
+     * The one placement rule behind {@link #addItemAndReturnCount} and {@link #canAddItem}:
+     * stack onto state-matched stacks (hotbar, then main), then fill empty slots (hotbar,
+     * then main). Writes the slots only when {@code apply}. Returns the count left over.
+     */
+    private int place(FrozenItemStack itemStack, boolean apply) {
+        int remainingCount = itemStack.getCount();
+        Item item = itemStack.getItem();
+        String state = itemStack.getState();
+
+        // First, stack with existing items (state must match): hotbar, then main inventory
+        for (FrozenItemStack[] slots : new FrozenItemStack[][] {hotbarSlots, mainInventorySlots}) {
+            for (FrozenItemStack stack : slots) {
+                if (remainingCount == 0) break;
+                if (!stack.isEmpty()
+                        && stack.getItem().isSameType(item)
+                        && FrozenItemStack.statesMatch(item, stack.getState(), state)
+                        && stack.getCount() < stack.getMaxStackSize()) {
+                    int canAdd = Math.min(remainingCount, stack.getMaxStackSize() - stack.getCount());
+                    if (apply) {
+                        stack.incrementCount(canAdd);
+                    }
+                    remainingCount -= canAdd;
+                }
+            }
+        }
+
+        // Then fill empty slots: hotbar, then main inventory
+        for (FrozenItemStack[] slots : new FrozenItemStack[][] {hotbarSlots, mainInventorySlots}) {
+            for (int i = 0; i < slots.length && remainingCount > 0; i++) {
+                if (slots[i].isEmpty()) {
+                    int canAdd = Math.min(remainingCount, itemStack.getMaxStackSize());
+                    if (apply) {
+                        // Replace the empty stack with a new one containing our item (preserve SBO state)
+                        slots[i] = new FrozenItemStack(item, canAdd, state);
+                    }
+                    remainingCount -= canAdd;
+                }
+            }
+        }
+        return remainingCount;
+    }
+
+    /**
+     * Adds multiple items of the given block type to the inventory.
+     * @param blockTypeId The ID of the block type to add.
+     * @param count The number of items to add.
+     * @return The number of items that were actually added to the inventory.
+     */
+    public int addItemsAndReturnCount(int blockTypeId, int count) {
+        return addItemAndReturnCount(new FrozenItemStack(blockTypeId, count));
+    }
+
+    /**
+     * Removes a single item from the inventory.
+     * @param item The item to remove
+     * @return True if the item was removed
+     */
+    public boolean removeItem(Item item) {
+        return removeItem(item, 1);
+    }
+    
+    /**
+     * Removes multiple items from the inventory.
+     * @param item The item to remove
+     * @param count The number of items to remove
+     * @return True if all items were removed
+     */
+    public boolean removeItem(Item item, int count) {
+        return removeItem(item.getId(), count);
+    }
+
+    /**
+     * Removes multiple items of the given block type from the inventory.
+     * @param blockTypeId The ID of the block type to remove.
+     * @param count The number of items to remove.
+     * @return True if all requested items were removed, false otherwise.
+     */
+    public boolean removeItem(int blockTypeId, int count) {
+        if (blockTypeId == BlockType.AIR.getId() || count <= 0) {
+            return true;
+        }
+
+        int remainingToRemove = count;
+
+        // Capture pre-removal state of selected slot — needed for auto-switch after depletion
+        Item depletedItem = null;
+        String depletedState = null;
+        FrozenItemStack selectedStack = hotbarSlots[selectedHotbarSlotIndex];
+        if (selectedStack.getBlockTypeId() == blockTypeId && !selectedStack.isEmpty()) {
+            depletedItem = selectedStack.getItem();
+            depletedState = selectedStack.getState();
+        }
+
+        // Try removing from selected hotbar slot first if it matches
+        if (selectedStack.getBlockTypeId() == blockTypeId && !selectedStack.isEmpty()) {
+            int canRemove = Math.min(remainingToRemove, selectedStack.getCount());
+            selectedStack.decrementCount(canRemove);
+            remainingToRemove -= canRemove;
+            if (selectedStack.isEmpty()) {
+                selectedStack.clear();
+            }
+        }
+
+        // Then from other hotbar slots
+        for (int i = 0; i < HOTBAR_SIZE && remainingToRemove > 0; i++) {
+            if (i == selectedHotbarSlotIndex) continue; // Skip already processed selected slot
+            FrozenItemStack stack = hotbarSlots[i];
+            if (stack.getBlockTypeId() == blockTypeId && !stack.isEmpty()) {
+                int canRemove = Math.min(remainingToRemove, stack.getCount());
+                stack.decrementCount(canRemove);
+                remainingToRemove -= canRemove;
+                if (stack.isEmpty()) {
+                    stack.clear();
+                }
+            }
+        }
+
+        // Then from main inventory slots
+        for (int i = 0; i < MAIN_INVENTORY_SIZE && remainingToRemove > 0; i++) {
+            FrozenItemStack stack = mainInventorySlots[i];
+            if (stack.getBlockTypeId() == blockTypeId && !stack.isEmpty()) {
+                int canRemove = Math.min(remainingToRemove, stack.getCount());
+                stack.decrementCount(canRemove);
+                remainingToRemove -= canRemove;
+                if (stack.isEmpty()) {
+                    stack.clear();
+                }
+            }
+        }
+
+        // Auto-switch: if the selected slot was depleted, move the next matching
+        // stack into it (other hotbar slots first, then main inventory).
+        if (depletedItem != null && selectedStack.isEmpty()) {
+            boolean switched = false;
+            // Search other hotbar slots first
+            for (int i = 0; i < HOTBAR_SIZE && !switched; i++) {
+                if (i == selectedHotbarSlotIndex) continue;
+                FrozenItemStack other = hotbarSlots[i];
+                if (other.getItem().isSameType(depletedItem)
+                        && FrozenItemStack.statesMatch(depletedItem, other.getState(), depletedState)
+                        && !other.isEmpty()) {
+                    hotbarSlots[selectedHotbarSlotIndex] = other;
+                    hotbarSlots[i] = new FrozenItemStack(BlockType.AIR.getId(), 0);
+                    switched = true;
+                }
+            }
+            // Fall back to main inventory if no hotbar match
+            if (!switched) {
+                for (int i = 0; i < MAIN_INVENTORY_SIZE && !switched; i++) {
+                    FrozenItemStack mainStack = mainInventorySlots[i];
+                    if (mainStack.getItem().isSameType(depletedItem)
+                            && FrozenItemStack.statesMatch(depletedItem, mainStack.getState(), depletedState)
+                            && !mainStack.isEmpty()) {
+                        hotbarSlots[selectedHotbarSlotIndex] = mainStack;
+                        mainInventorySlots[i] = new FrozenItemStack(BlockType.AIR.getId(), 0);
+                        switched = true;
+                    }
+                }
+            }
+        }
+
+        return remainingToRemove == 0;
+    }
+
+    /**
+     * Gets the total count of a specific item across all inventory slots.
+     * @param item The item to count
+     * @return The total count of the item
+     */
+    public int getItemCount(Item item) {
+        return getItemCount(item.getId());
+    }
+    
+    /**
+     * Gets the total count of a specific block type across all inventory slots (backwards compatibility).
+     * @param blockTypeId The ID of the block type.
+     * @return The total count of the item.
+     */
+    public int getItemCount(int blockTypeId) {
+        if (blockTypeId == BlockType.AIR.getId()) return 0; // Or Integer.MAX_VALUE if air is "infinite"
+        int totalCount = 0;
+        for (FrozenItemStack stack : hotbarSlots) {
+            if (stack.getBlockTypeId() == blockTypeId) {
+                totalCount += stack.getCount();
+            }
+        }
+        for (FrozenItemStack stack : mainInventorySlots) {
+            if (stack.getBlockTypeId() == blockTypeId) {
+                totalCount += stack.getCount();
+            }
+        }
+        return totalCount;
+    }
+
+    /**
+     * Checks if the inventory contains at least one of the specified item.
+     * @param item The item to check for
+     * @return True if the inventory contains the item
+     */
+    public boolean hasItem(Item item) {
+        return getItemCount(item) > 0;
+    }
+    
+    /**
+     * Checks if the inventory contains at least one of the specified item (backwards compatibility).
+     */
+    public boolean hasItem(int blockTypeId) {
+        return getItemCount(blockTypeId) > 0;
+    }
+    
+    /**
+     * Resets the inventory to starting items for a new world.
+     * This clears all existing items and restores the default starting inventory.
+     */
+    public void resetToStartingItems() {
+        // Clear all existing items
+        for (int i = 0; i < HOTBAR_SIZE; i++) {
+            hotbarSlots[i].clear();
+        }
+        for (int i = 0; i < MAIN_INVENTORY_SIZE; i++) {
+            mainInventorySlots[i].clear();
+        }
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            setEquipment(slot, null);
+        }
+
+        // Reset to starting position
+        selectedHotbarSlotIndex = 0;
+        
+        // Re-initialize with starting items
+        initializeStartingItems();
+        
+        System.out.println("Inventory reset to starting items for new world");
+    }
+
+    /**
+     * Gets all ItemStacks in the main inventory.
+     * Returns a copy to prevent direct modification.
+     */
+    public FrozenItemStack[] getMainInventorySlots() {
+        FrozenItemStack[] copy = new FrozenItemStack[MAIN_INVENTORY_SIZE];
+        for(int i=0; i < MAIN_INVENTORY_SIZE; i++) {
+            copy[i] = mainInventorySlots[i].copy(); // Use copy to prevent external modification
+        }
+        return copy;
+    }
+    
+    /**
+     * Gets all ItemStacks in the hotbar.
+     * Returns a copy to prevent direct modification.
+     */
+    public FrozenItemStack[] getHotbarSlots() {
+        FrozenItemStack[] copy = new FrozenItemStack[HOTBAR_SIZE];
+        for(int i=0; i < HOTBAR_SIZE; i++) {
+            copy[i] = hotbarSlots[i].copy(); // Use copy to prevent external modification
+        }
+        return copy;
+    }
+
+    /**
+     * Gets the FrozenItemStack in a specific hotbar slot.
+     * @param index The index of the hotbar slot (0-8).
+     * @return The FrozenItemStack in that slot, or null if index is invalid.
+     */
+    public FrozenItemStack getHotbarSlot(int index) {
+        if (index >= 0 && index < HOTBAR_SIZE) {
+            return hotbarSlots[index]; // Return direct reference for modification by InventoryScreen drag/drop
+        }
+        return null;
+    }
+
+    /**
+     * Gets the FrozenItemStack in a specific main inventory slot.
+     * @param index The index of the main inventory slot (0 to MAIN_INVENTORY_SIZE-1).
+     * @return The FrozenItemStack in that slot, or null if index is invalid.
+     */
+    public FrozenItemStack getMainInventorySlot(int index) {
+        if (index >= 0 && index < MAIN_INVENTORY_SIZE) {
+            return mainInventorySlots[index]; // Return direct reference for modification
+        }
+        return null;
+    }
+    
+    /**
+     * Sets the FrozenItemStack in a specific hotbar slot.
+     * Used for drag-and-drop operations.
+     * @param index The index of the hotbar slot.
+     * @param stack The FrozenItemStack to place in the slot.
+     */
+    public void setHotbarSlot(int index, FrozenItemStack stack) {
+        if (index >= 0 && index < HOTBAR_SIZE) {
+            hotbarSlots[index] = (stack == null || stack.isEmpty()) ? new FrozenItemStack(BlockType.AIR.getId(), 0) : stack;
+        }
+    }
+
+    /**
+     * Sets the FrozenItemStack in a specific main inventory slot.
+     * Used for drag-and-drop operations.
+     * @param index The index of the main inventory slot.
+     * @param stack The FrozenItemStack to place in the slot.
+     */
+    public void setMainInventorySlot(int index, FrozenItemStack stack) {
+        if (index >= 0 && index < MAIN_INVENTORY_SIZE) {
+            mainInventorySlots[index] = (stack == null || stack.isEmpty()) ? new FrozenItemStack(BlockType.AIR.getId(), 0) : stack;
+        }
+    }
+
+
+    /** The worn stack in {@code slot}: a live reference, empty when nothing is worn. */
+    public FrozenItemStack getEquipment(EquipmentSlot slot) {
+        return equipmentSlots[slot.ordinal()];
+    }
+
+    public void setEquipment(EquipmentSlot slot, FrozenItemStack stack) {
+        equipmentSlots[slot.ordinal()] = (stack == null || stack.isEmpty())
+                ? new FrozenItemStack(BlockType.AIR.getId(), 0) : stack;
+    }
+
+    /** Copies of every worn stack, by {@link EquipmentSlot} ordinal; null where nothing is worn. */
+    public FrozenItemStack[] copyEquipment() {
+        FrozenItemStack[] copy = new FrozenItemStack[EquipmentSlot.COUNT];
+        java.util.Arrays.setAll(copy, i -> equipmentSlots[i].copy());
+        return copy;
+    }
+
+    /**
+     * Gets the FrozenItemStack in the currently selected hotbar slot.
+     * @return The selected FrozenItemStack, never null (but may be empty)
+     */
+    public FrozenItemStack getSelectedHotbarSlot() {
+        return hotbarSlots[selectedHotbarSlotIndex];
+    }
+    
+    /**
+     * Gets the ID of the block type in the currently selected hotbar slot.
+     * @return The block type ID, or BlockType.AIR.getId() if the slot is empty.
+     */
+    public int getSelectedBlockTypeId() {
+        FrozenItemStack selectedStack = hotbarSlots[selectedHotbarSlotIndex];
+        return selectedStack.isEmpty() ? BlockType.AIR.getId() : selectedStack.getBlockTypeId();
+    }
+
+    /**
+     * Gets the currently selected hotbar slot index.
+     * @return The index (0-8).
+     */
+    public int getSelectedHotbarSlotIndex() {
+        return selectedHotbarSlotIndex;
+    }
+
+    /**
+     * Sets the currently selected hotbar slot index.
+     * @param selectedHotbarSlotIndex The index (0-8).
+     */
+    public void setSelectedHotbarSlotIndex(int selectedHotbarSlotIndex) {
+        if (selectedHotbarSlotIndex >= 0 && selectedHotbarSlotIndex < HOTBAR_SIZE) {
+            boolean changed = this.selectedHotbarSlotIndex != selectedHotbarSlotIndex;
+            this.selectedHotbarSlotIndex = selectedHotbarSlotIndex;
+            if (changed) {
+                // (told the session)
+            }
+            // (told the screen)
+        }
+    }
+
+    /**
+     * Sets the InventoryScreen reference.
+     * This is called by Game after InventoryScreen is initialized.
+     * @param screen The InventoryScreen instance.
+     */
+    public void setInventoryScreen(InventoryScreen screen) {
+        this.inventoryScreen = screen;
+    }
+    
+    // Additional methods needed for save/load system
+    
+    /**
+     * Gets an item from hotbar by index (alias for getHotbarSlot).
+     */
+    public FrozenItemStack getHotbarItem(int index) {
+        return getHotbarSlot(index);
+    }
+    
+    /**
+     * Gets an item from main inventory by index (alias for getMainInventorySlot).
+     */
+    public FrozenItemStack getMainInventoryItem(int index) {
+        return getMainInventorySlot(index);
+    }
+    
+    /**
+     * Gets the selected slot index (alias for getSelectedHotbarSlotIndex).
+     */
+    public int getSelectedSlot() {
+        return getSelectedHotbarSlotIndex();
+    }
+    
+    /**
+     * Sets the selected slot index (alias for setSelectedHotbarSlotIndex).
+     */
+    public void setSelectedSlot(int slot) {
+        setSelectedHotbarSlotIndex(slot);
+    }
+    
+    /**
+     * Sets an item in hotbar by index (alias for setHotbarSlot).
+     */
+    public void setHotbarItem(int index, FrozenItemStack stack) {
+        setHotbarSlot(index, stack);
+    }
+    
+    /**
+     * Sets an item in main inventory by index (alias for setMainInventorySlot).
+     */
+    public void setMainInventoryItem(int index, FrozenItemStack stack) {
+        setMainInventorySlot(index, stack);
+    }
+
+    /**
+     * Sorts the hotbar independently of the main inventory. If the currently
+     * selected slot held an item, the resulting slot holding that same item
+     * type + state is reselected afterward, so the player doesn't silently
+     * end up holding something else. Matching is by item type + state
+     * rather than object identity, since sorting can merge stacks into new
+     * FrozenItemStack instances.
+     */
+    public void sortHotbar() {
+        FrozenItemStack selectedBefore = hotbarSlots[selectedHotbarSlotIndex];
+        Item selectedItem = selectedBefore.getItem();
+        String selectedState = selectedBefore.getState();
+        boolean hadSelectedItem = !selectedBefore.isEmpty();
+
+        FrozenInventorySorter.sortRegion(hotbarSlots);
+
+        if (hadSelectedItem) {
+            for (int i = 0; i < HOTBAR_SIZE; i++) {
+                FrozenItemStack stack = hotbarSlots[i];
+                if (!stack.isEmpty() && stack.getItem().isSameType(selectedItem)
+                        && FrozenItemStack.statesMatch(selectedItem, stack.getState(), selectedState)) {
+                    if (i != selectedHotbarSlotIndex) {
+                        setSelectedHotbarSlotIndex(i);
+                    }
+                    break;
+                }
+            }
+        }
+    }
+
+    /** Sorts the main inventory independently of the hotbar. */
+    public void sortMainInventory() {
+        FrozenInventorySorter.sortRegion(mainInventorySlots);
+    }
+
+    /** Sorts both regions independently; items never move between hotbar and main inventory. */
+    public void sortInventory() {
+        sortHotbar();
+        sortMainInventory();
+    }
+}

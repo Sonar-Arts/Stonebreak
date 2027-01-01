@@ -1,20 +1,14 @@
 package com.stonebreak.blocks.anim;
 
-import com.stonebreak.format.sbo.SBOParseResult;
+import com.stonebreak.abi.BlocksAbi;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.assets.GameContent;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.door.DoorState;
-import com.stonebreak.blocks.registry.BlockRegistry;
-import com.openmason.engine.entity.model.EntityModelLoader;
-import com.openmason.engine.entity.model.EntityGeometry;
-import com.openmason.engine.rendering.model.draw.ClipLayers;
-import com.openmason.engine.rendering.model.draw.ModelPoseSolver;
-import com.openmason.engine.rig.JointPalette;
-import com.openmason.engine.rig.RigClip;
 import com.stonebreak.world.World;
-import org.joml.Matrix4f;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
+import java.lang.foreign.MemorySegment;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -32,11 +26,6 @@ import java.util.concurrent.ConcurrentHashMap;
  * the full unit cell (safe, just blocky) and logs once.
  */
 public final class AnimatedBlockShapes {
-
-    private static final Logger logger = LoggerFactory.getLogger(AnimatedBlockShapes.class);
-
-    /** Full-cell fallback used when the model/clip cannot be resolved. */
-    private static final float[] UNIT_CELL = {0f, 0f, 0f, 1f, 1f, 1f};
 
     /** (blockTypeName + "/" + stateName) → settled model-space AABB. */
     private static final Map<String, float[]> CACHE = new ConcurrentHashMap<>();
@@ -82,13 +71,9 @@ public final class AnimatedBlockShapes {
      * payload doesn't miss the clip); else the SBO's default state. Shared with the renderer.
      */
     public static String plainRenderState(BlockType type, String raw) {
-        String anim = com.stonebreak.blocks.BlockMeta.anim(raw);
-        if (anim != null && hasState(type, anim)) {
-            return anim;
+        try (Scratch s = Scratch.open()) {
+            return s.text((out, cap) -> BlocksAbi.sbg_block_shown_state(GameContent.handle(), type.getId(), s.of(raw), out, cap));
         }
-        String variant = com.stonebreak.blocks.BlockRenderState.meshVariantKey(
-                com.stonebreak.blocks.BlockMeta.payload(raw));
-        return variant != null ? variant : defaultStateOf(type);
     }
 
     /** A model-space box turned {@code quarterTurns} x 90 degrees about +Y (JOML rotateY, as the renderer's yaw). */
@@ -109,16 +94,6 @@ public final class AnimatedBlockShapes {
         };
     }
 
-    private static boolean hasState(BlockType type, String state) {
-        BlockRegistry.BlockEntry entry = BlockRegistry.getInstance().getById(type.getId()).orElse(null);
-        SBOParseResult sbo = entry != null ? entry.sboData() : null;
-        if (sbo == null || !sbo.hasStates()) return false;
-        for (var s : sbo.states()) {
-            if (state.equals(s.name())) return true;
-        }
-        return false;
-    }
-
     /**
      * Where a plain (non-door, non-torch) animated block's model origin sits in its cell, on every
      * axis: such SBOs are authored like static blocks, spanning -0.5..0.5 about the origin. The
@@ -131,61 +106,12 @@ public final class AnimatedBlockShapes {
      * clip's end pose (the pose a play-once clip holds). Cached.
      */
     public static float[] settledModelAabb(BlockType type, String stateName) {
-        String key = type.name() + '/' + stateName;
-        float[] cached = CACHE.get(key);
-        if (cached != null) return cached;
-        float[] box;
-        try {
-            box = computeSettledModelAabb(type, stateName);
-        } catch (Exception e) {
-            logger.error("Failed to compute settled model bounds for {} state '{}' — "
-                    + "falling back to the full cell", type.name(), stateName, e);
-            box = UNIT_CELL;
-        }
-        CACHE.put(key, box);
-        return box;
-    }
-
-    private static float[] computeSettledModelAabb(BlockType type, String stateName) throws Exception {
-        BlockRegistry.BlockEntry entry = BlockRegistry.getInstance().getById(type.getId()).orElse(null);
-        SBOParseResult sbo = entry != null ? entry.sboData() : null;
-        if (sbo == null || !sbo.hasStates()) {
-            return UNIT_CELL;
-        }
-
-        // Same geometry the renderer draws: the DEFAULT state's model, with
-        // per-state clips posing it (AnimatedBlockRenderer.assetFor mirrors this).
-        byte[] omo = sbo.stateOmoBytes(sbo.defaultStateName());
-        if (omo == null) {
-            return UNIT_CELL;
-        }
-        EntityGeometry geometry = EntityModelLoader.geometry(omo);
-
-        byte[] clipBytes = sbo.clipBytesFor(stateName);
-        RigClip clip = clipBytes != null ? RigClip.read(clipBytes) : null;
-
-        float[] box = settledAabb(geometry, clip);
-        logger.info("Settled model bounds for {} '{}': [{}, {}, {}] -> [{}, {}, {}]",
-                type.name(), stateName, box[0], box[1], box[2], box[3], box[4], box[5]);
-        return box;
-    }
-
-    /**
-     * Model-space AABB {@code {minX,minY,minZ,maxX,maxY,maxZ}} of the vertices the parts draw, posed at
-     * {@code clip}'s end pose (null clip = rest pose) — the pose a play-once clip holds, whatever the
-     * clip's own loop flag. {@link #UNIT_CELL} when the geometry draws nothing.
-     */
-    static float[] settledAabb(EntityGeometry geometry, RigClip clip) {
-        // A looping clip would wrap its end time back to the start; the settled pose is the end.
-        ClipLayers end = clip == null ? ClipLayers.REST : ClipLayers.single(clip.looping(false), clip.duration());
-        float[] box = geometry.posedBox(
-                ModelPoseSolver.pose(geometry, end, new Matrix4f(), 0f, 0f, null, new JointPalette()));
-        return box != null ? box : UNIT_CELL; // no geometry — shouldn't happen
-    }
-
-    private static String defaultStateOf(BlockType type) {
-        BlockRegistry.BlockEntry entry = BlockRegistry.getInstance().getById(type.getId()).orElse(null);
-        SBOParseResult sbo = entry != null ? entry.sboData() : null;
-        return sbo != null && sbo.hasStates() ? sbo.defaultStateName() : "";
+        return CACHE.computeIfAbsent(type.name() + '/' + stateName, key -> {
+            try (Scratch s = Scratch.open()) {
+                MemorySegment box = s.bytes(24);
+                GameLibrary.check(BlocksAbi.sbg_block_settled_box(GameContent.handle(), type.getId(), s.of(stateName), box));
+                return Scratch.floats(box, 6);
+            }
+        });
     }
 }

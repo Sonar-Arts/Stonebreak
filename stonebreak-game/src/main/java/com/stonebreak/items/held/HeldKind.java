@@ -1,10 +1,10 @@
 package com.stonebreak.items.held;
 
-import com.stonebreak.blocks.BlockType;
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.ItemsAbi;
+import com.stonebreak.assets.GameContent;
 import com.stonebreak.items.Item;
 import com.stonebreak.items.ItemModels;
-import com.stonebreak.items.ItemType;
-import com.stonebreak.rendering.sbo.SBOHandMeshRegistry;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -56,16 +56,6 @@ public enum HeldKind {
     }
 
     private static HeldKind resolve(Item item) {
-        if (item instanceof BlockType block) {
-            return SBOHandMeshRegistry.isDisplayable(block) ? BLOCK : NONE;
-        }
-        if (ItemModels.of(item) != null) return MODEL;
-        if (item instanceof ItemType type
-                && ((type.getAtlasX() >= 0 && type.getAtlasY() >= 0) || type.entry().isPresent())) {
-            if (HeldGrips.isMiningTool(type)) return TWO_HANDED;
-            if (HeldGrips.isHeldInTheLeftHand(type)) return BOW;
-            return HeldGrips.isToolOrWeapon(type) ? TOOL : ITEM;
-        }
-        return NONE;
+        return values()[GameLibrary.check(ItemsAbi.sbg_item_held_kind(GameContent.handle(), item.getId()))];
     }
 }

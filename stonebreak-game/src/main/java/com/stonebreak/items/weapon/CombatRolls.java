@@ -1,7 +1,13 @@
 package com.stonebreak.items.weapon;
 
+import com.stonebreak.abi.Dice;
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.ItemsAbi;
+import com.stonebreak.abi.ItemsAbi.sbg_hit;
+import com.stonebreak.abi.Scratch;
 import com.stonebreak.gameplay.DamageDice;
 
+import java.lang.foreign.MemorySegment;
 import java.util.random.RandomGenerator;
 
 /**
@@ -13,7 +19,7 @@ import java.util.random.RandomGenerator;
 public final class CombatRolls {
 
     /** Chance for any attack, a player's or a mob's, to be a critical hit. */
-    public static final float CRIT_CHANCE = 0.10f;
+    public static final float CRIT_CHANCE = ItemsAbi.SBG_CRIT_CHANCE;
 
     private static volatile RandomGenerator loaded;
 
@@ -26,24 +32,35 @@ public final class CombatRolls {
 
     /** An attack whose crit chance is {@code bonusCritChance} better than usual (1 = a sure crit). */
     public static DamageRoll attack(RandomGenerator random, DamageDice dice, float bonusCritChance) {
-        RandomGenerator r = dice(random);
-        boolean crit = r.nextFloat() < CRIT_CHANCE + bonusCritChance;
-        return new DamageRoll(dice.roll(crit, r), crit);
+        return roll(random, (s, chance, hit) -> ItemsAbi.sbg_roll_attack(dice.in(s), bonusCritChance, chance, hit));
     }
 
     /** A spell's hit: the dice {@link DamageDice#near nearest} to {@code average}, plus a flat {@code bonus}. */
     public static DamageRoll spell(RandomGenerator random, float average, int bonus) {
-        return attack(random, DamageDice.near(average).plus(bonus));
+        return roll(random, (s, chance, hit) -> ItemsAbi.sbg_roll_spell(average, bonus, chance, hit));
     }
 
     /** One of many repeating hits: rolled as a {@link #spell} is, never a crit. */
     public static DamageRoll tick(RandomGenerator random, float average, int bonus) {
-        return DamageRoll.plain(DamageDice.near(average).plus(bonus).roll(false, dice(random)));
+        return roll(random, (s, chance, hit) -> ItemsAbi.sbg_roll_tick(average, bonus, chance, hit));
     }
 
     /** A saving throw: whether 1d20 plus {@code modifier} reaches {@code dc}. */
     public static boolean save(RandomGenerator random, int dc, int modifier) {
-        return dice(random).nextInt(20) + 1 + modifier >= dc;
+        return Dice.lend(dice(random), chance -> GameLibrary.check(ItemsAbi.sbg_roll_save(dc, modifier, chance))) != 0;
+    }
+
+    @FunctionalInterface
+    private interface Roll {
+        int into(Scratch s, MemorySegment chance, MemorySegment hit);
+    }
+
+    private static DamageRoll roll(RandomGenerator random, Roll roll) {
+        try (Scratch s = Scratch.open()) {
+            MemorySegment hit = s.bytes(sbg_hit.BYTES);
+            Dice.lend(dice(random), chance -> GameLibrary.check(roll.into(s, chance, hit)));
+            return new DamageRoll(sbg_hit.get_amount(hit), sbg_hit.get_crit(hit) != 0);
+        }
     }
 
     /** Tests: every roll comes from {@code source}, whoever makes it; null restores the real dice. */

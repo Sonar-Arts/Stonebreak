@@ -1,56 +1,45 @@
 package com.stonebreak.blocks.drops;
 
-import com.stonebreak.gameplay.SboGameplay;
+import com.stonebreak.abi.BlocksAbi;
+import com.stonebreak.abi.BlocksAbi.sbg_rolled;
+import com.stonebreak.abi.ContentAbi;
+import com.stonebreak.abi.ContentAbi.sbg_gameplay;
+import com.stonebreak.abi.Dice;
+import com.stonebreak.abi.GameAbi;
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.assets.GameContent;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.registry.BlockRegistry;
+import com.stonebreak.gameplay.SboGameplay;
 import com.stonebreak.items.Item;
 import com.stonebreak.items.ItemType;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
+import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Random;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.random.RandomGenerator;
 
 /**
- * Data-driven block drops: looks up the optional SBO 1.8 {@code drops} table of
- * a {@link BlockType} (authored in Open Mason's SBO editor) and rolls it into
- * concrete {@code (item, count)} stacks.
+ * What a broken block gives, as libstonebreak rolls it ({@code drops.cpp}): from the optional {@code drops} table of its SBO (authored in Open
+ * Mason's SBO editor), or by the game's own rules for the few without one.
  *
- * <p>Renderer-free by design — resolution goes through {@link BlockRegistry},
- * not the client's {@code SBOBlockBridge} — because drops are spawned on the
- * server thread (see {@code DropUtil.handleBlockBroken}).
- *
- * <p>Semantics (mirrors {@link SboGameplay.DropData}): a block with no table
- * yields {@code null} from {@link #tableFor}, meaning "use the built-in rule";
- * a present table is authoritative (empty = drops nothing). The breaking
- * tool's {@code objectId} selects a per-tool override, otherwise the default
- * list applies. Drop lines naming an objectId that resolves to neither a block
- * nor an item are skipped with a warning (once per block).
+ * <p>A present table is authoritative (empty = drops nothing). The breaking tool's {@code objectId} selects a per-tool override, otherwise the
+ * default list applies. Drop lines naming an objectId that is neither a block nor an item are skipped with a warning.
  */
 public final class BlockDropTables {
-
-    private static final Logger logger = LoggerFactory.getLogger(BlockDropTables.class);
 
     /** One rolled drop line: what and how many (always {@code count > 0}). */
     public record RolledDrop(Item item, int count) {}
 
-    /** Per-block cache; {@code Optional.empty()} = block has no table. */
-    private static final Map<BlockType, Optional<SboGameplay.DropData>> CACHE = new ConcurrentHashMap<>();
-
-    static {
-        com.stonebreak.assets.AssetCaches.onReload(com.stonebreak.assets.AssetCaches.From.SBO, BlockDropTables::invalidate);
-    }
+    /** More lines than any table has. */
+    private static final int MOST = 64;
 
     private BlockDropTables() {}
 
     /** The block's authored drop table, or {@code null} when its SBO has none. */
     public static SboGameplay.DropData tableFor(BlockType block) {
-        if (block == null) return null;
-        return CACHE.computeIfAbsent(block, BlockDropTables::lookup).orElse(null);
+        return block == null ? null : BlockRegistry.getInstance().getById(block.getId()).map(e -> SboGameplay.of(e.sboData()).drops()).orElse(null);
     }
 
     /** True when the block's SBO carries a drop table (even an empty one). */
@@ -59,36 +48,63 @@ public final class BlockDropTables {
     }
 
     /**
-     * Rolls the block's table for the given tool. Returns {@code null} when the
-     * block has no table (caller falls back to its built-in rule); otherwise a
-     * possibly-empty list of drops.
+     * Rolls the block's table for the given tool. Returns {@code null} when the block has no table; otherwise a possibly-empty list of drops.
      */
-    public static List<RolledDrop> roll(BlockType block, ItemType tool, Random random) {
-        SboGameplay.DropData table = tableFor(block);
-        if (table == null) return null;
-        return roll(table, ItemType.objectIdFor(tool), random);
+    public static List<RolledDrop> roll(BlockType block, ItemType tool, RandomGenerator random) {
+        return ask(random, (dice, out) -> BlocksAbi.sbg_block_roll(GameContent.handle(), block.getId(), id(tool), dice, out, MOST));
     }
 
     /**
-     * Pure roll of a table: applies the tool override selection, each line's
-     * chance and count range, and resolves objectIds to game items.
+     * What a broken block leaves, its table or the built-in rule. A cell with two halves is two blocks, asked for one after the other.
+     *
+     * @param state  its state before it broke, or null
+     * @param tool   what broke it, or null
+     * @param layers of snow
      */
-    public static List<RolledDrop> roll(SboGameplay.DropData table, String toolObjectId, Random random) {
-        List<SboGameplay.DropEntry> lines = table.dropsFor(toolObjectId);
-        List<RolledDrop> out = new ArrayList<>(lines.size());
-        for (SboGameplay.DropEntry line : lines) {
-            if (line.chance() < 1f && random.nextFloat() >= line.chance()) continue;
-            int span = line.maxCount() - line.minCount() + 1;
-            int count = line.minCount() + (span > 1 ? random.nextInt(span) : 0);
-            if (count <= 0) continue;
-            Item item = resolveItem(line.objectId());
-            if (item == null) {
-                logger.warn("Drop line references unknown objectId '{}' — skipped", line.objectId());
-                continue;
-            }
-            out.add(new RolledDrop(item, count));
+    public static List<RolledDrop> broken(BlockType block, String state, ItemType tool, int layers, RandomGenerator random) {
+        try (Scratch s = Scratch.open()) {
+            MemorySegment raw = s.of(state);
+            return ask(random, (dice, out) -> BlocksAbi.sbg_block_drops(GameContent.handle(), block.getId(), raw, id(tool), layers, dice, out, MOST));
         }
-        return out;
+    }
+
+    /** The {@code drops} of an SBO's game data, given as JSON: for tests. */
+    static List<RolledDrop> roll(String gameplay, String toolObjectId, RandomGenerator random) {
+        try (Scratch s = Scratch.open()) {
+            MemorySegment read = ContentAbi.sbg_gameplay_read(s.of(gameplay));
+            if (read.equals(MemorySegment.NULL)) throw new IllegalArgumentException(GameLibrary.error());
+            try {
+                MemorySegment table = sbg_gameplay.get_drops(read.reinterpret(sbg_gameplay.BYTES)), tool = s.of(toolObjectId);
+                return ask(random, (dice, out) -> BlocksAbi.sbg_drops_roll(GameContent.handle(), table, tool, dice, out, MOST));
+            } finally {
+                ContentAbi.sbg_gameplay_drop(read);
+            }
+        }
+    }
+
+    private static int id(ItemType tool) {
+        return tool == null ? 0 : tool.getId();
+    }
+
+    @FunctionalInterface
+    private interface Roll {
+        int into(MemorySegment dice, MemorySegment out);
+    }
+
+    private static List<RolledDrop> ask(RandomGenerator random, Roll roll) {
+        try (Scratch s = Scratch.open()) {
+            MemorySegment out = s.bytes(sbg_rolled.BYTES * MOST);
+            int count = Dice.lend(random, dice -> roll.into(dice, out));
+            if (count == GameAbi.SBG_NONE) return null;
+            GameLibrary.check(count);
+            List<RolledDrop> drops = new ArrayList<>(count);
+            for (int i = 0; i < Math.min(count, MOST); i++) {
+                int item = sbg_rolled.get_item(out, sbg_rolled.BYTES * i);
+                BlockType block = BlockType.getById(item);
+                drops.add(new RolledDrop(block != null ? block : ItemType.getById(item), sbg_rolled.get_count(out, sbg_rolled.BYTES * i)));
+            }
+            return drops;
+        }
     }
 
     /** Resolves a drop-line objectId to a block or item; {@code null} when unknown. */
@@ -96,21 +112,5 @@ public final class BlockDropTables {
         BlockType bt = BlockType.getByObjectId(objectId);
         if (bt != null) return bt;
         return ItemType.getByObjectId(objectId);
-    }
-
-    /** Drops the cache (e.g. after the block registry is reloaded). */
-    public static void invalidate() {
-        CACHE.clear();
-    }
-
-    private static Optional<SboGameplay.DropData> lookup(BlockType block) {
-        try {
-            return BlockRegistry.getInstance().getById(block.getId())
-                    .map(e -> e.sboData() != null
-                            ? SboGameplay.of(e.sboData()).drops() : null);
-        } catch (RuntimeException ex) {
-            logger.warn("Failed to read drop table for {}: {}", block, ex.getMessage());
-            return Optional.empty();
-        }
     }
 }

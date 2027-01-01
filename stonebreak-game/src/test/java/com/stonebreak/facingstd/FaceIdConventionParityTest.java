@@ -5,7 +5,6 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.registry.BlockRegistry;
 import com.stonebreak.format.sbo.SBOParseResult;
-import com.stonebreak.rendering.sbo.SBOBlockRegistry;
 import org.junit.jupiter.api.Test;
 
 import java.io.InputStream;
@@ -129,9 +128,6 @@ class FaceIdConventionParityTest {
     }
 
     private static Map<String, String> capture(Map<String, String> raw) throws Exception {
-        SBOBlockRegistry registry = new SBOBlockRegistry();
-        registry.scanAndLoad();
-        BlockRegistry.getInstance().loadFrom(registry);
         Map<String, String> out = new TreeMap<>();
         for (BlockType type : BlockType.values()) {
             SBOParseResult sbo = BlockRegistry.getInstance().getById(type.getId())

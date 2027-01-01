@@ -6,7 +6,6 @@ import com.stonebreak.items.ToolMiningRules;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-import java.io.IOException;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -17,11 +16,6 @@ class SboGameplayToolTest {
 
     private static SboGameplay.ToolData stonePickaxe() {
         return new SboGameplay.ToolData("pickaxe", 1, 0.2f, List.of("stone", "ore"), 131, 2.0f);
-    }
-
-    private static SboGameplay.GameProperties stoneBlock(String material, int requiredTier) {
-        return new SboGameplay.GameProperties(1, 4.0f, true, true, 0, 0, false,
-                false, 64, "BLOCKS", true, material, requiredTier);
     }
 
     @Test
@@ -48,22 +42,21 @@ class SboGameplayToolTest {
     }
 
     @Test
-    void parserAcceptsTierNamesAndDropsInvalidSections() throws IOException {
-        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
-        SboGameplay.ToolData named = SboGameplayCodec.readTool(mapper.readTree("""
+    void parserAcceptsTierNamesAndDropsInvalidSections() {
+        SboGameplay.ToolData named = SboGameplayCodec.decode("""
                 {"tool": {"toolClass": "Axe", "tier": "stone", "speedMultiplier": 0.2,
-                          "materials": ["Wood", "wood", " "]}}"""));
+                          "materials": ["Wood", "wood", " "]}}""").tool();
         assertNotNull(named);
         assertEquals("axe", named.toolClass());
         assertEquals(1, named.tier());
         assertEquals(List.of("wood"), named.materials(), "materials lowercased, de-duplicated, blanks dropped");
 
-        assertNull(SboGameplayCodec.readTool(mapper.readTree("{}")), "absent section ⇒ null");
-        assertNull(SboGameplayCodec.readTool(mapper.readTree("{\"tool\": null}")));
-        assertNull(SboGameplayCodec.readTool(mapper.readTree("{\"tool\": {\"toolClass\": \"\"}}")),
+        assertNull(SboGameplayCodec.decode("{}").tool(), "absent section ⇒ null");
+        assertNull(SboGameplayCodec.decode("{\"tool\": null}").tool());
+        assertNull(SboGameplayCodec.decode("{\"tool\": {\"toolClass\": \"\"}}").tool(),
                 "blank tool class ⇒ section ignored");
-        assertNull(SboGameplayCodec.readTool(mapper.readTree(
-                "{\"tool\": {\"toolClass\": \"axe\", \"speedMultiplier\": 0}}")));
+        assertNull(SboGameplayCodec.decode(
+                "{\"tool\": {\"toolClass\": \"axe\", \"speedMultiplier\": 0}}").tool());
     }
 
     @Test
@@ -85,15 +78,14 @@ class SboGameplayToolTest {
     }
 
     @Test
-    void recordValidation() {
-        assertThrows(IllegalArgumentException.class, () -> new SboGameplay.ToolData(" ", 0, 1f, List.of(), null, null));
-        assertThrows(IllegalArgumentException.class, () -> new SboGameplay.ToolData("a", -1, 1f, List.of(), null, null));
-        assertThrows(IllegalArgumentException.class, () -> new SboGameplay.ToolData("a", 0, 0f, List.of(), null, null));
-        assertThrows(IllegalArgumentException.class, () -> new SboGameplay.ToolData("a", 0, Float.NaN, List.of(), null, null));
-        assertThrows(IllegalArgumentException.class, () -> new SboGameplay.ToolData("a", 0, 1f, List.of(), 0, null));
-        assertThrows(IllegalArgumentException.class, () -> new SboGameplay.ToolData("a", 0, 1f, List.of(), null, -1f));
-        assertEquals(0, stoneBlock(" ", -3).requiredTier(), "negative tier clamps to 0");
-        assertNull(stoneBlock(" ", 0).material(), "blank material ⇒ null");
+    void whatCannotBeIsNoTool() {
+        for (String fields : List.of("\"toolClass\": \" \"", "\"toolClass\": \"a\", \"tier\": -1", "\"toolClass\": \"a\", \"speedMultiplier\": -1",
+                "\"toolClass\": \"a\", \"durability\": 0", "\"toolClass\": \"a\", \"attackDamage\": -1")) {
+            assertNull(SboGameplayCodec.decode("{\"tool\": {" + fields + "}}").tool(), fields);
+        }
+        SboGameplay.GameProperties block = SboGameplayCodec.decode("{\"gameProperties\": {\"material\": \" \", \"requiredTier\": -3}}").gameProperties();
+        assertEquals(0, block.requiredTier(), "negative tier clamps to 0");
+        assertNull(block.material(), "blank material ⇒ null");
         assertEquals("stone", ToolMiningRules.tierName(1));
         assertEquals("7", ToolMiningRules.tierName(7));
         assertEquals(0, ToolMiningRules.parseTier("Wooden"));

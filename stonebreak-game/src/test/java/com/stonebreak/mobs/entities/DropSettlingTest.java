@@ -356,7 +356,7 @@ class DropSettlingTest {
                 new ItemDrop(world, new Vector3d(8.5f, 65.5f, 8.5f), ItemType.STICK, 1))) {
             drop.setVelocity(new Vector3f(0f, 0f, 0f));
             double restY = runToCompleteRest(drop);
-            float step = StairShape.stepHeight(world, 8, GROUND_TOP_Y, 8, BlockType.OAK_STAIRS,
+            float step = com.stonebreak.blocks.BlockShape.collisionHeight(world, 8, GROUND_TOP_Y, 8,
                     8.375f, 8.375f, 8.625f, 8.625f);
             assertTrue(step > 0f, "the stair must leave a solid step under the drop's footprint");
             assertEquals(GROUND_TOP_Y + step + drop.getHeight() / 2f, restY, 1e-3f,

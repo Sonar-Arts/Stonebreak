@@ -1,8 +1,14 @@
 package com.stonebreak.blocks.torch;
 
+import com.stonebreak.abi.BlocksAbi;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.abi.BlocksAbi.sbg_torch;
 import com.stonebreak.blocks.BlockMeta;
 import com.openmason.engine.model.Facing;
 import org.joml.Vector3f;
+
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 
 /**
  * Immutable parsed form of a placed torch's per-position state string.
@@ -27,14 +33,6 @@ public record TorchState(String renderState, Facing facing) {
     public static final String GROUND = "Ground";
     public static final String SIDE = "Side";
 
-    /** Half-width of the targeting / collision box (the model is only 2 px wide). */
-    private static final float TARGET_HALF = 0.1875f;
-    /** Side torch, along its facing from the cell centre: the wall edge, and how far into the cell the lean reaches. */
-    private static final float WALL_EDGE = -0.5f;
-    private static final float LEAN_REACH = -0.05f;
-    /** Side torch ember, along its facing from the cell centre (it sits on the wall's side of the centre). */
-    private static final double EMBER_ALONG = -0.22;
-
     public TorchState {
         renderState = SIDE.equalsIgnoreCase(renderState) ? SIDE : GROUND;
         facing = (facing == null || GROUND.equals(renderState)) ? BlockMeta.AUTHORED_FRONT : facing;
@@ -55,14 +53,10 @@ public record TorchState(String renderState, Facing facing) {
      * a torch (the underside of a block). On a side face it faces out along the normal.
      */
     public static TorchState forPlacementNormal(int nx, int ny, int nz) {
-        if (ny > 0) return ground();
-        if (ny < 0) return null;
-        return side(Facing.fromLook(nx, nz));
-    }
-
-    /** True when {@code raw} is a torch state string. */
-    public static boolean isTorchState(String raw) {
-        return raw != null && raw.startsWith(STATE_PREFIX);
+        try (Scratch s = Scratch.open()) {
+            MemorySegment torch = s.bytes(sbg_torch.BYTES);
+            return BlocksAbi.sbg_torch_on(nx, ny, nz, torch) == 0 ? null : of(torch);
+        }
     }
 
     /**
@@ -70,26 +64,29 @@ public record TorchState(String renderState, Facing facing) {
      * keys — anything unreadable is a ground torch, an unreadable facing the authored front.
      */
     public static TorchState parse(String raw) {
-        String state = GROUND;
-        Facing facing = BlockMeta.AUTHORED_FRONT;
-        if (isTorchState(raw)) {
-            for (String pair : raw.substring(STATE_PREFIX.length()).split(";")) {
-                int eq = pair.indexOf('=');
-                if (eq <= 0) continue;
-                String key = pair.substring(0, eq).trim();
-                String value = pair.substring(eq + 1).trim();
-                switch (key) {
-                    case "state" -> state = value;
-                    case "facing" -> facing = Facing.parse(value, BlockMeta.AUTHORED_FRONT);
-                    default -> { /* forward-compat: ignore unknown keys */ }
-                }
-            }
+        try (Scratch s = Scratch.open()) {
+            MemorySegment torch = s.bytes(sbg_torch.BYTES);
+            BlocksAbi.sbg_torch_parse(s.of(raw), torch);
+            return of(torch);
         }
-        return new TorchState(state, facing);
+    }
+
+    private static TorchState of(MemorySegment torch) {
+        return new TorchState(sbg_torch.get_side(torch) != 0 ? SIDE : GROUND, Facing.ofQuarterTurns(sbg_torch.get_facing(torch)));
+    }
+
+    /** A {@code sbg_torch}. */
+    MemorySegment in(Scratch s) {
+        MemorySegment torch = s.bytes(sbg_torch.BYTES);
+        BlocksAbi.sbg_torch_make(isSide() ? 1 : 0, facing.quarterTurns(), torch);
+        return torch;
     }
 
     public String toStateString() {
-        return STATE_PREFIX + "state=" + renderState + ";facing=" + facing.name();
+        try (Scratch s = Scratch.open()) {
+            MemorySegment torch = in(s);
+            return s.text((out, cap) -> BlocksAbi.sbg_torch_state(torch, out, cap));
+        }
     }
 
     public boolean isSide() {
@@ -102,9 +99,15 @@ public record TorchState(String renderState, Facing facing) {
     }
 
     /** Offset from the torch cell to the block that supports it (below, or the wall behind it). */
-    public int supportDx() { return isSide() ? -facing.dx() : 0; }
-    public int supportDy() { return isSide() ? 0 : -1; }
-    public int supportDz() { return isSide() ? -facing.dz() : 0; }
+    public int supportDx() { return support(0); }
+    public int supportDy() { return support(1); }
+    public int supportDz() { return support(2); }
+
+    private int support(int axis) {
+        try (Scratch s = Scratch.open()) {
+            return sbg_torch.get_support(in(s), axis);
+        }
+    }
 
     /**
      * World-space targeting/breaking box {@code {minX,minY,minZ,maxX,maxY,maxZ}}.
@@ -113,19 +116,11 @@ public record TorchState(String renderState, Facing facing) {
      * its wall (the model leans 22.5° into the cell from 1 px inside the wall).
      */
     public float[] worldAabb(int x, int y, int z) {
-        float cx = x + 0.5f;
-        float cz = z + 0.5f;
-        if (!isSide()) {
-            return new float[]{cx - TARGET_HALF, y, cz - TARGET_HALF,
-                               cx + TARGET_HALF, y + 0.625f, cz + TARGET_HALF};
+        try (Scratch s = Scratch.open()) {
+            MemorySegment out = s.bytes(24);
+            BlocksAbi.sbg_torch_box(in(s), x, y, z, out);
+            return Scratch.floats(out, 6);
         }
-        // Along the facing: from the wall edge to the lean's reach; across it: the 6 px width.
-        float ax = cx + facing.dx() * WALL_EDGE, bx = cx + facing.dx() * LEAN_REACH;
-        float az = cz + facing.dz() * WALL_EDGE, bz = cz + facing.dz() * LEAN_REACH;
-        float wx = facing.dx() == 0 ? TARGET_HALF : 0f;
-        float wz = facing.dz() == 0 ? TARGET_HALF : 0f;
-        return new float[]{Math.min(ax, bx) - wx, y + 0.125f, Math.min(az, bz) - wz,
-                           Math.max(ax, bx) + wx, y + 0.8125f, Math.max(az, bz) + wz};
     }
 
     /**
@@ -140,11 +135,10 @@ public record TorchState(String renderState, Facing facing) {
 
     /** {@link #emberPosition(int, int, int, Vector3f)} for any cell, in double (#445). */
     public org.joml.Vector3d emberPosition(long x, long y, long z, org.joml.Vector3d out) {
-        double cx = x + 0.5;
-        double cz = z + 0.5;
-        if (!isSide()) {
-            return out.set(cx, y + 0.6, cz);
+        try (Scratch s = Scratch.open()) {
+            MemorySegment at = s.bytes(24);
+            BlocksAbi.sbg_torch_ember(in(s), x, y, z, at);
+            return out.set(at.get(ValueLayout.JAVA_DOUBLE, 0), at.get(ValueLayout.JAVA_DOUBLE, 8), at.get(ValueLayout.JAVA_DOUBLE, 16));
         }
-        return out.set(cx + facing.dx() * EMBER_ALONG, y + 0.68, cz + facing.dz() * EMBER_ALONG);
     }
 }

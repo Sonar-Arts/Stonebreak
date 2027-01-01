@@ -1,9 +1,5 @@
 package com.stonebreak.format.sbo;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.MissingNode;
 import com.openmason.engine.format.container.AssetFile;
 import com.openmason.engine.format.fx.FxData;
 import com.openmason.engine.format.mesh.ParsedFaceMapping;
@@ -15,6 +11,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
@@ -24,9 +21,10 @@ import java.util.Map;
 import java.util.function.Function;
 
 /**
- * An {@code .sbo} that was read: the engine's file ({@link AssetFile}), with what the game computes on taken out of it - the meshes,
- * faces and materials of its models, and the game's own data. It never changes; everything else lies in native memory until it is
- * asked for.
+ * An {@code .sbo} that was read: the engine's file ({@link AssetFile}), with what Java computes on taken out of it - the meshes, faces and
+ * materials of its models - and the game's own data. It never changes; everything lies in native memory until it is asked for.
+ *
+ * <p>The game's blocks and items are read by libstonebreak ({@code stonebreak/content.h}), and one of these is a view of such a file.
  *
  * <p>One about a model (blocks) has {@link #meshData}, {@link #faceMappings}, {@link #materials} and maybe
  * {@link #defaultTexturePng}; one about a texture alone (sprite items) has {@link #embeddedOmtBytes} instead.
@@ -34,27 +32,24 @@ import java.util.function.Function;
 public final class SBOParseResult {
 
     private static final Logger logger = LoggerFactory.getLogger(SBOParseResult.class);
-    private static final ObjectMapper JSON = new ObjectMapper();
 
     private final AssetFile file;
-    private final OMOReader.ReadResult model;
-    private final Map<String, OMOReader.ReadResult> stateModels;
-    private final SBOFormat.Rendering rendering;
+    /** By state, and the file's own under null; read when one is asked for. */
+    private volatile Map<String, OMOReader.ReadResult> models;
     private volatile Object gameData;
 
-    private SBOParseResult(AssetFile file) throws IOException {
+    private SBOParseResult(AssetFile file, Object gameData) {
         this.file = file;
-        OMOReader reader = new OMOReader();
-        model = file.isModel() ? reader.read(file.content().bytes()) : null;
-        // In the order of the file: the layers of the block texture array are numbered by it.
-        Map<String, OMOReader.ReadResult> states = new LinkedHashMap<>();
-        if (file.isModel()) {
-            for (AssetFile.State s : file.states()) {
-                states.put(s.name(), s.name().equals(file.defaultState()) ? model : reader.read(s.content().bytes()));
-            }
-        }
-        stateModels = Collections.unmodifiableMap(states);
-        rendering = rendering(file);
+        this.gameData = gameData;
+    }
+
+    /**
+     * A view of a file that is open already.
+     *
+     * @param gameData what {@link #gameData} answers; never null
+     */
+    public static SBOParseResult of(AssetFile file, Object gameData) {
+        return new SBOParseResult(file, gameData);
     }
 
     /**
@@ -66,8 +61,12 @@ public final class SBOParseResult {
     public static SBOParseResult read(byte[] sbo, String name) throws IOException {
         AssetFile file = SBOFormat.format().read(sbo, name, false);
         if (file.notes() != null) logger.warn("{}: {}", name, file.notes());
-        SBOParseResult result = new SBOParseResult(file);
-        logger.debug("Read {} ({}): {} states", file.name(), file.id(), file.states().size());
+        SBOParseResult result = new SBOParseResult(file, null);
+        try {
+            result.models();
+        } catch (UncheckedIOException e) {
+            throw e.getCause();
+        }
         return result;
     }
 
@@ -75,35 +74,50 @@ public final class SBOParseResult {
         return read(Files.readAllBytes(sbo), sbo.toString());
     }
 
-    /** Files before 1.11 have it among the game's properties. */
-    private static SBOFormat.Rendering rendering(AssetFile file) throws IOException {
-        String said = file.json("/rendering");
-        if (said == null) said = file.json(SBOFormat.GAME_DATA + "/gameProperties");
-        JsonNode r = parse(said);
-        return r.isObject() ? new SBOFormat.Rendering(r.hasNonNull("renderLayer") ? r.get("renderLayer").asText() : null,
-                r.path("transparent").asBoolean()) : SBOFormat.Rendering.DEFAULT;
+    private Map<String, OMOReader.ReadResult> models() {
+        Map<String, OMOReader.ReadResult> made = models;
+        if (made != null) return made;
+        synchronized (this) {
+            if (models != null) return models;
+            made = new LinkedHashMap<>();
+            if (file.isModel()) {
+                OMOReader reader = new OMOReader();
+                try {
+                    OMOReader.ReadResult own = reader.read(file.content().bytes());
+                    made.put(null, own);
+                    // In the order of the file: the layers of the block texture array are numbered by it.
+                    for (AssetFile.State s : file.states()) {
+                        made.put(s.name(), s.name().equals(file.defaultState()) ? own : reader.read(s.content().bytes()));
+                    }
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            }
+            models = made;
+            return made;
+        }
     }
 
-    private static JsonNode parse(String json) throws JsonProcessingException {
-        return json == null ? MissingNode.getInstance() : JSON.readTree(json);
+    private OMOReader.ReadResult model() {
+        return models().get(null);
     }
 
     /**
      * What the game makes of its own data ({@link SBOFormat#GAME_DATA}), made once. What {@code decode} cannot read is logged and
      * as good as not there.
      *
-     * @param decode gets the data, never null
+     * @param decode gets the data as JSON, never null
      * @param none   for an object without any
      */
     @SuppressWarnings("unchecked")
-    public <T> T gameData(Function<JsonNode, T> decode, T none) {
+    public <T> T gameData(Function<String, T> decode, T none) {
         Object made = gameData;
         if (made == null) {
             made = none;
             try {
-                JsonNode data = parse(file.json(SBOFormat.GAME_DATA));
-                if (!data.isMissingNode()) made = decode.apply(data);
-            } catch (JsonProcessingException | RuntimeException e) {
+                String data = file.json(SBOFormat.GAME_DATA);
+                if (data != null) made = decode.apply(data);
+            } catch (RuntimeException e) {
                 logger.warn("Ignoring the unreadable game data of {}: {}", getObjectId(), e.getMessage());
             }
             gameData = made;
@@ -111,12 +125,13 @@ public final class SBOParseResult {
         return (T) made;
     }
 
+    /** The engine's file. */
+    public AssetFile file() { return file; }
+
     public String getObjectId() { return file.id(); }
     public String getObjectName() { return file.name(); }
     /** "block", "item", ... as the file says it. */
     public String getObjectType() { return file.type(); }
-
-    public SBOFormat.Rendering rendering() { return rendering; }
 
     /** Whether it is about a model (blocks, entities) and not about a texture. */
     public boolean isModelBearing() { return file.isModel(); }
@@ -126,11 +141,11 @@ public final class SBOParseResult {
 
     // ---- the model it is about; null for a texture ----
 
-    public ParsedMeshData meshData() { return model == null ? null : model.meshData(); }
-    public List<ParsedFaceMapping> faceMappings() { return model == null ? null : model.faceMappings(); }
-    public List<ParsedMaterialData> materials() { return model == null ? null : model.materials(); }
+    public ParsedMeshData meshData() { return file.isModel() ? model().meshData() : null; }
+    public List<ParsedFaceMapping> faceMappings() { return file.isModel() ? model().faceMappings() : null; }
+    public List<ParsedMaterialData> materials() { return file.isModel() ? model().materials() : null; }
     /** The model's own texture, or null. */
-    public byte[] defaultTexturePng() { return model == null ? null : model.defaultTextureBytes(); }
+    public byte[] defaultTexturePng() { return file.isModel() ? model().defaultTextureBytes() : null; }
 
     // ---- states ----
 
@@ -141,7 +156,11 @@ public final class SBOParseResult {
     public String defaultStateName() { return file.defaultState(); }
 
     /** The models of a block's states by name, in the order of the file. */
-    public Map<String, OMOReader.ReadResult> stateOmoData() { return stateModels; }
+    public Map<String, OMOReader.ReadResult> stateOmoData() {
+        Map<String, OMOReader.ReadResult> states = new LinkedHashMap<>(models());
+        states.remove(null);
+        return Collections.unmodifiableMap(states);
+    }
 
     /** A copy of the {@code .omo} of a state, or null. */
     public byte[] stateOmoBytes(String state) {
