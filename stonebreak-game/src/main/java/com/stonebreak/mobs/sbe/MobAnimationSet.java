@@ -1,16 +1,17 @@
 package com.stonebreak.mobs.sbe;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.openmason.engine.anim.AnimClipDocument;
 import com.openmason.engine.animgraph.AnimGraph;
-import com.openmason.engine.animgraph.AnimGraphInstance;
 import com.openmason.engine.character.CharacterDefinition;
-import com.openmason.engine.character.Retargeter;
 import com.openmason.engine.entity.model.EntityAsset;
-import com.openmason.engine.entity.model.EntityGeometry;
 import com.openmason.engine.rig.Rig;
 import com.openmason.engine.rig.RigClip;
+import com.stonebreak.abi.FiguresAbi;
+import com.stonebreak.abi.FiguresAbi.sbg_mob_graph_view;
+import com.stonebreak.abi.FiguresAbi.sbg_mob_ride;
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.assets.Figures;
 import com.stonebreak.mobs.entities.EntityType;
 import com.stonebreak.mobs.entities.ai.MobBehaviorState;
 import com.stonebreak.player.PlayerCharacter;
@@ -18,29 +19,20 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.util.ArrayList;
-import java.util.EnumMap;
-import java.util.List;
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
+import java.util.EnumSet;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * What every graph-animated mob of one type shares (#460): its model, rig and character, the animation graph its
- * character names, the clips bound to the graph's slots and the clips it plays as montages. Loaded once per type, kept
- * for the process; {@link #newInstance} makes one graph instance per mob ({@link MobBodyAnimator}).
+ * What every graph-animated mob of one type shares (#460): libstonebreak's ({@code sbg_mob_graph}, {@code stonebreak/figures.h}), which has the rules.
+ * Made once per type, kept until models are reloaded; each mob's body is a {@link MobBodyAnimator} over it.
  *
  * <p>A type is graph-animated when it has a {@link MobGraphSpec} ({@link EntityType#graphAnimation()}) and its SBE
- * carries a character ({@code .omchar}, SBE 1.7) naming an {@code animGraph}. The slots bind the spec's clip source's
- * clips of the same name, retargeted onto the mob ({@code character.Retargeter}: one per mob, a retargeter belongs to
- * one thread), or the mob's own clips when the spec names no source. The mob's own clips that do not loop (attacks)
- * are its MONTAGES, played into the graph's {@link #MONTAGE_SLOT} slot while their behaviour state lasts.
- *
- * <p>Gait: the graph's {@link #GAIT_NODE} blend names the walk and run points of its speed parameter (its first and
- * last samples) and the clips there; {@link #walkNatural}/{@link #runNatural} are how fast those clips carry THIS body
- * at play rate 1 ({@link GaitSpeeds#stanceSpeed}, model units per second), so a mob can play them at the rate its real
- * ground speed needs ({@link MobBodyAnimator}).
+ * carries a character ({@code .omchar}, SBE 1.7) naming an {@code animGraph}.
  */
 public final class MobAnimationSet {
 
@@ -48,14 +40,6 @@ public final class MobAnimationSet {
 
     /** The graph's montage slot the mob's own one-shot clips play into. */
     public static final String MONTAGE_SLOT = "fullBody";
-    /** The walk/run blend whose samples are the gait points. */
-    public static final String GAIT_NODE = "gait";
-    public static final String SPEED = "speed";
-    public static final String GROUNDED = "grounded";
-    public static final String IN_WATER = "inWater";
-    public static final String GAIT_RATE = "gaitRate";
-    /** How long a gait clip is sampled to measure its speed, seconds. */
-    private static final float GAIT_PROBE_SECONDS = 4f;
 
     private static final Map<EntityType, Optional<MobAnimationSet>> SETS = new ConcurrentHashMap<>();
 
@@ -65,18 +49,11 @@ public final class MobAnimationSet {
 
     private final MobGraphSpec spec;
     private final EntityAsset asset;
-    private final Rig rig;
-    private final CharacterDefinition character;
-    private final AnimGraph graph;
-    private final Rig sourceRig;
-    private final CharacterDefinition sourceCharacter;
-    private final AnimClipDocument[] slotClips;
-    private final Map<MobBehaviorState, AnimClipDocument> montages = new EnumMap<>(MobBehaviorState.class);
-    final int speed, grounded, inWater, gaitRate, montageSlot;
-    /** The graph's speed values of its walk and run (the gait blend's first and last samples). */
-    final float walkPoint, runPoint;
-    /** How fast the walk and run clips carry this body at play rate 1, model units per second. */
-    final float walkNatural, runNatural;
+    private final MemorySegment graph;
+    private final float walkPoint, runPoint, walkNatural, runNatural;
+    private final Set<MobBehaviorState> montages = EnumSet.noneOf(MobBehaviorState.class);
+    private CharacterDefinition character;
+    private AnimGraph read;
 
     /**
      * The set of {@code type}, or null when the type is not graph-animated. Built on first use (any thread); a type
@@ -105,183 +82,65 @@ public final class MobAnimationSet {
         this.spec = type.graphAnimation();
         if (spec == null) throw new IllegalArgumentException(type + " declares no graph animation");
         this.asset = asset;
-        EntityGeometry geometry = asset.geometryFor(EntityAsset.DEFAULT_VARIANT);
-        if (geometry == null) {
-            throw new IllegalStateException(asset.objectId() + ": no rigged default geometry");
-        }
-        this.rig = geometry.rig();
-        this.character = characterOf(asset, rig);
-        String graphPath = character.animGraph();
-        if (graphPath == null || graphPath.isBlank()) {
-            throw new IllegalStateException(asset.objectId() + ": its character names no animation graph");
-        }
-        byte[] graphBytes = resource(graphPath);
-        try {
-            this.graph = AnimGraph.read(graphBytes);
-        } catch (IOException e) {
-            throw new IllegalStateException("animation graph " + graphPath + " does not read", e);
-        }
-
-        // Where the slot clips come from.
-        EntityAsset source = asset;
-        if (spec.clipSource() != null) {
-            if (PlayerCharacter.ASSET_ID.equals(spec.clipSource())) {
-                PlayerCharacter pc = PlayerCharacter.get();
-                source = pc.asset();
-                this.sourceCharacter = pc.definition();
-            } else {
-                source = SbeEntityRegistry.get(spec.clipSource());
-                if (source == null) throw new IllegalStateException("clip source " + spec.clipSource() + " not found");
-                this.sourceCharacter = characterOf(source, rigOf(source));
+        try (Scratch s = Scratch.open()) {
+            MemorySegment ride = s.bytes(sbg_mob_ride.BYTES);
+            sbg_mob_ride.set_clips_of(ride, s.of(spec.clipSource()));
+            sbg_mob_ride.set_walk(ride, spec.walkSpeed());
+            sbg_mob_ride.set_run(ride, spec.runSpeed());
+            MemorySegment made = FiguresAbi.sbg_mob_graph_make(Figures.content(), Figures.of(asset), type.ordinal(), ride);
+            if (made.equals(MemorySegment.NULL)) throw new IllegalStateException(asset.objectId() + ": " + GameLibrary.error());
+            graph = made.reinterpret(Arena.ofAuto(), FiguresAbi::sbg_mob_graph_drop);
+            MemorySegment view = s.bytes(sbg_mob_graph_view.BYTES);
+            GameLibrary.check(FiguresAbi.sbg_mob_graph_get(graph, view));
+            walkPoint = sbg_mob_graph_view.get_walk_point(view);
+            runPoint = sbg_mob_graph_view.get_run_point(view);
+            walkNatural = sbg_mob_graph_view.get_walk_natural(view);
+            runNatural = sbg_mob_graph_view.get_run_natural(view);
+            for (MobBehaviorState state : MobBehaviorState.values()) {
+                if ((sbg_mob_graph_view.get_montages(view) & 1 << state.ordinal()) != 0) montages.add(state);
             }
-            this.sourceRig = rigOf(source);
-        } else {
-            this.sourceRig = null;
-            this.sourceCharacter = null;
-        }
-        List<String> slots = graph.slots();
-        this.slotClips = new AnimClipDocument[slots.size()];
-        List<String> missing = new ArrayList<>();
-        for (int i = 0; i < slots.size(); i++) {
-            RigClip clip = source.clipFor(slots.get(i));
-            if (clip != null) slotClips[i] = clip.document();
-            else missing.add(slots.get(i));
-        }
-        if (!missing.isEmpty()) {
-            LOG.debug("{}: graph {} slots without a clip in {} (rest pose where used): {}", asset.objectId(),
-                    graphPath, source.objectId(), missing);
-        }
-
-        // Montages: the mob's own clips that do not loop, by the behaviour state that plays them.
-        for (MobBehaviorState state : MobBehaviorState.values()) {
-            String name = MobStateMapping.sbeState(type, state);
-            RigClip clip = asset.clipFor(name);
-            if (clip != null && !clip.loop()) montages.put(state, clip.document());
-        }
-
-        this.speed = graph.param(SPEED);
-        this.grounded = graph.param(GROUNDED);
-        this.inWater = graph.param(IN_WATER);
-        this.gaitRate = graph.param(GAIT_RATE);
-        this.montageSlot = graph.montageSlot(MONTAGE_SLOT);
-
-        // Gait points and how fast their clips carry this body.
-        float[] points = new float[2];
-        int[] gaitSlots = gaitSlots(graphBytes, points);
-        this.walkPoint = points[0];
-        this.runPoint = points[1];
-        try (Retargeter probe = newRetargeter()) {
-            this.walkNatural = natural(gaitSlots[0], probe);
-            this.runNatural = natural(gaitSlots[1], probe);
-        }
-        LOG.info("{}: animation graph {} (clips from {}), {} montages, walk {} at {} u/s, run {} at {} u/s",
-                asset.objectId(), graphPath, source.objectId(), montages.keySet(), walkPoint, walkNatural, runPoint,
-                runNatural);
-    }
-
-    private float natural(int slot, Retargeter probe) {
-        if (slot < 0 || slotClips[slot] == null) return 0f;
-        return GaitSpeeds.stanceSpeed(rig, character, slotClips[slot], probe, GAIT_PROBE_SECONDS);
-    }
-
-    /** The slots of the gait blend's first and last samples; their speed values into {@code points}. */
-    private int[] gaitSlots(byte[] graphJson, float[] points) {
-        try {
-            JsonNode root = new ObjectMapper().readTree(graphJson);
-            JsonNode gait = null;
-            for (JsonNode n : root.path("nodes")) {
-                if (GAIT_NODE.equals(n.path("id").asText())) gait = n;
-            }
-            JsonNode samples = gait == null ? null : gait.path("samples");
-            if (samples == null || samples.size() < 2) {
-                throw new IllegalStateException("graph has no '" + GAIT_NODE + "' blend with two samples");
-            }
-            JsonNode first = samples.get(0), last = samples.get(samples.size() - 1);
-            points[0] = (float) first.path("value").asDouble();
-            points[1] = (float) last.path("value").asDouble();
-            return new int[]{slotOfNode(root, first.path("node").asText()), slotOfNode(root, last.path("node").asText())};
-        } catch (IOException e) {
-            throw new IllegalStateException("graph does not parse", e);
         }
     }
 
-    private int slotOfNode(JsonNode root, String id) {
-        for (JsonNode n : root.path("nodes")) {
-            if (id.equals(n.path("id").asText())) return graph.slot(n.path("slot").asText());
-        }
-        return -1;
-    }
-
-    private static CharacterDefinition characterOf(EntityAsset asset, Rig rig) {
-        CharacterDefinition def;
-        try {
-            def = CharacterDefinition.read(asset.character());
-        } catch (IOException e) {
-            throw new IllegalStateException(asset.objectId() + ": unreadable character definition", e);
-        }
-        List<CharacterDefinition.Issue> errors = def.check(rig).stream()
-                .filter(i -> i.severity() == CharacterDefinition.Severity.ERROR).toList();
-        if (!errors.isEmpty()) {
-            throw new IllegalStateException(asset.objectId() + ": the character does not fit its skeleton: " + errors);
-        }
-        return def;
-    }
-
-    private static Rig rigOf(EntityAsset asset) {
-        EntityGeometry g = asset.geometryFor(EntityAsset.DEFAULT_VARIANT);
-        if (g == null) throw new IllegalStateException(asset.objectId() + ": no rigged geometry");
-        return g.rig();
-    }
-
-    private static byte[] resource(String path) {
-        String r = path.startsWith("/") ? path : "/" + path;
-        try (InputStream in = MobAnimationSet.class.getResourceAsStream(r)) {
-            if (in == null) throw new IllegalStateException("animation graph not found: " + r);
-            return in.readAllBytes();
-        } catch (IOException e) {
-            throw new IllegalStateException("animation graph " + r + " does not read", e);
-        }
-    }
-
-    /** A retargeter from the clip source onto this mob (owned by the caller), or null when the clips are its own. */
-    public Retargeter newRetargeter() {
-        return sourceRig == null ? null : Retargeter.create(sourceRig, sourceCharacter, rig, character);
-    }
-
-    /**
-     * A new graph instance with every available slot bound (through {@code retargeter} when the clips come from a
-     * source) and every montage added; the montage ids land in {@code montageIds}. Owned by the caller (close it).
-     */
-    public AnimGraphInstance newInstance(Retargeter retargeter, Map<MobBehaviorState, Integer> montageIds) {
-        AnimGraphInstance instance = AnimGraphInstance.create(graph, rig, character);
-        for (int i = 0; i < slotClips.length; i++) {
-            if (slotClips[i] == null) continue;
-            if (retargeter != null) instance.bindSlotRetargeted(i, slotClips[i], retargeter);
-            else instance.bindSlot(i, slotClips[i]);
-        }
-        for (Map.Entry<MobBehaviorState, AnimClipDocument> m : montages.entrySet()) {
-            montageIds.put(m.getKey(), instance.addMontage(m.getValue()));
-        }
-        return instance;
-    }
+    /** {@code sbg_mob_graph*}. */
+    MemorySegment handle() { return graph; }
 
     public MobGraphSpec spec() { return spec; }
     public EntityAsset asset() { return asset; }
-    public Rig rig() { return rig; }
-    public CharacterDefinition character() { return character; }
-    public AnimGraph graph() { return graph; }
+    public Rig rig() { return asset.geometryFor(EntityAsset.DEFAULT_VARIANT).rig(); }
+
+    /** The character as the engine's Java reads it. */
+    public synchronized CharacterDefinition character() {
+        try {
+            if (character == null) character = CharacterDefinition.read(asset.character());
+            return character;
+        } catch (IOException e) {
+            throw new IllegalStateException(asset.objectId() + ": unreadable character definition", e);
+        }
+    }
+
+    /** The graph's file as the engine's Java reads it, to look things up in. */
+    public synchronized AnimGraph graph() {
+        if (read == null) read = Figures.graph(character().animGraph());
+        return read;
+    }
 
     /** The clip bound to graph slot {@code name} (retargeted at bind time when it comes from a source), or null. */
     public AnimClipDocument slotClip(String name) {
-        int i = graph.slot(name);
-        return i < 0 ? null : slotClips[i];
+        EntityAsset source = spec.clipSource() == null ? asset : PlayerCharacter.ASSET_ID.equals(spec.clipSource()) ? PlayerCharacter.get().asset()
+            : SbeEntityRegistry.get(spec.clipSource());
+        RigClip clip = source.clipFor(name);
+        return clip == null ? null : clip.document();
     }
 
     /** The behaviour states that play as montages. */
-    public java.util.Set<MobBehaviorState> montageStates() { return montages.keySet(); }
+    public Set<MobBehaviorState> montageStates() { return montages; }
 
+    /** The graph's speed values of its walk and run (the gait blend's first and last samples). */
     public float walkPoint() { return walkPoint; }
     public float runPoint() { return runPoint; }
+
+    /** How fast the walk and run clips carry this body at play rate 1, model units per second. */
     public float walkNatural() { return walkNatural; }
     public float runNatural() { return runNatural; }
 }

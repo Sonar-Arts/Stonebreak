@@ -127,6 +127,7 @@ class ServerHealthHandlerTest {
         ServerPlayer target = player(1, 5f);
         World world = mock(World.class); // getBlockAt → null: nothing to stop the arrow
         when(world.getPlayerLocator()).thenReturn(locator);
+        com.stonebreak.mobs.entities.Place.of(world).watch(com.stonebreak.mobs.entities.ai.behavior.PlayerRoster.of(locator)); // a real world does it
         StubMob goblin = new StubMob(EntityType.GOBLIN, new org.joml.Vector3d(0f, 64f, 0f), world);
         Arrow arrow = new Arrow(world, new org.joml.Vector3d(5f, 65f, 0f), new Vector3f(1f, 0f, 0f)).firedBy(goblin, com.stonebreak.gameplay.DamageDice.flat(4f));
 

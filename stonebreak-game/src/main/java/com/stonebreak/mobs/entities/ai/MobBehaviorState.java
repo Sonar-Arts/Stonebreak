@@ -10,7 +10,7 @@ package com.stonebreak.mobs.entities.ai;
  *
  * <p>Constant names are load-bearing: the save system persists {@code name()}
  * and {@link com.stonebreak.mobs.sbe.MobStateMapping} maps each state to the
- * SBE animation clip name replicated to multiplayer clients.
+ * SBE animation clip name replicated to multiplayer clients. Their order is libstonebreak's {@code SBG_MOB_*}.
  */
 public enum MobBehaviorState {
     /** Standing still. */
@@ -64,11 +64,6 @@ public enum MobBehaviorState {
      * from the state timer so they finish and hold, instead of looping a gesture forever.
      */
     public boolean isOneShot() {
-        return switch (this) {
-            case WING_FLAP, STAB, SMASH, DRAW_BOW, RELEASE_BOW,
-                 PEEK, JERK_BACK, WOOSH, CAST, SCRATCH, DISSOLVE, PECK,
-                 THREAT -> true; // the wing beats come once, then the spread is held
-            default -> false;
-        };
+        return com.stonebreak.abi.MindsAbi.sbg_mob_once(ordinal()) != 0;
     }
 }

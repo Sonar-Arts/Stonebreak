@@ -113,23 +113,21 @@ public final class RuneStrike {
     }
 
     /**
-     * Strikes every creature whose model comes within {@code radius} of {@code center} with one roll of {@code blow},
+     * Strikes everybody in {@code reached} (null: nobody can be asked), whose models come near enough to {@code center}, with one roll of {@code blow},
      * throwing those that fail their save back by {@code knockback} - or, with Kinetic, pulling them in by as much.
      * Those it may not strike are {@link #cleanse cleansed}.
      */
-    static void area(Entity source, EntityManager em, Vector3dc center, float radius, Blow blow, Reach reach,
-                     float knockback) {
-        if (em == null) return;
+    static void area(Entity source, List<ThingHost.Reached> reached, Vector3dc center, Blow blow, Reach reach, float knockback) {
+        if (reached == null) return;
         DamageRoll roll = blow.roll(source.random());
         double outward = blow.elements().contains(RuneType.KINETIC) ? -1.0 : 1.0;
-        for (LivingEntity le : em.getLivingEntities()) {
-            double distance = le.getHitBox().distanceTo(center); // to the model, wherever on it the blast goes off
-            if (distance > radius) continue;
+        for (ThingHost.Reached r : reached) {
+            LivingEntity le = r.entity();
             if (!strikes(le)) {
                 cleanse(le, blow.elements());
                 continue;
             }
-            if (hit(source, le, blow, roll, reach.at(distance), center) && knockback > 0f) {
+            if (hit(source, le, blow, roll, reach.at(r.distance()), center) && knockback > 0f) {
                 le.applyKnockback(new Vector3f((float) (outward * (le.getPosition().x - center.x())), 0f,
                         (float) (outward * (le.getPosition().z - center.z()))), knockback, knockback * RUNE_PUSH_LIFT);
             }

@@ -1,17 +1,15 @@
 package com.stonebreak.blocks.waterplants;
 
+import com.stonebreak.util.SeenDrops;
 import com.stonebreak.abi.WorldAbi;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.items.ItemType;
-import com.stonebreak.util.DropUtil;
 import com.stonebreak.world.DetachedRegion;
 import com.stonebreak.world.TestWorld;
 import com.stonebreak.world.operations.WorldConfiguration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
-import org.mockito.Mockito;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -19,8 +17,6 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mockStatic;
 
 /** Kelp in a real pool (sand at y 27, water y 28-35, so a plant crosses a cube border): growth, regrowth, and saving. */
 class KelpTest {
@@ -30,7 +26,6 @@ class KelpTest {
     private static final int LONG = 90 * 20 * (SURFACE - FLOOR);
 
     private TestWorld world;
-    private MockedStatic<DropUtil> dropUtil;
     private final List<BlockType> drops = new ArrayList<>();
 
     @BeforeEach
@@ -46,16 +41,13 @@ class KelpTest {
                 }
             }
         }
-        dropUtil = mockStatic(DropUtil.class, Mockito.CALLS_REAL_METHODS);
-        dropUtil.when(() -> DropUtil.createBlockDrop(any(), any(), any(), any())).thenAnswer(inv -> {
-            drops.add(inv.getArgument(2));
-            return null;
+        SeenDrops.in(world, (item, drop) -> {
+            if (item instanceof BlockType block) drops.add(block);
         });
     }
 
     @AfterEach
     void tearDown() {
-        dropUtil.close();
         world.cleanup();
     }
 

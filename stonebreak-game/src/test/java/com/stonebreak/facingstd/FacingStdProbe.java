@@ -83,7 +83,7 @@ final class FacingStdProbe {
     // ---- mobs ----------------------------------------------------------------------------------------------
 
     static Map<String, Object> mobs(EntityType type, YawRule rule) {
-        EntityAsset asset = SbeEntityRegistry.get(type.descriptor().modelId());
+        EntityAsset asset = SbeEntityRegistry.get(type.getSbeObjectId());
         if (asset == null) throw new IllegalStateException("no SBE for " + type);
         EntityGeometry geometry = asset.geometryFor(EntityAsset.DEFAULT_VARIANT);
         Map<String, Object> out = new TreeMap<>();

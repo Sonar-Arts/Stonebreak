@@ -144,4 +144,48 @@ class LivingEntityStatusEffectTest {
         assertEquals(0f, mob.getStatusEffectMagnitude(StatusEffectType.BURNING),
                 "an absent effect reads as zero magnitude");
     }
+
+    /** How often an effect of 2 a second did harm while {@code seconds} passed in steps. */
+    private static int ticks(float step, int steps) {
+        StubMob mob = new StubMob(EntityType.DIRE_VULTURE);
+        mob.applyStatusEffect(StatusEffectType.BURNING, 10f, 2f);
+        int ticks = 0;
+        for (int i = 0; i < steps; i++) {
+            float before = mob.getHealth();
+            mob.update(step); // also what it is safe from runs out
+            if (mob.getHealth() < before) ticks++;
+        }
+        return ticks;
+    }
+
+    @Test
+    void harmComesOncePerSecondAtAnyFrameRate() {
+        assertEquals(3, ticks(1.0f, 3));
+        assertEquals(3, ticks(0.05f, 60), "and exactly the same three at 20 Hz");
+        assertEquals(0, ticks(0.5f, 1), "half a second in, none yet");
+    }
+
+    @Test
+    void anEffectEndsWhenItsTimeIsOver() {
+        StubMob mob = new StubMob(EntityType.COW);
+        mob.applyStatusEffect(StatusEffectType.SHAKEN, 2f, 0.15f);
+        mob.updateStatusEffects(1.5f);
+        assertTrue(mob.hasStatusEffect(StatusEffectType.SHAKEN));
+        mob.updateStatusEffects(0.5f); // exact in binary: nothing is left over
+        assertFalse(mob.hasStatusEffect(StatusEffectType.SHAKEN));
+    }
+
+    @Test
+    void reapplyingExtendsButNeverShortens() {
+        StubMob mob = new StubMob(EntityType.COW);
+        mob.applyStatusEffect(StatusEffectType.SHAKEN, 5f, 0.15f);
+        mob.applyStatusEffect(StatusEffectType.SHAKEN, 2f, 0.15f);
+        mob.updateStatusEffects(3f);
+        assertTrue(mob.hasStatusEffect(StatusEffectType.SHAKEN), "a shorter one must not cut what is left");
+        mob.applyStatusEffect(StatusEffectType.SHAKEN, 10f, 0.15f);
+        mob.updateStatusEffects(9f);
+        assertTrue(mob.hasStatusEffect(StatusEffectType.SHAKEN), "a longer one extends it");
+        mob.updateStatusEffects(1.1f);
+        assertFalse(mob.hasStatusEffect(StatusEffectType.SHAKEN));
+    }
 }

@@ -3,6 +3,7 @@ package com.stonebreak.network.server.handlers;
 import com.openmason.engine.net.ConnectionRegistry;
 import com.openmason.engine.net.Packet;
 import com.openmason.engine.net.ServerConnection;
+import com.stonebreak.util.SeenDrops;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.slabs.HalfCell;
 import com.stonebreak.blocks.slabs.HalfEdit;
@@ -11,21 +12,19 @@ import com.stonebreak.blocks.torch.TorchState;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.mobs.entities.EntityManager;
+import com.stonebreak.mobs.entities.EntityManager;
 import com.stonebreak.network.packet.world.BlockBreakStartC2S;
 import com.stonebreak.network.packet.world.BlockChangeC2S;
 import com.stonebreak.network.packet.world.BlockStateS2C;
 import com.stonebreak.network.server.ServerLevel;
 import com.stonebreak.network.server.ServerPlayer;
 import com.stonebreak.network.server.ServerWorldContext;
-import com.stonebreak.util.DropUtil;
 import com.stonebreak.world.TestWorld;
 import com.stonebreak.world.operations.WorldConfiguration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.mockito.MockedStatic;
-import org.mockito.Mockito;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -34,11 +33,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -52,7 +49,6 @@ class HalfEditServerTest {
     private ServerWorldContext ctx;
     private ServerBlockHandler handler;
     private ServerPlayer player;
-    private MockedStatic<DropUtil> dropUtil;
     /** The single blocks dropped, in order. */
     private final List<BlockType> drops = new ArrayList<>();
     private long now = 1_000_000_000L;
@@ -77,17 +73,14 @@ class HalfEditServerTest {
         player = new ServerPlayer(mock(ServerConnection.class), 7);
         player.updateState(X + 0.5f, Y + 1, Z + 0.5f, 0f, 0f);
         ctx.addPlayer(player);
-        // The real drop rules, recorded where a block drop would spawn.
-        dropUtil = mockStatic(DropUtil.class, Mockito.CALLS_REAL_METHODS);
-        dropUtil.when(() -> DropUtil.createBlockDrop(any(), any(), any(), any())).thenAnswer(inv -> {
-            drops.add(inv.getArgument(2));
-            return null;
+        // The real drop rules, recorded where a drop comes into the world.
+        SeenDrops.in(world, (item, drop) -> {
+            if (item instanceof BlockType block) drops.add(block);
         });
     }
 
     @AfterEach
     void tearDown() {
-        dropUtil.close();
         world.cleanup();
     }
 

@@ -77,11 +77,11 @@ void World::close() {
     cubes_.clear();
 }
 
-cp_world* World::physics() {
+cp_world* World::physics() const {
     cp_world* p = physics_.load(std::memory_order_acquire);
     if (p == nullptr && !closed()) {
         p = static_cast<cp_world*>(host_.physics(host_.user));
-        set_physics(p);
+        physics_.store(p, std::memory_order_release);
     }
     return p;
 }

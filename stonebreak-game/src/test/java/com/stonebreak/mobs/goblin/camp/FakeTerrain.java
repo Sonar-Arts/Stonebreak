@@ -112,16 +112,16 @@ final class FakeTerrain implements CampTerrain {
         com.openmason.engine.nav.GroundProfile profile = goblin();
         return (feet, radius, maxCells) -> {
             physics.invalidateAll(); // the test may have dug since
-            return service.nav().reachGround(feet.x + 0.5f, feet.y, feet.z + 0.5f, CampWalker.FOOTING_DROP, 0, radius,
+            return service.reachGround(feet.x + 0.5f, feet.y, feet.z + 0.5f, CampWalker.FOOTING_DROP, 0, radius,
                 maxCells, Float.MAX_VALUE, profile);
         };
     }
 
     /** The navigation {@link #walker} asks (after a {@link #walker} call has built it). */
-    com.openmason.engine.nav.NavWorld nav() {
+    com.stonebreak.mobs.entities.ai.nav.PathfindingService nav() {
         walker();
         physics.invalidateAll();
-        return service.nav();
+        return service;
     }
 
     private boolean fill(long x0, long y0, long z0, int sx, int sy, int sz, short[] shapes, short[] fluids) {

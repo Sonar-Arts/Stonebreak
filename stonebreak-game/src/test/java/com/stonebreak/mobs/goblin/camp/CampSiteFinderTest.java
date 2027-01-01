@@ -72,11 +72,11 @@ class CampSiteFinderTest {
         CampSitePlan plan = search(t, 0, 0);
         assertNotNull(plan);
         Vector3i site = plan.site();
-        com.openmason.engine.nav.NavWorld nav = t.nav();
+        com.stonebreak.mobs.entities.ai.nav.PathfindingService nav = t.nav();
         long id = nav.searchGround(new com.openmason.engine.nav.NavWorld.GroundQuery(0.5f, TOP + 1, 0.5f,
                 site.x + 0.5f, site.y, site.z + 0.5f, 0f, 4, 2, FakeTerrain.goblin(),
                 new com.openmason.engine.nav.NavLimits(20_000, Float.MAX_VALUE, 1.0f)));
-        nav.step(Integer.MAX_VALUE);
+        nav.step();
         assertTrue(nav.poll(id).reachedGoal(), "a goblin can walk to the camp it chose: " + site);
     }
 

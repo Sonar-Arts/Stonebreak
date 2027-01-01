@@ -1,7 +1,10 @@
 package com.stonebreak.player.appearance;
 
+import com.stonebreak.abi.FiguresAbi;
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.assets.Figures;
 import com.stonebreak.mobs.sbe.BodyMounts;
-import com.stonebreak.mobs.sbe.Clothing;
 
 /**
  * Puts a look on a body (#459): every SOCKET slot of the catalog becomes one mount named after the slot, holding its
@@ -19,23 +22,8 @@ public final class AppearanceMounts {
     public static void apply(PlayerAppearance look, BodyMounts mounts) {
         CosmeticCatalog catalog = CosmeticCatalog.get();
         PlayerAppearance worn = look.withDefaults(catalog);
-        for (CosmeticCatalog.Slot slot : catalog.slots()) {
-            CosmeticCatalog.Item item = catalog.item(worn.item(slot.name()));
-            boolean fits = item != null && item.slot().equals(slot.name());
-            if (slot.garment()) {
-                if (!fits) {
-                    mounts.removeGarment(slot.name());
-                    continue;
-                }
-                Clothing.wearGarment(mounts, slot.name(), item.asset(), item.variant(),
-                        CoveredSkin.groupsFor(item.covers()));
-            } else {
-                if (!fits) {
-                    mounts.remove(slot.name());
-                    continue;
-                }
-                Clothing.wear(mounts, slot.name(), catalog.socketOf(item), item.asset(), item.variant());
-            }
+        try (Scratch s = Scratch.open()) {
+            GameLibrary.check(FiguresAbi.sbg_worn_look(mounts.handle(), Figures.content(), catalog.handle(), worn.rows(s), worn.count()));
         }
     }
 }

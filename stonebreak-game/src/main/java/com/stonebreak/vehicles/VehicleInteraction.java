@@ -1,18 +1,25 @@
 package com.stonebreak.vehicles;
 
-import com.stonebreak.blocks.BlockType;
+import com.stonebreak.abi.GameAbi;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.abi.VehiclesAbi;
 import com.stonebreak.core.Game;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;
 import com.stonebreak.mobs.entities.Entity;
+import com.stonebreak.mobs.entities.EntityHost;
 import com.stonebreak.mobs.entities.EntityManager;
 import com.stonebreak.network.MultiplayerSession;
 import com.stonebreak.network.packet.vehicle.VehicleActionC2S;
 import com.stonebreak.player.Player;
 import com.stonebreak.player.interaction.RaycastEngine;
-import com.stonebreak.world.World;
+import org.joml.Vector3d;
 import org.joml.Vector3f;
 import org.joml.Vector3i;
+
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
+import java.lang.ref.Reference;
 
 /**
  * The local player's clicks on vehicles: right-click a dinghy to board it, right-click with the
@@ -59,12 +66,12 @@ public final class VehicleInteraction {
         if (held.isEmpty() || held.getItem() != ItemType.DINGHY) {
             return false;
         }
-        World world = Game.getWorld();
+        EntityManager boats = Game.getEntityManager();
         Vector3i hit = player.getRaycastEngine().raycastIncludingWater();
-        if (world == null || hit == null || player.getRiding().isRiding()) {
+        if (boats == null || hit == null || player.getRiding().isRiding()) {
             return true;
         }
-        org.joml.Vector3d pos = placement(world, hit);
+        Vector3d pos = placement(boats, hit);
         if (pos == null) {
             return true;
         }
@@ -76,20 +83,15 @@ public final class VehicleInteraction {
         return true;
     }
 
-    /** Where a dinghy goes for a crosshair hit on {@code hit}: afloat on water, else on top. */
-    static org.joml.Vector3d placement(World world, Vector3i hit) {
-        BlockType block = world.getBlockAt(hit.x, hit.y, hit.z);
-        if (block == null) {
-            return null;
+    /** Where a dinghy goes for a crosshair hit on {@code hit}: afloat on water, else on top; null for no room. */
+    static Vector3d placement(EntityManager boats, Vector3i hit) {
+        try (Scratch s = Scratch.open()) {
+            MemorySegment out = s.bytes(24);
+            return EntityHost.check(VehiclesAbi.sbg_boats_spot(boats.handle(), hit.x, hit.y, hit.z, out)) == 0 ? null
+                : new Vector3d(out.getAtIndex(ValueLayout.JAVA_DOUBLE, 0), out.getAtIndex(ValueLayout.JAVA_DOUBLE, 1), out.getAtIndex(ValueLayout.JAVA_DOUBLE, 2));
+        } finally {
+            Reference.reachabilityFence(boats);
         }
-        double x = hit.x + 0.5, z = hit.z + 0.5;
-        if (block == BlockType.WATER) {
-            double surface = DinghyPhysics.waterSurfaceY(world, x, hit.y + 0.5, z);
-            double y = Double.isNaN(surface) ? hit.y + 1.0 : surface;
-            return new org.joml.Vector3d(x, y - DinghyPhysics.WATERLINE, z);
-        }
-        double y = hit.y + 1.0;
-        return DinghyPhysics.blocked(world, x, y, z) ? null : new org.joml.Vector3d(x, y, z);
     }
 
     /** The nearest dinghy along the crosshair within reach and not behind terrain, or null. */
@@ -98,23 +100,23 @@ public final class VehicleInteraction {
         if (em == null) {
             return null;
         }
-        org.joml.Vector3d origin = new org.joml.Vector3d(player.getCamera().getPosition());
+        Vector3d origin = new Vector3d(player.getCamera().getPosition());
         Vector3f dir = new Vector3f(player.getCamera().getFront()).normalize();
-        Dinghy best = null;
-        float bestT = REACH + thirdPersonSlack(player);
-        for (Entity e : em.getAllEntities()) {
-            if (e instanceof Dinghy d && d.isAlive()) {
-                float t = d.rayIntersect(origin, dir);
-                if (t < bestT) {
-                    bestT = t;
-                    best = d;
-                }
-            }
+        Entity best;
+        float bestT;
+        try (Scratch s = Scratch.open()) {
+            MemorySegment at = s.bytes(4);
+            long who = VehiclesAbi.sbg_boats_cross(em.handle(), s.point(origin), s.floats(dir.x, dir.y, dir.z), REACH + thirdPersonSlack(player), at);
+            EntityHost.check(who == GameAbi.SBG_ERROR ? GameAbi.SBG_ERROR : GameAbi.SBG_OK);
+            best = who < 0 ? null : EntityHost.of(who);
+            bestT = at.get(ValueLayout.JAVA_FLOAT, 0);
+        } finally {
+            Reference.reachabilityFence(em);
         }
         if (best == null || player.getRaycastEngine().distanceToFirstSolid(origin, dir, bestT) < bestT) {
             return null;
         }
-        return best;
+        return (Dinghy) best;
     }
 
     /** The third-person camera sits up to 4 blocks behind the eyes; reach is from the eyes. */

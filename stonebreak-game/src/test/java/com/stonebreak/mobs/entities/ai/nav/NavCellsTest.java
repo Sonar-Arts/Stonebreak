@@ -94,7 +94,7 @@ class NavCellsTest {
         }
         PathfindingService service = world.pathfinding();
         assertNotNull(service);
-        NavWorld nav = service.nav();
+        PathfindingService nav = service;
         WorldPhysics physics = world.physics();
 
         for (int i = 0; i < types.length; i++) {
@@ -121,7 +121,7 @@ class NavCellsTest {
 
     @Test
     void unloadedAndOutOfColumnCellsAreUnknown() {
-        NavWorld nav = world.pathfinding().nav();
+        PathfindingService nav = world.pathfinding();
         assertEquals(NavWorld.CELL_SOLID, nav.cell(3, 10, 3));
         assertEquals(NavWorld.CELL_UNKNOWN, nav.cell(3, WorldConfiguration.MIN_Y - 1, 3));
         assertEquals(NavWorld.CELL_UNKNOWN, nav.cell(3, WorldConfiguration.MAX_Y, 3));
@@ -132,7 +132,7 @@ class NavCellsTest {
 
     @Test
     void editsReachNavigationThroughThePhysicsInvalidation() {
-        NavWorld nav = world.pathfinding().nav();
+        PathfindingService nav = world.pathfinding();
         assertEquals(0, nav.cell(5, 11, 5));
         world.setBlockAt(5, 11, 5, BlockType.STONE);
         assertEquals(NavWorld.CELL_SOLID, nav.cell(5, 11, 5));

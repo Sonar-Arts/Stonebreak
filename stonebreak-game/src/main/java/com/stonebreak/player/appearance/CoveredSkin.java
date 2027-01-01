@@ -1,8 +1,11 @@
 package com.stonebreak.player.appearance;
 
+import com.stonebreak.abi.FiguresAbi;
+import com.stonebreak.abi.Scratch;
+
+import java.lang.foreign.MemorySegment;
 import java.util.Collection;
 import java.util.LinkedHashSet;
-import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -23,8 +26,10 @@ public final class CoveredSkin {
 
     /** The group a garment covers: {@code covered_<garment>} (lower case, as authored). Null / blank = null. */
     public static String groupFor(String garment) {
-        if (garment == null || garment.isBlank()) return null;
-        return PREFIX + garment.trim().toLowerCase(Locale.ROOT);
+        try (Scratch s = Scratch.open()) {
+            MemorySegment name = s.of(garment);
+            return s.text((out, cap) -> FiguresAbi.sbg_covered_group(name, out, cap));
+        }
     }
 
     /** The groups the given garments cover, in order, without duplicates (null = none). */

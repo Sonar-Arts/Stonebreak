@@ -1,6 +1,5 @@
 package com.stonebreak.assets;
 
-import com.openmason.engine.entity.model.EntityAsset;
 import com.stonebreak.audio.GameSoundLoader;
 import com.stonebreak.blocks.registry.BlockRegistry;
 import com.stonebreak.core.Game;
@@ -9,6 +8,7 @@ import com.stonebreak.items.registry.ItemRegistry;
 import com.stonebreak.mobs.entities.Entity;
 import com.stonebreak.mobs.entities.EntityManager;
 import com.stonebreak.mobs.entities.LivingEntity;
+import com.stonebreak.mobs.sbe.BodyMounts;
 import com.stonebreak.mobs.sbe.SbeEntityRegistry;
 import com.stonebreak.network.MultiplayerSession;
 import com.stonebreak.player.Player;
@@ -24,10 +24,8 @@ import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -57,8 +55,7 @@ public final class HotReload {
     private static final long BUDGET_NANOS = 2_000_000;
 
     // What the last reload replaced; filled by the listeners, emptied by apply(). Main thread.
-    private static boolean entities, fx;
-    private static final Map<EntityAsset, EntityAsset> models = new IdentityHashMap<>();
+    private static boolean fx;
     private static final Set<String> files = new LinkedHashSet<>();
     private static final Set<String> screens = new LinkedHashSet<>();
 
@@ -79,10 +76,6 @@ public final class HotReload {
 
     static void start(Path resources) {
         GameAssets.startHotReload(resources, INTERVAL_MILLIS);
-        GameAssets.REGISTRY.onReload(GameAssets.MODELS, (id, old, now) -> {
-            if (old != null) models.put(old, now);
-        });
-        GameAssets.REGISTRY.onReload(GameAssets.ENTITY_CATALOG, (id, old, now) -> entities = true);
         GameAssets.REGISTRY.onReload(GameAssets.FX_CATALOG, (id, old, now) -> fx = true);
         GameAssets.REGISTRY.onReload(GameAssets.FILES, (id, old, now) -> files.add(id));
         GameAssets.REGISTRY.onReload(GameAssets.SCREENS, (id, old, now) -> screens.add(id));
@@ -107,24 +100,22 @@ public final class HotReload {
     /** Main thread, once a frame: the registry's work, then whatever a reload asks of the game. */
     public static void frame() {
         GameAssets.REGISTRY.update(BUDGET_NANOS);
-        boolean sbos = GameContent.started() && GameContent.get().changed();
-        if (sbos || entities || fx || !models.isEmpty() || !files.isEmpty() || !screens.isEmpty()) apply(sbos);
+        boolean sbos = GameContent.started() && GameContent.get().changed(), models = GameContent.started() && Figures.changed();
+        if (sbos || models || fx || !files.isEmpty() || !screens.isEmpty()) apply(sbos, models);
     }
 
-    private static void apply(boolean sbos) {
+    private static void apply(boolean sbos, boolean models) {
         long start = System.nanoTime();
         List<String> done = new ArrayList<>();
         // Taken out first: a step that fails must not run again every frame.
-        boolean entities = HotReload.entities, fx = HotReload.fx;
-        Map<EntityAsset, EntityAsset> models = new IdentityHashMap<>(HotReload.models);
+        boolean fx = HotReload.fx;
         List<String> files = List.copyOf(HotReload.files), screens = List.copyOf(HotReload.screens);
-        HotReload.entities = HotReload.fx = false;
-        HotReload.models.clear();
+        HotReload.fx = false;
         HotReload.files.clear();
         HotReload.screens.clear();
 
         if (sbos) step(done, "blocks and items", HotReload::applyBlocksAndItems);
-        if (entities || !models.isEmpty()) step(done, "models", () -> applyModels(models));
+        if (models) step(done, "models", HotReload::applyModels);
         if (fx) step(done, "FX", HotReload::applyFx);
         if (!files.isEmpty()) step(done, "sounds", () -> files.forEach(f -> GameSoundLoader.reload(Game.getSoundSystem(), f)));
         if (!screens.isEmpty()) step(done, "screens " + screens, () -> GameUiDocuments.reloadOpen(screens));
@@ -152,10 +143,10 @@ public final class HotReload {
         forEachBody(mounts -> mounts.setHeldKey(null)); // the held item's grip and points may have moved
     }
 
-    private static void applyModels(Map<EntityAsset, EntityAsset> models) {
+    private static void applyModels() {
         if (SbeEntityRegistry.size() > 0) SbeEntityRegistry.scanAndLoad(); // reads the new catalog, drops what was derived
         else AssetCaches.drop(AssetCaches.From.MODELS);
-        forEachBody(mounts -> mounts.replaceModels(models));
+        forEachBody(BodyMounts::renew);
         World world = Game.getWorld();
         EntityManager living = world == null ? null : world.getEntityManager();
         if (living != null) {
@@ -176,7 +167,7 @@ public final class HotReload {
     }
 
     /** Every drawn body's mounts and garments: the player, the entities around it and the look preview. */
-    private static void forEachBody(java.util.function.Consumer<com.stonebreak.mobs.sbe.BodyMounts> action) {
+    private static void forEachBody(java.util.function.Consumer<BodyMounts> action) {
         action.accept(PlayerLooks.previewMounts());
         if (Game.getPlayer() != null) action.accept(Game.getPlayer().mounts());
         World world = Game.getWorld();

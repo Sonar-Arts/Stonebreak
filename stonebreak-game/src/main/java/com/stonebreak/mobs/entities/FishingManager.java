@@ -1,11 +1,16 @@
 package com.stonebreak.mobs.entities;
 
+import com.stonebreak.abi.Dice;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.abi.ThingsAbi;
+import com.stonebreak.assets.GameContent;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;
-import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.joml.Vector3f;
 
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 import java.util.Random;
 
 /**
@@ -19,18 +24,6 @@ import java.util.Random;
  * only sends the rod-use request.
  */
 public final class FishingManager {
-
-    /** Chance the catch is a fish ({@link ItemType#BASS}) rather than junk. */
-    private static final float FISH_CATCH_CHANCE = 0.75f;
-
-    /** Horizontal speed the caught drop is flung toward the angler. */
-    private static final float CATCH_PULL_SPEED = 6.0f;
-
-    /** Upward component added to the catch arc. */
-    private static final float CATCH_ARC_UP = 4.0f;
-
-    /** Below this squared distance the bobber/angler are treated as coincident. */
-    private static final float COINCIDENT_EPSILON_SQ = 1.0e-6f;
 
     /** Null = each catch is rolled with its bobber's own chance. */
     private final Random rng;
@@ -56,30 +49,17 @@ public final class FishingManager {
             return null;
         }
 
-        ItemType caught = rollLoot(rng != null ? rng : bobber.random());
-        Vector3d bobberPos = bobber.getPosition();
-        Vector3f catchVelocity = computeCatchVelocity(bobberPos, anglerPos);
-
-        ItemDrop drop = ItemDrop.createDropWithVelocity(
-                entityManager.getWorld(), bobberPos, new ItemStack(caught, 1), catchVelocity);
-        entityManager.addEntity(drop);
-        return drop;
-    }
-
-    private static ItemType rollLoot(Random random) {
-        return random.nextFloat() < FISH_CATCH_CHANCE ? ItemType.BASS : ItemType.STICK;
-    }
-
-    /**
-     * Velocity that pulls the drop from the bobber back toward the angler with an upward
-     * arc. Falls back to a straight-up toss when the two positions are effectively
-     * coincident, avoiding a NaN from normalizing a zero vector.
-     */
-    private Vector3f computeCatchVelocity(Vector3dc bobberPos, Vector3dc anglerPos) {
-        Vector3f toAngler = com.stonebreak.util.Positions.offset(bobberPos, anglerPos);
-        if (toAngler.lengthSquared() < COINCIDENT_EPSILON_SQ) {
-            return new Vector3f(0, CATCH_ARC_UP, 0);
+        try (Scratch s = Scratch.open()) {
+            MemorySegment angler = s.point(anglerPos), speed = s.bytes(12);
+            int item = rng == null ? reelIn(bobber, angler, MemorySegment.NULL, speed) : Dice.lend(rng, dice -> reelIn(bobber, angler, dice, speed));
+            ItemDrop drop = ItemDrop.createDropWithVelocity(entityManager.getWorld(), bobber.getPosition(), new ItemStack(ItemType.getById(item), 1),
+                new Vector3f(speed.getAtIndex(ValueLayout.JAVA_FLOAT, 0), speed.getAtIndex(ValueLayout.JAVA_FLOAT, 1), speed.getAtIndex(ValueLayout.JAVA_FLOAT, 2)));
+            entityManager.addEntity(drop);
+            return drop;
         }
-        return toAngler.normalize().mul(CATCH_PULL_SPEED).add(0, CATCH_ARC_UP, 0);
+    }
+
+    private static int reelIn(FishingBobber bobber, MemorySegment angler, MemorySegment dice, MemorySegment speed) {
+        return EntityHost.check(ThingsAbi.sbg_bobber_catch(bobber.handle(), GameContent.handle(), angler, dice, speed));
     }
 }

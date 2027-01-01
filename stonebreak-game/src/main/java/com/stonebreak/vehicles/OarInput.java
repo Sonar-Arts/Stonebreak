@@ -1,9 +1,15 @@
 package com.stonebreak.vehicles;
 
+import com.stonebreak.abi.PlayerAbi;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.abi.VehiclesAbi;
+
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
+
 /**
  * How hard each oar is pulling, -1..1 (negative backs water). One value drives both the boat's
- * motion ({@link DinghyPhysics}) and the oar animation ({@link OarStroke}), so what the rower sees
- * is what moves the boat.
+ * motion and the oar animation ({@link OarStroke}), so what the rower sees is what moves the boat.
  *
  * <p>Steering is physically correct: the boat turns AWAY from the harder-pulling oar, so a right
  * turn works the left oar. Keys are on/off, so the key combo picks how hard to turn:
@@ -18,32 +24,22 @@ public record OarInput(float left, float right) {
 
     public static final OarInput IDLE = new OarInput(0f, 0f);
 
-    /** The inner oar's share of a gentle (drive + turn) stroke. */
-    static final float GENTLE_INNER = 0.5f;
-
     public OarInput {
-        left = clamp(left);
-        right = clamp(right);
+        left = VehiclesAbi.sbg_oar(left);
+        right = VehiclesAbi.sbg_oar(right);
     }
 
     public static OarInput fromKeys(boolean forward, boolean backward, boolean turnLeft, boolean turnRight) {
-        int drive = (forward ? 1 : 0) - (backward ? 1 : 0);
-        int turn = (turnRight ? 1 : 0) - (turnLeft ? 1 : 0);
-        if (drive == 0 && turn == 0) {
-            return IDLE;
+        try (Scratch s = Scratch.open()) {
+            MemorySegment out = s.bytes(8);
+            VehiclesAbi.sbg_oars_of_keys(keys(forward, backward, turnLeft, turnRight), out);
+            return new OarInput(out.getAtIndex(ValueLayout.JAVA_FLOAT, 0), out.getAtIndex(ValueLayout.JAVA_FLOAT, 1));
         }
-        if (drive == 0) {
-            // Hard turn: only the outer oar pulls.
-            return turn > 0 ? new OarInput(1f, 0f) : new OarInput(0f, 1f);
-        }
-        float full = drive;
-        float inner = drive * GENTLE_INNER;
-        if (turn == 0) {
-            return new OarInput(full, full);
-        }
-        // Pulling: the right turn works the left oar. Backing: the right turn backs the right oar.
-        boolean leftWorks = (turn > 0) == (drive > 0);
-        return leftWorks ? new OarInput(full, inner) : new OarInput(inner, full);
+    }
+
+    static int keys(boolean forward, boolean backward, boolean turnLeft, boolean turnRight) {
+        return (forward ? PlayerAbi.SBG_KEY_FORWARD : 0) | (backward ? PlayerAbi.SBG_KEY_BACKWARD : 0)
+            | (turnLeft ? PlayerAbi.SBG_KEY_LEFT : 0) | (turnRight ? PlayerAbi.SBG_KEY_RIGHT : 0);
     }
 
     public boolean isIdle() {
@@ -52,7 +48,7 @@ public record OarInput(float left, float right) {
 
     /** Forward drive, -1..1: the mean of both strokes. */
     public float thrust() {
-        return (left + right) * 0.5f;
+        return VehiclesAbi.sbg_oars_thrust(left, right);
     }
 
     /**
@@ -60,23 +56,19 @@ public record OarInput(float left, float right) {
      * Holds for backing too (backing the right oar harder drives the right side astern).
      */
     public float turnRight() {
-        return left - right;
+        return VehiclesAbi.sbg_oars_turn(left, right);
     }
 
     /** Wire form: each oar in half steps, packed into one byte per oar. */
     public byte encodeLeft() {
-        return (byte) Math.round(left * 2f);
+        return (byte) VehiclesAbi.sbg_oar_steps(left);
     }
 
     public byte encodeRight() {
-        return (byte) Math.round(right * 2f);
+        return (byte) VehiclesAbi.sbg_oar_steps(right);
     }
 
     public static OarInput decode(byte left, byte right) {
-        return new OarInput(left / 2f, right / 2f);
-    }
-
-    private static float clamp(float v) {
-        return Float.isNaN(v) ? 0f : Math.max(-1f, Math.min(1f, v));
+        return new OarInput(VehiclesAbi.sbg_oar_of_steps(left), VehiclesAbi.sbg_oar_of_steps(right));
     }
 }

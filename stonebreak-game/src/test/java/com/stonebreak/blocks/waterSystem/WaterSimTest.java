@@ -3,12 +3,10 @@ package com.stonebreak.blocks.waterSystem;
 import org.joml.Vector3dc;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
-import org.mockito.Mockito;
 
+import com.stonebreak.util.SeenDrops;
 import com.stonebreak.abi.WorldAbi;
 import com.stonebreak.blocks.BlockType;
-import com.stonebreak.util.DropUtil;
 import com.stonebreak.world.DetachedRegion;
 import com.stonebreak.world.chunk.ChunkWaterLayer;
 
@@ -20,8 +18,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mockStatic;
 
 /**
  * Vanilla water mechanics in a {@link DetachedRegion}: spread diamond, waterfall
@@ -364,15 +360,10 @@ class WaterSimTest {
         world.put(21, 11, 20, BlockType.ROSE);
 
         List<String> drops = new ArrayList<>();
-        try (MockedStatic<DropUtil> dropUtil = mockStatic(DropUtil.class, Mockito.CALLS_REAL_METHODS)) {
-            dropUtil.when(() -> DropUtil.createBlockDrop(any(), any(), any(), any())).thenAnswer(inv -> {
-                Vector3dc at = inv.getArgument(1);
-                drops.add(inv.<BlockType>getArgument(2).name() + " " + (int) at.x() + " " + (int) at.y() + " " + (int) at.z());
-                return null;
-            });
-            placeSource(20, 11, 20);
-            tickUntilQuiet();
-        }
+        SeenDrops.in(world, (item, drop) ->
+            drops.add(((BlockType) item).name() + " " + (int) drop.getX() + " " + (int) drop.getY() + " " + (int) drop.getZ()));
+        placeSource(20, 11, 20);
+        tickUntilQuiet();
 
         assertEquals(BlockType.WATER, world.getBlockAt(21, 11, 20));
         assertEquals(List.of("ROSE 21 11 20"), drops, "flower should pop as a drop when flooded");

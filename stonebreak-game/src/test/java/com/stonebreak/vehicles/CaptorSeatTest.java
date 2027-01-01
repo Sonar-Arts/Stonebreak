@@ -157,14 +157,14 @@ class CaptorSeatTest {
     void remotePlayersAndMobsHangByTheirOwnHeight() {
         RemotePlayer other = new RemotePlayer(null, new Vector3d(), 9, "Other");
         names(SeatToken.player(9));
-        RiderSystem.updateClient(List.of(vulture, other), id -> null, ME);
+        RiderSystem.updateClient(List.of(vulture, other), ME);
         assertSame(vulture, other.getVehicle());
         assertEquals(gripY() - PlayerConstants.PLAYER_HEIGHT, other.getPosition().y, 1e-4);
 
         StubMob cow = new StubMob(EntityType.COW, new Vector3d());
         cow.setNetworkId(31);
         names(SeatToken.entity(31));
-        RiderSystem.updateClient(List.of(vulture, other, cow), id -> id == 31 ? cow : null, ME);
+        RiderSystem.updateClient(List.of(vulture, other, cow), ME);
         assertNull(other.getVehicle(), "the seat names someone else now");
         assertSame(vulture, cow.getVehicle());
         assertEquals(gripY(), cow.getPosition().y - cow.getLegHeight() + cow.getHeight(), 1e-4, "its back is at the grip");

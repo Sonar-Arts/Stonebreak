@@ -1,30 +1,39 @@
 package com.stonebreak.mobs.entities.ai;
 
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.MindsAbi;
+import com.stonebreak.abi.MindsAbi.sbg_senses_host;
+import com.stonebreak.abi.MindsAbi.sbg_senses_state;
+import com.stonebreak.abi.MindsAbi.sbg_sharpness;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.mobs.entities.EntityHost;
 import com.stonebreak.mobs.entities.LivingEntity;
 import com.stonebreak.mobs.entities.ai.behavior.PlayerLocator;
+import com.stonebreak.mobs.entities.ai.behavior.PlayerRoster;
 import com.stonebreak.mobs.entities.ai.perception.AwarenessListener;
 import com.stonebreak.mobs.entities.ai.perception.LightProbe;
-import com.stonebreak.mobs.entities.ai.perception.Loudness;
 import com.stonebreak.mobs.entities.ai.perception.NoiseBus;
 import com.stonebreak.mobs.entities.ai.perception.PerceptionProfile;
 import com.stonebreak.mobs.entities.ai.perception.PerceptionSnapshot;
 import com.stonebreak.mobs.entities.ai.perception.ShoutRelay;
-import com.stonebreak.mobs.entities.ai.perception.StealthSkill;
-import com.stonebreak.mobs.entities.status.StatusEffectType;
-import com.stonebreak.player.PlayerConstants;
-import com.stonebreak.player.interaction.RaycastEngine;
-import com.stonebreak.world.World;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
-import org.joml.Vector3f;
 
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * One mob's perception of the nearest player (#321): a 0..100 meter filled by what the mob sees
  * and hears, and the awareness state it drives — UNAWARE → SUSPICIOUS → ALERTED, then SEARCHING
- * once the player is lost, and back to UNAWARE when the search runs out.
+ * once the player is lost, and back to UNAWARE when the search runs out. The rules are libstonebreak's ({@code sbg_senses},
+ * {@code stonebreak/minds.h}).
  *
  * <p>Every number comes from the mob type's {@link PerceptionProfile}. A perception tick runs at
  * {@link #PERCEPTION_HZ}, not every frame, and works out
@@ -38,8 +47,7 @@ import java.util.List;
  *       where they were made.</li>
  * </ul>
  * Every player in range is perceived, and the one detected fastest is the one the mob tracks
- * ({@link #targetPlayerId()}): a quiet player close by does not hide a loud one further off. A
- * player's Stealth skill slows their detection ({@link StealthSkill}). With nothing detected the
+ * ({@link #targetPlayerId()}). With nothing detected the
  * meter drains. Being hit by a player alerts the mob outright; an alerted mob shouts (at most once
  * per {@link #SHOUT_COOLDOWN_SECONDS}), and packmates in range turn suspicious (or alerted, if they
  * can see the player themselves). Each state change is announced to {@link AwarenessListener}s.
@@ -50,64 +58,40 @@ import java.util.List;
  */
 public class AwarenessController {
 
+    /** In libstonebreak's order ({@code SBG_UNAWARE} ..). */
     public enum AwarenessState { UNAWARE, SUSPICIOUS, ALERTED, SEARCHING }
 
+    private static final AwarenessState[] STATES = AwarenessState.values();
+
     /** Perception ticks per second. */
-    public static final float PERCEPTION_HZ = 5f;
-    private static final float PERCEPTION_PERIOD = 1f / PERCEPTION_HZ;
+    public static final float PERCEPTION_HZ = MindsAbi.SBG_LOOKS_A_SECOND;
 
     /** An alerted mob that has neither seen nor heard the player this long starts searching. */
-    static final float LOST_TRACK_SECONDS = 1f;
+    static final float LOST_TRACK_SECONDS = MindsAbi.SBG_LOST_SECONDS;
 
     /** A fully stealthed player is a smaller, stiller shape: sight of them is scaled by this. */
-    static final float STEALTHED_VISION_MULT = 0.6f;
-
-    /** Perception beyond its furthest sense plus this margin is skipped outright. */
-    private static final float ACTIVE_MARGIN = 8f;
+    static final float STEALTHED_VISION_MULT = MindsAbi.SBG_STEALTH_SIGHT;
 
     /** An alert shouts at most this often, so a mob flickering between ALERTED and SEARCHING is not a siren. */
-    static final float SHOUT_COOLDOWN_SECONDS = 8f;
+    static final float SHOUT_COOLDOWN_SECONDS = MindsAbi.SBG_SHOUT_SECONDS;
 
-    /** A hit's attacker is matched to a player standing within this of where the blow came from. */
-    private static final float ATTACKER_MATCH_RADIUS = 4f;
+    private static final Map<Long, WeakReference<AwarenessController>> OPEN = new ConcurrentHashMap<>();
+    private static final AtomicLong NEXT = new AtomicLong(1);
+    private static final MemorySegment HOST = functions();
 
     private final LivingEntity self;
     private final PerceptionProfile profile;
-    private final PlayerLocator players;
     private final LightProbe light;
     private final ShoutRelay shouts;
-    /** Null means "the mob's own world's bus", resolved per tick. */
-    private final NoiseBus fixedBus;
+    /** What the native senses ask goes with this object. */
+    @SuppressWarnings({"unused", "FieldCanBeLocal"})
+    private final PlayerRoster players;
+    @SuppressWarnings({"unused", "FieldCanBeLocal"})
+    private final NoiseBus bus;
     private final List<AwarenessListener> listeners = new ArrayList<>();
 
-    private AwarenessState state = AwarenessState.UNAWARE;
-    private float meter;
-    private float sinceLastPerception;
-    private float lostTrackTimer;
-    private float memoryRemaining;
-    private float shoutCooldown;
-    /** The player this mob is tracking: the one last detected, or {@link PlayerLocator#NEAREST}. */
-    private int targetId = PlayerLocator.NEAREST;
-    /** The last sound number this mob has heard; {@code Long.MIN_VALUE} until its first tick. */
-    private long heardUntil = Long.MIN_VALUE;
-    private PerceptionSnapshot snapshot = PerceptionSnapshot.NONE;
-
-    private final Vector3d lastKnownPos = new Vector3d();
-    private boolean hasLastKnown;
-    private final Vector3d noiseScratch = new Vector3d();
-    private float loudestHeard;
-
-    /** The player detected fastest this perception tick, filled by {@link #sense}. */
-    private PlayerLocator.SensedPlayer best;
-    private float bestRate;
-    private float bestVision;
-    private float bestHearing;
-    private float bestLight;
-    private float bestRange;
-
-    /** Line-of-sight marcher over the mob's world; rebuilt only if the mob changes worlds. */
-    private RaycastEngine sightRay;
-    private World sightRayWorld;
+    private final MemorySegment handle;
+    private final MemorySegment state;
 
     /** Watches the players sharing the mob's world, with its type's profile. */
     public AwarenessController(LivingEntity self) {
@@ -116,44 +100,70 @@ public class AwarenessController {
 
     /** Watches the players sharing the mob's world: sky light, its world's sounds, pack shouts. */
     public AwarenessController(LivingEntity self, PerceptionProfile profile) {
-        this(self, profile, PlayerLocator.ofWorld(self), LightProbe.SKY, ShoutRelay.WORLD, null);
+        this(self, profile, PlayerLocator.ofWorld(self), null, null, null);
     }
 
     /**
      * Full form, for tests.
      *
-     * @param bus the sounds to listen to; null for the mob's own world's bus
+     * @param light  null for the sky's in the mob's own world
+     * @param shouts null for its own kind in that world
+     * @param bus    the sounds to listen to; null for the mob's own world's bus
      */
     public AwarenessController(LivingEntity self, PerceptionProfile profile, PlayerLocator players,
                                LightProbe light, ShoutRelay shouts, NoiseBus bus) {
         this.self = self;
         this.profile = profile;
-        this.players = players;
         this.light = light;
         this.shouts = shouts;
-        this.fixedBus = bus;
-        listeners.add(this::shoutOnAlert);
+        this.players = PlayerRoster.of(players);
+        this.bus = bus;
+        long number = NEXT.getAndIncrement();
+        try (Scratch s = Scratch.open()) {
+            MemorySegment host = s.bytes(sbg_senses_host.BYTES).copyFrom(HOST);
+            sbg_senses_host.set_user(host, MemorySegment.ofAddress(number));
+            if (light == null) sbg_senses_host.set_light(host, MemorySegment.NULL);
+            if (shouts == null) sbg_senses_host.set_shout(host, MemorySegment.NULL);
+            MemorySegment made = MindsAbi.sbg_senses_create(self.handle(), profile.write(s.bytes(sbg_sharpness.BYTES)), host,
+                this.players == null ? MemorySegment.NULL : this.players.handle(), bus == null ? MemorySegment.NULL : bus.handle());
+            if (made.address() == 0) throw new IllegalStateException(GameLibrary.error());
+            Arena with = Arena.ofAuto();
+            handle = made.reinterpret(with, senses -> {
+                OPEN.remove(number);
+                MindsAbi.sbg_senses_destroy(senses);
+            });
+            state = MindsAbi.sbg_senses_values(handle).reinterpret(sbg_senses_state.BYTES, with, null);
+        }
+        OPEN.put(number, new WeakReference<>(this));
     }
 
-    public AwarenessState getState() { return state; }
+    /** {@code sbg_senses*}. */
+    public MemorySegment handle() {
+        return handle;
+    }
+
+    public AwarenessState getState() { return STATES[sbg_senses_state.get_state(state)]; }
 
     public PerceptionProfile profile() { return profile; }
 
     /** What the last perception tick worked out, for the debug overlay. */
-    public PerceptionSnapshot snapshot() { return snapshot; }
+    public PerceptionSnapshot snapshot() {
+        return new PerceptionSnapshot(sbg_senses_state.get_meter_then(state), sbg_senses_state.get_rate(state), sbg_senses_state.get_vision(state),
+            sbg_senses_state.get_hearing(state), sbg_senses_state.get_light(state), sbg_senses_state.get_range(state), sbg_senses_state.get_memory(state));
+    }
 
     /**
      * The player this mob is after — the one it last detected, was hit by, or was shouted about —
      * for the behaviours to chase and strike; {@link PlayerLocator#NEAREST} when it has nobody.
      */
-    public int targetPlayerId() { return targetId; }
+    public int targetPlayerId() { return sbg_senses_state.get_player(state); }
 
     /**
      * Whether the mob has no idea it is being hunted: UNAWARE, or SUSPICIOUS without knowing what
      * of. A kill on such a mob is a stealth kill, and makes little sound (#321).
      */
     public boolean caughtUnaware() {
-        return state == AwarenessState.UNAWARE || state == AwarenessState.SUSPICIOUS;
+        return MindsAbi.sbg_senses_unaware(handle) != 0;
     }
 
     /** Subscribes to state changes. */
@@ -161,209 +171,19 @@ public class AwarenessController {
         listeners.add(listener);
     }
 
-    // ── Perception ────────────────────────────────────────────────────────────
-
-    /** Advances the clock, running a perception tick every {@link #PERCEPTION_PERIOD}. */
+    /** Advances the clock, running a perception tick {@link #PERCEPTION_HZ} times a second. */
     public void update(float deltaTime) {
-        if (!self.isAlive()) return;
-        shoutCooldown = Math.max(0f, shoutCooldown - deltaTime);
-        sinceLastPerception += deltaTime;
-        if (sinceLastPerception + 1e-6f >= PERCEPTION_PERIOD) {
-            perceive(sinceLastPerception);
-            sinceLastPerception = 0f;
-        }
+        EntityHost.check(MindsAbi.sbg_senses_tick(handle, deltaTime));
     }
-
-    private void perceive(float dt) {
-        Vector3d selfPos = self.getPosition();
-        best = null;
-        bestRate = -1f;
-        players.forEachPlayer(selfPos, activeRadius(), this::sense);
-
-        float vision = best != null ? bestVision : 0f;
-        float hearing = best != null ? bestHearing : 0f;
-        float impulse = hearEvents(selfPos);
-
-        float alertness = profile.alertness().of(state);
-        float rate = Math.max(0f, bestRate) * alertness;
-        boolean detected = rate > 0f || impulse > 0f;
-        if (detected) {
-            meter += rate * dt + impulse * alertness;
-        } else {
-            rate = -profile.decayPerSec();
-            meter += rate * dt;
-        }
-        meter = clampMeter(meter);
-
-        if (vision > 0f || hearing > 0f) {
-            targetId = best.id();
-            remember(best.position());
-        } else if (impulse > 0f) {
-            remember(noiseScratch);
-        }
-
-        advanceState(dt, vision > 0f, detected);
-        snapshot = new PerceptionSnapshot(meter, rate, vision, hearing,
-                best != null ? bestLight : 1f, best != null ? bestRange : 0f,
-                state == AwarenessState.SEARCHING ? memoryRemaining : 0f);
-    }
-
-    /**
-     * Perceives one player, keeping them as {@link #best} if they are detected faster than anyone
-     * so far — or, while nobody is detected at all, if they are the closest, so the overlay still
-     * shows the light and range at someone.
-     */
-    private void sense(PlayerLocator.SensedPlayer player) {
-        Vector3d selfPos = self.getPosition();
-        float dist = (float) selfPos.distance(player.position());
-        float lightAtPlayer = light.lightAt(self.getWorld(), player.position());
-        float effRange = effectiveRange(lightAtPlayer);
-        float vision = vision(selfPos, player.position(), dist, lightAtPlayer, effRange, player.stealthed());
-        float hearing = profile.hearGain() * Loudness.strength(player.loudness(), dist, profile.hearingRange());
-        float rate = (vision + hearing) * StealthSkill.factor(player.stealthSkill());
-        boolean better = rate > bestRate
-                || (rate == bestRate && best != null && dist < (float) selfPos.distance(best.position()));
-        if (better) {
-            best = player;
-            bestRate = rate;
-            bestVision = vision;
-            bestHearing = hearing;
-            bestLight = lightAtPlayer;
-            bestRange = effRange;
-        }
-    }
-
-    private void advanceState(float dt, boolean sawPlayer, boolean detected) {
-        switch (state) {
-            case ALERTED -> {
-                if (detected) {
-                    lostTrackTimer = 0f;
-                } else if ((lostTrackTimer += dt) >= LOST_TRACK_SECONDS) {
-                    memoryRemaining = profile.memorySeconds();
-                    setState(AwarenessState.SEARCHING, false);
-                }
-            }
-            case SEARCHING -> {
-                if (sawPlayer) {
-                    meter = Math.max(meter, profile.alarmThreshold());
-                    setState(AwarenessState.ALERTED, false);
-                } else {
-                    memoryRemaining = detected ? profile.memorySeconds() : memoryRemaining - dt;
-                    if (memoryRemaining <= 0f) {
-                        meter = 0f;
-                        hasLastKnown = false;
-                        targetId = PlayerLocator.NEAREST;
-                        setState(AwarenessState.UNAWARE, false);
-                    }
-                }
-            }
-            case UNAWARE, SUSPICIOUS -> {
-                if (meter >= profile.alarmThreshold()) {
-                    setState(AwarenessState.ALERTED, false);
-                } else if (meter >= profile.suspicionThreshold()) {
-                    setState(AwarenessState.SUSPICIOUS, false);
-                } else {
-                    setState(AwarenessState.UNAWARE, false);
-                }
-            }
-        }
-    }
-
-    /** Sight per second of a player, before alertness; 0 when out of range, behind, or blocked. */
-    private float vision(Vector3dc selfPos, Vector3dc playerPos, float dist, float lightAtPlayer, float effRange,
-                         boolean stealthed) {
-        if (dist >= effRange) return 0f;
-        float angle = angleFactor(selfPos, playerPos);
-        if (angle <= 0f || !lineOfSight(selfPos, playerPos)) return 0f;
-        float lightFactor = Math.max(lightAtPlayer, profile.darkVisionFloor());
-        float v = profile.sightGain() * (1f - dist / effRange) * angle * lightFactor;
-        return stealthed ? v * STEALTHED_VISION_MULT : v;
-    }
-
-    /** Vision range at {@code light}: the profile's, stretched toward its dark multiplier as light falls. */
-    private float effectiveRange(float lightAtPlayer) {
-        float darkness = 1f - Math.max(0f, Math.min(1f, lightAtPlayer));
-        return profile.visionRange() * (1f + (profile.darkRangeMult() - 1f) * darkness);
-    }
-
-    /** 1 inside the forward cone, the side factor out to the side limit, 0 behind. */
-    private float angleFactor(Vector3dc selfPos, Vector3dc playerPos) {
-        float dx = (float) (playerPos.x() - selfPos.x());
-        float dz = (float) (playerPos.z() - selfPos.z());
-        float len = (float) Math.sqrt(dx * dx + dz * dz);
-        if (len < 0.01f) return 1f; // on top of us
-        // Forward from yaw, honoring the entity type's model yaw offset
-        // (matches LivingEntity.faceDirection and Steering).
-        Vector3f forward = self.getForwardDirection();
-        float cos = (forward.x * dx + forward.z * dz) / len;
-        float deg = (float) Math.toDegrees(Math.acos(Math.max(-1f, Math.min(1f, cos))));
-        if (deg <= profile.fovDeg() * 0.5f) return 1f;
-        if (deg <= PerceptionProfile.SIDE_LIMIT_DEG) return profile.sideVisionFactor();
-        return 0f;
-    }
-
-    /** Whether nothing solid stands between the mob's eye and the player's chest; grass and flowers do not hide them. */
-    private boolean lineOfSight(Vector3dc selfPos, Vector3dc playerPos) {
-        Vector3d eye = new Vector3d(selfPos.x(), selfPos.y() + self.getType().getHeight() * 0.9f, selfPos.z());
-        Vector3f dir = new Vector3f((float) (playerPos.x() - eye.x),
-                (float) (playerPos.y() + PlayerConstants.PLAYER_HEIGHT * 0.5f - eye.y),
-                (float) (playerPos.z() - eye.z));
-        float losDist = dir.length();
-        if (losDist < 0.0001f) return true;
-        dir.div(losDist);
-        RaycastEngine ray = sightRay();
-        return ray == null || ray.distanceThroughPlants(eye, dir, losDist, false) >= losDist;
-    }
-
-    /**
-     * The one-off sounds made since the last tick: returns the meter bump (before alertness) of
-     * the loudest one heard, and leaves its position in {@link #noiseScratch}. The loudest, not the
-     * sum: a swing and the death it caused are one commotion, not two.
-     */
-    private float hearEvents(Vector3dc selfPos) {
-        NoiseBus bus = bus();
-        if (bus == null) return 0f;
-        long latest = bus.latest();
-        if (heardUntil == Long.MIN_VALUE) {
-            heardUntil = latest; // a mob arriving in the world does not hear what came before it
-            return 0f;
-        }
-        loudestHeard = 0f;
-        bus.heardSince(heardUntil, e -> {
-            if (e.source() == self) {
-                return; // a mob does not hear itself
-            }
-            float s = Loudness.strength(e.loudness(), (float) selfPos.distance(e.position()), profile.hearingRange());
-            if (s > loudestHeard) {
-                loudestHeard = s;
-                noiseScratch.set(e.position());
-            }
-        });
-        heardUntil = latest;
-        return profile.eventGain() * loudestHeard;
-    }
-
-    /** Beyond this nothing the player does can reach the mob's sight or movement hearing. */
-    private float activeRadius() {
-        return Math.max(profile.visionRange() * Math.max(1f, profile.darkRangeMult()), profile.hearingRange())
-                + ACTIVE_MARGIN;
-    }
-
-    // ── Outside triggers ──────────────────────────────────────────────────────
 
     /**
      * A player hit this mob: it is alerted outright, knowing where the blow came from, and goes
-     * after whoever stands there.
+     * after whoever stands there. {@link LivingEntity#damage} does this by itself.
      */
     public void onAttacked(Vector3dc attackerPosition) {
-        if (!self.isAlive()) return;
-        meter = PerceptionProfile.METER_MAX;
-        remember(attackerPosition != null ? attackerPosition : (Vector3dc) self.getPosition());
-        if (attackerPosition != null) {
-            targetId = playerAt(attackerPosition);
+        try (Scratch s = Scratch.open()) {
+            EntityHost.check(MindsAbi.sbg_senses_attacked(handle, attackerPosition == null ? MemorySegment.NULL : s.point(attackerPosition)));
         }
-        lostTrackTimer = 0f;
-        setState(AwarenessState.ALERTED, false);
     }
 
     /**
@@ -373,52 +193,9 @@ public class AwarenessController {
      * alert does not shout again, so one sighting cannot chain across the map.
      */
     public void hearShout(Vector3dc lastKnown, int targetId) {
-        if (!self.isAlive() || state == AwarenessState.ALERTED) return;
-        PlayerLocator.SensedPlayer seen = visiblePlayer();
-        if (seen != null) {
-            meter = PerceptionProfile.METER_MAX;
-            this.targetId = seen.id();
-            remember(seen.position());
-            lostTrackTimer = 0f;
-            setState(AwarenessState.ALERTED, true);
-            return;
+        try (Scratch s = Scratch.open()) {
+            EntityHost.check(MindsAbi.sbg_senses_told(handle, s.point(lastKnown), targetId));
         }
-        this.targetId = targetId;
-        remember(lastKnown);
-        if (state == AwarenessState.SEARCHING) {
-            memoryRemaining = profile.memorySeconds();
-        } else {
-            meter = Math.max(meter, profile.suspicionThreshold());
-            setState(AwarenessState.SUSPICIOUS, true);
-        }
-    }
-
-    /** A player this mob can see right now, or null. */
-    private PlayerLocator.SensedPlayer visiblePlayer() {
-        Vector3d selfPos = self.getPosition();
-        PlayerLocator.SensedPlayer[] seen = new PlayerLocator.SensedPlayer[1];
-        players.forEachPlayer(selfPos, activeRadius(), p -> {
-            float lightAtPlayer = light.lightAt(self.getWorld(), p.position());
-            if (seen[0] == null && vision(selfPos, p.position(), (float) selfPos.distance(p.position()), lightAtPlayer,
-                    effectiveRange(lightAtPlayer), p.stealthed()) > 0f) {
-                seen[0] = p;
-            }
-        });
-        return seen[0];
-    }
-
-    /** The id of the player standing nearest {@code position}, or {@link PlayerLocator#NEAREST} if none is close. */
-    private int playerAt(Vector3dc position) {
-        int[] id = {PlayerLocator.NEAREST};
-        float[] bestSq = {Float.MAX_VALUE};
-        players.forEachPlayer(position, ATTACKER_MATCH_RADIUS, p -> {
-            float d = (float) p.position().distanceSquared(position);
-            if (d < bestSq[0]) {
-                bestSq[0] = d;
-                id[0] = p.id();
-            }
-        });
-        return id[0];
     }
 
     /**
@@ -426,65 +203,7 @@ public class AwarenessController {
      * Listeners are not told: replication is a view of changes already announced on the server.
      */
     public void applyReplicatedState(AwarenessState replicated) {
-        state = replicated;
-    }
-
-    // ── State ─────────────────────────────────────────────────────────────────
-
-    private void setState(AwarenessState to, boolean byShout) {
-        if (to == state) return;
-        AwarenessState from = state;
-        state = to;
-        if (to == AwarenessState.ALERTED) {
-            lostTrackTimer = 0f;
-            // Becoming alerted shakes off the flat-footed opener window.
-            self.removeStatusEffect(StatusEffectType.FLAT_FOOTED);
-        }
-        for (AwarenessListener listener : List.copyOf(listeners)) {
-            listener.onStateChanged(self, from, to, byShout);
-        }
-    }
-
-    private void shoutOnAlert(LivingEntity mob, AwarenessState from, AwarenessState to, boolean byShout) {
-        if (to == AwarenessState.ALERTED && !byShout && profile.shoutRange() > 0f && hasLastKnown
-                && shoutCooldown <= 0f) {
-            shoutCooldown = SHOUT_COOLDOWN_SECONDS;
-            shouts.shout(self, new Vector3d(lastKnownPos), targetId, profile.shoutRange());
-        }
-    }
-
-    private static float clampMeter(float value) {
-        return Math.max(0f, Math.min(PerceptionProfile.METER_MAX, value));
-    }
-
-    private NoiseBus bus() {
-        if (fixedBus != null) return fixedBus;
-        World world = self.getWorld();
-        return world != null ? world.noiseBus() : null;
-    }
-
-    /**
-     * A ray marcher over the MOB's world — never the client player's, whose engine walks the
-     * render world from the main thread. Only {@code distanceThroughPlants} is used, which needs
-     * nothing but the world. Null without a world: nothing there to block the view.
-     */
-    private RaycastEngine sightRay() {
-        World world = self.getWorld();
-        if (world == null) {
-            return null;
-        }
-        if (sightRay == null || sightRayWorld != world) {
-            sightRay = new RaycastEngine(null, null, world);
-            sightRayWorld = world;
-        }
-        return sightRay;
-    }
-
-    // ── Memory ────────────────────────────────────────────────────────────────
-
-    private void remember(Vector3dc position) {
-        lastKnownPos.set(position);
-        hasLastKnown = true;
+        MindsAbi.sbg_senses_show(handle, replicated.ordinal());
     }
 
     /**
@@ -498,6 +217,43 @@ public class AwarenessController {
      * and navigation works out how to get there.
      */
     public Vector3d lastKnownPlayerPosition(Vector3d out) {
-        return hasLastKnown ? out.set(lastKnownPos) : null;
+        return sbg_senses_state.get_known(state) == 0 ? null
+            : out.set(sbg_senses_state.get_x(state), sbg_senses_state.get_y(state), sbg_senses_state.get_z(state));
+    }
+
+    // ---- What the senses ask and tell --------------------------------------------------------------------------------------------------------
+
+    private static AwarenessController open(MemorySegment user) {
+        WeakReference<AwarenessController> open = OPEN.get(user.address());
+        AwarenessController senses = open == null ? null : open.get();
+        if (senses == null) throw new IllegalStateException("the senses " + user.address() + " are gone");
+        return senses;
+    }
+
+    private static MemorySegment functions() {
+        Arena forever = Arena.global();
+        MemorySegment host = sbg_senses_host.allocate(forever);
+        sbg_senses_host.set_changed(host, MindsAbi.sbg_senses_host_changed.pointer((user, from, to, byShout) -> EntityHost.answer(() -> {
+            AwarenessController a = open(user);
+            for (AwarenessListener listener : List.copyOf(a.listeners)) listener.onStateChanged(a.self, STATES[from], STATES[to], byShout != 0);
+            return 0;
+        }), forever));
+        sbg_senses_host.set_light(host, MindsAbi.sbg_senses_host_light.pointer((user, x, y, z) -> {
+            try {
+                AwarenessController a = open(user);
+                return a.light.lightAt(a.self.getWorld(), new Vector3d(x, y, z));
+            } catch (RuntimeException | Error e) {
+                EntityHost.failed(e);
+                return 0f;
+            }
+        }, forever));
+        sbg_senses_host.set_shout(host, MindsAbi.sbg_senses_host_shout.pointer((user, at, player, range) -> EntityHost.answer(() -> {
+            AwarenessController a = open(user);
+            MemorySegment p = at.reinterpret(24);
+            a.shouts.shout(a.self, new Vector3d(p.getAtIndex(ValueLayout.JAVA_DOUBLE, 0), p.getAtIndex(ValueLayout.JAVA_DOUBLE, 1),
+                p.getAtIndex(ValueLayout.JAVA_DOUBLE, 2)), player, range);
+            return 0;
+        }), forever));
+        return host;
     }
 }

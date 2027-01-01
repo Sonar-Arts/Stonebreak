@@ -130,7 +130,7 @@ class PlayerGraphParityTest {
 
     /** The head's forward axis (-Z) points along Ry(HEAD_YAW) Rx(HEAD_PITCH) applied to the model's forward (-Z). */
     private void assertLooksAlongTheLook(JointPalette graph, String what) {
-        Vector3f forward = graph.worldMatrix(set.headJoint, new Matrix4f()).transformDirection(new Vector3f(0, 0, -1))
+        Vector3f forward = graph.worldMatrix(set.rig().headJoint(), new Matrix4f()).transformDirection(new Vector3f(0, 0, -1))
                 .normalize();
         Vector3f look = new Vector3f(0, 0, -1).rotateX((float) Math.toRadians(HEAD_PITCH))
                 .rotateY((float) Math.toRadians(HEAD_YAW));
@@ -159,7 +159,7 @@ class PlayerGraphParityTest {
         float[] fb = new float[16];
         for (int j = 0; j < expected.count(); j++) {
             if (drawnJointsOnly && !s.rig().joints().get(j).hasGeometry()) continue;
-            if (skipHead && inSubtree(s.rig(), j, s.headJoint)) continue;
+            if (skipHead && inSubtree(s.rig(), j, s.rig().headJoint())) continue;
             expected.skinMatrix(j, a).get(fa);
             graph.skinMatrix(j, b).get(fb);
             for (int k = 0; k < 16; k++) worst = Math.max(worst, Math.abs(fa[k] - fb[k]));

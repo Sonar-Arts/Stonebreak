@@ -136,10 +136,10 @@ public final class ServerWorldContext {
         return h == 0 ? 1 : h;
     }
 
-    public void addPlayer(ServerPlayer p) { players.put(p.playerId(), p); }
+    public void addPlayer(ServerPlayer p) { players.put(p.playerId(), p); ServerPlayer.seenChanged(); }
     /** Instance-guarded: a stale session must never evict the live session that took
      *  over its id (same player reconnecting before the old channel died). */
-    public void removePlayer(ServerPlayer p) { players.remove(p.playerId(), p); }
+    public void removePlayer(ServerPlayer p) { players.remove(p.playerId(), p); ServerPlayer.seenChanged(); }
     public ServerPlayer player(int id) { return players.get(id); }
     public Collection<ServerPlayer> players() { return players.values(); }
 

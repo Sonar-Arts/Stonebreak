@@ -1,10 +1,14 @@
 package com.stonebreak.mobs.sbe;
 
-import com.openmason.engine.character.CharacterDefinition;
 import com.openmason.engine.entity.model.EntityAsset;
 import com.openmason.engine.entity.model.EntityGeometry;
 import com.openmason.engine.rig.SocketSet;
+import com.stonebreak.abi.FiguresAbi;
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.assets.Figures;
 
+import java.lang.foreign.MemorySegment;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Map;
@@ -29,10 +33,10 @@ public final class HostSockets {
         if (geometry == null) return null;
         if (!asset.hasCharacter()) return geometry.sockets();
         return WITH_CHARACTER.computeIfAbsent(geometry, g -> {
-            try (CharacterDefinition character = CharacterDefinition.read(asset.character())) {
-                return g.sockets(character);
-            } catch (Exception e) {
-                throw new IllegalStateException(asset.objectId() + ": unreadable character definition", e);
+            try (Scratch s = Scratch.open()) {
+                MemorySegment made = FiguresAbi.sbg_figure_new_sockets(Figures.of(asset), s.of(variant));
+                if (made.equals(MemorySegment.NULL)) throw new IllegalStateException(GameLibrary.error());
+                return SocketSet.adopt(made, g.rig());
             }
         });
     }

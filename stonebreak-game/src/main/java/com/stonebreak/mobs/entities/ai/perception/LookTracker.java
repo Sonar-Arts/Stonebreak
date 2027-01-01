@@ -1,11 +1,18 @@
 package com.stonebreak.mobs.entities.ai.perception;
 
+import com.stonebreak.abi.MindsAbi;
+import com.stonebreak.abi.MindsAbi.sbg_habits;
+import com.stonebreak.abi.Scratch;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.joml.Vector3fc;
 
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
+
 /**
- * Reads one player's body language over the last few seconds, for a mob that must not be caught:
+ * Reads one player's body language over the last few seconds ({@code sbg_habits}), for a mob that must not be caught:
  * how hard they are whipping the camera around, how long they have had their back to it, and
  * whether they are on the move. Fed one sample per AI tick by its owner.
  *
@@ -14,20 +21,7 @@ import org.joml.Vector3fc;
  */
 public final class LookTracker {
 
-    /** Seconds of history the averages cover. */
-    static final float WINDOW_SECONDS = 3f;
-    /** Further than this from dead ahead (degrees) and the player has their back to the watcher. */
-    static final float BACK_TURNED_ANGLE_DEG = 110f;
-    /** Average horizontal speed (blocks per second) above which a player counts as on the move. */
-    static final float MOVING_SPEED = 1.5f;
-
-    private float yawRate;          // smoothed |yaw change| in degrees per second
-    private float speed;            // smoothed horizontal speed in blocks per second
-    private float velX, velZ;       // smoothed horizontal velocity in blocks per second
-    private float backTurned;       // seconds the back has stayed turned
-    private boolean hasLast;
-    private float lastYaw;
-    private double lastX, lastZ;
+    private final MemorySegment habits = Arena.ofAuto().allocate(sbg_habits.BYTES, sbg_habits.ALIGN);
 
     /**
      * Takes this tick's sample.
@@ -37,47 +31,24 @@ public final class LookTracker {
      * @param watcher  where the stalker is, for the back-turned clock
      */
     public void update(Vector3fc look, Vector3dc player, Vector3dc watcher, float dt) {
-        if (!(dt > 0f)) {
-            return;
-        }
-        float yaw = (float) Math.toDegrees(Math.atan2(look.z(), look.x()));
-        if (hasLast) {
-            float delta = Math.abs(wrap(yaw - lastYaw));
-            float moved = (float) Math.hypot(player.x() - lastX, player.z() - lastZ);
-            // Exponential average with a time constant of the window: cheap, and no buffer to keep.
-            float k = Math.min(1f, dt / WINDOW_SECONDS);
-            yawRate += (delta / dt - yawRate) * k;
-            speed += (moved / dt - speed) * k;
-            velX += ((float) (player.x() - lastX) / dt - velX) * k;
-            velZ += ((float) (player.z() - lastZ) / dt - velZ) * k;
-        }
-        hasLast = true;
-        lastYaw = yaw;
-        lastX = player.x();
-        lastZ = player.z();
-
-        Vector3d eye = new Vector3d(player.x(), player.y(), player.z());
-        Vector3d target = new Vector3d(watcher.x(), player.y(), watcher.z());
-        if (PlayerGaze.horizontalAngleTo(eye, look, target) >= BACK_TURNED_ANGLE_DEG) {
-            backTurned += dt;
-        } else {
-            backTurned = 0f;
+        try (Scratch s = Scratch.open()) {
+            MindsAbi.sbg_habits_watch(habits, s.floats(look.x(), look.y(), look.z()), s.point(player), s.point(watcher), dt);
         }
     }
 
     /** How fast the player has been turning lately, in degrees per second. */
     public float franticness() {
-        return yawRate;
+        return sbg_habits.get_turning(habits);
     }
 
     /** Seconds the player has kept their back to the watcher; 0 while facing it. */
     public float backTurnedSeconds() {
-        return backTurned;
+        return sbg_habits.get_turned_away(habits);
     }
 
     /** Whether the player has been moving rather than standing and scanning. */
     public boolean isMoving() {
-        return speed >= MOVING_SPEED;
+        return MindsAbi.sbg_habits_moving(habits) != 0;
     }
 
     /**
@@ -86,26 +57,15 @@ public final class LookTracker {
      * they are.
      */
     public Vector3d predict(Vector3dc player, float seconds, Vector3d out) {
-        if (!isMoving()) {
-            return out.set(player);
+        try (Scratch s = Scratch.open()) {
+            MemorySegment at = s.bytes(24);
+            MindsAbi.sbg_habits_predict(habits, s.point(player), seconds, at);
+            return out.set(at.getAtIndex(ValueLayout.JAVA_DOUBLE, 0), at.getAtIndex(ValueLayout.JAVA_DOUBLE, 1), at.getAtIndex(ValueLayout.JAVA_DOUBLE, 2));
         }
-        return out.set(player.x() + velX * seconds, player.y(), player.z() + velZ * seconds);
     }
 
     /** Forgets everything, as when the stalker picks a new victim. */
     public void reset() {
-        yawRate = 0f;
-        speed = 0f;
-        velX = 0f;
-        velZ = 0f;
-        backTurned = 0f;
-        hasLast = false;
-    }
-
-    private static float wrap(float degrees) {
-        float d = degrees % 360f;
-        if (d > 180f) d -= 360f;
-        if (d < -180f) d += 360f;
-        return d;
+        habits.fill((byte) 0);
     }
 }

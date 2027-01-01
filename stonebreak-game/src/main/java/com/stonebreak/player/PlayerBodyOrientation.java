@@ -1,6 +1,11 @@
 package com.stonebreak.player;
 
+import com.stonebreak.abi.FiguresAbi;
+import com.stonebreak.abi.FiguresAbi.sbg_turn;
 import org.joml.Vector3f;
+
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
 
 /**
  * Owns the third-person body's facing and derives the head look angles.
@@ -20,14 +25,8 @@ import org.joml.Vector3f;
  */
 public final class PlayerBodyOrientation {
 
-    /** How fast the lower body can turn, in degrees per second. */
-    private static final float BODY_TURN_DEG_PER_SEC = 600f;
-    /** Horizontal speed (blocks/frame) above which the body faces movement. */
-    private static final float WALK_SPEED_THRESHOLD = 0.5f;
-
-    /** Lower-body facing in model space (degrees). */
-    private float bodyYaw = 0f;
-    private boolean bodyYawInitialized = false;
+    /** {@code sbg_turn}: libstonebreak has the rule ({@code stonebreak/figures.h}). */
+    private final MemorySegment turn = sbg_turn.allocate(Arena.ofAuto());
 
     /**
      * Recomputes the body facing for this frame.
@@ -38,22 +37,7 @@ public final class PlayerBodyOrientation {
      *                 {@code ModelFacing.yawToward} applied to the camera front)
      */
     public void update(float dt, Vector3f velocity, float lookYaw) {
-        if (!bodyYawInitialized) {
-            bodyYaw = lookYaw;
-            bodyYawInitialized = true;
-        }
-
-        float horizSpeed = (float) Math.sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
-        float targetYaw;
-        if (horizSpeed > WALK_SPEED_THRESHOLD) {
-            // Moving: face the horizontal movement direction.
-            targetYaw = com.openmason.engine.model.ModelFacing.yawToward(velocity.x, velocity.z);
-        } else {
-            // Idle: face the look direction so the body turns to where the player
-            // looks. The head leads via the residual in getHeadYaw().
-            targetYaw = lookYaw;
-        }
-        turnToward(targetYaw, dt);
+        FiguresAbi.sbg_turn_update(turn, dt, velocity.x, velocity.z, lookYaw);
     }
 
     /**
@@ -61,13 +45,13 @@ public final class PlayerBodyOrientation {
      * head swivels from there.
      */
     public void seat(float seatYaw) {
-        bodyYaw = seatYaw;
-        bodyYawInitialized = true;
+        sbg_turn.set_yaw(turn, seatYaw);
+        sbg_turn.set_known(turn, 1);
     }
 
     /** Lower-body facing in model space (degrees); base yaw for the body model. */
     public float getBodyYaw() {
-        return bodyYaw;
+        return sbg_turn.get_yaw(turn);
     }
 
     /**
@@ -75,30 +59,11 @@ public final class PlayerBodyOrientation {
      * Unclamped: the animation graph's look limits clamp it (#460).
      */
     public float getHeadYaw(float lookYaw) {
-        return wrapDegrees(lookYaw - bodyYaw);
+        return FiguresAbi.sbg_turn_head(getBodyYaw(), lookYaw);
     }
 
     /** Head pitch: the look pitch as is (the animation graph's look limits clamp it, #460). */
     public float getHeadPitch(float lookPitch) {
         return lookPitch;
-    }
-
-    /** Smoothly rotates {@link #bodyYaw} toward {@code targetYaw} at the turn rate. */
-    private void turnToward(float targetYaw, float dt) {
-        float delta = wrapDegrees(targetYaw - bodyYaw);
-        float maxStep = BODY_TURN_DEG_PER_SEC * dt;
-        if (Math.abs(delta) <= maxStep) {
-            bodyYaw = targetYaw;
-        } else {
-            bodyYaw += Math.signum(delta) * maxStep;
-        }
-    }
-
-    /** Normalizes an angle in degrees to the range (-180, 180]. */
-    private static float wrapDegrees(float deg) {
-        deg %= 360f;
-        if (deg > 180f) deg -= 360f;
-        else if (deg <= -180f) deg += 360f;
-        return deg;
     }
 }

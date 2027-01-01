@@ -25,7 +25,7 @@ class SceneRecorderTest {
             assertEquals(a[i], b[i], "line " + (i + 1));
         }
         assertEquals(a.length, b.length);
-        for (String kind : new String[] {"in ", "world ", "player ", "entity ", "block ", "out ReplicationPacket ", "out BlockChangeS2C "}) {
+        for (String kind : new String[] {"in ", "world ", "player ", "entity ", "body ", "living ", "block ", "out ReplicationPacket ", "out BlockChangeS2C "}) {
             assertTrue(first.contains("\n" + kind), "nothing recorded of: " + kind);
         }
     }

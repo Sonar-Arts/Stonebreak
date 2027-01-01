@@ -1,6 +1,11 @@
 package com.stonebreak.player.animation;
 
+import com.stonebreak.abi.FiguresAbi;
+import com.stonebreak.abi.FiguresAbi.sbg_pose_inputs;
 import com.stonebreak.network.packet.player.PlayerStateFlags;
+
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
 
 /**
  * The player graph's inputs for one body this frame (#457). ONE source for every player-shaped body: the local player
@@ -54,18 +59,21 @@ public final class PlayerPoseInputs {
     /** Play rate of the gait clips (#460); 1 = as authored (the player). */
     public float gaitRate = 1f;
 
+    /** The same for libstonebreak ({@code sbg_pose_inputs}), as of the last {@link #write}. */
+    private final MemorySegment inputs = sbg_pose_inputs.allocate(Arena.ofAuto());
+
     /** Sets every input from replicated-style state. Returns this. */
     public PlayerPoseInputs set(short flags, float horizontalSpeed, boolean seated, float headYaw, float headPitch) {
-        this.speed = Float.isFinite(horizontalSpeed) ? Math.max(0f, horizontalSpeed) : 0f;
-        this.grounded = !PlayerStateFlags.has(flags, PlayerStateFlags.AIRBORNE);
-        this.inWater = PlayerStateFlags.has(flags, PlayerStateFlags.PARTIALLY_IN_WATER)
-                || PlayerStateFlags.has(flags, PlayerStateFlags.SWIMMING);
+        FiguresAbi.sbg_pose_of_state(flags & 0xFFFF, horizontalSpeed, seated ? 1 : 0, headYaw, headPitch, inputs);
+        this.speed = sbg_pose_inputs.get_speed(inputs);
+        this.grounded = sbg_pose_inputs.get_grounded(inputs) != 0;
+        this.inWater = sbg_pose_inputs.get_in_water(inputs) != 0;
         this.seated = seated;
-        this.flying = PlayerStateFlags.has(flags, PlayerStateFlags.FLYING);
-        this.crouched = PlayerStateFlags.has(flags, PlayerStateFlags.STEALTHED);
-        this.attacking = PlayerStateFlags.has(flags, PlayerStateFlags.ATTACKING);
-        this.swingParity = PlayerStateFlags.has(flags, PlayerStateFlags.SWING);
-        this.action = PlayerStateFlags.action(flags);
+        this.flying = sbg_pose_inputs.get_flying(inputs) != 0;
+        this.crouched = sbg_pose_inputs.get_crouched(inputs) != 0;
+        this.attacking = sbg_pose_inputs.get_attacking(inputs) != 0;
+        this.swingParity = sbg_pose_inputs.get_swing_parity(inputs) != 0;
+        this.action = sbg_pose_inputs.get_action(inputs);
         this.headYaw = headYaw;
         this.headPitch = headPitch;
         return this;
@@ -76,6 +84,28 @@ public final class PlayerPoseInputs {
         this.heldKind = heldKind;
         this.bowDraw = Float.isFinite(bowDraw) ? Math.clamp(bowDraw, 0f, 1f) : 0f;
         return this;
+    }
+
+    /** The fields as they are now, as an {@code sbg_pose_inputs*}. */
+    MemorySegment write() {
+        sbg_pose_inputs.set_speed(inputs, speed);
+        sbg_pose_inputs.set_head_yaw(inputs, headYaw);
+        sbg_pose_inputs.set_head_pitch(inputs, headPitch);
+        sbg_pose_inputs.set_bow_draw(inputs, bowDraw);
+        sbg_pose_inputs.set_first_person(inputs, firstPerson);
+        sbg_pose_inputs.set_gait_rate(inputs, gaitRate);
+        sbg_pose_inputs.set_grounded(inputs, grounded ? 1 : 0);
+        sbg_pose_inputs.set_in_water(inputs, inWater ? 1 : 0);
+        sbg_pose_inputs.set_seated(inputs, seated ? 1 : 0);
+        sbg_pose_inputs.set_sleeping(inputs, sleeping ? 1 : 0);
+        sbg_pose_inputs.set_flying(inputs, flying ? 1 : 0);
+        sbg_pose_inputs.set_crouched(inputs, crouched ? 1 : 0);
+        sbg_pose_inputs.set_attacking(inputs, attacking ? 1 : 0);
+        sbg_pose_inputs.set_swing_parity(inputs, swingParity ? 1 : 0);
+        sbg_pose_inputs.set_action(inputs, action);
+        sbg_pose_inputs.set_held_kind(inputs, heldKind);
+        sbg_pose_inputs.set_gesture(inputs, gesture == null ? 0 : gesture.ordinal());
+        return inputs;
     }
 
     /** A standing body looking ahead, empty-handed (UI previews). Returns this. */

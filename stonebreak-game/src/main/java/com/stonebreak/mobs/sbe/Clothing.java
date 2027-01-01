@@ -1,7 +1,12 @@
 package com.stonebreak.mobs.sbe;
 
 import com.openmason.engine.entity.model.EntityAsset;
+import com.stonebreak.abi.FiguresAbi;
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.assets.Figures;
 
+import java.lang.foreign.MemorySegment;
 import java.util.List;
 
 /**
@@ -40,17 +45,8 @@ public final class Clothing {
      * by its origin.
      */
     public static void wear(BodyMounts mounts, String mountName, String socket, String resourcePath, String variant) {
-        mounts.remove(mountName);
-        if (resourcePath == null || socket == null) {
-            return;
-        }
-        try {
-            EntityAsset asset = GameSbeAssets.loadAttachableResource(resourcePath);
-            String v = variant != null ? variant : EntityAsset.DEFAULT_VARIANT;
-            mounts.put(new BodyMounts.Mount(mountName, socket, new AttachmentVisual.Model(asset, v), null,
-                    mountPoint(asset, v), null));
-        } catch (Exception e) {
-            System.err.println("Failed to load cosmetic asset " + resourcePath + ": " + e.getMessage());
+        try (Scratch s = Scratch.open()) {
+            GameLibrary.check(FiguresAbi.sbg_worn_wear(mounts.handle(), Figures.content(), s.of(mountName), s.of(socket), s.of(resourcePath), s.of(variant)));
         }
     }
 
@@ -61,14 +57,10 @@ public final class Clothing {
      */
     public static void wearGarment(BodyMounts mounts, String name, String resourcePath, String variant,
                                    java.util.Set<String> hides) {
-        mounts.removeGarment(name);
-        if (resourcePath == null) return;
-        try {
-            EntityAsset asset = GameSbeAssets.loadAttachableResource(resourcePath);
-            mounts.putGarment(new BodyMounts.Garment(name, asset,
-                    variant != null ? variant : EntityAsset.DEFAULT_VARIANT, hides));
-        } catch (Exception e) {
-            System.err.println("Failed to load garment asset " + resourcePath + ": " + e.getMessage());
+        try (Scratch s = Scratch.open()) {
+            java.util.Set<String> groups = hides == null ? java.util.Set.of() : hides;
+            GameLibrary.check(FiguresAbi.sbg_worn_dress(mounts.handle(), Figures.content(), s.of(name), s.of(resourcePath), s.of(variant),
+                BodyMounts.texts(s, groups), groups.size()));
         }
     }
 
@@ -79,16 +71,10 @@ public final class Clothing {
 
     /** The model's own {@link #MOUNT_POINT} (rest model space), or null = its origin. */
     public static org.joml.Matrix4f mountPoint(EntityAsset asset, String variant) {
-        com.openmason.engine.entity.model.EntityGeometry g = asset.geometryFor(variant);
-        if (g == null) return null;
-        for (com.openmason.engine.entity.model.EntityAttachmentPoint p : g.attachmentPoints()) {
-            if (MOUNT_POINT.equalsIgnoreCase(p.name())) {
-                return new org.joml.Matrix4f().translate(p.localPos())
-                        .rotateXYZ((float) Math.toRadians(p.localRotDeg().x), (float) Math.toRadians(p.localRotDeg().y),
-                                (float) Math.toRadians(p.localRotDeg().z))
-                        .scale(p.localScale());
-            }
+        try (Scratch s = Scratch.open()) {
+            MemorySegment at = s.bytes(64);
+            return GameLibrary.check(FiguresAbi.sbg_figure_mount_point(Figures.of(asset), s.of(variant), at)) == 0 ? null
+                : NativeMatrices.read(at, 0, new org.joml.Matrix4f());
         }
-        return null;
     }
 }

@@ -62,8 +62,8 @@ class ShippedModelsTest {
     void everyModelIsWhatItWas() throws IOException {
         StringBuilder out = new StringBuilder();
         for (var file : files().entrySet()) {
-            EntityModelSource source = unpack(file.getKey(), file.getValue());
-            if (source != null) ModelText.describe(out, file.getKey(), EntityModelLoader.build(source));
+            // A block that is only a texture has none.
+            if (unpack(file.getKey(), file.getValue()) != null) ModelText.describe(out, file.getKey(), Figures.read(file.getKey(), file.getValue()));
             if (file.getKey().endsWith(".sbo")) states(out, file.getKey(), file.getValue());
         }
         if (Boolean.getBoolean("stonebreak.models.record")) Files.writeString(RECORDED, out);

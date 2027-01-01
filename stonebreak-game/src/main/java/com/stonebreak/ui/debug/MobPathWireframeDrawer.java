@@ -165,8 +165,7 @@ public final class MobPathWireframeDrawer {
      * corridor it chose and the wingmen following it can be read against that line.
      */
     private static void drawAirRoute(DebugDraw debug, AirPathAgent route, org.joml.Vector3dc mobPosition) {
-        // Route points are FRAME positions: the agent's frame origin is added back in double.
-        drawRoute(debug, route.path(), route.cursor(), route.originX(), route.originY(), route.originZ(),
+        drawRoute(debug, route.path(), route.cursor(), 0,
                 mobPosition.x(), mobPosition.y(), mobPosition.z());
 
         if (route.hasGoal()) {
@@ -180,7 +179,7 @@ public final class MobPathWireframeDrawer {
         org.joml.Vector3d position = mob.getPosition();
         // Start at the mob's feet — where its route is measured from — rather than its origin,
         // which sits a leg-length higher and made the first leg dive into the ground.
-        drawRoute(debug, nav.path(), nav.cursor(), nav.originX(), nav.originY() + ROUTE_GROUND_LIFT, nav.originZ(),
+        drawRoute(debug, nav.path(), nav.cursor(), ROUTE_GROUND_LIFT,
                 position.x, position.y - mob.getLegHeight() + ROUTE_GROUND_LIFT, position.z);
 
         if (nav.hasGoal()) {
@@ -191,9 +190,9 @@ public final class MobPathWireframeDrawer {
         }
     }
 
-    /** From where the mob is through the route's points still ahead of it, which are relative to an origin. */
-    private static void drawRoute(DebugDraw debug, NavPath path, int cursor, double originX, double originY,
-                                  double originZ, double startX, double startY, double startZ) {
+    /** From where the mob is through the route's points still ahead of it, those so far higher. */
+    private static void drawRoute(DebugDraw debug, NavPath path, int cursor, double lift,
+                                  double startX, double startY, double startZ) {
         if (path.isEmpty()) {
             return;
         }
@@ -203,9 +202,9 @@ public final class MobPathWireframeDrawer {
         points[1] = startY;
         points[2] = startZ;
         for (int i = 0; i < ahead; i++) {
-            points[i * 3 + 3] = path.x(cursor + i) + originX;
-            points[i * 3 + 4] = path.y(cursor + i) + originY;
-            points[i * 3 + 5] = path.z(cursor + i) + originZ;
+            points[i * 3 + 3] = path.x(cursor + i);
+            points[i * 3 + 4] = path.y(cursor + i) + lift;
+            points[i * 3 + 5] = path.z(cursor + i);
         }
         debug.path(points, false, PATH);
     }

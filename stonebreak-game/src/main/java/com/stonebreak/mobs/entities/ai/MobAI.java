@@ -1,6 +1,9 @@
 package com.stonebreak.mobs.entities.ai;
 
+import com.stonebreak.abi.LivingAbi;
+import com.stonebreak.abi.MindsAbi;
 import com.stonebreak.mobs.entities.EntityClipClock;
+import com.stonebreak.mobs.entities.EntityHost;
 import com.stonebreak.mobs.entities.LivingEntity;
 import com.stonebreak.mobs.entities.ai.behavior.AiContext;
 import com.stonebreak.mobs.entities.ai.behavior.Behavior;
@@ -14,7 +17,7 @@ import java.util.Random;
 
 /**
  * A mob's brain: a list of {@link Behavior}s, a {@link BehaviorController} choosing between them,
- * and a {@link PathAgent} carrying out whatever they decide.
+ * and a {@link PathAgent} carrying out whatever they decide. All three are one {@link Mind} in libstonebreak, whose tick is {@code sbg_mind_tick}.
  *
  * <p>It is also the stable face the rest of the game talks to. The renderer asks for an animation
  * state and a clip time, saves and network replication read and write that state by name, and
@@ -27,13 +30,14 @@ import java.util.Random;
  */
 public final class MobAI {
 
+    private static final MobBehaviorState[] STATES = MobBehaviorState.values();
+
     private final LivingEntity entity;
+    private final Mind mind;
     private final AiContext context;
     private final BehaviorController controller;
     private final PathAgent nav;
-
-    private MobBehaviorState currentState = MobBehaviorState.IDLE;
-    /** The entity's clip clock: its state half is this AI's state timer (OpenMason #114). */
+    /** Its clip is this mob's state, and its state half the state's timer (OpenMason #114). */
     private final EntityClipClock clock;
 
     /** The usual case: reacts to the players sharing the mob's world, with the mob's own chance. */
@@ -46,11 +50,13 @@ public final class MobAI {
     public MobAI(LivingEntity entity, PathAgent nav, PlayerLocator players, Random random,
                  List<Behavior> behaviors) {
         this.entity = entity;
-        this.clock = entity.getClipClock();
-        this.clock.setClip(currentState.ordinal(), currentState.isOneShot());
         this.nav = nav;
-        this.context = new AiContext(entity, nav, random, players);
-        this.controller = new BehaviorController(behaviors);
+        clock = entity.getClipClock();
+        mind = nav.mind();
+        context = new AiContext(entity, nav, random, players);
+        controller = new BehaviorController(mind, behaviors, context, random == entity.random());
+        EntityHost.check(MindsAbi.sbg_entity_mind(entity.handle(), mind.handle()));
+        show(MobBehaviorState.IDLE);
     }
 
     /**
@@ -58,29 +64,24 @@ public final class MobAI {
      * a behaviour that sets a destination this tick starts moving toward it in the same tick.
      */
     public void update(float deltaTime) {
-        if (!entity.isAlive()) {
-            return;
-        }
-        clock.advance(0.0f, deltaTime);
-        controller.tick(context, deltaTime);
-        nav.tick(deltaTime);
-        setState(controller.animationState());
+        EntityHost.check(MindsAbi.sbg_mind_tick(mind.handle(), deltaTime));
+    }
+
+    private void show(MobBehaviorState state) {
+        LivingAbi.sbg_entity_clip_set(entity.handle(), state.ordinal(), state.isOneShot() ? 1 : 0);
     }
 
     /**
-     * Switches the animation state, resetting the state clock. Called by the tick from whatever
-     * behaviour is running, and directly on clients when a replicated state arrives for a network
+     * Switches the animation state, resetting the state clock. The tick does it from whatever
+     * behaviour is running; called on clients when a replicated state arrives for a network
      * shadow mob.
      */
     public void setState(MobBehaviorState newState) {
-        if (newState != currentState) {
-            currentState = newState;
-            clock.setClip(newState.ordinal(), newState.isOneShot());
-        }
+        if (newState != getCurrentState()) show(newState);
     }
 
     public MobBehaviorState getCurrentState() {
-        return currentState;
+        return STATES[clock.clip()];
     }
 
     public float getStateTimer() {
@@ -102,7 +103,6 @@ public final class MobAI {
      * from whoever hit it, not from whichever player happens to be nearest.
      */
     public void onDamaged(float damage) {
-        context.setAttacker(entity.getLastAttackerPosition());
         controller.onDamaged(context, damage);
     }
 

@@ -1,8 +1,8 @@
-// Who comes by itself, when, where and how many, and who goes again. The creatures are the host's: it says which there are, and makes and removes
-// them when it is told to.
+// Who comes by itself, when, where and how many, and who goes again. The host makes them when it is told to.
 #pragma once
 
 #include "game/generation/land.hpp"
+#include "game/living/entities.hpp"
 #include "game/world/positions.hpp"
 
 #include <cstdint>
@@ -29,25 +29,58 @@ private:
 };
 
 using Player = sbg_spawn_player;
-using Creature = sbg_creature;
 inline Spot place_of(const Player& p) { return {p.x, p.y, p.z}; }
-inline Spot place_of(const Creature& c) { return {c.x, c.y, c.z}; }
+
+// One that lives and is of a type that comes by itself.
+struct Creature {
+    int64_t who;
+    Spot at;
+    int32_t type;
+    bool called;  // by a command: it is no surplus
+};
+inline const Spot& place_of(const Creature& c) { return c.at; }
+
+// Those there are.
+class Creatures {
+public:
+    virtual ~Creatures() = default;
+    virtual std::vector<Creature> all() const = 0;  // those of this tick too: a cycle must not count past what it has just made
+    virtual int32_t near(const Spot& at) const = 0;  // how many of anything are within 5 blocks
+    virtual void remove(int64_t who) = 0;
+    virtual void turn(int64_t who, float yaw) = 0;
+};
+
+class LivingCreatures : public Creatures {
+public:
+    explicit LivingCreatures(living::Entities& entities) : entities_(entities) {}
+    std::vector<Creature> all() const override;
+    int32_t near(const Spot& at) const override;
+    void remove(int64_t who) override;
+    void turn(int64_t who, float yaw) override;
+
+private:
+    living::Entities& entities_;
+};
 
 // What a tick has to do with.
 struct Spawning {
     const Content& content;
     const Land& land;
+    Creatures& there;
     const sbg_spawn_host& host;
     Chance chance;
 
     std::vector<Player> players() const;  // the dead too
-    std::vector<Creature> creatures() const;
+    std::vector<Creature> creatures() const { return there.all(); }
     bool night() const { return host.night(host.user) != 0; }
-    void remove(size_t creature) const { host.remove(host.user, static_cast<int32_t>(creature)); }
-    int32_t place(int32_t kind, int32_t look, const Spot& at) const { return host.place(host.user, kind, look, at[0], at[1], at[2]); }
+    void remove(const Creature& c) const { there.remove(c.who); }
+    std::optional<int64_t> place(int32_t type, int32_t look, const Spot& at) const {
+        int64_t who = 0;
+        return host.place(host.user, type, look, at[0], at[1], at[2], &who) == 1 ? std::optional(who) : std::nullopt;
+    }
 };
 
-bool can_spawn(const Content& content, const Land& land, const sbg_spawn_host& host, int32_t kind, const Spot& at);
+bool can_spawn(const Content& content, const Land& land, const Creatures& there, int32_t type, const Spot& at);
 
 // Seconds of a player in the Shade without a break, lap after lap. Who leaves it, dies or goes begins again.
 class ShadeClock {
@@ -82,7 +115,7 @@ private:
 
 // One kind of night creature.
 struct NightRule {
-    int32_t kind;
+    int32_t type;
     int32_t fewest;  // that come together
     int32_t most;
     int32_t limit;   // of them at one time
@@ -119,7 +152,7 @@ private:
 
 int32_t animal_limit(int32_t area);  // for so many 16 x 16 blocks of land
 
-void animals_begin(const Content& content, const Land& land, const sbg_spawn_host& host, int64_t seed, int64_t cx, int64_t cz);
+void animals_begin(const Content& content, const Land& land, const Creatures* there, const sbg_spawn_host& host, int64_t seed, int64_t cx, int64_t cz);
 
 }  // namespace stonebreak::generation
 

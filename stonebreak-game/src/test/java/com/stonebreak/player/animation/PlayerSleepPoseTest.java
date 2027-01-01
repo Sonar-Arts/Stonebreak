@@ -36,12 +36,12 @@ class PlayerSleepPoseTest {
     }
 
     private Vector3f head(PlayerBodyAnimator body) {
-        return body.palette().worldMatrix(set.headJoint, new Matrix4f()).getTranslation(new Vector3f());
+        return body.palette().worldMatrix(set.rig().headJoint(), new Matrix4f()).getTranslation(new Vector3f());
     }
 
     @Test
     void theGraphHasASleepingInputAndTheAssetItsClip() {
-        assertTrue(set.sleeping >= 0, "the graph declares the sleeping parameter");
+        assertTrue(set.graph().param("sleeping") >= 0, "the graph declares the sleeping parameter");
         assertTrue(set.asset().clipFor("sleeping") != null, "the player asset ships the sleeping clip");
     }
 
@@ -58,7 +58,7 @@ class PlayerSleepPoseTest {
             assertTrue(head.y > MATTRESS + 0.05f && head.y < MATTRESS + 0.35f, "head just over the mattress: " + head.y);
             assertTrue(head.z > PILLOW_FROM && head.z < PILLOW_TO, "head over the pillow: " + head.z);
 
-            Vector3f face = body.palette().worldMatrix(set.headJoint, new Matrix4f())
+            Vector3f face = body.palette().worldMatrix(set.rig().headJoint(), new Matrix4f())
                     .transformDirection(new Vector3f(0, 0, -1)).normalize();
             assertTrue(face.y > 0.9f, "the face points up, not along the look: " + face);
 

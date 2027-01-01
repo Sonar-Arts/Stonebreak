@@ -1,6 +1,9 @@
 package com.stonebreak.mobs.sbe;
 
 import com.openmason.engine.entity.model.EntityAsset;
+import com.openmason.engine.cenda.NativeApi;
+import com.stonebreak.abi.FiguresAbi;
+import com.stonebreak.abi.Scratch;
 import com.stonebreak.mobs.entities.EntityType;
 import com.stonebreak.mobs.entities.ai.MobBehaviorState;
 
@@ -24,53 +27,20 @@ public final class MobStateMapping {
         throw new UnsupportedOperationException("Utility class");
     }
 
+    /** By type and state; what libstonebreak says ({@code sbg_mob_clip}) is asked once. */
+    private static final String[][] CLIPS = new String[EntityType.values().length][MobBehaviorState.values().length];
+
+    static {
+        for (EntityType type : EntityType.values()) {
+            for (MobBehaviorState state : MobBehaviorState.values()) {
+                CLIPS[type.ordinal()][state.ordinal()] = NativeApi.text(FiguresAbi.sbg_mob_clip(type.ordinal(), state.ordinal())).intern();
+            }
+        }
+    }
+
     /** SBE animation-state name for a behaviour state on a given mob. */
     public static String sbeState(EntityType type, MobBehaviorState behaviorState) {
-        if (type == EntityType.GOOSE) {
-            return switch (behaviorState) {
-                case FLYING -> "flying";
-                case WANDERING -> "walking";
-                // Standing, grazing, flapping and floating all render as the goose's idle pose.
-                case IDLE, GRAZING, WING_FLAP, SWIMMING, STAB, SMASH, DRAW_BOW, RELEASE_BOW,
-                     PEEK, JERK_BACK, WOOSH, CAST, SCRATCH, DISSOLVE,
-                     GLIDING, SWOOP, CARRY, PECK, THREAT, SLEEPING -> "idle";
-            };
-        }
-        if (type == EntityType.BASS) {
-            return behaviorState == MobBehaviorState.IDLE ? "Idle" : "Swim";
-        }
-        if (type == EntityType.VESTIGE && (behaviorState == MobBehaviorState.WANDERING
-                || behaviorState == MobBehaviorState.FLYING || behaviorState == MobBehaviorState.SWIMMING)) {
-            return "Float"; // no legs: whatever moves it, it drifts
-        }
-        if (type == EntityType.DIRE_VULTURE && behaviorState == MobBehaviorState.FLYING) {
-            return "Flap";
-        }
-        if (type == EntityType.DIRE_VULTURE && behaviorState == MobBehaviorState.WANDERING) {
-            return "Walk"; // the hop from claw to claw round its nest
-        }
-        return switch (behaviorState) {
-            case WANDERING, FLYING, SWIMMING -> "Walking";
-            case GRAZING -> "Grazing";
-            case WING_FLAP -> "Wingflap";
-            case IDLE -> "Idle";
-            case STAB -> "Stab";
-            case SMASH -> "Smash";
-            case DRAW_BOW -> "DrawBow";
-            case RELEASE_BOW -> "ReleaseBow";
-            case PEEK -> "PeekLean";
-            case JERK_BACK -> "JerkBack";
-            case WOOSH -> "Woosh";
-            case CAST -> "Cast";
-            case SCRATCH -> "Scratch";
-            case DISSOLVE -> "Dissolve";
-            case GLIDING -> "Glide";
-            case SWOOP -> "Swoop";
-            case CARRY -> "Carry";
-            case PECK -> "Peck";
-            case THREAT -> "Threat";
-            case SLEEPING -> "Sleep";
-        };
+        return CLIPS[type.ordinal()][behaviorState.ordinal()];
     }
 
     /**
@@ -79,40 +49,10 @@ public final class MobStateMapping {
      * animates the state, it does not act on it. Unknown or null names fall back to {@code IDLE}.
      */
     public static MobBehaviorState behaviorState(EntityType type, String sbeState) {
-        if (sbeState == null) {
-            return MobBehaviorState.IDLE;
+        try (Scratch s = Scratch.open()) {
+            return STATES[FiguresAbi.sbg_mob_behaviour(type.ordinal(), s.of(sbeState))];
         }
-        if (type == EntityType.GOOSE) {
-            return switch (sbeState) {
-                case "flying" -> MobBehaviorState.FLYING;
-                case "walking" -> MobBehaviorState.WANDERING;
-                default -> MobBehaviorState.IDLE;
-            };
-        }
-        return switch (sbeState) {
-            case "Walking", "Float" -> MobBehaviorState.WANDERING;
-            case "Grazing" -> MobBehaviorState.GRAZING;
-            case "Wingflap" -> MobBehaviorState.WING_FLAP;
-            case "Stab" -> MobBehaviorState.STAB;
-            case "Smash" -> MobBehaviorState.SMASH;
-            case "DrawBow" -> MobBehaviorState.DRAW_BOW;
-            case "ReleaseBow" -> MobBehaviorState.RELEASE_BOW;
-            case "PeekLean" -> MobBehaviorState.PEEK;
-            case "JerkBack" -> MobBehaviorState.JERK_BACK;
-            case "Woosh" -> MobBehaviorState.WOOSH;
-            case "Cast" -> MobBehaviorState.CAST;
-            case "Scratch" -> MobBehaviorState.SCRATCH;
-            case "Dissolve" -> MobBehaviorState.DISSOLVE;
-            case "Flap" -> MobBehaviorState.FLYING;
-            case "Glide" -> MobBehaviorState.GLIDING;
-            case "Swoop" -> MobBehaviorState.SWOOP;
-            case "Carry" -> MobBehaviorState.CARRY;
-            case "Peck" -> MobBehaviorState.PECK;
-            case "Walk" -> MobBehaviorState.WANDERING;
-            case "Threat" -> MobBehaviorState.THREAT;
-            case "Sleep" -> MobBehaviorState.SLEEPING;
-            case "Swim" -> MobBehaviorState.SWIMMING;
-            default -> MobBehaviorState.IDLE;
-        };
     }
+
+    private static final MobBehaviorState[] STATES = MobBehaviorState.values();
 }

@@ -1,21 +1,24 @@
 package com.stonebreak.mobs.entities.ai.behavior;
 
-import com.openmason.engine.entity.BehaviorHost;
-import com.openmason.engine.entity.BehaviorScheduler;
+import com.stonebreak.abi.GameAbi;
+import com.stonebreak.abi.MindsAbi;
+import com.stonebreak.abi.MindsAbi.sbg_behaviour;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.mobs.entities.EntityHost;
+import com.stonebreak.mobs.entities.ai.Mind;
 import com.stonebreak.mobs.entities.ai.MobBehaviorState;
 
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 
 /**
- * Decides which of a mob's {@link Behavior}s are running, and ticks them.
- *
- * <p>The deciding is the engine's behaviour scheduler (Open Mason {@code cb_*}, OpenMason #115): stop
- * anything that no longer applies, start the most urgent things that do and whose
- * {@link Behavior.Flag}s are free, then tick what is running. Two rules give it all the
- * expressiveness the mobs need:
+ * Decides which of a mob's {@link Behavior}s are running, and ticks them ({@code sbg_mind_choose}): stop anything that no longer applies, start the
+ * most urgent things that do and whose {@link Behavior.Flag}s are free, then tick what is running. Two rules give it all the expressiveness the mobs
+ * need:
  *
  * <ul>
  *   <li><b>Preemption.</b> A behaviour may take a flag from a less urgent one that holds it, which
@@ -25,69 +28,70 @@ import java.util.List;
  *       idle, sometimes wander") is three numbers rather than a scheduler of its own.</li>
  * </ul>
  *
- * <p>This class is the game's side of it: it describes each behaviour to the scheduler (priority,
- * weight, flags — all fixed for a behaviour's life) and answers the scheduler's questions by asking
- * the behaviours, with the mob's {@link AiContext}. The weighted pick draws from the context's
- * {@code Random}, so a seeded mob makes the same choices it always did.
+ * <p>This class is the list of them: libstonebreak names them by their place in it.
  */
-public final class BehaviorController implements BehaviorHost {
+public final class BehaviorController implements Mind.Script {
 
-    /** In the order given; the scheduler names behaviours by their index here. */
     private final List<Behavior> behaviors;
-    /** By priority (stable): the order damage reaches them. */
-    private final List<Behavior> byPriority;
-    private final BehaviorScheduler scheduler;
+    private final Mind mind;
 
-    /** The context of the scheduler call in progress. */
+    /** The context of the call in progress. */
     private AiContext context;
 
+    /** By itself, for whatever context it is ticked with. */
     public BehaviorController(List<Behavior> behaviors) {
+        this(new Mind(null), behaviors, null, false);
+    }
+
+    /** As part of a creature's mind. {@code ownChance}: the context's chance is the creature's own. */
+    public BehaviorController(Mind mind, List<Behavior> behaviors, AiContext context, boolean ownChance) {
         this.behaviors = List.copyOf(behaviors);
-        List<Behavior> sorted = new ArrayList<>(behaviors);
-        sorted.sort(Comparator.comparingInt(Behavior::priority));
-        this.byPriority = List.copyOf(sorted);
-        List<BehaviorScheduler.Desc> descs = new ArrayList<>(behaviors.size());
-        for (Behavior behavior : behaviors) {
-            descs.add(new BehaviorScheduler.Desc(behavior.priority(), behavior.weight(), bits(behavior.flags())));
+        this.mind = mind;
+        this.context = context;
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment all = arena.allocate(sbg_behaviour.BYTES * Math.max(1, behaviors.size()), sbg_behaviour.ALIGN);
+            for (int i = 0; i < behaviors.size(); i++) {
+                Behavior behavior = behaviors.get(i);
+                long at = i * sbg_behaviour.BYTES;
+                sbg_behaviour.set_urgency(all, at, behavior.priority());
+                sbg_behaviour.set_weight(all, at, behavior.weight());
+                sbg_behaviour.set_uses(all, at, bits(behavior.flags()));
+            }
+            mind.behave(this, all, behaviors.size(), ownChance);
         }
-        this.scheduler = BehaviorScheduler.create(descs);
     }
 
     private static int bits(EnumSet<Behavior.Flag> flags) {
         int bits = 0;
         for (Behavior.Flag flag : flags) {
-            bits |= 1 << flag.ordinal();
+            bits |= flag == Behavior.Flag.MOVE ? MindsAbi.SBG_USES_LEGS : MindsAbi.SBG_USES_EYES;
         }
         return bits;
     }
 
-    public void tick(AiContext context, float deltaTime) {
-        context.setDeltaTime(deltaTime);
+    private void with(AiContext context, Runnable call) {
         AiContext outer = this.context;
         this.context = context;
         try {
-            scheduler.tick(this, deltaTime);
+            call.run();
         } finally {
             this.context = outer;
         }
+    }
+
+    public void tick(AiContext context, float deltaTime) {
+        context.setDeltaTime(deltaTime);
+        with(context, () -> EntityHost.check(MindsAbi.sbg_mind_choose(mind.handle(), deltaTime)));
     }
 
     /** Delivers a damage event to every behaviour, running or not, most urgent first. */
     public void onDamaged(AiContext context, float damage) {
-        for (Behavior behavior : byPriority) {
-            behavior.onDamaged(context, damage);
-        }
+        with(context, () -> EntityHost.check(MindsAbi.sbg_mind_hurt(mind.handle(), damage)));
     }
 
     /** Stops everything, e.g. when the mob dies or is removed. */
     public void stopAll(AiContext context) {
-        AiContext outer = this.context;
-        this.context = context;
-        try {
-            scheduler.stopAll(this);
-        } finally {
-            this.context = outer;
-        }
+        with(context, () -> EntityHost.check(MindsAbi.sbg_mind_stop(mind.handle())));
     }
 
     /**
@@ -107,63 +111,44 @@ public final class BehaviorController implements BehaviorHost {
 
     /** Whether {@code behavior} is currently running. Test seam and debug aid. */
     public boolean isRunning(Behavior behavior) {
-        int index = indexOf(behavior);
-        return index >= 0 && scheduler.isRunning(index);
+        for (int i = 0; i < behaviors.size(); i++) {
+            if (behaviors.get(i) == behavior) return MindsAbi.sbg_mind_does(mind.handle(), i) != 0;
+        }
+        return false;
     }
 
     /** The running behaviours, in the order they started. */
     public List<Behavior> runningBehaviors() {
-        int[] running = scheduler.running();
-        List<Behavior> out = new ArrayList<>(running.length);
-        for (int index : running) {
-            out.add(behaviors.get(index));
+        try (Scratch s = Scratch.open()) {
+            MemorySegment running = s.bytes(4L * Math.max(1, behaviors.size()));
+            int n = MindsAbi.sbg_mind_doing(mind.handle(), running, behaviors.size());
+            List<Behavior> out = new ArrayList<>(n);
+            for (int i = 0; i < n; i++) out.add(behaviors.get(running.getAtIndex(ValueLayout.JAVA_INT, i)));
+            return List.copyOf(out);
         }
-        return List.copyOf(out);
     }
 
     private Behavior leader() {
-        int index = scheduler.leader();
-        return index < 0 ? null : behaviors.get(index);
+        int index = MindsAbi.sbg_mind_leader(mind.handle());
+        return index == GameAbi.SBG_NONE ? null : behaviors.get(index);
     }
 
-    private int indexOf(Behavior behavior) {
-        for (int i = 0; i < behaviors.size(); i++) {
-            if (behaviors.get(i) == behavior) {
-                return i;
-            }
-        }
-        return -1;
-    }
-
-    // ---- the scheduler's questions (BehaviorHost) --------------------------------------------------
+    // ---- What the mind asks ------------------------------------------------------------------------
 
     @Override
-    public boolean shouldContinue(int index) {
-        return behaviors.get(index).shouldContinue(context);
-    }
-
+    public boolean canBegin(int which) { return behaviors.get(which).canStart(context); }
     @Override
-    public boolean canStart(int index) {
-        return behaviors.get(index).canStart(context);
-    }
-
+    public boolean goesOn(int which) { return behaviors.get(which).shouldContinue(context); }
     @Override
-    public void start(int index) {
-        behaviors.get(index).start(context);
-    }
-
+    public void begin(int which) { behaviors.get(which).start(context); }
     @Override
-    public void stop(int index) {
-        behaviors.get(index).stop(context);
-    }
-
+    public void tick(int which, float seconds) { behaviors.get(which).tick(context, seconds); }
     @Override
-    public void tick(int index, float deltaTime) {
-        behaviors.get(index).tick(context, deltaTime);
-    }
-
+    public void end(int which) { behaviors.get(which).stop(context); }
     @Override
-    public float random() {
-        return context.random().nextFloat();
-    }
+    public int shows(int which) { return behaviors.get(which).animationState().ordinal(); }
+    @Override
+    public void hurt(int which, float damage) { behaviors.get(which).onDamaged(context, damage); }
+    @Override
+    public float chance() { return context.random().nextFloat(); }
 }

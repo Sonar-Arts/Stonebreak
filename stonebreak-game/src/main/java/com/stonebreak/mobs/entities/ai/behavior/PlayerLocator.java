@@ -93,7 +93,7 @@ public interface PlayerLocator {
     record SensedPlayer(int id, Vector3d position, float loudness, boolean stealthed, float stealthSkill) {}
 
     /** The id a locator that cannot tell players apart gives its one player: "whoever is nearest". */
-    int NEAREST = -1;
+    int NEAREST = com.stonebreak.abi.MindsAbi.SBG_NOBODY;
 
     /**
      * Hands every player within {@code radius} of {@code from} to {@code sink}, so a mob perceives
@@ -196,8 +196,13 @@ public interface PlayerLocator {
     default void releasePlayer(int id, com.stonebreak.vehicles.Rideable captor) {
     }
 
+    /** These players as libstonebreak has them; null for one that it has to ask each time, as a stub is. */
+    default PlayerRoster roster() {
+        return null;
+    }
+
     /** Height above a player's feet that ranged attackers aim at and sight on. */
-    float CHEST_HEIGHT = 1.1f;
+    float CHEST_HEIGHT = com.stonebreak.abi.MindsAbi.SBG_SEEN_CHEST;
 
     /** Height above a player's feet that they see from: the player character's eye height (#456). */
     static float eyeHeight() {
@@ -214,112 +219,6 @@ public interface PlayerLocator {
      * knows which players share it.
      */
     static PlayerLocator ofWorld(Entity entity) {
-        return new PlayerLocator() {
-            @Override
-            public Vector3d nearestPlayer(Vector3dc from, Vector3d out) {
-                return players().nearestPlayer(from, out);
-            }
-
-            @Override
-            public boolean nearestPlayerSprinting(Vector3dc from) {
-                return players().nearestPlayerSprinting(from);
-            }
-
-            @Override
-            public float nearestPlayerLoudness(Vector3dc from) {
-                return players().nearestPlayerLoudness(from);
-            }
-
-            @Override
-            public boolean nearestPlayerStealthed(Vector3dc from) {
-                return players().nearestPlayerStealthed(from);
-            }
-
-            @Override
-            public boolean canSeeNearestPlayer(Vector3dc from, Vector3dc eye) {
-                return players().canSeeNearestPlayer(from, eye);
-            }
-
-            @Override
-            public boolean hurtNearestPlayer(Vector3dc from, float amount, float knockback) {
-                return players().hurtNearestPlayer(from, amount, knockback);
-            }
-
-            @Override
-            public void forEachPlayer(Vector3dc from, float radius, Consumer<SensedPlayer> sink) {
-                players().forEachPlayer(from, radius, sink);
-            }
-
-            @Override
-            public Vector3d playerPosition(int id, Vector3dc from, Vector3d out) {
-                return players().playerPosition(id, from, out);
-            }
-
-            @Override
-            public boolean canSeePlayer(int id, Vector3dc from, Vector3dc eye) {
-                return players().canSeePlayer(id, from, eye);
-            }
-
-            @Override
-            public boolean canSeePlayerThroughLeaves(int id, Vector3dc from, Vector3dc eye) {
-                return players().canSeePlayerThroughLeaves(id, from, eye);
-            }
-
-            @Override
-            public boolean hurtPlayer(int id, Vector3dc from, float amount, float knockback) {
-                return players().hurtPlayer(id, from, amount, knockback);
-            }
-
-            @Override
-            public boolean hitPlayerAt(Vector3dc point, float margin, DamageRoll roll, int ownerPlayerId) {
-                return players().hitPlayerAt(point, margin, roll, ownerPlayerId);
-            }
-
-            @Override
-            public Vector3f playerLook(int id, Vector3dc from, Vector3f out) {
-                return players().playerLook(id, from, out);
-            }
-
-            @Override
-            public boolean ignitePlayerAt(Vector3dc point, float margin, float seconds, float damagePerSecond) {
-                return players().ignitePlayerAt(point, margin, seconds, damagePerSecond);
-            }
-
-            @Override
-            public boolean isInWater(int id) {
-                return players().isInWater(id);
-            }
-
-            @Override
-            public boolean canSeizePlayer(int id) {
-                return players().canSeizePlayer(id);
-            }
-
-            @Override
-            public boolean playerSaves(int id, int dc) {
-                return players().playerSaves(id, dc);
-            }
-
-            @Override
-            public boolean seizePlayer(int id, com.stonebreak.vehicles.Rideable captor) {
-                return players().seizePlayer(id, captor);
-            }
-
-            @Override
-            public boolean holdsPlayer(int id, com.stonebreak.vehicles.Rideable captor) {
-                return players().holdsPlayer(id, captor);
-            }
-
-            @Override
-            public void releasePlayer(int id, com.stonebreak.vehicles.Rideable captor) {
-                players().releasePlayer(id, captor);
-            }
-
-            private PlayerLocator players() {
-                World world = entity.getWorld();
-                PlayerLocator players = world != null ? world.getPlayerLocator() : null;
-                return players != null ? players : NONE;
-            }
-        };
+        return new WorldPlayers(entity);
     }
 }

@@ -427,7 +427,7 @@ class FirstPersonViewTest {
             Matrix4f worldProjection = new Matrix4f().perspective((float) Math.toRadians(70), 16f / 9f, 0.1f, 1000f);
             view.compose(body, base, viewMatrix, worldProjection);
 
-            float[] shown = view.firstPersonMask().weights();
+            float[] shown = view.shown();
             JointPalette fp = view.palette();
             Matrix4f m = new Matrix4f();
             int visible = 0, hidden = 0;
@@ -443,7 +443,7 @@ class FirstPersonViewTest {
             }
             assertTrue(visible >= 6, "both arms (upper, lower, hand + fingers): " + visible);
             assertTrue(hidden > visible, "the rest of the body is hidden: " + hidden);
-            assertTrue(shown[set.headJoint] < 0.001f, "the head never draws in first person");
+            assertTrue(shown[set.rig().headJoint()] < 0.001f, "the head never draws in first person");
         }
     }
 

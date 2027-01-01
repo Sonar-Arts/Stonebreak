@@ -1,26 +1,31 @@
 package com.stonebreak.mobs.entities.ai.behavior;
 
+import com.stonebreak.abi.MindsAbi;
+import com.stonebreak.abi.MindsAbi.sbg_mind_state;
+import com.stonebreak.abi.MindsAbi.sbg_seen;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.mobs.entities.EntityHost;
 import com.stonebreak.mobs.entities.LivingEntity;
-import com.stonebreak.mobs.entities.ai.AwarenessController;
+import com.stonebreak.mobs.entities.ai.Mind;
 import com.stonebreak.mobs.entities.ai.nav.PathAgent;
 import com.stonebreak.mobs.entities.ai.nav.Steering;
 import com.stonebreak.world.World;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
-import org.joml.Vector3f;
 
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 import java.util.Random;
 
 /**
- * Everything a behaviour is allowed to reach: its mob, its navigation, a source of randomness, and
- * where the players are.
+ * Everything a behaviour is allowed to reach: its mob, its navigation, a source of randomness, and where the players are. What of it is a rule is
+ * libstonebreak's ({@code stonebreak/minds.h}, "what a behaviour can do"); this is the door to it.
  *
- * <p>Passing this rather than letting behaviours reach for {@code Game} statics is what makes them
- * testable — a test builds a context over a stub mob with a seeded {@link Random} and
- * {@link PlayerLocator#NONE}, and the behaviour cannot tell the difference.
+ * <p>Passing this rather than letting behaviours reach for {@code Game} statics is what makes them testable: a test builds a context over a stub mob
+ * with a seeded {@link Random} and {@link PlayerLocator#NONE}.
  *
- * <p>The context is per-mob and lives as long as the mob does; {@link #deltaTime()} is refreshed
- * each tick so a behaviour's {@code canStart} can express a per-second probability.
+ * <p>The context is per-mob and lives as long as the mob does; {@link #deltaTime()} is refreshed each tick so a behaviour's {@code canStart} can
+ * express a per-second probability.
  */
 public final class AiContext {
 
@@ -28,19 +33,20 @@ public final class AiContext {
     private final PathAgent nav;
     private final Random random;
     private final PlayerLocator players;
+    /** That of {@link #nav}, or one of its own; null without a mob. */
+    private final Mind mind;
 
     private final Vector3d playerScratch = new Vector3d();
     private final Vector3d selfScratch = new Vector3d();
-    private final Vector3f faceScratch = new Vector3f();
     private final Vector3d attacker = new Vector3d();
-    private boolean attackerKnown;
-    private float deltaTime;
 
     public AiContext(LivingEntity entity, PathAgent nav, Random random, PlayerLocator players) {
         this.entity = entity;
         this.nav = nav;
         this.random = random;
         this.players = players;
+        mind = nav != null ? nav.mind() : entity != null ? new Mind(entity) : null;
+        if (mind != null) mind.watch(players);
     }
 
     public LivingEntity entity() {
@@ -65,11 +71,11 @@ public final class AiContext {
 
     /** Seconds elapsed in the tick currently being processed. */
     public float deltaTime() {
-        return deltaTime;
+        return mind == null ? 0f : sbg_mind_state.get_seconds(mind.state());
     }
 
     void setDeltaTime(float deltaTime) {
-        this.deltaTime = deltaTime;
+        if (mind != null) sbg_mind_state.set_seconds(mind.state(), deltaTime);
     }
 
     /** A uniform float in {@code [min, max)}. */
@@ -82,18 +88,15 @@ public final class AiContext {
      * context — read it, do not retain it.
      */
     public Vector3d nearestPlayer() {
-        return players.nearestPlayer(self(), playerScratch);
-    }
-
-    /** The mob's position, in scratch owned by this context (read it, do not retain it). */
-    private Vector3d self() {
-        return selfScratch.set(entity.getX(), entity.getY(), entity.getZ());
+        try (Scratch s = Scratch.open()) {
+            MemorySegment row = s.bytes(sbg_seen.BYTES);
+            return EntityHost.check(MindsAbi.sbg_mind_nearest(mind.handle(), row)) == 0 ? null : PlayerRoster.position(row, playerScratch);
+        }
     }
 
     /** Distance to the nearest player, or {@link Float#MAX_VALUE} when there is none. */
     public float distanceToNearestPlayer() {
-        Vector3d player = nearestPlayer();
-        return player == null ? Float.MAX_VALUE : (float) self().distance(player);
+        return distanceTo(nearestPlayer());
     }
 
     /**
@@ -102,7 +105,20 @@ public final class AiContext {
      * owned by this context: read it, do not retain it.
      */
     public Vector3d targetPlayer() {
-        return players.playerPosition(targetId(), self(), playerScratch);
+        try (Scratch s = Scratch.open()) {
+            MemorySegment at = s.bytes(24);
+            return EntityHost.check(MindsAbi.sbg_mind_target(set(), at)) == 0 ? null : point(at, playerScratch);
+        }
+    }
+
+    /** The mind, which knows by now whom its mob is set on. */
+    private MemorySegment set() {
+        sbg_mind_state.set_prefers(mind.state(), entity.lockedTargetPlayerId());
+        return mind.handle();
+    }
+
+    private static Vector3d point(MemorySegment from, Vector3d out) {
+        return out.set(from.getAtIndex(ValueLayout.JAVA_DOUBLE, 0), from.getAtIndex(ValueLayout.JAVA_DOUBLE, 1), from.getAtIndex(ValueLayout.JAVA_DOUBLE, 2));
     }
 
     /**
@@ -120,50 +136,40 @@ public final class AiContext {
      * @return degrees still left to turn, or {@link Float#MAX_VALUE} when {@code point} is null
      */
     public float facePoint(Vector3dc point, float turnSpeedDegPerSec) {
-        if (point == null) {
-            return Float.MAX_VALUE;
+        try (Scratch s = Scratch.open()) {
+            return (float) EntityHost.check((double) MindsAbi.sbg_mind_face(mind.handle(), point == null ? MemorySegment.NULL : s.point(point), turnSpeedDegPerSec));
         }
-        Vector3f toPoint = faceScratch.set((float) (point.x() - entity.getX()), 0.0f,
-                (float) (point.z() - entity.getZ()));
-        if (toPoint.lengthSquared() < 1.0e-6f) {
-            return 0.0f;
-        }
-        steering().faceDirection(toPoint, turnSpeedDegPerSec, deltaTime);
-        return steering().yawErrorTo(toPoint);
     }
 
     /** Distance from this mob to {@code point}, or {@link Float#MAX_VALUE} when it is null. */
     public float distanceTo(Vector3dc point) {
-        return point == null ? Float.MAX_VALUE : (float) self().distance(point);
+        return point == null ? Float.MAX_VALUE : (float) selfScratch.set(entity.getX(), entity.getY(), entity.getZ()).distance(point);
     }
 
     /** Whether {@link #targetPlayer()} is in clear sight from {@code eye}. */
     public boolean canSeeTarget(Vector3dc eye) {
-        return players.canSeePlayer(targetId(), self(), eye);
+        return sees(eye, false);
     }
 
     /** {@link #canSeeTarget}, with leaves no bar to the view. */
     public boolean canSeeTargetThroughLeaves(Vector3dc eye) {
-        return players.canSeePlayerThroughLeaves(targetId(), self(), eye);
+        return sees(eye, true);
+    }
+
+    private boolean sees(Vector3dc eye, boolean throughLeaves) {
+        try (Scratch s = Scratch.open()) {
+            return EntityHost.check(MindsAbi.sbg_mind_sees_target(set(), s.point(eye), throughLeaves ? 1 : 0)) != 0;
+        }
     }
 
     /** Lands a blow from this mob on {@link #targetPlayer()}; see {@link PlayerLocator#hurtPlayer}. */
     public boolean hurtTarget(float amount, float knockback) {
-        return players.hurtPlayer(targetId(), self(), amount, knockback);
+        return EntityHost.check(MindsAbi.sbg_mind_hurt_target(set(), amount, knockback)) != 0;
     }
 
     /** The players this mob can perceive. */
     public PlayerLocator players() {
         return players;
-    }
-
-    private int targetId() {
-        int locked = entity.lockedTargetPlayerId();
-        if (locked != PlayerLocator.NEAREST) {
-            return locked;
-        }
-        AwarenessController awareness = entity.getAwareness();
-        return awareness != null ? awareness.targetPlayerId() : PlayerLocator.NEAREST;
     }
 
     /**
@@ -172,13 +178,15 @@ public final class AiContext {
      * stealthed player who wanders into reach (#321).
      */
     public boolean alertedToPlayer() {
-        AwarenessController awareness = entity.getAwareness();
-        return awareness == null || awareness.getState() == AwarenessController.AwarenessState.ALERTED;
+        return EntityHost.check(MindsAbi.sbg_mind_alerted(mind.handle())) != 0;
     }
 
     /** Whether the nearest player is sprinting — skittish mobs notice that from further off. */
     public boolean nearestPlayerSprinting() {
-        return players.nearestPlayerSprinting(self());
+        try (Scratch s = Scratch.open()) {
+            MemorySegment row = s.bytes(sbg_seen.BYTES);
+            return EntityHost.check(MindsAbi.sbg_mind_nearest(mind.handle(), row)) != 0 && (sbg_seen.get_flags(row) & MindsAbi.SBG_SEEN_SPRINTING) != 0;
+        }
     }
 
     /**
@@ -187,17 +195,31 @@ public final class AiContext {
      * {@link Behavior#onDamaged}; the returned vector is owned by this context.
      */
     public Vector3d attacker() {
-        return attackerKnown ? attacker : null;
+        MemorySegment state = mind.state();
+        return sbg_mind_state.get_attacker_known(state) == 0 ? null : attacker.set(sbg_mind_state.get_attacker(state, 0),
+            sbg_mind_state.get_attacker(state, 1), sbg_mind_state.get_attacker(state, 2));
     }
 
-    /**
-     * Records the attacker of the hit about to be reported to the behaviours. Copied, never
-     * retained: a damage source may pass a live position (cactus contact passes the mob's own).
-     */
+    /** Who did the harm that the behaviours hear of next; null: nobody knows. */
     public void setAttacker(Vector3dc attackerPosition) {
-        attackerKnown = attackerPosition != null;
-        if (attackerKnown) {
-            attacker.set(attackerPosition);
+        try (Scratch s = Scratch.open()) {
+            EntityHost.check(MindsAbi.sbg_mind_blame(mind.handle(), attackerPosition == null ? MemorySegment.NULL : s.point(attackerPosition)));
+        }
+    }
+
+    /** See {@link CloseIn}. */
+    boolean closeIn(Vector3dc point, float distance, float speed, boolean holding) {
+        try (Scratch s = Scratch.open()) {
+            return EntityHost.check(MindsAbi.sbg_mind_close_in(mind.handle(), point == null ? MemorySegment.NULL : s.point(point), distance, speed,
+                holding ? 1 : 0)) != 0;
+        }
+    }
+
+    /** See {@link ThreatSense.ByType}. */
+    Vector3d threat(int types, float scanRadius, float range, Vector3d out) {
+        try (Scratch s = Scratch.open()) {
+            MemorySegment at = s.bytes(24);
+            return EntityHost.check(MindsAbi.sbg_mind_threat(mind.handle(), types, scanRadius, range, at)) == 0 ? null : point(at, out);
         }
     }
 }

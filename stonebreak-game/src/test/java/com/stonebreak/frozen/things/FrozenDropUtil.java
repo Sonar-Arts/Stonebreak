@@ -1,0 +1,350 @@
+package com.stonebreak.frozen.things;
+
+import com.stonebreak.util.*;
+
+import java.util.Random;
+import com.stonebreak.world.WorldRandom;
+import com.stonebreak.blocks.BlockType;
+import com.stonebreak.blocks.drops.BlockDropTables;
+import com.stonebreak.core.Game;
+import com.stonebreak.items.ItemStack;
+import com.stonebreak.items.ItemType;
+import com.stonebreak.player.Player;
+import com.stonebreak.player.Camera;
+import com.stonebreak.world.World;
+import org.joml.Vector3d;
+import org.joml.Vector3dc;
+import org.joml.Vector3f;
+
+/**
+ * Utility class for creating and managing item and block drops in the world.
+ * Handles the creation of drop entities when blocks are broken or items are dropped.
+ */
+public class FrozenDropUtil {
+    /** The stream of {@link WorldRandom} that drops roll on. */
+    private static final String STREAM = "drops";
+    
+    // Constants for drop physics
+    private static final float DROP_SPREAD_RADIUS = 0.5f;
+    private static final float DROP_VELOCITY_MIN = 1.0f;
+    private static final float DROP_VELOCITY_MAX = 3.0f;
+    private static final float DROP_HEIGHT_OFFSET = 0.5f;
+    private static final float DROP_SPIT_SPEED_MIN = 0.5f;
+    private static final float DROP_SPIT_SPEED_MAX = 1.5f;
+    private static final float DROP_SPIT_UP_MIN = 0.25f;
+    private static final float DROP_SPIT_UP_MAX = 0.6f;
+
+    /**
+     * Creates a block drop at the specified position.
+     * Used when blocks are broken by mining.
+     */
+    public static void createBlockDrop(World world, Vector3dc position, BlockType blockType) {
+        createBlockDrop(world, position, blockType, null);
+    }
+
+    /**
+     * Full overload: with {@code preferencePoint} (usually the breaker's position, issue
+     * #225) the drop spawns into the adjacent passable cell nearest the breaker and spits
+     * out toward it. Without one (mob deaths, inventory spills, furnace contents) the
+     * legacy scatter + random pop is kept — the resolved path is a break-drop rule.
+     */
+    public static void createBlockDrop(World world, Vector3dc position, BlockType blockType, Vector3dc preferencePoint) {
+        if (blockType == null || blockType == BlockType.AIR || world == null) {
+            return;
+        }
+
+        SpawnAndVelocity spawn = chooseSpawn(world, position, preferencePoint);
+        FrozenBlockDrop drop = FrozenBlockDrop.createDropWithVelocity(world, spawn.position(), blockType, spawn.velocity());
+
+        // Route through the passed world's FrozenEntityManager (NOT Game.getEntityManager(), which
+        // always resolves to the client render world in the two-world model). On a server-thread
+        // break this puts the drop into the authoritative FrozenEntityManager whose spawn listener
+        // replicates the spawn to every interested client.
+        FrozenEntityManager entityManager = FrozenEntityManager.of(world);
+        if (entityManager != null) {
+            entityManager.addEntity(drop);
+        }
+    }
+
+    /**
+     * Full overload: {@code preferencePoint} biases the spawn cell (see
+     * {@link #createBlockDrop(World, Vector3dc, BlockType, Vector3dc)}).
+     */
+    public static void createBlockDrops(World world, Vector3dc position, BlockType blockType, int count,
+                                        Vector3dc preferencePoint) {
+        for (int i = 0; i < count; i++) {
+            createBlockDrop(world, position, blockType, preferencePoint);
+        }
+    }
+
+    /** Spawn resting position + initial velocity chosen for one drop creation. */
+    private record SpawnAndVelocity(Vector3d position, Vector3f velocity) {
+    }
+
+    /**
+     * Issue #225 spawn rule for break drops with a known breaker: the adjacent passable
+     * cell nearest the breaker, spitting out toward it. Without a breaker (non-break
+     * callers: mob deaths, inventory spills, furnace contents) — and for a fully-enclosed
+     * break cell — the legacy scatter + random pop is kept, which goes through the drops'
+     * existing ground check for landing.
+     */
+    private static SpawnAndVelocity chooseSpawn(World world, Vector3dc position, Vector3dc preferencePoint) {
+        Random random = WorldRandom.of(world).stream(STREAM);
+        if (preferencePoint != null) {
+            long cellX = (long) Math.floor(position.x());
+            long cellY = (long) Math.floor(position.y());
+            long cellZ = (long) Math.floor(position.z());
+
+            // Issue #225: spawn into the nearest adjacent passable cell (air or non-collidable,
+            // preferably the one nearest the breaker) instead of blindly offsetting upward — the
+            // legacy offset landed drops inside the block above a broken log, and the collision
+            // pass then surfaced them trunk-by-trunk.
+            Vector3d resolved = FrozenDropSpawnResolver.resolveSpawn(world, cellX, cellY, cellZ, preferencePoint);
+            if (resolved != null) {
+                return new SpawnAndVelocity(resolved, spitOutVelocity(random, resolved, preferencePoint));
+            }
+        }
+        return new SpawnAndVelocity(scatterPosition(random, position), randomVelocity(random));
+    }
+
+    private static Vector3d scatterPosition(Random random, Vector3dc position) {
+        return new Vector3d(
+            position.x() + (random.nextDouble() - 0.5) * DROP_SPREAD_RADIUS,
+            position.y() + DROP_HEIGHT_OFFSET,
+            position.z() + (random.nextDouble() - 0.5) * DROP_SPREAD_RADIUS
+        );
+    }
+
+    private static Vector3f randomVelocity(Random random) {
+        return new Vector3f(
+            (float)(random.nextDouble() - 0.5) * DROP_VELOCITY_MAX,
+            DROP_VELOCITY_MIN + (float)random.nextDouble() * (DROP_VELOCITY_MAX - DROP_VELOCITY_MIN),
+            (float)(random.nextDouble() - 0.5) * DROP_VELOCITY_MAX
+        );
+    }
+
+    /**
+     * Sideways spit toward the preference point with a low upward pop. The spawn resolver
+     * already guarantees a passable resting cell, so no big launch is needed — a large
+     * upward pop is what used to carry drops into the trunk above a broken log.
+     */
+    private static Vector3f spitOutVelocity(Random random, Vector3dc dropPosition, Vector3dc preferencePoint) {
+        Vector3f horizontal;
+        if (preferencePoint != null) {
+            horizontal = new Vector3f(
+                (float) (preferencePoint.x() - dropPosition.x()), 0f, (float) (preferencePoint.z() - dropPosition.z()));
+        } else {
+            horizontal = new Vector3f((float)(random.nextDouble() - 0.5), 0f, (float)(random.nextDouble() - 0.5));
+        }
+        if (horizontal.lengthSquared() < 1e-6f) {
+            horizontal.set((float)(random.nextDouble() - 0.5), 0f, (float)(random.nextDouble() - 0.5));
+        }
+        float speed = DROP_SPIT_SPEED_MIN + (float) random.nextDouble() * (DROP_SPIT_SPEED_MAX - DROP_SPIT_SPEED_MIN);
+        horizontal.normalize().mul(speed);
+        float upwardPop = DROP_SPIT_UP_MIN + (float) random.nextDouble() * (DROP_SPIT_UP_MAX - DROP_SPIT_UP_MIN);
+        return horizontal.add(0f, upwardPop, 0f);
+    }
+
+    /**
+     * Creates an item drop at the specified position.
+     * Used when items are dropped from inventory or other sources.
+     */
+    public static void createItemDrop(World world, Vector3dc position, ItemStack itemStack) {
+        createItemDrop(world, position, itemStack, null);
+    }
+
+    /**
+     * Full overload: same rule as block drops — with {@code preferencePoint} (issue #225)
+     * the drop spawns into the adjacent passable cell nearest the breaker; without one the
+     * legacy scatter + random pop is kept (see {@link #chooseSpawn}).
+     */
+    public static void createItemDrop(World world, Vector3dc position, ItemStack itemStack, Vector3dc preferencePoint) {
+        if (itemStack == null || itemStack.isEmpty() || world == null) {
+            return;
+        }
+
+        SpawnAndVelocity spawn = chooseSpawn(world, position, preferencePoint);
+        FrozenItemDrop drop = FrozenItemDrop.createDropWithVelocity(world, spawn.position(), itemStack, spawn.velocity());
+
+        FrozenEntityManager entityManager = FrozenEntityManager.of(world);
+        if (entityManager != null) {
+            entityManager.addEntity(drop);
+        }
+    }
+
+    /**
+     * Full overload: {@code preferencePoint} biases the spawn cell (see
+     * {@link #createBlockDrop(World, Vector3dc, BlockType, Vector3dc)}).
+     */
+    public static void createItemDrop(World world, Vector3dc position, ItemType itemType, int count,
+                                      Vector3dc preferencePoint) {
+        if (itemType == null || count <= 0) {
+            return;
+        }
+
+        ItemStack itemStack = new ItemStack(itemType, count);
+        createItemDrop(world, position, itemStack, preferencePoint);
+    }
+    
+    /**
+     * Drops an item from the player's current position.
+     * Used when player presses Q to drop selected item.
+     */
+    public static void dropItemFromPlayer(Player player, ItemStack itemStack) {
+        if (player == null || itemStack == null || itemStack.isEmpty()) {
+            return;
+        }
+
+        // Drops are server-authoritative: send the toss intent so the SERVER spawns the drop
+        // and replicates it to every client (including us, as a normal shadow). Spawning
+        // locally here would create a client-only drop no other player can see —
+        // Game.getEntityManager() is the render world's manager in the two-world model.
+        if (com.stonebreak.network.MultiplayerSession.sendDropItem(itemStack)) {
+            return;
+        }
+
+        // Fallback (no live session — shouldn't happen in-world): legacy local spawn.
+        // Access world through Game since Player doesn't have getWorld method
+        World world = Game.getWorld();
+        if (world == null) {
+            return;
+        }
+
+        // Calculate drop position safely in front of player
+        Vector3d playerPosition = player.getPosition();
+        // Get player's forward direction from camera
+        Vector3f playerForward = player.getCamera().getFront();
+        
+        Vector3d dropPosition = new Vector3d(playerPosition)
+            .add(new Vector3f(playerForward).mul(2.0f)) // Drop 2 blocks in front to avoid player collision
+            .add(0, 1.0f, 0); // 1 block above ground for better visibility
+        
+        // Give the drop some forward velocity
+        Vector3f dropVelocity = new Vector3f(playerForward)
+            .mul(2.0f) // Reduced forward speed since drop starts further away
+            .add(0, 1.0f, 0); // Upward component
+        
+        // Create appropriate drop type based on item stack content
+        if (itemStack.isPlaceable()) {
+            BlockType blockType = itemStack.asBlockType();
+            if (blockType != null) {
+                FrozenBlockDrop drop = FrozenBlockDrop.createDropWithVelocity(world, dropPosition, blockType, dropVelocity);
+                drop.setStackCount(itemStack.getCount()); // Set the actual stack count from the ItemStack
+                FrozenEntityManager entityManager = FrozenEntityManager.of(Game.getWorld());
+                if (entityManager != null) {
+                    entityManager.addEntity(drop);
+                }
+            }
+        } else {
+            FrozenItemDrop drop = FrozenItemDrop.createDropWithVelocity(world, dropPosition, itemStack.copy(), dropVelocity);
+            FrozenEntityManager entityManager = FrozenEntityManager.of(Game.getWorld());
+            if (entityManager != null) {
+                entityManager.addEntity(drop);
+            }
+        }
+    }
+    
+    /**
+     * Drops a single item from the player's selected hotbar slot.
+     * Decrements the stack by 1 and drops it.
+     */
+    public static void dropSingleItemFromPlayer(Player player) {
+        if (player == null) {
+            return;
+        }
+        
+        com.stonebreak.items.Inventory inventory = player.getInventory();
+        if (inventory == null) {
+            return;
+        }
+        
+        ItemStack selectedSlot = inventory.getSelectedHotbarSlot();
+        if (selectedSlot == null || selectedSlot.isEmpty()) {
+            return;
+        }
+        
+        // Create a copy with count 1 for dropping (preserve SBO state, e.g. filled bucket)
+        ItemStack dropStack = selectedSlot.copy();
+        dropStack.setCount(1);
+        if (!selectedSlot.isPlaceable() && selectedSlot.asItemType() == null) {
+            return; // Can't drop unknown item type
+        }
+        
+        // Drop the item
+        dropItemFromPlayer(player, dropStack);
+        
+        // Decrement the inventory slot
+        selectedSlot.decrementCount(1);
+        
+        // Clear slot if empty
+        if (selectedSlot.getCount() <= 0) {
+            selectedSlot.clear();
+        }
+    }
+    
+    /** Spawns each rolled line: blocks as block drops, everything else as item stacks. */
+    private static void spawnRolledDrops(World world, Vector3dc position,
+                                         java.util.List<BlockDropTables.RolledDrop> rolled,
+                                         Vector3dc preferencePoint) {
+        for (BlockDropTables.RolledDrop r : rolled) {
+            if (r.item() instanceof BlockType bt) {
+                createBlockDrops(world, position, bt, r.count(), preferencePoint);
+            } else {
+                createItemDrop(world, position, new ItemStack(r.item(), r.count()), preferencePoint);
+            }
+        }
+    }
+
+    /**
+     * Handles block breaking and creates appropriate drops.
+     */
+    public static void handleBlockBroken(World world, Vector3dc position, BlockType brokenBlock) {
+        handleBlockBroken(world, position, brokenBlock, null, 0);
+    }
+
+    /**
+     * Handles block breaking and creates appropriate drops.
+     * @param toolItem the item type used to break the block (may be null)
+     * @param snowLayers the number of snow layers when breaking snow (0 when not snow or unknown)
+     */
+    public static void handleBlockBroken(World world, Vector3dc position, BlockType brokenBlock, ItemType toolItem, int snowLayers) {
+        handleBlockBroken(world, position, brokenBlock, toolItem, snowLayers, null);
+    }
+
+    /**
+     * Full overload: {@code preferencePoint} (usually the breaker's position) biases which
+     * adjacent passable cell the drops spawn into (issue #225).
+     * @param toolItem the item type used to break the block (may be null)
+     * @param snowLayers the number of snow layers when breaking snow (0 when not snow or unknown)
+     * @param preferencePoint the position drops should spawn nearest to (may be null)
+     */
+    public static void handleBlockBroken(World world, Vector3dc position, BlockType brokenBlock, ItemType toolItem,
+                                         int snowLayers, Vector3dc preferencePoint) {
+        handleBlockBroken(world, position, brokenBlock, null, toolItem, snowLayers, preferencePoint);
+    }
+
+    /**
+     * State-aware overload: {@code brokenState} is the block's state string from just before
+     * the break ({@code null} when it had none). What drops is {@link BlockDropTables#broken}'s to say:
+     * a blueberry bush gives nothing before it is ripe, for one.
+     */
+    public static void handleBlockBroken(World world, Vector3dc position, BlockType brokenBlock, String brokenState,
+                                         ItemType toolItem, int snowLayers, Vector3dc preferencePoint) {
+        if (world == null || brokenBlock == null || brokenBlock == BlockType.AIR) {
+            return;
+        }
+        com.stonebreak.blocks.slabs.HalfCell halves = com.stonebreak.blocks.slabs.HalfCell.of(brokenBlock, brokenState);
+        if (halves != null && halves.isFull()) {
+            handleBlockBroken(world, position, halves.low(), null, toolItem, 0, preferencePoint);
+            handleBlockBroken(world, position, halves.high(), null, toolItem, 0, preferencePoint);
+            return;
+        }
+
+        if (brokenBlock == BlockType.SNOW && snowLayers <= 0) {
+            snowLayers = world.getSnowLayers(
+                    (long) Math.floor(position.x()), (long) Math.floor(position.y()), (long) Math.floor(position.z()));
+        }
+        spawnRolledDrops(world, position, BlockDropTables.broken(brokenBlock, brokenState, toolItem, snowLayers, WorldRandom.of(world).stream(STREAM)),
+                preferencePoint);
+    }
+}

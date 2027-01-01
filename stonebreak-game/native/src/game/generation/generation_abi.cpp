@@ -244,11 +244,12 @@ sbg_spawner* sbg_spawner_create(void) {
     return guard(nullptr, [] { return new sbg_spawner(); });
 }
 void sbg_spawner_destroy(sbg_spawner* spawner) { delete spawner; }
-int32_t sbg_spawner_tick(sbg_spawner* spawner, sbg_content* content, const sbg_land* land, const sbg_spawn_host* host, const sbg_random* random,
-                         float seconds) {
+int32_t sbg_spawner_tick(sbg_spawner* spawner, sbg_content* content, const sbg_land* land, sbg_entities* entities, const sbg_spawn_host* host,
+                         const sbg_random* random, float seconds) {
     return guard(SBG_ERROR, [&] {
         const Land l(land);
-        generation::Spawning s{.content = need(content, "content").content, .land = l, .host = need(host, "host"), .chance = generation::Chance(need(random, "dice"))};
+        generation::LivingCreatures there(need(entities, "entities"));
+        generation::Spawning s{.content = need(content, "content").content, .land = l, .there = there, .host = need(host, "host"), .chance = generation::Chance(need(random, "dice"))};
         need(spawner, "spawner").tick(s, seconds);
         return static_cast<int32_t>(SBG_OK);
     });
@@ -262,9 +263,11 @@ int32_t sbg_spawner_most(sbg_spawner* spawner, const sbg_land* land, const sbg_s
         return need(spawner, "spawner").most(Land(land), players);
     });
 }
-int32_t sbg_animals_begin(sbg_content* content, const sbg_land* land, const sbg_spawn_host* host, int64_t seed, int64_t cx, int64_t cz) {
+int32_t sbg_animals_begin(sbg_content* content, const sbg_land* land, sbg_entities* entities, const sbg_spawn_host* host, int64_t seed, int64_t cx, int64_t cz) {
     return guard(SBG_ERROR, [&] {
-        generation::animals_begin(need(content, "content").content, Land(land), need(host, "host"), seed, cx, cz);
+        std::optional<generation::LivingCreatures> there;
+        if (entities != nullptr) there.emplace(*entities);
+        generation::animals_begin(need(content, "content").content, Land(land), there ? &*there : nullptr, need(host, "host"), seed, cx, cz);
         return static_cast<int32_t>(SBG_OK);
     });
 }

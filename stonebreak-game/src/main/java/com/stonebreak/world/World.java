@@ -194,11 +194,8 @@ public class World {
     private final List<CubeEvents.ChangeListener> changeListeners = new CopyOnWriteArrayList<>();
     private final List<CubeEvents.ColumnReadinessListener> readinessListeners = new CopyOnWriteArrayList<>();
 
-    /**
-     * Mob path searching for this world. Created on first use and closed in {@link #cleanup()}.
-     */
+    /** Mob path searching, which is the native world's: this is its door, once there is one. */
     private volatile com.stonebreak.mobs.entities.ai.nav.PathfindingService pathfinding;
-    private final Object pathfindingLock = new Object();
     /** Set once {@link #cleanup()} has run, so a late caller cannot resurrect a torn-down world's service. */
     private volatile boolean cleanedUp;
 
@@ -209,6 +206,9 @@ public class World {
     private volatile com.stonebreak.mobs.entities.EntityManager entityManager;
     private volatile com.stonebreak.mobs.entities.ai.behavior.PlayerLocator playerLocator =
         com.stonebreak.mobs.entities.ai.behavior.PlayerLocator.NONE;
+    /** The same as libstonebreak asks it; it goes with this world. */
+    @SuppressWarnings({"unused", "FieldCanBeLocal"})
+    private com.stonebreak.mobs.entities.ai.behavior.PlayerRoster playerRoster;
 
     /** Authoritative simulation mutations reported for replication (headless server world only). */
     private final ServerMutationSinks serverSinks = new ServerMutationSinks();
@@ -1536,9 +1536,12 @@ public class World {
         return entityManager;
     }
 
+    /** Whom this world's creatures know of; null for nobody. */
     public void setPlayerLocator(com.stonebreak.mobs.entities.ai.behavior.PlayerLocator playerLocator) {
-        this.playerLocator = playerLocator != null
-            ? playerLocator : com.stonebreak.mobs.entities.ai.behavior.PlayerLocator.NONE;
+        boolean nobody = playerLocator == null || playerLocator == com.stonebreak.mobs.entities.ai.behavior.PlayerLocator.NONE;
+        this.playerLocator = nobody ? com.stonebreak.mobs.entities.ai.behavior.PlayerLocator.NONE : playerLocator;
+        playerRoster = nobody ? null : com.stonebreak.mobs.entities.ai.behavior.PlayerRoster.of(playerLocator);
+        com.stonebreak.mobs.entities.Place.of(this).watch(playerRoster);
     }
 
     public com.stonebreak.mobs.entities.ai.behavior.PlayerLocator getPlayerLocator() {
@@ -1658,7 +1661,7 @@ public class World {
     /** The recent one-off sounds this world's mobs can hear (#321); never null. */
     public com.stonebreak.mobs.entities.ai.perception.NoiseBus noiseBus() {
         if (noiseBus == null) {
-            noiseBus = new com.stonebreak.mobs.entities.ai.perception.NoiseBus();
+            noiseBus = com.stonebreak.mobs.entities.ai.perception.NoiseBus.of(this);
         }
         return noiseBus;
     }
@@ -1747,21 +1750,22 @@ public class World {
         return s == null ? 0 : (int) (s.cubesMeshing() + s.meshesPending());
     }
 
+    /** Who finds ways for this world's mobs, if anybody has asked for one yet; else null. Any thread. */
     public com.stonebreak.mobs.entities.ai.nav.PathfindingService pathfindingIfStarted() {
-        return pathfinding;
+        return pathfinding(false);
     }
 
+    /** The same, begun when it is not; null once the world is closed. On the thread that simulates it. */
     public com.stonebreak.mobs.entities.ai.nav.PathfindingService pathfinding() {
+        return pathfinding(true);
+    }
+
+    private com.stonebreak.mobs.entities.ai.nav.PathfindingService pathfinding(boolean start) {
         com.stonebreak.mobs.entities.ai.nav.PathfindingService service = pathfinding;
-        if (service != null) {
-            return service;
+        if (service == null && !cleanedUp) {
+            pathfinding = service = com.stonebreak.mobs.entities.ai.nav.PathfindingService.ofWorld(this, start);
         }
-        synchronized (pathfindingLock) {
-            if (pathfinding == null && !cleanedUp) {
-                pathfinding = com.stonebreak.mobs.entities.ai.nav.PathfindingService.forWorld(this);
-            }
-            return pathfinding;
-        }
+        return service;
     }
 
     // ===== lifecycle ============================================================================================
@@ -1795,12 +1799,8 @@ public class World {
 
     private void close() {
         cleanedUp = true;
-        synchronized (pathfindingLock) {
-            if (pathfinding != null) {
-                pathfinding.close();
-                pathfinding = null;
-            }
-        }
+        com.stonebreak.mobs.entities.ai.nav.PathfindingService.endIn(this);
+        pathfinding = null;
         synchronized (this) {
             WorldAbi.sbg_world_set_physics(world, MemorySegment.NULL);
             if (physics != null) {

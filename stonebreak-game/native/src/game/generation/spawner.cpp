@@ -20,10 +20,11 @@ constexpr int32_t NEAREST = 24;       // to a player that anything comes
 constexpr int32_t GROUP_SPREAD = 5;   // how far from the first the others stand, each way
 constexpr float FULL_FOG = 0.6f;      // properly night, not dusk
 
-constexpr NightRule GOBLINS{.kind = SBG_MOB_GOBLIN, .fewest = 2, .most = 4, .limit = 8, .away = 0.0f, .apart = 32.0f};
-constexpr NightRule VESTIGES{.kind = SBG_MOB_VESTIGE, .fewest = 1, .most = 2, .limit = 2, .away = 32.0f, .apart = 0.0f};
+constexpr NightRule GOBLINS{.type = SBG_GOBLIN, .fewest = 2, .most = 4, .limit = 8, .away = 0.0f, .apart = 32.0f};
+constexpr NightRule VESTIGES{.type = SBG_VESTIGE, .fewest = 1, .most = 2, .limit = 2, .away = 32.0f, .apart = 0.0f};
 
-bool is_animal(int32_t kind) { return kind == SBG_MOB_COW || kind == SBG_MOB_CHICKEN || kind == SBG_MOB_SHEEP || kind == SBG_MOB_GOOSE; }
+bool is_animal(int32_t type) { return type == SBG_COW || type == SBG_CHICKEN || type == SBG_SHEEP || type == SBG_GOOSE; }
+bool comes_by_itself(int32_t type) { return is_animal(type) || type == SBG_GOBLIN || type == SBG_VESTIGE || type == SBG_BASS; }
 
 // How often a group of animals that found a place stays there.
 float animals_like(const Land& land, const Spot& at) { return land.is_shade(at) ? SHADE_SHARE : 1.0f; }
@@ -81,17 +82,34 @@ std::vector<Player> Spawning::players() const {
     return all(std::pair([&](Player* out, int32_t cap) { return host.players(host.user, out, cap); }, static_cast<Player*>(nullptr)));
 }
 
-std::vector<Creature> Spawning::creatures() const {
-    return all(std::pair([&](Creature* out, int32_t cap) { return host.creatures(host.user, out, cap); }, static_cast<Creature*>(nullptr)));
+std::vector<Creature> LivingCreatures::all() const {
+    std::vector<Creature> out;
+    for (const living::Ref& e : entities_.all(true)) {
+        if (e->alive() && comes_by_itself(e->s.type)) out.push_back({e->who(), {e->s.x, e->s.y, e->s.z}, e->s.type, e->s.called != 0});
+    }
+    return out;
+}
+int32_t LivingCreatures::near(const Spot& at) const {
+    const Vec3d p{at[0], at[1], at[2]};
+    return static_cast<int32_t>(entities_.find(-1, false, &p, 5).size());
+}
+void LivingCreatures::remove(int64_t who) {
+    if (const living::Ref e = entities_.named(who)) entities_.remove(*e);
+}
+void LivingCreatures::turn(int64_t who, float yaw) {
+    if (const living::Ref e = entities_.named(who)) {
+        e->s.pitch = e->s.roll = 0;
+        e->s.yaw = yaw;
+    }
 }
 
-bool can_spawn(const Content& content, const Land& land, const sbg_spawn_host& host, int32_t kind, const Spot& at) {
+bool can_spawn(const Content& content, const Land& land, const Creatures& there, int32_t type, const Spot& at) {
     const int64_t x = java::floor_long(at[0]);
     const int64_t y = java::floor_long(at[1]);
     const int64_t z = java::floor_long(at[2]);
-    if (kind == SBG_MOB_BASS) return land.still_water(x, y, z) && is_fresh_water(land, x, z);
-    if (kind == SBG_MOB_OTHER) return false;
-    return can_stand(content, y, [&](int64_t h) { return land.block(x, h, z); }) && host.crowd(host.user, at[0], at[1], at[2]) < 3;
+    if (type == SBG_BASS) return land.still_water(x, y, z) && is_fresh_water(land, x, z);
+    if (!comes_by_itself(type)) return false;
+    return can_stand(content, y, [&](int64_t h) { return land.block(x, h, z); }) && there.near(at) < 3;
 }
 
 int32_t animal_limit(int32_t area) {
@@ -133,13 +151,13 @@ int32_t Spawner::most(const Land& land, const std::vector<Player>& players) {
 }
 
 void Spawner::animals_come(Spawning& s) {
-    constexpr int32_t KINDS[] = {SBG_MOB_COW, SBG_MOB_CHICKEN, SBG_MOB_SHEEP, SBG_MOB_GOOSE};
+    constexpr int32_t KINDS[] = {SBG_COW, SBG_CHICKEN, SBG_SHEEP, SBG_GOOSE};
     constexpr int32_t MOST_AT_ONCE = 16;
     const std::vector<Player> players = living(s.players());
     if (players.empty()) return;
     const int32_t limit = most(s.land, players);
     if (limit <= 0) return;
-    const auto there = std::ranges::count_if(s.creatures(), [&](const Creature& c) { return is_animal(c.kind) && in_view(place_of(c), players, 0); });
+    const auto there = std::ranges::count_if(s.creatures(), [&](const Creature& c) { return is_animal(c.type) && in_view(place_of(c), players, 0); });
     const int32_t wanted = std::min(limit - static_cast<int32_t>(there), MOST_AT_ONCE);
     int32_t came = 0;
     for (int32_t attempt = 0; attempt < wanted * 4 + 8 && came < wanted; attempt++) {
@@ -150,9 +168,9 @@ void Spawner::animals_come(Spawning& s) {
         const int32_t group = std::min(wanted - came, 2 + s.chance.number(3));
         for (int32_t i = 0; i < group; i++) {
             const auto at = i == 0 ? spot : place_beside(s, *spot);
-            if (!at || !can_spawn(s.content, s.land, s.host, kind, *at)) continue;
-            const int32_t look = kind == SBG_MOB_COW ? s.chance.number(SBG_COW_LOOKS) : 0;
-            if (s.place(kind, look, *at) >= 0) came++;
+            if (!at || !can_spawn(s.content, s.land, s.there, kind, *at)) continue;
+            const int32_t look = kind == SBG_COW ? s.chance.number(SBG_COW_LOOKS) : 0;
+            if (s.place(kind, look, *at)) came++;
         }
     }
 }
@@ -166,12 +184,12 @@ void Spawner::animals_go(const Spawning& s) {
     const std::vector<Creature> creatures = s.creatures();
     std::vector<std::pair<double, size_t>> stay;  // how far from the nearest player
     for (size_t i = 0; i < creatures.size(); i++) {
-        if (!is_animal(creatures[i].kind)) continue;
+        if (!is_animal(creatures[i].type)) continue;
         const Spot at = place_of(creatures[i]);
         if (in_view(at, players, PAST_VIEW)) {
             stay.emplace_back(to_nearest(at, players), i);
         } else {
-            s.remove(i);
+            s.remove(creatures[i]);
         }
     }
     int32_t surplus = static_cast<int32_t>(stay.size()) - most(s.land, players);
@@ -180,8 +198,8 @@ void Spawner::animals_go(const Spawning& s) {
     int32_t gone = 0;
     for (const auto& [far, i] : stay) {
         if (surplus <= 0 || gone >= MOST_AT_ONCE) break;
-        if (creatures[i].called != 0 || far <= NEVER_WITHIN) continue;
-        s.remove(i);
+        if (creatures[i].called || far <= NEVER_WITHIN) continue;
+        s.remove(creatures[i]);
         surplus--;
         gone++;
     }
@@ -229,8 +247,8 @@ void Spawner::night(Spawning& s, float seconds) {
         const std::vector<Creature> creatures = s.creatures();
         for (size_t i = 0; i < creatures.size(); i++) {
             const Creature& c = creatures[i];
-            if ((c.kind == SBG_MOB_GOBLIN || c.kind == SBG_MOB_VESTIGE) && c.called == 0 && c.stays == 0 && !within(place_of(c), players, GONE_BEYOND)) {
-                s.remove(i);
+            if ((c.type == SBG_GOBLIN || c.type == SBG_VESTIGE) && !c.called && !within(place_of(c), players, GONE_BEYOND) && s.host.stays(s.host.user, c.who) == 0) {
+                s.remove(creatures[i]);
             }
         }
     }
@@ -240,13 +258,13 @@ void Spawner::night_group(Spawning& s, const NightRule& rule, const Player& play
     constexpr int32_t ATTEMPTS = 4;
     constexpr int32_t FARTHEST = 48;
     std::vector<Creature> same = s.creatures();
-    std::erase_if(same, [&](const Creature& c) { return c.kind != rule.kind; });
+    std::erase_if(same, [&](const Creature& c) { return c.type != rule.type; });
     const int32_t room = rule.limit - static_cast<int32_t>(same.size());
     if (room < rule.fewest) return;
 
     const Spot somebody = place_of(player);
     const auto right = [&](const Spot& at) {
-        if (rule.kind == SBG_MOB_GOBLIN) return s.host.camp(s.host.user, at[0], at[1], at[2]) == 0;  // a camp's land is its own goblins'
+        if (rule.type == SBG_GOBLIN) return s.host.camp(s.host.user, at[0], at[1], at[2]) == 0;  // a camp's land is its own goblins'
         return s.land.is_shade(at) && s.land.is_shade(somebody);
     };
     const auto free = [&](const Spot& at) {
@@ -258,14 +276,14 @@ void Spawner::night_group(Spawning& s, const NightRule& rule, const Player& play
         if (spot && !(distance(*spot, somebody) >= rule.away && right(*spot) && free(*spot))) spot.reset();
     }
     if (!spot) return;
-    if (rule.kind == SBG_MOB_GOBLIN && s.land.is_shade(*spot) && s.chance.part() >= 0.02f) return;  // about one band a night there
+    if (rule.type == SBG_GOBLIN && s.land.is_shade(*spot) && s.chance.part() >= 0.02f) return;  // about one band a night there
 
     const int32_t size = std::min(room, rule.fewest + s.chance.number(rule.most - rule.fewest + 1));
-    std::vector<int32_t> group;
+    std::vector<int64_t> group;
     for (int32_t i = 0; i < size; i++) {
         const auto at = i == 0 ? spot : place_beside(s, *spot);
-        if (!at || !can_spawn(s.content, s.land, s.host, rule.kind, *at) || !right(*at)) continue;
-        if (const int32_t placed = s.place(rule.kind, 0, *at); placed >= 0) group.push_back(placed);
+        if (!at || !can_spawn(s.content, s.land, s.there, rule.type, *at) || !right(*at)) continue;
+        if (const auto placed = s.place(rule.type, 0, *at)) group.push_back(*placed);
     }
     if (!group.empty()) s.host.group(s.host.user, group.data(), static_cast<int32_t>(group.size()));
 }
@@ -282,7 +300,7 @@ void Spawner::fish(Spawning& s, float seconds) {
         if (players.empty()) return;
         const std::vector<Creature> creatures = s.creatures();
         for (size_t i = 0; i < creatures.size(); i++) {
-            if (creatures[i].kind == SBG_MOB_BASS && !within(place_of(creatures[i]), players, 80)) s.remove(i);
+            if (creatures[i].type == SBG_BASS && !within(place_of(creatures[i]), players, 80)) s.remove(creatures[i]);
         }
     }
 }
@@ -296,7 +314,7 @@ void Spawner::school(Spawning& s, const Player& player) {
     constexpr int32_t FEWEST = 2;
     constexpr int32_t MOST = 4;
     std::vector<Creature> others = s.creatures();
-    std::erase_if(others, [](const Creature& c) { return c.kind != SBG_MOB_BASS; });
+    std::erase_if(others, [](const Creature& c) { return c.type != SBG_BASS; });
     const Spot somebody = place_of(player);
     if (LIMIT - std::ranges::count_if(others, [&](const Creature& c) { return distance(place_of(c), somebody) <= 80; }) < MOST) return;
     for (int32_t i = 0; i < ATTEMPTS; i++) {
@@ -305,7 +323,7 @@ void Spawner::school(Spawning& s, const Player& player) {
         const auto spot = fresh_water_spot(s.land, java::floor_long(somebody[0] + java::cos(angle) * far), java::floor_long(somebody[2] + java::sin(angle) * far));
         if (!spot || std::ranges::any_of(others, [&](const Creature& c) { return distance(place_of(c), *spot) < APART; })) continue;
         const int32_t size = FEWEST + s.chance.number(MOST - FEWEST + 1);
-        std::vector<int32_t> group;
+        std::vector<int64_t> group;
         for (int32_t k = 0; k < size; k++) {
             Spot at = *spot;
             if (k > 0) {
@@ -313,10 +331,10 @@ void Spawner::school(Spawning& s, const Player& player) {
                 at[2] += s.chance.fine_part() * 2 - 1;
             }
             const bool wet = s.land.still_water(java::floor_long(at[0]), java::floor_long(at[1]), java::floor_long(at[2]));
-            const int32_t placed = s.place(SBG_MOB_BASS, 0, wet ? at : *spot);
-            if (placed < 0) continue;
-            s.host.turn(s.host.user, placed, s.chance.part() * 360.0f);
-            group.push_back(placed);
+            const auto placed = s.place(SBG_BASS, 0, wet ? at : *spot);
+            if (!placed) continue;
+            s.there.turn(*placed, s.chance.part() * 360.0f);
+            group.push_back(*placed);
         }
         if (!group.empty()) s.host.group(s.host.user, group.data(), static_cast<int32_t>(group.size()));
         return;
@@ -332,14 +350,14 @@ void Spawner::tick(Spawning& s, float seconds) {
 
 // ---- The first animals -----------------------------------------------------------------------------------------------------------------------------------------
 
-void animals_begin(const Content& content, const Land& land, const sbg_spawn_host& host, int64_t seed, int64_t cx, int64_t cz) {
+void animals_begin(const Content& content, const Land& land, const Creatures* there, const sbg_spawn_host& host, int64_t seed, int64_t cx, int64_t cz) {
     struct Herd {
         int32_t kind;
         double often;
         int32_t fewest;
         int32_t most;
     };
-    constexpr Herd HERDS[] = {{SBG_MOB_COW, 0.3, 1, 4}, {SBG_MOB_CHICKEN, 0.3, 1, 4}, {SBG_MOB_SHEEP, 0.3, 1, 4}, {SBG_MOB_GOOSE, 0.2, 3, 5}};
+    constexpr Herd HERDS[] = {{SBG_COW, 0.3, 1, 4}, {SBG_CHICKEN, 0.3, 1, 4}, {SBG_SHEEP, 0.3, 1, 4}, {SBG_GOOSE, 0.2, 3, 5}};
     constexpr int32_t ATTEMPTS = 20;
     const int64_t x0 = cx * EDGE;
     const int64_t z0 = cz * EDGE;
@@ -366,9 +384,10 @@ void animals_begin(const Content& content, const Land& land, const sbg_spawn_hos
                 continue;
             }
             const Spot at{static_cast<double>(x) + 0.5, static_cast<double>(y), static_cast<double>(z) + 0.5};
-            if (host.crowd != nullptr && !can_spawn(content, land, host, herd.kind, at)) continue;
-            const int32_t look = herd.kind == SBG_MOB_COW ? random.nextInt(SBG_COW_LOOKS) : 0;
-            host.place(host.user, herd.kind, look, at[0], at[1], at[2]);
+            if (there != nullptr && !can_spawn(content, land, *there, herd.kind, at)) continue;
+            const int32_t look = herd.kind == SBG_COW ? random.nextInt(SBG_COW_LOOKS) : 0;
+            int64_t who = 0;
+            host.place(host.user, herd.kind, look, at[0], at[1], at[2], &who);
             came++;
         }
     }

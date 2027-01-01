@@ -50,16 +50,39 @@ class SpawningParityTest {
     /** Hills of grass with trees, flowers, snow, pits and ponds; the Shade and the sea in broad stripes. */
     private static final class Side {
         final World world = mock(World.class, withSettings().stubOnly());
-        final EntityManager manager = mock(EntityManager.class, withSettings().stubOnly());
+        /** The Java before it asks a stub of a manager; libstonebreak reads the real list. */
+        final EntityManager manager;
+        final boolean real;
         final List<Entity> living = new ArrayList<>();
         final Map<Entity, Integer> names = new HashMap<>();
+        final Map<Entity, Float> turned = new HashMap<>();
         final List<String> log = new ArrayList<>();
         final long seed;
         int made, kinds;
         boolean refuses;
 
-        Side(long seed) {
+        static Side before(long seed) {
+            return new Side(seed, false);
+        }
+
+        static Side now(long seed) {
+            return new Side(seed, true);
+        }
+
+        private Side(long seed, boolean real) {
             this.seed = seed;
+            this.real = real;
+            manager = real ? new EntityManager(world) {
+                @Override
+                public Entity spawnEntity(EntityType type, Vector3dc position) {
+                    return make(type, "", position);
+                }
+
+                @Override
+                public Entity spawnCowWithVariant(Vector3dc position, String textureVariant) {
+                    return make(EntityType.COW, textureVariant, position);
+                }
+            } : mock(EntityManager.class, withSettings().stubOnly());
             NativeTerrain terrain = mock(NativeTerrain.class, withSettings().stubOnly());
             when(world.getSeed()).thenReturn(seed);
             when(world.random()).thenReturn(new WorldRandom(seed));
@@ -74,6 +97,7 @@ class SpawningParityTest {
             when(world.getGeneratedWaterLevelAt(anyLong(), anyLong())).thenAnswer(c -> madeWater(c.getArgument(0), c.getArgument(1)));
             when(terrain.getBiomeAt(anyInt(), anyInt())).thenAnswer(c -> biome((int) c.getArgument(0)));
             when(terrain.getFinalTerrainHeightAt(anyInt(), anyInt())).thenAnswer(c -> (int) rim((int) c.getArgument(0), (int) c.getArgument(1)) - 1);
+            if (real) return;
             when(manager.getAllEntitiesIncludingPending()).thenAnswer(c -> new ArrayList<>(living));
             when(manager.getEntitiesInRange(any(), anyDouble())).thenAnswer(c -> {
                 Vector3dc at = c.getArgument(0);
@@ -148,7 +172,69 @@ class SpawningParityTest {
             return enter(type, at, false, true);
         }
 
+        /** What happened since the last time: who came and in which groups, in their order, then who went. */
+        List<String> take() {
+            if (real) {
+                manager.update(0f);
+                List<Entity> there = manager.getAllEntities();
+                for (Entity e : List.copyOf(living)) {
+                    if (there.contains(e)) continue;
+                    log.add("gone " + names.get(e));
+                    living.remove(e);
+                }
+            }
+            List<String> all = new ArrayList<>(log.stream().filter(l -> !l.startsWith("gone")).toList());
+            all.addAll(log.stream().filter(l -> l.startsWith("gone")).sorted().toList());
+            log.clear();
+            return all;
+        }
+
+        void clear() {
+            for (Entity e : List.copyOf(living)) manager.removeEntity(e);
+            living.clear();
+            log.clear();
+            if (real) manager.update(0f);
+        }
+
+        private String group(Entity first, List<Entity> all, java.util.function.ToDoubleFunction<Entity> yaw) {
+            return "group of " + names.get(first) + ": " + all.stream().map(e -> names.get(e) + " turned " + yaw.applyAsDouble(e)).toList();
+        }
+
+        /** One that is there and does nothing. */
+        private final class Still extends StubMob {
+            private final boolean leaves;
+
+            Still(EntityType type, Vector3dc at, World in, boolean leaves) {
+                super(type, at, in);
+                this.leaves = leaves;
+                setNetworkShadow(true);
+            }
+
+            @Override
+            public boolean despawnsWhenFar() {
+                return leaves;
+            }
+
+            @Override
+            public void updateClientVisuals(float deltaTime) {
+            }
+
+            @Override
+            public void onSpawnedWithGroup(List<Entity> group) {
+                log.add(Side.this.group(this, group, Entity::getYaw));
+            }
+        }
+
         Entity enter(EntityType type, Vector3dc at, boolean called, boolean leaves) {
+            if (real) {
+                Still e = new Still(type, at, world, leaves);
+                e.setCommandSpawned(called);
+                names.put(e, names.size());
+                living.add(e);
+                manager.addEntity(e);
+                manager.update(0f); // the stub beside it has everybody at once
+                return e;
+            }
             Entity e = mock(Entity.class, withSettings().stubOnly());
             Vector3d place = new Vector3d(at);
             when(e.getType()).thenReturn(type);
@@ -156,10 +242,9 @@ class SpawningParityTest {
             when(e.getPosition()).thenAnswer(c -> new Vector3d(place));
             when(e.isCommandSpawned()).thenReturn(called);
             when(e.despawnsWhenFar()).thenReturn(leaves);
-            int name = names.size();
-            names.put(e, name);
-            doAnswer(c -> log.add("turned " + name + " " + ((Vector3f) c.getArgument(0)).y)).when(e).setRotation(any());
-            doAnswer(c -> log.add("group of " + name + ": " + ((List<?>) c.getArgument(0)).stream().map(names::get).toList())).when(e).onSpawnedWithGroup(any());
+            names.put(e, names.size());
+            doAnswer(c -> turned.put(e, ((Vector3f) c.getArgument(0)).y)).when(e).setRotation(any());
+            doAnswer(c -> log.add(group(e, c.getArgument(0), m -> turned.getOrDefault(m, 0f)))).when(e).onSpawnedWithGroup(any());
             living.add(e);
             return e;
         }
@@ -169,7 +254,7 @@ class SpawningParityTest {
     }
 
     private static void run(long seed, int seconds, boolean refuses) {
-        Side was = new Side(seed), is = new Side(seed);
+        Side was = Side.before(seed), is = Side.now(seed);
         was.refuses = is.refuses = refuses;
         FrozenEntitySpawner old = new FrozenEntitySpawner(was.world, was.manager);
         EntitySpawner now = new EntitySpawner(is.world, is.manager);
@@ -182,6 +267,7 @@ class SpawningParityTest {
         now.setNightSource(() -> step[0].night);
         for (Side side : List.of(was, is)) when(side.world.getNightFog()).thenAnswer(c -> step[0].fog);
 
+        long gone = 0;
         Random r = new Random(seed);
         List<double[]> players = new ArrayList<>();
         for (int i = 0; i < 3; i++) players.add(new double[] {r.nextDouble(-400, 400), r.nextDouble(60, 90), r.nextDouble(-400, 400), r.nextInt(2, 6), 1, i});
@@ -202,12 +288,13 @@ class SpawningParityTest {
             }
             old.update(0.25f);
             now.update(0.25f);
-            assertEquals(was.log, is.log, "seed " + seed + " tick " + tick);
+            List<String> expected = was.take();
+            assertEquals(expected, is.take(), "seed " + seed + " tick " + tick);
+            events += expected.size();
+            gone += expected.stream().filter(l -> l.startsWith("gone")).count();
         }
         assertEquals(was.world.random().stream("spawner").nextLong(), is.world.random().stream("spawner").nextLong(), "as many rolls");
         seen |= is.kinds;
-        long gone = is.log.stream().filter(l -> l.startsWith("gone")).count();
-        events += is.log.size();
         removed += gone;
     }
 
@@ -235,7 +322,7 @@ class SpawningParityTest {
     void theSameVestigesComeToWhoLingersInTheShade() {
         int vestiges = 0;
         for (long seed = 1; seed <= 2; seed++) {
-            Side was = new Side(seed), is = new Side(seed);
+            Side was = Side.before(seed), is = Side.now(seed);
             FrozenEntitySpawner old = new FrozenEntitySpawner(was.world, was.manager);
             EntitySpawner now = new EntitySpawner(is.world, is.manager);
             double[] x = {100, 250, 100};
@@ -252,11 +339,12 @@ class SpawningParityTest {
                 fog[0] = second > 160 && second < 200 ? 0.59f : 0.6f; // just too thin for the second time round
                 old.update(1f);
                 now.update(1f);
-                assertEquals(was.log, is.log, "seed " + seed + " second " + second);
-                if (second % 60 == 59) for (Side side : List.of(was, is)) side.living.clear(); // room for more
+                List<String> expected = was.take();
+                assertEquals(expected, is.take(), "seed " + seed + " second " + second);
+                vestiges += (int) expected.stream().filter(l -> l.startsWith("VESTIGE ")).count();
+                if (second % 60 == 59) for (Side side : List.of(was, is)) side.clear(); // room for more
             }
             assertEquals(was.world.random().stream("spawner").nextLong(), is.world.random().stream("spawner").nextLong(), "as many rolls");
-            vestiges += (int) is.log.stream().filter(l -> l.startsWith("VESTIGE ")).count();
         }
         assertTrue(vestiges >= 4, vestiges + " Vestiges");
     }
@@ -265,7 +353,7 @@ class SpawningParityTest {
     void theSameHerdsAreThereFromTheBeginning() {
         int herds = 0;
         for (long seed = 1; seed <= 12; seed++) {
-            Side was = new Side(seed), is = new Side(seed);
+            Side was = Side.before(seed), is = Side.now(seed);
             boolean guarded = seed % 3 != 0;
             FrozenAnimalGenerator.spawner = guarded ? new FrozenEntitySpawner(was.world, was.manager) : null;
             EntitySpawner own = guarded ? new EntitySpawner(is.world, is.manager) : null;
@@ -361,7 +449,7 @@ class SpawningParityTest {
     private static int[] playersBegin(int worlds, int times) {
         int accepted = 0, refused = 0;
         for (long seed = 1; seed <= worlds; seed++) {
-            World world = new Side(seed * 977).world;
+            World world = Side.before(seed * 977).world;
             FrozenSpawnLocator old = new FrozenSpawnLocator(world);
             SpawnLocator now = new SpawnLocator(world);
             for (int i = 0; i < times; i++) {

@@ -2,13 +2,13 @@ package com.stonebreak.world.physics;
 
 import com.openmason.engine.physics.FluidSample;
 import com.openmason.engine.physics.PhysicsBody;
+import com.openmason.engine.physics.PhysicsIntegrator;
 import com.openmason.engine.physics.RayHit;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.stairs.StairShape;
 import com.stonebreak.blocks.stairs.StairState;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;
-import com.stonebreak.mobs.entities.EntityCollision;
 import com.stonebreak.mobs.entities.ItemDrop;
 import com.stonebreak.player.PlayerConstants;
 import com.stonebreak.player.physics.CollisionHandler;
@@ -42,6 +42,9 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * {@code mvn -pl stonebreak-game -am test -Dtest=PhysicsVisualTest -Dstonebreak.physics.visual=true}).
  */
 class PhysicsVisualTest {
+    /** What moves every entity ({@code living/body.cpp}). */
+    private static final PhysicsIntegrator FORCES = new PhysicsIntegrator(-40f, 5f, 0.55f, 1.2f, 2.2f, WorldPhysics.WATER);
+
 
     private static final float DT = 1f / 60f;
     private static final int FLOOR = 10;
@@ -262,7 +265,7 @@ class PhysicsVisualTest {
         float t = 0;
         for (int i = 0; i < 200; i++) {
             mob.vz = 0.4f; // drifting forward so the history spreads out
-            WorldPhysics.of(world).step(mob, 0.05f, EntityCollision.INTEGRATOR, sample);
+            WorldPhysics.of(world).step(mob, 0.05f, FORCES, sample);
             t += 0.05f;
             path.add(new float[] {(float) mob.x, (float) mob.y, (float) mob.z});
             if (i % 12 == 0) {

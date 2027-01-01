@@ -50,9 +50,9 @@ class PathfindingServiceTest {
         long request = submit(service, 0.5f, 5.5f);
 
         assertTrue(request > 0);
-        assertNull(service.nav().poll(request), "nothing runs until the service steps");
+        assertNull(service.poll(request), "nothing runs until the service steps");
         service.step();
-        NavPath path = service.nav().poll(request).path();
+        NavPath path = service.poll(request).path();
         assertFalse(path.isEmpty());
         assertTrue(path.isComplete(), "open ground should reach the goal");
         assertEquals(5.5f, path.x(path.size() - 1), 1.0f);
@@ -101,7 +101,7 @@ class PathfindingServiceTest {
     void aStartBuriedInRockResolvesToNoRoute() {
         PathfindingService service = serviceOver(new FlatWorldCells(GROUND_TOP));
 
-        long request = service.nav().searchGround(new NavWorld.GroundQuery(0.5f, 10.0f, 0.5f, 5.5f, STAND_Y, 0.5f,
+        long request = service.searchGround(new NavWorld.GroundQuery(0.5f, 10.0f, 0.5f, 5.5f, STAND_Y, 0.5f,
                 1.0f, 4, 2, WALKER, LIMITS));
 
         NavWorld.Outcome outcome = run(service, request);
@@ -146,12 +146,12 @@ class PathfindingServiceTest {
 
         long request = submit(service, 0.5f, 5.5f);
         assertTrue(request > 0);
-        service.nav().release(request);
+        service.release(request);
         service.step();
 
         assertEquals(0, service.stats().completed(), "a released search never runs");
         assertEquals(0, service.stats().inFlight());
-        assertThrows(IllegalArgumentException.class, () -> service.nav().poll(request));
+        assertThrows(IllegalArgumentException.class, () -> service.poll(request));
         service.close();
     }
 
@@ -178,14 +178,14 @@ class PathfindingServiceTest {
     }
 
     private static long submit(PathfindingService service, float fromX, float toX) {
-        return service.nav().searchGround(new NavWorld.GroundQuery(fromX, STAND_Y, 0.5f, toX, STAND_Y, 0.5f, 1.0f,
+        return service.searchGround(new NavWorld.GroundQuery(fromX, STAND_Y, 0.5f, toX, STAND_Y, 0.5f, 1.0f,
                 4, 2, WALKER, LIMITS));
     }
 
     private static NavWorld.Outcome run(PathfindingService service, long request) {
         service.step();
-        NavWorld.Outcome outcome = service.nav().poll(request);
-        service.nav().release(request);
+        NavWorld.Outcome outcome = service.poll(request);
+        service.release(request);
         return outcome;
     }
 }

@@ -1,60 +1,43 @@
 package com.stonebreak.mobs.sbe;
 
 import com.openmason.engine.entity.model.EntityAsset;
-import com.openmason.engine.rig.Inertializer;
 import com.openmason.engine.rig.JointPalette;
-import com.openmason.engine.rig.PoseProgram;
-import com.openmason.engine.rig.PoseWorkspace;
-import com.openmason.engine.rig.Rig;
-import com.openmason.engine.rig.RigClip;
-import com.openmason.engine.rig.RigPoser;
+import com.stonebreak.abi.FiguresAbi;
+import com.stonebreak.abi.GameLibrary;
+import com.stonebreak.abi.Scratch;
+import com.stonebreak.assets.Figures;
 
-import java.util.Objects;
+import java.lang.foreign.MemorySegment;
 
 /**
- * The body of a mob posed by named clips whose clips run into each other instead of cutting: at a change
- * of clip, the pose it was in and the way it was moving fade into the new clip. Joints only one of the
- * two clips keys go to or from rest the same way. Evaluated once per update into a model-space palette
- * that every pass draws, like {@link MobBodyAnimator}'s.
+ * The body of a mob posed by named clips whose clips run into each other instead of cutting: libstonebreak's ({@code sbg_clip_body_create},
+ * {@code stonebreak/figures.h}). Evaluated once per update into a model-space palette that every pass draws, like {@link MobBodyAnimator}'s.
  *
  * <p>Thread-confined: the thread that updates it (the client's entity update). Close it when the mob goes.
  */
 public final class ClipBodyAnimator implements AutoCloseable {
 
-    private final EntityAsset asset;
-    private final float fadeSeconds;
-    private final PoseWorkspace workspace;
-    private final Inertializer inertializer;
-    private final PoseProgram program = new PoseProgram();
+    private final MemorySegment body;
+    private final int joints;
     private final JointPalette palette = new JointPalette();
-
-    private String state;
     private boolean posed;
 
     /** @param fadeSeconds how long one clip takes to become the next */
     public ClipBodyAnimator(EntityAsset asset, String variantName, float fadeSeconds) {
-        this.asset = asset;
-        this.fadeSeconds = fadeSeconds;
-        Rig rig = asset.geometryFor(variantName).rig();
-        this.workspace = PoseWorkspace.create(rig, 1);
-        this.inertializer = Inertializer.create(rig);
+        try (Scratch s = Scratch.open()) {
+            MemorySegment look = s.of(variantName);
+            body = Bodies.owned(FiguresAbi.sbg_clip_body_create(Figures.of(asset), look, fadeSeconds));
+            joints = GameLibrary.check(FiguresAbi.sbg_figure_joints(Figures.of(asset), look));
+        }
+        palette.ensureCapacity(joints);
     }
 
     /** Advances by {@code dt} seconds to {@code clipTime} in the clip of {@code stateName} (none: at rest). */
     public void update(float dt, String stateName, float clipTime) {
-        if (posed && !Objects.equals(stateName, state)) {
-            inertializer.request(fadeSeconds);
+        try (Scratch s = Scratch.open()) {
+            GameLibrary.check(FiguresAbi.sbg_clip_body_update(body, dt, s.of(stateName), clipTime, palette.nativeSkin(), palette.nativeWorld()));
         }
-        state = stateName;
-        RigClip clip = asset.clipFor(stateName);
-        program.clear();
-        if (clip != null) {
-            program.sample(0, clip, clipTime, PoseProgram.DRIVE_ALL);
-        } else {
-            program.rest(0);
-        }
-        program.inertialize(0, inertializer, Math.max(0f, dt));
-        RigPoser.local().clearExtras().evaluate(workspace, program, 0, null, palette);
+        palette.nativeWritten(joints);
         posed = true;
     }
 
@@ -65,7 +48,6 @@ public final class ClipBodyAnimator implements AutoCloseable {
 
     @Override
     public void close() {
-        inertializer.close();
-        workspace.close();
+        FiguresAbi.sbg_body_close(body);
     }
 }

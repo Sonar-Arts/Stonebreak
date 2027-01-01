@@ -31,8 +31,9 @@ public class StubMob extends LivingEntity {
     }
 
     /** Gives the stub stealth awareness, for the rules that only apply to mobs tracking it. */
+    @Override
     public void setAwareness(com.stonebreak.mobs.entities.ai.AwarenessController awareness) {
-        this.awareness = awareness;
+        super.setAwareness(awareness);
     }
 
     @Override

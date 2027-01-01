@@ -6,10 +6,10 @@ import com.openmason.engine.cenda.CendaKernels;
 import com.openmason.engine.character.Retargeter;
 import com.openmason.engine.entity.model.EntityAsset;
 import com.openmason.engine.rig.JointPalette;
+import com.stonebreak.frozen.FrozenGaitSpeeds;
 import com.stonebreak.mobs.entities.EntityType;
 import com.stonebreak.mobs.entities.ai.MobBehaviorState;
 import com.stonebreak.mobs.sbe.AnimState;
-import com.stonebreak.mobs.sbe.GaitSpeeds;
 import com.stonebreak.mobs.sbe.GameSbeAssets;
 import com.stonebreak.mobs.sbe.MobAnimationSet;
 import com.stonebreak.mobs.sbe.MobBodyAnimator;
@@ -92,12 +92,12 @@ class GoblinLocomotionTest {
             AnimClipDocument clip = set.slotClip(slot);
             float natural = slot.equals("walking") ? set.walkNatural() : set.runNatural();
             double step = natural * clip.header().duration() / 2.0;
-            try (Retargeter rt = set.newRetargeter()) {
+            PlayerCharacter pc = PlayerCharacter.get();
+            var playerRig = pc.asset().geometryFor(EntityAsset.DEFAULT_VARIANT).rig();
+            try (Retargeter rt = Retargeter.create(playerRig, pc.definition(), set.rig(), set.character())) {
                 // The player's own clip on the player: the source itself plants.
-                PlayerCharacter pc = PlayerCharacter.get();
-                var playerRig = pc.asset().geometryFor(EntityAsset.DEFAULT_VARIANT).rig();
-                float playerNatural = GaitSpeeds.stanceSpeed(playerRig, pc.definition(), clip, null, 6f);
-                GaitSpeeds.Drift player = GaitSpeeds.drift(playerRig, pc.definition(), clip, null, 1f, playerNatural, 6f);
+                float playerNatural = FrozenGaitSpeeds.stanceSpeed(playerRig, pc.definition(), clip, null, 6f);
+                FrozenGaitSpeeds.Drift player = FrozenGaitSpeeds.drift(playerRig, pc.definition(), clip, null, 1f, playerNatural, 6f);
                 // Same rule on the source body. The probe follows the ANKLE (role foot): in the run it rises over the
                 // ball of the foot inside the contact band, which reads as a few mm of slide while the ball holds.
                 double playerStep = playerNatural * clip.header().duration() / 2.0;
@@ -105,7 +105,7 @@ class GoblinLocomotionTest {
                         + player.perStep() + " (step " + playerStep + ")");
                 double atOne = Double.NaN;
                 for (float rate : new float[]{1f, 2.8f, 4f}) {
-                    GaitSpeeds.Drift d = GaitSpeeds.drift(set.rig(), set.character(), clip, rt, rate, natural * rate, 6f);
+                    FrozenGaitSpeeds.Drift d = FrozenGaitSpeeds.drift(set.rig(), set.character(), clip, rt, rate, natural * rate, 6f);
                     report.append(String.format("%s x%.1f: %.5f = %.2f%% of a %.3f step over %d steps (player %.5f); ",
                             slot, rate, d.perStep(), 100 * d.perStep() / step, step, d.steps(), player.perStep()));
                     assertTrue(d.steps() >= 4, slot + " x" + rate + ": steps " + d.steps());

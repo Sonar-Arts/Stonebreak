@@ -1,5 +1,8 @@
 package com.stonebreak.network.server;
 
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 import com.stonebreak.util.SimClock;
 import com.openmason.engine.net.Packet;
 import com.openmason.engine.net.ServerConnection;
@@ -47,19 +50,30 @@ public final class ServerPlayer {
     public void setGoblinWatch(boolean on) { this.goblinWatch = on; }
 
 
+    /**
+     * Moves on whenever what creatures know of any player is different ({@link ServerPlayerLocator}, {@code sbg_roster_host.changes}): where he is,
+     * how he moves, whether he lives, who is there at all. Every server of this process counts here; one too many costs nothing.
+     */
+    static final MemorySegment SEEN_CHANGES = Arena.global().allocate(ValueLayout.JAVA_LONG);
+
+    static void seenChanged() {
+        ValueLayout.JAVA_LONG.varHandle().getAndAdd(SEEN_CHANGES, 0L, 1L);
+    }
+
     public ServerPlayer(ServerConnection connection, int playerId) {
         this.connection = connection;
         this.playerId = playerId;
+        seenChanged();
     }
 
     public ServerConnection connection() { return connection; }
     public int playerId() { return playerId; }
     /** Assign the stable id at handshake time, BEFORE the player enters the roster. */
-    public void assignPlayerId(int playerId) { this.playerId = playerId; }
+    public void assignPlayerId(int playerId) { this.playerId = playerId; seenChanged(); }
     public String username() { return username; }
     public void setUsername(String username) { this.username = username; }
     public boolean handshakeDone() { return handshakeDone; }
-    public void markHandshakeDone() { this.handshakeDone = true; }
+    public void markHandshakeDone() { this.handshakeDone = true; seenChanged(); }
 
     /** The entity this player last hit (accepted damage) and when — gates ability knockback. */
     private int lastHitTarget = -1;
@@ -144,7 +158,7 @@ public final class ServerPlayer {
 
     /** True between this player's death and its respawn — both decided by the server (#343). */
     public boolean isDead() { return dead; }
-    public void setDead(boolean dead) { this.dead = dead; }
+    public void setDead(boolean dead) { this.dead = dead; seenChanged(); }
 
     /**
      * True when this player stands in the world as a live body: handshake done, a real
@@ -172,6 +186,7 @@ public final class ServerPlayer {
 
     public void setObserver(boolean observer) {
         this.observer = observer;
+        seenChanged();
     }
 
     private volatile boolean observer;
@@ -188,6 +203,7 @@ public final class ServerPlayer {
         }
         this.x = x; this.y = y; this.z = z; this.yaw = yaw; this.pitch = pitch;
         this.lastStateNs = now;
+        seenChanged();
     }
 
     /** Reports further apart than this say nothing about pace (a stall, a first report). */
@@ -199,7 +215,7 @@ public final class ServerPlayer {
     /** Movement/action flags from the last PlayerStateC2S ({@code PlayerStateFlags}). */
     private short movementFlags;
 
-    public void setMovementFlags(short flags) { this.movementFlags = flags; }
+    public void setMovementFlags(short flags) { this.movementFlags = flags; seenChanged(); }
     public short movementFlags() { return movementFlags; }
 
     /** Whether the client last reported this player sprinting — what skittish mobs notice. */
@@ -246,6 +262,7 @@ public final class ServerPlayer {
      */
     public void seedTransform(double x, double y, double z, float yaw, float pitch) {
         this.x = x; this.y = y; this.z = z; this.yaw = yaw; this.pitch = pitch;
+        seenChanged();
     }
 
     public long lastShearNanos() { return lastShearNanos; }
@@ -543,7 +560,11 @@ public final class ServerPlayer {
     private final com.stonebreak.player.CharacterStats serverStats =
             new com.stonebreak.player.CharacterStats(null);
 
-    public com.stonebreak.player.CharacterStats serverStats() { return serverStats; }
+    /** Whoever takes it may change it, and with it how loud and how well hidden this player is. */
+    public com.stonebreak.player.CharacterStats serverStats() {
+        seenChanged();
+        return serverStats;
+    }
 
     public ServerInventory inventory() { return inventory; }
 
@@ -563,6 +584,7 @@ public final class ServerPlayer {
                 baseline.getRemainingCp(), baseline.getRemainingSkillPoints(),
                 baseline.getRemainingFeatPoints(), baseline.getAbilityScores(),
                 baseline.getRemainingAp(), baseline.getLevel(), baseline.getXp());
+        seenChanged();
     }
 
     /**

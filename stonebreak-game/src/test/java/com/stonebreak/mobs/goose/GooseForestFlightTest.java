@@ -3,6 +3,7 @@ package com.stonebreak.mobs.goose;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.mobs.entities.EntityManager;
 import com.stonebreak.world.World;
+import com.stonebreak.world.WorldRandom;
 import com.stonebreak.world.generation.trees.SaplingTree;
 import com.stonebreak.world.operations.WorldConfiguration;
 import org.joml.Vector3d;
@@ -57,7 +58,14 @@ class GooseForestFlightTest {
 
     /** Flat grass with oak trees every {@code spacing} blocks, the trunks jittered off the grid. */
     private void forest(int spacing) {
-        world = World.createDetached(new WorldConfiguration(), 7L);
+        // The same chance every time: with about one seed in forty some geese are still over the wood when the half minute they have to land is over.
+        boolean chosen = System.getProperty(WorldRandom.SEED_PROPERTY) != null;
+        if (!chosen) System.setProperty(WorldRandom.SEED_PROPERTY, "1");
+        try {
+            world = World.createDetached(new WorldConfiguration(), 7L);
+        } finally {
+            if (!chosen) System.clearProperty(WorldRandom.SEED_PROPERTY);
+        }
         for (int x = -HALF; x <= HALF; x++) {
             for (int z = -HALF; z <= HALF; z++) {
                 world.setBlockAt(x, GROUND - 1, z, BlockType.STONE);

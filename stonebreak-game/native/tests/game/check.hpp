@@ -13,6 +13,7 @@
 #ifndef NOMINMAX
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
+#define NOGDI  // it has macros with names of ours
 #endif
 #include <windows.h>
 #undef near  // names in the engine's headers

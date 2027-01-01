@@ -35,7 +35,7 @@ public interface CampWalker {
             if (service == null || service.isClosed()) {
                 return NOTHING;
             }
-            return service.nav().reachGround(feet.x + 0.5f, feet.y, feet.z + 0.5f, FOOTING_DROP, 0, radius,
+            return service.reachGround(feet.x + 0.5f, feet.y, feet.z + 0.5f, FOOTING_DROP, 0, radius,
                     maxCells, Float.MAX_VALUE, goblin);
         };
     }

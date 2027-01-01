@@ -1,12 +1,9 @@
 package com.stonebreak.player.animation;
 
-import com.openmason.engine.animgraph.AnimGraphInstance;
 import com.openmason.engine.rig.JointPalette;
-import com.openmason.engine.rig.RigPoser;
 import com.stonebreak.mobs.sbe.BodyMounts;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
-import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
 /**
@@ -27,11 +24,7 @@ public final class FirstPersonPose implements AutoCloseable {
 
     private final PlayerAnimationSet set;
     private final FirstPersonView view;
-    private final Vector3f eyeRest = new Vector3f();
     private final JointPalette truePalette = new JointPalette();
-    private final Matrix4f trueBase = new Matrix4f();
-    private final Matrix4f scratch = new Matrix4f();
-    private final Matrix4f drawScratch = new Matrix4f();
     /** The held object's mount on the first-person hands (kept apart from the body's own mounts). */
     private final BodyMounts mounts = new BodyMounts();
     private PlayerBodyAnimator body;
@@ -45,8 +38,6 @@ public final class FirstPersonPose implements AutoCloseable {
     public FirstPersonPose(PlayerAnimationSet set) {
         this.set = set;
         this.view = new FirstPersonView(set);
-        JointPalette rest = RigPoser.local().poseLocals(set.rig(), null, null, new JointPalette());
-        set.character().eyesPoint(set.rig(), rest, eyeRest);
     }
 
     /**
@@ -56,10 +47,7 @@ public final class FirstPersonPose implements AutoCloseable {
     public void update(PlayerBodyAnimator body, Matrix4f viewMatrix, Matrix4f worldProjection) {
         this.body = body;
         valid = body != null && body.posed();
-        if (!valid) return;
-        viewMatrix.invert(trueBase).translate(-eyeRest.x, -eyeRest.y, -eyeRest.z);
-        body.instance().composeView(AnimGraphInstance.VIEW_FIRST_PERSON, scratch.set(trueBase), truePalette);
-        view.compose(body, trueBase, viewMatrix, worldProjection);
+        if (valid) view.update(body, viewMatrix, worldProjection, truePalette);
     }
 
     /** Marks the pose stale (third person, no world): nothing first-person is drawn or read until the next update. */
@@ -93,13 +81,12 @@ public final class FirstPersonPose implements AutoCloseable {
      * it lands on the drawn hand, in the arms' depth slab, so the fingers in front still cover it.
      */
     public Matrix4f trueToDrawn(Matrix4fc viewMatrix, Matrix4f dest) {
-        Matrix4f inverseView = viewMatrix.invertAffine(drawScratch);
-        return dest.set(view.projection()).mul(viewMatrix).mul(view.pull()).mul(inverseView);
+        return view.trueToDrawn(viewMatrix, dest);
     }
 
     /** The rest eye the clips are authored around (model space). */
     public Vector3fc eyeRest() {
-        return eyeRest;
+        return view.eyeRest();
     }
 
     /** The posed body this frame (its appearance: morphs, covered skin). Null before the first update. */

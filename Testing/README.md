@@ -76,3 +76,19 @@ record everything again. After adding, renaming or removing tests, repeat the co
 is green: it updates the tests that ran.
 
 Every `*Test.java` belongs to exactly one system in `systems.map`; the runner stops on a class that has none.
+
+## Recordings: one build of the game against another
+
+Not tests: programs that play something scripted and write down all that happens as text, every number as its bits. Two
+builds that behave the same write the same files. Nothing of it runs on CI or by itself.
+
+- `Testing/record.sh <folder> [scene...]`: the headless server. Scenes are in `network/server/recording/*Scenes.java`
+  (creatures, bodies and things, fights, blocks).
+- `com.stonebreak.player.trace.PlayerTrace <folder> [course...]`: the local player at four frame times, keys and mouse from a script.
+- `com.stonebreak.player.trace.BodyTrace <folder> [name...]`: how creatures and players are posed, with what they hold and wear.
+- `Testing/recording.py compare A B` (files or folders), `show FILE [TICK]`, `seen FILE` (what a scene made happen: look
+  there first when you write one).
+- `com.stonebreak.network.server.recording.TickTimes`: how long a server tick takes with some 400 creatures.
+
+The last three programs run on the class path `record.sh` uses. To compare with an older state of the game, export it
+(`git archive`) next to the checkout and copy these test sources into it.

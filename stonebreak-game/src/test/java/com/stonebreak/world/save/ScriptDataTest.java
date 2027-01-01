@@ -18,7 +18,6 @@ import com.stonebreak.world.save.model.PlayerData;
 import com.stonebreak.world.save.model.WorldData;
 import com.stonebreak.world.save.repository.FileSaveRepository;
 import com.stonebreak.world.save.serialization.EntitySectionCodec;
-import com.stonebreak.world.save.serialization.EntitySerializer;
 import com.stonebreak.world.save.serialization.JsonPlayerSerializer;
 import com.stonebreak.world.save.serialization.JsonWorldSerializer;
 import org.junit.jupiter.api.Test;
@@ -142,14 +141,6 @@ class ScriptDataTest {
         SaveService.LoadResult opened = files.load();
         assertEquals(KEPT, opened.getWorldData().getScriptData());
         assertEquals(KEPT, opened.getPlayerData().getScriptData());
-
-        // an entity of a cube, loaded and saved again
-        World empty = mock(World.class);
-        EntityData kept = EntityData.builder().entityType(EntityType.DINGHY).health(3).scriptData(KEPT).build();
-        Entity entity = EntitySerializer.deserialize(EntitySectionCodec.decode(EntitySectionCodec.encode(List.of(kept))).get(0), empty);
-        assertNotNull(entity);
-        assertEquals(KEPT, entity.getScriptData());
-        assertEquals(KEPT, EntitySerializer.serialize(entity).getScriptData());
 
         // a player of the server: from the record it was loaded with to the one that is saved
         ServerPlayer sp = new ServerPlayer(mock(com.openmason.engine.net.ServerConnection.class), 9);

@@ -4,6 +4,7 @@ import com.openmason.engine.net.ConnectionRegistry;
 import com.openmason.engine.net.ServerConnection;
 import com.openmason.engine.voxel.stamp.BlockStamps;
 import com.openmason.engine.voxel.world.CubePos;
+import com.stonebreak.util.SeenDrops;
 import com.stonebreak.abi.WorldAbi;
 import com.stonebreak.blocks.BlockShape;
 import com.stonebreak.blocks.BlockType;
@@ -29,8 +30,6 @@ import org.joml.Vector3d;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
-import org.mockito.Mockito;
 
 import java.util.Arrays;
 import java.util.HashMap;
@@ -40,10 +39,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 /** From grass to a harvest: tilling, planting, growing, and what comes loose, on a real world. */
@@ -53,7 +49,6 @@ class FarmingTest {
     private static final int LONGEST_STAGE = 2 * 60 * 20;
 
     private TestWorld world;
-    private MockedStatic<DropUtil> dropUtil;
     private final Map<Item, Integer> drops = new HashMap<>();
 
     @BeforeEach
@@ -61,20 +56,11 @@ class FarmingTest {
         ItemType.values();
         world = new TestWorld(new WorldConfiguration(4, 1), 1L, true);
         world.setBlockAt(X, Y, Z, BlockType.GRASS);
-        dropUtil = mockStatic(DropUtil.class, Mockito.CALLS_REAL_METHODS);
-        dropUtil.when(() -> DropUtil.createBlockDrop(any(), any(), any(), any())).thenAnswer(inv ->
-                drops.merge(inv.getArgument(2), 1, Integer::sum));
-        dropUtil.when(() -> DropUtil.createItemDrop(any(), any(), any(ItemStack.class), any())).thenAnswer(inv -> {
-            ItemStack s = inv.getArgument(2);
-            return drops.merge(s.getItem(), s.getCount(), Integer::sum);
-        });
-        dropUtil.when(() -> DropUtil.createItemDrop(any(), any(), any(ItemType.class), anyInt(), any())).thenAnswer(inv ->
-                drops.merge(inv.getArgument(2), inv.getArgument(3), Integer::sum));
+        SeenDrops.in(world, (item, drop) -> drops.merge(item, drop.getStackCount(), Integer::sum));
     }
 
     @AfterEach
     void tearDown() {
-        dropUtil.close();
         world.cleanup();
     }
 

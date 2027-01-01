@@ -1,4 +1,5 @@
 #include "game/error.hpp"
+#include "game/living/types.hpp"
 #include "game/saves/fields.hpp"
 #include "game/saves/records.hpp"
 #include "game/saves/text.hpp"
@@ -117,9 +118,11 @@ int32_t take_i32(std::string_view& s) {
 }  // namespace
 
 const std::vector<std::string_view>& entity_types() {
-    static const std::vector<std::string_view> kAll = {"COW",       "SHEEP",       "CHICKEN",  "GOOSE",         "GOBLIN",    "VESTIGE", "BLOCK_DROP",      "ITEM_DROP", "REMOTE_PLAYER", "ILLUSION_DECOY",
-                                                       "FIRE_BOLT", "ARROW",       "RUNE_BOLT", "VESTIGE_ORB", "RUNE_ZONE", "CALTROP_CLUSTER", "BOBBER", "DINGHY",    "LIGHT_ORB",     "DIRE_VULTURE",
-                                                       "DIRE_VULTURE_CHICK", "BASS"};
+    static const std::vector<std::string_view> kAll = [] {
+        std::vector<std::string_view> all;
+        for (int32_t i = 0; i < SBG_ENTITY_TYPES; i++) all.emplace_back(living::type_of(i)->id);
+        return all;
+    }();
     return kAll;
 }
 

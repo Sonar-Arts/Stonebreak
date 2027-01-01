@@ -5,6 +5,7 @@ import com.openmason.engine.net.Packet;
 import com.openmason.engine.net.ServerConnection;
 import com.openmason.engine.physics.FluidSample;
 import com.openmason.engine.voxel.world.CubePos;
+import com.stonebreak.util.SeenDrops;
 import com.stonebreak.abi.WorldAbi;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.items.ItemStack;
@@ -18,15 +19,12 @@ import com.stonebreak.network.server.ServerPlayer;
 import com.stonebreak.network.server.ServerWorldContext;
 import com.stonebreak.network.server.handlers.ServerBlockHandler;
 import com.stonebreak.network.server.handlers.ServerChunkHandler;
-import com.stonebreak.util.DropUtil;
 import com.stonebreak.world.TestWorld;
 import com.stonebreak.world.operations.WorldConfiguration;
 import com.stonebreak.world.physics.WorldPhysics;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
-import org.mockito.Mockito;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -37,7 +35,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 /** Seaweed in a real pool (sand at y 10, water y 11-14): where it grows, what comes loose, and that its cell stays water. */
@@ -47,7 +44,6 @@ class SeaweedTest {
     private static final long MINUTE = 60_000_000_000L;
 
     private TestWorld world;
-    private MockedStatic<DropUtil> dropUtil;
     private final List<BlockType> drops = new ArrayList<>();
 
     @BeforeEach
@@ -63,16 +59,13 @@ class SeaweedTest {
                 }
             }
         }
-        dropUtil = mockStatic(DropUtil.class, Mockito.CALLS_REAL_METHODS);
-        dropUtil.when(() -> DropUtil.createBlockDrop(any(), any(), any(), any())).thenAnswer(inv -> {
-            drops.add(inv.getArgument(2));
-            return null;
+        SeenDrops.in(world, (item, drop) -> {
+            if (item instanceof BlockType block) drops.add(block);
         });
     }
 
     @AfterEach
     void tearDown() {
-        dropUtil.close();
         world.cleanup();
     }
 

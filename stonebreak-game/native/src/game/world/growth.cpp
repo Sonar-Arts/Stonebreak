@@ -181,7 +181,9 @@ bool Saplings::grow(const Pos& p) {
     const auto is_log = [&](int32_t block) { return (content.rules(block) & SBG_LOG) != 0; };
     constexpr trees::Cell kFoot{};
     trees::Shape free;
-    for (const trees::Shape::Entry& e : trees::grow(content, *kind, static_cast<int32_t>(p.x), static_cast<int32_t>(p.y), static_cast<int32_t>(p.z)).cells()) {
+    // Named: older compilers let go of it before the loop begins.
+    const trees::Shape tree = trees::grow(content, *kind, static_cast<int32_t>(p.x), static_cast<int32_t>(p.y), static_cast<int32_t>(p.z));
+    for (const trees::Shape::Entry& e : tree.cells()) {
         const int32_t here = world_.block(p.moved(e.at.x, e.at.y, e.at.z));
         if (e.at == kFoot || (gives_way(content, here) && !is_sapling(content, here))) free.put(e.at, e.block);
     }

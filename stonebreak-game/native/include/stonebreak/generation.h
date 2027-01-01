@@ -282,10 +282,6 @@ SBG_API int32_t sbg_fresh_water_spot(const sbg_land* land, int64_t x, int64_t z,
 
 /* ---- Creatures: when and where they come, and when they go -------------------------------------------------------------------------------- */
 
-enum { /* those that come by themselves */
-    SBG_MOB_OTHER = 0, SBG_MOB_COW, SBG_MOB_CHICKEN, SBG_MOB_SHEEP, SBG_MOB_GOOSE, SBG_MOB_GOBLIN, SBG_MOB_VESTIGE, SBG_MOB_BASS
-};
-
 typedef struct sbg_spawn_player {
     double x;
     double y;
@@ -296,29 +292,16 @@ typedef struct sbg_spawn_player {
     int32_t reserved;
 } sbg_spawn_player;
 
-typedef struct sbg_creature {
-    double x;
-    double y;
-    double z;
-    int32_t kind;
-    int32_t called; /* by a command: it is no surplus */
-    int32_t stays;  /* however far everybody is */
-    int32_t reserved;
-} sbg_creature;
-
-typedef struct sbg_spawn_host { /* who has the creatures */
+typedef struct sbg_spawn_host {
     void* user;
     int32_t (*players)(void* user, sbg_spawn_player* out, int32_t cap); /* returns how many there are */
-    int32_t (*creatures)(void* user, sbg_creature* out, int32_t cap);   /* all that live, those of this tick too; returns how many */
-    int32_t (*crowd)(void* user, double x, double y, double z); /* how many are within 5 blocks */
     int32_t (*night)(void* user);
     float (*fog)(void* user); /* the Shade's, 0 .. 1 */
     int32_t (*camp)(void* user, double x, double y, double z); /* 1 in a goblin camp's territory */
-    /* Makes one: a number for the two below, or -1 when it could not be. `look`: of a cow. */
-    int32_t (*place)(void* user, int32_t kind, int32_t look, double x, double y, double z);
-    void (*turn)(void* user, int32_t placed, float yaw);
-    void (*group)(void* user, const int32_t* placed, int32_t count); /* they came together */
-    void (*remove)(void* user, int32_t creature); /* by its place in what `creatures` gave last */
+    int32_t (*stays)(void* user, int64_t who); /* 1 for a creature of the night that does not go however far everybody is */
+    /* Makes one of a type and adds it: 1 and its number, or 0 when it could not be. `look`: of a cow. */
+    int32_t (*place)(void* user, int32_t type, int32_t look, double x, double y, double z, int64_t* who);
+    void (*group)(void* user, const int64_t* who, int32_t count); /* they came together */
 } sbg_spawn_host;
 
 enum { SBG_COW_LOOKS = 3 };
@@ -327,13 +310,15 @@ typedef struct sbg_spawner sbg_spawner; /* of a world */
 SBG_API sbg_spawner* sbg_spawner_create(void);
 SBG_API void sbg_spawner_destroy(sbg_spawner* spawner);
 /* So many seconds pass. */
-SBG_API int32_t sbg_spawner_tick(sbg_spawner* spawner, sbg_content* content, const sbg_land* land, const sbg_spawn_host* host, const sbg_random* random,
-                                 float seconds);
+SBG_API int32_t sbg_spawner_tick(sbg_spawner* spawner, sbg_content* content, const sbg_land* land, struct sbg_entities* entities, const sbg_spawn_host* host,
+                                 const sbg_random* random, float seconds);
 /* How many animals the land the players see may have. */
 SBG_API int32_t sbg_spawner_most(sbg_spawner* spawner, const sbg_land* land, const sbg_spawn_host* host);
 
-/* The animals a column of cubes has from the beginning: once, when it is all there. `seed` is the world's. */
-SBG_API int32_t sbg_animals_begin(sbg_content* content, const sbg_land* land, const sbg_spawn_host* host, int64_t seed, int64_t cx, int64_t cz);
+/* The animals a column of cubes has from the beginning: once, when it is all there. `seed` is the world's. Without `entities` (NULL)
+ * they come however crowded a place is. */
+SBG_API int32_t sbg_animals_begin(sbg_content* content, const sbg_land* land, struct sbg_entities* entities, const sbg_spawn_host* host, int64_t seed, int64_t cx,
+                                  int64_t cz);
 
 #ifdef __cplusplus
 }
