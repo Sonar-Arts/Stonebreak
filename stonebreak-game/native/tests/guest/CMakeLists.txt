@@ -1,0 +1,11 @@
+# stonebreak-guest: a client in C++ for a short visit to any server, also the Java one (NativeGuestTest). No test by itself.
+find_package(OpenMason CONFIG QUIET COMPONENTS engine PATHS "${STONEBREAK_ENGINE_CENDA_DIR}" NO_DEFAULT_PATH)
+if(NOT OpenMason_FOUND)
+    return()
+endif()
+find_package(Threads REQUIRED)
+add_executable(stonebreak-guest main.cpp)
+target_include_directories(stonebreak-guest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../game)
+target_compile_definitions(stonebreak-guest PRIVATE "GUEST_ENGINE=\"$<TARGET_FILE:OpenMason::engine>\"")
+target_link_libraries(stonebreak-guest PRIVATE stonebreak_game_obj stonebreak_warnings Threads::Threads ${CMAKE_DL_LIBS})
+target_compile_options(stonebreak-guest PRIVATE $<IF:$<CXX_COMPILER_ID:MSVC>,/fp:precise,-ffp-contract=off>)

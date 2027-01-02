@@ -2,11 +2,13 @@ package com.stonebreak.network.server;
 
 import com.openmason.engine.net.NetAddress;
 import com.openmason.engine.net.ServerLimits;
-import com.stonebreak.world.operations.WorldConfiguration;
+import com.stonebreak.items.ItemLookup;
+import com.stonebreak.network.packet.chat.ChatMessageS2C;
 import com.stonebreak.world.save.WorldStorage;
 
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -23,19 +25,21 @@ import java.util.function.BooleanSupplier;
  * lifetime so worlds and player saves land in the temporary home, on every platform. One harness
  * at a time per JVM.
  */
-public final class ServerHarness implements AutoCloseable {
+public final class ServerHarness implements RunningServer {
 
     /** How often the tick thread pumps {@code tick()} — the session's own poll interval. */
     private static final long POLL_MS = 5;
 
     private final IntegratedServer server;
+    private final String worldName;
     private final Thread tickThread;
     private final String previousDataDir;
     private volatile boolean running = true;
     private volatile Throwable tickFailure;
 
-    private ServerHarness(IntegratedServer server, String previousDataDir) {
+    private ServerHarness(IntegratedServer server, String worldName, String previousDataDir) {
         this.server = server;
+        this.worldName = worldName;
         this.previousDataDir = previousDataDir;
         this.tickThread = new Thread(this::tickLoop, "Harness-Server");
         this.tickThread.setDaemon(true);
@@ -52,6 +56,15 @@ public final class ServerHarness implements AutoCloseable {
                 IntegratedServer.KEEPALIVE_INTERVAL_TICKS);
     }
 
+    /** The Java server for a test that is also played on the native one ({@link RunningServer.Boot}). */
+    public static ServerHarness boot(Path home, String worldName, Limits limits) throws InterruptedException {
+        long outbound = limits.outboundBytes() > 0 ? limits.outboundBytes() : ServerLimits.DEFAULTS.maxOutboundBytes();
+        long admission = limits.admissionMillis() > 0 ? limits.admissionMillis() : ServerLimits.DEFAULTS.admissionTimeoutMillis();
+        return boot(home, worldName, limits(admission, outbound),
+                limits.silenceSeconds() > 0 ? limits.silenceSeconds() * 1_000_000_000L : IntegratedServer.INBOUND_SILENCE_TIMEOUT_NS,
+                limits.keepaliveTicks() > 0 ? limits.keepaliveTicks() : IntegratedServer.KEEPALIVE_INTERVAL_TICKS);
+    }
+
     /** In-JVM address of {@link #bootWithLocal} servers (the singleplayer host's channel). */
     public static final String LOCAL_ID = "harness-local";
 
@@ -65,12 +78,12 @@ public final class ServerHarness implements AutoCloseable {
         IntegratedServer server = new IntegratedServer(ServerLimits.DEFAULTS, IntegratedServer.INBOUND_SILENCE_TIMEOUT_NS,
                 IntegratedServer.KEEPALIVE_INTERVAL_TICKS);
         try {
-            server.start(NetAddress.local(LOCAL_ID), NetAddress.tcp("127.0.0.1", 0), worldName, 347L);
+            server.start(NetAddress.local(LOCAL_ID), NetAddress.tcp("127.0.0.1", 0), worldName, SEED);
         } catch (InterruptedException | RuntimeException e) {
             restoreDataDir(previousDataDir);
             throw e;
         }
-        ServerHarness harness = new ServerHarness(server, previousDataDir);
+        ServerHarness harness = new ServerHarness(server, worldName, previousDataDir);
         harness.tickThread.start();
         return harness;
     }
@@ -83,12 +96,12 @@ public final class ServerHarness implements AutoCloseable {
         System.setProperty(WorldStorage.DATA_DIR_PROPERTY, home.toString());
         IntegratedServer server = new IntegratedServer(limits, silenceTimeoutNs, keepaliveIntervalTicks);
         try {
-            server.start(null, NetAddress.tcp("127.0.0.1", 0), worldName, 347L);
+            server.start(null, NetAddress.tcp("127.0.0.1", 0), worldName, SEED);
         } catch (InterruptedException | RuntimeException e) {
             restoreDataDir(previousDataDir);
             throw e;
         }
-        ServerHarness harness = new ServerHarness(server, previousDataDir);
+        ServerHarness harness = new ServerHarness(server, worldName, previousDataDir);
         harness.tickThread.start();
         return harness;
     }
@@ -128,8 +141,63 @@ public final class ServerHarness implements AutoCloseable {
 
     public ServerWorldContext ctx() { return server.worldContext(); }
 
+    @Override
     public int port() {
         return server.tcpPort();
+    }
+
+    @Override
+    public List<String> roster() throws Exception {
+        return onTick(() -> ctx().players().stream().map(ServerPlayer::username).toList());
+    }
+
+    @Override
+    public List<String> players() throws Exception {
+        return onTick(() -> ctx().players().stream().filter(ServerPlayer::handshakeDone).map(ServerPlayer::username).toList());
+    }
+
+    @Override
+    public String failure() {
+        return tickFailure == null ? null : tickFailure.toString();
+    }
+
+    @Override
+    public void say(String line, int times) throws Exception {
+        onTick(() -> {
+            for (ServerPlayer p : ctx().players()) {
+                for (int i = 0; i < times; i++) p.send(new ChatMessageS2C(-1, "Server", line), false);
+            }
+            return null;
+        });
+    }
+
+    @Override
+    public void give(String name, String item, int count) throws Exception {
+        ServerPlayer to = player(name);
+        int added = onTick(() -> {
+            int n = to.inventory().add(ItemLookup.find(ItemLookup.parseName(item)).getId(), count);
+            to.send(to.inventorySync(), false);
+            return n;
+        });
+        if (added != count) throw new AssertionError(name + " had room for " + added + " of " + count + " " + item);
+    }
+
+    @Override
+    public void setTime(long ticks) throws Exception {
+        onTick(() -> {
+            ctx().serverLevel().timeOfDay().setTicks(ticks);
+            return null;
+        });
+    }
+
+    @Override
+    public long time() throws Exception {
+        return onTick(() -> ctx().serverLevel().timeOfDay().getTotalTicks());
+    }
+
+    @Override
+    public Path folder() {
+        return WorldStorage.worldDir(worldName);
     }
 
     /** The first exception a tick threw, or null while every tick has completed. */

@@ -15,8 +15,12 @@ import com.stonebreak.mobs.entities.ai.MobAI;
 import com.stonebreak.mobs.entities.status.StatusEffectBits;
 import com.stonebreak.mobs.entities.status.StatusEffectType;
 import com.stonebreak.network.StonebreakProtocol;
+import com.stonebreak.network.packet.handshake.HandshakeC2S;
+import com.stonebreak.network.packet.handshake.WelcomeS2C;
+import com.stonebreak.network.packet.player.PlayerDataS2C;
 import com.stonebreak.network.server.ServerLevel;
 import com.stonebreak.network.server.ServerPlayer;
+import com.stonebreak.world.generation.TerrainModelRef;
 import com.stonebreak.world.voxel.BlockStateRegistry;
 import com.stonebreak.world.voxel.VoxelLayers;
 import org.joml.Vector3d;
@@ -24,13 +28,16 @@ import org.joml.Vector3f;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
  * The text of a recording. One line per thing, its kind first, words separated by blanks. Every floating point number
@@ -38,12 +45,15 @@ import java.util.Map;
  * text without formatting numbers the way Java does. {@code Testing/recording.py} reads them back.
  *
  * <pre>
- * recording 2                                       format
- * scene / world-seed / chance-seed                  what was recorded
+ * recording 3                                       format
+ * scene / world-seed / chance-seed / players / quiet     what was recorded
+ * spawn x y z                                       where the world begins
+ * in, in2                                           how they join; time stands still, and after each of these lines the server has
+ *                                                   its say before the next
  * cubes n sha                                       the loaded world before the first tick
  * tick n                                            what follows belongs to this tick
- * in Packet hex | in set x y z BLOCK                what the scene did before it (in2 = the second player)
- * in do text                                        what it did by a call instead of a packet
+ * in Packet hex | in set x y z BLOCK                what the scene did before it (in2 = the second player); always whole
+ * in do text                                        what it did by a call instead of a packet; those of Stage are whole
  * world ticks weather-seconds
  * player id x y z health
  * held id n | boat id n                             who or what holds the player, what it sits in (entity numbers)
@@ -53,17 +63,37 @@ import java.util.Map;
  * drop n THING count despawn hover
  * block x y z BLOCK water state snow                a cell that changed
  * out Packet hex | out Packet #length sha           what the client was sent, as on the wire (out2 = the second one)
+ * closed k                                          the server closed this connection, after what it was sent last
  * end cubes n sha
  * </pre>
+ *
+ * <p><b>Connections.</b> {@code k} counts from 0: what 0 sends and gets is {@code in} and {@code out}, 1 is {@code in2} and {@code out2}, 2 is
+ * {@code in3} and so on. The first {@code players} join before the first tick, inside this process like the host of a game unless a line says
+ * otherwise. Later ones have a line each:
+ * <pre>
+ * in do connect k local | in do connect k remote    from here on k is there; remote = over TCP, a guest. Its handshake is the next line of it
+ * in do close k                                     it is gone without a word
+ * </pre>
+ * A record of a guest that is asked for from the disk is there in the tick after the handshake, never in the same one. Guests are saved.
+ *
+ * <p><b>Words instead of what is never twice the same</b>, in every packet of either direction: the secrets a server makes up are
+ * {@code secret-1}, {@code secret-2}, ... in the order it gave them out, a {@code "lastSaved"} in a player's record is {@code "-"}, and the terrain
+ * model of a world, which is the one that is installed, is {@code model}.
+ *
+ * <p>A packet too long to be encoded is not written down: over TCP nobody gets it.
  */
 final class Recording {
 
-    private static final int LONG_PACKET = 256;
+    /** Bytes from which on only the digest of a packet is written down; more of them help to see what differs. */
+    private static final int LONG_PACKET = Integer.getInteger("stonebreak.recording.long", 256);
     private static final int[] LAYERS = {VoxelLayers.WATER, VoxelLayers.STATE, VoxelLayers.SNOW};
 
     private final Appendable out;
     private final Map<Entity, Integer> numbers = new java.util.IdentityHashMap<>();
     private final Map<Key, Cells> before = new HashMap<>();
+    /** What a server made up, and the word for it. */
+    private final Map<String, String> secrets = new LinkedHashMap<>();
+    private static final Pattern LAST_SAVED = Pattern.compile("(\"lastSaved\"\\s*:\\s*)\"[^\"]*\"");
 
     private record Key(long x, long y, long z) {}
 
@@ -74,11 +104,14 @@ final class Recording {
         this.out = out;
     }
 
-    void header(String scene, long worldSeed, long chanceSeed) {
-        line("recording 2");
-        line("scene " + scene);
+    void header(Scene scene, long worldSeed, long chanceSeed, Vector3f spawn) {
+        line("recording 3");
+        line("scene " + scene.name());
         line("world-seed " + worldSeed);
         line("chance-seed " + chanceSeed);
+        line("players " + scene.players());
+        line("quiet " + (scene.quiet() ? 1 : 0));
+        line("spawn " + bits(spawn.x) + " " + bits(spawn.y) + " " + bits(spawn.z));
     }
 
     void tick(int n) {
@@ -86,7 +119,11 @@ final class Recording {
     }
 
     void input(int player, Packet packet) {
-        line((player == 0 ? "in " : "in2 ") + bytes(PacketDirection.SERVERBOUND, packet));
+        line(channel("in", player) + bytes(PacketDirection.SERVERBOUND, masked(packet), Integer.MAX_VALUE));
+    }
+
+    private static String channel(String way, int player) {
+        return way + (player == 0 ? "" : player + 1) + " ";
     }
 
     void input(String done) {
@@ -98,15 +135,47 @@ final class Recording {
     }
 
     void sent(int player, Packet packet) {
-        line((player == 0 ? "out " : "out2 ") + bytes(PacketDirection.CLIENTBOUND, packet));
+        String text;
+        try {
+            text = bytes(PacketDirection.CLIENTBOUND, masked(packet), LONG_PACKET);
+        } catch (RuntimeException tooLong) {
+            return;
+        }
+        line(channel("out", player) + text);
     }
 
-    private static String bytes(PacketDirection direction, Packet packet) {
+    void closed(int player) {
+        line("closed " + player);
+    }
+
+    /** The server made this up; from now on there is a word for it. */
+    void secret(String made) {
+        secrets.computeIfAbsent(made, k -> "secret-" + (secrets.size() + 1));
+    }
+
+    /** {@code packet} with words in the place of secrets and of the time of day. */
+    private Packet masked(Packet packet) {
+        return switch (packet) {
+            case HandshakeC2S p when !p.clientSecret().isEmpty() -> new HandshakeC2S(p.protocolVersion(), p.username(), secrets.getOrDefault(p.clientSecret(), p.clientSecret()), p.compressionCodecs());
+            case WelcomeS2C p -> new WelcomeS2C(p.playerId(), p.worldSeed(), p.generatorType(), p.terrainScale(), p.climateLayout(), p.heightCurve(),
+                new TerrainModelRef("model", ""), p.standardShape(), p.worldFeatures(), p.spawnX(), p.spawnY(), p.spawnZ(), secrets.getOrDefault(p.clientSecret(), p.clientSecret()));
+            case PlayerDataS2C p when p.json().length > 0 -> new PlayerDataS2C(masked(new String(p.json(), StandardCharsets.UTF_8)).getBytes(StandardCharsets.UTF_8));
+            default -> packet;
+        };
+    }
+
+    private String masked(String record) {
+        String out = LAST_SAVED.matcher(record).replaceAll("$1\"-\"");
+        for (Map.Entry<String, String> e : secrets.entrySet()) out = out.replace(e.getKey(), e.getValue());
+        return out;
+    }
+
+    private static String bytes(PacketDirection direction, Packet packet, int whole) {
         PacketBuffer buffer = new PacketBuffer();
         StonebreakProtocol.registry().encode(direction, packet, buffer);
         byte[] b = buffer.toByteArray();
         return packet.getClass().getSimpleName() + " "
-            + (b.length <= LONG_PACKET ? HexFormat.of().formatHex(b) : "#" + b.length + " " + digest(b));
+            + (b.length <= whole ? HexFormat.of().formatHex(b) : "#" + b.length + " " + digest(b));
     }
 
     void state(ServerLevel level, Collection<ServerPlayer> players, EntityManager entities) {
@@ -155,7 +224,7 @@ final class Recording {
             + " " + bits(l.getMaxHealth()) + " " + bits(l.getMoveSpeed()) + " " + (l.isMoving() ? 1 : 0) + " " + word(l.getTextureVariant()));
     }
 
-    private int number(Entity e) {
+    int number(Entity e) {
         return numbers.computeIfAbsent(e, k -> numbers.size());
     }
 
@@ -243,11 +312,11 @@ final class Recording {
         }
     }
 
-    private static String bits(float v) {
+    static String bits(float v) {
         return HexFormat.of().toHexDigits(Float.floatToIntBits(v));
     }
 
-    private static String bits(double v) {
+    static String bits(double v) {
         return HexFormat.of().toHexDigits(Double.doubleToLongBits(v));
     }
 

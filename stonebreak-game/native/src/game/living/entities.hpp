@@ -49,6 +49,8 @@ public:
     void clear_cube(const CubePos& c);
     void cube(int32_t what, Cube* cube, const CubePos& c);
     std::vector<Ref> of_cube(const CubePos& c);
+    // A record that cannot even be read stays as it is, like one whose host does not know what it is. Otherwise it takes its cube's others with it.
+    bool keep_unreadable = false;
 
 private:
     using List = std::vector<Ref>;
@@ -67,6 +69,12 @@ private:
     void saving(Cube& cube, const CubePos& c);
     void column_ready(const CubePos& c);
     void index();
+    // The records of a cube that nobody here can make anything of: written back as they are, in their places among the others.
+    struct Unknown {
+        size_t place;
+        std::string text;
+    };
+    std::unordered_map<CubePos, std::vector<Unknown>, PositionHash> unknown_;
 
     const Place& place_;
     const sbg_entities_host host_;

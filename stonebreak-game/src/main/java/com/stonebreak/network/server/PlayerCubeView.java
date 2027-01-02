@@ -44,7 +44,7 @@ public final class PlayerCubeView {
     /** Cube -> tick requested; insertion (= request) ordered. */
     public final LinkedHashMap<CubePos, Integer> requested = new LinkedHashMap<>();
     /** Mutate through {@link #markSent} / {@link #forget} / {@link #dropSent} (they keep {@link #heldInColumn}). */
-    public final Map<CubePos, Sent> sent = new HashMap<>();
+    public final Map<CubePos, Sent> sent = new java.util.LinkedHashMap<>();
     /** Column key -> number of {@link #sent} cubes in that column. */
     private final Map<CubePos, Integer> heldInColumn = new HashMap<>();
     /** Column key ({@code CubePos(cx, 0, cz)}) -> column version sent, and the tick it was sent. */

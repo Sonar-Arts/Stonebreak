@@ -2,7 +2,9 @@
 
 #include "game/error.hpp"
 
+#include <chrono>
 #include <cstdio>
+#include <ctime>
 
 namespace stonebreak::saves {
 
@@ -113,6 +115,19 @@ private:
 }  // namespace
 
 LocalTime LocalTime::read(std::string_view text) { return Reader(text).read(); }
+
+LocalTime LocalTime::now() {
+    const int64_t micros = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+    const auto seconds = static_cast<std::time_t>(micros / 1'000'000);
+    std::tm local{};
+#if defined(_WIN32)
+    localtime_s(&local, &seconds);
+#else
+    localtime_r(&seconds, &local);
+#endif
+    const int64_t days = days_of(local.tm_year + 1900, local.tm_mon + 1, local.tm_mday);
+    return {days * kDay + local.tm_hour * 3600 + local.tm_min * 60 + local.tm_sec, static_cast<int32_t>(micros % 1'000'000 * 1000)};
+}
 
 std::string LocalTime::text() const {
     const int64_t days = (second >= 0 ? second : second - (kDay - 1)) / kDay;

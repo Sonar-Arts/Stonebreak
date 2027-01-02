@@ -76,3 +76,10 @@ critical sbg_boat_values sbg_boat_power sbg_boat_cross sbg_rider_keys sbg_rider_
 header stonebreak/minds.h
 critical sbg_loud_reach sbg_loud_strength sbg_loud_movement sbg_loud_death sbg_stealth_factor sbg_noises_latest sbg_senses_values sbg_senses_unaware sbg_senses_show sbg_mind_values sbg_mob_once
 critical sbg_sharpness_plain sbg_seen_look sbg_gaze_within sbg_gaze_angle sbg_habits_watch sbg_habits_moving sbg_habits_predict sbg_hunt_watch
+
+header stonebreak/client.h
+critical sbg_client_land_get sbg_client_land_pending sbg_cube_checksum
+
+header stonebreak/rules.h
+
+header stonebreak/server.h

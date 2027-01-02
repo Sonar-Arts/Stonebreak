@@ -99,6 +99,10 @@ std::optional<std::string> refusal(int32_t format, int64_t min_y, int64_t max_y,
 // ---- records --------------------------------------------------------------------------------------------------------------------------------------
 
 void WorldFiles::write(const WorldRecord& world) const { replace_file(folder_ / kMetadata, world.text(), true); }
+void WorldFiles::begin(const WorldRecord& world) const {
+    replace_file(folder_ / kCreation, world.text(), true);
+    write(world);
+}
 void WorldFiles::write(const PlayerRecord& player) const { replace_file(folder_ / kPlayer, player.text(), true); }
 
 std::optional<WorldRecord> WorldFiles::read_world(const char* file) const {

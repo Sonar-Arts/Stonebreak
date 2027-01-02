@@ -15,10 +15,10 @@ import com.stonebreak.player.PlayerConstants;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * Server-side Mirrored Deceit decoys (issue #341). A cast ({@link DecoyCastC2S}) spawns the
@@ -43,7 +43,7 @@ public final class ServerIllusionHandler {
     }
 
     /** playerId → that player's live decoy set. */
-    private final Map<Integer, Cast> casts = new HashMap<>();
+    private final Map<Integer, Cast> casts = new TreeMap<>();
 
     /**
      * Spawns the caster's decoys at its reported position. One set per player at a time — a

@@ -38,6 +38,10 @@ public class EntitySpawner {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(EntitySpawner.class);
 
+    /** {@code off}: no creature comes by itself, in no world made from now on. For recordings that are held against a server without any. */
+    public static final String WILD_PROPERTY = "stonebreak.wild";
+
+    private final boolean wild = !"off".equals(System.getProperty(WILD_PROPERTY));
     private final World world;
     private final EntityManager entityManager;
     private final Random random;
@@ -90,6 +94,7 @@ public class EntitySpawner {
 
     /** So many seconds pass. */
     public void update(float deltaTime) {
+        if (!wild) return;
         Host.lend(this, host -> Dice.lend(random, dice -> Land.lend(world, land -> EntityHost.check(
             GenerationAbi.sbg_spawner_tick(spawner, GameContent.handle(), land, entityManager.handle(), host, dice, deltaTime)))));
     }
@@ -97,6 +102,7 @@ public class EntitySpawner {
     /** The animals {@code world}'s column of cubes (cx, cz) begins with. In a world without a spawner they come however crowded a place is. */
     static void spawnFirstAnimals(World world, EntityManager entityManager, long cx, long cz) {
         EntitySpawner own = world.getEntitySpawner();
+        if (own != null && !own.wild) return;
         EntitySpawner spawner = own != null ? own : new EntitySpawner(world, entityManager);
         MemorySegment crowd = own == null ? MemorySegment.NULL : entityManager.handle();
         Host.lend(spawner, host -> Land.lend(world,

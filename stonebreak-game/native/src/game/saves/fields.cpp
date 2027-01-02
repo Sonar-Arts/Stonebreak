@@ -119,9 +119,12 @@ std::optional<std::array<std::string_view, 3>> Fields::xyz(std::string_view key)
 }
 
 std::optional<std::array<std::string_view, 2>> Fields::xy(std::string_view key) const {
-    return find(key, [](std::string_view s) -> std::optional<std::array<std::string_view, 2>> {
-        if (!s.starts_with('{')) return std::nullopt;
+    // What ends with the same brace as one that had nothing has nothing either: a report full of them would be read again for each.
+    const char* looked_to = nullptr;
+    return find(key, [&](std::string_view s) -> std::optional<std::array<std::string_view, 2>> {
+        if (!s.starts_with('{') || (looked_to != nullptr && s.data() < looked_to)) return std::nullopt;
         const std::string_view in = s.substr(1, std::min(s.size(), s.find('}')) - 1);
+        looked_to = in.data() + in.size();
         // The last "y" there is, and the last "x" that has one after it and something between the two.
         std::string_view y;
         size_t y_at = in.rfind("\"y\"");

@@ -618,6 +618,20 @@ void with_their_cubes() {
 }
 
 // A floor at 64: one falls on it, walks into another, and two in one place are parted.
+// What is no number is one creature's trouble, and not everybody's.
+void no_numbers() {
+    Zoo zoo;
+    sbg_entity *a = zoo.add(1), *b = zoo.add(2, 50);
+    zoo.add(3, 100);
+    CHECK(zoo.tick() == SBG_OK);
+    zoo.host.heard.clear();
+    sbg_entity_values(a)->vx = std::numeric_limits<float>::quiet_NaN();
+    sbg_entity_values(b)->y = std::numeric_limits<double>::infinity();
+    CHECK(zoo.tick() == SBG_OK && sbg_entity_values(a)->vx == 0 && sbg_entity_values(a)->alive == 1 && sbg_entity_values(b)->alive == 0);
+    CHECK(zoo.host.count("update3") == 1);
+    CHECK(zoo.tick() == SBG_OK && in(zoo.list.get()) == Who({1, 3}));
+}
+
 void bodies() {
     cp_world_desc d{};
     d.fill = [](void*, int64_t, int64_t y0, int64_t, int32_t sx, int32_t sy, int32_t sz, uint16_t* shapes, uint16_t* fluids) {
@@ -663,6 +677,7 @@ int main(int, char** argv) {
     clips();
     frozen();
     with_their_cubes();
+    no_numbers();
     bodies();
     return report();
 }

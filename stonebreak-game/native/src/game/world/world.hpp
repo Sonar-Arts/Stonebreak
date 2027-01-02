@@ -77,6 +77,9 @@ public:
         const int32_t id = stored(p);
         return id <= 0 || content_.block(id) == nullptr ? blocks().AIR : id;
     }
+    // The same answer, without the land's generator: where nothing is loaded the other one makes the land to say that it is air. For places that a client
+    // names, which may be anywhere: some packets would stop the thread that ticks.
+    int32_t block_there(const Pos& p) const { return loaded(p) ? block(p) : blocks().AIR; }
     bool loaded(const Pos& p) const { return !closed() && inside(p.y) && has_cube(p.cube()); }
     bool known(const Pos& p) const { return stored(p) != CV_ERR_MISSING; }
     bool known(const Pos& low, const Pos& high) const;  // the y of the box lies in the world

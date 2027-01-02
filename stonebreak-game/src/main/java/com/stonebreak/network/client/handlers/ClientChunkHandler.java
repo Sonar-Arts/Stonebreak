@@ -30,9 +30,8 @@ public final class ClientChunkHandler {
         streamer.acceptNames(names);
     }
 
-    /** See {@link ClientCubeStreamer#runAfterPendingInstall}. */
-    public boolean runAfterPendingInstall(long x, long y, long z, Runnable action) {
-        return streamer.runAfterPendingInstall(x, y, z, action);
+    ClientCubeStreamer streamer() {
+        return streamer;
     }
 
     /** Per frame: installs queued records under the frame budget. */

@@ -313,9 +313,11 @@ typedef struct sbg_entities_host {
     int32_t (*left)(void* user, int64_t who);
     int32_t (*moved)(void* user, float seconds);  /* all of them have lived; before who sits is carried, they are pushed apart and the dead go. May be NULL */
     int32_t (*aimed)(void* user);                 /* a ray is about to be tried: lift, hit_yaw and leg_height have to be right */
-    /* Makes one that was saved, by what its type kept besides; its values are set afterwards, and it is added. NULL: it does not come back. */
+    /* Makes one that was saved, by what its type kept besides; its values are set afterwards, and it is added. NULL: it does not come back.
+     * SBG_NONE: nobody here knows what it is. Then what was saved stays with its cube and is saved again as it is. */
     int32_t (*restore)(void* user, const sbg_saved_entity* saved, sbg_entity** made);
-    int32_t (*settle)(void* user, int64_t cx, int64_t cz); /* the animals a column begins with */
+    /* The animals a column begins with, once. SBG_NONE: nobody here knows any; it is asked again when the column comes back. */
+    int32_t (*settle)(void* user, int64_t cx, int64_t cz);
     /* It is not in the list any more without having `left`: it was taken back before it joined, or the world goes. What is kept for it can go. In any
      * thread, and it may not call back in here. NULL: nobody asks. */
     int32_t (*let_go)(void* user, int64_t who);
@@ -368,7 +370,8 @@ SBG_API int32_t sbg_living_cross(sbg_entity* const* all, int32_t count, const do
 /* The bounds of its model at rest (minX minY minZ maxX maxY maxZ, unscaled); NULL: it has none. */
 SBG_API void sbg_entity_model_box(sbg_entity* entity, const float box[6]);
 
-/* THEY ARE KEPT WITH THE CUBES they stand in: the host passes on what its world tells of cubes (SBG_CUBE_INSTALLED, _PENDING, _SAVING, _STAYS, SBG_COLUMN_READY). */
+/* THEY ARE KEPT WITH THE CUBES they stand in: the host passes on what its world tells of cubes (SBG_CUBE_INSTALLED, _PENDING, _SAVING, _STAYS, SBG_COLUMN_READY; and
+ * _GONE, if it ever answers SBG_NONE to `restore`). */
 SBG_API int32_t sbg_entities_cube(sbg_entities* all, int32_t what, sbg_cube* cube, int64_t cx, int64_t cy, int64_t cz);
 /* Who belongs to a cube now, the ones to come too. */
 SBG_API int32_t sbg_entities_of_cube(sbg_entities* all, int64_t cx, int64_t cy, int64_t cz, int64_t* out, int32_t cap);

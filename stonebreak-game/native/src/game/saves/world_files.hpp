@@ -25,6 +25,9 @@ public:
     explicit WorldFiles(std::filesystem::path folder) : folder_(std::move(folder)) {}
 
     void write(const WorldRecord& world) const;
+    // A world that begins: all that its land depends on, for good, and its first record. Before anything else of it: what has cubes and no record is not
+    // opened any more.
+    void begin(const WorldRecord& world) const;
     void write(const PlayerRecord& player) const;
     Opened open(LocalTime now) const;
 

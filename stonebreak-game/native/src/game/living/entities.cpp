@@ -34,6 +34,17 @@ ce_world* make() {
 
 ce_filter living(int32_t type, uint32_t also = 0, uint32_t but = 0) { return {type, kAlive | also, but, 0, 0}; }
 
+// A speed that is no number would end this tick, and every one after it, for everybody: such a one stands still. One that is nowhere is gone.
+bool in_order(Entity& e) {
+    sbg_entity_state& s = e.s;
+    if (std::isfinite(s.vx) && std::isfinite(s.vy) && std::isfinite(s.vz) && std::isfinite(s.x) && std::isfinite(s.y) && std::isfinite(s.z)) return true;
+    const bool somewhere = std::isfinite(s.x) && std::isfinite(s.y) && std::isfinite(s.z);
+    log::error(std::string(e.type().id) + " " + std::to_string(e.who()) + (somewhere ? " had a speed that is no number" : " was at a place that is none, and is gone"));
+    s.vx = s.vy = s.vz = 0;
+    if (!somewhere) s.alive = 0;
+    return somewhere;
+}
+
 // Everything a question answers, however much that is.
 template <class Ask>
 std::vector<ce_handle> answers(const Ask& ask) {
@@ -210,11 +221,13 @@ void Entities::tick(float seconds) {
         } else if (e.s.shadow != 0) {
             asked(host.shown(host.user, e.who(), seconds));
         } else if (awake(e)) {
+            if (!in_order(e)) continue;
             const int32_t lived = e.tick(seconds);
             if (e.s.y < kBottom) {
                 e.s.alive = 0;
                 continue;
             }
+            if (!in_order(e)) continue;
             if (lived != SBG_LIVED_MOVED && e.s.riding == 0) e.step(seconds);
             if (place_.scene() && e.alive()) asked(host.played(host.user, e.who(), seconds));
         }

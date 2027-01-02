@@ -26,7 +26,7 @@ import java.util.List;
 /** Bodies among blocks, in water and among each other: creatures that fall and are thrown, drops, boats, and a world put away and fetched back. */
 final class BodyScenes {
 
-    static final List<Scene> ALL = List.of(new Falls(), new Crowd(), new Drops(), new Boats(), new Reload());
+    static final List<Scene> ALL = List.of(new Falls(), new Crowd(), new Drops(), new Boats(true), new Boats(false), new Reload());
 
     private BodyScenes() {
     }
@@ -42,7 +42,7 @@ final class BodyScenes {
                     case 1 -> s.set(s.x0 + dx + w, s.y0, s.z0 + dz, BlockType.OAK_STAIRS);
                     case 2 -> {
                         s.set(s.x0 + dx + w, s.y0, s.z0 + dz, BlockType.SNOW);
-                        s.world().getSnowLayerManager().setSnowLayers(s.x0 + dx + w, s.y0, s.z0 + dz, 2 + w * 2);
+                        s.snow(s.x0 + dx + w, s.y0, s.z0 + dz, 2 + w * 2);
                     }
                     case 3 -> s.set(s.x0 + dx + w, s.y0 - 1, s.z0 + dz, BlockType.WATER);
                     case 4 -> s.set(s.x0 + dx + w, s.y0, s.z0 + dz, w == 1 ? BlockType.PALISADE : BlockType.AIR);
@@ -178,6 +178,9 @@ final class BodyScenes {
         public String name() { return "drops"; }
 
         @Override
+        public boolean quiet() { return true; }
+
+        @Override
         public int ticks() { return 900; }
 
         @Override
@@ -193,20 +196,19 @@ final class BodyScenes {
                 }
                 case 2 -> {
                     for (int i = 0; i < 8; i++) for (int k = 0; k < 4; k++) {
-                        s.put(new BlockDrop(s.world(), s.at(-13.5 + 4 * i + 0.4 * k, 2 + k, 0.5), BLOCKS.get((i + k) % 4)));
-                        s.put(ItemDrop.createDropWithVelocity(s.world(), s.at(-13.5 + 4 * i, 3 + k, -0.5), new ItemStack(ITEMS.get(k), 1 + k),
-                            new Vector3f(k - 1.5f, 1f + k, 0.5f * i - 2f)));
+                        s.drop(s.at(-13.5 + 4 * i + 0.4 * k, 2 + k, 0.5), new ItemStack(BLOCKS.get((i + k) % 4), 1), null);
+                        s.drop(s.at(-13.5 + 4 * i, 3 + k, -0.5), new ItemStack(ITEMS.get(k), 1 + k), new Vector3f(k - 1.5f, 1f + k, 0.5f * i - 2f));
                     }
                 }
                 case 20 -> {
                     for (int i = 0; i < 6; i++) { // into the water
-                        s.put(new BlockDrop(s.world(), s.at(9 + i, 3, 9 + i), BLOCKS.get(i % 4)));
-                        s.put(new ItemDrop(s.world(), s.at(9 + i, 5, 13 - i), ITEMS.get(i % 4), 1));
+                        s.drop(s.at(9 + i, 3, 9 + i), new ItemStack(BLOCKS.get(i % 4), 1), null);
+                        s.drop(s.at(9 + i, 5, 13 - i), new ItemStack(ITEMS.get(i % 4), 1), null);
                     }
                 }
                 case 40 -> {
                     for (int i = 0; i < 70; i++) { // more than one stack of a kind in one place
-                        s.put(BlockDrop.createDropWithVelocity(s.world(), s.at(-8 + i % 5 * 0.3, 1 + i * 0.05, 10), BlockType.DIRT, new Vector3f(i % 3 - 1f, 2f, 0f)));
+                        s.drop(s.at(-8 + i % 5 * 0.3, 1 + i * 0.05, 10), new ItemStack(BlockType.DIRT, 1), new Vector3f(i % 3 - 1f, 2f, 0f));
                     }
                 }
                 case 150 -> {
@@ -224,13 +226,7 @@ final class BodyScenes {
                 case 700 -> {
                     int i = 0;
                     for (Entity e : s.entities().getAllEntities()) {
-                        if (e instanceof ItemDrop d) {
-                            s.done("old drop");
-                            d.setDespawnTimer(0.5f + 0.1f * i++);
-                        } else if (e instanceof BlockDrop d) {
-                            s.done("old drop");
-                            d.setDespawnTimer(0.5f + 0.1f * i++);
-                        }
+                        if (e instanceof ItemDrop || e instanceof BlockDrop) s.timeLeft(e, 0.5f + 0.1f * i++);
                     }
                 }
                 default -> { }
@@ -244,11 +240,19 @@ final class BodyScenes {
 
     /** Dinghies on a lake: put down, boarded and rowed, a cow that bumps into one, currents, land, hits, and the end of one. */
     private static final class Boats implements Scene {
+        private final boolean creatures;
         private double bx, bz;
         private float heading;
 
+        Boats(boolean creatures) {
+            this.creatures = creatures;
+        }
+
         @Override
-        public String name() { return "boats"; }
+        public String name() { return creatures ? "boats" : "boats_alone"; }
+
+        @Override
+        public boolean quiet() { return !creatures; }
 
         @Override
         public int ticks() { return 900; }
@@ -278,8 +282,8 @@ final class BodyScenes {
                 case 4 -> s.send(VehicleActionC2S.place(s.x0 - 12.5, s.y0, s.z0 + 0.5, 90f, s.seq()));
                 case 8 -> s.send(VehicleActionC2S.place(s.x0 - 14.5, s.y0 + 2, s.z0 + 4.5, 0f, s.seq())); // falls in
                 case 12 -> {
-                    s.put(new Dinghy(s.world(), s.at(0.5, 3, 8.5), 45f)); // into the current
-                    s.put(new Dinghy(s.world(), s.at(16.5, 4, 0.5), 200f)); // onto land
+                    s.dinghy(s.at(0.5, 3, 8.5), 45f); // into the current
+                    s.dinghy(s.at(16.5, 4, 0.5), 200f); // onto land
                 }
                 case 30 -> s.send(VehicleActionC2S.on(VehicleActionC2S.BOARD, boat(s).getNetworkId()));
                 case 40 -> o.send(VehicleActionC2S.on(VehicleActionC2S.BOARD, boat(s).getNetworkId()));
@@ -291,12 +295,15 @@ final class BodyScenes {
                 case 260 -> o.send(VehicleActionC2S.on(VehicleActionC2S.DISMOUNT, 0));
                 case 270 -> o.at(-16, 0, 2, 0f);
                 case 280 -> {
+                    if (!creatures) break;
                     LivingEntity cow = s.spawn(EntityType.COW, 10, 1, 0);
                     s.done("the cow is beside the boat");
                     cow.setPosition(boat(s).getX() + 0.5, boat(s).getY() + 0.6, boat(s).getZ() + 0.3);
                 }
                 case 420 -> s.send(VehicleActionC2S.on(VehicleActionC2S.DISMOUNT, 0));
-                case 600 -> s.spawn(EntityType.GOBLIN, 5, 1, 5);
+                case 600 -> {
+                    if (creatures) s.spawn(EntityType.GOBLIN, 5, 1, 5);
+                }
                 case 800 -> s.fill(-14, -3, -14, -8, -1, 8, BlockType.AIR); // the lake runs out at one end
                 default -> { }
             }

@@ -109,7 +109,7 @@ public final class ServerChunkHandler {
     // ── columns ──
     private record ColumnEntry(byte[] bytes, int version) {}
     private final Map<CubePos, ColumnEntry> columns = new HashMap<>();
-    private final Set<CubePos> dirtyColumns = new HashSet<>();
+    private final Set<CubePos> dirtyColumns = new LinkedHashSet<>();
     private int columnVersionSeq;
 
     // ── edits ──

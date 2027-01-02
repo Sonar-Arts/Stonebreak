@@ -4,6 +4,9 @@ import com.openmason.engine.net.NetAddress;
 import com.openmason.engine.net.NetworkClient;
 import com.openmason.engine.net.Packet;
 import com.openmason.engine.net.PacketBuffer;
+import com.stonebreak.blocks.BlockType;
+import com.stonebreak.items.ItemStack;
+import com.stonebreak.items.ItemStackStateCodec;
 import com.stonebreak.network.ProtocolVersion;
 import com.stonebreak.network.StonebreakProtocol;
 import com.stonebreak.network.packet.handshake.HandshakeC2S;
@@ -11,7 +14,15 @@ import com.stonebreak.network.packet.handshake.KickS2C;
 import com.stonebreak.network.packet.handshake.NeedsCharacterCreationS2C;
 import com.stonebreak.network.packet.handshake.WelcomeS2C;
 import com.stonebreak.network.packet.player.CharacterCreationC2S;
+import com.stonebreak.network.packet.player.InventorySyncS2C;
+import com.stonebreak.network.packet.player.PlayerStateC2S;
+import com.stonebreak.network.packet.player.PlayerStateFlags;
+import com.stonebreak.network.packet.world.BlockChangeC2S;
+import com.stonebreak.network.packet.world.BlockChangeS2C;
+import com.stonebreak.network.packet.world.BlockStateS2C;
+import com.stonebreak.network.packet.world.CubeDataS2C;
 import com.stonebreak.player.CharacterStats;
+import com.stonebreak.util.BlockPos;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -20,7 +31,7 @@ import java.util.Optional;
 import java.util.function.Predicate;
 
 /**
- * A raw protocol client for {@link ServerHarness} tests (issue #347): a real {@link NetworkClient}
+ * A raw protocol client for tests on a {@link RunningServer} (issue #347): a real {@link NetworkClient}
  * over loopback TCP whose inbound packets are recorded as they arrive, with helpers for the join
  * flow. It plays no game — what it sends is exactly what a test sends.
  */
@@ -48,7 +59,7 @@ public final class HarnessClient implements AutoCloseable {
     }
 
     /** A connected client that has not handshaken. */
-    public static HarnessClient connect(ServerHarness server) throws InterruptedException {
+    public static HarnessClient connect(RunningServer server) throws InterruptedException {
         return new HarnessClient(server.port());
     }
 
@@ -65,11 +76,11 @@ public final class HarnessClient implements AutoCloseable {
     }
 
     /** Connects, handshakes as {@code username} and creates a character if asked; waits for the welcome. */
-    public static HarnessClient join(ServerHarness server, String username) throws InterruptedException {
+    public static HarnessClient join(RunningServer server, String username) throws InterruptedException {
         return join(server, username, "");
     }
 
-    public static HarnessClient join(ServerHarness server, String username, String secret)
+    public static HarnessClient join(RunningServer server, String username, String secret)
             throws InterruptedException {
         HarnessClient c = connect(server);
         c.handshake(username, secret);
@@ -106,8 +117,7 @@ public final class HarnessClient implements AutoCloseable {
      */
     public void reportAtSpawn() throws InterruptedException {
         WelcomeS2C w = await(WelcomeS2C.class, PROMPT).orElseThrow(() -> new AssertionError("not welcomed"));
-        send(new com.stonebreak.network.packet.player.PlayerStateC2S(w.spawnX(), w.spawnY(), w.spawnZ(),
-                0f, 0f, (short) com.stonebreak.network.packet.player.PlayerStateFlags.ON_GROUND));
+        standAt(w.spawnX(), w.spawnY(), w.spawnZ(), 0f);
     }
 
     /**
@@ -130,6 +140,64 @@ public final class HarnessClient implements AutoCloseable {
             }
         }
         send(new com.stonebreak.network.packet.world.CubeRequestC2S(xyz.stream().mapToLong(Long::longValue).toArray()));
+    }
+
+    /** Reports standing there, looking along {@code yaw}. */
+    public void standAt(double x, double y, double z, float yaw) {
+        send(new PlayerStateC2S(x, y, z, yaw, 0f, (short) PlayerStateFlags.ON_GROUND));
+    }
+
+    /** How many of an item the last sync gave this player, in its hotbar and pack. */
+    public int holds(int itemId) {
+        List<InventorySyncS2C> syncs = received(InventorySyncS2C.class);
+        if (syncs.isEmpty()) return 0;
+        int n = 0;
+        String[] slots = syncs.getLast().payload().split("\\|", -1);
+        for (int i = 0; i < 36; i++) {
+            ItemStack s = ItemStackStateCodec.decode(slots[i]);
+            if (s != null && !s.isEmpty() && s.getBlockTypeId() == itemId) n += s.getCount();
+        }
+        return n;
+    }
+
+    /**
+     * Places a block this player has where it stands, at {@code (x, y, z)} looking along {@code yaw}: in the first free cell near it. Waits until the
+     * server has done so, which who holds a cube is told of.
+     */
+    public BlockPos putBeside(double x, double y, double z, float yaw, BlockType type) throws InterruptedException {
+        standAt(x, y, z, yaw);
+        if (received(CubeDataS2C.class).isEmpty()) {
+            requestCubesAroundSpawn(1, 1);
+            assertHolds((long) Math.floor(x) >> 5, (long) Math.floor(y) >> 5, (long) Math.floor(z) >> 5);
+        }
+        int ix = (int) Math.floor(x), iy = (int) Math.floor(y), iz = (int) Math.floor(z);
+        short id = (short) type.getId();
+        for (int dy = 0; dy <= 2; dy++) {
+            for (int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                BlockPos p = new BlockPos(ix + d[0], iy + dy, iz + d[1]);
+                int seen = received().size();
+                send(new BlockChangeC2S(p.x(), p.y(), p.z(), id, (short) 0));
+                int[] there = {-1};
+                ServerHarness.await(() -> {
+                    List<Packet> all = received();
+                    for (Packet q : all.subList(seen, all.size())) {
+                        // What it is, for who holds the cube; its state is for everybody.
+                        if (q instanceof BlockChangeS2C b && b.x() == p.x() && b.y() == p.y() && b.z() == p.z()) there[0] = b.blockTypeId();
+                        if (q instanceof BlockStateS2C b && b.x() == p.x() && b.y() == p.y() && b.z() == p.z()) there[0] = id;
+                        if (there[0] >= 0) return true;
+                    }
+                    return false;
+                }, PROMPT);
+                if (there[0] < 0) throw new AssertionError("no answer to placing " + type.getName() + " at " + p);
+                if (there[0] == id) return p;
+            }
+        }
+        throw new AssertionError("no free cell for " + type.getName() + " around " + ix + " " + iy + " " + iz);
+    }
+
+    private void assertHolds(long cx, long cy, long cz) throws InterruptedException {
+        boolean came = await(CubeDataS2C.class, d -> d.cubes().stream().anyMatch(c -> c.cx() == cx && c.cy() == cy && c.cz() == cz), PROMPT).isPresent();
+        if (!came) throw new AssertionError("the cube " + cx + " " + cy + " " + cz + " never came");
     }
 
     public boolean send(Packet packet) {

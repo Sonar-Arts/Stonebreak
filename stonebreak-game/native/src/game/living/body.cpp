@@ -143,7 +143,10 @@ void Entity::step(float seconds) {
     const bool gliding = sink > 0 && s.on_ground == 0 && s.submersion <= 0;
     if (gliding) b.vy = java::max(b.vy, -sink - kGravity * seconds);
     cp_fluid_sample water{};
-    if (cp_step(physics, &b, 1, seconds, &kForces, &water) != 1) throw Error(std::string("cp_step: ") + cp_last_error());
+    if (cp_step(physics, &b, 1, seconds, &kForces, &water) != 1) {
+        throw Error("cp_step: " + std::string(type().id) + " at " + java::to_string(s.x) + " " + java::to_string(s.y) + " " + java::to_string(s.z) + " with the speed " +
+                    java::to_string(s.vx) + " " + java::to_string(s.vy) + " " + java::to_string(s.vz) + ": " + cp_last_error());
+    }
     if (gliding && water.submersion <= 0) b.vy = java::max(b.vy, -sink);
     s.submersion = water.submersion;
     s.in_water = water.submersion > 0 ? 1 : 0;

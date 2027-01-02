@@ -134,6 +134,8 @@ public:
 
     sbg_drop_state v{};
 
+    ItemStack stack() const { return {v.item, v.count, block_ ? std::nullopt : state_}; }
+
 private:
     void live(float seconds);
     void move(float seconds);
@@ -351,6 +353,12 @@ void broken(const Content& content, cp_world* physics, const Vec3d& at, int32_t 
 }
 
 }  // namespace
+
+std::optional<ItemStack> drop_stack(const Entity& e) {
+    const auto* const drop = dynamic_cast<const Drop*>(&e);
+    return drop == nullptr ? std::nullopt : std::optional(drop->stack());
+}
+
 }  // namespace stonebreak::things
 
 using namespace stonebreak;

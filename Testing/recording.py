@@ -4,8 +4,8 @@ traces of the local player and of bodies (player/trace/PlayerTrace.java, BodyTra
 
   recording.py compare A B [--near METRES]   exit 0 when they are the same; else say where they part, in readable numbers; A and B
                                              can be folders: a line for each file both have, and what is missing in one
-  recording.py show FILE [TICK]              the recording, or one tick of it, with its numbers readable
-  recording.py seen FILE...                  what happened in it: kinds, what they did and for how long, effects, deaths, packets
+  recording.py show FILE [TICK] [--text]     the recording, or one tick of it, with its numbers readable; --text: packets as the text that is in them
+  recording.py seen FILE...                  what happened in it: kinds, what they did and for how long, effects, deaths, packets, who came and went
 """
 
 import argparse
@@ -23,6 +23,8 @@ EFFECTS = ("BURNING STUNNED ARMOR_BREAK BLEED ROOT EXPOSED CRIPPLE AMPLIFIED SPE
            "SMOKESCREEN EYES_DARK BLIGHTED SOAKED").split()
 
 
+CHANNEL = re.compile(r"(in|out)\d*")  # in, in2, in3, ...: one for each connection
+
 trace = False  # a trace has no words that only look like numbers
 
 
@@ -39,6 +41,14 @@ def is_number(line, i, word):
 def readable(text):
     words = text.split(" ")
     return " ".join(f"{number(w):.6g}" if is_number(words, i, w) else w for i, w in enumerate(words))
+
+
+def as_text(line):
+    """A packet with its bytes as text: a dot for what is none."""
+    words = line.split(" ")
+    if len(words) != 3 or not CHANNEL.fullmatch(words[0]) or not re.fullmatch(r"([0-9a-f]{2})+", words[2]):
+        return line
+    return f"{words[0]} {words[1]} " + "".join(chr(b) if 32 <= b < 127 else "." for b in bytes.fromhex(words[2]))
 
 
 def ticks(path):
@@ -77,7 +87,7 @@ def compare(path_a, path_b, near):
             continue
         bad_ticks += 1
         for x, y in pairs:
-            kind = " ".join((x or y).split(" ")[: 2 if (x or y).startswith(("out", "in")) else 1])
+            kind = " ".join((x or y).split(" ")[: 2 if CHANNEL.fullmatch((x or y).split(" ")[0]) else 1])
             kinds[kind] = kinds.get(kind, 0) + 1
         first = first or (title, pairs)
     if len(a) != len(b):
@@ -96,7 +106,7 @@ def compare(path_a, path_b, near):
 
 def seen(path):
     """Counts over a recording, so that one can tell whether a scene shows what it is for."""
-    kinds, kind_of, packets, blocks, players = {}, {}, {}, 0, {}
+    kinds, kind_of, packets, blocks, players, calls, doors = {}, {}, {}, 0, {}, {}, []
     last = {}
     for title, lines in ticks(path):
         for line in lines:
@@ -135,7 +145,11 @@ def seen(path):
                 players[w[1]][w[0]] += 1
             elif w[0] == "block":
                 blocks += 1
-            elif w[0] in ("out", "out2", "in", "in2") and w[1] not in ("do", "set"):
+            elif w[0] == "closed" or w[:2] == ["in", "do"] and w[2] in ("connect", "close"):
+                doors.append(f"{title}: {' '.join(w)}".replace(": in do ", ": "))
+            elif w[:2] in (["in", "do"], ["in", "set"]):
+                calls[" ".join(w[1:3]) if w[1] == "do" else "set"] = calls.get(" ".join(w[1:3]) if w[1] == "do" else "set", 0) + 1
+            elif CHANNEL.fullmatch(w[0]):
                 packets[w[0] + " " + w[1]] = packets.get(w[0] + " " + w[1], 0) + 1
 
     def counts(d):
@@ -153,6 +167,9 @@ def seen(path):
             print("   effects", counts(k["effects"]))
         elif set(k["states"]) == {"-"} and set(k["visual"]) != {"-"}:
             print("   visual ", counts(k["visual"]))
+    if doors:
+        print("came and went", "; ".join(doors))
+    print("calls", counts(calls))
     print("packets", counts(packets))
 
 
@@ -183,6 +200,7 @@ def main():
     s = sub.add_parser("show")
     s.add_argument("file")
     s.add_argument("tick", nargs="?")
+    s.add_argument("--text", action="store_true", help="packets as the text that is in them")
     e = sub.add_parser("seen")
     e.add_argument("file", nargs="+")
     args = parser.parse_args()
@@ -196,7 +214,7 @@ def main():
         sys.exit(compare(args.a, args.b, args.near))
     for title, lines in ticks(args.file):
         if args.tick is None or title.split(" ")[:2] in (["tick", args.tick], ["frame", args.tick]):
-            print(title, *map(readable, lines), sep="\n")
+            print(title, *map(as_text if args.text else readable, lines), sep="\n")
 
 
 if __name__ == "__main__":

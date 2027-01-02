@@ -10,7 +10,9 @@ import com.stonebreak.network.client.ClientCubeStreamer;
 import com.stonebreak.network.packet.handshake.WelcomeS2C;
 import com.stonebreak.network.packet.player.ViewDistanceC2S;
 import com.stonebreak.network.packet.world.BlockChangeS2C;
+import com.stonebreak.network.packet.world.BlockMetaS2C;
 import com.stonebreak.network.packet.world.BlockStateNamesS2C;
+import com.stonebreak.network.packet.world.BlockStateS2C;
 import com.stonebreak.network.packet.world.CubeDataS2C;
 import com.stonebreak.network.packet.world.MultiBlockChangeS2C;
 import com.stonebreak.world.World;
@@ -50,8 +52,8 @@ class CubeStreamingIntegrationTest {
 
     private static final long TIMEOUT_NS = 90_000_000_000L;
     /** Small views keep the test quick: 4 chunks = 64 blocks horizontally, 64 vertically. */
-    private static final int VIEW_CHUNKS = 4;
-    private static final int VIEW_VERTICAL = 64;
+    static final int VIEW_CHUNKS = 4;
+    static final int VIEW_VERTICAL = 64;
 
     @TempDir
     Path home;
@@ -73,7 +75,7 @@ class CubeStreamingIntegrationTest {
     }
 
     /** One game client: the raw protocol connection plus a REMOTE client world and the cube streamer. */
-    private static final class Rig implements AutoCloseable {
+    static final class Rig implements AutoCloseable {
         final HarnessClient net;
         final World world;
         final ClientCubeStreamer streamer = new ClientCubeStreamer();
@@ -81,7 +83,7 @@ class CubeStreamingIntegrationTest {
         int consumed;
         long nextClientTick;
 
-        Rig(ServerHarness server, String name) throws InterruptedException {
+        Rig(RunningServer server, String name) throws InterruptedException {
             this(HarnessClient.join(server, name));
         }
 
@@ -112,12 +114,10 @@ class CubeStreamingIntegrationTest {
                 switch (p) {
                     case CubeDataS2C cd -> streamer.accept(cd);
                     case BlockStateNamesS2C n -> streamer.acceptNames(n);
-                    case BlockChangeS2C b -> {
-                        if (!streamer.runAfterPendingInstall(b.x(), b.y(), b.z(), () -> apply(b))) {
-                            apply(b);
-                        }
-                    }
+                    case BlockChangeS2C b -> streamer.applyBlockChange(world, b);
                     case MultiBlockChangeS2C m -> applyMulti(m);
+                    case BlockStateS2C s -> streamer.applyBlockState(world, s);
+                    case BlockMetaS2C m -> streamer.applyBlockMeta(world, m);
                     default -> { }
                 }
             }
@@ -128,10 +128,6 @@ class CubeStreamingIntegrationTest {
                 nextClientTick = now + 50_000_000L;
                 streamer.clientTick(world, net::send);
             }
-        }
-
-        void apply(BlockChangeS2C b) {
-            world.setBlockAt(b.x(), b.y(), b.z(), resolve(b.blockTypeId()), false);
         }
 
         void applyMulti(MultiBlockChangeS2C m) {
@@ -154,11 +150,11 @@ class CubeStreamingIntegrationTest {
         }
     }
 
-    private static void frameUntil(List<Rig> rigs, BooleanSupplier done, String what) throws InterruptedException {
+    static void frameUntil(List<Rig> rigs, BooleanSupplier done, String what) throws InterruptedException {
         frameUntil(rigs, done, what, TIMEOUT_NS);
     }
 
-    private static void frameUntil(List<Rig> rigs, BooleanSupplier done, String what, long timeoutNs)
+    static void frameUntil(List<Rig> rigs, BooleanSupplier done, String what, long timeoutNs)
             throws InterruptedException {
         long deadline = System.nanoTime() + timeoutNs;
         while (!done.getAsBoolean()) {
@@ -450,7 +446,7 @@ class CubeStreamingIntegrationTest {
         }
     }
 
-    private static OctreeLod.NodeSink footprints(Set<List<Long>> drawn) {
+    static OctreeLod.NodeSink footprints(Set<List<Long>> drawn) {
         return new OctreeLod.NodeSink() {
             @Override
             public void show(int level, long x, long y, long z, LodMesh mesh, boolean replace, boolean snap) {
@@ -465,7 +461,7 @@ class CubeStreamingIntegrationTest {
     }
 
     /** Every column within 350 blocks is READY or under one drawn footprint. */
-    private static void assertCovered(Rig rig, Set<List<Long>> drawn) {
+    static void assertCovered(Rig rig, Set<List<Long>> drawn) {
         Set<List<Long>> feet = new HashSet<>();
         for (List<Long> n : drawn) feet.add(List.of(n.get(0), n.get(1), n.get(3)));
         long cx0 = rig.spawnX >> 5, cz0 = rig.spawnZ >> 5;

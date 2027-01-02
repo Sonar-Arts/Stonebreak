@@ -140,11 +140,14 @@ else()
 endif()
 
 add_subdirectory(src/game)
+add_subdirectory(src/server)
 
 include(CTest)
 if(BUILD_TESTING)
     add_subdirectory(tests)
     add_subdirectory(tests/game)
+    add_subdirectory(tests/replay)
+    add_subdirectory(tests/guest)
 endif()
 
 # DaedalusTGM terrain pipeline (the native inference engine, phases 2-3; Dev Working/docs/DaedalusTGM-Exp-2-Native-

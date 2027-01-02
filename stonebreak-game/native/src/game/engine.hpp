@@ -18,7 +18,10 @@
 #include "mason/assets.h"
 #include "mason/atmosphere.h"
 #include "mason/container.h"
+#include "mason/fixed_step.h"
 #include "mason/model_load.h"
+#include "mason/net.h"
+#include "mason/replication.h"
 #include "mason/stamp.h"
 
 namespace stonebreak::engine {

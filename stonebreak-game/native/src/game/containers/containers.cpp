@@ -113,6 +113,7 @@ void Containers::find_fires(Cube& cube) {
     });
     // The camps the cube has kept itself come first.
     camps(SBG_CAMPS_COME, cube.pos);
+    if (host_.camp == nullptr) return;  // nobody knows camps: an old one stays in its fire
     for (const auto& fire : found) {
         if (const auto old = fire->take_camp()) camp(fire->pos, old->c_str());
     }
@@ -339,7 +340,7 @@ bool Containers::cook(const Pos& p, int32_t item) {
 
 void Containers::view_chest(const Pos& p, int32_t player, bool open) {
     World* const w = world();
-    if (w == nullptr || w->block(p) != content_.blocks.CHEST) return;
+    if (w == nullptr || w->block_there(p) != content_.blocks.CHEST) return;
     bool moves = false;
     {
         const std::lock_guard lock(viewers_mutex_);
@@ -369,7 +370,7 @@ void Containers::leave_chests(int32_t player) {
     }
     World* const w = world();
     for (const Pos& p : left) {
-        if (w != nullptr && w->block(p) == content_.blocks.CHEST) w->set_anim(p, kLidClosed);
+        if (w != nullptr && w->block_there(p) == content_.blocks.CHEST) w->set_anim(p, kLidClosed);
     }
 }
 

@@ -168,21 +168,29 @@ std::string EntityRecord::text() const {
     return out += "\n}";
 }
 
-std::optional<std::string> write_entities(const std::vector<EntityRecord>& all) {
-    if (all.empty()) return std::nullopt;
+std::optional<std::string> join_entities(const std::vector<std::string>& texts) {
+    if (texts.empty()) return std::nullopt;
     std::string out;
-    put_u32(out, all.size());
-    for (const EntityRecord& e : all) {
-        const std::string text = e.text();
+    put_u32(out, texts.size());
+    for (const std::string& text : texts) {
         put_u32(out, text.size());
         out += text;
     }
     return out;
 }
 
-std::vector<EntityRecord> read_entities(const Content& content, std::string_view section) {
-    std::vector<EntityRecord> out;
-    if (section.empty()) return out;
+std::optional<std::string> write_entities(const std::vector<EntityRecord>& all) {
+    std::vector<std::string> texts;
+    for (const EntityRecord& e : all) texts.push_back(e.text());
+    return join_entities(texts);
+}
+
+namespace {
+
+// One after the other: what is wrong with one is said before anything about those behind it.
+template <class Each>
+void each_entity(std::string_view section, const Each& each) {
+    if (section.empty()) return;
     const auto most = static_cast<int64_t>(section.size() / 4);
     const int32_t count = take_i32(section);
     if (count < 0 || count > most) throw Error("Bad entity count " + std::to_string(count));
@@ -190,13 +198,28 @@ std::vector<EntityRecord> read_entities(const Content& content, std::string_view
         const int32_t size = take_i32(section);
         if (size < 0 || size > kLongestRecord) throw Error("Bad entity record length " + std::to_string(size));
         if (section.size() < static_cast<size_t>(size)) throw Error("Truncated entity record: expected " + std::to_string(size) + " bytes");
-        try {
-            out.push_back(EntityRecord::read(content, section.substr(0, static_cast<size_t>(size))));
-        } catch (const Error& e) {
-            throw Error("Unreadable entity record " + std::to_string(i) + ": " + e.what());
-        }
+        each(section.substr(0, static_cast<size_t>(size)));
         section.remove_prefix(static_cast<size_t>(size));
     }
+}
+
+}  // namespace
+
+std::vector<std::string_view> split_entities(std::string_view section) {
+    std::vector<std::string_view> out;
+    each_entity(section, [&](std::string_view text) { out.push_back(text); });
+    return out;
+}
+
+std::vector<EntityRecord> read_entities(const Content& content, std::string_view section) {
+    std::vector<EntityRecord> out;
+    each_entity(section, [&](std::string_view text) {
+        try {
+            out.push_back(EntityRecord::read(content, text));
+        } catch (const Error& e) {
+            throw Error("Unreadable entity record " + std::to_string(out.size()) + ": " + e.what());
+        }
+    });
     return out;
 }
 

@@ -130,7 +130,8 @@ typedef struct sbg_containers_host {
     /* A stack falls out at a place; `near` is that of whoever broke the block, or NULL. */
     void (*drop)(void* user, double x, double y, double z, const sbg_stack* stack, const double near[3]);
     void (*camps)(void* user, int32_t what, int64_t cx, int64_t cy, int64_t cz);
-    /* The fire is out: broken, or something else is there. With `old`: an old world had a camp in the fire's own state, and this is it. */
+    /* The fire is out: broken, or something else is there. With `old`: an old world had a camp in the fire's own state, and this is it. NULL: such a camp
+     * stays in the state. */
     void (*camp)(void* user, int32_t x, int32_t y, int32_t z, const char* old);
 } sbg_containers_host;
 

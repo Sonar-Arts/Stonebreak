@@ -21,6 +21,11 @@ public:
     }
     void restart() {
         for (auto& [name, stream] : streams_) stream.setSeed(stream_seed(seed_, name));
+        entities_ = 0;
+    }
+    // Of the next entity's own stream, in the order they are made.
+    int64_t next_entity_seed() {
+        return static_cast<int64_t>(splitmix64Finalize(static_cast<uint64_t>(seed_) + 0x9E3779B97F4A7C15U * static_cast<uint64_t>(++entities_)));
     }
 
     static int64_t stream_seed(int64_t seed, std::string_view name) {
@@ -31,6 +36,7 @@ public:
 
 private:
     int64_t seed_;
+    int64_t entities_ = 0;
     std::map<std::string, JavaRandom, std::less<>> streams_;
 };
 

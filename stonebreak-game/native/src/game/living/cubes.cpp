@@ -3,6 +3,8 @@
 // One over the top of all loaded cubes of its column is in air that is known and never loaded: it belongs to the highest cube under it, so a bird over a
 // hill is saved and goes with the hill. One with no cube under it belongs to none: it stays, is not let live, and is not saved.
 //
+// A record that its host does not know what to make of (SBG_NONE) is no entity here. It stays with its cube, and each save has it again, byte for byte.
+//
 // The section "entities.gen" marks the cubes of a column that had its first animals, so that none come again.
 #include "game/abi.hpp"
 #include "game/java_math.hpp"
@@ -116,23 +118,41 @@ void Entities::clear_cube(const CubePos& c) {
 }
 
 void Entities::installed(Cube& cube, const CubePos& c) {
+    unknown_.erase(c);
     std::string bytes;
     if (!cube.section(kSection, bytes)) return;
-    std::vector<saves::EntityRecord> saved;
+    struct Saved {
+        std::string_view text;
+        std::optional<saves::EntityRecord> record;
+    };
+    std::vector<Saved> saved;
     try {
-        saved = saves::read_entities(place_.world()->content(), bytes);
+        for (const std::string_view text : saves::split_entities(bytes)) {
+            saved.push_back({text, std::nullopt});
+            try {
+                saved.back().record = saves::EntityRecord::read(place_.world()->content(), text);
+            } catch (const Error& e) {
+                const std::string why = "Unreadable entity record " + std::to_string(saved.size() - 1) + ": " + e.what();
+                if (!keep_unreadable) throw Error(why);
+                log::warn(why + "; it is kept as it is");
+            }
+        }
     } catch (const Error& e) {
         log::warn("The entities of cube " + std::to_string(c.x) + " " + std::to_string(c.y) + " " + std::to_string(c.z) + " cannot be read and are dropped: " + e.what());
         cube.set_section(kSection, nullptr);
         return;
     }
     // At once: a save right after this has to find them, or the section would be written without them.
-    for (const saves::EntityRecord& record : saved) {
-        const Given given(record);
+    for (size_t i = 0; i < saved.size(); ++i) {
         sbg_entity* made = nullptr;
-        asked(host_.restore(host_.user, &given.entity, &made));
-        if (made == nullptr) continue;
-        made->restored(record);
+        int32_t answer = SBG_NONE;
+        if (saved[i].record) {
+            const Given given(*saved[i].record);
+            answer = asked(host_.restore(host_.user, &given.entity, &made));
+        }
+        if (answer == SBG_NONE) unknown_[c].push_back({i, std::string(saved[i].text)});
+        if (answer == SBG_NONE || made == nullptr) continue;
+        made->restored(*saved[i].record);
         add(*made);
     }
     const std::lock_guard lock(mutex_);
@@ -158,7 +178,12 @@ void Entities::saving(Cube& cube, const CubePos& c) {
         record.blobs = saves::Blobs::read(e->blobs);
         kept.push_back(std::move(record));
     }
-    const std::optional<std::string> section = saves::write_entities(kept);
+    std::vector<std::string> texts;
+    for (const saves::EntityRecord& record : kept) texts.push_back(record.text());
+    if (const auto it = unknown_.find(c); it != unknown_.end()) {
+        for (const Unknown& u : it->second) texts.insert(texts.begin() + static_cast<std::ptrdiff_t>(std::min(u.place, texts.size())), u.text);
+    }
+    const std::optional<std::string> section = saves::join_entities(texts);
     const std::string_view bytes = section ? *section : std::string_view();
     cube.set_section(kSection, section ? &bytes : nullptr);
 }
@@ -172,7 +197,7 @@ void Entities::column_ready(const CubePos& c) {
     std::string begun;
     const World::CubeRef at = world.cube({c.x, surface >> 5, c.z});
     if (at == nullptr || at->section(kBegun, begun)) return;
-    asked(host_.settle(host_.user, c.x, c.z));
+    if (asked(host_.settle(host_.user, c.x, c.z)) == SBG_NONE) return;  // another time, when somebody knows animals
     // All of them: another time the surface may be in another cube.
     for (int64_t y = world.min_y() >> 5; y < world.max_y() >> 5; ++y) {
         if (const World::CubeRef cube = world.cube({c.x, y, c.z})) cube->set_section(kBegun, &kBegunVersion);
@@ -192,6 +217,7 @@ void Entities::cube(int32_t what, Cube* cube, const CubePos& c) {
                 if (e->s.shadow == 0 && e->s.type != SBG_REMOTE_PLAYER) remove(*e);
             }
             break;
+        case SBG_CUBE_GONE: unknown_.erase(c); break;
         case SBG_COLUMN_READY: column_ready(c); break;
         default: break;
     }

@@ -53,6 +53,7 @@ std::optional<int32_t> parse_mode(std::string_view name) {
     return std::nullopt;
 }
 
+std::string_view mode_name(int32_t mode) { return at(mode).name; }
 const Bias& mode_bias(int32_t mode) { return at(mode).bias; }
 
 float weight(const WeatherZone& zone, double x, double z) {

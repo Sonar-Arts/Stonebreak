@@ -9,7 +9,7 @@ import org.joml.Vector3f;
 
 import java.util.Collection;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -24,7 +24,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class ServerWorldContext {
 
     private final ConnectionRegistry connections;
-    private final Map<Integer, ServerPlayer> players = new ConcurrentHashMap<>();
+    /** By id: who comes first decides dice and who is served first. */
+    private final Map<Integer, ServerPlayer> players = new ConcurrentSkipListMap<>();
     private final AtomicInteger nextPlayerId = new AtomicInteger(1);
 
     /** The authoritative headless server world. Set by {@code IntegratedServer.start}. */

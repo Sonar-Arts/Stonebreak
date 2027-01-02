@@ -161,6 +161,8 @@ std::optional<int32_t> entity_type(std::string_view name);
 
 // The "entities" section of a cube: how many, and for each its length and its text, big-endian. None: nothing, and the cube has no such section.
 std::optional<std::string> write_entities(const std::vector<EntityRecord>& all);
+std::optional<std::string> join_entities(const std::vector<std::string>& texts);  // of records that are texts already
+std::vector<std::string_view> split_entities(std::string_view section);           // as they are, unread; throws Error for a damaged section
 std::vector<EntityRecord> read_entities(const Content& content, std::string_view section);
 
 }  // namespace stonebreak::saves

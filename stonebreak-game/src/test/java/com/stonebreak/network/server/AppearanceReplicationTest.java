@@ -6,6 +6,7 @@ import com.stonebreak.network.packet.player.PlayerAppearanceS2C;
 import com.stonebreak.network.packet.player.PlayerJoinS2C;
 import com.stonebreak.player.appearance.PlayerAppearance;
 import com.stonebreak.world.save.model.PlayerData;
+import com.stonebreak.world.save.repository.PlayerSaveNames;
 import com.stonebreak.world.save.serialization.JsonPlayerSerializer;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
@@ -13,12 +14,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -40,6 +41,15 @@ class AppearanceReplicationTest {
         assumeTrue(CendaKernels.isAvailable(), "the look codec is native");
     }
 
+    /** The server it is played on; the native one in {@link NativeAppearanceTest}. */
+    RunningServer boot(Path home, String world, RunningServer.Limits limits) throws Exception {
+        return ServerHarness.boot(home, world, limits);
+    }
+
+    RunningServer boot(Path home, String world) throws Exception {
+        return boot(home, world, RunningServer.Limits.USUAL);
+    }
+
     private static byte[] look(String hat, String hair) {
         return PlayerAppearance.defaults().withItem("hat", hat).withItem("hair", hair).toBinary();
     }
@@ -51,9 +61,9 @@ class AppearanceReplicationTest {
     @Test
     void aLookSetByOneClientReachesTheOtherAtJoinAndOnChange() throws Exception {
         assumeTrue(ServerHarness.isolatedHomeAvailable(), "worlds would land in XDG_DATA_HOME");
-        try (ServerHarness server = ServerHarness.boot(home, "looks-459");
+        try (RunningServer server = boot(home, "looks-459");
              HarnessClient a = HarnessClient.join(server, "Ann")) {
-            int annId = server.player("Ann").playerId();
+            int annId = ServerWorldContext.stablePlayerIdFor("Ann");
             // A learns its own look on joining (a new character: the defaults it created with).
             PlayerAppearanceS2C own = a.await(PlayerAppearanceS2C.class, p -> p.playerId() == annId, HarnessClient.PROMPT)
                     .orElseThrow(() -> new AssertionError("Ann never learned her look"));
@@ -95,9 +105,9 @@ class AppearanceReplicationTest {
         // cosmetics v2: the outfit's garment slots ride the same look record. A new character wears the whole outfit;
         // an optional piece comes off, a required one is refused (the sender gets the server's look back).
         assumeTrue(ServerHarness.isolatedHomeAvailable(), "worlds would land in XDG_DATA_HOME");
-        try (ServerHarness server = ServerHarness.boot(home, "looks-outfit");
+        try (RunningServer server = boot(home, "looks-outfit");
              HarnessClient a = HarnessClient.join(server, "Ann")) {
-            int annId = server.player("Ann").playerId();
+            int annId = ServerWorldContext.stablePlayerIdFor("Ann");
             PlayerAppearanceS2C own = a.await(PlayerAppearanceS2C.class, p -> p.playerId() == annId, HarnessClient.PROMPT)
                     .orElseThrow(() -> new AssertionError("Ann never learned her look"));
             PlayerAppearance start = read(own.appearance());
@@ -119,14 +129,15 @@ class AppearanceReplicationTest {
     @Test
     void theLookIsSavedWithThePlayerAndOldSavesTakeTheOfferOnce() throws Exception {
         assumeTrue(ServerHarness.isolatedHomeAvailable(), "worlds would land in XDG_DATA_HOME");
-        try (ServerHarness server = ServerHarness.boot(home, "looks-save-459")) {
+        try (RunningServer server = boot(home, "looks-save-459")) {
             // A save from before #459: no appearance.
-            server.ctx().serverLevel().saveService()
-                    .saveNamedPlayer("Old", new JsonPlayerSerializer().serialize(PlayerData.createDefault("looks-save-459")))
-                    .get(10, TimeUnit.SECONDS);
+            Path record = server.folder().resolve("players").resolve(PlayerSaveNames.stem("Old") + ".json");
+            Files.createDirectories(record.getParent());
+            Files.write(record, new JsonPlayerSerializer().serialize(PlayerData.createDefault("looks-save-459")));
             try (HarnessClient old = HarnessClient.join(server, "Old")) {
-                ServerPlayer sp = server.player("Old");
-                assertFalse(server.onTick(sp::appearanceStored), "an old save has no look");
+                if (server instanceof ServerHarness java) {
+                    assertFalse(java.onTick(java.player("Old")::appearanceStored), "an old save has no look");
+                }
                 assertEquals("NONE", lookOf(server, "Old").item("hat"), "it loads with the defaults");
 
                 assertTrue(old.send(new PlayerAppearanceC2S(look("TOP_HAT", "NONE"), true)));
@@ -136,14 +147,11 @@ class AppearanceReplicationTest {
                 Thread.sleep(300);
                 assertEquals("TOP_HAT", lookOf(server, "Old").item("hat"), "a second offer is ignored");
             }
-            assertTrue(ServerHarness.await(() -> gone(server, "Old"), HarnessClient.PROMPT));
-            byte[] saved = server.savedPlayer("Old");
-            String json = new JsonPlayerSerializer().deserialize(saved).getAppearance();
-            assertNotNull(json, "the leave saved the look");
-            assertEquals("TOP_HAT", PlayerAppearance.readJson(json).item("hat"));
+            assertTrue(ServerHarness.await(() -> !server.has("Old"), HarnessClient.PROMPT));
+            assertTrue(ServerHarness.await(() -> "TOP_HAT".equals(savedHat(server, "Old")), HarnessClient.PROMPT), "the leave saved the look");
 
             try (HarnessClient again = HarnessClient.join(server, "Old")) {
-                assertTrue(server.onTick(() -> server.player("Old").appearanceStored()));
+                if (server instanceof ServerHarness java) assertTrue(java.onTick(java.player("Old")::appearanceStored));
                 assertEquals("TOP_HAT", lookOf(server, "Old").item("hat"), "the rejoin restored the saved look");
                 assertTrue(again.send(new PlayerAppearanceC2S(look("PIRATE_HAT", "NONE"), true)));
                 Thread.sleep(300);
@@ -163,20 +171,27 @@ class AppearanceReplicationTest {
         assertEquals("TOP_HAT", PlayerAppearance.readJson(back.getAppearance()).item("hat"));
     }
 
-    private static PlayerAppearance lookOf(ServerHarness server, String name) {
+    private static String savedHat(RunningServer server, String name) {
         try {
-            ServerPlayer sp = server.player(name);
-            return sp == null ? PlayerAppearance.defaults() : server.onTick(sp::appearance);
+            byte[] saved = Files.readAllBytes(server.folder().resolve("players").resolve(PlayerSaveNames.stem(name) + ".json"));
+            String json = new JsonPlayerSerializer().deserialize(saved).getAppearance();
+            return json == null ? null : PlayerAppearance.readJson(json).item("hat");
         } catch (Exception e) {
-            throw new AssertionError(e);
+            return null; // it is being written
         }
     }
 
-    private static boolean gone(ServerHarness server, String name) {
-        try {
-            return server.player(name) == null;
-        } catch (Exception e) {
-            return false;
+    /** The look the server has for a player, as it tells it to somebody who comes in now. */
+    private static PlayerAppearance lookOf(RunningServer server, String name) {
+        int id = ServerWorldContext.stablePlayerIdFor(name);
+        try (HarnessClient looker = HarnessClient.join(server, "Looker")) {
+            PlayerAppearance look = read(looker.await(PlayerJoinS2C.class, j -> j.playerId() == id, HarnessClient.PROMPT)
+                    .orElseThrow(() -> new AssertionError("nobody told of " + name)).appearance());
+            looker.close();
+            assertTrue(ServerHarness.await(() -> !server.has("Looker"), HarnessClient.PROMPT));
+            return look;
+        } catch (InterruptedException e) {
+            throw new AssertionError(e);
         }
     }
 }

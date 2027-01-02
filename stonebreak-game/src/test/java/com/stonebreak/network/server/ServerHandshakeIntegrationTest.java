@@ -15,6 +15,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -25,7 +26,6 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -37,6 +37,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  */
 @Tag("integration")
 @Timeout(value = 60, unit = TimeUnit.SECONDS)
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ServerHandshakeIntegrationTest {
 
     /** Long enough that a refusal would have arrived if one were coming. */
@@ -44,19 +45,25 @@ class ServerHandshakeIntegrationTest {
 
     @TempDir
     static Path home;
-    private static ServerHarness server;
+    private RunningServer server;
+
+    /** The server it is played on; the native one in {@link NativeHandshakeTest}. */
+    RunningServer boot(Path home, String world, RunningServer.Limits limits) throws Exception {
+        return ServerHarness.boot(home, world, limits);
+    }
 
     @BeforeAll
-    static void boot() throws Exception {
+    void open() throws Exception {
         assumeTrue(ServerHarness.isolatedHomeAvailable(), "worlds would land in XDG_DATA_HOME");
-        server = ServerHarness.boot(home, "handshake-347");
+        server = boot(home, "handshake-347", RunningServer.Limits.USUAL);
     }
 
     @AfterAll
-    static void shutdown() throws Exception {
+    void shutdown() throws Exception {
         if (server != null) {
+            String failure = server.failure();
             server.close();
-            assertNull(server.tickFailure(), "every tick completed");
+            assertNull(failure, "every tick completed");
         }
     }
 
@@ -82,9 +89,7 @@ class ServerHandshakeIntegrationTest {
             assertTrue(c.await(InventorySyncS2C.class, HarnessClient.PROMPT).isPresent(), "the inventory follows");
             assertTrue(c.await(PlayerHealthS2C.class, h -> h.playerId() == welcome.playerId(),
                     HarnessClient.PROMPT).isPresent(), "and the server-owned health (#343)");
-            ServerPlayer sp = server.player("Ava");
-            assertNotNull(sp);
-            assertTrue(server.onTick(sp::handshakeDone));
+            assertTrue(server.players().contains("Ava"));
         }
     }
 
@@ -96,7 +101,7 @@ class ServerHandshakeIntegrationTest {
             KickS2C kick = c.await(KickS2C.class, HarnessClient.PROMPT).orElseThrow();
             assertTrue(kick.reason().contains("Protocol mismatch"), kick.reason());
             assertTrue(c.awaitDisconnect(HarnessClient.PROMPT), "the connection is closed");
-            assertNull(server.player("OldClient"));
+            assertFalse(server.has("OldClient"));
         }
     }
 
@@ -107,7 +112,7 @@ class ServerHandshakeIntegrationTest {
 
             assertTrue(c.await(KickS2C.class, HarnessClient.PROMPT).isPresent());
             assertTrue(c.awaitDisconnect(HarnessClient.PROMPT));
-            assertNull(server.player("no spaces!"));
+            assertFalse(server.has("no spaces!"));
         }
     }
 
@@ -134,8 +139,8 @@ class ServerHandshakeIntegrationTest {
             assertEquals(1, c.received(WelcomeS2C.class).size(), "one welcome");
             assertTrue(c.received(KickS2C.class).isEmpty());
             assertTrue(c.isConnected());
-            assertNull(server.player("Dee"), "the connection was not rostered a second time");
-            assertNotNull(server.player("Cy"));
+            assertFalse(server.has("Dee"), "the connection was not rostered a second time");
+            assertTrue(server.has("Cy"));
         }
     }
 

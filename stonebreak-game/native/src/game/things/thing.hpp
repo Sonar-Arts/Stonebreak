@@ -2,12 +2,14 @@
 #pragma once
 
 #include "game/handle.hpp"
+#include "game/inventory.hpp"
 #include "game/items.hpp"
 #include "game/living/entities.hpp"
 #include "game/vec.hpp"
 #include "stonebreak/things.h"
 
 #include <functional>
+#include <optional>
 #include <vector>
 
 namespace stonebreak::things {
@@ -100,6 +102,9 @@ private:
     const sbg_thing_host& things_;
     const Content* const content_;
 };
+
+// What a drop consists of now; an item with its state, a block without one. Nothing for an entity that is no drop.
+std::optional<ItemStack> drop_stack(const Entity& e);
 
 // The numbers of a java.util.Random, from a generator that gives one int at a time.
 double next_double(const sbg_random& random);

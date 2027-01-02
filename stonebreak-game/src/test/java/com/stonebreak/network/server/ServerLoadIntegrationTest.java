@@ -1,6 +1,5 @@
 package com.stonebreak.network.server;
 
-import com.stonebreak.network.packet.chat.ChatMessageS2C;
 import com.stonebreak.network.packet.handshake.KeepAliveC2S;
 import com.stonebreak.network.packet.player.PlayerLeaveS2C;
 import org.junit.jupiter.api.BeforeEach;
@@ -12,6 +11,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
 import java.util.concurrent.TimeUnit;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -33,9 +33,18 @@ class ServerLoadIntegrationTest {
         assumeTrue(ServerHarness.isolatedHomeAvailable(), "worlds would land in XDG_DATA_HOME");
     }
 
+    /** The server it is played on; the native one in {@link NativeServerLoadTest}. */
+    RunningServer boot(Path home, String world, RunningServer.Limits limits) throws Exception {
+        return ServerHarness.boot(home, world, limits);
+    }
+
+    RunningServer boot(Path home, String world) throws Exception {
+        return boot(home, world, RunningServer.Limits.USUAL);
+    }
+
     @Test
     void aPacketFloodIsCutOffAndOnlyTheFlooderIsDropped() throws Exception {
-        try (ServerHarness server = ServerHarness.boot(home, "flood-347");
+        try (RunningServer server = boot(home, "flood-347");
              HarnessClient bystander = HarnessClient.join(server, "Calm");
              HarnessClient flooder = HarnessClient.join(server, "Flood")) {
             for (int i = 0; i < 20_000 && flooder.isConnected(); i++) {
@@ -50,46 +59,29 @@ class ServerLoadIntegrationTest {
                     l -> l.playerId() == ServerWorldContext.stablePlayerIdFor("Flood"), HarnessClient.PROMPT)
                     .isPresent());
             assertTrue(bystander.isConnected(), "the flood cost the bystander nothing");
-            assertNull(server.player("Flood"));
-            assertNull(server.tickFailure());
+            assertFalse(server.has("Flood"));
+            assertNull(server.failure());
         }
     }
 
     @Test
     void aClientThatNeverReadsIsClosedPastTheOutboundCap() throws Exception {
         long cap = 64 * 1024;
-        try (ServerHarness server = ServerHarness.boot(home, "noread-347",
-                ServerHarness.limits(5_000, cap), IntegratedServer.INBOUND_SILENCE_TIMEOUT_NS,
-                IntegratedServer.KEEPALIVE_INTERVAL_TICKS);
+        try (RunningServer server = boot(home, "noread-347",
+                RunningServer.Limits.USUAL.outbound(cap));
              HarnessClient stuck = HarnessClient.join(server, "Stuck")) {
             stuck.stopReading(); // stops reading, keeps the socket
-            ServerPlayer sp = server.player("Stuck");
             String line = "x".repeat(200);
 
             // Far more than the socket buffers on both ends can hold: what is left queues on the
             // server until the cap closes the connection.
-            for (int round = 0; round < 40 && server.player("Stuck") != null; round++) {
-                server.onTick(() -> {
-                    for (int i = 0; i < 2_000; i++) {
-                        sp.send(new ChatMessageS2C(0, "Server", line), false);
-                    }
-                    return null;
-                });
+            for (int round = 0; round < 40 && server.has("Stuck"); round++) {
+                server.say(line, 2_000);
             }
 
-            assertTrue(ServerHarness.await(() -> !sp.connection().isActive(), HarnessClient.PROMPT),
-                    "the connection was closed");
-            assertTrue(ServerHarness.await(() -> playerGone(server, "Stuck"), HarnessClient.PROMPT),
-                    "and left the roster like any disconnect");
-            assertNull(server.tickFailure());
-        }
-    }
-
-    private static boolean playerGone(ServerHarness server, String name) {
-        try {
-            return server.player(name) == null;
-        } catch (Exception e) {
-            return false;
+            assertTrue(ServerHarness.await(() -> !server.has("Stuck"), HarnessClient.PROMPT),
+                    "the connection was closed, and it left the roster like any disconnect");
+            assertNull(server.failure());
         }
     }
 }

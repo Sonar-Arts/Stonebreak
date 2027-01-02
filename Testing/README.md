@@ -84,6 +84,9 @@ builds that behave the same write the same files. Nothing of it runs on CI or by
 
 - `Testing/record.sh <folder> [scene...]`: the headless server. Scenes are in `network/server/recording/*Scenes.java`
   (creatures, bodies and things, fights, blocks).
+- `Testing/replay.sh <folder> [scene...]`: plays the quiet ones of them (without creatures, abilities, spells and recipes) again
+  on the C++ server and compares: all have to be the same. It needs `stonebreak-replay` from the native build. Generated land
+  differs a little between compilers, so do it on the platform that recorded.
 - `com.stonebreak.player.trace.PlayerTrace <folder> [course...]`: the local player at four frame times, keys and mouse from a script.
 - `com.stonebreak.player.trace.BodyTrace <folder> [name...]`: how creatures and players are posed, with what they hold and wear.
 - `Testing/recording.py compare A B` (files or folders), `show FILE [TICK]`, `seen FILE` (what a scene made happen: look

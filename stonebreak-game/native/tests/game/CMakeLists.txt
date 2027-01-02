@@ -1,7 +1,7 @@
 # libstonebreak's own tests. Java compares it with the Java it replaced (…ParityTest); these need neither.
 #
-# game_rules, game_world, game_weather, game_containers, game_saves, game_generation, game_terrain_model, game_player, game_things: what needs no files. game_engine: the engine's library behind sbg_engine, and one file. game_living: entities and their list, with the engine's library. game_figures: six files, what a
-# reload does to who wears them, and lifetimes. game_content: every shipped block and item,
+# game_rules, game_world, game_weather, game_containers, game_saves, game_generation, game_terrain_model, game_player, game_things: what needs no files. game_engine: the engine's library behind sbg_engine, and one file. game_living: entities and their list, with the engine's library. game_packets: every packet against the bytes and words Java keeps of it. game_figures: six files, what a
+# reload does to who wears them, and lifetimes. game_server_blocks: what players do to blocks on a server, over a made-up world. game_server_cubes: how the land is sent. game_server_level: what a world without rules keeps, and when it is saved. game_server_goods: what players have and do with it, over Java's inventory-steps.txt. game_server_login: players by themselves, builds, new characters, commands, sleep. game_server: a whole server with its connections (sockets, so never on CI), and with `land` of its own. game_server_fuzz: clients that mean it no good, for some seconds; with `_tcp` a whole server and longer. game_content: every shipped block and item,
 # inventories, a reload; data-intensive, so never on CI (Testing/README.md).
 
 find_package(Threads REQUIRED)
@@ -34,6 +34,24 @@ if(OpenMason_FOUND)
     sbg_test(game_figures figures_test.cpp "$<TARGET_FILE:OpenMason::engine>" "${_sbg_resources}")
     sbg_test(game_spawning spawning_test.cpp "$<TARGET_FILE:OpenMason::engine>" "${_sbg_resources}")
     sbg_test(game_living living_test.cpp "$<TARGET_FILE:OpenMason::engine>")
+    sbg_test(game_packets packets_test.cpp "$<TARGET_FILE:OpenMason::engine>" "${_sbg_resources}/../../test/resources/network" "${_sbg_resources}")
+    sbg_test(game_server_blocks server_blocks_test.cpp "$<TARGET_FILE:OpenMason::engine>" "${_sbg_resources}")
+    sbg_test(game_server_cubes server_cubes_test.cpp "$<TARGET_FILE:OpenMason::engine>" "${_sbg_resources}")
+    sbg_test(game_server_login server_login_test.cpp "$<TARGET_FILE:OpenMason::engine>" "${_sbg_resources}" "${_sbg_resources}/../../test/resources/network")
+    sbg_test(game_server server_test.cpp "$<TARGET_FILE:OpenMason::engine>" "${_sbg_resources}")
+    set_tests_properties(game_server PROPERTIES LABELS data)  # sockets
+    add_test(NAME game_server_land COMMAND game_server_test "$<TARGET_FILE:OpenMason::engine>" "${_sbg_resources}" "$<TARGET_FILE:stonebreak_worldgen>")
+    set_tests_properties(game_server_land PROPERTIES LABELS data TIMEOUT 300)
+    sbg_test(game_server_fuzz server_fuzz_test.cpp "$<TARGET_FILE:OpenMason::engine>" "${_sbg_resources}")
+    add_test(NAME game_server_fuzz_tcp COMMAND game_server_fuzz_test "$<TARGET_FILE:OpenMason::engine>" "${_sbg_resources}" "$<TARGET_FILE:stonebreak_worldgen>" 40)
+    set_tests_properties(game_server_fuzz_tcp PROPERTIES LABELS data TIMEOUT 300)
+    sbg_test(game_server_goods server_goods_test.cpp "$<TARGET_FILE:OpenMason::engine>" "${_sbg_resources}" "${_sbg_resources}/../../test/resources/network")
+    sbg_test(game_server_entities server_entities_test.cpp "$<TARGET_FILE:OpenMason::engine>" "${_sbg_resources}" "${_sbg_resources}/../../test/resources/network")
+    sbg_test(game_server_fights server_fights_test.cpp "$<TARGET_FILE:OpenMason::engine>" "${_sbg_resources}")
+    # The same program makes, plays in and closes whole worlds with `land`.
+    sbg_test(game_server_level server_level_test.cpp "$<TARGET_FILE:OpenMason::engine>" "${_sbg_resources}")
+    add_test(NAME game_server_level_land COMMAND game_server_level_test "$<TARGET_FILE:OpenMason::engine>" "${_sbg_resources}" land "$<TARGET_FILE:stonebreak_worldgen>")
+    set_tests_properties(game_server_level_land PROPERTIES LABELS data TIMEOUT 300)
     sbg_test(game_minds minds_test.cpp "$<TARGET_FILE:OpenMason::engine>")
     sbg_test(game_vehicles vehicles_test.cpp "$<TARGET_FILE:OpenMason::engine>")
 else()

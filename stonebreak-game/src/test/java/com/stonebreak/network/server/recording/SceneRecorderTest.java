@@ -19,20 +19,34 @@ class SceneRecorderTest {
 
     @Test
     void aSceneRecordedTwiceIsTheSame() throws Exception {
-        String first = record("one"), second = record("two");
-        String[] a = first.split("\n"), b = second.split("\n");
-        for (int i = 0; i < Math.min(a.length, b.length); i++) {
-            assertEquals(a[i], b[i], "line " + (i + 1));
-        }
-        assertEquals(a.length, b.length);
+        String first = same("combat");
         for (String kind : new String[] {"in ", "world ", "player ", "entity ", "body ", "living ", "block ", "out ReplicationPacket ", "out BlockChangeS2C "}) {
             assertTrue(first.contains("\n" + kind), "nothing recorded of: " + kind);
         }
     }
 
-    private String record(String folder) throws Exception {
+    /** Guests come over TCP, with threads and secrets of their own. */
+    @Test
+    void soIsOneWithGuests() throws Exception {
+        String first = same("callers");
+        for (String kind : new String[] {"in do connect 2 remote", "in do close ", "closed ", "out3 KickS2C ", "out14 WelcomeS2C "}) {
+            assertTrue(first.contains("\n" + kind), "nothing recorded of: " + kind);
+        }
+    }
+
+    private String same(String scene) throws Exception {
+        String first = record(scene, "one"), second = record(scene, "two");
+        String[] a = first.split("\n"), b = second.split("\n");
+        for (int i = 0; i < Math.min(a.length, b.length); i++) {
+            assertEquals(a[i], b[i], "line " + (i + 1));
+        }
+        assertEquals(a.length, b.length);
+        return first;
+    }
+
+    private String record(String scene, String folder) throws Exception {
         StringBuilder out = new StringBuilder();
-        SceneRecorder.record(Scenes.named("combat"), Files.createDirectory(home.resolve(folder)), out);
+        SceneRecorder.record(Scenes.named(scene), Files.createDirectory(home.resolve(folder)), out);
         return out.toString();
     }
 }

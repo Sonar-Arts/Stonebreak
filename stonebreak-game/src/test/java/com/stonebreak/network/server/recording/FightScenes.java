@@ -399,6 +399,9 @@ final class FightScenes {
         public String name() { return "fishing"; }
 
         @Override
+        public boolean quiet() { return true; }
+
+        @Override
         public int ticks() { return 2000; }
 
         @Override
@@ -437,6 +440,9 @@ final class FightScenes {
         public String name() { return "nights"; }
 
         @Override
+        public boolean quiet() { return true; }
+
+        @Override
         public int ticks() { return 700; }
 
         @Override
@@ -457,7 +463,6 @@ final class FightScenes {
                     s.send(new TimeSetC2S(5_000));
                     s.set(s.x0, s.y0, s.z0 + 3, BlockType.BED);
                     s.set(s.x0 + 3, s.y0, s.z0 + 3, BlockType.BED);
-                    s.spawn(EntityType.COW, -5, 0, 0);
                 }
                 case 10 -> use(s, s, 0);
                 case 20 -> s.send(new TimeSetC2S(13_000));
@@ -468,10 +473,7 @@ final class FightScenes {
                 case 300 -> s.send(new TimeSetC2S(13_500));
                 case 310 -> use(s, s, 0);
                 case 312 -> use(o, s, 3);
-                case 340 -> {
-                    s.done("something bites the sleeper");
-                    s.level().world().getPlayerLocator().hurtPlayer(s.self().playerId(), s.at(5, 0, 3), 2f, 3f);
-                }
+                case 340 -> s.bite(s.at(5, 0, 3), 2f, 3f);
                 case 400 -> o.at(8, 0, 3, 0f); // walks off in its sleep
                 default -> { }
             }
@@ -482,6 +484,9 @@ final class FightScenes {
     private static final class Duel implements Scene {
         @Override
         public String name() { return "duel"; }
+
+        @Override
+        public boolean quiet() { return true; }
 
         @Override
         public int ticks() { return 700; }

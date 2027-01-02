@@ -10,6 +10,28 @@
 
 // The functions this library uses: result, name, parameters, arguments. The compiler holds each line to the engine's header.
 #define ENGINE_FUNCTIONS(F)                                                                                                            \
+    F(int32_t, cv_layer_read_cube, (const cv_world* world, int32_t layer, int64_t cx, int64_t cy, int64_t cz, uint16_t* out_values), (world, layer, cx, cy, cz, out_values)) \
+    F(int64_t, mfs_advance, (mfs_step* s, int64_t now), (s, now)) \
+    F(double, mfs_fraction, (const mfs_step* s), (s)) \
+    F(int32_t, mfs_init, (mfs_step* s, int64_t period, int32_t most_ticks), (s, period, most_ticks)) \
+    F(int32_t, mfs_ready, (const mfs_step* s), (s)) \
+    F(void, mfs_restart, (mfs_step* s, int64_t now), (s, now)) \
+    F(int32_t, mfs_take, (mfs_step* s), (s)) \
+    F(int32_t, mrp_client_clear, (mrp_client* client), (client)) \
+    F(int64_t, mrp_client_unknown_moves, (const mrp_client* client), (client)) \
+    F(int32_t, mrp_interp_init, (void* state, const mrp_interp_config* config), (state, config)) \
+    F(int32_t, mrp_interp_latest, (const void* state, double out[5]), (state, out)) \
+    F(int32_t, mrp_interp_receive, (void* state, double x, double y, double z, float yaw, float pitch, double shown_x, double shown_y, double shown_z, float shown_yaw, int32_t absolute, int64_t now_ns), (state, x, y, z, yaw, pitch, shown_x, shown_y, shown_z, shown_yaw, absolute, now_ns)) \
+    F(int32_t, mrp_interp_sample, (void* state, int64_t now_ns, double out[5]), (state, now_ns, out)) \
+    F(int32_t, mrp_interp_seed, (void* state, double x, double y, double z, float yaw, float pitch, int64_t now_ns), (state, x, y, z, yaw, pitch, now_ns)) \
+    F(int32_t, mrp_interp_size, (void), ()) \
+    F(int32_t, mrp_predict_ack, (mrp_predict* predict, int32_t number, const double* state), (predict, number, state)) \
+    F(mrp_predict*, mrp_predict_create, (int32_t capacity, int32_t state_axes, int32_t command_axes, double tolerance), (capacity, state_axes, command_axes, tolerance)) \
+    F(void, mrp_predict_destroy, (mrp_predict* predict), (predict)) \
+    F(int32_t, mrp_predict_push, (mrp_predict* predict, const double* command, const double* state), (predict, command, state)) \
+    F(int32_t, mrp_predict_replay, (mrp_predict* predict, double* command, double* state), (predict, command, state)) \
+    F(int32_t, mrp_predict_replayed, (mrp_predict* predict, const double* state), (predict, state)) \
+    F(int32_t, mrp_predict_reset, (mrp_predict* predict), (predict)) \
     F(const char*, mas_last_error, (void), ())                                                                                         \
     F(mas_registry*, mas_create, (void), ())                                                                                           \
     F(void, mas_shutdown, (mas_registry * r), (r))                                                                                     \
@@ -43,6 +65,58 @@
     F(int32_t, mct_get, (const mct_file* f, mct_info* out), (f, out))                                                                  \
     F(int32_t, mct_state_get, (const mct_file* f, int32_t index, mct_state* out), (f, index, out))                                     \
     F(const char*, mct_json, (const mct_file* f, const char* pointer), (f, pointer))                                                   \
+    F(const char*, mnt_last_error, (void), ())                                                                                         \
+    F(int64_t, mnt_open, (const mnt_options* options), (options)) \
+    F(void, mnt_close, (int64_t host), (host)) \
+    F(int32_t, mnt_listen_tcp, (int64_t host, const char* address, int32_t port), (host, address, port)) \
+    F(int32_t, mnt_listen_local, (int64_t host, const char* name), (host, name)) \
+    F(int64_t, mnt_connect_tcp, (int64_t host, const char* name, int32_t port, int32_t ms), (host, name, port, ms)) \
+    F(int64_t, mnt_connect_local, (int64_t host, const char* name, int32_t tag), (host, name, tag)) \
+    F(int32_t, mnt_receive, (int64_t host, int32_t most, mnt_batch * batch), (host, most, batch)) \
+    F(void, mnt_release, (int64_t host), (host)) \
+    F(int32_t, mnt_waiting, (int64_t host), (host)) \
+    F(int32_t, mnt_send, (int64_t host, const int64_t* to, int32_t count, int32_t packet, const uint8_t* body, int32_t length, int32_t flags), (host, to, count, packet, body, length, flags)) \
+    F(int32_t, mnt_send_blob, (int64_t host, const int64_t* to, int32_t count, int32_t packet, const uint8_t* body, int32_t length, int32_t blob, int32_t methods, int32_t flags), (host, to, count, packet, body, length, blob, methods, flags)) \
+    F(void, mnt_batch_begin, (int64_t host), (host)) \
+    F(void, mnt_batch_flush, (int64_t host), (host)) \
+    F(void, mnt_batch_end, (int64_t host), (host)) \
+    F(int32_t, mnt_state, (int64_t host, int64_t connection), (host, connection)) \
+    F(void, mnt_disconnect, (int64_t host, int64_t connection, const char* why), (host, connection, why)) \
+    F(int32_t, mnt_set_kick, (int64_t host, int32_t packet, const uint8_t* body, int32_t length), (host, packet, body, length)) \
+    F(int32_t, mnt_get_stats, (int64_t host, mnt_stats * out), (host, out)) \
+    F(int32_t, mnt_blob_methods, (void), ())                                                                                           \
+    F(int64_t, mnt_blob_bound, (int64_t length), (length))                                                                             \
+    F(int64_t, mnt_blob_write, (uint8_t * out, int64_t capacity, const uint8_t* raw, int64_t length, int32_t methods),                 \
+      (out, capacity, raw, length, methods))                                                                                           \
+    F(int32_t, mnt_blob_measure, (const uint8_t* bytes, int64_t length, int64_t most, int64_t* blob_length, int64_t* raw_length),      \
+      (bytes, length, most, blob_length, raw_length))                                                                                  \
+    F(int32_t, mnt_blob_read, (const uint8_t* bytes, int64_t length, uint8_t* out, int64_t raw_length), (bytes, length, out, raw_length))\
+    F(const char*, mrp_last_error, (void), ()) \
+    F(mrp_schema*, mrp_schema_create, (void), ()) \
+    F(void, mrp_schema_destroy, (mrp_schema* schema), (schema)) \
+    F(int32_t, mrp_schema_type, (mrp_schema* schema, int32_t type, const mrp_field* fields, int32_t count), (schema, type, fields, count)) \
+    F(mrp_server*, mrp_server_create, (const mrp_schema* schema, const mrp_config* config), (schema, config)) \
+    F(void, mrp_server_destroy, (mrp_server* server), (server)) \
+    F(int32_t, mrp_server_clear, (mrp_server* server), (server)) \
+    F(int32_t, mrp_server_viewer, (mrp_server* server, int32_t viewer, double x, double z, int32_t range), (server, viewer, x, z, range)) \
+    F(int32_t, mrp_server_viewer_reset, (mrp_server* server, int32_t viewer), (server, viewer)) \
+    F(int32_t, mrp_server_viewer_resend, (mrp_server* server, int32_t viewer), (server, viewer)) \
+    F(int32_t, mrp_server_viewer_remove, (mrp_server* server, int32_t viewer), (server, viewer)) \
+    F(int32_t, mrp_server_track, (mrp_server* server, const void* states, int32_t bytes), (server, states, bytes)) \
+    F(int32_t, mrp_server_tick, (mrp_server* server, const void* states, int32_t bytes), (server, states, bytes)) \
+    F(int32_t, mrp_server_untrack, (mrp_server* server, int32_t id), (server, id)) \
+    F(int32_t, mrp_server_resend_fields, (mrp_server* server, int32_t viewer, int32_t id, uint32_t fields), (server, viewer, id, fields)) \
+    F(int32_t, mrp_server_wanted, (mrp_server* server, int32_t* ids, int32_t capacity), (server, ids, capacity)) \
+    F(int32_t, mrp_server_spawn_data, (mrp_server* server, int32_t id, const void* data, int32_t bytes), (server, id, data, bytes)) \
+    F(int32_t, mrp_server_emit, (mrp_server* server), (server)) \
+    F(int32_t, mrp_server_outgoing, (mrp_server* server, int32_t* viewers, int32_t capacity), (server, viewers, capacity)) \
+    F(int32_t, mrp_server_take, (mrp_server* server, int32_t viewer, int32_t droppable, void* out, int32_t capacity), (server, viewer, droppable, out, capacity)) \
+    F(int32_t, mrp_server_dropped, (mrp_server* server, int32_t viewer), (server, viewer)) \
+    F(mrp_client*, mrp_client_create, (const mrp_schema* schema), (schema)) \
+    F(void, mrp_client_destroy, (mrp_client* client), (client)) \
+    F(int32_t, mrp_client_ingest, (mrp_client* client, const void* data, int32_t bytes), (client, data, bytes)) \
+    F(int32_t, mrp_client_events, (mrp_client* client, int32_t spawns, void* out, int32_t capacity), (client, spawns, out, capacity)) \
+    F(int32_t, mrp_client_defer, (mrp_client* client, int32_t id), (client, id)) \
     F(const char*, ce_last_error, (void), ()) \
     F(ce_world*, ce_world_create, (int32_t cell_size), (cell_size)) \
     F(void, ce_world_destroy, (ce_world* world), (world)) \
@@ -196,6 +270,14 @@
     F(int32_t, cr_mask_get, (const cr_mask* mask, float* out_weights), (mask, out_weights)) \
     F(const char*, mbs_last_error, (void), ())                                                                                         \
     F(int32_t, mbs_steps, (const mbs_mesh* mesh, mbs_step* out, int32_t cap), (mesh, out, cap))                                        \
+    F(int64_t, cv_cube_revision, (const cv_world* w, int64_t cx, int64_t cy, int64_t cz), (w, cx, cy, cz))                             \
+    F(int64_t, cv_cube_encode, (const cv_world* w, int64_t cx, int64_t cy, int64_t cz, uint32_t parts, uint8_t* dst, int64_t cap),     \
+      (w, cx, cy, cz, parts, dst, cap))                                                                                                \
+    F(int32_t, cv_cube_decode, (cv_world * w, int64_t cx, int64_t cy, int64_t cz, const uint8_t* src, int64_t len),                    \
+      (w, cx, cy, cz, src, len))                                                                                                       \
+    F(int64_t, cv_column_encode, (const cv_world* w, int64_t cx, int64_t cz, uint8_t* dst, int64_t cap), (w, cx, cz, dst, cap))        \
+    F(int32_t, cv_column_decode, (cv_world * w, int64_t cx, int64_t cz, const uint8_t* src, int64_t len), (w, cx, cz, src, len))       \
+    F(int64_t, cv_stream_missing, (cv_stream * s, int64_t* out, int64_t cap), (s, out, cap))                                           \
     F(int32_t, cv_cube_exists, (const cv_world* w, int64_t cx, int64_t cy, int64_t cz), (w, cx, cy, cz))                               \
     F(int32_t, cv_cube_create, (cv_world * w, int64_t cx, int64_t cy, int64_t cz, uint16_t fill), (w, cx, cy, cz, fill))               \
     F(int32_t, cv_cube_read_ids, (const cv_world* w, int64_t cx, int64_t cy, int64_t cz, uint16_t* out), (w, cx, cy, cz, out))         \
@@ -241,6 +323,21 @@
     F(int32_t, matm_clock_nudge, (matm_clock * c, const matm_celestial_settings* s, int64_t ticks, int64_t snap, float part),          \
       (c, s, ticks, snap, part))                                                                                                       \
     F(int32_t, matm_track_eval, (const matm_track* t, float x, float* out), (t, x, out))                                               \
+    F(int32_t, matm_celestial_at, (const matm_celestial_settings* s, int64_t ticks, matm_celestial_state* out), (s, ticks, out))       \
+    F(cv_world*, cv_world_create_with_generator, (const cv_world_desc* desc, const cv_generator* generator), (desc, generator))        \
+    F(void, cv_world_destroy, (cv_world * w), (w))                                                                                     \
+    F(cv_store*, cv_store_open, (const char* folder), (folder))                                                                        \
+    F(int32_t, cv_store_close, (cv_store * s), (s))                                                                                    \
+    F(cv_stream*, cv_stream_create, (cv_world * w, const cv_stream_desc* desc), (w, desc))                                             \
+    F(int32_t, cv_stream_destroy, (cv_stream * s), (s))                                                                                \
+    F(int32_t, cv_stream_set_centers, (cv_stream * s, const cv_center* centers, int32_t count), (s, centers, count))                   \
+    F(int32_t, cv_stream_save_all, (cv_stream * s), (s))                                                                               \
+    F(void, cv_stream_stats_get, (const cv_stream* s, cv_stream_stats* out), (s, out))                                                 \
+    F(cp_world*, cp_world_create, (const cp_world_desc* desc), (desc))                                                                 \
+    F(void, cp_world_destroy, (cp_world * w), (w))                                                                                     \
+    F(int32_t, cp_box_add, (cp_world * w, const cp_aabb* box, uint32_t category, uint32_t flags, uint64_t user), (w, box, category, flags, user)) \
+    F(int32_t, cp_box_set, (cp_world * w, int32_t id, const cp_aabb* box, uint32_t category, uint32_t flags), (w, id, box, category, flags)) \
+    F(int32_t, cp_box_remove, (cp_world * w, int32_t id), (w, id))                                                                     \
     F(const char*, cn_last_error, (void), ())                                                                                          \
     F(const char*, cb_last_error, (void), ()) \
     F(cb_scheduler*, cb_scheduler_create, (const cb_behavior_desc* behaviors, int32_t count), (behaviors, count)) \
@@ -297,6 +394,9 @@
 #define ENGINE_VERSIONS(V)                    \
     V(ck_abi_version, CK_ABI_VERSION)         \
     V(mas_abi_version, MAS_ABI_VERSION)       \
+    V(mnt_abi_version, MNT_ABI_VERSION)       \
+    V(mrp_abi_version, MRP_ABI_VERSION)       \
+    V(mfs_abi_version, MFS_ABI_VERSION)       \
     V(mct_abi_version, MCT_ABI_VERSION)       \
     V(co_abi_version, CO_ABI_VERSION)         \
     V(cm_abi_version, CM_ABI_VERSION)         \

@@ -4,19 +4,26 @@ import com.openmason.engine.net.Packet;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.items.ItemStack;
 import com.stonebreak.items.ItemType;
+import com.stonebreak.mobs.entities.BlockDrop;
 import com.stonebreak.mobs.entities.Entity;
 import com.stonebreak.mobs.entities.EntityManager;
 import com.stonebreak.mobs.entities.EntityType;
 import com.stonebreak.mobs.entities.HitKind;
+import com.stonebreak.mobs.entities.ItemDrop;
 import com.stonebreak.mobs.entities.LivingEntity;
 import com.stonebreak.mobs.entities.status.StatusEffectBits;
 import com.stonebreak.mobs.entities.status.StatusEffectType;
+import com.stonebreak.network.ProtocolVersion;
 import com.stonebreak.network.packet.chat.ChatMessageC2S;
 import com.stonebreak.network.packet.entity.EntityDamageC2S;
 import com.stonebreak.network.packet.entity.EntityStatusEffectC2S;
 import com.stonebreak.network.packet.entity.ProjectileSpawnC2S;
+import com.stonebreak.network.packet.handshake.DisconnectC2S;
+import com.stonebreak.network.packet.handshake.HandshakeC2S;
+import com.stonebreak.network.packet.handshake.KeepAliveC2S;
 import com.stonebreak.network.packet.player.PlayerStateC2S;
 import com.stonebreak.network.packet.player.PlayerStateFlags;
+import com.stonebreak.network.packet.player.ViewDistanceC2S;
 import com.stonebreak.network.packet.world.BlockBreakStartC2S;
 import com.stonebreak.network.packet.world.BlockChangeC2S;
 import com.stonebreak.network.server.ServerLevel;
@@ -24,12 +31,12 @@ import com.stonebreak.network.server.ServerPlayer;
 import com.stonebreak.player.CharacterStats;
 import com.stonebreak.rpg.classes.ClassRegistry;
 import com.stonebreak.rpg.classes.TalentPath;
+import com.stonebreak.vehicles.Dinghy;
 import com.stonebreak.world.World;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
 
 import java.util.List;
-import java.util.function.Consumer;
 
 /**
  * What a {@link Scene} can do: act as a player, through the packets a client sends, set blocks in the world, and put
@@ -37,13 +44,34 @@ import java.util.function.Consumer;
  */
 final class Stage {
 
+    /** The connection a stage speaks through. */
+    interface Line {
+        void send(Packet packet);
+
+        /** Gone without a word. */
+        void hangUp();
+
+        boolean isOpen();
+
+        /** The server's record of who it is; null before the handshake and after it left. */
+        ServerPlayer self();
+
+        /** What the server gave this name to come back with; "" for nobody it knows. */
+        String secretOf(String name);
+
+        /** The number the server asked with last whether anybody is there. */
+        long asked();
+
+        /** One more connection, and the stage for it. */
+        Stage another(boolean remote);
+    }
+
     private ServerLevel level;
     private World world;
-    private ServerPlayer self;
     private final int index;
     private final Runnable restart;
     private Stage other;
-    private Consumer<Packet> client;
+    private Line line;
     private final Recording recording;
     /** The spawn, where the scene is built around. */
     final int x0, y0, z0;
@@ -51,6 +79,7 @@ final class Stage {
     private float yaw, pitch;
     private int moves;
     private int seq = 1;
+    private long answered;
 
     Stage(int index, Recording recording, Runnable restart, double x, double y, double z) {
         this.index = index;
@@ -65,11 +94,10 @@ final class Stage {
     }
 
     /** Whom and what this stage speaks to from now on: another server after {@link #restart}. */
-    void play(ServerLevel level, ServerPlayer self, Consumer<Packet> client) {
+    void play(ServerLevel level, Line line) {
         this.level = level;
         this.world = level.world();
-        this.self = self;
-        this.client = client;
+        this.line = line;
     }
 
     /** For what no packet reaches; the calls themselves are not written down. */
@@ -87,7 +115,7 @@ final class Stage {
 
     /** The server's record of this player. */
     ServerPlayer self() {
-        return self;
+        return line.self();
     }
 
     /** The second player's stage, in a scene for two. */
@@ -117,7 +145,51 @@ final class Stage {
 
     void send(Packet packet) {
         recording.input(index, packet);
-        client.accept(packet);
+        line.send(packet);
+    }
+
+    // ---- Who comes and goes
+
+    /** Somebody else connects, over TCP or inside this process, and has said nothing yet: {@link #greet} is next. */
+    Stage another(boolean remote) {
+        return line.another(remote);
+    }
+
+    /** The handshake, with the secret this server gave the name before, if it did. */
+    void greet(String name) {
+        greet(ProtocolVersion.CURRENT, name, line.secretOf(name));
+    }
+
+    void greet(int protocol, String name, String secret) {
+        send(new HandshakeC2S(protocol, name, secret, 0));
+    }
+
+    /** What a client says once it was welcomed: how far it sees, where it stands, and which land it wants. */
+    void arrive() {
+        send(new ViewDistanceC2S(SceneRecorder.VIEW_CHUNKS, SceneRecorder.VIEW_BLOCKS_UP));
+        stand(x, y, z, 0f);
+        send(SceneRecorder.landAround(world.getSpawnPosition()));
+    }
+
+    void leave() {
+        send(new DisconnectC2S("Left"));
+    }
+
+    void hangUp() {
+        recording.input("close " + index);
+        line.hangUp();
+    }
+
+    /** Whether the server has not closed it yet. */
+    boolean isOpen() {
+        return line.isOpen();
+    }
+
+    /** Yes, still there: once for each time the server asked. */
+    void answer() {
+        if (!line.isOpen() || line.asked() == answered) return;
+        answered = line.asked();
+        send(new KeepAliveC2S(answered));
     }
 
     /** A chat line; with a slash, a command. */
@@ -153,7 +225,71 @@ final class Stage {
         return (LivingEntity) e;
     }
 
-    /** Something that is no creature: a drop, an arrow. */
+    /** A dropped stack; {@code way} is its velocity, or null for the one it gets by itself. */
+    void drop(Vector3d at, ItemStack stack, Vector3f way) {
+        Entity e;
+        recording.input("drop " + (stack.getItem() instanceof BlockType ? "block " : "item ") + stack.getItem().getId() + " " + stack.getCount() + " "
+            + Recording.bits(at.x) + " " + Recording.bits(at.y) + " " + Recording.bits(at.z)
+            + (way == null ? "" : " " + Recording.bits(way.x) + " " + Recording.bits(way.y) + " " + Recording.bits(way.z)));
+        if (stack.getItem() instanceof BlockType block) e = new BlockDrop(world, at, block);
+        else e = new ItemDrop(world, at, stack);
+        if (way != null) e.setVelocity(way);
+        add(e);
+    }
+
+    /** A boat, out of the air. */
+    void dinghy(Vector3d at, float yaw) {
+        recording.input("dinghy " + Recording.bits(at.x) + " " + Recording.bits(at.y) + " " + Recording.bits(at.z) + " " + Recording.bits(yaw));
+        add(new Dinghy(world, at, yaw));
+    }
+
+    private void add(Entity e) {
+        e.setCommandSpawned(true);
+        entities().addEntity(e);
+    }
+
+    /** So many seconds are left to a drop. */
+    void timeLeft(Entity drop, float seconds) {
+        recording.input("left " + recording.number(drop) + " " + Recording.bits(seconds));
+        if (drop instanceof ItemDrop d) d.setDespawnTimer(seconds);
+        else ((BlockDrop) drop).setDespawnTimer(seconds);
+    }
+
+    /** A cell's state, as the world writes it; null: none. */
+    void state(int bx, int by, int bz, String state) {
+        recording.input("state " + bx + " " + by + " " + bz + " " + (state == null ? "-" : state));
+        world.setBlockStateAt(bx, by, bz, state);
+    }
+
+    /** So many layers of snow lie in a cell. */
+    void snow(int bx, int by, int bz, int layers) {
+        recording.input("snow " + bx + " " + by + " " + bz + " " + layers);
+        if (layers == 0) world.getSnowLayerManager().removeSnowLayers(bx, by, bz);
+        else world.getSnowLayerManager().setSnowLayers(bx, by, bz, layers);
+    }
+
+    /** Something bites this player. */
+    void bite(Vector3d from, float amount, float knockback) {
+        recording.input("hurt " + index + " " + Recording.bits(from.x) + " " + Recording.bits(from.y) + " " + Recording.bits(from.z) + " "
+            + Recording.bits(amount) + " " + Recording.bits(knockback));
+        world.getPlayerLocator().hurtPlayer(self().playerId(), from, amount, knockback);
+    }
+
+    /** This player is on fire: for so long, with so much damage a second. */
+    void burn(float seconds, float damage) {
+        recording.input("burn " + index + " " + Recording.bits(seconds) + " " + Recording.bits(damage));
+        self().vitals().ignite(seconds, damage);
+    }
+
+    /** A hotbar or bag slot of this player holds this from now on; null: nothing. */
+    void slot(int slot, ItemStack stack) {
+        recording.input("slot " + index + " " + slot + " " + (stack == null ? "-" : (stack.getItem() instanceof BlockType ? "block " : "item ")
+            + stack.getItem().getId() + " " + stack.getCount() + (stack.getState() == null ? "" : " " + stack.getState())));
+        self().inventory().setSlot(slot, stack);
+        self().queueInventorySync();
+    }
+
+    /** Something that is no creature: an arrow. What it is made with is not written down. */
     <T extends Entity> T put(T e) {
         recording.input("put " + e.getType());
         e.setCommandSpawned(true); // not taken away when no player is near
@@ -169,7 +305,7 @@ final class Stage {
     /** Of a class, high enough for its abilities, as the character screen would leave it. */
     void become(String classId, String... abilities) {
         recording.input("class " + classId);
-        CharacterStats stats = self.serverStats();
+        CharacterStats stats = self().serverStats();
         stats.setLevel(40);
         for (String key : List.copyOf(stats.getSpentAbilityCp().keySet())) while (stats.removeRank(key)) { } // the first class learnt would stay the primary one
         stats.selectClass(classId);
@@ -179,14 +315,14 @@ final class Stage {
             }
             if (!stats.hasAbility(key) || !classId.equals(stats.getSelectedClassId())) throw new IllegalStateException("cannot learn " + key + ": " + stats.lockReason(key));
         }
-        self.refreshProgressionBaseline();
+        self().refreshProgressionBaseline();
     }
 
     /** Holds this item, out of the air. */
     void hold(ItemType item, int count) {
-        recording.input("hold " + item.getName() + " " + count);
-        self.inventory().setSlot(self.inventory().selectedHotbarSlot(), new ItemStack(item, count));
-        self.queueInventorySync();
+        recording.input("hold " + index + " " + item.getId() + " " + count);
+        self().inventory().setSlot(self().inventory().selectedHotbarSlot(), new ItemStack(item, count));
+        self().queueInventorySync();
     }
 
     /** First free height over a column. */

@@ -6,10 +6,11 @@ import com.stonebreak.blocks.BlockMeta;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.container.ChestRegistry;
 import com.openmason.engine.model.Facing;
+import com.stonebreak.network.packet.handshake.WelcomeS2C;
 import com.stonebreak.network.packet.player.ContainerActionC2S;
 import com.stonebreak.network.packet.player.ContainerViewC2S;
+import com.stonebreak.network.packet.player.PlayerPositionS2C;
 import com.stonebreak.network.packet.world.BlockStateS2C;
-import com.stonebreak.world.World;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -57,32 +58,37 @@ class BlockMetaReplicationTest {
         return b.received(BlockStateS2C.class).size();
     }
 
+    /** The server it is played on; the native one in {@link NativeBlockMetaTest}. */
+    RunningServer boot(Path home, String world, RunningServer.Limits limits) throws Exception {
+        return ServerHarness.boot(home, world, limits);
+    }
+
+    RunningServer boot(Path home, String world) throws Exception {
+        return boot(home, world, RunningServer.Limits.USUAL);
+    }
+
+    /** What only the Java server can be asked: who looks into the chest. */
+    private static void assertViewers(int expected, RunningServer server, BlockPos chest) throws Exception {
+        if (server instanceof ServerHarness java) {
+            assertEquals(expected, (int) java.onTick(() -> java.ctx().world().getChestRegistry().viewerCount(chest)));
+        }
+    }
+
+    /** The player puts a chest beside the spawn, looking along {@code yaw}. */
+    private static BlockPos chestBeside(RunningServer server, HarnessClient who, String name, float yaw) throws Exception {
+        server.give(name, "stonebreak:chest", 1);
+        WelcomeS2C w = who.await(WelcomeS2C.class, HarnessClient.PROMPT).orElseThrow();
+        return who.putBeside(w.spawnX(), w.spawnY(), w.spawnZ(), yaw, BlockType.CHEST);
+    }
+
     @Test
     void facingAndTheChestLidReachTheOtherClient() throws Exception {
         assumeTrue(ServerHarness.isolatedHomeAvailable(), "worlds would land in XDG_DATA_HOME");
-        try (ServerHarness server = ServerHarness.boot(home, "block-meta");
+        try (RunningServer server = boot(home, "block-meta");
              HarnessClient ann = HarnessClient.join(server, "Ann");
              HarnessClient ben = HarnessClient.join(server, "Ben")) {
-            ann.reportAtSpawn();
-            assertTrue(ServerHarness.await(() -> {
-                try {
-                    return server.player("Ann").lastStateNs() != 0L;
-                } catch (Exception e) {
-                    return false;
-                }
-            }, HarnessClient.PROMPT), "the server has Ann's position");
-            ServerPlayer annOnServer = server.player("Ann");
-            BlockPos chest = new BlockPos((int) Math.floor(annOnServer.x()) + 1, (int) Math.floor(annOnServer.y()),
-                    (int) Math.floor(annOnServer.z()));
-
             int seen = echoes(ben);
-            assertTrue(server.onTick(() -> {
-                World w = server.ctx().world();
-                if (!w.setBlockAt(chest.x(), chest.y(), chest.z(), BlockType.CHEST)) return false;
-                w.getChestRegistry().onBlockPlaced(w, chest.x(), chest.y(), chest.z());
-                w.setBlockFacing(chest.x(), chest.y(), chest.z(), Facing.WEST);
-                return true;
-            }), "the server placed the chest");
+            BlockPos chest = chestBeside(server, ann, "Ann", 0f); // looking along +X, so its front comes to look west
             BlockStateS2C placed = echo(ben, seen, chest, BlockMeta.FACING, "WEST");
             assertTrue(BlockMeta.payload(placed.state()).startsWith("chest:grid="), "the grid rides with the facing");
 
@@ -91,7 +97,7 @@ class BlockMetaReplicationTest {
                     ContainerActionC2S.ContainerKind.CHEST, true)));
             BlockStateS2C open = echo(ben, seen, chest, BlockMeta.ANIM, ChestRegistry.LID_OPEN);
             assertEquals(Facing.WEST, BlockMeta.facing(open.state()), "a lid change keeps the facing");
-            assertEquals(1, (int) server.onTick(() -> server.ctx().world().getChestRegistry().viewerCount(chest)));
+            assertViewers(1, server, chest);
 
             seen = echoes(ben);
             assertTrue(ann.send(new ContainerViewC2S(chest.x(), chest.y(), chest.z(),
@@ -106,36 +112,38 @@ class BlockMetaReplicationTest {
             seen = echoes(ben);
             ann.close();
             echo(ben, seen, chest, BlockMeta.ANIM, ChestRegistry.LID_CLOSED);
-            assertEquals(0, (int) server.onTick(() -> server.ctx().world().getChestRegistry().viewerCount(chest)));
+            assertViewers(0, server, chest);
         }
     }
 
     @Test
     void aViewFromBeyondReachRaisesNothing() throws Exception {
         assumeTrue(ServerHarness.isolatedHomeAvailable(), "worlds would land in XDG_DATA_HOME");
-        try (ServerHarness server = ServerHarness.boot(home, "block-meta-far");
+        try (RunningServer server = boot(home, "block-meta-far");
              HarnessClient ann = HarnessClient.join(server, "Ann")) {
-            ann.reportAtSpawn();
-            assertTrue(ServerHarness.await(() -> {
-                try {
-                    return server.player("Ann").lastStateNs() != 0L;
-                } catch (Exception e) {
-                    return false;
-                }
-            }, HarnessClient.PROMPT));
-            ServerPlayer annOnServer = server.player("Ann");
-            BlockPos far = new BlockPos((int) Math.floor(annOnServer.x()) + 40, (int) Math.floor(annOnServer.y()),
-                    (int) Math.floor(annOnServer.z()));
-            assertTrue(server.onTick(() -> {
-                World w = server.ctx().world();
-                if (!w.setBlockAt(far.x(), far.y(), far.z(), BlockType.CHEST)) return false;
-                w.getChestRegistry().onBlockPlaced(w, far.x(), far.y(), far.z());
-                return true;
-            }));
+            BlockPos far = chestBeside(server, ann, "Ann", 0f);
+            WelcomeS2C w = ann.await(WelcomeS2C.class, HarnessClient.PROMPT).orElseThrow();
+            for (int walked = 10; walked <= 40; walked += 10) {
+                ann.standAt(w.spawnX() - walked, w.spawnY(), w.spawnZ(), 0f);
+                Thread.sleep(300); // as fast as a player may be
+            }
+            int seen = echoes(ann);
             assertTrue(ann.send(new ContainerViewC2S(far.x(), far.y(), far.z(),
                     ContainerActionC2S.ContainerKind.CHEST, true)));
-            Thread.sleep(300);
-            assertEquals(0, (int) server.onTick(() -> server.ctx().world().getChestRegistry().viewerCount(far)));
+            Thread.sleep(500);
+            assertTrue(ann.received(PlayerPositionS2C.class).isEmpty(), "the walk was no faster than is allowed");
+            assertTrue(ann.received(BlockStateS2C.class).stream().skip(seen)
+                    .noneMatch(s -> ChestRegistry.LID_OPEN.equals(BlockMeta.get(s.state(), BlockMeta.ANIM))), "the lid stays down");
+            assertViewers(0, server, far);
+
+            // From beside it the same packet opens it.
+            for (int walked = 30; walked >= 0; walked -= 10) {
+                ann.standAt(w.spawnX() - walked, w.spawnY(), w.spawnZ(), 0f);
+                Thread.sleep(300);
+            }
+            assertTrue(ann.send(new ContainerViewC2S(far.x(), far.y(), far.z(),
+                    ContainerActionC2S.ContainerKind.CHEST, true)));
+            echo(ann, seen, far, BlockMeta.ANIM, ChestRegistry.LID_OPEN);
         }
     }
 }

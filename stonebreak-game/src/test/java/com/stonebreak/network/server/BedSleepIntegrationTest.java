@@ -5,13 +5,13 @@ import com.stonebreak.util.BlockPos;
 import com.stonebreak.blocks.BlockType;
 import com.stonebreak.blocks.SboFacing;
 import com.stonebreak.network.packet.chat.ChatMessageS2C;
+import com.stonebreak.network.packet.handshake.WelcomeS2C;
 import com.stonebreak.network.packet.player.PlayerSleepS2C;
 import com.stonebreak.network.packet.player.PlayerStateC2S;
 import com.stonebreak.network.packet.player.PlayerStateFlags;
 import com.stonebreak.network.packet.world.BlockToggleC2S;
 import com.stonebreak.network.packet.world.TimeSyncS2C;
 import com.stonebreak.world.TimeOfDay;
-import com.stonebreak.world.World;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -54,31 +54,23 @@ class BedSleepIntegrationTest {
         assertTrue(SboFacing.enabled(BlockType.BED), "its foot turns toward the placer");
     }
 
-    /** Waits until the server has {@code name}'s position, and answers its record. */
-    private static ServerPlayer settled(ServerHarness server, String name) throws Exception {
-        assertTrue(ServerHarness.await(() -> {
-            try {
-                return server.player(name).lastStateNs() != 0L;
-            } catch (Exception e) {
-                return false;
-            }
-        }, HarnessClient.PROMPT), "the server has " + name + "'s position");
-        return server.player(name);
+    /** The server it is played on; the native one in {@link NativeBedSleepTest}. */
+    RunningServer boot(Path home, String world, RunningServer.Limits limits) throws Exception {
+        return ServerHarness.boot(home, world, limits);
     }
 
-    /** A bed one block from {@code sp}, and the server's clock at {@code tickOfDay} of {@link #DAY}. */
-    private static BlockPos bedBeside(ServerHarness server, ServerPlayer sp, long tickOfDay) throws Exception {
-        BlockPos bed = new BlockPos((int) Math.floor(sp.x()) + 1, (int) Math.floor(sp.y()), (int) Math.floor(sp.z()));
-        assertTrue(server.onTick(() -> {
-            World w = server.ctx().world();
-            server.ctx().serverLevel().timeOfDay().setTicks(DAY * TimeOfDay.TICKS_PER_DAY + tickOfDay);
-            return w.setBlockAt(bed.x(), bed.y(), bed.z(), BlockType.BED);
-        }), "the server placed the bed");
-        return bed;
+    RunningServer boot(Path home, String world) throws Exception {
+        return boot(home, world, RunningServer.Limits.USUAL);
     }
 
-    private static long serverTime(ServerHarness server) throws Exception {
-        return server.onTick(() -> server.ctx().serverLevel().timeOfDay().getTotalTicks());
+    private static final float YAW = 90f;
+
+    /** A bed one block from {@code who}, who stands at the spawn, and the server's clock at {@code tickOfDay} of {@link #DAY}. */
+    private static BlockPos bedBeside(RunningServer server, HarnessClient who, String name, long tickOfDay) throws Exception {
+        server.setTime(DAY * TimeOfDay.TICKS_PER_DAY + tickOfDay);
+        server.give(name, "stonebreak:bed", 1);
+        WelcomeS2C w = who.await(WelcomeS2C.class, HarnessClient.PROMPT).orElseThrow();
+        return who.putBeside(w.spawnX(), w.spawnY(), w.spawnZ(), YAW, BlockType.BED);
     }
 
     /** What a real client does when it hears it is asleep: step into the bed's cell and report from there. */
@@ -94,13 +86,12 @@ class BedSleepIntegrationTest {
     @Test
     void aBedIsRefusedByDay() throws Exception {
         assumeTrue(ServerHarness.isolatedHomeAvailable(), "worlds would land in XDG_DATA_HOME");
-        try (ServerHarness server = ServerHarness.boot(home, "bed-day");
+        try (RunningServer server = boot(home, "bed-day");
              HarnessClient ann = HarnessClient.join(server, "Ann")) {
-            ann.reportAtSpawn();
-            BlockPos bed = bedBeside(server, settled(server, "Ann"), TimeOfDay.NOON);
+            BlockPos bed = bedBeside(server, ann, "Ann", TimeOfDay.NOON);
             assertTrue(ann.send(new BlockToggleC2S(bed.x(), bed.y(), bed.z())));
             assertTrue(told(ann, "only sleep at night"));
-            assertEquals(DAY, serverTime(server) / TimeOfDay.TICKS_PER_DAY, "the day did not move");
+            assertEquals(DAY, server.time() / TimeOfDay.TICKS_PER_DAY, "the day did not move");
         }
     }
 
@@ -108,27 +99,24 @@ class BedSleepIntegrationTest {
     @Tag("slow")
     void theNightPassesOnlyWhenEveryPlayerSleeps() throws Exception {
         assumeTrue(ServerHarness.isolatedHomeAvailable(), "worlds would land in XDG_DATA_HOME");
-        try (ServerHarness server = ServerHarness.boot(home, "bed-night");
+        try (RunningServer server = boot(home, "bed-night");
              HarnessClient ann = HarnessClient.join(server, "Ann");
              HarnessClient ben = HarnessClient.join(server, "Ben")) {
-            ann.reportAtSpawn();
             ben.reportAtSpawn();
-            ServerPlayer annOnServer = settled(server, "Ann");
-            settled(server, "Ben");
-            BlockPos bed = bedBeside(server, annOnServer, TimeOfDay.MIDNIGHT);
+            BlockPos bed = bedBeside(server, ann, "Ann", TimeOfDay.MIDNIGHT);
 
             // Ann alone: announced to both, and the night stays (well past the fall-asleep delay).
             assertTrue(ann.send(new BlockToggleC2S(bed.x(), bed.y(), bed.z())));
             assertTrue(told(ben, "Ann is sleeping (1/2)"));
-            // Every client learns whose body lies in which bed, turned to the bed's facing (none set: its front, 0).
+            // Every client learns whose body lies in which bed, turned to the bed's facing.
             PlayerSleepS2C asleep = ben.await(PlayerSleepS2C.class, PlayerSleepS2C::sleeping, HarnessClient.PROMPT)
                     .orElseThrow(() -> new AssertionError("Ben never heard Ann lie down"));
-            assertEquals(server.player("Ann").playerId(), asleep.playerId());
+            assertEquals(ServerWorldContext.stablePlayerIdFor("Ann"), asleep.playerId());
             assertEquals(bed, new BlockPos(asleep.bedX(), asleep.bedY(), asleep.bedZ()));
-            assertEquals(0f, asleep.yaw());
+            assertEquals(SboFacing.placedFacing(BlockType.BED, YAW).yawDegrees(), asleep.yaw());
             lieIn(ann, bed);
             Thread.sleep(SleepCoordinator.FALL_ASLEEP_TICKS * 50L + 1500);
-            long waiting = serverTime(server);
+            long waiting = server.time();
             assertEquals(DAY, waiting / TimeOfDay.TICKS_PER_DAY, "one of two asleep keeps the night");
             assertTrue(SleepCoordinator.canSleepAt(waiting % TimeOfDay.TICKS_PER_DAY));
 
@@ -144,10 +132,10 @@ class BedSleepIntegrationTest {
                         HarnessClient.PROMPT).isPresent(), "the morning reaches every client");
                 assertTrue(told(client, "Good morning"));
             }
-            int annId = server.player("Ann").playerId();
+            int annId = ServerWorldContext.stablePlayerIdFor("Ann");
             assertTrue(ben.await(PlayerSleepS2C.class, s -> !s.sleeping() && s.playerId() == annId,
                     HarnessClient.PROMPT).isPresent(), "morning stands every body up");
-            long now = serverTime(server);
+            long now = server.time();
             assertEquals(DAY + 1, now / TimeOfDay.TICKS_PER_DAY, "sleeping advanced the day");
             assertTrue(now % TimeOfDay.TICKS_PER_DAY < TimeOfDay.SUNRISE, "and it is dawn");
 

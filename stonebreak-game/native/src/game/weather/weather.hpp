@@ -25,7 +25,8 @@ inline Bias plus(const Bias& b, float coverage) { return {b.coverage + coverage,
 Bias mixed(const Bias& from, const Bias& to, float t);
 
 std::optional<int32_t> parse_mode(std::string_view name);
-const Bias& mode_bias(int32_t mode);  // throws Error for no mode
+std::string_view mode_name(int32_t mode);  // these two throw Error for no mode
+const Bias& mode_bias(int32_t mode);
 
 float weight(const WeatherZone& zone, double x, double z);  // 1 inside, 0 outside
 inline bool covers(const WeatherZone& zone, double x, double z) { return weight(zone, x, z) > 0; }

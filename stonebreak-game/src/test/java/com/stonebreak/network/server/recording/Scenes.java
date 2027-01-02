@@ -24,21 +24,26 @@ import java.util.stream.Stream;
 final class Scenes {
 
     static final List<Scene> ALL = Stream.of(List.of(new Blocks(), new EveryBlock(0), new EveryBlock(1), new EveryBlock(2), new EveryBlock(3), new Animals(),
-        new Combat(), new Waters(), new Woods(), new Farm(), new Growth(), new Snow(), new Containers()), MobScenes.ALL, BodyScenes.ALL, FightScenes.ALL).flatMap(List::stream).toList();
+        new Combat(), new Waters(), new Woods(), new Farm(), new Growth(), new Snow(), new Containers()), MobScenes.ALL, BodyScenes.ALL, FightScenes.ALL, ServerScenes.ALL).flatMap(List::stream).toList();
 
     private Scenes() {
     }
 
     static Scene named(String name) {
-        return ALL.stream().filter(s -> s.name().equals(name)).findFirst()
-            .orElseThrow(() -> new IllegalArgumentException("no scene '" + name + "'; there are "
-                + ALL.stream().map(Scene::name).toList()));
+        List<Scene> found = ALL.stream().filter(s -> s.name().equals(name)).toList();
+        if (found.size() != 1) {
+            throw new IllegalArgumentException(found.size() + " scenes are called '" + name + "'; there are " + ALL.stream().map(Scene::name).toList());
+        }
+        return found.getFirst();
     }
 
     /** Water, falling leaves, saplings, torches, and a player who digs, builds and throws things away. */
     private static final class Blocks implements Scene {
         @Override
         public String name() { return "blocks"; }
+
+        @Override
+        public boolean quiet() { return true; }
 
         @Override
         public int ticks() { return 400; }
@@ -110,6 +115,9 @@ final class Scenes {
 
         @Override
         public String name() { return "every_block_" + (part + 1); }
+
+        @Override
+        public boolean quiet() { return true; }
 
         @Override
         public int ticks() { return FIRST + turns.size() + 20; }
@@ -215,6 +223,9 @@ final class Scenes {
         public String name() { return "waters"; }
 
         @Override
+        public boolean quiet() { return true; }
+
+        @Override
         public int ticks() { return 700; }
 
         @Override
@@ -274,6 +285,9 @@ final class Scenes {
         public String name() { return "woods"; }
 
         @Override
+        public boolean quiet() { return true; }
+
+        @Override
         public int ticks() { return 500; }
 
         private static void tree(Stage s, int x, int z, BlockType log, BlockType leaves) {
@@ -318,6 +332,9 @@ final class Scenes {
         public String name() { return "farm"; }
 
         @Override
+        public boolean quiet() { return true; }
+
+        @Override
         public int ticks() { return 5600; }
 
         @Override
@@ -351,6 +368,9 @@ final class Scenes {
 
         @Override
         public String name() { return "growth"; }
+
+        @Override
+        public boolean quiet() { return true; }
 
         @Override
         public int ticks() { return 12_400; }
@@ -391,12 +411,14 @@ final class Scenes {
         public String name() { return "snow"; }
 
         @Override
+        public boolean quiet() { return true; }
+
+        @Override
         public int ticks() { return 160; }
 
         @Override
         public void play(int tick, Stage s) {
             int x = s.x0, y = s.y0, z = s.z0;
-            World w = s.world();
             switch (tick) {
                 case 0 -> {
                     s.floor(10, BlockType.STONE);
@@ -405,13 +427,13 @@ final class Scenes {
                     s.set(x + 3, y, z - 3, BlockType.STONE);
                     s.set(x + 3, y + 1, z - 3, BlockType.TORCH_PLACED);
                     s.set(x + 2, y, z - 3, BlockType.TORCH_PLACED);
-                    w.setBlockStateAt(x + 2, y, z - 3, com.stonebreak.blocks.torch.TorchState.forPlacementNormal(-1, 0, 0).toStateString());
+                    s.state(x + 2, y, z - 3, com.stonebreak.blocks.torch.TorchState.forPlacementNormal(-1, 0, 0).toStateString());
                 }
                 case 10 -> {
-                    for (int i = 0; i < 8; i++) w.getSnowLayerManager().setSnowLayers(x - 4 + i, y, z + 3, i + 1);
+                    for (int i = 0; i < 8; i++) s.snow(x - 4 + i, y, z + 3, i + 1);
                 }
-                case 20 -> w.getSnowLayerManager().addSnowLayer(x - 4, y, z + 3);
-                case 30 -> w.getSnowLayerManager().removeSnowLayers(x - 2, y, z + 3);
+                case 20 -> s.snow(x - 4, y, z + 3, 2);
+                case 30 -> s.snow(x - 2, y, z + 3, 0);
                 case 40 -> s.set(x - 1, y, z + 3, BlockType.AIR);
                 case 50 -> s.set(x - 3, y, z + 3, BlockType.WATER);
                 case 60 -> s.set(x + 3, y, z - 3, BlockType.AIR);

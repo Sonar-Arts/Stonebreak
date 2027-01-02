@@ -17,6 +17,7 @@ import org.joml.Vector3f;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.function.LongSupplier;
 
 /**
@@ -44,7 +45,7 @@ public final class ServerFishingHandler {
     private record Cast(ServerPlayer owner, FishingBobber bobber) {}
 
     /** playerId → the bobber that player has out. */
-    private final Map<Integer, Cast> casts = new HashMap<>();
+    private final Map<Integer, Cast> casts = new TreeMap<>();
     /** playerId → when that player's last accepted rod use arrived. */
     private final Map<Integer, Long> lastUseNanos = new HashMap<>();
     private final FishingManager catches;

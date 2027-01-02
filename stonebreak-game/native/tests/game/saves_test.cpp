@@ -43,6 +43,13 @@ void fields_of_a_record() {
     CHECK(!Fields(R"({"pos": {"x": 1, "z": 2}})").xyz("pos"));
     // Of a turn "x" may not come right after the brace.
     CHECK(!Fields(R"({"rotation": {"x": 1, "y": 2}})").xy("rotation"));
+    // The first one that has both, also among those that share a brace; and a text full of them is not read again for each.
+    const auto later = Fields(R"({"rotation": {"rotation": { "x": 1 }, "rotation": { "y": 1, "x": 2 }, "rotation": {"rotation": { "x": 5, "y": 6 }}})").xy("rotation");
+    CHECK(later && (*later)[0] == "5" && (*later)[1] == "6");
+    std::string full;
+    while (full.size() < (1 << 19)) full += R"("rotation":{"y":)";
+    const auto began = std::chrono::steady_clock::now();
+    CHECK(!Fields(full).xy("rotation") && std::chrono::steady_clock::now() - began < std::chrono::seconds(1));
     const auto turn = Fields(R"({"rotation": { "x": 1.0E-4, "y": 2 }})").xy("rotation");
     CHECK(turn && (*turn)[0] == "1.0" && (*turn)[1] == "2");
 
@@ -187,6 +194,18 @@ void opening(const fs::path& folder) {
     CHECK(w.set_player_aside(u"Bob") == fs::path("players") / "@_bob.json.corrupt" && !w.read_player(u"Bob"));
 }
 
+void beginning(const fs::path& folder) {
+    fs::create_directories(folder);
+    const WorldFiles w(folder);
+    w.begin(a_world());
+    fs::create_directories(folder / "cubes");
+    replace_file(folder / "cubes" / "r.0.0.0.cvr", "cubes", false);
+    CHECK(w.open({}).outcome == SBG_OPENED && !w.open({}).world_notice);
+    fs::remove(folder / "metadata.json");
+    const auto o = w.open({});
+    CHECK(o.outcome == SBG_OPENED && o.world && o.world->seed == a_world().seed && o.world_notice);
+}
+
 void when_to_save() {
     constexpr int32_t kAll = SBG_SAVE_WORLD | SBG_SAVE_PLAYER | SBG_SAVE_CUBES;
     SavePoints s(1000);
@@ -216,6 +235,7 @@ int main() {
     names_of_files();
     files(folder / "files");
     opening(folder / "w\xC3\xB6rld");
+    beginning(folder / "begins");
     when_to_save();
     std::error_code error;
     fs::remove_all(folder, error);

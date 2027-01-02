@@ -2,7 +2,11 @@ package com.stonebreak.network.server.recording;
 
 import com.openmason.engine.net.NetAddress;
 import com.openmason.engine.net.NetworkClient;
+import com.openmason.engine.net.NetworkServer;
 import com.openmason.engine.net.Packet;
+import com.openmason.engine.net.PacketBuffer;
+import com.openmason.engine.net.PacketDirection;
+import com.openmason.engine.net.ServerConnection;
 import com.openmason.engine.voxel.world.StreamBudget;
 import com.openmason.engine.voxel.world.StreamCenter;
 import com.openmason.engine.voxel.world.StreamStats;
@@ -10,12 +14,15 @@ import com.stonebreak.core.Game;
 import com.stonebreak.crafting.SmeltingManager;
 import com.stonebreak.crafting.SmeltingRecipeLoader;
 import com.stonebreak.mobs.entities.Entity;
+import com.stonebreak.mobs.entities.EntitySpawner;
 import com.stonebreak.mobs.sbe.SbeEntityRegistry;
 import com.stonebreak.network.EntityReplicationListener;
 import com.stonebreak.network.MultiplayerSession;
 import com.stonebreak.network.ProtocolVersion;
 import com.stonebreak.network.StonebreakProtocol;
 import com.stonebreak.network.packet.handshake.HandshakeC2S;
+import com.stonebreak.network.packet.handshake.KeepAliveS2C;
+import com.stonebreak.network.packet.handshake.NeedsCharacterCreationS2C;
 import com.stonebreak.network.packet.handshake.WelcomeS2C;
 import com.stonebreak.network.packet.player.CharacterCreationC2S;
 import com.stonebreak.network.packet.player.ViewDistanceC2S;
@@ -24,9 +31,11 @@ import com.stonebreak.network.server.HarnessClient;
 import com.stonebreak.network.server.IntegratedServer;
 import com.stonebreak.network.server.ServerLevel;
 import com.stonebreak.network.server.ServerPlayer;
+import com.stonebreak.network.server.ServerWorldContext;
 import com.stonebreak.util.SimClock;
 import com.stonebreak.world.World;
 import com.stonebreak.world.WorldRandom;
+import com.stonebreak.world.save.SaveService;
 import com.stonebreak.world.save.WorldStorage;
 
 import org.joml.Vector3d;
@@ -35,8 +44,16 @@ import org.joml.Vector3fc;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 import java.util.stream.LongStream;
 
 /**
@@ -54,8 +71,8 @@ final class SceneRecorder {
 
     private static final NetAddress ADDRESS = NetAddress.local("scene-recorder");
     private static final long TICK_NANOS = 50_000_000L;
-    private static final int VIEW_CHUNKS = 4;
-    private static final int VIEW_BLOCKS_UP = 64;
+    static final int VIEW_CHUNKS = 4;
+    static final int VIEW_BLOCKS_UP = 64;
     /** The land the client asks for: so many cubes to each side of the spawn's. */
     private static final int CLIENT_CUBES = 1;
     /** The land there is, in blocks from the spawn. The player has to stay well inside it. */
@@ -67,39 +84,222 @@ final class SceneRecorder {
     private Recording recording;
     private Stage stage;
     private boolean restart;
+    /** What each tick of the scene took, nanoseconds. */
+    private final List<Long> took = new ArrayList<>();
     private final List<Client> clients = new ArrayList<>();
+    /** What the server gave guests to come back with, by name. */
+    private final Map<String, String> secrets = new HashMap<>();
     private World world;
 
     private SceneRecorder() {
     }
 
-    /** One who plays, and what it was sent since the last tick. */
-    private static final class Client {
+    /**
+     * One who plays, and what it was sent since the last tick. One over TCP is waited for, in both directions, so that
+     * it is no later than one inside this process.
+     */
+    private final class Client implements Stage.Line {
+        final int index;
+        final boolean remote;
         final NetworkClient net = new NetworkClient(StonebreakProtocol.registry());
         final List<Packet> received = new ArrayList<>();
+        /** The server's end, once it knows of it. */
+        ServerConnection far;
+        private String name = "";
+        private long asked;
+        /** Its handshake was sent, and its player has been among the others since. */
+        private boolean greeted, joined;
+        /** By either end; and whether the recording says so. */
+        private boolean closed, told;
+        private boolean marked;
 
-        void send(Packet packet) {
-            if (!net.connection().send(packet, false)) throw new IllegalStateException("not sent: " + packet);
+        Client(boolean remote) {
+            this.index = clients.size();
+            this.remote = remote;
+            net.connect(remote ? NetAddress.tcp("127.0.0.1", server.tcpPort()) : ADDRESS);
         }
 
-        void drain() {
+        @Override
+        public void send(Packet packet) {
+            if (packet instanceof HandshakeC2S hello && !greeted) { // a second one is not listened to
+                name = hello.username();
+                greeted = true;
+            }
+            long before = tcpPacketsIn();
+            if (!net.connection().send(remote ? packet : afterTheWire(packet), false)) throw new IllegalStateException("not sent: " + packet);
+            if (remote) await("the server to have " + packet, () -> tcpPacketsIn() > before);
+        }
+
+        @Override
+        public void hangUp() {
+            net.connection().close();
+            closed = told = true;
+            await("the server to see it gone", () -> !far.isActive());
+        }
+
+        @Override
+        public boolean isOpen() {
+            return !closed;
+        }
+
+        @Override
+        public ServerPlayer self() {
+            return server.worldContext().player(ServerWorldContext.stablePlayerIdFor(name));
+        }
+
+        @Override
+        public String secretOf(String name) {
+            return secrets.getOrDefault(name, "");
+        }
+
+        @Override
+        public long asked() {
+            return asked;
+        }
+
+        @Override
+        public Stage another(boolean remote) {
+            recording.input("connect " + clients.size() + (remote ? " remote" : " local"));
+            Client client = connect(remote);
+            Stage own = new Stage(client.index, recording, () -> restart = true, stage.x0 + 0.5, stage.y0, stage.z0 + 0.5);
+            own.play(level, client);
+            return own;
+        }
+
+        /** Takes what the server has sent until now. */
+        void settle() {
+            if (remote && !closed) {
+                boolean sent = far.send(new KeepAliveS2C(MARK, 0), false); // not to one that is being closed: its end comes then
+                await("what was sent to " + index, () -> {
+                    drain();
+                    return closed || sent && marked && (far.isWritable() || !far.isActive());
+                });
+                marked = false;
+            }
+            drain();
+            if (self() != null && self().connection() == far) joined = true;
+        }
+
+        private void drain() {
             net.drain(e -> {
                 switch (e.kind()) {
-                    case PACKET -> received.add(e.packet());
-                    case DISCONNECT -> throw new IllegalStateException("the server closed the connection: " + e.reason());
+                    case PACKET -> {
+                        if (e.packet() instanceof KeepAliveS2C k) {
+                            if (k.nonce() == MARK) {
+                                marked = true;
+                                return;
+                            }
+                            asked = k.nonce();
+                        }
+                        if (e.packet() instanceof WelcomeS2C w && !w.clientSecret().isEmpty()) {
+                            secrets.put(name, w.clientSecret());
+                            recording.secret(w.clientSecret());
+                        }
+                        received.add(e.packet());
+                    }
+                    case DISCONNECT -> closed = true;
                     default -> { }
                 }
             });
         }
+
+        /** Its record is being read: the server goes on with it in a tick of its own. */
+        boolean isAwaited() {
+            return remote && greeted && !joined && !closed;
+        }
+    }
+
+    /** A packet as the server would read it: a position is a cell and a float there, and the recording has no more of it. Inside a process it is not encoded. */
+    private static Packet afterTheWire(Packet packet) {
+        PacketBuffer buffer = new PacketBuffer();
+        StonebreakProtocol.registry().encode(PacketDirection.SERVERBOUND, packet, buffer);
+        return StonebreakProtocol.registry().decode(PacketDirection.SERVERBOUND, StonebreakProtocol.registry().idOf(PacketDirection.SERVERBOUND, packet.getClass()), buffer);
+    }
+
+    /** The number of a packet by which a client sees that it has all before it. */
+    private static final long MARK = Long.MIN_VALUE;
+
+    private interface Condition {
+        boolean holds();
+    }
+
+    private static void await(String what, Condition condition) {
+        long giveUp = System.nanoTime() + 20_000_000_000L;
+        while (!condition.holds()) {
+            if (System.nanoTime() > giveUp) throw new IllegalStateException("waited too long for " + what);
+            Thread.onSpinWait();
+        }
+    }
+
+    private static <T> T field(Class<?> of, Object in, String name, Class<T> type) {
+        try {
+            java.lang.reflect.Field f = of.getDeclaredField(name);
+            f.setAccessible(true);
+            return type.cast(f.get(in));
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private long tcpPacketsIn() {
+        return field(IntegratedServer.class, server, "networkServer", NetworkServer.class).stats().packetsIn();
+    }
+
+    private Client connect(boolean remote) {
+        if (remote && level.saveService().areWritesSuspended()) { // a guest is saved when he leaves
+            level.saveService().stopAutoSave();
+            level.saveService().resumeWrites();
+        }
+        Client client = new Client(remote);
+        clients.add(client);
+        return client;
+    }
+
+    /**
+     * The server's tick, and nothing left on its way after it. Records are read from the disk by other threads, which may not
+     * be done within the tick that asked: they begin after it, and are waited for.
+     */
+    private void tick() {
+        CountDownLatch over = new CountDownLatch(1);
+        if (clients.stream().anyMatch(Client::isAwaited)) {
+            ThreadPoolExecutor readers = field(SaveService.class, level.saveService(), "loadPool", ThreadPoolExecutor.class);
+            for (int i = 0; i < readers.getMaximumPoolSize(); i++) {
+                readers.execute(() -> {
+                    try {
+                        over.await();
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                });
+            }
+        }
+        long from = System.nanoTime();
+        try {
+            server.tick();
+        } finally {
+            over.countDown();
+        }
+        took.add(System.nanoTime() - from);
+        List<ServerConnection> ends = server.worldContext().connections().all().stream()
+            .filter(c -> clients.stream().noneMatch(k -> k.far == c))
+            .sorted(Comparator.comparingInt((ServerConnection c) -> c.toString().length()).thenComparing(ServerConnection::toString)).toList(); // by number
+        int next = 0;
+        for (Client c : clients) if (c.far == null && next < ends.size()) c.far = ends.get(next++);
+        clients.forEach(Client::settle);
+        long awaited = clients.stream().filter(Client::isAwaited).count();
+        Collection<?> ready = field(IntegratedServer.class, server, "tickTasks", ConcurrentLinkedQueue.class);
+        await("the records of those who join", () -> ready.size() >= awaited);
     }
 
     /** Records {@code scene} into {@code out}; the world is made in {@code home}, an empty folder. */
     static void record(Scene scene, Path home, Appendable out) throws Exception {
         String dataDir = System.getProperty(WorldStorage.DATA_DIR_PROPERTY);
         String chance = System.getProperty(WorldRandom.SEED_PROPERTY);
+        String wild = System.getProperty(EntitySpawner.WILD_PROPERTY);
         SceneRecorder recorder = new SceneRecorder();
         System.setProperty(WorldStorage.DATA_DIR_PROPERTY, home.toString());
         System.setProperty(WorldRandom.SEED_PROPERTY, Long.toString(CHANCE_SEED));
+        if (scene.quiet()) System.setProperty(EntitySpawner.WILD_PROPERTY, "off");
         SimClock.use(() -> recorder.now);
         smelting();
         try {
@@ -109,6 +309,7 @@ final class SceneRecorder {
             session(null);
             restore(WorldStorage.DATA_DIR_PROPERTY, dataDir);
             restore(WorldRandom.SEED_PROPERTY, chance);
+            restore(EntitySpawner.WILD_PROPERTY, wild);
         }
     }
 
@@ -158,7 +359,7 @@ final class SceneRecorder {
         server.tick();
         long took = System.nanoTime() - from;
         for (Client client : clients) {
-            client.drain();
+            client.settle();
             client.received.clear();
         }
         return took;
@@ -192,10 +393,11 @@ final class SceneRecorder {
         this.recording = recording;
         try {
             open(scene);
-            recording.header(scene.name(), world.getSeed(), CHANCE_SEED);
+            recording.header(scene, world.getSeed(), CHANCE_SEED, new Vector3f(world.getSpawnPosition()));
             join(scene);
             settle(level);
             begin();
+            took.clear();
             for (int tick = 0; tick < scene.ticks(); tick++) {
                 recording.tick(tick);
                 scene.play(tick, stage);
@@ -204,16 +406,20 @@ final class SceneRecorder {
                     restart(scene);
                 }
                 now += TICK_NANOS;
-                server.tick();
-                clients.forEach(Client::drain);
+                tick();
                 recording.state(level, server.worldContext().players(), level.entityManager());
                 recording.changes(world.voxels(), world.blockStates());
-                for (int i = 0; i < clients.size(); i++) {
-                    for (Packet p : clients.get(i).received) recording.sent(i, p);
-                    clients.get(i).received.clear();
+                for (Client c : clients) {
+                    for (Packet p : c.received) recording.sent(c.index, p);
+                    c.received.clear();
+                    if (c.closed && !c.told) recording.closed(c.index);
+                    c.told |= c.closed;
                 }
             }
             recording.cubes("end cubes", world.voxels());
+            List<Long> sorted = took.stream().sorted().toList();
+            System.out.printf(java.util.Locale.ROOT, "TICKS %s: median %.3f ms, 95%% %.3f ms, mean %.3f ms%n", scene.name(), sorted.get(sorted.size() / 2) / 1e6,
+                sorted.get(sorted.size() * 95 / 100) / 1e6, took.stream().mapToLong(Long::longValue).average().orElse(0) / 1e6);
         } finally {
             close();
         }
@@ -221,7 +427,7 @@ final class SceneRecorder {
 
     private void open(Scene scene) throws Exception {
         session(server);
-        server.start(ADDRESS, null, "recording", scene.place() == null ? WORLD_SEED : scene.place().seed());
+        server.start(ADDRESS, NetAddress.tcp("127.0.0.1", 0), "recording", scene.place() == null ? WORLD_SEED : scene.place().seed());
         level = server.worldContext().serverLevel();
         level.saveService().suspendWrites();
         level.entityManager().addListener(new EntityReplicationListener(() -> server)); // as the game's session does
@@ -241,16 +447,22 @@ final class SceneRecorder {
         level.cleanup();
     }
 
-    private void join(Scene scene) throws InterruptedException {
+    private void join(Scene scene) {
         for (int i = 0; i < scene.players(); i++) {
-            Client client = new Client();
-            clients.add(client);
-            client.net.connect(ADDRESS);
-            client.send(new HandshakeC2S(ProtocolVersion.CURRENT, i == 0 ? "Recorder" : "Second", "", 0));
-            client.send(new CharacterCreationC2S(HarnessClient.creationJson()));
-            WelcomeS2C welcome = join(client);
-            client.send(new ViewDistanceC2S(VIEW_CHUNKS, VIEW_BLOCKS_UP));
-            ServerPlayer self = server.worldContext().player(welcome.playerId());
+            boolean remote = scene.remote(i);
+            if (remote) recording.input("connect " + i + " remote");
+            Client client = connect(remote);
+            String name = i == 0 ? "Recorder" : "Second";
+            send(client, new HandshakeC2S(ProtocolVersion.CURRENT, name, client.secretOf(name), 0));
+            if (remote) { // asked for a character, unless the server has one for the name
+                if (answer(client, p -> p instanceof NeedsCharacterCreationS2C || p instanceof WelcomeS2C) instanceof NeedsCharacterCreationS2C) {
+                    send(client, new CharacterCreationC2S(HarnessClient.creationJson()));
+                }
+            } else {
+                send(client, new CharacterCreationC2S(HarnessClient.creationJson()));
+            }
+            WelcomeS2C welcome = (WelcomeS2C) answer(client, WelcomeS2C.class::isInstance);
+            send(client, new ViewDistanceC2S(VIEW_CHUNKS, VIEW_BLOCKS_UP));
             Stage own = i == 0 ? stage : stage.other();
             if (own == null) {
                 Vector3d at = scene.place() == null ? new Vector3d(welcome.spawnX(), welcome.spawnY(), welcome.spawnZ())
@@ -259,18 +471,20 @@ final class SceneRecorder {
                 if (i == 0) stage = own;
                 else stage.setOther(own);
             }
-            own.play(level, self, client::send);
+            own.play(level, client);
             own.stand(own.x(), own.y(), own.z(), 0f);
         }
-        server.tick(); // time stands still: it only reads the packets
+        tick(); // time stands still: it only reads the packets
+    }
+
+    private void send(Client client, Packet packet) {
+        recording.input(client.index, packet);
+        client.send(packet);
     }
 
     /** The land is as it will be: what is there, and the clients ask for it. */
     private void begin() {
-        for (Client client : clients) {
-            client.drain();
-            client.received.clear();
-        }
+        clients.forEach(c -> c.received.clear());
         recording.cubes("cubes", world.voxels());
         stage.send(landAround(world.getSpawnPosition())); // else the server tells it of nothing that happens there
         if (stage.other() != null) stage.other().send(landAround(world.getSpawnPosition()));
@@ -293,25 +507,26 @@ final class SceneRecorder {
         begin();
     }
 
-    private WelcomeS2C join(Client client) throws InterruptedException {
-        long giveUp = System.nanoTime() + 15_000_000_000L;
-        while (System.nanoTime() < giveUp) {
-            server.tick();
-            clients.forEach(Client::drain);
-            for (Packet p : client.received) {
-                if (p instanceof WelcomeS2C welcome) return welcome;
-            }
-            Thread.sleep(1);
+    /** Until the server has told {@code client} one of these. */
+    private Packet answer(Client client, Predicate<Packet> wanted) {
+        for (int tries = 0; tries < 20; tries++) {
+            tick();
+            for (Packet p : client.received) if (wanted.test(p)) return p;
         }
-        throw new IllegalStateException("never welcomed; got " + client.received);
+        throw new IllegalStateException("no answer; got " + client.received);
     }
 
     /**
      * Loads and unloads until the land is what {@code centers} ask for. The stream looks again every 200 ms at what can be
-     * seen from them; it has settled once three plans in a row changed nothing.
+     * seen from them; it has settled once three plans in a row changed nothing. On a busy machine it happens that two plans go on taking turns:
+     * then all of it goes and is asked for again.
      */
     private static void land(World world, List<StreamCenter> centers) throws InterruptedException {
-        long giveUp = System.nanoTime() + 60_000_000_000L;
+        for (int tries = 0; !settles(world, centers, tries < 4 ? 15 : 60); tries++) settles(world, List.of(), 60);
+    }
+
+    private static boolean settles(World world, List<StreamCenter> centers, int seconds) throws InterruptedException {
+        long giveUp = System.nanoTime() + seconds * 1_000_000_000L;
         world.setStreamBudget(StreamBudget.UNLIMITED);
         world.setStreamCenters(centers);
         StreamStats settled = null;
@@ -323,9 +538,12 @@ final class SceneRecorder {
             } else if (settled == null) {
                 settled = s;
             } else if (centers.isEmpty() ? s.cubesLoaded() == 0 : s.plansTotal() >= settled.plansTotal() + 3) {
-                return;
+                return true;
             }
-            if (System.nanoTime() > giveUp) throw new IllegalStateException("the land does not settle: " + s);
+            if (System.nanoTime() > giveUp) {
+                if (seconds >= 60) throw new IllegalStateException("the land does not settle: " + s);
+                return false;
+            }
             Thread.sleep(1);
         }
     }
@@ -354,7 +572,7 @@ final class SceneRecorder {
     }
 
     /** The request for the cubes around {@code p}, as a client's stream sends it. */
-    private static CubeRequestC2S landAround(Vector3fc p) {
+    static CubeRequestC2S landAround(Vector3fc p) {
         long cx = (long) Math.floor(p.x()) >> 5, cy = (long) Math.floor(p.y()) >> 5, cz = (long) Math.floor(p.z()) >> 5;
         LongStream.Builder xyz = LongStream.builder();
         for (long dy = -1; dy <= 1; dy++) {

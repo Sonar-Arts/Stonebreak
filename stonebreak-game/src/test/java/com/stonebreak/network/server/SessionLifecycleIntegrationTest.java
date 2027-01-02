@@ -10,19 +10,21 @@ import com.stonebreak.network.packet.handshake.WelcomeS2C;
 import com.stonebreak.network.packet.player.PlayerJoinS2C;
 import com.stonebreak.network.packet.player.PlayerLeaveS2C;
 import com.stonebreak.network.packet.world.CubeDataS2C;
+import com.stonebreak.world.save.repository.PlayerSaveNames;
+import com.stonebreak.world.save.serialization.JsonPlayerSerializer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -44,26 +46,35 @@ class SessionLifecycleIntegrationTest {
         assumeTrue(ServerHarness.isolatedHomeAvailable(), "worlds would land in XDG_DATA_HOME");
     }
 
+    /** The server it is played on; the native one in {@link NativeSessionLifecycleTest}. */
+    RunningServer boot(Path home, String world, RunningServer.Limits limits) throws Exception {
+        return ServerHarness.boot(home, world, limits);
+    }
+
+    RunningServer boot(Path home, String world) throws Exception {
+        return boot(home, world, RunningServer.Limits.USUAL);
+    }
+
     private static int idOf(String name) {
         return ServerWorldContext.stablePlayerIdFor(name);
     }
 
     @Test
     void twoPlayersSeeEachOtherJoin() throws Exception {
-        try (ServerHarness server = ServerHarness.boot(home, "two-347");
+        try (RunningServer server = boot(home, "two-347");
              HarnessClient ann = HarnessClient.join(server, "Ann");
              HarnessClient ben = HarnessClient.join(server, "Ben")) {
             assertTrue(ann.await(PlayerJoinS2C.class, j -> j.playerId() == idOf("Ben"), HarnessClient.PROMPT)
                     .isPresent(), "the one already in hears of the newcomer");
             assertTrue(ben.await(PlayerJoinS2C.class, j -> j.playerId() == idOf("Ann"), HarnessClient.PROMPT)
                     .isPresent(), "the newcomer gets the roster");
-            assertEquals(2, server.rosterSize());
+            assertEquals(2, server.roster().size());
         }
     }
 
     @Test
     void aDisconnectWhileChunksStreamLeavesTheServerHealthyAndThePlayerSaved() throws Exception {
-        try (ServerHarness server = ServerHarness.boot(home, "stream-347");
+        try (RunningServer server = boot(home, "stream-347");
              HarnessClient ben = HarnessClient.join(server, "Ben")) {
             HarnessClient ann = HarnessClient.join(server, "Ann");
             ann.reportAtSpawn();
@@ -74,10 +85,10 @@ class SessionLifecycleIntegrationTest {
 
             assertTrue(ben.await(PlayerLeaveS2C.class, l -> l.playerId() == idOf("Ann"), HarnessClient.PROMPT)
                     .isPresent(), "the others are told");
-            assertTrue(ServerHarness.await(() -> rosterSize(server) == 1, HarnessClient.PROMPT));
+            assertTrue(ServerHarness.await(() -> !server.has("Ann"), HarnessClient.PROMPT));
             assertTrue(ServerHarness.await(() -> saved(server, "Ann"), HarnessClient.PROMPT),
                     "the leaver's record was persisted");
-            assertNull(server.tickFailure(), "no tick failed while the stream was cut");
+            assertNull(server.failure(), "no tick failed while the stream was cut");
             assertTrue(ben.isConnected());
         }
     }
@@ -86,7 +97,7 @@ class SessionLifecycleIntegrationTest {
     void theHostQuittingClosesEveryClientAndPersistsTheirPlayers() throws Exception {
         HarnessClient ann;
         HarnessClient ben;
-        try (ServerHarness server = ServerHarness.boot(home, "quit-347")) {
+        try (RunningServer server = boot(home, "quit-347")) {
             ann = HarnessClient.join(server, "Ann");
             ben = HarnessClient.join(server, "Ben");
         } // the host quits: shutdown persists the connected players and closes the listener
@@ -98,7 +109,7 @@ class SessionLifecycleIntegrationTest {
             ben.close();
         }
 
-        try (ServerHarness again = ServerHarness.boot(home, "quit-347");
+        try (RunningServer again = boot(home, "quit-347");
              HarnessClient back = HarnessClient.connect(again)) {
             back.send(new HandshakeC2S(ProtocolVersion.CURRENT, "Ann", "", PacketBuffer.blobMethods()));
             assertTrue(back.await(WelcomeS2C.class, HarnessClient.PROMPT).isPresent());
@@ -109,7 +120,7 @@ class SessionLifecycleIntegrationTest {
 
     @Test
     void aRejoinPresentingTheSecretTakesTheLiveSessionOver() throws Exception {
-        try (ServerHarness server = ServerHarness.boot(home, "rejoin-347");
+        try (RunningServer server = boot(home, "rejoin-347");
              HarnessClient watcher = HarnessClient.join(server, "Ben");
              HarnessClient old = HarnessClient.join(server, "Ann")) {
             String secret = old.await(WelcomeS2C.class, HarnessClient.PROMPT).orElseThrow().clientSecret();
@@ -121,7 +132,7 @@ class SessionLifecycleIntegrationTest {
                 assertTrue(fresh.isConnected());
                 assertTrue(fresh.received(NeedsCharacterCreationS2C.class).isEmpty(),
                         "the new session continues the live record");
-                assertEquals(2, server.rosterSize(), "one Ann, one Ben");
+                assertEquals(2, server.roster().size(), "one Ann, one Ben");
                 assertTrue(watcher.await(PlayerLeaveS2C.class, l -> l.playerId() == idOf("Ann"),
                         HarnessClient.PROMPT).isPresent(), "the others drop the stale figure");
             }
@@ -131,9 +142,8 @@ class SessionLifecycleIntegrationTest {
     @Test
     @Tag("slow")
     void aSilentClientIsKickedWhileAChattyOneStays() throws Exception {
-        long silence = Duration.ofSeconds(1).toNanos();
-        try (ServerHarness server = ServerHarness.boot(home, "silence-347",
-                ServerHarness.limits(5_000, 16L << 20), silence, 20);
+        try (RunningServer server = boot(home, "silence-347",
+                RunningServer.Limits.USUAL.silence(1, 20));
              HarnessClient quiet = HarnessClient.join(server, "Quiet");
              HarnessClient chatty = HarnessClient.join(server, "Chatty")) {
             long until = System.nanoTime() + Duration.ofSeconds(5).toNanos();
@@ -144,35 +154,28 @@ class SessionLifecycleIntegrationTest {
 
             assertTrue(quiet.awaitDisconnect(Duration.ofSeconds(5)), "the silent peer timed out");
             assertTrue(chatty.isConnected(), "the live peer stays");
-            assertNull(server.player("Quiet"));
-            assertNotNull(server.player("Chatty"));
+            assertFalse(server.has("Quiet"));
+            assertTrue(server.has("Chatty"));
         }
     }
 
     @Test
     @Tag("slow")
     void aSocketThatNeverHandshakesIsClosed() throws Exception {
-        try (ServerHarness server = ServerHarness.boot(home, "admission-347",
-                ServerHarness.limits(500, 16L << 20), IntegratedServer.INBOUND_SILENCE_TIMEOUT_NS,
-                IntegratedServer.KEEPALIVE_INTERVAL_TICKS);
+        try (RunningServer server = boot(home, "admission-347",
+                RunningServer.Limits.USUAL.admission(500));
              HarnessClient stranger = HarnessClient.connect(server)) {
             assertTrue(stranger.awaitDisconnect(Duration.ofSeconds(5)), "closed at the admission deadline");
-            assertEquals(0, server.rosterSize());
+            assertEquals(0, server.roster().size());
             assertFalse(stranger.isConnected());
         }
     }
 
-    private static int rosterSize(ServerHarness server) {
+    /** A whole record of {@code name} is on the disk. */
+    private static boolean saved(RunningServer server, String name) {
         try {
-            return server.rosterSize();
-        } catch (Exception e) {
-            return -1;
-        }
-    }
-
-    private static boolean saved(ServerHarness server, String name) {
-        try {
-            return server.savedPlayer(name) != null;
+            byte[] record = Files.readAllBytes(server.folder().resolve("players").resolve(PlayerSaveNames.stem(name) + ".json"));
+            return new JsonPlayerSerializer().deserialize(record) != null;
         } catch (Exception e) {
             return false;
         }

@@ -1,0 +1,365 @@
+{
+  "classes" : [ {
+    "id" : "berserker",
+    "name" : "Berserker",
+    "abilities" : 2,
+    "paths" : [ {
+      "name" : "Bloodletter",
+      "ability" : 0,
+      "talents" : [ {
+        "name" : "Open Veins",
+        "most" : 8
+      }, {
+        "name" : "Crimson Howl",
+        "most" : 10
+      }, {
+        "name" : "Rampage: Bloodtrail",
+        "most" : 5
+      }, {
+        "name" : "Unending",
+        "most" : 1
+      } ]
+    }, {
+      "name" : "Wrecker",
+      "ability" : 1,
+      "talents" : [ {
+        "name" : "Heavy Hands",
+        "most" : 8
+      }, {
+        "name" : "Earthsplitter",
+        "most" : 10
+      }, {
+        "name" : "Skull Crusher: Concuss",
+        "most" : 5
+      }, {
+        "name" : "Cataclysm",
+        "most" : 1
+      } ]
+    }, {
+      "name" : "Frenzy",
+      "ability" : 0,
+      "talents" : [ {
+        "name" : "Quickened Blood",
+        "most" : 8
+      }, {
+        "name" : "Whirlwind",
+        "most" : 10
+      }, {
+        "name" : "Rampage: Relentless",
+        "most" : 5
+      }, {
+        "name" : "Red Haze",
+        "most" : 1
+      } ]
+    } ]
+  }, {
+    "id" : "rogue",
+    "name" : "Rogue",
+    "abilities" : 2,
+    "paths" : [ {
+      "name" : "Assassin",
+      "ability" : 0,
+      "talents" : [ {
+        "name" : "Opportunist",
+        "most" : 8
+      }, {
+        "name" : "Garrote",
+        "most" : 10
+      }, {
+        "name" : "Shadow Step: Reset",
+        "most" : 5
+      }, {
+        "name" : "Death Mark",
+        "most" : 1
+      } ]
+    }, {
+      "name" : "Trickster",
+      "ability" : 1,
+      "talents" : [ {
+        "name" : "Sleight",
+        "most" : 8
+      }, {
+        "name" : "Smoke Bomb",
+        "most" : 10
+      }, {
+        "name" : "Caltrop Scatter: Long Throw",
+        "most" : 5
+      }, {
+        "name" : "Vanishing Act",
+        "most" : 1
+      } ]
+    }, {
+      "name" : "Skirmisher",
+      "ability" : 0,
+      "talents" : [ {
+        "name" : "Footwork",
+        "most" : 8
+      }, {
+        "name" : "Flurry",
+        "most" : 10
+      }, {
+        "name" : "Dodge: Lunge",
+        "most" : 5
+      }, {
+        "name" : "Untouchable",
+        "most" : 1
+      } ]
+    } ]
+  }, {
+    "id" : "monk",
+    "name" : "Monk",
+    "abilities" : 2,
+    "paths" : [ {
+      "name" : "Iron Fist",
+      "ability" : 0,
+      "talents" : [ {
+        "name" : "Conditioned Body",
+        "most" : 8
+      }, {
+        "name" : "Palm Strike",
+        "most" : 10
+      }, {
+        "name" : "Palm Strike: Inner Burst",
+        "most" : 5
+      }, {
+        "name" : "Hundred Hands",
+        "most" : 1
+      } ]
+    }, {
+      "name" : "Flowing Water",
+      "ability" : 1,
+      "talents" : [ {
+        "name" : "Yield",
+        "most" : 8
+      }, {
+        "name" : "Redirect",
+        "most" : 10
+      }, {
+        "name" : "Flow: Current",
+        "most" : 5
+      }, {
+        "name" : "Formless",
+        "most" : 1
+      } ]
+    }, {
+      "name" : "Inner Sanctum",
+      "ability" : 0,
+      "talents" : [ {
+        "name" : "Still Mind",
+        "most" : 8
+      }, {
+        "name" : "Meditate",
+        "most" : 10
+      }, {
+        "name" : "Ki: Diamond Skin",
+        "most" : 5
+      }, {
+        "name" : "Enlightenment",
+        "most" : 1
+      } ]
+    } ]
+  }, {
+    "id" : "arcanist",
+    "name" : "Arcanist",
+    "abilities" : 1,
+    "paths" : [ {
+      "name" : "Conjurer",
+      "ability" : 0,
+      "talents" : [ {
+        "name" : "Lingering Breach",
+        "most" : 8
+      }, {
+        "name" : "Arcane Lattice",
+        "most" : 10
+      }, {
+        "name" : "Leyline Breach: Undertow",
+        "most" : 5
+      }, {
+        "name" : "Ley Nexus",
+        "most" : 1
+      } ]
+    }, {
+      "name" : "Nullifier",
+      "ability" : 0,
+      "talents" : [ {
+        "name" : "Unravel",
+        "most" : 8
+      }, {
+        "name" : "Null Field",
+        "most" : 10
+      }, {
+        "name" : "Null Spike: Pierce",
+        "most" : 5
+      }, {
+        "name" : "Silence the Weave",
+        "most" : 1
+      } ]
+    }, {
+      "name" : "Overcharger",
+      "ability" : 0,
+      "talents" : [ {
+        "name" : "Harmonics",
+        "most" : 8
+      }, {
+        "name" : "Channel Surge",
+        "most" : 10
+      }, {
+        "name" : "Overload: Echo",
+        "most" : 5
+      }, {
+        "name" : "Critical Mass",
+        "most" : 1
+      } ]
+    } ]
+  }, {
+    "id" : "ranger",
+    "name" : "Ranger",
+    "abilities" : 2,
+    "paths" : [ {
+      "name" : "Hunter",
+      "ability" : 1,
+      "talents" : [ {
+        "name" : "Keen Senses",
+        "most" : 8
+      }, {
+        "name" : "Hunter's Mark",
+        "most" : 10
+      }, {
+        "name" : "Marked Prey: Pursuit",
+        "most" : 5
+      }, {
+        "name" : "Apex Predator",
+        "most" : 1
+      } ]
+    }, {
+      "name" : "Trapper",
+      "ability" : 0,
+      "talents" : [ {
+        "name" : "Set Ground",
+        "most" : 8
+      }, {
+        "name" : "Net Launcher",
+        "most" : 10
+      }, {
+        "name" : "Snare: Barbed",
+        "most" : 5
+      }, {
+        "name" : "Killing Field",
+        "most" : 1
+      } ]
+    }, {
+      "name" : "Marksman",
+      "ability" : 1,
+      "talents" : [ {
+        "name" : "Steady Aim",
+        "most" : 8
+      }, {
+        "name" : "Volley",
+        "most" : 10
+      }, {
+        "name" : "Culling Shot: Pierce",
+        "most" : 5
+      }, {
+        "name" : "One Shot",
+        "most" : 1
+      } ]
+    } ]
+  }, {
+    "id" : "illusionist",
+    "name" : "Illusionist",
+    "abilities" : 2,
+    "paths" : [ {
+      "name" : "Deceiver",
+      "ability" : 0,
+      "talents" : [ {
+        "name" : "Many Faces",
+        "most" : 8
+      }, {
+        "name" : "Doppelganger",
+        "most" : 10
+      }, {
+        "name" : "Mirrored Deceit: Swap",
+        "most" : 5
+      }, {
+        "name" : "Hall of Mirrors",
+        "most" : 1
+      } ]
+    }, {
+      "name" : "Shatterer",
+      "ability" : 1,
+      "talents" : [ {
+        "name" : "Fragile Minds",
+        "most" : 8
+      }, {
+        "name" : "Splinter",
+        "most" : 10
+      }, {
+        "name" : "Fracture: Resonant",
+        "most" : 5
+      }, {
+        "name" : "Mindbreak",
+        "most" : 1
+      } ]
+    }, {
+      "name" : "Phantasmist",
+      "ability" : 1,
+      "talents" : [ {
+        "name" : "Night Terrors",
+        "most" : 8
+      }, {
+        "name" : "Phantasm",
+        "most" : 10
+      }, {
+        "name" : "Phantasm: Dread",
+        "most" : 5
+      }, {
+        "name" : "Waking Nightmare",
+        "most" : 1
+      } ]
+    } ]
+  } ],
+  "feats" : [ {
+    "id" : "double_jump",
+    "name" : "Double Jump",
+    "level" : 1
+  } ],
+  "weapons" : [ "proficiency.unarmed", "proficiency.one_handed", "proficiency.two_handed", "proficiency.ranged" ],
+  "gates" : [ 0, 5, 15, 30 ],
+  "weaponLevels" : [ 1, 1, 5, 10 ],
+  "extraClassPrice" : 1,
+  "trainingAtStart" : 1,
+  "trainingRanks" : 5,
+  "trainingMost" : 2147483647,
+  "backgrounds" : [ {
+    "id" : "adventurer",
+    "scores" : [ 0, 0, 0, 0, 0, 0 ],
+    "skills" : { },
+    "items" : [ ]
+  }, {
+    "id" : "arcane_associate",
+    "scores" : [ 0, -1, 0, 2, 0, 0 ],
+    "skills" : { },
+    "items" : [ {
+      "item" : 1015,
+      "count" : 1
+    } ]
+  }, {
+    "id" : "mercenary",
+    "scores" : [ 2, 0, 1, -2, 0, 0 ],
+    "skills" : { },
+    "items" : [ {
+      "item" : 1009,
+      "count" : 1
+    } ]
+  }, {
+    "id" : "tinkerer",
+    "scores" : [ -1, 1, 0, 1, 0, 0 ],
+    "skills" : {
+      "tinkering" : 1
+    },
+    "items" : [ {
+      "item" : 1054,
+      "count" : 1
+    } ]
+  } ]
+}

@@ -14,6 +14,7 @@ struct LocalTime {
     // DateTimeFormatter.ISO_LOCAL_DATE_TIME, both ways. Throws Error for what is no such time.
     static LocalTime read(std::string_view text);
     std::string text() const;
+    static LocalTime now();
 
     bool operator==(const LocalTime&) const = default;
 };

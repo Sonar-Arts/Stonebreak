@@ -66,8 +66,8 @@ public final class ServerEntityHandler {
     private static final long SHEAR_RATE_LIMIT_NANOS = 500_000_000L;
 
     private final AtomicInteger nextNetworkId = new AtomicInteger(1);
-    /** The replicated entities by network id. */
-    private final Map<Integer, Entity> byNetworkId = new ConcurrentHashMap<>();
+    /** The replicated entities, in the order of their network ids. */
+    private final Map<Integer, Entity> byNetworkId = new java.util.concurrent.ConcurrentSkipListMap<>();
     /** The session each player id is served by now. */
     private final Map<Integer, ServerPlayer> sessions = new ConcurrentHashMap<>();
     /** Its calls come in sequences that must not mix: every use holds this object's monitor. */
