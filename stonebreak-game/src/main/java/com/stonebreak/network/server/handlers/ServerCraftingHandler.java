@@ -77,7 +77,7 @@ public final class ServerCraftingHandler {
      */
     public static void returnLegacyGrid(ServerPlayer sp, int x, int y, int z, ServerWorldContext ctx) {
         World world = ctx.world();
-        if (!canGive(sp, ctx) || world.getBlockAt(x, y, z) != BlockType.WORKBENCH) return;
+        if (!canGive(sp, ctx) || World.blockThere(world, x, y, z) != BlockType.WORKBENCH) return;
         String state = world.getBlockStateAt(x, y, z);
         var items = LegacyWorkbenchGrid.itemsIn(state);
         if (items.isEmpty()) return;

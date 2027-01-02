@@ -753,8 +753,15 @@ public final class ServerPlayer {
     public boolean send(Packet packet, boolean droppable) { return connection.send(packet, droppable); }
     public boolean send(Packet packet) { return connection.send(packet, false); }
     public void disconnect() { connection.close(); }
-    /** Kicks with {@code reason}: the connection closes once the KickS2C has been flushed. */
+    /**
+     * Kicks with {@code reason}: the connection closes once the KickS2C has been flushed. A reason longer than the packet
+     * takes is cut: one that cannot be sent would tell them nothing and leave them connected.
+     */
     public void kick(String reason) {
+        int most = com.stonebreak.network.packet.PacketLimits.MAX_REASON_CHARS;
+        if (reason.length() > most) {
+            reason = reason.substring(0, Character.isHighSurrogate(reason.charAt(most - 1)) ? most - 1 : most);
+        }
         connection.sendAndClose(new com.stonebreak.network.packet.handshake.KickS2C(reason));
     }
 

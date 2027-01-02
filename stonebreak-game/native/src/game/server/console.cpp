@@ -151,7 +151,7 @@ std::string Server::console(std::string_view line) {
     if (name == "kick") {
         const PlayerRef player = named(ctx_, words, next);
         if (!player) return nobody(words);
-        player->kick(next < words.size() ? mason::host::first_units(joined(words, next, words.size()), net::MAX_REASON) : "You were sent away.");
+        player->kick(next < words.size() ? joined(words, next, words.size()) : "You were sent away.");
         return player->username() + " was sent away.";
     }
     if (name == "level") {

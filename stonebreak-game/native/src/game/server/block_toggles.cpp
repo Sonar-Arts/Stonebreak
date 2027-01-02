@@ -31,7 +31,7 @@ void BlockHandler::handle_block_toggle(const PlayerRef& player, const net::Block
     }
     const int32_t held = sp.inventory().held_item_id();
     const bool hoe = held == content().items.WOODEN_HOE || held == content().items.STONE_HOE;
-    if (hoe && farmland::till(w, p)) {
+    if (hoe && target != b.AIR && farmland::till(w, p)) {
         sounds::send_near(ctx_, sounds::of_block(b.TILLED_DIRT, sounds::BREAK, p), &sp);
         return;
     }

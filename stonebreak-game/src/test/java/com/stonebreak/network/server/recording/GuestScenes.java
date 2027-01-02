@@ -174,7 +174,7 @@ final class GuestScenes {
             step(() -> create(a, json));
             if (!welcome) {
                 step(() -> {
-                    if (a.isOpen()) a.hangUp(); // why he is refused can be too long to be sent: then he is not sent away either
+                    if (a.isOpen()) a.hangUp();
                 });
                 return;
             }

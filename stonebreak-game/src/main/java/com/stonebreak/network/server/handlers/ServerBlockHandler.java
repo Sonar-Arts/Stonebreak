@@ -158,7 +158,7 @@ public final class ServerBlockHandler {
         // The server's OWN cell decides what was there (issues #333, #370): drops, container
         // cleanup and the scoop all read it. An unloaded chunk reads AIR here, which never
         // conflicts; such an edit waits in the retry queue and is checked again once loaded.
-        BlockType serverPrev = world.getBlockAt(c.x(), c.y(), c.z());
+        BlockType serverPrev = World.blockThere(world, c.x(), c.y(), c.z());
         boolean loaded = chunkLoaded(world, c.x(), c.y(), c.z());
         if (loaded && conflictsWithServerCell(world, c, incoming, serverPrev)) {
             // Someone else changed the cell first: nothing is taken, the placer sees the real
@@ -290,7 +290,7 @@ public final class ServerBlockHandler {
                 && !com.stonebreak.blocks.farming.Farmland.canPlantAt(world, c.x(), c.y(), c.z())) {
             return true; // likewise
         }
-        HalfCell halves = incoming == BlockType.AIR ? HalfCell.at(world, c.x(), c.y(), c.z()) : null;
+        HalfCell halves = incoming == BlockType.AIR && !world.isUnloaded(c.x(), c.y(), c.z()) ? HalfCell.at(world, c.x(), c.y(), c.z()) : null;
         return halves != null && !halves.breaksWhole();
     }
 
@@ -426,7 +426,7 @@ public final class ServerBlockHandler {
                 }
                 continue;
             }
-            BlockType serverPrev = world.getBlockAt(c.x(), c.y(), c.z());
+            BlockType serverPrev = World.blockThere(world, c.x(), c.y(), c.z());
             if (!chunkLoaded(world, c.x(), c.y(), c.z())) {
                 retryQueue.add(new PendingEdit(d.sp(), c, PlacementDebit.NONE, d.dueNs(), true));
             } else if (conflictsWithServerCell(world, c, BlockType.AIR, serverPrev)) {
@@ -571,7 +571,7 @@ public final class ServerBlockHandler {
                     || !inReach(sp, target.x(), target.y(), target.z())) {
                 continue;
             }
-            BlockType block = world.getBlockAt(target.x(), target.y(), target.z());
+            BlockType block = World.blockThere(world, target.x(), target.y(), target.z());
             if (!makesMiningHits(block)) {
                 continue;
             }
@@ -937,7 +937,7 @@ public final class ServerBlockHandler {
         }
         if (layers == 0) {
             world.getSnowLayerManager().removeSnowLayers(s.x(), s.y(), s.z());
-        } else if (world.getBlockAt(s.x(), s.y(), s.z()) != BlockType.SNOW) {
+        } else if (World.blockThere(world, s.x(), s.y(), s.z()) != BlockType.SNOW) {
             // The cell is not snow here: the client's predicted layer (and its collision height)
             // would otherwise stay until the chunk re-streams (#363). The block itself is left
             // to its own BlockChange flow (a placement may still be waiting on a retry).
@@ -993,18 +993,18 @@ public final class ServerBlockHandler {
             return;
         }
         if (!inReach(sp, t.x(), t.y(), t.z())) {
-            if (world.getBlockAt(t.x(), t.y(), t.z()) == BlockType.LIMESTONE_STALAGMITE) {
+            if (World.blockThere(world, t.x(), t.y(), t.z()) == BlockType.LIMESTONE_STALAGMITE) {
                 syncInventory(sp); // the client already emptied its bucket on the growth
             }
             return;
         }
-        BlockType target = world.getBlockAt(t.x(), t.y(), t.z());
+        BlockType target = World.blockThere(world, t.x(), t.y(), t.z());
         if (target == BlockType.LIMESTONE_STALAGMITE) {
             growStalagmite(sp, world, t.x(), t.y(), t.z(), ctx);
             return;
         }
         // A hoe in hand: the toggle intent tills the soil. The editor's client played the sound already.
-        if (com.stonebreak.blocks.farming.Farmland.isHoe(ItemType.getById(sp.inventory().heldItemId()))
+        if (target != BlockType.AIR && com.stonebreak.blocks.farming.Farmland.isHoe(ItemType.getById(sp.inventory().heldItemId()))
                 && com.stonebreak.blocks.farming.Farmland.till(world, t.x(), t.y(), t.z())) {
             ServerSounds.sendNear(ctx, SoundEventS2C.block(BlockType.TILLED_DIRT.getId(), SoundData.EVENT_BREAK,
                     t.x() + 0.5f, t.y() + 0.5f, t.z() + 0.5f), sp);
@@ -1188,7 +1188,7 @@ public final class ServerBlockHandler {
             }
             BlockChangeC2S c = pe.change;
             BlockType incoming = BlockType.getById(c.blockTypeId() & 0xFFFF);
-            BlockType serverPrev = world.getBlockAt(c.x(), c.y(), c.z()); // before apply
+            BlockType serverPrev = World.blockThere(world, c.x(), c.y(), c.z()); // before apply
             if (chunkLoaded(world, c.x(), c.y(), c.z()) && conflictsWithServerCell(world, c, incoming, serverPrev)) {
                 // The cell the edit waited for turned out to be taken (issue #370): undo it and
                 // give back exactly what the placement took.
@@ -1453,7 +1453,7 @@ public final class ServerBlockHandler {
      * which clears the client's entry) after refusing their snow-layer request.
      */
     private static void sendSnowRevert(ServerPlayer sp, int x, int y, int z, World world) {
-        int current = world.getBlockAt(x, y, z) == BlockType.SNOW
+        int current = World.blockThere(world, x, y, z) == BlockType.SNOW
             ? world.getSnowLayerManager().getSnowLayers(x, y, z) : 0;
         int sx = Math.floorDiv(x, 16);
         int sy = Math.floorDiv(y, 16);
@@ -1486,10 +1486,10 @@ public final class ServerBlockHandler {
         if (world == null || !WorldConfiguration.inBounds(y)) {
             return;
         }
-        BlockType actual = world.getBlockAt(x, y, z);
+        BlockType actual = World.blockThere(world, x, y, z);
         short id = (short) (actual == null ? 0 : actual.getId());
         sp.send(new BlockChangeS2C(x, y, z, id), false);
-        if (HalfCell.at(world, x, y, z) != null) {
+        if (!world.isUnloaded(x, y, z) && HalfCell.at(world, x, y, z) != null) {
             // The same block may be there alone or with another, in either half: the block alone would undo nothing.
             sp.send(new com.stonebreak.network.packet.world.BlockStateS2C(x, y, z,
                     com.stonebreak.blocks.BlockMeta.whole(world.getRawBlockStateAt(x, y, z))), false);

@@ -2,11 +2,13 @@
 
 #include "game/net/chat.hpp"
 #include "game/net/handshake.hpp"
+#include "game/net/limits.hpp"
 #include "game/server/appearance.hpp"
 #include "game/server/combat.hpp"
 #include "game/server/cube_view.hpp"
 #include "game/server/player_inventory.hpp"
 #include "game/vehicles/boat.hpp"
+#include "mason/host/utf8.hpp"
 #include "stonebreak/minds.h"
 #include "stonebreak/options.h"
 
@@ -264,8 +266,9 @@ void Player::disconnect() {
     if (connection_) connection_->close();
 }
 
+// A reason longer than the packet takes is cut: one that cannot be sent would tell him nothing and leave him connected.
 void Player::kick(std::string_view reason) {
-    if (connection_) connection_->send_and_close(Packet::of(net::KickS2C{std::string(reason)}));
+    if (connection_) connection_->send_and_close(Packet::of(net::KickS2C{mason::host::first_units(std::string(reason), net::MAX_REASON)}));
 }
 
 // ---- what is saved ------------------------------------------------------------------------------------------------------------------------------------------

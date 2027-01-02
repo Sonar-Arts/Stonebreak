@@ -83,6 +83,20 @@ public final class ServerHealthHandler {
         }
     }
 
+    /** Whether any cell a body may touch is loaded: a player may have said that they are where no land is ({@link World#blockThere}). */
+    private static boolean standsInLand(World world, ServerPlayer sp, double half) {
+        double reach = half + 1.0;
+        for (int corner = 0; corner < 8; corner++) {
+            long x = (long) Math.floor(sp.x() + ((corner & 1) == 0 ? -reach : reach));
+            long y = (long) Math.floor(sp.y() + ((corner & 2) == 0 ? -1.0 : PLAYER_HEIGHT + 1.0));
+            long z = (long) Math.floor(sp.z() + ((corner & 4) == 0 ? -reach : reach));
+            if (!world.isUnloaded(x, y, z)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * Once per server tick: maximum health follows the server's own CON score, cactus contact
      * is tested against the server's world, and every change goes out as one broadcast.
@@ -101,7 +115,8 @@ public final class ServerHealthHandler {
             }
             if (world != null) {
                 double half = PLAYER_WIDTH / 2.0;
-                boolean touching = CactusContactRules.touchesCactus(world,
+                boolean land = standsInLand(world, sp, half);
+                boolean touching = land && CactusContactRules.touchesCactus(world,
                         sp.x() - half, sp.y(), sp.z() - half,
                         sp.x() + half, sp.y() + PLAYER_HEIGHT, sp.z() + half);
                 boolean flying = PlayerStateFlags.has(sp.movementFlags(), PlayerStateFlags.FLYING);
@@ -110,7 +125,7 @@ public final class ServerHealthHandler {
                 if (cactus > 0f) {
                     hurt(sp, cactus, PlayerHealthS2C.CAUSE_CACTUS, nowNs, ctx);
                 }
-                float[] spikes = SpikeContactRules.pointsTouching(world,
+                float[] spikes = !land ? null : SpikeContactRules.pointsTouching(world,
                         sp.x() - half, sp.y(), sp.z() - half,
                         sp.x() + half, sp.y() + PLAYER_HEIGHT, sp.z() + half);
                 if (vitals.onSpikeContact(spikes != null && !flying, dt, nowNs, SpikeContactRules.COOLDOWN_SECONDS)) {

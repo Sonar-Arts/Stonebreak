@@ -158,7 +158,7 @@ public final class ContainerActionProcessor {
         };
         return expected != null && ctx.world() != null
                 && com.stonebreak.world.operations.WorldConfiguration.inBounds(a.y())
-                && ctx.world().getBlockAt(a.x(), a.y(), a.z()) == expected;
+                && World.blockThere(ctx.world(), a.x(), a.y(), a.z()) == expected;
     }
 
     // ─── Refusal echo: sync, no mutation ─────────────────────────────────────────
@@ -557,7 +557,7 @@ public final class ContainerActionProcessor {
                 return null;
             }
         }
-        if (world.getBlockAt(a.x(), a.y(), a.z()) != BlockType.FURNACE) {
+        if (World.blockThere(world, a.x(), a.y(), a.z()) != BlockType.FURNACE) {
             return null;
         }
         return registry.getOrCreate(new BlockPos(a.x(), a.y(), a.z()));
@@ -582,7 +582,7 @@ public final class ContainerActionProcessor {
                 return null;
             }
         }
-        if (world.getBlockAt(a.x(), a.y(), a.z()) != block) {
+        if (World.blockThere(world, a.x(), a.y(), a.z()) != block) {
             return null;
         }
         return registry.getOrCreate(new BlockPos(a.x(), a.y(), a.z()));

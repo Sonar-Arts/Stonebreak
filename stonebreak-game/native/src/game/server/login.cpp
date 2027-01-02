@@ -129,8 +129,7 @@ bool Login::accept_character_creation(Player& player, std::string_view json) {
         } catch (const Error&) {  // refused like the others
         }
         if (!fresh) {
-            wrong = "spends exceed the level-1 grants, a feat needs a higher level, or ability scores + remaining AP exceed the creation budget ("
-                    + std::to_string(builds::CREATION_BUDGET) + ")";
+            wrong = "more spent than level 1 gives, a feat of a higher level, or ability scores + remaining AP over " + std::to_string(builds::CREATION_BUDGET);
         }
     }
     if (wrong) {

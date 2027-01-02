@@ -602,7 +602,7 @@ public final class IntegratedServer {
         }
         com.stonebreak.world.TimeOfDay time = level.timeOfDay();
         SleepCoordinator.Tick tick = sleep.tick(sleepBodies(), time.getTicks(),
-                bed -> world.getBlockAt(bed.x(), bed.y(), bed.z()) == com.stonebreak.blocks.BlockType.BED);
+                bed -> com.stonebreak.world.World.blockThere(world, bed.x(), bed.y(), bed.z()) == com.stonebreak.blocks.BlockType.BED);
         for (int id : tick.woken()) {
             announceAwake(id);
         }
@@ -1222,9 +1222,8 @@ public final class IntegratedServer {
         if (error == null) {
             fresh = freshFromCreation(json, background);
             if (fresh == null) {
-                error = "spends exceed the level-1 grants, a feat needs a higher level, or ability"
-                        + " scores + remaining AP exceed the creation budget ("
-                        + PlayerPrefsValidator.CREATION_BUDGET + ")";
+                error = "more spent than level 1 gives, a feat of a higher level, or ability scores"
+                        + " + remaining AP over " + PlayerPrefsValidator.CREATION_BUDGET;
             }
         }
         if (error != null) {

@@ -1076,6 +1076,20 @@ public class World {
         return voxels.hasCube(x >> 5, y >> 5, z >> 5);
     }
 
+    /** True when block (x, y, z) lies in the world and its cube is not loaded. */
+    public boolean isUnloaded(long x, long y, long z) {
+        return !cleanedUp && WorldConfiguration.inBounds(y) && !voxels.hasCube(x >> 5, y >> 5, z >> 5);
+    }
+
+    /**
+     * {@link #getBlockAt} for places a client names, which may be anywhere: the same answer, without the land's generator.
+     * Where nothing is loaded {@code getBlockAt} makes the land to say that it is air, on the thread that asks; some packets
+     * could stop a server with that (#482). C++: {@code World::block_there}.
+     */
+    public static BlockType blockThere(World world, long x, long y, long z) {
+        return world.isUnloaded(x, y, z) ? BlockType.AIR : world.getBlockAt(x, y, z);
+    }
+
     /** True when the cell's content is known: its cube is loaded, it is known air, or it is out of bounds. */
     public boolean isKnown(long x, long y, long z) {
         return !cleanedUp && voxels.get(x, y, z) != CubeWorld.MISSING;

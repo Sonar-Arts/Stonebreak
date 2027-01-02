@@ -186,4 +186,24 @@ class FreshPlayerSeedingTest {
         ItemStack[] inv = fresh.getInventory();
         assertEquals(36, inv.length);
     }
+
+    /** What the player is told when {@code json} is refused; it has to fit into the packet, or nobody is told and nobody leaves. */
+    private static String refusalOf(String json) {
+        ServerPlayer sp = remotePlayer();
+        assertFalse(new IntegratedServer().acceptCharacterCreation(sp, json.getBytes(StandardCharsets.UTF_8)));
+        var kick = org.mockito.ArgumentCaptor.forClass(com.openmason.engine.net.Packet.class);
+        org.mockito.Mockito.verify(sp.connection()).sendAndClose(kick.capture());
+        String reason = ((com.stonebreak.network.packet.handshake.KickS2C) kick.getValue()).reason();
+        assertTrue(reason.length() <= com.stonebreak.network.packet.PacketLimits.MAX_REASON_CHARS, reason);
+        return reason;
+    }
+
+    @Test
+    void whoeverIsRefusedIsToldWhy() {
+        String created = new String(createdCharacter("adventurer").toCreationJson(), StandardCharsets.UTF_8);
+
+        assertEquals("Invalid character data: more spent than level 1 gives, a feat of a higher level, or ability scores + remaining AP over 87",
+                refusalOf(created.replaceFirst("\"berserker:p0:0\":1", "\"berserker:p0:0\":5")));
+        assertTrue(refusalOf(created.replace("\"berserker\"", "\"" + "x".repeat(300) + "\"")).startsWith("Invalid character data: unknown class: xxx"));
+    }
 }

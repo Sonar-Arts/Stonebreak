@@ -257,6 +257,20 @@ void refused(const Game& game) {
     eve->send(net::CharacterCreationC2S{Play::bytes(forged)});
     CHECK(play.until([&] { return eve->gone; }) && !eve->has<net::WelcomeS2C>());
     CHECK(eve->kicked() == "Invalid character data: ability scores + remaining AP too high (90), max is 87");
+    // Whatever the reason is, it reaches him, and he is gone: one too long for the packet did neither.
+    const auto refused = [&](const char* name, std::string_view what, const std::string& with) {
+        const auto who = play.connect();
+        who->send(Play::hello(name));
+        CHECK(play.until([&] { return who->has<net::NeedsCharacterCreationS2C>(); }));
+        std::string json = play.creation();
+        json.replace(json.find(what), what.size(), with);
+        who->send(net::CharacterCreationC2S{Play::bytes(json)});
+        CHECK(play.until([&] { return who->gone; }));
+        return who->kicked();
+    };
+    CHECK(refused("Fay", "\"spentAbilityCp\":{}", "\"spentAbilityCp\":{\"berserker:p0:0\":5}") ==
+          "Invalid character data: more spent than level 1 gives, a feat of a higher level, or ability scores + remaining AP over 87");
+    CHECK(refused("Gus", "\"background\":\"", "\"background\":\"" + std::string(300, 'x')) == "Invalid character data: unknown background: " + std::string(84, 'x'));
 
     // What cannot be read now does not make him a new player; what makes no sense is put aside.
     fs::create_directories(file_of(folder, u"Quin"));
